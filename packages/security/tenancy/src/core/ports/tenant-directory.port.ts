@@ -8,7 +8,7 @@
  *           tenancy service implements it over its own registry. The `tenant:*` commands use it, so they write no SQL.
  * Runtime: isomorphic
  * Governing contract: STA-1731 spec FR-001 and FR-018 (the owner's S4 and S5 decisions); ADR 0172; ADR 0263;
- *                     ADR 0538 (decision 2).
+ *                     ADR 0541 (decision 2).
  */
 import { Port } from "@stackra/contracts";
 import type { PublicId } from "@stackra/contracts";

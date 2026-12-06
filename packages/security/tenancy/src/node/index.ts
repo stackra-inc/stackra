@@ -1,7 +1,7 @@
 /**
  * Stackra file contract:
  * Purpose: Stand-in barrel: the `./node` entry of @stackra/tenancy (the `BelongsToTenant` trait and its nullable `BelongsToTenantOrPlatform`, its
- *          `t.belongsToTenant()` macro, `TenantIsolationService` and `CallIsolationDriver`, the `ApprovalBinding` model with its Postgres store driver, the Postgres tenant directory and members drivers with their models and services (ADR 0538), the prune job and the `tenant:list` and `tenant:create` commands, STA-1731) until `stackra gen` writes the entry barrels
+ *          `t.belongsToTenant()` macro, `TenantIsolationService` and `CallIsolationDriver`, the `ApprovalBinding` model with its Postgres store driver, the Postgres tenant directory and members drivers with their models and services (ADR 0541), the prune job and the `tenant:list` and `tenant:create` commands, STA-1731) until `stackra gen` writes the entry barrels
  *          (STA-339).
  * Boundary: names each re-export and declares nothing. Server only: it reaches Postgres through @stackra/database and
  *           the call's tenant through `node:async_hooks`. The setting name and the tenant storage stay internal.

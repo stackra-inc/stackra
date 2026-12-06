@@ -7,7 +7,7 @@
  *           full defaults; they equal `TenantMembersOptions`' initializers (tested). Role codes are data a product's
  *           market pack sets, never code.
  * Runtime: isomorphic
- * Governing contract: ADR 0538 (decision 3); ADR 0294 (decision 26); ADR 0208 (memberships); OS ADR 0010 (external
+ * Governing contract: ADR 0541 (decision 3); ADR 0294 (decision 26); ADR 0208 (memberships); OS ADR 0010 (external
  *                     members).
  */
 import { z } from "zod";

@@ -7,7 +7,7 @@
  *           session with no tenant sees none. One membership per (tenant, user). The person's name is identity's, never
  *           stored here; the user id is a public id only.
  * Runtime: node
- * Governing contract: ADR 0538 (decision 3); ADR 0208 (memberships); ADR 0321 and 0323 d1 (`BelongsToTenant`); ADR
+ * Governing contract: ADR 0541 (decision 3); ADR 0208 (memberships); ADR 0321 and 0323 d1 (`BelongsToTenant`); ADR
  *                     0239 (equality on `tenant_id`); ADR 0294 (decisions 4 and 20).
  */
 import type { PublicId } from "@stackra/contracts";

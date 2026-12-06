@@ -10,7 +10,7 @@
  *           on the server, `PostgresTenantMembersDriver` in `./node`, picked by `TenantStoresConfig.members`.
  * Runtime: isomorphic
  * Governing contract: ADR 0260 (client ports); ADR 0263 (ports and drivers); ADR 0208 (memberships); ADR 0140
- *                     (refusal codes); ADR 0538 (decision 3).
+ *                     (refusal codes); ADR 0541 (decision 3).
  */
 import { Port, type PublicId } from "@stackra/contracts";
 

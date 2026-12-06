@@ -1,14 +1,14 @@
 ---
-title: "0538 — Production stores: a Postgres driver per port, tenant isolation that fails closed, and no memory store outside dev"
+title: "0541 — Production stores: a Postgres driver per port, tenant isolation that fails closed, and no memory store outside dev"
 description: "Proposed · 2026-12-06"
 ---
 
-{/* Stackra file contract. Purpose: ADR 0538 (Proposed 2026-12-06, launch checklist items A14 and C4), the design of the production stores of tenancy, IAM and identity: one driver key per port in one config class per package, a Postgres driver per port, the migration layout, tenant isolation that fails closed, and the boot refusal of a memory store in a deployed environment; the first slice (tenancy directory and members) and the order of the rest. Boundary: decision text only; the code of the first slice is packages/security/tenancy. Runtime: docs. Governing contract: ADR template; ADR 0014, 0159, 0188, 0208, 0210, 0239, 0263, 0266, 0294, 0296, 0327, 0476, 0495. */}
+{/* Stackra file contract. Purpose: ADR 0541 (Proposed 2026-12-06, before the launch), the design of the production stores of tenancy, IAM and identity: one driver key per port in one config class per package, a Postgres driver per port, the migration layout, tenant isolation that fails closed, and the boot refusal of a memory store in a deployed environment; the first slice (tenancy directory and members) and the order of the rest. Boundary: decision text only; the code of the first slice is packages/security/tenancy. Runtime: docs. Governing contract: ADR template; ADR 0014, 0159, 0188, 0208, 0210, 0239, 0263, 0266, 0294, 0296, 0327, 0476, 0495. */}
 
 <Note>
-  Proposed on 2026-12-06 for the launch (checklist items A14 and C4). It needs a design review
-  before it is accepted. It applies the boot refusal that the action stores already have (STA-2798)
-  to every store that keeps tenants, members, grants, keys or sessions.
+  Proposed on 2026-12-06, before the launch. It needs a design review before it is accepted. It
+  applies the boot refusal that the action stores already have (STA-2798) to every store that keeps
+  tenants, members, grants, keys or sessions.
 </Note>
 
 ## Context
@@ -96,4 +96,4 @@ action stores already show the pattern: `StoresConfig` names a driver per store 
 [0327](/adr/0327-scope-package-owns-the-scope-tree-tenancy-is-a-consumer) decisions 3 and 9,
 [0495](/adr/0495-every-call-and-background-unit-runs-in-a-transaction-local-isolation-context) and
 [0294](/adr/0294-programming-model-v3-grammar-folders-identities-and-naming) decisions 16, 19 and 26. Sources: the
-Stackra launch checklist of 2026-12-06 (items A14 and C4); STA-2798 (the action stores' refusal).
+launch readiness review of 2026-12-06; STA-2798 (the action stores' refusal).

@@ -2,7 +2,7 @@
 "@stackra/tenancy": minor
 ---
 
-Postgres drivers for `TenantDirectory` and `TenantMembers` (ADR 0538). `TenantDirectory` keeps tenants in
+Postgres drivers for `TenantDirectory` and `TenantMembers` (ADR 0541). `TenantDirectory` keeps tenants in
 `tenancy.tenants` and adds each tenant's scope node. `TenantMembers` keeps members and invitations in
 `tenancy.memberships` and `tenancy.invitations`, on the server. The new `TenantStoresConfig`
 (`tenancy.tenant_stores`) picks each driver, and boot fails when a deployed environment (`preview`, `staging`,

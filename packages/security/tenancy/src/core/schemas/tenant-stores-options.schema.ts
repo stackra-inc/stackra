@@ -8,7 +8,7 @@
  *           `readEnvironment` of @stackra/config settles it) names `postgres` in runway, or boot fails. Each field is
  *           typed `DriverName<Port>`, which is how gen ties the field to the port's driver table (`selectedBy`).
  * Runtime: isomorphic
- * Governing contract: ADR 0538 (decisions 1, 4 and 5); ADR 0294 (decisions 4, 19 and 26); ADR 0266; ADR 0296
+ * Governing contract: ADR 0541 (decisions 1, 4 and 5); ADR 0294 (decisions 4, 19 and 26); ADR 0266; ADR 0296
  *                     (amendment 2026-11-26); STA-2844.
  */
 import "#core/types/tenant-store-driver-names.type";

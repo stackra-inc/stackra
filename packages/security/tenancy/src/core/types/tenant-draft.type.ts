@@ -5,7 +5,7 @@
  * Boundary: a type only; the directory mints the id and the creation time. A driver that keeps no scope tree (the
  *           `memory` one) ignores `parent`.
  * Runtime: isomorphic
- * Governing contract: STA-1731 spec FR-001; ADR 0172; ADR 0538 (decision 2).
+ * Governing contract: STA-1731 spec FR-001; ADR 0172; ADR 0541 (decision 2).
  */
 import type { ScopeRef } from "@stackra/contracts";
 

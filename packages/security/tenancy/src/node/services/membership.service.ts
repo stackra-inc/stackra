@@ -8,7 +8,7 @@
  *           tenant column is the session's (`BelongsToTenant`), never input. The last-owner check locks every owner row
  *           of the tenant first (`for update`), so two concurrent demotions cannot leave a tenant with no owner.
  * Runtime: node
- * Governing contract: ADR 0538 (decision 3); ADR 0208 (memberships); ADR 0239; ADR 0105 as amended by ADR 0294; ADR
+ * Governing contract: ADR 0541 (decision 3); ADR 0208 (memberships); ADR 0239; ADR 0105 as amended by ADR 0294; ADR
  *                     0160 (raw SQL in a module service method).
  */
 import type { PublicId } from "@stackra/contracts";

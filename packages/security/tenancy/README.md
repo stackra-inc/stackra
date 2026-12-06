@@ -63,7 +63,7 @@ never deletes a held copy.
 ## Production stores
 
 Every tenancy port ships a `memory` driver for dev and tests. A deployed environment keeps its data in Postgres
-(ADR 0538). `TenantStoresConfig` (`tenancy.tenant_stores`) picks the driver per port:
+(ADR 0541). `TenantStoresConfig` (`tenancy.tenant_stores`) picks the driver per port:
 
 | Field       | Port              | `postgres` tables                                 |
 | ----------- | ----------------- | ------------------------------------------------- |
@@ -82,8 +82,8 @@ config:
 
 `tenancy.tenants` is a platform table under row security on `scope_path`: an operator granted at the root sees every
 tenant, and a session with no granted path sees none. The members tables are tenant-owned under the forced
-`tenant_id` policy. The other tenancy stores (profile, tokens, placement, shares) are still memory only; each joins
-`TenantStoresConfig` when its `postgres` driver lands.
+`tenant_id` policy. The other tenancy stores (profile, tokens, placement, shares, sandbox tenants and billing
+contacts) are still memory only. Each joins `TenantStoresConfig` when its `postgres` driver lands.
 
 ## Two layers of isolation
 

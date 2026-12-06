@@ -5,7 +5,7 @@
  * Boundary: a shape class; it registers this package's own schema (`TENANT_MEMBERS_CONFIG_SCHEMA`) for itself when the
  *           module loads. The `postgres` driver of `TenantMembers` reads it; the `memory` driver keeps its own `set`.
  * Runtime: isomorphic
- * Governing contract: ADR 0538 (decision 3); ADR 0294 (decisions 4, 19 and 26); ADR 0208.
+ * Governing contract: ADR 0541 (decision 3); ADR 0294 (decisions 4, 19 and 26); ADR 0208.
  */
 import { Int, registerSchemas, Schema } from "@stackra/validation";
 
