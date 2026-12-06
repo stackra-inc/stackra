@@ -5,7 +5,7 @@
  *          rename list and the catalog pin apply, the starter's own files never reach the app, a malformed manifest or
  *          an unknown profile is refused; the rename is one pass, so a name holding the placeholder survives; the
  *          spelling list learns the app's words; the package answers land in package.json in the formatter's order with
- *          the matching licence file, and every repository form is read or refused; the gen tree groups by member and kind; a starter's files describe the
+ *          the matching licence file, and every repository form is read or refused; the `.npmrc` maps `@stackra` to the chosen registry; the gen tree groups by member and kind; a starter's files describe the
  *          doctor workspace of the app they make.
  * Boundary: pure functions on in-memory files; runs no command.
  * Runtime: node (vitest)
@@ -257,6 +257,35 @@ test("a profile's exclude globs keep matching files out, dot paths included; an 
     profile: "full",
   });
   assert.equal(plain.has(".github/workflows/fflow-approve.yml"), true);
+});
+
+test("a chosen registry maps @stackra and moves every scope the starter maps to the default registry", () => {
+  const npmrc = [
+    "# the scopes",
+    "@stackra:registry=https://npm.stackra.figentra.com/",
+    "@stackra-pro:registry=https://npm.stackra.figentra.com",
+    "@other:registry=https://other.test/",
+    "",
+  ].join("\n");
+  const files = starterFiles(starter({ ".npmrc": npmrc }), {
+    ...options,
+    registry: "http://localhost:8787/",
+  });
+  assert.equal(
+    read(files, ".npmrc"),
+    [
+      "# the scopes",
+      "@stackra:registry=http://localhost:8787/",
+      "@stackra-pro:registry=http://localhost:8787/",
+      "@other:registry=https://other.test/",
+      "",
+    ].join("\n"),
+  );
+  // A starter without an .npmrc gets the one line, naming the chosen registry.
+  assert.equal(
+    read(starterFiles(starter(), { ...options, registry: "https://mirror.test/" }), ".npmrc"),
+    "@stackra:registry=https://mirror.test/\n",
+  );
 });
 
 test("a malformed manifest, an unknown profile and a missing overlay are refused", () => {
