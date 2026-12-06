@@ -386,7 +386,8 @@
       "classes": {
         "async": {
           "class": "AsyncContextStorageDriver",
-          "from": "@stackra/actions/node"
+          "from": "@stackra/actions/node",
+          "runtimes": ["node", "worker"]
         }
       }
     },
