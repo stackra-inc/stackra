@@ -5,7 +5,7 @@
  *          (gen writes `#stackra/module`), and declares every package a generated file imports, `encore.dev` (the
  *          Encore service declaration) included, so nothing is `generated_dependency_missing` (STA-2794).
  * Boundary: test only; writes each member under `<cli>/.cache/fixtures/` (gitignored), inside a fixture workspace (its
- *           own `pnpm-workspace.yaml` and a root runway naming the Encore app), and runs gen on it.
+ *           own `pnpm-workspace.yaml` and a root runway with no engine block), and runs gen on it.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0305 (rule 15: the module is optional); ADR 0091 (decision 2:
  *                     `encore.dev` pinned literally); STA-1296; STA-2794.
