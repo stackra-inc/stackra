@@ -11,6 +11,10 @@ import * as testing from "#testing/index";
 
 describe("@stackra/scheduler/testing", () => {
   it("exports exactly its values", () => {
-    expect(Object.keys(testing).sort()).toEqual(["SCHEDULER_TESTING_PLUGIN", "tick"]);
+    expect(Object.keys(testing).sort()).toEqual([
+      "SCHEDULER_TESTING_PLUGIN",
+      "runScheduleConformance",
+      "tick",
+    ]);
   });
 });
