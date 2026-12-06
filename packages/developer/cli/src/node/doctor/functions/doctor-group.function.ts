@@ -6,7 +6,7 @@
  *           other engines and the daemon port under Machine (STA-3270).
  * Runtime: node
  * Governing contract: ADR 0027 (CLI tools pinned in mise); STA-1966 spec FR-009; plan item A48 (the runtime row's
- *                     neutral name).
+ *                     neutral name); STA-2900 (the Stackra scope mapping rows).
  */
 
 import type { DoctorGroup } from "#node/doctor/types/doctor-group.type";
@@ -27,6 +27,8 @@ const GROUPS: Readonly<Record<string, DoctorGroup>> = {
   "secrets checkout": "Repo",
   "@stackra registry readable": "Registries",
   "@figentra registry readable": "Registries",
+  "@stackra scope mapped": "Registries",
+  "@stackra-pro scope mapped": "Registries",
   "GitHub CLI signed in": "Accounts",
   "Google login for sops": "Accounts",
   "aws bedrock profile": "Accounts",

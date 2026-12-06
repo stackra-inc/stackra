@@ -6,11 +6,12 @@
  *          an unknown profile is refused; the rename is one pass, so a name holding the placeholder survives; the
  *          spelling list learns the app's words; the package answers land in package.json in the formatter's order with
  *          the matching licence file, and every repository form is read or refused; the gen tree groups by member and kind; a starter's files describe the
- *          doctor workspace of the app they make.
+ *          doctor workspace of the app they make; each Stackra scope gets its `.npmrc` registry line, and a starter
+ *          `.npmrc` that maps one to a public registry is refused (ADR 0453).
  * Boundary: pure functions on in-memory files; runs no command.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022; ADR 0515; STA-1952 spec FR-006, FR-007, FR-010 and FR-015; STA-2859;
- *                     STA-2877 plan items A14, A16 and A22.
+ *                     STA-2877 plan items A14, A16 and A22; ADR 0453 (decisions 4 and 10; STA-2900).
  */
 import assert from "node:assert/strict";
 import { gzipSync } from "node:zlib";
@@ -223,7 +224,37 @@ test("tarballs become pnpm overrides; an existing .npmrc keeps its lines", () =>
   );
   assert.equal(
     read(files, ".npmrc"),
-    "@figentra:registry=https://npm.stackra.figentra.com/\n@stackra:registry=https://npm.stackra.figentra.com/\n",
+    "@figentra:registry=https://npm.stackra.figentra.com/\n@stackra:registry=https://npm.stackra.figentra.com/\n@stackra-pro:registry=https://npm.stackra.figentra.com/\n",
+  );
+});
+
+test("a starter .npmrc keeps its own Stackra registry line and gets the missing scope (ADR 0453)", () => {
+  const files = starterFiles(
+    starter({ ".npmrc": "@stackra:registry=http://localhost:8787/\n" }),
+    options,
+  );
+  assert.equal(
+    read(files, ".npmrc"),
+    "@stackra:registry=http://localhost:8787/\n@stackra-pro:registry=https://npm.stackra.figentra.com/\n",
+  );
+});
+
+test("a starter .npmrc that maps a Stackra scope to a public registry is refused (ADR 0453)", () => {
+  assert.throws(
+    () =>
+      starterFiles(
+        starter({ ".npmrc": "@stackra:registry=https://registry.npmjs.org/\n" }),
+        options,
+      ),
+    /maps @stackra to https:\/\/registry\.npmjs\.org\/, a public registry/,
+  );
+  assert.throws(
+    () =>
+      starterFiles(
+        starter({ ".npmrc": "  @stackra-pro:registry = https://npm.pkg.github.com/\n" }),
+        options,
+      ),
+    /maps @stackra-pro to https:\/\/npm\.pkg\.github\.com\/, a public registry/,
   );
 });
 
