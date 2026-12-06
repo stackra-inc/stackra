@@ -11,10 +11,15 @@
  *           deletes still bind `scope_id`. `tenant_id` is never written here: its default takes the call's
  *           `app.tenant_id`. `scheduler.watermarks` is a platform table. `scheduler.fires` (`scheduler.0003`, platform
  *           form) records each fire once, in the owner's transaction of its push; its primary key decides a repeat
- *           across owners.
+ *           across owners. It also runs on the Workers target (`runtimes: ["node", "worker"]`, ADR 0542 decision 5): it
+ *           imports no Node-only module (the container, the contracts, zod and the `Database` port's type only, and
+ *           its `./node` barrel exports nothing else), reaches Postgres only through `Database` (the `hyperdrive`
+ *           driver there), and holds no session state: every statement is one parameterised query in the running
+ *           transaction, so a pooled Hyperdrive connection serves it.
  * Runtime: node
  * Governing contract: ADR 0148 (decisions 4 and 5); ADR 0239 (2026-11-07 amendment, gaps A and C); ADR 0160 (raw SQL is
- *                     parameterised and typed with zod); ADR 0142 (drivers behind ports); ADR 0294 (decision 16).
+ *                     parameterised and typed with zod); ADR 0142 (drivers behind ports); ADR 0294 (decision 16); ADR 0542
+ *                     (decision 5: worker-safe `./node` drivers).
  */
 import { Driver } from "@stackra/container";
 import { Enum } from "@stackra/contracts";
@@ -96,7 +101,9 @@ const IDS = z.array(z.object({ id: z.string() }));
  * @example
  * // generated wiring: { port: ScheduleDriver, selectedBy: "config:scheduler.driver", candidates: { postgres: … } }
  */
-export class PostgresScheduleDriver extends Driver(ScheduleDriver) {
+export class PostgresScheduleDriver extends Driver(ScheduleDriver, {
+  runtimes: ["node", "worker"],
+}) {
   /** The connected database. */
   private readonly database: Database;
 
