@@ -53,6 +53,7 @@ export async function rollback(options: {
             : `update schema_migrations set version = ${previous}, dirty = false`,
           true,
         );
+        // nosemgrep: stackra.sql-interpolated-string -- `file.version` is the integer version parsed from the migration file name, never caller input; the runner's `execute` takes no bind parameters
         await execute(
           `delete from schema_migrations_history where version = ${file.version}`,
           true,

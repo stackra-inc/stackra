@@ -41,9 +41,13 @@ function same(label: string, got: unknown, want: unknown): string[] {
 
 /** Takes the context's role for the rest of the running transaction. */
 async function actAs(context: DatabaseConformanceContext): Promise<void> {
-  // raw-sql: the role is checked by databaseConformanceSql's pattern; set local ends with the transaction
-  if (context.role !== undefined)
-    await context.database.em().execute(`set local role ${context.role}`);
+  if (context.role === undefined) return;
+  // the same plain identifier rule databaseConformanceSql applies, checked again here before the text is built
+  if (!/^[a-z_][a-z0-9_]{0,62}$/.test(context.role))
+    throw new TypeError(`"${context.role}" is not a plain lower-case role name`);
+  // raw-sql: the role is checked as a plain identifier just above; set local ends with the transaction
+  // nosemgrep: stackra.sql-interpolated-string -- a role name cannot be a bind parameter; it was checked as a plain identifier just above
+  await context.database.em().execute(`set local role ${context.role}`);
 }
 
 /** Inserts the row `name` of this run in `scope` (its scope id is the policy's subject). */

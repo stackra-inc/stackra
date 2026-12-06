@@ -79,21 +79,23 @@ export class HyperdriveDatabaseDriver extends Driver(Database) {
   /** The MikroORM instance this driver connected; `undefined` in the container's instance, which delegates. */
   private readonly connection: MikroORM | undefined;
 
-  /** How each invocation opens its connections; `undefined` in the container's instance. */
-  private readonly settings: HyperdriveSettings | undefined;
+  /**
+   * How each invocation opens its connections; `undefined` in the container's instance. Set by `connect` right after
+   * construction, not taken by the constructor: gen's container wiring injects every constructor parameter by its class,
+   * and these settings are plain data (`token_not_a_class`).
+   */
+  private settings: HyperdriveSettings | undefined;
 
   /** The step of each detached call running in this database (`runDetached`). */
   private readonly detachedSteps = new AsyncLocalStorage<DetachedStep>();
 
   /**
-   * @param orm - the isolate's MikroORM instance; use `connect` instead. The container passes none, so its instance
-   *              stands for the database the boot connects.
-   * @param settings - how each invocation opens its connections; given with `orm`.
+   * @param orm - the isolate's MikroORM instance; use `connect` instead, which also sets its invocation settings. The
+   *              container passes none, so its instance stands for the database the boot connects.
    */
-  constructor(orm?: MikroORM, settings?: HyperdriveSettings) {
+  constructor(orm?: MikroORM) {
     super();
     this.connection = orm;
-    this.settings = settings;
   }
 
   /**
@@ -164,7 +166,8 @@ export class HyperdriveDatabaseDriver extends Driver(Database) {
       orm.em.getDriver(),
       new InvocationConnectionGate(() => requireHyperdriveInvocation().gate),
     );
-    const driver = new HyperdriveDatabaseDriver(orm, settings);
+    const driver = new HyperdriveDatabaseDriver(orm);
+    driver.settings = settings;
     ACTIVE_DATABASE.current = driver;
     connectDetachedRuns();
     return driver;
