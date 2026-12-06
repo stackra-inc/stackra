@@ -1,7 +1,8 @@
 /**
  * Stackra file contract:
- * Purpose: `GEN_COMMAND`, `stackra gen [--check] [--manifests] [--backend tsgo|ts6]`: gen-core over the member in the
- *          working directory, or at the workspace root over every member with a `stackra.config.ts`, in two passes.
+ * Purpose: `GEN_COMMAND`, `stackra gen [--check] [--manifests] [--backend tsgo|ts6] [--adopt-existing-migrations]`:
+ *          gen-core over the member in the working directory, or at the workspace root over every member with a
+ *          `stackra.config.ts`, in two passes.
  *          Pass 1 writes every member's `stackra.manifest.json` (a manifest never waits for a client, so services that
  *          consume each other's clients in a cycle all get one); pass 2 generates the clients and the rest against
  *          those manifests, in rounds (the refused members and the client consumers) until a round writes nothing. `--manifests`
@@ -14,6 +15,13 @@
  *          and warning with its member, code, file (from the working directory), line, column, subject, message and
  *          fix, the members skipped and the launch files; the service runtime's files are a count per member
  *          (`runtimeFiles`), as the text prints them (plan item A48).
+ *          `--adopt-existing-migrations` is the one-time upgrade step of a 0.33 app (STA-2877): each service with no
+ *          migration lock in its `stackra.manifest.json` locks its own migrations as already applied, a banned
+ *          statement included (marked `grandfathered` and warned), so the first 0.34 run does not refuse migrations a
+ *          database already ran; a service that has a lock is unchanged, so the later rounds of the same run and every
+ *          later run hold new migrations to every check. It writes, so it is refused with `--check` or `--manifests`.
+ *          A `migration_banned_adopted` warning prints only in the round that wrote the lock, so the report keeps it
+ *          when a later round reruns the member (a client consumer) with that lock.
  * Boundary: runs every member even after one fails, so one run reports everything; only the last round's refusals
  *           print, with every member's warnings (a member that passes too) and an `N warning(s) in M member(s)` line;
  *           exits 1 when any member is not clean, and a warning never changes the exit code. At a workspace root a
@@ -24,7 +32,8 @@
  * Runtime: node
  * Governing contract: ADR 0294 (decisions 10 and 22: `stackra gen --check`); ADR 0295 (decisions 1 and 5); ADR 0261;
  *                     ADR 0260 (a cycle between services is allowed at the manifest level);
- *                     STA-2081 (the launch file); plan item V13; STA-2883 (`--json`).
+ *                     STA-2081 (the launch file); plan item V13; STA-2883 (`--json`);
+ *                     STA-2877 (`--adopt-existing-migrations`).
  */
 import { existsSync } from "node:fs";
 import { join, relative } from "node:path";
@@ -85,11 +94,13 @@ export const GEN_COMMAND: CliCommand = {
   name: "gen",
   summary:
     "Generate the manifest, schemas, wiring and entries (--check: fail when stale; --manifests: manifests only)",
-  usage: "stackra gen [--check] [--manifests] [--backend tsgo|ts6]",
+  usage: "stackra gen [--check] [--manifests] [--backend tsgo|ts6] [--adopt-existing-migrations]",
   options: {
     check: { type: "boolean" },
     backend: { type: "string" },
     manifests: { type: "boolean" },
+    // The one-time upgrade step of a 0.33 app: lock the migrations its databases already applied (STA-2877).
+    "adopt-existing-migrations": { type: "boolean" },
   },
   async run({ cwd, values, io, report: reportData }) {
     const backend = values["backend"];
@@ -99,10 +110,17 @@ export const GEN_COMMAND: CliCommand = {
     const manifests = values["manifests"] === true;
     if (manifests && values["check"] === true)
       throw new CliUsageError("--manifests writes the manifests; run --check on its own");
+    // The adoption writes the first migration lock, which neither a check nor the manifest pass compiles (STA-2877).
+    const adopt = values["adopt-existing-migrations"] === true;
+    if (adopt && (manifests || values["check"] === true))
+      throw new CliUsageError(
+        "--adopt-existing-migrations writes the first migration lock; run it on its own, then commit stackra.manifest.json",
+      );
     const options: Parameters<typeof runGen>[1] = {
       check: values["check"] === true,
       base: cwd,
       ...(backend === "tsgo" || backend === "ts6" ? { backend } : {}),
+      ...(adopt ? { adoptExistingMigrations: true } : {}),
     };
     const workspace = existsSync(join(cwd, "pnpm-workspace.yaml"));
     // The removed engine block is one refusal for the whole workspace, printed once instead of once per service.
@@ -181,7 +199,15 @@ export const GEN_COMMAND: CliCommand = {
           ))
         )
           failed.push(root);
-        report.set(root, lines);
+        // An adopted banned migration is warned only by the run that wrote the first lock: a later round of the same
+        // member runs with that lock and adopts nothing, so its warning is carried into the report (STA-2877).
+        const adopted = (report.get(root) ?? []).filter(
+          (line) =>
+            line.startsWith("warning: ") &&
+            line.includes(" migration_banned_adopted ") &&
+            !lines.includes(line),
+        );
+        report.set(root, [...lines, ...adopted]);
       }
       const refused = new Set(failed);
       const next = roots.filter(

@@ -15,12 +15,20 @@
  *          data write unless the lock names its migration, and an empty classification for a service with no
  *          migration (STA-2866); and an adopted history (STA-2936): its files head the stream byte for byte under their
  *          own names, the compiled ones numbered after its highest version, its data writes released, locked first,
- *          a changed byte refused, an `after` id on it met.
- * Boundary: test only; writes under the OS temp folder and removes it. No workspace dependency is used.
+ *          a changed byte refused, an `after` id on it met; and a 0.33 app's one-time adoption of its applied
+ *          migrations (STA-2877): with no lock an own banned migration's refusal names `--adopt-existing-migrations`;
+ *          with `adoptExisting` every own migration is locked, the banned one and one a newer rule refuses marked
+ *          `grandfathered` and warned, the mark kept by the next run and an edit to it refused by its SHA-256; once a
+ *          lock exists, or for a declared package's migration, nothing is adopted; in a git checkout an own migration
+ *          git holds as uncommitted (new, or edited since HEAD) refuses the adoption (`migration_adopt_uncommitted`)
+ *          and its refusals name no adoption, while the committed history is adopted.
+ * Boundary: test only; writes under the OS temp folder and removes it. No workspace dependency is used. The git cases
+ *           run `git init` in their own host with an inline identity, no signing and no hooks.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0159 as amended by ADR 0305; ADR 0159 decision 3 (STA-2866);
- *                     STA-2160; ADR 0159 amendment of 2026-11-30 (STA-2936).
+ *                     STA-2160; ADR 0159 amendment of 2026-11-30 (STA-2936); STA-2877.
  */
+import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
@@ -653,5 +661,225 @@ describe("compileMigrations with an adopted history (STA-2936)", () => {
       "people.applied_11_registration_form",
     ]);
     expect(lock?.map((entry) => entry.id)).toContain("people.0001_add_notes");
+  });
+});
+
+/**
+ * The member's own `shop` migration as a 0.33 app shipped it: it creates `shops` and backfills a column in place,
+ * which 0.34 bans (a data write), with `value` so a test can edit it.
+ */
+const backfillShop = (value: number): Record<string, string> => ({
+  "src/modules/shop/database/migrations/0001-create-shops.migration.ts": migration(
+    "CreateShops",
+    `schema.create("shops", () => {}); schema.sql("update shop.shops set note = ${value}");`,
+  ),
+});
+
+describe("compileMigrations adopting a 0.33 app's applied migrations (STA-2877)", () => {
+  /** 0.33 wrote no lock, so nothing names the applied backfill: the refusal says how to adopt it. */
+  it("refuses an own banned migration with no lock, and its fix names --adopt-existing-migrations", async () => {
+    const { files, errors, lock } = await compileMigrations(
+      host(backfillShop(1)),
+      serviceIr(["shop"]),
+    );
+    expect([files, lock]).toEqual([[], undefined]);
+    expect(errors.map((error) => [error.code, error.subject])).toEqual([
+      ["migration_banned", "shop.0001_create_shops step 2 statement 1"],
+    ]);
+    expect(errors[0]?.fix).toContain("stackra gen --adopt-existing-migrations");
+    expect(errors[0]?.fix).toContain("a backfill is a queue job");
+  });
+
+  it("locks every own migration with adoptExisting, marking the banned one grandfathered", async () => {
+    const { errors, warnings, lock, safety, files } = await compileMigrations(
+      host(backfillShop(1)),
+      serviceIr(["shop"]),
+      { adoptExisting: true },
+    );
+    expect(errors).toEqual([]);
+    expect(files.length).toBeGreaterThan(0);
+    expect(lock?.map((entry) => [entry.id, entry.grandfathered])).toEqual([
+      ["tenancy.0001_create_tenants", undefined],
+      ["ai.0001_create_agents", undefined],
+      ["shop.0001_create_shops", true],
+    ]);
+    expect(lock?.[0]).not.toHaveProperty("grandfathered");
+    expect(safety?.migrations.at(-1)).toMatchObject({
+      id: "shop.0001_create_shops",
+      class: "banned",
+    });
+    expect(warnings).toEqual([
+      expect.objectContaining({
+        code: "migration_banned_adopted",
+        severity: "warning",
+        subject: "shop.0001_create_shops",
+      }),
+    ]);
+    expect(warnings?.[0]?.message).toContain("update shop.shops set note = 1");
+  });
+
+  it("passes its own lock with the mark kept, and refuses the grandfathered migration once edited", async () => {
+    const root = host(backfillShop(1));
+    const first = await compileMigrations(root, serviceIr(["shop"]), { adoptExisting: true });
+    // The next run has the committed lock: the backfill is released by it, and the mark carries over.
+    const again = await compileMigrations(root, serviceIr(["shop"]), { locked: first.lock ?? [] });
+    expect(again.errors).toEqual([]);
+    expect(again.warnings).toEqual([]);
+    expect(again.lock).toEqual(first.lock);
+
+    const edited = await compileMigrations(host(backfillShop(2)), serviceIr(["shop"]), {
+      locked: first.lock ?? [],
+      adoptExisting: true,
+    });
+    expect(edited.files).toEqual([]);
+    expect(edited.errors.map((error) => [error.code, error.subject])).toEqual([
+      ["migration_locked_changed", "shop.0001_create_shops"],
+    ]);
+  });
+
+  /** The adoption is taken once: a migration written after the lock meets the ban, the option or not. */
+  it("adopts nothing once a lock exists, so a banned migration added after it is refused", async () => {
+    const { lock } = await compileMigrations(host(ownShop("shops")), serviceIr(["shop"]));
+    const grown = host({
+      ...ownShop("shops"),
+      "src/modules/shop/database/migrations/0002-backfill-shops.migration.ts": migration(
+        "BackfillShops",
+        'schema.sql("update shop.shops set note = 1");',
+      ),
+    });
+    const { errors, files } = await compileMigrations(grown, serviceIr(["shop"]), {
+      locked: lock ?? [],
+      adoptExisting: true,
+    });
+    expect(files).toEqual([]);
+    expect(errors.map((error) => [error.code, error.subject])).toEqual([
+      ["migration_banned", "shop.0002_backfill_shops step 1 statement 1"],
+    ]);
+    expect(errors[0]?.fix).not.toContain("--adopt-existing-migrations");
+  });
+
+  /** Core freezes its packages' released migrations itself (RELEASED_BANNED_MIGRATIONS); a host never adopts one. */
+  it("never adopts a declared package's migration", async () => {
+    const root = host({
+      "node_modules/@stackra/ai/src/node/database/migrations/0002-backfill.migration.ts": migration(
+        "Backfill",
+        'schema.sql("update ai.agents set note = 1");',
+      ),
+    });
+    const { errors } = await compileMigrations(root, serviceIr(["shop"]), { adoptExisting: true });
+    expect(errors.map((error) => [error.code, error.subject])).toEqual([
+      ["migration_banned", "ai.0002_backfill step 1 statement 1"],
+    ]);
+    expect(errors[0]?.fix).not.toContain("--adopt-existing-migrations");
+  });
+
+  /** An authoring rule a newer `@stackra/database` added: the applied migration compiles frozen instead of failing. */
+  it("adopts an own migration a newer rule refuses: frozen, warned and marked grandfathered", async () => {
+    const root = host({
+      ...ownShop("legacy_shops"),
+      "node_modules/@stackra/database/index.js": RULED_DATABASE,
+    });
+    const refused = await compileMigrations(root, serviceIr(["shop"]));
+    expect(refused.errors.map((error) => [error.code, error.subject])).toEqual([
+      ["migration_compile_failed", "shop.0001_create_shops"],
+    ]);
+    expect(refused.errors[0]?.fix).toContain("stackra gen --adopt-existing-migrations");
+
+    const adopted = await compileMigrations(root, serviceIr(["shop"]), { adoptExisting: true });
+    expect(adopted.errors).toEqual([]);
+    expect(adopted.warnings).toEqual([
+      expect.objectContaining({
+        code: "migration_rule_frozen",
+        severity: "warning",
+        subject: "shop.0001_create_shops",
+      }),
+    ]);
+    expect(adopted.warnings?.[0]?.message).toContain("--adopt-existing-migrations");
+    expect(adopted.lock?.at(-1)).toMatchObject({
+      id: "shop.0001_create_shops",
+      grandfathered: true,
+    });
+  });
+
+  /** A real mistake is not an adoption case: a migration that fails frozen too keeps the plain fix. */
+  it("keeps the plain fix for a migration that does not compile frozen either", async () => {
+    const root = host({
+      "src/modules/shop/database/migrations/0001-create-shops.migration.ts": migration(
+        "CreateShops",
+        'throw new Error("broken");',
+      ),
+    });
+    const { errors } = await compileMigrations(root, serviceIr(["shop"]));
+    expect(errors.map((error) => error.code)).toEqual(["migration_compile_failed"]);
+    expect(errors[0]?.fix).not.toContain("--adopt-existing-migrations");
+  });
+});
+
+/**
+ * Makes `root` a git checkout with one commit of everything but `node_modules`: the history a 0.33 app shipped. The
+ * identity is inline, with no signing and no hooks, so a developer's git settings do not change the result.
+ */
+const commitAll = (root: string): void => {
+  writeFileSync(join(root, ".gitignore"), "node_modules/\n");
+  const git = (...args: string[]): void => {
+    execFileSync(
+      "git",
+      [
+        "-C",
+        root,
+        "-c",
+        "user.name=Stackra test",
+        "-c",
+        "user.email=test@example.invalid",
+        "-c",
+        "commit.gpgsign=false",
+        "-c",
+        "core.hooksPath=/dev/null",
+        ...args,
+      ],
+      { stdio: "ignore" },
+    );
+  };
+  git("init", "-q");
+  git("add", "-A");
+  git("commit", "-q", "-m", "shipped under 0.33");
+};
+
+describe("compileMigrations adopting only committed migrations (STA-2877)", () => {
+  /** A migration written after the upgrade is not what a 0.33 database applied, so it is never locked grandfathered. */
+  it("refuses to adopt a migration git holds as new, and points no refusal of it at the adoption", async () => {
+    const root = host(ownShop("shops"));
+    commitAll(root);
+    writeFileSync(
+      join(root, "src/modules/shop/database/migrations/0002-backfill-shops.migration.ts"),
+      migration("BackfillShops", 'schema.sql("update shop.shops set note = 1");'),
+    );
+    const adopting = await compileMigrations(root, serviceIr(["shop"]), { adoptExisting: true });
+    expect([adopting.files, adopting.lock]).toEqual([[], undefined]);
+    expect(adopting.errors.map((error) => [error.code, error.subject])).toEqual([
+      ["migration_adopt_uncommitted", "shop.0002_backfill_shops"],
+    ]);
+
+    const plain = await compileMigrations(root, serviceIr(["shop"]));
+    expect(plain.errors.map((error) => error.code)).toEqual(["migration_banned"]);
+    expect(plain.errors[0]?.fix).not.toContain("--adopt-existing-migrations");
+  });
+
+  it("adopts the committed history in a git checkout, but not once a migration is edited since HEAD", async () => {
+    const root = host(backfillShop(1));
+    commitAll(root);
+    const adopted = await compileMigrations(root, serviceIr(["shop"]), { adoptExisting: true });
+    expect(adopted.errors).toEqual([]);
+    expect(adopted.lock?.at(-1)).toMatchObject({
+      id: "shop.0001_create_shops",
+      grandfathered: true,
+    });
+
+    for (const [path, content] of Object.entries(backfillShop(2)))
+      writeFileSync(join(root, path), content);
+    const edited = await compileMigrations(root, serviceIr(["shop"]), { adoptExisting: true });
+    expect(edited.errors.map((error) => [error.code, error.subject])).toEqual([
+      ["migration_adopt_uncommitted", "shop.0001_create_shops"],
+    ]);
   });
 });

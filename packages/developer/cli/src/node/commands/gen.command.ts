@@ -1,12 +1,14 @@
 /**
  * Stackra file contract:
- * Purpose: `GenCommand`, `stackra gen [--check] [--manifests] [--backend tsgo|ts6]`: generates every configured member
- *          (one at a member root, each installed one at a workspace root) through `GEN_COMMAND`, gen's manifest pass then
- *          its rounds; `--check` writes nothing and fails on a stale file. `--json`: each member's outcome, every
- *          refusal and warning with its code, file, line, column and fix.
+ * Purpose: `GenCommand`, `stackra gen [--check] [--manifests] [--backend tsgo|ts6] [--adopt-existing-migrations]`:
+ *          generates every configured member (one at a member root, each installed one at a workspace root) through
+ *          `GEN_COMMAND`, gen's manifest pass then its rounds; `--check` writes nothing and fails on a stale file. `--json`: each member's outcome, every
+ *          refusal and warning with its code, file, line, column and fix. `--adopt-existing-migrations` is a 0.33 app's
+ *          one-time upgrade step: each service with no migration lock locks the migrations its database already ran.
  * Boundary: parses nothing itself; the body prints exactly as before and gen writes only under each member.
  * Runtime: node
- * Governing contract: ADR 0294 (decisions 10, 22 and 26); ADR 0506; ADR 0500 (decision 7); STA-1232; STA-2883.
+ * Governing contract: ADR 0294 (decisions 10, 22 and 26); ADR 0506; ADR 0500 (decision 7); STA-1232; STA-2883;
+ *                     STA-2877 (`--adopt-existing-migrations`).
  */
 import { Command, Option, type CommandIo } from "@stackra/console";
 import { Str } from "@stackra/validation";
@@ -41,10 +43,22 @@ export class GenCommand extends Command({
   @Str
   backend?: string;
 
+  /** The one-time 0.33 upgrade step: lock each unlocked service's applied migrations (the body refuses it with --check). */
+  @Option({
+    description:
+      "Upgrading from 0.33: lock each service's existing migrations as applied, once (never with --check or --manifests)",
+  })
+  adoptExistingMigrations = false;
+
   /** Runs gen; the exit code is 1 on a refusal or a stale file. */
   handle(io: CommandIo): Promise<number> {
     return runBody(io, GEN_COMMAND, {
-      values: { check: this.check, manifests: this.manifests, backend: this.backend },
+      values: {
+        check: this.check,
+        manifests: this.manifests,
+        backend: this.backend,
+        "adopt-existing-migrations": this.adoptExistingMigrations,
+      },
     });
   }
 }
