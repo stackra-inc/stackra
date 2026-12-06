@@ -83,3 +83,27 @@ products:
     services:
       - example
       - gate-example
+  # The same scaffold with its deployed services on Cloudflare Workers (`stackra create --target workers`, ADR 0542):
+  # its `test:worker` step proves the app on workerd through Miniflare once the starter's services carry a
+  # `test:worker` script (the template follow-up of STA-3397); until then that step is skipped with its reason. Advisory,
+  # dispatched by name (`--product scaffold-workers`); the default run stays `scaffold`.
+  scaffold-workers:
+    kind: scaffold
+    mode: pack
+    repo: stackra-inc/stackra-template
+    ref: d78a4fa8d52865e4cdaa22333d8d19934eddcf46
+    pinned: "2026-11-26"
+    profile: minimal
+    target: workers
+    service: gate-example
+    # The same fixture: on Workers, gen's worker smoke test (.stackra/tests/worker-smoke.worker.test.ts) is the
+    # `worker` tier's subject, so the fixture needs no test of its own.
+    fixture: tools/consumer-gate/scaffold-fixture
+    dependencies:
+      "@stackra/actions": "catalog:stackra"
+      "@stackra/iam": "catalog:stackra"
+      "@stackra/queue": "catalog:stackra"
+      "@stackra/scheduler": "catalog:stackra"
+    services:
+      - example
+      - gate-example

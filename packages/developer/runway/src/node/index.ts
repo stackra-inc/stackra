@@ -5,7 +5,8 @@
  *          from the old `./vite` entry, owner Q4), the runway file reader, the fields a runway `config` block may never set
  *          (`runtimeOnlyFieldsOf`, STA-2844), and the deploy providers that run a
  *          destination's own CLI (`encore-cloud`, `eas`, `mintlify` for a docs site, STA-1316, `cloudflare-workers`, STA-1921) with the command runner they share (ADR 0352 decision 3),
- *          the `neon` driver of the `PreviewDatabaseBrancher` port (ADR 0238 decision 1),
+ *          the `neon` driver of the `PreviewDatabaseBrancher` port (ADR 0238 decision 1), the Workers export of a
+ *          generated service (`exportWorkerBuilds`, behind `stackra runway workers:export`, ADR 0542),
  *          and the mobile job (`runMobileJob`, `capabilityConfig`, ADR 0439; `startWhiteLabelJob` for the OS event) with its types, the brand step
  *          (`runBrandStep`, `committedBrandOutputs`) and the store-screenshot capture job (`screenshotCaptureJob`,
  *          `runScreenshotCapture`, ADR 0441 as amended: D17, D19), the smoke step after a preview deploy (`smokePreview`, with the
@@ -95,6 +96,8 @@ export { verifyImage } from "#node/functions/verify-image.function";
 export { pullRequestPreviewHost } from "#node/functions/pull-request-preview-host.function";
 export { publishShell } from "#node/functions/publish-shell.function";
 export { readBundles } from "#node/functions/read-bundles.function";
+export { exportWorkerBuilds } from "#node/functions/export-worker-builds.function";
+export type { ExportedWorkerBuild } from "#node/types/exported-worker-build.type";
 export { launchCheckJob } from "#node/functions/launch-check-job.function";
 export { proveGithubJob } from "#node/functions/prove-github-job.function";
 export { readMemberSecrets } from "#node/functions/read-member-secrets.function";
