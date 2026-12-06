@@ -124,7 +124,7 @@ export const MUST_STAY_JSON: readonly (readonly [RegExp, string])[] = [
     /^workers\/[\w-]+\/edge\.json$/,
     "the edge worker's scripts JSON.parse its edge.json (STA-1794)",
   ],
-  // deprecated: Flow is retired (2026-12-04) and nothing reads `.flow/` or flow.config.json any more; both stay
+  // deprecated: Flow is retired (2026-12-04) and nothing reads `.flow/` or Flow's root config file any more; both stay
   // allowed for one release (0.34.0) so a repository can delete them on its own schedule. Drop both after 0.34.0.
   [
     /^\.flow\//,

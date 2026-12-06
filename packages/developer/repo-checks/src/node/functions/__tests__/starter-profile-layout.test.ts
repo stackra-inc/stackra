@@ -110,7 +110,7 @@ const layOut = (files: readonly string[]): string => {
 
 describe("a created app of each starter profile", () => {
   for (const [profile, files] of Object.entries(PROFILES)) {
-    // No .agents/agents.yaml, no flow.config.json and (but in `full`) no docs/: the layout rule must still pass.
+    // No .agents/agents.yaml, no Flow config and (but in `full`) no docs/: the layout rule must still pass.
     it(`passes the layout rule (${profile})`, () => {
       expect(layoutFindings({ root: layOut(files), files }).map((f) => f.text)).toEqual([]);
     });

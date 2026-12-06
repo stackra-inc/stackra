@@ -150,7 +150,7 @@ figentra/testbed is **private since 2026-11-09** (owner, under [0534](/adr/0534-
 organization is on GitHub Enterprise, where a private repository has environment required reviewers, so the Context's
 GitHub Team premise no longer holds. The owner restored the environments' reviewers on 2026-11-09 and decided that
 only an environment that touches the boxes requires one: the `testbed` environment (the apply and the image build)
-requires the owner, figentra-usr; the `release` environment (the `@figentra/testbed` publish) keeps the main branch
+requires the owner; the `release` environment (the `@figentra/testbed` publish) keeps the main branch
 policy and no reviewer. The owner sets environment reviewers by hand; an agent's write to an environment's protection
 rules is refused by the promote guard.
 Lanes install the CLI from the tarball and nothing pulls the repository anonymously, so its users are unaffected. Free

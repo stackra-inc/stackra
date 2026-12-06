@@ -44,7 +44,7 @@
       {
         "kind": "cluster",
         "subject": "cache",
-        "name": "academorix",
+        "name": "acme",
         "adopted": true,
         "declared": "elsewhere"
       },

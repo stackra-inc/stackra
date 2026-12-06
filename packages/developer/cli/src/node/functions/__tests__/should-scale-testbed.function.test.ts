@@ -40,7 +40,7 @@ describe("resolveTestbedSettings", () => {
       profile: "figentra",
       region: "eu-west-1",
       regions: ["eu-west-1", "eu-west-2", "eu-central-1", "us-east-1"],
-      key: "/h/.ssh/academorix-ci.pem",
+      key: "/h/.ssh/stackra-testbed.pem",
       user: "ubuntu",
       sshDirect: false,
     });

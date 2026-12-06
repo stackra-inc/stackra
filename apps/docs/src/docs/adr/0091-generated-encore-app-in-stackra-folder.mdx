@@ -167,9 +167,9 @@ discovered and parsed the service, and followed its imports into `.stackra/entry
 
 ## Amendment 2026-11-30: a member of an existing Encore app
 
-The amendment of 2026-11-09 left open a product with several service members sharing one Encore app. Academorix is
+The amendment of 2026-11-09 left open a product with several service members sharing one Encore app. One Figentra product is
 one Encore app (`services/encore.app`) with 48 members, built by Encore Cloud from git, and it moves onto Stackra one
-member at a time (Window C, asked by the Academorix CTO, STA-2932). A spike on Encore 1.58.8 showed that Encore's
+member at a time (Window C, asked by that product's CTO, STA-2932). A spike on Encore 1.58.8 showed that Encore's
 parser resolves `#` imports only through the app's root tsconfig `paths`: a member's package.json `imports` and its
 own tsconfig are not read, and the build fails with "unable to resolve module #node/…". With the root `paths` listing
 every member's targets, `encore gen client` parses all members and `encore run` serves each member with its own files.

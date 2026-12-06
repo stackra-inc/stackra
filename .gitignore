@@ -80,7 +80,7 @@ expo-env.d.ts
 .claude/worktrees/
 .claude/settings.local.json
 
-# Figentra Flow's pointer to the branch's spec folder (`fflow start`, `fflow gate dir`); local to each worktree
+# Figentra Flow's pointer to the branch's spec folder (its `start` and `gate dir`); local to each worktree
 .flow/current.json
 
 # generated locally from .mcp.yaml by `stackra agents sync`

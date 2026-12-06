@@ -559,7 +559,7 @@
   service or `ConnectionStore` and starts no workflow, and `workflow_without_action` refuses a controller, command or
   listener that takes a workflow or `WorkflowRunner`, or starts a workflow itself. The source reader records the
   workflows a class starts as `DeclaredClass.workflows` (STA-340).
-- 41dcbf6: `stackra testbed` defaults to the `figentra` AWS profile, which replaces the old `academorix` profile name for the same
+- 41dcbf6: `stackra testbed` defaults to the `figentra` AWS profile, which replaces the old profile name for the same
   account. The key file keeps its live name; `STACKRA_TESTBED_AWS_PROFILE` still overrides the profile.
 - Updated dependencies [58e3066]
 - Updated dependencies [58a8fa5]
@@ -1327,7 +1327,7 @@
 - 36dbd49: Each package with models of its own exports `<MEMBER>_ENTITIES` from `./node`, which a hosting service's generated
   `registrations.ts` imports to register the package's entities; without it the service failed with TS2305 (STA-1793). `stackra validate --repository` refuses a package with own
   models whose stand-in `./node` barrel misses it.
-- 0c16187: Fix the testbed's first apply. The launch template is now declared only with the groups, because EC2 refuses a template whose AMI parameter does not exist yet. The AMI parameter moves to `/imagebuilder/stackra-testbed/ami`, the only prefix Image Builder's service-linked role may write. Boxes get the `academorix-ci` key pair that `stackra testbed` connects with. The image steps and the box agent now find the host's mise tools in `/opt/mise`. `stackra testbed` now swaps its SSH allowlist entry with `aws ec2 …-security-group-ingress` (the `ec2` was missing, so a changed IP was never allowed).
+- 0c16187: Fix the testbed's first apply. The launch template is now declared only with the groups, because EC2 refuses a template whose AMI parameter does not exist yet. The AMI parameter moves to `/imagebuilder/stackra-testbed/ami`, the only prefix Image Builder's service-linked role may write. Boxes get the EC2 key pair that `stackra testbed` connects with. The image steps and the box agent now find the host's mise tools in `/opt/mise`. `stackra testbed` now swaps its SSH allowlist entry with `aws ec2 …-security-group-ingress` (the `ec2` was missing, so a changed IP was never allowed).
 - Updated dependencies [0b660e0]
 - Updated dependencies [3ce01cf]
 - Updated dependencies [1ba7227]

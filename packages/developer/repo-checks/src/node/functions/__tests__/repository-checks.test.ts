@@ -189,7 +189,7 @@ test("a deployed integration under packages/integrations is an app, by the owner
   assert.equal(tierFor("packages/integrations/shopify/src"), "tier:lib");
   const integration = {
     dir: "packages/integrations/shopify",
-    pkg: { name: "@academorix/shopify", dependencies: { a: "catalog:" } },
+    pkg: { name: "@acme/shopify", dependencies: { a: "catalog:" } },
     turbo: { extends: ["//"], tags: ["tier:app"] },
     tsconfig: { extends: "@stackra/typescript-config/app" },
     stackra: false,
@@ -199,7 +199,7 @@ test("a deployed integration under packages/integrations is an app, by the owner
   assert.deepEqual(
     checkMemberFiles({
       dir: integration.dir,
-      pkg: { name: "@academorix/shopify", description: "Shopify app." },
+      pkg: { name: "@acme/shopify", description: "Shopify app." },
       files,
       agents: "# Shopify\n\n## PII\n\nNone.\n",
       stackra: false,
@@ -212,7 +212,7 @@ test("a service inside a product folder keeps its product's name and its own key
   assert.deepEqual(
     checkMember({
       dir: "services/academy/people",
-      pkg: { name: "@academorix/people", dependencies: { a: "catalog:" } },
+      pkg: { name: "@acme/people", dependencies: { a: "catalog:" } },
       turbo: { extends: ["//"], tags: ["tier:service"] },
       tsconfig: { extends: "@stackra/typescript-config/service" },
       stackra: false,
