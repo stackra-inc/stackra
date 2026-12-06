@@ -8,6 +8,9 @@
  *           drivers log (`observedLogger`), outside transaction control. The warning names the key, the count and the
  *           repeated shapes, never a value. Strict mode is for tests and development; it fails after `handle`, so
  *           its unit of work rolls back.
+ *           It also runs on the Workers target (`runtimes: ["node", "worker"]`, ADR 0542 decision 5): it imports no
+ *           Node-only module (no `node:fs`, no TCP client) and reaches Postgres only through the `Database` port, which
+ *           the Workers target binds to the `hyperdrive` driver.
  * Runtime: node
  * Governing contract: data-layer gaps scale-performance 8 and model-orm 12 (stackra-282, STA-1400); ADR 0142 (drivers).
  */
@@ -27,7 +30,9 @@ import { tallyQueries } from "#node/functions/tally-queries.function";
  * @example
  * // generated wiring: { port: QueryBudget, candidates: { database: () => import("@stackra/database/node").then((m) => m.DatabaseQueryBudgetDriver) } }
  */
-export class DatabaseQueryBudgetDriver extends Driver(QueryBudget) {
+export class DatabaseQueryBudgetDriver extends Driver(QueryBudget, {
+  runtimes: ["node", "worker"],
+}) {
   /** The repeat limit and the strict switch. */
   private readonly guard: QueryGuard;
 

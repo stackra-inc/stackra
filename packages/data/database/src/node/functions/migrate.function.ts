@@ -37,7 +37,8 @@
  * Runtime: node
  * Governing contract: ADR 0159 (decision 2 as amended 2026-10-24, decision 3: timeouts per session; destructive steps
  *                     deferred to a later release); ADR 0495 (decision 3: transaction-local settings); ADR 0160
- *                     (runtime SQL is parameterised).
+ *                     (runtime SQL is parameterised); ADR 0542 (decision 3: the session refuses a pooled connection,
+ *                     `assertDirectConnection`).
  */
 import { ROLLBACK_ENVIRONMENTS } from "@stackra/console";
 
@@ -82,6 +83,8 @@ const RELEASE_FINISHED =
  *         files hold a contract step names no release on a database with applied files, a pending contract step
  *         waits for a migration the same run applies, an applied file was edited, the version is dirty or a file
  *         fails; the message names the file.
+ * @throws RangeError when the connection string reaches Postgres through Hyperdrive or a transaction pool
+ *         (`assertDirectConnection`, ADR 0542 decision 3).
  * @example
  * const { applied } = await migrate({ cwd: "apps/api", environment: "production", release: "v1.4.0" });
  */
@@ -90,6 +93,8 @@ export async function migrate(
     readonly cwd: string;
     readonly environment: string;
     readonly release?: string;
+    /** The pooled host suffixes the session refuses (`database.hyperdrive.pooledHosts`); the shipped default if absent. */
+    readonly pooledHosts?: readonly string[];
   },
   env: Readonly<Record<string, string | undefined>> = process.env,
 ): Promise<{ readonly applied: readonly string[] }> {
@@ -160,7 +165,7 @@ export async function migrate(
       await query(RELEASE_FINISHED, [release, files.at(-1)?.version ?? 0]);
     }
     return { applied };
-  });
+  }, options.pooledHosts);
 }
 
 /**

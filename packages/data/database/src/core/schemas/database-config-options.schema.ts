@@ -10,14 +10,16 @@
  *          `RegionGuardDriver` compares a tenant's placement with. `queries` is the query guard: the slow-statement
  *          threshold, the repeat limit of one statement shape per call and the strict switch (stackra-282).
  *          `replicaReads` is how replica queries read: the lag they tolerate by default, how long a lag reading is
- *          reused, and where queries read by key or by area whatever their code declares (STA-1464).
+ *          reused, and where queries read by key or by area whatever their code declares (STA-1464). `hyperdrive` holds
+ *          the Workers target's `hyperdrive` driver settings (ADR 0542 decision 3).
  * Boundary: a shape class; it registers this package's own schema (`DATABASE_CONFIG_SCHEMA`) for itself when the
  *           module loads, so `buildConfig(DatabaseConfig)` validates with no generated file. No credential.
  * Runtime: isomorphic
  * Governing contract: ADR 0294 (decisions 4, 19 and 26); registry gap R-27; gap analysis devx-ops "Health checks" (P0,
  *                     owner D10); ADR 0473 (decision 2: the pool); STA-1504 (the read-your-writes window); ADR
  *                     0172 (decision 3: the tenant region) and ADR 0353 (decision 1: region keys), stackra-310; ADR
- *                     0057 (decision 6: read replica), STA-1464 (replica reads by configuration, the lag guard).
+ *                     0057 (decision 6: read replica), STA-1464 (replica reads by configuration, the lag guard); ADR 0542
+ *                     (decision 3: the Hyperdrive driver).
  */
 import "#core/types/database-driver-names.type";
 
@@ -106,8 +108,22 @@ export class DatabaseConfigOptions extends Schema {
   };
 
   /**
-   * Which `Database` driver runs: `postgres` (the connected MikroORM database, the default) or `memory`, the testing
-   * driver, which tests pick with `useDrivers` and no deployment selects.
+   * The `hyperdrive` driver on the Workers target (ADR 0542 decision 3): the Hyperdrive binding name, the most
+   * connections one invocation opens through it (a call's transaction and the `requiresNew` stores it opens each hold
+   * one; Workers allow six open connections per invocation, fetches included), and the host suffixes of pooled
+   * connection strings that migrations and seeds refuse (`assertDirectConnection`).
+   */
+  // reason: a nested driver option a host override replaces whole; the shipped config schema holds its rules
+  @Field(DATABASE_CONFIG_SCHEMA.shape.hyperdrive)
+  hyperdrive: { binding: string; connections: number; pooledHosts: string[] } = {
+    binding: "HYPERDRIVE",
+    connections: 4,
+    pooledHosts: [".hyperdrive.local"],
+  };
+
+  /**
+   * Which `Database` driver runs: `postgres` (the connected MikroORM database, the default), `memory`, the testing
+   * driver, which tests pick with `useDrivers` and no deployment selects, or `hyperdrive` on the Workers target.
    */
   driver: DriverName<Database> = "postgres";
 

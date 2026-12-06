@@ -6,6 +6,9 @@
  * Boundary: a driver of this package's port (driver name `logger`). The statement carries no value (`statementShape`),
  *           so the log holds no person's data. The call is read from the actions `ContextStorage` when one is
  *           passed; outside a call (a job, a migration) the entry has no key. Faster statements are not logged.
+ *           It also runs on the Workers target (`runtimes: ["node", "worker"]`, ADR 0542 decision 5): it imports no
+ *           Node-only module (no `node:fs`, no TCP client) and reaches Postgres only through the `Database` port, which
+ *           the Workers target binds to the `hyperdrive` driver.
  * Runtime: node
  * Governing contract: data-layer gap scale-performance 7 (stackra-282, STA-1400); ADR 0147 (decision 3: ids and codes,
  *                     no values); ADR 0142 (drivers).
@@ -32,7 +35,9 @@ type CallTag = {
  * @example
  * await PostgresDatabaseDriver.connect({ url, observers: [new LoggerQueryObserverDriver(config, logger, storage)] });
  */
-export class LoggerQueryObserverDriver extends Driver(QueryObserver) {
+export class LoggerQueryObserverDriver extends Driver(QueryObserver, {
+  runtimes: ["node", "worker"],
+}) {
   /** The slow threshold in milliseconds. */
   private readonly slowMs: number;
 
