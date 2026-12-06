@@ -5,6 +5,8 @@
  *          and deletes the device's older ones for that action, which can never count again.
  * Boundary: raw SQL on the running context's entity manager, every value bound and every row read through zod; inside
  *           the pipeline's unit of work a recorded call commits with the call's writes. Amounts are minor units.
+ *           It also runs on the Workers target (`runtimes: ["node", "worker"]`, ADR 0542): it imports nothing Node-only
+ *           and reaches Postgres only through the `Database` port, which Workers binds to the `hyperdrive` driver.
  * Runtime: node
  * Governing contract: ADR 0338 (decision 5: caps per action, reconciled on sync); ADR 0160; ADR 0142.
  */
@@ -26,7 +28,10 @@ const USAGE = z.array(z.object({ count: z.coerce.number().int(), amount: z.coerc
  * @example
  * // generated wiring: { port: OfflineCapStore, candidates: { postgres: … } }
  */
-export class PostgresOfflineCapStoreDriver extends Driver(OfflineCapStore) {
+export class PostgresOfflineCapStoreDriver extends Driver(OfflineCapStore, {
+  // Worker-safe (ADR 0542 decision 5): no Node-only import; Postgres through the `Database` port only.
+  runtimes: ["node", "worker"],
+}) {
   private readonly database: Database;
 
   /**
