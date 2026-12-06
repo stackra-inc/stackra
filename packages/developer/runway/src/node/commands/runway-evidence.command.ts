@@ -7,7 +7,9 @@
  *          `runway migrations:record` wrote after the environment's last successful deploy, so `destructive` names
  *          only what is new. It writes no such record itself: it runs before the deploy, which may be rejected or
  *          fail, so what it would record is not yet applied.
- * Boundary: reads the runway files, for a Workers member its `wrangler.jsonc`, and for a service target each shipped
+ * Boundary: reads the runway files, for a Workers member its `wrangler.jsonc` (for a generated service member, gen's
+ *           facts under `.stackra/worker/`: Durable Object classes make its migrations unknown, ADR 0542), and for a
+ *           service target each shipped
  *           service's `.stackra/migration-safety.json` (gen's ADR 0159 classes) and `.stackra/migrations` file names
  *           (`readMigrationStreams`: `services/<member>`, or every service under `services/` for the whole target);
  *           writes the evidence file and nothing else; no network and no value. The repo is the root runway's
@@ -28,6 +30,7 @@ import type { z } from "zod";
 import { RUNWAY_MIGRATIONS_FILE_SCHEMA } from "#core/constants/runway-migrations-file-schema.constant";
 import { SERVICE_TARGETS } from "#core/constants/service-targets.constant";
 import { RunwayKind } from "#core/enums/runway-kind.enum";
+import { WORKER_SERVICE_FILES } from "#core/constants/worker-service-files.constant";
 import { deployEvidence } from "#core/functions/deploy-evidence.function";
 import type { DeployEvidence } from "#core/types/deploy-evidence.type";
 import type { DeployMigrations } from "#core/types/deploy-migrations.type";
@@ -110,16 +113,33 @@ export class RunwayEvidenceCommand extends Command({
       : undefined;
     const migrations: DeployMigrations | undefined =
       streams === undefined ? undefined : { streams, previous };
-    const config = this.wranglerConfig(root, runway.targets?.["cloudflare-workers"]?.members);
+    const members = runway.targets?.["cloudflare-workers"]?.members;
+    const service = this.serviceFacts(root, members);
+    const config = service === undefined ? this.wranglerConfig(root, members) : undefined;
     const evidence = deployEvidence(runway, {
       repo,
       environment: this.environment,
       sha: this.sha,
       target: this.target,
       member: this.member,
+      // A generated service: Durable Object classes may be new (the live ones are read only at deploy), so unknown.
       // shortcut: a commented-out "migrations" key also counts, which only errs toward floor; parse JSONC if it matters.
-      migrates: config === undefined ? undefined : /"migrations"\s*:/.test(config),
-      d1: config === undefined ? undefined : /"d1_databases"\s*:/.test(config),
+      migrates:
+        service === undefined
+          ? config === undefined
+            ? undefined
+            : /"migrations"\s*:/.test(config)
+          : service === null
+            ? undefined
+            : service.durableObjects
+              ? undefined
+              : false,
+      d1:
+        service === undefined
+          ? config === undefined
+            ? undefined
+            : /"d1_databases"\s*:/.test(config)
+          : false,
       migrations,
     });
     const suffix = `${this.environment}${this.member === undefined ? "" : `-${this.member}`}`;
@@ -129,6 +149,29 @@ export class RunwayEvidenceCommand extends Command({
       `${name}: rollout ${String(evidence.rollout)}, destructive ${String(evidence.destructive)}`,
     );
     return evidence;
+  }
+
+  /**
+   * What gen's facts say of a generated service member (one with a `service` block): whether it binds Durable
+   * Objects, `null` when its facts were not exported, `undefined` when the member is not a generated service.
+   */
+  private serviceFacts(
+    root: string,
+    members: Readonly<Record<string, unknown>> | undefined,
+  ): { readonly durableObjects: boolean } | null | undefined {
+    const member = this.member === undefined ? undefined : members?.[this.member];
+    if (typeof member !== "object" || member === null || !("service" in member)) return undefined;
+    const path = "path" in member && typeof member.path === "string" ? member.path : undefined;
+    const file = path === undefined ? undefined : join(root, path, WORKER_SERVICE_FILES.facts);
+    if (file === undefined || !existsSync(file)) return null;
+    try {
+      const facts = JSON.parse(readFileSync(file, "utf8")) as { durableObjects?: unknown };
+      return {
+        durableObjects: Array.isArray(facts.durableObjects) && facts.durableObjects.length > 0,
+      };
+    } catch {
+      return null;
+    }
   }
 
   /** The Workers member's `wrangler.jsonc` text; `undefined` without the member or the file. */

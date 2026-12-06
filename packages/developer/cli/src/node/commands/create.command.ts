@@ -22,7 +22,10 @@
  *          app's own `format` script (a renamed name must not break a table's alignment, so the app passes its own
  *          `format:check`), type-checks and tests, each step a task, and makes the first commit, which the app's git
  *          hooks check like any other. The next steps name only scripts the app has (`pnpm run doctor`, not a `stackra`
- *          that is not on PATH), say that commits run the hooks, and name no engine.
+ *          that is not on PATH), say that commits run the hooks, and name no engine. `--target workers` sends the app's
+ *          services to Cloudflare Workers in every deployed environment (`workersTarget`: the `cloudflare` hosting
+ *          preset, the Workers drivers as config defaults and a generated service member per service, ADR 0542); the
+ *          default, `compose`, keeps the starter's self-hosted runway as it is.
  * Boundary: writes only inside `<directory>` and runs pnpm, gen and git there. The starter tarball is checked
  *           against the registry's SHA-512 integrity; `STACKRA_LICENCE_TOKEN` is checked for presence only and sent
  *           only to the registry origin. A failed step stops the run, keeps the folder and names the step; the
@@ -35,7 +38,7 @@
  *                     `stackra.scope` for `stackra new`); A33, create half (true next steps, lesson L61); A24
  *                     (the launch files rendered for the app's own runway, lesson L25); ADR 0453 (decisions 4
  *                     and 10: a Stackra scope never resolves from npmjs; STA-2900); ADR 0524 (amendment
- *                     2026-11-27, STA-2896: the app's own region).
+ *                     2026-11-27, STA-2896: the app's own region); ADR 0542 (`--target workers`).
  */
 import { existsSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
@@ -57,6 +60,7 @@ import { starterFiles } from "#node/create/functions/starter-files.function";
 import { starterRegion } from "#node/create/functions/starter-region.function";
 import { starterTarball } from "#node/create/functions/starter-tarball.function";
 import { starterWorkspace } from "#node/create/functions/starter-workspace.function";
+import { workersTarget } from "#node/create/functions/workers-target.function";
 import { doctorChecks } from "#node/doctor/functions/doctor-checks.function";
 import { npmConfigValue } from "#node/doctor/functions/npm-config-value.function";
 import { renderDoctor } from "#node/doctor/functions/render-doctor.function";
@@ -178,6 +182,14 @@ export class CreateCommand extends Command({
   })
   @Str({ pattern: /^[a-z][a-z0-9-]*$/ })
   profile = "minimal";
+
+  /** Where the app's services run once deployed. */
+  @Option({
+    description:
+      "Where the deployed services run: compose (the default: self-hosted) or workers (Cloudflare Workers, ADR 0542)",
+  })
+  @Str({ pattern: /^(compose|workers)$/ })
+  target = "compose";
 
   /** Take every default. */
   @Option({ description: "Ask nothing; take every default" })
@@ -376,7 +388,7 @@ export class CreateCommand extends Command({
         option: "repository",
       }),
     );
-    const files = appMetadata(written, {
+    const answered = appMetadata(written, {
       name,
       // `stackra new` reads it, so a new member lands under this app's scope without `--scope` (A15).
       scope,
@@ -387,6 +399,8 @@ export class CreateCommand extends Command({
       repository,
       year: new Date().getFullYear(),
     });
+    // The Workers target is configuration in the root runway; the self-hosted default changes nothing (ADR 0542).
+    const files = this.target === "workers" ? workersTarget(answered) : answered;
 
     if (this.doctor) {
       const results = await io.output.task("Checking the machine", () =>
