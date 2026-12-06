@@ -6,8 +6,9 @@
  *          (`packages/<category>/<name>`, `services/<name>`) or a product seed pack
  *          (`seed-packs/<name>`) at the workspace root, then names the next steps. The package name comes from
  *          `memberNaming` (`--scope`, else the app's own `stackra.scope` from the root `package.json`, which
- *          `stackra create` writes, else the root runway's `product.key`); a service pins the workspace's reference
- *          `encore.dev` (`encoreReferenceVersion`, else `ENCORE_VERSION`). `--over` regenerates over an existing
+ *          `stackra create` writes, or the root package's own non-first-party scope, else the root runway's
+ *          `product.key`); a service pins the workspace's reference `encore.dev` (`encoreReferenceVersion`, else
+ *          `ENCORE_VERSION`). `--over` regenerates over an existing
  *          member: it writes only the files that are missing and prints a line diff for each authored file that
  *          differs from the template, never writing it. `--dry-run` writes nothing for every kind: it lists the files
  *          it would write (STA-2616). A package's category folder is created when the category is one of
