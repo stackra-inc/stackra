@@ -1,0 +1,55 @@
+---
+title: "runway workers:export"
+description: "Exports the Cloudflare Workers build of each generated service: gen's entry, routes and facts, and the id-free build config."
+---
+
+{/* Stackra file contract. Purpose: the page of `stackra runway workers:export` (ADR 0542): what it writes, what it prints, its exit codes and where it runs. Boundary: documentation of the CLI command `RunwayWorkersExportCommand` and Runway's `exportWorkerBuilds`; the code is the contract. Runtime: docs. Governing contract: ADR 0542 (decisions 1, 2 and 11). */}
+
+Exports the Cloudflare Workers build of each generated service: gen's entry, routes and facts, and the id-free build
+config.
+
+```bash
+stackra runway workers:export --env <environment> [--member <key>] [--json]
+```
+
+| Argument or option | Kind   | Meaning                                                                                         |
+| ------------------ | ------ | ----------------------------------------------------------------------------------------------- |
+| `--env`            | option | The environment whose Worker names and compatibility settings apply (`staging`).                |
+| `--member`         | option | The member key under `targets.cloudflare-workers`; default every member with a `service` block. |
+
+## What it does
+
+For each generated service member of `targets.cloudflare-workers` (a member with a `service` block,
+[ADR 0542](/adr/0542-cloudflare-workers-as-a-runway-destination-workers-first)), it runs `stackra gen` on the member
+folder. Gen writes the Workers entry (`.stackra/entry/worker.ts`), the route table (`.stackra/worker/routes.ts`) and
+the facts Runway reads (`.stackra/worker/stackra-worker.json`). Runway checks the facts against its strict, versioned
+schema and writes the build config beside them, `.stackra/worker/wrangler.jsonc`: the Worker's name in that
+environment, the entry, the compatibility date and flags, the Durable Object classes with their migrations, the queue
+producers, the Cron Triggers and the version metadata binding.
+
+The build config holds names only, no id and no secret, so `stackra build` (`wrangler deploy --dry-run`) and the
+`worker` test tier can bundle and start the Worker with no Cloudflare account. The deploy config, with the
+environment's Hyperdrive, KV, R2 and Secrets Store ids, is rendered by the Workers provider at deploy and removed after
+the upload.
+
+It is the first step of a Workers service deploy: [`runway plan`](/runway/plan) lists it before the migrations.
+
+## What it prints
+
+Gen's own lines, then one line per member: its Worker name and the build config written. With `--json`, the
+environment and one row per member (`member`, `path`, `worker`, `build`).
+
+## Exit codes
+
+| Code | Means                                                                                           |
+| ---- | ----------------------------------------------------------------------------------------------- |
+| 0    | Every member exported.                                                                          |
+| 1    | Gen refused a member, wrote no facts, or the facts or the target's settings break their schema. |
+| 2    | No `--env`.                                                                                     |
+
+## Examples
+
+```bash
+stackra runway workers:export --env staging
+stackra runway workers:export --env production --member example --json
+```

@@ -28,6 +28,12 @@ words:
   - pnpm
   - vitest
   - uniwind
+  # Cloudflare Workers target (ADR 0542): Miniflare runs workerd locally; pgbouncer stands in for Hyperdrive.
+  - miniflare
+  - pgbouncer
+  - hyperdrive
+  - nobypassrls
+  - logpush
   - heroui
   - zitadel
   - encore

@@ -141,7 +141,10 @@ export function checkEnv(root: string): EnvFinding[] {
           });
         else if (
           !codeNames.has(name) &&
-          (entry.writer === "encore" || entry.writer === "self-hosted")
+          (entry.writer === "encore" ||
+            entry.writer === "self-hosted" ||
+            // A service on Cloudflare Workers reads its secrets through config classes too (ADR 0542).
+            (entry.writer === "cloudflare-workers" && entry.folder.startsWith("services/")))
         )
           findings.push({
             level: "warning",

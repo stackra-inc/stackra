@@ -2,6 +2,8 @@
  * Stackra file contract:
  * Purpose: unit tests of `workerSettingsOf`: the base applies to every Worker, a preset, the repository's defaults and
  *          the member each override the layer below key by key, and the target's compatibility date is the fallback.
+ *          A placement is one choice, replaced whole by a later layer; a member with a `service` block and no kind
+ *          ships under `services` and keeps its service settings out of the operational ones (ADR 0542).
  * Boundary: test only; pure.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0519 (decision 2); STA-1988.
@@ -68,5 +70,26 @@ describe("workerSettingsOf", () => {
     const t = target({ workersDev: false, environments: { dev: { workersDev: true } } });
     expect(workerSettingsOf(t, "w", "dev").workersDev).toBe(true);
     expect(workerSettingsOf(t, "w", "production").workersDev).toBe(false);
+  });
+
+  it("replaces a placement whole, never merging Smart Placement with a region", () => {
+    const t = target({
+      placement: { mode: "smart" },
+      environments: { production: { placement: { region: "aws:eu-central-1" } } },
+    });
+    expect(workerSettingsOf(t, "w", "production").placement).toEqual({
+      region: "aws:eu-central-1",
+    });
+    expect(workerSettingsOf(t, "w", "staging").placement).toEqual({ mode: "smart" });
+  });
+
+  it("ships a member with a service block under services and keeps the block out of its settings", () => {
+    const t = target({ service: { hyperdrive: { id: "W_HYPERDRIVE_ID" } } });
+    expect(t.members["w"]?.kind).toBe("services");
+    expect(t.members["w"]?.service?.queues.deadLetterSuffix).toBe("-dlq");
+    expect(t.members["w"]?.service?.name).toBe("{member}-{environment}");
+    expect(Object.keys(workerSettingsOf(t, "w"))).not.toContain("service");
+    // A written kind wins.
+    expect(target({ kind: "web", service: {} }).members["w"]?.kind).toBe("web");
   });
 });

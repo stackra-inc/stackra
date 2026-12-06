@@ -107,6 +107,18 @@
       "cache": false,
       "outputs": [],
     },
+    // ADR 0542 d10 and d11: the worker tier. A member's `.worker.test.ts` files (and gen's worker smoke test) on real
+    // workerd through Miniflare, with Postgres reached through a pgbouncer in transaction mode standing in for
+    // Hyperdrive. Never cached: the result depends on a live Postgres and the workerd binary, which no input hash sees.
+    // STACKRA_WORKER_TEST_* (the harness's database URLs and compatibility overrides) and TESTBED_POSTGRES_HOST pass
+    // through without entering a key. Not part of `verify`: the advisory worker-e2e workflow and the consumer gate run it.
+    "test:worker": {
+      "description": "Run a member's `.worker.test.ts` files (and gen's .stackra/tests) on workerd through Miniflare: `stackra test --tier worker`. Needs a Postgres (TESTBED_POSTGRES_HOST or STACKRA_WORKER_TEST_DATABASE_URL). Defined only by members that have worker tests. After gen and //#gen:workspace, as test.",
+      "dependsOn": ["^build", "gen", "//#gen:workspace"],
+      "cache": false,
+      "passThroughEnv": ["STACKRA_WORKER_TEST_*", "TESTBED_POSTGRES_HOST", "CI"],
+      "outputs": [],
+    },
     // ADR 0022 (2026-11-09): a package's e2e tier. Never cached: it drives a real browser against a live page server.
     // Defined only by members that have an `.e2e.page.tsx`; not part of `verify`.
     "test:e2e": {

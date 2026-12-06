@@ -27,6 +27,9 @@ and `yaml`.
 | `stackra new <tooling\|app:*> <name>`                     | a template kind from `tools/scaffold/templates` (`--description`, `--summary`, `--dry-run`)                                               |
 | `stackra new <module\|model\|migration\|action\|query> <name>` | a piece of a feature inside a service (`--module`, `--model`, `--fields`, `--prefix`, `--global`, `--table`, `--member`, `--dry-run`)     |
 | `stackra gen [--check] [--manifests]`                     | gen-core on the member or every workspace member: manifests first, then the rest; a warning prints and exits 0, a refusal exits 1         |
+| `stackra create <dir> [--target workers]`                 | a new app from the starter; `--target workers` sends its deployed services to Cloudflare Workers (`hosting: cloudflare`, the Workers drivers, a generated service member per service; ADR 0542) |
+| `stackra runway workers:export --env <e> [--member <m>]`  | gen's Workers build of each generated service member and the id-free build config `stackra build` and the `worker` tier start from (ADR 0542) |
+| `stackra test --tier worker`                              | the member's `.worker.test.ts` files on real workerd through Miniflare (`.stackra/vitest.worker.config.ts`, ADR 0542)                     |
 | `stackra dev [--target <t>] [--verbose]`                  | gen, then serve: Vite (web, PWA), Expo (iOS, Android), Wrangler, the service runtime, Mintlify                                            |
 | `stackra dev --surface <surface>`                         | a product surface in its real shell (published or `--os` checkout), Vite with hot reload                                                  |
 | `stackra dev --mobile <app> --os <c>`                     | a product mobile app from its template line, Release build on the iOS simulator (`--device`)                                              |
