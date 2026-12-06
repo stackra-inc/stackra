@@ -705,7 +705,8 @@
                 "from": "@stackra/scope/contracts"
               }
             }
-          ]
+          ],
+          "runtimes": ["node", "worker"]
         }
       }
     },
