@@ -8,9 +8,10 @@
  *           interface strings are keyed as fumadocs-ui looks them up: @fuma-translate's `text(note)` and
  *           `text(note)(aria-label)` keys, the list in fumadocs-ui's `dist/.translations/keys.js` (16.17.9). A key
  *           Fumadocs does not ask for is never shown, so a Fumadocs upgrade that renames keys must update this list;
- *           the gen unit test refuses a key without its note, and the docs e2e suite checks Arabic labels on Arabic
- *           pages (STA-3395). Arabic strings follow the family glossary and voice guide: Modern Standard Arabic,
- *           imperative verbs on buttons, Western digits, product names (GitHub, Markdown) in Latin script.
+ *           the gen unit test refuses a key that is not in its copy of that list and a key left untranslated, and the
+ *           docs e2e suite checks Arabic labels on Arabic pages (STA-3395). Arabic strings follow the family glossary
+ *           and voice guide: Modern Standard Arabic, imperative verbs on buttons, Western digits, product names
+ *           (GitHub, Markdown) in Latin script.
  * Runtime: isomorphic
  * Governing contract: ADR 0514 (Fumadocs docs sites); brand family/i18n/ar-voice.md (§5 numerals, §7 RTL); STA-3395.
  */
@@ -43,7 +44,7 @@ export const DOCS_LOCALE_UI: Readonly<Record<string, DocsLocaleUi>> = {
       "Copy Text(code block)(aria-label)": "انسخ النص",
       "Dark(theme switcher)(aria-label)": "داكن",
       "Default(type table)": "القيمة الافتراضية",
-      "Edit on GitHub(edit page)": "حرّر على GitHub",
+      "Edit on GitHub(edit page)": "حرّر الصفحة على GitHub",
       "Hide Sidebar(sidebar)": "أخفِ الشريط الجانبي",
       "Image Viewer(image zoom)(aria-label)": "عارض الصور",
       "Last updated on(page footer)": "آخر تحديث",
@@ -71,7 +72,9 @@ export const DOCS_LOCALE_UI: Readonly<Record<string, DocsLocaleUi>> = {
         "اقرأ {url}، أريد أن أسأل عنه.",
       "Returns(type table)": "القيمة المُرجَعة",
       "Search failed(search dialog)": "تعذّر البحث",
-      "Search failed, showing results for {query}(search dialog)": "تعذّر البحث، وهذه نتائج {query}",
+      // Shown with the earlier results still listed; {query} is the query those results are for.
+      "Search failed, showing results for {query}(search dialog)":
+        "تعذّر البحث، وهذه نتائج البحث عن {query}",
       "Search(search dialog)": "ابحث",
       "Search(search trigger)": "ابحث",
       "Show Sidebar(sidebar)": "أظهر الشريط الجانبي",
