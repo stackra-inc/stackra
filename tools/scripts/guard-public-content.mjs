@@ -3,7 +3,8 @@
  * Stackra file contract:
  * Purpose: keep internal content out of the public repository and its published tarballs (STA-2876, STA-2911). It reads
  *          every tracked file's path and text (with `--files`, only the files given, as the pre-commit hook does; with
- *          `--pack`, every file inside the given `.tgz` tarballs) and refuses two kinds of line: a denied term (an
+ *          `--pack`, every file inside the given `.tgz` tarballs, and inside any gzipped tarball they hold, such as
+ *          @stackra/starter's `dist/template.tgz`) and refuses two kinds of line: a denied term (an
  *          internal product, person, host or cloud account id) and a home folder with a real user name
  *          (`/Users/<name>/`, `/home/<name>/`). Secret-shaped strings are gitleaks' job (`.gitleaks.toml`: lefthook
  *          pre-commit and the Quality Gate's `pnpm secrets:scan`).
@@ -321,8 +322,20 @@ export function staleLineEntries(allow, read) {
     }));
 }
 
-/** The files inside a `.tgz` tarball, as `[path, text]` (ustar, as `npm pack` and `pnpm pack` write it). */
-export function tarballFiles(bytes) {
+/**
+ * The path a pax extended header (type `x`) gives the next entry, or undefined. Its body is records of the form
+ * `<length> <key>=<value>\n`; `git archive` writes one for a path that does not fit the ustar name and prefix.
+ */
+function paxPath(body) {
+  const match = /(?:^|\n)\d+ path=([^\n]*)\n/.exec(body.toString("utf8"));
+  return match === null ? undefined : match[1];
+}
+
+/**
+ * The regular files inside a `.tgz` tarball, as `[path, bytes]`: ustar as `npm pack` and `pnpm pack` write it, with
+ * the GNU long name (`L`) and the pax path (`x`) for a path longer than the ustar fields hold.
+ */
+export function tarballEntries(bytes) {
   const tar = gunzipSync(bytes);
   const files = [];
   let offset = 0;
@@ -343,28 +356,57 @@ export function tarballFiles(bytes) {
     longName = undefined;
     // GNU long name: the next entry's path is this entry's body.
     if (type === "L") longName = body.toString("utf8").replace(/\0.*$/s, "");
-    else if (type === "0" || type === "") files.push([name, body.toString("utf8")]);
+    // A pax extended header names the next entry's path; a global one (`g`, git's commit id) names none.
+    else if (type === "x") longName = paxPath(body);
+    else if (type === "0" || type === "") files.push([name, body]);
     offset += 512 + Math.ceil(size / 512) * 512;
   }
   return files;
 }
 
+/** The files inside a `.tgz` tarball, as `[path, text]` (ustar, as `npm pack` and `pnpm pack` write it). */
+export function tarballFiles(bytes) {
+  return tarballEntries(bytes).map(([path, body]) => [path, body.toString("utf8")]);
+}
+
+/** How deep a tarball inside a tarball is read; one deeper is a finding, so nothing is skipped unread. */
+export const MAX_NESTED_ARCHIVES = 2;
+
+/** A path a nested gzipped tarball sits at (`@stackra/starter` ships the template as `dist/template.tgz`). */
+const NESTED_ARCHIVE = /\.(?:tgz|tar\.gz)$/i;
+
 /**
  * Every finding of one tarball's files, each path `<tarball>!<path inside>`, against the policy's deny list. A tarball
- * whose `package/package.json` names a package the allow list exempts (`{ package, reason, issue }`) is not read.
+ * whose `package/package.json` names a package the allow list exempts (`{ package, reason, issue }`) is not read. A
+ * gzipped tarball inside it (`@stackra/starter`'s `dist/template.tgz`, the whole template) is read the same way, its
+ * findings labelled `<tarball>!<archive>!<path inside>`; one that does not unpack, or sits deeper than
+ * `MAX_NESTED_ARCHIVES`, is a finding: what the guard cannot read is refused, never shipped unread (STA-2876).
+ *
+ * @param depth - how many tarballs this one sits inside (0 for the tarball named on the command line).
  */
-export function scanTarball(label, bytes, policy = EMPTY_POLICY) {
-  const files = tarballFiles(bytes);
-  const manifest = files.find(([name]) => name === "package/package.json");
+export function scanTarball(label, bytes, policy = EMPTY_POLICY, depth = 0) {
+  const entries = tarballEntries(bytes);
+  const manifest = entries.find(([name]) => name === "package/package.json");
   let name;
   try {
-    name = manifest === undefined ? undefined : JSON.parse(manifest[1]).name;
+    name = manifest === undefined ? undefined : JSON.parse(manifest[1].toString("utf8")).name;
   } catch {
     name = undefined;
   }
   if (name !== undefined && policy.allow.some((entry) => entry.package === name)) return [];
   const deny = { deny: policy.deny, allow: [] };
-  return files.flatMap(([path, text]) => scanText(`${label}!${path}`, text, deny));
+  return entries.flatMap(([path, body]) => {
+    const at = `${label}!${path}`;
+    const findings = scanText(at, body.toString("utf8"), deny);
+    if (!NESTED_ARCHIVE.test(path)) return findings;
+    if (depth >= MAX_NESTED_ARCHIVES)
+      return [...findings, { path: at, line: 0, reason: "an archive nested too deep to read" }];
+    try {
+      return [...findings, ...scanTarball(at, body, policy, depth + 1)];
+    } catch {
+      return [...findings, { path: at, line: 0, reason: "a nested archive that does not unpack" }];
+    }
+  });
 }
 
 /** The repository's tracked files, relative to `root`. */

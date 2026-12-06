@@ -7,9 +7,10 @@
  *          denied words and hosts by hash, personal home folders, a file's path as well as its text,
  *          approval lines checked like any other (STA-2905) and the role-only approval format clean, the allow list
  *          exempt (a path, one line by its hash, a package) and its stale line entries reported, `--files` for the
- *          pre-commit hook, tarballs read file by file (an allowed package skipped), the real allow list explicit (no
- *          published source folder exempt, an ADR whole only by its exact path), the guard wired into validate, the
- *          pre-commit hook, both release pack steps and the Quality Gate's private policy step.
+ *          pre-commit hook, tarballs read file by file (an allowed package skipped, a nested tarball read too, pax
+ *          long paths named), the real allow list explicit (no published source folder exempt, an ADR whole only by its
+ *          exact path), the guard wired into validate, the pre-commit hook, both release pack steps and the Quality
+ *          Gate's private policy step.
  * Boundary: test-only denied terms ("zorblax", "zeta.cloud") live in in-memory or temporary policies; tarballs and
  *           policies are written to a temp folder (tarballs with the system `tar`); never writes this checkout.
  * Runtime: node
@@ -28,12 +29,14 @@ import {
   hashLine,
   hashTerm,
   lineFindings,
+  MAX_NESTED_ARCHIVES,
   parsePolicy,
   parsePrivatePolicy,
   readPolicy,
   scanTarball,
   scanText,
   staleLineEntries,
+  tarballEntries,
   tarballFiles,
 } from "../guard-public-content.mjs";
 
@@ -76,7 +79,7 @@ const TEST_PRIVATE_FILE = policyFile(
   `deny:\n${TEST_DENY.map((d) => `  - { sha256: "${d.sha256}", length: ${d.length}, reason: "${d.reason}" }`).join("\n")}\n`,
 );
 
-/** A gzipped tarball of `files` (`{ path: text }`) under `package/`, as `pnpm pack` lays it out. */
+/** A gzipped tarball of `files` (`{ path: text or bytes }`) under `package/`, as `pnpm pack` lays it out. */
 function tarball(name, files) {
   const dir = join(root, name);
   for (const [path, text] of Object.entries(files)) {
@@ -381,6 +384,78 @@ test("guard-public-content: a tarball is read file by file, long paths included;
   );
   // A repository path entry never exempts a file inside a tarball.
   assert.equal(scanTarball("dirty.tgz", bytes, policyWith([entry({ path: "dist/**" })])).length, 2);
+});
+
+test("guard-public-content: a tarball inside a tarball is read too (the starter's template); one that does not unpack is refused", () => {
+  // @stackra/starter ships the whole template as dist/template.tgz: its files are read like the outer package's.
+  const template = tarball("template", {
+    "package.json": JSON.stringify({ name: "acme-template", private: true }),
+    "README.md": "# Template\n\nDeploy to api.zeta.cloud\n",
+    "services/zorblax/README.md": "clean text\n",
+  });
+  const starter = tarball("starter", {
+    "package.json": JSON.stringify({ name: "@acme/starter", version: "1.0.0" }),
+    "README.md": "# Starter\n",
+    "dist/template.tgz": readFileSync(template),
+  });
+  assert.deepEqual(
+    scanTarball("starter.tgz", readFileSync(starter), TEST)
+      .map(({ path, line }) => `${path}:${line}`)
+      .sort(),
+    [
+      "starter.tgz!package/dist/template.tgz!package/README.md:3",
+      "starter.tgz!package/dist/template.tgz!package/services/zorblax/README.md:0",
+    ],
+  );
+  // The outer package's allow entry exempts the whole tarball, the nested archive included.
+  assert.deepEqual(
+    scanTarball(
+      "starter.tgz",
+      readFileSync(starter),
+      policyWith([entry({ package: "@acme/starter" })]),
+    ),
+    [],
+  );
+  // An archive that does not unpack is a finding, never skipped unread.
+  const broken = tarball("broken", {
+    "package.json": JSON.stringify({ name: "@acme/broken", version: "1.0.0" }),
+    "dist/template.tgz": "not a gzip stream",
+  });
+  assert.deepEqual(scanTarball("broken.tgz", readFileSync(broken), TEST), [
+    {
+      path: "broken.tgz!package/dist/template.tgz",
+      line: 0,
+      reason: "a nested archive that does not unpack",
+    },
+  ]);
+  // Past MAX_NESTED_ARCHIVES the archive is a finding as well.
+  let nested = template;
+  for (let level = 0; level <= MAX_NESTED_ARCHIVES; level += 1)
+    nested = tarball(`level-${level}`, { "inner.tgz": readFileSync(nested) });
+  assert.ok(
+    scanTarball("deep.tgz", readFileSync(nested), TEST).some(
+      (finding) => finding.reason === "an archive nested too deep to read",
+    ),
+  );
+});
+
+test("guard-public-content: a pax path header names the next entry (git archive's long paths)", () => {
+  // A file name over the ustar name field's 100 bytes cannot be split into prefix and name, so a pax archive (bsdtar's
+  // and git archive's form; `--format pax` on GNU tar) carries it in an `x` header.
+  const deep = `src/deep-${"a".repeat(110)}.ts`;
+  const dir = join(root, "pax");
+  mkdirSync(dirname(join(dir, "package", deep)), { recursive: true });
+  writeFileSync(join(dir, "package", deep), "// zorblax\n");
+  const file = join(root, "pax.tgz");
+  const out = spawnSync("tar", ["--format=pax", "-czf", file, "-C", dir, "package"], {
+    encoding: "utf8",
+  });
+  assert.equal(out.status, 0, out.stderr);
+  assert.ok(tarballEntries(readFileSync(file)).some(([name]) => name === `package/${deep}`));
+  assert.deepEqual(
+    scanTarball("pax.tgz", readFileSync(file), TEST).map(({ path, line }) => `${path}:${line}`),
+    [`pax.tgz!package/${deep}:1`],
+  );
 });
 
 test("guard-public-content: the command exits 1 on a dirty tarball, 0 on a clean one, 2 on bad usage", () => {
