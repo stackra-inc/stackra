@@ -195,3 +195,23 @@ skips the cases that reserve (`{ skip: [...] }`).
 | `valkey` | `./node` | one Valkey stream per topic (`XADD`, trimmed to `valkey.maxLength`), `QUEUE_BROKER_VALKEY_URL` |
 
 The outbox's `broker` publisher publishes each integration event to the topic of its wire name through it.
+
+## On Cloudflare Workers (ADR 0542)
+
+`@stackra/queue/worker` runs jobs and broker messages on Cloudflare Queues for a service Runway sends to Workers:
+
+- `CloudflareQueuesBrokerPublisherDriver` (`queue.broker.driver: cloudflare_queues`) sends each message to the producer
+  binding of its topic: `queue.broker.cloudflareQueues.bindings[topic]`, else `bindingPrefix` (`QUEUE_`) plus the
+  topic in SCREAMING_SNAKE. A body over `maxMessageBytes` (128 KB) is refused before sending.
+- `CloudflareQueuesQueueDriver` (`queue.driver: cloudflare_queues`) publishes a pushed job to `queue.<name>` and keeps
+  its row, dead letters and batches in Postgres, as `broker` does; `reserve` answers `undefined`.
+- `consumeJobBatch` is the `queue()` consumer the generated Workers entry binds to each job queue.
+- `runBrokerPublisherConformance` (`./testing`) is the shared suite every broker publisher passes.
+
+```yaml
+# runway.yaml, an environment whose services go to Workers
+config:
+  queue: { driver: cloudflare_queues, broker: { driver: cloudflare_queues } }
+```
+
+The `./worker` entry is declared by the STA-3397 contract; its bodies are filled by the lane named below, and until then they throw `not implemented in contract`. Nothing selects them by default, so the engine target is unchanged. Lane: `queue`.

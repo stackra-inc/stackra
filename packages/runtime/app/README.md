@@ -363,3 +363,14 @@ header from `CspConfig`, permissions denied, navigation only to `bridgeSenders`,
 `https:` one opens in the system browser). The renderer is served as `app://bundle/` and never outside its folder. A
 bridge call travels on `BRIDGE_CHANNEL` with the bridge's class name and is answered only from a trusted frame and
 only for a class the wiring binds with kind `bridge`.
+
+## On Cloudflare Workers (ADR 0542)
+
+`@stackra/app/worker` also holds the Workers service runtime: `createWorkerService(wiring, options)` is the default export
+of the generated `.stackra/entry/worker.ts`. Its `fetch` answers probes, the version route and WebSocket upgrades, then
+serves the generated route table through `answerWorkerCall`, which calls the same `serveGuardedCall` and
+`ActionPipeline` as the engine target, so authentication, scope, tenancy, validation, idempotency and the error
+envelope are the same. Its `queue` and `scheduled` handlers hand each batch and Cron Trigger to the handler gen
+chose. Every invocation runs inside the scopes the selected drivers need (`hyperdriveInvocation`).
+
+The `./worker` entry is declared by the STA-3397 contract; its bodies are filled by the lane named below, and until then they throw `not implemented in contract`. Nothing selects them by default, so the engine target is unchanged. Lane: `router`.

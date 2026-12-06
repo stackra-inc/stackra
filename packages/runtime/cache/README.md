@@ -250,3 +250,12 @@ A service on Encore that needs a shared cache uses the `valkey` driver, or `post
 | `critical` | `true`  | A failed probe is `down` and fails `/readyz`; `false` reports `degraded`. |
 
 A failed probe never throws; its detail names the error type only.
+
+## On Cloudflare Workers (ADR 0542)
+
+For a Workers service, `workers` (KV, read-mostly, eventually consistent) and `durable_object` (consistent, real `add`)
+are the drivers. `DurableObjectCacheDriver` keeps entries in `CacheObject` shards bound as
+`cache.durableObject.binding` (`CACHE_OBJECTS`). `runCacheConformance` (`./testing`) is the shared suite every cache
+driver passes.
+
+The `./worker` entry is declared by the STA-3397 contract; its bodies are filled by the lane named below, and until then they throw `not implemented in contract`. Nothing selects them by default, so the engine target is unchanged. Lane: `cache-locks`.

@@ -1645,3 +1645,8 @@
   status: accepted
   owner: claude
   issue: STA-3192
+"0542":
+  slug: cloudflare-workers-as-a-runway-destination-workers-first
+  status: accepted
+  owner: claude
+  issue: STA-3397

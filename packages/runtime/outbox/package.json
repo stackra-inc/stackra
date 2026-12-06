@@ -54,6 +54,11 @@
       "./src/node/*.ts",
       "./src/node/*/index.ts"
     ],
+    "#worker/*": [
+      "./src/worker/*",
+      "./src/worker/*.ts",
+      "./src/worker/*/index.ts"
+    ],
     "#stackra/*": [
       "./.stackra/gen/*",
       "./.stackra/gen/*.ts",
@@ -76,6 +81,11 @@
       "@stackra/source": "./src/node/index.ts",
       "types": "./dist/node.d.mts",
       "default": "./dist/node.mjs"
+    },
+    "./worker": {
+      "@stackra/source": "./src/worker/index.ts",
+      "types": "./dist/worker.d.mts",
+      "default": "./dist/worker.mjs"
     }
   },
   "publishConfig": {
@@ -131,7 +141,8 @@
     "category": "runtime",
     "runtimes": [
       "isomorphic",
-      "node"
+      "node",
+      "worker"
     ],
     "summary": "Reach for it when another service must learn of a committed change even if the process dies after the commit: write integration events in the same transaction and let the relay publish them; it also deduplicates incoming events."
   }

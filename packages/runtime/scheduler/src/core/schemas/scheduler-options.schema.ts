@@ -11,7 +11,7 @@ import "#core/types/schedule-driver-names.type";
 
 import type { DriverName } from "@stackra/container";
 import { Duration } from "@stackra/contracts";
-import { registerSchemas, Schema } from "@stackra/validation";
+import { Field, registerSchemas, Schema } from "@stackra/validation";
 
 import { Misfire } from "#contracts/enums/misfire.enum";
 import type { ScheduleDriver } from "#contracts/ports/schedule-driver.port";
@@ -27,6 +27,21 @@ import { SCHEDULER_CONFIG_SCHEMA } from "#core/constants/scheduler-config-schema
  * }
  */
 export class SchedulerOptions extends Schema {
+  /**
+   * How Cron Triggers drive the scheduler on the Workers target (ADR 0542 decision 4): `tick` runs one `tickCron`
+   * trigger that ticks every cron action and stored schedule, each in its own time zone; `triggers` gives each UTC
+   * cron action its own trigger and keeps `tickCron` for stored schedules and zoned actions. The engine target ignores
+   * it.
+   */
+  // reason: a nested target option a host override replaces whole; the shipped config schema holds its rules
+  @Field(SCHEDULER_CONFIG_SCHEMA.shape.workers)
+  workers: {
+    /** `tick` or `triggers`. */
+    mode: "tick" | "triggers";
+    /** The minute trigger's expression. */
+    tickCron: string;
+  } = { mode: "tick", tickCron: "* * * * *" };
+
   /** Which driver runs: `postgres` keeps schedules in the service's database; `memory` in the process. */
   driver: DriverName<ScheduleDriver> = "postgres";
 

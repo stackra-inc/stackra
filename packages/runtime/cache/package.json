@@ -61,6 +61,11 @@
       "./src/worker/*.ts",
       "./src/worker/*/index.ts"
     ],
+    "#testing/*": [
+      "./src/testing/*",
+      "./src/testing/*.ts",
+      "./src/testing/*/index.ts"
+    ],
     "#stackra/*": [
       "./.stackra/gen/*",
       "./.stackra/gen/*.ts",
@@ -88,6 +93,11 @@
       "@stackra/source": "./src/worker/index.ts",
       "types": "./dist/worker.d.mts",
       "default": "./dist/worker.mjs"
+    },
+    "./testing": {
+      "@stackra/source": "./src/testing/index.ts",
+      "types": "./dist/testing.d.mts",
+      "default": "./dist/testing.mjs"
     }
   },
   "publishConfig": {

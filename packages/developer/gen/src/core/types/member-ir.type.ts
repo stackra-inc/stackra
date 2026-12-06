@@ -22,6 +22,7 @@ import type { GenError } from "#core/types/gen-error.type";
 import type { ShapeIR } from "#core/types/shape-ir.type";
 import type { SlotFillIR } from "#core/types/slot-fill-ir.type";
 import type { SlotIR } from "#core/types/slot-ir.type";
+import type { WorkerTargetIR } from "#core/types/worker-target-ir.type";
 
 /** What gen read from one member. */
 export interface MemberIR {
@@ -212,6 +213,12 @@ export interface MemberIR {
   readonly runwayConfig?: Readonly<
     Record<string, Readonly<Record<string, Readonly<Record<string, unknown>>>>>
   >;
+
+  /**
+   * The Workers target of a service (ADR 0542 decision 2): present when at least one environment of its `runway.yaml`
+   * sends the services kind to `cloudflare-workers`. Absent, gen writes no Workers file, and in an IR built by hand.
+   */
+  readonly workers?: WorkerTargetIR;
 
   /**
    * The committed manifests of every other service beside the member that publishes an integration event, with the

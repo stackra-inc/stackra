@@ -15,7 +15,11 @@ import * as worker from "#worker/index";
 vi.mock("#worker/functions/worker-binding.function", () => ({ workerBinding: () => undefined }));
 
 describe("@stackra/cache/worker", () => {
-  it("exports exactly the Workers driver", () => {
-    expect(Object.keys(worker)).toEqual(["WorkersCacheDriver"]);
+  it("exports exactly the Workers drivers and the cache object", () => {
+    expect(Object.keys(worker)).toEqual([
+      "CacheObject",
+      "DurableObjectCacheDriver",
+      "WorkersCacheDriver",
+    ]);
   });
 });

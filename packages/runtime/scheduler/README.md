@@ -110,3 +110,13 @@ await drainQueue(); // runs the job the cron pushed
 ```
 
 `tick` uses the `SchedulerService` of the testing app compiled last; an app that binds none rejects.
+
+## On Cloudflare Workers (ADR 0542)
+
+`@stackra/scheduler/worker` drives the scheduler from Cron Triggers. `dispatchScheduled` runs `tick` and/or `fire` for
+the expression that fired, by the plan gen writes from the cron actions and `scheduler.workers.mode`: `tick` (default,
+one `tickCron` trigger, every action in its own time zone) or `triggers` (one trigger per UTC cron action). Stored
+schedules stay in the `postgres` store; a tenant's schedule is never a trigger. `runScheduleConformance` (`./testing`)
+is the shared suite every schedule store passes.
+
+The `./worker` entry is declared by the STA-3397 contract; its bodies are filled by the lane named below, and until then they throw `not implemented in contract`. Nothing selects them by default, so the engine target is unchanged. Lane: `scheduler`.

@@ -1,0 +1,158 @@
+---
+title: "0542 — Cloudflare Workers is a Runway destination for services, Workers first"
+description: "Accepted 2026-12-06 by the owner · 2026-12-06"
+---
+
+{/* Stackra file contract. Purpose: ADR 0542 (accepted 2026-12-06 by the owner, STA-3397 under STA-3394), the decision to add Cloudflare Workers as a second generated runtime target for Stackra services, chosen per service and environment in Runway configuration, with Postgres through Hyperdrive, Cloudflare Queues, Cron Triggers and Durable Objects behind the existing ports; it records where the Workers code lives, the driver names and config keys, the gen and Runway contract, the shared conformance suites and the test tier that proves an app end to end on workerd. It amends ADR 0124, ADR 0091 and ADR 0519. Boundary: decision text only; the code is the contract commit of STA-3397 and its seven lanes (router, queue, scheduler, cache-locks, realtime, data, runway); the research and the owner's answers are in the platform report stackra-cloudflare-runtime-design-2026-12-06. Runtime: docs. Governing contract: ADR template (apps/docs/src/docs/adr/template.mdx); ADR 0091, 0124, 0142, 0148, 0151, 0206, 0284, 0297, 0511, 0519, 0532. */}
+
+<Note>
+  Proposed and accepted on 2026-12-06: the owner accepted every default of the design's
+  questionnaire ("default all okay", STA-3394) and ordered the build in one workflow (STA-3397).
+  Amends [0124](/adr/0124-encore-is-the-generated-runtime-target) (the engine is one of two
+  generated runtime targets), [0091](/adr/0091-generated-encore-app-in-stackra-folder) (a Workers
+  build output beside the engine output under `.stackra/`) and
+  [0519](/adr/0519-worker-settings-come-from-runway-presets) decision 1 (a generated service
+  member's bindings are rendered from gen's facts and Runway settings, not written by hand in
+  wrangler.jsonc). Number: 0542, the next free number after 0538 to 0541 held by open pull requests;
+  it was not reserved with `pnpm adr:reserve`, which needs the bot's secrets this session may not
+  read, so the integration step checks `apps/docs/adr/numbers.yaml` on main before merging.
+</Note>
+
+## Context
+
+A Stackra service runs on the hidden engine, a native addon inside a long-running Node process. Cloudflare Workers are
+V8 isolates: no native addon, 128 MB per isolate, one second for global-scope code. The owner wants Stackra apps on
+Cloudflare with a small footprint; the first large adopter is Cloudflare-only; the studio's generated apps will run on
+Workers for Platforms.
+
+No Stackra package imports the engine ([0124](/adr/0124-encore-is-the-generated-runtime-target)): only what
+`stackra gen` emits does (16 `emit-encore-*` files). The runtime packages are already driver-agnostic: queue,
+scheduler, cache, locking, outbox, realtime, workflow, database and filesystem each expose ports with drivers chosen by
+config. The one piece that is not a driver is the request entry: the generated `answerCall` and `answerHttp` are
+Node-shaped, while `serveGuardedCall` under them is Fetch-native.
+
+The design (platform report of 2026-12-06, sections 3, 6, 8 and 10) weighed Cloudflare Containers running the engine
+image (option A), a native Workers target (option B) and both, staged (option C). The owner chose C, Workers first;
+Postgres through Hyperdrive and no other database now; Cloudflare Queues for events; Cron Triggers; ZITADEL Cloud for
+identity (an adopter may keep its own tokens, verified through JWKS); one region beside the database; a parallel lane that does not move
+the self-host order.
+
+## Decision
+
+1. **Two generated runtime targets.** Gen emits a Workers target beside the engine output for every service an
+   environment sends to Workers: `.stackra/entry/worker.ts` (the module whose default export is
+   `createWorkerService(wiring, options)` of `@stackra/app/worker`), `.stackra/worker/routes.ts` (one `WorkerRoute`
+   per row of `encoreAdapterTargets`, the same rows and `execute` bodies the engine's `api.ts` prints) and
+   `.stackra/worker/stackra-worker.json` (`WorkerBuildFacts`). Business code does not change. A service no environment
+   sends to Workers gets byte for byte the files it got before.
+2. **Runway chooses the target per service and environment, in configuration.** `destinations.services:
+cloudflare-workers` in an environment of `runway.yaml` sends the service there; the engine target stays the
+   default. Gen reads it into `MemberIR.workers`. Runway renders the member's bindings from gen's facts and the
+   member's `service` settings (`WORKER_SERVICE_SETTINGS_SCHEMA`, `renderWorkerBindings`), runs the Postgres
+   migrations over a direct connection before the upload (`workerServiceSteps`), and keeps today's staged rollout,
+   0% smoke and version proof (`x-stackra-version` from `CF_VERSION_METADATA`, probes `/healthz` and `/readyz`).
+3. **Postgres through Hyperdrive is the only database on Workers.** `database.driver: hyperdrive`
+   (`HyperdriveDatabaseDriver` in `@stackra/database/worker`). Row-level security, the transactional outbox and the
+   tenant isolation test stay as they are. Scope settings are `set_config(..., true)` and timeouts `set local`, inside
+   each transaction, never session state. One connection per invocation (`hyperdriveInvocation`), because Workers
+   forbid reusing an I/O object across invocations. Migrations and seeds never run over Hyperdrive
+   (`assertDirectConnection`).
+4. **Every Cloudflare primitive sits behind an existing port, selected by config:**
+
+   | Port (package)              | Driver name                              | Config key            | Binding config (default)                                                           |
+   | --------------------------- | ---------------------------------------- | --------------------- | ---------------------------------------------------------------------------------- |
+   | `BrokerPublisher` (queue)   | `cloudflare_queues`                      | `queue.broker.driver` | `queue.broker.cloudflareQueues.bindingPrefix` (`QUEUE_`)                           |
+   | `QueueDriver` (queue)       | `cloudflare_queues`                      | `queue.driver`        | through the broker publisher                                                       |
+   | `Database` (database)       | `hyperdrive`                             | `database.driver`     | `database.hyperdrive.binding` (`HYPERDRIVE`)                                       |
+   | `LockDriver` (locking)      | `durable_object`                         | `locking.driver`      | `locking.durableObject.binding` (`LOCKS`)                                          |
+   | `Cache` (cache)             | `workers` (KV, exists), `durable_object` | `cache.driver`        | `cache.workers.binding` (`CACHE`), `cache.durableObject.binding` (`CACHE_OBJECTS`) |
+   | `RealtimeDriver` (realtime) | `durable_object`                         | `realtime.driver`     | `realtime.durableObject.binding` (`REALTIME_ROOMS`)                                |
+   | `FileSystem` (filesystem)   | `r2`                                     | `filesystem.disk`     | `filesystem.r2.binding` (`FILES`)                                                  |
+
+   Events go outbox → `EventPublisher` (`broker`) → Cloudflare Queues → `consumeEventBatch` → `InboxService`, which
+   dedupes. Jobs go `QueueService` → `cloudflare_queues` → `consumeJobBatch`. The outbox relay runs one pass per minute
+   Cron Trigger (`relayOutbox`). Schedules: `scheduler.workers.mode` (`tick` by default: one `* * * * *` trigger runs
+   `SchedulerService.tick` for every cron action and stored schedule in its own time zone; `triggers`: one trigger per
+   UTC cron action that runs `fire`), dispatched by `dispatchScheduled`. Stored schedules stay in the `postgres`
+   schedule store, because Cron Triggers cannot be created at run time, so a tenant's schedule is never a trigger.
+   Workflows keep their Postgres journal, ticked by the minute trigger. Durable Object classes (`LockObject`,
+   `CacheObject`, `RealtimeRoomObject`) are exported by the entry and bound by Runway when config selects their
+   driver, from one table (`WORKER_DURABLE_OBJECT_CLASSES`).
+
+5. **Where the Workers code lives.** No new package: each package that owns a port gains a `./worker` entry beside
+   `./node`, as `@stackra/cache/worker` and `@stackra/app/worker` already do, so a driver sits beside its port and
+   the manifest lists it as a candidate like any other. The Workers service runtime is `@stackra/app/worker`. A
+   `./worker` entry imports no Node-only module and no Cloudflare type package (binding types are structural, as in
+   `@stackra/cache/worker`); `cloudflare:workers` stays external in tsdown. Gen's Workers wiring loads candidates from
+   `.`, `/contracts` and `/worker`, and from `/node` only for a driver that declares
+   `Driver(Port, { runtimes: ["node", "worker"] })`, which a Postgres driver reached only through the `Database` port
+   may do (`isWorkerLoadable`). Client entries and `/server` never load in a Worker. Packages that cannot run on
+   Workers (sandbox, SIP, the LAN relay, the local and GCS disks) stay off the target; where a Workers service needs
+   one, it calls a Cloudflare Container (option C), which this ADR does not build.
+6. **The Workers router serves the same calls as the engine.** `answerWorkerCall` builds the same
+   `GuardedCallOptions` and calls the same `serveGuardedCall` and `ActionPipeline`, so authentication, scope,
+   tenancy, validation, idempotency, rate limits and the ADR 0140 error envelope are the engine target's by
+   construction; the router lane proves parity on the same rows. Typed mode (Encore's auth handler) has no Workers
+   form: Workers routes are raw, as every generated adapter already is.
+7. **Identity stays ZITADEL** ([0206](/adr/0206-zitadel-is-the-identity-provider-and-stackra-identity-is-provider-neutral)),
+   ZITADEL Cloud on Cloudflare. Verification is the existing JWKS bearer check with Web Crypto.
+8. **Secrets** are Worker secrets by default (read from the bindings as any env value) or Secrets Store refs read once
+   per isolate before boot (`resolveWorkerEnv`), chosen per secret in Runway settings. Values never reach a log.
+9. **Self-host first stands.** Compose stays the first and reference target; Workers is an additional target on a
+   parallel lane. A whole-app Containers destination is not part of this decision: it is the fallback if the Workers
+   target fails a hard limit in production, or a later decision.
+10. **Conformance.** Every driver of a port passes that port's shared suite in its package's `./testing` entry, on
+    both targets: `runQueueConformance` (exists) and `runBrokerPublisherConformance` (queue),
+    `runScheduleConformance` (scheduler), `runLockConformance` (locking), `runCacheConformance` (cache),
+    `runRealtimeDriverConformance` (realtime), `runDatabaseConformance` (database: commit, savepoint, scope fail
+    closed, scopes apart, settings that do not leak across a transaction-pooled connection, per-transaction timeouts)
+    and `runFileSystemConformance` (filesystem). A Workers driver runs its suite through Miniflare in a new `worker`
+    test tier; `@cloudflare/vitest-pool-workers` is not used while its peer range is Vitest 4 and the repository is on
+    Vitest 5.
+11. **End to end.** The template's example service, with Workers selected, is proven on workerd by the `worker` tier:
+    the bundle builds with no Node-only import, boot fits the one-second global scope, create, read, list, update and
+    delete answer through the generated router, tenant B never sees tenant A's rows and an unscoped read sees none,
+    settings do not leak through a transaction pool (pgbouncer in transaction mode stands in for Hyperdrive), an event
+    goes outbox → queue → inbox once, and the minute trigger ticks the scheduler once. The engine target's unit and
+    integration suites still pass unchanged.
+
+## Consequences
+
+**Good.** A Stackra service can start in milliseconds, scale to zero and cost per request. Cloudflare-only adopters and the studio's
+generated apps can adopt Stackra back ends without Node servers. Every Cloudflare choice is a driver name or a binding
+name in config, so an app moves between targets by configuration. The groundwork (one-pass relay, external tick,
+migrations as a Runway step) also helps scale-to-zero self-hosting.
+
+**Bad.** Two runtime targets double the test matrix: every driver carries a target, and CI runs the `worker` tier
+beside the integration tier. Some packages never run on Workers, and their docs must say so. The engine's tracing and
+dashboards do not exist on Workers; observability is Workers Logs and OTLP. The database stays outside Cloudflare, so
+latency is managed with placement near it. The Postgres vendor and ZITADEL Cloud become running costs. Catalog entries
+for Miniflare and the Workers types need the owner's review (catalog rule).
+
+**Neutral.** [0124](/adr/0124-encore-is-the-generated-runtime-target) changes from "the engine is the generated
+runtime" to "gen emits one of two runtime targets". [0091](/adr/0091-generated-encore-app-in-stackra-folder) gains
+the Workers output under `.stackra/entry/worker.ts` and `.stackra/worker/`.
+[0519](/adr/0519-worker-settings-come-from-runway-presets) keeps code facts in wrangler.jsonc for hand-written Workers;
+a generated service member's bindings are rendered.
+
+## Enforcement
+
+- `packages/developer/gen/src/core/functions/is-worker-loadable.function.ts` and its test: a Workers entry never
+  imports a `/node` candidate without `runtimes: ["worker"]`, nor a client or `/server` entry.
+- The `worker` test tier (`*.worker.test.ts`, `@stackra/vitest-config/worker`, `stackra test --tier worker`, turbo
+  `test:worker`) and the advisory `worker-e2e` workflow run the end-to-end checks of decision 11 on workerd with no
+  Cloudflare account.
+- Each `./testing` suite of decision 10, run by every driver's tests; a skipped case names its reason in the driver's
+  file contract.
+- `packages/developer/runway/src/core/constants/worker-build-facts-schema.constant.ts`: Runway refuses facts gen did not
+  write in the agreed shape (strict, versioned), held equal to gen's `WorkerBuildFacts` by a shared fixture.
+- Planned — a repo-checks rule that a `src/worker/**` file imports no `node:` module outside the `nodejs_compat` set
+  and no `@stackra/*/node` entry (STA-3397 router lane).
+
+## Supersedes and sources
+
+`Supersedes: none`. Amends 0124, 0091 and 0519 decision 1.
+
+Sources (informational): platform report `stackra-cloudflare-runtime-design-2026-12-06.md` (sections 3, 6, 8, 10, 12
+and 14); Linear STA-3394 and STA-3397; Cloudflare's Workers, Hyperdrive, Queues, Durable Objects and Secrets Store
+documentation as read on 2026-12-06; MikroORM's deployment guide (Workers with Hyperdrive).

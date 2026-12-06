@@ -55,6 +55,16 @@
       "./src/node/*.ts",
       "./src/node/*/index.ts"
     ],
+    "#worker/*": [
+      "./src/worker/*",
+      "./src/worker/*.ts",
+      "./src/worker/*/index.ts"
+    ],
+    "#testing/*": [
+      "./src/testing/*",
+      "./src/testing/*.ts",
+      "./src/testing/*/index.ts"
+    ],
     "#stackra/*": [
       "./.stackra/gen/*",
       "./.stackra/gen/*.ts",
@@ -77,6 +87,16 @@
       "@stackra/source": "./src/node/index.ts",
       "types": "./dist/node.d.mts",
       "default": "./dist/node.mjs"
+    },
+    "./worker": {
+      "@stackra/source": "./src/worker/index.ts",
+      "types": "./dist/worker.d.mts",
+      "default": "./dist/worker.mjs"
+    },
+    "./testing": {
+      "@stackra/source": "./src/testing/index.ts",
+      "types": "./dist/testing.d.mts",
+      "default": "./dist/testing.mjs"
     }
   },
   "publishConfig": {
@@ -126,7 +146,8 @@
     "category": "runtime",
     "runtimes": [
       "isomorphic",
-      "node"
+      "node",
+      "worker"
     ],
     "summary": "Reach for it when work must run on one runner at a time across processes (single-runner jobs, serialised updates); run it under Locks with a named key instead of rolling a lock by hand."
   }

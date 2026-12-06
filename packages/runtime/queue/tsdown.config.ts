@@ -3,6 +3,8 @@
  * Purpose: build config of @stackra/queue: one tsdown entry per package.json export (core `.` is `index`), naming the
  *          stand-in barrels until gen writes the entry barrels (ADR 0294 decision 15, STA-339). @stackra/testing stays
  *          external as an optional peer of `./testing`.
+ *          The `./worker` entry (ADR 0542) is built like the others; the Workers runtime module `cloudflare:workers` stays
+ *          external, because the Worker's bundler provides it.
  * Boundary: build configuration only; spreads gen's `./.stackra/tsdown.config` and lays this package's own entries
  *           (the barrels package.json `exports` names) and options over it, so gen keeps this file (ADR 0295
  *           decision 5; STA-1306, STA-1299). Before gen has run the package's own config builds alone.
@@ -20,10 +22,14 @@ const generated = existsSync(url) ? (await import(url.href)).default : {};
 
 export default {
   ...generated,
-  ...library({
-    index: "src/core/index.ts",
-    contracts: "src/contracts/index.ts",
-    node: "src/node/index.ts",
-    testing: "src/testing/index.ts",
-  }),
+  ...library(
+    {
+      index: "src/core/index.ts",
+      contracts: "src/contracts/index.ts",
+      node: "src/node/index.ts",
+      worker: "src/worker/index.ts",
+      testing: "src/testing/index.ts",
+    },
+    { external: ["cloudflare:workers"] },
+  ),
 };

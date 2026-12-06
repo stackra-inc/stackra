@@ -35,6 +35,14 @@ export { STACKRA_LINE_OWNER } from "#core/constants/stackra-line-owner.constant"
 export { RUNWAY_DEFAULTS } from "#core/constants/runway-defaults.constant";
 export { TIER_SIZES } from "#core/constants/tier-sizes.constant";
 export { WORKER_VERSION } from "#core/constants/worker-version.constant";
+export { WORKER_BUILD_FACTS_SCHEMA } from "#core/constants/worker-build-facts-schema.constant";
+export { WORKER_SERVICE_SETTINGS_SCHEMA } from "#core/constants/worker-service-settings-schema.constant";
+export { renderWorkerBindings } from "#core/functions/render-worker-bindings.function";
+export { workerServiceSteps } from "#core/functions/worker-service-steps.function";
+export type { WorkerBuildFacts } from "#core/types/worker-build-facts.type";
+export type { WorkerExporter } from "#core/types/worker-exporter.type";
+export type { WorkerServiceSettings } from "#core/types/worker-service-settings.type";
+export type { WranglerBindings } from "#core/types/wrangler-bindings.type";
 export { AppleCapability } from "#core/enums/apple-capability.enum";
 export { CacheEviction } from "#core/enums/cache-eviction.enum";
 export { CacheMode } from "#core/enums/cache-mode.enum";

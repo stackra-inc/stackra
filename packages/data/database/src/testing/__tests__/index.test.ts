@@ -43,6 +43,7 @@ describe("@stackra/database/testing", () => {
       "assertRowSecurity",
       "checkMigrations",
       "registerSeederDeps",
+      "runDatabaseConformance",
       "strictLoading",
       "usePostgres",
     ]);

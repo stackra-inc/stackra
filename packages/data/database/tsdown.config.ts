@@ -5,6 +5,8 @@
  *          @stackra/testing stays external as an optional peer of `./testing`; Faker, Testcontainers and PGlite are
  *          test-only devDependencies the member running the tests installs (not peers: they forked every dependent's
  *          install), so `external` keeps them out of the build.
+ *          The `./worker` entry (ADR 0542) is built like the others; the Workers runtime module `cloudflare:workers` stays
+ *          external, because the Worker's bundler provides it.
  * Boundary: build configuration only; spreads gen's `./.stackra/tsdown.config` and lays this package's own entries
  *           (the barrels package.json `exports` names) and options over it, so gen keeps this file (ADR 0295
  *           decision 5; STA-1306, STA-1299). Before gen has run the package's own config builds alone.
@@ -27,6 +29,7 @@ export default {
       index: "src/core/index.ts",
       contracts: "src/contracts/index.ts",
       node: "src/node/index.ts",
+      worker: "src/worker/index.ts",
       testing: "src/testing/index.ts",
     },
     {
@@ -35,6 +38,7 @@ export default {
         "@faker-js/faker",
         "@mikro-orm/pglite",
         /^@?testcontainers/,
+        "cloudflare:workers",
       ],
     },
   ),

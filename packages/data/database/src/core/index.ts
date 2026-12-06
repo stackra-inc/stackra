@@ -22,6 +22,7 @@ export { DatabaseConfig } from "#config/database.config";
 export { CrudService } from "#core/bases/crud-service.base";
 export { Macro } from "#core/bases/macro.base";
 export { Migration } from "#core/bases/migration.base";
+export { assertDirectConnection } from "#core/functions/assert-direct-connection.function";
 export { Projection } from "#core/bases/projection.base";
 export { Seeder } from "#core/bases/seeder.base";
 export { Sequence } from "#core/bases/sequence.base";

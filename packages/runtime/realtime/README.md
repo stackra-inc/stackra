@@ -206,3 +206,13 @@ venue's one scope. Which device hosts, and the peer list, are settings per venue
   generated Encore adapter cannot upgrade a socket, so members there use the stream.
 - The venue relay finds peers from a configured list; there is no multicast discovery, and the relay does not queue
   messages for a device that is away.
+
+## On Cloudflare Workers (ADR 0542)
+
+`@stackra/realtime/worker` holds sockets in Durable Objects with the WebSocket hibernation API: `DurableObjectRealtimeDriver`
+(`realtime.driver: durable_object`) publishes to the `RealtimeRoomObject` of a channel, bound as
+`realtime.durableObject.binding` (`REALTIME_ROOMS`), and `routeRealtimeUpgrade` forwards upgrades on
+`realtime.durableObject.path` to it. A Worker isolate keeps no socket, so `RealtimeHub`'s in-process maps are not used
+there. `runRealtimeDriverConformance` (`./testing`) is the shared suite every realtime driver passes.
+
+The `./worker` entry is declared by the STA-3397 contract; its bodies are filled by the lane named below, and until then they throw `not implemented in contract`. Nothing selects them by default, so the engine target is unchanged. Lane: `realtime`.

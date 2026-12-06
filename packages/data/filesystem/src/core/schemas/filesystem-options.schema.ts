@@ -61,6 +61,16 @@ export class FilesystemOptions extends Schema {
     bucket: string;
   } = { bucket: "" };
 
+  /** The R2 bucket binding of the `r2` disk on the Workers target (ADR 0542). */
+  // reason: a nested driver option a host override replaces whole; the shipped config schema holds its rules
+  @Field(FILESYSTEM_CONFIG_SCHEMA.shape.r2)
+  r2: {
+    /** The R2 binding name in the Worker's wrangler config. */
+    binding: string;
+    /** `s3` signs temporary and upload URLs with the S3-compatible API (the `s3` settings); `none` refuses them. */
+    presign: "none" | "s3";
+  } = { binding: "FILES", presign: "none" };
+
   /** How `FilesystemHealthIndicatorDriver` probes the disk for `/readyz`. */
   // reason: a nested option a host override replaces whole; the shipped config schema holds its rules
   @Field(FILESYSTEM_CONFIG_SCHEMA.shape.health)

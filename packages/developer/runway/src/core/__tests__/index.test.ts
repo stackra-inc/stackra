@@ -73,6 +73,8 @@ describe("@stackra/runway", () => {
       "TIER_SIZES",
       "TopologyMode",
       "VaultWriter",
+      "WORKER_BUILD_FACTS_SCHEMA",
+      "WORKER_SERVICE_SETTINGS_SCHEMA",
       "WORKER_VERSION",
       "WorkerPreset",
       "WorkerVersionProof",
@@ -108,6 +110,7 @@ describe("@stackra/runway", () => {
       "promote",
       "regionsOf",
       "renderResolvedRunway",
+      "renderWorkerBindings",
       "renderWranglerConfig",
       "resolveMemberRunway",
       "resolveRootRunway",
@@ -119,6 +122,7 @@ describe("@stackra/runway", () => {
       "unusedCloudOptIns",
       "updateFeed",
       "withDeployLock",
+      "workerServiceSteps",
       "workerSettingsOf",
     ]);
   });

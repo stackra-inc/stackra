@@ -17,4 +17,5 @@ export const CACHE_DRIVERS = [
   "postgres",
   "workers",
   "encore",
+  "durable_object",
 ] as const;

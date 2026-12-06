@@ -41,4 +41,10 @@ export const SCHEDULER_CONFIG_SCHEMA = z.object({
     .custom<Duration>(isWindow, { message: "catchUpWindow is a Duration from 1m to 1d" })
     .default(Duration.hours(1)),
   misfire: z.enum(Enum.values(Misfire) as [Misfire, ...Misfire[]]).default(Misfire.CatchUp),
+  workers: z
+    .object({
+      mode: z.enum(["tick", "triggers"]).default("tick"),
+      tickCron: z.string().min(9).default("* * * * *"),
+    })
+    .default(() => ({ mode: "tick" as const, tickCron: "* * * * *" })),
 });

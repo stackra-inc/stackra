@@ -1,7 +1,14 @@
 ---
 title: "0091 — The Encore app is generated into .stackra/encore; services hold no Encore files"
-description: "Accepted, amended by 0158, 0268, 0294, 0295 and its own amendment of 2026-11-09 · 2026-10-19"
+description: "Accepted, amended by 0158, 0268, 0294, 0295, 0542 and its own amendment of 2026-11-09 · 2026-10-19"
 ---
+
+<Note>
+  Amended by [0542](/adr/0542-cloudflare-workers-as-a-runway-destination-workers-first) on
+  2026-12-06: beside the engine output, a service an environment sends to Cloudflare Workers gets
+  `.stackra/entry/worker.ts` and `.stackra/worker/` (the route table and the facts Runway reads),
+  still gitignored and still written only by `stackra gen`.
+</Note>
 
 <Note>
   Amended by [0294](/adr/0294-programming-model-v3-grammar-folders-identities-and-naming) (rule R10)

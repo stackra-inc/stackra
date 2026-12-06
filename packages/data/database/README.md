@@ -921,3 +921,15 @@ const order = await OrderFactory.new().paid().has(OrderLineFactory.new().count(2
 Faker, Testcontainers (`@testcontainers/postgresql` and `testcontainers`, which builds the test image), PGlite
 (`@electric-sql/pglite`, `@electric-sql/pglite-pgvector`) and `@mikro-orm/pglite` are optional peers of `./testing`; a
 server never loads them.
+
+## On Cloudflare Workers (ADR 0542)
+
+`@stackra/database/worker` is the only database of the Workers target: `HyperdriveDatabaseDriver`
+(`database.driver: hyperdrive`) runs MikroORM with `pg` over the Hyperdrive binding named by
+`database.hyperdrive.binding` (`HYPERDRIVE`). `connect` runs once per isolate with no socket; `hyperdriveInvocation`
+opens one connection per invocation and closes it after. Scope settings and timeouts are set inside each transaction,
+so a pooled connection never carries one tenant's settings into another's transaction. Migrations and seeds run from CI
+over a direct connection; `assertDirectConnection` refuses a pooled URL (`database.hyperdrive.pooledHosts`).
+`runDatabaseConformance` (`./testing`) is the shared suite every `Database` driver passes.
+
+The `./worker` entry is declared by the STA-3397 contract; its bodies are filled by the lane named below, and until then they throw `not implemented in contract`. Nothing selects them by default, so the engine target is unchanged. Lane: `data`.

@@ -45,5 +45,14 @@ export const FILESYSTEM_CONFIG_SCHEMA = z.object({
         .default(""),
     })
     .default(() => ({ bucket: "" })),
+  r2: z
+    .object({
+      binding: z
+        .string()
+        .regex(/^[A-Z][A-Z0-9_]*$/)
+        .default("FILES"),
+      presign: z.enum(["none", "s3"]).default("none"),
+    })
+    .default(() => ({ binding: "FILES", presign: "none" as const })),
   health: HEALTH_CHECK_SCHEMA,
 });

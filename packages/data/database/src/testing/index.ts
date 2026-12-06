@@ -27,3 +27,5 @@ export type { RowSecurityOptions } from "#testing/types/row-security-options.typ
 export type { StrictLoadingOptions } from "#testing/types/strict-loading-options.type";
 export type { UsePostgresOptions } from "#testing/types/use-postgres-options.type";
 export { usePostgres } from "#testing/use-postgres";
+export { runDatabaseConformance } from "#testing/functions/run-database-conformance.function";
+export type { DatabaseConformanceResult } from "#testing/types/database-conformance-result.type";

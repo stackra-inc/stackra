@@ -9,3 +9,5 @@
  */
 export { fakeRealtime } from "#testing/functions/fake-realtime.function";
 export type { RealtimeFake } from "#testing/realtime.fake";
+export { runRealtimeDriverConformance } from "#testing/functions/run-realtime-driver-conformance.function";
+export type { RealtimeConformanceResult } from "#testing/types/realtime-conformance-result.type";

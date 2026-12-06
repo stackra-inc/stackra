@@ -87,8 +87,19 @@ export class DatabaseConfigOptions extends Schema {
   queries: QueryGuard = { slow: Duration.seconds(0.5), repeats: 10, strict: false };
 
   /**
-   * Which `Database` driver runs: `postgres` (the connected MikroORM database, the default) or `memory`, the testing
-   * driver, which tests pick with `useDrivers` and no deployment selects.
+   * The `hyperdrive` driver on the Workers target (ADR 0542 decision 3): the Hyperdrive binding name, and the host
+   * suffixes of pooled connection strings that migrations and seeds refuse (`assertDirectConnection`).
+   */
+  // reason: a nested driver option a host override replaces whole; the shipped config schema holds its rules
+  @Field(DATABASE_CONFIG_SCHEMA.shape.hyperdrive)
+  hyperdrive: { binding: string; pooledHosts: string[] } = {
+    binding: "HYPERDRIVE",
+    pooledHosts: [".hyperdrive.local"],
+  };
+
+  /**
+   * Which `Database` driver runs: `postgres` (the connected MikroORM database, the default), `memory`, the testing
+   * driver, which tests pick with `useDrivers` and no deployment selects, or `hyperdrive` on the Workers target.
    */
   driver: DriverName<Database> = "postgres";
 

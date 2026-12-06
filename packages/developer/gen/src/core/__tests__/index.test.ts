@@ -47,6 +47,8 @@ describe("@stackra/gen", () => {
       "SCOPE_OWNER_TRAITS",
       "TRAIT_COLUMNS",
       "TYPECHECK_TSCONFIG",
+      "WORKER_DURABLE_OBJECT_CLASSES",
+      "WORKER_FILES",
       "actionKey",
       "additionsOf",
       "blockKey",
@@ -107,6 +109,10 @@ describe("@stackra/gen", () => {
       "emitUiFacade",
       "emitWebhooks",
       "emitWiring",
+      "emitWorkerEntry",
+      "emitWorkerFacts",
+      "emitWorkerFiles",
+      "emitWorkerRoutes",
       "encoreNameOf",
       "encoreResourcesOf",
       "eventName",
@@ -117,6 +123,7 @@ describe("@stackra/gen", () => {
       "formatSchemaDifference",
       "generateMember",
       "integrationKey",
+      "isWorkerLoadable",
       "jsonSchemaOf",
       "memberCronJobId",
       "memberGraphOf",
@@ -147,6 +154,9 @@ describe("@stackra/gen", () => {
       "traitColumnsOf",
       "unboundPorts",
       "webhookPath",
+      "workerCronsOf",
+      "workerDurableObjectsOf",
+      "workerQueuesOf",
     ]);
   });
 

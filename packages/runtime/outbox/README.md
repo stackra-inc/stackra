@@ -228,3 +228,12 @@ schema and the bus runs that listener. A relay (the webhooks relay) types `handl
 claimed, not refused). The generated boot connects the inbox after the container is ready and calls `disconnect()`
 when the shutdown signal aborts. A relay that throws rolls the receipt back, so the event is redelivered: make it a queued
 listener.
+
+## On Cloudflare Workers (ADR 0542)
+
+`@stackra/outbox/worker` delivers integration events on Workers: the broker `EventPublisher` reaches Cloudflare Queues
+through `@stackra/queue`'s `cloudflare_queues` publisher, `consumeEventBatch` hands each delivered envelope to
+`InboxService.receive` (which dedupes), and `relayOutbox` runs one relay pass from the minute Cron Trigger in place of
+the endless `relay.work()` loop. The Postgres outbox, delivery, change feed and inbox drivers are used unchanged.
+
+The `./worker` entry is declared by the STA-3397 contract; its bodies are filled by the lane named below, and until then they throw `not implemented in contract`. Nothing selects them by default, so the engine target is unchanged. Lane: `queue`.

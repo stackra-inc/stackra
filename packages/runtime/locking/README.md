@@ -84,3 +84,12 @@ and refuses a write with a smaller one stops a holder whose lock lapsed from wri
   taken, renewed and released in one script, the token from one counter key. The server is the `LOCKING_VALKEY_URL`
   secret, keys are prefixed with `valkey.keyPrefix`. The lease ends with its TTL, so `Locks` renews it; a lapsed holder
   never frees or extends the next holder's lock. One endpoint (or a shared hash tag), not a sharded cluster.
+
+## On Cloudflare Workers (ADR 0542)
+
+`@stackra/locking/worker` holds locks in Durable Objects: `DurableObjectLockDriver` (`locking.driver: durable_object`)
+spreads keys over `locking.durableObject.shards` `LockObject`s bound as `locking.durableObject.binding` (`LOCKS`), with
+fencing tokens that only grow. The generated entry exports `LockObject` and Runway binds it when config selects the
+driver. `runLockConformance` (`./testing`) is the shared suite every lock driver passes.
+
+The `./worker` entry is declared by the STA-3397 contract; its bodies are filled by the lane named below, and until then they throw `not implemented in contract`. Nothing selects them by default, so the engine target is unchanged. Lane: `cache-locks`.

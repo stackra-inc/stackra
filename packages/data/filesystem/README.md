@@ -144,3 +144,12 @@ A failed probe never throws; its detail names the error type only.
 - Tenant file records, uploads, scanning and the `t/<tenantId>/<fileId>/<version>` layout: the files service and
   `@stackra/media` (ADR 0222).
 - Module assets (`<module>::<path>`): `@stackra/assets`, which reads through this port (ADR 0234).
+
+## On Cloudflare Workers (ADR 0542)
+
+`@stackra/filesystem/worker` adds the `r2` disk: `R2FileSystemDriver` reads and writes the bucket bound as
+`filesystem.r2.binding` (`FILES`), streaming both ways. Temporary and upload URLs need `filesystem.r2.presign: s3`
+(the S3-compatible API with the `s3` disk's settings); with `none` they are refused. `runFileSystemConformance`
+(`./testing`) is the shared suite every disk passes.
+
+The `./worker` entry is declared by the STA-3397 contract; its bodies are filled by the lane named below, and until then they throw `not implemented in contract`. Nothing selects them by default, so the engine target is unchanged. Lane: `data`.

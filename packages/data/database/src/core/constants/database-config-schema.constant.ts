@@ -37,4 +37,13 @@ export const DATABASE_CONFIG_SCHEMA = z.object({
     .regex(/^([a-z][a-z0-9-]*)?$/)
     .default(""),
   queries: QUERY_GUARD_SCHEMA,
+  hyperdrive: z
+    .object({
+      binding: z
+        .string()
+        .regex(/^[A-Z][A-Z0-9_]*$/)
+        .default("HYPERDRIVE"),
+      pooledHosts: z.array(z.string().min(1)).default(() => [".hyperdrive.local"]),
+    })
+    .default(() => ({ binding: "HYPERDRIVE", pooledHosts: [".hyperdrive.local"] })),
 });

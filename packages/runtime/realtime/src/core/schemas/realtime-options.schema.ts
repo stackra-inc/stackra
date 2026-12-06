@@ -94,7 +94,20 @@ export class RealtimeOptions extends Schema {
     critical: boolean;
   } = { timeout: Duration.seconds(2), critical: true };
 
-  /** The `RealtimeDriver` a service serves sessions with: `memory` in dev, `sse` or `websocket` deployed. */
+  /** The `durable_object` driver's rooms on the Workers target (ADR 0542). */
+  // reason: a nested driver option a host override replaces whole; the shipped config schema holds its rules
+  @Field(REALTIME_CONFIG_SCHEMA.shape.durableObject)
+  durableObject: {
+    /** The Durable Object binding of `RealtimeRoomObject` in the Worker's wrangler config. */
+    binding: string;
+    /** The path whose WebSocket upgrades `routeRealtimeUpgrade` forwards to the rooms. */
+    path: string;
+  } = { binding: "REALTIME_ROOMS", path: "/realtime" };
+
+  /**
+   * The `RealtimeDriver` a service serves sessions with: `memory` in dev, `sse` or `websocket` deployed on the engine
+   * target, `durable_object` on the Workers target.
+   */
   driver: DriverName<RealtimeDriver> = "memory";
 
   /** Where clients connect (`https://api.acme.example`); empty means the page origin. */

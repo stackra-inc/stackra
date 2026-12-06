@@ -104,6 +104,7 @@ import { emitInbox } from "#core/functions/emit-inbox.function";
 import { emitEncoreQueues } from "#core/functions/emit-encore-queues.function";
 import { emitEncoreSecrets } from "#core/functions/emit-encore-secrets.function";
 import { emitEncoreService } from "#core/functions/emit-encore-service.function";
+import { emitWorkerFiles } from "#core/functions/emit-worker-files.function";
 import { emitQueues } from "#core/functions/emit-queues.function";
 import { emitEntities } from "#core/functions/emit-entities.function";
 import { PACKAGE_ENTITIES_FILE } from "#core/constants/package-entities-file.constant";
@@ -353,6 +354,8 @@ export function generateMember(
   ])
     if (encore !== undefined) files.push(encore);
   files.push(...emitEncoreEvents(ir, manifest));
+  // The Workers target beside the engine output, for a service an environment sends to Workers (ADR 0542).
+  files.push(...emitWorkerFiles(ir, manifest));
   // The BrokerMessage those topic files import, declared beside them: Encore cannot resolve it through a package's dist.
   const brokerMessage = emitEncoreBrokerMessage(ir, files);
   if (brokerMessage !== undefined) files.push(brokerMessage);
