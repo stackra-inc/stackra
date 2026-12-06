@@ -50,8 +50,9 @@
  *           has not run; and it refuses a banned statement outside a released migration (`migration_banned`).
  *           With `adoptExistingMigrations` (`stackra gen --adopt-existing-migrations`, STA-2877) a service whose
  *           committed manifest has no lock yet, a 0.33 app on its first 0.34 run, locks its own migrations as they
- *           are, once, as applied (`compileMigrations` `adoptExisting`); with a lock the option changes nothing, so a
- *           later round of the same `stackra gen` and every later run treat new migrations as usual.
+ *           are, once, as applied (`compileMigrations` `adoptExisting`; refused when git holds one as uncommitted,
+ *           `migration_adopt_uncommitted`); with a lock the option changes nothing, so a later round of the same
+ *           `stackra gen` and every later run treat new migrations as usual.
  *           A package or service with an `.int.test.ts` under `src/` also gets `.stackra/vitest.int.config.ts`, the
  *           unit config narrowed to the integration tier (`emitTierConfig`, STA-1819), and one with a
  *           `.contract.test.ts` gets `.stackra/vitest.contract.config.ts`, narrowed to the contract tier (STA-2837).

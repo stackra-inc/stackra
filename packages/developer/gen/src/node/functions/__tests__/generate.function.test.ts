@@ -17,8 +17,9 @@
  *          manifest, a new one after them, an edit to a locked one is refused with nothing written, a manifest
  *          missing its lock is stale, a malformed lock is refused, and a package's own migrations are checked but
  *          never locked (STA-2160); a 0.33 service whose committed manifest has no lock is refused on an applied
- *          backfill until `adoptExistingMigrations` locks it once, marked `grandfathered`, after which `--check` is
- *          clean and a banned migration added later is refused despite the option (STA-2877); and a service with no migration gets an empty `.stackra/migration-safety.json`,
+ *          backfill (under `check` too, which adopts nothing) until `adoptExistingMigrations` locks it once, marked
+ *          `grandfathered`, after which `--check` is clean and a banned migration added later is refused despite the
+ *          option (STA-2877); and a service with no migration gets an empty `.stackra/migration-safety.json`,
  *          which also replaces one left after the last migration is gone, so a missing file means gen has not run
  *          (STA-2866); and an app whose `src/` holds the `functions/` and `constants/` groups generates clean
  *          (STA-2937); a `@Deprecated` service and field land in the manifest's `deprecations` and the field's
@@ -703,6 +704,9 @@ describe("generate's migration lock (STA-2160)", () => {
     ]);
     expect(refused.errors[0]?.fix).toContain("stackra gen --adopt-existing-migrations");
     expect(readFileSync(join(root, "stackra.manifest.json"), "utf8")).toBe(before);
+    // A check judges the committed lock as it is, so the option adopts nothing under it.
+    const checked = await generate(root, { check: true, adoptExistingMigrations: true });
+    expect(checked.errors.map((error) => error.code)).toEqual(["migration_banned"]);
 
     // The adoption locks it, marked, with a warning; the committed result then checks clean.
     const adopted = await generate(root, { adoptExistingMigrations: true });

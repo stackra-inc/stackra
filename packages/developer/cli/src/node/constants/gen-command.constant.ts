@@ -16,6 +16,8 @@
  *          statement included (marked `grandfathered` and warned), so the first 0.34 run does not refuse migrations a
  *          database already ran; a service that has a lock is unchanged, so the later rounds of the same run and every
  *          later run hold new migrations to every check. It writes, so it is refused with `--check` or `--manifests`.
+ *          A `migration_banned_adopted` warning prints only in the round that wrote the lock, so the report keeps it
+ *          when a later round reruns the member (a client consumer) with that lock.
  * Boundary: runs every member even after one fails, so one run reports everything; only the last round's refusals
  *           print, with every member's warnings (a member that passes too) and an `N warning(s) in M member(s)` line;
  *           exits 1 when any member is not clean, and a warning never changes the exit code. At a workspace root a
@@ -131,7 +133,15 @@ export const GEN_COMMAND: CliCommand = {
         const lines: string[] = [];
         if (!(await runGen(root, options, { ...roundIo, err: (text) => lines.push(text) })))
           failed.push(root);
-        report.set(root, lines);
+        // An adopted banned migration is warned only by the run that wrote the first lock: a later round of the same
+        // member runs with that lock and adopts nothing, so its warning is carried into the report (STA-2877).
+        const adopted = (report.get(root) ?? []).filter(
+          (line) =>
+            line.startsWith("warning: ") &&
+            line.includes(" migration_banned_adopted ") &&
+            !lines.includes(line),
+        );
+        report.set(root, [...lines, ...adopted]);
       }
       const refused = new Set(failed);
       const next = roots.filter(
