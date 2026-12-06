@@ -1,9 +1,9 @@
 /**
  * Stackra file contract:
- * Purpose: the table test of `isWorkerLoadable`: `.`, `/contracts` and `/worker` always load; `/node` only with `worker`
- *          in `runtimes`; `/server`, `/react`, `/native`, `/desktop`, `/browser`, `/testing` and any unknown entry
- *          never; a member's own `#core`, `#contracts`, `#config`, `#modules`, `#src` and `#stackra` imports count as
- *          `.`, its own `#node` as `/node`.
+ * Purpose: the table test of `isWorkerLoadable`: `.`, `/contracts` and `/worker` always load; `/node` and `/server`
+ *          only with `worker` in `runtimes`; `/react`, `/native`, `/desktop`, `/browser`, `/testing` and any unknown
+ *          entry never; a member's own `#core`, `#contracts`, `#config`, `#modules`, `#src` and `#stackra` imports
+ *          count as `.`, its own `#node` as `/node`.
  * Boundary: test only; pure function.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0542 (decision 5).
@@ -20,7 +20,10 @@ const TABLE: readonly (readonly [string, readonly string[] | undefined, boolean]
   ["@stackra/queue/node", undefined, false],
   ["@stackra/queue/node", ["node"], false],
   ["@stackra/queue/node", ["node", "worker"], true],
-  ["@stackra/app/server", ["node", "worker"], false],
+  ["@stackra/app/server", undefined, false],
+  ["@stackra/app/server", ["node"], false],
+  ["@stackra/app/server", ["node", "worker"], true],
+  ["@stackra/identity/react", ["node", "worker"], false],
   ["@stackra/identity/react", undefined, false],
   ["@stackra/identity/native", undefined, false],
   ["@stackra/identity/desktop", undefined, false],

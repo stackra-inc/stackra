@@ -1,16 +1,20 @@
 /**
  * Stackra file contract:
  * Purpose: `isWorkerLoadable`, whether a Workers entry may load a driver candidate: a candidate from `.`, `/contracts`
- *          or `/worker` always; one from `/node` only when its manifest class lists `worker` in `runtimes`
- *          (`DriverOptions.runtimes`); one from a client entry (`/react`, `/native`, `/desktop`, `/browser`) or
- *          `/server` never.
+ *          or `/worker` always; one from `/node` or `/server` only when its manifest class lists `worker` in
+ *          `runtimes` (`DriverOptions.runtimes`); one from a client entry (`/react`, `/native`, `/desktop`,
+ *          `/browser`) never. `/server` opts in like `/node` (ADR 0542 decision 5, amended 2026-12-07): the Workers
+ *          service already runs @stackra/app's server pipeline (`serveGuardedCall`, the guards), so a web-standard
+ *          server driver such as the `oidc` `JsonWebKeys` one may declare it, and without it a service on Workers would
+ *          have no key source for its bearer check.
  * Boundary: pure. The entry is read from the specifier: the subpath after the package name of an `@scope/pkg/...`
  *           specifier, or the first segment of a member's own `#entry/...` import (`#core`, `#contracts`, `#config`,
  *           `#modules`, `#src` and the generated `#stackra` count as `.`). Any other entry (`/testing`, an unknown
  *           one) is refused: a Worker loads only what is known to run there. The engine wiring keeps `isLoadable`; this rule applies to the Workers
  *           wiring only, so the engine output does not change (ADR 0542 decision 5).
  * Runtime: isomorphic
- * Governing contract: ADR 0542 (decision 5); ADR 0294 (decision 26: the driver registry).
+ * Governing contract: ADR 0542 (decision 5 and its amendment of 2026-12-07); ADR 0294 (decision 26: the driver
+ *                     registry).
  */
 
 /** The entries a Worker always loads: the package root, its contracts and its Workers entry. */
@@ -47,10 +51,12 @@ function entryOf(from: string): string {
  * isWorkerLoadable("@stackra/queue/worker", undefined); // true
  * isWorkerLoadable("@stackra/queue/node", ["node", "worker"]); // true
  * isWorkerLoadable("@stackra/cache/node", undefined); // false
+ * isWorkerLoadable("@stackra/app/server", ["node", "worker"]); // true
  */
 export function isWorkerLoadable(from: string, runtimes: readonly string[] | undefined): boolean {
   const entry = entryOf(from);
   if (ALWAYS.has(entry)) return true;
-  if (entry === "node") return runtimes?.includes("worker") === true;
+  // A server-runtime entry loads only a driver that declares it runs on workerd too.
+  if (entry === "node" || entry === "server") return runtimes?.includes("worker") === true;
   return false;
 }

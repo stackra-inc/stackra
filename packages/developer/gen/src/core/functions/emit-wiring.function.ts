@@ -39,9 +39,9 @@
  *           candidate). The
  *           sections other packages own (extension points, seeders, ...) are added by those targets.
  *           The Workers variant (`variant: "worker"`, `.stackra/gen/wiring.worker.ts`, ADR 0542 decision 5) lists
- *           only the candidates `isWorkerLoadable` keeps: `.`, `/contracts` and `/worker` entries, and a `/node` entry
- *           only when its manifest class (or the member's own driver) lists `worker` in `runtimes`; the engine wiring
- *           is unchanged by it.
+ *           only the candidates `isWorkerLoadable` keeps: `.`, `/contracts` and `/worker` entries, and a `/node` or
+ *           `/server` entry only when its manifest class (or the member's own driver) lists `worker` in `runtimes`; the
+ *           engine wiring is unchanged by it.
  * Runtime: isomorphic
  * Governing contract: ADR 0294 (decisions 17 and 26); ADR 0263 (gen writes the wiring); ADR 0542 (decision 5); ADR 0227 2026-10-24 note
  *                     (build-time wiring from constructor types); registry v3.1 section 5 item 4; ADR 0308; ADR 0224;

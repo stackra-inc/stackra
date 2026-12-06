@@ -99,7 +99,8 @@ cloudflare-workers` in an environment of `runway.yaml` sends the service there; 
    `@stackra/cache/worker`); `cloudflare:workers` stays external in tsdown. Gen's Workers wiring loads candidates from
    `.`, `/contracts` and `/worker`, and from `/node` only for a driver that declares
    `Driver(Port, { runtimes: ["node", "worker"] })`, which a Postgres driver reached only through the `Database` port
-   may do (`isWorkerLoadable`). Client entries and `/server` never load in a Worker. Packages that cannot run on
+   may do (`isWorkerLoadable`). Client entries never load in a Worker; a `/server` driver loads only when it opts in
+   the same way (see the amendment of 2026-12-07). Packages that cannot run on
    Workers (sandbox, SIP, the LAN relay, the local and GCS disks) stay off the target; where a Workers service needs
    one, it calls a Cloudflare Container (option C), which this ADR does not build.
 6. **The Workers router serves the same calls as the engine.** `answerWorkerCall` builds the same
@@ -151,7 +152,7 @@ a generated service member's bindings are rendered.
 ## Enforcement
 
 - `packages/developer/gen/src/core/functions/is-worker-loadable.function.ts` and its test: a Workers entry never
-  imports a `/node` candidate without `runtimes: ["worker"]`, nor a client or `/server` entry.
+  imports a `/node` or `/server` candidate without `runtimes: ["worker"]`, nor a client entry.
 - The `worker` test tier (`*.worker.test.ts`, `@stackra/vitest-config/worker`, `stackra test --tier worker`, turbo
   `test:worker`) and the advisory `worker-e2e` workflow run the end-to-end checks of decision 11 on workerd with no
   Cloudflare account.
@@ -161,6 +162,22 @@ a generated service member's bindings are rendered.
   write in the agreed shape (strict, versioned), held equal to gen's `WorkerBuildFacts` by a shared fixture.
 - Planned — a repo-checks rule that a `src/worker/**` file imports no `node:` module outside the `nodejs_compat` set
   and no `@stackra/*/node` entry (STA-3397 router lane).
+
+## Amendment 2026-12-07: a `/server` driver may run on Workers when it says so
+
+**Context.** Decision 7 keeps the JWKS bearer check on Workers, and decision 6 serves every call through
+`serveGuardedCall` with the same guards. The drivers those need (`JsonWebKeys`: `oidc`, `memory`; `EdgeSigningKeys`:
+`env`, `secrets`, `memory`; `EdgeNonceStore`: `cache`, `memory`; `ClientSession`: `service`) live in
+`@stackra/app/server`, which decision 5 kept out of a Worker. The completeness review of STA-3397 found that the
+generated Workers wiring therefore bound no key source: every bearer token would fail with an unbound port, and the
+edge header guard could not resolve its keys. The guards and `BearerConfig` themselves already come from
+`@stackra/app/server` in that wiring, and `@stackra/app/worker` runs the server pipeline's own modules.
+
+**Decision.** A `/server` candidate follows the `/node` rule: the Workers wiring keeps it only when its driver declares
+`Driver(Port, { runtimes: ["node", "worker"] })`, which a driver may do when it imports nothing workerd cannot run
+under `nodejs_compat` and reaches storage only through a port. The eight web-standard drivers above declare it. Client
+entries still never load. Proposed by the completeness review on 2026-12-07 under the owner's standing order for
+STA-3397; it changes only which candidates the Workers wiring lists, and the engine wiring is unchanged.
 
 ## Supersedes and sources
 

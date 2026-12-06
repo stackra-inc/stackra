@@ -90,9 +90,18 @@ test harness). Runway never sets it for a deployment.
 The Workers wiring keeps a driver only when its entry can run on workerd:
 
 - drivers from a package's `.`, `./contracts` and `./worker` entries;
-- drivers from a `./node` entry only when the driver declares `Driver(Port, { runtimes: ["node", "worker"] })`, which
-  means it imports no Node-only module and reaches Postgres only through the `Database` port;
-- never a client entry (`./react`, `./native`, `./desktop`, `./browser`), `./server` or `./testing`.
+- drivers from a `./node` or `./server` entry only when the driver declares
+  `Driver(Port, { runtimes: ["node", "worker"] })`, which means it imports no Node-only module and reaches Postgres
+  only through the `Database` port. The bearer check's `oidc` key source, the edge header guard's key and nonce drivers
+  and IAM's `postgres` policy snapshots declare it, so a Worker verifies tokens and decides permissions as the engine
+  does;
+- never a client entry (`./react`, `./native`, `./desktop`, `./browser`) or `./testing`.
+
+A port whose production driver does not run on Workers keeps only the candidates that do, and they fail closed. Today
+that is `ServiceTokens` (`zitadel` signs with `node:crypto`; a Worker keeps `memory`, so a peer refuses its calls),
+`ApiKeyStore` (`service`; a Worker keeps `memory`, so every API key is refused), `StepUpCheck` (`identity`; unbound, so
+an action with `stepUp` is refused) and `KeyProvider` (`kms`; unbound, so a model with encrypted fields cannot be
+read). A service that needs one of them stays on the engine target until its driver runs on workerd.
 
 `pnpm validate` also checks every `src/worker/` file: it may import only the `node:` modules `nodejs_compat`
 provides (`WORKER_NODE_BUILTINS`) and never a `./node` entry.
