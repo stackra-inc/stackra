@@ -20,7 +20,7 @@ The fix was not a better checklist. The checkable half moved into a script: a li
 
 Four ignore-file patterns were written as a path, two spaces, a `#` and a comment. That file format has no trailing-comment syntax, so each line was one pattern containing literal spaces and a hash. It matched nothing, and nobody noticed until `git check-ignore` was run against a real file. Every highlighter and every reviewer read them as intended.
 
-**A pattern, a glob or a path reference is a testable claim, not decoration.** Run the tool that consumes it before trusting that it does what the prose says. The same holds for the `applies_to` globs in [rule frontmatter](/agents): a pattern that matches nothing loads the rule nowhere.
+**A pattern, a glob or a path reference is a testable claim, not decoration.** Run the tool that consumes it before trusting that it does what the prose says. The same holds for the `applies_to` globs in [rule frontmatter](index.mdx): a pattern that matches nothing loads the rule nowhere.
 
 ## Vendored copies drift silently
 
@@ -28,7 +28,7 @@ A predecessor repository vendored 99 skills, and three had already fallen behind
 
 - Re-vendor deliberately instead of letting a copy age.
 - When a copy and its source disagree, the source wins.
-- Keep a table of what is deliberately absent, with the reason. An unexplained absence invites someone to "fix" it by adding exactly what was left out. See [Skills](/agents/skills).
+- Keep a table of what is deliberately absent, with the reason. An unexplained absence invites someone to "fix" it by adding exactly what was left out. See [Skills](skills.mdx).
 
 ## Standard and checker, paired
 
@@ -53,7 +53,7 @@ Where an agent's charter and the real check disagree, the charter is the bug. Wh
 2. If the claim is checkable, add the check, in the validator, a lint rule or a scaffold-template assertion, instead of writing a sentence that restates it. The sentence rots. The check fails loudly.
 3. If it cannot be checked mechanically, say so and say why.
 4. Choose `always`, `applies_to` or `manual` honestly. Do not default to `always` for convenience.
-5. Add the provenance line when the rule comes from a finding. See [Spec lifecycle](/agents/spec-lifecycle).
+5. Add the provenance line when the rule comes from a finding. See [Spec lifecycle](spec-lifecycle.mdx).
 6. Route a suspected drift to the lead, whose method is to verify a document's claims against the repository and report which side is wrong, never to assume a document is right because it exists.
 
-Related: [Working with agents](/agents), [Hooks](/agents/hooks), [Roster](/agents/roster).
+Related: [Working with agents](index.mdx), [Hooks](hooks.mdx), [Roster](roster.mdx).

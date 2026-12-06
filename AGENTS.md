@@ -33,7 +33,7 @@ prove them. This repository is its monorepo, on pnpm and Turborepo.
 
 Packages publish only to the Stackra registry (`https://npm.stackra.figentra.com/`,
 [ADR 0453](apps/docs/src/docs/adr/0453-the-stackra-registry-one-npm-compatible-store-on-cloudflare-and-our-own-licence-engine.mdx)),
-never npmjs. The plan is the [roadmap](apps/docs/src/docs/roadmap.mdx).
+never npmjs. The plan is the [roadmap](docs/internal/roadmap.mdx).
 
 ## Architecture
 

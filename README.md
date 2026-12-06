@@ -46,7 +46,7 @@ prove them. This repository is its monorepo, on pnpm and Turborepo.
 
 Packages publish only to the Stackra registry (`https://npm.stackra.figentra.com/`,
 [ADR 0453](apps/docs/src/docs/adr/0453-the-stackra-registry-one-npm-compatible-store-on-cloudflare-and-our-own-licence-engine.mdx)),
-never npmjs. The plan is the [roadmap](apps/docs/src/docs/roadmap.mdx).
+never npmjs. The plan is the [roadmap](docs/internal/roadmap.mdx).
 
 ## Status
 
@@ -64,12 +64,13 @@ pnpm docs       # the documentation site on http://localhost:3333
 pnpm new <kind> <name>   # scaffold a member: service, package, tooling, app:console, app:mobile, app:desktop, app:docs
 ```
 
-Contributors with access to the sops vault (`figentra/secrets`, keyed by Cloud KMS) keep its checkout at
-`~/.stackra/secrets`; `tools/scripts/secrets-exec.mjs` feeds `pnpm linear`, the bot commands and the MCP servers from
-it, and secret values never live in a file in this repository
-([ADR 0525](apps/docs/src/docs/adr/0525-secrets-sops-and-cloud-kms-replace-infisical.mdx)). `pnpm doctor` checks a fresh machine and
+CI reads the few secrets it needs from a self-hosted secret vault over short-lived GitHub OIDC logins. Maintainers'
+local tooling (`tools/scripts/secrets-exec.mjs`, which feeds `pnpm linear`, the bot commands and the MCP servers)
+still reads a SOPS checkout at `~/.stackra/secrets` until it moves too. Secret values never live in a file in this
+repository, and `pnpm verify` needs none
+([ADR 0525](apps/docs/src/docs/adr/0525-secrets-sops-and-cloud-kms-replace-infisical.mdx), amendment of 2026-12-05). `pnpm doctor` checks a fresh machine and
 says what is missing. Full steps: [quickstart](apps/docs/src/docs/quickstart.mdx) and
-[fresh machine](apps/docs/src/docs/runbooks/fresh-machine.mdx).
+[fresh machine](docs/internal/runbooks/fresh-machine.mdx).
 
 ## Architecture at a glance
 
