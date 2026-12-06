@@ -102,6 +102,10 @@ describe("the root help page (A45)", () => {
       for (const task of TASKS) expect(page).toContain(`\n  ${task.name}`);
       expect(page).toContain("\n  x ");
       expect(page).toContain("\n  install, i ");
+      // The project lifecycle reads in order under Project: create a workspace, then upgrade it (ADR 0199 d2).
+      expect(page.indexOf("\n  create ")).toBeGreaterThan(project);
+      expect(page.indexOf("\n  upgrade ")).toBeGreaterThan(page.indexOf("\n  create "));
+      expect(page.indexOf("\n  upgrade ")).toBeLessThan(page.indexOf("\n  new "));
       expect(page).not.toMatch(/encore/iu);
     }
     expect(starts()).toEqual([]);
