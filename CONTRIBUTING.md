@@ -15,7 +15,7 @@ as [`SECURITY.md`](SECURITY.md) describes, never in a public issue.
 - **Bugs**: open a [bug report](https://github.com/stackra-inc/stackra/issues/new/choose) with the
   package versions and a reproduction.
 - **New features and behaviour changes**: open a feature request first and wait for a maintainer to
-  agree on the approach. Stackra works from specs and architecture decision records (ADRs, in
+  agree on the approach. Stackra works from architecture decision records (ADRs, in
   `apps/docs/src/docs/adr`), so a change that skips that step may need rework.
 
 Work is tracked in Linear (team `STA`), which outside contributors cannot see. You do not need an
