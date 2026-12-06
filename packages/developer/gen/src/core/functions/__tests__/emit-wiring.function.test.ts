@@ -745,6 +745,146 @@ describe("emitWiring", () => {
     expect(plain).not.toContain('key: "actions.UnitOfWork"');
   });
 
+  it("declares no DriverRegistry key an authored stand-in declares, and still registers its port (STA-1605)", () => {
+    const content = emitWiring({ ...COMMERCE_IR, authoredDriverKeys: ["commerce.PaymentGateway"] });
+    expect(content).not.toContain('    "commerce.PaymentGateway": "stripe";');
+    expect(content).toContain('    "commerce.PaymentGateway": typeof PaymentGateway;');
+    expect(content).toContain('      key: "commerce.PaymentGateway",');
+  });
+
+  it("keeps the neutral driver over a client entry's variant of the same name, in either order (STA-1605)", () => {
+    const stripe = COMMERCE_IR.classes.find(
+      (declared) => declared.name === "StripePaymentGatewayDriver",
+    );
+    if (stripe === undefined) throw new Error("the fixture has no stripe driver");
+    const native: DeclaredClass = {
+      ...stripe,
+      name: "NativeStripePaymentGatewayDriver",
+      file: "src/native/drivers/stripe-payment-gateway.driver.ts",
+      importPath: "#native/drivers/stripe-payment-gateway.driver",
+    };
+    const others = COMMERCE_IR.classes.filter((declared) => declared !== stripe);
+    for (const classes of [
+      [...others, stripe, native],
+      [...others, native, stripe],
+    ]) {
+      const content = emitWiring({ ...COMMERCE_IR, classes });
+      expect(content).toContain("then((m) => m.StripePaymentGatewayDriver),");
+      expect(content).not.toContain("NativeStripePaymentGatewayDriver");
+      expect(content.match(/^ {8}"stripe": /gm)).toHaveLength(1);
+    }
+  });
+
+  it("lists a package's ./worker driver only in a Worker member's wiring (STA-1605)", () => {
+    const locking: MemberIR["dependencies"][number] = {
+      package: "@stackra/locking",
+      manifest: {
+        member: "locking",
+        package: "@stackra/locking",
+        version: "0.1.0",
+        drivers: [
+          {
+            port: "LockDriver",
+            key: "locking.LockDriver",
+            candidates: ["kv", "memory"],
+            classes: {
+              kv: { class: "KvLockDriver", from: "@stackra/locking/worker" },
+              memory: { class: "MemoryLockDriver", from: "@stackra/locking" },
+            },
+          },
+        ],
+      },
+    };
+    const locks: DeclaredClass = {
+      ...service([{ name: "LockDriver", from: "@stackra/locking/contracts" }]),
+      name: "InvoiceLockService",
+    };
+    const ir: MemberIR = {
+      ...BILLING_IR,
+      classes: [...BILLING_IR.classes, locks],
+      dependencies: [...BILLING_IR.dependencies, locking],
+    };
+    const asService = emitWiring(ir);
+    expect(asService).toContain(
+      '        "memory": () => import("@stackra/locking").then((m) => m.MemoryLockDriver),',
+    );
+    expect(asService).not.toContain("KvLockDriver");
+    expect(emitWiring({ ...ir, layout: "worker" })).toContain(
+      '        "kv": () => import("@stackra/locking/worker").then((m) => m.KvLockDriver),',
+    );
+  });
+
+  it("keeps a portable ./worker driver from its ./node entry off a Worker, and a Worker-only one out (STA-1605)", () => {
+    const platform: MemberIR["dependencies"][number] = {
+      package: "@stackra/platform",
+      manifest: {
+        member: "platform",
+        package: "@stackra/platform",
+        version: "0.1.0",
+        drivers: [
+          {
+            port: "CaptchaVerifier",
+            key: "platform.CaptchaVerifier",
+            candidates: ["memory", "turnstile"],
+            classes: {
+              memory: { class: "MemoryCaptchaVerifierDriver", from: "@stackra/platform" },
+              turnstile: {
+                class: "TurnstileCaptchaVerifierDriver",
+                from: "@stackra/platform/worker",
+                node: "@stackra/platform/node",
+              },
+            },
+          },
+        ],
+      },
+    };
+    const cache: MemberIR["dependencies"][number] = {
+      package: "@stackra/cache",
+      manifest: {
+        member: "cache",
+        package: "@stackra/cache",
+        version: "0.1.0",
+        drivers: [
+          {
+            port: "CacheStore",
+            key: "cache.CacheStore",
+            candidates: ["memory", "workers"],
+            classes: {
+              memory: { class: "MemoryCacheStoreDriver", from: "@stackra/cache" },
+              workers: { class: "WorkersCacheStoreDriver", from: "@stackra/cache/worker" },
+            },
+          },
+        ],
+      },
+    };
+    const signUp: DeclaredClass = {
+      ...service([
+        { name: "CaptchaVerifier", from: "@stackra/platform/contracts" },
+        { name: "CacheStore", from: "@stackra/cache/contracts" },
+      ]),
+      name: "SignUpService",
+    };
+    const ir: MemberIR = {
+      ...BILLING_IR,
+      classes: [...BILLING_IR.classes, signUp],
+      dependencies: [...BILLING_IR.dependencies, platform, cache],
+    };
+    const asService = emitWiring(ir);
+    expect(asService).toContain(
+      '        "turnstile": () => import("@stackra/platform/node").then((m) => m.TurnstileCaptchaVerifierDriver),',
+    );
+    expect(asService).not.toContain("@stackra/platform/worker");
+    expect(asService).not.toContain("WorkersCacheStoreDriver");
+    const asWorker = emitWiring({ ...ir, layout: "worker" });
+    expect(asWorker).toContain(
+      '        "turnstile": () => import("@stackra/platform/worker").then((m) => m.TurnstileCaptchaVerifierDriver),',
+    );
+    expect(asWorker).not.toContain("@stackra/platform/node");
+    expect(asWorker).toContain(
+      '        "workers": () => import("@stackra/cache/worker").then((m) => m.WorkersCacheStoreDriver),',
+    );
+  });
+
   it("uses names @stackra/container exports", () => {
     expect(Lifetime.Request).toBe("request");
     expect(typeof named).toBe("function");
@@ -800,6 +940,60 @@ describe("emitWiring", () => {
     expect(content).toMatch(/import \{[^}]*\bLockingConfig\b[^}]*\} from "@stackra\/locking";/);
     expect(content).not.toContain("MemoryUnreachedDriver");
     expect(content).not.toContain('"locking.LockDriver": ');
+  });
+
+  it("selects another package's driver by the field of the package that declares the port (STA-1605)", () => {
+    // `@stackra/locking` declares the port and the selecting field but ships no driver of it; another package does.
+    const locking: MemberIR["dependencies"][number] = {
+      package: "@stackra/locking",
+      manifest: {
+        member: "locking",
+        package: "@stackra/locking",
+        version: "0.1.0",
+        drivers: [
+          {
+            port: "LockDriver",
+            key: "locking.LockDriver",
+            candidates: [],
+            selectedBy: "config:locking.driver",
+            classes: {},
+            config: { class: "LockingConfig", from: "@stackra/locking" },
+          },
+        ],
+      },
+    };
+    const redis: MemberIR["dependencies"][number] = {
+      package: "@stackra/locking-redis",
+      manifest: {
+        member: "locking_redis",
+        package: "@stackra/locking-redis",
+        version: "0.1.0",
+        drivers: [
+          {
+            port: "LockDriver",
+            key: "locking.LockDriver",
+            candidates: ["redis"],
+            classes: { redis: { class: "RedisLockDriver", from: "@stackra/locking-redis" } },
+          },
+        ],
+      },
+    };
+    for (const order of [
+      [locking, redis],
+      [redis, locking],
+    ]) {
+      const content = emitWiring({
+        ...BILLING_IR,
+        dependencies: [...BILLING_IR.dependencies, ...order],
+      });
+      for (const line of [
+        "      port: LockDriver,",
+        '      selectedBy: "config:locking.driver",',
+        '        "redis": () => import("@stackra/locking-redis").then((m) => m.RedisLockDriver),',
+        '    { key: "locking", provide: LockingConfig },',
+      ])
+        expect(content).toContain(line);
+    }
   });
 
   it("lists no browser, React Native or Electron driver in a service, nor a port that has only those", () => {

@@ -13,7 +13,8 @@
  *          Integration roles and listing with `integration_role_unknown`, `webhook_event_id_undeclared` (webhooks
  *          that name no event id outside Standard Webhooks), the `@Replaces` section, and a replica
  *          query's `ReplicaPage` output schema (ADR 0338); a package's drivers with each candidate's class, entry and
- *          tokens and the selecting config class (STA-1297); a package's `config` section (STA-1308); the `agents`,
+ *          tokens and the selecting config class (STA-1297), and the selector of an own port with no driver in the
+ *          package (STA-1605); a package's `config` section (STA-1308); the `agents`,
  *          `passes` and `entitlements` sections with derived entitlement keys and gates (STA-903); `cron_job_collision`
  *          without the runtime vendor's name (plan item A48).
  * Boundary: test only; runs on the commerce IR fixture.
@@ -1162,6 +1163,14 @@ describe("buildManifest's package services", () => {
   });
 });
 
+/** An entry barrel of `entry` exporting `names`. */
+const barrel = (entry: string, names: readonly string[]): MemberIR["files"][number] => ({
+  file: `src/${entry}/index.ts`,
+  importPath: `#${entry}/index`,
+  folder: entry,
+  names: names.map((name) => ({ name, typeOnly: false })),
+});
+
 describe("buildManifest's package drivers (STA-1297)", () => {
   it("records each candidate's class, entry and tokens, and the config class that selects one", () => {
     const ir: MemberIR = {
@@ -1197,6 +1206,64 @@ describe("buildManifest's package drivers (STA-1297)", () => {
         config: { class: "LoyaltyKitConfig", from: "@acme/loyalty-kit" },
       },
     ]);
+  });
+
+  it("records the selector of an own port none of whose drivers live in the package, with no candidate (STA-1605)", () => {
+    const ir: MemberIR = {
+      ...LOYALTY_KIT_IR,
+      classes: LOYALTY_KIT_IR.classes.filter(
+        (candidate) => candidate.name !== "MemoryLoyaltyLedgerDriver",
+      ),
+    };
+    expect(buildManifest(ir).manifest.drivers).toEqual([
+      {
+        port: "LoyaltyLedger",
+        key: "loyalty_kit.LoyaltyLedger",
+        candidates: [],
+        selectedBy: "config:loyalty_kit.ledger",
+        classes: {},
+        config: { class: "LoyaltyKitConfig", from: "@acme/loyalty-kit" },
+      },
+    ]);
+  });
+
+  it("records a ./worker driver's ./node entry only when the ./node barrel exports it too (STA-1605)", () => {
+    const memory = LOYALTY_KIT_IR.classes.find(
+      (candidate) => candidate.name === "MemoryLoyaltyLedgerDriver",
+    );
+    if (memory === undefined) throw new Error("the fixture has no memory ledger driver");
+    const driver = (name: string, stem: string): DeclaredClass => ({
+      ...memory,
+      name,
+      file: `src/worker/drivers/${stem}.driver.ts`,
+      importPath: `#worker/drivers/${stem}.driver`,
+    });
+    const ir: MemberIR = {
+      ...LOYALTY_KIT_IR,
+      classes: [
+        ...LOYALTY_KIT_IR.classes,
+        driver("KvLoyaltyLedgerDriver", "kv-loyalty-ledger"),
+        driver("D1LoyaltyLedgerDriver", "d1-loyalty-ledger"),
+      ],
+      files: [
+        ...LOYALTY_KIT_IR.files,
+        barrel("worker", ["KvLoyaltyLedgerDriver", "D1LoyaltyLedgerDriver"]),
+        barrel("node", ["KvLoyaltyLedgerDriver"]),
+      ],
+    };
+    const [table] = buildManifest(ir).manifest.drivers ?? [];
+    expect(table?.["classes"]).toMatchObject({
+      kv: {
+        class: "KvLoyaltyLedgerDriver",
+        from: "@acme/loyalty-kit/worker",
+        node: "@acme/loyalty-kit/node",
+      },
+      d1: { class: "D1LoyaltyLedgerDriver", from: "@acme/loyalty-kit/worker" },
+      memory: { class: "MemoryLoyaltyLedgerDriver", from: "@acme/loyalty-kit" },
+    });
+    const classes = table?.["classes"] as Record<string, Record<string, unknown>>;
+    expect(classes["d1"]).not.toHaveProperty("node");
+    expect(classes["memory"]).not.toHaveProperty("node");
   });
 
   it("lists no abstract driver, the base its candidates extend", () => {
