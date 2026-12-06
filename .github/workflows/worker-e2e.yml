@@ -96,6 +96,8 @@ jobs:
         run: |
           sudo apt-get update -q
           sudo apt-get install -y -q pgbouncer
+          # The package starts its own service on 6432 with an empty config; stop it so ours can listen there.
+          sudo systemctl disable --now pgbouncer || true
           cat > "$RUNNER_TEMP/userlist.txt" <<'USERS'
           "postgres" ""
           "stackra_app" ""
