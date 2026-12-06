@@ -9,4 +9,4 @@
  */
 
 /** The `BrokerPublisher` drivers of this package, by name. */
-export const BROKER_PUBLISHERS = ["memory", "topic", "valkey"] as const;
+export const BROKER_PUBLISHERS = ["memory", "topic", "valkey", "cloudflare_queues"] as const;

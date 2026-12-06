@@ -31,6 +31,7 @@ describe("@stackra/queue", () => {
       "JobNotDueError",
       "JobOutcome",
       "JobRowIsolationMissingError",
+      "JobSettledError",
       "JobTimedOutError",
       "MemoryBrokerPublisherDriver",
       "MemoryQueueDriver",
