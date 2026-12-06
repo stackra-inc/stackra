@@ -4,7 +4,9 @@
  *          the member's own runway over the root's, in name order; the cron mode from the Runway values (`tick` when
  *          none sets one); the Secrets Store refs of the member's `targets.cloudflare-workers` entry, found by key or by
  *          path, each bound under its env name; the version and probe defaults; and no target when no environment
- *          sends the service to Workers or no runway file exists.
+ *          sends the service to Workers or no runway file exists; and the `cloudflare` hosting preset: a deployed
+ *          environment with no `destinations` block takes Workers from it, one that writes its own does not, dev never
+ *          does, and a root naming no environment gets preview, staging and production.
  * Boundary: test only; writes throwaway runway files under the gen package's `.cache/` (gitignored).
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0542 (decisions 2 and 4).
@@ -122,6 +124,33 @@ describe(readWorkerTarget, () => {
         "notes",
         undefined,
       ),
+    ).toBeUndefined();
+  });
+
+  it("takes Workers from the cloudflare hosting preset for a deployed environment without destinations", () => {
+    const preset = [
+      "hosting: cloudflare",
+      "environments:",
+      "  dev: {}",
+      "  preview: {}",
+      "  staging:",
+      "    region: me",
+      "  production:",
+      "    destinations:",
+      "      services: compose",
+      "",
+    ].join("\n");
+    expect(
+      readWorkerTarget(repository(preset, undefined), "notes", undefined)?.environments,
+    ).toEqual(["preview", "staging"]);
+    // Runway's four environments when the root names none: the three deployed ones take the preset.
+    const none = "hosting: cloudflare\nenvironments: {}\n";
+    expect(readWorkerTarget(repository(none, undefined), "notes", undefined)?.environments).toEqual(
+      ["preview", "production", "staging"],
+    );
+    // The default preset (compose) sends nothing to Workers.
+    expect(
+      readWorkerTarget(repository("environments:\n  staging: {}\n", undefined), "notes", undefined),
     ).toBeUndefined();
   });
 });
