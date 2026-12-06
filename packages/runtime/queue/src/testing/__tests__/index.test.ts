@@ -17,6 +17,7 @@ describe("@stackra/queue/testing", () => {
       "QUEUE_CONFORMANCE_CASES",
       "QUEUE_TESTING_PLUGIN",
       "drainQueue",
+      "runBrokerPublisherConformance",
       "runJob",
       "runQueueConformance",
       "toDeadLetter",

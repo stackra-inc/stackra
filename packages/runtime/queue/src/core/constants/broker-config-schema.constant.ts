@@ -22,4 +22,16 @@ export const BROKER_CONFIG_SCHEMA = z.object({
       maxLength: z.number().int().min(1).default(100_000),
     })
     .default(() => ({ keyPrefix: "broker:", maxLength: 100_000 })),
+  cloudflareQueues: z
+    .object({
+      bindingPrefix: z
+        .string()
+        .regex(/^[A-Z][A-Z0-9_]*$/, "a SCREAMING_SNAKE binding prefix")
+        .default("QUEUE_"),
+      bindings: z
+        .record(z.string().min(1), z.string().regex(/^[A-Z][A-Z0-9_]*$/))
+        .default(() => ({})),
+      maxMessageBytes: z.number().int().min(1).max(131_072).default(131_072),
+    })
+    .default(() => ({ bindingPrefix: "QUEUE_", bindings: {}, maxMessageBytes: 131_072 })),
 });
