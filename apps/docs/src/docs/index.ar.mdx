@@ -1,26 +1,29 @@
 ---
 title: "مقدمة"
-description: "ما هي ستاكرا وكيف يُنظَّم هذا المستودع."
+description: "ما هي ستاكرا، وكيف تنشئ تطبيقك الأول، وأين تجد أدلة الإطار والعملاء والمساهمين."
 icon: "house"
 ---
 
-{/* Stackra file contract: Purpose: the Arabic twin of the docs index, the root of the /ar tree, a native draft awaiting a native reviewer (ar: draft, awaiting a native reviewer). Boundary: the same cards as the English page, no more. Runtime: docs. Governing contract: ADR 0514; STA-2676. */}
+{/* Stackra file contract: Purpose: the Arabic twin of the docs index, the root of the /ar tree, a native draft awaiting a native reviewer (ar: draft, awaiting a native reviewer). Boundary: the same cards as the English page, no more; the customer pages it links have no Arabic twin yet, so they open in English. Runtime: docs. Governing contract: ADR 0514; STA-2676; launch checklist item A28. */}
 
-ستاكرا مستودع أحادي على pnpm وTurborepo. يضم حزم `@stackra/*`، والتطبيقات التي تستهلكها (لوحة التحكم وموقع التوثيق
-هذا)، وخدمات مرجعية بلغة TypeScript خالصة يولّد منها `stackra gen` تطبيق Encore.
+ستاكرا إطار عمل بلغة TypeScript للمنتجات التي تقدّم خلفية واحدة لواجهات كثيرة. تكتب السلوك مرة واحدة، أصنافًا في
+الخدمات (إجراءات واستعلامات ونماذج وأحداث)، ويشتقّ `stackra gen` الباقي: نقاط HTTP، والربط، وعملاء مكتوبي الأنواع لكل
+واجهة، وإعدادات الأدوات. حزم `@stackra/*` مفتوحة المصدر (MIT) ويقدّمها سجل حزم ستاكرا.
+
+## ابدأ من هنا
 
 <CardGroup cols={2}>
-  <Card title="البداية السريعة" icon="rocket" href="/quickstart">
-    ثبّت سلسلة الأدوات وشغّل لوحة التحكم والتوثيق محليًّا.
+  <Card title="أنشئ تطبيقك الأول" icon="rocket" href="/customers/create">
+    اربط السجل، وشغّل `npx @stackra/cli create my-app`، ثم ابدأه بـ `pnpm dev`.
   </Card>
-  <Card title="بنية المستودع" icon="folder-tree" href="/guides/structure">
-    أين تسكن التطبيقات والحزم والخدمات، ولماذا.
+  <Card title="الوصول والتثبيت" icon="download" href="/customers/install">
+    السجل، وأسطر `.npmrc`، والنطاقان المجاني وPro، والرموز في CI.
   </Card>
-  <Card title="فئات الحزم" icon="boxes" href="/guides/packages">
-    كيف يُنظَّم `packages/<category>/<name>`.
+  <Card title="نظرة على الأمان" icon="shield-check" href="/customers/security">
+    عزل المستأجرين، والتفويض، وأدلة التدقيق، وسلسلة التوريد الموقّعة.
   </Card>
-  <Card title="القرارات" icon="landmark" href="/adr">
-    سجلات القرارات المعمارية وراء هذا التخطيط.
+  <Card title="الدعم" icon="life-buoy" href="/customers/support">
+    أين تطلب المساعدة، وحالة الخدمة، والإصدارات ونهاية الدعم.
   </Card>
 </CardGroup>
 
@@ -50,5 +53,22 @@ icon: "house"
   </Card>
   <Card title="مرجع الواجهة البرمجية" icon="book-open-text" href="/api">
     يولَّد من بيان كل خدمة الملتزَم به؛ ولا يُكتب يدويًّا أبدًا.
+  </Card>
+</CardGroup>
+
+## العمل على ستاكرا نفسها
+
+<CardGroup cols={2}>
+  <Card title="البداية السريعة للمساهمين" icon="git-fork" href="/quickstart">
+    انسخ مستودع الإطار، وثبّت سلسلة الأدوات، وشغّل لوحة التحكم والتوثيق محليًّا.
+  </Card>
+  <Card title="بنية المستودع" icon="folder-tree" href="/guides/structure">
+    أين تسكن التطبيقات والحزم والخدمات، ولماذا.
+  </Card>
+  <Card title="فئات الحزم" icon="boxes" href="/guides/packages">
+    كيف يُنظَّم `packages/<category>/<name>`.
+  </Card>
+  <Card title="القرارات" icon="landmark" href="/adr">
+    سجلات القرارات المعمارية وراء الإطار.
   </Card>
 </CardGroup>

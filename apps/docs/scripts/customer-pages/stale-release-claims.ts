@@ -1,6 +1,6 @@
 /**
  * Stackra file contract:
- * Purpose: `staleReleaseClaims`, the check that keeps the customer pages and the release runbook from stating release
+ * Purpose: `staleReleaseClaims`, the check that keeps the customer pages from stating release
  *          facts that go stale: a claim that a version is unreleased or is "the first", a "Status, <date>" stamp, a
  *          figure "as of" a date, and a link to the old `figentra/stackra` GitHub path (the repositories moved to
  *          stackra-inc on 2026-11-26). Those pages say how to read the current version from the registry instead.

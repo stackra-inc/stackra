@@ -15,7 +15,7 @@ A skill teaches an agent **how**: patterns, gotchas and the order to decide thin
 
 ### No spec engine
 
-Figentra Flow and its `flow-*` skills were retired in 0.34.0; the rule they enforced, no code without an answered questionnaire and a plan, stays written ([Questionnaire and plan](/agents/spec-lifecycle)). The `sdlc` plugin no longer applies in this repository ([ADR 0121](/adr/0121-sdlc-tooling-roles-and-linear) D3). Its `failure-loop` and `durable-findings` skills and eight of its roles are being ported into `.agents/` under MIT (D2, D9); until they land, the procedures on [Questionnaire and plan](/agents/spec-lifecycle) are the reference.
+Figentra Flow and its `flow-*` skills were retired in 0.34.0; the rule they enforced, no code without an answered questionnaire and a plan, stays written ([Questionnaire and plan](spec-lifecycle.mdx)). The `sdlc` plugin no longer applies in this repository ([ADR 0121](https://docs.stackra.figentra.com/adr/0121-sdlc-tooling-roles-and-linear) D3). Its `failure-loop` and `durable-findings` skills and eight of its roles are being ported into `.agents/` under MIT (D2, D9); until they land, the procedures on [Questionnaire and plan](spec-lifecycle.mdx) are the reference.
 
 ### Vendored upstream skills
 
@@ -41,11 +41,11 @@ That portability has a price. A vendored copy drifts from its source, silently, 
 
 ### Fenced: the Encore reference
 
-The fourteen `encore-*` skills from `encoredev/skills` teach hand-written Encore.ts. Here Encore is only the output of `stackra gen` in `.stackra/encore/` ([ADR 0124](/adr/0124-encore-is-the-generated-runtime-target)), so the skills live in `.agents/reference/encore/`, which is never projected: no session loads them by description match. `compiler-engineer` reads them on purpose as the reference for what the Encore emitter produces, and guardians may read them to judge generated output ([ADR 0258](/adr/0258-agent-roster-v2-and-skill-fencing)). `encore-getting-started`, `encore-migrate` and `encore-frontend` were removed: they bootstrap, migrate to, or hand-connect a hand-written Encore app.
+The fourteen `encore-*` skills from `encoredev/skills` teach hand-written Encore.ts. Here Encore is only the output of `stackra gen` in `.stackra/encore/` ([ADR 0124](https://docs.stackra.figentra.com/adr/0124-encore-is-the-generated-runtime-target)), so the skills live in `.agents/reference/encore/`, which is never projected: no session loads them by description match. `compiler-engineer` reads them on purpose as the reference for what the Encore emitter produces, and guardians may read them to judge generated output ([ADR 0258](https://docs.stackra.figentra.com/adr/0258-agent-roster-v2-and-skill-fencing)). `encore-getting-started`, `encore-migrate` and `encore-frontend` were removed: they bootstrap, migrate to, or hand-connect a hand-written Encore app.
 
 ### House skills
 
-A house skill that this repository writes carries a category prefix: `backend-`, `frontend-`, `mobile-`, `devops-`, `security-`, `db-`, `ai-`, `domain-`, `testing-`, `docs-`, and `code-` for code conventions ([ADR 0258](/adr/0258-agent-roster-v2-and-skill-fencing)). Upstream skills keep their upstream names, so `npx skills update` keeps working. The tree is flat on purpose: a skill is one `SKILL.md` in one top-level folder, so categories live in the name, not in folders.
+A house skill that this repository writes carries a category prefix: `backend-`, `frontend-`, `mobile-`, `devops-`, `security-`, `db-`, `ai-`, `domain-`, `testing-`, `docs-`, and `code-` for code conventions ([ADR 0258](https://docs.stackra.figentra.com/adr/0258-agent-roster-v2-and-skill-fencing)). Upstream skills keep their upstream names, so `npx skills update` keeps working. The tree is flat on purpose: a skill is one `SKILL.md` in one top-level folder, so categories live in the name, not in folders.
 
 ### House skills in this repository
 
@@ -72,26 +72,26 @@ Each is grounded in the ADRs it cites, uses a worked example (most use the order
 
 A skill that is confidently wrong is worse than a missing one, because an agent follows it. The excluded set is not "less useful". It is "would mislead someone working here". Every absence has a recorded reason so nobody re-adds it as an oversight.
 
-| Skill or family                                                                                                      | Why not                                                                                                          |
-| -------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| `nestjs-development`                                                                                                 | Nest is on the [not-built-yet list](/adr/0227-rejected-and-deferred-technologies-refreshed)                      |
-| `drizzle-orm-patterns`, `db-schema-comments`                                                                         | Contradict the ORM decision                                                                                      |
-| Worker templates (`cloudflare-worker-development`, `hono-worker-development`, `node-worker-development`, `wrangler`) | No Worker in the API path, and no Worker template                                                                |
-| `go-service-development`, `python-service-development`                                                               | No Go or Python workspace                                                                                        |
-| `nextjs-development`, `react-development`, `vite-react-development`, `react-native-development`                      | Superseded by the specific web and mobile skills                                                                 |
-| `multi-tenant-safety-checker`, `security-iam-model`                                                                  | Return with their first use; `security-tenancy-isolation-test` returns with its first use too                    |
-| `domain-billing-payments`, `domain-design`, `domain-scheduling-attendance`, `ai-mcp-tools`                           | Product domains, not framework                                                                                   |
-| `stripe-*`, `resend`, `aws-*`, `astro`                                                                               | A vendor or platform this repository does not use                                                                |
-| `documentation-and-adrs`                                                                                             | Duplicates `docs-adr`                                                                                            |
-| `sanity-best-practices`                                                                                              | Sanity is dropped ([0114](/adr/0114-page-builder-for-every-page))                                                |
-| `typescript-patterns`                                                                                                | Its `@/*` alias rule contradicts the `#` subpath aliases of ADR 0233                                             |
-| `encore-getting-started`, `encore-migrate`, `encore-frontend`                                                        | Teach authoring or adopting a hand-written Encore app ([0124](/adr/0124-encore-is-the-generated-runtime-target)) |
+| Skill or family                                                                                                      | Why not                                                                                                                                           |
+| -------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `nestjs-development`                                                                                                 | Nest is on the [not-built-yet list](https://docs.stackra.figentra.com/adr/0227-rejected-and-deferred-technologies-refreshed)                      |
+| `drizzle-orm-patterns`, `db-schema-comments`                                                                         | Contradict the ORM decision                                                                                                                       |
+| Worker templates (`cloudflare-worker-development`, `hono-worker-development`, `node-worker-development`, `wrangler`) | No Worker in the API path, and no Worker template                                                                                                 |
+| `go-service-development`, `python-service-development`                                                               | No Go or Python workspace                                                                                                                         |
+| `nextjs-development`, `react-development`, `vite-react-development`, `react-native-development`                      | Superseded by the specific web and mobile skills                                                                                                  |
+| `multi-tenant-safety-checker`, `security-iam-model`                                                                  | Return with their first use; `security-tenancy-isolation-test` returns with its first use too                                                     |
+| `domain-billing-payments`, `domain-design`, `domain-scheduling-attendance`, `ai-mcp-tools`                           | Product domains, not framework                                                                                                                    |
+| `stripe-*`, `resend`, `aws-*`, `astro`                                                                               | A vendor or platform this repository does not use                                                                                                 |
+| `documentation-and-adrs`                                                                                             | Duplicates `docs-adr`                                                                                                                             |
+| `sanity-best-practices`                                                                                              | Sanity is dropped ([0114](https://docs.stackra.figentra.com/adr/0114-page-builder-for-every-page))                                                |
+| `typescript-patterns`                                                                                                | Its `@/*` alias rule contradicts the `#` subpath aliases of ADR 0233                                                                              |
+| `encore-getting-started`, `encore-migrate`, `encore-frontend`                                                        | Teach authoring or adopting a hand-written Encore app ([0124](https://docs.stackra.figentra.com/adr/0124-encore-is-the-generated-runtime-target)) |
 
 The rule behind the table: this repository must not presume a product domain, a vendor or a technology it ships no configuration for. Anything that contradicts an accepted decision is excluded outright. The same skills were also moved out of the owner's user-level `~/.claude/skills` (ADR 0193 decision 3), so they no longer load into Stackra sessions from there.
 
 ### The rejected-technology check
 
-`pnpm validate` (`stackra validate --repository`) scans every skill in `.agents/skills/` for technology the [not-built-yet list](/adr/0227-rejected-and-deferred-technologies-refreshed) rejects: other ORMs, Nest, `reflect-metadata`, `encore.dev`, expo-router, Next.js, Jest, ESLint, Prettier, Zustand, i18next, class-validator, Express, Fastify, Sanity, Tauri, Better Auth, XState, Storybook, GraphQL, and `.spec` test files or a root `tests/` folder. A hit fails the check unless `SKILL_TECH_ALLOWED` in `tools/scripts/agents-sync.mjs` records why the mention is harmless, for example turborepo's example task names. A vendored skill is never edited in place, so the exception lives in the script, with its reason.
+`pnpm validate` (`stackra validate --repository`) scans every skill in `.agents/skills/` for technology the [not-built-yet list](https://docs.stackra.figentra.com/adr/0227-rejected-and-deferred-technologies-refreshed) rejects: other ORMs, Nest, `reflect-metadata`, `encore.dev`, expo-router, Next.js, Jest, ESLint, Prettier, Zustand, i18next, class-validator, Express, Fastify, Sanity, Tauri, Better Auth, XState, Storybook, GraphQL, and `.spec` test files or a root `tests/` folder. A hit fails the check unless `SKILL_TECH_ALLOWED` in `tools/scripts/agents-sync.mjs` records why the mention is harmless, for example turborepo's example task names. A vendored skill is never edited in place, so the exception lives in the script, with its reason.
 
 ### The licence check
 
@@ -100,8 +100,8 @@ Every skill folder under `.agents/skills/` and `.agents/reference/`, and every p
 ## Adding a skill
 
 1. Is it upstream? Check its licence is on the allowlist, install it with `npx skills add`, record it here and in `.agents/skills/.licences.yaml`.
-2. Is it a procedure someone re-derived, twice? Write a house skill with a category prefix. This is also where [a finding that outlives its fix](/agents/spec-lifecycle) lands when the class is "procedure".
+2. Is it a procedure someone re-derived, twice? Write a house skill with a category prefix. This is also where [a finding that outlives its fix](spec-lifecycle.mdx) lands when the class is "procedure".
 3. Does it contradict an accepted decision or the not-built-yet list? Do not add it, or fence it in `.agents/reference/` for the one agent that needs it. Route to `architecture-guardian`.
 4. Hand the change to `dependency-steward`, who owns skills alongside catalogs.
 
-Related: [Roster](/agents/roster), [Hooks](/agents/hooks).
+Related: [Roster](roster.mdx), [Hooks](hooks.mdx).

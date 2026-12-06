@@ -61,7 +61,7 @@ hold fewer permissions than the builder app.
    prints or stores a bot token. It also checks `$(…)`, backtick, `sh -c` and `eval` bodies. The owner's own `gh`
    login stays for the owner's own terminal. The structural fix is the owner's: move that login to a separate
    `GH_CONFIG_DIR` and remove `gh auth git-credential` from the global git config, so an agent's plain `gh` or `git`
-   finds no owner credential. The [GitHub identities runbook](/runbooks/github-identities) lists the commands and
+   finds no owner credential. The [GitHub identities runbook](https://github.com/stackra-inc/stackra/blob/main/docs/internal/runbooks/github-identities.mdx) lists the commands and
    the owner's steps.
 
 ## Consequences

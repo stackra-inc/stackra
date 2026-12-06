@@ -5,27 +5,27 @@ icon: "rocket"
 ---
 
 <Note>
-  Status: target. Nothing is deployed. There is no generated Encore app yet (services are plain TypeScript members under `services/<name>`; Encore is the generated target in `.stackra/encore/`, [0124](/adr/0124-encore-is-the-generated-runtime-target)), and how it reaches a runtime is an open question (DP2), no hosting for `apps/console` or `apps/docs`, no deploy workflow and no release records. This page is the procedure that must hold from the first deploy. When a target is chosen, replace its row in the table with a section on its real commands.
+  Status: target. Nothing is deployed. There is no generated Encore app yet (services are plain TypeScript members under `services/<name>`; Encore is the generated target in `.stackra/encore/`, [0124](https://docs.stackra.figentra.com/adr/0124-encore-is-the-generated-runtime-target)), and how it reaches a runtime is an open question (DP2), no hosting for `apps/console` or `apps/docs`, no deploy workflow and no release records. This page is the procedure that must hold from the first deploy. When a target is chosen, replace its row in the table with a section on its real commands.
 </Note>
 
 ## The rules
 
 1. **Agents prepare and check; the owner runs every deploy.** Every deploy command is behind an approval prompt. Answer no and hand it to the owner, with the commit SHA, the gate result and the list of secret names the release needs.
-2. **Staging first, then production from the same commit**, after `pnpm verify` is green on that exact SHA ([CI](/runbooks/ci)). Never deploy a commit whose gate you did not see pass.
-3. **Secrets are named by the agent and put in `figentra/secrets` before the deploy**, in each environment's scope: a generated value with `pnpm secrets:generate`, a human value by the owner with `pnpm secrets:put`. The deploy's `runway secrets sync` writes them into the runtime, and a missing name fails the sync before anything ships. See [Secrets](/runbooks/secrets).
+2. **Staging first, then production from the same commit**, after `pnpm verify` is green on that exact SHA ([CI](ci.mdx)). Never deploy a commit whose gate you did not see pass.
+3. **Secrets are named by the agent and put in `figentra/secrets` before the deploy**, in each environment's scope: a generated value with `pnpm secrets:generate`, a human value by the owner with `pnpm secrets:put`. The deploy's `runway secrets sync` writes them into the runtime, and a missing name fails the sync before anything ships. See [Secrets](secrets.mdx).
 4. **A rollback is a redeploy of an older recorded release, not a build.**
 5. **Production needs the owner's explicit approval each time.** Two-person approval is deferred until a second maintainer joins; until then `CODEOWNERS` and branch protection are the control.
-6. **Never skip the gate** (`--no-verify`, "skip tests") to save time. The break-glass path in [CI](/runbooks/ci#when-ci-is-down) gates locally instead.
+6. **Never skip the gate** (`--no-verify`, "skip tests") to save time. The break-glass path in [CI](ci.mdx#when-ci-is-down) gates locally instead.
 
 ## Targets
 
-| Target                               | Status       | Deploy path                                                                                                        |
-| ------------------------------------ | ------------ | ------------------------------------------------------------------------------------------------------------------ |
-| Backend services (`services/<name>`) | Not deployed | Decision pending (DP2: how the generated Encore app is deployed). Staging first, then production                   |
-| Console (`stackra/console@0` line)   | Not deployed | Static site (`delivery: static`) with the startup record beside it; host not chosen                                |
-| Docs (`apps/docs`, Mintlify)         | Mintlify app | `deploy-docs.yml` through Runway's `mintlify` provider, once its owner steps are done ([Runway](/runbooks/runway)) |
-| Mobile (`apps/mobile`)               | Not released | EAS, see [Mobile release](/runbooks/mobile-release)                                                                |
-| Static Worker (`workers/static`)     | CI           | `deploy-static.yml` through Runway's `cloudflare-workers` provider ([Runway](/runbooks/runway))                    |
+| Target                               | Status       | Deploy path                                                                                                  |
+| ------------------------------------ | ------------ | ------------------------------------------------------------------------------------------------------------ |
+| Backend services (`services/<name>`) | Not deployed | Decision pending (DP2: how the generated Encore app is deployed). Staging first, then production             |
+| Console (`stackra/console@0` line)   | Not deployed | Static site (`delivery: static`) with the startup record beside it; host not chosen                          |
+| Docs (`apps/docs`, Mintlify)         | Mintlify app | `deploy-docs.yml` through Runway's `mintlify` provider, once its owner steps are done ([Runway](runway.mdx)) |
+| Mobile (`apps/mobile`)               | Not released | EAS, see [Mobile release](mobile-release.mdx)                                                                |
+| Static Worker (`workers/static`)     | CI           | `deploy-static.yml` through Runway's `cloudflare-workers` provider ([Runway](runway.mdx))                    |
 
 ## A deploy
 
@@ -133,7 +133,7 @@ by email, gives the role at the platform node once and audits the call (STA-1586
 ## Retire a service worker
 
 A broken service worker keeps serving the old app from its caches after a rollback, because browsers only replace it
-when a new `sw.js` arrives ([0325](/adr/0325-launch-readiness-release-rules-edge-caching-and-update-strategy) rule 18).
+when a new `sw.js` arrives ([0325](https://docs.stackra.figentra.com/adr/0325-launch-readiness-release-rules-edge-caching-and-update-strategy) rule 18).
 The kill switch is a `sw.js` that removes itself.
 
 <Steps>
@@ -168,4 +168,4 @@ The kill switch is a `sw.js` that removes itself.
 | Preview smoke before promotion | `runway-smoke.yml`, `stackra smoke` (STA-265)  | Built     |
 | First operator without SQL     | `stackra ops bootstrap-operator` (STA-1586)    | Built     |
 
-See also [Runway](/runbooks/runway), [Release](/runbooks/release), [Secrets](/runbooks/secrets) and [CI](/runbooks/ci).
+See also [Runway](runway.mdx), [Release](release.mdx), [Secrets](secrets.mdx) and [CI](ci.mdx).
