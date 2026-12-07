@@ -92,6 +92,7 @@ export { checkThreatModelIndex } from "#node/functions/check-threat-model-index.
 export { checkRepositoryLayout } from "#node/functions/check-repository-layout.function";
 export { checkSubmodules } from "#node/functions/check-submodules.function";
 export { checkToolPins } from "#node/functions/check-tool-pins.function";
+export { checkVitestPair } from "#node/functions/check-vitest-pair.function";
 export { checkGenStrictEnv } from "#node/functions/check-gen-strict-env.function";
 export { checkWindowSizing } from "#node/functions/check-window-sizing.function";
 export { checkWorkflowTriggers } from "#node/functions/check-workflow-triggers.function";
