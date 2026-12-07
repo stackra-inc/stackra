@@ -4,6 +4,14 @@ description: "Accepted · 2026-10-20"
 ---
 
 <Note>
+  2026-12-07: [0543](/adr/0543-tenant-agent-work-in-container-sandboxes-behind-an-egress-gateway)
+  (Proposed, STA-3538) proposes amending decisions 1 and 3. Until 0543 is Accepted, this page stands
+  as written. The proposed change: a tenant container sandbox behind the egress gateway becomes a
+  second place for tenant code, for an agent's work only, and on-prem and air-gapped installs offer
+  it only once a self-hosted VM-isolated driver exists. Automations keep the code step of this page.
+</Note>
+
+<Note>
   Amends [0110](/adr/0110-experience-is-the-sdui-service-at-l2), decision 4,
   [0122](/adr/0122-workflow-studio-three-layers), and
   [0011](/adr/0011-rejected-and-deferred-technologies) (the tenant-code row and the not-built-yet
