@@ -103,69 +103,76 @@ export async function migrate(
     throw new TypeError(
       `the release ${JSON.stringify(release)} is not a version, tag or commit (letters, digits and . _ + / -, up to 128)`,
     );
-  return openMigrationSession(options.cwd, async (session) => {
-    const { files, execute, query, state } = session;
-    const current = await state();
-    const last = files.find((file) => file.version === current.version);
-    if (current.dirty)
-      throw new Error(
-        `version ${current.version} is dirty${last ? ` (${last.name})` : ""}: fix it by hand`,
-      );
-    const pending = files.filter((candidate) => candidate.version > current.version);
-    const forwardOnly = !ROLLBACK_ENVIRONMENTS.includes(options.environment);
-    const contract = pending.find((file) => contractAfterIds(file.sql).length > 0);
-    if (forwardOnly && release === undefined && current.version > 0 && contract !== undefined)
-      throw new Error(
-        `refused before any change: this ${options.environment} run names no release, and the database already has applied migrations (version ${current.version}) while ${contract.name} holds a contract step, whose release gate compares the release this run applies. Name it: pass --release <version or commit> to stackra db migrate, or set STACKRA_RELEASE=<version or commit> in the release step's environment (stackra db migrate names the checkout's commit when it runs in a git checkout)`,
-      );
-    if (forwardOnly && current.version > 0) refuseSameReleaseContract(pending);
-    await checkHistory(session, current.version);
-    const gateSettings = forwardOnly ? releaseGateSettings(current.version, release) : "";
-    const applied: string[] = [];
-    let previous = current.version;
-    for (const file of pending) {
-      // raw-sql: the version row is the runner's bookkeeping
-      await execute(
-        `insert into schema_migrations (version, dirty) values (${file.version}, true) on conflict (version) do nothing; delete from schema_migrations where version < ${file.version}`,
-        true,
-      );
-      try {
-        if (file.timeout !== undefined)
-          await execute(`set statement_timeout = ${sqlLiteral(file.timeout)}`, false);
-        // a contract step's gate opens a transactional file, so the settings it reads are set in that transaction
-        await execute(file.transactional ? gateSettings + file.sql : file.sql, file.transactional);
-      } catch (error) {
-        const dropped = file.transactional ? [] : await dropInvalidIndexes(session, file);
+  return openMigrationSession(
+    options.cwd,
+    async (session) => {
+      const { files, execute, query, state } = session;
+      const current = await state();
+      const last = files.find((file) => file.version === current.version);
+      if (current.dirty)
+        throw new Error(
+          `version ${current.version} is dirty${last ? ` (${last.name})` : ""}: fix it by hand`,
+        );
+      const pending = files.filter((candidate) => candidate.version > current.version);
+      const forwardOnly = !ROLLBACK_ENVIRONMENTS.includes(options.environment);
+      const contract = pending.find((file) => contractAfterIds(file.sql).length > 0);
+      if (forwardOnly && release === undefined && current.version > 0 && contract !== undefined)
+        throw new Error(
+          `refused before any change: this ${options.environment} run names no release, and the database already has applied migrations (version ${current.version}) while ${contract.name} holds a contract step, whose release gate compares the release this run applies. Name it: pass --release <version or commit> to stackra db migrate, or set STACKRA_RELEASE=<version or commit> in the release step's environment (stackra db migrate names the checkout's commit when it runs in a git checkout)`,
+        );
+      if (forwardOnly && current.version > 0) refuseSameReleaseContract(pending);
+      await checkHistory(session, current.version);
+      const gateSettings = forwardOnly ? releaseGateSettings(current.version, release) : "";
+      const applied: string[] = [];
+      let previous = current.version;
+      for (const file of pending) {
+        // raw-sql: the version row is the runner's bookkeeping
         await execute(
-          previous === 0
-            ? "delete from schema_migrations"
-            : `update schema_migrations set version = ${previous}, dirty = false`,
+          `insert into schema_migrations (version, dirty) values (${file.version}, true) on conflict (version) do nothing; delete from schema_migrations where version < ${file.version}`,
           true,
         );
-        throw new Error(
-          `${file.name} failed${dropped.length > 0 ? ` (dropped invalid ${dropped.join(", ")})` : ""}: ${error instanceof Error ? error.message : String(error)}`,
-          { cause: error },
+        try {
+          if (file.timeout !== undefined)
+            await execute(`set statement_timeout = ${sqlLiteral(file.timeout)}`, false);
+          // a contract step's gate opens a transactional file, so the settings it reads are set in that transaction
+          await execute(
+            file.transactional ? gateSettings + file.sql : file.sql,
+            file.transactional,
+          );
+        } catch (error) {
+          const dropped = file.transactional ? [] : await dropInvalidIndexes(session, file);
+          await execute(
+            previous === 0
+              ? "delete from schema_migrations"
+              : `update schema_migrations set version = ${previous}, dirty = false`,
+            true,
+          );
+          throw new Error(
+            `${file.name} failed${dropped.length > 0 ? ` (dropped invalid ${dropped.join(", ")})` : ""}: ${error instanceof Error ? error.message : String(error)}`,
+            { cause: error },
+          );
+        } finally {
+          if (file.timeout !== undefined)
+            await execute(`set statement_timeout = '${SESSION_STATEMENT_TIMEOUT}'`, false);
+        }
+        // raw-sql: the version row goes clean and the file's history row is written in one statement, so both commit
+        // together; the version, name, checksum and release are bound values
+        await query(
+          `with clean as (update schema_migrations set dirty = false where version = ? returning version) ${HISTORY_UPSERT}`,
+          [file.version, ...historyValues(file, release)],
         );
-      } finally {
-        if (file.timeout !== undefined)
-          await execute(`set statement_timeout = '${SESSION_STATEMENT_TIMEOUT}'`, false);
+        previous = file.version;
+        applied.push(file.name);
       }
-      // raw-sql: the version row goes clean and the file's history row is written in one statement, so both commit
-      // together; the version, name, checksum and release are bound values
-      await query(
-        `with clean as (update schema_migrations set dirty = false where version = ? returning version) ${HISTORY_UPSERT}`,
-        [file.version, ...historyValues(file, release)],
-      );
-      previous = file.version;
-      applied.push(file.name);
-    }
-    if (forwardOnly && release !== undefined) {
-      // raw-sql: the runner's ledger of finished release runs, which a contract step's release gate reads; the version
-      // is the last file this release holds, so a finished run of an older release never counts for a newer file
-      await query(RELEASE_FINISHED, [release, files.at(-1)?.version ?? 0]);
-    }
-    return { applied };
-  }, options.pooledHosts);
+      if (forwardOnly && release !== undefined) {
+        // raw-sql: the runner's ledger of finished release runs, which a contract step's release gate reads; the version
+        // is the last file this release holds, so a finished run of an older release never counts for a newer file
+        await query(RELEASE_FINISHED, [release, files.at(-1)?.version ?? 0]);
+      }
+      return { applied };
+    },
+    options.pooledHosts,
+  );
 }
 
 /**
