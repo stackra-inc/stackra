@@ -112,13 +112,15 @@ describe("Observability guide", () => {
     // #endregion redaction
   });
 
-  it("reports the mailbox on /readyz, and fails readiness when it is down", async () => {
+  it("counts the mailbox in /readyz, and fails readiness when it is down", async () => {
     StandInMailboxDriver.up = true;
     const wiring: Wiring = {
       member: "support",
       root: SupportModule,
       modules: { support: { exports: [], dependsOn: [], type: SupportModule } },
     };
+    // Only the clock is faked, so the next readiness round can be reached without waiting out its cache.
+    vi.useFakeTimers({ toFake: ["Date"] });
     // #region readiness
     const mailbox = new StandInMailboxDriver();
     const app = await createApp(SupportModule, {
@@ -128,15 +130,18 @@ describe("Observability guide", () => {
 
     expect(await app.probe("GET", "/readyz")).toEqual({
       status: 200,
-      body: { support_mailbox: "up" },
+      body: { status: "ready" },
     });
 
     StandInMailboxDriver.up = false;
+    // A round is reused for 2 seconds (READINESS_CACHE_MS), so the next one sees the mailbox down.
+    vi.setSystemTime(Date.now() + 2000);
     expect(await app.probe("GET", "/readyz")).toEqual({
       status: 503,
-      body: { support_mailbox: "down" },
+      body: { status: "not_ready" },
     });
     // #endregion readiness
     await app.close();
+    vi.useRealTimers();
   });
 });

@@ -150,7 +150,7 @@ finds among the bound indicators:
 ```ts src/modules/support/drivers/support-mailbox-health-indicator.driver.ts
 /** Whether the support mailbox answers. */
 export class SupportMailboxHealthIndicatorDriver extends Driver(HealthIndicator) {
-  /** The probe's name in the `/readyz` body. */
+  /** The check's name, which a `NotReadyError` reports when it is down (never in `/readyz`). */
   override readonly name = "support_mailbox";
 
   /** The mailbox it probes. */
@@ -189,8 +189,9 @@ export class SupportMailboxHealthIndicatorDriver extends Driver(HealthIndicator)
 }
 ```
 
-`/readyz` answers each check's status by name, and never its detail, so the body says which dependency failed without
-leaking why:
+`/readyz` is public, so it answers a bare status: `{"status":"ready"}` (200) or `{"status":"not_ready"}` (503). The
+names of the down checks go to your error reporter as a `NotReadyError`, never their detail. One round of checks is
+shared by every caller and reused for 2 seconds, so a caller looping the route cannot run your checks on each request:
 
 ```ts
 const mailbox = new StandInMailboxDriver();
@@ -201,13 +202,15 @@ const app = await createApp(SupportModule, {
 
 expect(await app.probe("GET", "/readyz")).toEqual({
   status: 200,
-  body: { support_mailbox: "up" },
+  body: { status: "ready" },
 });
 
 StandInMailboxDriver.up = false;
+// A round is reused for 2 seconds (READINESS_CACHE_MS), so the next one sees the mailbox down.
+vi.setSystemTime(Date.now() + 2000);
 expect(await app.probe("GET", "/readyz")).toEqual({
   status: 503,
-  body: { support_mailbox: "down" },
+  body: { status: "not_ready" },
 });
 ```
 

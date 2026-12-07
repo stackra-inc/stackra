@@ -13,7 +13,7 @@
  */
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { describe, expect, it } from "@stackra/testing";
@@ -47,6 +47,17 @@ const PASSED_THROUGH_RULES = {
     "node/constants/typecheck-phase.constant.ts: rule",
     "node/functions/tool-finding.function.ts: fields.rule",
   ],
+};
+
+/**
+ * The gen code expressions that print a code another package decides: `@Deprecated`'s rule lives in
+ * `@stackra/contracts` (`deprecationProblem`), and gen refuses with the code it returns, so the rule has one home.
+ * Each entry names where those codes are read from instead: a file under `packages/` whose `{ code, message }`
+ * literals are the codes gen can print through that expression.
+ */
+const PASSED_THROUGH_CODES: Readonly<Record<string, string>> = {
+  "node/functions/create-source-reader.function.ts: problem.code":
+    "foundation/contracts/src/core/functions/deprecation-problem.function.ts",
 };
 
 /** Snake_case words in backticks the troubleshooting page names that are not codes (a folder name). */
@@ -183,9 +194,20 @@ describe("the error-code reference", () => {
   it("lists every code gen can print, and no other", () => {
     const { codes, unresolved } = emittedCodes(join(DEVELOPER, "gen/src"), GEN_SHAPE);
 
-    expect(unresolved, "gen builds a code the extractor cannot follow").toEqual([]);
+    expect(unresolved, "gen builds a code the extractor cannot follow").toEqual(
+      Object.keys(PASSED_THROUGH_CODES),
+    );
+    // A passed-through expression prints the codes of the file that decides them: those are gen's codes too.
+    const passed = Object.values(PASSED_THROUGH_CODES).flatMap((file) => {
+      const folder = join(ROOT, "packages", dirname(file));
+      const found = emittedCodes(folder, { property: "code", siblings: ["message"] }).codes;
+      return [...found]
+        .filter(([, owners]) => owners.includes(basename(file)))
+        .map(([code]) => code);
+    });
+    expect(passed).toContain("deprecation_window_short");
     expect(codes.size).toBeGreaterThan(150);
-    expect(difference(codes.keys(), section("Gen").keys())).toEqual({
+    expect(difference([...codes.keys(), ...passed], section("Gen").keys())).toEqual({
       undocumented: [],
       notEmitted: [],
     });

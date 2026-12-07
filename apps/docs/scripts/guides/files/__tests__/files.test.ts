@@ -20,6 +20,7 @@ import {
   MediaConfig,
   MediaLibrary,
   MediaType,
+  MemoryFileScannerDriver,
   UploadIncompleteError,
   UploadRejectedError,
 } from "@stackra/media";
@@ -51,7 +52,7 @@ afterAll(async () => {
   await guide.close();
 });
 
-/** The memory disk serving from `https://files.test`, the media library over it and the service. */
+/** The memory disk serving from `https://files.test`, the media library over it, its scanner and the service. */
 function setup() {
   // #region setup
   const clock = new SystemClockDriver();
@@ -59,7 +60,13 @@ function setup() {
     buildConfig(FilesystemConfig, { values: { url: "https://files.test" } }),
     clock,
   );
-  const media = new MediaLibrary(disk, buildConfig(MediaConfig), clock);
+  // Every file is scanned before it is placed or linked (ADR 0222): the memory scanner passes all but EICAR.
+  const media = new MediaLibrary(
+    disk,
+    buildConfig(MediaConfig),
+    clock,
+    new MemoryFileScannerDriver(),
+  );
   const attachments = new AttachmentService(media, disk);
   // #endregion setup
   return { disk, media, attachments };

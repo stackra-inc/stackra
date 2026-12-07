@@ -18,7 +18,7 @@ const TIMEOUT = Duration.seconds(2);
 
 /** Whether the support mailbox answers. */
 export class SupportMailboxHealthIndicatorDriver extends Driver(HealthIndicator) {
-  /** The probe's name in the `/readyz` body. */
+  /** The check's name, which a `NotReadyError` reports when it is down (never in `/readyz`). */
   override readonly name = "support_mailbox";
 
   /** The mailbox it probes. */

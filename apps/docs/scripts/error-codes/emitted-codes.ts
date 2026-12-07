@@ -3,7 +3,8 @@
  * Purpose: `emittedCodes(dir, shape)`, the codes a tool can print, read from its TypeScript source: every string
  *          literal that reaches the `code` (or `rule`) of a finding object, followed through local helpers
  *          (`refuse("x", …)`), exported helpers called from other files (`undeclaredPackages(ir, files, "x")`),
- *          conditionals and `for (const [code] of [["x", …]])` lists. The error-code reference test compares them with
+ *          conditionals, members of constant objects (`PROBE_PATH_TAKEN.code`, declared in the file or imported from
+ *          another scanned file) and `for (const [code] of [["x", …]])` lists. The error-code reference test compares them with
  *          `customers/error-codes`.
  * Boundary: reads the source through `sourceFiles`; never type-checks or runs it. A helper's calls are read in its own
  *           file, and in the files that import it when it is exported, so a same-named local helper elsewhere is not
@@ -94,12 +95,27 @@ function imports(file: ts.SourceFile, name: string): boolean {
   );
 }
 
-/** Strips `as` casts and parentheses. */
+/** Strips `as` casts (`as const` among them), `satisfies` and parentheses. */
 function bare(expression: ts.Expression): ts.Expression {
   let current = expression;
-  while (ts.isAsExpression(current) || ts.isParenthesizedExpression(current))
+  while (
+    ts.isAsExpression(current) ||
+    ts.isSatisfiesExpression(current) ||
+    ts.isParenthesizedExpression(current)
+  )
     current = current.expression;
   return current;
+}
+
+/** The initializer of the top-level `const name = …` in `file`, if it declares one. */
+function constantIn(file: ts.SourceFile, name: string): ts.Expression | undefined {
+  for (const statement of file.statements) {
+    if (!ts.isVariableStatement(statement)) continue;
+    for (const declaration of statement.declarationList.declarations)
+      if (ts.isIdentifier(declaration.name) && declaration.name.text === name)
+        return declaration.initializer;
+  }
+  return undefined;
 }
 
 /**
@@ -130,10 +146,43 @@ export function emittedCodes(dir: string, shape: FindingShape): CodeScan {
   ): string[] => {
     const literals = literalsOf(expression);
     if (literals !== undefined) return literals;
-    if (expression !== undefined && ts.isIdentifier(expression) && depth <= MAX_DEPTH)
-      return identifierLiterals(expression, path, depth);
+    if (expression !== undefined && depth <= MAX_DEPTH) {
+      const plain = bare(expression);
+      if (ts.isIdentifier(plain)) return identifierLiterals(plain, path, depth);
+      // `flag ? A.code : A.ambiguous`: each branch is followed on its own (a literal, a constant member, a parameter).
+      if (ts.isConditionalExpression(plain))
+        return [
+          ...resolve(plain.whenTrue, path, depth + 1),
+          ...resolve(plain.whenFalse, path, depth + 1),
+        ];
+      // `PROBE_PATH_TAKEN.code`: a member of a constant object, declared here or exported by another scanned file.
+      if (ts.isPropertyAccessExpression(plain) && ts.isIdentifier(plain.expression)) {
+        const member = constantMember(plain.expression, plain.name.text);
+        if (member !== undefined) return resolve(member, path, depth + 1);
+      }
+    }
     unresolved.add(`${path}: ${expression?.getText() ?? "(no argument)"}`);
     return [];
+  };
+
+  /**
+   * The initializer of `key` in the constant object `holder` names: its `const` in the same file, or, when the file
+   * imports that name, the `const` of that name in another scanned file. `undefined` when the holder is no object
+   * literal (a call's result, a parameter), so the caller reports the expression as unresolved.
+   */
+  const constantMember = (holder: ts.Identifier, key: string): ts.Expression | undefined => {
+    const home = holder.getSourceFile();
+    let initializer = constantIn(home, holder.text);
+    if (initializer === undefined && imports(home, holder.text))
+      for (const { file } of files) {
+        initializer = constantIn(file, holder.text);
+        if (initializer !== undefined) break;
+      }
+    if (initializer === undefined) return undefined;
+    const object = bare(initializer);
+    if (!ts.isObjectLiteralExpression(object)) return undefined;
+    const member = object.properties.find((entry) => keyOf(entry) === key);
+    return member !== undefined && ts.isPropertyAssignment(member) ? member.initializer : undefined;
   };
 
   /**
