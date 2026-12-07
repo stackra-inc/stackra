@@ -3,7 +3,7 @@
  * Purpose: proves the native charts drawn with Views: the funnel speaks each stage with its conversion; the range bar,
  *          box plot and histogram show the pressed item's readout and clear it on release, in both orientations; the
  *          treemap lays out its tiles once measured; horizontal bars stack or group; the stacked meter writes its
- *          total and legend; the calendar heatmap shows the pressed day; the gauge, sankey and choropleth handle their
+ *          total (each amount a directional isolate, STA-3434) and legend; the calendar heatmap shows the pressed day; the gauge, sankey and choropleth handle their
  *          optional parts; the Kpi and TrendChip read the trend in words.
  * Boundary: React Native, Skia, react-native-svg and Uniwind do not run in vitest, so they and the house Text, Card,
  *           Icon, Stat and Chip are recording stand-ins that render plain DOM; what they are handed is checked.
@@ -376,7 +376,10 @@ describe("StackedMeter", () => {
         ]}
       />,
     );
-    expect(screen.getByText('ui::stacked_meter.total {"used":"30","max":"100"}')).toBeTruthy();
+    // Each amount is a directional isolate (U+2068 … U+2069), so it keeps its order on an Arabic page (STA-3434).
+    expect(
+      screen.getByText('ui::stacked_meter.total {"used":"\u206830\u2069","max":"\u2068100\u2069"}'),
+    ).toBeTruthy();
     expect(
       state.views.filter((view) => (view["style"] as { width?: string })?.width === "30%"),
     ).toHaveLength(1);
@@ -392,7 +395,9 @@ describe("StackedMeter", () => {
         segments={[{ key: "a", label: "Photos", value: 30 }]}
       />,
     );
-    expect(screen.getByText('ui::stacked_meter.total {"used":"30","max":"30"}')).toBeTruthy();
+    expect(
+      screen.getByText('ui::stacked_meter.total {"used":"\u206830\u2069","max":"\u206830\u2069"}'),
+    ).toBeTruthy();
     expect(screen.queryByText("Photos")).toBeNull();
   });
 });
