@@ -2,8 +2,9 @@
  * Stackra file contract:
  * Purpose: `bucketByKey`, the registered bucket class of a key a client names, or the member's only registered bucket
  *          when it names none.
- * Boundary: reads the registry only; internal to this package (`registeredBucket` uses it, for both upload actions).
- *           Only registered buckets are found, so a client can never reach a class gen did not list.
+ * Boundary: reads the registry only; internal to this package (both upload actions, `upload.create` and
+ *           `upload.create_resumable`, use it and raise the `NotFoundError` in their own bodies, so gen lists the
+ *           refusal). Only registered buckets are found, so a client can never reach a class gen did not list.
  * Runtime: isomorphic
  * Governing contract: ADR 0294 (decisions 20 and 22); ADR 0222 (decision 2).
  */
