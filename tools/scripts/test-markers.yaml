@@ -68,6 +68,9 @@ gates:
     ContractSettingsTenancyMigration on Postgres: integration tier; runs where TESTBED_POSTGRES_HOST names a Postgres
   tools/scripts/__tests__/guard-port.test.mjs:
     "guard-port: a Stackra checkout's git writes are denied": runs only on a machine with the Stackra checkout the guard protects
+  tools/scripts/__tests__/secrets-history-scan.test.mjs:
+    scan with the real gitleaks finds a credential that only a pull request ref carries: runs where gitleaks is on PATH (the Quality Gate installs it from mise.toml; STA-2878)
+    "scan with the real gitleaks lists a credential marked gitleaks:allow on a pull request ref as allowlisted": runs where gitleaks is on PATH (the Quality Gate installs it from mise.toml; STA-2878)
 quarantine:
   packages/design-system/ui/src/react/kpi-group/__tests__/kpi-group.e2e.test.ts:
     "`keeps every figure whole, inside its tile, in every band at ${width}px`":
