@@ -38,10 +38,14 @@ gates:
     outbox row security on Postgres: integration tier; runs where TESTBED_POSTGRES_HOST names a Postgres
   packages/runtime/outbox/src/node/database/migrations/__tests__/0006-contract-outbox-tenancy.migration.int.test.ts:
     ContractOutboxTenancyMigration on Postgres: integration tier; runs where TESTBED_POSTGRES_HOST names a Postgres
+  packages/runtime/outbox/src/node/services/__tests__/outbox-relay.service.fault.int.test.ts:
+    OutboxRelayService under database faults on Postgres: integration tier; runs where TESTBED_POSTGRES_HOST names a Postgres
   packages/runtime/queue/src/node/__tests__/queue-isolation.int.test.ts:
     queue row security on Postgres: integration tier; runs where TESTBED_POSTGRES_HOST names a Postgres
   packages/runtime/queue/src/node/database/migrations/__tests__/0003-contract-queue-tenancy.migration.int.test.ts:
     ContractQueueTenancyMigration on Postgres: integration tier; runs where TESTBED_POSTGRES_HOST names a Postgres
+  packages/runtime/queue/src/node/services/__tests__/queue-worker.service.fault.int.test.ts:
+    QueueWorkerService under database faults on Postgres: integration tier; runs where TESTBED_POSTGRES_HOST names a Postgres
   packages/runtime/scheduler/src/node/__tests__/scheduler-isolation.int.test.ts:
     scheduler row security and the tick on Postgres: integration tier; runs where TESTBED_POSTGRES_HOST names a Postgres
   packages/runtime/scheduler/src/node/database/migrations/__tests__/0002-contract-scheduler-tenancy.migration.int.test.ts:
