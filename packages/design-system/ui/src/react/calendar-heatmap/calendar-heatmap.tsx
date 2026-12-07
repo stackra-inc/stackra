@@ -33,6 +33,8 @@ export function CalendarHeatmap({
   color = "chart-ramp-1",
   weekStart,
   showLegend = true,
+  lessLabel,
+  moreLabel,
   className,
 }: CalendarHeatmapProps): ReactElement {
   const { locale, words } = useChartLocale();
@@ -114,7 +116,9 @@ export function CalendarHeatmap({
             );
           })}
         </div>
-        {showLegend ? <HeatScale color={color} /> : null}
+        {showLegend ? (
+          <HeatScale color={color} lessLabel={lessLabel} moreLabel={moreLabel} />
+        ) : null}
       </div>
     </ChartFrame>
   );

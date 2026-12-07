@@ -27,4 +27,14 @@ export interface CalendarHeatmapContractProps {
   readonly weekStart?: number | undefined;
   /** Shows the "Less … More" scale; on by default. */
   readonly showLegend?: boolean | undefined;
+  /**
+   * The word at the light end of the scale under the grid. Omitted, the `ui` catalogue's `chart.less` answers in the
+   * active locale ("Less", "أقل"); an app passes its own word when it has one (STA-3457).
+   */
+  readonly lessLabel?: string | undefined;
+  /**
+   * The word at the dark end of the scale under the grid. Omitted, the `ui` catalogue's `chart.more` answers in the
+   * active locale ("More", "أكثر") (STA-3457).
+   */
+  readonly moreLabel?: string | undefined;
 }

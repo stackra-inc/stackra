@@ -32,6 +32,8 @@ export function HeatmapChart({
   valueFormat,
   color = "chart-ramp-1",
   showLegend = true,
+  lessLabel,
+  moreLabel,
   className,
 }: HeatmapChartProps): ReactElement {
   const { locale, words } = useChartLocale();
@@ -100,7 +102,9 @@ export function HeatmapChart({
             }),
           ])}
         </div>
-        {showLegend ? <HeatScale color={color} /> : null}
+        {showLegend ? (
+          <HeatScale color={color} lessLabel={lessLabel} moreLabel={moreLabel} />
+        ) : null}
       </div>
     </ChartFrame>
   );
