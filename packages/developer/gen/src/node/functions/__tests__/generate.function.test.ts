@@ -27,7 +27,9 @@
  *          (STA-2836); and a service's compiled migrations and their Encore copies are committed output (STA-2788):
  *          written deterministically, and a check fails on committed SQL edited by hand, on sources the committed SQL
  *          has not caught up with, on a missing file and on a leftover one (which a write run deletes), while a
- *          manifests pass leaves them alone.
+ *          manifests pass leaves them alone; and `stackra gen`'s own order (a manifests pass, then a full run, twice)
+ *          writes nothing the second time: 0.34.0's manifests pass deleted every compiled file and the full run wrote
+ *          them back, so each run rewrote them all (STA-3462, R18).
  * Boundary: test only; writes the shop fixture under `.cache/` and runs gen on it.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0294 (decisions 10 and 22); ADR 0295 (decision 5); ADR 0159
@@ -949,6 +951,19 @@ describe("generate's committed compiled migrations (STA-2788)", () => {
     for (const path of stale) expect(existsSync(join(root, path)), path).toBe(true);
     expect((await generate(root)).changed).toEqual(expect.arrayContaining(stale));
     for (const path of stale) expect(existsSync(join(root, path)), path).toBe(false);
+  });
+
+  it("writes nothing on a second `stackra gen`: a manifests pass, then a full run, twice (R18)", async () => {
+    const root = migratedService();
+    // The first `stackra gen`: pass 1 writes the manifest, pass 2 the rest.
+    expect((await generate(root, { pass: "manifests" })).errors).toEqual([]);
+    expect((await generate(root)).changed).toEqual(expect.arrayContaining([UP, DOWN, ENCORE_UP]));
+    // The second one: neither pass deletes or rewrites a compiled migration, nor anything else.
+    const manifests = await generate(root, { pass: "manifests" });
+    expect(manifests.errors).toEqual([]);
+    expect(manifests.changed).toEqual([]);
+    expect((await generate(root)).changed).toEqual([]);
+    for (const path of [UP, DOWN, ENCORE_UP]) expect(existsSync(join(root, path)), path).toBe(true);
   });
 
   it("leaves the committed migrations alone in a manifests pass, which compiles none", async () => {
