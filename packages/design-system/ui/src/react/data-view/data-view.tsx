@@ -15,8 +15,9 @@
  * Boundary: it keeps no data state: every tool changes the engine (persisted by its collection key). The filter and sort
  *           editors sit in popovers on wide containers and in bottom drawers on narrow ones. The result count is a
  *           polite status. The one pager (`CollectionPager`) is drawn here under every view, so the table and grid inside
- *           draw none. Full screen is the browser's own, on the DataView's root, and follows Escape. Words come from
- *           the `ui` catalogue in the active locale; icons from `COLLECTION_ICONS`.
+ *           draw none. Full screen is the browser's own, on the DataView's root, and follows Escape; its button is
+ *           offered only after hydration (`useFullscreenEnabled`), so a prerendered page hydrates (STA-3479). Words
+ *           come from the `ui` catalogue in the active locale; icons from `COLLECTION_ICONS`.
  * Runtime: browser
  * Governing contract: data-collection plan (owner, 2026-10-29); ADR 0302 (decision 3); ADR 0505 (one data family: the
  *          grid and inline-edit columns are the engine's, one pager, one SavedViews); ADR 0165 (React Aria on web);
@@ -56,6 +57,7 @@ import { DATA_VIEW_ICONS as I } from "#react/data-view/data-view-icons.constant"
 import type { DataViewProps } from "#react/data-view/data-view.props";
 import { Drawer } from "#react/drawer/drawer";
 import { ExportDialog } from "#react/export-dialog/export-dialog";
+import { useFullscreenEnabled } from "#react/hooks/use-fullscreen-enabled";
 import { useUiText } from "#react/hooks/use-ui-text";
 import { IconButton } from "#react/icon-button/icon-button";
 import { ImportDialog } from "#react/import-dialog/import-dialog";
@@ -117,6 +119,9 @@ export function DataView<TItem extends CollectionItem = CollectionItem>({
   const root = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(1024);
   const [isFullscreen, setFullscreen] = useState(false);
+  // `false` on the server and while hydrating, so a prerendered DataView hydrates (STA-3479); an engine without the
+  // property (`undefined`) still offers the button once hydrated, as before.
+  const fullscreenEnabled = useFullscreenEnabled();
   const { state } = collection;
   const layouts: readonly CollectionLayout[] = givenLayouts ?? [
     "table" as const,
@@ -308,7 +313,7 @@ export function DataView<TItem extends CollectionItem = CollectionItem>({
     />
   ) : null;
   const fullscreenButton =
-    hasFullscreen && typeof document !== "undefined" && document.fullscreenEnabled !== false ? (
+    hasFullscreen && fullscreenEnabled !== false ? (
       <IconButton
         icon={isFullscreen ? I.exitFullscreen : I.fullscreen}
         label={t(isFullscreen ? K.exit_fullscreen : K.fullscreen)}

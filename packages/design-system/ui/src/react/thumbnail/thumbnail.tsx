@@ -3,7 +3,9 @@
  * Purpose: the web `Thumbnail`: a resource's image (a product, a menu item, a file) in a fixed-width box of the given
  *          aspect ratio with the theme's large radius. A blurred `placeholderSrc` shows while `src` loads, then the
  *          image fades in over it; with no image, or a broken one, an image icon shows on the default fill. The image
- *          loads lazily, when it nears the viewport.
+ *          loads lazily, when it nears the viewport, unless `isPriority` marks it a first-paint image: then it loads
+ *          eagerly at high fetch priority and is opaque in the server's markup, so it paints before hydration and does
+ *          not hold back the page's largest paint (STA-3453).
  * Boundary: the fade is a CSS opacity transition of the theme's `base` step; reduced motion shows the image at once.
  *           Decorative unless `alt` names it as one image. Colours and radius are tokens.
  * Runtime: browser
@@ -31,6 +33,7 @@ export function Thumbnail({
   aspectRatio = 1,
   fit = "cover",
   fallback,
+  isPriority = false,
   className,
   style,
   ...rest
@@ -76,7 +79,9 @@ export function Thumbnail({
           <img
             src={src}
             alt=""
-            loading="lazy"
+            // A first-paint image loads at once and first; any other waits until it nears the viewport.
+            loading={isPriority ? "eager" : "lazy"}
+            {...(isPriority ? { fetchPriority: "high" as const } : {})}
             decoding="async"
             data-slot="thumbnail-image"
             // A cached image can finish before React attaches `onLoad`, so a complete one counts as loaded.
@@ -89,8 +94,12 @@ export function Thumbnail({
             className={image}
             style={{
               objectFit: fit,
-              opacity: status === "loaded" ? 1 : 0,
-              ...(isReduced ? {} : { transition: `opacity ${BASE.durationMs}ms ease-out` }),
+              // A first-paint image is opaque from the server's markup on: it cannot wait for React to see its load
+              // event, which only comes after hydration. Any other fades in once it has loaded.
+              opacity: isPriority || status === "loaded" ? 1 : 0,
+              ...(isReduced || isPriority
+                ? {}
+                : { transition: `opacity ${BASE.durationMs}ms ease-out` }),
             }}
           />
         </>

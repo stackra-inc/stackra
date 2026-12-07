@@ -8,7 +8,8 @@
  * Boundary: the platform element plays; this draws controls only. The controls row and timeline are left to right in
  *           every language (the media convention of YouTube and the system players) and no icon mirrors; the names
  *           and the speed menu speak the locale. A shortcut pressed on a button or inside the speed menu is left to
- *           them. Nothing animates.
+ *           them. Nothing animates. Whether full screen is offered is read through `useFullscreenEnabled`, `false` on
+ *           the server and while hydrating, so a prerendered page with a player hydrates (STA-3479).
  * Runtime: browser
  * Governing contract: WCAG 2.2 SC 1.2.2, 2.1.1, 2.1.4 and 4.1.2; STA-1371 (wave D, owner approval 2026-10-30).
  */
@@ -24,6 +25,7 @@ import { mediaSeekOf } from "#core/functions/media-seek-of.function";
 import { mediaVolumeOf } from "#core/functions/media-volume-of.function";
 import { Button } from "#react/button/button";
 import { useNumberFormat } from "#react/hooks/use-number-format";
+import { useFullscreenEnabled } from "#react/hooks/use-fullscreen-enabled";
 import { useMediaPlayerState } from "#react/hooks/use-media-player-state";
 import { Icon } from "#react/icon/icon";
 import { IconButton } from "#react/icon-button/icon-button";
@@ -55,7 +57,10 @@ export function MediaPlayer({
   const media = useRef<HTMLVideoElement & HTMLAudioElement>(null);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const isVideo = kind === "video";
-  const canFullscreen = isVideo && typeof document !== "undefined" && document.fullscreenEnabled;
+  // Not read from `document` while rendering: the server has none, so the first client render must not draw the
+  // button either, or React refuses to hydrate the page (#418). The hook answers `false` until hydration is done.
+  const fullscreen = useFullscreenEnabled();
+  const canFullscreen = isVideo && fullscreen === true;
 
   useEffect(() => {
     const sync = () => setIsFullscreen(document.fullscreenElement === root.current);
