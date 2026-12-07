@@ -9,7 +9,9 @@
  *           follow the template's `notes` example (STA-3474): the page input declares `limit` and `cursor` itself
  *           rather than extending `CursorInput` (gen compiles a published base's fields without their rules, so
  *           `limit` would lose its bounds and default), the query holds its service in an explicit field set after
- *           `super()`, and the test's stand-in service records what it was asked and never throws.
+ *           `super()`, and the test's stand-in service records what it was asked and never throws. Every TSDoc block it
+ *           writes is a purpose sentence of three words or more, which an app's `doc-standard` check requires (ADR
+ *           0007, STA-3462).
  * Runtime: node
  * Governing contract: ADR 0294 (decisions 20 and 21); ADR 0155 (queries are MCP tools); ADR 0305 (rule 11); the
  *                     HTTP conventions (cursor pagination; a query reads at L0 or L1); ADR 0022 (tests).
@@ -104,7 +106,8 @@ export function queryFiles(options: {
         }),
         `import { ${view} } from "#modules/${names.module}/schemas/${names.stem}-view.schema";`,
         "",
-        `/** The ${words}. */`,
+        // "The order." is a label to `doc-standard` (fewer than three words, ADR 0007); the block is a sentence.
+        `/** The ${words} the query reads, as its view shows it. */`,
         `export class ${output} extends ${view} {}`,
         "",
       ].join("\n")

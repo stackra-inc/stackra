@@ -2,7 +2,8 @@
  * Stackra file contract:
  * Purpose: unit tests of the repository structure checks moved from tools/scripts/validate-repository.mjs: member
  *          manifests, required files, exports, services, test placement, JSON vs JSONC, the runway schemas and files,
- *          YAML flow maps, imports and the Expo form factor. The cases are the script's own, unchanged.
+ *          YAML flow maps, imports and the Expo form factor. The cases are the script's own, unchanged, plus the
+ *          ones later rules added (an UNLICENSED member of a product repository with no root LICENSE needs none).
  * Boundary: test only; pure functions, no disk.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); the ADRs each check names.
@@ -352,6 +353,29 @@ test("an @figentra-oss member keeps its own open-source LICENSE in a product rep
   const check = (name: string) => checkMemberFiles({ ...widget, pkg: { ...filesOk.pkg, name } });
   assert.deepEqual(check("@figentra-oss/pay-widget"), []);
   assert.deepEqual(check("@figentra/pay-sdk"), ["LICENSE differs from the root LICENSE"]);
+});
+
+// R3 of the 0.34.0 CLI test matrix: `stackra create --license UNLICENSED` writes no root LICENSE, so `stackra new
+// package` has none to copy, and `stackra check` refused the package for "LICENSE missing".
+test("an UNLICENSED member of a product repository with no root LICENSE needs no LICENSE", () => {
+  const member = {
+    ...filesOk,
+    dir: "packages/data/kit-a",
+    pkg: { name: "@min/kit-a", description: "x", license: "UNLICENSED" },
+    files: ["README.md", "AGENTS.md", "CHANGELOG.md"],
+    licenseText: undefined,
+    rootLicense: undefined,
+    stackra: false,
+  };
+  assert.deepEqual(checkMemberFiles(member), []);
+  // A LICENSE it keeps anyway is not refused: the rule only stops demanding one.
+  assert.deepEqual(checkMemberFiles({ ...member, files: [...member.files, "LICENSE"] }), []);
+  // The member still needs one when it states another licence, when the root has one, and in this repository.
+  assert.deepEqual(checkMemberFiles({ ...member, pkg: { ...member.pkg, license: "MIT" } }), [
+    "LICENSE missing",
+  ]);
+  assert.deepEqual(checkMemberFiles({ ...member, rootLicense: "L" }), ["LICENSE missing"]);
+  assert.ok(checkMemberFiles({ ...member, stackra: true }).includes("LICENSE missing"));
 });
 
 test("apps and services are UNLICENSED with no LICENSE file (ADR 0195)", () => {

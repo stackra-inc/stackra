@@ -5,7 +5,8 @@
  *          another with `root`): replaces the tokens ({{NAME}} {{PACKAGE}} {{PASCAL}} {{TITLE}} {{DESCRIPTION}}
  *          {{PORT}} {{CATEGORY}} {{ENTRIES}}) in contents and path names, adds the chosen optional package entries and,
  *          with `data`, the module's database folders, writes a package's `exports` and `imports`, copies the target
- *          repo's LICENSE, names a package as `memberNaming` does, writes the npm metadata, keywords, `stackra` field and turbo tags `pnpm validate` requires
+ *          repo's LICENSE when there is one (a product member states the app's licence, `appLicence`), names a
+ *          package as `memberNaming` does, writes the npm metadata, keywords, `stackra` field and turbo tags `pnpm validate` requires
  *          (ADR 0453 decision 11, amendment of 2026-10-27), points each `catalog:` dependency at the target
  *          workspace's catalog that holds it (`retargetCatalogs`; the ones none holds come back as `missing`), then
  *          formats the result with oxfmt. Members come out in the
@@ -47,6 +48,7 @@ import {
   turboTagsFor,
 } from "@stackra/repo-checks/node";
 
+import { appLicence } from "#node/functions/app-licence.function";
 import { memberNaming } from "#node/functions/member-naming.function";
 import { sorted } from "#node/functions/sorted.function";
 import { workspaceRoot } from "#node/functions/workspace-root.function";
@@ -322,7 +324,13 @@ export function scaffold({
       else writeFileSync(target, fill(readFileSync(src, "utf8"), /\.jsonc?$/.test(out)));
     }
   const licensed = kind === "package" || kind === "tooling";
-  if (licensed) files.push("LICENSE");
+  // The LICENSE comes from the target repo, else the workspace this runs in; an app made UNLICENSED has neither, so
+  // its member gets none (copying a missing file threw ENOENT) and states the app's licence instead (R3 of the 0.34.0
+  // CLI test matrix).
+  const licenceSource = licensed
+    ? [join(root, "LICENSE"), join(home, "LICENSE")].find((path) => existsSync(path))
+    : undefined;
+  if (licenceSource !== undefined) files.push("LICENSE");
   let missing: string[] = [];
   if (!dryRun) {
     const file = join(dest, "package.json");
@@ -337,6 +345,11 @@ export function scaffold({
       // The name `stackra new package` gives the same member: `@stackra/<name>` here, the product's name in a product.
       pkg["name"] = naming.packageName;
     }
+    // A product member states the app's licence (the root package.json's, from `stackra create --license`), as
+    // `stackra new package` does; a `@stackra/*` member keeps the template's MIT.
+    const appLicense = appLicence(root);
+    if (licensed && appLicense !== undefined && !String(pkg["name"] ?? "").startsWith("@stackra/"))
+      pkg["license"] = appLicense;
     const { fields, tags } = memberMetadata({
       rel,
       runtimes: [
@@ -368,12 +381,7 @@ export function scaffold({
         `"tags": ${JSON.stringify(tags)}`,
       ),
     );
-    const license = !licensed
-      ? undefined
-      : existsSync(join(root, "LICENSE"))
-        ? join(root, "LICENSE")
-        : join(home, "LICENSE");
-    if (license) copyFileSync(license, join(dest, "LICENSE"));
+    if (licenceSource !== undefined) copyFileSync(licenceSource, join(dest, "LICENSE"));
     if (glob?.added !== undefined) writeFileSync(workspace, glob.text);
     if (format) {
       // The target's own oxfmt and config when it has an install (a product rendered into with `--repo` from core

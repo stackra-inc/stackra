@@ -56,6 +56,7 @@ import { ApiArea, Enum } from "@stackra/contracts";
 import { CATEGORY_NAMES, encoreReferenceVersion } from "@stackra/repo-checks/node";
 
 import { CliUsageError } from "#node/errors/cli-usage.error";
+import { appLicence } from "#node/functions/app-licence.function";
 import { lineDiff } from "#node/functions/line-diff.function";
 import { memberNaming } from "#node/functions/member-naming.function";
 import { packageTemplate } from "#node/functions/package-template.function";
@@ -276,6 +277,9 @@ export const NEW_COMMAND: CliCommand = {
           `packages/${category} does not exist; pick an existing category folder or one of ${CATEGORY_NAMES.join(", ")}`,
         );
       folder = join(categoryFolder, name);
+      // A product package states the app's licence (`stackra create --license`); the LICENSE copied below exists
+      // only when the app has one, so an UNLICENSED app's package is UNLICENSED with none (R3, 0.34.0 test matrix).
+      const license = appLicence(root);
       files = packageTemplate({
         name,
         pascal,
@@ -283,6 +287,7 @@ export const NEW_COMMAND: CliCommand = {
         category,
         ...summary,
         ...memberNaming(root, "package", name, scope),
+        ...(license !== undefined && { license }),
       });
     } else if (kind === "service") {
       const areas = Enum.values(ApiArea).map(String);
