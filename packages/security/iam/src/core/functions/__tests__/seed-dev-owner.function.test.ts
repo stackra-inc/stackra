@@ -17,6 +17,7 @@ import { ScopeTree } from "@stackra/scope/contracts";
 import { describe, expect, it } from "@stackra/testing";
 
 import { PolicySnapshotStore } from "#contracts/index";
+import type { PolicySnapshot } from "#contracts/index";
 import { MemoryPolicySnapshotStoreDriver } from "#core/drivers/memory-policy-snapshot-store.driver";
 import { StorePolicySourceDriver } from "#core/drivers/store-policy-source.driver";
 import { seedDevOwner } from "#core/functions/seed-dev-owner.function";
@@ -136,5 +137,22 @@ describe(seedDevOwner, () => {
       await seedDevOwner(containerOf(new Map([[PolicySnapshotStore, other]])), DEV, elsewhere),
     ).toBe(false);
     expect(await other.read(DEV)).toEqual(held);
+    // the seed's own shape with a deny added is someone's change, and stays
+    const changed = new MemoryPolicySnapshotStoreDriver();
+    const denied = {
+      version: 1,
+      grants: [{ role: "owner", scope: { id: elsewhere.id, path: "platform" } }],
+      roles: { owner: ["*"] },
+      denies: [{ permission: "note.delete" }],
+      visibility: [],
+    } as unknown as PolicySnapshot;
+    await changed.write(DEV, denied);
+    expect(
+      await seedDevOwner(containerOf(new Map([[PolicySnapshotStore, changed]])), DEV, {
+        id: ROOT_ID,
+        path: "platform",
+      }),
+    ).toBe(false);
+    expect(await changed.read(DEV)).toEqual(denied);
   });
 });
