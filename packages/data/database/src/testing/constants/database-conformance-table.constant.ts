@@ -11,6 +11,8 @@
 
 /** The suite's schema and table. */
 export const DATABASE_CONFORMANCE_TABLE = {
+  /** The schema the suite creates and drops, apart from every product schema. */
   schema: "stackra_conformance",
+  /** The suite's one tenant table, schema-qualified, under forced row-level security. */
   table: "stackra_conformance.items",
 } as const;
