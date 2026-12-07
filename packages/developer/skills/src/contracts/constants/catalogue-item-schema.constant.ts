@@ -1,7 +1,8 @@
 /**
  * Stackra file contract:
  * Purpose: `CATALOGUE_ITEM_SCHEMA`, the check a client runs on a catalogue item the registry answers before trusting
- *          it.
+ *          it. `versions` reads either bare version strings or the `{ version, publishedAt, deprecated }` rows the
+ *          registry's one-item endpoint answers, and gives the version strings either way (STA-3462, R9).
  * Boundary: shape only.
  * Runtime: isomorphic
  * Governing contract: ADR 0453 (decision 12); ADR 0294 (decision 26).
@@ -14,6 +15,15 @@ import { StackraKind } from "#contracts/enums/stackra-kind.enum";
 import type { CatalogueItem } from "#contracts/types/catalogue-item.type";
 
 const nullableText = z.string().nullable();
+
+/**
+ * One listed version: a bare version string, or the registry's version row (`{ version, publishedAt, deprecated }`),
+ * read as its `version`. The other row fields are not part of `CatalogueItem`, so they are dropped here.
+ */
+const VERSION_SCHEMA = z.union([
+  z.string(),
+  z.object({ version: z.string().min(1) }).transform(({ version }) => version),
+]);
 
 /** Validates one `CatalogueItem` as the registry catalogue returns it. */
 export const CATALOGUE_ITEM_SCHEMA: z.ZodType<CatalogueItem> = z.object({
@@ -31,5 +41,5 @@ export const CATALOGUE_ITEM_SCHEMA: z.ZodType<CatalogueItem> = z.object({
   publishedAt: z.string(),
   deprecated: nullableText,
   stackra: STACKRA_MANIFEST_SCHEMA,
-  versions: z.array(z.string()).optional(),
+  versions: z.array(VERSION_SCHEMA).optional(),
 });

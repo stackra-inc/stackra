@@ -1,7 +1,8 @@
 /**
  * Stackra file contract:
- * Purpose: unit tests of `CATALOGUE_ITEM_SCHEMA` and `CATALOGUE_PAGE_SCHEMA`: a full item and a page parse, an item
- *          with an unknown access or kind is refused.
+ * Purpose: unit tests of `CATALOGUE_ITEM_SCHEMA` and `CATALOGUE_PAGE_SCHEMA`: a full item and a page parse, the
+ *          registry's version rows read as their version strings (STA-3462, R9), an item with an unknown access or
+ *          kind is refused.
  * Boundary: test only.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0453 (decision 12).
@@ -34,6 +35,21 @@ describe("CATALOGUE_ITEM_SCHEMA", () => {
     expect(CATALOGUE_ITEM_SCHEMA.parse({ ...item, versions: ["0.1.0"] }).versions).toEqual([
       "0.1.0",
     ]);
+  });
+
+  /** The registry's one-item endpoint lists versions as rows; the client reads their version strings. */
+  it("reads the registry's version rows as their versions", () => {
+    const rows = [
+      { version: "0.1.0", publishedAt: "2026-10-27T00:00:00.000Z", deprecated: null },
+      { version: "0.2.0", publishedAt: "2026-11-27T00:00:00.000Z", deprecated: "use 0.3.0" },
+    ];
+    expect(CATALOGUE_ITEM_SCHEMA.parse({ ...item, versions: rows }).versions).toEqual([
+      "0.1.0",
+      "0.2.0",
+    ]);
+    expect(CATALOGUE_ITEM_SCHEMA.safeParse({ ...item, versions: [{ when: "x" }] }).success).toBe(
+      false,
+    );
   });
 
   it("refuses an unknown access or kind", () => {
