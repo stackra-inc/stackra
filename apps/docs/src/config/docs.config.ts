@@ -200,6 +200,7 @@ export class StackraDocsConfig extends DocsConfig {
             "runbooks/disaster-recovery",
             "runbooks/restore-drill",
             "runbooks/security-testing",
+            "runbooks/capacity",
             "runbooks/test-infrastructure",
             "runbooks/runway",
             "runbooks/upgrade",
