@@ -85,7 +85,8 @@ export class PostgresAuditTrailDriver extends Driver(AuditTrail) {
 
   /** Links `entry` after the current head and inserts it. */
   private async append(entry: AuditEntry): Promise<void> {
-    const head = await this.entries.findOne({}, { orderBy: { sequence: "desc" } });
+    // `find` with a limit, never `findOne({})`: the ORM refuses a `findOne` with an empty where
+    const [head] = await this.entries.find({}, { orderBy: { sequence: "desc" }, limit: 1 });
     const link = await linkAuditEntry(entry, head ?? undefined);
     await this.entries.insert({ ...link, effects: [...link.effects], fields: { ...link.fields } });
   }

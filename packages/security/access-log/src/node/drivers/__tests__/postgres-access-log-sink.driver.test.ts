@@ -3,8 +3,9 @@
  * Purpose: unit tests of `PostgresAccessLogSinkDriver`: each write runs in a transaction of its own under the record's
  *          tenant (the call's, so a branch user's record joins its tenant's chain) and inserts the next verifiable link after the head; a lost race reads the new head and retries;
  *          five lost races refuse with `access_log_write_failed`; any other failure propagates.
- * Boundary: test only; the table, the database and tenant isolation are in-memory stand-ins of the three calls the
- *           driver makes, so no Postgres runs.
+ * Boundary: test only; the table stand-in refuses `findOne` with an empty where as MikroORM does, so the head is read
+ *           with `find` and a limit of one, the query a real repository accepts; the table, the database and tenant
+ *           isolation are in-memory stand-ins of the three calls the driver makes, so no Postgres runs.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022; ADR 0269; ADR 0212 (decision 3); ADR 0239.
  */
@@ -42,7 +43,15 @@ function driverWith(options: { readonly conflicts?: number; readonly failure?: E
   const rows: AccessLink[] = [];
   let conflicts = options.conflicts ?? 0;
   const entries = {
-    findOne: vi.fn(async () => rows.at(-1) ?? null),
+    // the ORM refuses `findOne` with an empty where (MikroORM's validateEmptyWhere), so the fake does too
+    findOne: vi.fn(async (where: object) => {
+      if (Object.keys(where).length === 0)
+        throw new Error("You cannot call 'EntityManager.findOne()' with empty 'where' parameter");
+      return rows.at(-1) ?? null;
+    }),
+    find: vi.fn(async (_where: object, query: { readonly limit?: number } = {}) =>
+      rows.toReversed().slice(0, query.limit ?? rows.length),
+    ),
     insert: vi.fn(async (data: AccessLink) => {
       if (options.failure !== undefined) throw options.failure;
       if (conflicts > 0) {
@@ -105,7 +114,7 @@ describe("PostgresAccessLogSinkDriver", () => {
   it("reads the new head and retries after a lost race", async () => {
     const { driver, rows, entries } = driverWith({ conflicts: 1 });
     await driver.write(recordOf("call_1"));
-    expect(entries.findOne).toHaveBeenCalledTimes(2);
+    expect(entries.find).toHaveBeenCalledTimes(2);
     expect(rows).toHaveLength(1);
   });
 
