@@ -1,8 +1,8 @@
 /**
  * Stackra file contract:
  * Purpose: proves the web EntityPicker names its input by its label, asks nothing until its list opens, asks for the
- *          first records when its button opens the list, searches the typed text once the user pauses, drops an answer
- *          a later search has replaced, asks for the next page at the end of the list, reports the whole record (or
+ *          first records when its button opens the list (each option named by its label and second line, STA-3480),
+ *          searches the typed text once the user pauses, drops an answer a later search has replaced, asks for the next page at the end of the list, reports the whole record (or
  *          the list of them) and shows a chosen label, shows the chosen records of multiple mode as tags whose remove
  *          buttons say which record they remove, shows a spinner, the empty message and the failure, offers and runs
  *          the create-new row, honours read-only, passes unknown props through and refuses HeroUI's names for what it
@@ -119,6 +119,11 @@ describe("EntityPicker (web)", () => {
     expect(screen.getByRole("option", { name: /Ada Lovelace/ }).textContent).toContain(
       "ada@example.com",
     );
+    // The second line is inside the option's name and the avatar's initials are no DOM text, so the name holds all
+    // the visible text (axe label-content-name-mismatch, STA-3480).
+    const ada = screen.getByRole("option", { name: "Ada Lovelace ada@example.com" });
+    expect(ada.hasAttribute("aria-labelledby")).toBe(false);
+    expect(ada.textContent).toBe("Ada Lovelace ada@example.com");
   });
 
   it("asks for the first records on focus, where HeroUI opens the list, and the typed text once the user pauses", async () => {

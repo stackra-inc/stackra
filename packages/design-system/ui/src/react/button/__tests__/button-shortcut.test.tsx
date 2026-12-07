@@ -2,7 +2,9 @@
  * Stackra file contract:
  * Purpose: proves the shortcut-aware Button and IconButton (ADR 0508): the key runs `onPress`, the control carries
  *          `aria-keyshortcuts`, visible mode draws an inline Kbd, hidden mode draws none, an `action` gives the label,
- *          a disabled button's key does nothing, and holding Mod reveals a badge on an icon button.
+ *          a disabled button's key does nothing, and holding Mod reveals a badge on an icon button; a caller's own
+ *          `aria-keyshortcuts` (a key the app binds itself) reaches the button and link, and a registered binding wins
+ *          over it (STA-3480).
  * Boundary: jsdom with real HeroUI, React Aria and a ShortcutProvider.
  * Runtime: browser
  * Governing contract: ADR 0022; ADR 0508.
@@ -63,6 +65,38 @@ describe("Button shortcuts", () => {
     expect(run).toHaveBeenCalledTimes(1);
     press("KeyD");
     expect(onPress).not.toHaveBeenCalled();
+  });
+
+  it("announces the caller's own aria-keyshortcuts when the app binds the key itself (STA-3480)", () => {
+    // The Studio search button: the app binds Ctrl+K / ⌘K globally and draws the keys with a ShortcutHint child.
+    const { rerender } = render(
+      <Button aria-keyshortcuts="Control+K Meta+K" onPress={vi.fn()}>
+        Search
+      </Button>,
+    );
+    expect(screen.getByRole("button", { name: "Search" }).getAttribute("aria-keyshortcuts")).toBe(
+      "Control+K Meta+K",
+    );
+    // Drawn as a link, the same keys reach the anchor.
+    rerender(
+      <Button aria-keyshortcuts="Control+K Meta+K" href="/search">
+        Search
+      </Button>,
+    );
+    expect(screen.getByRole("link", { name: "Search" }).getAttribute("aria-keyshortcuts")).toBe(
+      "Control+K Meta+K",
+    );
+    // A binding the button registers itself is the key that runs it, so it is the one announced.
+    rerender(
+      <ShortcutProvider>
+        <Button aria-keyshortcuts="Control+K" shortcut="mod+s" onPress={vi.fn()}>
+          Save
+        </Button>
+      </ShortcutProvider>,
+    );
+    expect(screen.getByRole("button", { name: "Save" }).getAttribute("aria-keyshortcuts")).toBe(
+      "Control+S",
+    );
   });
 
   it("reveals a badge on an icon button while Mod is held", () => {

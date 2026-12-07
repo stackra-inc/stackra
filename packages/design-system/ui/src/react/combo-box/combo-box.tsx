@@ -25,10 +25,11 @@ import {
   ComboBox as HeroComboBox,
 } from "@heroui/react";
 import { type ReactNode, useId, type ReactElement } from "react";
-import { Text as AriaText, type Key } from "react-aria-components";
+import type { Key } from "react-aria-components";
 
 import type { SelectItem } from "#contracts/types/select-item.type";
 import { omitUndefined } from "#core/functions/omit-undefined.function";
+import { OptionText } from "#react/listbox/option-text";
 import { Spinner } from "#react/spinner/spinner";
 import { Text } from "#react/text/text";
 import type { ComboBoxProps } from "#react/combo-box/combo-box.props";
@@ -46,10 +47,8 @@ function ComboBoxOption({ item }: { readonly item: SelectItem }) {
   return (
     <ListBox.Item id={item.id} textValue={item.label} isDisabled={item.isDisabled ?? false}>
       {item.description ? (
-        <div className="flex flex-col">
-          <AriaText slot="label">{item.label}</AriaText>
-          <Description>{item.description}</Description>
-        </div>
+        // Plain text, not label/description slots: the option's name holds its whole visible text (STA-3480).
+        <OptionText label={item.label} description={item.description} />
       ) : (
         item.label
       )}

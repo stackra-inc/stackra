@@ -6,6 +6,8 @@
  *          loading) it is React Aria's `Link` with the same HeroUI classes, the composition `PageActions` uses, so it
  *          navigates through the nearest `RouterProvider`; `target` reaches the `<a>`.
  * Boundary: `shortcut` or `action` register the key with the nearest ShortcutProvider and draw the hint (ADR 0508);
+ *          an `aria-keyshortcuts` the caller passes (a key the app binds itself, drawn with a `ShortcutHint` child)
+ *          reaches the element, which React Aria's button would otherwise drop (STA-3480);
  *          no styling of its own; the look is HeroUI's, themed by `@stackra/tokens`. An icon-only button is built
  *          through `IconButton`, whose type requires the accessible name, so `isIconOnly` is not a prop here.
  * Runtime: browser
@@ -49,6 +51,7 @@ export function Button({
   action,
   href,
   target,
+  "aria-keyshortcuts": ariaKeyShortcuts,
   ...rest
 }: ButtonProps): ReactElement {
   const press = onPress ?? action?.run;
@@ -61,6 +64,7 @@ export function Button({
     run: press,
     isDisabled: (isDisabled ?? false) || (isLoading ?? false),
     canInline: (rest as { isIconOnly?: boolean }).isIconOnly !== true,
+    ariaKeyShortcuts,
   });
   const content = (
     <>
@@ -81,6 +85,8 @@ export function Button({
     return keys.wrap(
       <RouterLink
         href={href}
+        // The keys are written through the ref as well: React Aria's Link filters its DOM props (STA-3480).
+        ref={keys.attach(undefined)}
         {...keys.aria}
         {...omitUndefined({
           target,

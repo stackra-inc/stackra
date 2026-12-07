@@ -4,7 +4,8 @@
  *          fallback, the initials of the name or the person icon in that order, maps tone, size, variant and shape to
  *          HeroUI's classes, takes the locale for its initials, passes unknown props and the ref through, and refuses
  *          `color`, `children` and the raw accessibility props; marks a square one with `data-shape="square"` for a
- *          theme to select and a round one with nothing (STA-3193).
+ *          theme to select and a round one with nothing (STA-3193); draws the initials as CSS generated content from
+ *          `data-initials`, never as DOM text, so a control it sits in keeps its label-in-name (STA-3480).
  * Boundary: jsdom with real HeroUI and Radix; jsdom never loads images, so `window.Image` is stubbed; the theme CSS
  *          is not loaded, so classes are checked, not looks.
  * Runtime: browser
@@ -51,6 +52,10 @@ function stubImage(outcome: "load" | "error") {
 
 const rootOf = (container: HTMLElement) => container.querySelector<HTMLElement>(".avatar");
 
+/** The initials an avatar paints: the `data-initials` its CSS draws from, or "" when none are drawn. */
+const initialsIn = (container: HTMLElement) =>
+  container.querySelector(".avatar__fallback [data-initials]")?.getAttribute("data-initials") ?? "";
+
 describe("Avatar (web)", () => {
   afterEach(() => {
     vi.unstubAllGlobals();
@@ -72,15 +77,30 @@ describe("Avatar (web)", () => {
     expect(root.hasAttribute("aria-hidden")).toBe(false);
   });
 
+  it("paints the initials from CSS, so the avatar holds no DOM text a control's name must contain", () => {
+    // An avatar as an icon-only trigger: the trigger's label is its name, and the initials are no text node.
+    render(
+      <button type="button" aria-label="Account menu for Casey Member">
+        <Avatar name="Casey Member" />
+      </button>,
+    );
+    const trigger = screen.getByRole("button", { name: "Account menu for Casey Member" });
+    expect(trigger.textContent).toBe("");
+    const initials = trigger.querySelector<HTMLElement>('[data-slot="avatar-initials"]');
+    expect(initials?.getAttribute("data-initials")).toBe("CM");
+    expect(initials?.getAttribute("aria-hidden")).toBe("true");
+    expect(initials?.className).toContain("before:content-[attr(data-initials)]");
+  });
+
   it("draws the initials of the name in the locale of the provider", () => {
     const { container, rerender } = render(<Avatar name="Ada Lovelace" />);
-    expect(container.querySelector(".avatar__fallback")?.textContent).toBe("AL");
+    expect(initialsIn(container)).toBe("AL");
     rerender(
       <I18nProvider locale="tr">
         <Avatar name="ilhan" />
       </I18nProvider>,
     );
-    expect(container.querySelector(".avatar__fallback")?.textContent).toBe("İ");
+    expect(initialsIn(container)).toBe("İ");
   });
 
   it("prefers the fallback to the name, then the person icon at the size of the avatar", () => {
@@ -89,6 +109,7 @@ describe("Avatar (web)", () => {
     );
     expect(screen.getByTestId("mine")).toBeTruthy();
     expect(container.querySelector(".avatar__fallback")?.textContent).toBe("");
+    expect(initialsIn(container)).toBe("");
     for (const size of Size) {
       rerender(<Avatar size={size} />);
       const icons = container.querySelectorAll(".avatar__fallback svg");
@@ -116,7 +137,7 @@ describe("Avatar (web)", () => {
       await Promise.resolve();
     });
     expect(container.querySelector("img")).toBeNull();
-    expect(container.querySelector(".avatar__fallback")?.textContent).toBe("AL");
+    expect(initialsIn(container)).toBe("AL");
 
     rerender(<Avatar key="none" name="Ada Lovelace" />);
     expect(container.querySelector("img")).toBeNull();

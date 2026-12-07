@@ -1,6 +1,7 @@
 /**
  * Stackra file contract:
- * Purpose: `ButtonProps`, the props of the web `Button` in `button.tsx`, `href` and `target` for a link drawn as it.
+ * Purpose: `ButtonProps`, the props of the web `Button` in `button.tsx`, `href` and `target` for a link drawn as it,
+ *          and the `aria-keyshortcuts` of a key the app binds itself (STA-3480).
  * Boundary: types only; the component and the `./react` entry import it from here.
  * Runtime: browser
  * Governing contract: ADR 0305 (rules 10 and 12: one declaration per file); ADR 0302 (decision 3); ADR 0303 (decision
@@ -35,4 +36,9 @@ export type ButtonProps = ButtonContractProps &
     readonly href?: string | undefined;
     /** The browsing context of the link (`_blank`); read only with `href`. */
     readonly target?: HTMLAttributeAnchorTarget | undefined;
+    /**
+     * The keys that run this button when the app binds them itself (`"Control+K Meta+K"`), announced to screen
+     * readers. A `shortcut` or `action` binding announces its own keys and wins over this (STA-3480).
+     */
+    readonly "aria-keyshortcuts"?: string | undefined;
   };

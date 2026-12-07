@@ -298,7 +298,8 @@ describe("toast (web)", () => {
     act(() => {
       toast("Rana replied", { avatar: { name: "Rana Haddad" } });
     });
-    expect(indicator()?.textContent).toContain("RH");
+    // The initials are CSS content from `data-initials`, not DOM text (STA-3480).
+    expect(indicator()?.querySelector("[data-initials]")?.getAttribute("data-initials")).toBe("RH");
     expect(toastElement()?.className).toContain("rounded-[var(--radius-pill)]");
   });
   it("follows a sideways swipe, springs back when short and dismisses when long", () => {

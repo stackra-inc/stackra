@@ -27,13 +27,14 @@ import {
   ComboBox as HeroComboBox,
 } from "@heroui/react";
 import { type ReactNode, useId, useRef, useState, type ReactElement } from "react";
-import { Text as AriaText, type Key } from "react-aria-components";
+import type { Key } from "react-aria-components";
 
 import type { EntityOption } from "#contracts/types/entity-option.type";
 import { omitUndefined } from "#core/functions/omit-undefined.function";
 import { Avatar } from "#react/avatar/avatar";
 import { useEntityOptions } from "#react/hooks/use-entity-options";
 import { Icon } from "#react/icon/icon";
+import { OptionText } from "#react/listbox/option-text";
 import { Spinner } from "#react/spinner/spinner";
 import { Text } from "#react/text/text";
 import type { EntityPickerProps } from "#react/entity-picker/entity-picker.props";
@@ -71,13 +72,12 @@ function EntityPickerOption({ option }: { readonly option: EntityOption }) {
     <ListBox.Item id={option.id} textValue={option.label} isDisabled={option.isDisabled ?? false}>
       <div className="flex min-w-0 items-center gap-2">
         {option.avatar ? <EntityAvatar avatar={option.avatar} /> : null}
+        {/* Plain text, not label/description slots: the option's name holds its whole visible text, the
+            avatar's initials being CSS content (STA-3480). */}
         {option.description ? (
-          <div className="flex min-w-0 flex-col">
-            <AriaText slot="label">{option.label}</AriaText>
-            <Description>{option.description}</Description>
-          </div>
+          <OptionText label={option.label} description={option.description} />
         ) : (
-          <AriaText slot="label">{option.label}</AriaText>
+          <span>{option.label}</span>
         )}
       </div>
       <ListBox.ItemIndicator />

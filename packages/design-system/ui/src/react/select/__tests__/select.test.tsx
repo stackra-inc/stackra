@@ -2,8 +2,8 @@
  * Stackra file contract:
  * Purpose: proves the web Select names its trigger by its label or `aria-label`, ties the description and the error
  *          message to it, shows the error only while `isInvalid`, lists the items as options with their descriptions
- *          and disabled ones, reports the chosen key as a string and shows its label alone, runs controlled with `null`
- *          for nothing, never opens while read-only, honours the disabled, required and full-width states, passes
+ *          (inside each option's name, STA-3480) and disabled ones, reports the chosen key as a string and shows its
+ *          label alone, runs controlled with `null` for nothing, never opens while read-only, honours the disabled, required and full-width states, passes
  *          unknown props and the ref through, and refuses HeroUI's `fullWidth` and children.
  * Boundary: jsdom with real HeroUI and React Aria; the theme CSS is not loaded, so classes are checked, not looks.
  * Runtime: browser
@@ -65,6 +65,15 @@ describe("Select (web)", () => {
     ]);
     expect(options[0]?.textContent).toContain("Not sent yet");
     expect(options[2]?.getAttribute("aria-disabled")).toBe("true");
+  });
+
+  it("names an option with a description by all its visible text (label in name, STA-3480)", () => {
+    render(<Select items={ITEMS} label="Status" />);
+    press(screen.getByRole("button", { name: /Status/ }));
+    // No label slot: the option is named from its content, label then description, never by the label alone.
+    const draft = screen.getByRole("option", { name: "Draft Not sent yet" });
+    expect(draft.hasAttribute("aria-labelledby")).toBe(false);
+    expect(draft.hasAttribute("aria-describedby")).toBe(false);
   });
 
   it("groups choices that name a section under a header that names the group, and none can pick a header", () => {

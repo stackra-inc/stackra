@@ -186,7 +186,9 @@ describe("Sidebar (web)", () => {
     const nav = screen.getByRole("navigation");
     expect(nav.querySelector("[data-slot=sidebar-group-rule]")).not.toBeNull();
     expect(within(nav).getByRole("group", { name: "Settings" })).toBeTruthy();
-    expect(nav.textContent).not.toContain("SettingsProfile");
+    // In the rail the group's heading is only a spoken name, never a drawn heading.
+    expect(nav.querySelector('[data-slot="sidebar-group-label"]')).toBeNull();
+    expect(within(nav).getByText("Settings").className).toContain("sr-only");
     const orders = within(nav).getByRole("link", { name: /Orders/ });
     expect(orders.getAttribute("data-active")).toBe("true");
     expect(orders.querySelector("svg")).not.toBeNull();
@@ -430,6 +432,10 @@ describe("Sidebar (web)", () => {
     // The rail flattens Settings into its two children, Profile and Billing, which have no icon: each is drawn as a
     // monogram inside the same slot, after the two icons of Home and Orders.
     expect(slots).toHaveLength(4);
-    expect(slots.map((slot) => slot.textContent)).toEqual(["", "", "P", "B"]);
+    // The letters are CSS generated content from `data-initials`, so the slots hold no DOM text (STA-3480).
+    expect(slots.map((slot) => slot.textContent)).toEqual(["", "", "", ""]);
+    expect(
+      slots.map((slot) => slot.querySelector("[data-initials]")?.getAttribute("data-initials")),
+    ).toEqual([undefined, undefined, "P", "B"]);
   });
 });

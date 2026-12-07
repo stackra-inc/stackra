@@ -1,7 +1,8 @@
 /**
  * Stackra file contract:
  * Purpose: `ActionShortcutInput`, what a component hands `useActionShortcut`: the binding or the whole action, its
- *          words and handler, availability, scope and whether there is room for an inline hint.
+ *          words and handler, availability, scope, whether there is room for an inline hint, and the caller's own
+ *          `aria-keyshortcuts` for a key the app binds itself (STA-3480).
  * Boundary: a type only.
  * Runtime: browser
  * Governing contract: ADR 0508.
@@ -30,4 +31,10 @@ export interface ActionShortcutInput {
   readonly isDirectional?: boolean | undefined;
   /** False for a control with no room for an inline hint (an icon button): the keys go in its tooltip. */
   readonly canInline?: boolean | undefined;
+  /**
+   * The `aria-keyshortcuts` the caller passed itself, for a key the app binds on its own (a global Ctrl+K / ⌘K search
+   * drawn with a `ShortcutHint` child). It is announced when the hook has no binding of its own; a binding the hook
+   * registers wins, since it is the key that actually runs the control.
+   */
+  readonly ariaKeyShortcuts?: string | undefined;
 }
