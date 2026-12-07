@@ -1,7 +1,8 @@
 /**
  * Stackra file contract:
  * Purpose: unit tests of `httpCatalogueClient` over a fake fetch: the catalogue item path, null on 404, the licence
- *          token as a bearer, a tarball checked against its integrity, and a tarball outside the registry refused.
+ *          token as a bearer, the registry's version rows read as versions and an unreadable answer refused in one
+ *          line (STA-3462, R9), a tarball checked against its integrity, and a tarball outside the registry refused.
  * Boundary: test only; never reaches a network.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0453 (decisions 4, 8 and 12).
@@ -52,6 +53,32 @@ describe("httpCatalogueClient", () => {
     expect(await client.item("@stackra/skill-archify")).toEqual(item);
     expect(await client.item("@stackra/skill-none")).toBeNull();
     expect(calls[0]?.[1]).toEqual({ headers: { authorization: "Bearer stkl_x" } });
+  });
+
+  /** The one-item endpoint lists `{ version, publishedAt, deprecated }` rows; `add` compares version strings. */
+  it("reads the registry's version rows as version strings", async () => {
+    const rows = [{ version: "0.1.0", publishedAt: "2026-10-27T00:00:00.000Z", deprecated: null }];
+    const { fetcher } = fakeFetch({
+      [`${ORIGIN}-/stackra/v1/catalogue/@stackra/skill-archify`]: () =>
+        Response.json({ ...item, versions: rows }),
+    });
+    const client = httpCatalogueClient({ origin: ORIGIN, token: undefined }, fetcher);
+    expect((await client.item("@stackra/skill-archify"))?.versions).toEqual(["0.1.0"]);
+  });
+
+  /** An answer the schema refuses is one line naming the field, not zod's issue list. */
+  it("refuses an unreadable catalogue answer in one line", async () => {
+    const { fetcher } = fakeFetch({
+      [`${ORIGIN}-/stackra/v1/catalogue/@stackra/skill-archify`]: () =>
+        Response.json({ ...item, access: "public" }),
+    });
+    const client = httpCatalogueClient({ origin: ORIGIN, token: undefined }, fetcher);
+    const refusal = await client.item("@stackra/skill-archify").catch((error: Error) => error);
+    expect(refusal).toBeInstanceOf(Error);
+    expect((refusal as Error).message).toMatch(
+      /^@stackra\/skill-archify: cannot read the registry's catalogue answer at access \(/,
+    );
+    expect((refusal as Error).message).not.toContain("\n");
   });
 
   it("fetches a tarball and checks its integrity", async () => {

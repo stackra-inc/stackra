@@ -4,7 +4,8 @@
  *          `GET /-/stackra/v1/catalogue/@scope/name`, the version manifest from `GET /@scope/name/<version>` and its
  *          tarball from `dist.tarball`, checked against `dist.integrity`.
  * Boundary: reads only. Checks every answer before trusting it (the catalogue schema, an SHA-512 integrity it
- *           recomputes) and sends the licence token only to the registry's own origin.
+ *           recomputes) and sends the licence token only to the registry's own origin. An answer the schema refuses
+ *           is one line naming the first field, never the raw issue list (STA-3462, R9).
  * Runtime: node
  * Governing contract: ADR 0453 (decisions 4, 8, 10 and 12).
  */
@@ -41,7 +42,17 @@ export function httpCatalogueClient(
       const response = await get(new URL(`-/stackra/v1/catalogue/${name}`, base));
       if (response.status === 404) return null;
       if (!response.ok) throw new Error(`${name}: the catalogue answered ${response.status}`);
-      return CATALOGUE_ITEM_SCHEMA.parse(await response.json());
+      const parsed = CATALOGUE_ITEM_SCHEMA.safeParse(await response.json());
+      if (parsed.success) return parsed.data;
+      // One line, the first broken field only: the full zod issue list is no help to the person running `add`.
+      const [issue] = parsed.error.issues;
+      const where =
+        issue === undefined || issue.path.length === 0
+          ? ""
+          : ` at ${issue.path.map(String).join(".")}`;
+      throw new Error(
+        `${name}: cannot read the registry's catalogue answer${where} (${issue?.message ?? "invalid"}); update @stackra/cli, or report it if it is current`,
+      );
     },
     async tarball(name, version) {
       const manifest = await get(new URL(`${name}/${encodeURIComponent(version)}`, base));
