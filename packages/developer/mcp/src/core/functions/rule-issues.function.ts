@@ -3,15 +3,20 @@
  * Purpose: `ruleIssues(config)`, the `.mcp.yaml` rules a shape cannot say: a `$NAME` reference in a local server's
  *          command or arguments (expanded, the value would sit on its argv where any process listing shows it;
  *          STA-1617), a `$NAME` reference in a local server's `env` (Claude Code passes it literally), a `$NAME`
- *          reference in a remote server (those sign in with OAuth), and an npx package not pinned to an exact version.
+ *          reference in a remote server (those sign in with OAuth), an npx package not pinned to an exact version, and
+ *          a separate local Encore server (`encore mcp …`), whose tools `stackra mcp` already proxies as `runtime_*`.
  * Boundary: reads a shape-valid document; returns issues and throws nothing.
  * Runtime: isomorphic
  * Governing contract: ADR 0282 (decisions 9 and 10); ADR 0173 (secret values never in files); the template's
- *                     `.mcp.yaml` contract (npx servers pinned, no @latest); STA-1617 (no secret on argv).
+ *                     `.mcp.yaml` contract (npx servers pinned, no @latest); STA-1617 (no secret on argv); ADR 0334
+ *                     (rule 8: no separate `encore` entry); STA-2906.
  */
 import { secretNamesOf } from "#core/functions/secret-names-of.function";
 import type { McpConfig } from "#core/types/mcp-config.type";
 import type { McpIssue } from "#core/types/mcp-issue.type";
+
+/** A word that runs the Encore CLI: `encore`, or a path ending in it. */
+const ENCORE = /(?:^|[\\/])encore(?:\.exe)?$/;
 
 /** An npx package spec pinned to an exact version (`name@1.2.3`, `@scope/name@1.2.3-beta.1`). */
 const PINNED = /^(?:@[^/@]+\/)?[^@]+@\d+\.\d+\.\d+(?:[-+][\w.-]+)?$/;
@@ -39,6 +44,14 @@ export function ruleIssues(config: McpConfig): McpIssue[] {
       continue;
     }
     const argv = [server.command, ...(server.args ?? [])];
+    // A separate local Encore server duplicates the engine tools `stackra mcp` already serves (ADR 0334 rule 8).
+    if (argv.some((word, index) => ENCORE.test(word) && argv[index + 1] === "mcp"))
+      issues.push({
+        path,
+        code: "separate_encore_server",
+        message:
+          "the engine's local tools reach agents through `stackra mcp` (as runtime_*): remove this server",
+      });
     // A reference on the command line either reaches the server literally or, expanded, sits on its argv (STA-1617).
     const onArgv = secretNamesOf(argv);
     if (onArgv.length > 0)
