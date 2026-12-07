@@ -2,15 +2,17 @@
  * Stackra file contract:
  * Purpose: `ServeLocalMcpOptions`, what `serveLocalMcp` needs: the CLI's version and, all defaulted, the repository
  *          root, the stdio streams, the CLI runner, the engine's local tools server to proxy, the command tools,
- *          the agent documents its resources and prompts serve and the signal that stops the server.
+ *          the design sources the `design_*` tools read, the agent documents its resources and prompts serve and the
+ *          signal that stops the server.
  * Boundary: type only.
  * Runtime: node
- * Governing contract: ADR 0282 (decision 5); R-29; STA-2919 (`skills`).
+ * Governing contract: ADR 0282 (decision 5); R-29; STA-2919 (`skills`); STA-3660 (`design`).
  */
 import type { Readable, Writable } from "node:stream";
 
 import type { AgentDocument } from "@stackra/skills";
 
+import type { DesignSources } from "#node/design/types/design-sources.type";
 import type { LocalTool } from "#node/types/local-tool.type";
 import type { McpPeer } from "#node/types/mcp-peer.type";
 import type { StackraRunner } from "#node/types/stackra-runner.type";
@@ -38,6 +40,13 @@ export type ServeLocalMcpOptions = {
    * handler; one named like a built-in tool replaces it.
    */
   readonly tools?: readonly LocalTool[];
+
+  /**
+   * What the `design_*` tools read (the components contract, icons, theme variables and hard rules); `null` serves no
+   * design tool. Defaults to `nodeDesignSources({ cwd: root })`, which finds the installed `@stackra/ui` and
+   * `@stackra/tokens` and the `stackra-ui` skill from the root, lazily, on the first call that needs each.
+   */
+  readonly design?: DesignSources | null;
 
   /**
    * The agent documents the resources and prompts serve (rules and skills; other kinds are ignored); defaults to the
