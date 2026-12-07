@@ -4,7 +4,7 @@ description: "Move an app from 0.34.x to 0.35.0: each change that needs work, wi
 icon: "arrow-up-circle"
 ---
 
-{/* Stackra file contract: Purpose: the upgrade note of the 0.35 release line (ADR 0013 decision 5) for every app on 0.34.x, written ahead of the release from the changesets waiting on main: each change of 0.35.0 that asks something of an app (the audit that fails closed, the media scan gate and its versioned bucket, committed compiled migrations and the release a migrate run names, the gen refusals, the coverage phase, the CLI behaviour changes, the outbox's verified producer and its erasure report), with what changes, how to find it and the exact edit, then the changes that need no work, the pins, the ordered steps, the checks and the rollback. Modelled on the 0.34 note; it replaces the earlier 0.35 draft, which covered only the media scan gate (STA-669), and keeps its five sections so the release-note rule holds it. Built from the 37 changesets on main at 5976df31a. Boundary: customer-facing documentation only; the per-package CHANGELOG.md files stay the full record, and a later break of the 0.35 line adds its own change here. Runtime: docs. Governing contract: ADR 0013 (decisions 4 and 5); ADR 0025 (decision 5); ADR 0212 (decisions 1 and 4); ADR 0222; ADR 0159 (decision 3); ADR 0182; ADR 0465 (decision 5); STA-2835; STA-1792; STA-2629. */}
+{/* Stackra file contract: Purpose: the upgrade note of the 0.35 release line (ADR 0013 decision 5) for every app on 0.34.x, written ahead of the release from the changesets waiting on main: each change of 0.35.0 that asks something of an app (the audit that fails closed, the media scan gate and its versioned bucket, committed compiled migrations and the release a migrate run names, the gen refusals, the coverage phase, the CLI behaviour changes, the outbox's verified producer and its erasure report), with what changes, how to find it and the exact edit, then the changes that need no work, the pins, the ordered steps, the checks and the rollback. Modelled on the 0.34 note; it replaces the earlier 0.35 draft, which covered only the media scan gate (STA-669), and keeps its five sections so the release-note rule holds it. Built from the 37 changesets on main at 5976df31a. Boundary: customer-facing documentation only; the per-package CHANGELOG.md files stay the full record, and a later break of the 0.35 line adds its own change here. Runtime: docs. Governing contract: ADR 0013 (decisions 4 and 5); ADR 0025 (decision 5); ADR 0212 (decisions 1 and 4); ADR 0222; ADR 0159 (decision 3); ADR 0182; ADR 0465 (decision 5); STA-2835; STA-1792; STA-2629 (the erasure saga's container argument, found by the create smoke test, STA-2829). */}
 
 From **0.34.x** to **0.35.0** (pending). Upgrade to 0.34 first
 ([Upgrade to 0.34](/customers/upgrading/0-34)). Every `@stackra/*` package moves together, so you
@@ -21,27 +21,27 @@ Each change below says what changes, how to find it in your app, and the exact e
 `git grep` lines from your repository root; a hit means the change applies to you. A change with no
 hit needs nothing.
 
-| #   | Change                                                 | Who has work                                                      |
-| --- | ------------------------------------------------------ | ----------------------------------------------------------------- |
-| 1   | An action refuses to run unaudited in a deployment     | every app that deploys a service with actions                     |
-| 2   | Every file is scanned before it is served              | apps that store files through `@stackra/media`                    |
-| 3   | GuardDuty needs a versioned files bucket               | AWS apps whose scanner is `guard_duty`                            |
-| 4   | `MediaLibrary` takes the scanner                       | code or tests that build `MediaLibrary` by hand                   |
-| 5   | Compiled migrations are committed                      | every service with migrations                                     |
-| 6   | A migrate run names its release                        | release jobs that run `stackra db migrate` outside a checkout     |
-| 7   | Gen refuses a service that could boot as `dev`         | services with an authored `src/main.ts`, or an old `@stackra/app` |
-| 8   | A hatch field takes its ORM type from its column       | models with `@Field(zod)` fields                                  |
-| 9   | An encrypted field cannot be searched                  | models with a `@Searchable` path to an encrypted field            |
-| 10  | `stackra verify` runs the coverage floors              | repositories that run `stackra verify` in CI                      |
-| 11  | New repo check `vitest-pair`                           | catalogs that pin `vitest` and `@vitest/coverage-v8` apart        |
-| 12  | A separate local engine MCP server is refused          | `.mcp.yaml` files with an `encore mcp` entry                      |
-| 13  | `stackra console <member>` runs in the member's folder | scripts that pass a relative path to a member command             |
-| 14  | `stackra encore:prepare` runs only in a service        | scripts that run it at the workspace root                         |
-| 15  | Closed prompt input and usage errors exit 2            | scripts that pipe answers or match an exit code                   |
-| 16  | `PostgresConversationStoreDriver` takes the run stores | code that builds the driver by hand                               |
-| 17  | The integration-test Postgres image is renamed         | machines that run `.int.test.ts` (optional clean-up)              |
-| 18  | A listener learns the producer from the transport      | code that reads `ListenerContext.producer` or binds approvals     |
-| 19  | An erasure reports the outbox rows it could not redact | custom `OutboxDriver`s and direct `redactSubjectMessages` callers |
+| #   | Change                                                 | Who has work                                                                       |
+| --- | ------------------------------------------------------ | ---------------------------------------------------------------------------------- |
+| 1   | An action refuses to run unaudited in a deployment     | every app that deploys a service with actions                                      |
+| 2   | Every file is scanned before it is served              | apps that store files through `@stackra/media`                                     |
+| 3   | GuardDuty needs a versioned files bucket               | AWS apps whose scanner is `guard_duty`                                             |
+| 4   | `MediaLibrary` takes the scanner                       | code or tests that build `MediaLibrary` by hand                                    |
+| 5   | Compiled migrations are committed                      | every service with migrations                                                      |
+| 6   | A migrate run names its release                        | release jobs that run `stackra db migrate` outside a checkout                      |
+| 7   | Gen refuses a service that could boot as `dev`         | services with an authored `src/main.ts`, or an old `@stackra/app`                  |
+| 8   | A hatch field takes its ORM type from its column       | models with `@Field(zod)` fields                                                   |
+| 9   | An encrypted field cannot be searched                  | models with a `@Searchable` path to an encrypted field                             |
+| 10  | `stackra verify` runs the coverage floors              | repositories that run `stackra verify` in CI                                       |
+| 11  | New repo check `vitest-pair`                           | catalogs that pin `vitest` and `@vitest/coverage-v8` apart                         |
+| 12  | A separate local engine MCP server is refused          | `.mcp.yaml` files with an `encore mcp` entry                                       |
+| 13  | `stackra console <member>` runs in the member's folder | scripts that pass a relative path to a member command                              |
+| 14  | `stackra encore:prepare` runs only in a service        | scripts that run it at the workspace root                                          |
+| 15  | Closed prompt input and usage errors exit 2            | scripts that pipe answers or match an exit code                                    |
+| 16  | `PostgresConversationStoreDriver` takes the run stores | code that builds the driver by hand                                                |
+| 17  | The integration-test Postgres image is renamed         | machines that run `.int.test.ts` (optional clean-up)                               |
+| 18  | A listener learns the producer from the transport      | code that reads `ListenerContext.producer` or binds approvals                      |
+| 19  | An erasure reports the outbox rows it could not redact | custom `OutboxDriver`s, `redactSubjectMessages` callers, a hand-built erasure saga |
 
 ### Deploys and the runtime
 
@@ -383,17 +383,22 @@ the member that stores approvals, and run `stackra gen` in every service.
 
 **What changes.** `OutboxDriver.rewrite` (`@stackra/outbox`) resolves a boolean and
 `redactSubjectMessages` resolves `{ rewritten, unrewritable }` instead of a count; the erasure
-receipt of `@stackra/privacy` gains `unredacted`. Inserting an event with a `@Classified` field
-outside a tenant transaction is refused with `PlatformPersonalEventError` (`platform_personal_event`).
+receipt of `@stackra/privacy` gains `unredacted`, and `EraseSubjectWorkflow` takes the container as
+a fourth constructor argument (it warns the bound `Logger` of an incomplete erasure). Inserting an
+event with a `@Classified` field outside a tenant transaction is refused with
+`PlatformPersonalEventError` (`platform_personal_event`).
 
 **Find it.**
 
 ```bash
-git grep -nE "redactSubjectMessages|implements OutboxDriver" -- '*.ts'
+git grep -nE "redactSubjectMessages|implements OutboxDriver|new EraseSubjectWorkflow\(" -- '*.ts'
 ```
 
 **Edit.** A custom `OutboxDriver` resolves `rewrite` to whether it changed the row, and a direct
-caller of `redactSubjectMessages` reads `{ rewritten, unrewritable }`.
+caller of `redactSubjectMessages` reads `{ rewritten, unrewritable }`. Code that builds the erasure
+saga by hand, usually an integration test, passes a container as the fourth argument:
+`new EraseSubjectWorkflow(store, salts, outbox, container)`. A test that runs only the `erase` step
+reads neither the outbox nor the container, so it may pass `undefined as never` for both.
 
 ### No work needed
 
