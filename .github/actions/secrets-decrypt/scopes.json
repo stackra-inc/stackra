@@ -9,6 +9,10 @@
     "         else a `retired` prefix (refused, with its reason); anything else is an unknown scope and is refused.",
     "Boundary: names and places only, never a value. `ci: false` marks a scope no CI identity may read (`agents`);",
     "          the action refuses it even when the job's identity could log in.",
+    "Product deploy folders: `ci/production/<product>` (today `ci/production/tanel`, STA-3446) is one product's own",
+    "         folder in ci-production (the Tanel Workers' CLOUDFLARE_API_TOKEN), used only by that product",
+    "         repository's `production` jobs (identities.json). The viewer role is project-wide, so every other",
+    "         ci-production reader could read it too; keeping it to Tanel's callers is a caller rule, not a vault one.",
     "Runtime: data (JSON, no comments allowed, so this key holds the contract).",
     "Governing contract: ADR 0525 amendment 2026-12-05; ADR 0512 (layout by reader); STA-3262."
   ],
@@ -55,6 +59,11 @@
       "path": "/ci/product-release"
     },
     "ci/production/edge": { "project": "ci-production", "environment": "prod", "path": "/ci/edge" },
+    "ci/production/tanel": {
+      "project": "ci-production",
+      "environment": "prod",
+      "path": "/ci/tanel"
+    },
     "ci/infra": { "project": "ci-infra", "environment": "prod", "path": "/infra" },
     "agents": { "project": "agents", "environment": "dev", "path": "/agents", "ci": false }
   },
