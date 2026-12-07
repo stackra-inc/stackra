@@ -403,18 +403,31 @@ test("reads its options and refuses bad ones", () => {
   assert.match(readOptions(["--bogus"]).error, /bogus/);
 });
 
-test("lists the publishable @stackra packages of a core tree", () => {
+test("lists the publishable @stackra packages of a core tree, the shell lines included", () => {
   const core = mkdtempSync(join(tmpdir(), "create-smoke-core-"));
   try {
     const write = (path, manifest) => {
-      mkdirSync(join(core, "packages", path), { recursive: true });
-      writeFileSync(join(core, "packages", path, "package.json"), JSON.stringify(manifest));
+      mkdirSync(join(core, path), { recursive: true });
+      writeFileSync(join(core, path, "package.json"), JSON.stringify(manifest));
     };
-    write("runtime/app", { name: "@stackra/app", version: "1.0.0" });
-    write("developer/cli", { name: "@stackra/cli", version: "1.0.0" });
-    write("developer/internal", { name: "@stackra/internal", version: "1.0.0", private: true });
-    write("tools/other", { name: "@figentra/other", version: "1.0.0" });
+    write("packages/runtime/app", { name: "@stackra/app", version: "1.0.0" });
+    write("packages/developer/cli", { name: "@stackra/cli", version: "1.0.0" });
+    write("packages/developer/internal", {
+      name: "@stackra/internal",
+      version: "1.0.0",
+      private: true,
+    });
+    write("packages/tools/other", { name: "@figentra/other", version: "1.0.0" });
     mkdirSync(join(core, "packages", "runtime", "empty"));
+    // A shell line (ADR 0441): a starter that turns its surface on installs it (STA-3663).
+    write("templates/console", { name: "@stackra/stackra-console", version: "1.0.0" });
+    write("templates/draft", { name: "@stackra/draft-shell", version: "1.0.0", private: true });
+    assert.deepEqual(
+      listPackages(core).map((pack) => pack.name),
+      ["@stackra/app", "@stackra/cli", "@stackra/stackra-console"],
+    );
+    // An older core with no templates/ folder lists its members alone.
+    rmSync(join(core, "templates"), { recursive: true });
     assert.deepEqual(
       listPackages(core).map((pack) => pack.name),
       ["@stackra/app", "@stackra/cli"],

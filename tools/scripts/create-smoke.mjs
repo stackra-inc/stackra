@@ -5,7 +5,9 @@
  *          [--service <path>] [--notes <path>] [--lane <n>] [--start-timeout <s>] [--keep-running]` (STA-2829), the
  *          create-to-authenticated-call smoke test: makes an app the way a user does and proves one signed-in feature
  *          works end to end. Steps, in order, each one a pass or a named failure:
- *          `pack` (every publishable `@stackra/*` package of the built core, `pnpm pack`; skipped with `--tarballs`),
+ *          `pack` (every publishable `@stackra/*` package of the built core, `pnpm pack`; skipped with `--tarballs`:
+ *          the members under `packages/<group>/<name>` and Stackra's shell lines under `templates/<name>`, such as
+ *          `@stackra/stackra-console`, which a starter whose runway turns a `stackra/*` surface on installs),
  *          `create` (`stackra create` on those tarballs and the template checkout: install, gen, typecheck, test),
  *          `start` (`mise trust` and `mise install` in the app, so the quick doctor `stackra dev` runs first finds the
  *          tools the app's mise.toml pins, then `stackra dev` of the service, which runs it on Encore with its real
@@ -189,25 +191,49 @@ export function judgeReadBack(one, page, note) {
     : `GET notes does not list the new note ${note.id}`;
 }
 
-/** The publishable `@stackra/*` packages of a core tree: `packages/<group>/<name>/package.json`, not private. */
+/**
+ * The sub-folders of a folder, for listPackages' walk of the package roots.
+ * @param dir - the folder to read.
+ * @returns each sub-folder's path, or none when `dir` does not exist.
+ */
+function folders(dir) {
+  if (!existsSync(dir)) return [];
+  return readdirSync(dir, { withFileTypes: true })
+    .filter((entry) => entry.isDirectory())
+    .map((entry) => join(dir, entry.name));
+}
+
+/**
+ * The publishable `@stackra/*` packages of a core tree, in name order: each `package.json` that is not private, at
+ * `packages/<group>/<name>` (the library members) or at `templates/<name>` (Stackra's shell lines, ADR 0441 amendment
+ * of 2026-12-04: `templates/console` is `@stackra/stackra-console`, the `stackra/console@0` line). The shell lines
+ * count because a starter whose root runway turns a `stackra/*` surface on installs the line's package (the minimal
+ * profile's `surfaces.console`, ADR 0515 decision 2, STA-3663); without its tarball `stackra create` would fetch it
+ * from the registry, which a smoke run of unreleased core must not need. Both roots are the ones pnpm-workspace.yaml
+ * lists; a missing `templates/` folder (an older core) adds nothing.
+ * @param core - the core checkout's root.
+ * @returns the packages to pack: name, version and folder.
+ */
 export function listPackages(core) {
   const packs = [];
-  const root = join(core, "packages");
-  for (const group of readdirSync(root, { withFileTypes: true })) {
-    if (!group.isDirectory()) continue;
-    for (const member of readdirSync(join(root, group.name), { withFileTypes: true })) {
-      const dir = join(root, group.name, member.name);
-      const file = join(dir, "package.json");
-      if (!member.isDirectory() || !existsSync(file)) continue;
-      const manifest = JSON.parse(readFileSync(file, "utf8"));
-      if (
-        typeof manifest.name === "string" &&
-        manifest.name.startsWith("@stackra/") &&
-        manifest.private !== true
-      )
-        packs.push({ name: manifest.name, version: manifest.version, dir });
-    }
+  /** Adds the package in `dir` when it is a publishable `@stackra/*` one. */
+  const consider = (dir) => {
+    const file = join(dir, "package.json");
+    if (!existsSync(file)) return;
+    const manifest = JSON.parse(readFileSync(file, "utf8"));
+    if (
+      typeof manifest.name === "string" &&
+      manifest.name.startsWith("@stackra/") &&
+      manifest.private !== true
+    )
+      packs.push({ name: manifest.name, version: manifest.version, dir });
+  };
+  // The library members: packages/<group>/<name>.
+  for (const group of folders(join(core, "packages"))) {
+    for (const dir of folders(group)) consider(dir);
   }
+  // The shell lines: templates/<name>.
+  for (const dir of folders(join(core, "templates"))) consider(dir);
   return packs.toSorted((a, b) => a.name.localeCompare(b.name));
 }
 
