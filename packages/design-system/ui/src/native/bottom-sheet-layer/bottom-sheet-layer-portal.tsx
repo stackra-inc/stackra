@@ -4,7 +4,8 @@
  *          `@gorhom/bottom-sheet`, else a React Native `Modal` that shows while the enclosing `BottomSheet` is open
  *          (STA-3590). The modal is see-through so `BottomSheetLayer.Overlay` dims the screen and
  *          `BottomSheetLayer.Content` sits at its bottom edge; it slides up unless Reduce Motion is on, lifts above the
- *          keyboard on iOS, and the Android back button closes it only when the sheet is dismissable.
+ *          keyboard (padding on iOS, height on Android), and the Android back button closes it only when the sheet
+ *          is dismissable.
  * Boundary: lives inside HeroUI Native's `BottomSheet` root (whose state it reads through `useBottomSheet`), which
  *           holds no `@gorhom/bottom-sheet` code. A `Modal` keeps React context, unlike HeroUI's portal, so the drawer
  *           parts inside (`BottomSheet.Title`, `BottomSheet.Close`, the back button) still find the root.
@@ -42,7 +43,7 @@ export function BottomSheetLayerPortal({
       }}
     >
       <KeyboardAvoidingView
-        {...(Platform.OS === "ios" ? { behavior: "padding" as const } : {})}
+        behavior={Platform.OS === "ios" ? "padding" : "height"}
         style={{ flex: 1, justifyContent: "flex-end" }}
       >
         {children}

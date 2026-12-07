@@ -109,10 +109,12 @@ vi.mock("react-native-reanimated", () => ({
   runOnJS: (callback: unknown) => callback,
 }));
 
-/** Renders in an English provider. */
+/** Renders in an English provider with motion off, so a `Stat`'s figure shows at once rather than counting up. */
 const within = (node: ReactNode) =>
   render(
-    <DesignSystemContext value={{ locale: "en", direction: "ltr" } as DesignSystemState}>
+    <DesignSystemContext
+      value={{ locale: "en", direction: "ltr", resolvedMotion: "none" } as DesignSystemState}
+    >
       {node}
     </DesignSystemContext>,
   );

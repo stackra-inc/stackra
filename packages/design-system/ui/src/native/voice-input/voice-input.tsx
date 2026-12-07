@@ -6,8 +6,9 @@
  * Boundary: the behaviour is `useVoiceInput`; this draws it. The button reports `checked` while listening and is named
  *           for what a press does; each state change is announced (`announceForAccessibility`, and a polite live
  *           region on Android). The names and status words are `label`, `stopLabel` and `statusLabels` when given,
- *           else the catalogue's, so an app without a Stackra i18n provider is not stuck with English (STA-3591). The bars are hidden from assistive technology and change height without animating;
- *           under reduced motion they give way to the level as a still number.
+ *           else the catalogue's, so an app without a Stackra i18n provider is not stuck with English (STA-3591).
+ *           The bars are hidden from assistive technology and change height without animating; under reduced
+ *           motion they give way to the level as a still number.
  * Runtime: react-native
  * Governing contract: ADR 0302 (decision 3); WCAG 2.2 SC 2.3.3, 4.1.2, 4.1.3; STA-1371 (wave D, owner approval
  *          2026-10-30); STA-3591.
