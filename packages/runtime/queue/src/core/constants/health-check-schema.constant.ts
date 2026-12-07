@@ -10,12 +10,12 @@
 import { Duration } from "@stackra/contracts";
 import { z } from "zod";
 
-import { CANONICAL_DURATION_SCHEMA } from "#core/constants/canonical-duration-schema.constant";
+import { QUEUE_DURATION_SCHEMA } from "#core/constants/queue-duration-schema.constant";
 
 /** The shipped `health` field: a two second probe whose failure fails readiness. */
 export const HEALTH_CHECK_SCHEMA = z
   .object({
-    timeout: CANONICAL_DURATION_SCHEMA.default(Duration.seconds(2)),
+    timeout: QUEUE_DURATION_SCHEMA.default(Duration.seconds(2)),
     critical: z.boolean().default(true),
   })
   .default(() => ({ timeout: Duration.seconds(2), critical: true }));
