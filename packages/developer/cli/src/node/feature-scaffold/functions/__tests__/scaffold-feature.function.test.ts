@@ -143,9 +143,11 @@ describe(scaffoldFeature, () => {
     expect(
       read("src/modules/orders/database/migrations/0002-create-regions.migration.ts"),
     ).not.toContain("belongsToTenant");
-    // A tenancy service's wiring needs the actions, events, queues and crons tenancy runs on, and its scope tree.
+    // A tenancy service's wiring needs the actions, events, queues and crons tenancy runs on, its scope tree, and the
+    // entitlements package that registers the scope tree's entitlement.
     expect(manifest().dependencies).toMatchObject({
       "@stackra/actions": "catalog:stackra",
+      "@stackra/entitlements": "catalog:stackra",
       "@stackra/events": "catalog:stackra",
       "@stackra/queue": "catalog:stackra",
       "@stackra/scheduler": "catalog:stackra",
