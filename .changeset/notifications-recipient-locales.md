@@ -12,6 +12,7 @@ A service can send through `Notifier` without hosting `@stackra/identity` and `@
   default locale, so a service whose identity is served remotely binds no `IdentityResolver` and so hosts neither
   identity nor privacy (today 21 actions and 4 migrations between them).
 
-Set `notifications.localeDriver: default_locale` in the service's runway config to send without identity. A host that
-constructs `NotificationsNotifierDriver` by hand passes a `RecipientLocales` driver as its last argument
+Set `notifications.localeDriver: default_locale` in the service's runway config, beside `driver: notifications` in
+every environment that selects that driver, to send without identity. A host that constructs
+`NotificationsNotifierDriver` by hand passes a `RecipientLocales` driver as its last argument
 (`new IdentityRecipientLocalesDriver(identity)`) where it passed the `IdentityResolver`.
