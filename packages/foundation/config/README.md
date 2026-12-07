@@ -97,13 +97,21 @@ A JSON-object secret in AWS gives one secret per string member. `@aws-sdk/client
 
 A service that injects @stackra/contracts' `Signer` binds one of these drivers, configured by `SignerConfig` (key
 `config.signer`), whose `driver` field picks it: `ephemeral` unless config says otherwise, so a member boots with no
-signer config; production sets `driver: kms` with `kmsKeyId` in its runway values. They are the container's twins of the contracts classes `AwsKmsSignerDriver` and `MemorySignerDriver`,
+signer config; production on AWS sets `driver: kms` with `kmsKeyId` in its runway values, and production with no KMS
+(Workers) sets `driver: secret` with `secretName`. They are the container's twins of the contracts classes `AwsKmsSignerDriver` and `MemorySignerDriver`,
 which they delegate to; code that builds a signer by hand keeps using those.
 
 - **`kms`, `KmsSignerDriver`:** signs inside AWS KMS with `kmsKeyId`, and names each signature `keyId` (or the KMS key
   id). It takes a `KmsClient`: the `aws-sdk` driver in `./node` (`AwsSdkKmsClientDriver`) builds `new KMS({ region })`
   of `@aws-sdk/client-kms`, an optional peer, on first use, with the runtime's role; a host may bind its own. An
   empty `kmsKeyId` is refused at the first signature.
+- **`secret`, `SecretSignerDriver`:** signs with an ECDSA P-256 private key held as a secret, through Web Crypto, for
+  a runtime with no KMS (Workers: a Worker secret or a Secrets Store binding). It reads the secret `secretName` names
+  from the bound `SecretStore` on first use, as PKCS#8 (PEM or base64 DER) or a JWK, imports it non-extractable and
+  derives the public key from it, so every isolate over the same secret has the same key. The key id is `keyId`, or
+  the secret's name. An empty `secretName`, a missing secret or a key that is not P-256 is refused at the first
+  signature, naming the secret and never its value. Generate the key with
+  `openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256` and store it with the runtime's secret tool.
 - **`ephemeral`, `EphemeralSignerDriver`:** a key pair made in process on first use, for tests and local development.
   It is lost on restart, so a signature that must outlive the process never comes from it.
 

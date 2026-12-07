@@ -1,7 +1,8 @@
 /**
  * Stackra file contract:
  * Purpose: unit tests of `SignerConfig`, its shape and `SIGNER_CONFIG_SCHEMA`: keyed `config.signer`, built with the
- *          shipped defaults (equal to the initializers), and taking a key id and a KMS key.
+ *          shipped defaults (equal to the initializers), and taking a key id, a KMS key and the secret driver's
+ *          secret name (STA-3542).
  * Boundary: test only.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022; ADR 0269; ADR 0294 (decisions 19, 20 and 26).
@@ -37,9 +38,18 @@ describe("SignerConfig", () => {
     expect(config.kmsKeyId).toBe("alias/usage-signing");
   });
 
-  it("picks the Signer driver: ephemeral by default, kms by config, nothing else", () => {
+  it("takes the secret the secret driver reads, by name only", () => {
+    expect(buildConfig(SignerConfig).secretName).toBe("");
+    const config = buildConfig(SignerConfig, {
+      values: { driver: "secret", secretName: "USAGE_SIGNING_KEY" },
+    });
+    expect(config.secretName).toBe("USAGE_SIGNING_KEY");
+  });
+
+  it("picks the Signer driver: ephemeral by default, kms or secret by config, nothing else", () => {
     expect(buildConfig(SignerConfig).driver).toBe("ephemeral");
     expect(buildConfig(SignerConfig, { values: { driver: "kms" } }).driver).toBe("kms");
+    expect(buildConfig(SignerConfig, { values: { driver: "secret" } }).driver).toBe("secret");
     expect(SIGNER_CONFIG_SCHEMA.safeParse({ driver: "hsm" }).success).toBe(false);
   });
 

@@ -44,6 +44,7 @@ describe("@stackra/config", () => {
       "MemorySecretStoreDriver",
       "SAFETY_CRITICAL_VARIABLES",
       "Secret",
+      "SecretSignerDriver",
       "SecretsConfig",
       "SecretsConfig$",
       "SecretsOptions",

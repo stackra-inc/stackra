@@ -23,6 +23,7 @@ export { EncoreSecretStoreDriver } from "#core/drivers/encore-secret-store.drive
 export { EphemeralSignerDriver } from "#core/drivers/ephemeral-signer.driver";
 export { KmsSignerDriver } from "#core/drivers/kms-signer.driver";
 export { MemorySecretStoreDriver } from "#core/drivers/memory-secret-store.driver";
+export { SecretSignerDriver } from "#core/drivers/secret-signer.driver";
 export { StackraEnvironment } from "#core/enums/stackra-environment.enum";
 export { ConfigInvalidError } from "#core/errors/config-invalid.error";
 export { buildConfig } from "#core/functions/build-config.function";
