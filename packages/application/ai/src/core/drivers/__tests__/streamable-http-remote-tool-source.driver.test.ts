@@ -4,10 +4,10 @@
  *          (`initialize`, then `notifications/initialized`) and sends its id, the negotiated version and the resolved
  *          credentials on every later request, dropping a credential that names a protocol header; lists the granted
  *          tools across pages up to the page limit; calls a tool and reads its answer from JSON or from an event
- *          stream (CRLF lines, a server notification first); opens a forgotten session once more; and refuses an
- *          ungranted call and an egress-bound URL without fetching, an error status, a redirect (not followed), a
- *          JSON-RPC error (its code only), an answer that is not MCP, an oversize body (declared or streamed), a
- *          timeout and an unreachable host.
+ *          stream (CRLF lines, a server notification first); opens a forgotten session once more; lists nothing
+ *          for an empty allow-list without fetching; and refuses an ungranted call and an egress-bound URL without
+ *          fetching, an error status, a redirect (not followed), a JSON-RPC error (its code only), an answer that is
+ *          not MCP, an oversize body (declared or streamed), a timeout and an unreachable host.
  * Boundary: test only; no network.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0450 (decision 3); wave-3 plan Q14; STA-3540; MCP specification,
@@ -61,6 +61,11 @@ async function timeout(): Promise<Response> {
 /** A fetch that fails as an unreachable host does. */
 async function down(): Promise<Response> {
   throw new TypeError("fetch failed");
+}
+
+/** A credentials resolver that answers one bearer header. */
+async function bearer(): Promise<Record<string, string>> {
+  return { authorization: "Bearer t" };
 }
 
 /**
@@ -237,6 +242,16 @@ describe(StreamableHttpRemoteToolSourceDriver, () => {
         refusal: "egress_refused",
       });
     }
+    expect(server.seen).toHaveLength(0);
+  });
+
+  it("lists nothing for an empty allow-list without opening a session", async () => {
+    const server = fakeServer(() => json(1, { tools: [{ name: "search" }] }));
+    const remote = StreamableHttpRemoteToolSourceDriver.within(POLICY, {
+      credentials: bearer,
+      fetcher: server,
+    });
+    expect(await remote.tools({ ...SERVER, allowTools: [] })).toEqual({ ok: true, tools: [] });
     expect(server.seen).toHaveLength(0);
   });
 
