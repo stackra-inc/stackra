@@ -35,6 +35,7 @@ describe("@stackra/database/node", () => {
       "ServiceHoldRegistryDriver",
       "applySeed",
       "backfill",
+      "compileOrmFunctions",
       "databaseUrl",
       "describeSchema",
       "directDatabaseUrl",

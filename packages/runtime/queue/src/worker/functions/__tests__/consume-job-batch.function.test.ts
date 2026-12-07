@@ -80,7 +80,7 @@ class ProviderDownError extends Refusal({ kind: ErrorKind.Unavailable }) {}
 
 /** Indexes a note; its input says how it ends. */
 class IndexNoteAction extends Action({
-  key: "notes.note.index",
+  key: "note.index",
   actors: [ActorKind.System],
   job: { queue: "notes", retries: 1, backoff: Backoff.Fixed, deadLetter: true },
 }) {
@@ -94,7 +94,7 @@ class IndexNoteAction extends Action({
 
 /** A chain's second link. */
 class NotifyAction extends Action({
-  key: "notes.note.notify",
+  key: "note.notify",
   actors: [ActorKind.System],
   job: { queue: "notes" },
 }) {
@@ -110,7 +110,7 @@ function jobOf(clock: Clock, id: string, fields: Partial<QueuedJob> = {}): Queue
   return {
     id: id as PublicId<"job">,
     queue: "notes",
-    key: "notes.note.index",
+    key: "note.index",
     input: { noteId: "not_1" },
     status: JobStatus.Waiting,
     attempts: 0,
