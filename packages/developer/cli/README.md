@@ -8,7 +8,8 @@ Boundary: documentation only; the code and the ADRs win on any difference.
 Runtime: none
 Governing contract: ADR 0083; ADR 0282 decision 3; ADR 0294; ADR 0260; ADR 0349 (member names); ADR 0453 (add,
                     publish); amendment 2026-12-04 item A45 (the front door); STA-2883 (native commands: asking, help,
-                    --json); STA-2872 (the front door fits the workspace).
+                    --json); STA-2872 (the front door fits the workspace); STA-3462 (the table and the exit codes
+                    match the code of 0.34.0).
 -->
 
 The `stackra` binary (ADR 0083, ADR 0282 decision 3). It runs gen, runs each member's tools against the configs gen
@@ -29,17 +30,20 @@ and `yaml`.
 | `stackra new <kind> <name>`                               | a v3 `package` (`--category`), `service` (`--area`) or `seed-pack`; `--scope`, `--over`                                                   |
 | `stackra new <tooling\|app:*> <name>`                     | a template kind from `tools/scaffold/templates` (`--description`, `--summary`, `--dry-run`)                                               |
 | `stackra new <module\|model\|migration\|action\|query> <name>` | a piece of a feature inside a service (`--module`, `--model`, `--fields`, `--prefix`, `--global`, `--table`, `--member`, `--dry-run`)     |
-| `stackra gen [--check] [--manifests]`                     | gen-core on the member or every workspace member: manifests first, then the rest; a warning prints and exits 0, a refusal exits 1         |
+| `stackra create <folder>`                                 | a new app from the starter: nine questions (each a flag; `--yes` or no terminal takes every default), then write, install, gen, check, first commit; `--profile minimal\|internal\|full`, `--starter`, `--tarballs`, `--no-doctor`, `--no-install`, `--no-check`, `--no-git` (ADR 0515) |
+| `stackra gen [--check] [--manifests] [--backend <b>]`     | gen-core on the member or every workspace member: manifests first, then the rest; a warning prints and exits 0, a refusal exits 1         |
 | `stackra gen --adopt-existing-migrations`                 | once, when upgrading a 0.33 app: each service with no migration lock locks its own applied migrations (`grandfathered` when banned)       |
 | `stackra dev [--target <t>] [--verbose]`                  | gen, then serve: Vite (web, PWA), Expo (iOS, Android), Wrangler, the service runtime, Mintlify                                            |
 | `stackra dev --surface <surface>`                         | a product surface in its real shell (published or `--os` checkout), Vite with hot reload                                                  |
 | `stackra dev --mobile <app> --os <c>`                     | a product mobile app from its template line, Release build on the iOS simulator (`--device`)                                              |
-| `stackra dev --product --os <c>`                          | every surface and mobile app of the root runway at once                                                                                   |
+| `stackra dev --product --os <c> [--tunnel]`               | every surface and mobile app of the root runway at once; `--tunnel` runs this machine's Cloudflare Tunnel beside it                       |
+| `stackra dev token`                                       | a dev access token that services under `stackra dev` accept, never deployed ones (`--user`, `--realm`, `--scope` with `--scope-id`, `--role`, `--permission`, `--ttl` 1 to 86400 s) |
+| `stackra dev secrets init`                                | write a random dev value for each secret the running members declare to `.stackra/dev-secrets.json`; `--rotate` makes new ones, `--from <file>` copies matching names |
 | `stackra build [--target <t>]`                            | gen, then build: tsdown (package), Vite (web), `expo export` (native), Wrangler dry run                                                   |
 | `stackra build --product [--dry-run]`                     | a product's surface bundles and mobile EAS builds, and `dist/product/build.json`                                                          |
 | `stackra deploy --product --env <e>`                      | publish a built product: bundles and host rows to the edge, mobile builds to the stores                                                   |
 | `stackra mobile onboard [--app <key>]`                    | take a product's mobile app from nothing to store-ready (ADR 0482); `--check`, `--live` in CI                                             |
-| `stackra preview serve --surface <s>`                     | serve a built surface on 127.0.0.1 as the edge would, with an `--api` proxy (STA-1676)                                                    |
+| `stackra preview serve --surface <s>`                     | serve a built surface on 127.0.0.1 as the edge would, with an `--api` proxy (STA-1676); `--port`, `--api-prefix`, `--region`              |
 | `stackra smoke --env <e> [--only <targets>]`              | after a preview deploy: Playwright on each web surface, Maestro on the given mobile builds; exit 1 blocks promotion (STA-265)             |
 | `stackra promote --to <e> [--from <e>] [--sha <sha>]`     | ship what `--from` (default staging) runs to `--to` through runway's providers; `--approved` behind an approval                           |
 | `stackra start`                                           | gen, then `vite preview` of an app's web build                                                                                            |
@@ -51,13 +55,17 @@ and `yaml`.
 | `stackra validate --repository`                           | the repository-shape gate of `pnpm validate`: repo checks, cycles, native deps, ratchets, map, Python, session settings, test rules       |
 | `stackra verify`                                          | `check --with-tests`                                                                                                                      |
 | `stackra code:check` / `code:fix`                         | `check --only format,lint` (`code:fix` adds `--fix`)                                                                                      |
-| `stackra seed-pack <product>`                             | check `seed-pack:<product>` (`--check`) or seed one `--profile` without touching tenants                                                  |
+| `stackra seed-pack <product>`                             | check `seed-pack:<product>` (`--check`) or seed one `--profile` without touching tenants; `--allow-production` to seed production         |
 | `stackra settings:diff <pack.yaml>`                       | what a settings pack would change at a scope node (`--scope-id`, `--scope-path`)                                                          |
 | `stackra settings:apply <pack.yaml>`                      | apply a settings pack to a sandbox node as revisions (`--author`, `--reason`)                                                             |
 | `stackra search:reindex [Model]`                          | queue a resumable search reindex job (`--scope-id`/`--scope-path`, `--since`, `--semantic`)                                               |
 | `stackra search:status`                                   | each search index's state, document count and rebuild progress                                                                            |
 | `stackra ops bootstrap-operator`                          | give an environment's first operator a role, once, through its API (`--email`, `--dry-run`)                                               |
 | `stackra ls [section]`                                    | the identities a committed `stackra.manifest.json` locks (actions, events, permissions…)                                                  |
+| `stackra db migrate [--env <e>]`                          | apply the member's pending migrations in order (the release step)                                                                         |
+| `stackra db rollback [--env <e>]`                         | revert the last migration batch; dev, preview and test databases only                                                                     |
+| `stackra db seed [--profile <p>]`                         | run the member's seeders of a profile, `minimal` first, skipping unchanged ones; `--module`, `--again`, `--env`, `--allow-production`      |
+| `stackra db diff [--json]`                                | compare the member's models with the schema its migrations build (below)                                                                  |
 | `stackra mcp`                                             | the local developer MCP over stdio; its tools run these commands in-process                                                               |
 | `stackra mcp sync`                                        | render `.mcp.json` from `.mcp.yaml` (the template's `prepare`)                                                                            |
 | `stackra mcp exec --env NAME --`                          | start an MCP server with the named secrets in its environment, decrypted by `sops exec-env`; never on its argv (STA-1617)                 |
@@ -68,8 +76,8 @@ and `yaml`.
 | `stackra testbed <verb>`                                  | the shared test boxes: `run`, `status`, `unlock`, `ip`, `ssh`, `sync`, `scale`, `image` (below)                                           |
 | `stackra consumer-gate --core --checkout --product --out` | run a consumer product's services against a core tree: link or pack core, gen, typecheck, test; summaries under `--out` (below)           |
 | `stackra engine fetch`                                    | download and verify the pinned engine into the user cache, for offline work (below)                                                      |
-| `stackra doctor`                                          | fresh-machine checklist: supported system (WSL 2 on Windows), toolchain, install, CLIs, agent sync, sops with its Google login, Stackra scopes mapped; finds tools without `which` |
-| `stackra eas-preflight check\|record`                     | before a local EAS build: clean tree, deployed sha, free disk; `record` logs the build id                                                 |
+| `stackra doctor [--fix] [--quick]`                        | fresh-machine checklist (`--fix` offers each fix and runs it after a yes; `--quick` only what `stackra dev` needs): supported system (WSL 2 on Windows), toolchain, install, CLIs, agent sync, sops with its Google login, Stackra scopes mapped; finds tools without `which` |
+| `stackra eas-preflight check\|record`                     | before a local EAS build: clean tree, deployed sha, free disk (`--platform`, `--deployed-sha`); `record` logs the build id (`--build-id`, `--rollout-id`, `--profile`); a missing step exits 2 |
 | `stackra structure [--write-docs]`                        | print or write the generated repository structure standards page                                                                          |
 | `stackra architecture-map [--check]`                      | write the docs architecture map (archify), or fail when it drifted                                                                        |
 | `stackra doc-standard`                                    | contract headers and TSDoc of every source file (ADR 0007)                                                                                |
@@ -81,6 +89,10 @@ and `yaml`.
 | `stackra any-ratchet`                                     | fail when a package has more `no-explicit-any` disables than its baseline                                                                 |
 | `stackra duplication [--update]`                          | jscpd ratchet over each member's `src/` against `tools/scripts/duplication-baseline.yaml`                                                 |
 | `stackra skill-licences`                                  | every agent skill and enabled plugin carries an allowed licence                                                                           |
+| `stackra console <member> [command]`                      | run a member's console: its commands and those of its hosted packages (the member's flags go after `--`)                                  |
+| `stackra audit verify <bundle.jsonl> [--key <keys.json>]` | check an audit proof bundle offline: hash chain and signed checkpoints; without `--key` the bundle's own keys are used and the row warns   |
+| `stackra constitution [--check]`                          | write `.agents/constitution.md` from the docs laws, or fail when it drifted                                                               |
+| `stackra row-security-declarations`                       | list every row-security and system-access declaration with its reason; fail on one without a reason or not reviewed                       |
 
 `stackra consumer-gate` (ADR 0500, STA-1813) is the product gate on every core train. Build core first (it never
 writes the core tree; exit 2 names the build command if `packages/*/*/dist` is missing). It copies a pinned product
@@ -112,7 +124,8 @@ runs the scaffold on the version packages pull request, on a `consumer-gate` lab
 and never prints or passes a secret value. Defaults: AWS profile `figentra`, regions eu-west-1, eu-west-2,
 eu-central-1 and us-east-1 in that order (`STACKRA_TESTBED_REGIONS` or `--regions` to change), key
 `~/.ssh/stackra-testbed.pem`, user `ubuntu`; override with `STACKRA_TESTBED_AWS_PROFILE`, `STACKRA_TESTBED_REGION`,
-`STACKRA_TESTBED_SSH_KEY` or `--profile`, `--region`, `--key`.
+`STACKRA_TESTBED_SSH_KEY` or `--profile`, `--region`, `--key`. `--ssh-direct` reaches a box over SSH directly
+instead of through SSM.
 
 - `run "<session> <what>" <dir> "<cmd>"` claims a free slot (heavy for `encore test`, `playwright`, `e2e`, `act `,
   `build`; else light), rsyncs `<dir>` into the box's job directory and runs the command there under the slot's lock.
@@ -186,6 +199,9 @@ examples; an unknown option or a bad choice (`gen --backend tsc`) exits 2 before
 - **Questions**: `stackra new` in a terminal asks what the line left out: the kind, the name, a service's API area, a
   package's category (from the folders under `packages/`), and a template kind's description and summary. Without a
   terminal (CI, a pipe, `--json`, `--no-interaction`) it asks nothing and exits 2 naming the flag to pass.
+  `stackra create` asks its nine questions (name, scope, edition, package manager, region when the starter has a root
+  runway, description, licence, author, repository) only in a terminal; without one it takes every default, as `--yes`
+  does, and the machine check continues on its own.
 - **`--json`**: every command writes one document, `{"ok": …, "data": …}`, or `{"ok": false, "error": {code, message,
   why, fix}}`. The text a command prints moves to standard error. `stackra gen --json` reports each member's outcome and
   every refusal and warning with its `code`, `file` (from the working directory), `line`, `column`, `subject`, `message`
@@ -194,8 +210,18 @@ examples; an unknown option or a bad choice (`gen --backend tsc`) exits 2 before
   `code:fix`) `{ phases, findings }`: each phase's `status`, `findings` and `fixable` counts and `durationMs`, and every
   finding, whatever `--format` says (`validate --repository --json`: `{ findings: [{ dir, text }] }`; `--list --json`:
   the steps, `{ name, tool, adr, run }` each); a command with no data of its own reports its exit code and output
-  lines.
-- **Exit codes**: 0 success, 1 failure, 2 a line that cannot run as written (the error names the flag or the usage).
+  lines. A command that streams (`dev`, `testbed run`, `preview serve`) keeps running with its output on standard
+  error and writes that document when it stops. `stackra mcp` speaks the MCP protocol on standard output, so it is
+  never run with `--json`.
+- **Global flags**: `--help` (`-h`), `--version` (`-V`, upper case), `--verbose` (`-v`, lower case: an error's stack
+  and causes), `--quiet` (`-q`), `--no-interaction` (`-n`), `--json`, `--ansi`. `stackra -v` alone prints the
+  command list, not the version.
+- **Exit codes**: 0 success, 1 failure, 2 a line that cannot run as written (the error names the flag or the usage),
+  127 a task's tool that is not installed. Three commands add their own: `mobile onboard` exits 3 when a step is left
+  for the owner or blocked; `testbed` exits 73 when the box slot is busy and 75 when no box is healthy (`--no-wait`),
+  the box agent's codes (`TESTBED_EXIT`); the retired `spec gate` and `spec trace` check nothing and exit 0 on purpose
+  in 0.34.0, so an old CI call keeps running for one release, and say so on standard error (in GitHub Actions also as
+  a warning annotation).
 
 ## A product's CI: build and deploy
 
@@ -217,8 +243,10 @@ A product with no app members (ADR 0441 decision 2) builds and deploys with two 
   passes. `--surfaces-only` publishes the surfaces with no store check or submission; `--mobile-only` submits the
   mobile builds alone (no edge fact needed) and holds an Android build back while Play has no release. `dist/product/deploy-<env>.json` records what was done (or, in a dry run, planned).
 
-Each tool gets `--config .stackra/<tool>.config.ts` when gen wrote it (ADR 0295 decision 5), and finds its own
-member-root config otherwise. A task that no tool serves for the member (a desktop target, a service build before the
+In a member, `dev`, `build`, `start`, `typecheck` and `test` run gen first; `lint` does not (it runs `oxlint .` on the
+files as they are), except in a docs site, where gen runs first and `lint` then checks the site's links. Each tool gets
+`--config .stackra/<tool>.config.ts` when gen wrote it (ADR 0295 decision 5), and finds its own member-root config
+otherwise. A task that no tool serves for the member (a desktop target, a service build before the
 Encore target) is refused with the reason, never guessed. Exit codes: 0 success, 1 failure, 2 usage error, 127 a tool
 that cannot start.
 

@@ -4,7 +4,7 @@ description: "stackra new, gen, dev, validate, verify, mcp and the rest; what ru
 icon: "terminal"
 ---
 
-{/* Stackra file contract: Purpose: the reader's page on the stackra binary: the everyday commands, the gates, the developer MCP, the Testbed. Boundary: an introduction that cites @stackra/cli's README; the table there is the reference. Runtime: docs. Governing contract: ADR 0083; ADR 0282 decision 3; ADR 0484; STA-2676; STA-2877 (`stackra gen --adopt-existing-migrations`). */}
+{/* Stackra file contract: Purpose: the reader's page on the stackra binary: the everyday commands, the gates, the developer MCP, the Testbed, the global flags and the exit codes. Boundary: an introduction that cites @stackra/cli's README; the table there is the reference. Runtime: docs. Governing contract: ADR 0083; ADR 0282 decision 3; ADR 0484; STA-2676; STA-2877 (`stackra gen --adopt-existing-migrations`); STA-3462 (the page matches the code of 0.34.0: validate's phases, lint without gen, every listed command, --json on streaming commands, exit codes). */}
 
 `stackra` is one binary ([ADR 0083](/adr/0083-npm-scopes-and-cli-names)). It runs gen, runs each member's tools
 against the configs gen writes, lists what a committed manifest locks, and wires the local developer MCP. At a
@@ -12,47 +12,98 @@ workspace root the task commands fan out through Turborepo; in a member they run
 
 ## Every day
 
-| Command                                   | Does                                                                                               |
-| ----------------------------------------- | -------------------------------------------------------------------------------------------------- |
-| `stackra new <kind> <name>`               | a v3 `package` (`--category`), `service` (`--area`) or `seed-pack`, laid out by the rules          |
-| `stackra new <piece> <name>`              | inside a service: a `module`, `model`, `migration`, `action` or `query` that passes gen            |
-| `stackra gen [--check]`                   | derive and write `.stackra/`; `--check` fails when a committed manifest no longer matches          |
-| `stackra gen --adopt-existing-migrations` | once, on a 0.33 app's first 0.34 run: locks each service's committed migrations as already applied |
-| `stackra dev`                             | gen, then serve: Vite for the web, Expo for phones, Wrangler for Workers, Encore for services      |
-| `stackra dev --surface <s> --os <c>`      | a product surface in its real OS shell, with hot reload                                            |
-| `stackra dev token`                       | a dev access token that services under `stackra dev` accept, never a deployed one                  |
-| `stackra build`                           | gen, then build: tsdown, Vite, `expo export`, a Wrangler dry run                                   |
-| `stackra typecheck`, `test`, `lint`       | gen, then `tsc --noEmit`, vitest (or Playwright and Maestro by tier), `oxlint .`                   |
-| `stackra validate`                        | the config, structure, docs, catalogue and spec phases of the quality gate                         |
-| `stackra verify`                          | the whole gate, tests included                                                                     |
-| `stackra ls [section]`                    | the identities a committed manifest locks: actions, events, permissions, …                         |
+| Command                                   | Does                                                                                                                                                    |
+| ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `stackra create <folder>`                 | a new app from the starter: asks its questions, writes, installs, generates, checks and commits ([Start a new app](/customers/install#start-a-new-app)) |
+| `stackra doctor [--fix] [--quick]`        | checks the machine for what the workspace needs and names each fix; `--fix` offers the fixes, `--quick` runs only what `stackra dev` needs              |
+| `stackra new <kind> <name>`               | a v3 `package` (`--category`), `service` (`--area`) or `seed-pack`, laid out by the rules; `--dry-run` lists the files and writes nothing               |
+| `stackra new <piece> <name>`              | inside a service: a `module`, `model`, `migration`, `action` or `query` that passes gen                                                                 |
+| `stackra gen [--check]`                   | derive and write `.stackra/`; `--check` fails when a committed manifest no longer matches                                                               |
+| `stackra gen --adopt-existing-migrations` | once, on a 0.33 app's first 0.34 run: locks each service's committed migrations as already applied                                                      |
+| `stackra dev`                             | gen, then serve: Vite for the web, Expo for phones, Wrangler for Workers, Encore for services                                                           |
+| `stackra dev --surface <s> --os <c>`      | a product surface in its real OS shell, with hot reload                                                                                                 |
+| `stackra dev token`                       | a dev access token that services under `stackra dev` accept, never a deployed one                                                                       |
+| `stackra dev secrets init`                | dev values for every secret the workspace's members declare, in `.stackra/dev-secrets.json`; `--rotate` makes new ones                                  |
+| `stackra build`                           | gen, then build: tsdown, Vite, `expo export`, a Wrangler dry run                                                                                        |
+| `stackra typecheck`, `test`               | gen, then `tsc --noEmit`, or vitest (Playwright and Maestro for `--tier e2e`); at the root, every member through turbo                                  |
+| `stackra lint`                            | `oxlint .` on the member, with no gen first (a docs site runs gen, then checks its links)                                                               |
+| `stackra validate`                        | the config, structure, docs and catalogues phases of the quality gate                                                                                   |
+| `stackra verify`                          | the whole gate, tests included                                                                                                                          |
+| `stackra db rollback`                     | revert the last migration batch; dev, preview and test databases only                                                                                   |
+| `stackra ls [section]`                    | the identities a committed manifest locks: actions, events, permissions, …                                                                              |
+
+`stackra test --tier unit|int|contract|e2e` picks the tier. At a workspace root each tier runs in every member
+(`--tier int` runs each member's `test:int`, as `stackra test:int` does); in a member, `int` starts the member's
+services first.
 
 A refusal names its code, its position and the fix; nothing is written when gen refuses. Every code gen, the checks
 and Runway print is on [Error codes](/customers/error-codes) with its cause and fix. `stackra validate` is what CI
 runs on every pull request; `verify` is what runs on the box before a merge counts.
 
+## More commands
+
+| Command                              | Does                                                                                            |
+| ------------------------------------ | ----------------------------------------------------------------------------------------------- |
+| `stackra console <member> [command]` | run a member's console: its own commands and those of the packages it hosts                     |
+| `stackra audit verify <bundle>`      | check an audit proof bundle offline: the hash chain and the signed checkpoints (`--key`)        |
+| `stackra constitution [--check]`     | write `.agents/constitution.md` from the docs laws, or fail when it drifted                     |
+| `stackra row-security-declarations`  | list every row-security and system-access declaration with its reason; fail on one not reviewed |
+
 `stackra` alone shows only what your workspace uses: the search commands appear once a member uses `@stackra/search`,
 smoke once the root runway has surfaces or a mobile app, and the Stackra repository's own checks only in that
 repository. Every command still runs by name; `stackra help --all` lists them all.
 
+## Help, questions and JSON
+
 `stackra <command> --help` explains each argument and option. In a terminal, `stackra new` asks for what you left out
-(the kind, the name, a service's area, a package's category); in CI it exits 2 and names the flag to pass. Add `--json`
-to any command for one JSON document: `stackra gen --check --json` lists each refusal with its code, file, line and fix.
+(the kind, the name, a service's area, a package's category); in CI it exits 2 and names the flag to pass.
+`stackra create` asks its questions only in a terminal: in CI or a pipe it asks nothing and takes every default, as
+`--yes` does.
+
+Add `--json` to a command for one JSON document: `stackra gen --check --json` lists each refusal with its code, file,
+line and fix. A command that streams (`dev`, `testbed run`, `preview serve`) keeps running, shows its output on
+standard error, and writes the document when it stops: its exit code and its output lines. `stackra mcp` speaks the
+MCP protocol on standard output, so do not pass it `--json`.
+
+`--profile` names a different thing in each command that takes it: the starter profile of `create` (`minimal`,
+`internal`, `full`), the seed profile of `db seed` and `seed-pack` (`minimal`, `demo`, `test`), the AWS CLI profile of
+`testbed`, and the EAS build profile of `eas-preflight record`. The `@stackra/cli` README has the table.
+
+## Global flags and exit codes
+
+Every command takes `--help` (`-h`), `--version` (`-V`, upper case), `--verbose` (`-v`, lower case: the stack and
+causes of an error), `--quiet` (`-q`), `--no-interaction` (`-n`), `--json` and `--ansi`. `stackra -v` alone prints the
+command list, not the version: use `stackra -V`.
+
+| Exit | Means                                                                              |
+| ---- | ---------------------------------------------------------------------------------- |
+| 0    | success                                                                            |
+| 1    | a check or a step failed                                                           |
+| 2    | the line cannot run as written: an unknown option, a bad value, a missing argument |
+| 3    | `stackra mobile onboard`: a step is left for the owner, or blocked                 |
+| 73   | `stackra testbed`: the box slot is busy                                            |
+| 75   | `stackra testbed`: no box is healthy (`--no-wait`)                                 |
+| 127  | a task's tool is not installed in the app (`stackra install` fixes it)             |
+
+The retired `stackra spec gate` and `stackra spec trace` check nothing and exit 0 on purpose in 0.34.0, so an old CI
+call keeps running for one release; they say so on standard error and, in GitHub Actions, as a warning. Remove the
+call: they leave after 0.34.0.
 
 ## Products
 
 `stackra build --product` builds every surface bundle and mobile app of the root runway, and
 `stackra deploy --product --env <e>` publishes them to the edge and the stores; `stackra promote --to production`
-ships what staging runs, behind the owner's approval; `stackra smoke --env <e>` runs Playwright on each web surface
-after a preview deploy and blocks promotion when red. `stackra mobile onboard` takes a product's app from nothing to
-store-ready, step by step.
+ships what staging runs, behind the owner's approval, which the job's GitHub OIDC token proves; `stackra smoke --env
+
+<e>` runs Playwright on each web surface after a preview deploy and blocks promotion when red. `stackra mobile onboard`
+takes a product's app from nothing to store-ready, step by step.
 
 ## Agents
 
 `stackra mcp` serves the local developer MCP over stdio, so an assistant inside the repository reads manifests and
 runs `new`, `gen`, `validate` and `verify` through the CLI's own gates, and reads the conventions and recipes it serves
 as resources and prompts; `stackra mcp sync` renders `.mcp.json` from `.mcp.yaml`, and `stackra mcp exec --` starts a
-server with its secrets without anyone reading them
+server with its secrets (`--env NAME`, optional) without anyone reading them
 ([ADR 0282](/adr/0282-developer-experience-skills-cli-mcp-and-vellum-as-the-sdlc)). `stackra add` installs a
 registry skill, agent or plugin; `stackra agents check` fails when `.mcp.json` drifted.
 
