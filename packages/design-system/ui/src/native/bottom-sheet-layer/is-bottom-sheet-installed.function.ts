@@ -20,9 +20,11 @@ let installed: boolean | undefined;
 export function isBottomSheetInstalled(): boolean {
   if (installed === undefined) {
     try {
-      // @boundaries-ignore an optional peer of heroui-native, only probed (STA-3590)
-      // oxlint-disable-next-line typescript/no-require-imports -- an optional peer, required on first use so an app without it still runs
-      installed = Boolean(require("@gorhom/bottom-sheet"));
+      installed = Boolean(
+        // @boundaries-ignore an optional peer of heroui-native, only probed (STA-3590)
+        // oxlint-disable-next-line typescript/no-require-imports -- an optional peer, required on first use so an app without it still runs
+        require("@gorhom/bottom-sheet"),
+      );
     } catch {
       installed = false;
     }

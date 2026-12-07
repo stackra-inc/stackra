@@ -12,8 +12,8 @@
  *          text field, so `allowsCustomValue` and `menuTrigger` do not exist here, and the picked choices of multiple
  *          mode show as the trigger's text, not as tags. A read-only field is one that never opens. A field without a
  *          visible `label` names itself with `accessibilityLabel`, which passes through.
- *           Without the optional `@gorhom/bottom-sheet` peer the list opens as HeroUI Native's dialog instead
- *           (`sheetPresentation`), since its sheet is undefined there (STA-3590).
+ *          Without the optional `@gorhom/bottom-sheet` peer the list opens as HeroUI Native's dialog instead
+ *          (`sheetPresentation`), since its sheet is undefined there (STA-3590).
  * Runtime: react-native
  * Governing contract: ADR 0302 (decision 3); ADR 0165 (HeroUI Native on native); ADR 0055 (one field contract); owner
  *          decision 6 of STA-350 (thin wrappers); the component catalogue, row ComboBox ("build on HN Select +

@@ -5,7 +5,7 @@
  *          type, and `loadSkia` loads once.
  * Boundary: test only.
  * Runtime: node (vitest)
- * Governing contract: ADR 0022 (test placement); ADR 0302 (decision 3).
+ * Governing contract: ADR 0022 (test placement); ADR 0302 (decision 3); STA-3589.
  */
 import { describe, expect, it } from "vitest";
 
@@ -30,6 +30,19 @@ describe("SKIA_MISSING", () => {
     expect(skia["then"]).toBeUndefined();
     expect(skia["$$typeof"]).toBeUndefined();
     expect(skia["prototype"]).toBeUndefined();
+  });
+
+  it("claims none of the statics React reads off a function component (STA-3589)", () => {
+    for (const key of [
+      "contextTypes",
+      "childContextTypes",
+      "contextType",
+      "getDerivedStateFromProps",
+      "defaultProps",
+      "propTypes",
+      "displayName",
+    ])
+      expect(skia[key]).toBeUndefined();
   });
 });
 
