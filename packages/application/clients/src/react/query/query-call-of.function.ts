@@ -13,6 +13,7 @@ import type { ClientTransport } from "#contracts/ports/client-transport.port";
 import { clientRequest } from "#core/functions/client-request.function";
 import { queryKeyOf } from "#core/functions/query-key-of.function";
 import type { QueryRef } from "#core/types/query-ref.type";
+import type { RefInput } from "#core/types/ref-input.type";
 import type { RefOutput } from "#core/types/ref-output.type";
 import type { UseQueryInput } from "#core/types/use-query-input.type";
 
@@ -25,8 +26,10 @@ import type { UseQueryInput } from "#core/types/use-query-input.type";
 export function queryCallOf<Q extends QueryRef>(
   transport: ClientTransport,
   query: Q,
-  // `UseQueryInput` holds every `RefInput`; useQuery may pass a route param that is still waiting (it never sends one)
-  input: UseQueryInput<Q>,
+  // A press and `useQueryClient().fetch` pass a whole `RefInput`; `useQuery` may pass a `UseQueryInput` whose route
+  // param is still waiting (its observer stays disabled, so that input is never sent). Both are named: for a generic
+  // `Q` TypeScript cannot see that a `RefInput<Q>` is a `UseQueryInput<Q>` (a deferred conditional type).
+  input: RefInput<Q> | UseQueryInput<Q>,
 ): {
   readonly queryKey: readonly [string, unknown];
   readonly queryFn: (context: { readonly signal: AbortSignal }) => Promise<RefOutput<Q>>;
