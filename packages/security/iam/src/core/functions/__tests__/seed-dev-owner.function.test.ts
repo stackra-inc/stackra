@@ -5,7 +5,8 @@
  *          another user still holds nothing; the root is `ScopeConfig.root` with the tree's node id when the tree has
  *          it, or the node the caller passes (`ensureScopeRoot`'s, STA-2829); a held snapshot is never replaced (a
  *          restart, a real IAM event) except this seed's own one naming the root by an id the tree does not hold, which
- *          the next version replaces with the real id; no store bound writes nothing (STA-2810).
+ *          the next version replaces with the real id, and never with a stand-in id a boot that finds no node mints; no
+ *          store bound writes nothing (STA-2810).
  * Boundary: test only; memory drivers and a minimal container stand-in.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022; ADR 0208 (decisions 1 to 4); ADR 0132 (decision 5); STA-2810; STA-2829.
@@ -113,6 +114,17 @@ describe(seedDevOwner, () => {
     expect(repaired?.grants).toEqual([{ role: "owner", scope: root }]);
     // a restart with the same root changes nothing
     expect(await seedDevOwner(container, DEV, root)).toBe(false);
+  });
+
+  it("keeps its own snapshot on a restart that finds no root node (no stand-in id replaces it)", async () => {
+    const store = new MemoryPolicySnapshotStoreDriver();
+    const container = containerOf(new Map([[PolicySnapshotStore, store]]));
+    // no root passed and no tree: each boot mints a stand-in id, which must never rewrite the held snapshot
+    expect(await seedDevOwner(container, DEV)).toBe(true);
+    const first = await store.read(DEV);
+    expect(await seedDevOwner(container, DEV)).toBe(false);
+    expect(await store.read(DEV)).toEqual(first);
+    expect(first?.version).toBe(1);
   });
 
   it("never replaces a snapshot an IAM event wrote, even with the root passed", async () => {

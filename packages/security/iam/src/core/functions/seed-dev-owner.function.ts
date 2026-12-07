@@ -9,11 +9,14 @@
  *           (`write` keeps only a higher version), so a restart or a real IAM event is never rolled back. The one
  *           exception is this seed's own earlier snapshot naming the root by an id the tree does not hold (written
  *           before `root` was passed): it is replaced by the next version with the real id, so a dev database made by
- *           an older boot recovers on restart (STA-2829). The root is `root` when the caller passes it (the generated
- *           boot passes the node `ensureScopeRoot` of `@stackra/scope/node` stored, STA-2829); otherwise
- *           `ScopeConfig.root` (`platform` without the scope package) and its node's id when the tree shows it, else a
- *           new id. Only the real node's id makes the grant usable: `resolveRequestScope` reads each grant's node by id
- *           and drops a grant whose node the tree does not hold, which refused every dev call with `scope_unresolved`.
+ *           an older boot recovers on restart (STA-2829). It is replaced only by a node the tree holds (passed, or
+ *           shown by the tree), never by a stand-in id, so a boot that finds no node leaves the held snapshot as it is
+ *           instead of rewriting it with a new id and a higher version on every restart. The root is `root` when the
+ *           caller passes it (the generated boot passes the node `ensureScopeRoot` of `@stackra/scope/node` stored,
+ *           STA-2829); otherwise `ScopeConfig.root` (`platform` without the scope package) and its node's id when the
+ *           tree shows it, else a new id. Only the real node's id makes the grant usable: `resolveRequestScope` reads
+ *           each grant's node by id and drops a grant whose node the tree does not hold, which refused every dev call
+ *           with `scope_unresolved`.
  *           It decides nothing about the environment: its only caller is the generated boot, which seeds only for the
  *           user `devSignInUser` of `@stackra/app/server` answers, and that answers only under `stackra dev`
  *           (`STACKRA_ENVIRONMENT=dev` from the one reader, with the dev issuer's keys), so a deployed environment never
@@ -65,12 +68,17 @@ function isStaleDevOwner(held: PolicySnapshot, root: ScopeRef): boolean {
   );
 }
 
-/** The root the snapshot names when the caller passes none: the configured root, by the tree's id when it shows one. */
-async function configuredRoot(container: Container): Promise<ScopeRef> {
+/**
+ * The root the snapshot names when the caller passes none: the configured root, by the tree's id when it shows one.
+ * `node` is false when no node was shown and the id is a stand-in minted for this call, which differs on every boot.
+ */
+async function configuredRoot(container: Container): Promise<{ ref: ScopeRef; node: boolean }> {
   const path = container.has(ScopeConfig) ? container.get(ScopeConfig).root : DEFAULT_ROOT;
   const node = container.has(ScopeTree) ? await container.get(ScopeTree).byPath(path) : undefined;
   // No node shown: the grant still names the path, but a resolver that settles grants by id drops it (pass `root`).
-  return node === undefined ? { id: mintPublicId("scp"), path } : { id: node.id, path: node.path };
+  return node === undefined
+    ? { ref: { id: mintPublicId("scp"), path }, node: false }
+    : { ref: { id: node.id, path: node.path }, node: true };
 }
 
 /**
@@ -91,10 +99,13 @@ export async function seedDevOwner(
   root?: ScopeRef,
 ): Promise<boolean> {
   if (!container.has(PolicySnapshotStore)) return false;
-  const at = root ?? (await configuredRoot(container));
+  const { ref: at, node } =
+    root === undefined ? await configuredRoot(container) : { ref: root, node: true };
   const store = container.get(PolicySnapshotStore);
   const held = await store.read(user);
-  // Version 1 never replaces a held snapshot; the next version replaces only this seed's own stale one.
-  const version = held !== undefined && isStaleDevOwner(held, at) ? held.version + 1 : 1;
+  // Version 1 never replaces a held snapshot; the next version replaces only this seed's own stale one, and only with a
+  // node the tree holds: a stand-in id is minted anew on each boot, so replacing with it would rewrite the snapshot and
+  // raise its version on every restart while still naming no node.
+  const version = held !== undefined && node && isStaleDevOwner(held, at) ? held.version + 1 : 1;
   return store.write(user, devOwnerSnapshot(at, version));
 }
