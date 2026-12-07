@@ -36,7 +36,11 @@ export const schedulerSchedulesJob = new CronJob("shop-scheduler-schedules", {
 // It names this member's cron keys: other members in the same process tick their own, in their own store.
 startInProcessScheduler({
   tick: () =>
-    app.handlers.run(async (container) => {
-      await container.get(SchedulerService).tick(undefined, { crons: [] });
-    }),
+    app.handlers.run(
+      async (container) => {
+        await container.get(SchedulerService).tick(undefined, { crons: [] });
+      },
+      // Never shed, as the CronJobs above: a minute's tick turned away would be a run lost (STA-1467).
+      { shed: false },
+    ),
 });
