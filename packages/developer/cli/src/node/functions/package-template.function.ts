@@ -11,16 +11,24 @@
  *          No root module, entry barrel or tool config: a member with no root module is one module keyed by its
  *          folder, gen writes the barrels and the tool configs into `.stackra/`, and an entry is exported with its
  *          first file.
+ *          Every file is written as the app's oxfmt would write it under the starter's config (STA-2869): the
+ *          package.json keys and keywords in oxfmt's order, turbo.jsonc one member per line (`turboJsonc`), README.md
+ *          and AGENTS.md prose filled to 100 columns (`fillProse`) and the AGENTS.md table aligned.
  * Boundary: pure; returns text and writes nothing. Nothing under `src/` is written.
  * Runtime: node
  * Governing contract: ADR 0294 (rule R12, decision 15); ADR 0295 (decisions 1 and 5); ADR 0305 (rule 15: the root
- *                     module is optional); ADR 0282 (consequences: `new` moves into the CLI); ADR 0349 (decisions 2 and 4); STA-1210.
+ *                     module is optional); ADR 0282 (consequences: `new` moves into the CLI); ADR 0349 (decisions 2 and 4); STA-1210;
+ *                     STA-2869.
  */
 import { Enum } from "@stackra/contracts";
 import { npmMetadataFor, turboTagsFor } from "@stackra/repo-checks/node";
 import { StackraCategory } from "@stackra/skills/contracts";
 
 import { cleanScript } from "#node/functions/clean-script.function";
+import { codePointOrder } from "#node/functions/code-point-order.function";
+import { fillProse } from "#node/functions/fill-prose.function";
+import { sorted } from "#node/functions/sorted.function";
+import { turboJsonc } from "#node/functions/turbo-jsonc.function";
 import type { TemplateFile } from "#node/types/template-file.type";
 import type { TemplateOptions } from "#node/types/template-options.type";
 
@@ -51,7 +59,8 @@ export function packageTemplate(options: TemplateOptions): readonly TemplateFile
     version: "0.0.0",
     private: true,
     description,
-    keywords: ["stackra", category],
+    // Sorted, as oxfmt's package.json sort writes `keywords` (STA-2869).
+    keywords: sorted(["stackra", category], codePointOrder),
     ...(framework && { homepage: metadata.homepage, bugs: metadata.bugs }),
     license: framework ? "MIT" : "UNLICENSED",
     ...(framework && { author: metadata.author }),
@@ -70,11 +79,12 @@ export function packageTemplate(options: TemplateOptions): readonly TemplateFile
     ],
     type: "module",
     sideEffects: false,
-    exports: { "./assets/*": "./assets/*" },
+    // `imports` before `exports`: the key order oxfmt's package.json sort writes (STA-2869).
     imports: {
       "#src/*": ["./src/*", "./src/*.ts", "./src/*.tsx", "./src/*/index.ts"],
       "#assets/*": "./assets/*",
     },
+    exports: { "./assets/*": "./assets/*" },
     ...(framework && {
       publishConfig: {
         access: "public",
@@ -116,13 +126,15 @@ export function packageTemplate(options: TemplateOptions): readonly TemplateFile
       ].join("\n"),
     },
     {
+      // One member per line, as the app's oxfmt writes it: the one-line object ran past 100 columns (STA-2869).
       path: "turbo.jsonc",
-      content: [
-        "// Turborepo package configuration: extends the root turbo.jsonc and declares this member's tags.",
-        "// Owner: release-operations · Secrets: forbidden",
-        `{ "$schema": "https://turborepo.dev/schema.json", "extends": ["//"], "tags": ${JSON.stringify(turboTagsFor(stackra))} }`,
-        "",
-      ].join("\n"),
+      content: turboJsonc(
+        [
+          "// Turborepo package configuration: extends the root turbo.jsonc and declares this member's tags.",
+          "// Owner: release-operations · Secrets: forbidden",
+        ],
+        turboTagsFor(stackra),
+      ),
     },
     {
       path: "stackra.config.ts",
@@ -144,23 +156,32 @@ export function packageTemplate(options: TemplateOptions): readonly TemplateFile
     },
     { path: "assets/.gitkeep", content: "" },
     {
+      // Every paragraph is filled to the starter's width (`proseWrap: "always"`), so the file passes the app's
+      // `oxfmt --check .` as written, whatever the description's length (STA-2869).
       path: "README.md",
       content: [
         `# ${packageName}`,
         "",
-        description,
+        fillProse(description),
         "",
-        `**Tier:** \`tier:lib\` (\`packages/${category}/${name}\`), in the programming model v3 shape (ADR 0294, 0295).`,
+        fillProse(
+          `**Tier:** \`tier:lib\` (\`packages/${category}/${name}\`), in the programming model v3 shape (ADR 0294, 0295).`,
+        ),
         "",
         "## Entries",
         "",
-        "`.` (`src/core/`, `src/config/`), `./contracts`, `./node`, `./react`, `./native` and `./testing`. An entry is",
-        "exported with its first file; `stackra gen` writes the barrels and the tool configs into `.stackra/`. Code",
-        "imports its own `src/` as `#src/...`; files under `assets/` are `#assets/...` and the `./assets/*` export.",
+        fillProse(
+          "`.` (`src/core/`, `src/config/`), `./contracts`, `./node`, `./react`, `./native` and `./testing`. An " +
+            "entry is exported with its first file; `stackra gen` writes the barrels and the tool configs into " +
+            "`.stackra/`. Code imports its own `src/` as `#src/...`; files under `assets/` are `#assets/...` and " +
+            "the `./assets/*` export.",
+        ),
         "",
         "## Tasks",
         "",
-        "`build`, `typecheck`, `lint` and `test` run `stackra <task>`, which runs gen and then the tool.",
+        fillProse(
+          "`build`, `typecheck`, `lint` and `test` run `stackra <task>`, which runs gen and then the tool.",
+        ),
         "",
       ].join("\n"),
     },
@@ -169,18 +190,22 @@ export function packageTemplate(options: TemplateOptions): readonly TemplateFile
       content: [
         `# AGENTS — ${packageName}`,
         "",
-        `${description} Member at \`packages/${category}/${name}\` (\`tier:lib\`), in the programming model v3 shape`,
-        "(ADR 0294, 0295, 0305).",
+        // Filled like the README: the description sets where this paragraph wraps (STA-2869).
+        fillProse(
+          `${description} Member at \`packages/${category}/${name}\` (\`tier:lib\`), in the programming model v3 ` +
+            "shape (ADR 0294, 0295, 0305).",
+        ),
         "",
         "## Where code goes",
         "",
-        "| You are writing…                     | It goes in…                                          |",
-        "| ------------------------------------ | ---------------------------------------------------- |",
-        "| A port, a public enum or type        | `src/contracts/{ports,enums,types}/`                 |",
-        "| Isomorphic code                      | `src/core/<group>/`                                  |",
-        "| Actions, queries, models, listeners  | `src/node/<group>/`                                  |",
-        "| Fakes and matchers for consumers     | `src/testing/{fakes,matchers}/`                      |",
-        "| A test                               | `__tests__/<name>.<kind>.test.ts` beside its subject |",
+        // Each column as wide as its widest cell, as oxfmt aligns a table (STA-2869).
+        "| You are writing…                    | It goes in…                                          |",
+        "| ----------------------------------- | ---------------------------------------------------- |",
+        "| A port, a public enum or type       | `src/contracts/{ports,enums,types}/`                 |",
+        "| Isomorphic code                     | `src/core/<group>/`                                  |",
+        "| Actions, queries, models, listeners | `src/node/<group>/`                                  |",
+        "| Fakes and matchers for consumers    | `src/testing/{fakes,matchers}/`                      |",
+        "| A test                              | `__tests__/<name>.<kind>.test.ts` beside its subject |",
         "",
         "## Rules that fail the build",
         "",

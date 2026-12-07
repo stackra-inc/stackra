@@ -13,11 +13,12 @@
  *          team in its header (A37): the house header has no `Owner:` field. Every service declares
  *          `SERVICE_WIRING_PACKAGES`, the packages gen's wiring, console entry and health indicators import, so its
  *          first `stackra gen` passes (R1 of the 0.34.0 CLI test matrix, STA-3471), with its dependencies in key order,
- *          and has the `#schemas/*` alias gen's import of a `src/schemas/` file needs.
+ *          and devDependencies in code-point order (STA-2869), and has the `#schemas/*` alias gen's import of a
+ *          `src/schemas/` file needs.
  * Boundary: test only; pure, apart from reading the fixture file beside it.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0294 (rule R12); ADR 0295 (no authored tool config); STA-1819;
- *                     STA-2859; STA-3462; STA-3471.
+ *                     STA-2859; STA-2869; STA-3462; STA-3471.
  */
 import { readFileSync } from "node:fs";
 
@@ -189,8 +190,11 @@ describe("serviceTemplate", () => {
         // A runtime import is a dependency, never only a dev one.
         expect(devDependencies[wired], wired).toBeUndefined();
       }
-      const names = Object.keys(dependencies);
-      expect(names).toEqual(names.toSorted((left, right) => left.localeCompare(right)));
+      // Code-point order, as oxfmt's package.json sort writes both maps (STA-2869).
+      for (const map of [dependencies, devDependencies]) {
+        const names = Object.keys(map);
+        expect(names).toEqual(names.toSorted());
+      }
     }
     // The eight the 0.34.0 test matrix found missing, one gen run at a time.
     expect([...SERVICE_WIRING_PACKAGES].toSorted()).toEqual([

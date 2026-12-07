@@ -24,7 +24,10 @@
  *          `@stackra/testing`, `@stackra/model`, `@stackra/validation` and zod (the schemas gen compiles),
  *          `test:int`, and one example module `src/modules/notes/` (a model,
  *          its migration, a unit test on PGlite and one `.int.test.ts`). No `main.ts`, Encore file or tool config:
- *          gen derives and writes them, the vitest configs (unit and int) included.
+ *          gen derives and writes them, the vitest configs (unit and int) included. Every file is written as the
+ *          app's oxfmt would write it under the starter's config (STA-2869): dependency maps in code-point order,
+ *          turbo.jsonc one member per line (`turboJsonc`), README.md and AGENTS.md prose filled to 100 columns
+ *          (`fillProse`), so the app's `oxfmt --check .` passes on a new member before anyone formats it.
  * Boundary: pure; returns text and writes nothing. The area is the author's choice, passed in, never defaulted.
  *           Every `src/` file is create-only: `NEW_COMMAND` skips them under `--over`, so modules, an authored root
  *           module and tests are never touched. No generated header names an owner team (A37): the house header has
@@ -32,7 +35,7 @@
  * Runtime: node
  * Governing contract: ADR 0294 (rule R12); ADR 0295 (decisions 1, 5 and 9); ADR 0296 (decision 1: runway v3); ADR
  *                     0305 (rule 15); ADR 0091 and 0124 (Encore is generated); ADR 0282 (consequences); ADR 0349
- *                     (decision 2: product package names); STA-1210; STA-2794; STA-3462; STA-3471.
+ *                     (decision 2: product package names); STA-1210; STA-2794; STA-2869; STA-3462; STA-3471.
  */
 import { npmMetadataFor, turboTagsFor } from "@stackra/repo-checks/node";
 
@@ -40,8 +43,11 @@ import { ENCORE_VERSION } from "#node/constants/encore-version.constant";
 import { SERVICE_WIRING_PACKAGES } from "#node/constants/service-wiring-packages.constant";
 import { encoreTsconfig } from "#node/encore/functions/encore-tsconfig.function";
 import { cleanScript } from "#node/functions/clean-script.function";
+import { codePointOrder } from "#node/functions/code-point-order.function";
+import { fillProse } from "#node/functions/fill-prose.function";
 import { serviceExampleModule } from "#node/functions/service-example-module.function";
 import { sorted } from "#node/functions/sorted.function";
+import { turboJsonc } from "#node/functions/turbo-jsonc.function";
 import type { TemplateFile } from "#node/types/template-file.type";
 import type { TemplateOptions } from "#node/types/template-options.type";
 
@@ -196,7 +202,8 @@ export function serviceTemplate(options: TemplateOptions): readonly TemplateFile
     // `@stackra/app`, the Encore app (`stackra-encore/<member>/http.ts`) imports `@stackra/container`, the Encore
     // service declaration (`stackra-encore/<member>/encore.service.ts`) imports `encore.dev`, pinned literally because
     // Encore rewrites any other spec, `catalog:` included (ADR 0091), and the wiring, the console entry and the health
-    // indicators import `SERVICE_WIRING_PACKAGES`. Sorted by name, as pnpm writes them.
+    // indicators import `SERVICE_WIRING_PACKAGES`. Sorted by name in code-point order, as pnpm writes them and as
+    // oxfmt's package.json sort leaves them (STA-2869).
     dependencies: Object.fromEntries(
       sorted(
         Object.entries({
@@ -213,32 +220,39 @@ export function serviceTemplate(options: TemplateOptions): readonly TemplateFile
           }),
           "encore.dev": options.encoreVersion ?? ENCORE_VERSION,
         }),
-        ([left], [right]) => left.localeCompare(right),
+        ([left], [right]) => codePointOrder(left, right),
       ),
     ),
-    devDependencies: {
-      "@stackra/cli": stackraVersion,
-      "@stackra/tsdown-config": stackraVersion,
-      "@stackra/typescript-config": stackraVersion,
-      "@stackra/vitest-config": stackraVersion,
-      "@types/node": "catalog:",
-      "@vitest/coverage-v8": "catalog:quality",
-      oxfmt: "catalog:quality",
-      oxlint: "catalog:quality",
-      tsdown: "catalog:build",
-      typescript: "catalog:build",
-      vitest: "catalog:quality",
-      // The database testing entry loads these on first use (optional peers of @stackra/database, ADR 0269).
-      ...(data && {
-        "@electric-sql/pglite": "catalog:",
-        "@electric-sql/pglite-pgvector": "catalog:",
-        "@faker-js/faker": "catalog:",
-        "@mikro-orm/pglite": "catalog:",
-        "@stackra/testing": stackraVersion,
-        "@testcontainers/postgresql": "catalog:",
-        testcontainers: "catalog:",
-      }),
-    },
+    // Sorted like `dependencies`: with `data` the test peers would otherwise follow `vitest`, and the app's
+    // `oxfmt --check .` (which sorts dependency maps) failed on the new member (STA-2869).
+    devDependencies: Object.fromEntries(
+      sorted(
+        Object.entries({
+          "@stackra/cli": stackraVersion,
+          "@stackra/tsdown-config": stackraVersion,
+          "@stackra/typescript-config": stackraVersion,
+          "@stackra/vitest-config": stackraVersion,
+          "@types/node": "catalog:",
+          "@vitest/coverage-v8": "catalog:quality",
+          oxfmt: "catalog:quality",
+          oxlint: "catalog:quality",
+          tsdown: "catalog:build",
+          typescript: "catalog:build",
+          vitest: "catalog:quality",
+          // The database testing entry loads these on first use (optional peers of @stackra/database, ADR 0269).
+          ...(data && {
+            "@electric-sql/pglite": "catalog:",
+            "@electric-sql/pglite-pgvector": "catalog:",
+            "@faker-js/faker": "catalog:",
+            "@mikro-orm/pglite": "catalog:",
+            "@stackra/testing": stackraVersion,
+            "@testcontainers/postgresql": "catalog:",
+            testcontainers: "catalog:",
+          }),
+        }),
+        ([left], [right]) => codePointOrder(left, right),
+      ),
+    ),
     engines,
     stackra,
   };
@@ -259,13 +273,15 @@ export function serviceTemplate(options: TemplateOptions): readonly TemplateFile
       ),
     },
     {
+      // One member per line, as the app's oxfmt writes it: the one-line object ran past 100 columns (STA-2869).
       path: "turbo.jsonc",
-      content: [
-        "// Turborepo package configuration: extends the root turbo.jsonc and declares this member's tags.",
-        "// Secrets: forbidden",
-        `{ "$schema": "https://turborepo.dev/schema.json", "extends": ["//"], "tags": ${JSON.stringify(turboTagsFor(stackra))} }`,
-        "",
-      ].join("\n"),
+      content: turboJsonc(
+        [
+          "// Turborepo package configuration: extends the root turbo.jsonc and declares this member's tags.",
+          "// Secrets: forbidden",
+        ],
+        turboTagsFor(stackra),
+      ),
     },
     {
       path: "stackra.config.ts",
@@ -304,24 +320,30 @@ export function serviceTemplate(options: TemplateOptions): readonly TemplateFile
     { path: `src/__tests__/${name}.module.test.ts`, content: rootModuleTest(options) },
     ...(data ? serviceExampleModule(options) : []),
     {
+      // Every paragraph is filled to the starter's width (`proseWrap: "always"`), so the file passes the app's
+      // `oxfmt --check .` as written, whatever the description's length (STA-2869).
       path: "README.md",
       content: [
         `# ${packageName}`,
         "",
-        description,
+        fillProse(description),
         "",
-        "A plain-TypeScript service member (`tier:service`) in the programming model v3 shape (ADR 0294, 0295). Feature",
-        "modules go in `src/modules/<key>/` (imported as `#modules/<key>/...`, the rest of `src/` as `#src/...`), files",
-        "under `assets/` are `#assets/...` and the `./assets/*` export. `stackra gen` writes the wiring, the server entry",
-        "and the Encore app into `.stackra/`. Nobody writes `main.ts`.",
+        fillProse(
+          "A plain-TypeScript service member (`tier:service`) in the programming model v3 shape (ADR 0294, 0295). " +
+            "Feature modules go in `src/modules/<key>/` (imported as `#modules/<key>/...`, the rest of `src/` as " +
+            "`#src/...`), files under `assets/` are `#assets/...` and the `./assets/*` export. `stackra gen` writes " +
+            "the wiring, the server entry and the Encore app into `.stackra/`. Nobody writes `main.ts`.",
+        ),
         "",
-        "First run: `pnpm install`, `stackra gen`, `stackra test`.",
+        fillProse("First run: `pnpm install`, `stackra gen`, `stackra test`."),
         ...(data
           ? [
               "",
-              "`src/modules/notes/` is a model with its migration and two tests: a unit test on PGlite and an integration",
-              "test (`pnpm test:int`, needs Docker). It is not tenant-owned; read the tenancy rule before the first",
-              "tenant-owned table.",
+              fillProse(
+                "`src/modules/notes/` is a model with its migration and two tests: a unit test on PGlite and an " +
+                  "integration test (`pnpm test:int`, needs Docker). It is not tenant-owned; read the tenancy rule " +
+                  "before the first tenant-owned table.",
+              ),
             ]
           : []),
         "",
@@ -332,7 +354,10 @@ export function serviceTemplate(options: TemplateOptions): readonly TemplateFile
       content: [
         `# AGENTS — ${packageName}`,
         "",
-        `${description} Member at \`services/${name}\` (\`tier:service\`), in the programming model v3 shape.`,
+        // Filled like the README: the description sets where this paragraph wraps (STA-2869).
+        fillProse(
+          `${description} Member at \`services/${name}\` (\`tier:service\`), in the programming model v3 shape.`,
+        ),
         "",
         "## Rules that fail the build",
         "",

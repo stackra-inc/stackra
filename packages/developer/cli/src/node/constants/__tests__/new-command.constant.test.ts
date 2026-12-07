@@ -96,7 +96,7 @@ describe("NEW_COMMAND", () => {
     expect(pkg).toMatchObject({ name: "@stackra/loyalty-kit", description: "Loyalty points." });
     // ADR 0453 decision 11 (amendment of 2026-10-27): the npm metadata, the `stackra` field and its turbo tags.
     expect(pkg).toMatchObject({
-      keywords: ["stackra", "data"],
+      keywords: ["data", "stackra"],
       homepage: "https://github.com/stackra-inc/stackra/tree/main/packages/data/loyalty-kit#readme",
       author: "Figentra (https://figentra.com)",
       engines: { node: ">=24.0.0" },
@@ -109,7 +109,7 @@ describe("NEW_COMMAND", () => {
       },
     });
     expect(readFileSync(join(folder, "turbo.jsonc"), "utf8")).toContain(
-      '"tags": ["tier:lib","category:data","runtime:isomorphic"]',
+      '"tags": ["tier:lib", "category:data", "runtime:isomorphic"]',
     );
     expect(readFileSync(join(folder, "stackra.config.ts"), "utf8")).toContain("definePackage({})");
     expect(readFileSync(join(folder, "LICENSE"), "utf8")).toBe("MIT\n");
