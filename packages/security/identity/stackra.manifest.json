@@ -790,6 +790,70 @@
       }
     },
     {
+      "port": "ServiceTokens",
+      "key": "identity.ServiceTokens",
+      "candidates": ["client_credentials", "memory", "zitadel"],
+      "classes": {
+        "client_credentials": {
+          "class": "ClientCredentialsServiceTokensDriver",
+          "from": "@stackra/identity",
+          "deps": [
+            {
+              "class": {
+                "name": "ServiceTokensConfig",
+                "from": "@stackra/identity"
+              }
+            },
+            {
+              "class": {
+                "name": "SecretStore",
+                "from": "@stackra/config/contracts"
+              }
+            },
+            {
+              "class": {
+                "name": "Clock",
+                "from": "@stackra/contracts"
+              }
+            }
+          ]
+        },
+        "memory": {
+          "class": "MemoryServiceTokensDriver",
+          "from": "@stackra/identity"
+        },
+        "zitadel": {
+          "class": "ZitadelServiceTokensDriver",
+          "from": "@stackra/identity",
+          "deps": [
+            {
+              "class": {
+                "name": "ServiceTokensConfig",
+                "from": "@stackra/identity"
+              }
+            },
+            {
+              "class": {
+                "name": "SecretStore",
+                "from": "@stackra/config/contracts"
+              }
+            },
+            {
+              "class": {
+                "name": "Clock",
+                "from": "@stackra/contracts"
+              }
+            }
+          ]
+        }
+      },
+      "selectedBy": "config:identity.service_tokens.driver",
+      "config": {
+        "class": "ServiceTokensConfig",
+        "from": "@stackra/identity"
+      }
+    },
+    {
       "port": "ServicePrincipals",
       "key": "identity.ServicePrincipals",
       "candidates": ["config", "memory"],
@@ -1033,41 +1097,6 @@
       }
     },
     {
-      "port": "ServiceTokens",
-      "key": "identity.ServiceTokens",
-      "candidates": ["memory", "zitadel"],
-      "classes": {
-        "memory": {
-          "class": "MemoryServiceTokensDriver",
-          "from": "@stackra/identity"
-        },
-        "zitadel": {
-          "class": "ZitadelServiceTokensDriver",
-          "from": "@stackra/identity/node",
-          "deps": [
-            {
-              "class": {
-                "name": "ServiceTokensConfig",
-                "from": "@stackra/identity/node"
-              }
-            },
-            {
-              "class": {
-                "name": "SecretStore",
-                "from": "@stackra/config/contracts"
-              }
-            },
-            {
-              "class": {
-                "name": "Clock",
-                "from": "@stackra/contracts"
-              }
-            }
-          ]
-        }
-      }
-    },
-    {
       "port": "StaffPinStore",
       "key": "identity.StaffPinStore",
       "candidates": ["memory", "storage"],
@@ -1281,7 +1310,7 @@
     {
       "key": "identity.service_tokens",
       "class": "ServiceTokensConfig",
-      "from": "@stackra/identity/node"
+      "from": "@stackra/identity"
     },
     {
       "key": "identity.store_review_sign_in",
