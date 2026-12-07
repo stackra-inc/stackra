@@ -21,10 +21,10 @@
     "        repository's (main) identity, whose subject does not match, so the login is refused (fail closed).",
     "Pending: figentra/os (platform/os) also calls secrets-decrypt, but the bot account cannot see that repository,",
     "        so its prefix is unknown and no identity is listed for it yet.",
-    "Tanel (STA-3446): figentra/agentic, the Tanel product repository, has four identities (gh-tanel-*): pull",
-    "        requests, main and other branches read ci-build only; its `production` environment reads ci-build and",
-    "        ci-production (scope ci/production/tanel). The bot cannot see that repository either, so their prefix is",
-    "        the one its docs/deploy.md expects, unconfirmed (subjectNote): the owner confirms it before binding.",
+    "Tanel (STA-3446): tanel-hq/agentic, the Tanel product repository (moved from figentra/agentic on 2026-12-07,",
+    "        same repository id), has four identities (gh-tanel-*): pull requests, main and other branches read",
+    "        ci-build only; its `production` environment reads ci-build and ci-production (scope",
+    "        ci/production/tanel). Prefix read 2026-12-07: repo:tanel-hq@366033417/agentic@1483315943.",
     "Not needed today: core environments env-sync, linear-sync, staging, store, store-production and testbed read no",
     "        scope through the action (linear-sync still reads GitHub secrets; testbed uses INFISICAL_GATE_*), and",
     "        stackra-inc/stackra-pro calls no secrets-decrypt at origin/main. Add an entry when one starts to.",
@@ -663,12 +663,12 @@
     },
     {
       "name": "gh-tanel-pr",
-      "repository": "figentra/agentic",
+      "repository": "tanel-hq/agentic",
       "auth": "oidc",
       "oidcDiscoveryUrl": "https://token.actions.githubusercontent.com",
       "boundIssuer": "https://token.actions.githubusercontent.com",
       "boundAudiences": "https://vault.figentra.com",
-      "boundSubject": "repo:figentra@314302700/agentic@1483315943:pull_request",
+      "boundSubject": "repo:tanel-hq@366033417/agentic@1483315943:pull_request",
       "boundClaims": {},
       "projects": [
         {
@@ -679,20 +679,19 @@
       "githubVariable": {
         "name": "INFISICAL_PR_IDENTITY_ID",
         "level": "repository",
-        "repository": "figentra/agentic",
+        "repository": "tanel-hq/agentic",
         "environment": null
       },
-      "subjectNote": "Unconfirmed: the prefix figentra/agentic docs/deploy.md step 1 expects (the bot cannot see the repository). The owner checks `gh api repos/figentra/agentic/actions/oidc/customization/sub` before binding; fix it here if it differs.",
       "readers": "none today (ci.yml reads no secret); for later pull-request reads such as ci/build/turbo"
     },
     {
       "name": "gh-tanel-main",
-      "repository": "figentra/agentic",
+      "repository": "tanel-hq/agentic",
       "auth": "oidc",
       "oidcDiscoveryUrl": "https://token.actions.githubusercontent.com",
       "boundIssuer": "https://token.actions.githubusercontent.com",
       "boundAudiences": "https://vault.figentra.com",
-      "boundSubject": "repo:figentra@314302700/agentic@1483315943:ref:refs/heads/main",
+      "boundSubject": "repo:tanel-hq@366033417/agentic@1483315943:ref:refs/heads/main",
       "boundClaims": {},
       "projects": [
         {
@@ -703,20 +702,19 @@
       "githubVariable": {
         "name": "INFISICAL_IDENTITY_ID",
         "level": "repository",
-        "repository": "figentra/agentic",
+        "repository": "tanel-hq/agentic",
         "environment": null
       },
-      "subjectNote": "Unconfirmed: the prefix figentra/agentic docs/deploy.md step 1 expects (the bot cannot see the repository). The owner checks `gh api repos/figentra/agentic/actions/oidc/customization/sub` before binding; fix it here if it differs.",
       "readers": "none today (ci.yml reads no secret); for later main-branch reads such as ci/build/turbo"
     },
     {
       "name": "gh-tanel-branch",
-      "repository": "figentra/agentic",
+      "repository": "tanel-hq/agentic",
       "auth": "oidc",
       "oidcDiscoveryUrl": "https://token.actions.githubusercontent.com",
       "boundIssuer": "https://token.actions.githubusercontent.com",
       "boundAudiences": "https://vault.figentra.com",
-      "boundSubject": "repo:figentra@314302700/agentic@1483315943:ref:refs/heads/*",
+      "boundSubject": "repo:tanel-hq@366033417/agentic@1483315943:ref:refs/heads/*",
       "boundClaims": {},
       "projects": [
         {
@@ -727,22 +725,21 @@
       "githubVariable": {
         "name": "INFISICAL_BRANCH_IDENTITY_ID",
         "level": "repository",
-        "repository": "figentra/agentic",
+        "repository": "tanel-hq/agentic",
         "environment": null
       },
       "subjectIsGlob": true,
       "globNote": "On purpose: one glob for every branch. Infisical matches with picomatch (bash: true), where * also spans /, so fix/x and integrate/y match; main matches too, harmlessly (ci-build only, the same as main's own identity).",
-      "subjectNote": "Unconfirmed: the prefix figentra/agentic docs/deploy.md step 1 expects (the bot cannot see the repository). The owner checks `gh api repos/figentra/agentic/actions/oidc/customization/sub` before binding; fix it here if it differs.",
       "readers": "none today; jobs without an environment dispatched on a branch other than main"
     },
     {
       "name": "gh-tanel-production",
-      "repository": "figentra/agentic",
+      "repository": "tanel-hq/agentic",
       "auth": "oidc",
       "oidcDiscoveryUrl": "https://token.actions.githubusercontent.com",
       "boundIssuer": "https://token.actions.githubusercontent.com",
       "boundAudiences": "https://vault.figentra.com",
-      "boundSubject": "repo:figentra@314302700/agentic@1483315943:environment:production",
+      "boundSubject": "repo:tanel-hq@366033417/agentic@1483315943:environment:production",
       "boundClaims": {},
       "projects": [
         {
@@ -757,10 +754,9 @@
       "githubVariable": {
         "name": "INFISICAL_IDENTITY_ID",
         "level": "environment",
-        "repository": "figentra/agentic",
+        "repository": "tanel-hq/agentic",
         "environment": "production"
       },
-      "subjectNote": "Unconfirmed: the prefix figentra/agentic docs/deploy.md step 1 expects (the bot cannot see the repository). The owner checks `gh api repos/figentra/agentic/actions/oidc/customization/sub` before binding; fix it here if it differs.",
       "readers": "deploy-production.yml (ci/production/tanel), deploy-sites.yml -> runway-cloudflare-workers.yml (ci/build/registry, ci/build/turbo, ci/production/tanel)"
     }
   ]
