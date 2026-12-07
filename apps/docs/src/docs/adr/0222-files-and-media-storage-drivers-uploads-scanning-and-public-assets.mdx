@@ -33,7 +33,20 @@ The scan gate is enforced in `@stackra/media` (STA-669): `MediaLibrary.claim` an
 `uploads/`; an infected or unscannable file is deleted and refused, a pending verdict keeps it unplaced and is
 retryable; `temporaryUrl` links only a record whose `scan` is `clean` and scans a record without one first. Tested in
 `packages/data/media/src/core/services/__tests__/media-library.service.test.ts` ("MediaLibrary scan gate"), proven
-against a real clamd. Planned: the scan of tus uploads, and the key layout checked by the storage tests.
+against a real clamd. A tus upload goes through the same gate: neither tusd hook places anything, the claim scans it
+where tusd left it and moves it only when clean and unchanged since the scan, and an infected or unscannable one is
+deleted with its record and tusd's `.info`, so it can be neither claimed nor resumed ("MediaLibrary scan gate of a tus
+upload", and against a real tusd in `tus-hook.controller.int.test.ts`). Planned: the key layout checked by the storage
+tests.
+
+Decision 2's tus uploads are enforced in `@stackra/media` (STA-669): `MediaLibrary.createResumableUpload` records each
+tus upload before any byte moves, tusd's `pre-create` hook (`TusHookController`, behind the `MEDIA_TUS_HOOK_SECRET`
+password) admits it once with exactly the recorded size and stores it under the server's id and media type, its
+`post-finish` hook keeps the finished upload claimable, and the claim applies the bucket rules and the scan gate to
+what tusd wrote, reading only the file's first bytes itself and moving it in the store (the `s3` disk copies part by
+part above 5 GiB), so the service never copies a multi-gigabyte file through itself (the scanner reads what it needs). The unit tests and a tusd integration test
+(`tus-hook.controller.int.test.ts`: a dropped request resumed from tusd's offset, a forged type replaced, a repeated
+or unauthenticated start refused, the claim window renewed on finish) fail when a check is removed.
 
 ## Supersedes and sources
 

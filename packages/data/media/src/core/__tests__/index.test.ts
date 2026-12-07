@@ -11,6 +11,7 @@ import { describe, expect, expectTypeOf, it } from "@stackra/testing";
 
 import * as core from "#core/index";
 import type {
+  AdmittedUpload,
   BucketClass,
   BucketOptions,
   BucketRegistration,
@@ -18,6 +19,7 @@ import type {
   ImageVariantOptions,
   MediaFile,
   PendingUpload,
+  ResumableUpload,
 } from "#core/index";
 
 describe("@stackra/media", () => {
@@ -36,6 +38,7 @@ describe("@stackra/media", () => {
       "MemoryFileScannerDriver",
       "MemoryUploaderDriver",
       "ScanPendingError",
+      "TusUploaderDriver",
       "Upload",
       "UploadBucketMismatchError",
       "UploadExpiredError",
@@ -55,5 +58,7 @@ describe("@stackra/media", () => {
     expectTypeOf<MediaFile["mediaType"]>().toEqualTypeOf<core.MediaType>();
     expectTypeOf<MediaFile["scan"]>().toEqualTypeOf<"clean" | "infected" | "pending" | "failed">();
     expectTypeOf<PendingUpload["upload"]>().toEqualTypeOf<core.Upload>();
+    expectTypeOf<ResumableUpload["upload"]>().toEqualTypeOf<core.Upload>();
+    expectTypeOf<AdmittedUpload["mediaType"]>().toEqualTypeOf<core.MediaType>();
   });
 });

@@ -4,7 +4,7 @@
  *          `accept`, a size of zero or above `maxBytes`, bytes that are not the media type the upload declared, or (at
  *          claim and store) a file the malware scanner found a threat in (`malware`) or could not scan
  *          (`unscannable`). Raised when an upload is asked for, and again at claim for what the store actually
- *          received.
+ *          received; for a tus upload also when the tus server asks to start it with another size or a second time.
  * Boundary: kind `Validation`, code `upload_rejected`. The details name the bucket and the broken rule, never the file.
  *           At claim the received file is deleted before this is raised. The threat name never reaches the details.
  * Runtime: isomorphic
@@ -23,7 +23,8 @@ export class UploadRejectedError extends Refusal({
 
   /**
    * Which rule the file broke: its declared media type, its size, its content (bytes of another type), a threat the
-   * scanner found, or a file the scanner could not scan.
+   * scanner found, a file the scanner could not scan, or (a tus upload) a second start of an upload the tus server
+   * already started.
    */
-  reason!: "media_type" | "size" | "content" | "malware" | "unscannable";
+  reason!: "media_type" | "size" | "content" | "malware" | "unscannable" | "started";
 }
