@@ -34,9 +34,10 @@
  * Governing contract: ADR 0159 (decision 2 as amended 2026-10-24, decision 3: timeouts per session; destructive steps
  *                     deferred to a later release); ADR 0495 (decision 3: transaction-local settings).
  */
+import { ROLLBACK_ENVIRONMENTS } from "@stackra/console";
+
 import { MIGRATE_FROM_VERSION_SETTING } from "#core/constants/migrate-from-version-setting.constant";
 import { MIGRATE_RELEASE_SETTING } from "#core/constants/migrate-release-setting.constant";
-import { ROLLBACK_ENVIRONMENTS } from "#node/constants/rollback-environments.constant";
 import { openMigrationSession } from "#node/functions/open-migration-session.function";
 import { contractAfterFilePattern } from "#core/functions/contract-after-file-pattern.function";
 import { contractAfterIds } from "#core/functions/contract-after-ids.function";
@@ -87,7 +88,7 @@ export async function migrate(
         `version ${current.version} is dirty${last ? ` (${last.name})` : ""}: fix it by hand`,
       );
     const pending = files.filter((candidate) => candidate.version > current.version);
-    const forwardOnly = !ROLLBACK_ENVIRONMENTS.has(options.environment);
+    const forwardOnly = !ROLLBACK_ENVIRONMENTS.includes(options.environment);
     const contract = pending.find((file) => contractAfterIds(file.sql).length > 0);
     if (forwardOnly && release === undefined && current.version > 0 && contract !== undefined)
       throw new Error(

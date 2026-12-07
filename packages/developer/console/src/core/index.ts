@@ -10,6 +10,7 @@
 export { Command } from "#core/bases/command.base";
 export { OptionSet } from "#core/bases/option-set.base";
 export { EXIT_CODE } from "#core/constants/exit-code.constant";
+export { ROLLBACK_ENVIRONMENTS } from "#core/constants/rollback-environments.constant";
 export { STACKRA_THEME } from "#core/constants/stackra-theme.constant";
 export { Argument } from "#core/decorators/argument.decorator";
 export { Option } from "#core/decorators/option.decorator";

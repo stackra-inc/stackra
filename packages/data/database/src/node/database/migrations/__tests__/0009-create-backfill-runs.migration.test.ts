@@ -1,8 +1,8 @@
 /**
  * Stackra file contract:
- * Purpose: unit tests of `CreateBackfillRunsMigration`: one transactional step that declares the platform table, then
- *          creates `database.backfill_runs` keyed by the backfill's key with its cursor, counts, finish time and error
- *          code, every column commented (STA-1406).
+ * Purpose: unit tests of `CreateBackfillRunsMigration`: one transactional step that creates `database.backfill_runs`
+ *          keyed by the backfill's key with its cursor, counts, finish time and error code, every column commented, and
+ *          the table is one of the framework's own platform tables (`PLATFORM_TABLES`), not a declaration (STA-1406).
  * Boundary: test only; pure compilation, no database.
  * Runtime: node (vitest)
  * Governing contract: ADR 0159 (decision 3); ADR 0239 (2026-11-07 amendment, group (c)); ADR 0022.
@@ -12,6 +12,7 @@ import { describe, expect, it } from "@stackra/testing";
 import { compileMigration } from "#core/functions/compile-migration.function";
 import { tableDeclarations } from "#core/functions/table-declarations.function";
 import { CreateBackfillRunsMigration } from "#node/database/migrations/0009-create-backfill-runs.migration";
+import { PLATFORM_TABLES } from "#testing/constants/platform-tables.constant";
 
 describe("CreateBackfillRunsMigration", () => {
   const { after, steps } = compileMigration(CreateBackfillRunsMigration, { schema: "database" });
@@ -43,10 +44,9 @@ describe("CreateBackfillRunsMigration", () => {
     expect(sql.filter((statement) => statement.startsWith("comment on column"))).toHaveLength(8);
   });
 
-  it("declares a platform table, which the row-security audit reads", () => {
+  it("is one of the framework's platform tables, which the row-security audit reads, not a declaration", () => {
     const { platform } = tableDeclarations(sql.map((statement) => `${statement};\n`).join(""));
-    expect(platform.get("database.backfill_runs")).toBe(
-      "one row per backfill key: a platform job's progress over every tenant's rows",
-    );
+    expect(platform.has("database.backfill_runs")).toBe(false);
+    expect(PLATFORM_TABLES.get("database.backfill_runs")).toMatch(/^database\.0009: /);
   });
 });

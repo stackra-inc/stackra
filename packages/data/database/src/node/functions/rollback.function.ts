@@ -6,9 +6,11 @@
  *           version at that step. A reverted step's `schema_migrations_history` row goes with it, so re-applying an
  *           edited dev file is not refused.
  * Runtime: node
- * Governing contract: ADR 0159 (2026-10-23 and 2026-10-24 notes: rollback on dev, preview and test only).
+ * Governing contract: ADR 0159 (2026-10-23 and 2026-10-24 notes: rollback on dev, preview and test only); the list is
+ *                     @stackra/console's `ROLLBACK_ENVIRONMENTS`, shared with `stackra db rollback` (STA-1406).
  */
-import { ROLLBACK_ENVIRONMENTS } from "#node/constants/rollback-environments.constant";
+import { ROLLBACK_ENVIRONMENTS } from "@stackra/console";
+
 import { openMigrationSession } from "#node/functions/open-migration-session.function";
 
 /**
@@ -22,7 +24,7 @@ export async function rollback(options: {
   readonly cwd: string;
   readonly environment: string;
 }): Promise<{ readonly reverted: readonly string[] }> {
-  if (!ROLLBACK_ENVIRONMENTS.has(options.environment))
+  if (!ROLLBACK_ENVIRONMENTS.includes(options.environment))
     throw new Error(`rollback is not allowed in ${options.environment}: it rolls forward only`);
   return openMigrationSession(options.cwd, async ({ files, execute, state }) => {
     const current = await state();

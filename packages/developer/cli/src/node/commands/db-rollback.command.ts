@@ -7,12 +7,18 @@
  *           folder through its own `@stackra/database/node`.
  * Runtime: node
  * Governing contract: ADR 0159 (2026-10-23 and 2026-10-24 notes: rollback on dev, preview and test only; production
- *                     is forward-only); ADR 0282 (decision 3); ADR 0506; STA-1966.
+ *                     is forward-only); ADR 0282 (decision 3); ADR 0506; STA-1966; STA-1406 (the environments are
+ *                     @stackra/console's `ROLLBACK_ENVIRONMENTS`, the list the database runner reads too).
  */
-import { Command, CommandError, Option, type CommandIo } from "@stackra/console";
+import {
+  Command,
+  CommandError,
+  Option,
+  ROLLBACK_ENVIRONMENTS,
+  type CommandIo,
+} from "@stackra/console";
 import { Str } from "@stackra/validation";
 
-import { ROLLBACK_ENVIRONMENTS } from "#node/constants/rollback-environments.constant";
 import { databaseEnvironment } from "#node/functions/database-environment.function";
 import { loadDatabaseRunner } from "#node/functions/load-database-runner.function";
 

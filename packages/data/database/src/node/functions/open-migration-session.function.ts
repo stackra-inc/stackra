@@ -50,22 +50,27 @@ export async function openMigrationSession<T>(
   });
   try {
     const connection = orm.em.getConnection();
-    // raw-sql: session settings and the bookkeeping table are the runner's own, outside any module schema
+    // raw-sql: one runner at a time; the lock key is the runner's own constant, outside any module schema
     await connection.execute(`select pg_advisory_lock(${MIGRATION_LOCK_KEY})`);
+    // raw-sql: the session's lock timeout, so a step waiting on a busy table fails instead of queueing writes
     await connection.execute("set lock_timeout = '5s'");
+    // raw-sql: the session's statement timeout, which a step's `-- stackra:timeout=` header overrides
     await connection.execute("set statement_timeout = '5min'");
+    // raw-sql: the runner's version row (golang-migrate's shape), outside any module schema
     await connection.execute(
       "create table if not exists schema_migrations (version bigint not null primary key, dirty boolean not null)",
     );
+    // raw-sql: the runner's ledger of applied files and their checksums, outside any module schema
     await connection.execute(
       "create table if not exists schema_migrations_history (version bigint not null primary key, name text not null, checksum text not null, applied_at timestamptz not null default now())",
     );
-    // the release each step was applied under (null before the runner recorded it), which a release gate compares
+    // raw-sql: the release each step was applied under (null before the runner recorded it), which a release gate
+    // compares
     await connection.execute(
       "alter table schema_migrations_history add column if not exists release_id text",
     );
-    // each release whose `stackra db migrate` run finished, and the last file version it held, which a release gate
-    // reads so a release whose run failed (its code never live) does not count as serving
+    // raw-sql: each release whose `stackra db migrate` run finished, and the last file version it held, which a release
+    // gate reads so a release whose run failed (its code never live) does not count as serving
     await connection.execute(
       "create table if not exists schema_migrations_releases (release_id text not null primary key, through_version bigint not null, finished_at timestamptz not null default now())",
     );
