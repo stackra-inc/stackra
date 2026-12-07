@@ -9,9 +9,10 @@
  *          extends, STA-2006; a compile error from a macro no one supplied names those collected, `macroHint`), orders them across members (`orderMigrations`, `Migration({ after })`
  *          resolved there; `needs`: a module's dependencies and the owners of the macros a migration calls, recorded while
  *          it compiles) and returns the `.stackra/migrations` files (`emitMigrations`), plus, for a service with own
- *          macros, `.stackra/gen/blueprint.ts` (`emitBlueprintMacros`), and the migration lock: each ordered
- *          migration's id and SHA-256 (`migrationSha256`), which `generate` writes to the `migrations` section of
- *          `stackra.manifest.json`. A migration the committed lock names is frozen (STA-2160): it compiles with
+ *          macros, `.stackra/gen/blueprint.ts` (`emitBlueprintMacros`), for a package the committed SQL of its own
+ *          migrations (`emitPackageMigrations`, `src/node/database/compiled-migrations`, STA-2788), and the
+ *          migration lock: each ordered migration's id and SHA-256 (`migrationSha256`), which `generate` writes to the
+ *          `migrations` section of `stackra.manifest.json`. A migration the committed lock names is frozen (STA-2160): it compiles with
  *          `frozen`, so an authoring rule a later `@stackra/database` added comes back as a `migration_rule_frozen`
  *          warning instead of a refusal; it must still hash as locked (`checkMigrationLock`), and the locked ones keep
  *          their place at the head of the order (`orderMigrations`). Every other migration meets every rule.
@@ -40,6 +41,10 @@
  *          the lock only when a database did. Without the option and with no lock, a `migration_banned` of a
  *          committed own migration, and a `migration_compile_failed` that a frozen compile would pass, name the
  *          option in their fix.
+ *          A declared package installed from a registry (its real path under `node_modules`) that ships its
+ *          compiled SQL must compile here to exactly that SQL, or the member is refused (`migration_package_drift`):
+ *          what a host applies is the SQL the package committed and linted; a workspace package is checked by its
+ *          own `stackra gen --check` (STA-2788).
  * Boundary: imports the migration and macro files (Node 24 strips their types; `loadSourceModule` strips those of a
  *           package installed from the registry into `.stackra/cache`) and the member's `@stackra/database`, resolved
  *           from the member root so the migration classes and the compiler share one kind registry. Writes nothing
@@ -72,6 +77,9 @@ import { classifyMigrations } from "#core/functions/classify-migrations.function
 import { checkMigrationLock } from "#core/functions/check-migration-lock.function";
 import { RELEASED_BANNED_MIGRATIONS } from "#core/constants/released-banned-migrations.constant";
 import { emitMigrations } from "#core/functions/emit-migrations.function";
+import { emitPackageMigrations } from "#core/functions/emit-package-migrations.function";
+import { migrationStepFiles } from "#core/functions/migration-step-files.function";
+import { PACKAGE_MIGRATIONS_DIR } from "#core/constants/package-migrations-dir.constant";
 import { folderKey } from "#core/functions/folder-key.function";
 import { isModuleFolder } from "#core/functions/is-module-folder.function";
 import { emitBlueprintMacros } from "#core/functions/emit-blueprint-macros.function";
@@ -146,6 +154,8 @@ interface FoundMigration {
   readonly owner: MigrationUnit["owner"];
   readonly path: string;
   readonly file: string;
+  /** The declared package that ships it (`owner: "package"`). */
+  readonly pkg?: string;
 }
 
 /** One whole-file refusal. */
@@ -301,6 +311,7 @@ export async function compileMigrations(
           owner: "package",
           path: join(dir as string, file),
           file: `${name}/src/node/database/migrations/${file}`,
+          pkg: name,
         });
     }
     if (
@@ -471,6 +482,8 @@ export async function compileMigrations(
   });
   const units: MigrationUnit[] = [];
   const warnings: GenError[] = [];
+  // The units of each declared package, by package name, for the shipped-SQL check (STA-2788).
+  const shipped = new Map<string, MigrationUnit[]>();
   for (const migration of found) {
     // A migration is a frozen snapshot: refused before it is loaded when it imports more than the two specifiers.
     const forbidden = importsOf(migration.path).filter(
@@ -549,7 +562,7 @@ export async function compileMigrations(
           severity: "warning",
         });
       }
-      units.push({
+      const unit: MigrationUnit = {
         id: migration.id,
         owner: migration.owner,
         file: migration.file,
@@ -564,7 +577,10 @@ export async function compileMigrations(
         ].filter((need) => need !== migration.module),
         steps: compiled.steps,
         sha256: migrationSha256(compiled),
-      });
+      };
+      units.push(unit);
+      if (migration.pkg !== undefined)
+        shipped.set(migration.pkg, [...(shipped.get(migration.pkg) ?? []), unit]);
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       // With no lock, an own migration that compiles frozen breaks only an authoring rule a newer
@@ -609,6 +625,7 @@ export async function compileMigrations(
       [...adopted.units, ...units],
     ),
   );
+  for (const [name, own] of shipped) errors.push(...shippedDrift(root, name, own));
   if (errors.length > 0) return { files: [], errors, warnings };
   // An `after` id of the adopted history is met by its place at the head of the stream.
   const { ordered: compiledOrder, errors: orderErrors } = orderMigrations(
@@ -663,8 +680,16 @@ export async function compileMigrations(
       });
     }
   const files = emitMigrations(ordered);
+  // A package commits the SQL of its own migrations, which a host compiles to the same bytes (STA-2788).
+  const committed =
+    ir.layout === "package"
+      ? emitPackageMigrations(
+          units.filter((unit) => unit.owner === "member"),
+          ir.package,
+        )
+      : [];
   return {
-    files: [...files, ...blueprint],
+    files: [...files, ...committed, ...blueprint],
     errors: [],
     warnings,
     // A grandfathered entry keeps its mark in every later lock (STA-2877).
@@ -688,4 +713,42 @@ export async function compileMigrations(
         }
       : {}),
   };
+}
+
+/**
+ * The refusal of a declared package installed from a registry whose shipped compiled SQL
+ * (`src/node/database/compiled-migrations`) is not exactly what its migrations compiled to here: a file that differs, is
+ * missing or is extra. None for a workspace package (its own `stackra gen --check` holds it to its sources) or for a
+ * package that ships no such folder.
+ */
+function shippedDrift(root: string, name: string, units: readonly MigrationUnit[]): GenError[] {
+  const dir = dependencyPath(root, name, PACKAGE_MIGRATIONS_DIR);
+  if (dir === undefined || !realpathSync(dir).split(/[\\/]/).includes("node_modules")) return [];
+  const expected = new Map(
+    units.flatMap((unit) =>
+      migrationStepFiles(unit).flatMap((step): [string, string][] => [
+        [`${step.name}.up.sql`, step.up],
+        ...(step.down === undefined
+          ? []
+          : [[`${step.name}.down.sql`, step.down] as [string, string]]),
+      ]),
+    ),
+  );
+  const actual = new Map(
+    filesOf(dir, ".sql").map((file) => [file, readFileSync(join(dir, file), "utf8")] as const),
+  );
+  const differ = [...new Set([...expected.keys(), ...actual.keys()])]
+    .filter((file) => expected.get(file) !== actual.get(file))
+    .toSorted();
+  return differ.length === 0
+    ? []
+    : [
+        refusal(
+          "migration_package_drift",
+          `${name}/${PACKAGE_MIGRATIONS_DIR}`,
+          name,
+          `${name}'s migrations compile here to SQL other than the SQL it ships and its repository linted (${differ.slice(0, 5).join(", ")}${differ.length > 5 ? ", …" : ""})`,
+          `install a ${name} whose committed compiled migrations match its sources (its \`stackra gen --check\` passes), and the same version of the packages whose macros its migrations call`,
+        ),
+      ];
 }
