@@ -5,10 +5,11 @@
  *          concurrent index is dropped with the version put back clean, a forward-only run naming no release is
  *          refused on a database with applied files only while a pending file holds a contract step (plain additive
  *          files apply as before), the refusal naming `--release` and `STACKRA_RELEASE`, a contract step waiting for
- *          a migration the same run applies is refused before any statement, and a named run records its release as
- *          finished only when every file applied (STA-1406).
- * Boundary: test only; `openMigrationSession` is mocked by an in-memory session that records the SQL, so no Postgres
- *           runs.
+ *          a migration the same run applies is refused before any statement, a named run records its release as
+ *          finished only when every file applied, and every ledger write binds its values (version, name, checksum,
+ *          release) instead of writing them into the SQL text (STA-1406).
+ * Boundary: test only; `openMigrationSession` is mocked by an in-memory session that records the SQL it executes and
+ *           each bound statement with its values, so no Postgres runs.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0159.
  */
@@ -27,6 +28,7 @@ const fake = vi.hoisted(() => ({
   invalid: [] as { schema: string; name: string }[],
   fail: undefined as string | undefined,
   executed: [] as [string, boolean][],
+  bound: [] as [string, readonly unknown[]][],
 }));
 
 vi.mock("#node/functions/open-migration-session.function", () => ({
@@ -38,7 +40,11 @@ vi.mock("#node/functions/open-migration-session.function", () => ({
         // a transactional file runs after the gate settings, so it fails when its text ends the statement
         if (fake.fail !== undefined && sql.endsWith(fake.fail)) throw new Error("boom");
       },
-      query: async () => fake.invalid,
+      query: async (sql, params = []) => {
+        fake.bound.push([sql, params]);
+        // the catalog read of the INVALID indexes is the one read; a ledger write returns no rows
+        return sql.includes("pg_index") ? fake.invalid : [];
+      },
       state: async () => ({ version: fake.version, dirty: false }),
       history: async () => fake.history,
     }),
@@ -62,8 +68,26 @@ function file(version: number, sql: string, extra: Partial<MigrationFile> = {}):
 
 /** Resets the fake to `files` at `version`. */
 function reset(files: MigrationFile[], version = 0): void {
-  Object.assign(fake, { files, version, history: [], invalid: [], fail: undefined, executed: [] });
+  Object.assign(fake, {
+    files,
+    version,
+    history: [],
+    invalid: [],
+    fail: undefined,
+    executed: [],
+    bound: [],
+  });
 }
+
+/** Every statement text the run sent, executed or bound. */
+const statements = (): string[] => [
+  ...fake.executed.map(([sql]) => sql),
+  ...fake.bound.map(([sql]) => sql),
+];
+
+/** The statement that marks a file's version clean and records its history row, as the runner binds it. */
+const MARK_APPLIED =
+  "with clean as (update schema_migrations set dirty = false where version = ? returning version) insert into schema_migrations_history (version, name, checksum, release_id) values (?, ?, ?, ?) on conflict (version) do update set name = excluded.name, checksum = excluded.checksum, release_id = excluded.release_id, applied_at = now()";
 
 const run = (): Promise<{ readonly applied: readonly string[] }> =>
   migrate({ cwd: ".", environment: "dev" });
@@ -94,10 +118,13 @@ describe("migrate", () => {
     reset([file(1, "select 1"), file(2, "select 2", { timeout: "30min" })], 1);
     expect(await run()).toEqual({ applied: ["0002_orders_step"] });
     const sql = fake.executed.map(([text]) => text);
-    expect(sql[0]).toContain("values (1, '0001_orders_step', 'sum1', null)");
+    expect(fake.bound[0]).toEqual([
+      "insert into schema_migrations_history (version, name, checksum, release_id) values (?, ?, ?, ?) on conflict (version) do update set name = excluded.name, checksum = excluded.checksum, release_id = excluded.release_id, applied_at = now()",
+      [1, "0001_orders_step", "sum1", null],
+    ]);
     expect(sql).toContain("set statement_timeout = '30min'");
     expect(sql).toContain("set statement_timeout = '5min'");
-    expect(sql.at(-1)).toContain("values (2, '0002_orders_step', 'sum2', null)");
+    expect(fake.bound.at(-1)).toEqual([MARK_APPLIED, [2, 2, "0002_orders_step", "sum2", null]]);
   });
 
   it("drops the invalid index a failed concurrent build left and puts the version back clean", async () => {
@@ -153,18 +180,16 @@ describe("migrate", () => {
     expect(sql).toContain(
       "select set_config('stackra.migrate_from_version', '1', true), set_config('stackra.migrate_release', 'v1.4.0', true);\nselect 2",
     );
-    expect(sql.at(-2)).toContain(
-      "insert into schema_migrations_history (version, name, checksum, release_id) values (2, '0002_orders_step', 'sum2', 'v1.4.0')",
-    );
+    expect(fake.bound.at(-2)).toEqual([MARK_APPLIED, [2, 2, "0002_orders_step", "sum2", "v1.4.0"]]);
   });
 
   it("records a named release as finished, with the last file it holds, once every pending file applied (STA-1406)", async () => {
     reset([file(1, "select 1"), file(2, "select 2")], 1);
     fake.history = [{ version: 1, name: "0001_orders_step", checksum: "sum1" }];
     await migrate({ cwd: ".", environment: "production", release: "v2" }, {});
-    expect(fake.executed.at(-1)).toEqual([
-      "insert into schema_migrations_releases (release_id, through_version) values ('v2', 2) on conflict (release_id) do update set through_version = greatest(schema_migrations_releases.through_version, excluded.through_version), finished_at = now()",
-      true,
+    expect(fake.bound.at(-1)).toEqual([
+      "insert into schema_migrations_releases (release_id, through_version) values (?, ?) on conflict (release_id) do update set through_version = greatest(schema_migrations_releases.through_version, excluded.through_version), finished_at = now()",
+      ["v2", 2],
     ]);
   });
 
@@ -175,13 +200,13 @@ describe("migrate", () => {
     await expect(
       migrate({ cwd: ".", environment: "production", release: "v2" }, {}),
     ).rejects.toThrow("0003_orders_step failed");
-    expect(fake.executed.some(([sql]) => sql.includes("schema_migrations_releases"))).toBe(false);
+    expect(statements().some((sql) => sql.includes("schema_migrations_releases"))).toBe(false);
   });
 
   it("records no finished release in a rollback environment, where no gate reads it (STA-1406)", async () => {
     reset([file(1, "select 1")]);
     await migrate({ cwd: ".", environment: "dev", release: "v1" }, {});
-    expect(fake.executed.some(([sql]) => sql.includes("schema_migrations_releases"))).toBe(false);
+    expect(statements().some((sql) => sql.includes("schema_migrations_releases"))).toBe(false);
   });
 
   it("refuses, before any statement, a contract step waiting for a migration the same run applies (STA-1406)", async () => {
@@ -267,8 +292,10 @@ describe("migrate", () => {
     expect(sql).toContain(
       "select set_config('stackra.migrate_from_version', '1', true);\nselect 2",
     );
-    expect(sql.some((statement) => statement.includes("schema_migrations_releases"))).toBe(false);
-    expect(sql.at(-1)).toContain("values (3, '0003_orders_step', 'sum3', null)");
+    expect(statements().some((statement) => statement.includes("schema_migrations_releases"))).toBe(
+      false,
+    );
+    expect(fake.bound.at(-1)).toEqual([MARK_APPLIED, [3, 3, "0003_orders_step", "sum3", null]]);
   });
 
   it("applies a pending contract step once the default deploy path names its release (STA-1406)", async () => {
@@ -295,7 +322,7 @@ describe("migrate", () => {
     });
     const sql = fake.executed.map(([statement]) => statement);
     expect(sql.some((statement) => statement.includes("stackra.migrate_release"))).toBe(false);
-    expect(sql.at(-1)).toContain("values (1, '0001_orders_step', 'sum1', null)");
+    expect(fake.bound.at(-1)).toEqual([MARK_APPLIED, [1, 1, "0001_orders_step", "sum1", null]]);
   });
 
   it("lets a forward-only run that names no release through when nothing is pending (STA-1406)", async () => {
@@ -310,6 +337,27 @@ describe("migrate", () => {
     expect(fake.executed.map(([sql]) => sql)).toContain(
       "select set_config('stackra.migrate_from_version', '0', true), set_config('stackra.migrate_release', '2026.11.26-3', true);\nselect 1",
     );
+  });
+
+  it("binds a file's name, checksum and release in every ledger write, never writing them into its SQL text (STA-1406)", async () => {
+    // a quote in a name or checksum would end a literal written into the text; bound, it is only a value
+    reset(
+      [
+        file(1, "select 1", { name: "0001_o'adopted", checksum: "sum'1" }),
+        file(2, "select 2", { name: "0002_o'brien", checksum: "sum'2" }),
+      ],
+      1,
+    );
+    await migrate({ cwd: ".", environment: "production", release: "v9.9.9" }, {});
+    for (const [sql] of fake.bound)
+      for (const value of ["o'adopted", "sum'1", "o'brien", "sum'2", "v9.9.9"])
+        expect(sql).not.toContain(value);
+    expect(fake.executed.some(([sql]) => /o'adopted|o'brien|sum'1|sum'2/.test(sql))).toBe(false);
+    expect(fake.bound.map(([, params]) => params)).toEqual([
+      [1, "0001_o'adopted", "sum'1", null],
+      [2, 2, "0002_o'brien", "sum'2", "v9.9.9"],
+      ["v9.9.9", 2],
+    ]);
   });
 
   it("refuses a release that is not a version, tag or commit, before connecting (STA-1406)", async () => {

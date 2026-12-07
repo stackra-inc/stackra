@@ -8,9 +8,12 @@
  *           uses, so the timeouts hold for every batch. It reads and writes every tenant's rows of the table, so the
  *           URL's role bypasses row security (a superuser or `BYPASSRLS`, as the migrating role); the runtime role,
  *           which never does, fails on the first batch (SQLSTATE 42501: `runBackfill` runs with `row_security` off)
- *           instead of finding no rows.
+ *           instead of finding no rows. The session hands each statement and its values to the entity manager's
+ *           `execute(sql, params)`, which binds them to the `?` placeholders, as the repository's other Postgres
+ *           drivers do.
  * Runtime: node
- * Governing contract: ADR 0159 (decision 3: backfills run as queue jobs; timeouts per session); ADR 0473 (decision 3).
+ * Governing contract: ADR 0159 (decision 3: backfills run as queue jobs; timeouts per session); ADR 0473 (decision 3);
+ *                     ADR 0160 (runtime SQL is parameterised).
  */
 import { MikroORM } from "@mikro-orm/postgresql";
 
@@ -47,8 +50,9 @@ export async function backfill(
     return await runBackfill(
       type,
       {
-        query: (sql) => em.execute(sql),
-        transaction: (run) => em.transactional((tx) => run((sql) => tx.execute(sql))),
+        query: (sql, params = []) => em.execute(sql, [...params]),
+        transaction: (run) =>
+          em.transactional((tx) => run((sql, params = []) => tx.execute(sql, [...params]))),
       },
       options,
     );
