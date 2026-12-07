@@ -11,6 +11,7 @@
 import type { StackraManifest } from "@stackra/contracts";
 
 import { CLIENTS_SPECIFIER } from "#core/constants/clients-specifier.constant";
+import { reactsTo } from "#core/functions/reacts-to.function";
 import type { MemberIR } from "#core/types/member-ir.type";
 
 /**
@@ -25,7 +26,8 @@ export function inboxProducersOf(
   if (ir.layout !== "service") return [];
   const found = new Map<string, StackraManifest>();
   for (const declared of ir.classes) {
-    const event = declared.kind === "listener" ? declared.handle?.event : undefined;
+    // A listener's event, or a notification's trigger, which gen's generated listener reacts to (STA-3602).
+    const event = reactsTo(declared);
     if (event === undefined || !event.from.startsWith(CLIENTS_SPECIFIER)) continue;
     const service = event.from.slice(CLIENTS_SPECIFIER.length);
     const pinned = ir.services?.find((candidate) => candidate.member === service);

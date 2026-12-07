@@ -72,7 +72,9 @@ export class TicketAnsweredNotification extends Notification({
 
 The body is `ticket-answered.mail.tsx`, a component that receives what `data` returned. `useMail()` gives it `t`,
 `money`, `asset`, the recipient's `locale` and the text direction, so an Arabic recipient gets a right-to-left mail
-from the same component. Gen compiles it at build time; there is no template engine at run time. The
+from the same component. Gen compiles it at build time and registers it for the notifications driver in
+`#stackra/registrations` (`registerNotificationMails`), as it writes and subscribes the listener in
+`#stackra/notifications`: you wire neither by hand. There is no template engine at run time. The
 `@stackra/notifications` README, "A mail body", shows one, and `renderMail(Body, data, { locale })` from
 `@stackra/notifications/testing` renders it in a test.
 

@@ -15,6 +15,7 @@ import { kebabCase } from "@stackra/support";
 
 import { CLIENTS_SPECIFIER } from "#core/constants/clients-specifier.constant";
 import { inboxProducersOf } from "#core/functions/inbox-producers-of.function";
+import { reactsTo } from "#core/functions/reacts-to.function";
 import type { GenError } from "#core/types/gen-error.type";
 import type { MemberIR } from "#core/types/member-ir.type";
 
@@ -33,7 +34,8 @@ export function checkSubscriptions(ir: MemberIR, strict = false): GenError[] {
   const producers = new Map(inboxProducersOf(ir).map((row) => [row.service, row.manifest]));
   const warnings: GenError[] = [];
   for (const declared of ir.classes) {
-    const event = declared.kind === "listener" ? declared.handle?.event : undefined;
+    // A listener's event, or a notification's trigger, which gen's generated listener reacts to (STA-3602).
+    const event = reactsTo(declared);
     if (event === undefined || !event.from.startsWith(CLIENTS_SPECIFIER)) continue;
     const service = event.from.slice(CLIENTS_SPECIFIER.length);
     const manifest = producers.get(service);
@@ -55,7 +57,7 @@ export function checkSubscriptions(ir: MemberIR, strict = false): GenError[] {
         file: declared.file,
         line: 0,
         column: 0,
-        subject: `${declared.name}.handle`,
+        subject: `${declared.name}.${declared.kind === "notification" ? "recipients" : "handle"}`,
         message: `${ir.member} listens to \`${wire}\` of ${manifest.member}, but ${manifest.member}'s contract lists ${ir.member} as its subscriber in no environment, so no delivery reaches it`,
         fix: `add \`${ir.member}\` with \`${wire}\` under \`events.subscribers\` in ${manifest.member}'s runway.yaml, release its contract and bump it here`,
         ...(strict ? {} : { severity: "warning" as const }),

@@ -37,6 +37,7 @@ import { BILLING_IR } from "#core/__tests__/fixtures/billing-ir.fixture";
 import { COMMERCE_IR } from "#core/__tests__/fixtures/commerce-ir.fixture";
 import { INBOX_IR, PLAIN_IR, PRODUCER_IR } from "#core/__tests__/fixtures/cross-app-ir.fixture";
 import { LOYALTY_KIT_IR } from "#core/__tests__/fixtures/loyalty-kit-ir.fixture";
+import { NOTIFICATIONS_IR } from "#core/__tests__/fixtures/notifications-ir.fixture";
 
 const service = (deps: readonly { name: string; from: string }[]) => ({
   name: "InvoiceScanService",
@@ -1451,6 +1452,31 @@ const table = (content: string, key: string): string =>
     content.indexOf(`key: "${key}"`),
     content.indexOf("candidates:", content.indexOf(`key: "${key}"`)),
   );
+
+/** Gen's listener of each triggered notification, bound with the `Notifier` port and its notification (STA-3602). */
+describe("emitWiring and the generated notification listeners (STA-3602)", () => {
+  const wiring = emitWiring(NOTIFICATIONS_IR);
+
+  it("binds gen's listener of each triggered notification with the Notifier and the notification", () => {
+    expect(wiring).toContain(
+      '    { module: "support", kind: "listener", provide: TicketAnsweredNotificationListener, deps: [Notifier, TicketAnsweredNotification] },',
+    );
+    expect(wiring).toContain(
+      '    { module: "support", kind: "listener", provide: TicketClosedNotificationListener, deps: [Notifier, TicketClosedNotification] },',
+    );
+    expect(wiring).toContain(
+      'import { TicketAnsweredNotificationListener, TicketClosedNotificationListener } from "#stackra/notifications";',
+    );
+    expect(wiring).toContain(
+      '    { module: "support", kind: "notification", provide: TicketAnsweredNotification, deps: [] },',
+    );
+  });
+
+  it("writes no listener for a notification sent by hand", () => {
+    expect(wiring).toContain("provide: InviteNotification,");
+    expect(wiring).not.toContain("InviteNotificationListener");
+  });
+});
 
 describe("emitWiring's defaults for a package's own tests", () => {
   const memory = LOYALTY_KIT_IR.classes.find(
