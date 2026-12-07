@@ -1,5 +1,58 @@
 # @stackra/validation
 
+## 0.34.0
+
+### Minor Changes
+
+- 77c2cd9: **`@Deprecated` marks what is going away, and gen records it and warns where it is used** (ADR 0131 decision 4,
+  STA-2836).
+  
+  - `@stackra/validation` exports `@Deprecated({ since, sunset, replacement })` for a class (an action, query, event,
+    settings group, service or any kind whose identity the manifest locks) or a field of a shape (a schema, an event, a
+    setting). It records only, and throws on import when the terms are malformed or the sunset is inside the window. A
+    model trait takes the same terms as `createTrait`'s `deprecated` option.
+  - `@stackra/contracts` exports the window: `earliestSunset(since)` (the next minor before 1.0, the next major after,
+    six months for a date version), `deprecationProblem(value)` and `sunsetReached(sunset, now)`, with the `Deprecation`
+    and `DeprecationProblem` types. `StackraManifest` gains the optional `deprecations` section.
+  - `stackra gen` records each deprecation in `stackra.manifest.json` (`deprecations`, plus `deprecated` on the action's
+    and event's entry and `deprecated: true` on the field's JSON Schema), marks the operation `deprecated` in
+    `openapi.json`, and writes a `@deprecated` line on the descriptor, client member and event class of each consumer's
+    generated client. It warns `deprecated_use` where a member injects, listens to, extends or composes something
+    deprecated (its own, a dependency's or a consumed service's), and `deprecation_past_sunset` when the member's version
+    reaches its own sunset. It refuses `deprecation_invalid`, `deprecation_window_short` and `deprecation_not_constant`.
+  
+  Nothing changes for a member that deprecates nothing: its manifest gets no new section. The policy is on the docs
+  page Deprecation policy (`customers/deprecation`).
+
+### Patch Changes
+
+- 5ef9f71: `@stackra/console` gains shared option sets: a class extending `OptionSet` declares `@Option` fields once, and each
+  command that takes them writes `@Options(SomeOptionSet) flags = new SomeOptionSet();`. The command keeps its own name,
+  its help lists each shared flag once, a run fills the set instance on the field, and a flag the set shares with another
+  option of the command is a `ConsoleDeclarationError`. `CommandField` gains an optional `set` (the command field holding
+  the set). The new kind `option_set` (`<name>.option-set.ts`, `<Name>OptionSet`) joins the field-carrying kinds of
+  `@stackra/validation`, gen's kind tables and the coding standard's `base-matches-suffix` table (STA-2924).
+- 3b2742a: Every package now points at its home, `github.com/stackra-inc/stackra`: `repository.url`, `homepage` and `bugs` in
+  each `package.json`, the CocoaPods `source` of the native modules, and the repository and issue links the playground,
+  showcase, console scaffold and landing content render. The release workflow signs npm provenance from
+  `stackra-inc/stackra`, and npm rejects a provenance statement whose repository differs from `repository.url`, so the
+  old `figentra/stackra` value would have failed the 0.34.0 publish.
+  
+  `@stackra/repo-checks`: `MEMBER_METADATA` names `stackra-inc/stackra`, and the library files check compares
+  `repository.url` with `MEMBER_METADATA.repositoryUrl` instead of a second literal. `@stackra/cli`: `stackra new
+  package` takes the repository from `npmMetadataFor`, so a scaffold can no longer drift from the check.
+- Updated dependencies [77c2cd9]
+- Updated dependencies [741de3c]
+- Updated dependencies [cf7a1e7]
+- Updated dependencies [669ea0d]
+- Updated dependencies [83f6a35]
+- Updated dependencies [8a465a8]
+- Updated dependencies [e4c3068]
+- Updated dependencies [3c789d1]
+- Updated dependencies [3b2742a]
+  - @stackra/contracts@0.34.0
+  - @stackra/container@0.34.0
+
 ## 0.33.1
 
 ### Patch Changes

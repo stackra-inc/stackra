@@ -1,5 +1,25 @@
 # @stackra/coding-standard
 
+## 0.34.0
+
+### Patch Changes
+
+- 5ef9f71: `@stackra/console` gains shared option sets: a class extending `OptionSet` declares `@Option` fields once, and each
+  command that takes them writes `@Options(SomeOptionSet) flags = new SomeOptionSet();`. The command keeps its own name,
+  its help lists each shared flag once, a run fills the set instance on the field, and a flag the set shares with another
+  option of the command is a `ConsoleDeclarationError`. `CommandField` gains an optional `set` (the command field holding
+  the set). The new kind `option_set` (`<name>.option-set.ts`, `<Name>OptionSet`) joins the field-carrying kinds of
+  `@stackra/validation`, gen's kind tables and the coding standard's `base-matches-suffix` table (STA-2924).
+- 3b2742a: Every package now points at its home, `github.com/stackra-inc/stackra`: `repository.url`, `homepage` and `bugs` in
+  each `package.json`, the CocoaPods `source` of the native modules, and the repository and issue links the playground,
+  showcase, console scaffold and landing content render. The release workflow signs npm provenance from
+  `stackra-inc/stackra`, and npm rejects a provenance statement whose repository differs from `repository.url`, so the
+  old `figentra/stackra` value would have failed the 0.34.0 publish.
+  
+  `@stackra/repo-checks`: `MEMBER_METADATA` names `stackra-inc/stackra`, and the library files check compares
+  `repository.url` with `MEMBER_METADATA.repositoryUrl` instead of a second literal. `@stackra/cli`: `stackra new
+  package` takes the repository from `npmMetadataFor`, so a scaffold can no longer drift from the check.
+
 ## 0.33.1
 
 No changes in this release.

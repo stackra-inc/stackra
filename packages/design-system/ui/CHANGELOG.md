@@ -1,5 +1,131 @@
 # @stackra/ui
 
+## 0.34.0
+
+### Minor Changes
+
+- 2e0edff: The web `Form` now validates through ARIA (`validationBehavior="aria"`) by default, with or without a schema `form`.
+  Before, only the form given a schema `form` set it, so a form without one kept React Aria's `native` default and every
+  consumer had to pass `validationBehavior="aria"` itself.
+  
+  **Behaviour change for a `Form` without a schema handle (`form`):** before this release the browser blocked its
+  submit when a field was empty but `isRequired`, or broke its `type`, `minLength` or `pattern`, and showed the
+  browser's own message. Now the submit goes through: React Aria marks a required field with `aria-required` only and
+  shows no error for an empty one, so `onSubmit` receives the empty or malformed values. To keep the old behaviour, pass
+  `validationBehavior="native"` to that `Form`; otherwise check the values in `onSubmit`. An explicit value always wins
+  over the default. A `Form` with a schema handle already validated through ARIA and is unchanged. The native `Form` is
+  unchanged: it is a `View` with no browser validation.
+  
+  `@stackra/tenancy`: the `MembersPage` invite form and the `OrganizationPage` profile form do not check their values
+  themselves, so each now passes `validationBehavior="native"` and keeps blocking an empty or malformed submit as before.
+- 3f09896: Web components carry new data attributes a theme can select (ADR 0537, STA-3193). They are new public styling hooks;
+  no class, style, prop or existing attribute changes, and no style in this release reads them:
+  
+  - `Table`: every body cell of a column not in `fixedColumns` has `data-type`, the column's value kind (`text`,
+    `number`, `choice`, `date` or `boolean`; `text` when the column sets none or an unknown one).
+  - `Tabs`: the root always has `data-variant` (`primary` when no variant is given, `secondary` or `steps`), so `steps`
+    is told apart from the `secondary` look it is drawn on. A caller's own `data-variant` is written over.
+  - `Stat`: the label has `data-stat-part="label"` and keeps HeroUI's own `data-slot="typography"`; the figure has
+    `data-slot="stat-value"`.
+  - `KpiGroup`: the card root has `data-kpi-group` and keeps HeroUI's `card` slot; the row of tiles has
+    `data-slot="kpi-group"`.
+  - `Sidebar`: a group's heading has `data-slot="sidebar-group-label"`, the bar that marks the current entry
+    `data-slot="sidebar-menu-marker"` and an entry's icon wrapper `data-slot="sidebar-menu-icon"`.
+  - `Avatar`: a square avatar has `data-shape="square"`; a caller's own `data-shape` is kept.
+  - `Badge`: a badge with no visible content (none, a boolean or an empty string) has `data-dot`; `0` is not a dot.
+- 0c8927b: The web `TabBar` takes `variant` (`floating`, the default, or `docked`), and `TabBarVariant` is exported from `@stackra/ui/contracts` (STA-3125, ADR 0317 as amended on 2026-12-03). **Behaviour change:** the default look is now a floating pill, 62 px high, clear of the screen edges, with the current tab on an `accent-soft` lozenge, a 24 px icon over a 10 px label; pass `variant="docked"` for the earlier full-width bar with its top rule. In both looks a tab that is not current is drawn in `foreground`, not `muted`. A fixed bar now renders a hidden block of its own height after it, so a page that scrolls the document ends above the bar; a page that scrolls inside its own container pads itself. The native `TabBar` takes no `variant` and is unchanged.
+
+### Patch Changes
+
+- ee066a8: Public packages carry nothing internal (STA-2876). Examples, fixtures, comments, READMEs and changelogs use neutral
+  names (acme, bistro, `dev.example`, `/Users/me`) instead of internal product, person, host, account and vault names.
+  
+  `@stackra/runway`: a pull request's preview host lives in the product's own zone. Set
+  `environments.preview.domains.pullRequestZone` in the root runway (for example `preview.example`); a pull-request
+  `publishProduct` without it is refused before any upload or write. `pullRequestPreviewHost(product, n, zone)` takes the
+  zone and refuses one that is not a lowercase host name of two labels or more, and `PULL_REQUEST_PREVIEW_SETTINGS` no
+  longer has `zone`.
+  
+  `@stackra/infra-testbed`: the boxes' EC2 key pair is a stack setting, `AwsTestbedOptions.keyPair` (Pulumi config
+  `keyPair`). `TESTBED_DEFAULTS` now defaults `keyPair` to `stackra-testbed`, `keyFile` to `~/.ssh/stackra-testbed.pem`
+  and `awsProfile` to `figentra`; a stack that uses another pair names it.
+- 3b2742a: Every package now points at its home, `github.com/stackra-inc/stackra`: `repository.url`, `homepage` and `bugs` in
+  each `package.json`, the CocoaPods `source` of the native modules, and the repository and issue links the playground,
+  showcase, console scaffold and landing content render. The release workflow signs npm provenance from
+  `stackra-inc/stackra`, and npm rejects a provenance statement whose repository differs from `repository.url`, so the
+  old `figentra/stackra` value would have failed the 0.34.0 publish.
+  
+  `@stackra/repo-checks`: `MEMBER_METADATA` names `stackra-inc/stackra`, and the library files check compares
+  `repository.url` with `MEMBER_METADATA.repositoryUrl` instead of a second literal. `@stackra/cli`: `stackra new
+  package` takes the repository from `npmMetadataFor`, so a scaffold can no longer drift from the check.
+- 850b9f1: `AppHeader` keeps its search and its account on a narrow bar. At 375 px a node title (breadcrumbs, a logo) was `shrink-0`
+  and took the row, so the search field fell to 0 px and the account button was pushed past the edge of the bar. The title
+  now gives way first: a string title truncates, and a node title shrinks only to its own minimum content and is never
+  clipped, so a logo keeps its width and a focus ring is never cut. The search slot asks for a 6rem basis and grows into
+  spare room (`basis-24`, `grow`) while it holds a search, giving way after the title but 20 times as readily as the start
+  slot's button (`shrink-20`), and stays the `flex-1` gap when it is empty, `false` included. The end slot still never
+  shrinks. At 375 px with breadcrumbs, a search and two actions the bar no longer overflows, the account control stays on
+  the bar and the search keeps a usable width. The start button is never narrower than before: with three actions on a
+  320 px bar it can still be as narrow as 2 px, as it already could. Breadcrumbs as a title wrap onto more lines on a narrow
+  bar, so the bar can grow taller, until `Breadcrumbs` gets a collapse mode (a follow-up); a bar whose fixed parts alone are
+  wider than the bar still overflows. `SiteHeader` keeps its brand on one line (`whitespace-nowrap`), and a plain string
+  brand stays semibold, as the string title it was drawn as before; a node brand keeps its own weight. The native
+  `AppHeader` is not changed.
+- ba35adf: A figure in a `KpiGroup` band is never split, cut or run over its neighbour (STA-3065). `AED 4,106,489.85` used to run
+  under the next tile: a figure's size stepped down by its tile's width alone, whatever the figure's length, and the equal
+  columns of the one row (from the card's 36rem) were narrower than a long figure at its smallest size.
+  
+  Inside a band, `Stat` now also sizes its figure by its own length. From the step its tile allows it steps down to fit all
+  of the text on one line, then to 1.25rem with a break after the currency, then, only if the amount itself will not fit,
+  down to 1rem. The no-break space that separates a currency code (three capitals) or symbol from its amount (`Intl` writes
+  it so) becomes an ordinary space, so that is the one place a figure breaks; any other no-break space (`3 of 5`,
+  `98,4 %`, a group separator) stays, and nothing inside an amount is ever broken. There is no ellipsis and no title. The
+  widths are estimates for Geist, so with another font loaded a figure can be wider than the room it was sized for.
+  
+  Inside a `KpiGroup`, a `Stat` or `Kpi` declares the width its figure needs (through a new `KpiBandContext`, not a selector
+  into its markup). The band is a wrapping row: two to a row below the card's 36rem; from it, one row when the tiles'
+  minimum widths fit, and when they add up to more than the band it wraps to fewer to a row (for example six tiles of
+  `AED 4,106,489.85` in a 720px band are a row of five and one alone). The divider of a tile that starts a wrapped row is
+  not seen. This is the Band of ADR 0307 decision 18 as amended on 2026-12-03 (STA-3119, owner): one row when the tiles
+  fit at their minimum widths, further rows when they do not, and no figure cut, split or scrolled out of view (but see the
+  one limit below).
+  
+  One limit remains: when a figure at 1rem is wider than the band itself (for example a 10.5em figure at a 32px root font in
+  a 342px band), the tile's minimum width overrides its `max-w-full`, the tile runs past the band, and the band's sideways
+  clip hides digits at its end edge.
+  
+  Outside a band nothing changes: `Stat` and `Kpi` keep their classes, line height, step sizes and text (including a
+  no-break space), and a missing value still renders nothing. The `Kpi` icon tile is unchanged.
+- c4886cf: The `@stackra/ui` tarball now carries `THIRD_PARTY_NOTICES.md`, the MIT licence and provenance of the chart code
+  ported from shadcn/ui (the tooltip, legend, centre label, pie figure and the area, bar, line, radar and radial bar
+  charts). Before, the notices lived only at the repository root, which npm never packs, so an installed copy shipped
+  the ported code without the licence text it requires. The headers of those files now name their upstream commit on
+  real comment lines instead of a literal `\n`, and the legend's header names its port as well.
+- Updated dependencies [422f765]
+- Updated dependencies [5ef9f71]
+- Updated dependencies [77c2cd9]
+- Updated dependencies [88a9d1a]
+- Updated dependencies [741de3c]
+- Updated dependencies [cf7a1e7]
+- Updated dependencies [669ea0d]
+- Updated dependencies [83f6a35]
+- Updated dependencies [8a465a8]
+- Updated dependencies [e4c3068]
+- Updated dependencies [5d0e7b5]
+- Updated dependencies [ee066a8]
+- Updated dependencies [3c789d1]
+- Updated dependencies [3b2742a]
+- Updated dependencies [a58031a]
+- Updated dependencies [dcd828c]
+  - @stackra/config@0.34.0
+  - @stackra/validation@0.34.0
+  - @stackra/contracts@0.34.0
+  - @stackra/tokens@0.34.0
+  - @stackra/container@0.34.0
+  - @stackra/i18n@0.34.0
+  - @stackra/icons@0.34.0
+  - @stackra/shortcuts@0.34.0
+
 ## 0.33.1
 
 ### Patch Changes

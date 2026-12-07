@@ -1,5 +1,178 @@
 # @stackra/repo-checks
 
+## 0.34.0
+
+### Minor Changes
+
+- 5421db6: An existing Encore app keeps its applied migration history (ADR 0159 amendment of 2026-11-30, STA-2936). A service module may hold the raw-SQL files its databases already applied, unchanged, in `src/modules/<key>/database/applied/` (`<version>_<name>.up.sql`, with a `.down.sql` beside it when there is one). `stackra gen` writes them byte for byte under their own names at the head of `.stackra/migrations` and the Encore copy, never compiles them (so the column-comment and schema rules do not apply, and their tables may stay in `public`), and numbers every compiled step after the highest adopted version, so a database that recorded versions 1 to N applies only N+1 onwards. Each file is locked in the manifest's `migrations` section as `<key>.applied_<name>` by its bytes. New refusals: `migration_adopted_late` (a file added after a compiled migration or a later version was locked), `migration_adopted_twice`, `migration_adopted_layout`, `migration_adopted_name`, `migration_adopted_version_twice`, `migration_adopted_down_orphan` and `migration_adopted_encoding`. `MigrationUnit` gains the optional `adopted` field and `compileMigrations` returns the `adopted` paths.
+  
+  The validator accepts a product's layout: a service inside a product folder (`services/<product>/<name>`, its runway file read as a service's and its key its own folder in the root runway's placement) and a deployed platform integration under `packages/integrations/<platform>`, which is `tier:app`, whose runway file is read as an app's, and which gen reads as an app when it has no `define*` call. `runwayKindOf` takes the member folders as an optional second argument and `checkRunwayFiles` takes `members`.
+- fc459f7: Standard change (ADR 0294, amendment of 2026-11-30): an app's `src/` gains two groups, `functions/` for `.function.ts`
+  files (plain functions) and `constants/` for `.constant.ts` files (fixed values). They mirror the module groups of the
+  same names. `APP_GROUPS` lists both, so `groupsFor("function")` and `groupsFor("constant")` now name them as app homes
+  as well as module homes, and the generated structure page (`stackra structure`) shows the two rows. `helpers/` and `utils/` stay banned. Apps that kept pure
+  helpers in `lib/` or `utils/` can move them into `functions/` and `constants/`.
+- ba14c68: A shell line under `templates/<name>` is a member (A50, ADR 0441 and 0481 as amended on 2026-12-04): its tier is
+  `tier:app`, its name `@stackra/stackra-<name>` (the line `stackra/<name>`), it keeps core's MIT `LICENSE` although
+  apps are unlicensed, and its TypeScript is member source for the import rule.
+- 83f6a35: `checkEncoreService` accepts Encore's own `"~encore/*": ["./encore.gen/*"]` path beside a service's imports paths
+  (`ENCORE_GEN_PATHS`, exported from `./node`), which a service in typed Encore mode needs for its generated
+  `~encore/auth` import (STA-2934). Any other extra path is still refused.
+- da0ecbc: `engineReferencePin` is the one resolver of the engine version a repository pins: the root package.json's new
+  `stackra.engine` key, then `stackra.encore` (still read for this release, deprecated), then the default catalog's
+  `encore.dev`, together with the source it came from. `encoreReferenceVersion`, and so `stackra validate --repository`
+  and `stackra encore:prepare`, now read the new key, and a root package.json that sets both keys to different
+  versions is refused with both values named.
+- ba5db6a: `stackra validate --repository` refuses a git submodule nobody declared as public (STA-2918, ADR 0526 decision 4).
+  `git clone --recursive` fetches every submodule, so a private one breaks the clone for everyone outside the team. The
+  `layout` rule now reads the root `.gitmodules`: each submodule needs its path in package.json
+  `stackra.layout.submodules` with the reason anyone can clone it, and an https or relative URL (no ssh, local path or
+  user info; a finding masks user info as `***`). A declaration with no submodule behind it is reported as stale.
+  `@stackra/repo-checks` exports `checkSubmodules`, `submodulesOf` and the type `Submodule`.
+  
+  Upgrading: a repository that keeps a public submodule adds
+  `"stackra": { "layout": { "submodules": { "<path>": "<why anyone can clone it>" } } }` to its root package.json, or
+  removes the submodule.
+- 5d0e7b5: One reader decides the environment a process runs as, and only the runtime sets it (STA-2844, ADR 0296 as amended on
+  2026-11-26). `@stackra/config` adds `readEnvironment(raw, platform?)`, the closed list `StackraEnvironment` (`dev`,
+  `test`, `preview`, `staging`, `production`), `isDeployedEnvironment`, `PlatformEnvironment`, `ENVIRONMENT_VARIABLE` and
+  `SAFETY_CRITICAL_VARIABLES`. A configuration field mapped to `STACKRA_ENVIRONMENT` is now runtime-only: a runway
+  `config` value or a test's `values` for it fails boot with `ConfigInvalidError`, and a `STACKRA_ENVIRONMENT` outside the
+  list (`prod`, a typo) fails boot instead of reading as some environment. `@stackra/app/server` adds
+  `providePlatformEnvironment`, and the server `createApp` builds the configuration with the reader's answer: a deployed
+  Encore service with no variable runs as its deployed environment instead of `dev`, `dev` or `test` declared on a
+  deployment fails boot, and so does a self-hosted image that reports no environment. `@stackra/gen` writes
+  `stackra-encore/<member>/environment.ts` for every service that runs `@stackra/app`, imported first by each generated
+  Encore file. `runway validate` and `stackra validate --repository` refuse a runway `config` block that sets such a field
+  (`checkRuntimeOnlyConfig`, `runtimeOnlyFields`, `runtimeOnlyFieldsOf`).
+  
+  Upgrading: remove any `environment` value from a runway `config` block or a test's `values` for a configuration mapped to
+  `STACKRA_ENVIRONMENT` (`outbox.relay_inbox`, `market_packs`), and set the variable on the runtime instead, or leave it
+  unset on Encore Cloud. Regenerate with `stackra gen` so each service gets its `environment.ts`.
+  
+  Preview needs to be named. A deployed app with `STACKRA_ENVIRONMENT` unset, on a platform that reports its environment, boots as the environment the platform reports. So a preview deployment boots as `preview` only when the platform reports preview or `STACKRA_ENVIRONMENT=preview` is set; otherwise it boots as whatever the platform says.
+- 8ca387c: A deployed app no longer keeps Idempotency-Keys or rate-limit buckets in process memory (STA-2798). `StoresConfig`
+  gains the field `environment`, mapped to `STACKRA_ENVIRONMENT` and typed as `@stackra/config`'s closed
+  `StackraEnvironment` (the one environment reader of STA-2844; unset reads as `dev`, a misspelt name fails boot). Where
+  `isDeployedEnvironment` says the app is deployed (`preview`, `staging`, `production`), a `memory` idempotency or
+  rate-limit store fails boot with `ConfigInvalidError` naming the field: the memory store forgets every key on a restart,
+  so a retried write ran twice, and kept one set of buckets per instance. `dev` and `test` keep the memory default. The
+  environment is runtime-only: a runway `config` block or a test's `values` that sets `actions.stores.environment` fails
+  boot and `runway validate`, so runway cannot make a deployment read as `dev`.
+  
+  Before you deploy, set both stores in runway, for example in the root's `defaults.service.config` of each deployed
+  environment:
+  
+  ```yaml
+  config:
+    actions.stores: { idempotency: postgres, rateLimit: postgres }
+  ```
+  
+  `runway validate` and `stackra validate --repository` report the same thing first: the new `checkActionStores(root,
+  service, manifest)` of `@stackra/runway` names each deployed environment of a service, whose committed manifest binds
+  `actions.IdempotencyStore` or `actions.RateLimitStore`, that does not select `postgres` or `valkey`.
+- 2f6cbc5: New rule `release-notes` in the `config` phase of `stackra check` and `stackra validate --repository` (ADR 0013
+  decision 5). An `@stackra/*` release from 0.30.0 on whose changelog entry or pending changeset carries a break mark must
+  have its release line's upgrade note at `apps/docs/src/docs/customers/upgrading/<line>.mdx` (`0-<minor>.mdx` before
+  1.0.0), with the sections What changes, Pins, Steps, Verify and Roll back; a patch that carries a mark is named in the
+  note by its version. A pending mark is held to the version the largest pending bump releases, so the pull request that
+  adds it and the version pull request both fail without the note.
+  
+  New exports from `./node`: `releaseNoteFindings`, `checkReleaseNotes`, `breakingReleases`, `releaseNotePath`,
+  `RELEASE_BREAK_PATTERN` (a note that calls itself "non-breaking" carries no mark), `RELEASE_NOTES_FLOOR`,
+  `RELEASE_NOTES_FOLDER`, `RELEASE_NOTE_SECTIONS` and the types `BreakingRelease` and `ReleaseSource`. A product
+  repository has no `@stackra/*` changelog, so the rule reports nothing there.
+- 6680f11: The testbed box agent takes a project's pnpm install flags from `TESTBED_DEFAULTS.installArgs` (core and stackra leave
+  out `@figentra/mobile` and `@figentra/playground`, the two Uniwind Pro members) and no longer reads a
+  `.testbed/install-args` file from the workspace. The layout check's `neutral` and `stackra` templates no longer allow a
+  root `STATE.md` or `.testbed`; a repository that still keeps one declares it in its package.json `stackra.layout.allow`
+  (STA-2940).
+- aeb5cee: The layout check reads the repository template from `.agents/agents.yaml`'s `template`, and the constitution lives at
+  `.agents/constitution.md`. Flow's root config file is never read.
+- e04a628: `stackra check` gains the `approval-concurrency` rule: a workflow with a job in the `production` environment (the
+  owner's approval, ADR 0468) must not hold a workflow-level concurrency group that does not cancel, because a run
+  waiting for the approval holds that group and every later run queues behind it until GitHub cancels it. The approval
+  job holds its own group with `cancel-in-progress: true`, and each job that needs it holds its own group with
+  `cancel-in-progress: false` (STA-2953).
+  
+  Compatibility: a repository whose deploy workflow puts a `production` approval job under a workflow-level
+  non-cancelling group now gets a finding; move the group onto the jobs as the message says.
+- 3513048: `stackra validate --repository` passes in a new app of every starter profile (`minimal`, `internal`, `full`). The
+  layout rule's required root entries are now per template (`LAYOUT_REQUIRED`): the stackra template requires only
+  `README.md` and `AGENTS.md`, with `.agents/` and `docs/` allowed but not required, and the neutral template still
+  requires `.agents/` and `docs/`. A repository can require more of itself in package.json `stackra.layout.required`
+  (core requires `.agents` and `docs` this way). A repository whose `.agents/agents.yaml` names no `template` (every app `stackra create` writes) is held to
+  the stackra template (`DEFAULT_LAYOUT_TEMPLATE`), not the neutral one, and Flow's root config file is no longer read: Flow is
+  retired, so its preset no longer picks the template. The new default allows every neutral entry, so no repository gets
+  a new finding. `.flow/`, Flow's root config file and the `@stackra/flow-preset` template name stay allowed for this release
+  only and are deprecated. The JSON-config rule holds a starter overlay source (a file under `starter/<profile>/` in a
+  repository with `stackra.starter.yaml`) to the rule of the path `stackra create` writes it to, so an overlay source
+  such as `starter/minimal/.claude/settings.json` needs no `.overlay` rename.
+- cc85783: The JSON-config rule of `stackra validate` holds a starter overlay source to the rule of the file it becomes: in a
+  repository with `stackra.starter.yaml` at the root, a file under `starter/<profile>/` is checked as the path after
+  that prefix, which is where `stackra create` writes it. An overlay source such as `starter/minimal/.claude/settings.json`
+  therefore passes without a `.overlay` rename, and one whose target the rule refuses is still reported under its own
+  path. The two allow-list entries for the retired Flow preset package's surfaces are removed (the package is gone);
+  the `.flow/` and Flow root config entries are deprecated and stay for this release only.
+- aff09a3: Figentra Flow and the spec gate are retired (owner's ruling of 2026-12-04). The rule "no code without an answered
+  questionnaire and a plan" stays as a written rule, with no hook, gate or check.
+  
+  - `@stackra/agents` keeps only the agent-file projection (`syncAgents` and the pure projection functions). The spec
+    gate and trace (`runSpecGate`, `runSpecTrace`, every spec, tier, lane, scope and trace rule), `loadAgentsConfig`,
+    `AGENTS_CONFIG_SCHEMA`, `AgentsConfigError`, `specDir`, `gitOutput`, `readIf` and `testsText` are removed.
+    `.agents/agents.yaml`'s `tracker` and `specs` keys are read by nothing; `template` is still read by the layout check.
+  - `@stackra/cli`: `stackra spec gate` and `stackra spec trace` accept every call they took, print a retirement notice on
+    stderr and exit 0, hidden from the command list; they are removed after 0.34.0, so drop any call to them. The `spec`
+    phase of `stackra check` and `stackra validate` is gone; `--only` and `--skip` still accept the name `spec` in this
+    release and it selects nothing.
+  - `@stackra/repo-checks`: `specFindings` and every `spec*` check, constant and type are removed (`SPEC_PATTERN`, the
+    test-placement rule for `.spec.` file names, stays). The `mise-action-version` rule no longer skips a workflow Flow
+    generated: a workflow Flow left behind is the repository's own and must pin mise like any other.
+- e16e1fc: `stackra validate` checks threat models (constitution SEC10, STA-316). A member's `docs/threat-model.md` must open with
+  an `ASVS level: L1|L2|L3` line and a `Reviewed: YYYY-MM-DD` line, then hold `## Assets` (asset, where it lives, class),
+  `## Trust boundaries` (a numbered list) and `## Threats and controls` (threat, control today, open work), in that order;
+  a class is `internal`, `confidential`, `pii` or `secret`, and a threat whose control today is "None" must name the
+  issue that tracks it. The shape is checked wherever such a file exists (rule `threat-model`). In the Stackra repository,
+  every member under `packages/security/` and those in the new `THREAT_MODEL` constant must keep one, and the platform
+  page `apps/docs/src/docs/customers/threat-model.mdx` must link each of them (rule `threat-model-index`). New exports:
+  `THREAT_MODEL`, `checkThreatModel`, `checkThreatModelIndex` and `needsThreatModel`.
+
+### Patch Changes
+
+- c9478e4: `stackra create` writes the registry it fetched the starter from (`--registry`, `STACKRA_REGISTRY`, else the Stackra
+  registry) into the new app's `.npmrc`, and moves every scope line the starter maps to the default registry with it, so
+  an app made from a mirror or a local registry installs from that registry too. `@stackra/repo-checks` knows the one
+  unscoped member, `create-stackra`, the `npm create stackra` initializer (ADR 0199, amendment of 2026-11-27; STA-2897).
+- 8a465a8: The internal-name scrub is finished in the published packages (STA-2876). Examples, fixtures, comments, READMEs and
+  changelogs use neutral names (`acme`, `bistro`, `/Users/me`) instead of internal product names, the retired Flow's CLI
+  and config file names, and the owner's account name; the gen golden fixtures name their Encore cache cluster `acme`.
+  
+  `@stackra/cli`: `stackra testbed` now defaults to the `~/.ssh/stackra-testbed.pem` key file, the file of the
+  `stackra-testbed` key pair that `@stackra/infra-testbed` names by default (`TESTBED_DEFAULTS.keyFile`). A machine that
+  keeps the key under another name sets `STACKRA_TESTBED_SSH_KEY` or passes `--key`. The README now lists the current
+  defaults (the `figentra` profile and all four regions).
+- 02157dc: `MUST_STAY_JSON` names the benchmark harness's `framework.json`, `agent-script.json` and `settings.json`. The runner
+  under `benchmarks/` is plain Node with no dependency and reads them with `JSON.parse`: Node has no YAML parser, and a
+  `.jsonc` name would promise comments that `JSON.parse` rejects. Without the entry `stackra validate --repository` reported
+  all ten files as configs that should be YAML or JSONC.
+- a47e963: `stackra validate --repository` no longer reports Runway's root defaults table as a reader of a field that nothing
+  reads yet: the table names `ttl` only to give it a built-in value, as a schema constant does.
+- fea91eb: `npmMetadataFor` and the member file check give a member published to npmjs (`UNSCOPED_PACKAGES`, today only the
+  `create-stackra` initializer) the repository, homepage and issues URLs of `stackra-inc/stackra`, the repository whose
+  workflow signs its npmjs provenance: npm refuses a provenance publish whose `repository.url` names another repository
+  (STA-2897). Every other member keeps the repository's own URLs.
+- 2f1e2c2: `SKILL_TECH_ALLOWED` keys its house-skill allowance under the renamed skill `backend-gen-and-runtime-target` (formerly
+  `backend-gen-and-encore-target`), so `stackra validate --repository` keeps accepting it.
+- 3b2742a: Every package now points at its home, `github.com/stackra-inc/stackra`: `repository.url`, `homepage` and `bugs` in
+  each `package.json`, the CocoaPods `source` of the native modules, and the repository and issue links the playground,
+  showcase, console scaffold and landing content render. The release workflow signs npm provenance from
+  `stackra-inc/stackra`, and npm rejects a provenance statement whose repository differs from `repository.url`, so the
+  old `figentra/stackra` value would have failed the 0.34.0 publish.
+  
+  `@stackra/repo-checks`: `MEMBER_METADATA` names `stackra-inc/stackra`, and the library files check compares
+  `repository.url` with `MEMBER_METADATA.repositoryUrl` instead of a second literal. `@stackra/cli`: `stackra new
+  package` takes the repository from `npmMetadataFor`, so a scaffold can no longer drift from the check.
+
 ## 0.33.1
 
 ### Patch Changes

@@ -1,5 +1,75 @@
 # @stackra/tokens
 
+## 0.34.0
+
+### Minor Changes
+
+- a58031a: A theme can ask for the line look (ADR 0537, STA-3194). `ThemeLayout.look` is `"filled"` or `"line"` and optional: a
+  theme that leaves it out, as every theme does today, is filled, and `defineTheme` refuses any other value with
+  `layout.look is not filled or line`. `parseThemeJson` and `deriveTheme` carry it through unchanged. The web stylesheet of
+  a filled theme holds no line rule and the look writes no custom property; no theme sets `"line"` yet. The `ThemeLook` type
+  is exported from `@stackra/tokens/contracts`.
+  
+  A theme with the line look gains one rule: under `@media (pointer: coarse)`, buttons, icon buttons and fields are at least
+  44 px high (and an icon button 44 px wide), inside the `components` layer. A filled theme gets no such rule, so the
+  committed `themes/stackra/web.css` and `themes/stackra/native.css` are byte for byte those of 0.33.1, and no existing app
+  changes.
+  
+  `.button--core` reads the `action`, `action-hover`, `action-pressed` and `action-foreground` palette roles first, before the
+  core and the accent, for a theme whose palette defines all four; `defineTheme` refuses a palette that defines only some of
+  them. A theme without them, the stackra theme included, writes the rule it always wrote. Only the theme that renders the
+  stylesheet decides: app CSS or a scoped preset that sets `--action` over a stylesheet written without the roles is ignored
+  by that rule.
+- dcd828c: Stackra's Strata look is a theme you can opt into (ADR 0537, STA-3196). `STRATA_THEME` holds its values at source: ink on a
+  warm light page and true black in dark, champagne as the one warm signal and the focus colour, the dense type scale with its
+  Arabic twins, square 4 px chips and badges, 28, 32 and 40 px controls, a 0.45 disabled opacity, `ease-out` motion of 120 to
+  160 ms with critically damped springs, flat materials and the region tokens of the line look. It sets `layout.look: "line"`;
+  the component rules of that look come from the renderer in later releases and are empty today. `label-foreground` and the four
+  `action` roles are palette entries, so no colour role is added. `STRATA_CONTRAST_PAIRS` lists every text and ground pair the
+  theme holds, over the five grounds in light and dark, and `STRATA_NATIVE_THEME` is the same colours, corners and motion on
+  the stackra theme's native type sizes and control heights. All three are exported from `@stackra/tokens`.
+  
+  The package ships `themes/strata/web.css` and `themes/strata/native.css`; import the web file in place of
+  `themes/stackra/web.css` to use the look. This is opt-in: the `stackra` theme, its stylesheets and every existing export keep
+  their values and their meaning.
+
+### Patch Changes
+
+- ee066a8: Public packages carry nothing internal (STA-2876). Examples, fixtures, comments, READMEs and changelogs use neutral
+  names (acme, bistro, `dev.example`, `/Users/me`) instead of internal product, person, host, account and vault names.
+  
+  `@stackra/runway`: a pull request's preview host lives in the product's own zone. Set
+  `environments.preview.domains.pullRequestZone` in the root runway (for example `preview.example`); a pull-request
+  `publishProduct` without it is refused before any upload or write. `pullRequestPreviewHost(product, n, zone)` takes the
+  zone and refuses one that is not a lowercase host name of two labels or more, and `PULL_REQUEST_PREVIEW_SETTINGS` no
+  longer has `zone`.
+  
+  `@stackra/infra-testbed`: the boxes' EC2 key pair is a stack setting, `AwsTestbedOptions.keyPair` (Pulumi config
+  `keyPair`). `TESTBED_DEFAULTS` now defaults `keyPair` to `stackra-testbed`, `keyFile` to `~/.ssh/stackra-testbed.pem`
+  and `awsProfile` to `figentra`; a stack that uses another pair names it.
+- 3b2742a: Every package now points at its home, `github.com/stackra-inc/stackra`: `repository.url`, `homepage` and `bugs` in
+  each `package.json`, the CocoaPods `source` of the native modules, and the repository and issue links the playground,
+  showcase, console scaffold and landing content render. The release workflow signs npm provenance from
+  `stackra-inc/stackra`, and npm rejects a provenance statement whose repository differs from `repository.url`, so the
+  old `figentra/stackra` value would have failed the 0.34.0 publish.
+  
+  `@stackra/repo-checks`: `MEMBER_METADATA` names `stackra-inc/stackra`, and the library files check compares
+  `repository.url` with `MEMBER_METADATA.repositoryUrl` instead of a second literal. `@stackra/cli`: `stackra new
+  package` takes the repository from `npmMetadataFor`, so a scaffold can no longer drift from the check.
+- Updated dependencies [422f765]
+- Updated dependencies [5ef9f71]
+- Updated dependencies [77c2cd9]
+- Updated dependencies [88a9d1a]
+- Updated dependencies [669ea0d]
+- Updated dependencies [5d0e7b5]
+- Updated dependencies [7b5bc58]
+- Updated dependencies [3b2742a]
+- Updated dependencies [fd33bf4]
+  - @stackra/config@0.34.0
+  - @stackra/validation@0.34.0
+  - @stackra/errors@0.34.0
+  - @stackra/container@0.34.0
+
 ## 0.33.1
 
 ### Patch Changes

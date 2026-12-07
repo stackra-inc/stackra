@@ -1,5 +1,63 @@
 # @stackra/logger
 
+## 0.34.0
+
+### Minor Changes
+
+- 5141b1e: `OtlpConfig` falls back to the standard OpenTelemetry `OTEL_EXPORTER_OTLP_ENDPOINT` variable when runway sets no
+  `config.logger.otlp.endpoint` (loop 1 of 4 Dec, A8, question 3).
+  
+  - The variable sets the new `fallbackEndpoint` field, and the drivers pick the collector from both. A runway
+    `endpoint` always wins. With neither, the OTLP drivers send nothing, as before. No other OpenTelemetry variable is
+    read: the collector's headers stay a secret by name.
+  - The variable is ambient: a value that is not a URL is ignored with one warning naming the variable (never its
+    value), and boot goes on. A malformed runway `endpoint` still fails boot.
+  - The variable is not a secret: gen lists it as a `public` row of the logger's manifest `env` section
+    (`AMBIENT_ENV_NAMES`), so `runway secrets sync` never asks a service hosting the logger for it. Gen's
+    `#stackra/tracing` header names it, read from that row, as the fallback of an environment without a runway endpoint.
+  
+  Compatibility: a process that already sets `OTEL_EXPORTER_OTLP_ENDPOINT` to a URL and has no runway endpoint now sends
+  to that collector. Regenerate (`stackra gen`): a service hosting the logger gains the public row in its manifest.
+
+### Patch Changes
+
+- 7b5bc58: Published tarballs no longer hold the packages' own tests (STA-2917). Every `@stackra/*` package shipped `src` with
+  its `__tests__` folders: 5,641 test files in 0.33.1, about 18.6 MB of the 106.6 MB unpacked, and the fake private
+  keys, JWTs and payment keys in the tests of these six packages made consumers' secret scanners (Trivy, GitHub secret
+  scanning of vendored code) report them as leaked credentials. The workspace pack hook now leaves `__tests__`,
+  `__fixtures__`, `__snapshots__`, `__mocks__` and `*.test.*`, `*.spec.*`, `*.test-d.*` and `*.bench.*` files out of
+  every tarball, and refuses to pack a file that would still be a test or hold a secret-shaped string. The
+  `@stackra/webhooks` `signingKey` example no longer writes out a sample `whsec_` secret.
+  
+  Compatibility: no export changes. `src` still ships for source maps; only test files leave the tarball, and nothing
+  under `exports` pointed at them.
+- 3b2742a: Every package now points at its home, `github.com/stackra-inc/stackra`: `repository.url`, `homepage` and `bugs` in
+  each `package.json`, the CocoaPods `source` of the native modules, and the repository and issue links the playground,
+  showcase, console scaffold and landing content render. The release workflow signs npm provenance from
+  `stackra-inc/stackra`, and npm rejects a provenance statement whose repository differs from `repository.url`, so the
+  old `figentra/stackra` value would have failed the 0.34.0 publish.
+  
+  `@stackra/repo-checks`: `MEMBER_METADATA` names `stackra-inc/stackra`, and the library files check compares
+  `repository.url` with `MEMBER_METADATA.repositoryUrl` instead of a second literal. `@stackra/cli`: `stackra new
+  package` takes the repository from `npmMetadataFor`, so a scaffold can no longer drift from the check.
+- Updated dependencies [422f765]
+- Updated dependencies [5ef9f71]
+- Updated dependencies [77c2cd9]
+- Updated dependencies [88a9d1a]
+- Updated dependencies [741de3c]
+- Updated dependencies [cf7a1e7]
+- Updated dependencies [669ea0d]
+- Updated dependencies [83f6a35]
+- Updated dependencies [8a465a8]
+- Updated dependencies [e4c3068]
+- Updated dependencies [5d0e7b5]
+- Updated dependencies [3c789d1]
+- Updated dependencies [3b2742a]
+  - @stackra/config@0.34.0
+  - @stackra/validation@0.34.0
+  - @stackra/contracts@0.34.0
+  - @stackra/container@0.34.0
+
 ## 0.33.1
 
 ### Patch Changes

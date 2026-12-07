@@ -1,5 +1,72 @@
 # @stackra/iam
 
+## 0.34.0
+
+### Minor Changes
+
+- a0f3ad6: The seeded dev user of `stackra dev` now holds a role, so its dev token reaches a service's actions once
+  `AccessControl` is bound to IAM instead of answering 403 (STA-2810). `stackra dev` names the user in the dev key set
+  (`stackra_dev_user`); `devSignInUser` (`@stackra/app/server`) answers it only where the one
+  environment reader answers `dev` and refuse the dev keys anywhere else; `seedDevOwner` (`@stackra/iam`) writes that
+  user an owner-at-root policy snapshot (version 1, never replacing a held one); gen's boot of a service that runs
+  `@stackra/iam` and `@stackra/app` seeds it once the database is connected.
+  
+  Compatibility: additive. Deployed services boot as before (no dev keys, so no dev user and no seed); a dev key set
+  without `stackra_dev_user` seeds nothing.
+
+### Patch Changes
+
+- 3b2742a: Every package now points at its home, `github.com/stackra-inc/stackra`: `repository.url`, `homepage` and `bugs` in
+  each `package.json`, the CocoaPods `source` of the native modules, and the repository and issue links the playground,
+  showcase, console scaffold and landing content render. The release workflow signs npm provenance from
+  `stackra-inc/stackra`, and npm rejects a provenance statement whose repository differs from `repository.url`, so the
+  old `figentra/stackra` value would have failed the 0.34.0 publish.
+  
+  `@stackra/repo-checks`: `MEMBER_METADATA` names `stackra-inc/stackra`, and the library files check compares
+  `repository.url` with `MEMBER_METADATA.repositoryUrl` instead of a second literal. `@stackra/cli`: `stackra new
+  package` takes the repository from `npmMetadataFor`, so a scaffold can no longer drift from the check.
+- Updated dependencies [5ef9f71]
+- Updated dependencies [b30777a]
+- Updated dependencies [bea5ceb]
+- Updated dependencies [14b5c87]
+- Updated dependencies [1b022c7]
+- Updated dependencies [77c2cd9]
+- Updated dependencies [741de3c]
+- Updated dependencies [cf7a1e7]
+- Updated dependencies [669ea0d]
+- Updated dependencies [83f6a35]
+- Updated dependencies [72b14d3]
+- Updated dependencies [fa7235b]
+- Updated dependencies [8a465a8]
+- Updated dependencies [9704a3b]
+- Updated dependencies [e4c3068]
+- Updated dependencies [7b5bc58]
+- Updated dependencies [ee066a8]
+- Updated dependencies [3c789d1]
+- Updated dependencies [8ca387c]
+- Updated dependencies [a47d56a]
+- Updated dependencies [3b2742a]
+- Updated dependencies [8ca387c]
+- Updated dependencies [6add9b1]
+- Updated dependencies [fd33bf4]
+- Updated dependencies [850b9f1]
+- Updated dependencies [2e0edff]
+- Updated dependencies [ba35adf]
+- Updated dependencies [3f09896]
+- Updated dependencies [0c8927b]
+- Updated dependencies [c4886cf]
+  - @stackra/validation@0.34.0
+  - @stackra/database@0.34.0
+  - @stackra/contracts@0.34.0
+  - @stackra/actions@0.34.0
+  - @stackra/model@0.34.0
+  - @stackra/errors@0.34.0
+  - @stackra/ui@0.34.0
+  - @stackra/container@0.34.0
+  - @stackra/rules@0.34.0
+  - @stackra/scope@0.34.0
+  - @stackra/testing@0.34.0
+
 ## 0.33.1
 
 ### Patch Changes

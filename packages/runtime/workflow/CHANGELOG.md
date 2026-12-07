@@ -1,5 +1,79 @@
 # @stackra/workflow
 
+## 0.34.0
+
+### Patch Changes
+
+- 3b2742a: Every package now points at its home, `github.com/stackra-inc/stackra`: `repository.url`, `homepage` and `bugs` in
+  each `package.json`, the CocoaPods `source` of the native modules, and the repository and issue links the playground,
+  showcase, console scaffold and landing content render. The release workflow signs npm provenance from
+  `stackra-inc/stackra`, and npm rejects a provenance statement whose repository differs from `repository.url`, so the
+  old `figentra/stackra` value would have failed the 0.34.0 publish.
+  
+  `@stackra/repo-checks`: `MEMBER_METADATA` names `stackra-inc/stackra`, and the library files check compares
+  `repository.url` with `MEMBER_METADATA.repositoryUrl` instead of a second literal. `@stackra/cli`: `stackra new
+  package` takes the repository from `npmMetadataFor`, so a scaffold can no longer drift from the check.
+- 80130cb: **Breaking for anyone who builds `TenantScopeOwnershipDriver` by hand: its constructor now requires the `Database`.** `@stackra/tenancy` is still 0.x (and every `@stackra/*` package shares one fixed version), so this ships as a minor bump. The `ScopeOwnership` port and `holds(actor, scope)` are unchanged.
+  
+  ### Compatibility
+  
+  - **Before:** `new TenantScopeOwnershipDriver(tree)`. **After:** `new TenantScopeOwnershipDriver(tree, database)`, where `database` is the member's connected `Database` (`@stackra/database`).
+  - **Generated wiring:** the tenancy manifest's `ScopeOwnership` entry now lists `Database` as the driver's second dependency. Run `stackra gen` after upgrading so the wiring passes it. The member must bind a `Database`; every member that runs the inbox, the approval executor or automations already does.
+  - **If you upgrade without regenerating:** `stackra gen --check` (the template's `gen:check`, run by its pre-commit hook and CI) reports the wiring stale, and a hand-built driver fails to type-check (`Expected 2 arguments, but got 1`). A member that ships the stale wiring anyway fails closed: the check throws for every tenant actor, so no tenant actor is trusted wrongly, but inbox receipts, approvals and automation releases from tenant actors fail until the wiring passes the database. Platform actors are unaffected.
+  
+  ### What changed
+  
+  `TenantScopeOwnershipDriver` now reads the scope tree from the root of the scope's path, as `CallIsolationDriver` does. With the Postgres scope tree, its row security shows no node outside a scope session and only a branch's own subtree inside one, so the check answered "not held" for tenant actors: the inbox downgraded every tenant sender to the platform actor (and logged `outbox.actor_downgraded` for each receipt), and the approval executor and an automation's release, which ask the same question outside a scope session or inside a branch's, could refuse a requester or principal of the scope's own tenant.
+  
+  New integration tests prove, on real Postgres row security and the real `CallIsolationDriver`, that a queued job, an outbox relay delivery, a cross-app fan-out, an inbox receipt and a workflow step each see only their own tenant's rows, refuse a unit whose actor and scope name different tenants, and leave no `app.*` setting or role on the pooled connections they used (STA-1717).
+- Updated dependencies [4d1952d]
+- Updated dependencies [422f765]
+- Updated dependencies [5ef9f71]
+- Updated dependencies [b30777a]
+- Updated dependencies [bea5ceb]
+- Updated dependencies [14b5c87]
+- Updated dependencies [1b022c7]
+- Updated dependencies [77c2cd9]
+- Updated dependencies [88a9d1a]
+- Updated dependencies [a0f3ad6]
+- Updated dependencies [741de3c]
+- Updated dependencies [cf7a1e7]
+- Updated dependencies [669ea0d]
+- Updated dependencies [83f6a35]
+- Updated dependencies [72b14d3]
+- Updated dependencies [fa7235b]
+- Updated dependencies [8a465a8]
+- Updated dependencies [9704a3b]
+- Updated dependencies [e4c3068]
+- Updated dependencies [5d0e7b5]
+- Updated dependencies [7b5bc58]
+- Updated dependencies [3c789d1]
+- Updated dependencies [8ca387c]
+- Updated dependencies [a47d56a]
+- Updated dependencies [3b2742a]
+- Updated dependencies [8ca387c]
+- Updated dependencies [a1e3a6f]
+- Updated dependencies [6add9b1]
+- Updated dependencies [80130cb]
+- Updated dependencies [fd33bf4]
+- Updated dependencies [2e0edff]
+  - @stackra/queue@0.34.0
+  - @stackra/scheduler@0.34.0
+  - @stackra/config@0.34.0
+  - @stackra/validation@0.34.0
+  - @stackra/database@0.34.0
+  - @stackra/contracts@0.34.0
+  - @stackra/iam@0.34.0
+  - @stackra/actions@0.34.0
+  - @stackra/model@0.34.0
+  - @stackra/errors@0.34.0
+  - @stackra/container@0.34.0
+  - @stackra/content@0.34.0
+  - @stackra/events@0.34.0
+  - @stackra/locking@0.34.0
+  - @stackra/rules@0.34.0
+  - @stackra/tenancy@0.34.0
+
 ## 0.33.1
 
 ### Patch Changes

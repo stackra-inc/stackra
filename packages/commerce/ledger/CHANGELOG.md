@@ -1,5 +1,55 @@
 # @stackra/ledger
 
+## 0.34.0
+
+### Patch Changes
+
+- b4489f5: `Journal` checks a balance floor exactly. `append` and `post` added the balance and the debit, or the account's net, as
+  JavaScript numbers, and `reverseWhere` kept its running balance as one, so beside amounts near
+  `Number.MAX_SAFE_INTEGER` a debit could cross a floor by a unit and a reversal could be cut short. These sums are now
+  BigInt. A floored write now throws a `RangeError` and writes nothing when its floor is not a safe integer, or when the
+  balance it is checked against is beyond the safe-integer range, where a `number` may already have rounded it; a write
+  with `floor: null` is unaffected.
+- 5799252: `Journal.post` sums a posting's lines exactly. It summed them as JavaScript numbers, which round once a partial sum
+  passes 2^53, so a posting beside an amount near `Number.MAX_SAFE_INTEGER` could be written while off by a unit, or
+  refused while balanced. The lines are now summed in BigInt; `UnbalancedPostingError.total` still reports the sum as a
+  number.
+- 3b2742a: Every package now points at its home, `github.com/stackra-inc/stackra`: `repository.url`, `homepage` and `bugs` in
+  each `package.json`, the CocoaPods `source` of the native modules, and the repository and issue links the playground,
+  showcase, console scaffold and landing content render. The release workflow signs npm provenance from
+  `stackra-inc/stackra`, and npm rejects a provenance statement whose repository differs from `repository.url`, so the
+  old `figentra/stackra` value would have failed the 0.34.0 publish.
+  
+  `@stackra/repo-checks`: `MEMBER_METADATA` names `stackra-inc/stackra`, and the library files check compares
+  `repository.url` with `MEMBER_METADATA.repositoryUrl` instead of a second literal. `@stackra/cli`: `stackra new
+  package` takes the repository from `npmMetadataFor`, so a scaffold can no longer drift from the check.
+- Updated dependencies [b30777a]
+- Updated dependencies [bea5ceb]
+- Updated dependencies [14b5c87]
+- Updated dependencies [1b022c7]
+- Updated dependencies [77c2cd9]
+- Updated dependencies [741de3c]
+- Updated dependencies [cf7a1e7]
+- Updated dependencies [669ea0d]
+- Updated dependencies [83f6a35]
+- Updated dependencies [72b14d3]
+- Updated dependencies [fa7235b]
+- Updated dependencies [8a465a8]
+- Updated dependencies [9704a3b]
+- Updated dependencies [e4c3068]
+- Updated dependencies [7b5bc58]
+- Updated dependencies [3c789d1]
+- Updated dependencies [a47d56a]
+- Updated dependencies [3b2742a]
+- Updated dependencies [fd33bf4]
+  - @stackra/database@0.34.0
+  - @stackra/contracts@0.34.0
+  - @stackra/model@0.34.0
+  - @stackra/errors@0.34.0
+  - @stackra/container@0.34.0
+  - @stackra/locking@0.34.0
+  - @stackra/money@0.34.0
+
 ## 0.33.1
 
 ### Patch Changes

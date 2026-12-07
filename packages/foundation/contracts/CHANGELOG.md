@@ -1,5 +1,107 @@
 # @stackra/contracts
 
+## 0.34.0
+
+### Minor Changes
+
+- 77c2cd9: **`@Deprecated` marks what is going away, and gen records it and warns where it is used** (ADR 0131 decision 4,
+  STA-2836).
+  
+  - `@stackra/validation` exports `@Deprecated({ since, sunset, replacement })` for a class (an action, query, event,
+    settings group, service or any kind whose identity the manifest locks) or a field of a shape (a schema, an event, a
+    setting). It records only, and throws on import when the terms are malformed or the sunset is inside the window. A
+    model trait takes the same terms as `createTrait`'s `deprecated` option.
+  - `@stackra/contracts` exports the window: `earliestSunset(since)` (the next minor before 1.0, the next major after,
+    six months for a date version), `deprecationProblem(value)` and `sunsetReached(sunset, now)`, with the `Deprecation`
+    and `DeprecationProblem` types. `StackraManifest` gains the optional `deprecations` section.
+  - `stackra gen` records each deprecation in `stackra.manifest.json` (`deprecations`, plus `deprecated` on the action's
+    and event's entry and `deprecated: true` on the field's JSON Schema), marks the operation `deprecated` in
+    `openapi.json`, and writes a `@deprecated` line on the descriptor, client member and event class of each consumer's
+    generated client. It warns `deprecated_use` where a member injects, listens to, extends or composes something
+    deprecated (its own, a dependency's or a consumed service's), and `deprecation_past_sunset` when the member's version
+    reaches its own sunset. It refuses `deprecation_invalid`, `deprecation_window_short` and `deprecation_not_constant`.
+  
+  Nothing changes for a member that deprecates nothing: its manifest gets no new section. The policy is on the docs
+  page Deprecation policy (`customers/deprecation`).
+- 741de3c: Lock each Encore resource name of a service in its manifest and let a converted service adopt an existing Encore app's
+  names (STA-2933). The manifest gains `encore.resources` (service, database, topics, subscriptions, CronJobs, buckets,
+  each with its subject, class and name) and `stackra gen --check` fails with `identity_changed` when a locked name
+  changes, unless the class carries `@Renamed(<the locked name>)`. `defineService({ encore })` (new `EncoreNames` type)
+  adopts the names an existing Encore app already uses and `paths.prefix`, the root of the derived routes in place of
+  `/<area>`; `encore` must be written inline (a reference such as `encore: NAMES` is refused, never dropped), and a
+  `defineService` argument that is not static data (a shorthand `{ encore }`, a spread, a reference) or an adopted name
+  written as a reference is refused rather than read as no names; unknown
+  keys, names Encore refuses and collisions are refused (`runtime_name_unknown`,
+  `runtime_name_invalid`, `runtime_name_collision`). Every Encore emitter names a resource through the new `encoreNameOf`,
+  so derived names are unchanged; regenerate a service's manifest once to record its section.
+- cf7a1e7: A converted Encore service keeps the app's own cache keyspaces beside the generated cache (STA-2949): a keyspace the
+  app declares itself (an `IntKeyspace` counter, idempotency keys, one-time codes) is listed in
+  `defineService({ encore: { keyspaces: { "<subject>": { name, cluster, declared: "elsewhere" } } } })` (new
+  `EncoreAppKeyspace` type), each on the cluster it names, evicting or `noeviction`. Gen never declares, renames or
+  refuses it as unknown; it is a manifest row with `declared: "elsewhere"` and its `cluster`, its key pattern locked like
+  any name and its cluster free to move. One on a generated subject, not declared elsewhere, or with a name Encore refuses
+  is `runtime_name_invalid`; two keyspaces with one key pattern on one cluster are `runtime_name_collision`.
+  `provideEncoreCache(member, operations)` now takes the member key and keeps one slot per member, so two members in one
+  process never share keyspace calls; the `encore` driver runs on the member the new `cache.encore.member` option names,
+  or on the only member that provided calls. Regenerate `stackra-encore/<member>/cache.ts` with `stackra gen`.
+- 669ea0d: A service's generated Encore app now declares the cache, secrets and buckets its runtime drivers use (STA-2935):
+  `stackra-encore/<member>/cache.ts` (a `CacheCluster` and its entries and sets keyspaces) when runway selects
+  `config.cache.driver: encore`, `secrets.ts` (one `secret()` per `@Secret` name) when runway selects
+  `config.secrets.store: encore`, and `buckets.ts` (one `Bucket` per `.bucket.ts` class). Their names are recorded and
+  locked in the manifest's `encore` section, and an existing app's names can be adopted with
+  `defineService({ encore: { cluster, keyspaces, buckets, secrets } })`. New runtime drivers run on them without importing
+  `encore.dev`: `encore` for `Cache` (`@stackra/cache/node`), `encore` for `SecretStore` (`@stackra/config`) and
+  `provided` for `EncoreBucket` (`@stackra/filesystem/node`, picked by `filesystem.encore.bucket`). A cache tag or cover set is never cut short of its longest live entry by a concurrent add, so `forgetTag` and
+  `forget` always find it. An adopted cache cluster states its eviction policy
+  (`cluster: { name, evictionPolicy }`, new `EncoreCluster` and `EncoreEvictionPolicy` types), which gen declares and locks
+  beside the name, or is shared by several services of one app with `cluster: { name, declared: "elsewhere" }`, referenced
+  through `CacheCluster.named`; a bare cluster name is refused.
+- 83f6a35: `defineService` takes an optional `encore.endpoints` section (`EncoreEndpointsDefinition`): `mode` is
+  `EncoreEndpointMode.Raw` (the default) or `EncoreEndpointMode.Typed`, and a typed service may name the function that maps
+  its Encore app's auth data to the call's actor (`actor: { from, name, keyFields? }`; `keyFields` names the auth-data
+  fields that mark an API key, which a typed call refuses). Without the section nothing changes (STA-2934).
+- e4c3068: **Breaking: a data class now sets eight effects, and gen checks every field against its class.** Every `@stackra/*` package shares one fixed 0.x version, so this ships as a minor bump, but it **breaks a product that declares its own `DataClass` or holds a `health` field** until it adopts it (ADR 0540):
+  
+  1. **Give every `DataClass({ ... })` the four keeping effects**: `encrypt` (`FieldEncryption`), `erasure` (`SubjectErasure`), `retention` (`RetentionBound`) and `mask` (`MaskMethod`), all exported by `@stackra/model`. A class without them fails to type-check and `DataClass` throws a `RangeError` when it loads.
+  2. **Seal and bound every `health` field.** A `@Classified(DataClassification.Health)` field must be named by its model's `HasEncryptedFields`, and the model must declare `Retention({ keep, basis, policy })`.
+  3. **Fix what gen now names in `PersonalData` declarations** (see Breaking).
+  
+  ### Breaking
+  
+  - `DataClassOptions` requires `encrypt`, `erasure`, `retention` and `mask`; `DataClass` refuses a missing or unknown code.
+  - Gen (full pass) refuses `classified_field_not_encrypted` and `classified_field_not_subject_sealed` (a field whose class rests `sealed` or `subject_sealed` and `HasEncryptedFields` does not give it), `data_class_effects_missing`, `data_class_looser_than_classified` (a `@Classify` class looser than the `@Classified` class on the same field) and `classified_model_without_retention`.
+  - Gen now reads `PersonalData` declarations (kind `personal_data`, file `<model>.personal-data.ts`) of the member's own models and refuses `personal_data_field_unknown`, `personal_data_credential_field`, `personal_data_looser_than_class`, `personal_data_shred_unsealed` (the build-time form of the erasure's own refusal) `personal_data_anonymise_not_nullable` (erasure writes null, so the field must be `| null`) and `personal_data_no_fields` (a declaration that lists no fields, or an empty list, and whose model's classes derive none would erase nothing while the receipt reports the subject erased).
+  - `EraseSubjectWorkflow` refuses to erase anything while a declared method is weaker than its field's data class, or while a registered declaration resolves to no field.
+  
+  **What changed.**
+  
+  - **One table** (`@stackra/contracts`): `DATA_CLASSIFICATION_EFFECTS` gives each `DataClassification` code its eight effects (`DataClassEffects`); `DATA_CLASS_EFFECT_RANKS` orders each effect's codes; `loosenedEffects` and `strictestEffects` compare two classes. `personal`, `financial`, `pseudonymous` and `regulated` rest in clear and anonymise; `health` rests sealed, needs `Retention` and masks to null; `credential` rests sealed, is never exported and stays out of a subject's erasure.
+  - **One field class** (`@stackra/model`): `builtInDataClass(code)` is the table's row as a data class; `fieldDataClasses(Model)` gives each classified field its one class (the stricter of `@Classify` and `@Classified` per effect); `maskOf(Model)` gives each field's mask method for a masked copy. `PrivilegedDataClass` keeps its fields out of erasure and masked copies; `CredentialDataClass` equals the table's `credential` row.
+  - **`PersonalData` derived** (`@stackra/privacy`): `PersonalData({ model, subject })` may leave `fields` out; `personalDataDeclarations` then takes every classified field whose class erases, with its method. A `@Classify(CredentialDataClass)` field is dropped like a `@Classified` credential. `looserErasureFields` names a declared method weaker than its field's class.
+  - **Built-in classes by package** (`@stackra/contracts`, gen): `BUILT_IN_DATA_CLASSES` holds the key and effects of `CredentialDataClass` and `PrivilegedDataClass`; gen recognises a `@Classify` argument that resolves to one of them in the `@stackra/model` package and reads its effects there, so a product's `@Classify(CredentialDataClass)` field is checked like a `@Classified` credential (ADR 0540 decision 7).
+  - **Gen** reads a field's class with `fieldDataClassOf`; `encrypted_field_unclassified` still requires `@Classified` on every encrypted field, also one with a `@Classify` class, because the log redaction and the exports read only `@Classified`.
+
+### Patch Changes
+
+- 8a465a8: The internal-name scrub is finished in the published packages (STA-2876). Examples, fixtures, comments, READMEs and
+  changelogs use neutral names (`acme`, `bistro`, `/Users/me`) instead of internal product names, the retired Flow's CLI
+  and config file names, and the owner's account name; the gen golden fixtures name their Encore cache cluster `acme`.
+  
+  `@stackra/cli`: `stackra testbed` now defaults to the `~/.ssh/stackra-testbed.pem` key file, the file of the
+  `stackra-testbed` key pair that `@stackra/infra-testbed` names by default (`TESTBED_DEFAULTS.keyFile`). A machine that
+  keeps the key under another name sets `STACKRA_TESTBED_SSH_KEY` or passes `--key`. The README now lists the current
+  defaults (the `figentra` profile and all four regions).
+- 3c789d1: A query may now read with `POST` when its input travels as a body (a preview, a quote, a report run): `Query({ endpoint: { method: HttpMethod.Post, path } })` is accepted, and gen's `checkEndpoints` no longer refuses it as `endpoint_method_mismatch` (STA-2942, ADR 0294 amendment of 2026-11-30). It stays a query: it runs read-only with no Idempotency-Key claim, its MCP tool keeps the read-only hints, and gen writes its client as a `remoteQuery`, so `useQuery` caches it by its key and input and refetches it when invalidated, where it used to have to be an action read through a mutation. A query on `PUT`, `PATCH` or `DELETE`, and an action on `GET`, are still refused. `HttpMethod`'s docs say so.
+- 3b2742a: Every package now points at its home, `github.com/stackra-inc/stackra`: `repository.url`, `homepage` and `bugs` in
+  each `package.json`, the CocoaPods `source` of the native modules, and the repository and issue links the playground,
+  showcase, console scaffold and landing content render. The release workflow signs npm provenance from
+  `stackra-inc/stackra`, and npm rejects a provenance statement whose repository differs from `repository.url`, so the
+  old `figentra/stackra` value would have failed the 0.34.0 publish.
+  
+  `@stackra/repo-checks`: `MEMBER_METADATA` names `stackra-inc/stackra`, and the library files check compares
+  `repository.url` with `MEMBER_METADATA.repositoryUrl` instead of a second literal. `@stackra/cli`: `stackra new
+  package` takes the repository from `npmMetadataFor`, so a scaffold can no longer drift from the check.
+
 ## 0.33.1
 
 ### Patch Changes

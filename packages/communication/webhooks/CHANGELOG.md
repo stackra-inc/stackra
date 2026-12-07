@@ -1,5 +1,77 @@
 # @stackra/webhooks
 
+## 0.34.0
+
+### Patch Changes
+
+- 7b5bc58: Published tarballs no longer hold the packages' own tests (STA-2917). Every `@stackra/*` package shipped `src` with
+  its `__tests__` folders: 5,641 test files in 0.33.1, about 18.6 MB of the 106.6 MB unpacked, and the fake private
+  keys, JWTs and payment keys in the tests of these six packages made consumers' secret scanners (Trivy, GitHub secret
+  scanning of vendored code) report them as leaked credentials. The workspace pack hook now leaves `__tests__`,
+  `__fixtures__`, `__snapshots__`, `__mocks__` and `*.test.*`, `*.spec.*`, `*.test-d.*` and `*.bench.*` files out of
+  every tarball, and refuses to pack a file that would still be a test or hold a secret-shaped string. The
+  `@stackra/webhooks` `signingKey` example no longer writes out a sample `whsec_` secret.
+  
+  Compatibility: no export changes. `src` still ships for source maps; only test files leave the tarball, and nothing
+  under `exports` pointed at them.
+- 3b2742a: Every package now points at its home, `github.com/stackra-inc/stackra`: `repository.url`, `homepage` and `bugs` in
+  each `package.json`, the CocoaPods `source` of the native modules, and the repository and issue links the playground,
+  showcase, console scaffold and landing content render. The release workflow signs npm provenance from
+  `stackra-inc/stackra`, and npm rejects a provenance statement whose repository differs from `repository.url`, so the
+  old `figentra/stackra` value would have failed the 0.34.0 publish.
+  
+  `@stackra/repo-checks`: `MEMBER_METADATA` names `stackra-inc/stackra`, and the library files check compares
+  `repository.url` with `MEMBER_METADATA.repositoryUrl` instead of a second literal. `@stackra/cli`: `stackra new
+  package` takes the repository from `npmMetadataFor`, so a scaffold can no longer drift from the check.
+- Updated dependencies [4d1952d]
+- Updated dependencies [422f765]
+- Updated dependencies [5ef9f71]
+- Updated dependencies [b30777a]
+- Updated dependencies [bea5ceb]
+- Updated dependencies [14b5c87]
+- Updated dependencies [1b022c7]
+- Updated dependencies [77c2cd9]
+- Updated dependencies [88a9d1a]
+- Updated dependencies [a0f3ad6]
+- Updated dependencies [741de3c]
+- Updated dependencies [cf7a1e7]
+- Updated dependencies [669ea0d]
+- Updated dependencies [83f6a35]
+- Updated dependencies [72b14d3]
+- Updated dependencies [fa7235b]
+- Updated dependencies [8a465a8]
+- Updated dependencies [9704a3b]
+- Updated dependencies [e4c3068]
+- Updated dependencies [5d0e7b5]
+- Updated dependencies [7b5bc58]
+- Updated dependencies [ee066a8]
+- Updated dependencies [3c789d1]
+- Updated dependencies [8ca387c]
+- Updated dependencies [a47d56a]
+- Updated dependencies [3b2742a]
+- Updated dependencies [8ca387c]
+- Updated dependencies [a1e3a6f]
+- Updated dependencies [6add9b1]
+- Updated dependencies [80130cb]
+- Updated dependencies [fd33bf4]
+- Updated dependencies [2e0edff]
+  - @stackra/queue@0.34.0
+  - @stackra/scheduler@0.34.0
+  - @stackra/config@0.34.0
+  - @stackra/validation@0.34.0
+  - @stackra/database@0.34.0
+  - @stackra/contracts@0.34.0
+  - @stackra/iam@0.34.0
+  - @stackra/actions@0.34.0
+  - @stackra/model@0.34.0
+  - @stackra/errors@0.34.0
+  - @stackra/integrations@0.34.0
+  - @stackra/support@0.34.0
+  - @stackra/container@0.34.0
+  - @stackra/events@0.34.0
+  - @stackra/money@0.34.0
+  - @stackra/tenancy@0.34.0
+
 ## 0.33.1
 
 ### Patch Changes

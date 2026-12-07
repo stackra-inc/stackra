@@ -1,5 +1,110 @@
 # @stackra/scheduler
 
+## 0.34.0
+
+### Minor Changes
+
+- 4d1952d: Background jobs now send the heartbeats `@stackra/infra-observability` declares for them (ADR 0184 decision 4), so a
+  dead scheduler, relay or worker opens an incident instead of going unnoticed.
+  
+  `@stackra/queue` adds `HeartbeatService` (`beat(job)`, and `during(job, work)` to keep beating while long work runs), its configuration `HeartbeatConfig` (key `queue.heartbeat`:
+  the `STACKRA_HEARTBEAT_URLS` secret, a JSON object of job name to `https://` URL, plus `minInterval` and `timeout`) and
+  `heartbeatName`. The queue worker beats `queue-<queue>` on each loop pass that reached its store and every
+  `minInterval` while a job runs; the outbox relays beat `outbox-relay` and `cross-app-relay` after each poll they held
+  the lock for and completed (a replica that found the lock held does not beat, so a stuck holder pages); the scheduler beats each cron's CronJob id once its runs
+  are pushed (by `tick` or `fire`) and `scheduler-schedules` after a tick with no failed push. With no secret set nothing
+  is sent. A beat never throws, is abandoned after `timeout` (3 s) with its retries (a network error, 408 or 5xx is tried
+  again twice within it), is sent at most once per `minInterval` (10 s) per job and, after a failure, not again for the
+  retry gap (2 s); a failure is logged as `queue.heartbeat_failed` with the job name only, never the URL, at most once per
+  `minInterval` per job.
+  
+  To turn heartbeats on, copy the stack output `heartbeats.<environment>.<service>` into the service's
+  `STACKRA_HEARTBEAT_URLS` secret in sops.
+- a1e3a6f: `encoreCronJobs(member)` names every CronJob after the service, as gen now emits them: the stored schedules' minute
+  tick `<member>-scheduler-schedules` (`schedulesCronJobId` of `@stackra/gen`) and each cron action's
+  `<member>-<cronJobId(key)>` (`memberCronJobId`), so two services of one Encore app no longer declare the same CronJob
+  id. Without `member` the ids keep their unprefixed form (STA-2932).
+
+### Patch Changes
+
+- 3b2742a: Every package now points at its home, `github.com/stackra-inc/stackra`: `repository.url`, `homepage` and `bugs` in
+  each `package.json`, the CocoaPods `source` of the native modules, and the repository and issue links the playground,
+  showcase, console scaffold and landing content render. The release workflow signs npm provenance from
+  `stackra-inc/stackra`, and npm rejects a provenance statement whose repository differs from `repository.url`, so the
+  old `figentra/stackra` value would have failed the 0.34.0 publish.
+  
+  `@stackra/repo-checks`: `MEMBER_METADATA` names `stackra-inc/stackra`, and the library files check compares
+  `repository.url` with `MEMBER_METADATA.repositoryUrl` instead of a second literal. `@stackra/cli`: `stackra new
+  package` takes the repository from `npmMetadataFor`, so a scaffold can no longer drift from the check.
+- Updated dependencies [5421db6]
+- Updated dependencies [71ef0f0]
+- Updated dependencies [4d1952d]
+- Updated dependencies [422f765]
+- Updated dependencies [5ef9f71]
+- Updated dependencies [ad7feef]
+- Updated dependencies [49900b1]
+- Updated dependencies [b30777a]
+- Updated dependencies [bea5ceb]
+- Updated dependencies [14b5c87]
+- Updated dependencies [1b022c7]
+- Updated dependencies [781b4c5]
+- Updated dependencies [77c2cd9]
+- Updated dependencies [a401fbe]
+- Updated dependencies [88a9d1a]
+- Updated dependencies [a0f3ad6]
+- Updated dependencies [4534fd4]
+- Updated dependencies [741de3c]
+- Updated dependencies [cf7a1e7]
+- Updated dependencies [512397e]
+- Updated dependencies [669ea0d]
+- Updated dependencies [83f6a35]
+- Updated dependencies [83f6a35]
+- Updated dependencies [72b14d3]
+- Updated dependencies [d366d23]
+- Updated dependencies [d34db17]
+- Updated dependencies [95dffae]
+- Updated dependencies [06887f6]
+- Updated dependencies [5b0b24d]
+- Updated dependencies [75b7f43]
+- Updated dependencies [8388849]
+- Updated dependencies [a1e3a6f]
+- Updated dependencies [a1e3a6f]
+- Updated dependencies [4a9a528]
+- Updated dependencies [3c832da]
+- Updated dependencies [a1e3a6f]
+- Updated dependencies [760afd7]
+- Updated dependencies [bea5ceb]
+- Updated dependencies [77ab175]
+- Updated dependencies [6ce0a8c]
+- Updated dependencies [fa7235b]
+- Updated dependencies [8a465a8]
+- Updated dependencies [5141b1e]
+- Updated dependencies [f79b3f6]
+- Updated dependencies [e4c3068]
+- Updated dependencies [5d0e7b5]
+- Updated dependencies [7b5bc58]
+- Updated dependencies [ee066a8]
+- Updated dependencies [3c789d1]
+- Updated dependencies [8ca387c]
+- Updated dependencies [a47d56a]
+- Updated dependencies [3b2742a]
+- Updated dependencies [b21afe3]
+- Updated dependencies [8ca387c]
+- Updated dependencies [6add9b1]
+- Updated dependencies [fd33bf4]
+- Updated dependencies [9636a29]
+  - @stackra/gen@0.34.0
+  - @stackra/queue@0.34.0
+  - @stackra/config@0.34.0
+  - @stackra/validation@0.34.0
+  - @stackra/database@0.34.0
+  - @stackra/contracts@0.34.0
+  - @stackra/actions@0.34.0
+  - @stackra/errors@0.34.0
+  - @stackra/container@0.34.0
+  - @stackra/locking@0.34.0
+  - @stackra/testing@0.34.0
+
 ## 0.33.1
 
 ### Patch Changes

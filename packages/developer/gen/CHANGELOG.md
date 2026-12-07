@@ -1,5 +1,500 @@
 # @stackra/gen
 
+## 0.34.0
+
+### Minor Changes
+
+- 5421db6: An existing Encore app keeps its applied migration history (ADR 0159 amendment of 2026-11-30, STA-2936). A service module may hold the raw-SQL files its databases already applied, unchanged, in `src/modules/<key>/database/applied/` (`<version>_<name>.up.sql`, with a `.down.sql` beside it when there is one). `stackra gen` writes them byte for byte under their own names at the head of `.stackra/migrations` and the Encore copy, never compiles them (so the column-comment and schema rules do not apply, and their tables may stay in `public`), and numbers every compiled step after the highest adopted version, so a database that recorded versions 1 to N applies only N+1 onwards. Each file is locked in the manifest's `migrations` section as `<key>.applied_<name>` by its bytes. New refusals: `migration_adopted_late` (a file added after a compiled migration or a later version was locked), `migration_adopted_twice`, `migration_adopted_layout`, `migration_adopted_name`, `migration_adopted_version_twice`, `migration_adopted_down_orphan` and `migration_adopted_encoding`. `MigrationUnit` gains the optional `adopted` field and `compileMigrations` returns the `adopted` paths.
+  
+  The validator accepts a product's layout: a service inside a product folder (`services/<product>/<name>`, its runway file read as a service's and its key its own folder in the root runway's placement) and a deployed platform integration under `packages/integrations/<platform>`, which is `tier:app`, whose runway file is read as an app's, and which gen reads as an app when it has no `define*` call. `runwayKindOf` takes the member folders as an optional second argument and `checkRunwayFiles` takes `members`.
+- ad7feef: The console of a created app is written by gen (A50, ADR 0515 decision 3). `emitSurfaceBundle` (`@stackra/gen`) builds
+  the bundle of a surface on a Stackra line from the services' committed manifests: `resources.ts` and the clients its
+  pages read (as an app's `emitResources` and `emitClients` write them, the clients beside it instead of
+  `#stackra/clients/*`) and `bundle-entry.ts`, whose default `register(shell)` registers the panel pages, the recorded
+  resource trees, the resources' routes and a navigation link for each resource with a `navigation` entry, then each
+  surface package's `./console` entry. `stackra gen` at a workspace root with a root runway writes it into
+  `.stackra/surfaces/<surface>/` (`writeSurfaceBundles`); `--check` skips it, as the folder is never committed.
+- 781b4c5: `stackra db diff` derives a model's trait columns from its traits, the static form of `traitsOf`. Each column-writing trait (`HasPublicId`, `Timestamps`, `UserStamps`, `SoftDeletes`, `Archivable`, `Versioned`, `HasTree`, `HasMetadata`, `BelongsToTenant`, `BelongsToTenantOrPlatform`, `HasOwner`) gives the columns and indexes its migration macro writes, with the macro's type and nullability, over the field the checker read: a `HasTree` model now agrees with `t.tree()` (`ltree` path, nullable on an existing table, GiST index, `varchar(33)` parent with its index) instead of reporting `column_type tree_path` and `undeclared_index idx_<table>_parent_id`, and a `Partitioned({ by })` model agrees with `t.partitionBy`'s BRIN index. The blanket tolerance of `tree_path` and `metadata` on every table is gone, so those columns on a table whose model lacks the trait are now `undeclared_column`, and a `HasTree` table whose path is not `ltree` or lacks its GiST index is reported. A `version` field is typed `integer` only under `Versioned`. New exports: `TRAIT_COLUMNS`, `traitColumnsOf` and the `TraitColumns` type; `SchemaSnapshot` columns may say `nullable: "either"` and indexes `optional`. Discovery keeps the constant properties of a trait's object argument when another is not constant (`Partitioned({ by, retain: Duration.days(400) })` keeps `by`).
+- 77c2cd9: **`@Deprecated` marks what is going away, and gen records it and warns where it is used** (ADR 0131 decision 4,
+  STA-2836).
+  
+  - `@stackra/validation` exports `@Deprecated({ since, sunset, replacement })` for a class (an action, query, event,
+    settings group, service or any kind whose identity the manifest locks) or a field of a shape (a schema, an event, a
+    setting). It records only, and throws on import when the terms are malformed or the sunset is inside the window. A
+    model trait takes the same terms as `createTrait`'s `deprecated` option.
+  - `@stackra/contracts` exports the window: `earliestSunset(since)` (the next minor before 1.0, the next major after,
+    six months for a date version), `deprecationProblem(value)` and `sunsetReached(sunset, now)`, with the `Deprecation`
+    and `DeprecationProblem` types. `StackraManifest` gains the optional `deprecations` section.
+  - `stackra gen` records each deprecation in `stackra.manifest.json` (`deprecations`, plus `deprecated` on the action's
+    and event's entry and `deprecated: true` on the field's JSON Schema), marks the operation `deprecated` in
+    `openapi.json`, and writes a `@deprecated` line on the descriptor, client member and event class of each consumer's
+    generated client. It warns `deprecated_use` where a member injects, listens to, extends or composes something
+    deprecated (its own, a dependency's or a consumed service's), and `deprecation_past_sunset` when the member's version
+    reaches its own sunset. It refuses `deprecation_invalid`, `deprecation_window_short` and `deprecation_not_constant`.
+  
+  Nothing changes for a member that deprecates nothing: its manifest gets no new section. The policy is on the docs
+  page Deprecation policy (`customers/deprecation`).
+- a401fbe: `stackra dev` no longer opens the service runtime's dashboard in a browser and no longer names the runtime's vendor
+  in its own text (plan item A48). A service's dev run starts the runtime with `--browser=never` and, when the dev facts
+  (`.stackra/dev/ports.json`) give a gateway port, with `--port=<port>`, so a lane above 0 serves on its shifted port.
+  The runtime's start banner, its dashboard and MCP address lines and its "new release" notice are taken out of the
+  output and `stackra dev: the API is running at <url>` is printed instead; every other line passes as written.
+  `stackra dev --verbose` (or `STACKRA_VERBOSE=1`; a root run hands it to its members through turbo) shows the raw
+  output. The refusal before gen ran, the "cannot start" message, the doctor rows (`service runtime CLI`, formerly
+  `encore CLI`; the `mise tools` row lists the runtime's mise key as `service runtime`) and gen's `wrote` lines (the
+  runtime's generated files are one count line) use neutral names.
+  
+  Gen's refusal `encore_app_stray` is renamed `service_app_stray`, and its text and the `cron_job_collision` message no
+  longer name the runtime's vendor. Compatibility: a script that matches the printed code must match the new name;
+  nothing in core matched the old one. The `encore.app` file and the generated folder keep their names. (The other
+  refusal, `encore_app_missing`, is removed with the runway's engine block: see `runway-engine-block-removed`.)
+- a0f3ad6: The seeded dev user of `stackra dev` now holds a role, so its dev token reaches a service's actions once
+  `AccessControl` is bound to IAM instead of answering 403 (STA-2810). `stackra dev` names the user in the dev key set
+  (`stackra_dev_user`); `devSignInUser` (`@stackra/app/server`) answers it only where the one
+  environment reader answers `dev` and refuse the dev keys anywhere else; `seedDevOwner` (`@stackra/iam`) writes that
+  user an owner-at-root policy snapshot (version 1, never replacing a held one); gen's boot of a service that runs
+  `@stackra/iam` and `@stackra/app` seeds it once the database is connected.
+  
+  Compatibility: additive. Deployed services boot as before (no dev keys, so no dev user and no seed); a dev key set
+  without `stackra_dev_user` seeds nothing.
+- 741de3c: Lock each Encore resource name of a service in its manifest and let a converted service adopt an existing Encore app's
+  names (STA-2933). The manifest gains `encore.resources` (service, database, topics, subscriptions, CronJobs, buckets,
+  each with its subject, class and name) and `stackra gen --check` fails with `identity_changed` when a locked name
+  changes, unless the class carries `@Renamed(<the locked name>)`. `defineService({ encore })` (new `EncoreNames` type)
+  adopts the names an existing Encore app already uses and `paths.prefix`, the root of the derived routes in place of
+  `/<area>`; `encore` must be written inline (a reference such as `encore: NAMES` is refused, never dropped), and a
+  `defineService` argument that is not static data (a shorthand `{ encore }`, a spread, a reference) or an adopted name
+  written as a reference is refused rather than read as no names; unknown
+  keys, names Encore refuses and collisions are refused (`runtime_name_unknown`,
+  `runtime_name_invalid`, `runtime_name_collision`). Every Encore emitter names a resource through the new `encoreNameOf`,
+  so derived names are unchanged; regenerate a service's manifest once to record its section.
+- cf7a1e7: A converted Encore service keeps the app's own cache keyspaces beside the generated cache (STA-2949): a keyspace the
+  app declares itself (an `IntKeyspace` counter, idempotency keys, one-time codes) is listed in
+  `defineService({ encore: { keyspaces: { "<subject>": { name, cluster, declared: "elsewhere" } } } })` (new
+  `EncoreAppKeyspace` type), each on the cluster it names, evicting or `noeviction`. Gen never declares, renames or
+  refuses it as unknown; it is a manifest row with `declared: "elsewhere"` and its `cluster`, its key pattern locked like
+  any name and its cluster free to move. One on a generated subject, not declared elsewhere, or with a name Encore refuses
+  is `runtime_name_invalid`; two keyspaces with one key pattern on one cluster are `runtime_name_collision`.
+  `provideEncoreCache(member, operations)` now takes the member key and keeps one slot per member, so two members in one
+  process never share keyspace calls; the `encore` driver runs on the member the new `cache.encore.member` option names,
+  or on the only member that provided calls. Regenerate `stackra-encore/<member>/cache.ts` with `stackra gen`.
+- 669ea0d: A service's generated Encore app now declares the cache, secrets and buckets its runtime drivers use (STA-2935):
+  `stackra-encore/<member>/cache.ts` (a `CacheCluster` and its entries and sets keyspaces) when runway selects
+  `config.cache.driver: encore`, `secrets.ts` (one `secret()` per `@Secret` name) when runway selects
+  `config.secrets.store: encore`, and `buckets.ts` (one `Bucket` per `.bucket.ts` class). Their names are recorded and
+  locked in the manifest's `encore` section, and an existing app's names can be adopted with
+  `defineService({ encore: { cluster, keyspaces, buckets, secrets } })`. New runtime drivers run on them without importing
+  `encore.dev`: `encore` for `Cache` (`@stackra/cache/node`), `encore` for `SecretStore` (`@stackra/config`) and
+  `provided` for `EncoreBucket` (`@stackra/filesystem/node`, picked by `filesystem.encore.bucket`). A cache tag or cover set is never cut short of its longest live entry by a concurrent add, so `forgetTag` and
+  `forget` always find it. An adopted cache cluster states its eviction policy
+  (`cluster: { name, evictionPolicy }`, new `EncoreCluster` and `EncoreEvictionPolicy` types), which gen declares and locks
+  beside the name, or is shared by several services of one app with `cluster: { name, declared: "elsewhere" }`, referenced
+  through `CacheCluster.named`; a bare cluster name is refused.
+- 83f6a35: A service in typed Encore mode (`defineService({ encore: { endpoints: { mode: EncoreEndpointMode.Typed } } })`) gets
+  `api<Input, Output>()` endpoints typed by wire types written from the manifest's schemas, `auth: true` unless the action
+  lists the anonymous actor, answered by a generated `answerTyped` that maps the app's verified auth data to the actor, so
+  the app's own Encore auth handler, its typed dashboard and `encore gen client` all work. Each typed answer declares
+  `cacheControl: Header<"Cache-Control">`, so every authenticated answer is `private, no-store` (ADR 0325 rule 22). Raw
+  mode, the default, writes exactly what it wrote before. New refusals: `service_endpoints_invalid`,
+  `endpoint_actor_unresolved`, `typed_endpoint_stream`, `typed_endpoint_shape`, `typed_endpoint_query_shape` and
+  `typed_endpoint_reserved_field`. The generated `answerTyped` hands the auth data and the declared `keyFields` to
+  `serveTypedCall`, so an API key is refused; the `~encore/*` tsconfig path is read as JSONC (STA-2934).
+- 72b14d3: Locked migrations are frozen (ADR 0159, STA-2160). A service's `stackra gen` now writes a `migrations` section to its `stackra.manifest.json`: each compiled migration's id and the SHA-256 of what it compiled to, in apply order. From then on gen refuses a locked migration that compiles to other SQL (`migration_locked_changed`), one that is gone (`migration_locked_missing`), one that an unlocked migration would run before (`migration_lock_gap`) and a malformed section (`migration_lock_malformed`). The locked migrations keep their place at the head of the order, so a new migration, a new package's included, runs after them; `stackra db diff` reads the same lock.
+  
+  `compileMigration` takes `frozen: true` for a locked migration: an authoring rule that only checks how it is written (every column states its nullability and has a comment) comes back in `warnings` instead of throwing, which gen reports as a `migration_rule_frozen` warning, and the SQL must still hash as locked. Safety rules still refuse. A migration the lock does not name stays editable and meets every rule.
+  
+  Upgrading: run `stackra gen` in each service with migrations and commit its `stackra.manifest.json`; until then `stackra gen --check` reports the manifest as stale. To change a locked migration that no environment has applied, remove its entry from `migrations` by hand and run `stackra gen` again. A package's own migrations are checked but not locked; the services that host the package lock them.
+- d366d23: A 0.33 app can now take its applied migrations into the migration lock on its first 0.34 run (STA-2877).
+  0.33 wrote no lock, so gen refused an applied migration that holds a statement 0.34 classes `banned` (a backfill, an
+  index built without `CONCURRENTLY`, a lock or a table rewrite) or that fails an authoring rule 0.34 added, and it
+  wrote no lock while it refused. Run `stackra gen --adopt-existing-migrations` once, in the service or at the
+  workspace root, while a service's `stackra.manifest.json` has no `migrations` section. Gen takes the service's own
+  migrations on disk as already applied: they compile frozen, their statements are released, and the lock it writes
+  names every one of them. An entry that holds a banned statement, or that meets a newer authoring rule only frozen,
+  carries `"grandfathered": true` in the lock, and the run warns about it (`migration_banned_adopted`,
+  `migration_rule_frozen`). Review those warnings and commit `stackra.manifest.json` only when a database already
+  applied those migrations. A migration a 0.33 database applied shipped in a commit, so in a git checkout an own
+  migration git holds as uncommitted (untracked, or edited since `HEAD`) refuses the adoption
+  (`migration_adopt_uncommitted`): adopt the committed history first, then add the new migration, which meets every 0.34
+  check. Gen cannot see a database, so a committed migration no environment applied is still adopted; the
+  `migration_banned_adopted` warning says so.
+  
+  The step is taken once. When a service already has a lock, the option changes nothing for it, so a migration added
+  after the lock meets every check, and a grandfathered migration that is edited later is refused by its SHA-256
+  (`migration_locked_changed`) like any locked one. A declared package's migrations are never adopted. In a workspace
+  run, the `migration_banned_adopted` warning stays in the report when a later round reruns the service. Without the
+  option, a `migration_banned` refusal of a committed own migration in a service with no lock, and a
+  `migration_compile_failed` that a frozen compile would pass, now name `stackra gen --adopt-existing-migrations` in
+  their fix. The option writes the first lock, so it is refused beside `--check` or `--manifests`. `LockedMigration`
+  gains the optional `grandfathered` mark, and `migrationLockOf` accepts it only as `true`.
+- d34db17: A service that declares `@stackra/iam` and `@stackra/scope` now gets the action pipeline's `AccessControl` in its
+  generated wiring, bound to IAM's `iam` driver, so a signed-in call is decided by the policy decision point instead of
+  failing with 500 "AccessControl is not bound". Its `PolicySource` defaults to the production `store` source (the
+  snapshots the IAM service's events keep), never the memory one: a principal with no stored snapshot holds nothing, so a
+  fresh service answers 403 until a grant reaches it. With `@stackra/database` declared, `PolicySnapshotStore` defaults
+  to `postgres` (the hosted `iam.policy_snapshots` table) and a service that declares `@stackra/scope` binds `ScopeTree`
+  to `postgres`. A service without `@stackra/scope` gets no `AccessControl` row, since IAM's driver reads the scope tree.
+- 95dffae: A service that owns tenant rows (an own or hosted `BelongsToTenant` / `BelongsToTenantOrPlatform` model) or declares
+  `@stackra/tenancy` now gets `CallIsolation` in its generated wiring (tenancy's `CallIsolationDriver`), so every
+  pipeline call runs in the caller's isolation transaction with `app.tenant_id` set instead of being refused by the
+  forced row-level policy. A service with an action that declares `@stackra/database` gets `UnitOfWork`
+  (`DatabaseUnitOfWorkDriver`), so an action's writes commit. `TenancyCheck` (the fail-closed region guard) is bound
+  only where a placement map other than the empty `memory` one is declared. The new staged check
+  `call_isolation_missing` warns (and refuses under `STACKRA_GEN_STRICT=1`) when a service owns tenant rows but no
+  declared package ships a `CallIsolation` driver.
+- 75b7f43: Module seeds at boot in `dev`, and the tracing driver wired from configuration (loop 1 of 4 Dec, A7/V7 and A8).
+  
+  - A service with a database, `@stackra/app` and at least one seeder gets `#stackra/seeders` (the same list, in the same
+    dependency order, as its seed entry) and a boot step that, only when the environment reader answers `dev`, imports
+    it and calls `runDevSeeders` once the database, bus, inbox and workers are connected and before the relay starts
+    (the state `stackra db seed` seeds in), then seeds the dev owner. The dev owner step moves there too. Boot's options gain
+    `seed?: boolean` there, and the seed entry passes `seed: false`, so `stackra db seed` runs only what it is asked for.
+    `test`, `preview`, `staging` and `production` never seed at boot.
+  - A service that declares `@stackra/logger` and whose runway sets `config.logger.otlp.endpoint` in some environment
+    gets `#stackra/tracing`: `withTracing(wiring)` binds the `Tracer` port to the logger's `otlp` driver (read from its
+    manifest) and names the service after its manifest member, and the server entry hands `createApp` the wrapped
+    wiring. The endpoint stays runway's, per environment; no host, URL or secret value is generated. An environment
+    without a runway endpoint (`dev` by default) falls back to `OTEL_EXPORTER_OTLP_ENDPOINT` when it is a URL, and
+    sends nothing without one (see the `@stackra/logger` changeset).
+  
+  Compatibility: regenerate (`stackra gen`). Services without seeders or without a runway collector get the same files
+  as before.
+- a1e3a6f: A service inside an existing Encore app (an `encore.app` in a folder between the member and the repository root, such
+  as `services/encore.app`) is now that app's service: gen writes no member `encore.app` and needs no
+  `providers.encore.app`, writes every Stackra member's `#` imports into a block of the app's tsconfig `paths` (Encore's
+  parser reads only those), and treats `stackra-encore/`, `.stackra/entry/` and `.stackra/gen/` as committed, so
+  `stackra gen --check` fails on a missing, changed or leftover file and on a drifted block. New findings:
+  `host_app_tsconfig`, `service_app_nested`, `host_app_dependency_missing` (the app's package.json must declare the
+  member's runtime dependencies, which Node resolves from the app folder) and the warning `runtime_output_ignored`
+  (STA-2932).
+- 4a9a528: BREAKING: gen's refusal and warning codes no longer name the service runtime's vendor, and neither do their messages
+  (plan item A48). A script that matches a printed code must match the new name:
+  
+  | Before                           | From 0.34.0                     |
+  | -------------------------------- | ------------------------------- |
+  | `encore_actor_unresolved`        | `endpoint_actor_unresolved`     |
+  | `encore_app_nested`              | `service_app_nested`            |
+  | `encore_endpoints_invalid`       | `service_endpoints_invalid`     |
+  | `encore_host_dependency_missing` | `host_app_dependency_missing`   |
+  | `encore_host_tsconfig`           | `host_app_tsconfig`             |
+  | `encore_name_collision`          | `runtime_name_collision`        |
+  | `encore_name_invalid`            | `runtime_name_invalid`          |
+  | `encore_name_unknown`            | `runtime_name_unknown`          |
+  | `encore_output_ignored`          | `runtime_output_ignored`        |
+  | `encore_typed_query_shape`       | `typed_endpoint_query_shape`    |
+  | `encore_typed_reserved_field`    | `typed_endpoint_reserved_field` |
+  | `encore_typed_shape`             | `typed_endpoint_shape`          |
+  | `encore_typed_stream`            | `typed_endpoint_stream`         |
+  | `encore_typed_tsconfig_path`     | `typed_endpoint_tsconfig_path`  |
+  
+  Nothing in core matches the old codes, so no alias is kept. The `generated_folder_authored_file` warning's fix no
+  longer prints the generated folder's name, and `stackra build` in a service says the service runtime builds it at
+  deploy. Config keys a person writes (`encore.endpoints`, `encore.cluster`, …) and file names keep their spelling.
+- a1e3a6f: Every CronJob a service emits is now named after the member: the stored schedules' minute tick is
+  `<member>-scheduler-schedules` (`schedulesCronJobId`, exported), no longer `scheduler-schedules`, and each cron action's
+  is `<member>-<cronJobId(key)>` (`memberCronJobId`, exported). A CronJob id is unique across an Encore app, and two
+  Stackra services of one app declared the same tick, or the same cron action when both hosted one package. A deployed
+  service gets the renamed CronJobs on its next deploy; Encore drops the old ones.
+- 760afd7: Every created app now answers the runtime's health probes. `stackra gen` writes `GET /healthz` and `GET /readyz` as
+  raw, public endpoints (`probeHealthz`, `probeReadyz`), answered by the server app's own probe (`app.probe`) with
+  `Cache-Control: no-store`, outside the request guards. Before this, a created app answered 404 on both, so runway's
+  verify, which polls `<origin>/readyz` after a deploy when the environment names an origin, could not pass.
+  
+  A path is unique within one runtime app, so the routes have one owner per app: every standalone service serves its
+  own; in a host app (several members in one existing app) the first member by path does. The root `runway.yaml` can
+  hand a host app's routes to another member with the new optional `probes.service` (a snake-case member key;
+  `@stackra/runway`'s root schema and `tools/schemas/runway-root.schema.json`). Gen refuses a key that is no host-app
+  member (`probe_service_unknown`) or that two host apps share (`probe_service_ambiguous`), and a route already on
+  `/healthz` or `/readyz` in the owner's app, its own or a host app's hand-written one (`probe_path_taken`).
+  
+  `@stackra/app`: `/readyz` now answers a bare `{"status":"ready"}` (200) or `{"status":"not_ready"}` (503) and no
+  longer names each dependency in the public body; the down checks' names are reported to the `ErrorReporter` as the
+  new `NotReadyError`, once each time the set of down checks changes. The checks run single-flight and a round is reused for `READINESS_CACHE_MS` (2 seconds), so a
+  caller looping the public route cannot multiply load on the dependencies. `ProbeAnswer.body` is typed to those status
+  words.
+  
+  `@stackra/cli`: `stackra validate`'s `any` count no longer reads `.cache` folders or symbolic links, so a dangling
+  link a test leaves under a gitignored cache cannot crash it.
+  
+  Also: the gen test of a member inside an existing app writes its workspaces inside its own per-run folder and removes
+  them, so a `stackra validate` after the tests no longer trips on the dangling link one case leaves, and two runs on one
+  checkout never delete each other's workspaces.
+- f79b3f6: Gen now sorts every compiled migration statement into one of the four ADR 0159 classes: `additive`, `online`,
+  `contract` or `banned` (STA-2866). A migration takes the highest class among its statements, and `contract` and
+  `banned` count as destructive. Each top-level statement of a raw `schema.sql()` string is classed alone. Every
+  service gets `.stackra/migration-safety.json` (`stackra.migration-safety/v1`) next to its compiled SQL, with no rows
+  when it has no migration. Gen refuses a banned statement as `migration_banned`. A banned statement is a data write, an
+  index built on an existing table without `CONCURRENTLY`, a lock or a table rewrite. A table made with
+  `CREATE TABLE IF NOT EXISTS` counts as existing, since it may be adopted. Gen never guesses safe: a statement it cannot
+  read is `contract`, a read or a `DO` block that calls a function outside a short read-only list (aggregates, settings,
+  advisory locks) is `contract`, `SELECT … INTO` and a filled `CREATE TABLE … AS` are `banned`, and comments, literals and quoted names never change the
+  class. A call's name is read whole in any script, so `ücount(` never passes as `count(`. An `ADD COLUMN` that makes
+  Postgres rewrite the table is `contract`: a volatile default such as `gen_random_uuid()` or `nextval()`, a `serial`
+  type, a stored generated column or an identity column; a constant or stable default such as `now()` stays `additive`.
+  Security that narrows what the running release reads or writes is `contract` on an existing table: `ENABLE` or
+  `FORCE ROW LEVEL SECURITY`, a restrictive policy, any `ALTER POLICY` and any `REVOKE`.
+  Ten released migrations already hold a banned statement. They are frozen, so gen keeps compiling them and classes them
+  `banned`; so is any migration the service's committed migration lock names, since a database may already have applied
+  it. New exports: `classifyMigrationStatement`, `classifyMigrations`, `emitMigrationSafety`,
+  `MIGRATION_SAFETY_FILE` and the `MigrationSafety*` types.
+  
+  `runway evidence` now fills `destructive` and `destructiveMigrations` instead of always writing `null`:
+  
+  - A service target reads the classes of each service it ships.
+  - A client target (`eas`, `mintlify`, `npm`, `electron-release`) is `false`.
+  - A Workers member is `false` when its config has no Durable Object migrations and no D1 binding.
+  
+  A service whose safety file is missing (gen has not run, as on a fresh checkout) is `null`, never `false`.
+  
+  The new `runway migrations:record` command runs after a deploy step succeeded and writes
+  `runway-migrations-<environment>.json`, the migrations that deploy applied. The next deploy to the same environment
+  passes that record to `runway evidence` with the new `--previous <file>` option, so only a destructive migration that
+  is new to the environment counts. Without it, a service that holds a destructive migration leaves `destructive` at
+  `null`, so the owner approves the deploy.
+- e4c3068: **Breaking: a data class now sets eight effects, and gen checks every field against its class.** Every `@stackra/*` package shares one fixed 0.x version, so this ships as a minor bump, but it **breaks a product that declares its own `DataClass` or holds a `health` field** until it adopts it (ADR 0540):
+  
+  1. **Give every `DataClass({ ... })` the four keeping effects**: `encrypt` (`FieldEncryption`), `erasure` (`SubjectErasure`), `retention` (`RetentionBound`) and `mask` (`MaskMethod`), all exported by `@stackra/model`. A class without them fails to type-check and `DataClass` throws a `RangeError` when it loads.
+  2. **Seal and bound every `health` field.** A `@Classified(DataClassification.Health)` field must be named by its model's `HasEncryptedFields`, and the model must declare `Retention({ keep, basis, policy })`.
+  3. **Fix what gen now names in `PersonalData` declarations** (see Breaking).
+  
+  ### Breaking
+  
+  - `DataClassOptions` requires `encrypt`, `erasure`, `retention` and `mask`; `DataClass` refuses a missing or unknown code.
+  - Gen (full pass) refuses `classified_field_not_encrypted` and `classified_field_not_subject_sealed` (a field whose class rests `sealed` or `subject_sealed` and `HasEncryptedFields` does not give it), `data_class_effects_missing`, `data_class_looser_than_classified` (a `@Classify` class looser than the `@Classified` class on the same field) and `classified_model_without_retention`.
+  - Gen now reads `PersonalData` declarations (kind `personal_data`, file `<model>.personal-data.ts`) of the member's own models and refuses `personal_data_field_unknown`, `personal_data_credential_field`, `personal_data_looser_than_class`, `personal_data_shred_unsealed` (the build-time form of the erasure's own refusal) `personal_data_anonymise_not_nullable` (erasure writes null, so the field must be `| null`) and `personal_data_no_fields` (a declaration that lists no fields, or an empty list, and whose model's classes derive none would erase nothing while the receipt reports the subject erased).
+  - `EraseSubjectWorkflow` refuses to erase anything while a declared method is weaker than its field's data class, or while a registered declaration resolves to no field.
+  
+  **What changed.**
+  
+  - **One table** (`@stackra/contracts`): `DATA_CLASSIFICATION_EFFECTS` gives each `DataClassification` code its eight effects (`DataClassEffects`); `DATA_CLASS_EFFECT_RANKS` orders each effect's codes; `loosenedEffects` and `strictestEffects` compare two classes. `personal`, `financial`, `pseudonymous` and `regulated` rest in clear and anonymise; `health` rests sealed, needs `Retention` and masks to null; `credential` rests sealed, is never exported and stays out of a subject's erasure.
+  - **One field class** (`@stackra/model`): `builtInDataClass(code)` is the table's row as a data class; `fieldDataClasses(Model)` gives each classified field its one class (the stricter of `@Classify` and `@Classified` per effect); `maskOf(Model)` gives each field's mask method for a masked copy. `PrivilegedDataClass` keeps its fields out of erasure and masked copies; `CredentialDataClass` equals the table's `credential` row.
+  - **`PersonalData` derived** (`@stackra/privacy`): `PersonalData({ model, subject })` may leave `fields` out; `personalDataDeclarations` then takes every classified field whose class erases, with its method. A `@Classify(CredentialDataClass)` field is dropped like a `@Classified` credential. `looserErasureFields` names a declared method weaker than its field's class.
+  - **Built-in classes by package** (`@stackra/contracts`, gen): `BUILT_IN_DATA_CLASSES` holds the key and effects of `CredentialDataClass` and `PrivilegedDataClass`; gen recognises a `@Classify` argument that resolves to one of them in the `@stackra/model` package and reads its effects there, so a product's `@Classify(CredentialDataClass)` field is checked like a `@Classified` credential (ADR 0540 decision 7).
+  - **Gen** reads a field's class with `fieldDataClassOf`; `encrypted_field_unclassified` still requires `@Classified` on every encrypted field, also one with a `@Classify` class, because the log redaction and the exports read only `@Classified`.
+- 5d0e7b5: One reader decides the environment a process runs as, and only the runtime sets it (STA-2844, ADR 0296 as amended on
+  2026-11-26). `@stackra/config` adds `readEnvironment(raw, platform?)`, the closed list `StackraEnvironment` (`dev`,
+  `test`, `preview`, `staging`, `production`), `isDeployedEnvironment`, `PlatformEnvironment`, `ENVIRONMENT_VARIABLE` and
+  `SAFETY_CRITICAL_VARIABLES`. A configuration field mapped to `STACKRA_ENVIRONMENT` is now runtime-only: a runway
+  `config` value or a test's `values` for it fails boot with `ConfigInvalidError`, and a `STACKRA_ENVIRONMENT` outside the
+  list (`prod`, a typo) fails boot instead of reading as some environment. `@stackra/app/server` adds
+  `providePlatformEnvironment`, and the server `createApp` builds the configuration with the reader's answer: a deployed
+  Encore service with no variable runs as its deployed environment instead of `dev`, `dev` or `test` declared on a
+  deployment fails boot, and so does a self-hosted image that reports no environment. `@stackra/gen` writes
+  `stackra-encore/<member>/environment.ts` for every service that runs `@stackra/app`, imported first by each generated
+  Encore file. `runway validate` and `stackra validate --repository` refuse a runway `config` block that sets such a field
+  (`checkRuntimeOnlyConfig`, `runtimeOnlyFields`, `runtimeOnlyFieldsOf`).
+  
+  Upgrading: remove any `environment` value from a runway `config` block or a test's `values` for a configuration mapped to
+  `STACKRA_ENVIRONMENT` (`outbox.relay_inbox`, `market_packs`), and set the variable on the runtime instead, or leave it
+  unset on Encore Cloud. Regenerate with `stackra gen` so each service gets its `environment.ts`.
+  
+  Preview needs to be named. A deployed app with `STACKRA_ENVIRONMENT` unset, on a platform that reports its environment, boots as the environment the platform reports. So a preview deployment boots as `preview` only when the platform reports preview or `STACKRA_ENVIRONMENT=preview` is set; otherwise it boots as whatever the platform says.
+- 3c789d1: A query may now read with `POST` when its input travels as a body (a preview, a quote, a report run): `Query({ endpoint: { method: HttpMethod.Post, path } })` is accepted, and gen's `checkEndpoints` no longer refuses it as `endpoint_method_mismatch` (STA-2942, ADR 0294 amendment of 2026-11-30). It stays a query: it runs read-only with no Idempotency-Key claim, its MCP tool keeps the read-only hints, and gen writes its client as a `remoteQuery`, so `useQuery` caches it by its key and input and refetches it when invalidated, where it used to have to be an action read through a mutation. A query on `PUT`, `PATCH` or `DELETE`, and an action on `GET`, are still refused. `HttpMethod`'s docs say so.
+- a47d56a: Replica reads by declaration, set by configuration, with a lag guard (STA-1464). A query may declare `maxLag` (`"2s"`), the most replica lag it tolerates. The `ReplicaReads` port gains `reads(query)`, which places a query on the primary or a replica (it defaults to the query's `reads`), and `onReplica` now receives the replica visit (key, area, declaration, `maxLag`, writer, time and the carried last write); the pipeline asks only for a query, never an action. `DatabaseConfig.replicaReads` (`maxLag` 5 seconds, `probeEvery` 1 second, `queries` and `areas` overrides) places queries by key or API area without a code change. `Database.onReplica(work, { maxLag, after })` measures the replica it is about to use and runs `work` on the primary when it lags more than `maxLag` or has not replayed the caller's last write; a replica counts as caught up only once it has replayed through the primary's WAL position (read just before), never through the WAL it received itself, so a standby whose WAL receiver stopped is judged by its growing lag; `DatabaseReplicaReadsDriver` always demands the query's `maxLag` (else the configured one). gen writes a query's `maxLag` into the manifest, wires `ReplicaReads` for a service that declares `@stackra/database` and has a query, and the boot passes `replicaReads.probeEvery` to `connect` as `replicaProbe`.
+- b21afe3: BREAKING: the engine block in the runway file is removed; delete `providers.encore` when upgrading.
+  
+  Gen and the CLI no longer read anything from that block. A service's `encore.app` is always written with an empty id,
+  so the service runtime runs locally with no hosted link and keeps its own local identity in its gitignored `.encore/`
+  folder, which gen never touches. A root runway that still carries the block, empty or filled, is refused with one
+  error and one text, `runway_engine_block_removed` (`ENGINE_BLOCK_REMOVED` of `@stackra/runway`, which gen's
+  `RUNWAY_ENGINE_BLOCK_REMOVED` repeats word for word): by gen once for the workspace, by `stackra validate
+  --repository` through the runway parser, and by the `stackra dev` pre-flight (the doctor row `root runway current`).
+  The refusal `service_app_missing` (`encore_app_missing` before 0.34.0) is gone with the block (plan item V13).
+  
+  The release providers no longer read an app id from the root runway either: the engine-cloud provider is built only
+  when the job's environment configures the app id (`STACKRA_RUNWAY_ENCORE_APP`); a target naming that destination
+  without it is refused, as any destination no provider serves.
+- 8ca387c: Runway's `config` values now reach boot, so the STA-2798 refusal of the memory action stores holds on a real
+  deployment and the advice it prints works.
+  
+  - `@stackra/gen` writes `.stackra/gen/runway-config.ts` (`runwayConfig`) for a service whose runway, or the root's
+    `defaults.service.config`, sets a `config` value: each environment's values by config key, the member's over the
+    root's field by field. The server, seed and console entries pass it to `bootApp` as `runway`.
+  - `@stackra/app`: `bootApp` takes `runway` (environment to config key to values) and applies the running environment's
+    as the values layer (ADR 0296). The running environment comes from the one reader, `readEnvironment` of
+    `@stackra/config` (STA-2844): `dev` when `STACKRA_ENVIRONMENT` is unset, and a name outside the closed list fails boot
+    with `ConfigInvalidError` instead of applying no environment's values. The server `createApp` takes the same `runway`
+    option. A runway value for a runtime-only field (one mapped to `STACKRA_ENVIRONMENT`) fails boot.
+  
+  After upgrading, run `stackra gen` so each service gets `runway-config.ts`. The environment a deployed Encore service
+  runs as comes from STA-2844's generated `environment.ts`.
+- 6add9b1: **A served call now takes its scope from the verified caller (STA-3274).** Before, no generated endpoint asked the scope resolver chain, so a signed-in tenant user's call ran with no granted path, IAM could not see the caller's own node, and every tenant-scoped call was refused 403. A platform caller with no tenant was not affected.
+  
+  - **Every served call resolves the scope.** `serveGuardedCall` and `serveTypedCall` (`@stackra/app/server`) run the scope step for a signed-in user, agent or service of an action or a query, for every caller, generated or hand-written, and pass the answer to the call as `scope`, so `CallIsolation` opens the call's session on that scope and IAM checks the permission there. A raw controller takes none.
+  - **One shared resolution for every transport.** `resolveCallerScope(container, actor, requested?)` (`@stackra/app/server`) is the one function every server transport asks: the serve functions through `servedCallOptions`, and a transport that is not a plain request (a socket's caller, a realtime subscribe token, an MCP gateway's or an AI run's tool call) directly, with the scope path its client asked for. It refuses the same way everywhere.
+  - **Inside the caller's grants, and inside its own scope, checked in code.** `resolveRequestScope` (`@stackra/scope/node`) runs the chain inside `Database.withScope` over the caller's granted scopes, so row security shows every step only nodes the caller is granted; then it checks the answer itself: it must sit inside a grant (so the root, a claim or a header outside every grant is refused even with no database or on a connection that bypasses row security), and inside the scope the caller's credential names (so a tenant's member never acts in another tenant, even with a platform-level grant). `X-Scope-Path` still counts only inside a grant. The grant step answers a grant only where the tree still holds its node at that path.
+  - **The chain:** the header; the verified credential's scope (the token's scope path claim, else the actor's verified scope id); a new grant step, `GrantScopeResolverDriver` (the caller's one granted scope, when it holds grants in exactly one); the root, when granted.
+  - **Fail closed.** No answer is `scope_unresolved` (403) with its error envelope, never a call with no scope. A caller with grants in several scopes and no scope claim sends `X-Scope-Path`.
+  - **A requested scope is served or refused, never moved (behaviour change).** A request whose `X-Scope-Path` (or a socket's requested path) does not resolve to exactly that node, because it sits outside the caller's grants, names no node, or names a node the grants' current paths no longer reach, is now refused `scope_unresolved` (403). Before, the header was dropped and the call ran in the caller's token scope, its one granted scope or the root, so a stale console selection or a revoked grant could write into the wrong branch. Every such refusal is the same, so it reveals nothing about which scopes exist. To upgrade a client: treat a 403 `scope_unresolved` on a request with `X-Scope-Path` as "this scope is no longer yours" (clear the stored selection and ask again), and read the new `Stackra-Scope` answer header (`SCOPE_RESPONSE_HEADER`), which names the scope a successful call ran in. The ruling (ADR 0327, note of 2026-12-05) was applied under the owner's standing order and can be reversed.
+  - **CORS lets a console on another origin use it.** `CorsConfig.allowedHeaders` now includes `x-scope-path` (safe: the header is grant-checked and refused otherwise), and the new `CorsConfig.exposedHeaders` (default `["stackra-scope"]`) is sent as `Access-Control-Expose-Headers` on every answer to an allowed origin, so the page can read `Stackra-Scope`. Allowed origins and credentials are unchanged. A host that overrides `allowedHeaders` adds `x-scope-path` itself.
+  - **Current tree paths, real nodes.** The caller's grants are settled against the current tree before the chain runs, so a moved node's old path never opens a session or resolves to the node that took it over; and the answer must be the tree's node, its id at its path.
+  - **Unchanged:** anonymous visitors and API keys, and services that do not declare both `@stackra/iam` and `@stackra/scope`.
+  - **gen** binds `ScopeResolver` to `chain` and `GrantedScopes` to IAM's driver in a service that declares `@stackra/iam` and `@stackra/scope`.
+  
+  ### Breaking
+  
+  - **`ChainScopeResolverDriver`'s constructor changed** from the four step drivers to the ports its steps read, `(tree: ScopeTree, granted: GrantedScopes, config: ScopeConfig)`; it builds the header, claim, grant and root steps itself (the container resolves a driver only as its port's binding, so a chain of injected step drivers could not be wired). To upgrade a host override (`src/overrides/@stackra/scope/core/drivers/chain-scope-resolver.driver.ts`):
+    1. Change its constructor to `constructor(tree: ScopeTree, granted: GrantedScopes, config: ScopeConfig)` and call `super(tree, granted, config)`.
+    2. Build each extra step from those ports instead of taking it as a parameter, for tenancy `this.tenant = new TenantScopeResolverDriver(tree)`.
+    3. Check `steps()`: `super.steps()` now has **four** entries, header, claim, grant, root (it had three). An override that inserts by position from the end (`[...steps.slice(0, -1), this.tenant, ...steps.slice(-1)]`) still places its step before the root; one that reads fixed indexes (`const [header, claim, root] = super.steps()`) now gets the grant step as `root`, so destructure four (`const [header, claim, grant, root]`) or insert from the end.
+    4. Decide whether you still need tenancy's step. The claim step now answers the verified actor's own scope id (`actingScopeId`) at any level, so `TenantScopeResolverDriver` gives the same answer later in the chain and is redundant for a user, agent or service with a tenant. Remove the override unless your claim step differs (a host override of `ClaimScopeResolverDriver`), and keep it only for that case.
+    5. Run `stackra gen`, so the member's wiring and manifest take the new constructor.
+  - **`GuardedCallOptions` and `TypedCallOptions` require `container`** (the call's request container, `Pick<Container, "get" | "has">`), and `execute` now receives `ServedCallOptions` (`KeyCallOptions` with every field optional, plus `scope`) as its last argument (`TypedCallOptions.execute(actor, call)`). Generated code is rewritten by `stackra gen`; a hand-written caller passes its container and spreads the served options into the pipeline call: `execute: (input, actor, request, call) => pipeline.execute(X, input, { actor, ...requestCallOptions(request), ...call })`.
+  - `@stackra/app` now depends on `@stackra/scope` and `@stackra/database` at run time (both already came with `@stackra/identity`).
+- fd33bf4: Every error a generated HTTP endpoint meets is answered with the ADR 0140 envelope, and an unexpected one reaches the
+  `ErrorReporter` (STA-2048). Before, a non-refusal error (a missing driver, a crash in a handler, a refused run while
+  draining) escaped the adapter, so Encore wrote its own 500 with no category, no retry flag and no correlation id, put
+  the error's message in `internal_message`, and the crash reached only the trace span, never Sentry.
+  
+  - `@stackra/app/server` adds `answerRefusal` (a refusal's kind status from `Enum.meta(ErrorKind, kind).httpStatus`,
+    its envelope, `rateLimitHeaders` on a 429, `Retry-After: 1` on a running idempotency key), `answerFailure` (a
+    refusal as above; anything else reported once and answered `500 { code: "internal", category: "internal",
+  retryable: false, correlationId }`) and `correlationIdOf` (the edge's request id, the `traceparent` trace id, the
+    runtime's trace id, else a fresh `req_` id). `ServerApp` carries `reporter`. `serveGuardedCall` puts the
+    correlation id on a refused call's envelope and answers a guard's rate limit as 429 itself.
+  - `@stackra/errors`: `ErrorReporter#report(error, context?)` takes an optional `ErrorReportContext`
+    (`{ correlationId }`); the Sentry driver sends it as the `correlation_id` tag, the memory driver keeps it in
+    `contexts`.
+  - `@stackra/gen`: the generated `answerHttp` answers every error through `answerFailure` with `app.reporter` and one
+    correlation id per request (over Encore's trace id), and hands that id to `serveGuardedCall`. A service no longer
+    needs to declare `@stackra/errors` for its 429 answer. Run `stackra gen` to regenerate `stackra-encore/*/http.ts`.
+  
+  Behaviour change: an error answer no longer carries `message` or `internal_message`, and a `ServerApp` now needs a
+  `reporter` (`ErrorReporter`).
+
+### Patch Changes
+
+- 71ef0f0: An app's wiring lists only the drivers its runtimes load (STA-2830). A web console that used the generated clients
+  failed to boot: `ClientSession` had two candidates, the browser session and the service driver from
+  `@stackra/app/server`, and no config picked one. An app now drops every candidate from a `/server`, `/node` or
+  `/worker` entry, a `/native` one unless it has an iOS or Android target and a `/desktop` one unless it has the desktop
+  target, as a service already drops client entries. A port left with one candidate needs no selector, and a port left
+  with none (`SignInBrowser` on the web) is left out.
+- 5ef9f71: `@stackra/console` gains shared option sets: a class extending `OptionSet` declares `@Option` fields once, and each
+  command that takes them writes `@Options(SomeOptionSet) flags = new SomeOptionSet();`. The command keeps its own name,
+  its help lists each shared flag once, a run fills the set instance on the field, and a flag the set shares with another
+  option of the command is a `ConsoleDeclarationError`. `CommandField` gains an optional `set` (the command field holding
+  the set). The new kind `option_set` (`<name>.option-set.ts`, `<Name>OptionSet`) joins the field-carrying kinds of
+  `@stackra/validation`, gen's kind tables and the coding standard's `base-matches-suffix` table (STA-2924).
+- 49900b1: The contract test tier of ADR 0182 (STA-2837). `@stackra/vitest-config/contract` exports `contractTier` and
+  `CONTRACT_TESTS`, and the service and library presets leave `CONTRACT_TESTS` out of their unit, react and native
+  projects; gen writes `.stackra/vitest.contract.config.ts` for a member with a `.contract.test.ts`, and
+  `stackra test --tier contract` runs it (`turbo run test:contract` at the root). `stackra contract [--base <ref>]` runs
+  `oasdiff breaking` on every member's OpenAPI projection (a deleted member's every operation is a break) of its `stackra.manifest.json` against the merge base with
+  `origin/main`, inlining mounted packages' shapes, and fails on each error-level break that
+  `tools/contract/accepted-breaks.yaml` does not excuse. Install the binary with `mise install github:oasdiff/oasdiff@1.40.0`.
+- 4534fd4: A generated Fumadocs site meets WCAG AA contrast and names its language switch by what it shows. `app/app.css`
+  darkens the light-mode muted text (`--color-fd-muted-foreground`, 45.1% to 38%: 5.4:1 or better on every light
+  background) and replaces the github-light and github-dark code token colours that fall under 4.5:1 on the code block
+  background with the nearest GitHub shade that passes. On a multi-language site the language switch's accessible name
+  starts with the language it shows (`English — choose a language`, `العربية — اختر اللغة`), so its visible text is part
+  of its name (WCAG 2.5.3).
+- 512397e: A Stackra service under `encore run` no longer crashes on a request with a body. The generated HTTP adapter turned
+  Encore's raw request into a web stream with `Readable.toWeb`, whose end-of-stream cleanup calls
+  `req.req.removeListener`; Encore keeps its native request, which is no emitter, in `req`, so every POST, PUT or
+  PATCH threw "stream.req.removeListener is not a function". `@stackra/app/server` now exports `nodeBodyStream`, which
+  reads the body through plain listeners with backpressure (the cap stays `HttpConfig.maxBodyBytes`), and the adapter
+  uses it (STA-2794).
+- 06887f6: Gen's leftover cleanup in a member of an existing app checks every entry with `lstat`: a link (to a file, to a
+  folder, or broken) or any other non-regular entry is kept and named in the `generated_folder_authored_file`
+  warning, never followed, read or a crash. A leftover counts as gen's only when one of its first three lines is a
+  comment that opens with gen's notice, and only its first 2 KB are read; a file that merely quotes the notice is kept.
+  Gen's source scan (i18n references, anchors) skips a broken link or a link to a folder instead of crashing.
+- 5b0b24d: Gen deletes only what it wrote (plan item V2). In a member of an existing app, a leftover file in `stackra-encore/` is
+  deleted only when its header carries gen's notice; any other file there is kept and named in the new warning
+  `generated_folder_authored_file`. A member-root `encore.app` is deleted only when its shape is the one gen writes.
+  The service runtime's local identity folder (`.encore/`) is never touched, so its local id and dev database survive
+  every gen run.
+- 8388849: Generated Fumadocs docs sites: the 404 page now hydrates as itself. It is rendered by the page route for `/404` (no
+  route of its own), so at an unknown path, where the Worker serves `404.html`, the client matches the same route and
+  reuses its prerendered data instead of replacing the page with the "Something went wrong" error screen (React error
+  #418) and losing its `<title>`. A multi-language site keeps the 404 page in its default locale at every path. The
+  Arabic interface strings in `DOCS_LOCALE_UI` are keyed as Fumadocs 16 looks them up (`Search(search trigger)`,
+  `On this page(table of contents)`, …), so Arabic pages show Arabic labels; the list now covers the search dialog,
+  sidebar, theme and language switches, copy buttons, image viewer, page actions and type table.
+- a1e3a6f: The Encore copy of a migration lets a create-if-missing role block pass on `unique_violation` too: Encore migrates an
+  app's databases at once, and two of them creating `stackra_system_access` together failed one with SQLSTATE 23505.
+  `.stackra/migrations` and the migration lock do not change.
+- 3c832da: The generated `stackra-encore/<member>/environment.ts` header now also names the refusal of `dev` or `test` declared on
+  a platform that is no developer machine, which `@stackra/config` adds in this release. Comment only; the code it
+  writes is unchanged.
+- bea5ceb: `GEN_REACHED_PORTS` now names `WorkflowRunner`, which the action pipeline reaches for a service that declares a
+  workflow. A dependency imported only through its `./contracts` entry that drives the workflow runner stays fully
+  hosted, so its driver table is written instead of being demoted.
+- 77ab175: Gen refuses `service_side_effects_dropped` when a member it writes Encore files for (`stackra-encore/<member>/`) declares
+  `"sideEffects": false` in package.json: that flag lets Encore's bundler drop the generated files' `import "./database"`,
+  so the service booted with "no database url was provided". The fix it names is to delete the field (STA-2794).
+- 6ce0a8c: `client_event_unsubscribed` now refuses under `STACKRA_GEN_STRICT=1`. It fires for a listener of a contract-only producer's event that the producer's contract subscribes in no environment. Without strict it still warns, and gen writes.
+  
+  A listener the producer never delivers to is a silent bug: Tamo's erasure delivery went quiet for weeks while this was only a warning. **On your bump:** a strict run fails until the producer's `runway.yaml` lists the member under `events.subscribers` and you bump its contract.
+- 8a465a8: The internal-name scrub is finished in the published packages (STA-2876). Examples, fixtures, comments, READMEs and
+  changelogs use neutral names (`acme`, `bistro`, `/Users/me`) instead of internal product names, the retired Flow's CLI
+  and config file names, and the owner's account name; the gen golden fixtures name their Encore cache cluster `acme`.
+  
+  `@stackra/cli`: `stackra testbed` now defaults to the `~/.ssh/stackra-testbed.pem` key file, the file of the
+  `stackra-testbed` key pair that `@stackra/infra-testbed` names by default (`TESTBED_DEFAULTS.keyFile`). A machine that
+  keeps the key under another name sets `STACKRA_TESTBED_SSH_KEY` or passes `--key`. The README now lists the current
+  defaults (the `figentra` profile and all four regions).
+- 5141b1e: `OtlpConfig` falls back to the standard OpenTelemetry `OTEL_EXPORTER_OTLP_ENDPOINT` variable when runway sets no
+  `config.logger.otlp.endpoint` (loop 1 of 4 Dec, A8, question 3).
+  
+  - The variable sets the new `fallbackEndpoint` field, and the drivers pick the collector from both. A runway
+    `endpoint` always wins. With neither, the OTLP drivers send nothing, as before. No other OpenTelemetry variable is
+    read: the collector's headers stay a secret by name.
+  - The variable is ambient: a value that is not a URL is ignored with one warning naming the variable (never its
+    value), and boot goes on. A malformed runway `endpoint` still fails boot.
+  - The variable is not a secret: gen lists it as a `public` row of the logger's manifest `env` section
+    (`AMBIENT_ENV_NAMES`), so `runway secrets sync` never asks a service hosting the logger for it. Gen's
+    `#stackra/tracing` header names it, read from that row, as the fallback of an environment without a runway endpoint.
+  
+  Compatibility: a process that already sets `OTEL_EXPORTER_OTLP_ENDPOINT` to a URL and has no runway endpoint now sends
+  to that collector. Regenerate (`stackra gen`): a service hosting the logger gains the public row in its manifest.
+- ee066a8: Public packages carry nothing internal (STA-2876). Examples, fixtures, comments, READMEs and changelogs use neutral
+  names (acme, bistro, `dev.example`, `/Users/me`) instead of internal product, person, host, account and vault names.
+  
+  `@stackra/runway`: a pull request's preview host lives in the product's own zone. Set
+  `environments.preview.domains.pullRequestZone` in the root runway (for example `preview.example`); a pull-request
+  `publishProduct` without it is refused before any upload or write. `pullRequestPreviewHost(product, n, zone)` takes the
+  zone and refuses one that is not a lowercase host name of two labels or more, and `PULL_REQUEST_PREVIEW_SETTINGS` no
+  longer has `zone`.
+  
+  `@stackra/infra-testbed`: the boxes' EC2 key pair is a stack setting, `AwsTestbedOptions.keyPair` (Pulumi config
+  `keyPair`). `TESTBED_DEFAULTS` now defaults `keyPair` to `stackra-testbed`, `keyFile` to `~/.ssh/stackra-testbed.pem`
+  and `awsProfile` to `figentra`; a stack that uses another pair names it.
+- 3b2742a: Every package now points at its home, `github.com/stackra-inc/stackra`: `repository.url`, `homepage` and `bugs` in
+  each `package.json`, the CocoaPods `source` of the native modules, and the repository and issue links the playground,
+  showcase, console scaffold and landing content render. The release workflow signs npm provenance from
+  `stackra-inc/stackra`, and npm rejects a provenance statement whose repository differs from `repository.url`, so the
+  old `figentra/stackra` value would have failed the 0.34.0 publish.
+  
+  `@stackra/repo-checks`: `MEMBER_METADATA` names `stackra-inc/stackra`, and the library files check compares
+  `repository.url` with `MEMBER_METADATA.repositoryUrl` instead of a second literal. `@stackra/cli`: `stackra new
+  package` takes the repository from `npmMetadataFor`, so a scaffold can no longer drift from the check.
+- 9636a29: A member's `vitest.config.ts` now loads before `stackra gen` has run. The new `@stackra/vitest-config/generated` entry
+  exports `loadGeneratedConfig(url)`: it returns gen's `.stackra/vitest.config.ts` when it exists, and otherwise the
+  decorators preset rooted at the member with the unit tier and no generated setup, with one warning that names
+  `pnpm gen`. Every authored member config in this repository uses it instead of a static
+  `import generated from "./.stackra/vitest.config"`, which failed on a fresh clone and in the VS Code Vitest extension.
+  
+  `stackra gen` keeps an authored root `vitest.config.ts` written this way, and its `shim_authored` refusal for Vitest
+  now names `loadGeneratedConfig` in its fix.
+- Updated dependencies [77c2cd9]
+- Updated dependencies [741de3c]
+- Updated dependencies [cf7a1e7]
+- Updated dependencies [669ea0d]
+- Updated dependencies [83f6a35]
+- Updated dependencies [8a465a8]
+- Updated dependencies [e4c3068]
+- Updated dependencies [7b5bc58]
+- Updated dependencies [ee066a8]
+- Updated dependencies [3c789d1]
+- Updated dependencies [3b2742a]
+- Updated dependencies [fd33bf4]
+  - @stackra/contracts@0.34.0
+  - @stackra/errors@0.34.0
+  - @stackra/support@0.34.0
+  - @stackra/money@0.34.0
+
 ## 0.33.1
 
 ### Patch Changes

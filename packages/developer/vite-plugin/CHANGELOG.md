@@ -1,5 +1,108 @@
 # @stackra/vite-plugin
 
+## 0.34.0
+
+### Minor Changes
+
+- 9f01f9c: `vite-plugin-pwa` is an optional peer of `@stackra/vite-plugin`, no longer a dependency. Only the PWA target loads it, but every consumer installed its workbox tree, and under pnpm's `trustPolicy: no-downgrade` that tree (`workbox-build` -> `@trickfilm400/rollup-plugin-off-main-thread@3.0.0-pre1`) refused to resolve, so a product could not install the plugin at all. A member that builds the PWA target now adds `vite-plugin-pwa` itself (`pnpm add -D vite-plugin-pwa`) and decides the trust question for that one package; the PWA target without it stops with one error that names the package to add. Every other member installs none of it.
+- 90e4d98: `@sentry/vite-plugin` is an optional peer of `@stackra/vite-plugin`, no longer a dependency. Only a member that uploads source maps (the `sourcemaps` option) loads it, but every consumer installed it and, with it, the Sentry CLI binary it downloads (FSL-1.1-MIT) even with Sentry off. Behaviour change for Sentry users: a member that uploads source maps now adds the package itself (`pnpm add -D @sentry/vite-plugin`); with the option on and the package missing, the build stops with one error that names it. With Sentry off nothing loads it, and nothing is installed.
+
+### Patch Changes
+
+- ee066a8: Public packages carry nothing internal (STA-2876). Examples, fixtures, comments, READMEs and changelogs use neutral
+  names (acme, bistro, `dev.example`, `/Users/me`) instead of internal product, person, host, account and vault names.
+  
+  `@stackra/runway`: a pull request's preview host lives in the product's own zone. Set
+  `environments.preview.domains.pullRequestZone` in the root runway (for example `preview.example`); a pull-request
+  `publishProduct` without it is refused before any upload or write. `pullRequestPreviewHost(product, n, zone)` takes the
+  zone and refuses one that is not a lowercase host name of two labels or more, and `PULL_REQUEST_PREVIEW_SETTINGS` no
+  longer has `zone`.
+  
+  `@stackra/infra-testbed`: the boxes' EC2 key pair is a stack setting, `AwsTestbedOptions.keyPair` (Pulumi config
+  `keyPair`). `TESTBED_DEFAULTS` now defaults `keyPair` to `stackra-testbed`, `keyFile` to `~/.ssh/stackra-testbed.pem`
+  and `awsProfile` to `figentra`; a stack that uses another pair names it.
+- c30e142: React Router moves to 7.18.5, past GHSA-2rq8-3rm6-2w8f (server-render denial of service through route-manifest path
+  expansion) and GHSA-qhgm-jj2j-75wj (prototype pollution in its turbo-stream decoder). `@stackra/panel` raises its
+  `react-router` peer to 7.18.5, so an app on 7.18.4 must move up: a minor. The `stackra/console` shell depends on
+  `react-router` 7.18.5 and `@stackra/vite-plugin` on `@react-router/dev` 7.18.5: patches, as only a dependency version
+  changed. The `^7.18.4` peer of `@stackra/app` and `@stackra/navigation` already allows the fix.
+- 3b2742a: Every package now points at its home, `github.com/stackra-inc/stackra`: `repository.url`, `homepage` and `bugs` in
+  each `package.json`, the CocoaPods `source` of the native modules, and the repository and issue links the playground,
+  showcase, console scaffold and landing content render. The release workflow signs npm provenance from
+  `stackra-inc/stackra`, and npm rejects a provenance statement whose repository differs from `repository.url`, so the
+  old `figentra/stackra` value would have failed the 0.34.0 publish.
+  
+  `@stackra/repo-checks`: `MEMBER_METADATA` names `stackra-inc/stackra`, and the library files check compares
+  `repository.url` with `MEMBER_METADATA.repositoryUrl` instead of a second literal. `@stackra/cli`: `stackra new
+  package` takes the repository from `npmMetadataFor`, so a scaffold can no longer drift from the check.
+- Updated dependencies [8ca387c]
+- Updated dependencies [5421db6]
+- Updated dependencies [71ef0f0]
+- Updated dependencies [5ef9f71]
+- Updated dependencies [c344c82]
+- Updated dependencies [5ef9f71]
+- Updated dependencies [1283d52]
+- Updated dependencies [ad7feef]
+- Updated dependencies [49900b1]
+- Updated dependencies [b30777a]
+- Updated dependencies [781b4c5]
+- Updated dependencies [77c2cd9]
+- Updated dependencies [a401fbe]
+- Updated dependencies [88a9d1a]
+- Updated dependencies [a0f3ad6]
+- Updated dependencies [4534fd4]
+- Updated dependencies [741de3c]
+- Updated dependencies [cf7a1e7]
+- Updated dependencies [512397e]
+- Updated dependencies [669ea0d]
+- Updated dependencies [83f6a35]
+- Updated dependencies [83f6a35]
+- Updated dependencies [72b14d3]
+- Updated dependencies [d366d23]
+- Updated dependencies [d34db17]
+- Updated dependencies [95dffae]
+- Updated dependencies [06887f6]
+- Updated dependencies [5b0b24d]
+- Updated dependencies [75b7f43]
+- Updated dependencies [8388849]
+- Updated dependencies [a1e3a6f]
+- Updated dependencies [a1e3a6f]
+- Updated dependencies [4a9a528]
+- Updated dependencies [3c832da]
+- Updated dependencies [a1e3a6f]
+- Updated dependencies [760afd7]
+- Updated dependencies [bea5ceb]
+- Updated dependencies [77ab175]
+- Updated dependencies [6ce0a8c]
+- Updated dependencies [8a465a8]
+- Updated dependencies [5141b1e]
+- Updated dependencies [f79b3f6]
+- Updated dependencies [bb80513]
+- Updated dependencies [e4c3068]
+- Updated dependencies [5d0e7b5]
+- Updated dependencies [ee066a8]
+- Updated dependencies [3c789d1]
+- Updated dependencies [8ca387c]
+- Updated dependencies [a47d56a]
+- Updated dependencies [3b2742a]
+- Updated dependencies [3d99f09]
+- Updated dependencies [b052b6b]
+- Updated dependencies [b21afe3]
+- Updated dependencies [69526c3]
+- Updated dependencies [eabcd6e]
+- Updated dependencies [b51486a]
+- Updated dependencies [19a4f6c]
+- Updated dependencies [8ca387c]
+- Updated dependencies [6add9b1]
+- Updated dependencies [1893cce]
+- Updated dependencies [fd33bf4]
+- Updated dependencies [9636a29]
+- Updated dependencies [c4a19e8]
+  - @stackra/runway@0.34.0
+  - @stackra/gen@0.34.0
+  - @stackra/contracts@0.34.0
+  - @stackra/i18n@0.34.0
+
 ## 0.33.1
 
 ### Patch Changes
