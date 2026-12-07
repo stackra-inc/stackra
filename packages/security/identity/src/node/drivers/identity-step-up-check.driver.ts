@@ -7,8 +7,12 @@
  * Boundary: implements the port only. The call's `authTime` is the last authentication, measured against the clock;
  *           a call without assurance fails closed as `step_up_required`. A host without `@stackra/identity` binds no
  *           driver, and its step-up actions fail closed (ADR 0406 decision 4). Moved from os's developer-platform.
+ *           It lists `worker` in `runtimes` (ADR 0542 decision 5): it imports no Node module, reads only the call's
+ *           assurance, `IdentityConfig` and the bound `Clock`, so the Workers wiring of a service keeps it and an
+ *           action with `stepUp` is checked on Workers as on the engine, never left with no driver.
  * Runtime: node
- * Governing contract: ADR 0207 (decision 1); ADR 0406; STA-712; STA-340.
+ * Governing contract: ADR 0207 (decision 1); ADR 0406; STA-712; STA-340; ADR 0542 (decision 5: worker-safe node
+ *                     drivers).
  */
 import { type CallAssurance, type CallDescriptor, StepUpCheck } from "@stackra/actions/contracts";
 import { Driver } from "@stackra/container";
@@ -17,8 +21,16 @@ import type { AssuranceLevel, Clock } from "@stackra/contracts";
 import type { IdentityConfig } from "#config/identity.config";
 import { requireAssurance } from "#core/functions/require-assurance.function";
 
-/** Delegates the step-up check to identity's assurance rule. */
-export class IdentityStepUpCheckDriver extends Driver(StepUpCheck) {
+/**
+ * Delegates the step-up check to identity's assurance rule, on Node and on Workers alike.
+ *
+ * @example
+ * const check = new IdentityStepUpCheckDriver(buildConfig(IdentityConfig), clock);
+ * await check.require(call, { amr: ["hwk"], authTime: new Date(), level: AssuranceLevel.Aal2 }, AssuranceLevel.Aal2);
+ */
+export class IdentityStepUpCheckDriver extends Driver(StepUpCheck, {
+  runtimes: ["node", "worker"],
+}) {
   /** The step-up window. */
   private readonly identity: IdentityConfig;
 

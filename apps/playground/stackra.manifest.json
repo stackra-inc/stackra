@@ -2300,7 +2300,8 @@
                 "from": "@stackra/contracts"
               }
             }
-          ]
+          ],
+          "runtimes": ["node", "worker"]
         }
       },
       "from": "@stackra/identity"
@@ -2605,7 +2606,8 @@
                 "from": "@stackra/contracts"
               }
             }
-          ]
+          ],
+          "runtimes": ["node", "worker"]
         }
       },
       "from": "@stackra/identity"

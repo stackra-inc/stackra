@@ -503,6 +503,21 @@ A Stackra token carries, besides `email`, `name` and `picture`:
 On ZITADEL the identity service's action adds them, mapping each organisation to its scope node. `sessionUserOf` maps
 them to a `SessionUser`, whose memberships are the tenancy package's `TenantMembership`.
 
+## On Cloudflare Workers
+
+A service sent to Cloudflare Workers (ADR 0542) keeps a `./node` driver only when the driver lists `worker` in
+`runtimes`; gen refuses the service (`worker_driver_not_loadable`) when the Worker would lose a production driver.
+Two of identity's server drivers opt in:
+
+| Port          | Driver     | On Workers                                                                                             |
+| ------------- | ---------- | ------------------------------------------------------------------------------------------------------ |
+| `StepUpCheck` | `identity` | Runs. It reads only the call's assurance, `IdentityConfig` and the clock.                              |
+| `ApiKeyStore` | `service`  | Runs. It reads identity through `ClientTransport` (`http` uses `fetch`); the cache is one per isolate. |
+
+The `worker` tier proves both on real workerd: `pnpm turbo run test:worker --filter=@stackra/identity` bundles
+`src/node/__tests__/fixtures/identity-worker.fixture.ts` with wrangler and runs it through Miniflare (no Cloudflare
+account, no Postgres).
+
 ## Calls
 
 Bind `SessionClientSessionDriver` as `@stackra/clients`' `ClientSession`: each call carries `Authorization: Bearer …`
