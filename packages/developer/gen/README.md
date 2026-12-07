@@ -1141,7 +1141,9 @@ When an environment of a service's `runway.yaml` sends the services kind to `clo
 Which Workers driver a service selects is read from its Runway values in its Workers environments
 (`workerConfigValues`), against two tables: `WORKER_DURABLE_OBJECT_CLASSES` and `WORKER_RESOURCE_BINDINGS`. Adding a
 Workers driver is a row there. A `./node` driver stays a Workers candidate only when it declares
-`Driver(Port, { runtimes: ["node", "worker"] })`, which the manifest records on its class (`runtimes`).
+`Driver(Port, { runtimes: ["node", "worker"] })`, which the manifest records on its class (`runtimes`). The other way
+round, a package's `./worker` driver is a candidate of the Workers wiring only: the engine wiring of a service, which
+Node runs, leaves it out, because a Workers entry imports `cloudflare:workers` (STA-2877).
 
 A production driver a Worker cannot load refuses the run instead of being dropped quietly: the refusal
 `worker_driver_not_loadable` names the port and the driver when the engine's default (a follow-the-system or forced

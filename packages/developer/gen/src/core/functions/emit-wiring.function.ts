@@ -40,8 +40,9 @@
  * Boundary: pure. Derived from file paths, base classes and constructor parameter types at build time; no reflection
  *           and no string token. A driver is a lazy import, so a node-only driver never reaches a browser bundle; a
  *           package's candidate is listed only where a runtime of the member loads it (a service or worker no browser,
- *           native or desktop entry; an app no server, node or worker entry, and no native or desktop entry its targets
- *           lack, STA-2830); an abstract driver (a base the candidates extend) is never a candidate. In a package's wiring, which only its
+ *           native or desktop entry, and a service's engine wiring, which Node runs, no `/worker` entry either: those
+ *           import `cloudflare:workers`, which only the Workers wiring may reach; an app no server, node or worker entry,
+ *           and no native or desktop entry its targets lack, STA-2830, STA-2877); an abstract driver (a base the candidates extend) is never a candidate. In a package's wiring, which only its
  *           own tests register, a port with several candidates (selected or not) defaults to its `memory` driver, else
  *           to its one `./testing` driver, else to the one driver declared `Driver(Port, { testDefault: true })`; a
  *           service's or app's wiring gets a default only for its follow-the-system ports. A driver declared `{ internal: true }` is never a candidate. A package candidate's tokens from a
@@ -1197,13 +1198,22 @@ function isServerEntry(from: string): boolean {
   return /\/(?:server|node|worker)(?:\/|$)/.test(from);
 }
 
+/** Whether `from` is a package's Workers entry (`@stackra/database/worker`), which imports `cloudflare:workers`. */
+function isWorkerEntry(from: string): boolean {
+  return /\/worker(?:\/|$)/.test(from);
+}
+
 /**
- * Whether a runtime of `ir` can load a driver from `from`: a service or a worker loads no client entry; an app loads no
- * server entry, a `/native` one only with an iOS or Android target and a `/desktop` one only with the desktop target
- * (an app that names no target keeps both); a package's own wiring, which only its tests register, loads every one.
+ * Whether a runtime of `ir` can load a driver from `from` in its engine wiring: a worker loads no client entry; a
+ * service loads no client entry and no `/worker` entry either, because Node runs its engine wiring and a Workers entry
+ * imports `cloudflare:workers` (its typecheck failed with TS2307 on database, cache and queue, STA-2877); the Workers
+ * variant decides those with `isWorkerLoadable` instead. An app loads no server entry, a `/native` one only with an
+ * iOS or Android target and a `/desktop` one only with the desktop target (an app that names no target keeps both); a
+ * package's own wiring, which only its tests register, loads every one.
  */
 function isLoadable(ir: MemberIR, from: string): boolean {
-  if (ir.layout === "service" || ir.layout === "worker") return !isClientEntry(from);
+  if (ir.layout === "service") return !isClientEntry(from) && !isWorkerEntry(from);
+  if (ir.layout === "worker") return !isClientEntry(from);
   if (ir.layout !== "app") return true;
   if (isServerEntry(from)) return false;
   const targets = ir.targets ?? [];
