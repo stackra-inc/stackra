@@ -22,6 +22,7 @@ export { agentOf } from "#core/functions/agent-of.function";
 export { codexConfig } from "#core/functions/codex-config.function";
 export { cursorRule } from "#core/functions/cursor-rule.function";
 export { generatedMarker } from "#core/functions/generated-marker.function";
+export { importsOnlyAgentsMd } from "#core/functions/imports-only-agents-md.function";
 export { mergeClaudeSettings } from "#core/functions/merge-claude-settings.function";
 export { modelFor } from "#core/functions/model-for.function";
 export { modelMapOf } from "#core/functions/model-map-of.function";
