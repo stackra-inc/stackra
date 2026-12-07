@@ -416,7 +416,7 @@ describe("EraseSubjectWorkflow", () => {
     registerPersonalData("legal", [CustomerPersonalData, CaseFilePersonalData]);
     const store = seeded();
     const salts = SubjectSaltStoreFake.holding([SUBJECT]);
-    const workflow = new EraseSubjectWorkflow(store, salts, new MemoryOutboxDriver());
+    const workflow = new EraseSubjectWorkflow(store, salts, new MemoryOutboxDriver(), QUIET);
 
     await expect(runAll(workflow, { erasureId: "era_1", subject: SUBJECT })).rejects.toThrow(
       /legal\.case_file\.summary \(anonymise below delete\)/,
@@ -429,7 +429,7 @@ describe("EraseSubjectWorkflow", () => {
     registerPersonalData("crm", [CustomerPersonalData, EmptyNotePersonalData]);
     const store = seeded();
     const salts = SubjectSaltStoreFake.holding([SUBJECT]);
-    const workflow = new EraseSubjectWorkflow(store, salts, new MemoryOutboxDriver());
+    const workflow = new EraseSubjectWorkflow(store, salts, new MemoryOutboxDriver(), QUIET);
 
     await expect(runAll(workflow, { erasureId: "era_1", subject: SUBJECT })).rejects.toThrow(
       /erases no field.*EmptyNotePersonalData/,
