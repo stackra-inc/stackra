@@ -1,0 +1,111 @@
+---
+title: "Upgrade to 0.35"
+description: "What 0.35.0 changes for an app built on Stackra: the media scan gate, the refused memory scanner and the versioned bucket GuardDuty needs, with the steps, the checks and how to go back."
+icon: "arrow-up-circle"
+---
+
+{/* Stackra file contract: Purpose: the upgrade note of the 0.35 release line (ADR 0013 decision 5), written ahead of the release from the changesets waiting on main: the media scan gate of @stackra/media (.changeset/media-scan-gate.md) and the versioned-bucket rule of @stackra/infra-aws (.changeset/infra-aws-guard-duty-versioning.md), with the pins, the steps, the checks and the rollback. Boundary: customer-facing documentation only; the per-package CHANGELOG.md files stay the full record, and `stackra validate --repository` (rule release-notes) holds this page to its five sections. A later break of the 0.35 line adds its own change here. Runtime: docs. Governing contract: ADR 0013 (decisions 4 and 5); ADR 0025 (decision 5); ADR 0222 (the scan gate); STA-669; STA-2835. */}
+
+From **0.34.x** to **0.35.0** (pending). Upgrade to 0.34 first
+([Upgrade to 0.34](/customers/upgrading/0-34)). Every `@stackra/*` package moves together.
+
+Only apps that store files through `@stackra/media` have work to do. Set the scanner of each
+deployed environment **before** your first deploy on 0.35.0: until then, every service that uses
+media fails to boot outside `dev` and `test`.
+
+## What changes
+
+**Every file is scanned before it is served.** `MediaLibrary` now enforces the scan gate of
+[ADR 0222](/adr/0222-files-and-media-storage-drivers-uploads-scanning-and-public-assets). `claim`
+and `store` place a file at its bucket path only after the `FileScanner` that `media.scanner` picks
+called it clean while it waited under `uploads/`.
+
+- An infected file is deleted and refused with `UploadRejectedError` reason `malware`; a file the
+  scanner cannot scan is refused with reason `unscannable`.
+- A pending verdict (GuardDuty has not tagged the object yet) keeps the file unplaced and raises
+  the retryable `ScanPendingError`; the same claim succeeds later. A `store` that waits becomes an
+  upload into the bucket, which `claim({ id: error.upload }, bucket)` finishes, retention included.
+- `MediaFile` gains `scan` (`clean` for every file the library places). `temporaryUrl` links only a
+  clean record: a record stored before this release is scanned on its first link and refused with
+  `ScanPendingError`, or with the new `FileBlockedError` when it is not clean.
+
+**The memory scanner is refused outside `dev` and `test`.** The `memory` scanner, the default, finds
+only the EICAR test file. A `preview`, `staging` or `production` boot with `media.scanner: memory`
+fails with `ConfigInvalidError` on `scanner`. `MediaConfig` gains `environment`, read from
+`STACKRA_ENVIRONMENT` only through the one environment reader of `@stackra/config`: a runway or test
+value for it fails boot.
+
+**GuardDuty's verdict is pinned to the bytes placed.** The `guard_duty` scanner reads the tag of the
+object version it heads, and a clean tag counts only when that version holds the uploaded bytes;
+otherwise the verdict is `pending` and the next claim reads the object again. It needs a versioned
+bucket: an object with no version is refused with a `TypeError`, and the claim keeps the upload. Its
+role needs `s3:GetObject`, `s3:GetObjectVersion` and `s3:GetObjectVersionTagging`.
+
+**The AWS foundation refuses an unversioned files bucket for GuardDuty.** `awsBaselineConfig` of
+`@stackra/infra-aws` refuses `media.scanner: guard_duty` when
+`environments.<env>.shared.buckets.versioning` is `false`, with `RunwayInvalidError` at that key.
+Versioning stays on by default.
+
+**`MediaLibrary` takes the scanner.** Code that builds `MediaLibrary` by hand passes the scanner as
+a fourth argument. Gen's wiring binds it for you: `PLATFORM_BINDINGS` now lists `FileScanner`, with
+the memory scanner under `.useDrivers("memory")`.
+
+**Find it.** Run these from your repository root; a hit means the change applies to you.
+
+```bash
+git grep -n "@stackra/media" -- '*/package.json'   # services that store files
+git grep -nE "new MediaLibrary\(" -- '*.ts'       # hand-built libraries, tests included
+git grep -nE "versioning: *false" -- runway.yaml   # unversioned buckets
+```
+
+## Pins
+
+Set every entry of the `stackra` catalog in `pnpm-workspace.yaml` to **`0.35.0`**, and
+`@stackra-pro/*` to the same version. Never mix two Stackra versions in one repository.
+
+## Steps
+
+Run them in order, on a branch of their own.
+
+<Steps>
+  <Step title="Pick a scanner for each deployed environment">
+    In runway, set `defaults.service.config.media.scanner` of every `preview`, `staging` and
+    `production` environment to `guard_duty` where GuardDuty Malware Protection for S3 runs in the
+    region, and to `clamav` elsewhere. Keep `memory` for `dev` and `test` only.
+  </Step>
+  <Step title="Keep the files bucket versioned for GuardDuty">
+    Where the scanner is `guard_duty`, delete any `shared.buckets.versioning: false`, and give the
+    scanner's role `s3:GetObject`, `s3:GetObjectVersion` and `s3:GetObjectVersionTagging`. Or pick
+    `clamav` for that environment.
+  </Step>
+  <Step title="Move the pins and install">
+    Set the `stackra` catalog to `0.35.0`, then run `stackra install`.
+  </Step>
+  <Step title="Edit code">
+    Pass the scanner as the fourth argument of each hand-built `MediaLibrary` (in a test, a
+    `MemoryFileScannerDriver`). Store the `scan` of each returned `MediaFile` with its record, and
+    handle `ScanPendingError` (retry later) and `FileBlockedError` where you link a file.
+  </Step>
+  <Step title="Regenerate">Run `stackra gen` in every service and commit what it writes.</Step>
+  <Step title="Serve only public files from the CDN">
+    Check the CDN serves `public/*` only, never `uploads/*`.
+  </Step>
+</Steps>
+
+## Verify
+
+- `pnpm install --frozen-lockfile` passes, and `pnpm why @stackra/media` shows only `0.35.0`.
+- `stackra gen --check`, `stackra validate --repository` and `stackra typecheck` pass: a
+  three-argument `new MediaLibrary(...)` fails here.
+- On AWS, the foundation plan of each environment builds: an unversioned files bucket under
+  `guard_duty` is refused there with `RunwayInvalidError`.
+- In staging: each service that uses media boots (a `memory` scanner fails boot), an upload of a
+  clean file is claimed and linked, and the EICAR test file is refused with reason `malware`.
+
+## Roll back
+
+Revert the commit that moved the pins and the lockfile, together with your edits and the regenerated
+files, then run `pnpm install --frozen-lockfile`. 0.35.0 adds no migration. The runway scanner
+settings and a versioned bucket can stay: 0.34 accepts both.
+
+If 0.35.0 itself is the problem, report it. The fix ships as a new release; nothing is unpublished.
