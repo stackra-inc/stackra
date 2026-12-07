@@ -1,0 +1,125 @@
+{
+  "generatedFrom": {
+    "hash": "7a7c9a34543c2149",
+    "propsFiles": ["ui/src/react/presence-bar/presence-bar.props.ts"]
+  },
+  "importLine": "import { PresenceBar } from \"@stackra/ui/react\";",
+  "key": "free/presence-bar",
+  "parts": [
+    {
+      "events": [
+        {
+          "description": "Called with a person's id when they are pressed, such as to follow their cursor; without it the avatars are not buttons.",
+          "name": "onMemberPress",
+          "required": false,
+          "source": "stackra",
+          "type": "(id: string) => void"
+        },
+        {
+          "description": "Called when the \"Show cursors\" switch changes; the switch is drawn only when this is set.",
+          "name": "onCursorsShownChange",
+          "required": false,
+          "source": "stackra",
+          "type": "(isShown: boolean) => void"
+        }
+      ],
+      "name": "PresenceBar",
+      "props": [
+        {
+          "description": "The collaborators here now, in the order they show (the first on the inline-start side).",
+          "name": "members",
+          "required": true,
+          "source": "stackra",
+          "type": "readonly PresenceMember[]"
+        },
+        {
+          "description": "The bar's accessible name, for example \"People in this design\".",
+          "name": "label",
+          "replaces": "aria-label",
+          "required": true,
+          "source": "stackra",
+          "type": "string"
+        },
+        {
+          "description": "How many people show before a \"+N\" count stands for the rest. Defaults to 5.",
+          "name": "max",
+          "required": false,
+          "source": "stackra",
+          "type": "number"
+        },
+        {
+          "default": "sm",
+          "description": "The avatars' size. Defaults to `sm`.",
+          "name": "size",
+          "required": false,
+          "source": "stackra",
+          "type": "\"sm\" | \"md\" | \"lg\""
+        },
+        {
+          "description": "Whether the cursors are shown; with `onCursorsShownChange` the bar draws a \"Show cursors\" switch.",
+          "name": "isCursorsShown",
+          "required": false,
+          "source": "stackra",
+          "type": "boolean"
+        },
+        {
+          "description": "The app's own controls at the end of the bar, such as a share button.",
+          "name": "children",
+          "required": false,
+          "source": "stackra",
+          "type": "ReactNode"
+        },
+        {
+          "description": "",
+          "name": "className",
+          "required": false,
+          "source": "react-aria",
+          "type": "string"
+        },
+        {
+          "description": "",
+          "name": "id",
+          "required": false,
+          "source": "react-aria",
+          "type": "string"
+        },
+        {
+          "description": "Allows getting a ref to the component instance.\nOnce the component unmounts, React will set `ref.current` to `null`\n(or call the ref with `null` if you passed a callback ref).",
+          "name": "ref",
+          "required": false,
+          "source": "react-aria",
+          "type": "Ref<HTMLDivElement>"
+        },
+        {
+          "description": "",
+          "name": "style",
+          "required": false,
+          "source": "react-aria",
+          "type": "CSSProperties"
+        },
+        {
+          "description": "",
+          "name": "...AriaAttributes",
+          "required": false,
+          "source": "react-aria",
+          "type": "AriaAttributes"
+        },
+        {
+          "description": "",
+          "name": "...DOMAttributes",
+          "required": false,
+          "source": "react-aria",
+          "type": "DOMAttributes"
+        },
+        {
+          "description": "",
+          "name": "...HTMLAttributes",
+          "required": false,
+          "source": "react-aria",
+          "type": "HTMLAttributes"
+        }
+      ]
+    }
+  ],
+  "platform": "react"
+}

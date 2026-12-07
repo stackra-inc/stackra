@@ -1,9 +1,9 @@
 /**
  * Stackra file contract:
  * Purpose: proves the native PresenceBar reads as one image (the label, each "name, state" and the count) without
- *          `onMemberPress`, and as one button per person with it (a light haptic and the id on press); rings each
- *          person in their slot colour with a state dot; draws the "Show cursors" switch only with its handler; and
- *          renders the app's controls.
+ *          `onMemberPress`, and with it as a named toolbar of one button per person, each with its own test id (a
+ *          light haptic and the id on press); rings each person in their slot colour with a state dot; draws the
+ *          "Show cursors" switch only with its handler; and renders the app's controls.
  * Boundary: React Native, the Avatar, the Switch, haptics and uniwind are recording stand-ins that render plain DOM.
  * Runtime: node
  * Governing contract: ADR 0022 (test placement); ADR 0302 (decision 3); ADR 0346 (decision 4); WCAG 2.2 SC 1.4.1;
@@ -118,6 +118,16 @@ describe("PresenceBar (native)", () => {
     expect(pressed).toEqual(["u3"]);
     expect(seen.played).toEqual(["light"]);
     expect(seen.avatars.at(-1)?.["label"]).toBe("1 more person");
+    // The row is a toolbar named by the label, so VoiceOver and TalkBack read the bar's name.
+    const row = seen.views.find((view) => view["accessibilityRole"] === "toolbar") ?? {};
+    expect(row["accessibilityLabel"]).toBe("Here");
+    // Each person has their own test id.
+    const ids = seen.views.map((view) => view["testID"]).filter(Boolean);
+    expect(ids).toEqual([
+      "presence-bar-member-u1",
+      "presence-bar-member-u2",
+      "presence-bar-member-u3",
+    ]);
   });
 
   it("draws the Show cursors switch with its handler, and the app's controls", () => {

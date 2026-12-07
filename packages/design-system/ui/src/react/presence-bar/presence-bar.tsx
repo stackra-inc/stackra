@@ -114,7 +114,11 @@ export function PresenceBar({
           );
         })}
         {remaining > 0 ? (
-          <li data-slot="presence-bar-more" className="inline-flex shrink-0 -ms-1">
+          // Overlap the faces only when there are faces: with `max` 0 the count stands alone, with no pull.
+          <li
+            data-slot="presence-bar-more"
+            className={shown.length === 0 ? "inline-flex shrink-0" : "inline-flex shrink-0 -ms-1"}
+          >
             <Avatar
               size={size}
               label={t(UI_KEYS.ui.presence_bar.more_label, { count: remaining })}

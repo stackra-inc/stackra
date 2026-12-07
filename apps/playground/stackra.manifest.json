@@ -3162,6 +3162,11 @@
       "file": "src/routes/cta-section/cta-section.route.ts"
     },
     {
+      "key": "cursor_layer",
+      "class": "CursorLayerRoute",
+      "file": "src/routes/cursor-layer/cursor-layer.route.ts"
+    },
+    {
       "key": "cursor_pagination",
       "class": "CursorPaginationRoute",
       "file": "src/routes/cursor-pagination/cursor-pagination.route.ts"
@@ -3750,6 +3755,11 @@
       "key": "popover",
       "class": "PopoverRoute",
       "file": "src/routes/popover/popover.route.ts"
+    },
+    {
+      "key": "presence_bar",
+      "class": "PresenceBarRoute",
+      "file": "src/routes/presence-bar/presence-bar.route.ts"
     },
     {
       "key": "press_feedback",
