@@ -128,7 +128,7 @@ Fumadocs documentation site (ADR 0514): gen writes it into `.stackra/site/`, Rea
   and dark, and checks `lang` and `dir` on `<html>` (STA-3392). Add a page kind to its `PAGES` list when you add one.
 - It reads the built site through `scripts/serve-site/serve-site.ts`, which answers paths as the Worker's assets layer
   does (`resolve-site-path.ts`, tested in `scripts/serve-site/__tests__/`). `turbo run test:e2e --filter=@figentra/docs`
-  builds first; `a11y-docs.yml` runs it in CI (advisory, [CI runbook](src/docs/runbooks/ci.mdx)).
+  builds first; `a11y-docs.yml` runs it in CI (advisory, [CI runbook](../../docs/internal/runbooks/ci.mdx)).
 
 ## Runbook checks (`scripts/runbooks/`)
 
