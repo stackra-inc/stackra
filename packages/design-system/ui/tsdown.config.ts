@@ -8,7 +8,8 @@
  *           (the barrels package.json `exports` names) and options over it, so gen keeps this file (ADR 0295
  *           decision 5; STA-1306, STA-1299). Before gen has run the package's own config builds alone.
  * Runtime: node
- * Governing contract: ADR 0025 (build output); ADR 0005 (legacy decorators).
+ * Governing contract: ADR 0025 (build output); ADR 0005 (legacy decorators); STA-1722 and STA-3590 (lazy optional
+ *          peers kept as literal requires).
  */
 import { existsSync } from "node:fs";
 
@@ -36,6 +37,8 @@ export default {
     {
       decorators: true,
       optionalRequires: [
+        // heroui-native's optional peer, probed by isBottomSheetInstalled (STA-3590).
+        "@gorhom/bottom-sheet",
         "@shopify/react-native-skia",
         "expo-clipboard",
         "expo-document-picker",

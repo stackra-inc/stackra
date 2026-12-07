@@ -9,7 +9,7 @@
  * Boundary: React Native does not render in vitest, so heroui-native is replaced by recording stand-ins that render
  *          plain DOM; what reaches HeroUI Native is checked, not its rendering.
  * Runtime: node
- * Governing contract: ADR 0302 (decision 3); ADR 0303 (decision 7); ADR 0055; ADR 0022 (test placement).
+ * Governing contract: ADR 0302 (decision 3); ADR 0303 (decision 7); ADR 0055; ADR 0022 (test placement); STA-3590 (the bottom-sheet peer is mocked present).
  */
 // @vitest-environment jsdom
 // @covers sta-350:FR-075 sta-350:FR-076
@@ -24,6 +24,12 @@ import type { SelectProps } from "#native/select/select.props";
 const received = vi.hoisted(() => ({
   props: {} as Record<string, Record<string, unknown>>,
   items: [] as Record<string, unknown>[],
+}));
+
+// The optional @gorhom/bottom-sheet peer is installed here, so the sheet is HeroUI Native's; the fallback without it is
+// proven in bottom-sheet-layer/__tests__ (STA-3590).
+vi.mock("#native/bottom-sheet-layer/is-bottom-sheet-installed.function", () => ({
+  isBottomSheetInstalled: () => true,
 }));
 
 vi.mock("react-native-safe-area-context", () => ({

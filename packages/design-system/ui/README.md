@@ -108,6 +108,15 @@ more contrast, ADR 0319). `react` and `react-hook-form` are needed by both, and 
 imports `react-hook-form`, so an app that imports either entry resolves it at build. The schema forms of `./form` read
 the registered schema through `@stackra/validation` and type it with `zod`, both plain dependencies.
 
+`@gorhom/bottom-sheet` is an optional peer of `heroui-native`, and so of this package's native sheets. With it, the
+native `Drawer` and `Sheet` are HeroUI Native's `BottomSheet` (drag, snap points, pan down to close) and a `Select`,
+`ComboBox`, `ModelPicker`, `MoneyField` currency picker or `Menu` that asks for `presentation="bottom-sheet"` opens as
+that sheet. Without it, `Drawer` and `Sheet` open as a React Native `Modal` sheet with the same props (the backdrop,
+`isDismissable`, `label`, a modal container for screen readers and the bottom safe area), which does not drag or snap,
+and those pickers open as HeroUI Native's dialog (a `Menu`, its popover). Install it, with
+`react-native-gesture-handler`, for the full sheet (STA-3590). `BottomSheetLayer` and `sheetPresentation` in
+`src/native/bottom-sheet-layer/` are the one place that choice is made.
+
 `Dropdown`, like `Card`, `Modal` and `Drawer`, carries an explicit compound type (`typeof DropdownRoot & DropdownParts`),
 so the declaration build names HeroUI's own parts (STA-1220).
 

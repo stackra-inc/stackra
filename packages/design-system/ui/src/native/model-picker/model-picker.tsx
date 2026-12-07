@@ -7,9 +7,11 @@
  * Boundary: HeroUI Native's Select (inset sheet, as the house Select) and the house Chip and Text. The picker holds the
  *           value itself when uncontrolled, so the trigger can draw the whole model. Each row is named by the model's
  *           name, and a disabled row's reason is read with it.
+ *           Without the optional `@gorhom/bottom-sheet` peer the list opens as HeroUI Native's dialog instead
+ *           (`sheetPresentation`), since its sheet is undefined there (STA-3590).
  * Runtime: react-native
  * Governing contract: ADR 0302 (decision 3); ADR 0165 (HeroUI Native on native); STA-1371 (wave D, owner approval
- *          2026-10-30).
+ *          2026-10-30); STA-3590.
  */
 import { cn, Label, Select as HeroSelect } from "heroui-native";
 import { useState, type ReactElement } from "react";
@@ -25,6 +27,7 @@ import { useDesignSystem } from "#native/design-system-provider/use-design-syste
 import { Icon } from "#native/icon/icon";
 import { Text } from "#native/text/text";
 import type { ModelPickerProps } from "#native/model-picker/model-picker.props";
+import { sheetPresentation } from "#native/bottom-sheet-layer/sheet-presentation.function";
 
 const K = AI_ASSIST_KEYS.ui.model_picker;
 
@@ -56,6 +59,8 @@ export function ModelPicker({
   const t = useUiText();
   const { locale } = useDesignSystem();
   const insets = useSafeAreaInsets();
+  // The sheet needs the optional @gorhom/bottom-sheet peer; without it the list opens as the dialog (STA-3590).
+  const presentation = sheetPresentation("dialog");
   const [held, setHeld] = useState(defaultValue ?? null);
   const picked = value === undefined ? held : value;
   const model = models.find((candidate) => candidate.id === picked);
@@ -72,7 +77,7 @@ export function ModelPicker({
   return (
     <HeroSelect
       className={cn(isFullWidth ? undefined : "self-start", className) ?? ""}
-      presentation="bottom-sheet"
+      presentation={presentation}
       isDisabled={isDisabled}
       {...(model ? { value: { value: model.id, label: model.name } } : {})}
       onValueChange={(option) => {
@@ -95,11 +100,15 @@ export function ModelPicker({
       <HeroSelect.Portal>
         <HeroSelect.Overlay />
         <HeroSelect.Content
-          presentation="bottom-sheet"
-          detached
-          bottomInset={insets.bottom + 12}
-          className="mx-4"
-          backgroundClassName="rounded-[var(--radius-container)]"
+          presentation={presentation}
+          {...(presentation === "bottom-sheet"
+            ? {
+                detached: true,
+                bottomInset: insets.bottom + 12,
+                className: "mx-4",
+                backgroundClassName: "rounded-[var(--radius-container)]",
+              }
+            : {})}
         >
           {modelsByProvider(models).map((group) => (
             <View key={group.provider}>
