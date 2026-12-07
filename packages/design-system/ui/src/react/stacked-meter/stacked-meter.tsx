@@ -3,6 +3,8 @@
  * Purpose: the web `StackedMeter`: a title with "used of whole", one rounded bar split into coloured parts from the
  *          reading start over a muted track, and a legend of each part's name and amount.
  * Boundary: the bar is decoration; the legend is the text people and screen readers read. Colours are theme variables.
+ *           The "used of whole" words are the caller's `totalLabel` or the `ui` catalogue's in the active locale, and
+ *           each amount is a directional isolate, so it reads in order on an Arabic page (STA-3434).
  * Runtime: browser
  * Governing contract: ADR 0302 (decision 3); ADR 0060 (right-to-left); WCAG 2.2 SC 1.1.1, 1.4.1 and 1.4.11; STA-1371.
  */
@@ -12,6 +14,7 @@ import { type ReactElement, useId } from "react";
 import { UI_KEYS } from "#core/constants/ui-keys.constant";
 import { chartColorOf } from "#core/functions/chart-color-of.function";
 import { formatChartNumber } from "#core/functions/format-chart-number.function";
+import { isolateText } from "#core/functions/isolate-text.function";
 import { meterSharesOf } from "#core/functions/meter-shares-of.function";
 import { paintOf } from "#react/chart/paint-of.function";
 import { useChartLocale } from "#react/chart/use-chart-locale";
@@ -26,6 +29,7 @@ export function StackedMeter({
   valueFormat,
   palette,
   showLegend = true,
+  totalLabel,
   className,
 }: StackedMeterProps): ReactElement {
   const { locale } = useChartLocale();
@@ -33,6 +37,12 @@ export function StackedMeter({
   const id = useId();
   const { shares, total } = meterSharesOf(segments, max);
   const value = (figure: number) => formatChartNumber(figure, locale, valueFormat);
+  // Each amount is its own directional run: a currency amount ("US$ 250.00") inside Arabic words otherwise has its
+  // symbol and digits reordered by the bidi algorithm, which drew "US$ 250.00 US$ of 101.80" (STA-3434).
+  const used = isolateText(value(total));
+  const whole = isolateText(value(Math.max(total, max ?? 0)));
+  const totalText =
+    totalLabel?.(used, whole) ?? t(UI_KEYS.ui.stacked_meter.total, { used, max: whole });
   const color = (index: number) => paintOf(chartColorOf(segments[index], index, palette));
   return (
     <div
@@ -45,12 +55,7 @@ export function StackedMeter({
         <span id={id} className="text-sm font-medium">
           {label}
         </span>
-        <span className="text-xs text-muted tabular-nums">
-          {t(UI_KEYS.ui.stacked_meter.total, {
-            used: value(total),
-            max: value(Math.max(total, max ?? 0)),
-          })}
-        </span>
+        <span className="text-xs text-muted tabular-nums">{totalText}</span>
       </div>
       <div
         aria-hidden

@@ -1,7 +1,8 @@
 /**
  * Stackra file contract:
  * Purpose: `WidgetFrameContractProps`, the props of every runtime's `WidgetFrame`: the card a dashboard widget draws in,
- *          with its title, description, header actions (a range, a menu), footer, grid size and body state.
+ *          with its title, description, header actions (a range, a menu), footer, grid size and body state, and the
+ *          title's heading level, so a frame fits the page's outline (STA-3434).
  * Boundary: types only. The frame presents; it never fetches or computes (ADR 0307 decision 16).
  * Runtime: isomorphic
  * Governing contract: ADR 0302 (decision 3: one API on web and native); ADR 0307 (decisions 14 to 18); STA-1371.
@@ -9,6 +10,7 @@
 import type { ReactNode } from "react";
 
 import type { ChartSort } from "#contracts/enums/chart-sort.enum";
+import type { HeadingLevel } from "#contracts/enums/heading-level.enum";
 import type { WidgetMenuAction } from "#contracts/enums/widget-menu-action.enum";
 import type { WidgetSize } from "#contracts/enums/widget-size.enum";
 import type { WidgetState } from "#contracts/enums/widget-state.enum";
@@ -18,6 +20,11 @@ import type { WidgetData } from "#contracts/types/widget-data.type";
 export interface WidgetFrameContractProps {
   /** The widget's title; it also names the region. */
   readonly title: string;
+  /**
+   * The title's heading level on the web, 3 by default: a dashboard directly under a page's `h1` passes 2, so the
+   * outline skips no level (WCAG 1.3.1). React Native has no heading levels, so native marks the title a header only.
+   */
+  readonly headingLevel?: HeadingLevel | undefined;
   /** A muted line under the title, such as the range shown. */
   readonly description?: ReactNode;
   /** Controls at the header's end: a range picker, a menu, a link to the full report. */
