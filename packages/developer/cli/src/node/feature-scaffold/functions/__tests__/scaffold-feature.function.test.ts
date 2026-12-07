@@ -221,12 +221,14 @@ describe(scaffoldFeature, () => {
       "write what mark paid does in src/modules/orders/actions/mark-paid-order-line.action.ts (it loads the order line and answers it); for an action on the collection, not one row, use --collection",
     ]);
     expect(action).toContain("idempotency: Idempotency.Optional,");
-    // The stand-in service records what it was asked and never throws (STA-3474).
+    // The stand-in service records what it was asked and never throws (STA-3474). The check looks for the code that
+    // rejects or throws, not the word: the stand-in's own doc says it "never throws".
+    const neverThrows = /Promise\.reject|throw new|new Error/;
     const test = read("src/modules/orders/actions/__tests__/mark-paid-order-line.action.test.ts");
-    expect(test).not.toMatch(/reject|throw/);
+    expect(test).not.toMatch(neverThrows);
     expect(test).toContain("expect(asked).toEqual([{ id: orderLineId }]);");
     const getTest = read("src/modules/orders/queries/__tests__/get-order-line.query.test.ts");
-    expect(getTest).not.toMatch(/reject|throw/);
+    expect(getTest).not.toMatch(neverThrows);
     // The page input declares its own bounded `limit` and `cursor`, never `extends CursorInput` (STA-3474).
     const listInput = read("src/modules/orders/schemas/list-order-lines-input.schema.ts");
     expect(listInput).toContain("export class ListOrderLinesInput extends Schema {");
@@ -267,7 +269,8 @@ describe(scaffoldFeature, () => {
     expect(action).toContain('  key: "audit_entry.record",');
     expect(action).toContain("const count = await this.auditEntries.count();");
     expect(action).toContain("async handle(_input: RecordAuditEntriesInput, _ctx: ActionContext)");
-    expect(action).toContain("`POST` on the collection");
+    // The file contract wraps at 120 columns, so the check reads its lines joined.
+    expect(action.replaceAll(/\n \*\s+/g, " ")).toContain("`POST` on the collection");
     const input = read("src/modules/audits/schemas/record-audit-entries-input.schema.ts");
     expect(input).toContain("export class RecordAuditEntriesInput extends Schema {}");
     expect(input).not.toContain("auditEntryId");
