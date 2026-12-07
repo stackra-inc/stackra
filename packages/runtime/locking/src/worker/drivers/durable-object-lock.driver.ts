@@ -22,11 +22,12 @@
  * Governing contract: ADR 0542 (decisions 4 and 5); ADR 0149 (decisions 1 to 3); ADR 0103 (decisions 1 and 2).
  */
 import { Driver } from "@stackra/container";
-import { Duration } from "@stackra/contracts";
+import type { Duration } from "@stackra/contracts";
 
 import type { LockingConfig } from "#config/locking.config";
 import { LockDriver } from "#contracts/ports/lock-driver.port";
 import type { LockLease } from "#contracts/types/lock-lease.type";
+import { leaseMilliseconds } from "#core/functions/lease-milliseconds.function";
 import { callLockObject } from "#worker/functions/call-lock-object.function";
 import { shardOf } from "#worker/functions/shard-of.function";
 import { workerBinding } from "#worker/functions/worker-binding.function";
@@ -64,11 +65,6 @@ export class DurableObjectLockDriver extends Driver(LockDriver) {
       );
     this.namespace = bound as DurableObjectNamespaceLike;
     this.shards = shards;
-  }
-
-  /** Runs `work` as it is: a Durable Object lease is not scoped to a transaction. */
-  within<T>(work: () => Promise<T>): Promise<T> {
-    return work();
   }
 
   /** Implements `LockDriver.tryAcquire`, documented there; all keys or none, across shards. */
@@ -175,6 +171,11 @@ export class DurableObjectLockDriver extends Driver(LockDriver) {
     );
   }
 
+  /** Runs `work` as it is: a Durable Object lease is not scoped to a transaction. */
+  within<T>(work: () => Promise<T>): Promise<T> {
+    return work();
+  }
+
   /** The keys grouped by shard, shards ascending, each key once. */
   private groupsOf(keys: readonly string[]): readonly ShardKeys[] {
     const byShard = new Map<number, string[]>();
@@ -205,12 +206,10 @@ export class DurableObjectLockDriver extends Driver(LockDriver) {
 }
 
 /**
- * `ttl` in whole milliseconds, at least one.
+ * `ttl` in whole milliseconds, at least one: a shard stores whole numbers.
  *
- * @throws RangeError when `ttl` is not longer than zero.
+ * @throws RangeError when `ttl` is not longer than zero (`leaseMilliseconds`).
  */
 function millisecondsOf(ttl: Duration): number {
-  const milliseconds = Duration.toMilliseconds(ttl);
-  if (!(milliseconds > 0)) throw new RangeError(`A lock's ttl is longer than zero, not ${ttl}`);
-  return Math.max(1, Math.ceil(milliseconds));
+  return Math.max(1, Math.ceil(leaseMilliseconds(ttl)));
 }

@@ -14,9 +14,7 @@
  */
 import { MikroORM } from "@mikro-orm/postgresql";
 
-import { DATABASE_CONFIG_SCHEMA } from "#core/constants/database-config-schema.constant";
-import { assertDirectConnection } from "#core/functions/assert-direct-connection.function";
-import { directDatabaseUrl } from "#node/functions/direct-database-url.function";
+import { directSessionUrl } from "#node/functions/direct-session-url.function";
 
 /** What the callback works with. */
 interface SeedSession {
@@ -44,12 +42,8 @@ export async function openSeedSession<T>(
   run: (session: SeedSession) => Promise<T>,
   pooledHosts?: readonly string[],
 ): Promise<T> {
-  const url = directDatabaseUrl();
   // the session SETs and the begin/commit frame below need one real session (ADR 0542 decision 3)
-  assertDirectConnection(
-    url,
-    pooledHosts ?? DATABASE_CONFIG_SCHEMA.shape.hyperdrive.parse(undefined).pooledHosts,
-  );
+  const url = directSessionUrl(pooledHosts);
   const orm = await MikroORM.init({
     clientUrl: url,
     entities: [],

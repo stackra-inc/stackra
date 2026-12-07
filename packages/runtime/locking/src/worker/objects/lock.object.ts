@@ -31,6 +31,13 @@ const HOLD_PREFIX = "hold:";
 /** The storage key of the hold on lock key `key`. */
 const holdKey = (key: string): string => HOLD_PREFIX + key;
 
+/** The hold on each of `keys` as `txn` reads it, in key order; `undefined` where a key is free. */
+const holdsIn = (
+  txn: DurableObjectStateLike["storage"],
+  keys: readonly string[],
+): Promise<(LockHold | undefined)[]> =>
+  Promise.all(keys.map((key) => txn.get<LockHold>(holdKey(key))));
+
 /** Each key once, in the order first given. */
 const unique = (keys: readonly string[]): readonly string[] => [...new Set(keys)];
 
@@ -144,7 +151,7 @@ export class LockObject {
     const now = this.now();
     const expiresAt = now + ttlMs;
     const reply = await this.state.storage.transaction(async (txn): Promise<LockObjectReply> => {
-      const holds = await Promise.all(keys.map((key) => txn.get<LockHold>(holdKey(key))));
+      const holds = await holdsIn(txn, keys);
       if (holds.some((hold) => hold !== undefined && hold.expiresAt > now)) return { ok: false };
       const token = ((await txn.get<number>(COUNTER)) ?? 0) + 1;
       const hold: LockHold = commit
@@ -180,15 +187,7 @@ export class LockObject {
     request: Extract<LockObjectRequest, { op: "abort" }>,
   ): Promise<LockObjectReply> {
     const { owner, nonce } = request;
-    const keys = unique(request.keys);
-    await this.state.storage.transaction(async (txn) => {
-      const holds = await Promise.all(keys.map((key) => txn.get<LockHold>(holdKey(key))));
-      const taken = keys.filter((_key, index) => {
-        const hold = holds[index];
-        return hold?.owner === owner && hold.nonce === nonce;
-      });
-      await Promise.all(taken.map((key) => txn.delete(holdKey(key))));
-    });
+    await this.dropHolds(request.keys, (hold) => hold.owner === owner && hold.nonce === nonce);
     return { ok: true };
   }
 
@@ -223,7 +222,7 @@ export class LockObject {
   ): Promise<LockObjectReply> {
     const now = this.now();
     return this.state.storage.transaction(async (txn): Promise<LockObjectReply> => {
-      const holds = await Promise.all(keys.map((key) => txn.get<LockHold>(holdKey(key))));
+      const holds = await holdsIn(txn, keys);
       if (!holds.every((hold) => hold !== undefined && hold.expiresAt > now && ours(hold)))
         return { ok: false };
       await Promise.all(
@@ -239,16 +238,24 @@ export class LockObject {
     request: Extract<LockObjectRequest, { op: "release" }>,
   ): Promise<LockObjectReply> {
     const { owner, token } = request;
-    const keys = unique(request.keys);
-    await this.state.storage.transaction(async (txn) => {
-      const holds = await Promise.all(keys.map((key) => txn.get<LockHold>(holdKey(key))));
-      const held = keys.filter((_key, index) => {
-        const hold = holds[index];
-        return hold?.owner === owner && hold.token === token;
-      });
-      await Promise.all(held.map((key) => txn.delete(holdKey(key))));
-    });
+    await this.dropHolds(request.keys, (hold) => hold.owner === owner && hold.token === token);
     return { ok: true };
+  }
+
+  /**
+   * In one storage transaction, deletes the hold on each of `keys` that `ours` accepts; a key free or held by another
+   * holder stays as it is. What `abort` (by nonce) and `release` (by token) share.
+   */
+  private dropHolds(keys: readonly string[], ours: (hold: LockHold) => boolean): Promise<void> {
+    const each = unique(keys);
+    return this.state.storage.transaction(async (txn) => {
+      const holds = await holdsIn(txn, each);
+      const dropped = each.filter((_key, index) => {
+        const hold = holds[index];
+        return hold !== undefined && ours(hold);
+      });
+      await Promise.all(dropped.map((key) => txn.delete(holdKey(key))));
+    });
   }
 
   /** Makes sure the alarm fires no later than `at`, so a hold whose holder vanished is swept after it lapses. */
