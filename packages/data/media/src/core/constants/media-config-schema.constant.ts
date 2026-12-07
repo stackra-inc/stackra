@@ -13,7 +13,7 @@
  *           certificate and key are `@Secret` names (empty strings until set), never values in a layer. `environment`
  *           is the closed `StackraEnvironment` list and comes only from `STACKRA_ENVIRONMENT` in the runtime (the one
  *           reader, STA-2844); this package keeps no environment list of its own. The refusal is a refinement of the
- *           object, so `.shape` stays readable.
+ *           object, so `.shape` stays readable. `c2pa.trustedSigners` holds public PEM certificates only (STA-2791).
  * Runtime: isomorphic
  * Governing contract: ADR 0294 (decision 26: a package ships its own `X$`); ADR 0173 (no secret values in config);
  *                     ADR 0222 (an unscanned file is never served); ADR 0266 (decision 2: a memory driver never reaches
@@ -86,11 +86,16 @@ export const MEDIA_CONFIG_SCHEMA = z
           .array(z.string().regex(/^image\/[a-z0-9.+-]+$/))
           .min(1)
           .default(() => ["image/jpeg", "image/png", "image/webp"]),
+        // public PEM certificates only (STA-2791): a read says "trusted" only for a chain to one of these
+        trustedSigners: z
+          .array(z.string().includes("-----BEGIN CERTIFICATE-----"))
+          .default(() => []),
       })
       .default(() => ({
         algorithm: "es256" as const,
         timestampUrl: "",
         formats: ["image/jpeg", "image/png", "image/webp"],
+        trustedSigners: [],
       })),
     c2paSigningCertificate: z.string().default(""),
     c2paSigningKey: z.string().default(""),
