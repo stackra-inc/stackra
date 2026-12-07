@@ -493,6 +493,10 @@
       "type": "string",
       "enum": ["services", "web", "mobile", "desktop", "docs"]
     },
+    "runway.DevServiceRuntime": {
+      "type": "string",
+      "enum": ["engine", "worker"]
+    },
     "runway.EnvironmentTier": {
       "type": "string",
       "enum": ["staging", "launch", "growth"]
