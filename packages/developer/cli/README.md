@@ -77,6 +77,7 @@ and `yaml`.
 | `stackra mcp`                                             | the local developer MCP over stdio; its tools run these commands in-process                                                               |
 | `stackra mcp sync`                                        | render `.mcp.json` from `.mcp.yaml` (the template's `prepare`)                                                                            |
 | `stackra mcp exec [--env NAME] --`                        | start an MCP server with the named secrets in its environment, decrypted by `sops exec-env`; never on its argv (STA-1617)                 |
+| `stackra agents setup --target <tool>`                    | set the project up for claude-code, opencode, cursor or codex and write its agent files; never asks (see below)                           |
 | `stackra agents sync`                                     | write the project's generated agent files (`.mcp.json`)                                                                                   |
 | `stackra agents check`                                    | fail when `.mcp.json` drifted from `.mcp.yaml`                                                                                            |
 | `stackra add <kind> <name>[@version]`                     | install a registry skill, agent, MCP server, plugin or package (see below)                                                                |
@@ -459,6 +460,17 @@ starter carries an `.agents/` source, it runs
 `stackra agents sync` once after writing the files, so the agent links a tarball cannot hold (`.claude/hooks/guard.mjs`)
 exist and the app passes `stackra agents check` as created; a sync finding is a warning.
 
+Nothing in `create` needs a person. Every question is a flag (the table below); `--yes` takes every default,
+including the doctor's "create anyway?"; and a run without a terminal (CI, a pipe, an agent's sandbox) asks nothing
+and takes the same defaults. A child step never reads standard input. So a script runs, for example:
+
+```sh
+npx @stackra/cli create my-app --name my-app --scope @my-company --licence MIT --profile minimal \
+  --target workers --registry https://npm.stackra.figentra.com/ --yes
+```
+
+`tools/scripts/headless-setup-smoke.mjs` proves it in a clean Linux container with no terminal (STA-3624).
+
 The starter is `@stackra/starter`, the Stackra template packed by its release workflow, fetched from the Stackra
 registry at this CLI's version (`latest` when that version is missing) and checked against the registry's SHA-512
 integrity. The template's `stackra.starter.yaml` names the renames (`acme` becomes the name, scope and product key) and
@@ -480,15 +492,35 @@ presence only and sent only to the registry origin. The walk-through for custome
 | `--pm pnpm` | `pnpm` | the package manager; pnpm only, because the workspace uses pnpm catalogs |
 | `--region <region\|preset>` | the starter's region | where staging and production run: an AWS or Google Cloud region id (`us-east-1`, `europe-west1`), a key of the starter's `regions` or a preset (`me`, `eu`, `ksa`); asked when the starter's root runway has something to place (staging, production, a `region` or a `regions` list); with none (the `minimal` profile keeps staging and production commented out) nothing is asked, a `--region` only warns that it placed nothing and `--json` reports no region; a name that is no region is refused before anything is written |
 | `--profile minimal\|internal\|full` | `minimal` | `minimal` and `internal`: services and packages, no `apps/` folder, the console a runway surface on a shell line; `full`: the whole template |
+| `--registry <url>` | `STACKRA_REGISTRY`, the `.npmrc` here, then the Stackra registry | the registry the starter is fetched from and the app's `.npmrc` maps `@stackra` and `@stackra-pro` to; a value that is not a URL exits 2 before any question |
 | `--target compose\|workers` | `compose` | where the deployed services run: `compose` keeps the starter's self-hosted runway; `workers` sends them to Cloudflare Workers in every deployed environment (the `cloudflare` hosting preset, the Workers drivers as config defaults and a generated service member per service, ADR 0542) |
 | `--surfaces console,admin,mobile\|none` | the profile's own | the surfaces the app ships (STA-3662): `console` and `admin` (the admin preset) write `surfaces.<name>` on `stackra/console@0` with static delivery and install `@stackra/stackra-console` from `catalog:stackra`; `mobile` writes `mobile.app` on `stackra/mobile@0` with an identity from the app's key and takes the starter's mobile assets and per-locale store listing; a declared surface not chosen is removed; asked in a terminal (default: what the profile declares); without one and without the flag the profile's surfaces stay and the run says which; an unknown name is a usage error |
-| `--yes` | off | ask nothing and take every default; a run without a terminal never asks |
+| `--yes` | off | ask nothing and take every default, the doctor's "create anyway?" included; a run without a terminal never asks |
 | `--starter <dir\|tgz>` | the registry | read the starter from a template checkout or a packed `.tgz` instead |
 | `--tarballs <dir>` | none | install `@stackra/*` from the packed tarballs in this folder, as overrides (pre-release) |
 | `--no-doctor` | doctor on | skip the machine check |
 | `--no-install` | install on | stop after writing the files; then `pnpm install` and `pnpm exec stackra gen` by hand |
 | `--no-check` | check on | skip the type-check, the tests and the app's own `validate` script |
 | `--no-git` | git on | no `git init` before the install and no first commit |
+
+## Agent setup
+
+`stackra agents setup --target <tool>` prepares the project in the working folder for an AI tool and writes that
+tool's agent files in the same call, without asking anything (STA-3624). Repeat `--target` for more than one tool.
+In a terminal with no `--target` it offers the tools as a multi-select; without a terminal a missing `--target` exits
+2 and names the flag, so a script or an agent never waits on a question.
+
+| `--target`    | It makes    | It writes once (never overwritten)                                                                 | Then `agents sync` writes                                                      |
+| ------------- | ----------- | -------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| `claude-code` | `.claude/`  | nothing                                                                                            | `.claude/` agents and links, the settings floor and the guard, `CLAUDE.md`, `.mcp.json` |
+| `opencode`    | `.opencode/` | `opencode.json` (instructions and the `.mcp.yaml` servers) unless an `opencode.json` or `opencode.jsonc` is there; the guard plugin unless a plugin runs the guard | `.opencode/` agents and templates, the guard                                  |
+| `cursor`      | `.cursor/`  | `.cursor/mcp.json` from `.mcp.yaml`, when there is one                                             | `.cursor/rules/<rule>.mdc` from `.agents/rules/`                               |
+| `codex`       | `.codex/`   | nothing                                                                                            | `.codex/config.toml` from `.mcp.yaml` (Codex reads `AGENTS.md` itself)         |
+
+The table is `AGENT_SETUP_TARGETS` of `@stackra/agents`; a new tool is a new entry there. A second run changes
+nothing. A link where a tool's folder belongs is a conflict (exit 1) and nothing is written through it; an invalid
+`.mcp.yaml` is broken (exit 1) and no MCP file is made from it. `--json` returns what was made, written and kept.
+It writes only inside the project: the user-level install of ADR 0282 decision 6 is not built yet.
 
 ## New members
 
@@ -661,6 +693,6 @@ built.
 
 `stackra db structure` and `db diff --write` are not built yet (ADR 0159 note). `stackra new` makes
 packages, services and seed packs, and renders the template kinds (tooling and apps) through its `scaffold` function. `structure`
-(the docs page), `doctor` and `agents setup` move in from `tools/scripts` and their owning packages as those are built
+(the docs page) and `doctor` move in from `tools/scripts` and their owning packages as those are built
 (ADR 0282 consequences). Runway deploy locks for a settings apply are runway's (STA-779 hand-off). Figentra-internal
 operations never ship here (ADR 0282 decision 4).

@@ -23,9 +23,28 @@ gate` and `stackra spec trace` print a retirement notice in 0.34.0 and are remov
 
 The `stackra` CLI runs it:
 
-| Command                         | What it does                                               |
-| ------------------------------- | ---------------------------------------------------------- |
-| `stackra agents sync` / `check` | write every tool's files from `.agents/`, or fail on drift |
+| Command                                | What it does                                                                        |
+| -------------------------------------- | ----------------------------------------------------------------------------------- |
+| `stackra agents setup --target <tool>` | set the project up for `claude-code`, `opencode`, `cursor` or `codex`, then sync     |
+| `stackra agents sync` / `check`        | write every tool's files from `.agents/`, or fail on drift                          |
+
+## Setting a tool up
+
+`setupAgents(root, targets)` (`stackra agents setup --target <tool>`, STA-3624) never asks anything. For each tool in
+`AGENT_SETUP_TARGETS` it makes the tool's folder, which is what tells sync to write for that tool, and writes the
+files the tool needs that sync does not render, each only when it is missing:
+
+- OpenCode: `opencode.json` (`opencodeConfig`: the schema, `AGENTS.md` as the instructions, the `.mcp.yaml` servers as
+  `local` or `remote` entries) unless an `opencode.json` or `opencode.jsonc` is there, and the guard plugin
+  (`assets/opencode/guard-plugin.mjs`, a copy of the template's) at `.opencode/plugins/guard/index.mjs` unless a
+  plugin there already runs `.agents/hooks/guard.mjs`.
+- Cursor: `.cursor/mcp.json` (`cursorMcpConfig`: the `.mcp.yaml` servers in the `.mcp.json` shape), when there is a
+  `.mcp.yaml`.
+- Claude Code and Codex: only the folder.
+
+Then it runs `syncAgents` once. A second run changes nothing. A link where a folder belongs is a conflict and nothing
+is written through it; an invalid `.mcp.yaml` is broken and no MCP file is made from it. Placeholders such as
+`$TOKEN` are copied as they are, so no secret value is written (ADR 0173).
 
 ## Configuration: `.agents/agents.yaml`
 

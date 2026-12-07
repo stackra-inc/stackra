@@ -22,6 +22,9 @@
     // the asset and the copy `stackra agents sync` delivers, which `stackra agents check` pins (STA-3268)
     "packages/developer/agents/assets/hooks/guard.mjs",
     ".agents/hooks/guard.mjs",
+    // the OpenCode guard plugin `stackra agents setup --target opencode` writes, a copy of the template's
+    // `.opencode/plugins/guard/index.mjs` kept in step with it (an OpenCode plugin module, not Stackra source; STA-3624)
+    "packages/developer/agents/assets/opencode/guard-plugin.mjs",
     "**/dist/**",
     // Expo: generated native projects and the CLI cache
     "**/ios/**",

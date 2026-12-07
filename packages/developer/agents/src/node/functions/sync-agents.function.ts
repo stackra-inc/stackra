@@ -22,7 +22,8 @@
  * Runtime: node
  * Governing contract: ADR 0282 (decisions 9 and 10); STA-2098 (H6); STA-2941 (ported from Figentra Flow 0.11.0);
  *                     ADR 0293 and loop 1 step 6 (STA-3268: the guard reaches an app through agents sync, which never
- *                     loosens its permission lists; review findings M2 and M5).
+ *                     loosens its permission lists; review findings M2 and M5); STA-3624 (`.mcp.yaml` is read by
+ *                     `readMcpServers`, shared with `stackra agents setup`, which makes a tool's folder and runs this).
  */
 import {
   existsSync,
@@ -55,6 +56,7 @@ import type { AgentProjection } from "#core/types/agent-projection.type";
 import { applySettingsFloor } from "#node/functions/apply-settings-floor.function";
 import { checkOpenCodeGuard } from "#node/functions/check-opencode-guard.function";
 import { deliverGuard } from "#node/functions/deliver-guard.function";
+import { readMcpServers } from "#node/functions/read-mcp-servers.function";
 import { refuseLinks } from "#node/functions/refuse-links.function";
 
 /** Where every source lives. */
@@ -94,29 +96,6 @@ const modelsOf = (root: string): ModelMap | string | undefined => {
   }
   const map = modelMapOf(data);
   return typeof map === "string" ? `${SOURCE}/models.yaml: ${map}` : map;
-};
-
-/** `.mcp.yaml`'s servers, checked; undefined when absent, a string when invalid. */
-const mcpOf = (
-  root: string,
-): { config: unknown; servers: Record<string, Record<string, unknown>> } | string | undefined => {
-  const source = join(root, ".mcp.yaml");
-  if (!existsSync(source)) return undefined;
-  let config: { mcpServers?: unknown } | undefined;
-  try {
-    config = parse(readFileSync(source, "utf8")) as { mcpServers?: unknown } | undefined;
-  } catch (error) {
-    return `.mcp.yaml: ${(error as Error).message}`;
-  }
-  const servers = config?.mcpServers;
-  if (!servers || typeof servers !== "object" || Array.isArray(servers))
-    return ".mcp.yaml: mcpServers must be a map of servers";
-  for (const [name, server] of Object.entries(servers as Record<string, unknown>)) {
-    const s = server as Record<string, unknown> | null;
-    if (!s || typeof s !== "object" || (typeof s.command !== "string" && typeof s.url !== "string"))
-      return `.mcp.yaml: server '${name}' needs a string command or url`;
-  }
-  return { config, servers: servers as Record<string, Record<string, unknown>> };
 };
 
 /** The writer of one run. */
@@ -335,7 +314,7 @@ export function syncAgents(
       out,
     );
   }
-  const mcp = mcpOf(root);
+  const mcp = readMcpServers(root);
   if (typeof mcp === "string") out.broken.push(mcp);
   else if (mcp !== undefined) {
     const text = `${JSON.stringify(mcp.config, null, 2)}\n`;
