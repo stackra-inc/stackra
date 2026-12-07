@@ -173,22 +173,36 @@ When `services/billing` is yours, delete `services/example`.
 
 `stackra create <directory> [options]`; the full reference is the `@stackra/cli` README.
 
-| Option                    | Default         | Does                                                                                   |
-| ------------------------- | --------------- | -------------------------------------------------------------------------------------- |
-| `--name <name>`           | the folder name | the app's package name                                                                 |
-| `--scope <@scope>`        | `@<name>`       | the npm scope of its members                                                           |
-| `--edition free\|pro`     | `free`          | the edition; `pro` needs `STACKRA_LICENCE_TOKEN`                                       |
-| `--pm pnpm`               | `pnpm`          | the package manager                                                                    |
-| `--region <region>`       | the starter's   | where staging and production run: a region id (`us-east-1`) or a preset (`me`, `eu`)   |
-| `--profile minimal\|full` | `minimal`       | `minimal`: a console and one service; `full`: the whole template, the product shape    |
-| `--surfaces <list>`       | the profile's   | the surfaces it ships, comma-separated: `console`, `admin`, `mobile`, or `none`        |
-| `--yes`                   | off             | ask nothing; take every default                                                        |
-| `--starter <dir\|tgz>`    | the registry    | read the starter from a template checkout or a `.tgz`                                  |
-| `--tarballs <dir>`        | none            | install `@stackra/*` from packed tarballs (pre-release checks)                         |
-| `--no-doctor`             | doctor on       | skip the machine check                                                                 |
-| `--no-install`            | install on      | stop after writing the files; then `pnpm install` and `pnpm exec stackra gen` yourself |
-| `--no-check`              | check on        | skip the type-check, the tests and the app's own `validate`                            |
-| `--no-git`                | git on          | no `git init` and no first commit                                                      |
+| Option                      | Default              | Does                                                                                   |
+| --------------------------- | -------------------- | -------------------------------------------------------------------------------------- |
+| `--name <name>`             | the folder name      | the app's package name                                                                 |
+| `--scope <@scope>`          | `@<name>`            | the npm scope of its members                                                           |
+| `--edition free\|pro`       | `free`               | the edition; `pro` needs `STACKRA_LICENCE_TOKEN`                                       |
+| `--pm pnpm`                 | `pnpm`               | the package manager                                                                    |
+| `--region <region>`         | the starter's        | where staging and production run: a region id (`us-east-1`) or a preset (`me`, `eu`)   |
+| `--profile minimal\|full`   | `minimal`            | `minimal`: a console and one service; `full`: the whole template, the product shape    |
+| `--target compose\|workers` | `compose`            | where the deployed services run: self-hosted, or Cloudflare Workers                    |
+| `--surfaces <list>`         | the profile's        | the surfaces it ships, comma-separated: `console`, `admin`, `mobile`, or `none`        |
+| `--registry <url>`          | the Stackra registry | the registry to fetch the starter from and map `@stackra` to in the app's `.npmrc`     |
+| `--yes`                     | off                  | ask nothing; take every default, the machine check's "create anyway?" included         |
+| `--starter <dir\|tgz>`      | the registry         | read the starter from a template checkout or a `.tgz`                                  |
+| `--tarballs <dir>`          | none                 | install `@stackra/*` from packed tarballs (pre-release checks)                         |
+| `--no-doctor`               | doctor on            | skip the machine check                                                                 |
+| `--no-install`              | install on           | stop after writing the files; then `pnpm install` and `pnpm exec stackra gen` yourself |
+| `--no-check`                | check on             | skip the type-check, the tests and the app's own `validate`                            |
+| `--no-git`                  | git on               | no `git init` and no first commit                                                      |
+
+## Without a terminal
+
+Every question is a flag, so a script, a CI job or an AI agent's sandbox creates an app without answering anything:
+
+```sh
+npx @stackra/cli create my-app --name my-app --scope @my-company --licence MIT --target workers --yes
+```
+
+`--yes` takes every default, including "create anyway?" after the machine check. Without a terminal nothing is asked
+even without `--yes`. To give an AI tool its files in the new app, run `pnpm exec stackra agents setup --target
+opencode` (or `claude-code`, `cursor`, `codex`) inside it; that command never asks either.
 
 ## The Pro edition
 

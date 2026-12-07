@@ -168,6 +168,21 @@ To run it on the box (never on a workstation), build core, then: `node tools/scr
 
 On the box: `node tools/scripts/create-smoke.mjs --target workers --core . --template <template checkout> --out <empty folder>`. `wrangler dev` prints `Ready on <url>`, which the script reads as the API.
 
+## Headless setup smoke test
+
+`headless-setup-smoke.yml` runs `tools/scripts/headless-setup-smoke.mjs` in a clean Linux container started without a terminal (STA-3624). It proves that a script, a CI job or an agent's sandbox can run `stackra create` and `stackra agents setup` without anyone answering: every command gets a standard input that stays open and silent, `CI` is not set, and a command that asks a question or waits for input fails its step.
+
+| Step                           | Fails when                                                                                                                   |
+| ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------- |
+| `terminal`                     | the script has a terminal (the container was started with `-t`)                                                              |
+| `pack`                         | a package does not pack (skipped with `--tarballs`)                                                                          |
+| `create-usage`                 | `stackra create` with no folder does not exit 2 at once                                                                      |
+| `create-flags`, `create-yes`   | `create` with every question as a flag (no `--yes`), or with `--yes --registry`, asks, waits, fails, or ignores `--registry` |
+| `agents-setup`, `agents-check` | `stackra agents setup` for the four tools asks, fails or leaves a tool's files out, or `stackra agents check` then fails     |
+| `agents-usage`                 | `stackra agents setup` with no `--target` does not exit 2 naming the flag                                                    |
+
+To run it by hand (in a container or on the box, never on a workstation), build core, then start the container without `-t`: `node tools/scripts/headless-setup-smoke.mjs --core . --template <template checkout> --out <empty folder> [--tarballs <dir>] [--step-timeout <s>]`.
+
 ## Enforcement status
 
 | Rule                                       | Check                                                                      | State                                                                                                |
@@ -179,6 +194,7 @@ On the box: `node tools/scripts/create-smoke.mjs --target workers --core . --tem
 | Secrets scan                               | gitleaks in `pre-commit`, `pnpm secrets:scan`                              | Live                                                                                                 |
 | A created app signs in and serves a call   | `create-smoke.yml` (`tools/scripts/create-smoke.mjs`), core and template   | Built; advisory, not required                                                                        |
 | The Workers golden path on a clean machine | `golden-path.yml` (`create-smoke.mjs --target workers`), version PR        | Live; `release.yml` publishes only after it passes                                                   |
+| Create and agent setup never ask           | `headless-setup-smoke.yml` (`tools/scripts/headless-setup-smoke.mjs`)      | Built; advisory, not required                                                                        |
 | Actions pinned by SHA, least privilege     | Done by hand in every workflow; workflow lint (zizmor) and a pin test      | Pins live, lint not built                                                                            |
 | Code and running-app security scans        | CodeQL default setup; `security-scan.yml` (Semgrep, nightly ZAP)           | Live, not required ([Security testing](https://docs.stackra.figentra.com/runbooks/security-testing)) |
 | Accessibility (axe) on the UI kit and docs | `a11y-playground.yml`, `a11y-docs.yml`                                     | Advisory, first run pending ([check](#accessibility-check))                                          |
