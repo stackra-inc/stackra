@@ -14,6 +14,7 @@
 import * as cloudflare from "@pulumi/cloudflare";
 
 import type { CloudflareStack } from "#core/types/cloudflare-stack.type";
+import { selfHostedAccessApplication } from "#node/functions/self-hosted-access-application.function";
 
 /**
  * The Access policies, applications and service tokens of the core stack.
@@ -77,14 +78,12 @@ export function accessGate(args: {
     uris: readonly string[],
     rules: cloudflare.types.input.ZeroTrustAccessApplicationPolicy[],
   ) =>
-    new cloudflare.ZeroTrustAccessApplication(`access-${id}`, {
+    selfHostedAccessApplication({
+      resourceName: `access-${id}`,
       accountId,
       name: `${project} ${id}`,
-      type: "self_hosted",
-      domain: uris[0],
-      destinations: uris.map((uri) => ({ type: "public", uri })),
-      allowedIdps: [identityProviderId],
-      autoRedirectToIdentity: true,
+      uris,
+      identityProviderId,
       sessionDuration: access.sessionDuration,
       policies: rules,
     });

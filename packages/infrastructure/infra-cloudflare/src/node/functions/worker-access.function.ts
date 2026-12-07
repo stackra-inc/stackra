@@ -4,13 +4,16 @@
  *          member one self-hosted application over its custom domains and, when the account's `workers.dev`
  *          subdomain is known, one over its Version URLs (`<version>-<worker>.<subdomain>.workers.dev`), both open to
  *          the GitHub organisation (a machine's service token is a later addition).
- * Boundary: declares Pulumi resources only. The identity provider is referenced by id, as `accessGate` does. Rendering the Worker's own config is the runway provider's.
+ * Boundary: declares Pulumi resources only. The identity provider is referenced by id, as `accessGate` does, and each
+ *           application has the shape `selfHostedAccessApplication` gives both gates. Rendering the Worker's own
+ *           config is the runway provider's.
  * Runtime: node
  * Governing contract: ADR 0519 (decision 4); ADR 0290 (decisions 2 and 6).
  */
 import * as cloudflare from "@pulumi/cloudflare";
 
 import type { CloudflareStack } from "#core/types/cloudflare-stack.type";
+import { selfHostedAccessApplication } from "#node/functions/self-hosted-access-application.function";
 
 /**
  * The Access policy and applications of the internal-tool Workers.
@@ -40,14 +43,12 @@ export function workerAccess(args: {
     sessionDuration: access.sessionDuration,
   });
   const application = (id: string, uris: readonly string[]) =>
-    new cloudflare.ZeroTrustAccessApplication(`access-worker-${id}`, {
+    selfHostedAccessApplication({
+      resourceName: `access-worker-${id}`,
       accountId,
       name: `${project} worker ${id}`,
-      type: "self_hosted",
-      domain: uris[0],
-      destinations: uris.map((uri) => ({ type: "public", uri })),
-      allowedIdps: [identityProviderId],
-      autoRedirectToIdentity: true,
+      uris,
+      identityProviderId,
       sessionDuration: access.sessionDuration,
       policies: [{ id: policy.id, precedence: 1 }],
     });
