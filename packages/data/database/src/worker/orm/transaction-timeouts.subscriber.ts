@@ -3,7 +3,7 @@
  * Purpose: `TransactionTimeoutsSubscriber`, how the Hyperdrive database applies `database.timeouts`: the moment a
  *          top-level transaction starts (an explicit one, a `requiresNew` one, or the ORM's own flush transaction) it
  *          sets `statement_timeout`, `lock_timeout` and `idle_in_transaction_session_timeout` for that transaction
- *          only, with `set_config(..., true)`.
+ *          only, with a local `set_config`.
  * Boundary: transaction-local by construction, because Hyperdrive (like any transaction pool) hands the next transaction
  *           a connection another tenant's work may have used, and a session setting would leak there (ADR 0542
  *           decision 3). A savepoint inherits its transaction's values, so it is skipped; a caller's own `timeout` or
