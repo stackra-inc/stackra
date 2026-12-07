@@ -12,7 +12,9 @@
  *          EAS sequence (`easPreflight`) and runs eas with the app's Apple team variables (`appleTeamEnvOf`, STA-3701).
  *          With `line`, it first checks the app's template line
  *          out into `templateDir` (`checkoutLine`, a git checkout of the release) and commits the written config there,
- *          so EAS builds exactly that commit.
+ *          so EAS builds exactly that commit. An app built from an `app:mobile` member (`member: apps/<name>`) is
+ *          packed from the repository into `templateDir` instead (`checkoutMember`), with no `line` and no `sha`, its
+ *          `capabilities.json` optional, and goes on as a template checkout does.
  * Boundary: reads the root runway, the record file, `mise.toml`, the app's Firebase config files and the template's
  *           `app.json`, `capabilities.json`, `eas.json` and `package.json`; writes only `app.json`, `eas.json`, the
  *           Firebase config files, `package.json`, a copy of the product's `.npmrc`, the install and, with
@@ -46,6 +48,7 @@ import { easPreflight } from "#core/functions/eas-preflight.function";
 import { EasProviderDriver } from "#node/drivers/eas-provider.driver";
 import { capabilityConfig } from "#node/functions/capability-config.function";
 import { checkoutLine } from "#node/functions/checkout-line.function";
+import { checkoutMember } from "#node/functions/checkout-member.function";
 import { easJsonOf } from "#node/functions/eas-json-of.function";
 import { expoConfigOf } from "#node/functions/expo-config-of.function";
 import { readRunway } from "#node/functions/read-runway.function";
@@ -145,7 +148,8 @@ export async function runMobileJob(request: MobileJobRequest): Promise<MobileJob
       }
     }
   }
-  if (request.line === undefined && request.sha === undefined) {
+  // A member is always packed afresh into templateDir, so it needs neither.
+  if (entry.member === undefined && request.line === undefined && request.sha === undefined) {
     issues.push({
       path: "sha",
       message: "Name the commit checked out in templateDir, or pass line",
@@ -181,7 +185,9 @@ export async function runMobileJob(request: MobileJobRequest): Promise<MobileJob
 
   const run = request.run ?? runProgram;
   let template: LineCheckout | undefined;
-  if (request.line !== undefined) {
+  if (entry.member !== undefined) {
+    template = await checkoutMember({ repository, member: entry.member, into: templateDir, run });
+  } else if (request.line !== undefined && entry.template !== undefined) {
     template = await checkoutLine({
       ...request.line,
       line: entry.template,
@@ -192,10 +198,11 @@ export async function runMobileJob(request: MobileJobRequest): Promise<MobileJob
   }
 
   const appJson = readJson(join(templateDir, "app.json"));
-  const catalogue = readJson(join(templateDir, "capabilities.json")) as Record<
-    string,
-    MobileCapability
-  >;
+  // A template line must offer its capability catalogue; a member may have none, and then offers no flags.
+  const catalogue = readJson(
+    join(templateDir, "capabilities.json"),
+    entry.member === undefined ? undefined : {},
+  ) as Record<string, MobileCapability>;
   const capabilities = capabilityConfig(catalogue, entry.capabilities ?? [], `${at}.capabilities`);
   const config = expoConfigOf(blockOf(appJson, "expo"), {
     project: root.project,

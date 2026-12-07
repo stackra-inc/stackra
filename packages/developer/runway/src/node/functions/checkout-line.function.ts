@@ -23,7 +23,6 @@ import {
   readdirSync,
   readFileSync,
   rmSync,
-  writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, relative, sep } from "node:path";
@@ -35,6 +34,7 @@ import { RunwayUnresolvedError } from "#core/errors/runway-unresolved.error";
 import type { DeployStep } from "#core/types/deploy-step.type";
 import type { RunwayIssue } from "#core/types/runway-issue.type";
 import { LINE_CHECKOUT_SETTINGS } from "#node/constants/line-checkout-settings.constant";
+import { commitCheckout } from "#node/functions/commit-checkout.function";
 import { runProgram } from "#node/functions/run-program.function";
 import type { LineCheckout } from "#node/types/line-checkout.type";
 import type { LineCheckoutRequest } from "#node/types/line-checkout-request.type";
@@ -221,27 +221,12 @@ export async function checkoutLine(request: LineCheckoutRequest): Promise<LineCh
     }
   }
 
-  let sha: string | undefined;
-  if (request.git === true) {
-    const identity = LINE_CHECKOUT_SETTINGS.gitIdentity;
-    await step("git", ["init", "--quiet"], request.into);
-    // An npm tarball carries no .gitignore: keep installs, native projects and the store workflow's key files
-    // (`.stackra/`) out of the commit EAS builds from.
-    if (existsSync(join(request.into, ".git"))) {
-      mkdirSync(join(request.into, ".git", "info"), { recursive: true });
-      writeFileSync(
-        join(request.into, ".git", "info", "exclude"),
-        `${LINE_CHECKOUT_SETTINGS.localIgnore.map((folder) => `/${folder}/`).join("\n")}\n`,
-      );
-    }
-    await step("git", ["add", "--all"], request.into);
-    await step(
-      "git",
-      [...identity, "commit", "--quiet", "--no-verify", "--message", `${packageName}@${version}`],
-      request.into,
-    );
-    sha = (await step("git", ["rev-parse", "HEAD"], request.into)).trim() || undefined;
-  }
+  // An npm tarball carries no .gitignore: `commitCheckout` keeps installs, native projects and the store workflow's
+  // key files (`.stackra/`) out of the commit EAS builds from.
+  const sha =
+    request.git === true
+      ? await commitCheckout(request.into, `${packageName}@${version}`, step)
+      : undefined;
 
   return {
     line: request.line,

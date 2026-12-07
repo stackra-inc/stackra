@@ -5,8 +5,9 @@
  *          excludes from the root runway entry and the line's capabilities (as the mobile job does), points the
  *          template's product module at each product package's `./native` source entry, names the packages' folders
  *          for Metro, and links the line's installed `node_modules`.
- * Boundary: writes only the checkout folder; runs nothing (the CLI prebuilds and runs the app). No EAS, no store
- *           account, no white-label variant. A package is found by name under `<repository>/packages`.
+ * Boundary: refuses a member app (`member:`, which runs from its own folder); writes only the checkout folder; runs
+ *           nothing (the CLI prebuilds and runs the app). No EAS, no store account, no white-label variant. A
+ *           package is found by name under `<repository>/packages`.
  * Runtime: node
  * Governing contract: ADR 0436 (decision 6); ADR 0439 (decisions 2 and 3); ADR 0481.
  */
@@ -49,6 +50,14 @@ export async function prepareMobileDev(request: MobileDevRequest): Promise<Mobil
   if (entry === undefined)
     throw new RunwayInvalidError("runway.yaml", [
       { path: at, message: "No such mobile app in the root runway" },
+    ]);
+  // A member app is a workspace member: it runs from its own folder, with no line to check out.
+  if (entry.template === undefined)
+    throw new RunwayInvalidError("runway.yaml", [
+      {
+        path: `${at}.member`,
+        message: `A member app runs from its own folder: pnpm --dir ${entry.member ?? "apps/<name>"} dev`,
+      },
     ]);
 
   const workspace = workspacePackages(repository);

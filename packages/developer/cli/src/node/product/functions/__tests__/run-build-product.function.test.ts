@@ -129,6 +129,35 @@ describe("runBuildProduct", () => {
     );
   });
 
+  it("builds an app:mobile member with no line and no scope, and reports it with the other apps", async () => {
+    // STA-3665: a created app whose phone app is the member apps/field names no line, so no scope is asked for.
+    vi.mocked(readRunway).mockReturnValue({
+      project: "acme",
+      mobile: { field: { member: "apps/field", eas: { channel: "production" } } },
+    } as unknown as RootRunway);
+    vi.mocked(buildProduct).mockResolvedValue({
+      surfaces: {},
+      mobile: {
+        field: {
+          template: { line: "apps/field", package: "@acme/field", version: "0.3.0" },
+          member: "apps/field",
+          capabilities: [],
+          buildIds: [],
+        },
+      },
+      skipped: { mobile: [] },
+    } as never);
+    const { code, output } = run({ product: true, "dry-run": true });
+
+    expect(await code).toBe(0);
+    expect(buildProduct).toHaveBeenCalledWith(
+      expect.objectContaining({ scope: "@stackra", dryRun: true }),
+    );
+    expect(output()).toContain(
+      "mobile field: member apps/field, @acme/field@0.3.0, capabilities [], EAS build recorded",
+    );
+  });
+
   it("plans the bundles on a dry run and names the apps --surfaces-only skipped", async () => {
     vi.mocked(buildProduct).mockResolvedValue({
       surfaces: {
