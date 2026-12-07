@@ -6,14 +6,15 @@
  *          `private, no-store` (ADR 0325 rule 22); everything `handle` throws, and a refused run, is answered by
  *          `answerFailure` with `app.reporter` and the request's one correlation id (`correlationIdOf` over Encore's
  *          trace id), which `answerCall` hands `serveGuardedCall`, so no error reaches Encore's own 500 (STA-2048);
- *          the adapter no longer needs @stackra/errors; the request body is `nodeBodyStream(req)`, never
- *          `Readable.toWeb` (STA-2794); both bridges hand the serve function the call's container, whose scope step
- *          resolves the served options, and pass those options on (STA-3274); a typed service imports
- *          `currentRequest` once; a service without @stackra/app, a package and an app get none.
+ *          the adapter no longer needs @stackra/errors; a call `run` turns away (overloaded or draining) is answered
+ *          by `app.handlers.shed` with the correlation id, and `run` gets the request's signal (STA-1467); the request
+ *          body is `nodeBodyStream(req)`, never `Readable.toWeb` (STA-2794); both bridges hand the serve function the
+ *          call's container, whose scope step resolves the served options, and pass those options on (STA-3274); a
+ *          typed service imports `currentRequest` once; a service without @stackra/app, a package and an app get none.
  * Boundary: test only; asserts on the generated source text of the IR fixtures.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0437; ADR 0295 (decision 8); ADR 0325 (rule 22); STA-1385;
- *                     STA-1448; STA-2794; STA-3274; ADR 0140; STA-2048.
+ *                     STA-1448; STA-2794; STA-3274; ADR 0140; STA-2048; STA-1467.
  */
 import { describe, expect, it } from "@stackra/testing";
 
@@ -87,12 +88,12 @@ describe(emitEncoreHttp, () => {
       "  const correlationId = correlationIdOf(request, currentRequest()?.trace?.traceId);",
       "        answered = await handle(request, container, correlationId);",
       "        answered = answerFailure(error, { correlationId, reporter: app.reporter });",
-      "    return answerFailure(error, { correlationId, reporter: app.reporter });",
+      "      return answerFailure(unshed, { correlationId, reporter: app.reporter });",
     ])
       expect(content).toContain(line);
-    // Both catches answer; nothing is rethrown to Encore.
+    // Both catches answer (the outer one after `shed` declines); nothing is rethrown to Encore.
     expect(content).not.toMatch(/throw error/);
-    expect(content.match(/answerFailure\(error/g)).toHaveLength(2);
+    expect(content.match(/answerFailure\((error|unshed)/g)).toHaveLength(2);
   });
 
   it("writes the same error answers whether or not the service declares @stackra/errors", () => {
@@ -105,6 +106,35 @@ describe(emitEncoreHttp, () => {
     })?.content;
     expect(bare).not.toContain('from "@stackra/errors"');
     expect(bare).toBe(emitEncoreHttp(BILLING_IR)?.content);
+  });
+
+  it("answers a call the app sheds or turns away while draining through app.handlers.shed (STA-1467)", () => {
+    const content = emitEncoreHttp(BILLING_IR)?.content ?? "";
+    for (const line of [
+      "    }, { signal: request.signal });",
+      "      return await app.handlers.shed(request, error, correlationId);",
+      "      if (request.signal.aborted) return new Response(null, { status: 503 });",
+    ])
+      expect(content).toContain(line);
+  });
+
+  it("passes the request's abort signal, aborted when the client goes away, to the bulkhead (STA-1467)", () => {
+    const content = emitEncoreHttp(BILLING_IR)?.content ?? "";
+    for (const line of [
+      "  const gone = new AbortController();",
+      '  resp.once("close", () => {',
+      '    if (!resp.writableFinished) gone.abort(new Error("the client closed the connection"));',
+      "    signal: gone.signal,",
+      "    }, { signal: request.signal });",
+    ])
+      expect(content).toContain(line);
+  });
+
+  it("bounds the body read by HttpConfig.bodyReadTimeoutMs, so a slow upload never holds a shed place (STA-1467)", () => {
+    const content = emitEncoreHttp(BILLING_IR)?.content ?? "";
+    expect(content).toContain(
+      "      bodyReadTimeoutMs: container.get(HttpConfig).bodyReadTimeoutMs,",
+    );
   });
 
   it("writes none without @stackra/app or outside a service", () => {
