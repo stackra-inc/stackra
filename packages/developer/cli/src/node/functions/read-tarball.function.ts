@@ -1,9 +1,11 @@
 /**
  * Stackra file contract:
  * Purpose: `readTarball(tgz)`, the regular files of an npm `.tgz` by path, with npm's leading `package/` folder
- *          removed. Reads ustar headers, their `prefix` field and pax `path` records (long names).
+ *          (or any one top folder, `./` included) removed. Reads ustar headers, their `prefix` field and pax `path`
+ *          records (long names). The AppleDouble `._*` entries macOS tar adds beside each file (and the `._.` of the
+ *          folder itself) carry Finder metadata, not content, and are skipped (STA-3462, R15).
  * Boundary: reads bytes only, writes nothing. Refuses a path that is empty, absolute or climbs out (`..`), so a
- *           tarball can never write outside its install folder; links and devices are skipped.
+ *           tarball can never write outside its install folder; links, devices and AppleDouble entries are skipped.
  * Runtime: node
  * Governing contract: ADR 0453 (decision 11: every item is an npm tarball).
  */
@@ -11,6 +13,9 @@ import { gunzipSync } from "node:zlib";
 
 const BLOCK = 512;
 const decoder = new TextDecoder();
+
+/** An AppleDouble name (`._SKILL.md`, `._.`): macOS tar's Finder metadata beside a file, never content. */
+const APPLE_DOUBLE = /^\._/;
 
 /**
  * The files of an npm tarball.
@@ -41,12 +46,16 @@ export function readTarball(tgz: Uint8Array): Map<string, Uint8Array> {
     }
     paxPath = undefined;
     if (type !== "0") continue;
+    // macOS tar (bsdtar without COPYFILE_DISABLE=1) adds `._<name>` metadata entries, even `._.` beside `./`.
+    if (APPLE_DOUBLE.test(name.split("/").at(-1) ?? "")) continue;
     const segments = name.split("/").slice(1);
     if (
       segments.length === 0 ||
       segments.some((segment) => segment === "" || segment === ".." || segment.includes("\\"))
     ) {
-      throw new Error(`the tarball holds a path outside its folder: ${name}`);
+      throw new Error(
+        `the tarball holds a path outside its folder: ${name} (a .tgz holds one top folder, as npm pack writes it)`,
+      );
     }
     files.set(segments.join("/"), new Uint8Array(body));
   }
