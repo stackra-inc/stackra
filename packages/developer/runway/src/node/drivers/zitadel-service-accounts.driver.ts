@@ -2,7 +2,8 @@
  * Stackra file contract:
  * Purpose: `ZitadelServiceAccountsDriver`, the ZITADEL driver of the `ServiceAccounts` port (STA-3586): finds a
  *          service account (a ZITADEL machine user) by its exact user name, creates one that signs in with the JWT
- *          profile (`ACCESS_TOKEN_TYPE_JWT`), and issues a JSON key for one, answering the key file
+ *          profile (`ACCESS_TOKEN_TYPE_JWT`), tells when the longest-lived of its keys expires (the key list's
+ *          `expirationDate`s, metadata only), and issues a JSON key for one, answering the key file
  *          `@stackra/identity`'s `ZitadelServiceTokensDriver` reads (`keyId`, `key`, `userId`).
  * Boundary: `fetch` only, against the management API (`/management/v1`) of the instance `STACKRA_ZITADEL_ISSUER` names,
  *           with the job's `STACKRA_ZITADEL_PROVISIONER_TOKEN` (a user that may manage the organisation's users), read
@@ -23,6 +24,9 @@ import { secretOf } from "#node/functions/secret-of.function";
 
 /** The job variables this driver reads. */
 const VARIABLES = SERVICE_PRINCIPAL_SETTINGS.variables;
+
+/** The most keys one list call answers (ZITADEL's own page limit). */
+const KEY_PAGE = 1000;
 
 /** An instance URL: https, a host, and no trailing slash once trimmed. */
 const ISSUER = /^https:\/\/[^\s/]+(\/\S*)?$/;
@@ -93,6 +97,34 @@ export class ZitadelServiceAccountsDriver extends Driver(ServiceAccounts) {
     if (typeof id !== "string" || id === "")
       throw new RunwayUnresolvedError(`ZITADEL: creating ${userName} answered no user id`);
     return id;
+  }
+
+  /**
+   * The latest `expirationDate` of the machine user's keys, or `null` when it has none. The key list carries ids,
+   * types and dates only, never key material. A date ZITADEL answers that does not parse is refused, naming the key.
+   */
+  override async keyExpiry(userId: string): Promise<Date | null> {
+    const { body } = await requestJson(this.fetch, {
+      what: "ZITADEL: list service account keys",
+      method: "POST",
+      url: `${this.base()}/users/${encodeURIComponent(userId)}/keys/_search`,
+      headers: this.headers(),
+      // ZITADEL's largest page: an account holds a handful of keys, one per issue that has not been removed.
+      body: { query: { limit: KEY_PAGE } },
+    });
+    const keys = Array.isArray(body["result"])
+      ? (body["result"] as { id?: unknown; expirationDate?: unknown }[])
+      : [];
+    let latest: Date | null = null;
+    for (const key of keys) {
+      const at = typeof key.expirationDate === "string" ? new Date(key.expirationDate) : undefined;
+      if (at === undefined || Number.isNaN(at.getTime()))
+        throw new RunwayUnresolvedError(
+          `ZITADEL: the key ${String(key.id)} of ${userId} came back without a valid expiry`,
+        );
+      if (latest === null || at > latest) latest = at;
+    }
+    return latest;
   }
 
   /** Issues a JSON key valid until `expiresAt` and answers its id and key file. */

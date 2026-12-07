@@ -1,12 +1,14 @@
 /**
  * Stackra file contract:
  * Purpose: the `ServiceAccounts` port: the identity provider's service accounts, which a calling service authenticates
- *          as (ADR 0209 decision 3, STA-3586). It finds an account by its user name, creates one, and issues a key file
- *          for one, so `runway principals` can give each `service_principal` resource its account and its key.
+ *          as (ADR 0209 decision 3, STA-3586). It finds an account by its user name, creates one, tells when the last
+ *          of its keys expires, and issues a key file for one, so `runway principals` can give each
+ *          `service_principal` resource its account and a key that has not run out.
  * Boundary: an abstract class that is its own token. The ZITADEL driver (`ZitadelServiceAccountsDriver`, `./node`)
  *           calls the management API with the job's provisioner token; the memory driver keeps state in the process.
  *           An account's user id is public configuration (the token's `sub`, which `identity.service_principals` lists);
- *           a key file is a secret: the caller writes it blind through the `VaultWriter` port and never prints it.
+ *           a key file is a secret: the caller writes it blind through the `VaultWriter` port and never prints it. A
+ *           key's expiry is metadata, not the key: `keyExpiry` answers no key material.
  * Runtime: isomorphic
  * Governing contract: ADR 0209 (decision 3); ADR 0206 (ZITADEL); ADR 0173 (secrets are names); ADR 0263 (ports
  *                     resolve by type); STA-3586.
@@ -22,6 +24,12 @@ export abstract class ServiceAccounts extends Port {
 
   /** Creates the account `userName`, described by `description`, and answers its user id. */
   abstract create(userName: string, description: string): Promise<string>;
+
+  /**
+   * When the account `userId`'s longest-lived key expires, or `null` when it has no key. Expiry only: no key material,
+   * so `runway principals` can renew a key that has run out, or is about to, without `--rotate`.
+   */
+  abstract keyExpiry(userId: string): Promise<Date | null>;
 
   /** Issues a new key file for the account `userId`, valid until `expiresAt`. */
   abstract issueKey(userId: string, expiresAt: Date): Promise<ServiceAccountKey>;

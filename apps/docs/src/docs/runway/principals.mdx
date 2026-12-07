@@ -55,7 +55,12 @@ With `--apply`, it:
 2. Creates a missing account for a principal this repository calls with. The account signs in with the JWT profile.
 3. Issues a key for a new account (or for every caller with `--rotate`), and writes the key file as the caller's
    Worker secret, `IDENTITY_SERVICE_ACCOUNT_KEY` unless the caller's `identity.service_tokens.keySecret` renames it.
-   An existing account keeps its key, so running it again changes nothing.
+   An existing account keeps its key, so running it again changes nothing. The exception is an account with no key,
+   or whose key expires within 30 days (or within half of `--key-days`, if that is shorter): it gets a new key, so a
+   scheduled run keeps keys from running out.
+   A new key does not revoke the older ones. They stay valid until they expire; remove them in ZITADEL once the new key
+   is live. If a key was issued but could not be written, the run stops and names `--rotate`: fix the cause, then run
+   it again with `--rotate`.
 4. Prints the `identity.service_principals` rows of each receiving member. `--write` puts them in each member's
    `runway.yaml`, where `ConfigServicePrincipalsDriver` reads them.
 
