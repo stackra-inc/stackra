@@ -1,7 +1,7 @@
 /**
  * Stackra file contract:
  * Purpose: unit tests of `devIssuerEnv`: a service gets the dev issuer's public key set, naming the seeded dev user
- *          (STA-2810), and `STACKRA_ENVIRONMENT=dev`
+ *          (STA-2810) and the dev scope (STA-2829), and `STACKRA_ENVIRONMENT=dev`
  *          (with no environment set, or `dev`), the same key on every run and never the private key; an app, a package
  *          or a worker gets nothing; a service run where the one environment reader answers anything but `dev` (a test
  *          run, a deployed environment) or refuses the variable (a typo) gets nothing, so it never boots with dev
@@ -9,7 +9,7 @@
  * Boundary: test only; the workspace root is a temporary folder.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022; ADR 0206 (amendment of 2026-11-26: the dev issuer); ADR 0296 (amendment 2026-11-26);
- *                     STA-2795; STA-2844; STA-2810.
+ *                     STA-2795; STA-2844; STA-2810; STA-2829.
  */
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -41,9 +41,14 @@ describe(devIssuerEnv, () => {
     const env = await devIssuerEnv(member, "service", {});
     expect(env["STACKRA_ENVIRONMENT"]).toBe("dev");
     const text = env["STACKRA_DEV_ISSUER_KEYS"] ?? "";
-    const { key, user } = await ensureDevIssuer(root);
-    // the set names the seeded dev user, the one the service's boot gives a role (STA-2810)
-    expect(JSON.parse(text)).toEqual({ keys: [key.publicKey], stackra_dev_user: user.id });
+    const { key, user, scope } = await ensureDevIssuer(root);
+    // the set names the seeded dev user, the one the service's boot gives a role (STA-2810), and the dev scope the
+    // boot adds as the dev tenant (STA-2829)
+    expect(JSON.parse(text)).toEqual({
+      keys: [key.publicKey],
+      stackra_dev_user: user.id,
+      stackra_dev_scope: scope.id,
+    });
     expect(text).not.toContain(String(key.privateKey.d));
     // the server side reads it back as the one public key
     expect(devIssuerKeys({ devKeys: text }, StackraEnvironment.Dev)).toEqual([key.publicKey]);

@@ -1,6 +1,6 @@
 /**
  * Stackra file contract:
- * Purpose: pins the exports of the `./node` entry of @stackra/tenancy: the trait and its nullable form, their macro, the isolation service and driver, the approval binding model with its Postgres store driver and the prune job;
+ * Purpose: pins the exports of the `./node` entry of @stackra/tenancy: the trait and its nullable form, their macro, the isolation service and driver, the approval binding model with its Postgres store driver and the prune job, the tenant-required ORM subscriber and the dev tenant seed (STA-2829);
  *          no setting name and no tenant storage.
  * Boundary: test only.
  * Runtime: node (vitest)
@@ -40,6 +40,8 @@ describe("@stackra/tenancy/node", () => {
       "TenantDataKeyService",
       "TenantIsolationService",
       "TenantListCommand",
+      "TenantRequiredSubscriber",
+      "seedDevTenant",
     ]);
     expect(node.BelongsToTenant).toBe(BelongsToTenant);
     expect(node.BelongsToTenantMacro).toBe(BelongsToTenantMacro);

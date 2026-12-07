@@ -1,16 +1,22 @@
 /**
  * Stackra file contract:
- * Purpose: `DevTokenCommand`, `stackra dev token [--user <usr_…>] [--realm <realm>] [--scope <path> --scope-id <scp_…>]
- *          [--role <code>]… [--permission <name>]… [--ttl <seconds>]`: prints a dev access token (STA-2795) for the
- *          workspace's seeded dev user, or the user given, signed with the workspace's dev issuer key
- *          (`.stackra/dev-issuer.json`, made on first use). A service run by `stackra dev` accepts it as a bearer
- *          token, so a developer calls a protected route with `authorization: Bearer $(stackra dev token)`.
+ * Purpose: `DevTokenCommand`, `stackra dev token [--user <usr_…>] [--realm <realm>] [--scope <path> --scope-id <scp_…>
+ *          | --platform] [--role <code>]… [--permission <name>]… [--ttl <seconds>]`: prints a dev access token
+ *          (STA-2795) for the workspace's seeded dev user, or the user given, signed with the workspace's dev issuer
+ *          key (`.stackra/dev-issuer.json`, made on first use). A service run by `stackra dev` accepts it as a bearer
+ *          token, so a developer calls a protected route with `authorization: Bearer $(stackra dev token)`. By default
+ *          the token acts in the workspace's dev scope (`platform.dev`, the dev tenant the service's `stackra dev` boot
+ *          adds under its scope root, where the seeded dev user holds owner; STA-2829), so a tenant-owned write has a
+ *          tenant; `--scope` with `--scope-id` names another scope, and `--platform` mints the platform caller (no
+ *          scope), which holds owner at the root but writes no tenant-owned row (`tenant_required`, 412).
  * Boundary: dev only. Prints the token alone on stdout (and, under `--json`, the token with its user, realm, scope and
  *           expiry), never the private key. Only a service with `STACKRA_ENVIRONMENT=dev` and the dev issuer's public
  *           key accepts it; every deployed environment refuses it and never boots with the key (`devIssuerKeys`).
- *           `--scope` needs `--scope-id`: the token's scope is one of its memberships, as a real token's is.
+ *           `--scope` needs `--scope-id`: the token's scope is one of its memberships, as a real token's is;
+ *           `--platform` with `--scope` is a usage error. A service matches the dev scope by its id, which the token
+ *           and the service's dev set share; the path is the one under the default root (`platform`).
  * Runtime: node
- * Governing contract: ADR 0206 (decisions 2 and 3; amendment of 2026-11-26: the dev issuer); STA-2795.
+ * Governing contract: ADR 0206 (decisions 2 and 3; amendment of 2026-11-26: the dev issuer); STA-2795; STA-2829.
  */
 import { existsSync } from "node:fs";
 import { join } from "node:path";
@@ -60,13 +66,19 @@ export class DevTokenCommand extends Command({
   @Str({ pattern: SCOPE_ID })
   scopeId?: string;
 
+  /** Mint the platform caller (no scope) instead of acting in the dev scope. */
+  @Option({
+    description: "Act as the platform (no scope): owner at the root, but no tenant-owned writes",
+  })
+  platform = false;
+
   /** The roles held in the scope. */
-  @Option({ description: "A role code held in --scope (default: owner)" })
+  @Option({ description: "A role code held in the token's scope (default: owner)" })
   @List
   role: string[] = [];
 
   /** The permissions held in the scope. */
-  @Option({ description: "A permission name held in --scope (note.create)" })
+  @Option({ description: "A permission name held in the token's scope (note.create)" })
   @List
   permission: string[] = [];
 
@@ -85,19 +97,27 @@ export class DevTokenCommand extends Command({
       throw new CliUsageError("run stackra dev token inside a pnpm workspace");
     if ((this.scope === undefined) !== (this.scopeId === undefined))
       throw new CliUsageError("--scope and --scope-id go together");
-    const { key, user } = await ensureDevIssuer(root);
+    if (this.platform && this.scope !== undefined)
+      throw new CliUsageError("--platform takes no --scope: the platform caller acts in no scope");
+    const { key, user, scope: devScope } = await ensureDevIssuer(root);
     const userId = this.user ?? user.id;
     const seeded = userId === user.id;
     const roles = this.role.length > 0 ? this.role : ["owner"];
+    // The token's scope: the one named, none for --platform, else the workspace's dev scope (the dev tenant).
+    const scope = this.platform
+      ? undefined
+      : this.scope !== undefined && this.scopeId !== undefined
+        ? { path: this.scope, id: this.scopeId }
+        : { path: DEV_ISSUER.scopePath, id: devScope.id };
     const now = new Date();
     const token = await mintDevToken(key.privateKey, {
       userId,
       realm: this.realm as Realm,
-      ...(this.scope === undefined || this.scopeId === undefined
+      ...(scope === undefined
         ? {}
         : {
-            scopePath: this.scope,
-            memberships: [{ scopeId: this.scopeId, path: this.scope, name: this.scope, roles }],
+            scopePath: scope.path,
+            memberships: [{ scopeId: scope.id, path: scope.path, name: scope.path, roles }],
           }),
       ...(this.permission.length > 0 ? { permissions: this.permission } : {}),
       ...(seeded ? { name: user.name, email: user.email } : {}),
@@ -110,7 +130,7 @@ export class DevTokenCommand extends Command({
       issuer: DEV_ISSUER.issuer,
       user: userId,
       realm: this.realm,
-      ...(this.scope === undefined ? {} : { scope: this.scope, scopeId: this.scopeId, roles }),
+      ...(scope === undefined ? {} : { scope: scope.path, scopeId: scope.id, roles }),
       expiresAt: new Date(now.getTime() + this.ttl * 1000).toISOString(),
     };
   }

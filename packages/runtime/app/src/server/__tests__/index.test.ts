@@ -11,7 +11,7 @@
  *          `apiCacheControl`, `corsHeaders`, the error answers (`answerRefusal`, `answerFailure`, `correlationIdOf`),
  *          `nodeBodyStream` (the adapter's request body), `providePlatformEnvironment`
  *          (STA-2844), `runningEnvironment` (the one reader a generated boot asks before it seeds under `stackra dev`,
- *          V7) and the dev sign-in's `devIssuerKeys`, `devSignInUser` and `verifyCallToken` are exported, nothing else is, and
+ *          V7) and the dev sign-in's `devIssuerKeys`, `devSignInUser`, `devSignInScope` and `verifyCallToken` are exported, nothing else is, and
  *          `createApp` resolves to a `ServerApp` carrying its `ErrorReporter`.
  * Boundary: test only; imports the stand-in barrel through its `#server` alias.
  * Runtime: node (vitest)
@@ -67,6 +67,7 @@ describe("@stackra/app/server", () => {
       "corsHeaders",
       "createApp",
       "devIssuerKeys",
+      "devSignInScope",
       "devSignInUser",
       "nodeBodyStream",
       "providePlatformEnvironment",

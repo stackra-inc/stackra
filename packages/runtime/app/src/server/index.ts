@@ -4,7 +4,8 @@
  *          object, the `AppOverloadedError` it sheds load with (STA-1467), the `DrainTimeoutError` it reports at the drain deadline and the `NotReadyError` it reports when a readiness round finds a health indicator down, the `Controller` kind for raw HTTP, the `RequestGuard` extension point, and the signed edge-header
  *          guard with its `EdgeConfig`, memory, `env` and `secrets` key drivers, memory and `cache` nonce drivers and refusal, the origin and CSRF guards with their
  *          configuration and refusals, the JWKS bearer-token guard with its configuration, key drivers, refusal and the request's
- *          `VerifiedToken`, `verifyCallToken` and `devIssuerKeys` (the dev sign-in, accepted under `stackra dev` only),
+ *          `VerifiedToken`, `verifyCallToken`, `devIssuerKeys`, `devSignInUser` and `devSignInScope` (the dev sign-in,
+ *          accepted under `stackra dev` only),
  *          `CallAuthenticator` (the generated Encore auth handler's check, API keys included) with its call types,
  *          `ServiceClientSessionDriver` (a service call's own token and the user's token it forwards),
  *          `corsHeaders`, `serveGuardedCall` (the one path of every generated HTTP adapter) with `HttpConfig`,
@@ -57,6 +58,7 @@ export { correlationIdOf } from "#server/functions/correlation-id-of.function";
 export { corsHeaders } from "#server/functions/cors-headers.function";
 export { createApp } from "#server/functions/create-app.function";
 export { devIssuerKeys } from "#server/functions/dev-issuer-keys.function";
+export { devSignInScope } from "#server/functions/dev-sign-in-scope.function";
 export { devSignInUser } from "#server/functions/dev-sign-in-user.function";
 export { nodeBodyStream } from "#server/functions/node-body-stream.function";
 export { providePlatformEnvironment } from "#server/functions/provide-platform-environment.function";
