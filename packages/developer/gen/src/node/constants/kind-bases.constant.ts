@@ -12,7 +12,7 @@
  *                     `@stackra/clients` is a schema base, so `PickType(Remote)` and `extends Remote` compile, STA-1363);
  *                     ADR 0470 (decision 1: `Report`, stackra-389); ADR 0540 (decision 5: `PersonalData` of
  *                     `@stackra/privacy`, so gen checks a declaration against its model); STA-2924 (`OptionSet` of
- *                     `@stackra/console`).
+ *                     `@stackra/console`); ADR 0159 (decision 3: `Backfill`, STA-1406).
  */
 
 /** Kind base name to kind code. */
@@ -21,6 +21,7 @@ export const KIND_BASES: Readonly<Record<string, string>> = Object.freeze({
   ApprovalCondition: "approval_condition",
   Agent: "agent",
   AnalyticsEvent: "analytics_event",
+  Backfill: "backfill",
   Block: "block",
   Bridge: "bridge",
   Bucket: "bucket",
