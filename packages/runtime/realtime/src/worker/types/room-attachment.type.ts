@@ -9,5 +9,5 @@
 import type { ChannelAttachment } from "#worker/types/channel-attachment.type";
 import type { MemberAttachment } from "#worker/types/member-attachment.type";
 
-/** Either attachment. */
+/** The attachment a socket of the room object carries: a channel subscriber's or a room member's. */
 export type RoomAttachment = ChannelAttachment | MemberAttachment;
