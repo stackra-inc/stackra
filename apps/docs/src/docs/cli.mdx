@@ -38,6 +38,7 @@ walk-through, every option and what works today are in [Create your first app](/
 | `stackra verify`                          | the whole gate, tests included                                                                                                             |
 | `stackra db rollback`                     | revert the last migration batch; dev, preview and test databases only                                                                      |
 | `stackra ls [section]`                    | the identities a committed manifest locks: actions, events, permissions, …                                                                 |
+| `stackra explain <code>`                  | what a printed code means: its cause, its fix and its section of the error-code reference                                                  |
 
 `stackra test --tier unit|int|contract|e2e` picks the tier. At a workspace root each tier runs in every member
 (`--tier int` runs each member's `test:int`, as `stackra test:int` does); in a member, `int` starts the member's

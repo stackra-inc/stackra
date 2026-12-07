@@ -8,7 +8,7 @@
  * Boundary: standard output carries the MCP protocol only; command output is captured and returned as tool results.
  * Runtime: node
  * Governing contract: ADR 0282 (decision 5: local mode shares one core with the CLI; query the local database); R-29
- *                     (proxy the local Encore tools); STA-2906.
+ *                     (proxy the local Encore tools); STA-2906; STA-2891 (the `explain` tool).
  */
 import { toolsOf } from "@stackra/console";
 import { NodeProcessRunnerDriver } from "@stackra/console/node";
@@ -18,6 +18,7 @@ import { DbMigrationsStatusCommand } from "#node/commands/db-migrations-status.c
 import { DbQueryCommand } from "#node/commands/db-query.command";
 import { DbSchemaCommand } from "#node/commands/db-schema.command";
 import { DoctorCommand } from "#node/commands/doctor.command";
+import { ExplainCommand } from "#node/commands/explain.command";
 import { captureIo } from "#node/functions/capture-io.function";
 import { cliVersion } from "#node/functions/cli-version.function";
 import type { CliCommand } from "#node/types/cli-command.type";
@@ -38,7 +39,13 @@ export const MCP_COMMAND: CliCommand = {
         {
           name: "stackra",
           version: cliVersion(),
-          commands: [DoctorCommand, DbSchemaCommand, DbQueryCommand, DbMigrationsStatusCommand],
+          commands: [
+            DoctorCommand,
+            ExplainCommand,
+            DbSchemaCommand,
+            DbQueryCommand,
+            DbMigrationsStatusCommand,
+          ],
         },
         { cwd, process: () => new NodeProcessRunnerDriver() },
       ),

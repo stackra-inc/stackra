@@ -52,9 +52,10 @@ describe("MCP_COMMAND", () => {
     const options = vi.mocked(serveLocalMcp).mock.calls[0]?.[0];
     expect(options?.version).toBe(cliVersion());
     expect(options?.root).toBe("/repo");
-    // doctor and the database inspections are served from their own command definitions, read-only.
+    // doctor, explain and the database inspections are served from their own command definitions, read-only.
     expect(options?.tools?.map((tool) => [tool.name, tool.readOnly])).toEqual([
       ["doctor", true],
+      ["explain", true],
       ["db_schema", true],
       ["db_query", true],
       ["db_migrations_status", true],
