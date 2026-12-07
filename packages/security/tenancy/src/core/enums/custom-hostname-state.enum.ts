@@ -1,12 +1,13 @@
 /**
  * Stackra file contract:
  * Purpose: `CustomHostnameState`, the verification states of a scope's custom hostname (ADR 0276 open detail 1), as
- *          snake_case machine codes the tenancy `domains` module stores and the console shows.
+ *          snake_case machine codes the tenancy `domains` module stores and the console shows. Moved here from
+ *          @stackra/infra-cloudflare so a runtime service can use it (STA-3549).
  * Boundary: an `Enum.of` value plus the type of the same name. `customHostnameState` maps Cloudflare's report onto the
  *           states Cloudflare can see; `pending_dns` (the CNAME to the edge) and `removed` are decided by the tenancy
  *           service's own checks.
  * Runtime: isomorphic
- * Governing contract: ADR 0276 (decisions 2, 3 and 7; open detail 1), ADR 0437 (decision 10), ADR 0231.
+ * Governing contract: ADR 0276 (decisions 2, 3 and 7; open detail 1), ADR 0437 (decision 10), ADR 0231; STA-3549.
  */
 import { Enum } from "@stackra/contracts";
 

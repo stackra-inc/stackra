@@ -56,17 +56,6 @@
       "type": "string",
       "enum": ["off", "likely-automated-challenge"]
     },
-    "infra_cloudflare.CustomHostnameState": {
-      "type": "string",
-      "enum": [
-        "pending_ownership",
-        "pending_dns",
-        "pending_certificate",
-        "active",
-        "failed",
-        "removed"
-      ]
-    },
     "infra_cloudflare.OriginLock": {
       "type": "string",
       "enum": ["tunnel", "mtls"]

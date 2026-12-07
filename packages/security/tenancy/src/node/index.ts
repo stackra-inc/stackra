@@ -1,7 +1,8 @@
 /**
  * Stackra file contract:
  * Purpose: Stand-in barrel: the `./node` entry of @stackra/tenancy (the `BelongsToTenant` trait and its nullable `BelongsToTenantOrPlatform`, its
- *          `t.belongsToTenant()` macro, `TenantIsolationService` and `CallIsolationDriver`, the `ApprovalBinding` model with its Postgres store driver, the prune job and the `tenant:list` and `tenant:create` commands, STA-1731) until `stackra gen` writes the entry barrels
+ *          `t.belongsToTenant()` macro, `TenantIsolationService` and `CallIsolationDriver`, the `ApprovalBinding` model with its Postgres store driver, the prune job and the `tenant:list` and `tenant:create` commands, STA-1731, and the custom-hostname poll query with its
+ *          permission and schemas, STA-3549) until `stackra gen` writes the entry barrels
  *          (STA-339).
  * Boundary: names each re-export and declares nothing. Server only: it reaches Postgres through @stackra/database and
  *           the call's tenant through `node:async_hooks`. The setting name and the tenant storage stay internal.
@@ -26,3 +27,8 @@ export { TenantDataKeyService } from "#node/services/tenant-data-key.service";
 export { TenantIsolationService } from "#node/services/tenant-isolation.service";
 export { BelongsToTenantOrPlatform } from "#node/traits/belongs-to-tenant-or-platform.trait";
 export { BelongsToTenant } from "#node/traits/belongs-to-tenant.trait";
+export { CustomHostnamePermissions } from "#node/access/custom-hostname.permissions";
+export { PollCustomHostnameQuery } from "#node/queries/poll-custom-hostname.query";
+export { DnsTxtRecordLine } from "#node/schemas/dns-txt-record-line.schema";
+export { PollCustomHostnameInput } from "#node/schemas/poll-custom-hostname-input.schema";
+export { PollCustomHostnameOutput } from "#node/schemas/poll-custom-hostname-output.schema";

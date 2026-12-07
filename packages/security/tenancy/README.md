@@ -235,6 +235,24 @@ the guard never passes what it cannot check. A host that has its own tenant-stat
 `TenantPlacementConnectionResolverDriver` answers `@stackra/database`'s `ConnectionResolver` with the tenant's cell, so
 "a later cell is data plus a picker" (ADR 0186): the routing `Database` driver and move-tenant are stackra-322.
 
+## Custom hostnames (Cloudflare for SaaS, STA-3549)
+
+A scope can serve on its own domain (ADR 0276). The `CustomHostnames` port is the lifecycle at the provider:
+`create({ hostname, scopeId })` makes the hostname with a TXT-validated DV certificate and the scope id in its custom
+metadata, `get(id)` reads it back (its `CustomHostnameState` and the TXT records still to add: the ownership proof and
+the certificate validation), and `remove(id)` deletes it. `CustomHostnamesConfig` (`tenancy.custom_hostnames`) picks
+the driver: `memory` by default (tests and local runs, `settle(id, state)` moves a hostname), or `cloudflare`, which
+calls Cloudflare's API with `fetch` (so it runs on Node and on Workers) on the configured SaaS `zoneId` with the
+`TENANCY_CLOUDFLARE_API_TOKEN` secret. Creating a name Cloudflare already holds answers the same scope's hostname or
+refuses another's (`CustomHostnameTakenError`); an outage is `CustomHostnamesUnavailableError` (retryable).
+
+`PollCustomHostnameQuery` (`tenancy.custom_hostname.poll@1`, a read) reads one hostname and answers its state and records;
+the domains screen calls it until the hostname is `active`, and a host's scheduled check calls it per pending hostname.
+In a tenant's call it answers only that tenant's hostnames (another's is `NotFoundError`). The pure helpers
+`customHostnameRequest` and `customHostnameState` moved here from @stackra/infra-cloudflare, which keeps the SaaS zone
+and its fallback origin. The hostname registry, the CNAME check (`pending_dns`) and removal (`removed`) stay the
+tenancy service's.
+
 ## Testing
 
 ```ts

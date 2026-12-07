@@ -3,7 +3,9 @@
  * Purpose: Stand-in barrel: the `.` entry of @stackra/tenancy (the client's `TenantSwitcher`, sandbox tenants, cross-tenant
  *          shares, tenant tokens for anonymous calls and billing contacts with their ports and memory drivers, the tenant level as scope data, the tenancy step of the resolver chain, the scheduler's per-tenant `CronScopes` driver, the
  *          tenant id check and the refusals, and the placement map (`TenantPlacement`, its memory driver, `tenantOf`,
- *          `RegionGuardDriver`, `RegionMismatchError` and the placement `ConnectionResolver`, stackra-310) until
+ *          `RegionGuardDriver`, `RegionMismatchError` and the placement `ConnectionResolver`, stackra-310), and a
+ *          scope's custom hostnames (the `CustomHostnames` port with its Cloudflare and memory drivers and configuration,
+ *          `customHostnameRequest`, `customHostnameState`, `CustomHostnameState` and the refusals, STA-3549) until
  *          `stackra gen` writes the entry barrels (STA-339).
  * Boundary: names each re-export and declares nothing. Isomorphic: nothing here touches a database, a DOM or a Node
  *           API. `TenantMembership` is declared in this folder but exported from `./react` only (one symbol, one
@@ -71,3 +73,20 @@ export type { TenantDraft } from "#core/types/tenant-draft.type";
 export type { TenantRecord } from "#core/types/tenant-record.type";
 export type { TenantShare } from "#core/types/tenant-share.type";
 export type { TenantToken } from "#core/types/tenant-token.type";
+export { CustomHostnamesConfig } from "#config/custom-hostnames.config";
+export { CUSTOM_HOSTNAMES_CONFIG_SCHEMA as CustomHostnamesConfig$ } from "#core/constants/custom-hostnames-config-schema.constant";
+export { CloudflareCustomHostnamesDriver } from "#core/drivers/cloudflare-custom-hostnames.driver";
+export { MemoryCustomHostnamesDriver } from "#core/drivers/memory-custom-hostnames.driver";
+export { CustomHostnameState } from "#core/enums/custom-hostname-state.enum";
+export { CustomHostnameInvalidError } from "#core/errors/custom-hostname-invalid.error";
+export { CustomHostnameTakenError } from "#core/errors/custom-hostname-taken.error";
+export { CustomHostnamesUnavailableError } from "#core/errors/custom-hostnames-unavailable.error";
+export { customHostnameRequest } from "#core/functions/custom-hostname-request.function";
+export { customHostnameState } from "#core/functions/custom-hostname-state.function";
+export { CustomHostnames } from "#core/ports/custom-hostnames.port";
+export { CustomHostnamesOptions } from "#core/schemas/custom-hostnames-options.schema";
+export { DnsTxtRecordPurpose } from "#core/enums/dns-txt-record-purpose.enum";
+export { TlsVersion } from "#core/enums/tls-version.enum";
+export type { CustomHostnameApiRequest } from "#core/types/custom-hostname-api-request.type";
+export type { CustomHostname } from "#core/types/custom-hostname.type";
+export type { DnsTxtRecord } from "#core/types/dns-txt-record.type";

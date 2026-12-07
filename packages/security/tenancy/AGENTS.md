@@ -75,6 +75,12 @@ data, the tenancy step of the resolver chain, and the client's tenant switcher (
   registry's row); the deployment's region only from `DatabaseConfig.region` (runway data). Never hard-code a region
   key or a cell, and never let the region guard or the placement resolver pass or fall back when a placement is
   missing: both fail closed.
+- Custom hostnames (STA-3549): the provider is reached only through the `CustomHostnames` port; the driver is
+  `CustomHostnamesConfig.driver` (configuration, never code), and the Cloudflare driver uses `fetch` only, never an
+  SDK, so it runs on Workers. The API token is the `TENANCY_CLOUDFLARE_API_TOKEN` secret by name; never log it, put it
+  in an error or return it. A hostname's scope is its custom metadata, set from the caller's scope, never input; the
+  poll action answers a tenant only its own hostnames (`NotFoundError` otherwise). Names stay scope-named, never
+  tenant-named, in what is sent to Cloudflare (ADR 0323).
 - `asTenant(tenantId, work)` (`./testing`) runs the real isolation on the current database; `runAsTenant` fills the
   trait and sets `app.tenant_id` transaction-locally in each transaction started inside it (its subscriber, the one
   testing path on the session-setting allow list), so setup rows pass the policy; it never proves isolation. Isolation is proven on real Postgres in `*.int.test.ts` (`pnpm --filter @stackra/tenancy test:int`,

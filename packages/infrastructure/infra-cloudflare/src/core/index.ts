@@ -4,7 +4,8 @@
  *          (STA-339): the isomorphic half of the Cloudflare core stack (the checks of the root runway's `edge` and of
  *          the stack config and of a storefront's campaign settings, the tunnel ingress, rate-limit and per-shopper
  *          limit planners, the dev-port reader), the edge Worker's KV keys and signing-key slots, the Cloudflare for
- *          SaaS custom-hostname and regional-hostname calls the OS tenancy service makes, the login directory Worker's
+ *          SaaS regional-hostname call the OS tenancy service makes (the custom-hostname calls moved to @stackra/tenancy,
+ *          STA-3549), the login directory Worker's
  *          handler and its KV bulk calls, the cache namespaces the `workers` cache driver needs, their enums, error and
  *          types.
  *          Also the package's `HealthIndicator` driver (`CloudflareHealthIndicatorDriver`) and its target, `InfraCloudflareConfig`.
@@ -18,14 +19,11 @@ export { InfraCloudflareConfig } from "#config/infra-cloudflare.config";
 export { InfraCloudflareConfig$ } from "#core/constants/infra-cloudflare-config-schema.constant";
 export { CloudflareHealthIndicatorDriver } from "#core/drivers/cloudflare-health-indicator.driver";
 export { BotMode } from "#core/enums/bot-mode.enum";
-export { CustomHostnameState } from "#core/enums/custom-hostname-state.enum";
 export { OriginLock } from "#core/enums/origin-lock.enum";
 export { WafMode } from "#core/enums/waf-mode.enum";
 export { ZonePlan } from "#core/enums/zone-plan.enum";
 export { ZonePolicy } from "#core/enums/zone-policy.enum";
 export { CloudflareConfigInvalidError } from "#core/errors/cloudflare-config-invalid.error";
-export { customHostnameRequest } from "#core/functions/custom-hostname-request.function";
-export { customHostnameState } from "#core/functions/custom-hostname-state.function";
 export { devPortsOf } from "#core/functions/dev-ports-of.function";
 export { edgeKvKey } from "#core/functions/edge-kv-key.function";
 export { loginDirectoryHandler } from "#core/functions/login-directory-handler.function";
