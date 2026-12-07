@@ -4,14 +4,17 @@ description: "What 0.33 changes for an app built on Stackra, why to skip 0.33.0,
 icon: "arrow-up-circle"
 ---
 
-{/* Stackra file contract: Purpose: the upgrade note of the 0.33 release line (ADR 0013 decision 5): what 0.33.0 and 0.33.1 change for a consumer, the warning to skip 0.33.0, the pins, the steps, the checks and the rollback, written from their changelog entries. Boundary: customer-facing documentation only; the per-package CHANGELOG.md files stay the full record, and `stackra validate --repository` (rule release-notes) holds this page to its five sections and to naming 0.33.1. Runtime: docs. Governing contract: ADR 0013 (decisions 4 and 5); ADR 0025 (decision 5); ADR 0091 (rule 4, corrected 2026-11-10); STA-2835. */}
+{/* Stackra file contract: Purpose: the upgrade note of the 0.33 release line (ADR 0013 decision 5): what 0.33.0 and 0.33.1 change for a consumer, the warning to skip 0.33.0 and 0.33.1 (0.33.1 is deprecated and incomplete; take 0.34.0 or later), the pins, the steps, the checks and the rollback, written from their changelog entries. Boundary: customer-facing documentation only; the per-package CHANGELOG.md files stay the full record, and `stackra validate --repository` (rule release-notes) holds this page to its five sections and to naming 0.33.1. Runtime: docs. Governing contract: ADR 0013 (decisions 4 and 5); ADR 0025 (decision 5); ADR 0091 (rule 4, corrected 2026-11-10); STA-2835; STA-2863. */}
 
-From **0.32.x** to **0.33.1**. Upgrade to 0.32 first ([Upgrade to 0.32](/customers/upgrading/0-32)).
-Every `@stackra/*` package moves together.
+From **0.32.x** to **0.33.x**, taking **0.34.0** or later as the version you pin. Upgrade to 0.32 first
+([Upgrade to 0.32](/customers/upgrading/0-32)). Every `@stackra/*` package moves together.
 
 <Warning>
-  **Do not take 0.33.0.** It breaks the typecheck of every repository with a service. Go straight to
-  **0.33.1**, which fixes it. If you are on 0.33.0 now, move to 0.33.1 with the steps below.
+  **Do not take 0.33.0.** It breaks the typecheck of every repository with a service. **Do not take
+  0.33.1 either.** It fixes that, but it is deprecated and incomplete: 20 of its 120 packages (csp,
+  iam, identity, settings, tenancy and others) were never published, so many installs fail with
+  `ETARGET`. Go to **0.34.0** or later, which carries the fix. If you are on 0.33.0 or 0.33.1 now,
+  move to 0.34.0 with the steps below, then read [Upgrade to 0.34](/customers/upgrading/0-34).
 </Warning>
 
 ## What changes
@@ -29,9 +32,9 @@ formatter's layout.
 the 0.33.0 paths, a compiled workspace package's own `#` imports resolved into the service's folders,
 so `stackra typecheck` failed in every service.
 
-### 0.33.1
+### 0.33.1 (deprecated, incomplete)
 
-**The fix.** `stackra encore:prepare` writes, and `stackra validate --repository` expects, each
+**The fix.** It first shipped in 0.33.1, whose release stopped part way, and it is in 0.34.0. `stackra encore:prepare` writes, and `stackra validate --repository` expects, each
 package.json `imports` key with its **first** `./` target only, because Encore honours only that one.
 Gen writes `.stackra/tsconfig.typecheck.json` in each service (its tsconfig without `paths`), and
 `stackra typecheck` runs on it in a service. ([0091](/adr/0091-generated-encore-app-in-stackra-folder)
@@ -47,14 +50,14 @@ rule 4, as corrected 2026-11-10.)
 
 ## Pins
 
-Set every entry of the `stackra` catalog in `pnpm-workspace.yaml` to **`0.33.1`**, never `0.33.0`, and
-`@stackra-pro/*` to the same version.
+Set every entry of the `stackra` catalog in `pnpm-workspace.yaml` to **`0.34.0`** or later, never `0.33.0` or
+`0.33.1`, and `@stackra-pro/*` to the same version.
 
 ## Steps
 
 <Steps>
   <Step title="Move the pins and install">
-    Set the `stackra` catalog to `0.33.1`, then `pnpm install`.
+    Set the `stackra` catalog to `0.34.0`, then `pnpm install`.
   </Step>
   <Step title="Prepare each service">
     Run `stackra encore:prepare` in each service. It deletes `"baseUrl": "."` from the tsconfig and
@@ -68,7 +71,7 @@ Set every entry of the `stackra` catalog in `pnpm-workspace.yaml` to **`0.33.1`*
 
 ## Verify
 
-- `pnpm install --frozen-lockfile` passes, and `pnpm why @stackra/cli` shows only `0.33.1`.
+- `pnpm install --frozen-lockfile` passes, and `pnpm why @stackra/cli` shows only `0.34.0`.
 - No service tsconfig has a `baseUrl`, and each `paths` key has one target.
 - `stackra typecheck` passes in every service, and `stackra validate --repository` passes.
 - `stackra gen` changes no file on a second run, and `stackra test` passes.
@@ -77,6 +80,7 @@ Set every entry of the `stackra` catalog in `pnpm-workspace.yaml` to **`0.33.1`*
 ## Roll back
 
 Revert the commit that moved the pins, the lockfile, the tsconfigs and the regenerated files, then
-`pnpm install --frozen-lockfile`. 0.33 adds no migration. Going back means 0.32.x, never 0.33.0.
+`pnpm install --frozen-lockfile`. 0.33 adds no migration. Going back means 0.32.x, never 0.33.0 or 0.33.1.
 
-If 0.33.1 itself is the problem, report it. The fix ships as a new release; nothing is unpublished.
+If a release itself is the problem, report it. The fix ships as a new release; nothing is unpublished. That is how
+0.33.1 was replaced by 0.34.0.

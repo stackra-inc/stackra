@@ -7,8 +7,8 @@ icon: "arrow-up-circle"
 {/* Stackra file contract: Purpose: the upgrade note of the 0.34 release line (ADR 0013 decision 5) for every app on 0.33.x, the internal products included: each of the 30 breaking changes of 0.34.0 with what changes, how to find it in an app and the exact edit, then the pins, the ordered steps, the checks and the rollback. It replaces the narrower 0.34 draft of STA-2835 (which covered the idempotency store, the Worker version proof and the PWA peer) and keeps its five sections, so the release-note rule of that change holds it. Built from the changesets on main at e9a922822 and the 0.34.0 release-notes draft; changes 27 to 30 come from changesets the draft's list left out (no-private-submodules, cli-test-marker-quarantine, gen-refuses-service-side-effects-false, migration-safety-classes). Boundary: customer-facing documentation only; the per-package CHANGELOG.md files stay the full record, and the engine underneath is named only where a key, a code or a tool name a reader must find is quoted. Runtime: docs. Governing contract: ADR 0013 (decisions 4 and 5); ADR 0025 (decision 5); ADR 0296 (as amended 2026-11-26); ADR 0327 (note of 2026-12-05); ADR 0495 (note of 2026-11-26); ADR 0159; ADR 0468; STA-2835; STA-2877 (launch items A27 and E7). */}
 
 From **any 0.33.x** to **0.34.0**. Every `@stackra/*` package moves together, so you move them all
-at once. If `latest` gave you 0.33.1 and its install failed, do not fix 0.33.1: follow this page
-straight to 0.34.0.
+at once. 0.33.1 is deprecated and incomplete (20 packages were never published). If `latest` gave you
+0.33.1 and its install failed, do not fix 0.33.1: follow this page straight to 0.34.0.
 
 Every package is still `0.x`, so these changes ship as a minor release. Most apps need a handful of
 one-line edits and a `stackra gen` in each service. Do the Worker step (18) **before** your first
