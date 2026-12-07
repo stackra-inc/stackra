@@ -4,7 +4,7 @@ description: "What 0.35.0 changes for an app built on Stackra: the media scan ga
 icon: "arrow-up-circle"
 ---
 
-{/* Stackra file contract: Purpose: the upgrade note of the 0.35 release line (ADR 0013 decision 5), written ahead of the release from the changesets waiting on main: the media scan gate of @stackra/media (.changeset/media-scan-gate.md) and the versioned-bucket rule of @stackra/infra-aws (.changeset/infra-aws-guard-duty-versioning.md), with the pins, the steps, the checks and the rollback. Boundary: customer-facing documentation only; the per-package CHANGELOG.md files stay the full record, and `stackra validate --repository` (rule release-notes) holds this page to its five sections. A later break of the 0.35 line adds its own change here. Runtime: docs. Governing contract: ADR 0013 (decisions 4 and 5); ADR 0025 (decision 5); ADR 0222 (the scan gate); STA-669; STA-2835. */}
+{/* Stackra file contract: Purpose: the upgrade note of the 0.35 release line (ADR 0013 decision 5), written ahead of the release from the changesets waiting on main: the media scan gate of @stackra/media (.changeset/media-scan-gate.md) and the versioned-bucket rule of @stackra/infra-aws (.changeset/infra-aws-guard-duty-versioning.md), the verified producer and the unredactable-data report of the outbox (.changeset/outbox-verified-producer.md, .changeset/outbox-unredactable-personal-data.md, STA-1792, STA-2629), with the pins, the steps, the checks and the rollback. Boundary: customer-facing documentation only; the per-package CHANGELOG.md files stay the full record, and `stackra validate --repository` (rule release-notes) holds this page to its five sections. A later break of the 0.35 line adds its own change here. Runtime: docs. Governing contract: ADR 0013 (decisions 4 and 5); ADR 0025 (decision 5); ADR 0222 (the scan gate); STA-669; STA-2835. */}
 
 From **0.34.x** to **0.35.0** (pending). Upgrade to 0.34 first
 ([Upgrade to 0.34](/customers/upgrading/0-34)). Every `@stackra/*` package moves together.
@@ -50,12 +50,27 @@ Versioning stays on by default.
 a fourth argument. Gen's wiring binds it for you: `PLATFORM_BINDINGS` now lists `FileScanner`, with
 the memory scanner under `.useDrivers("memory")`.
 
+**A listener learns the producer from the transport, never from the event (`@stackra/events`,
+`@stackra/outbox`, `@stackra/actions`).** `ListenerContext.producer` is set only by what the transport
+verified; a `producer` key in an event's metadata is dropped. The outbox relay stamps the producer
+from the deployment identity gen passes (`relay.connect(container, { service })`), so regenerate.
+`@stackra/actions` drops the interim `ApprovalGrantOrigin` port: `ApprovalExecutorListener` acts
+only on a delivery from the service named by `actions.approvals.storeService`, and on none while it
+is empty.
+
+**An erasure reports the outbox messages it could not redact (`@stackra/outbox`,
+`@stackra/privacy`).** `OutboxDriver.rewrite` resolves a boolean and `redactSubjectMessages` resolves
+`{ rewritten, unrewritable }` instead of a count; the erasure receipt gains `unredacted`. Inserting an
+event with a `@Classified` field outside a tenant transaction is refused with
+`PlatformPersonalEventError` (`platform_personal_event`).
+
 **Find it.** Run these from your repository root; a hit means the change applies to you.
 
 ```bash
 git grep -n "@stackra/media" -- '*/package.json'   # services that store files
 git grep -nE "new MediaLibrary\(" -- '*.ts'       # hand-built libraries, tests included
 git grep -nE "versioning: *false" -- runway.yaml   # unversioned buckets
+git grep -nE "ApprovalGrantOrigin|redactSubjectMessages|implements OutboxDriver" -- '*.ts'  # outbox and approvals
 ```
 
 ## Pins
@@ -84,7 +99,10 @@ Run them in order, on a branch of their own.
   <Step title="Edit code">
     Pass the scanner as the fourth argument of each hand-built `MediaLibrary` (in a test, a
     `MemoryFileScannerDriver`). Store the `scan` of each returned `MediaFile` with its record, and
-    handle `ScanPendingError` (retry later) and `FileBlockedError` where you link a file.
+    handle `ScanPendingError` (retry later) and `FileBlockedError` where you link a file. Drop any
+    `ApprovalGrantOrigin` binding and set `actions.approvals.storeService` in runway to the member
+    that stores approvals. A custom `OutboxDriver` resolves `rewrite` to whether it changed the row,
+    and a direct caller of `redactSubjectMessages` reads `{ rewritten, unrewritable }`.
   </Step>
   <Step title="Regenerate">Run `stackra gen` in every service and commit what it writes.</Step>
   <Step title="Serve only public files from the CDN">
