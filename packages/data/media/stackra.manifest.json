@@ -321,6 +321,15 @@
       "field": "c2paSigningKey"
     },
     {
+      "name": "MEDIA_TUS_HOOK_SECRET",
+      "kind": "secret",
+      "type": "string",
+      "required": false,
+      "config": "media",
+      "class": "MediaConfig",
+      "field": "tusHookSecret"
+    },
+    {
       "name": "STACKRA_ENVIRONMENT",
       "kind": "config",
       "type": "enum",
@@ -329,15 +338,6 @@
       "config": "media",
       "class": "MediaConfig",
       "field": "environment"
-    },
-    {
-      "name": "MEDIA_TUS_HOOK_SECRET",
-      "kind": "secret",
-      "type": "string",
-      "required": false,
-      "config": "media",
-      "class": "MediaConfig",
-      "field": "tusHookSecret"
     }
   ],
   "services": [
