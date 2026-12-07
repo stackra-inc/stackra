@@ -60,6 +60,8 @@
  *                     ADR 0308 (rules 15 and 16) and ADR 0224 as amended (the inbound webhook route, raw body); STA-1955.
  */
 import type { StackraManifest } from "@stackra/contracts";
+// the probe and inbound-webhook adapter names (main's STA-3274 and STA-1955 code); endpoints use encoreEndpointName
+import { camelCase } from "@stackra/support";
 
 import { ENCORE_APP_IMPORT } from "#core/constants/encore-app-import.constant";
 import { PROBE_PATHS } from "#core/constants/probe-paths.constant";
