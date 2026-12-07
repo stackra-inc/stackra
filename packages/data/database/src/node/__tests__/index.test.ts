@@ -34,6 +34,7 @@ describe("@stackra/database/node", () => {
       "SeedPackStatusCommand",
       "ServiceHoldRegistryDriver",
       "applySeed",
+      "backfill",
       "databaseUrl",
       "describeSchema",
       "directDatabaseUrl",
