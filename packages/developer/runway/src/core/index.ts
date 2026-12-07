@@ -19,8 +19,9 @@
  *          (`RUNWAY_DEFAULTS`, `RunwayKeyLevel`, `compareWithDefaults`, the owner's direction of 2026-12-04), the
  *          refusal of the engine block removed in 0.34.0 (`ENGINE_BLOCK_REMOVED`, code `runway_engine_block_removed`,
  *          for the CLI's checks to share), the
- *          destinations named before their driver ships (`PLANNED_DESTINATIONS`, `plannedDestinations`), their enums,
- *          errors and types.
+ *          destinations named before their driver ships (`PLANNED_DESTINATIONS`, `plannedDestinations`), the service
+ *          principals of `runway principals` (STA-3586: the `ServiceAccounts` port, `SERVICE_PRINCIPAL_SETTINGS`,
+ *          `serviceAccountNameOf`, `servicePrincipalPlan`, `servicePrincipalRowsOf`), their enums, errors and types.
  * Boundary: names each re-export and declares nothing. The zod schemas, the facts reader and the dev facts path stay
  *           internal; Vite-facing helpers are `./node`'s.
  * Runtime: isomorphic
@@ -37,6 +38,14 @@ export { PLANNED_DESTINATIONS } from "#core/constants/planned-destinations.const
 export { STACKRA_LINE_OWNER } from "#core/constants/stackra-line-owner.constant";
 export { RUNWAY_DEFAULTS } from "#core/constants/runway-defaults.constant";
 export { TIER_SIZES } from "#core/constants/tier-sizes.constant";
+export { SERVICE_PRINCIPAL_SETTINGS } from "#core/constants/service-principal-settings.constant";
+export { serviceAccountNameOf } from "#core/functions/service-account-name-of.function";
+export { servicePrincipalPlan } from "#core/functions/service-principal-plan.function";
+export { servicePrincipalRowsOf } from "#core/functions/service-principal-rows-of.function";
+export type { ServiceAccountKey } from "#core/types/service-account-key.type";
+export type { PlannedServicePrincipal } from "#core/types/planned-service-principal.type";
+export type { ServicePrincipalPlan } from "#core/types/service-principal-plan.type";
+export type { ServicePrincipalRow } from "#core/types/service-principal-row.type";
 export { WORKER_VERSION } from "#core/constants/worker-version.constant";
 export { WORKERS_SERVICE_CONFIG } from "#core/constants/workers-service-config.constant";
 export { WORKER_BUILD_FACTS_SCHEMA } from "#core/constants/worker-build-facts-schema.constant";
@@ -141,6 +150,7 @@ export { PlayConsole } from "#core/ports/play-console.port";
 export { PreviewDatabaseBrancher } from "#core/ports/preview-database-brancher.port";
 export { RunwayProvider } from "#core/ports/runway-provider.port";
 export { SentryProjects } from "#core/ports/sentry-projects.port";
+export { ServiceAccounts } from "#core/ports/service-accounts.port";
 export { SmokeDriver } from "#core/ports/smoke-driver.port";
 export { VaultWriter } from "#core/ports/vault-writer.port";
 export type { AppRunway } from "#core/types/app-runway.type";

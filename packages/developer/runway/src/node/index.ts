@@ -24,6 +24,9 @@
  *          The local edge for a built surface (`previewServe`, `LocalEdgeKvDriver`, `renderShellPage`, STA-1676).
  *          The image step of a self-hosted deploy (`publishImage`, `verifyImage`, `IMAGE_SUPPLY_CHAIN_SETTINGS`,
  *          ADR 0174, STA-609).
+ *          The service principals of `runway principals` (`provisionServicePrincipals`, `writeServicePrincipalRows`,
+ *          the ZITADEL and memory drivers of the `ServiceAccounts` port and the wrangler Worker-secret driver of the
+ *          `VaultWriter` port, STA-3586).
  * Boundary: names each re-export and declares nothing. Node only: it reads files. Imports `.` internals one way
  *           (ADR 0294 decision 15); exports none of `.`'s symbols.
  * Runtime: node
@@ -38,6 +41,8 @@ export { FirebaseManagementDriver } from "#node/drivers/firebase-management.driv
 export { GoogleCloudDriver } from "#node/drivers/google-cloud.driver";
 export { GooglePlayConsoleDriver } from "#node/drivers/google-play-console.driver";
 export { SentryApiProjectsDriver } from "#node/drivers/sentry-api-projects.driver";
+export { WranglerWorkerSecretsDriver } from "#node/drivers/wrangler-worker-secrets.driver";
+export { ZitadelServiceAccountsDriver } from "#node/drivers/zitadel-service-accounts.driver";
 export { ElectronSmokeDriver } from "#node/drivers/electron-smoke.driver";
 export { EncoreCloudProviderDriver } from "#node/drivers/encore-cloud-provider.driver";
 export { MaestroSmokeDriver } from "#node/drivers/maestro-smoke.driver";
@@ -53,6 +58,7 @@ export { MemoryFirebaseDriver } from "#node/drivers/memory-firebase.driver";
 export { MemoryGoogleCloudDriver } from "#node/drivers/memory-google-cloud.driver";
 export { MemoryPlayConsoleDriver } from "#node/drivers/memory-play-console.driver";
 export { MemorySentryProjectsDriver } from "#node/drivers/memory-sentry-projects.driver";
+export { MemoryServiceAccountsDriver } from "#node/drivers/memory-service-accounts.driver";
 export { MemoryVaultWriterDriver } from "#node/drivers/memory-vault-writer.driver";
 export { EdgeKvConfig } from "#node/config/edge-kv.config";
 export { EdgeKvOptions } from "#node/schemas/edge-kv-options.schema";
@@ -106,6 +112,8 @@ export { readRunways } from "#node/functions/read-runways.function";
 export { runtimeOnlyFieldsOf } from "#node/functions/runtime-only-fields-of.function";
 export { secretSyncPlan } from "#node/functions/secret-sync-plan.function";
 export { syncSecrets } from "#node/functions/sync-secrets.function";
+export { provisionServicePrincipals } from "#node/functions/provision-service-principals.function";
+export { writeServicePrincipalRows } from "#node/functions/write-service-principal-rows.function";
 export { releaseOf } from "#node/functions/release-of.function";
 export { renderShellPage } from "#node/functions/render-shell-page.function";
 export { runProgram } from "#node/functions/run-program.function";
@@ -154,6 +162,7 @@ export type { CommandRunner } from "#node/types/command-runner.type";
 export type { DeployRunways } from "#node/types/deploy-runways.type";
 export type { SecretSyncEntry } from "#node/types/secret-sync-entry.type";
 export type { DryRunCommand } from "#node/types/dry-run-command.type";
+export type { ServicePrincipalsOutcome } from "#node/types/service-principals-outcome.type";
 export type { DevServerOptions } from "#node/types/dev-server-options.type";
 export type { LineCheckout } from "#node/types/line-checkout.type";
 export type { LineCheckoutRequest } from "#node/types/line-checkout-request.type";

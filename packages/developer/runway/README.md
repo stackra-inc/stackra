@@ -161,6 +161,21 @@ default arguments, `aliases` that hand the image a resource variable under the n
 (`uses`); a workload's `uses` must name a declared resource. Kafka, OpenSearch and SES are reserved and refused.
 @stackra/infra-aws-runtime plans and declares them.
 
+### Service principals
+
+A `service_principal` resource is the identity one calling service uses for service-to-service calls (STA-3586). It
+names the caller as `key` (`<product>.<member>`), its `svc_` public `id` (the one OS access grants name), an optional
+tenant (`scopeId`) and, when a member of this repository calls with it, that member (`caller`). It is not a cloud
+resource, so infra plans nothing for it. A service member accepts calls from a principal by naming it in its `uses`.
+
+`runway principals <env>` prints each principal's ZITADEL service account (`svc.<product>.<member>.<env>`), the
+caller's Worker and key secret, and what each member accepts. With `--apply`, in a CI job only, it creates a missing
+account for each caller (the `ServiceAccounts` port: `ZitadelServiceAccountsDriver`, or the memory driver in tests),
+writes a new account's key file blind as the caller's Worker secret (`IDENTITY_SERVICE_ACCOUNT_KEY`, or the name the
+caller's `identity.service_tokens.keySecret` gives; the `VaultWriter` port's `WranglerWorkerSecretsDriver`), and prints
+each receiving member's `identity.service_principals` rows; `--write` puts them in its `runway.yaml`, where
+`@stackra/identity`'s `ConfigServicePrincipalsDriver` reads them. An existing account keeps its key unless `--rotate`.
+
 ## Template lines
 
 A root runway names each surface's shell and each mobile app's template as a line, `<owner>/<name>@<major>`. A line is
@@ -561,6 +576,7 @@ GitHub, where each run sits behind its environment's protection (and, in a priva
 | `runway image:publish --image <registry>/<path> --base <image>@sha256:<d> --sha <sha> [--arch] [--key <kms>] [--signing-config <f>] [--trusted-root <f>] [--repository o/r] [--ref <ref>] [--out <d>]` | CI only (a deploy or release job, ADR 0168 decision 2): builds the generated Encore app as one image from its deploy commit, Trivy gate before the push, push, syft CycloneDX SBOM, cosign signature and SBOM attestation of the digest (keyless, or a KMS key with no transparency log), verify, and the record `runway-image-<name>.json` ([The image step](#the-image-step)); keyless, a job whose `GITHUB_REF` is not `--ref` (default `refs/heads/main`) is refused first | 0; 1 when a step refuses the image; 2 on a usage error |
 | `runway image:verify <image>@sha256:<d> [--key <kms>] [--repository o/r] [--ref <ref>] [--identity <re>] [--trusted-root <f>]` | The check a deploy runs before it uses an image: the cosign signature and the CycloneDX attestation against the KMS key (log check skipped unless `--trusted-root`) or the keyless signer called from `--ref` (default `refs/heads/main`); a tag is refused | 0; 1 when refused |
 | `runway env orphans <env> [--dir <d>]` | CI only: warns on each name in `<env>`'s sops scope (its ciphertext file names under `<d>`, default `.secrets`) that no code declares; decrypts nothing | 0 |
+| `runway principals <env> [--apply] [--rotate] [--key-days N] [--write]` | The `service_principal` resources of `<env>` ([Service principals](#service-principals)): the plan anywhere; with `--apply`, CI only, the ZITADEL accounts, each new key written as the caller's Worker secret, and each receiver's `identity.service_principals` rows (`--write` puts them in its runway.yaml) | 0 |
 
 Approvals and "CI only" are proved by the job's GitHub OIDC token (`proveGithubJob`, audience `stackra-runway`), never
 by a flag or `GITHUB_ACTIONS`; a deploy job needs `permissions: id-token: write`. A destination is one with a driver

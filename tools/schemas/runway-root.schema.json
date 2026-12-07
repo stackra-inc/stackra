@@ -2548,12 +2548,20 @@
     },
     "resource": {
       "type": "object",
-      "description": "One managed resource. kafka, opensearch and ses are reserved kinds (ADR 0493 d5).",
+      "description": "One managed resource. kafka, opensearch and ses are reserved kinds (ADR 0493 d5). A service_principal is the identity of one calling service (STA-3586): it needs key and id, and takes no engine, version or size; only it takes key, id, scopeId and caller.",
       "additionalProperties": false,
       "required": ["kind"],
       "properties": {
         "kind": {
-          "enum": ["postgres", "queue", "topic", "cache", "bucket", "gotenberg"]
+          "enum": [
+            "postgres",
+            "queue",
+            "topic",
+            "cache",
+            "bucket",
+            "gotenberg",
+            "service_principal"
+          ]
         },
         "engine": {
           "enum": ["rds", "aurora"],
@@ -2574,6 +2582,29 @@
           "additionalProperties": {
             "enum": ["small", "medium", "large"]
           }
+        },
+        "key": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_-]*\\.[a-z][a-z0-9_-]*$",
+          "description": "service_principal only: the calling service as <product>.<member>, the key OS access grants and identity.service_principals name it by.",
+          "examples": ["pay.payments"]
+        },
+        "id": {
+          "type": "string",
+          "pattern": "^svc_[0-9a-hjkmnp-tv-zA-HJKMNP-TV-Z]{26}$",
+          "description": "service_principal only: the principal's public id, the one OS access grants (service-grants.json) give a role to.",
+          "examples": ["svc_01JA0000000000000000000017"]
+        },
+        "scopeId": {
+          "type": "string",
+          "pattern": "^[a-z]{2,6}_[0-9a-hjkmnp-tv-zA-HJKMNP-TV-Z]{26}$",
+          "description": "service_principal only, optional: the tenant a tenant-bound principal belongs to; absent for a platform principal."
+        },
+        "caller": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_-]*$",
+          "description": "service_principal only, optional: the member of this repository that calls with the principal. Runway creates its ZITADEL service account and writes its key file as that member's Worker secret; absent, another repository owns the caller and this one only accepts it.",
+          "examples": ["payments"]
         }
       }
     },

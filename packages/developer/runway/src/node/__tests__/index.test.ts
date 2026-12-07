@@ -64,6 +64,7 @@ describe("@stackra/runway/node", () => {
       "MemoryGoogleCloudDriver",
       "MemoryPlayConsoleDriver",
       "MemorySentryProjectsDriver",
+      "MemoryServiceAccountsDriver",
       "MemoryVaultWriterDriver",
       "MintlifyProviderDriver",
       "NeonPreviewDatabaseDriver",
@@ -75,6 +76,8 @@ describe("@stackra/runway/node", () => {
       "SCREENSHOT_CAPTURE_DEFAULTS",
       "SentryApiProjectsDriver",
       "WranglerEdgeKvDriver",
+      "WranglerWorkerSecretsDriver",
+      "ZitadelServiceAccountsDriver",
       "buildProduct",
       "bundleSurfaces",
       "canaryVerdict",
@@ -99,6 +102,7 @@ describe("@stackra/runway/node", () => {
       "previewServe",
       "promoteCanary",
       "proveGithubJob",
+      "provisionServicePrincipals",
       "publishImage",
       "publishProduct",
       "publishShell",
@@ -127,6 +131,7 @@ describe("@stackra/runway/node", () => {
       "whiteLabelVariantOf",
       "workspacePackages",
       "writeDevFacts",
+      "writeServicePrincipalRows",
     ]);
     for (const name of Object.keys(node)) expect(Object.keys(core)).not.toContain(name);
   });

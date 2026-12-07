@@ -7,7 +7,7 @@
  *          like member ones; a workload plans its task size,
  *          count and exposure; a member using an unknown resource is refused; the monthly estimate is itemised, a dev
  *          plan over its default $150 cap is refused naming the items, and production with no cap only carries the
- *          estimate.
+ *          estimate; a `service_principal` resource plans nothing, even one a member uses (STA-3586).
  * Boundary: test only; parsed runway objects in, plain data out.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0493 (decisions 1 to 3); spec sta-1640; ADR 0160 (note of
@@ -121,6 +121,31 @@ describe("runtimePlan resources and workloads", () => {
       },
     ]);
     expect(plan.buckets.map((bucket) => bucket.key)).toEqual(["resources.uploads"]);
+  });
+
+  // STA-3586: a service principal is a ZITADEL identity Runway provisions, never an AWS queue, cache or bucket.
+  it("plans nothing for a service principal, even one a member uses", () => {
+    const root = rootWith({
+      resources: {
+        jobs: { kind: "queue" },
+        "pay-payments": {
+          kind: "service_principal",
+          key: "pay.payments",
+          id: "svc_01JA0000000000000000000017",
+          caller: "payments",
+        },
+      },
+      workloads: {},
+    });
+    const receiver = parseRunway("service", {
+      version: 3,
+      uses: ["pay-payments"],
+      environments: {},
+    });
+    const plan = runtimePlan(root, { identity: receiver }, "staging");
+
+    expect(plan.queues.map((queue) => queue.key)).toEqual(["resources.jobs"]);
+    expect([plan.databases, plan.caches, plan.buckets]).toEqual([[], [], []]);
   });
 
   // @covers sta-1640:FR-009

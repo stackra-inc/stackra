@@ -7,7 +7,8 @@
  *          `requires` where its cache driver is `valkey`, and each bucket a member sizes (versioning and the expiry
  *          of noncurrent versions from `shared.buckets`). Every resource is tagged with the environment, the member
  *          and the topology group that runs it. Then the runway's own `resources` (Postgres, and queues, topics, caches
- *          and buckets by name, and one `gotenberg` PDF engine as an internal workload) and `workloads`, sized per environment from the catalogues, with the consumers each
+ *          and buckets by name, and one `gotenberg` PDF engine as an internal workload; a `service_principal` is an
+ *          identity, not an AWS resource, and plans nothing) and `workloads`, sized per environment from the catalogues, with the consumers each
  *          resource admits (a workload's `aliases` may name only a variable of a Postgres resource it uses) and, per
  *          Postgres server, the approved extensions its member consumers name and those it preloads (ADR 0160 note of
  *          2026-11-03); the monthly estimate is checked against the environment's cap (ADR 0493).
@@ -16,7 +17,7 @@
  *           buckets are its own already, and a dedicated `postgres` server is the database stack's, not this one's.
  * Runtime: isomorphic
  * Governing contract: ADR 0296 (decisions 1, 2, 4 and 5), ADR 0493 (decisions 1 to 3), ADR 0169 (topology), ADR 0186 (decision 3: versioned
- *                     object storage), ADR 0172 (decision 5: cost tags), ADR 0171 (decisions 2 and 3).
+ *                     object storage), ADR 0172 (decision 5: cost tags), ADR 0171 (decisions 2 and 3); STA-3586.
  */
 import { Enum } from "@stackra/contracts";
 import { toolsStackPlan } from "@stackra/infra-tools";
@@ -230,6 +231,9 @@ export function runtimePlan(
   for (const [name, resource] of Object.entries(resources).sort(([left], [right]) =>
     left.localeCompare(right),
   )) {
+    // A service principal is an identity (a ZITADEL service account and its key), not an AWS resource: Runway's
+    // `runway principals` provisions it (STA-3586), so it plans nothing here and costs nothing.
+    if (resource.kind === ResourceKind.ServicePrincipal) continue;
     const key = `resources.${name}`;
     const tags = { env: environment, service: name };
     const size = sizeOf(resource.size);

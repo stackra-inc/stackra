@@ -23,6 +23,7 @@
  *           built-in defaults, before this schema checks the file (`resolveRootRunway`), so it is only typed here.
  *           The engine block under `providers` is removed in 0.34.0 (owner: "hard remove now"): not typed here, and
  *           `parseRunway` refuses a root that holds it with one specific issue (`ENGINE_BLOCK_REMOVED`).
+ *           A `service_principal` resource names its `key`, `id` and `caller` once across the resources (STA-3586).
  *           `probes.service` is a member key in snake case (as gen's `folderKey` writes it), closed and optional: it
  *           names the member of a host app that serves that app's health probes. `stackra gen` reads it (with its
  *           own YAML read, since gen does not depend on runway) and refuses a key that is no single host-app member
@@ -32,7 +33,8 @@
  *                     (`ref:` values), ADR 0173 (secret names only), ADR 0237 (gateway secret names), ADR 0335 (decision 2: product), ADR 0354
  *                     (decisions 4 and 5: the cloud dimension and GCP), ADR 0401 (GCP projects as `{ id, number }`), ADR 0441 (decision 3: `surfaces` and `mobile`),
  *                     ADR 0453 (decision 6: `providers.npm.registry`, the Stackra registry the release workflow publishes to);
- *                     ADR 0091 (amendment of 2026-12-05: `probes.service`, STA-3274).
+ *                     ADR 0091 (amendment of 2026-12-05: `probes.service`, STA-3274); ADR 0209 (decision 3: service
+ *                     principals, STA-3586).
  */
 import { Enum } from "@stackra/contracts";
 import { z } from "zod";
@@ -246,6 +248,26 @@ export const ROOT_RUNWAY_SCHEMA = z
         path: ["resources", name, "kind"],
         message: `A runway has one gotenberg resource; ${engines[0]?.[0]} is it`,
       });
+    // One calling service is one principal: a key or an id named twice would give one caller two identities, or two
+    // callers one, in every receiver's `identity.service_principals` (STA-3586); one member calls with one key file.
+    const principals = Object.entries(root.resources ?? {}).filter(
+      ([, resource]) => resource.kind === ResourceKind.ServicePrincipal,
+    );
+    for (const field of ["key", "id", "caller"] as const) {
+      const seen = new Map<string, string>();
+      for (const [name, resource] of principals) {
+        const value = resource[field];
+        if (value === undefined) continue;
+        const first = seen.get(value);
+        if (first === undefined) seen.set(value, name);
+        else
+          context.addIssue({
+            code: "custom",
+            path: ["resources", name, field],
+            message: `${value} is already the ${field} of the service principal ${first}`,
+          });
+      }
+    }
     // A workload may use only a declared resource (ADR 0493 decision 1); members are checked where the plan joins them.
     for (const [name, workload] of Object.entries(root.workloads ?? {}))
       for (const [index, used] of (workload.uses ?? []).entries())

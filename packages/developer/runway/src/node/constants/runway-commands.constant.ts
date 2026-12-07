@@ -2,12 +2,12 @@
  * Stackra file contract:
  * Purpose: `RUNWAY_COMMANDS`, the `runway` binary's commands on @stackra/console (ADR 0506 decision 8): plan, deploy,
  *          promote, rollback, status, validate, drift, `secrets sync`, `env check` and `env orphans`
- *          (STA-2104), `evidence` (ADR 0533), `migrations:record` (STA-2866), `show` (the resolved
+ *          (STA-2104), `evidence` (ADR 0533), `migrations:record` (STA-2866), `principals` (STA-3586), `show` (the resolved
  *          configuration, plan item A42) and the image step `image:publish` / `image:verify` (STA-609,
  *          ADR 0174). No passthrough command is left.
  * Boundary: a frozen list of classes; the binary (`runway.ts`) runs it.
  * Runtime: node
- * Governing contract: ADR 0506 (decision 8); ADR 0352; STA-2100; ADR 0174 (STA-609).
+ * Governing contract: ADR 0506 (decision 8); ADR 0352; STA-2100; ADR 0174 (STA-609); STA-3586.
  */
 import type { CommandClass } from "@stackra/console";
 
@@ -20,6 +20,7 @@ import { RunwayImagePublishCommand } from "#node/commands/runway-image-publish.c
 import { RunwayImageVerifyCommand } from "#node/commands/runway-image-verify.command";
 import { RunwayMigrationsRecordCommand } from "#node/commands/runway-migrations-record.command";
 import { RunwayPlanCommand } from "#node/commands/runway-plan.command";
+import { RunwayPrincipalsCommand } from "#node/commands/runway-principals.command";
 import { RunwayPromoteCommand } from "#node/commands/runway-promote.command";
 import { RunwayRollbackCommand } from "#node/commands/runway-rollback.command";
 import { RunwaySecretsDecryptCommand } from "#node/commands/runway-secrets-decrypt.command";
@@ -44,6 +45,7 @@ export const RUNWAY_COMMANDS: readonly CommandClass[] = Object.freeze([
   RunwayEnvOrphansCommand,
   RunwayEvidenceCommand,
   RunwayMigrationsRecordCommand,
+  RunwayPrincipalsCommand,
   RunwayImagePublishCommand,
   RunwayImageVerifyCommand,
 ]);
