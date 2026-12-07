@@ -89,6 +89,11 @@ A proxied tool is listed as `runtime_<name>` and forwarded to the engine's tools
 is accepted. Every command tool runs through the `run` option, so a write passes the CLI's own commands and gates; the
 CLI passes its command core, and the default spawns `stackra`.
 
+The `new` tool's `kind` is an enum of the kinds passed as `newKinds`. `stackra mcp` passes the CLI's own list, read
+from the usage of `stackra new`, so the tool takes `app:console`, `app:mobile`, `app:desktop`, `app:docs` and the
+feature kinds exactly as the command does, and a kind the CLI learns later needs no change here. Without `newKinds`,
+`kind` is any value that is not a flag, and the CLI refuses an unknown kind when it runs.
+
 The engine's tools server starts in the service folder that holds the app file `stackra gen` wrote, and takes its app id
 from that file (an empty id is fine: the server then serves the app of its folder). Nothing is read from the runway
 file. Where the app file is looked for: the `services` folder itself, then its member folders, then their sub-folders,

@@ -2,7 +2,8 @@
  * Stackra file contract:
  * Purpose: `serveLocalMcp(options)`, the local developer MCP behind `stackra mcp`: answers `initialize`, `ping`,
  *          `tools/list` and `tools/call` over stdio with the `LOCAL_TOOLS` (manifest reads and the CLI's `new`, `gen`,
- *          `validate` and `verify`) and every tool of the engine's local tools server, proxied as `runtime_<name>`
+ *          `validate` and `verify`; `new` takes exactly the kinds the CLI passes as `newKinds`, STA-3659) and every
+ *          tool of the engine's local tools server, proxied as `runtime_<name>`
  *          (the engine's own name after the prefix), with the `ENCORE_TOOL_NOTES` note before its description (the
  *          engine's `query_database` points to `db_query`, STA-2906); `resources/list`, `resources/templates/list` and
  *          `resources/read` with `stackra://guidelines`, the manifests and the rules and skills of
@@ -33,6 +34,7 @@ import { argumentsOf } from "#node/functions/arguments-of.function";
 import { connectMcp } from "#node/functions/connect-mcp.function";
 import { getLocalPrompt } from "#node/functions/get-local-prompt.function";
 import { listLocalResources } from "#node/functions/list-local-resources.function";
+import { newToolInput } from "#node/functions/new-tool-input.function";
 import { openEncoreMcp } from "#node/functions/open-encore-mcp.function";
 import { promptArguments } from "#node/functions/prompt-arguments.function";
 import { readLocalResource } from "#node/functions/read-local-resource.function";
@@ -97,6 +99,9 @@ export async function serveLocalMcp(options: ServeLocalMcpOptions): Promise<void
     .catch(() => []);
 
   const commandTools = new Map((options.tools ?? []).map((tool) => [tool.name, tool]));
+  // The `new` tool's arguments: an enum of the kinds the CLI passes (its own `newKinds()`), else the open form. One
+  // schema serves both `tools/list` and `tools/call`, so what is listed is what is accepted (STA-3659).
+  const newInput = newToolInput(options.newKinds);
 
   // The resources and prompts read the open conventions of @stackra/skills, loaded once on first use: `initialize`
   // and the tools never pay for the read. `??=` assigns only after `loadSkillSet()` returns, so a load that throws
@@ -158,7 +163,7 @@ export async function serveLocalMcp(options: ServeLocalMcpOptions): Promise<void
         return textResult(JSON.stringify(body, null, 2));
       }
       case "new": {
-        const input = argumentsOf(LOCAL_TOOLS.new.input, args);
+        const input = argumentsOf(newInput, args);
         const command = ["new", input.kind, input.name, ...(input.flags ?? [])];
         return commandResult(command, await run(command));
       }
@@ -209,7 +214,9 @@ export async function serveLocalMcp(options: ServeLocalMcpOptions): Promise<void
               .map(([name, tool]) => ({
                 name,
                 description: tool.description,
-                inputSchema: z.toJSONSchema(tool.input, { io: "input" }),
+                inputSchema: z.toJSONSchema(name === "new" ? newInput : tool.input, {
+                  io: "input",
+                }),
                 annotations: { readOnlyHint: tool.readOnly },
               })),
             ...[...commandTools.values()].map((tool) => ({
