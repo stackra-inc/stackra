@@ -8,7 +8,7 @@
  */
 import { describe, expect, it } from "@stackra/testing";
 
-import { observedLogger } from "#node/functions/observed-logger.function";
+import { observedLogger } from "#core/functions/observed-logger.function";
 import { strictLoading } from "#testing/functions/strict-loading.function";
 
 const orm = observedLogger({ writer: () => undefined }, []);
