@@ -776,11 +776,29 @@
     {
       "port": "ApiKeyStore",
       "key": "identity.ApiKeyStore",
-      "candidates": ["memory", "service"],
+      "candidates": ["memory", "postgres", "service"],
       "classes": {
         "memory": {
           "class": "MemoryApiKeyStoreDriver",
           "from": "@stackra/identity"
+        },
+        "postgres": {
+          "class": "PostgresApiKeyStoreDriver",
+          "from": "@stackra/identity/node",
+          "deps": [
+            {
+              "class": {
+                "name": "Database",
+                "from": "@stackra/database"
+              }
+            },
+            {
+              "class": {
+                "name": "TenantIsolationService",
+                "from": "@stackra/tenancy/node"
+              }
+            }
+          ]
         },
         "service": {
           "class": "ServiceApiKeyStoreDriver",
@@ -806,6 +824,11 @@
             }
           ]
         }
+      },
+      "selectedBy": "config:identity.identity_stores.apiKeys",
+      "config": {
+        "class": "IdentityStoresConfig",
+        "from": "@stackra/identity"
       }
     },
     {
@@ -827,12 +850,35 @@
     {
       "port": "AutomationPrincipals",
       "key": "identity.AutomationPrincipals",
-      "candidates": ["memory"],
+      "candidates": ["memory", "postgres"],
       "classes": {
         "memory": {
           "class": "MemoryAutomationPrincipalsDriver",
           "from": "@stackra/identity"
+        },
+        "postgres": {
+          "class": "PostgresAutomationPrincipalsDriver",
+          "from": "@stackra/identity/node",
+          "deps": [
+            {
+              "class": {
+                "name": "Database",
+                "from": "@stackra/database"
+              }
+            },
+            {
+              "class": {
+                "name": "TenantIsolationService",
+                "from": "@stackra/tenancy/node"
+              }
+            }
+          ]
         }
+      },
+      "selectedBy": "config:identity.identity_stores.automationPrincipals",
+      "config": {
+        "class": "IdentityStoresConfig",
+        "from": "@stackra/identity"
       }
     },
     {
@@ -920,12 +966,35 @@
     {
       "port": "ServicePrincipals",
       "key": "identity.ServicePrincipals",
-      "candidates": ["memory"],
+      "candidates": ["memory", "postgres"],
       "classes": {
         "memory": {
           "class": "MemoryServicePrincipalsDriver",
           "from": "@stackra/identity"
+        },
+        "postgres": {
+          "class": "PostgresServicePrincipalsDriver",
+          "from": "@stackra/identity/node",
+          "deps": [
+            {
+              "class": {
+                "name": "Database",
+                "from": "@stackra/database"
+              }
+            },
+            {
+              "class": {
+                "name": "TenantIsolationService",
+                "from": "@stackra/tenancy/node"
+              }
+            }
+          ]
         }
+      },
+      "selectedBy": "config:identity.identity_stores.servicePrincipals",
+      "config": {
+        "class": "IdentityStoresConfig",
+        "from": "@stackra/identity"
       }
     },
     {
@@ -1134,6 +1203,11 @@
       "from": "@stackra/identity/node"
     },
     {
+      "key": "identity.identity_stores",
+      "class": "IdentityStoresConfig",
+      "from": "@stackra/identity"
+    },
+    {
       "key": "identity",
       "class": "IdentityConfig",
       "from": "@stackra/identity"
@@ -1199,6 +1273,16 @@
       "config": "identity.login_directory",
       "class": "LoginDirectoryConfig",
       "field": "secret"
+    },
+    {
+      "name": "STACKRA_ENVIRONMENT",
+      "kind": "config",
+      "type": "enum",
+      "values": ["dev", "test", "preview", "staging", "production"],
+      "required": false,
+      "config": "identity.identity_stores",
+      "class": "IdentityStoresConfig",
+      "field": "environment"
     }
   ],
   "services": [
