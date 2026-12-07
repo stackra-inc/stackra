@@ -7,7 +7,9 @@
  *          works end to end. Steps, in order, each one a pass or a named failure:
  *          `pack` (every publishable `@stackra/*` package of the built core, `pnpm pack`; skipped with `--tarballs`),
  *          `create` (`stackra create` on those tarballs and the template checkout: install, gen, typecheck, test),
- *          `start` (`stackra dev` of the service, which runs it on Encore with its real Postgres),
+ *          `start` (`mise trust` and `mise install` in the app, so the quick doctor `stackra dev` runs first finds the
+ *          tools the app's mise.toml pins, then `stackra dev` of the service, which runs it on Encore with its real
+ *          Postgres),
  *          `probes` (`GET /healthz` is 200 `{ "status": "up" }`; `GET /readyz` is 200 with every indicator `up`),
  *          `sign-in` (`stackra dev token` prints a signed dev access token),
  *          `refusals` (the notes list answers 401 with no token and with the token's signature altered),
@@ -352,6 +354,12 @@ export async function runCreateSmoke(options, deps) {
     [
       "start",
       async () => {
+        // `stackra dev` refuses to start while a tool of the app's mise.toml is missing (its quick doctor): a fresh
+        // runner has only the core's tools, so trust the created app's config and install its pins first.
+        for (const args of [["trust"], ["install"]]) {
+          const failed = await must("start", "mise", args, app);
+          if (failed !== undefined) return failed;
+        }
         state.dev = deps.start("pnpm", ["exec", "stackra", "dev"], {
           cwd: join(app, options.service),
           env,
