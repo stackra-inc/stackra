@@ -10,40 +10,44 @@
  *           an empty batch reported as finished. Each batch locks its ledger row first, so
  *           two workers on one backfill take turns and never fill the same batch twice; a crash loses at most the
  *           batch in flight, which rolls back with its cursor. A failed batch records its SQLSTATE or error class in
- *           the ledger, never its message (which can quote row values), and the error is rethrown. SQL is built from
- *           the declaration's literals and quoted keys, never from input.
+ *           the ledger, never its message (which can quote row values), and the error is rethrown. Every value a run
+ *           handles (the backfill's key, the cursor, the batch's keys and size, the error code) travels as a bind
+ *           parameter of a `?` placeholder; SQL text is only the ledger's constant name, fixed keywords, and the batch
+ *           statements `Backfill` composed when the class was declared (ADR 0160).
  * Runtime: node
  * Governing contract: ADR 0159 (decision 3: backfills run as queue jobs, batched and resumable); ADR 0334 (rule 4); ADR
- *                     0239 (FORCE row security on every tenant table).
+ *                     0239 (FORCE row security on every tenant table); ADR 0160 (runtime SQL is parameterised).
  */
 import { kindOf } from "@stackra/container";
 
 import type { BackfillBase } from "#core/bases/backfill-base.base";
 import { BACKFILL_LEDGER } from "#core/constants/backfill-ledger.constant";
-import { quoteIdentifier } from "#core/functions/quote-identifier.function";
-import { sqlLiteral } from "#core/functions/sql-literal.function";
 import type { BackfillClass } from "#core/types/backfill-class.type";
 import type { BackfillProgress } from "#core/types/backfill-progress.type";
 import type { BackfillQuery } from "#core/types/backfill-query.type";
 import type { BackfillSession } from "#core/types/backfill-session.type";
 import type { RunBackfillOptions } from "#core/types/run-backfill-options.type";
 
-/** The checked declaration `Backfill({ ... })` recorded. */
+/** The checked declaration `Backfill({ ... })` recorded, with the batch statements it composed. */
 interface Declared {
   readonly key: string;
-  readonly schema: string;
-  readonly table: string;
-  readonly by: string;
-  readonly pending: string;
-  readonly set: string | undefined;
   readonly batch: number;
   readonly pause: number;
+  readonly statements: {
+    /** The first batch's keys; binds the batch size. */
+    readonly first: string;
+    /** A later batch's keys; binds the cursor and the batch size. */
+    readonly next: string;
+    /** The `set` update of a batch; binds its keys. Undefined when the class's `apply` fills the batches. */
+    readonly fill: string | undefined;
+    /** The predicate selecting a batch's rows, `"id" in (?)`; binds its keys. */
+    readonly where: string;
+  };
 }
 
-/** A keyset value as a SQL literal: a number or bigint as written, anything else as quoted text. */
-function keyLiteral(value: unknown): string {
-  if (typeof value === "number" || typeof value === "bigint") return String(value);
-  return sqlLiteral(typeof value === "string" ? value : String(value));
+/** A keyset value as the ledger's text cursor: a date as its ISO instant, anything else as its string. */
+function keyText(value: unknown): string {
+  return value instanceof Date ? value.toISOString() : String(value);
 }
 
 /** The ledger row of `key` as progress. */
@@ -87,16 +91,26 @@ export async function runBackfill(
   if (kind?.kind !== "backfill") throw new TypeError(`${type.name} does not extend Backfill`);
   const declared = kind.options as unknown as Declared;
   const instance = Reflect.construct(type, []) as BackfillBase;
-  const key = sqlLiteral(declared.key);
-  const table = `${quoteIdentifier(declared.schema)}.${quoteIdentifier(declared.table)}`;
-  const by = quoteIdentifier(declared.by);
-  const ledgerRow = `select last_key, rows_done, batches, finished_at from ${BACKFILL_LEDGER} where key = ${key}`;
+  const { key } = declared;
+  /** Reads the backfill's ledger row as progress. */
+  const progress = async (): Promise<BackfillProgress> =>
+    progressOf(
+      key,
+      (
+        await session.query(
+          `select last_key, rows_done, batches, finished_at from ${BACKFILL_LEDGER} where key = ?`,
+          [key],
+        )
+      )[0],
+    );
   await session.query(
-    `insert into ${BACKFILL_LEDGER} (key) values (${key}) on conflict (key) do nothing`,
+    `insert into ${BACKFILL_LEDGER} (key) values (?) on conflict (key) do nothing`,
+    [key],
   );
   if (options.restart === true)
     await session.query(
-      `update ${BACKFILL_LEDGER} set last_key = null, finished_at = null, updated_at = now() where key = ${key}`,
+      `update ${BACKFILL_LEDGER} set last_key = null, finished_at = null, updated_at = now() where key = ?`,
+      [key],
     );
   const sleep = options.sleep ?? wait;
   let committed = 0;
@@ -107,44 +121,50 @@ export async function runBackfill(
       filled = await session.transaction(fillBatch);
     } catch (error) {
       await session.query(
-        `update ${BACKFILL_LEDGER} set last_error = ${sqlLiteral(errorCode(error))}, updated_at = now() where key = ${key}`,
+        `update ${BACKFILL_LEDGER} set last_error = ?, updated_at = now() where key = ?`,
+        [errorCode(error), key],
       );
       throw error;
     }
     if (filled > 0) {
       committed += 1;
-      options.onBatch?.(progressOf(declared.key, (await session.query(ledgerRow))[0]));
+      options.onBatch?.(await progress());
     }
     if (filled < declared.batch) break;
     if (options.maxBatches !== undefined && committed >= options.maxBatches) break;
     if (declared.pause > 0) await sleep(declared.pause);
   }
-  return progressOf(declared.key, (await session.query(ledgerRow))[0]);
+  return progress();
 
   /** One batch in its transaction: lock the ledger row, take the next pending rows, fill them, move the cursor. */
   async function fillBatch(query: BackfillQuery): Promise<number> {
-    const { pending, set, batch } = declared;
+    const { statements, batch } = declared;
     // raw-sql: off makes Postgres raise rather than filter, so a role row security would cut never sees "no rows left"
     await query("select set_config('row_security', 'off', true)");
-    const [row] = await query(
-      `select last_key from ${BACKFILL_LEDGER} where key = ${key} for update`,
-    );
+    const [row] = await query(`select last_key from ${BACKFILL_LEDGER} where key = ? for update`, [
+      key,
+    ]);
     const cursor = row?.["last_key"];
-    const past =
-      cursor === null || cursor === undefined ? "" : ` and ${by} > ${keyLiteral(cursor)}`;
-    const rows = await query(
-      `select ${by} as key from ${table} where (${pending})${past} order by ${by} limit ${batch}`,
-    );
+    const rows =
+      cursor === null || cursor === undefined
+        ? await query(statements.first, [batch])
+        : await query(statements.next, [cursor, batch]);
     const keys = rows.map((found) => found["key"]);
     const last = keys.at(-1);
-    const done = keys.length < batch ? "now()" : "null";
     if (keys.length > 0) {
-      const where = `${by} in (${keys.map(keyLiteral).join(", ")})`;
-      if (set !== undefined) await query(`update ${table} set ${set} where ${where}`);
-      else await instance.apply({ keys, where, execute: query });
+      if (statements.fill !== undefined) await query(statements.fill, [keys]);
+      else await instance.apply({ keys, where: statements.where, params: [keys], execute: query });
     }
+    // the cursor stays where it was when the batch is empty; finished_at is set by the batch that comes up short
     await query(
-      `update ${BACKFILL_LEDGER} set ${last === undefined ? "" : `last_key = ${keyLiteral(last)}, `}rows_done = rows_done + ${keys.length}, batches = batches + ${keys.length > 0 ? 1 : 0}, finished_at = ${done}, last_error = null, updated_at = now() where key = ${key}`,
+      `update ${BACKFILL_LEDGER} set last_key = coalesce(?, last_key), rows_done = rows_done + ?, batches = batches + ?, finished_at = case when ? then now() end, last_error = null, updated_at = now() where key = ?`,
+      [
+        last === undefined ? null : keyText(last),
+        keys.length,
+        keys.length > 0 ? 1 : 0,
+        keys.length < batch,
+        key,
+      ],
     );
     return keys.length;
   }

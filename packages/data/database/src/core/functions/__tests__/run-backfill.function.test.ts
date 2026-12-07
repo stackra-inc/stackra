@@ -4,11 +4,15 @@
  *          `database.0009_create_backfill_runs`: a `set` backfill fills every pending row in keyset batches and records
  *          its progress; `maxBatches` hands back unfinished and the next run resumes at the cursor; rows written past
  *          the cursor are reached by a later run and `restart` walks from the first row again; an `apply` backfill gets
- *          the batch's keys and predicate; a failed batch rolls back with its cursor and records only its SQLSTATE; a
- *          role that row-level security would filter fails on its first batch instead of finishing with no rows; the
- *          pause runs between batches; a class of another kind, or one with neither `set` nor `apply`, is refused
+ *          the batch's keys and its predicate with the values it binds; a failed batch rolls back with its cursor and
+ *          records only its SQLSTATE; a role that row-level security would filter fails on its first batch instead of
+ *          finishing with no rows; the pause runs between batches; a class of another kind, or one with neither `set`
+ *          nor `apply`, is refused; and every value (the key, the cursor, the batch's keys, the error code) reaches
+ *          Postgres as a bound parameter, never in a statement's text, so a key holding SQL is only a value
  *          (STA-1406).
- * Boundary: test only; an in-memory PGlite stands in for the direct connection `backfill` opens in node.
+ * Boundary: test only; an in-memory PGlite stands in for the direct connection `backfill` opens in node. The session
+ *           numbers the `?` placeholders as MikroORM fills them (an array spreads into one per element) and PGlite
+ *           binds each value natively, so no value is ever written into the text it runs.
  * Runtime: node (vitest)
  * Governing contract: ADR 0159 (decision 3: backfills run as queue jobs, batched and resumable); ADR 0022.
  */
@@ -39,14 +43,53 @@ async function database(): Promise<PGlite> {
   return pg;
 }
 
-/** `pg` as a backfill session. */
-function sessionOf(pg: PGlite): BackfillSession {
+/** A statement a session ran: its text and the values bound to its placeholders. */
+interface Ran {
+  readonly sql: string;
+  readonly params: readonly unknown[];
+}
+
+/**
+ * `sql` with each `?` numbered (`$1`, `$2`, …) and its values in order, an array value spreading into one placeholder
+ * per element, as MikroORM's `execute(sql, params)` fills an `in (?)` list.
+ *
+ * @throws Error when the placeholders and the values do not pair up.
+ */
+function numbered(sql: string, params: readonly unknown[]): { text: string; values: unknown[] } {
+  const [head = "", ...rest] = sql.split("?");
+  if (rest.length !== params.length)
+    throw new Error(`${rest.length} placeholders for ${params.length} values in ${sql}`);
+  const values: unknown[] = [];
+  let text = head;
+  rest.forEach((tail, index) => {
+    const value = params[index];
+    const list: readonly unknown[] = Array.isArray(value) ? value : [value];
+    const marks = list.map((item) => {
+      values.push(item);
+      return `$${values.length}`;
+    });
+    text += marks.join(", ") + tail;
+  });
+  return { text, values };
+}
+
+/** What runs a numbered statement: PGlite, or one of its transactions. */
+interface Queryable {
+  readonly query: <T>(sql: string, params?: unknown[]) => Promise<{ readonly rows: T[] }>;
+}
+
+/** `pg` as a backfill session, binding every value natively; `ran` collects each statement with its values. */
+function sessionOf(pg: PGlite, ran: Ran[] = []): BackfillSession {
+  const on =
+    (db: Queryable) =>
+    async (sql: string, params: readonly unknown[] = []) => {
+      ran.push({ sql, params });
+      const { text, values } = numbered(sql, params);
+      return (await db.query<Record<string, unknown>>(text, values)).rows;
+    };
   return {
-    query: async (sql) => (await pg.query<Record<string, unknown>>(sql)).rows,
-    transaction: (run) =>
-      pg.transaction((tx) =>
-        run(async (sql) => (await tx.query<Record<string, unknown>>(sql)).rows),
-      ),
+    query: on(pg),
+    transaction: (run) => pg.transaction((tx) => run(on(tx))),
   };
 }
 
@@ -54,7 +97,8 @@ function sessionOf(pg: PGlite): BackfillSession {
 const ledgerOf = async (pg: PGlite, key: string) =>
   (
     await pg.query(
-      `select last_key, rows_done::int as rows_done, batches, finished_at is not null as finished, last_error from database.backfill_runs where key = '${key}'`,
+      "select last_key, rows_done::int as rows_done, batches, finished_at is not null as finished, last_error from database.backfill_runs where key = $1",
+      [key],
     )
   ).rows[0];
 
@@ -139,9 +183,10 @@ describe(runBackfill, () => {
     ).toEqual([{ n: 0 }]);
   });
 
-  it("hands an apply backfill the batch's keys and a predicate selecting them", async () => {
+  it("hands an apply backfill the batch's keys and a predicate selecting them, with the values it binds", async () => {
     const pg = await database();
     const batches: (readonly unknown[])[] = [];
+    const predicates: { where: string; params: readonly unknown[] }[] = [];
     class TaxOnlyBackfill extends Backfill({
       key: "shop.tax_only",
       table: "shop.orders",
@@ -150,13 +195,22 @@ describe(runBackfill, () => {
     }) {
       override async apply(batch: BackfillBatch): Promise<void> {
         batches.push(batch.keys);
-        await batch.execute(`update shop.orders set total = tax where ${batch.where}`);
+        predicates.push({ where: batch.where, params: batch.params });
+        await batch.execute(
+          `update shop.orders set total = tax where ${batch.where}`,
+          batch.params,
+        );
       }
     }
     await runBackfill(TaxOnlyBackfill, sessionOf(pg));
     expect(batches).toEqual([
       ["ord_1", "ord_2", "ord_3"],
       ["ord_4", "ord_5"],
+    ]);
+    // the predicate is fixed by the declaration; the keys are only ever its bound value
+    expect(predicates).toEqual([
+      { where: '"id" in (?)', params: [["ord_1", "ord_2", "ord_3"]] },
+      { where: '"id" in (?)', params: [["ord_4", "ord_5"]] },
     ]);
     expect(
       (await pg.query("select total::int as total from shop.orders order by id")).rows,
@@ -229,6 +283,46 @@ describe(runBackfill, () => {
       sleep: noSleep,
     });
     expect(progress).toMatchObject({ rows: 2, batches: 1, finished: false });
+  });
+
+  it("binds every value it runs with, never writing a key, cursor or error code into a statement's text", async () => {
+    const pg = await database();
+    // a key that would end a literal and run its own statement if it were ever written into the SQL text
+    const hostile = "ord_0'); drop table shop.orders; --";
+    await pg.query("insert into shop.orders values ($1, 7, 1, null)", [hostile]);
+    const ran: Ran[] = [];
+    const progress = await runBackfill(FillTotalsBackfill, sessionOf(pg, ran), { sleep: noSleep });
+    expect(progress).toMatchObject({ rows: 6, cursor: "ord_5", finished: true });
+    expect(
+      (await pg.query("select id, total::int as total from shop.orders where id = $1", [hostile]))
+        .rows,
+    ).toEqual([{ id: hostile, total: 8 }]);
+    for (const { sql } of ran) {
+      expect(sql).not.toContain("drop table");
+      expect(sql).not.toContain("ord_");
+      expect(sql).not.toContain("fill_totals");
+    }
+    // the values travelled as parameters: the ledger key, the first batch's keys and the cursor the next batch reads
+    const values = ran.flatMap(({ params }) => params.flat());
+    expect(values).toContain("shop.fill_totals");
+    expect(values).toContain(hostile);
+    expect(ran.filter(({ sql }) => sql.endsWith("for update"))).toHaveLength(4);
+    // a failed batch's code is a bound value too
+    const failing: Ran[] = [];
+    await pg.exec("update shop.orders set total = null, tax = -1 where id = 'ord_1'");
+    class CheckedBackfill extends Backfill({
+      key: "shop.checked_bound",
+      table: "shop.orders",
+      pending: "total is null",
+      set: "total = (subtotal / greatest(tax, 0))::bigint",
+    }) {}
+    await expect(runBackfill(CheckedBackfill, sessionOf(pg, failing))).rejects.toThrow(
+      /division by zero/,
+    );
+    expect(failing.at(-1)).toEqual({
+      sql: 'update "database"."backfill_runs" set last_error = ?, updated_at = now() where key = ?',
+      params: ["22012", "shop.checked_bound"],
+    });
   });
 
   it("refuses a class of another kind, and a backfill with neither set nor apply", async () => {
