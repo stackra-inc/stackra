@@ -1760,6 +1760,18 @@
       ]
     },
     {
+      "class": "PollCustomHostnameQuery",
+      "from": "@stackra/tenancy/node",
+      "deps": [
+        {
+          "class": {
+            "name": "CustomHostnames",
+            "from": "@stackra/tenancy"
+          }
+        }
+      ]
+    },
+    {
       "class": "InvitationService",
       "from": "@stackra/tenancy/node",
       "partner": {
@@ -1814,18 +1826,6 @@
         "name": "ShareParty",
         "from": "@stackra/tenancy/node"
       }
-    },
-    {
-      "class": "PollCustomHostnameQuery",
-      "from": "@stackra/tenancy/node",
-      "deps": [
-        {
-          "class": {
-            "name": "CustomHostnames",
-            "from": "@stackra/tenancy"
-          }
-        }
-      ]
     },
     {
       "class": "TenantDataKeyService",
@@ -1907,6 +1907,14 @@
     "tenancy.DnsTxtRecordPurpose": {
       "type": "string",
       "enum": ["ownership", "certificate"]
+    },
+    "tenancy.InvitationStatus": {
+      "type": "string",
+      "enum": ["pending", "accepted", "revoked"]
+    },
+    "tenancy.MemberKind": {
+      "type": "string",
+      "enum": ["internal", "external"]
     },
     "tenancy.RevokedCopy": {
       "type": "string",
@@ -2028,99 +2036,6 @@
           "pattern": "^scp_[0-9A-Za-z]{26}$"
         }
       }
-    },
-    "tenancy.TenantDataKey": {
-      "type": "object",
-      "required": ["version", "keyId", "wrapped", "id", "tenantId"],
-      "properties": {
-        "version": {
-          "type": "integer",
-          "minimum": 1
-        },
-        "keyId": {
-          "type": "string"
-        },
-        "wrapped": {
-          "type": "string"
-        },
-        "id": {
-          "type": "string",
-          "pattern": "^tdk_[0-9A-Za-z]{26}$"
-        },
-        "tenantId": {
-          "type": "string",
-          "pattern": "^scp_[0-9A-Za-z]{26}$"
-        }
-      }
-    },
-    "tenancy.DnsTxtRecordLine": {
-      "type": "object",
-      "required": ["purpose", "name", "value"],
-      "properties": {
-        "purpose": {
-          "$ref": "#/schemas/tenancy.DnsTxtRecordPurpose"
-        },
-        "name": {
-          "type": "string"
-        },
-        "value": {
-          "type": "string"
-        }
-      }
-    },
-    "tenancy.PollCustomHostnameInput": {
-      "type": "object",
-      "required": ["customHostnameId"],
-      "properties": {
-        "customHostnameId": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 64
-        }
-      }
-    },
-    "tenancy.PollCustomHostnameOutput": {
-      "type": "object",
-      "required": ["customHostnameId", "hostname", "state", "records"],
-      "properties": {
-        "customHostnameId": {
-          "type": "string"
-        },
-        "hostname": {
-          "type": "string"
-        },
-        "state": {
-          "$ref": "#/schemas/tenancy.CustomHostnameState"
-        },
-        "records": {
-          "type": "array",
-          "items": {
-            "$ref": "#/schemas/tenancy.DnsTxtRecordLine"
-          }
-        }
-      }
-    },
-    "tenancy.PruneApprovalBindingsInput": {
-      "type": "object",
-      "properties": {}
-    },
-    "tenancy.PruneApprovalBindingsOutput": {
-      "type": "object",
-      "required": ["deleted"],
-      "properties": {
-        "deleted": {
-          "type": "integer",
-          "minimum": 0
-        }
-      }
-    },
-    "tenancy.InvitationStatus": {
-      "type": "string",
-      "enum": ["pending", "accepted", "revoked"]
-    },
-    "tenancy.MemberKind": {
-      "type": "string",
-      "enum": ["internal", "external"]
     },
     "tenancy.Invitation": {
       "type": "object",
@@ -2414,6 +2329,30 @@
         }
       }
     },
+    "tenancy.TenantDataKey": {
+      "type": "object",
+      "required": ["version", "keyId", "wrapped", "id", "tenantId"],
+      "properties": {
+        "version": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "keyId": {
+          "type": "string"
+        },
+        "wrapped": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string",
+          "pattern": "^tdk_[0-9A-Za-z]{26}$"
+        },
+        "tenantId": {
+          "type": "string",
+          "pattern": "^scp_[0-9A-Za-z]{26}$"
+        }
+      }
+    },
     "tenancy.Tenant": {
       "type": "object",
       "required": ["scopeId", "scopePath", "name", "createdBy", "id", "createdAt", "updatedAt"],
@@ -2446,6 +2385,67 @@
         "updatedAt": {
           "type": "string",
           "format": "date-time"
+        }
+      }
+    },
+    "tenancy.DnsTxtRecordLine": {
+      "type": "object",
+      "required": ["purpose", "name", "value"],
+      "properties": {
+        "purpose": {
+          "$ref": "#/schemas/tenancy.DnsTxtRecordPurpose"
+        },
+        "name": {
+          "type": "string"
+        },
+        "value": {
+          "type": "string"
+        }
+      }
+    },
+    "tenancy.PollCustomHostnameInput": {
+      "type": "object",
+      "required": ["customHostnameId"],
+      "properties": {
+        "customHostnameId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        }
+      }
+    },
+    "tenancy.PollCustomHostnameOutput": {
+      "type": "object",
+      "required": ["customHostnameId", "hostname", "state", "records"],
+      "properties": {
+        "customHostnameId": {
+          "type": "string"
+        },
+        "hostname": {
+          "type": "string"
+        },
+        "state": {
+          "$ref": "#/schemas/tenancy.CustomHostnameState"
+        },
+        "records": {
+          "type": "array",
+          "items": {
+            "$ref": "#/schemas/tenancy.DnsTxtRecordLine"
+          }
+        }
+      }
+    },
+    "tenancy.PruneApprovalBindingsInput": {
+      "type": "object",
+      "properties": {}
+    },
+    "tenancy.PruneApprovalBindingsOutput": {
+      "type": "object",
+      "required": ["deleted"],
+      "properties": {
+        "deleted": {
+          "type": "integer",
+          "minimum": 0
         }
       }
     }
