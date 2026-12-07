@@ -102,7 +102,7 @@ describe("emitBoot", () => {
         "  if (devUser !== undefined) await seedDevOwner(container, devUser);",
         "  if (options.relay !== false) {",
         "    const relay = container.get(OutboxRelayService);",
-        "    relay.connect(container);",
+        '    relay.connect(container, { service: "billing" });',
         "    void relay.work({ signal: options.signal });",
         "  }",
         "}",
@@ -326,7 +326,7 @@ describe("emitBoot", () => {
         "container.get(SegmentService).connect(container);",
       ])
         expect(full.indexOf(connected), connected).toBeLessThan(full.indexOf(step));
-      expect(full.indexOf(step)).toBeLessThan(full.indexOf("relay.connect(container);"));
+      expect(full.indexOf(step)).toBeLessThan(full.indexOf("relay.connect(container, {"));
       // The seed entry turns it off, so boot's options take `seed` exactly where it seeds.
       expect(boot).toContain(
         "  options: { readonly signal: AbortSignal; readonly url?: string; readonly relay?: boolean; readonly seed?: boolean },",
@@ -412,6 +412,29 @@ describe("emitBoot", () => {
   });
 });
 
+describe("emitBoot and the relay's identity (STA-1792)", () => {
+  it("gives the relay the wire names the built manifest publishes, so it refuses any other", () => {
+    const manifest = {
+      events: [
+        { kind: "integration", name: "billing.invoice.issued.v1", class: "InvoiceIssued" },
+        {
+          kind: "integration",
+          name: "workflow.service.acked.v1",
+          class: "ServiceAcked",
+          from: "@stackra/workflow",
+        },
+        { kind: "domain", name: "invoice.drafted", class: "InvoiceDrafted" },
+      ],
+    } as unknown as StackraManifest;
+    expect(emitBoot(BILLING_IR, manifest)).toContain(
+      '    relay.connect(container, { service: "billing", publishes: ["billing.invoice.issued.v1","workflow.service.acked.v1"] });',
+    );
+    expect(emitBoot(BILLING_IR, { events: [] } as unknown as StackraManifest)).toContain(
+      '    relay.connect(container, { service: "billing", publishes: [] });',
+    );
+  });
+});
+
 describe("emitBoot and the cross-app relay (STA-1910)", () => {
   it("starts the cross-app relay beside the outbox relay of a producer", () => {
     const boot = emitBoot(PRODUCER_IR) ?? "";
@@ -422,7 +445,7 @@ describe("emitBoot and the cross-app relay (STA-1910)", () => {
       [
         "  if (options.relay !== false) {",
         "    const relay = container.get(OutboxRelayService);",
-        "    relay.connect(container);",
+        '    relay.connect(container, { service: "pay" });',
         "    void relay.work({ signal: options.signal });",
         "    const crossApp = container.get(CrossAppRelayService);",
         "    crossApp.connect(container);",

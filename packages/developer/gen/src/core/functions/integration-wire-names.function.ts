@@ -1,15 +1,18 @@
 /**
  * Stackra file contract:
  * Purpose: `integrationWireNames`, the integration event wire names a manifest publishes (`orders.order.paid.v1`),
- *          sorted and without repeats: one Pub/Sub topic each in the generated Encore app.
- * Boundary: pure; reads the manifest's events, the hosted packages' included, as the outbox publishes them.
+ *          sorted and without repeats: a service's own and its hosted packages', as its outbox publishes them.
+ * Boundary: pure; reads the manifest's `events` only. The events target declares one Pub/Sub topic per name in the
+ *           generated Encore app, and the boot hands the same list to the outbox relay, which refuses any other wire
+ *           name (STA-1792).
  * Runtime: isomorphic
- * Governing contract: ADR 0141 (decision 2: wire names); ADR 0148 (decision 3); STA-2933.
+ * Governing contract: ADR 0141 (decision 2: wire names); ADR 0148 (decision 3); ADR 0509 (decision 7) and ADR 0511
+ *                     (decision 11: the verified producer); STA-2933.
  */
 import type { StackraManifest } from "@stackra/contracts";
 
 /**
- * The sorted integration wire names of a manifest.
+ * The integration event wire names `manifest` publishes, sorted.
  *
  * @example
  * integrationWireNames(manifest); // ["orders.order.paid.v1"]
