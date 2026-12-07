@@ -14,7 +14,15 @@
   "actions": [],
   "events": [],
   "permissions": [],
-  "errors": [],
+  "errors": [
+    {
+      "code": "captcha_failed",
+      "kind": "forbidden",
+      "category": "forbidden",
+      "module": "platform",
+      "class": "CaptchaFailedError"
+    }
+  ],
   "models": [],
   "drivers": [
     {

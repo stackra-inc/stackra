@@ -6415,6 +6415,9 @@ importers:
       '@stackra/contracts':
         specifier: workspace:*
         version: link:../../foundation/contracts
+      '@stackra/errors':
+        specifier: workspace:*
+        version: link:../../foundation/errors
       '@stackra/filesystem':
         specifier: workspace:*
         version: link:../../data/filesystem

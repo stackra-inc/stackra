@@ -172,6 +172,7 @@
     "@stackra/config": "workspace:*",
     "@stackra/container": "workspace:*",
     "@stackra/contracts": "workspace:*",
+    "@stackra/errors": "workspace:*",
     "@stackra/filesystem": "workspace:*",
     "@stackra/state": "workspace:*",
     "@stackra/storage": "workspace:*",

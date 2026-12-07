@@ -9,8 +9,8 @@ the service-worker handlers. It absorbs the retired `network` and `pwa` packages
 
 **Tier:** `tier:lib` (`packages/experience/platform`). Entries `.`, `./contracts`, `./browser`, `./desktop`,
 `./native`, `./node`, `./react`, `./sw`, `./testing` and `./worker` (ADR 0127 2026-10-24 and 2026-10-26 notes). Depends on `@stackra/contracts`,
-`@stackra/container`, `@stackra/config`, `@stackra/validation`, `@stackra/state` (signals), `@stackra/storage`
-(`OfflineStore`) and `@stackra/filesystem` (the folder picker's disk). React is a peer; Electron, the Expo modules and
+`@stackra/container`, `@stackra/config`, `@stackra/errors` (`CaptchaFailedError`), `@stackra/validation`,
+`@stackra/state` (signals), `@stackra/storage` (`OfflineStore`) and `@stackra/filesystem` (the folder picker's disk). React is a peer; Electron, the Expo modules and
 React Native, NetInfo, expo-camera and expo-haptics are optional peers of `./desktop` and `./native`.
 
 ## What is here
@@ -21,6 +21,7 @@ React Native, NetInfo, expo-camera and expo-haptics are optional peers of `./des
 | `.`           | `DesktopConfig`, `PwaConfig`, `PushConfig` (+ `DesktopConfig$`, `PwaConfig$`, `PushConfig$`)                                                                                                                                    | the three configurations (`platform.desktop`, `.pwa`, `.push`)              |
 | `.`           | `CachePreset`, `CacheStrategy`, `DesktopMode`, `FileLaunchType`, `InstallMoment`, `InstallPrompt`, `NotificationImportance`, `OverlayAnchor`, `OverlayStyle`, `PromptMoment`, `TrayClickAction`, `UpdateStrategy`, `WindowKind` | the configurations' vocabulary                                              |
 | `.`           | `MemoryPlatformDriver`, `MemoryPushTransportDriver`, `MemoryCaptchaVerifierDriver`                                                                                                                                              | the `memory` candidates: tests, server renders, local runs                  |
+| `.`           | `CaptchaFailedError`                                                                                                                                                                                                            | `captcha_failed` (403), thrown when a captcha check says no                 |
 | `./contracts` | `Platform`, `PlatformPushTransport`, `CaptchaVerifier` and their signature types                                                                                                                                                | the ports, injected by type (`Platform` from here only)                     |
 | `./browser`   | `WebPlatformDriver`, `WebPushTransportDriver`                                                                                                                                                                                   | web and PWA                                                                 |
 | `./desktop`   | `Bridge`, `PickFolderBridge`, `ElectronPlatformDriver`                                                                                                                                                                          | the bridge kind, the folder picker (main), the renderer driver              |
