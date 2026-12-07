@@ -64,7 +64,7 @@ export async function boot(
   }
   if (options.relay !== false) {
     const relay = container.get(OutboxRelayService);
-    relay.connect(container);
+    relay.connect(container, { service: "shop", publishes: ["shop.order.paid.v1"] });
     void relay.work({ signal: options.signal });
     const crossApp = container.get(CrossAppRelayService);
     crossApp.connect(container);
