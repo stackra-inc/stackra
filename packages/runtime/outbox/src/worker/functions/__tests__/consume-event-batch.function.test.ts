@@ -2,20 +2,23 @@
  * Stackra file contract:
  * Purpose: unit tests of `consumeEventBatch`: each message's envelope is received by the inbox and acknowledged; a
  *          redelivered envelope (in the same batch or a later one) runs its listener once and is acknowledged; the
- *          inbox is connected to the invocation's container first; a receipt that fails is logged and retried after
+ *          inbox is connected to the invocation's container first; the queue's owner is the listener's
+ *          `ctx.producer` only when the publishing relay's stamp names it too, and no owner means no producer
+ *          (STA-1792); a receipt that fails is logged and retried after
  *          the job backoff by its delivery attempts, without failing the rest of the batch; a body that is not an
  *          envelope is logged and acknowledged.
  * Boundary: test only; the real `InboxService` over the memory inbox, the real bus with one listener and a fixed clock,
  *           a stand-in database, and a map container; messages are built as Cloudflare Queues delivers what the broker
  *           event publisher sent (`{ id, body: envelope }`).
  * Runtime: node (vitest)
- * Governing contract: ADR 0022; ADR 0269; ADR 0542 (decision 4); ADR 0078 (decisions 2 to 4); ADR 0260.
+ * Governing contract: ADR 0022; ADR 0269; ADR 0542 (decision 4); ADR 0078 (decisions 2 to 4); ADR 0260; ADR 0511
+ *                     (decision 11: the verified producer).
  */
 import type { AnyClass, Container } from "@stackra/container";
 import { Logger } from "@stackra/contracts";
 import type { Clock } from "@stackra/contracts";
 import type { Database } from "@stackra/database";
-import { EventBus, IntegrationEvent, Listener } from "@stackra/events";
+import { EventBus, IntegrationEvent, Listener, type ListenerContext } from "@stackra/events";
 import { describe, expect, it } from "@stackra/testing";
 import { registerSchemas } from "@stackra/validation";
 import { vi } from "vitest";
@@ -40,12 +43,15 @@ class NotePublished extends IntegrationEvent({ name: "note.published" }) {
 registerSchemas([[NotePublished, z.object({ noteId: z.string() })]]);
 registerEventNames([{ type: NotePublished, name: "notes.note.published.v1" }]);
 
-/** Counts each event it hears. */
+/** Counts each event it hears, with the producer its context names. */
 class CountingListener extends Listener {
   readonly heard: string[] = [];
 
-  async handle(event: NotePublished): Promise<void> {
+  readonly producers: (string | undefined)[] = [];
+
+  async handle(event: NotePublished, ctx: ListenerContext): Promise<void> {
     this.heard.push(event.noteId);
+    this.producers.push(ctx.producer);
   }
 }
 
@@ -64,13 +70,18 @@ class RecordingLogger extends Logger {
   }
 }
 
-/** The envelope of a published note. */
-function envelopeOf(id: string, type = "notes.note.published.v1"): EventEnvelope {
+/** The envelope of a published note, stamped by the relay of `producer` when one is given. */
+function envelopeOf(
+  id: string,
+  type = "notes.note.published.v1",
+  producer?: string,
+): EventEnvelope {
   return {
     id,
     type,
     occurredAt: NOON.toISOString(),
     meta: { correlationId: "cor_1" } as never,
+    ...(producer === undefined ? {} : { producer }),
     data: { noteId: `not_${id}` },
   };
 }
@@ -135,6 +146,25 @@ describe(consumeEventBatch, () => {
       expect(message.retry).not.toHaveBeenCalled();
     }
     expect(connect).toHaveBeenCalledWith(container);
+  });
+
+  it("hands the queue's owner as the producer only when the relay's stamp names it (STA-1792)", async () => {
+    const { listener, container } = setup();
+    const stamped = messageOf({ id: "evt_4", body: envelopeOf("evt_4", undefined, "notes") });
+    const other = messageOf({ id: "evt_5", body: envelopeOf("evt_5", undefined, "billing") });
+    const bare = messageOf({ id: "evt_6", body: envelopeOf("evt_6") });
+    await consumeEventBatch(batchOf([stamped, other, bare]), container, "notes");
+    expect(listener.heard).toEqual(["not_evt_4", "not_evt_5", "not_evt_6"]);
+    expect(listener.producers).toEqual(["notes", undefined, undefined]);
+    for (const message of [stamped, other, bare]) expect(message.ack).toHaveBeenCalledOnce();
+  });
+
+  it("names no producer without an owner, whatever the envelope claims", async () => {
+    const { listener, container } = setup();
+    const claimed = messageOf({ id: "evt_7", body: envelopeOf("evt_7", undefined, "notes") });
+    await consumeEventBatch(batchOf([claimed]), container);
+    expect(listener.producers).toEqual([undefined]);
+    expect(claimed.ack).toHaveBeenCalledOnce();
   });
 
   it("logs and retries a failed receipt after the backoff, settling the rest of the batch", async () => {

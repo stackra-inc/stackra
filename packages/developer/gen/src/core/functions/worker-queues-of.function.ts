@@ -8,8 +8,8 @@
  *          mirror of the runtime's rule).
  * Boundary: pure. The queue names equal the engine's topic names (`encoreNameOf`, folded by `cloudflareQueueNameOf`),
  *           so an app can move between targets without renaming a queue: a job queue's name is this service's, an
- *           event's is its publisher's (this manifest's, a relayed sibling's, or a consumed service's), so a publisher
- *           and its subscriber name one queue alike. The binding settings are read from the environments that send the
+ *           event's is its publisher's (`workerEventQueueNameOf`: this manifest's, a relayed sibling's, or a consumed
+ *           service's), so a publisher and its subscriber name one queue alike. The binding settings are read from the environments that send the
  *           service to Workers (every runway environment when the IR names none); settings that differ between them
  *           throw, since one build's facts carry one set. Two topics folding into one queue name or one binding throw,
  *           naming what they share. Empty for a package or an app.
@@ -24,6 +24,7 @@ import { encoreNameOf } from "#core/functions/encore-name-of.function";
 import { encoreSubscriptionsOf } from "#core/functions/encore-subscriptions-of.function";
 import { integrationWireNames } from "#core/functions/integration-wire-names.function";
 import { jobQueues } from "#core/functions/job-queues.function";
+import { workerEventQueueNameOf } from "#core/functions/worker-event-queue-name-of.function";
 import { workerQueueBindingOf } from "#core/functions/worker-queue-binding-of.function";
 import type { MemberIR } from "#core/types/member-ir.type";
 import type { WorkerBuildFacts } from "#core/types/worker-build-facts.type";
@@ -66,16 +67,6 @@ function settingsOf(ir: MemberIR): BindingSettings {
   return [...found.values()][0] ?? DEFAULTS;
 }
 
-/** The manifest that publishes `wire`: this one, a relayed sibling's or a consumed service's (this one when none). */
-function publisherOf(ir: MemberIR, manifest: StackraManifest, wire: string): StackraManifest {
-  const candidates = [
-    manifest,
-    ...(ir.publishers ?? []).map((publisher) => publisher.manifest),
-    ...(ir.services ?? []).map((service) => service.manifest),
-  ];
-  return candidates.find((candidate) => integrationWireNames(candidate).includes(wire)) ?? manifest;
-}
-
 /**
  * The queues of `ir`.
  *
@@ -110,7 +101,7 @@ export function workerQueuesOf(
   const wires = [...new Set([...integrationWireNames(manifest), ...subscribed])].sort();
   for (const wire of wires)
     rows.push({
-      name: cloudflareQueueNameOf(encoreNameOf(publisherOf(ir, manifest, wire), "topic", wire)),
+      name: workerEventQueueNameOf(ir, manifest, wire),
       binding: workerQueueBindingOf(wire, settings),
       consume: subscribed.has(wire),
       carries: "events",

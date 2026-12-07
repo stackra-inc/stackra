@@ -2,15 +2,19 @@
  * Stackra file contract:
  * Purpose: unit tests of `emitWorkerEntry`: the notes Workers service's `.stackra/entry/worker.ts` imports the Workers
  *          wiring and boot, never `@stackra/app/server` or a `/node` entry; maps each consumed job queue to
- *          `consumeJobBatch` and each consumed event queue to `consumeEventBatch`; embeds the planner's rows as a const
- *          `CronTriggerPlan` (`cronTriggerPlanOf`) and binds each named task it lists (`relay`, `sweep`, `workflows`)
- *          for `dispatchScheduled`, which runs each as a step of its own after the tick; adds
+ *          `consumeJobBatch` and each consumed event queue to `consumeEventBatch` with its topic's owning service (this
+ *          service when no source names one); embeds the planner's rows as a const `CronTriggerPlan`
+ *          (`cronTriggerPlanOf`) and binds each named task it lists (`relay`, with the deployment identity: the
+ *          member and the wire names it publishes, STA-1792; `sweep`, `workflows`) for `dispatchScheduled`, which
+ *          runs each as a step of its own after the tick; adds
  *          `hyperdriveInvocation` as the scope, `routeRealtimeUpgrade` as the upgrade hook, the Secrets Store refs, the
  *          version proof and probes; re-exports each Durable Object class once; refuses a cron row no handler runs; and
  *          writes nothing without a Workers target.
- * Boundary: test only; the queue and scheduler lanes' planners are mocked with the fixture's rows.
+ * Boundary: test only; the queue and scheduler lanes' planners are mocked with the fixture's rows, and the event
+ *           queues' owners with one sibling-owned queue.
  * Runtime: node (vitest)
- * Governing contract: ADR 0022 (test placement); ADR 0542 (decisions 1, 4 and 5).
+ * Governing contract: ADR 0022 (test placement); ADR 0542 (decisions 1, 4 and 5); ADR 0511 (decision 11: the verified
+ *                     producer).
  */
 import type { StackraManifest } from "@stackra/contracts";
 import { describe, expect, it } from "@stackra/testing";
@@ -19,11 +23,16 @@ import { vi } from "vitest";
 import { WORKER_NOTES_IR } from "#core/__tests__/fixtures/worker-notes-ir.fixture";
 import { emitWorkerEntry } from "#core/functions/emit-worker-entry.function";
 import { workerCronsOf } from "#core/functions/worker-crons-of.function";
+import { workerEventOwnersOf } from "#core/functions/worker-event-owners-of.function";
 
 vi.mock("#core/functions/worker-queues-of.function", async () => {
   const fixture = await import("#core/__tests__/fixtures/worker-notes-ir.fixture");
   return { workerQueuesOf: () => fixture.WORKER_NOTES_QUEUES };
 });
+vi.mock("#core/functions/worker-event-owners-of.function", () => ({
+  // the fixture's event queue is published by a sibling, `tasks`, whose relay stamps it
+  workerEventOwnersOf: vi.fn(() => new Map([["notes-note-created-v1", "tasks"]])),
+}));
 vi.mock("#core/functions/worker-crons-of.function", async () => {
   const fixture = await import("#core/__tests__/fixtures/worker-notes-ir.fixture");
   return { workerCronsOf: vi.fn(() => fixture.WORKER_NOTES_CRONS) };
@@ -48,7 +57,9 @@ describe(emitWorkerEntry, () => {
 
   it("maps each consumed queue to the consumer of what it carries", () => {
     expect(content).toContain('    "notes-jobs": consumeJobBatch,');
-    expect(content).toContain('    "notes-note-created-v1": consumeEventBatch,');
+    expect(content).toContain(
+      '    "notes-note-created-v1": (batch, container) => consumeEventBatch(batch, container, "tasks"),',
+    );
     expect(content).toContain('import { consumeJobBatch } from "@stackra/queue/worker";');
     expect(content).toContain(
       'import { consumeEventBatch, relayOutbox } from "@stackra/outbox/worker";',
@@ -63,7 +74,18 @@ describe(emitWorkerEntry, () => {
       MANIFEST,
     )?.content;
     expect(prefixed).toContain('    "acme-notes-jobs": consumeJobBatch,');
-    expect(prefixed).toContain('    "acme-notes-note-created-v1": consumeEventBatch,');
+    expect(prefixed).toContain(
+      '    "acme-notes-note-created-v1": (batch, container) => consumeEventBatch(batch, container, "tasks"),',
+    );
+  });
+
+  it("hands an event queue no source names to the inbox with this service as its owner", () => {
+    vi.mocked(workerEventOwnersOf).mockReturnValueOnce(new Map());
+    const own = emitWorkerEntry(WORKER_NOTES_IR, MANIFEST)?.content ?? "";
+    expect(own).toContain(
+      '    "notes-note-created-v1": (batch, container) => consumeEventBatch(batch, container, "notes"),',
+    );
+    expect(own).not.toMatch(/: consumeEventBatch,/);
   });
 
   it("embeds the planner's Cron Trigger plan and hands its named tasks to the dispatch", () => {
@@ -73,7 +95,7 @@ describe(emitWorkerEntry, () => {
     expect(content).toContain(
       [
         "const CRON_TASKS: Readonly<Record<string, CronTriggerTask>> = {",
-        "  relay: (container) => relayOutbox(container),",
+        '  relay: (container) => relayOutbox(container, { service: "notes", publishes: [] }),',
         "};",
       ].join("\n"),
     );
@@ -83,6 +105,19 @@ describe(emitWorkerEntry, () => {
     );
     expect(content).toContain(
       'import { type CronTriggerPlan, type CronTriggerTask, dispatchScheduled } from "@stackra/scheduler/worker";',
+    );
+  });
+
+  it("connects the relay with the member and the wire names its manifest publishes (STA-1792)", () => {
+    const publishing = {
+      ...MANIFEST,
+      events: [
+        { kind: "integration", name: "notes.note.created.v1", class: "NoteCreated" },
+        { kind: "domain", name: "note.drafted", class: "NoteDrafted" },
+      ],
+    } as unknown as StackraManifest;
+    expect(emitWorkerEntry(WORKER_NOTES_IR, publishing)?.content).toContain(
+      '  relay: (container) => relayOutbox(container, { service: "notes", publishes: ["notes.note.created.v1"] }),',
     );
   });
 
