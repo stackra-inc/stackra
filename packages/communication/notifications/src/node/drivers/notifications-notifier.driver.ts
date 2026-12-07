@@ -14,7 +14,8 @@
  *           member's shipped locales, so `ar-SA` reads `ar-SA`, else `ar`), and the default locale for an address with
  *           no account, an unshipped language, or a host that binds no resolver. Every recipient's language is read
  *           before anything is queued, so an identity outage queues nothing and the caller's retry sends the right
- *           language. A right-to-left locale renders `dir="rtl"`. The market is the bound `MarketContext`'s, read once
+ *           language; a principal identity refuses for good (unknown, no verified address) reads the default locale
+ *           and is still handed to the target, which answers for its address. A right-to-left locale renders `dir="rtl"`. The market is the bound `MarketContext`'s, read once
  *           per notification. A redelivered queued call
  *           is harmless: the target action derives its Idempotency-Key from the input. The constructor takes class
  *           tokens only (ADR 0294 rule 17), so a host target is a member, not an argument.
@@ -28,6 +29,7 @@ import type { AssetLibrary } from "@stackra/assets";
 import type { ClientTransport } from "@stackra/clients/contracts";
 import { Driver, kindOf } from "@stackra/container";
 import type { IdentityResolver } from "@stackra/contracts";
+import { isRefusal } from "@stackra/errors";
 import { formatMessage, matchDeviceLocale, mergeCatalogues, NumberingSystem } from "@stackra/i18n";
 import type { I18nConfig, I18nKey, Locale } from "@stackra/i18n";
 import type { MarketContext } from "@stackra/integrations/contracts";
@@ -196,12 +198,22 @@ export class NotificationsNotifierDriver extends Driver(Notifier) {
    * The locale `recipient`'s mail is written in: a principal's own language matched to the shipped locales, when an
    * `IdentityResolver` is bound; else, or for an address with no account, the default locale.
    *
-   * @throws when identity cannot answer for a principal; nothing has been queued yet.
+   * A principal identity refuses for good (a non-retryable refusal: unknown, or no verified address) also gets the
+   * default locale: its language cannot be read, and refusing the whole fan-out would hold every other recipient's
+   * mail behind one account the target service answers for on its own, as it did before languages were read.
+   *
+   * @throws when identity cannot answer for a principal (an outage, a retryable refusal); nothing is queued yet.
    */
   private async localeOf(recipient: Recipient): Promise<Locale> {
     if (this.identity === undefined || recipient.principalId === null)
       return this.i18n.defaultLocale;
-    const { locale } = await this.identity.principalOf(recipient.principalId);
+    let locale: string;
+    try {
+      ({ locale } = await this.identity.principalOf(recipient.principalId));
+    } catch (error) {
+      if (isRefusal(error) && !error.retryable) return this.i18n.defaultLocale;
+      throw error;
+    }
     return matchDeviceLocale([locale], this.i18n.locales) ?? this.i18n.defaultLocale;
   }
 
