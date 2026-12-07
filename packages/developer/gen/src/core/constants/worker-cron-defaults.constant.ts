@@ -12,8 +12,11 @@
 
 /** The `scheduler.workers` defaults. */
 export const WORKER_CRON_DEFAULTS = {
+  /** One minute Cron Trigger that runs the scheduler's tick, rather than one trigger per schedule. */
   mode: "tick",
+  /** The tick's cron expression: every minute. */
   tickCron: "* * * * *",
+  /** The most Cron Triggers `triggers` mode may declare before the plan falls back to the tick. */
   maxTriggers: 5,
 } as const satisfies {
   readonly mode: "tick" | "triggers";
