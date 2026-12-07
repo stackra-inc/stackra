@@ -5,7 +5,7 @@
  *          At the workspace root the words after `--` go to the task's tool (A45).
  * Boundary: the body is `toolCommand("test")`, unchanged: it resolves the member's tool and starts it without a shell.
  * Runtime: node
- * Governing contract: ADR 0295 (decision 5); ADR 0282 (decision 3); ADR 0182 (decision 1: the contract tier); ADR 0506;
+ * Governing contract: ADR 0295 (decision 5); ADR 0282 (decision 3); ADR 0182 (decision 1: the contract and load tiers); STA-317; ADR 0506;
  *                     ADR 0500 (decision 7); STA-2883; STA-2837;
  *                     amendment 2026-12-04 item A45.
  */
@@ -19,7 +19,7 @@ import type { CliCommand } from "#node/types/cli-command.type";
 /** The body: gen, then the member's tool. */
 const TEST_BODY = toolCommand(
   "test",
-  "Generate, then run the member's tests (--tier unit, int, contract or e2e)",
+  "Generate, then run the member's tests (--tier unit, int, contract, load or e2e)",
 );
 
 /** Runs the member's tests. */
@@ -27,7 +27,12 @@ export class TestCommand extends Command({
   name: "test",
   description: TEST_BODY.summary,
   bin: true,
-  examples: ["stackra test", "stackra test --tier int", "stackra test --json"],
+  examples: [
+    "stackra test",
+    "stackra test --tier int",
+    "stackra test --tier load",
+    "stackra test --json",
+  ],
 }) {
   /** The body it runs, unchanged; every option the body reads is a field here. */
   static readonly body: CliCommand = TEST_BODY;
@@ -35,9 +40,9 @@ export class TestCommand extends Command({
   /** The test tier. */
   @Option({
     description:
-      "unit (default), int (with its services), contract or e2e; a workspace runs unit, contract or e2e",
+      "unit (default), int (with its services), contract, load (k6, STA-317) or e2e; a workspace runs unit, contract, load or e2e",
     // The tiers the body accepts (resolveTool for a member, toolCommand at the workspace root, ADR 0182 decision 1).
-    choices: ["unit", "int", "contract", "e2e"],
+    choices: ["unit", "int", "contract", "load", "e2e"],
   })
   @Str
   tier?: string;
