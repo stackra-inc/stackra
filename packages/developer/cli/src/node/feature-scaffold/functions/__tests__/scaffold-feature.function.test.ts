@@ -10,12 +10,12 @@
  *          `read` at L0. The `catalog:` entries the new files name that the workspace lacks (the PGlite peers) go
  *          into its pnpm-workspace.yaml, only reported on a dry run (STA-3472), and a tenant-owned model in a tenancy
  *          service brings the `test:int` script and the Postgres container peers its generated isolation test runs
- *          on (STA-3471).
+ *          on (STA-3471). The dependency maps it extends stay in code-point order (STA-2869).
  * Boundary: test only; writes a throwaway service in the OS temp directory and never formats (`format: false`); gen
  *           over the same output is `scaffold-feature-gen.function.test.ts`.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0294; ADR 0305; ADR 0159; ADR 0239; ADR 0135; STA-2855;
- *                     STA-3462; STA-3471; STA-3472.
+ *                     STA-2869; STA-3462; STA-3471; STA-3472.
  */
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -119,6 +119,18 @@ describe(scaffoldFeature, () => {
     expect(Object.keys(manifest().dependencies)).toEqual(
       Object.keys(manifest().dependencies).toSorted(),
     );
+  });
+
+  it("keeps package.json dependencies in code-point order, the order oxfmt's package.json sort keeps", () => {
+    // `localeCompare` sorts `_` before `-` and an upper-case name among the lower-case ones; code-point order puts
+    // `-` before `_` and every upper-case name before every lower-case one (STA-2869).
+    writeService({ a_b: "1.0.0", "a-b": "1.0.0", JSONStream: "1.3.5" });
+    run({ kind: "module", name: "orders" });
+
+    const keys = Object.keys(manifest().dependencies);
+    expect(keys).toEqual(keys.toSorted());
+    expect(keys.indexOf("a-b")).toBeLessThan(keys.indexOf("a_b"));
+    expect(keys.indexOf("JSONStream")).toBeLessThan(keys.indexOf("a-b"));
   });
 
   it("makes a tenant-owned model in a service that runs @stackra/tenancy, and a global one when asked", () => {

@@ -10,7 +10,8 @@
  *          (`ensureWorkspaceCatalogs`: the PGlite test peers of a model or migration were in no starter catalog, so
  *          `pnpm install` failed, STA-3472). A tenant-owned model in a service that runs `@stackra/tenancy` also gets
  *          the service a `test:int` script and the Postgres container peers, since gen then writes the row-security
- *          test of the integration tier (STA-3471).
+ *          test of the integration tier (STA-3471). The dependency maps it extends stay in code-point order
+ *          (`codePointOrder`), the order oxfmt's package.json sort keeps (STA-2869).
  * Boundary: writes only inside the service: the new files, the Permissions class or model it extends, and
  *           package.json; outside it, only the missing catalog entries of the workspace's `pnpm-workspace.yaml`.
  *           Refuses before writing anything when a file it would create exists, a name is not
@@ -22,7 +23,7 @@
  * Runtime: node
  * Governing contract: ADR 0282 (decision 3); ADR 0294 (decisions 13, 20 and 21); ADR 0305; ADR 0159 (as amended);
  *                     ADR 0239 (decision 1); ADR 0135 (rule 2); ADR 0099 and STA-2096 (the L2 write floor); ADR 0136;
- *                     STA-3462; STA-3471; STA-3472.
+ *                     STA-2869; STA-3462; STA-3471; STA-3472.
  */
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -52,6 +53,7 @@ import { FEATURE_KINDS } from "#node/feature-scaffold/constants/feature-kinds.co
 import type { FeatureOptions } from "#node/feature-scaffold/types/feature-options.type";
 import type { FeatureResult } from "#node/feature-scaffold/types/feature-result.type";
 import { cliVersion } from "#node/functions/cli-version.function";
+import { codePointOrder } from "#node/functions/code-point-order.function";
 import { ensureWorkspaceCatalogs } from "#node/functions/ensure-workspace-catalogs.function";
 import { workspaceRoot } from "#node/functions/workspace-root.function";
 import type { TemplateFile } from "#node/types/template-file.type";
@@ -409,9 +411,11 @@ export function scaffoldFeature(options: FeatureOptions): FeatureResult {
   const declare = (field: "dependencies" | "devDependencies", dependency: string): void => {
     if (declared[dependency] !== undefined) return;
     const spec = dependency.startsWith("@stackra/") ? stackraSpec : "catalog:";
+    // Code-point order, the order pnpm writes and oxfmt's package.json sort keeps: `localeCompare` puts `@types/x`
+    // or an upper-case name elsewhere, and the service then fails the app's `oxfmt --check .` (STA-2869).
     manifest[field] = Object.fromEntries(
       Object.entries({ ...manifest[field], [dependency]: spec }).toSorted(([left], [right]) =>
-        left.localeCompare(right),
+        codePointOrder(left, right),
       ),
     );
     declared[dependency] = spec;
