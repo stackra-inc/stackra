@@ -7,6 +7,15 @@
       "unsupported": "Sign in with Apple is not available on this device",
       "cancelled": "Sign in with Apple was cancelled",
       "failed": "Sign in with Apple failed. Try again."
+    },
+    "signup_mode": {
+      "open": "Open to everyone",
+      "waitlist": "Waitlist",
+      "invite_only": "Invitation only"
+    },
+    "waitlist_status": {
+      "waiting": "Waiting",
+      "admitted": "Admitted"
     }
   },
   "ui": {
@@ -23,6 +32,52 @@
       "step_up": "Sign in again to confirm it is you.",
       "verify_prompt": "Confirm to delete your account",
       "held": "We must keep some of your data for a legal reason; the rest is deleted as scheduled."
+    }
+  },
+  "resources": {
+    "waitlist_entry": {
+      "title": "Waitlist"
+    }
+  },
+  "settings": {
+    "title": "Identity",
+    "signup": {
+      "label": "Sign-up",
+      "help": "Who may create an account here.",
+      "mode": {
+        "label": "Sign-up mode",
+        "help": "Open lets anyone sign up. Waitlist lets people join a list and sign up once you admit them. Invitation only lets in only the people you invite."
+      }
+    }
+  },
+  "permissions": {
+    "waitlist_entry": {
+      "read": "View the waitlist",
+      "join": "Join the waitlist",
+      "admit": "Admit people from the waitlist",
+      "invite": "Invite people to sign up"
+    }
+  },
+  "actions": {
+    "waitlist_entry": {
+      "join": {
+        "success": "You're on the list. We'll email you when you can sign up."
+      },
+      "admit": {
+        "confirm": "Admit this person? They can sign up straight away.",
+        "success": "Admitted"
+      },
+      "invite": {
+        "success": "Invitation sent"
+      }
+    }
+  },
+  "errors": {
+    "signup_closed": {
+      "message": "Sign-up is by invitation or from the waitlist right now."
+    },
+    "waitlist_closed": {
+      "message": "The waitlist isn't open right now."
     }
   }
 }

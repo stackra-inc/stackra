@@ -9,8 +9,8 @@
  *          guardians acting for minors, KYC and KYB verification, the built-in sign-in methods, app approval (number
  *          matching and QR, sign-in and step-up) with its memory driver and events, the login directory writer with its
  *          configuration and memory driver, the passkeys memory driver with the client halves of a passkey sign-in and
- *          registration (`signInWithPasskey`, `registerPasskey`), account deletion's memory driver and events, and the
- *          refusals) until `stackra gen` writes the
+ *          registration (`signInWithPasskey`, `registerPasskey`), account deletion's memory driver and events, the
+ *          sign-up gate's refusals and its `waitlist_entry.admitted` event (STA-3546), and the refusals) until `stackra gen` writes the
  *          entry barrels (STA-339).
  * Boundary: names each re-export and declares nothing. `SessionStore`, `SignInBrowser` and `SessionUser` are exported
  *           from `./contracts` only (ADR 0294 decision 15). The shipped schema is re-exported under its generated name
@@ -114,3 +114,6 @@ export type { StackraClaims } from "#core/types/stackra-claims.type";
 export type { StackraMembership } from "#core/types/stackra-membership.type";
 export type { StaffSwitch } from "#core/types/staff-switch.type";
 export type { VerifiedApiKey } from "#core/types/verified-api-key.type";
+export { SignupClosedError } from "#core/errors/signup-closed.error";
+export { WaitlistClosedError } from "#core/errors/waitlist-closed.error";
+export { WaitlistEntryAdmitted } from "#core/events/waitlist-entry-admitted.event";

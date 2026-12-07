@@ -8,7 +8,8 @@
  *          `AppleSignInRefusal`, the `LoginDirectoryStore` port
  *          with `loginDirectoryPrefix` (the login directory's key format, shared with the edge Worker), and the types
  *          and enums their signatures name, `IdpAuthEvent`, the auth events the audit chain keeps, and
- *          `OperatorBootstrapOutcome`, the operator bootstrap's outcome codes, and `PasswordPolicy`)
+ *          `OperatorBootstrapOutcome`, the operator bootstrap's outcome codes, `PasswordPolicy`, and the sign-up
+ *          gate's `SignupMode` and `WaitlistStatus` (STA-3546))
  *          until `stackra gen` writes the entry barrels (STA-339).
  * Boundary: names each re-export and declares nothing. The leaf entry: it imports no other entry of this package. Each
  *           symbol here is exported from this entry only (ADR 0294 decision 15).
@@ -84,3 +85,5 @@ export type { VerificationCandidate } from "#contracts/types/verification-candid
 export type { VerificationProvider } from "#contracts/types/verification-provider.type";
 export type { VerificationRequest } from "#contracts/types/verification-request.type";
 export type { VerificationResult } from "#contracts/types/verification-result.type";
+export { SignupMode } from "#contracts/enums/signup-mode.enum";
+export { WaitlistStatus } from "#contracts/enums/waitlist-status.enum";
