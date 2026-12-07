@@ -20,8 +20,8 @@
  *          STA-3683), the native sign-in handoff's memory code store and the console's sign-in methods
  *          (STA-3684, STA-3699), the native device attestation (`DeviceAttestationService`, its configuration, memory
  *          challenge store, proof header and payload, the Apple App Attest verifier with its configuration and memory
- *          key store, the Google Play Integrity verifier with its configuration, STA-3682), and the refusals) until
- *          `stackra gen` writes the
+ *          key store, the Google Play Integrity verifier with its configuration, STA-3682), the sign-up gate's
+ *          refusals and its `waitlist_entry.admitted` event (STA-3546), and the refusals) until `stackra gen` writes the
  *          entry barrels (STA-339).
  * Boundary: names each re-export and declares nothing. `SessionStore`, `SignInBrowser` and `SessionUser` are exported
  *           from `./contracts` only (ADR 0294 decision 15). The shipped schema is re-exported under its generated name
@@ -174,3 +174,6 @@ export type { StackraClaims } from "#core/types/stackra-claims.type";
 export type { StackraMembership } from "#core/types/stackra-membership.type";
 export type { StaffSwitch } from "#core/types/staff-switch.type";
 export type { VerifiedApiKey } from "#core/types/verified-api-key.type";
+export { SignupClosedError } from "#core/errors/signup-closed.error";
+export { WaitlistClosedError } from "#core/errors/waitlist-closed.error";
+export { WaitlistEntryAdmitted } from "#core/events/waitlist-entry-admitted.event";

@@ -9,8 +9,10 @@
  *          (`NativeBffService`, STA-3684), the email-code-only console BFF (`ConsoleBffService`, STA-3699), the receiver of ZITADEL's auth
  *          events into the audit chain (`ZitadelAuthEventsService`), and this service's own tokens from its ZITADEL
  *          service account (`ZitadelServiceTokensDriver`) with their configuration, re-exported from the root entry
- *          where they now live (STA-3567) so existing `./node` imports keep working, until `stackra gen` writes the entry barrels
- *          (STA-339).
+ *          where they now live (STA-3567) so existing `./node` imports keep working, and the sign-up gate (STA-3546):
+ *          the `IdentitySettings` group with its `signup` section, the `WaitlistEntry` model with its migration,
+ *          entities, permissions, service and admin page (`WaitlistEntryResource`), the join, admit and invite actions
+ *          with their schemas, and `SignupGateService`, until `stackra gen` writes the entry barrels (STA-339).
  * Boundary: names each re-export and declares nothing. Imports `contracts` and `core`, never `testing`.
  * Runtime: node
  * Governing contract: ADR 0294 (decision 15); the STA-347 stand-in barrel decision.
@@ -76,3 +78,20 @@ export { VerifyPasskeyOutput } from "#node/schemas/verify-passkey-output.schema"
 export type { BffFlow } from "#node/types/bff-flow.type";
 export type { BffLoginAdmission } from "#node/types/bff-login-admission.type";
 export type { BffSession } from "#node/types/bff-session.type";
+export { WaitlistEntryPermissions } from "#node/access/waitlist-entry.permissions";
+export { AdmitWaitlistEntryAction } from "#node/actions/admit-waitlist-entry.action";
+export { InviteToSignupAction } from "#node/actions/invite-to-signup.action";
+export { JoinWaitlistAction } from "#node/actions/join-waitlist.action";
+export { CreateWaitlistEntriesMigration } from "#node/database/migrations/0002-create-waitlist-entries.migration";
+export { IdentitySettings } from "#node/identity.settings";
+export { WaitlistEntry } from "#node/models/waitlist-entry.model";
+export { WaitlistEntryResource } from "#node/resources/waitlist-entry/waitlist-entry.resource";
+export { AdmitWaitlistEntryInput } from "#node/schemas/admit-waitlist-entry-input.schema";
+export { InviteToSignupInput } from "#node/schemas/invite-to-signup-input.schema";
+export { JoinWaitlistInput } from "#node/schemas/join-waitlist-input.schema";
+export { JoinWaitlistOutput } from "#node/schemas/join-waitlist-output.schema";
+export { SignupSettings } from "#node/schemas/signup-settings.schema";
+export { WaitlistEntryOutput } from "#node/schemas/waitlist-entry-output.schema";
+export { SignupGateService } from "#node/services/signup-gate.service";
+export { WaitlistService } from "#node/services/waitlist.service";
+export { IDENTITY_ENTITIES } from "#node/entities.gen";
