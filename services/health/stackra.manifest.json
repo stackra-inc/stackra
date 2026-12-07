@@ -1247,7 +1247,7 @@
     {
       "port": "SecretStore",
       "key": "config.SecretStore",
-      "candidates": ["encore", "memory", "aws_secrets_manager"],
+      "candidates": ["encore", "memory", "aws_secrets_manager", "file", "gcp_secret_manager"],
       "classes": {
         "encore": {
           "class": "EncoreSecretStoreDriver",
@@ -1264,6 +1264,30 @@
             {
               "class": {
                 "name": "AwsSecretsManagerConfig",
+                "from": "@stackra/config"
+              }
+            }
+          ]
+        },
+        "file": {
+          "class": "FileSecretStoreDriver",
+          "from": "@stackra/config/node",
+          "deps": [
+            {
+              "class": {
+                "name": "SecretFilesConfig",
+                "from": "@stackra/config"
+              }
+            }
+          ]
+        },
+        "gcp_secret_manager": {
+          "class": "GcpSecretManagerSecretStoreDriver",
+          "from": "@stackra/config/node",
+          "deps": [
+            {
+              "class": {
+                "name": "GcpSecretManagerConfig",
                 "from": "@stackra/config"
               }
             }
