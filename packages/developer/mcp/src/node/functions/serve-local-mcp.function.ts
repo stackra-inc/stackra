@@ -8,7 +8,7 @@
  *          `@stackra/skills`; and `prompts/list` and `prompts/get` with the `LOCAL_PROMPTS` recipes (STA-2919).
  *          Resolves when the client disconnects or the `signal` aborts. A client that disconnects by ending its
  *          input (piped requests) still gets an answer to every request it sent (`connectMcp` drains, STA-3462 R17);
- *          an abort stops at once, without waiting for an answer still underway.
+ *          an abort stops at once, without waiting for an answer still underway, even while such a drain runs.
  * Boundary: every write runs through the given `StackraRunner`, the CLI's own commands and gates; this file writes
  *           nothing itself. Tool and prompt arguments are checked before anything runs; resources and prompts only
  *           read files. The skill set is loaded on the first resource or prompt request, never by `initialize` or a
@@ -38,6 +38,7 @@ import { readManifests } from "#node/functions/read-manifests.function";
 import { spawnStackra } from "#node/functions/spawn-stackra.function";
 import type { CommandOutcome } from "#node/types/command-outcome.type";
 import type { LocalKnowledge } from "#node/types/local-knowledge.type";
+import type { McpHandler } from "#node/types/mcp-handler.type";
 import type { ServeLocalMcpOptions } from "#node/types/serve-local-mcp-options.type";
 
 /**
@@ -176,7 +177,7 @@ export async function serveLocalMcp(options: ServeLocalMcpOptions): Promise<void
   const stop = () => input.destroy();
   if (options.signal?.aborted === true) stop();
   else options.signal?.addEventListener("abort", stop, { once: true });
-  const peer = connectMcp(input, options.output ?? process.stdout, async (method, params) => {
+  const handle: McpHandler = async (method, params) => {
     switch (method) {
       case "initialize": {
         const requested = (params as { protocolVersion?: unknown } | undefined)?.protocolVersion;
@@ -252,7 +253,10 @@ export async function serveLocalMcp(options: ServeLocalMcpOptions): Promise<void
         throw new McpProtocolError(-32_601, `Method not found: ${method}`);
       }
     }
-  });
+  };
+  // The signal goes to the connection too: an abort while an ended input still drains its answers closes it at
+  // once, where destroying the ended input alone sends no event (STA-3462, R17).
+  const peer = connectMcp(input, options.output ?? process.stdout, handle, options.signal);
 
   await peer.closed;
   options.signal?.removeEventListener("abort", stop);

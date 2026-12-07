@@ -1,6 +1,6 @@
 /**
  * Stackra file contract:
- * Purpose: `connectMcp(input, output, handle?)`, an MCP stdio connection over two streams: newline-delimited JSON-RPC
+ * Purpose: `connectMcp(input, output, handle?, signal?)`, an MCP stdio connection over two streams: newline-delimited JSON-RPC
  *          2.0 both ways. The returned peer sends requests and notifications; `handle` answers what the other end
  *          sends. The local server and the Encore proxy client are both one of these.
  * Boundary: framing and correlation only; no MCP method is known here. A line that is not JSON is answered with a
@@ -8,7 +8,8 @@
  *           requests and closes its end, `printf … | stackra mcp`), a last line without its newline is still read,
  *           and every request already received is answered before the connection closes (STA-3462, R17): only the
  *           requests this end sent fail at once, since no answer can arrive on an ended input. An input destroyed
- *           without an end (an abort) or one that fails closes the connection at once.
+ *           without an end or one that fails closes the connection at once, and so does the `signal`'s abort, even
+ *           while an ended input still waits for answers (a SIGTERM never waits for a slow tool call).
  * Runtime: node
  * Governing contract: ADR 0282 (decision 5: local mode over stdio); R-29.
  */
@@ -37,6 +38,8 @@ const unknownMethod: McpHandler = (method) =>
  * @param input - where the other end's messages arrive (a child's stdout, or this process's stdin).
  * @param output - where this end's messages go.
  * @param handle - answers incoming requests and notifications; defaults to refusing every method.
+ * @param signal - closes the connection at once when it aborts, answers still underway included; an input destroyed
+ *                 after it ended sends no event, so a drain would otherwise outlive the abort.
  * @example
  * const encore = connectMcp(child.stdout, child.stdin);
  * await encore.request("initialize", { protocolVersion: "2025-06-18", capabilities: {}, clientInfo });
@@ -45,6 +48,7 @@ export function connectMcp(
   input: Readable,
   output: Writable,
   handle: McpHandler = unknownMethod,
+  signal?: AbortSignal,
 ): McpPeer {
   let nextId = 1;
   let isClosed = false;
@@ -109,10 +113,14 @@ export function connectMcp(
   const end = (): void => {
     if (isClosed) return;
     isClosed = true;
+    signal?.removeEventListener("abort", end);
     for (const waiting of pending.values()) waiting.reject(new Error("MCP connection closed"));
     pending.clear();
     settle();
   };
+  // An abort stops at once, a drain included: its answers still underway are dropped, not awaited.
+  if (signal?.aborted === true) end();
+  else signal?.addEventListener("abort", end, { once: true });
 
   let buffer = "";
   let draining = false;

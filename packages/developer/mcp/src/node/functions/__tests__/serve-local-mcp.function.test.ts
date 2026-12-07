@@ -7,7 +7,8 @@
  *          engine tool call is forwarded under the engine's own name; the server resolves when the client disconnects,
  *          or when its abort signal fires (a SIGTERM must not leave it reading standard input), closing the engine
  *          tools proxy too; a client that pipes its requests and ends its input (`printf … | stackra mcp`) still gets
- *          the `tools/list` answer, the engine's tools included, before the server resolves (STA-3462, R17);
+ *          the `tools/list` answer, the engine's tools included, before the server resolves (STA-3462, R17), and
+ *          an abort during that drain still stops it at once;
  *          command tools (STA-1966) are served with their own schema and handler, their `--json` document as the
  *          structured result; resources (`stackra://guidelines`, the manifests, the rules and skills) and prompts
  *          (`add-feature`, `fix-gen-drift`, `explain-refusal`) answer over the protocol, with the MCP error codes for
@@ -639,6 +640,31 @@ describe("serveLocalMcp", () => {
 
     await expect(served).resolves.toBeUndefined();
     await expect(engine.closed).resolves.toBeUndefined();
+  });
+
+  it("stops at once on an abort after a piped input ended, with a tool call still running (R17)", async () => {
+    // `printf … | stackra mcp` then SIGTERM: the input has ended and the server drains, waiting for a `validate` run
+    // that has not finished. The abort must not wait for it.
+    const input = new PassThrough();
+    const controller = new AbortController();
+    const run = vi.fn<StackraRunner>(() => new Promise(() => {}));
+    const served = serveLocalMcp({
+      version: "1.2.3",
+      root,
+      input,
+      output: new PassThrough(),
+      run,
+      encore: null,
+      skills: SKILLS,
+      signal: controller.signal,
+    });
+    input.end(
+      '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"validate","arguments":{}}}\n',
+    );
+    await vi.waitFor(() => expect(run).toHaveBeenCalledWith(["validate"]));
+    controller.abort("SIGTERM");
+
+    await expect(served).resolves.toBeUndefined();
   });
 
   it("does not wait for a client when its signal is already aborted", async () => {
