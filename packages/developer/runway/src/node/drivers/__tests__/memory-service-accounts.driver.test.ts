@@ -18,7 +18,7 @@ describe(MemoryServiceAccountsDriver, () => {
 
     expect(await accounts.find("svc.notify.notifications.production")).toBe("7");
     expect(await accounts.find("svc.pay.payments.production")).toBeNull();
-    const id = await accounts.create("svc.pay.payments.production", "pay.payments");
+    const id = await accounts.create("svc.pay.payments.production");
     expect(await accounts.find("svc.pay.payments.production")).toBe(id);
     const key = await accounts.issueKey(id, new Date("2027-01-01T00:00:00.000Z"));
 
