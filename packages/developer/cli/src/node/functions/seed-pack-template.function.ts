@@ -2,13 +2,17 @@
  * Stackra file contract:
  * Purpose: `seedPackTemplate(options)`, the files of a new `seed-pack:<product>`: `seed-pack.yaml` (key, product,
  *          version 0.1.0) and a README in each profile folder (`minimal`, `demo`, `test`) saying what goes there and
- *          the document shape every record follows.
+ *          the document shape every record follows. Each README's prose is filled to 100 columns (`fillProse`), the
+ *          way the starter's oxfmt writes Markdown under `proseWrap: "always"`, so the app's `oxfmt --check .` passes
+ *          on a new pack before anyone formats it (STA-2869).
  * Boundary: pure; it writes no record: every default is the product's data, added with the answer id it encodes.
  *           A seed pack has no package name, so it takes only the name, PascalCase form and description.
  * Runtime: node
- * Governing contract: config-model section 6; ADR 0190 (decision 1); ADR 0325 (decision 7).
+ * Governing contract: config-model section 6; ADR 0190 (decision 1); ADR 0325 (decision 7); ADR 0007 (prose wraps
+ *                     at the code width); STA-2869.
  */
 import { SEED_RECORD_KINDS } from "#node/constants/seed-record-kinds.constant";
+import { fillProse } from "#node/functions/fill-prose.function";
 import type { TemplateFile } from "#node/types/template-file.type";
 import type { TemplateOptions } from "#node/types/template-options.type";
 
@@ -47,7 +51,8 @@ export function seedPackTemplate(
       content: [
         `# ${profile}`,
         "",
-        `One YAML document per record: ${purpose}.`,
+        // Filled, not hand-wrapped: the demo purpose alone takes this line past 100 columns (STA-2869).
+        fillProse(`One YAML document per record: ${purpose}.`),
         "",
         "```yaml",
         "kind: settings",
@@ -58,8 +63,11 @@ export function seedPackTemplate(
         "    value: <the value>",
         "```",
         "",
-        `\`kind\` is one of ${SEED_RECORD_KINDS.map((kind) => `\`${kind}\``).join(", ")}. Check the pack with`,
-        `\`stackra seed-pack ${name} --check\`.`,
+        // The product name sets where this paragraph wraps, so the formatter's fill is computed, never typed.
+        fillProse(
+          `\`kind\` is one of ${SEED_RECORD_KINDS.map((kind) => `\`${kind}\``).join(", ")}. Check the pack ` +
+            `with \`stackra seed-pack ${name} --check\`.`,
+        ),
         "",
       ].join("\n"),
     })),

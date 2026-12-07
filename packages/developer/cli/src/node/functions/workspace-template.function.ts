@@ -6,18 +6,23 @@
  * Boundary: pure; returns text and writes nothing. `NEW_COMMAND` never calls it for a folder that already holds a
  *           `pnpm-workspace.yaml`.
  * Runtime: node
- * Governing contract: ADR 0500 (decision 4); ADR 0453 (the registry); versions policy (catalogs, exact pins).
+ * Governing contract: ADR 0500 (decision 4); ADR 0453 (the registry); versions policy (catalogs, exact pins);
+ *                     STA-2869 (code-point order).
  */
 import { stringify } from "yaml";
 
 import { SERVICE_CATALOGS } from "#node/constants/service-catalogs.constant";
 import { STACKRA_REGISTRY_NPMRC } from "#node/constants/stackra-registry-npmrc.constant";
+import { codePointOrder } from "#node/functions/code-point-order.function";
 import { sorted } from "#node/functions/sorted.function";
 import type { TemplateFile } from "#node/types/template-file.type";
 
-/** Entries ordered by key. */
+/**
+ * Entries ordered by key in code-point order, the order pnpm writes its maps in (`localeCompare` differs on case and
+ * punctuation, STA-2869).
+ */
 const byKey = <T>(entries: Record<string, T>): Record<string, T> =>
-  Object.fromEntries(sorted(Object.entries(entries), ([a], [b]) => a.localeCompare(b)));
+  Object.fromEntries(sorted(Object.entries(entries), ([a], [b]) => codePointOrder(a, b)));
 
 /**
  * The files of a workspace root for a member with these dependencies.

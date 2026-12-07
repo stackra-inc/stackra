@@ -1,15 +1,18 @@
 /**
  * Stackra file contract:
- * Purpose: proves every file `stackra new service` and `stackra new package` write is already formatted: oxfmt, with
- *          the options of the starter's `.oxfmtrc.jsonc` (100 columns, JSONC without trailing commas, Markdown prose
- *          wrapped with `proseWrap: "always"`, its default package.json sort), returns each file unchanged. The
- *          consumer gate's `format` step ran the app's `oxfmt --check .` over a new service and failed on its
- *          AGENTS.md, README.md, package.json and turbo.jsonc (STA-2869); this holds the templates to the formatter
- *          for a plain and a `--data` service, a product package, descriptions long enough to wrap, and hostile
- *          ones moved across every break position (a `-`, `+`, `*`, `#`, `5.`, `2)` or `>` word that must not
- *          start a line, emoji, accents, escaped backticks and code spans with spaces). The `workspace:*` shapes
- *          (a member of the Stackra repository itself) are checked with the Stackra repository's own options:
- *          oxfmt's defaults at 100 columns, trailing commas in JSONC included.
+ * Purpose: proves every file `stackra new service`, `stackra new package` and `stackra new seed-pack` write is
+ *          already formatted: oxfmt, with the options of the starter's `.oxfmtrc.jsonc` (100 columns, JSONC without
+ *          trailing commas, Markdown prose wrapped with `proseWrap: "always"`, its default package.json sort),
+ *          returns each file unchanged. The consumer gate's `format` step ran the app's `oxfmt --check .` over a new
+ *          service and failed on its AGENTS.md, README.md, package.json and turbo.jsonc (STA-2869); this holds the
+ *          templates to the formatter for a plain and a `--data` service, a product package, a seed pack (its
+ *          profile READMEs, with product names of many lengths moving the wrap of the paragraph that names the
+ *          product), the workspace root a service in an empty folder gets (its catalogs in code-point order),
+ *          descriptions long enough to wrap, and hostile ones moved across every break position (a `-`,
+ *          `+`, `*`, `#`, `5.`, `2)` or `>` word that must not start a line, emoji, accents, escaped backticks and
+ *          code spans with spaces). The `workspace:*` shapes (a member of the Stackra repository itself) are checked
+ *          with the Stackra repository's own options: oxfmt's defaults at 100 columns, trailing commas in JSONC
+ *          included.
  * Boundary: unit tier; formats in memory through oxfmt's API (the version the `quality` catalog pins) and writes
  *           nothing. A starter that changes its formatter options must change `starterOptions` with it.
  * Runtime: node (vitest)
@@ -20,7 +23,9 @@ import { format } from "oxfmt";
 
 import { SCAFFOLD_PRINT_WIDTH } from "#node/constants/scaffold-print-width.constant";
 import { packageTemplate } from "#node/functions/package-template.function";
+import { seedPackTemplate } from "#node/functions/seed-pack-template.function";
 import { serviceTemplate } from "#node/functions/service-template.function";
+import { workspaceTemplate } from "#node/functions/workspace-template.function";
 import type { TemplateFile } from "#node/types/template-file.type";
 
 /** oxfmt's options for one file. */
@@ -133,6 +138,34 @@ describe("the files stackra new writes pass the app's oxfmt --check (STA-2869)",
         inStackra,
       ),
     ).toEqual([]);
+  });
+
+  // A seed pack sits at the workspace root (`seed-packs/<name>`); the product name moves where its README wraps.
+  it.each<[string, string]>([
+    ["a seed pack", "commerce"],
+    ["a seed pack with a one-letter name", "a"],
+    ["a seed pack with a long name", "regional-wholesale-distribution-and-logistics"],
+    ...Array.from({ length: 30 }, (_, extra): [string, string] => [
+      `a seed pack named ${String(extra + 2)} letters long`,
+      "p".repeat(extra + 2),
+    ]),
+  ])("%s", async (_label, name) => {
+    const pack = seedPackTemplate({ name, pascal: "Pack", description: LONG });
+    expect(await unformatted(`seed-packs/${name}`, pack)).toEqual([]);
+  });
+
+  // `stackra new service` in an empty folder also writes the workspace root, with a catalog entry for each
+  // `catalog:` dependency of the member: those maps must come out in the order oxfmt leaves them (STA-2869).
+  it("a fresh workspace root for the --data service", async () => {
+    const manifest = JSON.parse(
+      serviceTemplate({ ...SERVICE, data: true }).find((file) => file.path === "package.json")
+        ?.content ?? "{}",
+    ) as { dependencies?: Record<string, string>; devDependencies?: Record<string, string> };
+    const root = workspaceTemplate({
+      cliVersion: "0.34.0",
+      dependencies: { ...manifest.dependencies, ...manifest.devDependencies },
+    });
+    expect(await unformatted(".", root)).toEqual([]);
   });
 
   // Only the Markdown files carry the description in prose; the rest are checked above.

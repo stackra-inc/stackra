@@ -8,16 +8,18 @@
  *          app's `node_modules` (R2 of the 0.34.0 CLI test matrix, STA-3472).
  * Boundary: pure; returns text and writes nothing. Comments, order and the existing entries are kept (a `yaml`
  *           document edit, never a rewrite): each new entry goes in at its sorted place in the catalog that pnpm
- *           reads for it (the top-level `catalog` when the file has one, else `catalogs.default`). An entry already in
- *           any spelling of its catalog is left alone, whatever its version. An entry with no known version is
- *           returned in `unknown`, for the caller to name.
+ *           reads for it (the top-level `catalog` when the file has one, else `catalogs.default`), sorted in
+ *           code-point order (`codePointOrder`) as pnpm sorts (STA-2869). An entry already in any spelling of its
+ *           catalog is left alone, whatever its version. An entry with no known version is returned in `unknown`,
+ *           for the caller to name.
  * Runtime: node
  * Governing contract: ADR 0500 (decision 4: `stackra new` is the one scaffolder); versions policy (catalogs, exact
- *                     pins); STA-3462; STA-3472.
+ *                     pins); STA-2869; STA-3462; STA-3472.
  */
 import { isMap, isScalar, parseDocument, type Document } from "yaml";
 
 import { SERVICE_CATALOGS } from "#node/constants/service-catalogs.constant";
+import { codePointOrder } from "#node/functions/code-point-order.function";
 import type { CatalogEntriesResult } from "#node/types/catalog-entries-result.type";
 
 /** The path of the map pnpm reads `catalog` from in `document`. */
@@ -47,7 +49,8 @@ function insertSorted(document: Document, path: string[], name: string, version:
     document.setIn(path, document.createNode({ [name]: version }));
     return;
   }
-  const at = map.items.findIndex((pair) => keyOf(pair.key).localeCompare(name) > 0);
+  // Code-point order, the order pnpm writes catalogs in; `localeCompare` would misplace an upper-case or `@` name.
+  const at = map.items.findIndex((pair) => codePointOrder(keyOf(pair.key), name) > 0);
   map.items.splice(at === -1 ? map.items.length : at, 0, document.createPair(name, version));
 }
 
