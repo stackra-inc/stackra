@@ -164,6 +164,7 @@
   "devDependencies": {
     "@10play/tentap-editor": "catalog:mobile",
     "@expo/ui": "catalog:mobile",
+    "@gorhom/bottom-sheet": "catalog:mobile",
     "@heroui/react": "catalog:frontend",
     "@internationalized/date": "catalog:frontend",
     "@internationalized/number": "catalog:mobile",
@@ -219,6 +220,7 @@
   "peerDependencies": {
     "@10play/tentap-editor": "^1.0.1",
     "@expo/ui": "^57.0.25",
+    "@gorhom/bottom-sheet": "^5.2.9",
     "@heroui/react": "^3.2.7",
     "@internationalized/date": "^3.12.4",
     "@internationalized/number": "^3.6.9",
@@ -258,6 +260,9 @@
       "optional": true
     },
     "@expo/ui": {
+      "optional": true
+    },
+    "@gorhom/bottom-sheet": {
       "optional": true
     },
     "@heroui/react": {

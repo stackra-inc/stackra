@@ -108,7 +108,8 @@ more contrast, ADR 0319). `react` and `react-hook-form` are needed by both, and 
 imports `react-hook-form`, so an app that imports either entry resolves it at build. The schema forms of `./form` read
 the registered schema through `@stackra/validation` and type it with `zod`, both plain dependencies.
 
-`@gorhom/bottom-sheet` is an optional peer of `heroui-native`, and so of this package's native sheets. With it, the
+`@gorhom/bottom-sheet` is an optional peer of `heroui-native`, and so of this package, which declares it as one
+(`^5.2.9`, the range `heroui-native` asks for), so a package manager checks its version. With it, the
 native `Drawer` and `Sheet` are HeroUI Native's `BottomSheet` (drag, snap points, pan down to close) and a `Select`,
 `ComboBox`, `ModelPicker`, `MoneyField` currency picker or `Menu` that asks for `presentation="bottom-sheet"` opens as
 that sheet. Without it, `Drawer` and `Sheet` open as a React Native `Modal` sheet with the same props (the backdrop,

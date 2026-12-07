@@ -36,7 +36,8 @@ export default {
     // The native entry's lazy optional peers, kept as literal requires for Metro (STA-1722).
     {
       decorators: true,
-      // Not a declared dependency, so named external here: rolldown must leave the probe's require alone (STA-3590).
+      // An optional peer (package.json), so external like every peer; named here too because rolldown must leave the
+      // probe's literal require alone even if the peer list changes (STA-3590).
       external: ["@gorhom/bottom-sheet"],
       optionalRequires: [
         // heroui-native's optional peer, probed by isBottomSheetInstalled (STA-3590).

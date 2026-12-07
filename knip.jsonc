@@ -467,11 +467,6 @@
     // entries only they name still count as used.
     "apps/mobile/**": ["files", "dependencies", "binaries"],
     "apps/playground/**": ["files", "dependencies", "binaries"],
-    // @stackra/ui probes for heroui-native's optional peer @gorhom/bottom-sheet with a lazy `require` to choose its
-    // native sheet (a Modal fallback without it, STA-3590); it is the peer's to install, not a dependency of the package.
-    "packages/design-system/ui/src/native/bottom-sheet-layer/is-bottom-sheet-installed.function.ts": [
-      "unlisted",
-    ],
     // A package's committed entity list is gen output in src/ (STA-1874): only <KEY>_ENTITIES is re-exported, so its
     // per-model `*Schema` exports read as unused, as they did under .stackra/.
     "packages/*/*/src/node/entities.gen.ts": ["exports"],
