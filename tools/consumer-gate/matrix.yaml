@@ -60,16 +60,18 @@ products:
       - tamo
     overlays:
       - identity
-  # The scaffold pin is template main of 2026-11-26. A run at it is RED at install (catalog entries the starter lacks,
-  # STA-2870); past install, format (STA-2869), spell (STA-2870) and validate (STA-2871) are red too, all under
-  # STA-2839. The gate is advisory until then (runbooks/release.mdx): once those and STA-2794 land, move this pin by a
-  # reviewed pull request to a template commit where one full run is green, and link that run in the pull request.
+  # The scaffold pin is template main of 2026-12-07 (#89, after #87 moved the starter to Stackra 0.34.0). The old pin
+  # (d78a4fa, 2026-11-26) still held `providers.encore` in its root runway.yaml, which 0.34.0 refuses
+  # (runway_engine_block_removed), so every run since 0.34.0 stopped at scaffold/create (STA-3462). The pin must move
+  # with each core train that changes what `stackra create` accepts. The gate stays advisory (runbooks/release.mdx;
+  # STA-2839, STA-2794): move this pin by a reviewed pull request to a template commit where one full run is green,
+  # and link that run in the pull request.
   scaffold:
     kind: scaffold
     mode: pack
     repo: stackra-inc/stackra-template
-    ref: d78a4fa8d52865e4cdaa22333d8d19934eddcf46
-    pinned: "2026-11-26"
+    ref: a604a5f0673f3f4dfe90d637dfdcb5507e91413b
+    pinned: "2026-12-07"
     profile: minimal
     service: gate-example
     fixture: tools/consumer-gate/scaffold-fixture
