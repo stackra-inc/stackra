@@ -3,8 +3,9 @@
  * Purpose: unit tests of `SecretSignerDriver`: a `Signer` whose signatures verify against its public key, which is
  *          derived from the secret's P-256 private key whether the secret is PEM, base64 DER or a JWK; the same secret
  *          gives the same public key in a new instance (a new isolate); the key id is the config's or the secret's
- *          name; an empty secret name, a missing secret or a key that is not P-256 is refused on first use, naming the
- *          secret and never its value, and a fixed secret is read on the next call.
+ *          name; an empty secret name, a missing secret, a key that is not P-256 or a JWK whose public point is not its
+ *          private key's is refused on first use, naming the secret and never its value, and a fixed secret is read on
+ *          the next call.
  * Boundary: test only; Web Crypto in process and the memory `SecretStore`, no container.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0269; ADR 0416; ADR 0173; STA-3542.
@@ -85,8 +86,24 @@ describe("SecretSignerDriver", () => {
     await expect(driver.publicKey()).resolves.toMatchObject({ keyId: NAME, algorithm: "ES256" });
   });
 
+  it("refuses a JWK whose public point is another key's", async () => {
+    const own = JSON.parse((await privateKeyForms()).jwk) as JsonWebKey;
+    const other = JSON.parse((await privateKeyForms()).jwk) as JsonWebKey;
+    const value = JSON.stringify({ ...own, x: other.x, y: other.y });
+    const driver = signer(new MemorySecretStoreDriver().set(NAME, value));
+    const refusal = await driver.publicKey().catch((error: unknown) => error);
+    expect(refusal).toBeInstanceOf(RangeError);
+    expect((refusal as Error).message).toBe(
+      `The secret ${NAME} is not a P-256 private key (PKCS#8 or JWK)`,
+    );
+  });
+
   it.each([
     ["text that is no key", "not-a-key-value"],
+    [
+      "a P-256 JWK whose members are not key material",
+      JSON.stringify({ kty: "EC", crv: "P-256", d: "a", x: "b", y: "c" }),
+    ],
     ["a JWK on another curve", JSON.stringify({ kty: "EC", crv: "P-384", d: "a", x: "b", y: "c" })],
     ["a public JWK", JSON.stringify({ kty: "EC", crv: "P-256", x: "b", y: "c" })],
   ])("refuses %s without quoting it", async (_what, value) => {
