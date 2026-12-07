@@ -253,7 +253,21 @@
             "description": "Overrides of one config class."
           }
         },
-        "events": { "$ref": "#/$defs/events" }
+        "events": { "$ref": "#/$defs/events" },
+        "destinations": {
+          "type": "object",
+          "description": "Where this service runs in this environment, over the root's `environments.<env>.destinations.services` (or its hosting preset), so one repository can send some services to Cloudflare Workers and keep the rest where the root sends them (ADR 0542 decision 2). Gen reads it to emit the Workers target; `runway show --resolved --member` shows it as the member's `destination`. A Workers member still ships only with its `targets.cloudflare-workers.members` entry in the root runway.",
+          "additionalProperties": false,
+          "required": ["services"],
+          "properties": {
+            "services": {
+              "type": "string",
+              "minLength": 1,
+              "description": "The destination of this service: a name with a block under the root's `targets`.",
+              "examples": ["cloudflare-workers", "compose"]
+            }
+          }
+        }
       }
     },
     "events": {

@@ -2,11 +2,12 @@
  * Stackra file contract:
  * Purpose: unit tests of `resolveMemberRunway` (plan items A42 and A55): a minimal service runway inherits, per
  *          environment, the root's `defaults.service` and its services destination, marked root or preset; the
- *          member's own values win and are marked member; an app takes `defaults.app` and no destination; the member
- *          document itself is not changed.
+ *          member's own values win and are marked member; a service's own `destinations.services` replaces the root's
+ *          destination line in that environment only (ADR 0542 decision 2); an app takes `defaults.app` and no
+ *          destination; the member document itself is not changed.
  * Boundary: test only; pure.
  * Runtime: node (vitest)
- * Governing contract: ADR 0022 (test placement); ADR 0296 (decision 1); plan A42, A55.
+ * Governing contract: ADR 0022 (test placement); ADR 0296 (decision 1); plan A42, A55; ADR 0542 (decision 2).
  */
 import { describe, expect, it } from "@stackra/testing";
 
@@ -80,6 +81,38 @@ describe("resolveMemberRunway", () => {
       RunwayValueSource.Member,
     );
     expect(sourceAt(resolved, "secrets")).toBe(RunwayValueSource.Member);
+  });
+
+  it("lets a service send itself elsewhere in one environment, over the root's destination", () => {
+    const member = {
+      version: 3,
+      environments: {
+        staging: {
+          destinations: { services: "cloudflare-workers" },
+          config: { database: { driver: "hyperdrive" } },
+        },
+      },
+    };
+    const resolved = resolveMemberRunway(ROOT, member, "service");
+    expect(resolved.value).toEqual({
+      version: 3,
+      environments: {
+        dev: { config: { queue: { driver: "memory" } } },
+        staging: {
+          destination: "cloudflare-workers",
+          database: { poolBudget: 20 },
+          config: { database: { driver: "hyperdrive" } },
+        },
+        production: { destination: "compose" },
+      },
+    });
+    expect(sourceAt(resolved, "environments", "staging", "destination")).toBe(
+      RunwayValueSource.Member,
+    );
+    expect(sourceAt(resolved, "environments", "production", "destination")).toBe(
+      RunwayValueSource.Preset,
+    );
+    expect(member.environments.staging.destinations).toEqual({ services: "cloudflare-workers" });
   });
 
   it("gives an app the app defaults and no destination", () => {
