@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "1c72c6354b31c7b3",
+    "hash": "581da0b356abeef1",
     "propsFiles": ["ui/src/native/thumbnail/thumbnail.props.ts"]
   },
   "importLine": "import { Thumbnail } from \"@stackra/ui/native\";",
@@ -59,6 +59,13 @@
           "required": false,
           "source": "stackra",
           "type": "IconSlot"
+        },
+        {
+          "description": "True for an image that must paint at once, such as a large picture above the fold: on the web it loads eagerly\n(`loading=\"eager\"`, `fetchpriority=\"high\"`) and is fully opaque in the server's markup, so it paints before React\nhydrates and does not delay the page's largest paint; on native it shows as soon as it loads, with no fade.\nOff by default: images load lazily and fade in.",
+          "name": "isPriority",
+          "required": false,
+          "source": "stackra",
+          "type": "boolean"
         },
         {
           "description": "Used to reference react managed views from native code.",

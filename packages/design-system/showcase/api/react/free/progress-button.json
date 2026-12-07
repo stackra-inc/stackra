@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "70cf8f4df3812e5b",
+    "hash": "b30eaadb99133db9",
     "propsFiles": ["ui/src/react/progress-button/progress-button.props.ts"]
   },
   "importLine": "import { ProgressButton } from \"@stackra/ui/react\";",
@@ -207,6 +207,13 @@
           "default": "keys:<binding>",
           "description": "A stable id for the binding (`orders.create`), which a person's remap keys on. Defaults to `keys:<binding>`.",
           "name": "shortcutId",
+          "required": false,
+          "source": "stackra",
+          "type": "string"
+        },
+        {
+          "description": "The keys that run this button when the app binds them itself (`\"Control+K Meta+K\"`), announced to screen\nreaders. A `shortcut` or `action` binding announces its own keys and wins over this (STA-3480).",
+          "name": "aria-keyshortcuts",
           "required": false,
           "source": "stackra",
           "type": "string"

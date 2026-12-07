@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "8b7906f924c87bfe",
+    "hash": "a9f97c4e041cbd00",
     "propsFiles": ["ui/src/native/stacked-meter/stacked-meter.props.ts"]
   },
   "importLine": "import { StackedMeter } from \"@stackra/ui/native\";",
@@ -50,6 +50,13 @@
           "required": false,
           "source": "stackra",
           "type": "boolean"
+        },
+        {
+          "description": "Writes the \"used of whole\" line from the two amounts, already formatted in the locale and each wrapped in Unicode\ndirectional isolates, so \"US$ 250.00\" stays one run inside Arabic text. Omitted, the `ui` catalogue's\n`stacked_meter.total` answers in the active locale (\"50 of 100\", \"٥٠ من ١٠٠\").",
+          "name": "totalLabel",
+          "required": false,
+          "source": "stackra",
+          "type": "(used: string, max: string) => string"
         },
         {
           "description": "",

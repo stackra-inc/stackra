@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "ec9643841013b1a3",
+    "hash": "0b0682c44f1c8aa1",
     "propsFiles": ["ui/src/react/funnel-chart/funnel-chart.props.ts"]
   },
   "importLine": "import { FunnelChart } from \"@stackra/ui/react\";",
@@ -50,6 +50,13 @@
           "required": false,
           "source": "stackra",
           "type": "\"label\" | \"value-desc\" | \"value-asc\""
+        },
+        {
+          "description": "Writes one step's conversion from the step before, given that share already formatted as a percent in the locale\n(\"92.9%\" or \"٩٢٫٩٪\"). Omitted, the `ui` catalogue's `funnel_chart.conversion` answers in the active locale\n(\"92.9% of the step before\", \"٩٢٫٩٪ من المرحلة السابقة\"); an app passes its own words when it has them.",
+          "name": "conversionLabel",
+          "required": false,
+          "source": "stackra",
+          "type": "(share: string) => string"
         },
         {
           "description": "",

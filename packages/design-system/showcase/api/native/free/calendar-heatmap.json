@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "62e85694735034c9",
+    "hash": "cf5c5077ca984ff0",
     "propsFiles": ["ui/src/native/calendar-heatmap/calendar-heatmap.props.ts"]
   },
   "importLine": "import { CalendarHeatmap } from \"@stackra/ui/native\";",
@@ -64,6 +64,20 @@
           "required": false,
           "source": "stackra",
           "type": "boolean"
+        },
+        {
+          "description": "The word at the light end of the scale under the grid. Omitted, the `ui` catalogue's `chart.less` answers in the\nactive locale (\"Less\", \"أقل\"); an app passes its own word when it has one (STA-3457).",
+          "name": "lessLabel",
+          "required": false,
+          "source": "stackra",
+          "type": "string"
+        },
+        {
+          "description": "The word at the dark end of the scale under the grid. Omitted, the `ui` catalogue's `chart.more` answers in the\nactive locale (\"More\", \"أكثر\") (STA-3457).",
+          "name": "moreLabel",
+          "required": false,
+          "source": "stackra",
+          "type": "string"
         },
         {
           "description": "Classes for the figure, such as a width or margin.",

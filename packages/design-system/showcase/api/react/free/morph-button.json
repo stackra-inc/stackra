@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "04194c29db579cc4",
+    "hash": "df508b1eb9214bd5",
     "propsFiles": ["ui/src/react/morph-button/morph-button.props.ts"]
   },
   "importLine": "import { MorphButton } from \"@stackra/ui/react\";",
@@ -160,6 +160,13 @@
           "required": false,
           "source": "stackra",
           "type": "boolean"
+        },
+        {
+          "description": "The keys that run this button when the app binds them itself (`\"Control+K Meta+K\"`), announced to screen\nreaders. A `shortcut` or `action` binding announces its own keys and wins over this (STA-3480).",
+          "name": "aria-keyshortcuts",
+          "required": false,
+          "source": "stackra",
+          "type": "string"
         },
         {
           "description": "The browsing context of the link (`_blank`); read only with `href`.",
