@@ -8,7 +8,11 @@
  *          `queue.broker.driver` `cloudflare_queues`, `database.driver` `hyperdrive`, `locking.driver` and
  *          `cache.driver` `durable_object`, `app.edge.nonces` `cache`), and one `targets.cloudflare-workers`
  *          member with a `service` block per service of the starter, its Hyperdrive id named by an env var
- *          (`<SERVICE>_HYPERDRIVE_ID`). Dev keeps the self-hosted engine: `stackra dev` runs on the developer's machine.
+ *          (`<SERVICE>_HYPERDRIVE_ID`). Dev runs on Workers too, on the developer's machine: the dev environment gets
+ *          `destinations.services: cloudflare-workers` (the hosting preset never sends dev anywhere, so it is written)
+ *          and the same preset as its service config defaults, so `stackra dev` serves each service on local workerd
+ *          with no Docker (`DevServiceRuntime.Worker`, STA-3294 Q10) and gen checks the dev drivers as it checks the
+ *          deployed ones. Removing the dev line puts dev back on the self-hosted engine.
  * Boundary: pure: edits the YAML document in memory, keeping its comments, and returns new files. Writes names only
  *           (env var names, driver names), never an id or a value. A value the starter already sets is overwritten
  *           field by field, never the rest of its config. The preset is Runway's, so this file holds no driver name of
@@ -17,12 +21,12 @@
  *           config key for a package the app does not install is refused.
  * Runtime: node
  * Governing contract: ADR 0542 (decisions 2, 4 and 9: an opt-in target, the drivers by config); ADR 0515 (`create`);
- *                     plan item A42 (the hosting preset).
+ *                     plan item A42 (the hosting preset); STA-3294 (Q10: dev on Workers with no Docker).
  */
 import { WORKERS_SERVICE_CONFIG } from "@stackra/runway";
 import { isMap, isScalar, parseDocument } from "yaml";
 
-/** The environment the developer runs on; never sent to Workers. */
+/** The environment the developer runs on: no preset reaches it, so its Workers destination is written. */
 const DEV = "dev";
 
 /** The compatibility date of the Workers build: the workerd the repository's wrangler locks (1.20261006). */
@@ -82,9 +86,10 @@ export function workersTarget(files: ReadonlyMap<string, Uint8Array>): Map<strin
         isScalar(pair.key) ? String(pair.key.value) : String(pair.key),
       )
     : [];
-  for (const environment of names.filter((name) => name !== DEV)) {
-    // An environment with its own destinations takes no preset: it names the Workers target itself.
-    if (document.hasIn(["environments", environment, "destinations"]))
+  for (const environment of names) {
+    // An environment with its own destinations takes no preset: it names the Workers target itself. Dev never takes
+    // the preset (dev never ships), so it always names it: `stackra dev` then runs the services on local workerd.
+    if (environment === DEV || document.hasIn(["environments", environment, "destinations"]))
       document.setIn(
         ["environments", environment, "destinations", "services"],
         "cloudflare-workers",

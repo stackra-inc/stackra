@@ -7,7 +7,8 @@
  *          and the effective `.npmrc` mapping of each Stackra scope the workspace installs, `scopeRegistryCheck`;
  *          Pulumi; Xcode and a simulator; the agent tooling, sops, its Google login and the secrets checkout included),
  *          then the members' dev ports. `quick` keeps only what `stackra dev` needs before it starts: mise tools,
- *          Docker and the ports. `fresh` is a workspace not written yet (`stackra create` checks a starter): no install
+ *          Docker and the ports; `docker: false` drops the Docker row, for a dev run whose services run on local
+ *          workerd (`DevServiceRuntime.Worker`, STA-3294 Q10), which needs no engine. `fresh` is a workspace not written yet (`stackra create` checks a starter): no install
  *          and no agents:check. The engine is not a tool on PATH: `engineDoctorResults` reports the delivered copy.
  *          A tool counts as installed when `commandOnPath` finds it (no `which`, so Windows
  *          works), and every fix names generic steps, never one organisation's tools, repositories or paths. No row
@@ -100,7 +101,7 @@ const has = (cmd: string): boolean => commandOnPath(cmd);
  * @param workspace - the workspace as `readDoctorWorkspace` describes it.
  * @param options - `quick` keeps the checks `stackra dev` runs before it starts; `fresh` skips what needs the
  *                  workspace on disk (the install, agents:check); `lane` (0 by default) is the dev lane whose ports
- *                  are probed.
+ *                  are probed; `docker: false` skips the Docker engine check (a Workers dev run needs none).
  * @param deps - `probe` replaces the network probe (`probeHosts`), in tests.
  * @example
  * const results = await doctorChecks(root, readDoctorWorkspace(root));
@@ -108,7 +109,12 @@ const has = (cmd: string): boolean => commandOnPath(cmd);
 export async function doctorChecks(
   root: string,
   workspace: DoctorWorkspace,
-  options: { readonly quick?: boolean; readonly fresh?: boolean; readonly lane?: number } = {},
+  options: {
+    readonly quick?: boolean;
+    readonly fresh?: boolean;
+    readonly lane?: number;
+    readonly docker?: boolean;
+  } = {},
   deps: { readonly probe?: (hosts: readonly string[]) => Promise<HostProbe[]> } = {},
 ): Promise<DoctorResult[]> {
   const needs = doctorNeeds(workspace);
@@ -153,7 +159,7 @@ export async function doctorChecks(
       detail: ENGINE_BLOCK_REMOVED.message,
     });
 
-  if (needs.has("services")) {
+  if (needs.has("services") && options.docker !== false) {
     const r = sh("docker", ["info", "--format", "json"]);
     const state = dockerState(r.error === undefined ? r.status : null, r.stdout ?? "");
     add({

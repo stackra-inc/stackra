@@ -27,7 +27,7 @@ walk-through, every option and what works today are in [Create your first app](/
 | `stackra new <piece> <name>`              | inside a service: a `module`, `model`, `migration`, `action` or `query` that passes gen                                                    |
 | `stackra gen [--check]`                   | derive and write `.stackra/`; `--check` fails when a committed manifest no longer matches                                                  |
 | `stackra gen --adopt-existing-migrations` | once, on a 0.33 app's first 0.34 run: locks each service's committed migrations as already applied                                         |
-| `stackra dev`                             | gen, then serve: Vite for the web, Expo for phones, Wrangler for Workers, Encore for services                                              |
+| `stackra dev`                             | gen, then serve: Vite (web), Expo (phones), Wrangler (Workers), Encore (services); local workerd, no Docker, when dev is on Workers        |
 | `stackra dev --surface <s> --os <c>`      | a product surface in its real OS shell, with hot reload                                                                                    |
 | `stackra dev token`                       | a dev access token that services under `stackra dev` accept, never a deployed one                                                          |
 | `stackra dev secrets init`                | dev values for every secret the workspace's members declare, in `.stackra/dev-secrets.json`; `--rotate` makes new ones                     |

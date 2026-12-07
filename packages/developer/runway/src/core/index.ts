@@ -13,7 +13,9 @@
  *          step (STA-265), the Worker version proof (`WORKER_VERSION`, `WorkerVersionProof`, `servedVersionProblem`,
  *          STA-2786), the generated Workers service target (ADR 0542: `WORKER_BUILD_FACTS_SCHEMA`,
  *          `WORKER_SERVICE_SETTINGS_SCHEMA`, `renderWorkerBindings`, `renderWorkerServiceConfig`,
- *          `renderWorkerBuildConfig`, `workerServiceSteps`, `WORKERS_SERVICE_CONFIG`, `workerNameOf`, `queueNamePrefixOf`, `durableObjectMigrationsOf`), Runway's layers (`resolveRootRunway`, `resolveMemberRunway`, `renderResolvedRunway`,
+ *          `renderWorkerBuildConfig`, `workerServiceSteps`, `WORKERS_SERVICE_CONFIG`, `workerNameOf`, `queueNamePrefixOf`, `durableObjectMigrationsOf`; its
+ *          local dev run, STA-3294 Q10: `DevServiceRuntime`, `devServiceRuntimeOf`, `WORKER_DEV_SETTINGS`,
+ *          `renderWorkerDevConfig`), Runway's layers (`resolveRootRunway`, `resolveMemberRunway`, `renderResolvedRunway`,
  *          `HostingPreset`, `RunwayValueSource`, plan item A42: the effective configuration `stackra runway show
  *          --resolved` prints and a self-hosted driver reads), the root defaults table and its comparison
  *          (`RUNWAY_DEFAULTS`, `RunwayKeyLevel`, `compareWithDefaults`, the owner's direction of 2026-12-04), the
@@ -51,6 +53,9 @@ export { WORKERS_SERVICE_CONFIG } from "#core/constants/workers-service-config.c
 export { WORKER_BUILD_FACTS_SCHEMA } from "#core/constants/worker-build-facts-schema.constant";
 export { WORKER_SERVICE_SETTINGS_SCHEMA } from "#core/constants/worker-service-settings-schema.constant";
 export { WORKER_SERVICE_FILES } from "#core/constants/worker-service-files.constant";
+export { WORKER_DEV_SETTINGS } from "#core/constants/worker-dev-settings.constant";
+export { DevServiceRuntime } from "#core/enums/dev-service-runtime.enum";
+export { devServiceRuntimeOf } from "#core/functions/dev-service-runtime-of.function";
 export { WORKER_SERVICE_PROBES } from "#core/constants/worker-service-probes.constant";
 export { DIRECT_DATABASE_URL_VARIABLE } from "#core/constants/direct-database-url-variable.constant";
 export { durableObjectMigrationsOf } from "#core/functions/durable-object-migrations-of.function";
@@ -58,6 +63,7 @@ export { durableObjectTag } from "#core/functions/durable-object-tag.function";
 export { queueNamePrefixOf } from "#core/functions/queue-name-prefix-of.function";
 export { renderWorkerBindings } from "#core/functions/render-worker-bindings.function";
 export { renderWorkerBuildConfig } from "#core/functions/render-worker-build-config.function";
+export { renderWorkerDevConfig } from "#core/functions/render-worker-dev-config.function";
 export { renderWorkerServiceConfig } from "#core/functions/render-worker-service-config.function";
 export { workerNameOf } from "#core/functions/worker-name-of.function";
 export { workerServiceSteps } from "#core/functions/worker-service-steps.function";
