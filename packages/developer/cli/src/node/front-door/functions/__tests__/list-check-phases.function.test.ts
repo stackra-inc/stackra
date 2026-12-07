@@ -1,9 +1,9 @@
 /**
  * Stackra file contract:
  * Purpose: unit tests of `--list` on the check commands (`listCheckPhases`): `stackra check --list` and `stackra
- *          verify --list` print the steps of the one `CHECK_PHASES` definition (verify adds `test`, exactly as
- *          `check --with-tests`), `--format json` gives each step's name, tool, ADR and the command that runs it
- *          alone, `--only`/`--skip` select as a run does, and listing runs no phase. A row carries the flags that change
+ *          verify --list` print the steps of the one `CHECK_PHASES` definition (verify adds the opt-in `test` and
+ *          `coverage`, exactly as `check --with-tests`), `--format json` gives each step's name, tool, ADR and the
+ *          command that runs it alone, `--only`/`--skip` select as a run does, and listing runs no phase. A row carries the flags that change
  *          what its step checks (`--fix` from `code:fix`, `--affected`, `--base <ref>`, quoted when a shell would split
  *          it); `--json` is `--format json`; `--format github` prints the text rows (review L5).
  * Boundary: test only; `runCheck` is replaced by a spy that must stay uncalled, so no tool starts.
@@ -15,6 +15,7 @@ import { describe, expect, it } from "@stackra/testing";
 import { vi } from "vitest";
 
 import { CHECK_PHASES } from "#node/constants/check-phases.constant";
+import { OPT_IN_PHASES } from "#node/constants/opt-in-phases.constant";
 import { captureIo } from "#node/functions/capture-io.function";
 import { checkCommand } from "#node/functions/check-command.function";
 import { runCheck } from "#node/functions/run-check.function";
@@ -60,8 +61,9 @@ describe("check --list", () => {
     const plain = JSON.parse((await list(check, { list: true, format: "json" })).output) as {
       name: string;
     }[];
+    // A plain check leaves out every opt-in phase (`test` and `coverage`, OPT_IN_PHASES): they run with --with-tests.
     expect(plain.map((step) => step.name)).toEqual(
-      CHECK_PHASES.map((phase) => phase.name).filter((name) => name !== "test"),
+      CHECK_PHASES.map((phase) => phase.name).filter((name) => !OPT_IN_PHASES.includes(name)),
     );
     expect(runCheck).not.toHaveBeenCalled();
   });
