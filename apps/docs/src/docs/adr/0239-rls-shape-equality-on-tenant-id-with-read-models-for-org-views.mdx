@@ -240,6 +240,8 @@ port, to resolve placement, ancestry and `tenantOf`:
 | `packages/security/tenancy/src/core/drivers/tenant-scope-ownership.driver.ts`               | whether a scope is in the actor's tenant                  |
 | `packages/security/tenancy/src/core/drivers/tenant-scope-resolver.driver.ts`                | the requested scope's node                                |
 | `packages/security/tenancy/src/core/functions/tenant-of.function.ts`                        | a scope's tenant (`tenantOf`)                             |
+| `packages/security/tenancy/src/core/drivers/tenant-standing-check.driver.ts`                | nothing itself: hands the port to `checkTenantStanding`   |
+| `packages/security/tenancy/src/core/functions/check-tenant-standing.function.ts`            | the call's tenant, for its standing                       |
 | `packages/security/iam/src/core/drivers/iam-access-control.driver.ts`                       | a grant's node and its ancestors                          |
 | `packages/security/iam/src/core/functions/seed-dev-owner.function.ts`                       | the scope root's node, by path, in the dev-only boot seed |
 | `packages/security/identity/src/node/actions/bootstrap-operator.action.ts`                  | the platform node (the exception below)                   |
@@ -256,6 +258,10 @@ The `resolve-caller-scope` row was added on 2026-12-05 (STA-3274, ADR 0327's ame
 no node itself: it hands the bound port to `@stackra/scope`'s `resolveRequestScope`, which reads, through the port, the
 nodes the resolver chain asks for inside a session over the caller's grants, and the caller's own verified scope node
 by its id, in a rolled-back session over the root label. It reads no tenant's rows.
+
+The two tenant standing rows were added on 2026-12-07 (STA-3545). `checkTenantStanding` finds the call's tenant through
+the port, from the call's scope or the scope the actor claims, with `tenantOf`, to refuse what a suspended or closed
+tenant's standing blocks; `TenantStandingCheckDriver` only hands the port to it. Neither reads a tenant's rows.
 
 The rules:
 
