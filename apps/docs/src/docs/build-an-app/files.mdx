@@ -124,7 +124,13 @@ const disk = new MemoryFileSystemDriver(
   buildConfig(FilesystemConfig, { values: { url: "https://files.test" } }),
   clock,
 );
-const media = new MediaLibrary(disk, buildConfig(MediaConfig), clock);
+// Every file is scanned before it is placed or linked (ADR 0222): the memory scanner passes all but EICAR.
+const media = new MediaLibrary(
+  disk,
+  buildConfig(MediaConfig),
+  clock,
+  new MemoryFileScannerDriver(),
+);
 const attachments = new AttachmentService(media, disk);
 ```
 
