@@ -294,6 +294,75 @@ describe("CreateCommand", () => {
     expect(result.stdout).toMatch(/Next[\s\S]*pnpm run format/);
   });
 
+  /**
+   * STA-3476: typecheck and test alone reported green while the app's own `pnpm verify` failed on files the profile
+   * wrote, so an app with a `validate` script runs it after the tests, before the first commit.
+   */
+  it("runs the app's own validate script after the tests when it has one (STA-3476)", async () => {
+    extra.set("package.json", '{"name":"acme","scripts":{"validate":"stackra validate"}}');
+    const process = mapped(new MemoryProcessRunnerDriver())
+      .on("git init -q")
+      .on("pnpm install")
+      .on("pnpm exec stackra gen")
+      .on("pnpm run typecheck")
+      .on("pnpm run test")
+      .on("pnpm run validate")
+      .on("git add -A")
+      .on("git commit -q -m chore: create the app with stackra create");
+    const result = await runCommandForTest([CreateCommand], argv, { process, cwd: root });
+    expect(result.exitCode).toBe(0);
+    expect(process.calls.map((call) => call.line).slice(-4)).toEqual([
+      "pnpm run test",
+      "pnpm run validate",
+      "git add -A",
+      "git commit -q -m chore: create the app with stackra create",
+    ]);
+  });
+
+  /**
+   * A finding of the app's own checks is a warning, not a stop: the app builds and runs, so the folder is still
+   * committed, but the run shows the finding and the next steps name the script to run again.
+   */
+  it("warns, names validate in the next steps and still commits when the app's own validate fails (STA-3476)", async () => {
+    extra.set("package.json", '{"name":"acme","scripts":{"validate":"stackra validate"}}');
+    const process = mapped(new MemoryProcessRunnerDriver())
+      .on("git init -q")
+      .on("pnpm install")
+      .on("pnpm exec stackra gen")
+      .on("pnpm run typecheck")
+      .on("pnpm run test")
+      .on("pnpm run validate", {
+        code: 1,
+        output: "structure: approval-concurrency .github/workflows/deploy.yml\n",
+      })
+      .on("git add -A")
+      .on("git commit -q -m chore: create the app with stackra create");
+    const result = await runCommandForTest([CreateCommand], argv, { process, cwd: root });
+    expect(result.exitCode).toBe(0);
+    const all = `${result.stdout}${result.stderr}`;
+    expect(all).toContain("the app's own checks report findings");
+    expect(all).toContain("approval-concurrency");
+    expect(result.stdout).toMatch(/Next[\s\S]*pnpm run validate/);
+    expect(process.calls.map((call) => call.line)).toContain("git add -A");
+  });
+
+  /** `--no-check` skips the validate step with the type-check and the tests. */
+  it("skips the app's own validate under --no-check (STA-3476)", async () => {
+    extra.set("package.json", '{"name":"acme","scripts":{"validate":"stackra validate"}}');
+    const process = mapped(new MemoryProcessRunnerDriver())
+      .on("git init -q")
+      .on("pnpm install")
+      .on("pnpm exec stackra gen")
+      .on("git add -A")
+      .on("git commit -q -m chore: create the app with stackra create");
+    const result = await runCommandForTest([CreateCommand], [...argv, "--no-check"], {
+      process,
+      cwd: root,
+    });
+    expect(result.exitCode).toBe(0);
+    expect(process.calls.map((call) => call.line)).not.toContain("pnpm run validate");
+  });
+
   // `--license` is the alias of `--licence` (F-08): this call keeps the spelling older scripts use.
   it("writes the package answers given as flags into package.json and LICENSE (A22)", async () => {
     const result = await runCommandForTest(
