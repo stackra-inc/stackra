@@ -26,6 +26,7 @@ The Stackra documentation site, built with [Fumadocs](https://fumadocs.dev) (ADR
 | `scripts/serve-site/`       | the local server over the built site, with the Worker's path rules (the accessibility suite's page server) |
 | `e2e/__tests__/`            | the accessibility suite (Playwright and axe, `playwright.config.ts`) |
 | `scripts/runbooks/`         | the checks behind the public runbooks (no environment details; the incident and recovery pages state the ADRs) |
+| `scripts/audience/`         | the check that keeps the maintainers' pages (`docs/internal/` at the repository root) off the site            |
 
 | Command                                   | Does                                                              |
 | ----------------------------------------- | ----------------------------------------------------------------- |

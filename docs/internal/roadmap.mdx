@@ -4,7 +4,7 @@ description: "The master delivery plan: phases, waves, the critical path, blocki
 icon: "map"
 ---
 
-This plan turns the owner's decisions (ADRs [0075](/adr/0075-stackra-ships-packages-figentra-os-ships-services) to [0122](/adr/0122-workflow-studio-three-layers), the [package port plan](/adr/0084-figentra-os-package-port-plan) and the 2026-10-19 questionnaire rounds) into an ordered, executable sequence. Its ordering rules are [ADR 0123](/adr/0123-delivery-order-follows-the-dependency-graph), which is Proposed.
+This plan turns the owner's decisions (ADRs [0075](https://docs.stackra.figentra.com/adr/0075-stackra-ships-packages-figentra-os-ships-services) to [0122](https://docs.stackra.figentra.com/adr/0122-workflow-studio-three-layers), the [package port plan](https://docs.stackra.figentra.com/adr/0084-figentra-os-package-port-plan) and the 2026-10-19 questionnaire rounds) into an ordered, executable sequence. Its ordering rules are [ADR 0123](https://docs.stackra.figentra.com/adr/0123-delivery-order-follows-the-dependency-graph), which is Proposed.
 
 <Warning>
   This is a plan, not a commitment. Where it depends on a question the owner has not answered yet,
@@ -13,14 +13,14 @@ This plan turns the owner's decisions (ADRs [0075](/adr/0075-stackra-ships-packa
   it.
 </Warning>
 
-Stackra ships packages, and nothing deployable ([0075](/adr/0075-stackra-ships-packages-figentra-os-ships-services)). "Delivered" here means the package is merged, green, documented and publishable to npmjs with provenance. The reference services under `services/` are test beds that prove the packages end to end.
+Stackra ships packages, and nothing deployable ([0075](https://docs.stackra.figentra.com/adr/0075-stackra-ships-packages-figentra-os-ships-services)). "Delivered" here means the package is merged, green, documented and publishable to npmjs with provenance. The reference services under `services/` are test beds that prove the packages end to end.
 
 ## How to read this page
 
 - **Phases** run in dependency order. **Waves** inside a phase are package-disjoint, so each wave can be split across agents with no shared files.
-- **Source:** _Figentra OS, as-is_ or _port + adapt_ or _redesign_ ports from `figentra/packages/os/<category>/<name>` and is relicensed to MIT on port ([0084](/adr/0084-figentra-os-package-port-plan)). _Medusa (MIT parts)_ ports only Medusa's MIT paths, never its Enterprise paths. _Fresh_ is written new.
-- **Tier:** every package in this table is free (`@stackra/*`, MIT). Pro work (`@stackra-pro/*`) lives in the private `figentra/stackra-pro` repository and is tracked as one track ([0077](/adr/0077-open-core-free-and-pro-lists)).
-- **Lane** follows [0120](/adr/0120-sdlc-spec-location-lanes-and-change-risk): a new package is change risk R2 or higher, so it takes the **full** lane. A mechanical _as-is_ port takes the **lite** lane (assumed: 0084 says only adapt, redesign and fresh rows need a spec; pending owner). Packages under `packages/security/**`, and the outbox and database packages, are R3: blocking security review and owner approval before merge.
+- **Source:** _Figentra OS, as-is_ or _port + adapt_ or _redesign_ ports from `figentra/packages/os/<category>/<name>` and is relicensed to MIT on port ([0084](https://docs.stackra.figentra.com/adr/0084-figentra-os-package-port-plan)). _Medusa (MIT parts)_ ports only Medusa's MIT paths, never its Enterprise paths. _Fresh_ is written new.
+- **Tier:** every package in this table is free (`@stackra/*`, MIT). Pro work (`@stackra-pro/*`) lives in the private `figentra/stackra-pro` repository and is tracked as one track ([0077](https://docs.stackra.figentra.com/adr/0077-open-core-free-and-pro-lists)).
+- **Lane** follows [0120](https://docs.stackra.figentra.com/adr/0120-sdlc-spec-location-lanes-and-change-risk): a new package is change risk R2 or higher, so it takes the **full** lane. A mechanical _as-is_ port takes the **lite** lane (assumed: 0084 says only adapt, redesign and fresh rows need a spec; pending owner). Packages under `packages/security/**`, and the outbox and database packages, are R3: blocking security review and owner approval before merge.
 - **Issue** is the package's Linear issue in team STA. Each package issue is a child of its wave issue, and its blocked-by relations mirror the "Depends on" column. Specs create the task issues later; this plan creates none.
 
 ## Common definition of done
@@ -33,33 +33,35 @@ Every package row adds its own "Done when" line to this list.
     boundaries and knip.
   </Step>
   <Step title="Tests prove it at the agreed floor">
-    Tests sit in `__tests__/` ([0022](/adr/0022-tests-live-in-tests-folders)). Coverage is 80% lines
-    and functions and 70% branches; security, tenancy, iam, actions, outbox, workflow, versioning
-    and validation reach 90/80 (assumed: TS3 a, pending owner). Integration tests use Testcontainers
-    with Postgres, pgvector and ltree (assumed: TS4 a, pending owner).
+    Tests sit in `__tests__/`
+    ([0022](https://docs.stackra.figentra.com/adr/0022-tests-live-in-tests-folders)). Coverage is
+    80% lines and functions and 70% branches; security, tenancy, iam, actions, outbox, workflow,
+    versioning and validation reach 90/80 (assumed: TS3 a, pending owner). Integration tests use
+    Testcontainers with Postgres, pgvector and ltree (assumed: TS4 a, pending owner).
   </Step>
   <Step title="It meets the port conventions">
     File-contract docblocks, one export per file, `#` subpath imports, no `any`, non-null assertions
     or enums, no `Reflect` metadata, and diagnostics coded `STK`
-    ([0084](/adr/0084-figentra-os-package-port-plan) decision 1). Entries follow the package layout
-    (assumed: FW1 a, pending owner).
+    ([0084](https://docs.stackra.figentra.com/adr/0084-figentra-os-package-port-plan) decision 1).
+    Entries follow the package layout (assumed: FW1 a, pending owner).
   </Step>
   <Step title="Drivers prove every deploy mode">
     A driver package ships a conformance suite. The suite runs in the air-gapped CI job once that
     job exists (spike STA-141), and the spec's Impact section answers SaaS, on-prem and air-gapped
-    ([0076](/adr/0076-every-package-runs-saas-on-prem-and-air-gapped)).
+    ([0076](https://docs.stackra.figentra.com/adr/0076-every-package-runs-saas-on-prem-and-air-gapped)).
   </Step>
   <Step title="It is documented and releasable">
     A docs page, a changeset, and, for adapt, redesign and fresh rows, the package design ADR
-    ([0018](/adr/0018-framework-design-record)). The Linear issue is Done with the PR attached.
+    ([0018](https://docs.stackra.figentra.com/adr/0018-framework-design-record)). The Linear issue
+    is Done with the PR attached.
   </Step>
 </Steps>
 
 ## Build order and delivery scope
 
-The build order is the Figentra OS order from [0205](/adr/0205-the-figentra-os-build-order-and-the-first-slice): foundation first; then identity, tenancy and access; then audit, settings and entitlements; then notifications and files; then search, registry, experience and content; then webhooks, integrations and the developer platform; then workflow and AI; then billing, usage and payments; then the rest.
+The build order is the Figentra OS order from [0205](https://docs.stackra.figentra.com/adr/0205-the-figentra-os-build-order-and-the-first-slice): foundation first; then identity, tenancy and access; then audit, settings and entitlements; then notifications and files; then search, registry, experience and content; then webhooks, integrations and the developer platform; then workflow and AI; then billing, usage and payments; then the rest.
 
-Delivery is SaaS first ([0248](/adr/0248-delivery-scope-saas-first-on-prem-kept-green)). Everything in the register is built. The SaaS path is finished and sold first. On-prem and air-gapped builds stay green in CI, but are not sold or described as finished until they are solid.
+Delivery is SaaS first ([0248](https://docs.stackra.figentra.com/adr/0248-delivery-scope-saas-first-on-prem-kept-green)). Everything in the register is built. The SaaS path is finished and sold first. On-prem and air-gapped builds stay green in CI, but are not sold or described as finished until they are solid.
 
 ## Phases at a glance
 
@@ -125,7 +127,7 @@ The kernel every other package imports. W1.1 has no workspace dependencies, so i
 
 ## Phase 2: Data layer
 
-`@stackra/model` stays client-safe; `@stackra/database` is the only package that imports MikroORM ([0097](/adr/0097-model-and-database-packages)). The migration spike (STA-137) must pass before database's plan.
+`@stackra/model` stays client-safe; `@stackra/database` is the only package that imports MikroORM ([0097](https://docs.stackra.figentra.com/adr/0097-model-and-database-packages)). The migration spike (STA-137) must pass before database's plan.
 
 #### W2.1 · Model and traits (STA-55)
 
@@ -143,7 +145,7 @@ The kernel every other package imports. W1.1 has no workspace dependencies, so i
 
 ## Phase 3: Codegen and the generated app
 
-Plain-TS services with no `encore.*` files; `stackra gen` emits the Encore app into the gitignored `.stackra/encore` ([0090](/adr/0090-codegen-discovery-by-root-module), [0091](/adr/0091-generated-encore-app-in-stackra-folder)). The G3 spike passed 6/6 and the hot-reload spike measured about 0.6 s per edit; their constraints become requirements (export identity matching, explicit handler types, typed error mapping, build order, no `encore build docker` inside worktrees).
+Plain-TS services with no `encore.*` files; `stackra gen` emits the Encore app into the gitignored `.stackra/encore` ([0090](https://docs.stackra.figentra.com/adr/0090-codegen-discovery-by-root-module), [0091](https://docs.stackra.figentra.com/adr/0091-generated-encore-app-in-stackra-folder)). The G3 spike passed 6/6 and the hot-reload spike measured about 0.6 s per edit; their constraints become requirements (export identity matching, explicit handler types, typed error mapping, build order, no `encore build docker` inside worktrees).
 
 #### W3.1 · IR, console framework and app runtime (STA-57)
 
@@ -169,7 +171,7 @@ Plain-TS services with no `encore.*` files; `stackra gen` emits the Encore app i
 
 ## Phase 4: Actions and messaging
 
-Every operation is an action; a workflow sits behind it only when the criteria hit ([0098](/adr/0098-actions-are-the-unit), [0101](/adr/0101-action-first-workflow-behind-when-needed)). The eight messaging packages are fixed by [0078](/adr/0078-messaging-layer-eight-packages); events landed in W1.3 and the notifications service (no package, [0270](/adr/0270-builder-architecture-one-editor-kernel-document-kinds-and-collaboration-levels)) lands in `figentra/figentra-os` alongside W6.2.
+Every operation is an action; a workflow sits behind it only when the criteria hit ([0098](https://docs.stackra.figentra.com/adr/0098-actions-are-the-unit), [0101](https://docs.stackra.figentra.com/adr/0101-action-first-workflow-behind-when-needed)). The eight messaging packages are fixed by [0078](https://docs.stackra.figentra.com/adr/0078-messaging-layer-eight-packages); events landed in W1.3 and the notifications service (no package, [0270](https://docs.stackra.figentra.com/adr/0270-builder-architecture-one-editor-kernel-document-kinds-and-collaboration-levels)) lands in `figentra/figentra-os` alongside W6.2.
 
 #### W4.1 · Actions and outbox (STA-60)
 
@@ -196,7 +198,7 @@ Every operation is an action; a workflow sits behind it only when the criteria h
 
 ## Phase 5: Security and tenancy
 
-All R3. Claude runs these specs; nothing here is delegated ([0066](/adr/0066-delegation-to-opencode-by-routing-matrix)). The free tier is pool tenancy with RLS, RBAC behind `check()` and Better Auth core; the scope tree, DB-per-tenant and the Zanzibar engine are Pro drivers behind the same contracts ([0088](/adr/0088-tenancy-free-pool-pro-silo-and-scope)).
+All R3. Claude runs these specs; nothing here is delegated ([0066](https://docs.stackra.figentra.com/adr/0066-delegation-to-opencode-by-routing-matrix)). The free tier is pool tenancy with RLS, RBAC behind `check()` and Better Auth core; the scope tree, DB-per-tenant and the Zanzibar engine are Pro drivers behind the same contracts ([0088](https://docs.stackra.figentra.com/adr/0088-tenancy-free-pool-pro-silo-and-scope)).
 
 #### W5.1 · Tenancy, entitlements gate, consent and CSP (STA-63)
 
@@ -232,12 +234,12 @@ All R3. Claude runs these specs; nothing here is delegated ([0066](/adr/0066-del
 
 #### W6.2 · Notifications, search, media and analytics (STA-67)
 
-| Package                                                     | Source                    | ADRs       | Depends on                                                   | Tier | Lane | Issue   | Done when                                                                                                                                                                                                                                                                                                                                                                                 |
-| ----------------------------------------------------------- | ------------------------- | ---------- | ------------------------------------------------------------ | ---- | ---- | ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `@figentra/service-notifications` in `figentra/figentra-os` | Fresh                     | 0086, 0270 | outbox, queue, scheduler, tenancy, iam, settings, i18n, mail | free | full | STA-112 | built in `figentra/figentra-os` ([0075](/adr/0075-stackra-ships-packages-figentra-os-ships-services), [0200](/adr/0200-stackra-and-figentra-os-horizontal-services-private-os-repo)); this repo ships no notifications package (0270 D5). The STA-35 design delivered there: templates, digests, quiet hours, preferences, delivery log, in-app inbox; email, SMS, WhatsApp, push, in-app |
-| `data/search`                                               | Fresh                     | 0089, 0104 | database, queue, events                                      | free | full | STA-113 | search contracts, event-driven indexing via queue jobs, Postgres pg_trgm + full-text driver with conformance suite                                                                                                                                                                                                                                                                        |
-| `data/media`                                                | Figentra OS, port + adapt | 0034, 0084 | filesystem, database                                         | free | full | STA-114 | on @stackra/filesystem drivers, no second storage driver set; scanner driver contract                                                                                                                                                                                                                                                                                                     |
-| `cross-cutting/analytics`                                   | Figentra OS, port + adapt | 0084       | container, config                                            | free | full | STA-115 | PostHog driver added; other destinations Pro                                                                                                                                                                                                                                                                                                                                              |
+| Package                                                     | Source                    | ADRs       | Depends on                                                   | Tier | Lane | Issue   | Done when                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| ----------------------------------------------------------- | ------------------------- | ---------- | ------------------------------------------------------------ | ---- | ---- | ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@figentra/service-notifications` in `figentra/figentra-os` | Fresh                     | 0086, 0270 | outbox, queue, scheduler, tenancy, iam, settings, i18n, mail | free | full | STA-112 | built in `figentra/figentra-os` ([0075](https://docs.stackra.figentra.com/adr/0075-stackra-ships-packages-figentra-os-ships-services), [0200](https://docs.stackra.figentra.com/adr/0200-stackra-and-figentra-os-horizontal-services-private-os-repo)); this repo ships no notifications package (0270 D5). The STA-35 design delivered there: templates, digests, quiet hours, preferences, delivery log, in-app inbox; email, SMS, WhatsApp, push, in-app |
+| `data/search`                                               | Fresh                     | 0089, 0104 | database, queue, events                                      | free | full | STA-113 | search contracts, event-driven indexing via queue jobs, Postgres pg_trgm + full-text driver with conformance suite                                                                                                                                                                                                                                                                                                                                          |
+| `data/media`                                                | Figentra OS, port + adapt | 0034, 0084 | filesystem, database                                         | free | full | STA-114 | on @stackra/filesystem drivers, no second storage driver set; scanner driver contract                                                                                                                                                                                                                                                                                                                                                                       |
+| `cross-cutting/analytics`                                   | Figentra OS, port + adapt | 0084       | container, config                                            | free | full | STA-115 | PostHog driver added; other destinations Pro                                                                                                                                                                                                                                                                                                                                                                                                                |
 
 The notifications spec is STA-35 (PR #14); per 0270 it targets the OS notifications service in `figentra/figentra-os` and stays here as a design note until it moves with the service. Its clarify and plan run under the Phase 1 SDLC templates; its implementation waits for W6.1.
 
@@ -249,7 +251,7 @@ The notifications spec is STA-35 (PR #14); per 0270 it targets the OS notificati
 
 ## Phase 7: Client and experience
 
-W7.1 depends only on the kernel, so a client agent can start it while the server phases run. The experience build order is X14: contracts, validator and evaluator, `@stackra/ui` parity and renderers; then dashboards; then the page and form builders ([0112](/adr/0112-experience-packages-and-renderer-kit)).
+W7.1 depends only on the kernel, so a client agent can start it while the server phases run. The experience build order is X14: contracts, validator and evaluator, `@stackra/ui` parity and renderers; then dashboards; then the page and form builders ([0112](https://docs.stackra.figentra.com/adr/0112-experience-packages-and-renderer-kit)).
 
 #### W7.1 · Client state, transport, query and brand (STA-69)
 
@@ -299,7 +301,7 @@ Runs in parallel from now, in DP21 order (assumed: DP21 a, pending owner). Wave 
 
 ## Track Pro
 
-Wave issue STA-73, in `figentra/stackra-pro`, blocked by the npflared check (STA-29). Every item is a driver, module or extension behind a free contract, so none of it blocks a free wave: the scope tree and DB-per-tenant driver (after tenancy), the Zanzibar engine `@stackra-pro/iam-relations` (after iam), the entitlements engine, SSO, SCIM, phone sign-in and the OAuth provider (after identity), Meilisearch and OpenSearch drivers (after search), experience blocks (after W7.3); presence, co-editing and every builder editor are free ([0202](/adr/0202-stackra-pro-is-developer-side-os-capability-is-free-code), [0270](/adr/0270-builder-architecture-one-editor-kernel-document-kinds-and-collaboration-levels)) and are not Pro work; Stackra ships no HeroUI Pro ([0469](/adr/0469-stackra-ships-no-heroui-pro-free-heroui-and-stackras-own-components-only)), so there are no HeroUI Pro wrappers to build. Pro: the admin resource kit, AI builder, registry UI and eval workspace (after ai), and the devtools UI.
+Wave issue STA-73, in `figentra/stackra-pro`, blocked by the npflared check (STA-29). Every item is a driver, module or extension behind a free contract, so none of it blocks a free wave: the scope tree and DB-per-tenant driver (after tenancy), the Zanzibar engine `@stackra-pro/iam-relations` (after iam), the entitlements engine, SSO, SCIM, phone sign-in and the OAuth provider (after identity), Meilisearch and OpenSearch drivers (after search), experience blocks (after W7.3); presence, co-editing and every builder editor are free ([0202](https://docs.stackra.figentra.com/adr/0202-stackra-pro-is-developer-side-os-capability-is-free-code), [0270](https://docs.stackra.figentra.com/adr/0270-builder-architecture-one-editor-kernel-document-kinds-and-collaboration-levels)) and are not Pro work; Stackra ships no HeroUI Pro ([0469](https://docs.stackra.figentra.com/adr/0469-stackra-ships-no-heroui-pro-free-heroui-and-stackras-own-components-only)), so there are no HeroUI Pro wrappers to build. Pro: the admin resource kit, AI builder, registry UI and eval workspace (after ai), and the devtools UI.
 
 ## Critical path
 
@@ -327,7 +329,7 @@ flowchart LR
 
 ## Parallel lanes and file ownership
 
-At most five executors run at once, and each lane owns a disjoint set of paths ([concurrent sessions](/guides/workflow)). Shared files are serialized: catalogs in `pnpm-workspace.yaml` go through the dependency steward in one PR per wave, `turbo.jsonc` through the architecture guardian, and `docs.json` and the ADR index through the docs steward. On a conflict in a shared file, rebase and keep both sides' entries.
+At most five executors run at once, and each lane owns a disjoint set of paths ([concurrent sessions](https://docs.stackra.figentra.com/guides/workflow)). Shared files are serialized: catalogs in `pnpm-workspace.yaml` go through the dependency steward in one PR per wave, `turbo.jsonc` through the architecture guardian, and `docs.json` and the ADR index through the docs steward. On a conflict in a shared file, rebase and keep both sides' entries.
 
 | Period              | Lane A (critical path)                                                                                                                                      | Lane B                                                                                                                                                                                                                | Lane C (client)                                                                                                                                                      | Lane D                                                                                     |
 | ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
@@ -420,11 +422,11 @@ Proposed slice, tracked in the "First product slice" project (STA-146):
 2. Invite a member by email; the invite is a notification, and accepting it creates a membership.
 3. Role-gated CRUD on one resource, notes, through `@Crud` actions behind `check()`.
 4. An email and an in-app notification when a note is shared.
-5. An audit trail of every action, written from events (an audit module in the reference app, per [0047](/adr/0047-audit-service-via-events)).
+5. An audit trail of every action, written from events (an audit module in the reference app, per [0047](https://docs.stackra.figentra.com/adr/0047-audit-service-via-events)).
 6. The same flows on the web console and the mobile app, deployed to staging.
 
 Blocked by W5.2, W6.2, W7.2 and the DP2 spike.
 
 ## Keeping this page true
 
-The lead updates this page when a wave closes, a decision is answered or a spike reports. The Linear issues are the live state; this page is the order. A change to the ordering rules needs an amendment to [ADR 0123](/adr/0123-delivery-order-follows-the-dependency-graph).
+The lead updates this page when a wave closes, a decision is answered or a spike reports. The Linear issues are the live state; this page is the order. A change to the ordering rules needs an amendment to [ADR 0123](https://docs.stackra.figentra.com/adr/0123-delivery-order-follows-the-dependency-graph).

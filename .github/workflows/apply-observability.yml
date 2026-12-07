@@ -93,7 +93,7 @@ jobs:
         if: env.ENABLED != 'true'
         run: >-
           echo "::notice title=Observability not applied::OBSERVABILITY_ENABLED is not true. Built, nothing
-          applied (runbook: apps/docs/src/docs/runbooks/monitoring.mdx; owner issues STA-1574 and STA-28)."
+          applied (runbook: docs/internal/runbooks/monitoring.mdx; owner issues STA-1574 and STA-28)."
 
       - name: Prerequisites
         if: env.ENABLED == 'true'

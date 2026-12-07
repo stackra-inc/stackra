@@ -198,7 +198,7 @@ before then.
 declares `observabilityStack` over the built package, today the uptime monitors of the registry, static and
 turbo-cache Workers, the OTLP source and the unpublished status page. `.github/workflows/apply-observability.yml` runs
 it behind the `observability` environment's reviewer once the repository variable `OBSERVABILITY_ENABLED` is `true`;
-the runbook is `apps/docs/src/docs/runbooks/monitoring.mdx`. It stands in for the program `stackra infra gen` will
+the runbook is `docs/internal/runbooks/monitoring.mdx`. It stands in for the program `stackra infra gen` will
 compose.
 
 ## Provider tokens

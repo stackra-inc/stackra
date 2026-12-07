@@ -62,11 +62,11 @@ who joins knows who decides.
     Mitigate before you diagnose. In order of preference:
 
     1. **Roll back** the last deploy if the incident started after it: `stackra runway rollback <sha>`
-       redeploys the last good release within 15 minutes ([Deploys: Rollback](/runbooks/deploys#rollback),
+       redeploys the last good release within 15 minutes ([Deploys: Rollback](https://github.com/stackra-inc/stackra/blob/main/docs/internal/runbooks/deploys.mdx#rollback),
        [runway rollback](/runway/rollback)). A release whose migration contracted the schema is rolled
        forward instead.
     2. **Switch the feature off** with its setting or flag, if it has one.
-    3. **Revoke** a leaked credential at its vendor ([Secrets: A value was exposed](/runbooks/secrets#a-value-was-exposed)).
+    3. **Revoke** a leaked credential at its vendor ([Secrets: A value was exposed](https://github.com/stackra-inc/stackra/blob/main/docs/internal/runbooks/secrets.mdx#a-value-was-exposed)).
     4. **Restore** lost or corrupted data ([Disaster recovery](/runbooks/disaster-recovery)).
 
     Fix forward under pressure only when none of these is possible, and write down why.
@@ -108,8 +108,8 @@ exists. Community support is GitHub Discussions (ADR 0185 decision 6).
 
 A leaked secret, an unexpected operator session, a suspected intrusion. Everything above applies, plus:
 
-- **A leaked secret** is revoked at the vendor first, then rotated ([Secrets: A value was exposed](/runbooks/secrets#a-value-was-exposed),
-  [Token rotation after exposure](/runbooks/token-rotation)). Rewriting git history does not un-leak it. Report
+- **A leaked secret** is revoked at the vendor first, then rotated ([Secrets: A value was exposed](https://github.com/stackra-inc/stackra/blob/main/docs/internal/runbooks/secrets.mdx#a-value-was-exposed),
+  [Token rotation after exposure](https://github.com/stackra-inc/stackra/blob/main/docs/internal/runbooks/token-rotation.mdx)). Rewriting git history does not un-leak it. Report
   scanner hits by rule id and path only, never the value.
 - **An unexpected break-glass alert** is a SEV1 until it is explained: operator access to production is break-glass
   only, and every session raises an alert ([ADR 0188](/adr/0188-operator-access-and-the-encryption-key-hierarchy)
@@ -162,4 +162,4 @@ their notification clocks start when we become aware, not when the cause is foun
 | Leaked values are caught before they are committed                          | gitleaks in `lefthook.yml` and `pnpm secrets:scan`                     | Live                                 |
 
 See also [On-call](/runbooks/on-call), [Postmortem](/runbooks/postmortem), [Disaster recovery](/runbooks/disaster-recovery),
-[Monitoring](/runbooks/monitoring) and [Deploys](/runbooks/deploys).
+[Monitoring](https://github.com/stackra-inc/stackra/blob/main/docs/internal/runbooks/monitoring.mdx) and [Deploys](https://github.com/stackra-inc/stackra/blob/main/docs/internal/runbooks/deploys.mdx).

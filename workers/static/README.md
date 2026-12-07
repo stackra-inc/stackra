@@ -84,7 +84,7 @@ To publish a schema release: tag a commit on `main` `schemas@1.0.0` and push the
 
 Workers Logs are on at one request in ten (`observability` in `wrangler.jsonc`). Better Stack probes `GET /` from
 outside (root `runway.yaml` `observability.uptime` entry `static`, applied by `apply-observability.yml`;
-[Monitoring runbook](../../apps/docs/src/docs/runbooks/monitoring.mdx), STA-1573).
+[Monitoring runbook](../../docs/internal/runbooks/monitoring.mdx), STA-1573).
 
 ## Owner prerequisites (once)
 
