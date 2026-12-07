@@ -11,9 +11,9 @@ import type { SchemaPolicy } from "#node/types/schema-policy.type";
 
 /** One table, as the catalogue describes it. */
 export interface SchemaTable {
-  /** Its schema, such as `notes`. */
+  /** The schema the table belongs to, such as `notes`. */
   readonly schema: string;
-  /** Its name. */
+  /** The table's name within its schema. */
   readonly name: string;
   /** Its columns, in order. */
   readonly columns: readonly SchemaColumn[];
@@ -23,6 +23,6 @@ export interface SchemaTable {
   readonly indexes: readonly { readonly name: string; readonly definition: string }[];
   /** Row-level security: `enabled` applies the policies, `forced` applies them to the owner as well. */
   readonly rowSecurity: { readonly enabled: boolean; readonly forced: boolean };
-  /** Its policies. */
+  /** The row-level security policies defined on the table. */
   readonly policies: readonly SchemaPolicy[];
 }

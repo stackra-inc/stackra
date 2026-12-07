@@ -42,7 +42,7 @@ export class DbQueryCommand extends Command({
   })
   scope!: string;
 
-  /** The query. */
+  /** The read-only SELECT statement to run under the tenant. */
   @Argument({ description: "One SELECT (or WITH … SELECT, VALUES, TABLE) statement" })
   sql!: string;
 
