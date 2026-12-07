@@ -3,7 +3,8 @@
  * Purpose: type tests of `Wiring` and its parts: a wiring of the shape the template's committed loyalty-kit and web
  *          samples carry satisfies it (named deps, lazy driver candidates, config overrides, string roots and the
  *          sections other packages own), while a string token, a lifetime outside the three and a binding without its
- *          class are refused; the container boots it.
+ *          class are refused; the container boots it. A `platform` list may hold `Container` itself, whose constructor
+ *          is private, as gen writes it for a service's class that injects the container (STA-2877).
  * Boundary: test only; the classes are test-local stand-ins for the template's.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0269 (tests import @stackra/testing); ADR 0263 (decision 11).
@@ -132,6 +133,31 @@ describe("Wiring", () => {
       links: [],
     } satisfies Wiring;
     expect(app.root).toBe("web");
+  });
+
+  it("accepts Container in platform, as gen lists it for an injecting class", async () => {
+    // A readiness check that runs the pipeline in a request container injects `Container`; gen lists it in `platform`
+    // and binds the check with `deps: [Container]`, which the container resolves to itself.
+    class PipelineCheckService extends Service {
+      readonly container: Container;
+
+      constructor(container: Container) {
+        super();
+        this.container = container;
+      }
+    }
+    class HealthModule extends Module({ exports: [PipelineCheckService] }) {}
+    const host = {
+      member: "health",
+      root: HealthModule,
+      modules: { health: { exports: [PipelineCheckService], dependsOn: [] } },
+      platform: [Clock, Container],
+      bindings: [
+        { module: "health", kind: "service", provide: PipelineCheckService, deps: [Container] },
+      ],
+    } satisfies Wiring;
+    const container = await Container.create([host]);
+    expect(container.get(PipelineCheckService).container).toBeInstanceOf(Container);
   });
 
   it("refuses a string token, an unknown lifetime and a binding without its class", () => {
