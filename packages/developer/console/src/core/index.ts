@@ -23,6 +23,7 @@ export { ConsoleDeclarationError } from "#core/errors/console-declaration.error"
 export { DuplicateCommandError } from "#core/errors/duplicate-command.error";
 export { NonInteractivePromptError } from "#core/errors/non-interactive-prompt.error";
 export { PromptCancelledError } from "#core/errors/prompt-cancelled.error";
+export { PromptInputClosedError } from "#core/errors/prompt-input-closed.error";
 export { UsageError } from "#core/errors/usage.error";
 export { createConsole } from "#core/functions/create-console.function";
 export { displayWidth } from "#core/functions/display-width.function";
