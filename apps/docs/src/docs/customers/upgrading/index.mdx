@@ -19,6 +19,7 @@ upgrade note here: what changes, the pins, the steps, how to verify and how to r
 | 0.31.x → 0.32.x               | [Upgrade to 0.32](/customers/upgrading/0-32) | only a service that injects `Signer`                                                                                                                                                                                     |
 | 0.32.x → 0.33.x (take 0.34.0) | [Upgrade to 0.33](/customers/upgrading/0-33) | `stackra encore:prepare` and `stackra gen` in each service                                                                                                                                                               |
 | 0.33.x → 0.34.0               | [Upgrade to 0.34](/customers/upgrading/0-34) | all 30 breaking changes: the engine pin and runway block, locked migrations, refused memory stores, a Worker deploy's version proof, a custom `IdempotencyStore`, renamed codes and tools; `stackra gen` in each service |
+| 0.34.x → 0.35.0 (pending)     | [Upgrade to 0.35](/customers/upgrading/0-35) | an audit trail per deployed service, committed compiled migrations, a scanner for stored files, the coverage floors; `stackra gen` in each service                                                                       |
 
 A release marked pending, when there is one, is not published yet: its note is written ahead of it, from the
 changesets waiting on `main`, and is final when the release ships.

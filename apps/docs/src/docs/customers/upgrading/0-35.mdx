@@ -1,21 +1,78 @@
 ---
 title: "Upgrade to 0.35"
-description: "What 0.35.0 changes for an app built on Stackra: the media scan gate, the refused memory scanner and the versioned bucket GuardDuty needs, with the steps, the checks and how to go back."
+description: "Move an app from 0.34.x to 0.35.0: each change that asks something of an app, with what changes, how to find it and the edit, then the pins, the steps, the checks and how to go back."
 icon: "arrow-up-circle"
 ---
 
-{/* Stackra file contract: Purpose: the upgrade note of the 0.35 release line (ADR 0013 decision 5), written ahead of the release from the changesets waiting on main: the media scan gate of @stackra/media (.changeset/media-scan-gate.md) and the versioned-bucket rule of @stackra/infra-aws (.changeset/infra-aws-guard-duty-versioning.md), with the pins, the steps, the checks and the rollback. Boundary: customer-facing documentation only; the per-package CHANGELOG.md files stay the full record, and `stackra validate --repository` (rule release-notes) holds this page to its five sections. A later break of the 0.35 line adds its own change here. Runtime: docs. Governing contract: ADR 0013 (decisions 4 and 5); ADR 0025 (decision 5); ADR 0222 (the scan gate); STA-669; STA-2835. */}
+{/* Stackra file contract: Purpose: the upgrade note of the 0.35 release line (ADR 0013 decision 5), written ahead of the release from the changesets waiting on main: each change that asks something of an app (the audited actions of actions-audit-fails-closed and gen-binds-audit-config, the committed migrations of commit-compiled-migrations, the gen refusals of gen-server-environment-refusals and searchable-field-encrypted, the coverage gate of coverage-floors-adr-0182 and coverage-gate-check-phase, the media scan gate of media-scan-gate and infra-aws-guard-duty-versioning, the hatch column types of gen-hatch-column-type, the member console folder of top-level-member-commands, the one engine MCP path of dev-mcp-database-inspections, the queue subscriptions of sta-2050-queue-subscription-settings, the coverage pair of vitest-coverage-pair and the test image of postgres-test-image-arm64), then the changes that need no edit, the pins, the steps, the checks and the rollback. Boundary: customer-facing documentation only; the per-package CHANGELOG.md files stay the full record, `stackra validate --repository` (rule release-notes) holds this page to its five sections, and the engine underneath is named only where a key, a code or a tool name a reader must find is quoted. A later break of the 0.35 line adds its own change here. Runtime: docs. Governing contract: ADR 0013 (decisions 4 and 5); ADR 0025 (decision 5); ADR 0212 (decisions 1 and 4); ADR 0182 (decisions 2 and 4); ADR 0222 (the scan gate); ADR 0159; ADR 0465 (decision 5); STA-669; STA-1571; STA-2788; STA-2835. */}
 
 From **0.34.x** to **0.35.0** (pending). Upgrade to 0.34 first
 ([Upgrade to 0.34](/customers/upgrading/0-34)). Every `@stackra/*` package moves together.
 
-Only apps that store files through `@stackra/media` have work to do. Set the scanner of each
-deployed environment **before** your first deploy on 0.35.0: until then, every service that uses
-media fails to boot outside `dev` and `test`.
+<Note>
+  0.35.0 is not published yet. This note is written ahead of it from the changes waiting to ship,
+  and is final when the release ships. Until then, stay on 0.34.0: it is what `@latest` installs
+  today, and every install command in these docs gives you the newest published version.
+</Note>
+
+Every package is still `0.x`, so these changes ship as a minor release. Most apps need a
+`stackra gen` in each service, a commit of the compiled migrations it writes, and an audit trail
+for each deployed service. Do steps 1 to 3 **before** your first deploy on 0.35.0: until then, a
+deploy is refused, and a service that runs actions or stores files fails outside `dev` and `test`.
 
 ## What changes
 
-**Every file is scanned before it is served.** `MediaLibrary` now enforces the scan gate of
+Each change below says what changes, how to find it in your app, and the edit. Run the `git grep`
+lines from your repository root; a hit means the change applies to you. A change with no hit needs
+nothing.
+
+| #   | Change                                                 | Who has work                                                |
+| --- | ------------------------------------------------------ | ----------------------------------------------------------- |
+| 1   | An action never runs unaudited in a deployment         | every app that deploys a service with actions               |
+| 2   | Every file is scanned before it is served              | apps that store files through `@stackra/media`              |
+| 3   | A member's console runs in the member's folder         | scripts that pass a relative path to `stackra console`      |
+| 4   | Queue subscriptions follow the runway's queue settings | runways that set `visibilityTimeoutSeconds` or `dlq: false` |
+| 5   | Compiled migrations are committed                      | every service with migrations                               |
+| 6   | Gen refuses a service that could boot as `dev`         | services with an authored `src/main.ts`                     |
+| 7   | The Postgres test image is rebuilt under a new tag     | machines that run `.int.test.ts` tests                      |
+| 8   | `stackra verify` runs the coverage floors              | members below 80% lines and functions or 70% branches       |
+| 9   | `vitest` and its coverage package are pinned as a pair | catalogs that pin `@vitest/coverage-v8` on their own        |
+| 10  | An encrypted field cannot be searchable                | models with `@Searchable` paths and `HasEncryptedFields`    |
+| 11  | A `@Field(zod)` field is stored as its column's type   | models that type a field through the `@Field(zod)` hatch    |
+| 12  | One engine path in `.mcp.yaml`                         | `.mcp.yaml` files with a local `encore mcp` entry           |
+
+### Runtime
+
+#### 1. An action never runs unaudited in a deployment
+
+**What changes.** In `preview`, `staging` and `production`, an action with no `AuditTrail` bound
+now throws `AuditTrail is not bound in <environment>: ...` before any step runs, the same way a
+missing `AccessControl` does. Before, every write and refusal of such a service went unaudited
+without a word. Queries are unchanged.
+
+The environment comes from the one environment reader of `@stackra/config`: the new `AuditConfig`
+(key `actions.audit`) reads it from `STACKRA_ENVIRONMENT` at run time only, so a misspelt name
+(`prod`) fails boot and a runway `config` value for it is refused. Gen adds the `actions.audit`
+row to the wiring of every service that runs an action, its own or a hosted package's.
+
+**Find it.** Run `stackra gen` in each service, then look for the trail in the wiring it writes:
+
+```bash
+grep -rl "extends Action(" services/*/src     # services that run actions
+grep -rl "AuditTrail" services/*/.stackra/gen  # services whose wiring binds a trail
+```
+
+A service in the first list and not in the second has work. A service that hosts a package's
+actions needs a trail too, even with no action of its own.
+
+**Edit.** Bind an `AuditTrail` driver in each such service, the way it picks its other drivers:
+`outbox` from `@stackra/actions`, or `postgres` from `@stackra/access-log`. Then run `stackra gen`
+again. A test that runs actions with `STACKRA_ENVIRONMENT` set to a deployed name needs a trail
+bound too.
+
+#### 2. Every file is scanned before it is served
+
+**What changes.** `MediaLibrary` now enforces the scan gate of
 [ADR 0222](/adr/0222-files-and-media-storage-drivers-uploads-scanning-and-public-assets). `claim`
 and `store` place a file at its bucket path only after the `FileScanner` that `media.scanner` picks
 called it clean while it waited under `uploads/`.
@@ -50,7 +107,7 @@ Versioning stays on by default.
 a fourth argument. Gen's wiring binds it for you: `PLATFORM_BINDINGS` now lists `FileScanner`, with
 the memory scanner under `.useDrivers("memory")`.
 
-**Find it.** Run these from your repository root; a hit means the change applies to you.
+**Find it.**
 
 ```bash
 git grep -n "@stackra/media" -- '*/package.json'   # services that store files
@@ -58,35 +115,255 @@ git grep -nE "new MediaLibrary\(" -- '*.ts'       # hand-built libraries, tests 
 git grep -nE "versioning: *false" -- runway.yaml   # unversioned buckets
 ```
 
+**Edit.** In runway, set `defaults.service.config.media.scanner` of every `preview`, `staging` and
+`production` environment to `guard_duty` where GuardDuty Malware Protection for S3 runs in the
+region, and to `clamav` elsewhere; keep `memory` for `dev` and `test` only. Pass the scanner as the
+fourth argument of each hand-built `MediaLibrary` (in a test, a `MemoryFileScannerDriver`). Store
+the `scan` of each returned `MediaFile` with its record, and handle `ScanPendingError` (retry
+later) and `FileBlockedError` where you link a file.
+
+#### 3. A member's console runs in the member's folder
+
+**What changes.** `stackra console <member> <command>` used to run in the folder you typed it in.
+Run from outside the member, it now runs in the member's root, so a relative path argument typed at
+the workspace root (`--out report.csv`) resolves inside the member instead of where you typed it.
+The same holds for the new top-level form: `stackra db:status --json` runs what
+`stackra console <member> db:status -- --json` ran, and `stackra -n` lists each member's commands
+under its own heading.
+
+**Find it.**
+
+```bash
+git grep -nE "stackra console [^ ]+ [^ ]+.*(--out|--file|--path)" -- '*.sh' '*.yml' '*.yaml' '*.json'
+```
+
+**Edit.** Pass an absolute path (`--out "$PWD/report.csv"`), or run the command from inside the
+member, to keep the old meaning.
+
+#### 4. Queue subscriptions follow the runway's queue settings
+
+**What changes.** Each queue's subscription now gets an acknowledgement deadline equal to the
+largest `visibilityTimeoutSeconds` any environment of the service's `runway.yaml` gives the queue,
+so a job that runs longer than 30 seconds is no longer handed to a second worker. A `dlq: false` on
+a job queue is the new warning `queue_dlq_unsupported`: the runtime always dead-letters a message
+once its retries run out.
+
+**Find it.**
+
+```bash
+git grep -nE "visibilityTimeoutSeconds|dlq: *false" -- '*runway.yaml'
+```
+
+**Edit.** None for the timeout: `stackra gen` writes it. Delete each `dlq: false`, or keep it and
+accept the warning.
+
+### Deploys and migrations
+
+#### 5. Compiled migrations are committed
+
+**What changes.** `stackra gen` still writes each service's compiled migrations
+(`.stackra/migrations/*.sql`, and the runtime's copy in `stackra-encore/<member>/migrations/`), but
+both are now committed output, like `stackra.manifest.json`. `stackra gen --check` fails on a
+changed, missing or leftover file. A deploy ships those files as the commit holds them and refuses a
+working tree whose gen wrote different, extra or missing SQL, so the SQL a pull request shows is the
+SQL that runs. `stackra db migrate` holds a release to the same rule: on `preview`, `staging` and
+`production`, inside a git checkout whose `.stackra/migrations` differs from the commit, it refuses
+with exit 1 before it connects.
+
+A package with migrations of its own also commits its compiled SQL under
+`src/node/database/compiled-migrations/`. A host's gen refuses a package from a registry whose
+shipped SQL differs from what its migrations compile to (`migration_package_drift`).
+
+**Find it.**
+
+```bash
+git grep -nE "\.stackra/migrations|stackra-encore/\*/migrations" -- .gitignore '*/.gitignore'
+```
+
+**Edit.** Stop ignoring both folders, run `stackra gen` in every service, and commit the compiled
+migrations before the next deploy.
+
+```diff
+-**/.stackra/migrations/
+-**/stackra-encore/*/migrations/
+```
+
+#### 6. Gen refuses a service that could boot as `dev`
+
+**What changes.** Two new gen refusals keep a deployment from reading an unset
+`STACKRA_ENVIRONMENT` as `dev`:
+
+- `authored_main_environment`: a service that runs `@stackra/app` from an authored `src/main.ts`
+  gets no generated environment, so it would boot as `dev`.
+- `app_version_floor`: an installed `@stackra/app` older than 0.34.0 cannot load the environment
+  gen writes.
+
+**Find it.**
+
+```bash
+git ls-files 'services/*/src/main.ts'
+```
+
+**Edit.** Delete `src/main.ts` so gen writes the server entry, or drop `@stackra/app` from that
+service. Move `@stackra/app` with the rest of the `stackra` catalog.
+
+#### 7. The Postgres test image is rebuilt under a new tag
+
+**What changes.** `usePostgres()` now builds its default image natively on Apple Silicon. The tag is
+now `stackra-postgres-test:18-trixie-postgis3-pgvector`, so the first `.int.test.ts` run builds it
+again and an image built by hand under the old tag is no longer used.
+
+**Edit.** None. Allow time for one image build on each machine and CI runner, and delete the old
+image when you like.
+
+### Repository checks and gen
+
+#### 8. `stackra verify` runs the coverage floors
+
+**What changes.** `stackra check --with-tests`, and so `stackra verify`, adds a `coverage` phase after
+`test`: `turbo run test:coverage`, with one finding per member below its floor. `withCoverage` of
+`@stackra/vitest-config` gives every member 80% lines and functions and 70% branches. `stackra test
+--coverage` measures a member's unit tier, and `stackra new service` writes a `test:coverage` script
+and `@vitest/coverage-v8`.
+
+**Find it.** Run `stackra verify`; a `coverage` finding names each member below its floor.
+
+```bash
+git grep -L "test:coverage" -- 'services/*/package.json' 'packages/*/*/package.json'
+```
+
+**Edit.** Add tests until the member meets its floor. Where a lower threshold is allowed, write it
+in the member's own `vitest.config.ts` with the reason beside it:
+`withCoverage(config, { thresholds: { branches: 60 } })`. A member with no `test:coverage` script
+gets one, with `@vitest/coverage-v8` from the catalog.
+
+#### 9. `vitest` and its coverage package are pinned as a pair
+
+**What changes.** `vitest` peers `@vitest/coverage-v8` at exactly its own version. A new
+`vitest-pair` rule of `stackra validate --repository` refuses a catalog that pins the two at
+different versions; two copies of `vitest` made `describe` from `@stackra/testing` throw.
+
+**Find it.**
+
+```bash
+git grep -nE '"?(vitest|@vitest/coverage-v8)"?:' -- pnpm-workspace.yaml
+```
+
+**Edit.** Pin both at the same version, or leave both to the `stackra` catalog.
+
+#### 10. An encrypted field cannot be searchable
+
+**What changes.** Gen refuses `searchable_field_encrypted` when a model's text, filter, sortable or
+range search path ends at a field that rests encrypted (`HasEncryptedFields`), its own, a base
+model's or one reached through a relation. The index reads the loaded row, which holds the field
+opened, so its plain text would reach the search columns, the embedder and the snippets.
+`@stackra/search` refuses the same at run time with a `TypeError` that names the code.
+
+**Find it.** `stackra gen` names the model and the path.
+
+**Edit.** Drop the path from `@Searchable`. To find a row by an encrypted value, declare it with
+`HasEncryptedFields({ lookup })` and query it with `whereEncrypted`.
+
+#### 11. A `@Field(zod)` field is stored as its column's type
+
+**What changes.** A model field typed through the `@Field(zod)` hatch now takes its storage type
+from its migration column, not always JSON: `t.string`, `t.enum` and `t.uuid` columns are strings,
+`t.integer` and `t.bigint` integers, `t.decimal` a double, `t.boolean` a boolean, `t.timestamp` a
+date-time and `t.jsonb` stays JSON. Before, every such value was written JSON-encoded, so a
+`t.enum()` column with a check constraint refused every write. Gen prints one `info
+hatch_column_type` line per field it maps, and refuses `hatch_column_unmapped` for a hatch over a
+column with no storage type (`t.tsvector`, `t.point`, `t.polygon`, `t.line`).
+
+**Find it.**
+
+```bash
+git grep -n "@Field(" -- '*/models/*.model.ts'
+```
+
+**Edit.** Run `stackra gen` and commit the changed `entities.gen.ts`. A field over an unmapped column
+takes a plain type instead of the hatch.
+
+#### 12. One engine path in `.mcp.yaml`
+
+**What changes.** A `.mcp.yaml` that runs a separate local engine server fails validation with
+`separate_encore_server`: `stackra mcp` is the one path, and it now also serves the read-only
+`db_schema`, `db_query` and `db_migrations_status` tools (and the `stackra db:schema`,
+`stackra db:query` and `stackra db:migrations:status` commands) for local dev and the testbed.
+
+**Find it.**
+
+```bash
+git grep -n "encore mcp" -- .mcp.yaml
+```
+
+**Edit.** Delete the entry that runs `encore mcp`. A remote `encore-cloud` entry stays.
+
+### Also in 0.35, with no edit
+
+Run `stackra gen` in each service after the pins move, and these arrive with it.
+
+- **Webhooks reach a generated app.** A service that receives provider webhooks gets one endpoint
+  per integration, `/webhooks/<module>/<name>` and `/webhooks/<module>/<name>/:connectionId`. A
+  provider's `Authorization` header reaches the receiver, which verifies it, instead of being
+  answered 401.
+- **A read with several arguments is one query.** `useQuery` takes a query whose route waits for a
+  parameter, sends nothing until it is set, and keys the cache by every argument. A GET field that is
+  an object travels as JSON, and `openapi.json` says so.
+- **Erasure reaches AI runs.** `ConversationStore.forget` removes an erased person's runs first, and
+  the new `RunStore.forget` removes the runs that acted for the person elsewhere.
+- **Queue and outbox retries are right after a store failure.** A finished job or a delivered
+  message whose cleanup failed runs again under the same idempotency key, instead of being
+  dead-lettered.
+- **Tests can inject faults.** `@stackra/testing` adds `injectFaults`, `postgresFault` and
+  `InjectedFaultError`.
+- **Deploy images can be scanned, described and signed.** `runway image:publish` and
+  `runway image:verify` are new and opt in.
+- **The CLI works better in an app made by `stackra create`.** `stackra new` writes every member kind
+  there, a new service passes its first `stackra gen`, the repository checks skip what belongs to
+  core alone, `--licence` is the licence flag of `create` (`--license` stays its alias), a prompt whose
+  input closes exits 2, and `stackra mcp` stops on SIGTERM and SIGINT.
+
 ## Pins
 
 Set every entry of the `stackra` catalog in `pnpm-workspace.yaml` to **`0.35.0`**, and
-`@stackra-pro/*` to the same version. Never mix two Stackra versions in one repository.
+`@stackra-pro/*` to the same version. Never mix two Stackra versions in one repository. Until 0.35.0
+is published, the newest version is 0.34.0: do not move the pins yet.
 
 ## Steps
 
 Run them in order, on a branch of their own.
 
 <Steps>
-  <Step title="Pick a scanner for each deployed environment">
-    In runway, set `defaults.service.config.media.scanner` of every `preview`, `staging` and
-    `production` environment to `guard_duty` where GuardDuty Malware Protection for S3 runs in the
-    region, and to `clamav` elsewhere. Keep `memory` for `dev` and `test` only.
+  <Step title="Bind an audit trail in each deployed service">
+    Bind `outbox` from `@stackra/actions` or `postgres` from `@stackra/access-log` as the
+    `AuditTrail` of every service that runs actions (change 1).
   </Step>
-  <Step title="Keep the files bucket versioned for GuardDuty">
-    Where the scanner is `guard_duty`, delete any `shared.buckets.versioning: false`, and give the
-    scanner's role `s3:GetObject`, `s3:GetObjectVersion` and `s3:GetObjectVersionTagging`. Or pick
-    `clamav` for that environment.
+  <Step title="Pick a scanner for each deployed environment">
+    Where a service stores files, set `media.scanner` of every `preview`, `staging` and `production`
+    environment to `guard_duty` or `clamav`, keep its bucket versioned under `guard_duty`, and give
+    its role the three S3 reads (change 2).
+  </Step>
+  <Step title="Stop ignoring the compiled migrations">
+    Delete the `.stackra/migrations/` and `stackra-encore/*/migrations/` lines from `.gitignore`
+    (change 5).
   </Step>
   <Step title="Move the pins and install">
-    Set the `stackra` catalog to `0.35.0`, then run `stackra install`.
+    Set the `stackra` catalog to `0.35.0`, pin `vitest` and `@vitest/coverage-v8` together, then run
+    `stackra install` (change 9).
   </Step>
-  <Step title="Edit code">
-    Pass the scanner as the fourth argument of each hand-built `MediaLibrary` (in a test, a
-    `MemoryFileScannerDriver`). Store the `scan` of each returned `MediaFile` with its record, and
-    handle `ScanPendingError` (retry later) and `FileBlockedError` where you link a file.
+  <Step title="Edit code and config">
+    Delete an authored `src/main.ts` (change 6), drop searchable paths to encrypted fields (change
+    10), pass the scanner to each hand-built `MediaLibrary` (change 2), delete a local `encore mcp`
+    entry (change 12) and a `dlq: false` (change 4), and make console paths absolute (change 3).
   </Step>
-  <Step title="Regenerate">Run `stackra gen` in every service and commit what it writes.</Step>
+  <Step title="Regenerate and commit">
+    Run `stackra gen` in every service and commit what it writes, the compiled migrations and
+    `entities.gen.ts` included (changes 5 and 11).
+  </Step>
+  <Step title="Meet the coverage floors">
+    Run `stackra verify` and raise each member the `coverage` phase names, or write its allowed
+    threshold in its `vitest.config.ts` (change 8).
+  </Step>
   <Step title="Serve only public files from the CDN">
     Check the CDN serves `public/*` only, never `uploads/*`.
   </Step>
@@ -94,18 +371,22 @@ Run them in order, on a branch of their own.
 
 ## Verify
 
-- `pnpm install --frozen-lockfile` passes, and `pnpm why @stackra/media` shows only `0.35.0`.
-- `stackra gen --check`, `stackra validate --repository` and `stackra typecheck` pass: a
-  three-argument `new MediaLibrary(...)` fails here.
+- `pnpm install --frozen-lockfile` passes, and `pnpm why @stackra/actions` shows only `0.35.0`.
+- `stackra gen --check` passes in every service with the compiled migrations committed, and
+  `git status` is clean after it.
+- `stackra validate --repository`, `stackra typecheck` and `stackra verify` pass, the `coverage`
+  phase included: a three-argument `new MediaLibrary(...)` fails `typecheck`.
 - On AWS, the foundation plan of each environment builds: an unversioned files bucket under
   `guard_duty` is refused there with `RunwayInvalidError`.
-- In staging: each service that uses media boots (a `memory` scanner fails boot), an upload of a
-  clean file is claimed and linked, and the EICAR test file is refused with reason `malware`.
+- In staging: each service boots (a missing audit trail or a `memory` scanner fails boot), an action
+  writes its audit entry, an upload of a clean file is claimed and linked, and the EICAR test file
+  is refused with reason `malware`.
 
 ## Roll back
 
 Revert the commit that moved the pins and the lockfile, together with your edits and the regenerated
-files, then run `pnpm install --frozen-lockfile`. 0.35.0 adds no migration. The runway scanner
-settings and a versioned bucket can stay: 0.34 accepts both.
+files, then run `pnpm install --frozen-lockfile`. 0.35.0 adds no migration of its own. The audit
+trail binding, the runway scanner settings, a versioned bucket and the committed compiled
+migrations can stay: 0.34 accepts all of them.
 
 If 0.35.0 itself is the problem, report it. The fix ships as a new release; nothing is unpublished.
