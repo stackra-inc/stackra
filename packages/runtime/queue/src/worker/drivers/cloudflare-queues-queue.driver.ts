@@ -156,22 +156,16 @@ export class CloudflareQueuesQueueDriver extends Driver(QueueDriver) {
     return undefined;
   }
 
-  /** Job `id` from `queue.jobs`, as the caller's isolation reads it. */
-  load(id: PublicId<"job">): Promise<QueuedJob | undefined> {
-    return this.store.load(id);
-  }
-
   /**
    * Publishes job `id` again for `runAt`, then makes its row wait until then, keeping `error`.
    *
    * @throws TypeError when job `id` is not the caller's to read.
    */
   async retry(id: PublicId<"job">, runAt: Date, error: JobError): Promise<void> {
-    const job = await this.loaded(id);
-    await this.publish(
-      { ...job, status: JobStatus.Waiting, runAt, lastError: error },
-      `${job.id}:${job.attempts}`,
-      this.clock.now(),
+    await this.publishAgain(
+      id,
+      (job) => ({ ...job, runAt, lastError: error }),
+      (job) => `${job.id}:${job.attempts}`,
     );
     await this.store.retry(id, runAt, error);
   }
@@ -182,37 +176,12 @@ export class CloudflareQueuesQueueDriver extends Driver(QueueDriver) {
    * @throws TypeError when job `id` is not the caller's to read.
    */
   async release(id: PublicId<"job">, runAt: Date): Promise<void> {
-    const job = await this.loaded(id);
-    await this.publish(
-      { ...job, status: JobStatus.Waiting, runAt, attempts: Math.max(0, job.attempts - 1) },
-      `${job.id}:released:${runAt.getTime()}`,
-      this.clock.now(),
+    await this.publishAgain(
+      id,
+      (job) => ({ ...job, runAt, attempts: Math.max(0, job.attempts - 1) }),
+      () => `${id}:released:${runAt.getTime()}`,
     );
     await this.store.release(id, runAt);
-  }
-
-  /** Moves job `id` to the dead letters in `queue.jobs`, keeping `error`; nothing is published. */
-  deadLetter(id: PublicId<"job">, error: JobError): Promise<void> {
-    return this.store.deadLetter(id, error);
-  }
-
-  /** Deletes job `id` from `queue.jobs`; a later delivery of it is settled. */
-  remove(id: PublicId<"job">): Promise<void> {
-    return this.store.remove(id);
-  }
-
-  /** The rows Cloudflare Queues gave up on (`dead`), at most `limit`, read as the caller's isolation sees them. */
-  deadLetters(queue: string | undefined, limit: number): Promise<readonly QueuedJob[]> {
-    return this.store.deadLetters(queue, limit);
-  }
-
-  /** The redrive sweep's claim on dead rows of every owner, through the store's system function. */
-  claimDead(options: {
-    readonly queue?: string;
-    readonly id?: PublicId<"job">;
-    readonly limit: number;
-  }): Promise<readonly JobClaim[]> {
-    return this.store.claimDead(options);
   }
 
   /**
@@ -227,9 +196,10 @@ export class CloudflareQueuesQueueDriver extends Driver(QueueDriver) {
     return true;
   }
 
-  /** Opens `batch` in the store: batches stay rows on the Workers target too, Queues has none. */
-  openBatch(batch: JobBatch): Promise<void> {
-    return this.store.openBatch(batch);
+  // The row store's own reads and writes, which publish nothing: the rows are the truth on this target too.
+  /** Reads batch `id` back from the store, as the caller's isolation sees it. */
+  batch(id: string): Promise<JobBatch | undefined> {
+    return this.store.batch(id);
   }
 
   /** Counts one settled job (`failed` or not) against batch `id`, in the store. */
@@ -237,9 +207,34 @@ export class CloudflareQueuesQueueDriver extends Driver(QueueDriver) {
     return this.store.settleBatch(id, failed);
   }
 
-  /** Reads batch `id` back from the store, as the caller's isolation sees it. */
-  batch(id: string): Promise<JobBatch | undefined> {
-    return this.store.batch(id);
+  /** Opens `batch` in the store: batches stay rows on the Workers target too, Queues has none. */
+  openBatch(batch: JobBatch): Promise<void> {
+    return this.store.openBatch(batch);
+  }
+
+  /** The redrive sweep's claim on dead rows of every owner, through the store's system function. */
+  claimDead(options: Parameters<QueueDriver["claimDead"]>[0]): Promise<readonly JobClaim[]> {
+    return this.store.claimDead(options);
+  }
+
+  /** The rows Cloudflare Queues gave up on (`dead`), at most `limit`, read as the caller's isolation sees them. */
+  deadLetters(queue: string | undefined, limit: number): Promise<readonly QueuedJob[]> {
+    return this.store.deadLetters(queue, limit);
+  }
+
+  /** Deletes job `id` from `queue.jobs`; a later delivery of it is settled. */
+  remove(id: PublicId<"job">): Promise<void> {
+    return this.store.remove(id);
+  }
+
+  /** Moves job `id` to the dead letters in `queue.jobs`, keeping `error`; nothing is published. */
+  deadLetter(id: PublicId<"job">, error: JobError): Promise<void> {
+    return this.store.deadLetter(id, error);
+  }
+
+  /** Job `id` from `queue.jobs`, as the caller's isolation reads it. */
+  load(id: PublicId<"job">): Promise<QueuedJob | undefined> {
+    return this.store.load(id);
   }
 
   /**
@@ -313,6 +308,25 @@ export class CloudflareQueuesQueueDriver extends Driver(QueueDriver) {
         `Job ${id} is not in queue.jobs for this caller: claim it in its owner first`,
       );
     return job;
+  }
+
+  /**
+   * Publishes job `id`, as the caller's isolation reads it, again as `change(job)` made waiting, under message id
+   * `messageOf(job)`: what `retry` and `release` do before they update the row.
+   *
+   * @throws TypeError when job `id` is not the caller's to read.
+   */
+  private async publishAgain(
+    id: PublicId<"job">,
+    change: (job: QueuedJob) => QueuedJob,
+    messageOf: (job: QueuedJob) => string,
+  ): Promise<void> {
+    const job = await this.loaded(id);
+    await this.publish(
+      { ...change(job), status: JobStatus.Waiting },
+      messageOf(job),
+      this.clock.now(),
+    );
   }
 
   /**
