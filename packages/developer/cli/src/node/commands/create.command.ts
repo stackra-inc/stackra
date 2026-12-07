@@ -25,13 +25,16 @@
  *          `@stackra-pro`) unmapped or mapped to a public registry (`scopeRegistryCheck`, printing the exact `.npmrc`
  *          line to add), installs, runs `stackra gen` and shows what it wrote as a tree, formats everything with the
  *          app's own `format` script (a renamed name must not break a table's alignment, so the app passes its own
- *          `format:check`), type-checks and tests, each step a task, and makes the first commit, which the app's git
- *          hooks check like any other. The next steps name only scripts the app has (`pnpm run doctor`, not a `stackra`
+ *          `format:check`), type-checks and tests, then runs the app's own `validate` script when it has one (the
+ *          config, structure and docs checks `pnpm verify` runs without code, so a profile whose own files fail them
+ *          is not reported green: a finding is a warning and a next step, STA-3476), each step a task, and makes the
+ *          first commit, which the app's git hooks check like any other. The next steps name only scripts the app has (`pnpm run doctor`, not a `stackra`
  *          that is not on PATH), say that commits run the hooks, and name no engine.
  * Boundary: writes only inside `<directory>` and runs pnpm, gen and git there. The starter tarball is checked
  *           against the registry's SHA-512 integrity; `STACKRA_LICENCE_TOKEN` is checked for presence only and sent
  *           only to the registry origin. A failed step stops the run, keeps the folder and names the step; the
- *           format step, the hook install and the first commit only warn, because the app is usable without them.
+ *           format step, the app's own `validate`, the hook install and the first commit only warn, because the app is
+ *           usable without them.
  * Runtime: node
  * Governing contract: ADR 0515; STA-1952 spec User Story 1, FR-001 to FR-013; STA-1730 (the console create flow);
  *                     STA-2877 plan items A27 (`git init` before the install, lessons L52, L82 and L128) and
@@ -229,10 +232,10 @@ export class CreateCommand extends Command({
   })
   install = true;
 
-  /** Type-check and test. */
+  /** Type-check, test and run the app's own `validate` script. */
   @Option({
     description:
-      "Type-check and test after gen (--no-check to skip); the first commit still runs the app's git hooks",
+      "Type-check, test and validate after gen (--no-check to skip); the first commit still runs the app's git hooks",
   })
   check = true;
 
@@ -486,6 +489,8 @@ export class CreateCommand extends Command({
     const scripts = rootScripts(files);
     // Without the install there is no formatter yet, so the next steps name it; a failed format step does the same.
     let formatted = !scripts.has("format");
+    // False once the app's own `validate` reported findings (STA-3476); the next steps then name it.
+    let validated = true;
     let generated: string[] = [];
     if (this.install) {
       // Before anything resolves: an unmapped Stackra scope would install from where anyone can publish (ADR 0453).
@@ -529,6 +534,22 @@ export class CreateCommand extends Command({
       if (this.check) {
         await io.output.task("Type-checking", () => step(pm, ["run", "typecheck"]));
         await io.output.task("Testing", () => step(pm, ["run", "test"]));
+        // Typecheck and test alone said green while the app's own `pnpm verify` failed on files the profile wrote
+        // (STA-3476: a skill, a workflow's concurrency). `validate` is the app's no-code half of `verify` (config,
+        // structure, docs), so it runs here too, when the app has the script. A finding is a warning, not a stop:
+        // the app builds and runs, so the folder is still committed, but the run no longer reads as all green and the
+        // next steps name the script to run again.
+        if (scripts.has("validate"))
+          try {
+            await io.output.task("Validating the app's own checks", () =>
+              step(pm, ["run", "validate"]),
+            );
+          } catch (error) {
+            validated = false;
+            io.output.warn(
+              `the app's own checks report findings on the files it was created with: ${error instanceof Error ? error.message : String(error)}. Fix what they name, then run \`${pm} run validate\``,
+            );
+          }
       }
     }
 
@@ -571,6 +592,7 @@ export class CreateCommand extends Command({
             ]),
         ...(this.install && gitStarted && !hooks ? [`${pm} exec lefthook install`] : []),
         ...(this.install && !formatted ? [`${pm} run format`] : []),
+        ...(validated ? [] : [`${pm} run validate   # the findings above`]),
         ...(gitStarted && !committed ? [`git add -A && git commit -m "${message}"`] : []),
         // Say it before the developer's first commit meets them (review M3).
         ...(gitStarted && lefthook

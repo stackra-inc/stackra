@@ -460,7 +460,7 @@ presence only and sent only to the registry origin. The walk-through for custome
 | `--tarballs <dir>` | none | install `@stackra/*` from the packed tarballs in this folder, as overrides (pre-release) |
 | `--no-doctor` | doctor on | skip the machine check |
 | `--no-install` | install on | stop after writing the files; then `pnpm install` and `pnpm exec stackra gen` by hand |
-| `--no-check` | check on | skip the type-check and the tests |
+| `--no-check` | check on | skip the type-check, the tests and the app's own `validate` script |
 | `--no-git` | git on | no `git init` before the install and no first commit |
 
 ## New members
