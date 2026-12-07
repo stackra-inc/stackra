@@ -24,9 +24,7 @@ import type { Clock } from "@stackra/contracts";
 
 import type { ServiceTokensConfig } from "#config/service-tokens.config";
 import { ServiceTokens } from "#contracts/index";
-import { SERVICE_TOKEN_AUDIENCE } from "#core/constants/service-token-audience.constant";
 import { requestServiceToken } from "#core/functions/request-service-token.function";
-import type { IssuedServiceToken } from "#core/types/issued-service-token.type";
 import { HeldServiceTokens } from "#core/values/held-service-tokens.value";
 
 /** The fields of the client credentials secret this driver reads. */
@@ -73,9 +71,9 @@ export class ClientCredentialsServiceTokensDriver extends Driver(ServiceTokens) 
    */
   constructor(config: ServiceTokensConfig, secrets: SecretStore, clock: Clock) {
     super();
+    this.held = new HeldServiceTokens(clock, config.skewSeconds);
     this.config = config;
     this.secrets = secrets;
-    this.held = new HeldServiceTokens(clock, config.skewSeconds);
   }
 
   /**
@@ -86,26 +84,23 @@ export class ClientCredentialsServiceTokensDriver extends Driver(ServiceTokens) 
    * @throws ServiceTokenRefusedError when the issuer refuses the credentials or answers no token.
    */
   for(audience: string): Promise<string> {
-    if (!SERVICE_TOKEN_AUDIENCE.test(audience))
-      return Promise.reject(
-        new TypeError(`a service token audience is a project id, got ${audience}`),
-      );
-    return this.held.for(audience, () => this.request(audience));
+    // The cache refuses an audience that is not a project id; each request reads the secret again, so a rotated
+    // secret is used from the next renewal on.
+    return this.held.for(audience, () =>
+      requestServiceToken(this.config, audience, () => this.grant()),
+    );
   }
 
-  /** Asks the issuer for a token for `audience`. */
-  private async request(audience: string): Promise<IssuedServiceToken> {
-    const issuer = this.config.issuer.replace(/\/+$/, "");
-    if (issuer === "") throw new Error("ServiceTokensConfig.issuer is not set");
+  /** The client-credentials grant, with the client id and secret as HTTP Basic client authentication. */
+  private grant(): {
+    readonly fields: Readonly<Record<string, string>>;
+    readonly headers: Readonly<Record<string, string>>;
+  } {
     const { clientId, clientSecret } = this.credentials();
-    const form = new URLSearchParams({
-      grant_type: "client_credentials",
-      scope: `openid urn:zitadel:iam:org:project:id:${audience}:aud`,
-    });
-    return requestServiceToken(issuer, form, {
-      timeoutSeconds: this.config.timeoutSeconds,
+    return {
+      fields: { grant_type: "client_credentials" },
       headers: { Authorization: basic(clientId, clientSecret) },
-    });
+    };
   }
 
   /**
