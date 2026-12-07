@@ -77,25 +77,44 @@ process.exitCode = await execWithSecrets(argv, { secrets: ["CONTEXT7_API_KEY"] }
 
 ## The local server
 
-`serveLocalMcp` speaks MCP over stdio (newline-delimited JSON-RPC 2.0) and offers:
+`serveLocalMcp` speaks MCP over stdio (newline-delimited JSON-RPC 2.0). Every tool is a console command declared
+`tool` (`DEV_TOOL_COMMANDS`), served through `toolsOf` of `@stackra/console`, so a tool's input schema, hints and
+handler are its command's own, and its result is the command's `--json` document (`structuredContent`):
 
-| Tool        | Does                                                                     |
-| ----------- | ------------------------------------------------------------------------ |
-| `manifest`  | reads the committed `stackra.manifest.json` files, by member and section |
-| `new`       | `stackra new <kind> <name> [flags]`                                      |
-| `gen`       | `stackra gen` (`--check` with `check: true`)                             |
-| `validate`  | `stackra validate`                                                       |
-| `verify`    | `stackra verify`                                                         |
-| `runtime_*` | every tool of the engine's local tools server, proxied                   |
+| Tool        | Hints               | Does                                                                                          |
+| ----------- | ------------------- | --------------------------------------------------------------------------------------------- |
+| `app_info`  | read-only           | root package, Node, environment, runway (project, environments, providers, runtime app), every member with its kind and manifest counts, dev ports and URLs |
+| `manifest`  | read-only           | the committed `stackra.manifest.json` of every member or one, whole or one section; a section no manifest has is refused with the ones there are |
+| `routes`    | read-only           | the HTTP endpoints (method, path, action, permission, risk, area) and the app pages, by member and search text |
+| `new`       | writes, additive    | `stackra new <kind> <name>`; `kind` is an enum of exactly the kinds the CLI passes (`newKinds`); a feature kind runs in `member` |
+| `gen`       | writes, idempotent  | `stackra gen` (`check`, `manifests`, `member`); each refusal with its place, code and fix      |
+| `validate`  | read-only           | `stackra validate`                                                                            |
+| `check`     | writes, idempotent  | `stackra check --format=json` (`only`, `skip`, `affected`, `keepGoing`, `withTests`); findings and counts by phase |
+| `verify`    | writes, idempotent  | `stackra verify --format=json`; findings and counts by phase                                  |
+| `test`      | writes, idempotent  | `stackra test` (`member`, `tier`); file and test counts and each failure with its first error line |
+| `typecheck` | writes, idempotent  | `stackra typecheck` (`member`); each TypeScript diagnostic with file, line, column and code     |
+| `lint`      | writes, idempotent  | `stackra lint` (`member`), never `--fix`; each oxlint finding with its place and rule         |
+| `design_*`  | read-only           | the seven tools of the stackra-design kit (see [Design tools](#design-tools))                 |
+| `runtime_*` | as the engine says  | every tool of the engine's local tools server, every `tools/list` page, proxied                |
 
 A proxied tool is listed as `runtime_<name>` and forwarded to the engine's tools server as `<name>`; no other prefix
-is accepted. Every command tool runs through the `run` option, so a write passes the CLI's own commands and gates; the
-CLI passes its command core, and the default spawns `stackra`.
+is accepted. The host adds its own tools (`tools`): `@stackra/cli` passes `doctor`, `explain`, `ls` and the database
+inspections below; one named like a built-in or a design tool replaces it. Every tool that runs a command runs it through the `run` option, in the named member's folder when it has
+a `member`, so a write passes the CLI's own commands and gates; the CLI passes its command core, and the default spawns
+`stackra`. Each result carries the command line, where it ran, the exit code, the time and the tail of the output, plus
+what the tool reads from it.
 
-The `new` tool's `kind` is an enum of the kinds passed as `newKinds`. `stackra mcp` passes the CLI's own list, read
-from the usage of `stackra new`, so the tool takes `app:console`, `app:mobile`, `app:desktop`, `app:docs` and the
-feature kinds exactly as the command does, and a kind the CLI learns later needs no change here. Without `newKinds`,
-`kind` is any value that is not a flag, and the CLI refuses an unknown kind when it runs.
+A tool that is not read-only is refused, before it runs, unless the server runs in `dev` or `test`: an unset or empty
+`STACKRA_ENVIRONMENT` is not local (fail closed), and neither is a call that names another environment (`env` or
+`environment`). The result is the error `deployed_target`. `stackra mcp` and `stackra dev` set
+`STACKRA_ENVIRONMENT=dev` themselves when it is unset and keep a value that is set; a host calling `serveLocalMcp`
+passes `env` with it. A proxied engine tool counts as writing unless the engine marks it `readOnlyHint`.
+
+The `new` tool's `kind` is listed as an enum of the kinds passed as `newKinds`, and a call with another kind is
+refused before anything runs. `stackra mcp` passes the CLI's own list, read from the usage of `stackra new`, so the
+tool takes `ui-package`, `app:console`, `app:mobile`, `app:desktop`, `app:docs` and the feature kinds exactly as the
+command does, and a kind the CLI learns later needs no change here: this package holds no copy of the list. Without
+`newKinds`, `kind` is any value that is not a flag, and the CLI refuses an unknown kind when it runs.
 
 The engine's tools server starts in the service folder that holds the app file `stackra gen` wrote, and takes its app id
 from that file (an empty id is fine: the server then serves the app of its folder). Nothing is read from the runway
@@ -153,7 +172,7 @@ commands. Layer-2 playbooks stay with the hosted server (decision 7).
 ```ts
 import { serveLocalMcp } from "@stackra/mcp/node";
 
-await serveLocalMcp({ version: CLI_VERSION, run: (args) => commands.run(args) });
+await serveLocalMcp({ version: CLI_VERSION, run: (args, at) => commands.run(args, at) });
 ```
 
 ### Design tools

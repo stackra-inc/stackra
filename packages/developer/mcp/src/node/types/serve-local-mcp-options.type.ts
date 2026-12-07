@@ -1,12 +1,13 @@
 /**
  * Stackra file contract:
  * Purpose: `ServeLocalMcpOptions`, what `serveLocalMcp` needs: the CLI's version and, all defaulted, the repository
- *          root, the stdio streams, the CLI runner, the engine's local tools server to proxy, the command tools,
- *          the kinds the `new` tool takes, the design sources the `design_*` tools read, the agent documents its
- *          resources and prompts serve and the signal that stops the server.
+ *          root, the stdio streams, the CLI runner, the engine's local tools server to proxy, the host's own tools,
+ *          the kinds the `new` tool takes, the design sources the `design_*` tools read, the environment, the agent
+ *          documents its resources and prompts serve and the signal that stops the server.
  * Boundary: type only.
  * Runtime: node
- * Governing contract: ADR 0282 (decision 5); R-29; STA-2919 (`skills`); STA-3659 (`newKinds`); STA-3660 (`design`).
+ * Governing contract: ADR 0282 (decision 5); R-29; STA-2873; STA-2919 (`skills`); STA-3659 (`newKinds`); STA-3660
+ *                     (`design`).
  */
 import type { Readable, Writable } from "node:stream";
 
@@ -36,8 +37,8 @@ export type ServeLocalMcpOptions = {
   readonly encore?: McpPeer | null;
 
   /**
-   * Tools from CLI command definitions (`toolsOf` of `@stackra/console`), served with the command's own schema and
-   * handler; one named like a built-in tool replaces it.
+   * Tools from the host's command definitions (`toolsOf` of `@stackra/console`), served with the command's own schema
+   * and handler; one named like a built-in tool replaces it.
    */
   readonly tools?: readonly LocalTool[];
 
@@ -67,4 +68,7 @@ export type ServeLocalMcpOptions = {
    * keeps reading standard input outlives it.
    */
   readonly signal?: AbortSignal;
+
+  /** The environment; `STACKRA_ENVIRONMENT` decides whether writes are refused. Defaults to the process's. */
+  readonly env?: Readonly<Record<string, string | undefined>>;
 };

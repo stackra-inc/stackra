@@ -88,7 +88,8 @@ export async function runBody(io: CommandIo, body: CliCommand, input: BodyInput)
     positionals: input.positionals ?? [],
     rest: input.rest ?? [],
     signal: io.signal,
-    cli: (args, next) => runtime.cli(args, next, io.cwd),
+    // In the folder the caller names (a member, for an MCP tool), else in this run's folder.
+    cli: (args, next, options) => runtime.cli(args, next, options?.cwd ?? io.cwd),
     report: (data) => {
       reported = { data };
     },

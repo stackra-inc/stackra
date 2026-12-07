@@ -1,31 +1,33 @@
 /**
  * Stackra file contract:
  * Purpose: unit tests of `serveLocalMcp`: the handshake answers the client's protocol revision; `tools/list` holds the
- *          local tools and the engine's tools as `runtime_<name>` (no alias for the old prefix); `manifest` reads the
- *          committed manifests; `new`, `gen`, `validate` and `verify` run through the given CLI runner (the CLI's
- *          gates), with a failing exit marked as an error; with the CLI's `newKinds`, `new` lists and takes exactly
- *          those kinds (`app:console` included) and refuses any other (STA-3659); invalid arguments are refused before
- *          anything runs; an engine tool call is forwarded under the engine's own name; the server resolves when the
- *          client disconnects,
- *          or when its abort signal fires (a SIGTERM must not leave it reading standard input), closing the engine
- *          tools proxy too; a client that pipes its requests and ends its input (`printf … | stackra mcp`) still gets
- *          the `tools/list` answer, the engine's tools included, before the server resolves (STA-3462, R17), and
- *          an abort during that drain still stops it at once;
- *          command tools (STA-1966) are served with their own schema and handler, their `--json` document as the
- *          structured result; resources (`stackra://guidelines`, the manifests, the rules and skills) and prompts
- *          (`add-feature`, `fix-gen-drift`, `explain-refusal`) answer over the protocol, with the MCP error codes for
- *          an unknown URI, prompt or argument (STA-2919); the skill set is loaded on the first resource or prompt
- *          request only, once, and a failed load answers -32603 and is retried by the next request; no text the server
- *          serves (tool names and descriptions, every resource, every prompt) names the engine (owner ruling of
- *          2026-12-04); the engine's `query_database` is described as running with no tenant and points to
- *          `db_query` (STA-2906); the seven `design_*` tools are listed read-only after the local tools, answer from
- *          the given design sources (a missing source is a failed result, not a protocol error), give way to a
- *          command tool of the same name, and are not served with `design: null` (STA-3660).
- * Boundary: test only; in-memory streams, a fake runner, a fake engine tools peer and a throwaway repository in the
- *           OS temp directory. `loadSkillSet` is wrapped in a spy that runs the real loader unless a test overrides it
+ *          built-in tool commands in order with their MCP hints, then the seven `design_*` tools read-only, then the
+ *          engine's tools as `runtime_<name>` across every `tools/list` page (no alias for the old prefix); `manifest`,
+ *          `app_info` and `routes` read the repository, and a section, kind or member a tool does not have is refused
+ *          naming the ones there are; `new`, `gen`, `validate`, `check`, `verify`, `test`, `typecheck` and `lint` run
+ *          through the given CLI runner (the CLI's gates), in a member's folder when named, with structured results;
+ *          with the CLI's `newKinds`, `new` lists and takes exactly those kinds (`app:console` included) and refuses any
+ *          other before it runs (STA-3659); a bad input is a tool error and nothing runs; a writing tool is refused on
+ *          a deployed target while a read-only one still answers; an engine tool call is forwarded under the engine's
+ *          own name; every tool listed answers a call (none is an unknown tool); the server resolves when the client
+ *          disconnects, or when its abort signal fires (a SIGTERM must not leave it reading standard input), closing
+ *          the engine tools proxy too; a client that pipes its requests and ends its input (`printf … | stackra mcp`)
+ *          still gets the `tools/list` answer, the engine's tools included, before the server resolves (STA-3462,
+ *          R17), and an abort during that drain still stops it at once; a host tool replaces the built-in of its
+ *          name; resources (`stackra://guidelines`, the manifests, the rules and skills) and prompts (`add-feature`,
+ *          `fix-gen-drift`, `explain-refusal`) answer over the protocol, with the MCP error codes for an unknown URI,
+ *          prompt or argument (STA-2919); the skill set is loaded on the first resource or prompt request only, once,
+ *          and a failed load answers -32603 and is retried by the next request; no text the server serves (tool names
+ *          and descriptions, every resource, every prompt) names the engine (owner ruling of 2026-12-04); the engine's
+ *          `query_database` is described as running with no tenant and points to `db_query` (STA-2906); the seven
+ *          `design_*` tools answer from the given design sources (a missing source is a failed result, not a protocol
+ *          error), give way to a host tool of the same name, and are not served with `design: null` (STA-3660).
+ * Boundary: test only; in-memory streams, a fake runner, fake engine tools peers, in-memory design sources and a
+ *           throwaway repository in the OS temp directory. `loadSkillSet` is wrapped in a spy that runs the real
+ *           loader unless a test overrides it
  *           once.
  * Runtime: node (vitest)
- * Governing contract: ADR 0022 (test placement); ADR 0282 (decision 5 and enforcement); R-29; STA-2919.
+ * Governing contract: ADR 0022 (test placement); ADR 0282 (decision 5 and enforcement); R-29; STA-2873; STA-2919.
  */
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -58,19 +60,43 @@ vi.mock("@stackra/skills/node", async (importOriginal) => {
 
 let root: string;
 
+/** Writes `value` as JSON at `path` under the root. */
+function writeJson(path: string, value: unknown): void {
+  mkdirSync(join(root, path, ".."), { recursive: true });
+  writeFileSync(join(root, path), JSON.stringify(value));
+}
+
 beforeEach(() => {
   vi.mocked(loadSkillSet).mockClear();
   root = mkdtempSync(join(tmpdir(), "stackra-mcp-"));
-  mkdirSync(join(root, "services", "commerce"), { recursive: true });
-  writeFileSync(
-    join(root, "services", "commerce", "stackra.manifest.json"),
-    JSON.stringify({
-      member: "commerce",
-      package: "@acme/service-commerce",
-      version: "1",
-      actions: [{ key: "orders.order.cancel@1" }],
-    }),
-  );
+  writeJson("package.json", { name: "acme", version: "0.1.0", packageManager: "pnpm@12.16.1" });
+  writeJson("services/commerce/package.json", { name: "@acme/service-commerce" });
+  writeJson("services/commerce/stackra.manifest.json", {
+    member: "commerce",
+    package: "@acme/service-commerce",
+    version: "1",
+    actions: [
+      {
+        key: "orders.order.cancel@1",
+        kind: "action",
+        permission: "orders.order.cancel",
+        risk: "L2",
+        endpoint: { method: "POST", path: "/orders/cancel" },
+      },
+      { key: "orders.order.list@1", kind: "query", endpoint: { method: "GET", path: "/orders" } },
+      { key: "orders.order.purge@1", kind: "action" },
+    ],
+    events: [],
+  });
+  writeJson("apps/web/package.json", { name: "@acme/web" });
+  writeJson("apps/web/stackra.manifest.json", {
+    member: "web",
+    package: "@acme/web",
+    version: "1",
+    kind: "app",
+    routes: [{ key: "orders", class: "OrdersRoute", file: "src/routes/orders.route.ts" }],
+  });
+  writeJson("packages/data/search/package.json", { name: "@acme/search" });
 });
 
 afterEach(() => {
@@ -98,13 +124,18 @@ const SKILLS: readonly AgentDocument[] = [
   },
 ];
 
-/** A started server and its client; `encore` is the upstream peer or `null`, `skills` `null` keeps the default. */
+/** A started server with a client peer; `skills` `null` keeps the default skill set, absent serves `SKILLS`. */
 function start(
   run: StackraRunner,
-  encore: McpPeer | null = null,
-  tools: readonly LocalTool[] = [],
-  skills: readonly AgentDocument[] | null = SKILLS,
-  signal?: AbortSignal,
+  options: {
+    readonly encore?: McpPeer | null;
+    readonly tools?: readonly LocalTool[];
+    readonly env?: Record<string, string>;
+    readonly skills?: readonly AgentDocument[] | null;
+    readonly design?: DesignSources | null;
+    readonly newKinds?: readonly string[];
+    readonly signal?: AbortSignal;
+  } = {},
 ) {
   const toServer = new PassThrough();
   const toClient = new PassThrough();
@@ -114,10 +145,15 @@ function start(
     input: toServer,
     output: toClient,
     run,
-    encore,
-    tools,
-    ...(skills === null ? {} : { skills }),
-    ...(signal === undefined ? {} : { signal }),
+    encore: options.encore ?? null,
+    tools: options.tools ?? [],
+    // A local server unless the test says otherwise; `{}` is a server with no environment.
+    env: options.env ?? { STACKRA_ENVIRONMENT: "dev" },
+    ...(options.skills === null ? {} : { skills: options.skills ?? SKILLS }),
+    // In-memory design sources unless the test says otherwise, so no design tool reads the disk.
+    design: options.design === undefined ? fakeSources(root) : options.design,
+    ...(options.newKinds === undefined ? {} : { newKinds: options.newKinds }),
+    ...(options.signal === undefined ? {} : { signal: options.signal }),
   });
   const client = connectMcp(toClient, toServer);
   return { client, served, disconnect: () => toServer.end() };
@@ -147,12 +183,43 @@ function fakeEngineTools() {
   return { peer: connectMcp(fromEngine, toEngine), handle };
 }
 
+/** A tool call's result. */
+type Called = {
+  readonly isError: boolean;
+  readonly structuredContent: {
+    readonly ok: boolean;
+    readonly data?: Record<string, unknown> & readonly unknown[];
+    readonly error?: { readonly code?: string; readonly message: string; readonly fix?: string };
+  };
+};
+
+/** Calls `name` with `args`. */
+const call = async (client: McpPeer, name: string, args: unknown = {}): Promise<Called> =>
+  (await client.request("tools/call", { name, arguments: args })) as Called;
+
 /** The text of a tool result. */
 const textOf = (result: unknown): string =>
   (result as { content: { text: string }[] }).content[0]?.text ?? "";
 
+/** An upstream engine tools peer whose `tools/list` answers `pages` in turn, by cursor. */
+function enginePeer(pages: readonly { tools: unknown[]; nextCursor?: string }[]) {
+  const listed: unknown[] = [];
+  const handle = vi.fn(async (method: string, params: unknown) => {
+    if (method === "tools/list") {
+      listed.push(params);
+      const cursor = (params as { cursor?: string } | undefined)?.cursor;
+      return pages[cursor === undefined ? 0 : Number(cursor)];
+    }
+    return { content: [{ type: "text", text: JSON.stringify(params) }] };
+  });
+  const toEngine = new PassThrough();
+  const fromEngine = new PassThrough();
+  connectMcp(toEngine, fromEngine, handle);
+  return { peer: connectMcp(fromEngine, toEngine), handle, listed };
+}
+
 describe("serveLocalMcp", () => {
-  it("answers the handshake and lists the local tools", async () => {
+  it("answers the handshake and lists the built-in tools in order with their hints", async () => {
     const { client, served, disconnect } = start(vi.fn<StackraRunner>());
 
     await expect(
@@ -164,20 +231,24 @@ describe("serveLocalMcp", () => {
     });
     await expect(
       client.request("initialize", { protocolVersion: "1999-01-01" }),
-    ).resolves.toMatchObject({
-      protocolVersion: "2025-11-25",
-    });
+    ).resolves.toMatchObject({ protocolVersion: "2025-11-25" });
     await expect(client.request("ping")).resolves.toEqual({});
 
     const { tools } = (await client.request("tools/list")) as {
-      tools: { name: string; inputSchema: object }[];
+      tools: { name: string; inputSchema: Record<string, unknown>; annotations: unknown }[];
     };
     expect(tools.map((tool) => tool.name)).toEqual([
+      "app_info",
       "manifest",
+      "routes",
       "new",
       "gen",
       "validate",
+      "check",
       "verify",
+      "test",
+      "typecheck",
+      "lint",
       "design_components",
       "design_component",
       "design_search",
@@ -186,7 +257,29 @@ describe("serveLocalMcp", () => {
       "design_rules",
       "design_check",
     ]);
-    expect(tools[1]?.inputSchema).toMatchObject({ type: "object", required: ["kind", "name"] });
+    const byName = new Map(tools.map((tool) => [tool.name, tool]));
+    expect(byName.get("manifest")?.annotations).toEqual({ readOnlyHint: true });
+    expect(byName.get("gen")?.annotations).toEqual({
+      readOnlyHint: false,
+      destructiveHint: false,
+      idempotentHint: true,
+    });
+    expect(byName.get("new")?.annotations).toEqual({
+      readOnlyHint: false,
+      destructiveHint: false,
+      idempotentHint: false,
+    });
+    expect(byName.get("new")?.inputSchema).toMatchObject({
+      type: "object",
+      required: ["kind", "name"],
+      additionalProperties: false,
+    });
+    // With no `newKinds` the server holds no list of its own: the CLI refuses an unknown kind when it runs.
+    expect(
+      (byName.get("new")?.inputSchema["properties"] as { kind?: { enum?: unknown } } | undefined)
+        ?.kind?.enum,
+    ).toBeUndefined();
+    expect(byName.get("design_search")?.annotations).toEqual({ readOnlyHint: true });
 
     await expect(client.request("completion/complete")).rejects.toMatchObject({ code: -32_601 });
     disconnect();
@@ -209,6 +302,7 @@ describe("serveLocalMcp", () => {
       run: vi.fn<StackraRunner>(),
       encore: fakeEngineTools().peer,
       skills: SKILLS,
+      design: fakeSources(root),
     });
     input.end(
       [
@@ -224,11 +318,17 @@ describe("serveLocalMcp", () => {
     expect(answers.map((answer) => answer.id)).toEqual([1, 2]);
     const listed = answers[1]?.result as { tools: { name: string }[] } | undefined;
     expect(listed?.tools.map((tool) => tool.name)).toEqual([
+      "app_info",
       "manifest",
+      "routes",
       "new",
       "gen",
       "validate",
+      "check",
       "verify",
+      "test",
+      "typecheck",
+      "lint",
       "design_components",
       "design_component",
       "design_search",
@@ -240,73 +340,262 @@ describe("serveLocalMcp", () => {
     ]);
   });
 
-  it("reads manifests, filtered by member and narrowed to a section", async () => {
+  it("reads manifests by member and section, refusing a section or member there is not", async () => {
     const { client, disconnect } = start(vi.fn<StackraRunner>());
 
-    const all = await client.request("tools/call", { name: "manifest", arguments: {} });
-    expect(JSON.parse(textOf(all))).toEqual([expect.objectContaining({ member: "commerce" })]);
-
-    const actions = await client.request("tools/call", {
-      name: "manifest",
-      arguments: { member: "commerce", section: "actions" },
-    });
-    expect(JSON.parse(textOf(actions))).toEqual([
-      { member: "commerce", actions: [{ key: "orders.order.cancel@1" }] },
+    const all = await call(client, "manifest");
+    expect(all.isError).toBe(false);
+    expect(all.structuredContent.data).toEqual([
+      expect.objectContaining({ member: "web" }),
+      expect.objectContaining({ member: "commerce" }),
     ]);
 
-    const missing = await client.request("tools/call", {
-      name: "manifest",
-      arguments: { member: "billing" },
+    const routes = await call(client, "manifest", { member: "web", section: "routes" });
+    expect(routes.structuredContent.data).toEqual([
+      { member: "web", routes: [expect.objectContaining({ key: "orders" })] },
+    ]);
+    const byFolder = await call(client, "manifest", {
+      member: "services/commerce/",
+      section: "events",
     });
-    expect(missing).toMatchObject({ isError: true });
+    expect(byFolder.structuredContent.data).toEqual([{ member: "commerce", events: [] }]);
+
+    // A section is only ever one the manifests hold; the refusal names them.
+    const unknownSection = await call(client, "manifest", { section: "settings" });
+    expect(unknownSection.isError).toBe(true);
+    expect(unknownSection.structuredContent.error).toMatchObject({
+      message: 'No manifest has a "settings" section',
+      fix: "name one of: actions, events, kind, member, package, routes, version",
+    });
+
+    const unknownMember = await call(client, "manifest", { member: "billing" });
+    expect(unknownMember.isError).toBe(true);
+    expect(unknownMember.structuredContent.error?.fix).toBe(
+      "name one of: web, packages/data/search, commerce",
+    );
+
+    const noManifest = await call(client, "manifest", { member: "@acme/search" });
+    expect(noManifest.structuredContent.error).toMatchObject({
+      message: "@acme/search has no stackra.manifest.json yet",
+      fix: "stackra gen",
+    });
     disconnect();
   });
 
-  it("runs every write and gate through the CLI runner", async () => {
-    const run = vi.fn<StackraRunner>(async (args) =>
-      args[0] === "verify"
-        ? { exitCode: 1, output: "lint failed\n" }
-        : { exitCode: 0, output: "ok\n" },
+  it("answers the app facts: package, environment, runway, members and dev ports", async () => {
+    writeFileSync(
+      join(root, "runway.yaml"),
+      [
+        "version: 3",
+        "project: acme",
+        "environments: {}",
+        "providers:",
+        "  encore:",
+        "    app: acme-x7",
+        "",
+      ].join("\n"),
     );
+    writeJson(".stackra/dev/ports.json", {
+      version: 1,
+      environment: "dev",
+      lane: 2,
+      members: { web: { url: "http://localhost:5175", port: 5175, host: "localhost" } },
+      infra: { postgres: { url: "postgres://localhost:5434", port: 5434 } },
+    });
+    const { client, disconnect } = start(vi.fn<StackraRunner>(), {
+      env: { STACKRA_ENVIRONMENT: "test" },
+    });
+
+    const facts = await call(client, "app_info");
+    expect(facts.isError).toBe(false);
+    expect(facts.structuredContent.data).toMatchObject({
+      root,
+      package: { name: "acme", version: "0.1.0", packageManager: "pnpm@12.16.1" },
+      node: process.version,
+      environment: { name: "test", deployed: false },
+      runway: { project: "acme", environments: [], providers: ["encore"], encoreApp: "acme-x7" },
+      members: [
+        {
+          member: "web",
+          package: "@acme/web",
+          path: "apps/web",
+          kind: "app",
+          sections: { routes: 1 },
+        },
+        {
+          member: null,
+          package: "@acme/search",
+          path: "packages/data/search",
+          kind: "package",
+          sections: null,
+        },
+        {
+          member: "commerce",
+          path: "services/commerce",
+          kind: "service",
+          sections: { actions: 3, events: 0 },
+        },
+      ],
+      dev: {
+        environment: "dev",
+        lane: 2,
+        members: { web: { url: "http://localhost:5175", port: 5175 } },
+        infra: { postgres: { url: "postgres://localhost:5434", port: 5434 } },
+      },
+    });
+
+    writeFileSync(join(root, "runway.yaml"), "version: [\n");
+    const broken = await call(client, "app_info");
+    expect(broken.structuredContent.data).toMatchObject({
+      runway: { error: expect.stringContaining("runway.yaml") },
+    });
+    disconnect();
+  });
+
+  it("lists the HTTP endpoints by path and the app pages, filtered", async () => {
+    const { client, disconnect } = start(vi.fn<StackraRunner>());
+
+    const routes = await call(client, "routes");
+    expect(routes.structuredContent.data).toEqual({
+      endpoints: [
+        {
+          member: "commerce",
+          method: "GET",
+          path: "/orders",
+          action: "orders.order.list@1",
+          kind: "query",
+        },
+        {
+          member: "commerce",
+          method: "POST",
+          path: "/orders/cancel",
+          action: "orders.order.cancel@1",
+          kind: "action",
+          permission: "orders.order.cancel",
+          risk: "L2",
+        },
+      ],
+      pages: [{ member: "web", key: "orders", file: "src/routes/orders.route.ts" }],
+    });
+
+    const cancel = await call(client, "routes", { member: "commerce", search: "CANCEL" });
+    expect(cancel.structuredContent.data).toEqual({
+      endpoints: [expect.objectContaining({ path: "/orders/cancel" })],
+      pages: [],
+    });
+    disconnect();
+  });
+
+  it("runs new, gen, validate and verify through the CLI runner with structured results", async () => {
+    const run = vi.fn<StackraRunner>(async (args) => {
+      if (args[0] === "verify")
+        return {
+          exitCode: 1,
+          output:
+            "lint: 3 files\n" +
+            JSON.stringify(
+              [
+                {
+                  phase: "lint",
+                  rule: "eslint(no-debugger)",
+                  path: "a.ts",
+                  line: 3,
+                  severity: "error",
+                },
+                { phase: "docs", rule: "contract", path: "b.ts", line: null, severity: "warning" },
+              ],
+              null,
+              2,
+            ) +
+            "\n",
+        };
+      if (args[0] === "gen")
+        return {
+          exitCode: 1,
+          output:
+            "\u001B[31msrc/a.ts:4:3 error shape_number_kind Orders: a number needs a kind\u001B[39m\n" +
+            "  fix: use @Int\ngen: 1 error(s) in .; nothing was written\n",
+        };
+      return { exitCode: 0, output: "Created packages/data/loyalty-kit\n" };
+    });
     const { client, disconnect } = start(run);
 
-    const created = await client.request("tools/call", {
-      name: "new",
-      arguments: { kind: "package", name: "loyalty-kit", flags: ["--category", "data"] },
+    const created = await call(client, "new", {
+      kind: "package",
+      name: "loyalty-kit",
+      category: "data",
+      description: "--looks-like-a-flag",
+      port: 3700,
+      dryRun: true,
     });
-    expect(created).toMatchObject({ isError: false });
-    expect(textOf(created)).toBe("$ stackra new package loyalty-kit --category data\nok\n\nexit 0");
+    expect(created.isError).toBe(false);
+    expect(created.structuredContent.data).toMatchObject({
+      command:
+        "stackra new package loyalty-kit --category=data --description=--looks-like-a-flag --port=3700 --dry-run",
+      cwd: ".",
+      exitCode: 0,
+      ok: true,
+      output: "Created packages/data/loyalty-kit\n",
+    });
 
-    await client.request("tools/call", { name: "gen", arguments: { check: true } });
-    await client.request("tools/call", { name: "validate" });
-    const verified = await client.request("tools/call", { name: "verify", arguments: {} });
-    expect(verified).toMatchObject({ isError: true });
-    expect(textOf(verified)).toContain("lint failed");
+    const generated = await call(client, "gen", { check: true, member: "commerce" });
+    expect(generated.isError).toBe(true);
+    expect(generated.structuredContent).toMatchObject({
+      ok: false,
+      data: {
+        command: "stackra gen --check",
+        cwd: "services/commerce",
+        exitCode: 1,
+        errors: 1,
+        warnings: 0,
+        diagnostics: [
+          {
+            file: "src/a.ts",
+            line: 4,
+            column: 3,
+            severity: "error",
+            code: "shape_number_kind",
+            message: "Orders: a number needs a kind",
+            fix: "use @Int",
+          },
+        ],
+      },
+    });
 
-    expect(run.mock.calls.map(([args]) => args)).toEqual([
-      ["new", "package", "loyalty-kit", "--category", "data"],
-      ["gen", "--check"],
-      ["validate"],
-      ["verify"],
+    expect((await call(client, "validate")).isError).toBe(false);
+    const verified = await call(client, "verify", { keepGoing: true });
+    expect(verified.isError).toBe(true);
+    expect(verified.structuredContent.data).toMatchObject({
+      command: "stackra verify --format=json --keep-going",
+      findings: [{ phase: "lint", path: "a.ts" }, { phase: "docs" }],
+      counts: { lint: { errors: 1, warnings: 0 }, docs: { errors: 0, warnings: 1 } },
+    });
+
+    expect(run.mock.calls).toEqual([
+      [
+        [
+          "new",
+          "package",
+          "loyalty-kit",
+          "--category=data",
+          "--description=--looks-like-a-flag",
+          "--port=3700",
+          "--dry-run",
+        ],
+        undefined,
+      ],
+      [["gen", "--check"], { cwd: join(root, "services/commerce") }],
+      [["validate"], undefined],
+      [["verify", "--format=json", "--keep-going"], undefined],
     ]);
     disconnect();
   });
 
   it("lists and takes exactly the kinds the CLI passes as newKinds, app kinds included (STA-3659)", async () => {
     const run = vi.fn<StackraRunner>(async () => ({ exitCode: 0, output: "ok\n" }));
-    const toServer = new PassThrough();
-    const toClient = new PassThrough();
-    const served = serveLocalMcp({
-      version: "1.2.3",
-      root,
-      input: toServer,
-      output: toClient,
-      run,
-      encore: null,
-      skills: SKILLS,
+    const { client, served, disconnect } = start(run, {
       newKinds: ["package", "service", "app:console", "action"],
     });
-    const client = connectMcp(toClient, toServer);
 
     const { tools } = (await client.request("tools/list")) as {
       tools: { name: string; inputSchema: { properties: { kind: { enum?: string[] } } } }[];
@@ -318,19 +607,34 @@ describe("serveLocalMcp", () => {
       "action",
     ]);
 
-    const created = await client.request("tools/call", {
-      name: "new",
-      arguments: { kind: "app:console", name: "admin", flags: ["--dry-run"] },
+    const created = await call(client, "new", { kind: "app:console", name: "admin", dryRun: true });
+    expect(created.isError).toBe(false);
+    expect(created.structuredContent.data).toMatchObject({
+      command: "stackra new app:console admin --dry-run",
     });
-    expect(textOf(created)).toBe("$ stackra new app:console admin --dry-run\nok\n\nexit 0");
-    // A kind the CLI did not list is refused by the schema, before the runner is called.
-    await expect(
-      client.request("tools/call", { name: "new", arguments: { kind: "app:web", name: "site" } }),
-    ).rejects.toMatchObject({ code: -32_602 });
-    expect(run.mock.calls.map(([args]) => args)).toEqual([
-      ["new", "app:console", "admin", "--dry-run"],
+    // A feature kind runs in the service `member` names, as `stackra new` does inside a service.
+    const action = await call(client, "new", {
+      kind: "action",
+      name: "refund-order",
+      member: "commerce",
+      model: "order",
+    });
+    expect(action.structuredContent.data).toMatchObject({
+      command: "stackra new action refund-order --model=order",
+      cwd: "services/commerce",
+    });
+    // A kind the CLI did not list is refused, naming the kinds there are, before the runner is called.
+    const refused = await call(client, "new", { kind: "app:web", name: "site" });
+    expect(refused.isError).toBe(true);
+    expect(refused.structuredContent.error).toMatchObject({
+      message: 'stackra new takes no kind "app:web"',
+      fix: "name one of: package, service, app:console, action",
+    });
+    expect(run.mock.calls.map(([args, at]) => [args, at?.cwd])).toEqual([
+      [["new", "app:console", "admin", "--dry-run"], undefined],
+      [["new", "action", "refund-order", "--model=order"], join(root, "services/commerce")],
     ]);
-    toServer.end();
+    disconnect();
     await expect(served).resolves.toBeUndefined();
   });
 
@@ -420,18 +724,95 @@ describe("serveLocalMcp", () => {
     await none.served;
   });
 
-  it("refuses invalid arguments and unknown tools before running anything", async () => {
+  it("runs test, typecheck, lint and check in a member and reads their results", async () => {
+    const outputs: Record<string, string> = {
+      test: [
+        " FAIL  src/a.test.ts > orders > cancels",
+        "AssertionError: expected 1 to be 2",
+        "",
+        " Test Files  1 failed | 2 passed (3)",
+        "      Tests  1 failed | 9 passed | 1 skipped (11)",
+      ].join("\n"),
+      typecheck:
+        "src/a.ts(2,14): error TS2322: Type 'string' is not assignable to type 'number'.\n",
+      lint: "\n  ! eslint(no-debugger): `debugger` statement is not allowed\n   ,-[src/c.ts:3:1]\n",
+      check: "[]\n",
+    };
+    const run = vi.fn<StackraRunner>(async (args) => ({
+      exitCode: args[0] === "check" || args[0] === "lint" ? 0 : 1,
+      output: outputs[args[0] ?? ""] ?? "",
+    }));
+    const { client, disconnect } = start(run);
+
+    const tested = await call(client, "test", { member: "commerce", tier: "int" });
+    expect(tested.isError).toBe(true);
+    expect(tested.structuredContent.data).toMatchObject({
+      command: "stackra test --tier=int",
+      cwd: "services/commerce",
+      tests: {
+        files: { passed: 2, failed: 1, skipped: 0 },
+        tests: { passed: 9, failed: 1, skipped: 1, todo: 0 },
+        failures: [
+          {
+            file: "src/a.test.ts",
+            test: "orders > cancels",
+            message: "AssertionError: expected 1 to be 2",
+          },
+        ],
+      },
+    });
+
+    const typed = await call(client, "typecheck", { member: "commerce" });
+    expect(typed.structuredContent.data).toMatchObject({
+      errors: 1,
+      diagnostics: [{ file: "src/a.ts", line: 2, column: 14, code: "TS2322", severity: "error" }],
+    });
+
+    const linted = await call(client, "lint");
+    expect(linted.isError).toBe(false);
+    expect(linted.structuredContent.data).toMatchObject({
+      cwd: ".",
+      errors: 0,
+      warnings: 1,
+      diagnostics: [
+        { file: "src/c.ts", line: 3, code: "eslint(no-debugger)", severity: "warning" },
+      ],
+    });
+
+    const checked = await call(client, "check", { only: ["format", "lint"], withTests: true });
+    expect(checked.structuredContent).toMatchObject({
+      ok: true,
+      data: {
+        command: "stackra check --format=json --only=format,lint --with-tests",
+        findings: [],
+      },
+    });
+
+    expect(run.mock.calls.map(([args, at]) => [args, at?.cwd])).toEqual([
+      [["test", "--tier=int"], join(root, "services/commerce")],
+      [["typecheck"], join(root, "services/commerce")],
+      [["lint"], undefined],
+      [["check", "--format=json", "--only=format,lint", "--with-tests"], undefined],
+    ]);
+    disconnect();
+  });
+
+  it("returns a bad input as a tool error and runs nothing; an unknown tool is a protocol error", async () => {
     const run = vi.fn<StackraRunner>();
     const { client, disconnect } = start(run);
 
-    await expect(
-      client.request("tools/call", { name: "new", arguments: { kind: "--force", name: "x" } }),
-    ).rejects.toMatchObject({
-      code: -32_602,
-    });
-    await expect(
-      client.request("tools/call", { name: "gen", arguments: { extra: 1 } }),
-    ).rejects.toMatchObject({ code: -32_602 });
+    for (const [name, args] of [
+      ["new", { kind: "module", name: "x" }],
+      ["new", { kind: "package", name: "--force" }],
+      ["gen", { extra: 1 }],
+      ["check", { only: ["lint", "deploy"] }],
+      ["test", { tier: "load" }],
+      ["test", { member: "billing" }],
+    ] as const) {
+      const refused = await call(client, name, args);
+      expect(refused.isError, `${name} ${JSON.stringify(args)}`).toBe(true);
+      expect(refused.structuredContent.ok).toBe(false);
+    }
     await expect(client.request("tools/call", { name: "deploy" })).rejects.toMatchObject({
       code: -32_602,
     });
@@ -442,36 +823,184 @@ describe("serveLocalMcp", () => {
     disconnect();
   });
 
-  it("proxies the engine's tools as runtime_<name> and forwards calls under the engine's own name", async () => {
-    const { peer: engine, handle } = fakeEngineTools();
-
-    const { client, served, disconnect } = start(vi.fn<StackraRunner>(), engine);
-    const { tools } = (await client.request("tools/list")) as { tools: { name: string }[] };
-    expect(tools.at(-1)).toEqual({
-      name: "runtime_call_endpoint",
-      description: "Call an endpoint",
+  // The truthful list: whatever the server advertises (built-in, host, design and engine tools), a call by that name
+  // reaches a handler. A bad input is a tool result the agent can read, never "Unknown tool".
+  it("answers a call to every tool it lists: none is an unknown tool", async () => {
+    const run = vi.fn<StackraRunner>(async () => ({ exitCode: 0, output: "" }));
+    const explain: LocalTool = {
+      name: "explain",
+      description: "Explain an error code",
       inputSchema: { type: "object" },
+      readOnly: true,
+      invoke: async () => ({ document: { ok: true }, exitCode: 0 }),
+    };
+    const { client, served, disconnect } = start(run, {
+      encore: fakeEngineTools().peer,
+      tools: [explain],
+      newKinds: ["package", "service"],
     });
+    const { tools } = (await client.request("tools/list")) as { tools: { name: string }[] };
+    expect(tools.map((tool) => tool.name)).toEqual(
+      expect.arrayContaining(["new", "explain", "design_check", "runtime_call_endpoint"]),
+    );
+    for (const { name } of tools)
+      await expect(client.request("tools/call", { name, arguments: {} }), name).resolves.toBeTypeOf(
+        "object",
+      );
+    disconnect();
+    await served;
+  });
 
-    const called = await client.request("tools/call", {
-      name: "runtime_call_endpoint",
+  it("refuses a writing tool on a deployed target and still answers a read-only one", async () => {
+    const run = vi.fn<StackraRunner>(async () => ({ exitCode: 0, output: "" }));
+    const deployed = start(run, { env: { STACKRA_ENVIRONMENT: "production" } });
+
+    const refused = await call(deployed.client, "gen");
+    expect(refused).toMatchObject({
+      isError: true,
+      structuredContent: {
+        ok: false,
+        error: {
+          code: "deployed_target",
+          message:
+            "gen writes, and the server runs in production (STACKRA_ENVIRONMENT): " +
+            "the local developer MCP only writes in dev or test",
+        },
+      },
+    });
+    expect((await call(deployed.client, "manifest", { member: "web" })).isError).toBe(false);
+    expect((await call(deployed.client, "validate")).isError).toBe(false);
+    expect(run).toHaveBeenCalledTimes(1);
+    expect(run.mock.calls[0]?.[0]).toEqual(["validate"]);
+    deployed.disconnect();
+
+    // A local server still refuses a host tool call that names a deployed environment.
+    const invoke = vi.fn<LocalTool["invoke"]>(async () => ({
+      document: { ok: true },
+      exitCode: 0,
+    }));
+    const settings: LocalTool = {
+      name: "settings_apply",
+      description: "Apply settings",
+      inputSchema: { type: "object" },
+      readOnly: false,
+      invoke,
+    };
+    const local = start(vi.fn<StackraRunner>(), {
+      tools: [settings],
+      env: { STACKRA_ENVIRONMENT: "dev" },
+    });
+    expect(await call(local.client, "settings_apply", { env: "staging" })).toMatchObject({
+      isError: true,
+      structuredContent: { error: { code: "deployed_target" } },
+    });
+    expect(await call(local.client, "settings_apply", { env: "dev" })).toMatchObject({
+      isError: false,
+    });
+    expect(invoke).toHaveBeenCalledTimes(1);
+    local.disconnect();
+  });
+
+  it("refuses every writing tool when STACKRA_ENVIRONMENT is unset, and still answers a read-only one", async () => {
+    const run = vi.fn<StackraRunner>(async () => ({ exitCode: 0, output: "" }));
+    const unset = start(run, { env: {} });
+    for (const name of ["gen", "new", "test", "lint"])
+      expect(await call(unset.client, name, { kind: "package", name: "x" })).toMatchObject({
+        isError: true,
+        structuredContent: {
+          ok: false,
+          error: {
+            code: "deployed_target",
+            message: expect.stringContaining(
+              "the server's STACKRA_ENVIRONMENT is unset, so it may be a deployed runtime",
+            ),
+            fix: expect.stringContaining("STACKRA_ENVIRONMENT=dev"),
+          },
+        },
+      });
+    expect((await call(unset.client, "manifest", { member: "web" })).isError).toBe(false);
+    // app_info names no environment and counts the server as deployed.
+    expect((await call(unset.client, "app_info")).structuredContent.data).toMatchObject({
+      environment: { name: null, deployed: true },
+    });
+    expect(run).not.toHaveBeenCalled();
+    unset.disconnect();
+
+    // The same call on a server that says dev runs.
+    const dev = start(run, { env: { STACKRA_ENVIRONMENT: "dev" } });
+    expect((await call(dev.client, "gen")).isError).toBe(false);
+    expect(run).toHaveBeenCalledTimes(1);
+    dev.disconnect();
+  });
+
+  it("proxies every page of engine tools as runtime_<name>, forwards calls under the engine's own name, and guards its writes", async () => {
+    const engine = enginePeer([
+      {
+        tools: [
+          {
+            name: "call_endpoint",
+            description: "Call an endpoint",
+            inputSchema: { type: "object" },
+          },
+        ],
+        nextCursor: "1",
+      },
+      {
+        tools: [
+          {
+            name: "get_traces",
+            description: "Read traces",
+            inputSchema: { type: "object" },
+            annotations: { readOnlyHint: true },
+          },
+        ],
+      },
+    ]);
+
+    const { client, served, disconnect } = start(vi.fn<StackraRunner>(), {
+      encore: engine.peer,
+      env: { STACKRA_ENVIRONMENT: "staging" },
+    });
+    const { tools } = (await client.request("tools/list")) as { tools: { name: string }[] };
+    expect(tools.slice(-2)).toEqual([
+      {
+        name: "runtime_call_endpoint",
+        description: "Call an endpoint",
+        inputSchema: { type: "object" },
+      },
+      {
+        name: "runtime_get_traces",
+        description: "Read traces",
+        inputSchema: { type: "object" },
+        annotations: { readOnlyHint: true },
+      },
+    ]);
+    expect(engine.listed).toEqual([{}, { cursor: "1" }]);
+
+    const traces = (await client.request("tools/call", {
+      name: "runtime_get_traces",
+      arguments: { service: "commerce" },
+    })) as { content: { text: string }[] };
+    expect(JSON.parse(traces.content[0]?.text ?? "")).toEqual({
+      name: "get_traces",
       arguments: { service: "commerce" },
     });
-    expect(JSON.parse(textOf(called))).toEqual({
-      name: "call_endpoint",
-      arguments: { service: "commerce" },
+    // The engine does not say call_endpoint is read-only, so a deployed server refuses it.
+    expect(await call(client, "runtime_call_endpoint", { service: "commerce" })).toMatchObject({
+      isError: true,
+      structuredContent: { error: { code: "deployed_target" } },
     });
 
     // No alias: the old engine-named prefix is an unknown tool, and nothing reaches the engine.
-    handle.mockClear();
+    engine.handle.mockClear();
     await expect(
       client.request("tools/call", { name: "encore_call_endpoint", arguments: {} }),
     ).rejects.toMatchObject({ code: -32_602, message: "Unknown tool: encore_call_endpoint" });
-    expect(handle).not.toHaveBeenCalled();
+    expect(engine.handle).not.toHaveBeenCalled();
 
     disconnect();
     await served;
-    await expect(engine.closed).resolves.toBeUndefined();
+    await expect(engine.peer.closed).resolves.toBeUndefined();
   });
 
   it("tells an agent that the engine's query_database runs with no tenant and points it to db_query", async () => {
@@ -490,7 +1019,7 @@ describe("serveLocalMcp", () => {
     connectMcp(toEncore, fromEncore, upstreamHandle);
     const encore = connectMcp(fromEncore, toEncore);
 
-    const { client, served, disconnect } = start(vi.fn<StackraRunner>(), encore);
+    const { client, served, disconnect } = start(vi.fn<StackraRunner>(), { encore });
     const { tools } = (await client.request("tools/list")) as {
       tools: { name: string; description: string }[];
     };
@@ -518,7 +1047,7 @@ describe("serveLocalMcp", () => {
     await served;
   });
 
-  it("serves command tools with their own schema and handler, replacing a built-in of the same name", async () => {
+  it("serves host tools with their own schema and handler, replacing a built-in of the same name", async () => {
     const doctor: LocalTool = {
       name: "validate",
       description: "Check the machine",
@@ -534,7 +1063,7 @@ describe("serveLocalMcp", () => {
       }),
     };
     const run = vi.fn<StackraRunner>();
-    const { client, served, disconnect } = start(run, null, [doctor]);
+    const { client, served, disconnect } = start(run, { tools: [doctor] });
 
     const { tools } = (await client.request("tools/list")) as {
       tools: { name: string; description: string; annotations: unknown }[];
@@ -545,6 +1074,7 @@ describe("serveLocalMcp", () => {
         annotations: { readOnlyHint: true },
       }),
     ]);
+    expect(tools.findIndex((tool) => tool.name === "validate")).toBe(5);
     const result = await client.request("tools/call", {
       name: "validate",
       arguments: { quick: true },
@@ -625,8 +1155,8 @@ describe("serveLocalMcp", () => {
       },
     ]);
     expect(guidelines.contents[0]?.text).toContain("`stackra://skills/backend-errors` (skill)");
-    // The tool list decides how the tests run: no `test` tool here, so `verify`.
-    expect(guidelines.contents[0]?.text).toContain("the tests with the `verify` tool");
+    // The tool list decides how the tests run: the built-in `test` tool is listed, so `test`.
+    expect(guidelines.contents[0]?.text).toContain("the tests with the `test` tool");
 
     const manifest = (await client.request("resources/read", {
       uri: "stackra://manifest/commerce",
@@ -656,7 +1186,7 @@ describe("serveLocalMcp", () => {
       readOnly: true,
       invoke: async () => ({ document: { ok: true }, exitCode: 0 }),
     };
-    const { client, served, disconnect } = start(vi.fn<StackraRunner>(), null, [test]);
+    const { client, served, disconnect } = start(vi.fn<StackraRunner>(), { tools: [test] });
 
     const { prompts } = (await client.request("prompts/list")) as {
       prompts: { name: string; title: string; arguments: { name: string; required: boolean }[] }[];
@@ -698,7 +1228,7 @@ describe("serveLocalMcp", () => {
   });
 
   it("serves the conventions @stackra/skills ships when no skills are given", async () => {
-    const { client, served, disconnect } = start(vi.fn<StackraRunner>(), null, [], null);
+    const { client, served, disconnect } = start(vi.fn<StackraRunner>(), { skills: null });
 
     const { resources } = (await client.request("resources/list")) as {
       resources: { uri: string }[];
@@ -719,7 +1249,7 @@ describe("serveLocalMcp", () => {
     await served;
   });
   it("loads the skill set on the first resource or prompt request only, and once", async () => {
-    const { client, served, disconnect } = start(vi.fn<StackraRunner>(), null, [], null);
+    const { client, served, disconnect } = start(vi.fn<StackraRunner>(), { skills: null });
 
     // The handshake and the tools never read the skill set: a session that only calls tools pays nothing for it.
     await client.request("initialize", { protocolVersion: "2025-06-18", capabilities: {} });
@@ -746,7 +1276,7 @@ describe("serveLocalMcp", () => {
         { path: "description", message: "Required" },
       ]);
     });
-    const { client, served, disconnect } = start(vi.fn<StackraRunner>(), null, [], null);
+    const { client, served, disconnect } = start(vi.fn<StackraRunner>(), { skills: null });
 
     await expect(client.request("resources/list")).rejects.toMatchObject({
       code: -32_603,
@@ -770,7 +1300,10 @@ describe("serveLocalMcp", () => {
   // descriptions are its own text, passed through as they are.
   it("names no engine in any text or tool name it serves: tools, resources and prompts", async () => {
     const { peer: engine } = fakeEngineTools();
-    const { client, served, disconnect } = start(vi.fn<StackraRunner>(), engine, [], null);
+    const { client, served, disconnect } = start(vi.fn<StackraRunner>(), {
+      encore: engine,
+      skills: null,
+    });
     const answers: [string, unknown][] = [];
     const ask = async (method: string, params?: unknown) => {
       const answer = await client.request(method, params);
@@ -825,13 +1358,10 @@ describe("serveLocalMcp", () => {
     const engine = connectMcp(fromEngine, toEngine);
     const controller = new AbortController();
 
-    const { client, served } = start(
-      vi.fn<StackraRunner>(),
-      engine,
-      [],
-      undefined,
-      controller.signal,
-    );
+    const { client, served } = start(vi.fn<StackraRunner>(), {
+      encore: engine,
+      signal: controller.signal,
+    });
     await expect(client.request("ping")).resolves.toEqual({});
     controller.abort("SIGTERM");
 
@@ -858,7 +1388,7 @@ describe("serveLocalMcp", () => {
     input.end(
       '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"validate","arguments":{}}}\n',
     );
-    await vi.waitFor(() => expect(run).toHaveBeenCalledWith(["validate"]));
+    await vi.waitFor(() => expect(run.mock.calls[0]?.[0]).toEqual(["validate"]));
     controller.abort("SIGTERM");
 
     await expect(served).resolves.toBeUndefined();
@@ -868,7 +1398,7 @@ describe("serveLocalMcp", () => {
     const controller = new AbortController();
     controller.abort("SIGTERM");
 
-    const { served } = start(vi.fn<StackraRunner>(), null, [], undefined, controller.signal);
+    const { served } = start(vi.fn<StackraRunner>(), { signal: controller.signal });
 
     await expect(served).resolves.toBeUndefined();
   });

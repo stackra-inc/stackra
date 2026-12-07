@@ -1,56 +1,67 @@
 /**
  * Stackra file contract:
  * Purpose: `serveLocalMcp(options)`, the local developer MCP behind `stackra mcp`: answers `initialize`, `ping`,
- *          `tools/list` and `tools/call` over stdio with the `LOCAL_TOOLS` (manifest reads and the CLI's `new`, `gen`,
- *          `validate` and `verify`; `new` takes exactly the kinds the CLI passes as `newKinds`, STA-3659), the seven
- *          `DESIGN_TOOLS` (`design_*`, read from the installed `@stackra/ui` and `@stackra/tokens` and the
- *          `stackra-ui` skill through the `design` sources, STA-3660) and every tool of the engine's local tools
- *          server, proxied as `runtime_<name>`
- *          (the engine's own name after the prefix), with the `ENCORE_TOOL_NOTES` note before its description (the
- *          engine's `query_database` points to `db_query`, STA-2906); `resources/list`, `resources/templates/list` and
- *          `resources/read` with `stackra://guidelines`, the manifests and the rules and skills of
- *          `@stackra/skills`; and `prompts/list` and `prompts/get` with the `LOCAL_PROMPTS` recipes (STA-2919).
- *          Resolves when the client disconnects or the `signal` aborts. A client that disconnects by ending its
- *          input (piped requests) still gets an answer to every request it sent (`connectMcp` drains, STA-3462 R17);
- *          an abort stops at once, without waiting for an answer still underway, even while such a drain runs.
+ *          `tools/list` and `tools/call` over stdio. Its tools are commands declared `tool`, served through `toolsOf`
+ *          with their own schema, hints and handler: its own `DEV_TOOL_COMMANDS` (app facts, manifests, routes, and the
+ *          CLI's new, gen, validate, check, verify, test, typecheck and lint with structured results), then the host's
+ *          tools (one with a built-in's name replaces it; `@stackra/cli` passes `doctor`, `explain`, `ls` and the
+ *          database inspections `db_schema`, `db_query` and `db_migrations_status`), then the seven `DESIGN_TOOLS`
+ *          (`design_*`, read from the installed `@stackra/ui` and `@stackra/tokens` and the `stackra-ui` skill through
+ *          the `design` sources, STA-3660), then every tool of the engine's local tools server, proxied as
+ *          `runtime_<name>` (the engine's own name after the prefix) across every `tools/list` page, with the
+ *          `ENCORE_TOOL_NOTES` note before its description (the engine's `query_database` points to `db_query`,
+ *          STA-2906). The `new` tool lists exactly the kinds the host passes as `newKinds` (STA-3659). Each tool is
+ *          listed with its MCP hints (read-only, destructive, idempotent). It also answers `resources/list`,
+ *          `resources/templates/list` and `resources/read` with `stackra://guidelines`, the manifests and the rules
+ *          and skills of `@stackra/skills`; and `prompts/list` and `prompts/get` with the `LOCAL_PROMPTS` recipes
+ *          (STA-2919). Resolves when the client disconnects or the `signal` aborts. A client that disconnects by
+ *          ending its input (piped requests) still gets an answer to every request it sent (`connectMcp` drains,
+ *          STA-3462 R17); an abort stops at once, without waiting for an answer still underway, even while such a
+ *          drain runs.
  * Boundary: every write runs through the given `StackraRunner`, the CLI's own commands and gates; this file writes
  *           nothing itself; the design tools only read (`design_check` runs the project's compiler with `--noEmit`,
- *           headless) and read their sources lazily, so a missing package fails only the tool that needs it. Tool and
- *           prompt arguments are checked before anything runs; resources and prompts only read files. The skill set
- *           is loaded on the first resource or prompt request, never by `initialize` or a tool request, and a failed
- *           load is retried by the next request. The hosted mode of ADR 0282 is a separate deployment, not this
- *           server.
+ *           headless) and read their sources lazily, so a missing package fails only the tool that needs it. A tool
+ *           that is not read-only is refused, before it runs, unless the server says it runs
+ *           in dev or test (an unset `STACKRA_ENVIRONMENT` refuses) and the call names no other (`deployedTarget`). A
+ *           tool's input is checked by its command, and a bad input is a tool error the assistant can correct; an
+ *           unknown tool is a protocol error. Prompt arguments are checked before anything runs; resources and prompts
+ *           only read files. The skill set is loaded on the first resource or prompt request, never by `initialize` or
+ *           a tool request, and a failed load is retried by the next request. The hosted mode of ADR 0282 is a
+ *           separate deployment, not this server.
  * Runtime: node
  * Governing contract: ADR 0282 (decision 5: local mode; decisions 6 and 7: layer 1 only); R-29 (`stackra mcp` proxies
- *                     the engine's local tools); STA-2919 (resources and prompts); STA-3660 (the design tools).
+ *                     the engine's local tools); STA-1966 FR-020; STA-2873; STA-2919 (resources and prompts); STA-3659
+ *                     (`newKinds`); STA-3660 (the design tools).
  */
+import { toolsOf } from "@stackra/console";
 import type { AgentDocument } from "@stackra/skills";
 import { loadSkillSet } from "@stackra/skills/node";
 import { z } from "zod";
 
+import { DEV_TOOL_COMMANDS } from "#node/constants/dev-tool-commands.constant";
 import { ENCORE_TOOL_NOTES } from "#node/constants/encore-tool-notes.constant";
 import { LOCAL_PROMPTS } from "#node/constants/local-prompts.constant";
 import { LOCAL_RESOURCE_TEMPLATES } from "#node/constants/local-resource-templates.constant";
-import { LOCAL_TOOLS } from "#node/constants/local-tools.constant";
 import { MCP_PROTOCOL_VERSIONS } from "#node/constants/mcp-protocol-versions.constant";
 import { DESIGN_TOOLS } from "#node/design/constants/design-tools.constant";
 import { callDesignTool } from "#node/design/functions/call-design-tool.function";
 import { nodeDesignSources } from "#node/design/functions/node-design-sources.function";
 import { McpProtocolError } from "#node/errors/mcp-protocol.error";
-import { argumentsOf } from "#node/functions/arguments-of.function";
 import { connectMcp } from "#node/functions/connect-mcp.function";
+import { deployedTarget } from "#node/functions/deployed-target.function";
+import { devToolContainer } from "#node/functions/dev-tool-container.function";
 import { getLocalPrompt } from "#node/functions/get-local-prompt.function";
 import { listLocalResources } from "#node/functions/list-local-resources.function";
-import { newToolInput } from "#node/functions/new-tool-input.function";
+import { listUpstreamTools } from "#node/functions/list-upstream-tools.function";
 import { openEncoreMcp } from "#node/functions/open-encore-mcp.function";
 import { promptArguments } from "#node/functions/prompt-arguments.function";
 import { readLocalResource } from "#node/functions/read-local-resource.function";
-import { readManifests } from "#node/functions/read-manifests.function";
 import { spawnStackra } from "#node/functions/spawn-stackra.function";
-import type { CommandOutcome } from "#node/types/command-outcome.type";
 import type { LocalKnowledge } from "#node/types/local-knowledge.type";
+import type { LocalTool } from "#node/types/local-tool.type";
 import type { McpHandler } from "#node/types/mcp-handler.type";
 import type { ServeLocalMcpOptions } from "#node/types/serve-local-mcp-options.type";
+import type { UpstreamTool } from "#node/types/upstream-tool.type";
 
 /**
  * The name prefix of a proxied engine tool: `runtime_<name>` in `tools/list`, forwarded as `<name>`. It names no engine
@@ -59,63 +70,94 @@ import type { ServeLocalMcpOptions } from "#node/types/serve-local-mcp-options.t
  */
 const RUNTIME = "runtime_";
 
-/** The most output one tool result carries; the tail is kept, where failures are. */
-const OUTPUT_LIMIT = 20_000;
+/** The MCP hints of a tool: read-only says it all; a writing tool states what it may do (MCP defaults when unsaid). */
+const annotationsOf = (tool: LocalTool) =>
+  tool.readOnly
+    ? { readOnlyHint: true }
+    : {
+        readOnlyHint: false,
+        destructiveHint: tool.destructive ?? true,
+        idempotentHint: tool.idempotent ?? false,
+      };
 
-/** A text tool result. */
-const textResult = (text: string, isError = false) => ({
-  content: [{ type: "text", text }],
-  isError,
-});
+/**
+ * The JSON Schema of the `new` tool with `kind` listed as an enum of `kinds`: the command holds no copy of the CLI's
+ * kinds (STA-3659), so what is listed is what the host passed and what `NewCommand` accepts. No kinds keep the schema.
+ */
+const withKinds = (
+  schema: Readonly<Record<string, unknown>>,
+  kinds: readonly string[],
+): Readonly<Record<string, unknown>> => {
+  const properties = schema["properties"] as Record<string, Record<string, unknown>> | undefined;
+  const kind = properties?.["kind"];
+  if (kinds.length === 0 || properties === undefined || kind === undefined) return schema;
+  return {
+    ...schema,
+    properties: { ...properties, kind: { ...kind, enum: [...new Set(kinds)] } },
+  };
+};
 
-/** The tool result of one CLI command. */
-const commandResult = (args: readonly string[], { exitCode, output }: CommandOutcome) => {
-  const cut = output.length - OUTPUT_LIMIT;
-  const shown =
-    cut > 0 ? `… (${cut} earlier characters cut)\n${output.slice(-OUTPUT_LIMIT)}` : output;
-  return textResult(`$ stackra ${args.join(" ")}\n${shown}\nexit ${exitCode}`, exitCode !== 0);
+/** The tool result refusing a write on a deployed target. */
+const refusal = (name: string, reason: string) => {
+  const document = {
+    ok: false,
+    error: {
+      code: "deployed_target",
+      message: `${name} writes, and ${reason}: the local developer MCP only writes in dev or test`,
+      fix:
+        "run it from a local checkout through `stackra mcp` or `stackra dev` (they set STACKRA_ENVIRONMENT=dev), " +
+        "or through the deploy path for that environment",
+    },
+  };
+  return {
+    content: [{ type: "text", text: JSON.stringify(document, null, 2) }],
+    structuredContent: document,
+    isError: true,
+  };
 };
 
 /**
  * Serves the local MCP until the client disconnects or the signal aborts.
  *
- * @param options - the version, and optionally the root, streams, CLI runner, engine tools connection and the abort
- *                  signal that stops it.
+ * @param options - the version, and optionally the root, streams, CLI runner, engine tools connection, host tools,
+ *   kinds of `stackra new`, design sources, environment, agent documents and the abort signal that stops it.
  * @example
  * // in @stackra/cli, `stackra mcp`:
- * await serveLocalMcp({ version: CLI_VERSION, run: (args) => commands.run(args) });
+ * await serveLocalMcp({ version: CLI_VERSION, run: (args, at) => commands.run(args, at) });
  */
 export async function serveLocalMcp(options: ServeLocalMcpOptions): Promise<void> {
   const root = options.root ?? process.cwd();
+  const env = options.env ?? process.env;
+  const newKinds = options.newKinds ?? [];
   const run = options.run ?? spawnStackra(root);
   const upstream =
     options.encore === undefined
       ? openEncoreMcp(root, options.version)
       : Promise.resolve(options.encore);
-  // shortcut: reads the first tools/list page only; follow `nextCursor` when the engine paginates its tools.
-  const upstreamTools = upstream
-    .then(async (peer) =>
-      peer
-        ? (
-            (await peer.request("tools/list")) as {
-              tools: { name: string; description?: string }[];
-            }
-          ).tools
-        : [],
-    )
+  const upstreamTools: Promise<UpstreamTool[]> = upstream
+    .then(async (peer) => (peer ? listUpstreamTools(peer) : []))
     .catch(() => []);
 
-  const commandTools = new Map((options.tools ?? []).map((tool) => [tool.name, tool]));
-  // The `new` tool's arguments: an enum of the kinds the CLI passes (its own `newKinds()`), else the open form. One
-  // schema serves both `tools/list` and `tools/call`, so what is listed is what is accepted (STA-3659).
-  const newInput = newToolInput(options.newKinds);
+  const builtIn = toolsOf(
+    {
+      name: "stackra",
+      version: options.version,
+      commands: DEV_TOOL_COMMANDS,
+      container: () => devToolContainer(run, env, newKinds),
+    },
+    { cwd: root, env },
+  );
+  // A host tool with a built-in's name takes its place in the list.
+  const tools = new Map<string, LocalTool>(
+    [...builtIn, ...(options.tools ?? [])].map((tool) => [tool.name, tool]),
+  );
   // The design tools read through the `design` sources (the file-system driver by default, rooted where the server
-  // is); `null` serves none. A command tool of the same name replaces a design tool, as it does a built-in one.
+  // is); `null` serves none. A host tool of the same name replaces a design tool, as it does a built-in one.
   const design =
     options.design === null ? null : (options.design ?? nodeDesignSources({ cwd: root }));
   const designTools = new Map(
     (design === null ? [] : DESIGN_TOOLS)
-      .filter((tool) => !commandTools.has(tool.name))
+      .filter((tool) => !tools.has(tool.name))
       .map((tool) => [tool.name, tool]),
   );
 
@@ -123,11 +165,7 @@ export async function serveLocalMcp(options: ServeLocalMcpOptions): Promise<void
   // and the tools never pay for the read. `??=` assigns only after `loadSkillSet()` returns, so a load that throws
   // (an invalid shipped document) leaves `documents` unset and the next resource or prompt request tries again.
   let documents: readonly AgentDocument[] | undefined = options.skills;
-  const toolNames: ReadonlySet<string> = new Set([
-    ...Object.keys(LOCAL_TOOLS),
-    ...designTools.keys(),
-    ...commandTools.keys(),
-  ]);
+  const toolNames: ReadonlySet<string> = new Set([...tools.keys(), ...designTools.keys()]);
   const knowledge = (): LocalKnowledge => {
     documents ??= loadSkillSet();
     return { root, documents, tools: toolNames };
@@ -140,10 +178,12 @@ export async function serveLocalMcp(options: ServeLocalMcpOptions): Promise<void
     const fromDesign = designTools.get(name);
     if (fromDesign !== undefined && design !== null)
       return callDesignTool(fromDesign, args, design);
-    const fromCommand = commandTools.get(name);
-    if (fromCommand !== undefined) {
+    const tool = tools.get(name);
+    if (tool !== undefined) {
+      const reason = tool.readOnly ? undefined : deployedTarget(env, args);
+      if (reason !== undefined) return refusal(name, reason);
       // The command's own --json document is the structured result; its exit code decides isError.
-      const { document, exitCode } = await fromCommand.invoke(args ?? {});
+      const { document, exitCode } = await tool.invoke(args ?? {});
       return {
         content: [{ type: "text", text: JSON.stringify(document, null, 2) }],
         structuredContent: document,
@@ -157,51 +197,15 @@ export async function serveLocalMcp(options: ServeLocalMcpOptions): Promise<void
           -32_602,
           `Unknown tool: ${name} (the engine's local tools server is not running)`,
         );
-      return peer.request("tools/call", {
-        name: name.slice(RUNTIME.length),
-        arguments: args ?? {},
-      });
+      const upstreamName = name.slice(RUNTIME.length);
+      const listed = (await upstreamTools).find((candidate) => candidate.name === upstreamName);
+      // Only an engine tool that says it is read-only skips the deployed-target check.
+      const reason =
+        listed?.annotations?.readOnlyHint === true ? undefined : deployedTarget(env, args);
+      if (reason !== undefined) return refusal(name, reason);
+      return peer.request("tools/call", { name: upstreamName, arguments: args ?? {} });
     }
-    switch (name) {
-      case "manifest": {
-        const input = argumentsOf(LOCAL_TOOLS.manifest.input, args);
-        const manifests = readManifests(root).filter(
-          (manifest) => !input.member || manifest.member === input.member,
-        );
-        if (manifests.length === 0)
-          return textResult(
-            `No stackra.manifest.json${input.member ? ` for ${input.member}` : ""}; run \`stackra gen\``,
-            true,
-          );
-        const section = input.section;
-        const body = section
-          ? manifests.map((manifest) => ({
-              member: manifest.member,
-              [section]: (manifest as Record<string, unknown>)[section] ?? null,
-            }))
-          : manifests;
-        return textResult(JSON.stringify(body, null, 2));
-      }
-      case "new": {
-        const input = argumentsOf(newInput, args);
-        const command = ["new", input.kind, input.name, ...(input.flags ?? [])];
-        return commandResult(command, await run(command));
-      }
-      case "gen": {
-        const command = argumentsOf(LOCAL_TOOLS.gen.input, args).check
-          ? ["gen", "--check"]
-          : ["gen"];
-        return commandResult(command, await run(command));
-      }
-      case "validate":
-      case "verify": {
-        argumentsOf(LOCAL_TOOLS[name].input, args);
-        return commandResult([name], await run([name]));
-      }
-      default: {
-        throw new McpProtocolError(-32_602, `Unknown tool: ${name}`);
-      }
-    }
+    throw new McpProtocolError(-32_602, `Unknown tool: ${name}`);
   };
 
   const input = options.input ?? process.stdin;
@@ -229,27 +233,18 @@ export async function serveLocalMcp(options: ServeLocalMcpOptions): Promise<void
       case "tools/list": {
         return {
           tools: [
-            ...Object.entries(LOCAL_TOOLS)
-              .filter(([name]) => !commandTools.has(name))
-              .map(([name, tool]) => ({
-                name,
-                description: tool.description,
-                inputSchema: z.toJSONSchema(name === "new" ? newInput : tool.input, {
-                  io: "input",
-                }),
-                annotations: { readOnlyHint: tool.readOnly },
-              })),
+            ...[...tools.values()].map((tool) => ({
+              name: tool.name,
+              description: tool.description,
+              inputSchema:
+                tool.name === "new" ? withKinds(tool.inputSchema, newKinds) : tool.inputSchema,
+              annotations: annotationsOf(tool),
+            })),
             ...[...designTools.values()].map((tool) => ({
               name: tool.name,
               description: tool.description,
               inputSchema: z.toJSONSchema(tool.input, { io: "input" }),
               annotations: { readOnlyHint: true },
-            })),
-            ...[...commandTools.values()].map((tool) => ({
-              name: tool.name,
-              description: tool.description,
-              inputSchema: tool.inputSchema,
-              annotations: { readOnlyHint: tool.readOnly },
             })),
             ...(await upstreamTools).map((tool) => {
               const note = ENCORE_TOOL_NOTES.get(tool.name);
