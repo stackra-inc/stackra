@@ -1,7 +1,8 @@
 /**
  * Stackra file contract:
  * Purpose: `route(argv, registry, options)`, the one intent of an invocation: the list (no name, `help` alone; a usage
- *          problem instead with `requireCommand`), the version, a
+ *          problem instead with `requireCommand`), the version (also when the command's own arguments are missing or
+ *          wrong, STA-3462), a
  *          command's help (`--help`, `-h`, `help <cmd>`), a run with the parsed values, or a usage problem (an unknown
  *          or ambiguous name, with the closest names; a bad argument or option), a completion script
  *          (`completion <shell>`) or a completion script's question (`complete -- <words>`).
@@ -100,9 +101,11 @@ export function route(
   const { globals } = parsed;
   // `help <cmd>` reads like `<cmd> --help`: a missing required argument is no error there.
   const help = asked || globals.help;
+  // `--version` wins over a usage problem of the command's own fields (`create --version` with no <directory>),
+  // as `--help` already does: it runs nothing, so a missing argument cannot matter (STA-3462, R14).
+  if (globals.version) return { kind: "version", globals };
   if (parsed.error !== undefined && !(help && entry !== undefined))
     return { kind: "usage", globals, error: parsed.error };
-  if (globals.version) return { kind: "version", globals };
   if (entry === undefined)
     return help || options.requireCommand !== true
       ? { kind: "list", globals }

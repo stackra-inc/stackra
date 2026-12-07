@@ -1,6 +1,7 @@
 /**
  * Stackra file contract:
- * Purpose: proves `route` decides one intent per invocation: the list, the version, a command's help by `--help`,
+ * Purpose: proves `route` decides one intent per invocation: the list, the version (also over a missing or bad
+ *          argument of the command, STA-3462), a command's help by `--help`,
  *          `-h` and `help <cmd>` (never a run), a run with its values, spaced names joined longest first, and a usage
  *          problem for an unknown name or a bad argument; that the registry refuses a command named `help`; that
  *          `requireCommand` turns a nameless invocation into a usage problem; and that a value option may come before
@@ -54,6 +55,23 @@ describe("route", () => {
 
   it.each([[["--version"]], [["-V"]], [["status", "--version"]]])("versions for %j", (argv) => {
     expect(route(argv, registry).kind).toBe("version");
+  });
+
+  /** `--version` runs nothing, so a missing or bad argument of the command cannot refuse it (STA-3462, R14). */
+  it.each([[["seed", "--version"]], [["seed", "-V"]], [["seed", "--version", "--bogus"]]])(
+    "versions for %j although the command's own arguments are not satisfied",
+    (argv) => {
+      expect(route(argv, registry).kind).toBe("version");
+    },
+  );
+
+  /** Without `--version` the same missing argument is still a usage problem. */
+  it("keeps a missing required argument a usage problem without --version", () => {
+    const intent = route(["seed"], registry);
+    expect(intent.kind).toBe("usage");
+    expect(intent.kind === "usage" && intent.error.message).toBe(
+      "The argument <account> is missing",
+    );
   });
 
   it.each([
