@@ -7,7 +7,8 @@ icon: "rocket"
 {/* Stackra file contract: Purpose: the customer getting-started: what a machine needs, `stackra create` (the questions, the flags and each step it runs), `pnpm dev` and what it serves, the app's layout, the first change, the Pro edition, the answers a run can give and the state of the path today. Boundary: customer-facing documentation only; the decision is ADR 0515, the command is @stackra/cli's `create` (its README holds the option reference) and registry access is /customers/install. Contributors to Stackra itself start at /quickstart. Runtime: docs. Governing contract: ADR 0515; ADR 0453 (decision 10); ADR 0517; ADR 0083; STA-1952; STA-2794; STA-2863. */}
 
 `stackra create` makes a new Stackra app in an empty folder, the way `laravel new` does: it asks a few questions,
-fetches the starter, installs, runs `stackra gen`, type-checks, tests and makes the first commit
+fetches the starter, installs, runs `stackra gen`, type-checks, tests, runs the app's own `validate` and makes the
+first commit
 ([ADR 0515](/adr/0515-stackra-create-and-the-published-starter)). You get a web console and one service with one
 module (a model, an action, a query and a migration), ready for `pnpm dev`.
 
@@ -173,7 +174,7 @@ When `services/billing` is yours, delete `services/example`.
 | `--tarballs <dir>`        | none            | install `@stackra/*` from packed tarballs (pre-release checks)                         |
 | `--no-doctor`             | doctor on       | skip the machine check                                                                 |
 | `--no-install`            | install on      | stop after writing the files; then `pnpm install` and `pnpm exec stackra gen` yourself |
-| `--no-check`              | check on        | skip the type-check and the tests                                                      |
+| `--no-check`              | check on        | skip the type-check, the tests and the app's own `validate`                            |
 | `--no-git`                | git on          | no `git init` and no first commit                                                      |
 
 ## The Pro edition

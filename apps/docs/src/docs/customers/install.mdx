@@ -83,7 +83,7 @@ The other flags:
 | `--tarballs <dir>`     | install `@stackra` packages from the tarballs in that folder (pre-release checks)                                                                     |
 | `--no-doctor`          | skip the machine check                                                                                                                                |
 | `--no-install`         | stop after writing the files: no install, gen, checks or commit                                                                                       |
-| `--no-check`           | skip the type-check and tests after gen (the first commit still runs the app's git hooks)                                                             |
+| `--no-check`           | skip the type-check, tests and the app's own `validate` after gen (the first commit still runs the app's git hooks)                                   |
 | `--no-git`             | no `git init` and no first commit                                                                                                                     |
 
 <Warning>
