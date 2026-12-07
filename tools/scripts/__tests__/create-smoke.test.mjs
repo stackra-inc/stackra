@@ -62,7 +62,7 @@ function fakeWorld(breaks = {}) {
   };
   const route = (method, path, { headers, body }) => {
     if (path === "/healthz") return breaks.healthz ?? reply(200, { status: "up" });
-    if (path === "/readyz") return breaks.readyz ?? reply(200, { database: "up" });
+    if (path === "/readyz") return breaks.readyz ?? reply(200, { status: "ready" });
     if (!path.startsWith(NOTES)) return reply(404, { code: "not_found" });
     if (!authorised(headers))
       return reply(401, { code: "request_refused", category: "unauthenticated" });
@@ -241,8 +241,12 @@ const BROKEN = [
     { healthz: { status: 200, text: '{"status":"down"}' } },
     /GET \/healthz body .* not status up/,
   ],
-  ["probes", { readyz: { status: 503, text: '{"database":"down"}' } }, /GET \/readyz answered 503/],
-  ["probes", { readyz: { status: 200, text: "{}" } }, /ran no health indicator/],
+  [
+    "probes",
+    { readyz: { status: 503, text: '{"status":"not_ready"}' } },
+    /GET \/readyz answered 503/,
+  ],
+  ["probes", { readyz: { status: 200, text: "{}" } }, /GET \/readyz body .* not status ready/],
   ["sign-in", { tokenExit: true }, /stackra dev token exited 1/],
   ["sign-in", { noToken: true }, /printed no token/],
   ["refusals", { acceptsAnonymous: true }, /GET notes with no token answered 200 .*, not 401/],
@@ -355,12 +359,11 @@ test("reads the API origin, the token and the readiness body", () => {
   assert.equal(forged.split(".").slice(0, 2).join("."), TOKEN.split(".").slice(0, 2).join("."));
   assert.equal(forged.length, TOKEN.length);
   assert.equal(tampered("a.b.Axyz").split(".")[2], "Bxyz");
-  assert.equal(judgeReadyz({ status: 200, text: '{"database":"up","cache":"up"}' }), undefined);
-  assert.match(
-    judgeReadyz({ status: 200, text: '{"database":"up","cache":"down"}' }),
-    /cache not up/,
-  );
-  assert.match(judgeReadyz({ status: 200, text: "[]" }), /not an object/);
+  // `/readyz` is the bare body of `answerProbe` (STA-3274): `status` alone, never an indicator's name.
+  assert.equal(judgeReadyz({ status: 200, text: '{"status":"ready"}' }), undefined);
+  assert.match(judgeReadyz({ status: 200, text: '{"database":"up"}' }), /not status ready/);
+  assert.match(judgeReadyz({ status: 200, text: "[]" }), /not status ready/);
+  assert.match(judgeReadyz({ status: 503, text: '{"status":"not_ready"}' }), /answered 503/);
 });
 
 test("renders one row per step and the failed step in the heading", async () => {

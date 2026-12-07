@@ -147,7 +147,7 @@ Use this only when the host cannot run workflows at all (billing lock, outage, s
 | Step                                         | Fails when                                                                                                                                     |
 | -------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
 | `pack`, `create`                             | a package does not pack, or the created app does not install, generate, typecheck or pass its tests                                            |
-| `start`, `probes`                            | `stackra dev` exits or never answers, or `/healthz` or `/readyz` is not 200 with everything `up`                                               |
+| `start`, `probes`                            | `stackra dev` exits or never answers, or `/healthz` is not 200 `up` or `/readyz` is not 200 `ready`                                            |
 | `sign-in`, `refusals`                        | `stackra dev token` prints no token, or the notes route accepts no token or a forged one                                                       |
 | `list`, `create-note`, `replay`, `read-back` | an authenticated call to the example `notes` service fails, the same `Idempotency-Key` makes a second note, or the new note does not read back |
 | `stop`                                       | the API still answers after the dev run stops                                                                                                  |

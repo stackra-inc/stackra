@@ -10,7 +10,8 @@
  *          `start` (`mise trust` and `mise install` in the app, so the quick doctor `stackra dev` runs first finds the
  *          tools the app's mise.toml pins, then `stackra dev` of the service, which runs it on Encore with its real
  *          Postgres),
- *          `probes` (`GET /healthz` is 200 `{ "status": "up" }`; `GET /readyz` is 200 with every indicator `up`),
+ *          `probes` (`GET /healthz` is 200 `{ "status": "up" }`; `GET /readyz` is 200 `{ "status": "ready" }`, the
+ *          bare body `@stackra/app`'s `answerProbe` gives when no health indicator is down, STA-3274),
  *          `sign-in` (`stackra dev token` prints a signed dev access token),
  *          `refusals` (the notes list answers 401 with no token and with the token's signature altered),
  *          `list` (the signed-in caller's notes page), `create-note` (`POST` a note with an `Idempotency-Key`),
@@ -127,17 +128,17 @@ export function judgeHealthz(response) {
   return undefined;
 }
 
-/** Why `/readyz` is not ready, or undefined when it is (200, at least one indicator, every one `up`). */
+/**
+ * Why `/readyz` is not ready, or undefined when it is: 200 `{ "status": "ready" }`. The body is bare on purpose
+ * (`answerProbe` in `@stackra/app`, STA-3274): a public route never names a dependency or says which one is down, so
+ * the status code and the one `status` field are all there is to check. A 503 is `{ "status": "not_ready" }`, and the
+ * names of the down indicators go to the app's error reporter, which the `start` step's log keeps.
+ */
 export function judgeReadyz(response) {
   if (response.status !== 200) return `GET /readyz answered ${shown(response)}, not 200`;
-  const body = json(response);
-  if (typeof body !== "object" || body === null || Array.isArray(body))
-    return `GET /readyz body is ${response.text.slice(0, 200)}, not an object of indicators`;
-  const entries = Object.entries(body);
-  if (entries.length === 0)
-    return "GET /readyz ran no health indicator (the database's is expected)";
-  const down = entries.filter(([, status]) => status !== "up").map(([name]) => name);
-  return down.length === 0 ? undefined : `GET /readyz reports ${down.join(", ")} not up`;
+  if (json(response)?.status !== "ready")
+    return `GET /readyz body is ${response.text.slice(0, 200)}, not status ready`;
+  return undefined;
 }
 
 /** Why a call that must be refused as unauthenticated was not, or undefined when it answered 401. */
