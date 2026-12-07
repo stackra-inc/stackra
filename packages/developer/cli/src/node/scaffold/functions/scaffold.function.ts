@@ -2,7 +2,7 @@
  * Stackra file contract:
  * Purpose: `scaffold(options)`, renders a member from the scaffold templates (`scaffoldTemplates`: the workspace's own
  *          `tools/scaffold/templates`, else the copy shipped in `@stackra/cli`) into a monorepo (the workspace, or
- *          another with `root`): replaces the tokens ({{NAME}} {{PASCAL}} {{TITLE}} {{DESCRIPTION}}
+ *          another with `root`): replaces the tokens ({{NAME}} {{PACKAGE}} {{PASCAL}} {{TITLE}} {{DESCRIPTION}}
  *          {{PORT}} {{CATEGORY}} {{ENTRIES}}) in contents and path names, adds the chosen optional package entries and,
  *          with `data`, the module's database folders, writes a package's `exports` and `imports`, copies the target
  *          repo's LICENSE, names a package as `memberNaming` does, writes the npm metadata, keywords, `stackra` field and turbo tags `pnpm validate` requires
@@ -10,10 +10,17 @@
  *          workspace's catalog that holds it (`retargetCatalogs`; the ones none holds come back as `missing`), then
  *          formats the result with oxfmt. Members come out in the
  *          programming model v3 shape (ADR 0294 rule R12, ADR 0295) (moved from `tools/scripts/scaffold.mjs`).
- * Boundary: writes only the one new destination directory, then formats it; with `dryRun` writes nothing.
+ *          In an app made by `stackra create` (STA-3470): an app takes the product's name (`memberNaming`, the
+ *          `{{PACKAGE}}` token), a member in a product carries no link to core's repository, the kind's workspace
+ *          glob (`apps/*`) is added to `pnpm-workspace.yaml` when no glob there covers the member, oxfmt runs with
+ *          the target's own install and config when it has one, and the notes name what the developer still decides
+ *          (a console surface the app already has, a mobile or desktop app id).
+ * Boundary: writes the one new destination directory and, when its glob is missing, one item in the target's
+ *           `pnpm-workspace.yaml`, then formats the member; with `dryRun` writes nothing and reports the glob.
  * Runtime: node
  * Governing contract: ADR 0126 (member shapes and scaffold templates); ADR 0294; ADR 0453 (decision 11); ADR 0515
- *                     (a created app renders from the shipped templates, STA-1954).
+ *                     (a created app renders from the shipped templates, STA-1954; an app member is added later, by
+ *                     the developer, STA-3470); ADR 0436 (decision 3: an app only where no shell fits); ADR 0349.
  */
 import crossSpawn from "cross-spawn";
 import {
@@ -26,6 +33,8 @@ import {
   writeFileSync,
 } from "node:fs";
 import { dirname, join, relative } from "node:path";
+
+import { parse } from "yaml";
 
 import {
   CATEGORY_NAMES,
@@ -43,6 +52,7 @@ import { sorted } from "#node/functions/sorted.function";
 import { workspaceRoot } from "#node/functions/workspace-root.function";
 import { BINARY_RE } from "#node/scaffold/constants/binary-re.constant";
 import { SCAFFOLD_KINDS } from "#node/scaffold/constants/scaffold-kinds.constant";
+import { ensureWorkspaceGlob } from "#node/scaffold/functions/ensure-workspace-glob.function";
 import { parseEntries } from "#node/scaffold/functions/parse-entries.function";
 import { retargetCatalogs } from "#node/scaffold/functions/retarget-catalogs.function";
 import { scaffoldTemplates } from "#node/scaffold/functions/scaffold-templates.function";
@@ -93,7 +103,7 @@ function memberMetadata({
 
 const NAME_RE = /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/;
 // Spaces tolerated: oxfmt rewrites `{{TITLE}}` inside JSX text to `{{ TITLE }}`.
-const TOKEN_RE = /\{\{\s*(NAME|PASCAL|TITLE|DESCRIPTION|PORT|CATEGORY|ENTRIES)\s*\}\}/g;
+const TOKEN_RE = /\{\{\s*(NAME|PACKAGE|PASCAL|TITLE|DESCRIPTION|PORT|CATEGORY|ENTRIES)\s*\}\}/g;
 const pascal = (n: string): string =>
   n.replaceAll(/(^|-)([a-z0-9])/g, (_, __: string, c: string) => c.toUpperCase());
 const titleCase = (n: string): string =>
@@ -156,14 +166,53 @@ const packageImports = (picked: readonly string[]): Record<string, string[]> => 
   "#stackra/*": aliasOf(".stackra/gen"),
 });
 
+/** The npm links of core's repository (`npmMetadataFor`), which a member of a product repository does not carry. */
+const CORE_LINKS: ReadonlySet<string> = new Set(["homepage", "bugs", "author", "repository"]);
+
+/** Where a workspace's install puts the oxfmt binary; the format runs with the target's own when it has one. */
+const OXFMT_BIN = join("node_modules", ".bin", "oxfmt");
+
+/**
+ * What the developer still decides about a new app in a product (STA-3470), as lines `stackra new` prints: a console
+ * app beside a console surface the root runway already turns on (ADR 0515 decision 2, ADR 0436 decision 3), and the
+ * app id a mobile or desktop template carries, which is core's until the product sets its own.
+ */
+function appNotes(root: string, kind: string, rel: string, product: boolean): string[] {
+  const notes: string[] = [];
+  const runway = join(root, "runway.yaml");
+  if (kind === "app:console" && existsSync(runway)) {
+    const surfaces: unknown = (parse(readFileSync(runway, "utf8")) as { surfaces?: unknown } | null)
+      ?.surfaces;
+    const shell =
+      typeof surfaces === "object" && surfaces !== null && "console" in surfaces
+        ? (surfaces as { console?: { shell?: unknown } }).console?.shell
+        : undefined;
+    if (shell !== undefined)
+      notes.push(
+        `runway.yaml already turns on a console surface on ${String(shell)}; it serves the services' resources ` +
+          "with no app member. Keep this app for screens that shell cannot hold (ADR 0436 decision 3).",
+      );
+  }
+  if (product && kind === "app:mobile")
+    notes.push(
+      `set ios.bundleIdentifier and android.package in ${rel}/app.json to the product's own id before the first build`,
+    );
+  if (product && kind === "app:desktop")
+    notes.push(
+      `set appId in ${rel}/electron-builder.yml to the product's own id before the first build`,
+    );
+  return notes;
+}
+
 /**
  * Renders a template and returns the destination dir and the relative file list. With `dryRun` nothing is written and
  * `format` is skipped. `root` is the target repo root; templates come from `home`'s own `tools/scaffold/templates`,
  * else from the copy `@stackra/cli` ships.
  *
  * @param options - the kind, name, target and flags.
- * @returns the destination, its path from `root`, the files, and the `name@catalog:<name>` dependencies no catalog of
- *          the target workspace holds (empty on a dry run).
+ * @returns the destination, its path from `root`, the files, the `name@catalog:<name>` dependencies no catalog of
+ *          the target workspace holds (empty on a dry run), the workspace glob added (or, on a dry run, that would be)
+ *          to `pnpm-workspace.yaml`, and the notes for the developer.
  * @throws Error on an unknown kind, a bad name, a missing description, summary or category, or an existing folder.
  * @example
  * scaffold({ kind: "app:docs", name: "handbook", description: "A handbook.", summary: "Use it for docs.", dryRun: true });
@@ -181,9 +230,17 @@ export function scaffold({
   keywords = [],
   title,
   port,
+  scope,
   dryRun = false,
   format = true,
-}: ScaffoldOptions): { dest: string; rel: string; files: string[]; missing: string[] } {
+}: ScaffoldOptions): {
+  dest: string;
+  rel: string;
+  files: string[];
+  missing: string[];
+  workspace: string | undefined;
+  notes: string[];
+} {
   const spec = SCAFFOLD_KINDS[kind];
   if (!spec)
     throw new Error(`unknown kind "${kind}" — one of: ${Object.keys(SCAFFOLD_KINDS).join(", ")}`);
@@ -215,9 +272,22 @@ export function scaffold({
   const dest = join(root, rel);
   if (existsSync(dest)) throw new Error(`${rel} already exists`);
 
+  // An app made by `stackra create` lists no `apps/*` (ADR 0515 decision 1): without the glob the member is not part
+  // of the workspace and `pnpm install` never links it. Read before anything is written, so a refusal writes nothing.
+  const workspace = join(root, "pnpm-workspace.yaml");
+  const glob = existsSync(workspace)
+    ? ensureWorkspaceGlob(readFileSync(workspace, "utf8"), rel, spec.workspace)
+    : undefined;
   const exported = kind === "package" ? packageExports(rel) : [];
+  const app = kind.startsWith("app:");
+  // The name `stackra new package` would give: `@figentra/<name>` (an app) or `@stackra/<name>` in core, the
+  // product's name in a product. A tooling preset keeps its `@stackra/<name>-config`.
+  const naming = memberNaming(root, app ? "app" : "package", name, scope);
+  const product = naming.stackraVersion !== "workspace:*";
+  const notes = app ? appNotes(root, kind, rel, product) : [];
   const tokens: Record<string, string> = {
     NAME: name,
+    PACKAGE: kind === "tooling" ? `@stackra/${name}-config` : naming.packageName,
     PASCAL: pascal(name),
     TITLE: title ?? titleCase(name),
     DESCRIPTION: description,
@@ -265,7 +335,7 @@ export function scaffold({
       };
       pkg["imports"] = packageImports(picked);
       // The name `stackra new package` gives the same member: `@stackra/<name>` here, the product's name in a product.
-      pkg["name"] = memberNaming(root, "package", name).packageName;
+      pkg["name"] = naming.packageName;
     }
     const { fields, tags } = memberMetadata({
       rel,
@@ -278,10 +348,13 @@ export function scaffold({
         .map((k: string) => k.trim())
         .filter(Boolean),
     });
+    // A product's member links to the product's repository, which core cannot know: it gets none of core's links.
+    const own = product
+      ? Object.fromEntries(Object.entries(fields).filter(([key]) => !CORE_LINKS.has(key)))
+      : fields;
     // oxfmt sorts the keys into package.json order when it formats the member.
-    Object.assign(pkg, fields);
+    Object.assign(pkg, own);
     // The templates name core's catalogs; a product keeps the same packages under its own catalog names.
-    const workspace = join(root, "pnpm-workspace.yaml");
     const retargeted = existsSync(workspace)
       ? retargetCatalogs(pkg, readFileSync(workspace, "utf8"))
       : { manifest: pkg, missing: [] };
@@ -301,10 +374,14 @@ export function scaffold({
         ? join(root, "LICENSE")
         : join(home, "LICENSE");
     if (license) copyFileSync(license, join(dest, "LICENSE"));
+    if (glob?.added !== undefined) writeFileSync(workspace, glob.text);
     if (format) {
+      // The target's own oxfmt and config when it has an install (a product rendered into with `--repo` from core
+      // formats as the product does), else the workspace's the command runs in.
+      const formatter = existsSync(join(root, OXFMT_BIN)) ? root : home;
       // cross-spawn, so `pnpm.cmd` starts on Windows (STA-2899).
       const run = crossSpawn.sync("pnpm", ["exec", "oxfmt", "--write", dest], {
-        cwd: home,
+        cwd: formatter,
         stdio: "inherit",
       });
       if (run.error !== undefined) throw run.error;
@@ -312,5 +389,5 @@ export function scaffold({
         throw new Error(`pnpm exec oxfmt --write ${dest} exited ${run.status ?? "on a signal"}`);
     }
   }
-  return { dest, rel, files: sorted(files), missing };
+  return { dest, rel, files: sorted(files), missing, workspace: glob?.added, notes };
 }

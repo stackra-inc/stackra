@@ -1,6 +1,6 @@
 /**
  * Stackra file contract:
- * Purpose: Babel config of @figentra/{{NAME}} for Metro.
+ * Purpose: Babel config of {{PACKAGE}} for Metro.
  * Boundary: build configuration only.
  * Runtime: node
  * Governing contract: ADR 0300 (published tooling presets).

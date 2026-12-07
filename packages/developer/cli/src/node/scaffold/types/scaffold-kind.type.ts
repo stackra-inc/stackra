@@ -1,10 +1,11 @@
 /**
  * Stackra file contract:
  * Purpose: `ScaffoldKind`, one member kind the scaffold renders from `tools/scaffold/templates`: its template folder,
- *          its destination, the flags it takes and the runtimes it starts with.
+ *          its destination, the flags it takes, the runtimes it starts with and the workspace glob that covers it.
  * Boundary: type only.
  * Runtime: node
- * Governing contract: ADR 0126 (member shapes and scaffold templates); ADR 0294; ADR 0453 (decision 11).
+ * Governing contract: ADR 0126 (member shapes and scaffold templates); ADR 0294; ADR 0453 (decision 11); STA-3470 (the
+ *                     workspace glob).
  */
 
 /** One scaffold kind. */
@@ -29,4 +30,10 @@ export type ScaffoldKind = {
 
   /** True when the name may not hold a hyphen (an Android package segment). */
   readonly noHyphen?: boolean;
+
+  /**
+   * The `pnpm-workspace.yaml` glob that takes the destination in, added to `packages` when no glob there covers the
+   * new member (an app made by `stackra create` lists no `apps/*`, STA-3470).
+   */
+  readonly workspace: string;
 };

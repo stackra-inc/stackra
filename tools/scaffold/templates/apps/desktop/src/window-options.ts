@@ -1,6 +1,6 @@
 /**
  * Stackra file contract:
- * Purpose: the options every window of @figentra/{{NAME}} opens with. The renderer gets no Node: context
+ * Purpose: the options every window of {{PACKAGE}} opens with. The renderer gets no Node: context
  *          isolation and the sandbox stay on; hardware access goes through the main process (owner decision).
  * Boundary: builds the options object; opens no window. Part of the stand-in main process (src/main.ts).
  * Runtime: node

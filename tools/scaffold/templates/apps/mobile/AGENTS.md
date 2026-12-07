@@ -1,4 +1,4 @@
-# AGENTS — @figentra/{{NAME}}
+# AGENTS — {{PACKAGE}}
 
 Expo SDK 57 app at `apps/{{NAME}}` (`tier:app`), in the programming model v3 shape (ADR 0294, 0295): `stackra.config.ts`,
 the root module `src/{{NAME}}.module.ts` and the app groups. `src/main.ts`, `src/app.tsx`, `src/navigation/`,
@@ -24,7 +24,7 @@ the root module `src/{{NAME}}.module.ts` and the app groups. `src/main.ts`, `src
 
 ## Tasks
 
-`pnpm turbo run <task> --filter=@figentra/{{NAME}}` — `build`, `typecheck`, `lint`, `format`, `format:check`, `clean`.
+`pnpm turbo run <task> --filter={{PACKAGE}}` — `build`, `typecheck`, `lint`, `format`, `format:check`, `clean`.
 Local only: `dev`, `ios`, `android`, `doctor`.
 
 ## PII

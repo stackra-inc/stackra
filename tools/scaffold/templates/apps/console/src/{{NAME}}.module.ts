@@ -1,6 +1,6 @@
 /**
  * Stackra file contract:
- * Purpose: the root module of @figentra/{{NAME}}. Gen finds it by name, collects the routes under `src/routes/` and
+ * Purpose: the root module of {{PACKAGE}}. Gen finds it by name, collects the routes under `src/routes/` and
  *          writes the browser entry that mounts them (`.stackra/entry/browser.ts`, ADR 0295 decision 7).
  * Boundary: declares the root module and the modules it imports; no providers and no routes of its own.
  * Runtime: browser

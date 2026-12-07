@@ -20,10 +20,15 @@ site is `src/config/docs.config.ts`, ADR 0002 amendment of 2026-10-27), and the 
 `exports`, one per entry that has a file, each naming that file until gen writes the entry barrels (STA-339), and its
 `imports` aliases.
 
-Tokens, replaced in file contents and path names: `{{NAME}}`, `{{PASCAL}}`, `{{TITLE}}`, `{{DESCRIPTION}}`,
+Tokens, replaced in file contents and path names: `{{NAME}}`, `{{PACKAGE}}` (the npm name: `@figentra/<name>` for an
+app in core, the product's name in a product, as `memberNaming` gives it), `{{PASCAL}}`, `{{TITLE}}`, `{{DESCRIPTION}}`,
 `{{PORT}}`, `{{CATEGORY}}`, and `{{ENTRIES}}` (the package's tsdown entry map, one public file per export). Other `{{ … }}` text (JSX) is
 left alone. `DESCRIPTION` and `TITLE` are JSON-escaped in `.json`/`.jsonc` files. The target repo's `LICENSE` is
-copied into new packages and tooling only (apps and services are UNLICENSED, ADR 0195), and the result is formatted with oxfmt.
+copied into new packages and tooling only (apps and services are UNLICENSED, ADR 0195), and the result is formatted with oxfmt
+(the target's own install when it has one). Each kind names the `pnpm-workspace.yaml` glob that covers it
+(`apps/*`, `packages/*/*`); when no glob of the target covers the new member, `stackra new` adds it, so an app made by
+`stackra create`, which lists no `apps/*`, takes its first app member (STA-3470). A member rendered into a product
+carries none of core's repository links.
 
 Template files hold tokens, so they are not valid TypeScript: oxfmt and oxlint skip `tools/scaffold/templates/**`.
 To change a kind, edit its template, then run the `@stackra/cli` tests

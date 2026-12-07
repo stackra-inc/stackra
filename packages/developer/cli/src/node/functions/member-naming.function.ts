@@ -1,14 +1,16 @@
 /**
  * Stackra file contract:
  * Purpose: `memberNaming(root, kind, name, scope?)`, the published name and the `@stackra/*` version form of a member
- *          `stackra new` writes. `--scope @acme` names it `@acme/<name>` / `@acme/service-<name>`; without `--scope`, the
+ *          `stackra new` writes: a package, a service, or an app of `new app:*` (STA-3470), which is named like a
+ *          package except in core, where `apps/*` is `@figentra/<name>` (`expectedName`). `--scope @acme` names it
+ *          `@acme/<name>` / `@acme/service-<name>`; without `--scope`, the
  *          app's own npm scope (`stackra.scope` in the root `package.json`, which `stackra create` writes) does the
  *          same, so a member of an app made by `create` lands under that app's scope (plan item A15, lessons L24 and
  *          L81); `--scope <product>` or the root runway's `product.key` names it `@figentra/<product>-<name>` /
  *          `@figentra/<product>-service-<name>` (Figentra's own product repositories, which declare no
- *          `stackra.scope`); with none of them it keeps `@stackra/<name>` / `@figentra/service-<name>` (the framework
- *          and the OS). `@stackra/*` versions are `catalog:stackra` when `pnpm-workspace.yaml`
- *          declares that catalog (a product repository), else `workspace:*` (this repository).
+ *          `stackra.scope`); with none of them it keeps `@stackra/<name>` / `@figentra/service-<name>` /
+ *          `@figentra/<name>` (the framework and the OS). `@stackra/*` versions are `catalog:stackra` when
+ *          `pnpm-workspace.yaml` declares that catalog (a product repository), else `workspace:*` (this repository).
  * Boundary: reads the root `package.json`, `runway.yaml` and `pnpm-workspace.yaml` only; writes nothing. The caller
  *           checks `--scope`; a root `stackra.scope` that is not `@kebab` is ignored.
  * Runtime: node
@@ -55,7 +57,7 @@ function appScope(root: string): string | undefined {
  * The package name and `@stackra/*` version form of a new member.
  *
  * @param root - the workspace root.
- * @param kind - `package` or `service`.
+ * @param kind - `package`, `service` or `app` (named like a package, but `@figentra/<name>` in core).
  * @param name - the kebab-case member name.
  * @param scope - the `--scope` value: `@<npm-scope>` or a product key, already checked.
  * @example
@@ -64,7 +66,7 @@ function appScope(root: string): string | undefined {
  */
 export function memberNaming(
   root: string,
-  kind: "package" | "service",
+  kind: "package" | "service" | "app",
   name: string,
   scope?: string,
 ): Pick<TemplateOptions, "packageName" | "stackraVersion"> {
@@ -86,8 +88,9 @@ export function memberNaming(
       ? String(product.key)
       : undefined);
   if (key !== undefined) return { packageName: `@figentra/${key}-${member}`, stackraVersion };
+  // Core's own members: a package is `@stackra/<name>`; a service and an app are Figentra's (`expectedName`).
   return {
-    packageName: kind === "service" ? `@figentra/${member}` : `@stackra/${member}`,
+    packageName: kind === "package" ? `@stackra/${member}` : `@figentra/${member}`,
     stackraVersion,
   };
 }

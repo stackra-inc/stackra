@@ -1,6 +1,6 @@
 /**
  * Stackra file contract:
- * Purpose: the item route of @figentra/{{NAME}}: its deep-link path with the `id` param. The page is `item.tsx`
+ * Purpose: the item route of {{PACKAGE}}: its deep-link path with the `id` param. The page is `item.tsx`
  *          beside it; gen pairs the two by folder (ADR 0294 decision 14).
  * Boundary: route declaration only.
  * Runtime: react-native

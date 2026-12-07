@@ -1,6 +1,6 @@
 /**
  * Stackra file contract:
- * Purpose: the home route of @figentra/{{NAME}}: its deep-link path. The page is `home.tsx` beside it; gen pairs
+ * Purpose: the home route of {{PACKAGE}}: its deep-link path. The page is `home.tsx` beside it; gen pairs
  *          the two by folder and builds the navigators (ADR 0294 decision 14, ADR 0295 decision 12).
  * Boundary: route declaration only.
  * Runtime: react-native

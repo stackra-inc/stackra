@@ -1,4 +1,4 @@
-# @figentra/{{NAME}}
+# {{PACKAGE}}
 
 {{DESCRIPTION}}
 

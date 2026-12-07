@@ -1,6 +1,6 @@
 /**
  * Stackra file contract:
- * Purpose: the home route of @figentra/{{NAME}}: its path. The page it renders is `home.tsx` beside it; gen pairs
+ * Purpose: the home route of {{PACKAGE}}: its path. The page it renders is `home.tsx` beside it; gen pairs
  *          the two by folder and builds the route tree (ADR 0294 decision 14).
  * Boundary: route declaration only; no data loading yet.
  * Runtime: browser

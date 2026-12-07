@@ -1,6 +1,7 @@
 # App templates
 
-One folder per app kind (ADR 0126). Every kind ships `package.json` (`@figentra/{{NAME}}`), `turbo.jsonc`
+One folder per app kind (ADR 0126). Every kind ships `package.json` (`{{PACKAGE}}`: `@figentra/<name>` in core, the
+product's name in a product, as `stackra new package` names a package; STA-3470), `turbo.jsonc`
 (`tier:app`), `README.md`, `AGENTS.md` (with a `## PII` table), `CHANGELOG.md`, and keeps its source in `src/`.
 
 `app:console`, `app:mobile` and `app:desktop` come out in the programming model v3 shape (ADR 0294 rule R12, decision

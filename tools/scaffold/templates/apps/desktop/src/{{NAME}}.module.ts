@@ -1,6 +1,6 @@
 /**
  * Stackra file contract:
- * Purpose: the root module of @figentra/{{NAME}}. Gen finds it by name and writes the desktop entry that starts it
+ * Purpose: the root module of {{PACKAGE}}. Gen finds it by name and writes the desktop entry that starts it
  *          (`.stackra/entry/electron.ts`, ADR 0295 decision 7).
  * Boundary: declares the root module and the modules it imports; no providers and no routes of its own.
  * Runtime: node

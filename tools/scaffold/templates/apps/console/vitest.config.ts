@@ -1,6 +1,6 @@
 /**
  * Stackra file contract:
- * Purpose: test config of @figentra/{{NAME}} — the React (jsdom) vitest preset. `test` runs the unit tier; the
+ * Purpose: test config of {{PACKAGE}} — the React (jsdom) vitest preset. `test` runs the unit tier; the
  *          infixed tiers (`.int`, `.contract`, `.e2e`, `.load`) run under their own tasks (TS1/TS2).
  * Owner: the app owner · Secrets: forbidden
  */

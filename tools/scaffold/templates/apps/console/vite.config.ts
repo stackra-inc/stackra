@@ -1,6 +1,6 @@
 /**
  * Stackra file contract:
- * Purpose: Vite config of @figentra/{{NAME}}: React, Tailwind v4 and one copy of React and HeroUI. Imports use the
+ * Purpose: Vite config of {{PACKAGE}}: React, Tailwind v4 and one copy of React and HeroUI. Imports use the
  *          `#` aliases of package.json, never an `@/` alias (ADR 0233).
  * Boundary: build configuration only; a tool config gen will write into `.stackra/` (ADR 0295 decision 5).
  * Runtime: node
