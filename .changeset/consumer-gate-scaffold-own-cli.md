@@ -7,3 +7,6 @@
 front door refused `new service` ("this app pins @stackra/cli ... but has not installed it"). The scaffold steps now
 run with `STACKRA_DELEGATED=1`, the documented way to force the launcher's own copy, and a gate step can pass its own
 environment variables through `ConsumerGateDeps.exec`.
+
+A step's log file name now turns `:` into `-` as well as `/` (`test:int/example` writes `test-int-example.log`), since
+actions/upload-artifact refuses a path with a colon and the CI job lost every log with it.

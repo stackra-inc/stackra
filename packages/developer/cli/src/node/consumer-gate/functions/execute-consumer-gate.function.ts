@@ -120,8 +120,10 @@ export function executeConsumerGate(
   rmSync(root, { recursive: true, force: true });
   mkdirSync(join(out, "work"), { recursive: true });
   const results: ConsumerGateStepResult[] = [];
+  // A step's log file: `/` and `:` become `-` (`test:int/example` is `test-int-example.log`), since
+  // actions/upload-artifact refuses a path with a colon and the CI job would lose every log.
   const logOf = (id: string): string =>
-    join(out, "logs", key, `${id.replaceAll("/", "-").replaceAll("@", "")}.log`);
+    join(out, "logs", key, `${id.replaceAll(/[/:]/g, "-").replaceAll("@", "")}.log`);
   // The checkout's lockfile hash: the product's own, or the starter's.
   const lockfileBefore = hashConsumerGateFile(join(checkout, "pnpm-lock.yaml"));
   const tarballs = join(out, "tarballs");
