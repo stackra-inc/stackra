@@ -1,7 +1,7 @@
 /**
  * Stackra file contract:
  * Purpose: `ScaffoldOptions`, the input of `scaffold`: the kind and name, the target repo, and the flags of
- *          `stackra new` for the template kinds.
+ *          `stackra new` for the template kinds (`--scope` since STA-3470).
  * Boundary: type only.
  * Runtime: node
  * Governing contract: ADR 0126 (member shapes and scaffold templates); ADR 0294; ADR 0453 (decision 11).
@@ -41,6 +41,12 @@ export type ScaffoldOptions = {
 
   /** Extra npm keywords: an array or a comma list. */
   readonly keywords?: string | readonly string[] | undefined;
+
+  /**
+   * `--scope`: an npm scope (`@acme`) or a product key, as `memberNaming` takes it; the app's own `stackra.scope`,
+   * else the root runway's `product.key`, by default. It names a package or an app, never a tooling preset.
+   */
+  readonly scope?: string | undefined;
 
   /** The display title; title case of the name by default. */
   readonly title?: string | undefined;

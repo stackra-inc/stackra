@@ -1,6 +1,6 @@
 /**
  * Stackra file contract:
- * Purpose: the settings route of @figentra/{{NAME}}: its deep-link path. The page is `settings.tsx` beside it; gen
+ * Purpose: the settings route of {{PACKAGE}}: its deep-link path. The page is `settings.tsx` beside it; gen
  *          pairs the two by folder (ADR 0294 decision 14).
  * Boundary: route declaration only.
  * Runtime: react-native

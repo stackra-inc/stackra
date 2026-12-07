@@ -1,6 +1,6 @@
 /**
  * Stackra file contract:
- * Purpose: browser entry of @figentra/{{NAME}}: builds the route tree from `src/routes/` inside the panel shell and
+ * Purpose: browser entry of {{PACKAGE}}: builds the route tree from `src/routes/` inside the panel shell and
  *          mounts it into #root. A stand-in for the entry and route tree gen writes (ADR 0295 decision 7).
  * Boundary: mounting only; pages live in their route folders.
  * Runtime: browser

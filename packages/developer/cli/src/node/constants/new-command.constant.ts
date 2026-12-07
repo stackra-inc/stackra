@@ -19,8 +19,11 @@
  *           writes nothing under `src/`, so `src/modules/`, an authored root module and its tests are never touched. A package gets the workspace LICENSE when it has none yet. The template kinds (`tooling`,
  *           `app:console`, `app:mobile`, `app:desktop`, `app:docs`) render through `scaffold` from the workspace's
  *           `tools/scaffold/templates`, else the copy `@stackra/cli` ships (was `tools/scripts/scaffold.mjs`, `pnpm new`): `--description` and `--summary` required,
- *           `--keywords`, `--title`, `--port`, `--repo <path>` and `--dry-run`, then oxfmt formats the member; a
- *           dependency no catalog of the workspace holds is named, with the step to add it. A
+ *           `--keywords`, `--title`, `--port`, `--scope`, `--repo <path>` and `--dry-run`, then oxfmt formats the
+ *           member; a dependency no catalog of the workspace holds is named, with the step to add it. An app takes the
+ *           product's name, and the kind's glob (`apps/*`) joins `pnpm-workspace.yaml` when no glob there covers the
+ *           member, which `--dry-run` reports without writing (a created app lists no `apps/*`, STA-3470); the notes
+ *           name what the developer still decides (a console surface already on, a mobile or desktop app id). A
  *           package given `--entries` or `--data` (optional react/native entries, database folders) renders the same
  *           way. The feature kinds (`module`, `model`, `migration`, `action`, `query`) add a piece of a feature inside a
  *           service through `scaffoldFeature` (`--member`, `--module`, `--model`, `--fields`, `--prefix`, `--global`,
@@ -29,7 +32,7 @@
  * Governing contract: ADR 0282 (decision 3 and consequences: `new` moves in from `tools/scripts`); ADR 0294 (rule
  *                     R12); ADR 0295; ADR 0082 (API areas); config-model section 6 (seed packs); ADR 0349 (decision 2: product package
  *                     names); STA-1210 (`--scope`, `--over`); STA-2855 (the feature kinds; ADR 0294, 0305, 0159);
- *                     ADR 0515 (a created app is a product repository).
+ *                     ADR 0515 (a created app is a product repository); STA-3470 (`new app:*` in a created app).
  */
 import {
   copyFileSync,
@@ -169,6 +172,9 @@ export const NEW_COMMAND: CliCommand = {
         throw new CliUsageError("name the member: stackra new <kind> <name>");
       const repo = text(values["repo"]);
       const port = text(values["port"]);
+      const scope = text(values["scope"]);
+      if (scope !== undefined && !KEBAB.test(scope.replace(/^@/, "")))
+        throw new CliUsageError("--scope takes a product key (velora) or an npm scope (@acme)");
       const dryRun = values["dry-run"] === true;
       try {
         const made = scaffold({
@@ -184,10 +190,16 @@ export const NEW_COMMAND: CliCommand = {
           keywords: text(values["keywords"]),
           title: text(values["title"]),
           port: port === undefined ? undefined : Number(port),
+          scope,
           dryRun,
         });
         io.out(`${dryRun ? "Would create" : "Created"} ${made.rel}:\n`);
         for (const file of made.files) io.out(`  ${file}\n`);
+        if (made.workspace !== undefined)
+          io.out(
+            `${dryRun ? "Would add" : "Added"} ${made.workspace} to the packages of pnpm-workspace.yaml\n`,
+          );
+        for (const note of made.notes) io.out(`Note: ${note}\n`);
         if (made.missing.length > 0)
           io.out(
             `\nNo catalog in pnpm-workspace.yaml holds ${made.missing.join(", ")}; add each to a catalog before installing (catalogMode: strict)\n`,

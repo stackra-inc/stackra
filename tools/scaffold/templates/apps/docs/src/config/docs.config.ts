@@ -1,6 +1,6 @@
 /**
  * Stackra file contract:
- * Purpose: the site configuration of @figentra/{{NAME}}: name, theme, colours, logo and favicon, the tabs and their
+ * Purpose: the site configuration of {{PACKAGE}}: name, theme, colours, logo and favicon, the tabs and their
  *          navigation groups, and the Mintlify keys gen does not own (`raw`). Gen renders `.stackra/site/docs.json`
  *          from it; there is no hand-written docs.json.
  * Boundary: data only (field initializers); gen imports the file and reads the fields of the one exported class.

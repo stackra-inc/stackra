@@ -1,4 +1,4 @@
-# AGENTS — @figentra/{{NAME}}
+# AGENTS — {{PACKAGE}}
 
 {{DESCRIPTION}} Console app at `apps/{{NAME}}` (`tier:app`).
 

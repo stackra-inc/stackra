@@ -1,6 +1,6 @@
 /**
  * Stackra file contract:
- * Purpose: the native chrome of @figentra/{{NAME}}: the status bar and the tab bar. The shell reads it while the app
+ * Purpose: the native chrome of {{PACKAGE}}: the status bar and the tab bar. The shell reads it while the app
  *          runs, and gen copies the start values into the Expo config (ADR 0295 decision 11).
  * Boundary: values only; colours come from the brand theme, never literals.
  * Runtime: react-native

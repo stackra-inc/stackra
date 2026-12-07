@@ -30,7 +30,7 @@ import { BINARY_RE } from "#node/scaffold/constants/binary-re.constant";
 import { parseEntries } from "#node/scaffold/functions/parse-entries.function";
 import { scaffold } from "#node/scaffold/functions/scaffold.function";
 
-const TOKENS = /\{\{\s*(NAME|PASCAL|TITLE|DESCRIPTION|PORT|CATEGORY|ENTRIES)\s*\}\}/;
+const TOKENS = /\{\{\s*(NAME|PACKAGE|PASCAL|TITLE|DESCRIPTION|PORT|CATEGORY|ENTRIES)\s*\}\}/;
 const tmp = () => mkdtempSync(join(tmpdir(), "scaffold-"));
 /** A parsed package.json as the assertions read it. */
 type Pkg = PackageManifest & {

@@ -1,4 +1,4 @@
-# AGENTS — @figentra/{{NAME}}
+# AGENTS — {{PACKAGE}}
 
 {{DESCRIPTION}} Electron desktop app at `apps/{{NAME}}` (`tier:app`), in the programming model v3 shape
 (ADR 0294, 0295): `stackra.config.ts` and the root module `src/{{NAME}}.module.ts`. `src/main.ts` and

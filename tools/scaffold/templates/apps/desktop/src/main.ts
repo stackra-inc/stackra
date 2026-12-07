@@ -1,6 +1,6 @@
 /**
  * Stackra file contract:
- * Purpose: Electron main process of @figentra/{{NAME}} — opens one window on the bundled renderer and quits when
+ * Purpose: Electron main process of {{PACKAGE}} — opens one window on the bundled renderer and quits when
  *          the last window closes (except on macOS). A stand-in for the desktop entry gen writes (ADR 0295 decision 7).
  * Boundary: window lifecycle only; hardware and OS access go through the main process, never the renderer.
  * Runtime: node

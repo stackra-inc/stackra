@@ -1,6 +1,6 @@
 /**
  * Stackra file contract:
- * Purpose: the app definition of @figentra/{{NAME}}: identity and targets as static data that gen reads from the
+ * Purpose: the app definition of {{PACKAGE}}: identity and targets as static data that gen reads from the
  *          syntax tree without running it. The member key is derived from the package name; there is no key option.
  * Boundary: data only; no function, no environment read and no import of the app's own code.
  * Runtime: node

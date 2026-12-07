@@ -1,6 +1,6 @@
 /**
  * Stackra file contract:
- * Purpose: test config of @figentra/{{NAME}} — the base vitest preset; `test` runs the unit tier and skips the
+ * Purpose: test config of {{PACKAGE}} — the base vitest preset; `test` runs the unit tier and skips the
  *          infixed tiers (`.int`, `.contract`, `.e2e`, `.load`, TS1/TS2).
  * Owner: the app owner · Secrets: forbidden
  */

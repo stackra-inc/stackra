@@ -1,8 +1,8 @@
-# AGENTS — @figentra/{{NAME}}
+# AGENTS — {{PACKAGE}}
 
 <!--
 Stackra file contract:
-Purpose: the agent notes of @figentra/{{NAME}}: the docs layout, its checks and the personal data it holds.
+Purpose: the agent notes of {{PACKAGE}}: the docs layout, its checks and the personal data it holds.
 Boundary: this member only; the project rules are in the root AGENTS.md.
 Runtime: none
 Governing contract: ADR 0002 (2026-10-27 amendment); root AGENTS.md

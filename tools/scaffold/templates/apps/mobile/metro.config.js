@@ -1,3 +1,11 @@
+/**
+ * Stackra file contract:
+ * Purpose: Metro config of {{PACKAGE}}: Expo's defaults, the `#src/*` alias mapped to `src/` (Metro cannot follow
+ *          the `imports` fallbacks tsc uses) and Uniwind's CSS.
+ * Boundary: build configuration only; a tool config gen will write into `.stackra/` (ADR 0295 decision 5, STA-339).
+ * Runtime: node
+ * Governing contract: ADR 0295 (decision 5); ADR 0233 (the `#` aliases).
+ */
 const path = require("node:path");
 const { getDefaultConfig } = require("expo/metro-config");
 const { withUniwindConfig } = require("uniwind/metro");

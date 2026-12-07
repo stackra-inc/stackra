@@ -1,6 +1,6 @@
 /**
  * Stackra file contract:
- * Purpose: proves the root module of @figentra/{{NAME}} sits where gen looks for it, `src/<name>.module.ts`, and
+ * Purpose: proves the root module of {{PACKAGE}} sits where gen looks for it, `src/<name>.module.ts`, and
  *          imports no module yet.
  * Boundary: imports the module file; builds no container.
  * Runtime: node
