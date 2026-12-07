@@ -26,7 +26,7 @@
  *           minute CronJob ticks the stored schedules only (`{ crons: false }`); on-prem `run` is the timer (ADR 0148
  *           decision 4). On the Workers target a Cron Trigger's dispatch calls `tick` and `fire` with the firing's
  *           scheduled time (ADR 0542 decision 4). Heartbeats (ADR 0184 decision 4): with a `HeartbeatService` bound, a
- *           tick that ran beats each cron whose due runs it pushed (its CronJob id, gen's `cronJobId`) and, when nothing
+ *           tick that ran beats each cron whose due runs it pushed (its CronJob id, support's `cronJobId`) and, when nothing
  *           failed, `scheduler-schedules`; `fire` beats its cron once its runs are pushed. A beat never throws and is
  *           bounded by its timeout; a tick another runner held beats nothing (that runner beats), and a failed push beats
  *           nothing for its cron. With a namespace (`SchedulerConfig.namespace`, the member key a Compose target sets,
@@ -45,9 +45,11 @@ import type { AnyClass, Container } from "@stackra/container";
 import { ActorKind, Duration } from "@stackra/contracts";
 import type { Actor, Clock, Logger, PublicId, ScopeRef } from "@stackra/contracts";
 import type { Locks } from "@stackra/locking";
-import { cronJobId } from "@stackra/gen";
 import { HeartbeatService } from "@stackra/queue";
 import type { QueueService } from "@stackra/queue";
+// The CronJob id formula lives in support (gen re-exports it), so the scheduler never loads gen at run time:
+// gen is a build tool, and a Worker bundle or a service image that pulled it in would not resolve or would carry it.
+import { cronJobId } from "@stackra/support";
 
 import type { SchedulerConfig } from "#config/scheduler.config";
 import { Misfire } from "#contracts/index";
