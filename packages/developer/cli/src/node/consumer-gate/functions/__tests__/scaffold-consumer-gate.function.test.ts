@@ -157,7 +157,12 @@ function fixture() {
 
 const head = (dir: string): string => (dir.endsWith("starter") ? REF : "core0000");
 
-type Call = { argv: readonly string[]; cwd: string; env?: Readonly<Record<string, string>> };
+/** One recorded call; `env` is `undefined` for a step that adds no variables. */
+type Call = {
+  argv: readonly string[];
+  cwd: string;
+  env?: Readonly<Record<string, string>> | undefined;
+};
 
 /**
  * A fake executor that writes what `stackra create`, `stackra new service` and a tarball install would, and records

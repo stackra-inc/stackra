@@ -221,6 +221,8 @@ describe("runConsumerGate", () => {
       /\| typecheck \| FAIL \|/,
     );
     expect(existsSync(join(options.out, "logs/billing@abc1234/typecheck.log"))).toBe(true);
+    // No colon in a log name: actions/upload-artifact refuses one (STA-3462).
+    expect(existsSync(join(options.out, "logs/billing@abc1234/test-int-billing.log"))).toBe(true);
     const green = runConsumerGate(
       { ...options, allow: allowOf(ALLOW_TS6133) },
       { exec: failTypecheck, head },
