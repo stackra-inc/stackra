@@ -1660,3 +1660,8 @@
   status: proposed
   owner: claude
   issue: STA-1421
+"0543":
+  slug: tenant-agent-work-in-container-sandboxes-behind-an-egress-gateway
+  status: proposed
+  owner: claude
+  issue: STA-3538
