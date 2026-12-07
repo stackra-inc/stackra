@@ -3,7 +3,8 @@
  * Purpose: `scaffoldFeature(options)`, the feature kinds of `stackra new`, run inside a service: `module` (a new module
  *          folder with its first model), `model` (a model, its create migration, service, view and permissions),
  *          `migration` (the next migration of a module, adding nullable columns to one of its tables and the matching
- *          fields to its model), `action` and `query` (`<verb>-<model>`, with schemas and a unit test, and the action's
+ *          fields to its model and its view, so the actions and queries scaffolded next type-check, STA-3462),
+ *          `action` and `query` (`<verb>-<model>`, with schemas and a unit test, and the action's
  *          L2 permission added to the model's Permissions class). Each declares the packages its files import in the
  *          service's package.json, with the version spec the service already uses for `@stackra/*`, and adds the
  *          `catalog:` entries of those packages that the workspace's catalogs lack to its `pnpm-workspace.yaml`
@@ -17,7 +18,9 @@
  * Boundary: writes only inside the service: the new files, the Permissions class or model it extends, and
  *           package.json; outside it, only the missing catalog entries of the workspace's `pnpm-workspace.yaml`.
  *           Refuses before writing anything when a file it would create exists, a name is not
- *           kebab-case, the module or model is missing (or, for `module`, already there). `dryRun` writes nothing.
+ *           kebab-case, the module or model is missing (or, for `module`, already there), or a migration's `--table`
+ *           names a table no migration of the module creates (an ALTER of it would fail every replay, STA-3462).
+ *           `dryRun` writes nothing.
  *           Never installs or runs gen; the next steps say to. The written files are formatted with the oxfmt the
  *           workspace installs (`node_modules/.bin/oxfmt` between the service and the workspace root), as `scaffold`
  *           formats a member; without one, a note says to. In a service that runs `@stackra/tenancy` a new
@@ -151,6 +154,34 @@ function modelsOf(moduleFolder: string): string[] {
         .filter((file) => file.endsWith(".model.ts"))
         .map((file) => file.slice(0, -".model.ts".length))
     : [];
+}
+
+/**
+ * The tables the module's migrations create: each `.create("<table>"` call of a Blueprint schema builder and each raw
+ * `create table [if not exists] [<schema>.]<table>`, read from the migration sources, so a migration that adds
+ * columns can refuse a table nothing creates (R7 of the 0.34.0 CLI test matrix, STA-3462).
+ */
+function tablesCreatedIn(moduleFolder: string): Set<string> {
+  const folder = join(moduleFolder, "database/migrations");
+  const tables = new Set<string>();
+  if (!existsSync(folder)) return tables;
+  for (const file of readdirSync(folder).filter((entry) => entry.endsWith(".migration.ts"))) {
+    const text = readFileSync(join(folder, file), "utf8");
+    for (const [, table = ""] of text.matchAll(/\.create\(\s*["'`]([a-z][a-z0-9_]*)["'`]/g))
+      tables.add(table);
+    for (const [, table = ""] of text.matchAll(
+      /create\s+table\s+(?:if\s+not\s+exists\s+)?(?:"?[a-z][a-z0-9_]*"?\.)?"?([a-z][a-z0-9_]*)"?/gi,
+    ))
+      tables.add(table.toLowerCase());
+  }
+  return tables;
+}
+
+/** The property names a shape class declares (`name!: Type;` or `name?: Type;`), one per line as the scaffold writes them. */
+function declaredProperties(text: string): Set<string> {
+  return new Set(
+    [...text.matchAll(/^\s*(?:readonly\s+)?([a-zA-Z_]\w*)[!?]:/gm)].map(([, name = ""]) => name),
+  );
 }
 
 /** The Permissions file of a model with only `verb` at `level`, for a module that has none yet. */
@@ -373,7 +404,13 @@ export function scaffoldFeature(options: FeatureOptions): FeatureResult {
         options.table === undefined && model !== undefined && models.includes(model)
           ? modelNames(moduleKey, model)
           : undefined;
-      const fields = parseFields(options.fields, owner);
+      // With `--table` there is no model to name in the field docs, so they name the table's row in words
+      // (`order_lines` -> "order line"): "The note of the order line." is a sentence `doc-standard` accepts (STA-3462).
+      const subject =
+        options.table === undefined
+          ? undefined
+          : singular(options.table.replaceAll("_", "-")).replaceAll("-", " ");
+      const fields = parseFields(options.fields, owner, subject);
       if (fields.length === 0)
         throw new CliUsageError(
           "a migration needs --fields <name>:<type>?, the nullable columns it adds; a drop, a rename or NOT NULL is written by hand (expand and contract)",
@@ -386,6 +423,12 @@ export function scaffoldFeature(options: FeatureOptions): FeatureResult {
       if (options.table === undefined && (model === undefined || !models.includes(model)))
         throw new CliUsageError(
           `name the table: --model <a model of ${moduleKey}>, or --table <table> for a table no model of it maps to`,
+        );
+      // `--table` alters a table some migration of this module creates; one nothing creates would make the ALTER
+      // fail on every replay, so it is refused before anything is written (R7 of the 0.34.0 CLI test matrix).
+      if (options.table !== undefined && !tablesCreatedIn(moduleFolder).has(options.table))
+        throw new CliUsageError(
+          `--table ${options.table}: no migration of ${moduleKey} creates it; create it first with \`stackra new model <name> --module ${moduleKey}\`, or name a table one of its migrations creates`,
         );
       const names = model === undefined ? undefined : modelNames(moduleKey, model);
       const table = options.table ?? names?.table ?? "";
@@ -421,9 +464,37 @@ export function scaffoldFeature(options: FeatureOptions): FeatureResult {
             text = ensureTypeImport(text, typeImport.name, typeImport.from);
         edits.set(path, text);
         changed.push(`${path} (added ${fresh.map((field) => field.name).join(", ")})`);
-        notes.push(
-          `add the new fields to ${names.className}View and the inputs that should carry them`,
-        );
+        // The view gets them too: the actions and queries scaffolded next copy every model field into it, and a field
+        // the view lacks is TS2353 in their `create(...)` (R3 of the 0.34.0 CLI test matrix, STA-3462). The same order
+        // as the model: decorated fields lead the body, plain ones follow the fields already there; a `Json` or enum
+        // field brings its `import type`, as the model's does (STA-3474).
+        const viewPath = `src/modules/${moduleKey}/schemas/${names.stem}-view.schema.ts`;
+        if (existsSync(join(member, viewPath))) {
+          const declared = declaredProperties(read(viewPath));
+          const missing = fields.filter((field) => !declared.has(field.name));
+          let view = appendMembers(
+            appendMembers(
+              read(viewPath),
+              propertyLines(missing.filter((field) => field.decorators.length > 0)),
+              "start",
+            ),
+            propertyLines(missing.filter((field) => field.decorators.length === 0)),
+          );
+          const viewDecorators = decoratorNames(missing);
+          if (viewDecorators.length > 0)
+            view = ensureImport(view, viewDecorators, "@stackra/validation");
+          for (const { typeImport } of missing)
+            if (typeImport !== undefined)
+              view = ensureTypeImport(view, typeImport.name, typeImport.from);
+          if (missing.length > 0) {
+            edits.set(viewPath, view);
+            changed.push(`${viewPath} (added ${missing.map((field) => field.name).join(", ")})`);
+          }
+          notes.push("add the new fields to the inputs that should carry them");
+        } else
+          notes.push(
+            `add the new fields to ${names.className}View and the inputs that should carry them`,
+          );
       }
     } else {
       if (model === undefined || !models.includes(model))

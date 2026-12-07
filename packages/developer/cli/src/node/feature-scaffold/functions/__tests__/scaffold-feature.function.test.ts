@@ -4,13 +4,15 @@
  *          `--global`, the declared packages and their spec), a model's prefix kept clear of the registry and the
  *          member's own models, the next migration number, actions and queries named `<verb>-<model>` (keys, the L2
  *          permission added once, the `read` a query takes, a plural model, `--model`), the alter migration (nullable
- *          columns, the model's new fields with decorated ones first), `--dry-run`, and every refusal: no service, a
- *          missing or existing module, an unknown model, a NOT NULL or create migration, a `--table` that is not
- *          snake_case, and a file that exists (nothing written); a query on a model with no Permissions class writes
- *          `read` at L0. The `catalog:` entries the new files name that the workspace lacks (the PGlite peers) go
- *          into its pnpm-workspace.yaml, only reported on a dry run (STA-3472), and a tenant-owned model in a tenancy
- *          service brings the `test:int` script and the Postgres container peers its generated isolation test runs
- *          on (STA-3471).
+ *          columns, the model's and the view's new fields with decorated ones first, so an action or query
+ *          scaffolded after it type-checks), `--dry-run`, and every refusal: no service, a missing or existing
+ *          module, an unknown model, a NOT NULL or create migration, a `--table` that is not snake_case or that no
+ *          migration of the module creates, and a file that exists (nothing written); a query on a model with no
+ *          Permissions class writes `read` at L0. Every source a run writes passes the doc-standard rule an app's
+ *          own `stackra check` runs (R3 and R7 of the 0.34.0 CLI test matrix, STA-3462). The `catalog:` entries the
+ *          new files name that the workspace lacks (the PGlite peers) go into its pnpm-workspace.yaml, only reported
+ *          on a dry run (STA-3472), and a tenant-owned model in a tenancy service brings the `test:int` script and
+ *          the Postgres container peers its generated isolation test runs on (STA-3471).
  * Boundary: test only; writes a throwaway service in the OS temp directory and never formats (`format: false`); gen
  *           over the same output is `scaffold-feature-gen.function.test.ts`.
  * Runtime: node (vitest)
@@ -21,6 +23,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+import { checkDocFile } from "@stackra/repo-checks/node";
 import { afterEach, beforeEach, describe, expect, it } from "@stackra/testing";
 
 import { CliUsageError } from "#node/errors/cli-usage.error";
@@ -94,8 +97,10 @@ describe(scaffoldFeature, () => {
       "src/modules/orders/database/migrations/0001-create-orders.migration.ts",
     );
     expect(migration).toContain("export class CreateOrdersMigration extends Migration {");
-    expect(migration).toContain('t.string("title", 255).notNull().comment("The title.");');
-    expect(migration).toContain('t.string("notes").nullable().comment("The notes.");');
+    expect(migration).toContain(
+      't.string("title", 255).notNull().comment("The title of the order.");',
+    );
+    expect(migration).toContain('t.string("notes").nullable().comment("The notes of the order.");');
     expect(migration).not.toContain("belongsToTenant");
     expect(read("src/modules/orders/access/order.permissions.ts")).toContain(
       "static readonly read = Permission.L0;",
@@ -420,15 +425,142 @@ describe(scaffoldFeature, () => {
       "src/modules/orders/database/migrations/0002-add-sku-to-orders.migration.ts",
     );
     expect(migration).toContain('schema.table("orders", (t: Blueprint) => {');
-    expect(migration).toContain('t.string("sku", 255).nullable().comment("The sku.");');
-    expect(migration).toContain('t.timestamp("paid_at").nullable().comment("The paid at.");');
+    expect(migration).toContain(
+      't.string("sku", 255).nullable().comment("The sku of the order.");',
+    );
+    expect(migration).toContain(
+      't.timestamp("paid_at").nullable().comment("The paid at of the order.");',
+    );
     // Decorated fields lead the class body, plain ones follow the fields already there.
     expect(read("src/modules/orders/models/order.model.ts")).toContain(
-      "{\n  /** The sku. */\n  @Str({ max: 255 })\n  sku!: string | null;\n\n  /** The notes. */\n  notes!: string | null;\n\n  /** The paid at. */\n  paidAt!: Date | null;\n}",
+      "{\n  /** The sku of the order. */\n  @Str({ max: 255 })\n  sku!: string | null;\n\n  /** The notes of the order. */\n  notes!: string | null;\n\n  /** The paid at of the order. */\n  paidAt!: Date | null;\n}",
     );
     expect(read("src/modules/orders/models/order.model.ts")).toContain(
       'import { Str } from "@stackra/validation";',
     );
+    // The view gets the same fields, in the same order, so the actions and queries that copy them type-check.
+    const view = read("src/modules/orders/schemas/order-view.schema.ts");
+    expect(view).toContain(
+      "{\n  /** The sku of the order. */\n  @Str({ max: 255 })\n  sku!: string | null;\n\n",
+    );
+    expect(view).toContain(
+      "  /** When the order was created. */\n  createdAt!: Date;\n\n  /** The paid at of the order. */\n  paidAt!: Date | null;\n}",
+    );
+    expect(view).toContain('import { Schema, Str } from "@stackra/validation";');
+    expect(made.changed).toContain(
+      "src/modules/orders/schemas/order-view.schema.ts (added sku, paidAt)",
+    );
+    expect(made.notes).toContain("add the new fields to the inputs that should carry them");
+  });
+
+  // R3 of the 0.34.0 CLI test matrix: `create-order` after `add-due-at-to-orders` copied `dueAt` into an object typed
+  // by `OrderView`, which lacked it (TS2353). The view now carries every field the model has.
+  it("keeps the view in step with the model, so an action or query after a migration maps only view fields", () => {
+    run({ kind: "module", name: "orders", fields: "title:string" });
+    run({
+      kind: "migration",
+      name: "add-due-at-to-orders",
+      module: "orders",
+      fields: "dueAt:timestamp?",
+    });
+    run({ kind: "action", name: "create-order", module: "orders" });
+    run({ kind: "query", name: "list-orders", module: "orders" });
+
+    const view = read("src/modules/orders/schemas/order-view.schema.ts");
+    const declared = [...view.matchAll(/^ {2}([a-zA-Z]\w*)[!?]:/gm)].map(([, name]) => name);
+    // Every field the action and the query copy into the view is a property of the view.
+    for (const path of [
+      "src/modules/orders/actions/create-order.action.ts",
+      "src/modules/orders/queries/list-orders.query.ts",
+    ]) {
+      const copied = [...read(path).matchAll(/(\w+): row\.\w+/g)].map(([, name]) => name);
+      expect(copied).toContain("dueAt");
+      for (const name of copied) expect(declared).toContain(name);
+    }
+  });
+
+  // R7 of the 0.34.0 CLI test matrix: `--table order_flags` wrote an ALTER for a table nothing creates, and every
+  // later migration replay failed.
+  it("refuses a --table no migration of the module creates, and alters one that a migration creates", () => {
+    run({ kind: "module", name: "orders" });
+
+    expect(() =>
+      run({
+        kind: "migration",
+        name: "add-flag-to-bills",
+        module: "orders",
+        table: "order_flags",
+        fields: "flagged:bool?",
+      }),
+    ).toThrow(
+      new CliUsageError(
+        "--table order_flags: no migration of orders creates it; create it first with `stackra new model <name> --module orders`, or name a table one of its migrations creates",
+      ),
+    );
+    expect(
+      existsSync(
+        join(member, "src/modules/orders/database/migrations/0002-add-flag-to-bills.migration.ts"),
+      ),
+    ).toBe(false);
+
+    const made = run({
+      kind: "migration",
+      name: "add-flag",
+      module: "orders",
+      table: "orders",
+      fields: "flagged:bool?,note:text?",
+    });
+    expect(made.created).toContain(
+      "src/modules/orders/database/migrations/0002-add-flag.migration.ts",
+    );
+    const migration = read("src/modules/orders/database/migrations/0002-add-flag.migration.ts");
+    expect(migration).toContain('schema.table("orders", (t: Blueprint) => {');
+    // With `--table` the docs name the table's row: the singular of the table.
+    expect(migration).toContain('t.string("note").nullable().comment("The note of the order.");');
+  });
+
+  it("writes sources that pass the doc-standard rule of the created app", () => {
+    run({
+      kind: "module",
+      name: "orders",
+      fields: "title:string,notes:text?,paid:bool,amount:int",
+    });
+    run({
+      kind: "model",
+      name: "invoice",
+      module: "orders",
+      fields: "ref:string?,dueAt:timestamp?",
+    });
+    run({
+      kind: "migration",
+      name: "add-due-at-to-orders",
+      module: "orders",
+      fields: "dueAt:timestamp?",
+    });
+    const made = [
+      run({ kind: "action", name: "create-order", module: "orders" }),
+      run({ kind: "action", name: "update-order", module: "orders" }),
+      run({ kind: "action", name: "delete-order", module: "orders" }),
+      run({ kind: "action", name: "cancel-order", module: "orders" }),
+      run({ kind: "query", name: "get-order", module: "orders" }),
+      run({ kind: "query", name: "list-orders", module: "orders" }),
+    ];
+
+    const paths = new Set([
+      "src/modules/orders/models/order.model.ts",
+      "src/modules/orders/models/invoice.model.ts",
+      "src/modules/orders/schemas/order-view.schema.ts",
+      "src/modules/orders/schemas/invoice-view.schema.ts",
+      "src/modules/orders/access/order.permissions.ts",
+      "src/modules/orders/access/invoice.permissions.ts",
+      "src/modules/orders/database/migrations/0001-create-orders.migration.ts",
+      "src/modules/orders/database/migrations/0002-create-invoices.migration.ts",
+      "src/modules/orders/database/migrations/0003-add-due-at-to-orders.migration.ts",
+      ...made.flatMap((result) => result.created),
+    ]);
+    const sources = [...paths].filter((path) => !path.includes("__tests__"));
+    expect(sources.length).toBeGreaterThan(10);
+    for (const path of sources) expect(checkDocFile(path, read(path))).toEqual([]);
   });
 
   it("lists the files on a dry run and writes nothing", () => {

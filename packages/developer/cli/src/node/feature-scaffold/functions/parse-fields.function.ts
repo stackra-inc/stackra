@@ -1,10 +1,13 @@
 /**
  * Stackra file contract:
- * Purpose: `parseFields(spec, owner)`, the fields of `--fields title:string,notes:text?,dueAt:timestamp?`: each
- *          `<name>:<type>`, `?` after the type for a nullable column. The name may be camelCase or snake_case; the
- *          property is camelCase and the column snake_case. `<name>:enum(<a>|<b>)` is an enum field (STA-3474): its
- *          type is `<Model><Field>` (`OrderStatus`), an `Enum.of` the scaffold writes in the module's `enums/`, and
- *          its column is `t.enum(<column>, [<codes>])`. `<name>:json` is a `jsonb` column typed `Json`.
+ * Purpose: `parseFields(spec, owner, subject)`, the fields of `--fields title:string,notes:text?,dueAt:timestamp?`:
+ *          each `<name>:<type>`, `?` after the type for a nullable column. The name may be camelCase or snake_case;
+ *          the property is camelCase and the column snake_case. `<name>:enum(<a>|<b>)` is an enum field (STA-3474):
+ *          its type is `<Model><Field>` (`OrderStatus`), an `Enum.of` the scaffold writes in the module's `enums/`,
+ *          and its column is `t.enum(<column>, [<codes>])`. `<name>:json` is a `jsonb` column typed `Json`. Each
+ *          field's doc is a purpose sentence that names what it belongs to ("The title of the order."), so the
+ *          property docs and column comments pass `doc-standard`, which reads a summary of fewer than three words as
+ *          a label (ADR 0007, STA-3462).
  * Boundary: pure. Refuses an empty entry, a bad name, an unknown type, a name given twice, a name the scaffold
  *           writes itself (`id`, `createdAt`, `updatedAt`, `tenantId`), an enum with no codes, a repeated code or a
  *           code that is not snake_case (ADR 0231), and an enum field without the model it belongs to (`owner`).
@@ -38,18 +41,25 @@ const TYPES = `${Object.keys(FIELD_TYPES).join(", ")}, enum(<a>|<b>)`;
  *
  * @param spec - the comma-separated `<name>:<type>[?]` list.
  * @param owner - the module and model the fields belong to, which name an enum field's type and file; without it an
- *                enum field is refused.
+ *                enum field is refused. Its class, in words, is what each field's doc names.
+ * @param subject - what the fields belong to, in words (`order line`), when there is no `owner` to name it (a
+ *                  migration given `--table`); `row` when neither is known.
  * @throws CliUsageError on a bad entry, an unknown type, a repeated or reserved name, or a bad enum.
  * @example
  * parseFields("title:string,dueAt:timestamp?").map((field) => field.column); // ["title", "due_at"]
  * parseFields("status:enum(draft|sent)", { module: "orders", className: "Order", stem: "order" })[0]?.type;
  * // "OrderStatus"
+ * parseFields("title:string", undefined, "order")[0]?.doc; // "The title of the order."
  */
 export function parseFields(
   spec: string | undefined,
   owner?: { readonly module: string; readonly className: string; readonly stem: string },
+  subject?: string,
 ): readonly FeatureField[] {
   if (spec === undefined || spec.trim() === "") return [];
+  // The words each doc names: the owner model's class (`OrderLine` -> `order line`), else the caller's subject.
+  const belongsTo =
+    owner === undefined ? (subject ?? "row") : snakeCase(owner.className).replaceAll("_", " ");
   const seen = new Set<string>();
   return spec.split(",").map((entry): FeatureField => {
     const [rawName = "", rawType = "", ...rest] = entry.trim().split(":");
@@ -108,7 +118,9 @@ export function parseFields(
       type: type.ts,
       nullable,
       decorators: type.decorator === undefined ? [] : [type.decorator],
-      doc: type.ts === "boolean" ? `True when ${words}.` : `The ${words}.`,
+      // "The title." is two words, which `doc-standard` refuses as a label; naming the owner makes it a sentence. A
+      // flag already reads as one ("True when paid."), and an enum's doc lists its codes.
+      doc: type.ts === "boolean" ? `True when ${words}.` : `The ${words} of the ${belongsTo}.`,
       blueprint: type.blueprint(column),
       ...(type.typeImport === undefined ? {} : { typeImport: type.typeImport }),
     };

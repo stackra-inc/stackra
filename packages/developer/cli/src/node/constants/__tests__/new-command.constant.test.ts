@@ -6,7 +6,8 @@
  *          CHANGELOG.md), and the refusals of an unknown kind, a bad name or scope, a missing category or area, and
  *          a folder that exists without `--over`; a template kind (`app:docs`) rendered from tools/scaffold/templates;
  *          `--dry-run` for package, service (also into a folder with no workspace, and with `--over`) and seed pack
- *          writing nothing and listing the files; a standard category's missing folder made (STA-1954, STA-2616).
+ *          writing nothing and listing the files; a standard category's missing folder made (STA-1954, STA-2616);
+ *          a package in an app states the app's licence and has a LICENSE only when the app has one (R3).
  *          A service is complete (the test of the root module gen writes, no authored root module, no tool config,
  *          `checkService` clean, `encore.dev` pinned to the workspace's reference or `ENCORE_VERSION`, no
  *          `"sideEffects": false`), `--data` adds the
@@ -33,7 +34,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { checkService, type PackageManifest } from "@stackra/repo-checks/node";
+import { checkMemberFiles, checkService, type PackageManifest } from "@stackra/repo-checks/node";
 import { afterEach, beforeEach, describe, expect, it } from "@stackra/testing";
 
 import { ENCORE_VERSION } from "#node/constants/encore-version.constant";
@@ -114,6 +115,44 @@ describe("NEW_COMMAND", () => {
     expect(readFileSync(join(folder, "stackra.config.ts"), "utf8")).toContain("definePackage({})");
     expect(readFileSync(join(folder, "LICENSE"), "utf8")).toBe("MIT\n");
     expect(existsSync(join(folder, "src/main.ts"))).toBe(false);
+  });
+
+  // R3 of the 0.34.0 CLI test matrix: in an app made with `--license UNLICENSED` (no root LICENSE) the package had no
+  // LICENSE and the app's own structure rule refused it; in an MIT app it stated UNLICENSED beside an MIT LICENSE.
+  it("gives a package in an app the app's licence, and a LICENSE only when the app has one", async () => {
+    rmSync(join(root, "LICENSE"));
+    const app = (license: string) =>
+      writeFileSync(
+        join(root, "package.json"),
+        `${JSON.stringify({ name: "min", license, stackra: { scope: "@min" } })}\n`,
+      );
+    const options = { category: "data", description: "Kit.", summary: "Reach for it in tests." };
+
+    app("UNLICENSED");
+    expect(await run(["package", "kit-a"], options).code).toBe(0);
+    const folder = join(root, "packages/data/kit-a");
+    const pkg = JSON.parse(readFileSync(join(folder, "package.json"), "utf8")) as PackageManifest;
+    expect(pkg).toMatchObject({ name: "@min/kit-a", license: "UNLICENSED" });
+    expect(existsSync(join(folder, "LICENSE"))).toBe(false);
+    // The structure rule the app's `stackra check` runs accepts it.
+    expect(
+      checkMemberFiles({
+        dir: "packages/data/kit-a",
+        pkg,
+        files: readdirSync(folder),
+        agents: readFileSync(join(folder, "AGENTS.md"), "utf8"),
+        stackra: false,
+      }),
+    ).toEqual([]);
+
+    app("MIT");
+    writeFileSync(join(root, "LICENSE"), "MIT licence text.\n");
+    expect(await run(["package", "kit-b"], options).code).toBe(0);
+    const other = join(root, "packages/data/kit-b");
+    expect(JSON.parse(readFileSync(join(other, "package.json"), "utf8"))).toMatchObject({
+      license: "MIT",
+    });
+    expect(readFileSync(join(other, "LICENSE"), "utf8")).toBe("MIT licence text.\n");
   });
 
   it("creates a service with its area", async () => {

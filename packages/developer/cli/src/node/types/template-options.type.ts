@@ -2,7 +2,8 @@
  * Stackra file contract:
  * Purpose: `TemplateOptions`, what `stackra new` passes to a template: the kebab-case name, its PascalCase form, the
  *          one-line description, the published package name and `@stackra/*` version form (`memberNaming`), and the
- *          kind-specific values (a package's category, a service's API area and `--data`).
+ *          kind-specific values (a package's category, a service's API area and `--data`), and the app's licence a
+ *          product package follows.
  * Boundary: type only; `NEW_COMMAND` checks every value before a template sees it.
  * Runtime: node
  * Governing contract: ADR 0282 (consequences); ADR 0294 (decision 20: names); ADR 0082 (API areas); ADR 0349
@@ -40,4 +41,10 @@ export type TemplateOptions = {
 
   /** One sentence for agents on when to reach for the member: `stackra.summary` (ADR 0453 decision 11). */
   readonly summary?: string;
+
+  /**
+   * The licence of the app a product package joins (`appLicence`: the root `package.json`'s `license`, as `stackra
+   * create` wrote it); a product package without one is `UNLICENSED`. A `@stackra/*` package is always MIT.
+   */
+  readonly license?: string;
 };
