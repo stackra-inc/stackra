@@ -8,7 +8,8 @@
  * Boundary: reads the key only through the bound `SecretStore`, by the name `SignerConfig.secretName` gives, so the
  *           runtime decides where secrets live and this driver never knows. The secret is a PKCS#8 private key (PEM, or
  *           its base64 DER) or a P-256 private JWK. The private key is imported non-extractable and the public key is
- *           derived from it, so `publicKey()` always matches. Nothing is read at construction: an empty secret name, a
+ *           derived from it (PKCS#8) or taken from the JWK and proven to match it by signing and verifying a probe
+ *           before first use, so `publicKey()` always verifies this signer's signatures. Nothing is read at construction: an empty secret name, a
  *           missing secret or a key that is not P-256 is refused on first use with an error that names the secret,
  *           never its value; a failed import is not cached, so a fixed secret is read on the next call. The key id is
  *           `SignerConfig.keyId`, or the secret's name when empty.
@@ -41,6 +42,12 @@ interface P256PrivateJwk {
 
 /** The armour lines and whitespace a PEM private key carries around its base64 body. */
 const PEM_ARMOUR = /-----(BEGIN|END) [A-Z ]*PRIVATE KEY-----|\s+/g;
+
+/** The Web Crypto parameters of an ES256 signature: ECDSA over SHA-256. */
+const ES256_SIGN = { name: "ECDSA", hash: "SHA-256" } as const;
+
+/** What the key pair check signs: any fixed bytes do, it is never kept or sent. */
+const PAIR_PROBE = new TextEncoder().encode("stackra secret signer key pair check");
 
 /**
  * Signs with a P-256 key read from a secret.
@@ -76,9 +83,7 @@ export class SecretSignerDriver extends Driver(Signer) {
    * @throws RangeError naming the secret, never its value, when it is not a P-256 private key.
    */
   private static async privateJwk(value: string, secretName: string): Promise<P256PrivateJwk> {
-    const refused = new RangeError(
-      `The secret ${secretName} is not a P-256 private key (PKCS#8 or JWK)`,
-    );
+    const refused = SecretSignerDriver.notAKey(secretName);
     let jwk: JsonWebKey;
     try {
       if (value.startsWith("{")) jwk = JSON.parse(value) as JsonWebKey;
@@ -96,6 +101,15 @@ export class SecretSignerDriver extends Driver(Signer) {
     }
     if (jwk.kty !== "EC" || jwk.crv !== "P-256" || !jwk.d || !jwk.x || !jwk.y) throw refused;
     return { kty: "EC", crv: "P-256", d: jwk.d, x: jwk.x, y: jwk.y };
+  }
+
+  /**
+   * The refusal of a secret that is not a P-256 private key; it names the secret, never its value.
+   *
+   * @param secretName - the secret's name, as `SignerConfig.secretName` gives it.
+   */
+  private static notAKey(secretName: string): RangeError {
+    return new RangeError(`The secret ${secretName} is not a P-256 private key (PKCS#8 or JWK)`);
   }
 
   /**
@@ -137,14 +151,26 @@ export class SecretSignerDriver extends Driver(Signer) {
       throw new RangeError(`The secret ${secretName} the signer reads is not set`);
     const jwk = await SecretSignerDriver.privateJwk(value.trim(), secretName);
     const { subtle } = globalThis.crypto;
-    const privateKey = await subtle.importKey("jwk", { ...jwk }, ES256, false, ["sign"]);
-    const publicKey = await subtle.importKey(
-      "jwk",
-      { kty: jwk.kty, crv: jwk.crv, x: jwk.x, y: jwk.y, ext: true },
-      ES256,
-      true,
-      ["verify"],
-    );
+    let privateKey: CryptoKey;
+    let publicKey: CryptoKey;
+    let paired: boolean;
+    try {
+      privateKey = await subtle.importKey("jwk", { ...jwk }, ES256, false, ["sign"]);
+      publicKey = await subtle.importKey(
+        "jwk",
+        { kty: jwk.kty, crv: jwk.crv, x: jwk.x, y: jwk.y, ext: true },
+        ES256,
+        true,
+        ["verify"],
+      );
+      // a JWK's public point is taken as written, so prove it belongs to the private scalar before any signature
+      const probe = await subtle.sign(ES256_SIGN, privateKey, PAIR_PROBE);
+      paired = await subtle.verify(ES256_SIGN, publicKey, probe, PAIR_PROBE);
+    } catch {
+      // an import error may quote the key material, so it never travels on
+      throw SecretSignerDriver.notAKey(secretName);
+    }
+    if (!paired) throw SecretSignerDriver.notAKey(secretName);
     return new MemorySignerDriver(keyId === "" ? secretName : keyId, { privateKey, publicKey });
   }
 }
