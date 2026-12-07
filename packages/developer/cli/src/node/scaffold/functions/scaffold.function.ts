@@ -16,13 +16,16 @@
  *          `{{PACKAGE}}` token), a member in a product carries no link to core's repository, the kind's workspace
  *          glob (`apps/*`) is added to `pnpm-workspace.yaml` when no glob there covers the member, oxfmt runs with
  *          the target's own install and config when it has one, and the notes name what the developer still decides
- *          (a console surface the app already has, a mobile or desktop app id).
+ *          (a console surface the app already has, a mobile or desktop app id). An app's `--targets`
+ *          (`web,pwa,desktop`, `parseTargets`) is written to its `stackra.config.ts` `targets` list and adds each
+ *          target's runtimes (`TARGET_RUNTIMES`) to `stackra.runtimes` (STA-3664).
  * Boundary: writes the one new destination directory and, when its glob is missing, one item in the target's
  *           `pnpm-workspace.yaml`, then formats the member; with `dryRun` writes nothing and reports the glob.
  * Runtime: node
  * Governing contract: ADR 0126 (member shapes and scaffold templates); ADR 0294; ADR 0453 (decision 11); ADR 0515
  *                     (a created app renders from the shipped templates, STA-1954; an app member is added later, by
- *                     the developer, STA-3470); ADR 0436 (decision 3: an app only where no shell fits); ADR 0349.
+ *                     the developer, STA-3470); ADR 0436 (decision 3: an app only where no shell fits); ADR 0349;
+ *                     ADR 0249 (decision 1: `--targets web,pwa,desktop`); STA-3664.
  */
 import crossSpawn from "cross-spawn";
 import {
@@ -57,7 +60,9 @@ import { BINARY_RE } from "#node/scaffold/constants/binary-re.constant";
 import { SCAFFOLD_KINDS } from "#node/scaffold/constants/scaffold-kinds.constant";
 import { SCAFFOLD_TEMPLATE_PATHS } from "#node/scaffold/constants/scaffold-template-paths.constant";
 import { ensureWorkspaceGlob } from "#node/scaffold/functions/ensure-workspace-glob.function";
+import { TARGET_RUNTIMES } from "#node/scaffold/constants/target-runtimes.constant";
 import { parseEntries } from "#node/scaffold/functions/parse-entries.function";
+import { parseTargets } from "#node/scaffold/functions/parse-targets.function";
 import { retargetCatalogs } from "#node/scaffold/functions/retarget-catalogs.function";
 import { scaffoldTemplates } from "#node/scaffold/functions/scaffold-templates.function";
 import type { ScaffoldOptions } from "#node/scaffold/types/scaffold-options.type";
@@ -106,6 +111,9 @@ function memberMetadata({
 }
 
 const NAME_RE = /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/;
+// The `targets` list of an app's `stackra.config.ts`, at the start of a line: the comment above it that shows the
+// future `defineApp` call is never matched.
+const TARGETS_RE = /^(\s*)targets:\s*\[[^\]]*\]/m;
 // Spaces tolerated: oxfmt rewrites `{{TITLE}}` inside JSX text to `{{ TITLE }}`.
 const TOKEN_RE = /\{\{\s*(NAME|PACKAGE|PASCAL|TITLE|DESCRIPTION|PORT|CATEGORY|ENTRIES)\s*\}\}/g;
 const pascal = (n: string): string =>
@@ -225,7 +233,8 @@ function appNotes(root: string, kind: string, rel: string, product: boolean): st
  * @returns the destination, its path from `root`, the files, the `name@catalog:<name>` dependencies no catalog of
  *          the target workspace holds (empty on a dry run), the workspace glob added (or, on a dry run, that would be)
  *          to `pnpm-workspace.yaml`, and the notes for the developer.
- * @throws Error on an unknown kind, a bad name, a missing description, summary or category, or an existing folder.
+ * @throws Error on an unknown kind, a bad name, a missing description, summary or category, an existing folder, or a
+ *         `--targets` the kind does not take.
  * @example
  * scaffold({ kind: "app:docs", name: "handbook", description: "A handbook.", summary: "Use it for docs.", dryRun: true });
  */
@@ -243,6 +252,7 @@ export function scaffold({
   title,
   port,
   scope,
+  targets: targetsFlag,
   dryRun = false,
   format = true,
 }: ScaffoldOptions): {
@@ -278,6 +288,8 @@ export function scaffold({
   if (!existsSync(root) || !statSync(root).isDirectory())
     throw new Error(`--repo ${root} is not a directory`);
   const picked = kind === "package" ? parseEntries(entries) : [];
+  // Checked before anything is written: an unknown target, or `--targets` on a kind without any, writes nothing.
+  const targets = parseTargets(kind, targetsFlag);
   const templates = scaffoldTemplates(home);
 
   const rel = spec.dest(name, category);
@@ -370,6 +382,8 @@ export function scaffold({
       rel,
       runtimes: [
         ...spec.runtimes,
+        // Each chosen target's runtimes: the desktop target's main process runs on node (STA-3664).
+        ...(targets ?? []).flatMap((target) => TARGET_RUNTIMES[target] ?? []),
         ...picked.map((e) => ENTRY_RUNTIMES[e]).filter((r): r is string => Boolean(r)),
       ],
       summary: summary.trim(),
@@ -397,6 +411,24 @@ export function scaffold({
         `"tags": ${JSON.stringify(tags)}`,
       ),
     );
+    // The chosen targets replace the template's list in the app definition gen reads (ADR 0295 decision 2). A
+    // workspace's own template without the list cannot take them, so the note says where they go.
+    if (targetsFlag !== undefined && targets !== undefined) {
+      const config = join(dest, "stackra.config.ts");
+      const source = existsSync(config) ? readFileSync(config, "utf8") : undefined;
+      if (source !== undefined && TARGETS_RE.test(source))
+        writeFileSync(
+          config,
+          source.replace(
+            TARGETS_RE,
+            (_, indent: string) => `${indent}targets: ${JSON.stringify(targets)}`,
+          ),
+        );
+      else
+        notes.push(
+          `set \`targets: ${JSON.stringify(targets)}\` in ${rel}/stackra.config.ts: its template holds no targets list`,
+        );
+    }
     if (licenceSource !== undefined) copyFileSync(licenceSource, join(dest, "LICENSE"));
     if (glob?.added !== undefined) writeFileSync(workspace, glob.text);
     if (format) {

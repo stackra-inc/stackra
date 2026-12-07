@@ -1,12 +1,14 @@
 /**
  * Stackra file contract:
  * Purpose: `ScaffoldKind`, one member kind the scaffold renders from `tools/scaffold/templates`: its template folder,
- *          its destination, the flags it takes, the runtimes it starts with and the workspace glob that covers it.
+ *          its destination, the flags it takes, the runtimes it starts with, the workspace glob that covers it and
+ *          the build targets `--targets` may choose (STA-3664).
  * Boundary: type only.
  * Runtime: node
  * Governing contract: ADR 0126 (member shapes and scaffold templates); ADR 0294; ADR 0453 (decision 11); STA-3470 (the
- *                     workspace glob).
+ *                     workspace glob); ADR 0249 (decision 1: `--targets web,pwa,desktop`); STA-3664.
  */
+import type { ScaffoldTargets } from "#node/scaffold/types/scaffold-targets.type";
 
 /** One scaffold kind. */
 export type ScaffoldKind = {
@@ -36,4 +38,11 @@ export type ScaffoldKind = {
    * new member (an app made by `stackra create` lists no `apps/*`, STA-3470).
    */
   readonly workspace: string;
+
+  /**
+   * The build targets the kind takes with `--targets` (`stackra new app:console <name> --targets web,pwa,desktop`,
+   * ADR 0249); absent for a kind that has none to choose (a package, a docs site, a mobile app whose template builds
+   * iOS and Android), which refuses the flag (STA-3664).
+   */
+  readonly targets?: ScaffoldTargets;
 };
