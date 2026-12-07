@@ -3,7 +3,7 @@
  * Purpose: `generateMember`, gen-core's whole output for one member as a pure function of what discovery read: the
  *          committed `stackra.manifest.json` (and `openapi.json` for a service or app with endpoints), one schemas
  *          file and one entity file per module, the wiring, the member module when none is authored, the
- *          registrations, a service's boot, its dev seed list (`#stackra/seeders`, V7), its tracer binding
+ *          registrations, the notification listeners (`#stackra/notifications`, STA-3602), a service's boot, its dev seed list (`#stackra/seeders`, V7), its tracer binding
  *          (`#stackra/tracing`, when its runway names a collector; A8) and inbound webhook route, the cross-app inbox (`#stackra/inbox` and its
  *          Encore `api.raw` adapter, for a listener of a contract-only producer's event) and relay configuration
  *          (`#stackra/events-relay`, for a runway `events` block; STA-1910), a service's Encore service declaration and its `api()` endpoints per action and query (STA-2063), its Encore CronJobs, its Encore database (stackra-250), its Encore secrets, cache and buckets (STA-2935), its HTTP adapter
@@ -129,6 +129,7 @@ import { entitiesFile } from "#core/functions/entities-file.function";
 import { emitHostedEntities } from "#core/functions/emit-hosted-entities.function";
 import { emitI18n } from "#core/functions/emit-i18n.function";
 import { emitMemberModule } from "#core/functions/emit-member-module.function";
+import { emitNotifications } from "#core/functions/emit-notifications.function";
 import { emitPackageEntries } from "#core/functions/emit-package-entries.function";
 import { emitPrefixes } from "#core/functions/emit-prefixes.function";
 import { emitCommands } from "#core/functions/emit-commands.function";
@@ -346,6 +347,9 @@ export function generateMember(
     files.push({ path: ".stackra/gen/module.ts", content: memberModule });
   const optional: readonly (readonly [string, string | undefined])[] = [
     [".stackra/gen/registrations.ts", emitRegistrations(ir, manifest)],
+    // The listener of each notification with an event trigger, which the wiring binds and the registrations subscribe
+    // (STA-3602); only where the member is wired.
+    [".stackra/gen/notifications.ts", container ? emitNotifications(ir) : undefined],
     [".stackra/gen/boot.ts", emitBoot(ir, manifest)],
     // Boot imports the generated Encore database file; its types stand in for encore.dev here (STA-1795).
     [".stackra/gen/encore-sqldb.d.ts", emitEncoreSqldbTypes(ir)],
