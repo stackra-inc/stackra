@@ -165,6 +165,7 @@ describe("COMMANDS", () => {
     expect(names).toEqual(
       expect.arrayContaining([
         "mcp:exec",
+        "agents:setup",
         "agents:sync",
         "agents:check",
         "spec:gate",
