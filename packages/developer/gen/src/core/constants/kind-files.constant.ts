@@ -12,7 +12,7 @@
  *                     `pass`); ADR 0336 (decision 1: `<base>.model-addition.ts`, `<Base>Addition`); ADR 0470
  *                     (decision 1: `<name>.report.ts`, `<Name>Report`); ADR 0540 (decision 5:
  *                     `<model>.personal-data.ts`, `<Model>PersonalData`); STA-2924 (`<name>.option-set.ts`,
- *                     `<Name>OptionSet`).
+ *                     `<Name>OptionSet`); ADR 0159 (decision 3: `<name>.backfill.ts`, `<Name>Backfill`, STA-1406).
  */
 
 /** Kind code to its file suffix and class-name suffix. */
@@ -23,6 +23,7 @@ export const KIND_FILES: Readonly<
   approval_condition: { file: "approval-condition", suffix: "ApprovalCondition" },
   agent: { file: "agent", suffix: "Agent" },
   analytics_event: { file: "analytics-event", suffix: "" },
+  backfill: { file: "backfill", suffix: "Backfill" },
   block: { file: "block", suffix: "Block" },
   bridge: { file: "bridge", suffix: "Bridge" },
   bucket: { file: "bucket", suffix: "Bucket" },
