@@ -455,6 +455,11 @@
   "roles": [],
   "config": [
     {
+      "key": "actions.approvals",
+      "class": "ApprovalsConfig",
+      "from": "@stackra/actions"
+    },
+    {
       "key": "actions.audit",
       "class": "AuditConfig",
       "from": "@stackra/actions"
