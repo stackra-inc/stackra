@@ -4,7 +4,7 @@ description: "The key, the input and output schemas, the permission derived from
 icon: "zap"
 ---
 
-{/* Stackra file contract: Purpose: the reader's page on actions and queries: declaring one, what gen derives, the fixed pipeline, idempotency, the generated endpoint. Boundary: an introduction that cites @stackra/actions' README and the ADRs; the package is the source. Runtime: docs. Governing contract: ADR 0098; ADR 0294; ADR 0472; STA-2676. */}
+{/* Stackra file contract: Purpose: the reader's page on actions and queries: declaring one, what gen derives, the fixed pipeline, idempotency, the generated endpoint. Boundary: an introduction that cites @stackra/actions' README and the ADRs; the package is the source. Runtime: docs. Governing contract: ADR 0098; ADR 0294; ADR 0472; STA-2676; STA-3604 (rate limits). */}
 
 An action is the unit of work in Stackra ([ADR 0098](/adr/0098-actions-are-the-unit)): one write, with a key, the
 actors who may call it, its input and output schemas and a handler. A query is its read-only twin. Every call, from a
@@ -51,6 +51,22 @@ A write that `Idempotency.Required` guards is replayed, not repeated: the caller
 the pipeline stores the completed answer under it, and a second call with the same key gets the stored answer.
 `Idempotency.Never` opts an action out. The offline queue of a client mints the key when it queues the call, so a
 replay after reconnecting is safe too ([Clients and MCP tools](/clients-and-tools)).
+
+## Rate limits
+
+An action's own `rateLimit` is a token bucket the pipeline's rate-limit step keeps for each caller, on top of the API
+area's bucket. Write it per minute, or as a maximum over any window:
+
+```ts
+rateLimit: { perMinute: 20 }                                  // twenty a minute for each caller
+rateLimit: { max: 5, windowSeconds: 3600, by: "principal" }   // five an hour for each caller
+rateLimit: { max: 1000, windowSeconds: 86_400, by: "tenant" } // a thousand a day for the whole tenant
+```
+
+`max` and `windowSeconds` are whole numbers from 1; `{ perMinute: n }` is the same bucket as
+`{ max: n, windowSeconds: 60 }`. `by` is `"principal"` when absent. A refused call gets `rate_limited` with
+`retryAfterMs`, the time until the next call fits. `Action({ … })` throws, and gen refuses with `rate_limit_invalid`
+([Error codes](/customers/error-codes)), when a limit mixes the two forms or is not whole numbers.
 
 ## The endpoint
 

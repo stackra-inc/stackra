@@ -129,6 +129,27 @@ over the value entitlements `rate_limit.<area>_per_minute` and `rate_limit.<area
 `undefined`, or none is bound, the area's `RateLimitConfig` entry applies. The key does not change with the plan, so a
 plan change resizes the same bucket.
 
+An action's own `rateLimit` takes one of two forms (STA-3604). The per-minute shorthand `{ perMinute: 20 }` holds 20
+calls and refills them over a minute. The window form `{ max: 5, windowSeconds: 3600 }` holds 5 and refills them over an
+hour, for limits a minute cannot say ("five an hour"). `{ perMinute: n }` and `{ max: n, windowSeconds: 60 }` are the
+same bucket. `by` is `"principal"` (the default: each caller has a bucket, `action:<key>:principal:<actor>`) or
+`"tenant"` (the whole scope shares one, `action:<key>:tenant:<scope>`). The store gets the window as a refill rate, so
+a refused call's `retryAfterMs` is the time to the next token: twelve minutes for an empty five-an-hour bucket.
+`Action({...})` throws, and gen refuses `rate_limit_invalid`, for a limit that mixes the forms or is not whole numbers
+from 1.
+
+```ts
+export class SubmitTicketAction extends Action({
+  key: "ticket.submit",
+  actors: [ActorKind.User],
+  rateLimit: { max: 5, windowSeconds: 3600, by: "principal" },
+}) { ... }
+```
+
+An anonymous caller's principal is its visitor id when the app binds a visitor identity, else an id minted for each
+call, so `by: "principal"` limits a visitor only as far as that identity holds. A public action keeps its captcha check
+(`CaptchaVerifier`) and the edge's per-address limit beside its own `rateLimit`.
+
 An action (or query) that declares no `rateLimit` takes from `RateLimitConfig.actionDefault` instead (STA-1588): one
 bucket per action and scope (`action:<key>:scope:<scope or actor>`, `perScope` calls a minute, default 1200) and, when
 the transport passed `CallOptions.client`, one per action and client address (`perAddress`, default 300). The store

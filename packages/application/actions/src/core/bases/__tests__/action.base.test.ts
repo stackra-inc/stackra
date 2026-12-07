@@ -3,7 +3,7 @@
  * Purpose: unit and type tests of `Action`: the called form records the `action` kind with its options and defaults,
  *          keeps `instanceof` and constructor dependencies, and refuses every malformed option (key, actors, version,
  *          endpoint method, tool without an agent, job without the system actor, job and offline values, precondition
- *          classes, rate limit), records an offline cap and the `accepts` option and refuses malformed ones; a bare
+ *          classes, rate limit in either form, STA-3604), records an offline cap and the `accepts` option and refuses malformed ones; a bare
  *          `extends Action` and a missing `handle` fail to compile; the tool default matches gen (a user action is a
  *          tool unless it says `tool: false`) and `effects` takes distinct `Effect` tags only; `onBehalfOf` takes
  *          `{ secondHop: boolean }` only; `credentials: "ignore"` is recorded on an action whose actors are exactly
@@ -31,6 +31,7 @@ import { OfflinePrecondition } from "#core/enums/offline-precondition.enum";
 import type { ActionClass } from "#core/types/action-class.type";
 import type { ActionContext } from "#core/types/action-context.type";
 import type { ActionOptions } from "#core/types/action-options.type";
+import type { ActionRateLimit } from "#core/types/action-rate-limit.type";
 
 class AcceptingOrdersPrecondition extends Precondition {
   async check(): Promise<void> {}
@@ -200,10 +201,33 @@ describe("Action", () => {
       Action({ ...base, preconditions: [Orders as unknown as typeof AcceptingOrdersPrecondition] }),
     ).toThrow(TypeError);
     expect(() => Action({ ...base, rateLimit: { perMinute: 0 } })).toThrow(RangeError);
+    expect(() => Action({ ...base, rateLimit: { max: 0, windowSeconds: 3600 } })).toThrow(
+      RangeError,
+    );
+    expect(() => Action({ ...base, rateLimit: { max: 5, windowSeconds: 1.5 } })).toThrow(
+      RangeError,
+    );
+    expect(() =>
+      Action({ ...base, rateLimit: { max: 5 } as { max: number; windowSeconds: number } }),
+    ).toThrow(RangeError);
     expect(() => Action({ ...base, rateLimit: { perMinute: 5, by: "ip" as "tenant" } })).toThrow(
       RangeError,
     );
     expect(() => Action({ ...base, idempotency: "always" as Idempotency })).toThrow(RangeError);
+  });
+
+  it("records the window form of rateLimit beside the per-minute shorthand (STA-3604)", () => {
+    const hourly = { max: 5, windowSeconds: 3600, by: "principal" } as const;
+    expect(kindOf(Action({ ...base, rateLimit: hourly }))?.options).toMatchObject({
+      rateLimit: hourly,
+    });
+    expect(kindOf(Action({ ...base, rateLimit: { perMinute: 5 } }))?.options).toMatchObject({
+      rateLimit: { perMinute: 5 },
+    });
+    // The two forms never mix, in the type as at run time.
+    // @ts-expect-error -- `perMinute` and `max` are the two forms of one option
+    const mixed: ActionRateLimit = { perMinute: 5, max: 5, windowSeconds: 60 };
+    expect(() => Action({ ...base, rateLimit: mixed })).toThrow(TypeError);
   });
 
   it("records an offline cap and the accepts option, and refuses malformed ones", () => {

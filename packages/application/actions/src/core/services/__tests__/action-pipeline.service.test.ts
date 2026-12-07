@@ -8,7 +8,8 @@
  *          outside the transaction re-confirmed before the commit: a crash after it keeps the key held, a call that
  *          outran its lease after a retry took the key rolls back, one nobody overtook commits); the area and action rate limits (the area bucket plan-sized by `RateLimitBudget`, keyed by (app, scope), a refusal
  *          with its back-off details and a `rate_limited` usage event, the default per-scope and per-hashed-address
- *          buckets of an action with no `rateLimit`); the unit of work with `afterCommit`; the audit entry; the call
+ *          buckets of an action with no `rateLimit`, and the window form `{ max, windowSeconds }` of STA-3604); the
+ *          unit of work with `afterCommit`; the audit entry; the call
  *          context (frozen clock, request facts, registered key, the call's scope, `RequestContext`); the workflow,
  *          signal and job capabilities (the dispatcher sees the scope); interceptors; a query's lighter path; and the
  *          offline additions: a revoked device's call refused before device order (STA-1684); a device's calls in
@@ -171,6 +172,7 @@ import { InputInvalidError } from "#core/errors/input-invalid.error";
 import { OfflineCapReachedError } from "#core/errors/offline-cap-reached.error";
 import { AnalyticsTracked } from "#core/events/analytics-tracked.event";
 import { UsageRecorded } from "#core/events/usage-recorded.event";
+import { actionRateLimitBucket } from "#core/functions/action-rate-limit-bucket.function";
 import { registerActions } from "#core/functions/register-actions.function";
 import { ActionPipeline } from "#core/services/action-pipeline.service";
 import { ACTION_REGISTRY } from "#core/constants/action-registry.constant";
@@ -387,6 +389,28 @@ class SendMessageAction extends Action({
   async handle(input: { text: string }): Promise<{ count: number; text: string }> {
     this.sent += 1;
     return { count: this.sent, text: input.text };
+  }
+}
+
+/** Two an hour for each caller: the window form of `rateLimit` (STA-3604). */
+class SubmitTicketAction extends Action({
+  key: "ticket.submit",
+  actors: [ActorKind.User],
+  rateLimit: { max: 2, windowSeconds: 3600 },
+}) {
+  async handle(): Promise<{ submitted: boolean }> {
+    return { submitted: true };
+  }
+}
+
+/** Two a minute for the whole scope (`by: "tenant"`): the window form at sixty seconds, the shorthand's bucket. */
+class SubmitScopeTicketAction extends Action({
+  key: "ticket.submit_for_scope",
+  actors: [ActorKind.User],
+  rateLimit: { max: 2, windowSeconds: 60, by: "tenant" },
+}) {
+  async handle(): Promise<{ submitted: boolean }> {
+    return { submitted: true };
   }
 }
 
@@ -1306,6 +1330,43 @@ describe(ActionPipeline, () => {
     expect(keys[0]).toBe("action:order.get:scope:ten_1");
     expect(keys[1]).toMatch(/^action:order\.get:address:[0-9a-f]{64}$/);
     expect(keys.join()).not.toContain("203.0.113.7");
+  });
+
+  it("sizes a window-form rateLimit by max and windowSeconds, with the right back-off (STA-3604)", async () => {
+    const taken: [string, RateLimitBucket][] = [];
+    class Buckets extends MemoryRateLimitStoreDriver {
+      override async take(key: string, bucket: RateLimitBucket, now: Date) {
+        taken.push([key, bucket]);
+        return super.take(key, bucket, now);
+      }
+    }
+    const { pipeline } = setup([
+      [SubmitTicketAction, new SubmitTicketAction()],
+      [SubmitScopeTicketAction, new SubmitScopeTicketAction()],
+      [RateLimitStore, new Buckets()],
+    ]);
+    await pipeline.execute(SubmitTicketAction, {}, { actor: customer });
+    await pipeline.execute(SubmitTicketAction, {}, { actor: customer });
+    // The clock is frozen, so the third call finds the bucket empty: one token comes back after 3600 / 2 seconds.
+    await expect(
+      pipeline.execute(SubmitTicketAction, {}, { actor: customer }),
+    ).rejects.toMatchObject({
+      code: "rate_limited",
+      limit: 2,
+      remaining: 0,
+      retryAfterMs: expect.closeTo(1_800_000, -1),
+    });
+    const own = taken.find(([key]) => key.startsWith("action:ticket.submit:"));
+    expect(own).toEqual([
+      "action:ticket.submit:principal:usr_1",
+      { capacity: 2, tokensPerSecond: 2 / 3600 },
+    ]);
+    // `by: "tenant"` keys the bucket by the call's scope, and sixty seconds is the shorthand's own bucket.
+    taken.length = 0;
+    await pipeline.execute(SubmitScopeTicketAction, {}, { actor: customer });
+    const shared = taken.find(([key]) => key.startsWith("action:ticket.submit_for_scope:"));
+    expect(shared?.[0]).toMatch(/^action:ticket\.submit_for_scope:tenant:/);
+    expect(shared?.[1]).toEqual(actionRateLimitBucket({ perMinute: 2 }));
   });
 
   describe("scope caps (RateLimitCapSource)", () => {

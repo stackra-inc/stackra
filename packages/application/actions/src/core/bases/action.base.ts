@@ -12,7 +12,8 @@
  *                     (decisions 4 and 5: `accepts`); ADR 0360 (decision 4: the tool default); ADR 0099 (decision 2:
  *                     `effects`); STA-813 (`approval`; ADR 0509 for the declared stage); ADR 0406 (`stepUp`);
  *                     ADR 0098 (`credentials: "ignore"`, on an anonymous-only action only); Tamo spec
- *                     generative-ui-tools-artifacts (G1b: `stream`, `stream_not_replayable`).
+ *                     generative-ui-tools-artifacts (G1b: `stream`, `stream_not_replayable`); STA-3604 (`rateLimit`
+ *                     takes `{ perMinute }` or `{ max, windowSeconds }`).
  */
 import { createKind } from "@stackra/container";
 import { ActorKind, AssuranceLevel, Duration, Enum, MeterKind } from "@stackra/contracts";
@@ -38,6 +39,11 @@ const CRON = /^\S+(?:\s+\S+){4}$/;
 
 /** A meter name: dotted snake_case (`messages.sent`). */
 const METER_NAME = /^[a-z][a-z0-9_]*(?:\.[a-z][a-z0-9_]*)*$/;
+
+/** Whether `value` is a whole number from 1: a rate limit's `perMinute`, `max` or `windowSeconds`. */
+function isWholeFromOne(value: unknown): value is number {
+  return Number.isInteger(value) && (value as number) >= 1;
+}
 
 /** The instance side every action shares. */
 abstract class ActionBase {
@@ -121,13 +127,35 @@ function read(options: ActionOptions) {
     );
   const { rateLimit, job, offline, accepts } = options;
   if (rateLimit !== undefined) {
-    if (!Number.isInteger(rateLimit.perMinute) || rateLimit.perMinute < 1)
+    // Both forms read as one shape: a JavaScript caller (or a cast) can send either, both or neither (STA-3604).
+    const { perMinute, max, windowSeconds, by } = rateLimit as {
+      readonly perMinute?: unknown;
+      readonly max?: unknown;
+      readonly windowSeconds?: unknown;
+      readonly by?: unknown;
+    };
+    if (perMinute !== undefined) {
+      if (max !== undefined || windowSeconds !== undefined)
+        throw new TypeError(
+          `Action({ rateLimit }) takes { perMinute } or { max, windowSeconds }, not both (${options.key})`,
+        );
+      if (!isWholeFromOne(perMinute))
+        throw new RangeError(
+          `Action({ rateLimit: { perMinute } }) must be a whole number from 1, got ${JSON.stringify(perMinute)}`,
+        );
+    } else {
+      if (!isWholeFromOne(max))
+        throw new RangeError(
+          `Action({ rateLimit: { max } }) must be a whole number from 1, got ${JSON.stringify(max)}`,
+        );
+      if (!isWholeFromOne(windowSeconds))
+        throw new RangeError(
+          `Action({ rateLimit: { windowSeconds } }) must be a whole number of seconds from 1, got ${JSON.stringify(windowSeconds)}`,
+        );
+    }
+    if (by !== undefined && by !== "principal" && by !== "tenant")
       throw new RangeError(
-        `Action({ rateLimit: { perMinute } }) must be a whole number from 1, got ${rateLimit.perMinute}`,
-      );
-    if (rateLimit.by !== undefined && rateLimit.by !== "principal" && rateLimit.by !== "tenant")
-      throw new RangeError(
-        `Action({ rateLimit: { by } }) is "principal" or "tenant", got ${JSON.stringify(rateLimit.by)}`,
+        `Action({ rateLimit: { by } }) is "principal" or "tenant", got ${JSON.stringify(by)}`,
       );
   }
   if (job !== undefined) {

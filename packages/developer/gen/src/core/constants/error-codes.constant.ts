@@ -299,6 +299,15 @@ export const ERROR_CODES: readonly ErrorCodeEntry[] = [
     fix: "Use a `DataClassification` value or a `DataClass({ key })` class.",
   },
   {
+    code: "rate_limit_invalid",
+    tool: "gen",
+    group: "Shapes and fields",
+    anchor: "shapes-and-fields",
+    cause:
+      "`rateLimit` is neither `{ perMinute }` nor `{ max, windowSeconds }`, or names an unknown `by`.",
+    fix: "Write whole numbers from 1 (`{ perMinute: 20 }`, `{ max: 5, windowSeconds: 3600 }`) and `by` as `principal` or `tenant`.",
+  },
+  {
     code: "identity_changed",
     tool: "gen",
     group: "Identity and names",
