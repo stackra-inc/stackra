@@ -2,7 +2,9 @@
  * Stackra file contract:
  * Purpose: unit tests of `connectMcp`: two connected peers exchange requests, results and notifications over
  *          newline-delimited JSON split across chunks; a handler's `McpProtocolError` reaches the caller with its code;
- *          an unknown method and a line that is not JSON get the JSON-RPC errors; closing fails waiting requests.
+ *          an unknown method and a line that is not JSON get the JSON-RPC errors; closing fails waiting requests; an
+ *          input that ends (a piped client) still gets an answer to every request it sent, the last line read even
+ *          without its newline, before the connection closes (STA-3462, R17).
  * Boundary: test only; in-memory streams.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0282 (decision 5).
@@ -84,5 +86,35 @@ describe("connectMcp", () => {
     await expect(waiting).rejects.toThrow("MCP connection closed");
     await expect(client.closed).resolves.toBeUndefined();
     await expect(client.request("ping")).rejects.toThrow("MCP connection closed");
+  });
+
+  it("answers every request received before the input ended, then closes (a piped client, R17)", async () => {
+    const input = new PassThrough();
+    const output = new PassThrough();
+    const lines: string[] = [];
+    output.on("data", (chunk: Buffer) =>
+      lines.push(...chunk.toString().split("\n").filter(Boolean)),
+    );
+    // A slow answer, as `tools/list` is while it waits for the upstream tools.
+    const server = connectMcp(input, output, async (method) => {
+      await new Promise((resolve) => {
+        setTimeout(resolve, 20);
+      });
+      return { method };
+    });
+
+    input.write('{"jsonrpc":"2.0","id":1,"method":"initialize"}\n');
+    input.write('{"jsonrpc":"2.0","method":"notifications/initialized"}\n');
+    // The last request has no newline before the input ends.
+    input.end('{"jsonrpc":"2.0","id":2,"method":"tools/list"}');
+
+    await expect(server.closed).resolves.toBeUndefined();
+    await vi.waitFor(() => expect(lines).toHaveLength(2));
+    expect(lines.map((line) => JSON.parse(line) as Record<string, unknown>)).toEqual([
+      { jsonrpc: "2.0", id: 1, result: { method: "initialize" } },
+      { jsonrpc: "2.0", id: 2, result: { method: "tools/list" } },
+    ]);
+    // Nothing can answer a request sent on an ended input.
+    await expect(server.request("ping")).rejects.toThrow("MCP connection closed");
   });
 });

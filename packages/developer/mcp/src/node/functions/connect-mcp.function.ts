@@ -4,7 +4,10 @@
  *          2.0 both ways. The returned peer sends requests and notifications; `handle` answers what the other end
  *          sends. The local server and the Encore proxy client are both one of these.
  * Boundary: framing and correlation only; no MCP method is known here. A line that is not JSON is answered with a
- *           parse error; a response to no waiting request is dropped.
+ *           parse error; a response to no waiting request is dropped. When the input ends (a client that pipes its
+ *           requests and closes its end, `printf … | stackra mcp`), a last line without its newline is still read,
+ *           and every request already received is answered before the connection closes (STA-3462, R17): only the
+ *           requests this end sent fail at once, since no answer can arrive on an ended input.
  * Runtime: node
  * Governing contract: ADR 0282 (decision 5: local mode over stdio); R-29.
  */
@@ -58,6 +61,9 @@ export function connectMcp(
       output.write(`${JSON.stringify({ jsonrpc: "2.0", ...message })}\n`);
   };
 
+  // The answers still being worked out for requests the other end sent: an ended input waits for them (R17).
+  const answering = new Set<Promise<void>>();
+
   const respond = async (id: number | string, method: string, params: unknown): Promise<void> => {
     try {
       send({ id, result: (await handle(method, params)) ?? {} });
@@ -65,6 +71,13 @@ export function connectMcp(
       const code = error instanceof McpProtocolError ? error.code : -32_603;
       send({ id, error: { code, message: (error as Error).message } });
     }
+  };
+
+  /** Answers one request, tracked in `answering` until its answer is sent. */
+  const answer = (id: number | string, method: string, params: unknown): void => {
+    const task = respond(id, method, params);
+    answering.add(task);
+    void task.finally(() => answering.delete(task));
   };
 
   const receive = (line: string): void => {
@@ -79,7 +92,7 @@ export function connectMcp(
     if (typeof message.method === "string") {
       if (message.id === undefined || message.id === null)
         void handle(message.method, message.params).catch(() => {});
-      else void respond(message.id, message.method, message.params);
+      else answer(message.id, message.method, message.params);
       return;
     }
     if (message.id === undefined || message.id === null) return;
@@ -91,6 +104,7 @@ export function connectMcp(
     else waiting.resolve(message.result);
   };
 
+  /** Closes at once: no more writes, every request this end sent fails, and `closed` settles. */
   const end = (): void => {
     if (isClosed) return;
     isClosed = true;
@@ -100,6 +114,22 @@ export function connectMcp(
   };
 
   let buffer = "";
+  let draining = false;
+  /**
+   * The input ended: read a last line that has no newline, fail the requests this end sent (nothing can answer them
+   * now), then close once every request already received is answered, so a piped client gets every answer (R17).
+   */
+  const drain = (): void => {
+    if (isClosed || draining) return;
+    draining = true;
+    const last = buffer;
+    buffer = "";
+    receive(last);
+    for (const waiting of pending.values()) waiting.reject(new Error("MCP connection closed"));
+    pending.clear();
+    // `allSettled` reads the set now: the answers already underway, which delete themselves as they finish.
+    void Promise.allSettled(answering).then(end);
+  };
   input.setEncoding("utf8");
   input.on("data", (chunk: string) => {
     buffer += chunk;
@@ -109,16 +139,17 @@ export function connectMcp(
       receive(line);
     }
   });
-  input.on("end", end);
-  input.on("close", end);
-  input.on("error", end);
+  input.on("end", drain);
+  input.on("close", drain);
+  input.on("error", drain);
   // A peer that exits makes the next write fail with EPIPE; that ends the connection instead of the process.
   output.on("error", end);
 
   return {
     request: (method, params) =>
       new Promise((resolve, reject) => {
-        if (isClosed) {
+        // An ended input can carry no answer, so a request sent while draining fails at once too.
+        if (isClosed || draining) {
           reject(new Error("MCP connection closed"));
           return;
         }
