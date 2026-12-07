@@ -1,0 +1,138 @@
+/**
+ * Stackra file contract:
+ * Purpose: `runDevWorker(context, deps?)`, `stackra dev` in a service whose dev environment runs on Cloudflare Workers
+ *          (`DevServiceRuntime.Worker`): the service on local workerd with no Docker. In order: the dev export (gen,
+ *          then Runway's build config for environment `dev`, `workerMemberKey` naming the member); the database (the
+ *          developer's `DATABASE_URL`, else PGlite) and its pending migrations over that direct URL; the dev config and
+ *          the dev variables beside the build config (`writeWorkerDevFiles`: the dev secrets and the dev sign-in
+ *          variables); the Cron Triggers fired every minute (`startDevCrons`); a watcher that runs the export again
+ *          after an edit under `src/` (new actions, routes, queues, migrations reach the running Worker, which
+ *          `wrangler dev` reloads); then `wrangler dev` itself (`devWorkerTool`) until it stops. Everything it started
+ *          stops with it, and the dev variables file is removed.
+ * Boundary: one service per run: a root `stackra dev` fans out through turbo, and each service member runs this. Never
+ *           prints the database URL or a secret. A failed export, database start or migration stops before the Worker
+ *           starts (exit 1, or the migration's own code); a failed export after an edit is printed and the running
+ *           Worker keeps serving the last good build. The collaborators are `deps` (`DEV_WORKER_DEPS` by default).
+ * Runtime: node
+ * Governing contract: ADR 0542 (decisions 1 to 4 and 11); ADR 0159 (decision 2); ADR 0525 (dev secrets); STA-2795;
+ *                     STA-3294 (Q10: `stackra dev --target worker --no-docker`, read from runway.yaml instead).
+ */
+import { rmSync } from "node:fs";
+import { join } from "node:path";
+
+import { DEV_WORKER_DEFAULTS } from "#node/dev-worker/constants/dev-worker-defaults.constant";
+import { DEV_WORKER_DEPS } from "#node/dev-worker/constants/dev-worker-deps.constant";
+import { devWorkerPort } from "#node/dev-worker/functions/dev-worker-port.function";
+import { devWorkerTool } from "#node/dev-worker/functions/dev-worker-tool.function";
+import { workerMemberKey } from "#node/dev-worker/functions/worker-member-key.function";
+import { writeWorkerDevFiles } from "#node/dev-worker/functions/write-worker-dev-files.function";
+import type { DevDatabase } from "#node/dev-worker/types/dev-database.type";
+import type { DevWorkerDeps } from "#node/dev-worker/types/dev-worker-deps.type";
+import { devIssuerEnv } from "#node/dev-issuer/functions/dev-issuer-env.function";
+import { devSecretEnv } from "#node/dev-secrets/functions/dev-secret-env.function";
+import { workspaceRoot } from "#node/functions/workspace-root.function";
+import type { CliContext } from "#node/types/cli-context.type";
+
+/** The message of an error, for a line of output. */
+const messageOf = (error: unknown): string =>
+  error instanceof Error ? error.message : String(error);
+
+/**
+ * Serves the Workers service at `context.cwd` on local workerd until the Worker stops.
+ *
+ * @param context - the dev command's context; `cwd` is the service folder.
+ * @param deps - the collaborators; the real ones by default.
+ * @returns the exit code: the Worker's own, or the failing step's.
+ * @throws CliUsageError when runway.yaml has no Workers member for the service, or no Postgres can be started.
+ * @example
+ * return runDevWorker(context);
+ */
+export async function runDevWorker(
+  context: CliContext,
+  deps: DevWorkerDeps = DEV_WORKER_DEPS,
+): Promise<number> {
+  const { cwd, io } = context;
+  const root = workspaceRoot(cwd);
+  const member = workerMemberKey(root, cwd);
+  let facts = await deps.exportBuild(root, member, io);
+
+  const secrets = devSecretEnv(cwd);
+  const developer = { ...process.env, ...secrets };
+  const issuer = await devIssuerEnv(cwd, "service", developer);
+  const vars = { ...secrets, ...issuer };
+
+  let database: DevDatabase | undefined;
+  let varsFile: string | undefined;
+  // A holder, since the ticker is replaced from the watcher's callback after an edit.
+  const ticker: { crons?: { readonly stop: () => void } | undefined } = {};
+  let watcher: { readonly close: () => void } | undefined;
+  try {
+    if (facts.database !== undefined) {
+      database = await deps.startDatabase({ root, memberRoot: cwd, member, env: developer });
+      io.out(
+        database.source === "pglite"
+          ? `dev: ${member}'s database is PGlite in ${join(DEV_WORKER_DEFAULTS.pglite.dataDir, member)} (set DATABASE_URL to use your own Postgres)\n`
+          : "dev: the database is the Postgres DATABASE_URL names\n",
+      );
+      const migrated = await deps.migrate(context, database.url);
+      if (migrated !== 0) return migrated;
+    }
+    varsFile = writeWorkerDevFiles(cwd, facts, vars);
+
+    const port = devWorkerPort(root, member);
+    const origin = `http://${DEV_WORKER_DEFAULTS.host}:${port}`;
+    const cronsOf = (current: typeof facts): string[] => [
+      ...new Set(current.crons.map((row) => row.cron)),
+    ];
+    const startCrons = (): void => {
+      ticker.crons?.stop();
+      const expressions = cronsOf(facts);
+      ticker.crons =
+        expressions.length === 0 ? undefined : deps.startCrons({ crons: expressions, origin, io });
+    };
+    startCrons();
+
+    // After an edit, gen and the export run again, one at a time; the Worker reloads on the files they change.
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let chain: Promise<void> = Promise.resolve();
+    const regenerate = async (): Promise<void> => {
+      try {
+        facts = await deps.exportBuild(root, member, io);
+        if (database !== undefined && facts.database !== undefined) {
+          const code = await deps.migrate(context, database.url);
+          if (code !== 0) io.err(`dev: the migrations stopped with exit ${code}\n`);
+        }
+        writeWorkerDevFiles(cwd, facts, vars);
+        startCrons();
+      } catch (error) {
+        io.err(`dev: gen did not finish, the Worker keeps the last build: ${messageOf(error)}\n`);
+      }
+    };
+    watcher = deps.watch(join(cwd, DEV_WORKER_DEFAULTS.watch), () => {
+      if (timer !== undefined) clearTimeout(timer);
+      timer = setTimeout(() => {
+        chain = chain.then(regenerate);
+      }, DEV_WORKER_DEFAULTS.regenerateDelayMs);
+      timer.unref();
+    });
+
+    io.out(`dev: serving ${member} on ${origin} with ${DEV_WORKER_DEFAULTS.label} (no Docker)\n`);
+    return await deps.runTool(
+      devWorkerTool({
+        root,
+        memberRoot: cwd,
+        port,
+        database:
+          database === undefined || facts.database === undefined
+            ? undefined
+            : { binding: facts.database.binding, url: database.url },
+      }),
+      io,
+    );
+  } finally {
+    watcher?.close();
+    ticker.crons?.stop();
+    if (varsFile !== undefined) rmSync(varsFile, { force: true });
+    await database?.stop();
+  }
+}
