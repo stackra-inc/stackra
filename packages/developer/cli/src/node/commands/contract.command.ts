@@ -10,7 +10,7 @@
  *           Writes nothing in the workspace. Needs `oasdiff` on PATH (mise.toml pins it) or `--oasdiff`.
  * Runtime: node
  * Governing contract: ADR 0182 (decisions 1 and 4: the contract tier and its `oasdiff` checks); ADR 0158; ADR 0506;
- *                     STA-2837.
+ *                     STA-2837; STA-3462 (`--today` must be a real calendar day).
  */
 import { execFileSync } from "node:child_process";
 
@@ -49,12 +49,19 @@ export class ContractCommand extends Command({
   /**
    * Reports every unexcused breaking change.
    *
-   * @throws CliUsageError when `--today` is not a date or git finds no merge base with `--base`.
+   * @throws CliUsageError when `--today` is not a real calendar day or git finds no merge base with `--base`.
    */
   async handle(io: CommandIo): Promise<number> {
     const root = workspaceRoot(io.cwd);
     const today = this.today ?? new Date().toISOString().slice(0, 10);
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(today)) throw new CliUsageError("--today must be YYYY-MM-DD");
+    // The shape and a real calendar day: `2026-13-40` has the shape, but would judge accepted breaks on no date at all
+    // (F-25 of the 0.34.0 CLI test matrix). A real day reads back unchanged from `Date`; an impossible one does not.
+    if (
+      !/^\d{4}-\d{2}-\d{2}$/.test(today) ||
+      Number.isNaN(Date.parse(`${today}T00:00:00Z`)) ||
+      new Date(`${today}T00:00:00Z`).toISOString().slice(0, 10) !== today
+    )
+      throw new CliUsageError(`--today must be a real date, YYYY-MM-DD (got ${today})`);
     const ref = this.base ?? "origin/main";
     let base: string;
     try {

@@ -11,10 +11,12 @@
  *          stand-ins (the served lines from the build) and records everything. `--pr`/`STACKRA_PULL_REQUEST` deploys
  *          that pull request's preview (`--env preview`): its own host, the 7-day rows, no canary (ADR 0289 decision 7).
  * Boundary: the CLI gathers the facts and the platform store accounts (`mobile.<app>.stores`) and delegates; an
- *           environment whose runway names an approval deploys only with `--approved`, which the CI job behind the
- *           GitHub environment passes.
+ *           environment whose runway names an approval deploys only from the CI job behind that GitHub environment,
+ *           proved by the job's OIDC token (`proveApproval`); `--approved` is still parsed and proves nothing
+ *           (ADR 0468, STA-2100).
  * Runtime: node
- * Governing contract: ADR 0436 (decisions 4 and 13); ADR 0437; ADR 0439 (decision 7); ADR 0170 (approvals); ADR 0482.
+ * Governing contract: ADR 0436 (decisions 4 and 13); ADR 0437; ADR 0439 (decision 7); ADR 0170 (approvals); ADR 0482;
+ *                     ADR 0468.
  */
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";

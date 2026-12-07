@@ -1,9 +1,12 @@
 /**
  * Stackra file contract:
  * Purpose: `SpecTraceCommand`, `stackra spec trace …`, retired: it accepts every argument and option the spec trace
- *          took, prints `SPEC_RETIRED_NOTICE` to stderr and exits 0, so a repository whose CI still calls it keeps
- *          passing for one release while it removes the call. Hidden from the command list.
- * Boundary: prints one line; reads no spec, test or git state and writes nothing. Removed after 0.34.0.
+ *          took, prints `SPEC_RETIRED_NOTICE` to stderr (and, in GitHub Actions, as a warning annotation:
+ *          `writeSpecRetired`) and exits 0, so a repository whose CI still calls it keeps passing for one release while
+ *          it removes the call. The exit code 0 is deliberate (the owner's ruling below), and the notice and the
+ *          annotation say so, so the green run is never silent. Hidden from the command list.
+ * Boundary: prints one line (two in GitHub Actions); reads no spec, test or git state and writes nothing. Removed after
+ *           0.34.0.
  * Runtime: node
  * Governing contract: the owner's ruling of 2026-12-04 that Flow and the spec gate are retired (loop 1 amendment, item
  *                     A4; supersedes the trace part of ADR 0536); a removed command keeps its old call working for one
@@ -12,7 +15,7 @@
 import { Argument, Command, Option, type CommandIo } from "@stackra/console";
 import { Str } from "@stackra/validation";
 
-import { SPEC_RETIRED_NOTICE } from "#node/constants/spec-retired-notice.constant";
+import { writeSpecRetired } from "#node/functions/write-spec-retired.function";
 
 /** The retired spec trace: a notice and exit 0. */
 export class SpecTraceCommand extends Command({
@@ -50,9 +53,9 @@ export class SpecTraceCommand extends Command({
   })
   matrix?: boolean;
 
-  /** Prints the retirement notice; returns 0. */
+  /** Prints the retirement notice; returns 0 on purpose (one release of grace, loop 1 amendment item A4). */
   handle(io: CommandIo): number {
-    io.stderr.write(`${SPEC_RETIRED_NOTICE.replace("{command}", "spec trace")}\n`);
+    writeSpecRetired(io, "spec trace");
     return 0;
   }
 }

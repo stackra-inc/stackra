@@ -15,7 +15,8 @@
  *          `pnpm install && stackra gen && stackra test`, and the old `services/service` template and its kind are gone.
  *          A service written into an existing workspace adds the `catalog:` entries it names that the workspace's
  *          catalogs lack (the PGlite test peers of `--data`), keeping the file's comments and entries, and names them
- *          under "Changed:" (R2 of the 0.34.0 CLI test matrix, STA-3472).
+ *          under "Changed:" (R2 of the 0.34.0 CLI test matrix, STA-3472). A template kind's `--port` that is no TCP
+ *          port is a usage error before anything renders (F-20 of the same matrix, STA-3462).
  * Boundary: test only; writes a throwaway workspace in the OS temp directory.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0282 (consequences); ADR 0294 (rule R12); ADR 0349; STA-1210;
@@ -387,6 +388,13 @@ describe("NEW_COMMAND", () => {
     await expect(run(["package", "x"], { category: "nowhere" }).code).rejects.toThrow(
       /packages\/nowhere does not exist; pick an existing category folder or one of foundation, /,
     );
+  });
+
+  it("refuses a --port that is no TCP port as a usage error, before anything renders (F-20)", async () => {
+    for (const port of ["abc", "0", "65536", "80.5"])
+      await expect(run(["app:docs", "handbook"], { port }).code).rejects.toThrow(
+        "--port takes a TCP port from 1 to 65535",
+      );
   });
 
   it("refuses what it cannot create", async () => {
