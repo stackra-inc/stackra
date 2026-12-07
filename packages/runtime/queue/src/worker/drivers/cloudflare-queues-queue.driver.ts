@@ -151,9 +151,9 @@ export class CloudflareQueuesQueueDriver extends Driver(QueueDriver) {
     return true;
   }
 
-  /** No job: Cloudflare Queues delivers each one to `consumeJobBatch`. */
-  reserve(_queue: string | undefined, _now: Date): Promise<JobClaim | undefined> {
-    return Promise.resolve(undefined);
+  /** No job, whatever the queue and time: Cloudflare Queues delivers each one to `consumeJobBatch`. */
+  async reserve(): Promise<JobClaim | undefined> {
+    return undefined;
   }
 
   /** Job `id` from `queue.jobs`, as the caller's isolation reads it. */
@@ -201,12 +201,12 @@ export class CloudflareQueuesQueueDriver extends Driver(QueueDriver) {
     return this.store.remove(id);
   }
 
-  /** Up to `limit` dead letters of `queue`, from `queue.jobs`. */
+  /** The rows Cloudflare Queues gave up on (`dead`), at most `limit`, read as the caller's isolation sees them. */
   deadLetters(queue: string | undefined, limit: number): Promise<readonly QueuedJob[]> {
     return this.store.deadLetters(queue, limit);
   }
 
-  /** Claims dead letters of every owner from `queue.jobs` (see `QueueDriver.claimDead`). */
+  /** The redrive sweep's claim on dead rows of every owner, through the store's system function. */
   claimDead(options: {
     readonly queue?: string;
     readonly id?: PublicId<"job">;
@@ -227,17 +227,17 @@ export class CloudflareQueuesQueueDriver extends Driver(QueueDriver) {
     return true;
   }
 
-  /** Stores `batch` in `queue.job_batches`. */
+  /** Opens `batch` in the store: batches stay rows on the Workers target too, Queues has none. */
   openBatch(batch: JobBatch): Promise<void> {
     return this.store.openBatch(batch);
   }
 
-  /** Counts one job of batch `id` in `queue.job_batches`. */
+  /** Counts one settled job (`failed` or not) against batch `id`, in the store. */
   settleBatch(id: string, failed: boolean): Promise<JobBatch | undefined> {
     return this.store.settleBatch(id, failed);
   }
 
-  /** Batch `id` from `queue.job_batches`. */
+  /** Reads batch `id` back from the store, as the caller's isolation sees it. */
   batch(id: string): Promise<JobBatch | undefined> {
     return this.store.batch(id);
   }
