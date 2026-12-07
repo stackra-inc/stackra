@@ -1,10 +1,18 @@
 ---
 title: "Support, versioning and end-of-life"
-description: "How Stackra versions its packages, what 0.x means, how deprecations run, and the support terms."
+description: "Where to get help and check status, how Stackra versions its packages, what 0.x means, how deprecations run, and the support terms."
 icon: "life-buoy"
 ---
 
 {/* Stackra file contract: Purpose: the customer page on versions, deprecation, dist-tags and support terms; the support terms are owner placeholders. Boundary: customer-facing documentation only; it records decided rules (ADR 0177, 0453 and the release runbook), points to the proposed cadence of ADR 0539 as an owner placeholder, and invents no service level; it links no superseded ADR (`stackra check`, rule customer-adr-links). Runtime: docs. Governing contract: ADR 0177 (decisions 5 to 7); the release runbook (apps/docs/src/docs/runbooks/release.mdx, step "Review it"); ADR 0453 (decisions 7 and 18); ADR 0539 (proposed); SECURITY.md; STA-1575, STA-1576, STA-2851, STA-2865. */}
+
+## Get help
+
+| You need                                   | Go to                                                                                 |
+| ------------------------------------------ | ------------------------------------------------------------------------------------- |
+| Help with Stackra, a licence or an install | [support.figentra.com](https://support.figentra.com)                                  |
+| Whether the registry or the docs are up    | [status.figentra.com](https://status.figentra.com)                                    |
+| To report a security problem               | [Report a vulnerability](/customers/disclosure), privately; never in a public channel |
 
 ## Versions
 
@@ -53,9 +61,9 @@ What the free and the Pro packages each hold is on [Free and Pro](/customers/fre
 
 ## Security fixes
 
-Report a vulnerability privately, as [Security overview](/customers/security#reporting-a-vulnerability) says. Our
-policy acknowledges a report within three business days (`SECURITY.md`). A fix ships as a new version; there is no
-in-place patch of a published version.
+Report a vulnerability privately, as [Report a vulnerability](/customers/disclosure) says. We acknowledge a report
+within three business days (`SECURITY.md`). A fix ships as a new version; there is no in-place patch of a published
+version. That page also lists which versions receive security fixes.
 
 ## Support terms
 
@@ -71,5 +79,5 @@ in-place patch of a published version.
 | Which versions receive fixes (support window)         | _owner to supply_                                                                                                                                                                      |
 | End-of-life dates per release line                    | _owner to supply_                                                                                                                                                                      |
 | Long-term support                                     | starts at the first on-prem contract (0177 decision 6); terms _owner to supply_                                                                                                        |
-| Uptime of the registry and status page                | _owner to supply_ (status page: STA-1574)                                                                                                                                              |
+| Uptime target of the registry                         | _owner to supply_; live status at [status.figentra.com](https://status.figentra.com) (STA-1574)                                                                                        |
 | Single-tenant restore as a support operation, by plan | _owner to supply_ ([0353](/adr/0353-data-residency-a-region-fixed-at-sign-up-a-login-directory-that-only-routes-and-copies-within-a-jurisdiction) decision 8 leaves it to the product) |

@@ -20,7 +20,7 @@ export class StackraDocsConfig extends DocsConfig {
 
   /** The site description search engines and link previews show. */
   override readonly description =
-    "Stackra — the @stackra/* packages, apps and services, and how to work in the monorepo.";
+    "Stackra is a TypeScript framework for products that ship one backend to many surfaces: create an app, learn the model, and run it.";
 
   /** The brand colours: primary on light, light on dark, and the accent (Stackra steel-500, 3:1 or better on both backgrounds). */
   override readonly colors = { primary: "#0B0D0F", light: "#F5F6F3", dark: "#647384" };
@@ -30,6 +30,54 @@ export class StackraDocsConfig extends DocsConfig {
 
   /** The favicon, a path under src/assets. */
   override readonly favicon = "favicon.svg";
+
+  /**
+   * The navbar: where to get help and the service status (status.figentra.com shows the registry and this site), and
+   * the one button, the create path (launch checklist items A28 and A31).
+   */
+  override readonly navbar = {
+    links: [
+      { label: "Status", href: "https://status.figentra.com" },
+      { label: "Support", href: "https://support.figentra.com" },
+    ],
+    primary: { label: "Create an app", href: "/customers/create" },
+  };
+
+  /**
+   * The footer: help, security and the project's links (launch checklist item A31). security.txt is linked by its full
+   * URL: the docs Worker answers it ahead of the static assets, so the prerendered site has no file there and the
+   * build's link check (checkDocsLinks) would report a site path as broken.
+   */
+  override readonly footer = {
+    links: [
+      {
+        header: "Help",
+        items: [
+          { label: "Support", href: "https://support.figentra.com" },
+          { label: "Status", href: "https://status.figentra.com" },
+          { label: "Get access and install", href: "/customers/install" },
+        ],
+      },
+      {
+        header: "Security",
+        items: [
+          { label: "Security overview", href: "/customers/security" },
+          { label: "Report a vulnerability", href: "/customers/disclosure" },
+          {
+            label: "security.txt",
+            href: "https://docs.stackra.figentra.com/.well-known/security.txt",
+          },
+        ],
+      },
+      {
+        header: "Project",
+        items: [
+          { label: "GitHub", href: "https://github.com/stackra-inc/stackra" },
+          { label: "Changelog", href: "/customers/changelog" },
+        ],
+      },
+    ],
+  };
 
   /**
    * The site's languages: English is the source; an Arabic page sits beside its English page as `<page>.ar.mdx` and
@@ -117,6 +165,7 @@ export class StackraDocsConfig extends DocsConfig {
             "customers/free-and-pro",
             "customers/security",
             "customers/threat-model",
+            "customers/disclosure",
             "customers/residency",
             "customers/changelog",
             "customers/packages",

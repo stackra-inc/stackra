@@ -1,0 +1,99 @@
+---
+title: "Report a vulnerability"
+description: "How to report a security problem in Stackra privately, what is in scope, which versions get fixes, what happens after you report, and how advisories and CVEs are published."
+icon: "bug"
+---
+
+{/* Stackra file contract: Purpose: the vulnerability disclosure policy: how to report privately, scope, supported versions, the response steps and their targets, safe harbour, advisories and CVE ids, credit, and where security.txt lives. Boundary: customer-facing documentation only; the repository's SECURITY.md says the same in short, and the docs Worker serves /.well-known/security.txt from worker/security-txt.ts, which points here. A term the owner has not signed stays marked. Runtime: docs. Governing contract: ADR 0187; ADR 0174; ADR 0453 (decision 7); RFC 9116; SECURITY.md; launch checklist item A31. */}
+
+Thank you for helping keep Stackra and the apps built on it safe. Report a security problem privately, never in a
+public issue, discussion or pull request.
+
+## How to report
+
+Use either route:
+
+- **GitHub (preferred):** [report a vulnerability](https://github.com/stackra-inc/stackra/security/advisories/new)
+  on the `stackra-inc/stackra` repository. Only the maintainers see it.
+- **Email:** `security@figentra.com`.
+
+Tell us:
+
+- the package or part affected (for example `@stackra/iam`, the registry, the CLI or the docs site) and its version;
+- the steps to reproduce it, or a proof of concept;
+- what an attacker could do with it, as you see it;
+- whether you want to be credited, and under which name.
+
+Never send a secret value, such as a token, password or key, even one you found. Name it instead. We publish no
+PGP key yet, so put sensitive details in the GitHub form rather than in email.
+
+## Scope
+
+| In scope                                                             | Out of scope                                                               |
+| -------------------------------------------------------------------- | -------------------------------------------------------------------------- |
+| the `@stackra/*` and `@stackra-pro/*` packages and the `stackra` CLI | an app built on Stackra: report it to the team that runs it                |
+| the starter that `stackra create` writes (`@stackra/starter`)        | your own deployment settings, cloud accounts and secrets                   |
+| the Stackra registry at `npm.stackra.figentra.com`                   | third-party services and packages: report to their maintainers             |
+| this docs site                                                       | denial of service by traffic volume, spam, and social engineering of staff |
+| the release pipeline: provenance, signatures and the SBOM            | reports from automated scanners with no proof of impact                    |
+
+## Supported versions
+
+Stackra is before 1.0. Every package releases at the same version, and a fix always ships as a new version: a
+published version is never changed.
+
+| Version         | Security fixes                         |
+| --------------- | -------------------------------------- |
+| 0.34.x          | yes                                    |
+| older than 0.34 | no: upgrade to the newest 0.34 release |
+
+Whether an older minor line also gets fixes for a time after a new minor ships is not decided yet. See
+[Support, versioning and end-of-life](/customers/support).
+
+## What happens after you report
+
+| Step                                                       | Target                       |
+| ---------------------------------------------------------- | ---------------------------- |
+| We acknowledge your report                                 | within 3 business days       |
+| We confirm or decline it, with a first severity (CVSS 4.0) | within 10 business days      |
+| A fixed release for a critical or high severity issue      | within 30 days of confirming |
+| A fixed release for a medium or low severity issue         | within 90 days of confirming |
+| We publish the advisory                                    | when the fixed release ships |
+
+<Warning>
+  **Proposed targets.** The 3 business day acknowledgement is a commitment today (`SECURITY.md`).
+  The other targets and the safe harbour below are our proposed policy. Until it is approved, they
+  are what we aim for, not a promise.
+</Warning>
+
+We keep you told of progress at each step, and we tell you before we publish. Please keep the report private until
+the fix ships, or until 90 days after we confirm it, whichever comes first, unless we agree another date with you.
+
+## Safe harbour
+
+When you research and report in good faith and follow this policy, we will not take legal action against you, and we
+will not ask anyone else to, for that research. Good faith means you:
+
+- test only against your own install, or against our services only as far as you need to show the problem;
+- never access, change or keep data that is not yours, and stop as soon as you reach any;
+- do not degrade a service for other people;
+- give us a reasonable time to fix the problem before you tell anyone else.
+
+If you are unsure whether something is allowed, ask us first at `security@figentra.com`.
+
+## Advisories and CVE ids
+
+We publish each confirmed vulnerability as a GitHub security advisory on `stackra-inc/stackra`, with the affected and
+fixed versions. We ask GitHub, a CVE numbering authority, for a CVE id for the advisory. The affected versions are
+marked deprecated on the registry with a message that names the fixed version, so `npm install` warns.
+[Changelog](/customers/changelog) links the release that carries the fix.
+
+## Credit
+
+We credit reporters in the advisory, by the name you choose, unless you ask us not to. We do not run a paid bug
+bounty.
+
+## security.txt
+
+The contact details above are also at
+[`/.well-known/security.txt`](https://docs.stackra.figentra.com/.well-known/security.txt), in the RFC 9116 format.
