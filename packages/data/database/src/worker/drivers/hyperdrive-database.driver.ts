@@ -230,31 +230,13 @@ export class HyperdriveDatabaseDriver extends Driver(Database) {
     }
   }
 
-  /** Implements `Database.detached` as `postgres` does: this instance's store, or the connected database's. */
-  override detached(): DetachedStep | undefined {
-    if (this.connection === undefined) return ACTIVE_DATABASE.current?.detached();
-    return this.detachedSteps.getStore();
-  }
-
-  /** Implements `Database.runDetached` through `runDetachedStep`, shared with `postgres`. */
-  override runDetached<T>(step: DetachedStep, work: () => Promise<T>): Promise<T> {
-    if (this.connection === undefined) return this.connected().runDetached(step, work);
-    return runDetachedStep(this.detachedSteps, this.orm.em, step, work);
-  }
-
-  /** Implements `Database.em`, documented there: the running transaction's or request's, else a fresh fork. */
-  em(): EntityManager {
-    return contextEntityManager(this.orm.em);
-  }
-
   /**
-   * Implements `Database.transaction`, documented there, through `runTransaction` (as `postgres`).
-   *
-   * @throws TypeError when `isolation`, `readOnly` or `retry` is asked inside a running transaction without
-   *         `requiresNew`.
+   * Implements `Database.runDetached` through `runDetachedStep`, shared with `postgres`, on the driver that holds the
+   * connection (this one, or the connected database for the container's instance).
    */
-  transaction<T>(work: () => Promise<T>, options: TransactionOptions = {}): Promise<T> {
-    return runTransaction(this.em(), work, options);
+  override runDetached<T>(step: DetachedStep, work: () => Promise<T>): Promise<T> {
+    const holder = this.connected();
+    return runDetachedStep(holder.detachedSteps, holder.orm.em, step, work);
   }
 
   /**
@@ -265,6 +247,27 @@ export class HyperdriveDatabaseDriver extends Driver(Database) {
    */
   withScope<T>(scopes: ScopeRef | readonly ScopeRef[], work: () => Promise<T>): Promise<T> {
     return runInScope(this, scopes, work);
+  }
+
+  /** Implements `Database.em`, documented there: the running transaction's or request's, else a fresh fork. */
+  em(): EntityManager {
+    return contextEntityManager(this.orm.em);
+  }
+
+  /** Implements `Database.detached` as `postgres` does: this instance's store, or the connected database's. */
+  override detached(): DetachedStep | undefined {
+    if (this.connection === undefined) return ACTIVE_DATABASE.current?.detached();
+    return this.detachedSteps.getStore();
+  }
+
+  /**
+   * Implements `Database.transaction`, documented there, through `runTransaction` (as `postgres`).
+   *
+   * @throws TypeError when `isolation`, `readOnly` or `retry` is asked inside a running transaction without
+   *         `requiresNew`.
+   */
+  transaction<T>(work: () => Promise<T>, options: TransactionOptions = {}): Promise<T> {
+    return runTransaction(this.em(), work, options);
   }
 
   /** Implements `Database.close`, documented there; the container's instance closes the connected database. */
