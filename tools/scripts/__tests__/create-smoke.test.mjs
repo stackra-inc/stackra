@@ -342,6 +342,11 @@ test("reads the API origin, the token and the readiness body", () => {
     apiOrigin("\u001B[1m  Your API is running at:     http://127.0.0.1:4000/\u001B[0m\n"),
     "http://127.0.0.1:4000",
   );
+  // The line `stackra dev` prints in place of the engine's banner.
+  assert.equal(
+    apiOrigin("stackra dev: the API is running at http://127.0.0.1:4987\n"),
+    "http://127.0.0.1:4987",
+  );
   assert.equal(apiOrigin("building"), undefined);
   assert.equal(tokenOf(`note\n${TOKEN}\n\n`), TOKEN);
   assert.equal(tokenOf(`${TOKEN}\nWarning: something`), undefined);
