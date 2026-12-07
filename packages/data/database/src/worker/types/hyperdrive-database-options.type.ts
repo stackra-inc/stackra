@@ -6,7 +6,7 @@
  *          entity functions, the query observers and debug.
  * Boundary: a type only. No pool across invocations: Hyperdrive pools, and a Worker may not reuse a socket another
  *           invocation opened, so each invocation opens its own connections (at most `connections`) and closes them.
- *           No replicas yet. Timeouts are applied with `set_config(..., true)` when each top-level transaction starts,
+ *           No replicas yet. Timeouts are applied with a local `set_config` when each top-level transaction starts,
  *           never as session startup options, because Hyperdrive keeps no session state (ADR 0542 decision 3).
  *           `metadata` is MikroORM's generated metadata cache (`GeneratedCacheAdapter` data); without it the driver
  *           discovers the registered `EntitySchema`s in memory, which needs no file access either (ADR 0097 decision

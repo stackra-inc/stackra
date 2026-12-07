@@ -13,7 +13,7 @@ import { describe, expect, it } from "@stackra/testing";
 
 import { DatabaseConfig } from "#config/database.config";
 import { DatabaseQueryBudgetDriver } from "#node/drivers/database-query-budget.driver";
-import { observedLogger } from "#node/functions/observed-logger.function";
+import { observedLogger } from "#core/functions/observed-logger.function";
 
 /** A logger that keeps every warning. */
 class KeepingLogger extends Logger {
