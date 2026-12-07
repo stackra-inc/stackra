@@ -5,8 +5,11 @@
  *          for a call's actor, user or service), the claims action's answer and the check of its `ZITADEL-Signature`
  *          (`claimsActionResponse`, `verifyZitadelSignature`), the `ClientSession`,
  *          `OfflineSession` and memory `IdentityResolver` drivers, step-up, external sign-in, staff PINs, API keys and
- *          their verification by hash, automation and service principals and service tokens in memory, the configured service principals a receiving
- *          service accepts (`ConfigServicePrincipalsDriver` with `ServicePrincipalsConfig`), the identity provider admin drivers (ZITADEL, memory) with their configuration,
+ *          their verification by hash, automation and service principals and service tokens in memory, the configured
+ *          service principals a receiving service accepts (`ConfigServicePrincipalsDriver` with
+ *          `ServicePrincipalsConfig`), this service's own tokens from ZITADEL over Web Crypto
+ *          (`ZitadelServiceTokensDriver`, the JWT profile, and `ClientCredentialsServiceTokensDriver`, its fallback) with
+ *          `ServiceTokensConfig`, the identity provider admin drivers (ZITADEL, memory) with their configuration,
  *          the memory scope-to-organisation driver and the login policy checks (`loginPolicyRejectionOf`),
  *          guardians acting for minors, KYC and KYB verification, the built-in sign-in methods, app approval (number
  *          matching and QR, sign-in and step-up) with its memory driver and events, the login directory writer with its
@@ -35,6 +38,7 @@ export { CODE_SEND_LIMITS_UNAVAILABLE } from "#core/constants/code-send-limits-u
 export { CODE_SEND_LIMITS_CONFIG_SCHEMA as CodeSendLimitsConfig$ } from "#core/constants/code-send-limits-config-schema.constant";
 export { CONSOLE_SIGN_IN_METHODS } from "#core/constants/console-sign-in-methods.constant";
 export { ServicePrincipalsConfig } from "#config/service-principals.config";
+export { ServiceTokensConfig } from "#config/service-tokens.config";
 export { IDENTITY_CLAIMS } from "#core/constants/identity-claims.constant";
 export { IDENTITY_CONFIG_SCHEMA as IdentityConfig$ } from "#core/constants/identity-config-schema.constant";
 export { IDP_ADMIN_CONFIG_SCHEMA as IdpAdminConfig$ } from "#core/constants/idp-admin-config-schema.constant";
@@ -44,7 +48,9 @@ export { STORE_REVIEW_SIGN_IN_AUDIT_KEY } from "#core/constants/store-review-sig
 export { STORE_REVIEW_SIGN_IN_CODE_NOT_READY } from "#core/constants/store-review-sign-in-code-not-ready.constant";
 export { STORE_REVIEW_SIGN_IN_REFUSED } from "#core/constants/store-review-sign-in-refused.constant";
 export { SERVICE_PRINCIPALS_CONFIG_SCHEMA as ServicePrincipalsConfig$ } from "#core/constants/service-principals-config-schema.constant";
+export { SERVICE_TOKENS_CONFIG_SCHEMA as ServiceTokensConfig$ } from "#core/constants/service-tokens-config-schema.constant";
 export { BffSessionStoreDriver } from "#core/drivers/bff-session-store.driver";
+export { ClientCredentialsServiceTokensDriver } from "#core/drivers/client-credentials-service-tokens.driver";
 export { ConfigServicePrincipalsDriver } from "#core/drivers/config-service-principals.driver";
 export { MemoryAccountDeletionsDriver } from "#core/drivers/memory-account-deletions.driver";
 export { MemoryApiKeyStoreDriver } from "#core/drivers/memory-api-key-store.driver";
@@ -67,6 +73,7 @@ export { SessionClientSessionDriver } from "#core/drivers/session-client-session
 export { SessionOfflineSessionDriver } from "#core/drivers/session-offline-session.driver";
 export { StorageStaffPinStoreDriver } from "#core/drivers/storage-staff-pin-store.driver";
 export { ZitadelIdpAdminDriver } from "#core/drivers/zitadel-idp-admin.driver";
+export { ZitadelServiceTokensDriver } from "#core/drivers/zitadel-service-tokens.driver";
 export { ApiKeyKind } from "#core/enums/api-key-kind.enum";
 export { AuthFlow } from "#core/enums/auth-flow.enum";
 export { SessionStatus } from "#core/enums/session-status.enum";
@@ -118,6 +125,7 @@ export { IdpAdminOptions } from "#core/schemas/idp-admin-options.schema";
 export { LoginDirectoryOptions } from "#core/schemas/login-directory-options.schema";
 export { StoreReviewSignInOptions } from "#core/schemas/store-review-sign-in-options.schema";
 export { ServicePrincipalsOptions } from "#core/schemas/service-principals-options.schema";
+export { ServiceTokensOptions } from "#core/schemas/service-tokens-options.schema";
 export { ApiKeyVerifierService } from "#core/services/api-key-verifier.service";
 export { AppApprovalService } from "#core/services/app-approval.service";
 export { CodeSendLimitsService } from "#core/services/code-send-limits.service";

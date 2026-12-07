@@ -1,0 +1,67 @@
+/**
+ * Stackra file contract:
+ * Purpose: `requestServiceToken`, one OAuth token request a `ServiceTokens` driver makes at its issuer's token endpoint
+ *          (`<issuer>/oauth/v2/token`): it POSTs the form, waits at most the timeout, and reads `access_token` and
+ *          `expires_in` from the answer.
+ * Boundary: over the global `fetch`, so it runs on Node and on the Workers target alike. The form (an assertion or a
+ *           client secret) and the token are never logged, never put in an error, its cause or an event. A 429, a 5xx,
+ *           a timeout or a network failure is `ServiceTokenUnavailableError` (an outage, retryable); any other refusal,
+ *           or an answer that is not a token, is `ServiceTokenRefusedError`. A cause names only the status or the
+ *           failure's class name.
+ * Runtime: isomorphic
+ * Governing contract: RFC 6749 (section 5: the token response); ADR 0209 (decision 3 and its 2026-11-07 amendment);
+ *                     STA-2558; STA-3567.
+ */
+import { ServiceTokenRefusedError } from "#core/errors/service-token-refused.error";
+import { ServiceTokenUnavailableError } from "#core/errors/service-token-unavailable.error";
+import type { IssuedServiceToken } from "#core/types/issued-service-token.type";
+
+/**
+ * Asks `issuer` for a token with `form`.
+ *
+ * @param issuer - the issuer's base URL, without a trailing slash.
+ * @param form - the token request's form fields (the grant, the scope and the credential).
+ * @param options - the request timeout in seconds, and any extra headers (client authentication).
+ * @throws ServiceTokenUnavailableError when the issuer cannot be reached or fails on its side.
+ * @throws ServiceTokenRefusedError when the issuer refuses the request or answers no token.
+ * @example
+ * const { token, seconds } = await requestServiceToken(issuer, form, { timeoutSeconds: 10 });
+ */
+export async function requestServiceToken(
+  issuer: string,
+  form: URLSearchParams,
+  options: { readonly timeoutSeconds: number; readonly headers?: Readonly<Record<string, string>> },
+): Promise<IssuedServiceToken> {
+  let response: Response;
+  try {
+    response = await fetch(`${issuer}/oauth/v2/token`, {
+      method: "POST",
+      headers: {
+        ...options.headers,
+        "Content-Type": "application/x-www-form-urlencoded",
+        Accept: "application/json",
+      },
+      body: form,
+      signal: AbortSignal.timeout(options.timeoutSeconds * 1000),
+    });
+  } catch (error) {
+    // Only the failure's name: a network error never carries the request body, but nothing else is passed on.
+    const name = error instanceof Error ? error.name : "Error";
+    throw ServiceTokenUnavailableError.create(
+      {},
+      { cause: new Error(`token endpoint not reached (${name})`) },
+    );
+  }
+  const status = `token endpoint answered ${response.status}`;
+  if (response.status === 429 || response.status >= 500)
+    throw ServiceTokenUnavailableError.create({}, { cause: new Error(status) });
+  if (!response.ok) throw ServiceTokenRefusedError.create({}, { cause: new Error(status) });
+  const answer = (await response.json().catch(() => undefined)) as
+    | { access_token?: unknown; expires_in?: unknown }
+    | undefined;
+  const token = answer?.access_token;
+  const seconds = answer?.expires_in;
+  if (typeof token !== "string" || token === "" || typeof seconds !== "number" || !(seconds > 0))
+    throw ServiceTokenRefusedError.create({}, { cause: new Error(`${status} without a token`) });
+  return { token, seconds };
+}

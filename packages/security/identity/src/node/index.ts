@@ -8,7 +8,8 @@
  *          session and logout routes (`BffService`) with their configuration and hook types, the native sign-in handoff
  *          (`NativeBffService`, STA-3684), the email-code-only console BFF (`ConsoleBffService`, STA-3699), the receiver of ZITADEL's auth
  *          events into the audit chain (`ZitadelAuthEventsService`), and this service's own tokens from its ZITADEL
- *          service account (`ZitadelServiceTokensDriver`) with their configuration until `stackra gen` writes the entry barrels
+ *          service account (`ZitadelServiceTokensDriver`) with their configuration, re-exported from the root entry
+ *          where they now live (STA-3567) so existing `./node` imports keep working, until `stackra gen` writes the entry barrels
  *          (STA-339).
  * Boundary: names each re-export and declares nothing. Imports `contracts` and `core`, never `testing`.
  * Runtime: node
@@ -41,7 +42,7 @@ export { CreateAccountDeletionsMigration } from "#node/database/migrations/0001-
 export { IdentityStepUpCheckDriver } from "#node/drivers/identity-step-up-check.driver";
 export { PostgresAccountDeletionsDriver } from "#node/drivers/postgres-account-deletions.driver";
 export { ServiceApiKeyStoreDriver } from "#node/drivers/service-api-key-store.driver";
-export { ZitadelServiceTokensDriver } from "#node/drivers/zitadel-service-tokens.driver";
+export { ZitadelServiceTokensDriver } from "#core/drivers/zitadel-service-tokens.driver";
 export { EndErasedSubjectSessionsListener } from "#node/listeners/end-erased-subject-sessions.listener";
 export { BffService } from "#node/services/bff.service";
 export { ConsoleBffService } from "#node/services/console-bff.service";

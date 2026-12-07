@@ -35,8 +35,8 @@ screen reads, and the claims mapping that turns a provider's token into a Stackr
 | `.`           | `StaffPinService`, `StorageStaffPinStoreDriver`, `MemoryStaffPinStoreDriver`                                                  | staff PIN quick-switch and manager override on a shared device                                 |
 | `.`           | `ApiKeyKind`, `mintApiKey`, `parseApiKey`, `checkPublishableKey`, `isOriginAllowed`                                           | secret and publishable keys; the origin-bound Storefront key                                   |
 | `.`           | `ApiKeyVerifierService`, `hashApiKey`, `MemoryApiKeyStoreDriver`                                                              | the gateway's verification of a key by its hash, over the `ApiKeyStore` port                   |
-| `./node`      | `ZitadelServiceTokensDriver`, `ServiceTokensConfig`                                                                           | the `ServiceTokens` port: this service's own token per project audience (JWT profile, cached)  |
 | `.`           | `ConfigServicePrincipalsDriver`, `ServicePrincipalsConfig`                                                                    | the `ServicePrincipals` port from config: the callers a service accepts, by token subject      |
+| `.`           | `ZitadelServiceTokensDriver`, `ClientCredentialsServiceTokensDriver`, `ServiceTokensConfig`                                   | the `ServiceTokens` port: this service's own token per project audience (Web Crypto, cached)   |
 | `.`           | `ZitadelIdpAdminDriver`, `MemoryIdpAdminDriver`, `IdpAdminConfig`                                                             | the `IdpAdmin` port: users, machine users, sessions, device flow, login policy, methods        |
 | `.`           | `signInWithPasskey`, `registerPasskey`                                                                                        | a `Passkeys` driver wired to the passkey actions (the client half)                             |
 | `./node`      | `BffService`, `BffConfig`, `BffOptions`, `BffConfig$`                                                                         | the BFF's login, callback, session and logout routes with server-side sign-out                 |
@@ -655,6 +655,21 @@ export class ServicePrincipalsConfig extends BaseServicePrincipalsConfig {
 The list holds ids and names only, never a key or a token. A subject appears once. An empty list, the default, refuses
 every service token while user tokens still pass. The driver does no I/O and imports no Node-only module, so it runs on
 the Workers target too.
+
+## Service tokens: calling another service
+
+A service's generated clients send its own token. In a service that declares `@stackra/app`, `@stackra/clients` and
+`@stackra/identity`, gen binds the `ServiceTokens` port to the driver `ServiceTokensConfig.driver` names:
+
+- `zitadel` (the default): the JWT profile (RFC 7523). The driver reads the service account's ZITADEL key file from the
+  secret `IDENTITY_SERVICE_ACCOUNT_KEY` (PKCS#1, as ZITADEL issues it, or PKCS#8) and signs a short RS256 assertion with
+  Web Crypto. The private key never goes on the wire.
+- `client_credentials`: the fallback where a key file cannot be held. The driver reads `{ "clientId", "clientSecret" }`
+  from the secret `IDENTITY_SERVICE_CLIENT_CREDENTIALS` and uses the OAuth client-credentials grant.
+
+Both drivers live in the root entry and use only Web Crypto and `fetch`, so they run on Node and on the Workers target,
+where the secret is a Worker secret the secret store reads. Both keep each audience's token until `skewSeconds` before it
+expires. The config holds secret names only, never a key or a secret. The receiving side is the same for both.
 
 ## Testing
 
