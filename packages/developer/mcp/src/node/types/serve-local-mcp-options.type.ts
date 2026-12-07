@@ -2,10 +2,11 @@
  * Stackra file contract:
  * Purpose: `ServeLocalMcpOptions`, what `serveLocalMcp` needs: the CLI's version and, all defaulted, the repository
  *          root, the stdio streams, the CLI runner, the engine's local tools server to proxy, the command tools,
- *          the agent documents its resources and prompts serve and the signal that stops the server.
+ *          the kinds the `new` tool takes, the agent documents its resources and prompts serve and the signal that
+ *          stops the server.
  * Boundary: type only.
  * Runtime: node
- * Governing contract: ADR 0282 (decision 5); R-29; STA-2919 (`skills`).
+ * Governing contract: ADR 0282 (decision 5); R-29; STA-2919 (`skills`); STA-3659 (`newKinds`).
  */
 import type { Readable, Writable } from "node:stream";
 
@@ -38,6 +39,13 @@ export type ServeLocalMcpOptions = {
    * handler; one named like a built-in tool replaces it.
    */
   readonly tools?: readonly LocalTool[];
+
+  /**
+   * Every kind `stackra new` takes (`@stackra/cli` passes `newKinds()`, read from its own usage, `app:console` and the
+   * feature kinds included). The `new` tool's `kind` is then an enum of exactly these, listed in its `inputSchema`.
+   * Absent or empty, `kind` is any value that is not a flag, and the CLI refuses an unknown kind when it runs.
+   */
+  readonly newKinds?: readonly string[];
 
   /**
    * The agent documents the resources and prompts serve (rules and skills; other kinds are ignored); defaults to the

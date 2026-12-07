@@ -3,8 +3,10 @@
  * Purpose: unit tests of `serveLocalMcp`: the handshake answers the client's protocol revision; `tools/list` holds the
  *          local tools and the engine's tools as `runtime_<name>` (no alias for the old prefix); `manifest` reads the
  *          committed manifests; `new`, `gen`, `validate` and `verify` run through the given CLI runner (the CLI's
- *          gates), with a failing exit marked as an error; invalid arguments are refused before anything runs; an
- *          engine tool call is forwarded under the engine's own name; the server resolves when the client disconnects,
+ *          gates), with a failing exit marked as an error; with the CLI's `newKinds`, `new` lists and takes exactly
+ *          those kinds (`app:console` included) and refuses any other (STA-3659); invalid arguments are refused before
+ *          anything runs; an engine tool call is forwarded under the engine's own name; the server resolves when the
+ *          client disconnects,
  *          or when its abort signal fires (a SIGTERM must not leave it reading standard input), closing the engine
  *          tools proxy too; a client that pipes its requests and ends its input (`printf … | stackra mcp`) still gets
  *          the `tools/list` answer, the engine's tools included, before the server resolves (STA-3462, R17), and
@@ -266,6 +268,48 @@ describe("serveLocalMcp", () => {
       ["verify"],
     ]);
     disconnect();
+  });
+
+  it("lists and takes exactly the kinds the CLI passes as newKinds, app kinds included (STA-3659)", async () => {
+    const run = vi.fn<StackraRunner>(async () => ({ exitCode: 0, output: "ok\n" }));
+    const toServer = new PassThrough();
+    const toClient = new PassThrough();
+    const served = serveLocalMcp({
+      version: "1.2.3",
+      root,
+      input: toServer,
+      output: toClient,
+      run,
+      encore: null,
+      skills: SKILLS,
+      newKinds: ["package", "service", "app:console", "action"],
+    });
+    const client = connectMcp(toClient, toServer);
+
+    const { tools } = (await client.request("tools/list")) as {
+      tools: { name: string; inputSchema: { properties: { kind: { enum?: string[] } } } }[];
+    };
+    expect(tools.find((tool) => tool.name === "new")?.inputSchema.properties.kind.enum).toEqual([
+      "package",
+      "service",
+      "app:console",
+      "action",
+    ]);
+
+    const created = await client.request("tools/call", {
+      name: "new",
+      arguments: { kind: "app:console", name: "admin", flags: ["--dry-run"] },
+    });
+    expect(textOf(created)).toBe("$ stackra new app:console admin --dry-run\nok\n\nexit 0");
+    // A kind the CLI did not list is refused by the schema, before the runner is called.
+    await expect(
+      client.request("tools/call", { name: "new", arguments: { kind: "app:web", name: "site" } }),
+    ).rejects.toMatchObject({ code: -32_602 });
+    expect(run.mock.calls.map(([args]) => args)).toEqual([
+      ["new", "app:console", "admin", "--dry-run"],
+    ]);
+    toServer.end();
+    await expect(served).resolves.toBeUndefined();
   });
 
   it("refuses invalid arguments and unknown tools before running anything", async () => {

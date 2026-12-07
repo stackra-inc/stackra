@@ -4,11 +4,12 @@
  *          run is interrupted (SIGINT, SIGTERM). Its command tools run through this CLI in-process with a capturing io,
  *          so an assistant's `gen`, `validate` or `verify` passes the same commands and gates as a person's. The
  *          read-only database inspections (`db_schema`, `db_query`, `db_migrations_status`) and `doctor` are served
- *          from their command definitions.
+ *          from their command definitions. The `new` tool takes exactly the kinds `stackra new` lists (`newKinds()`,
+ *          read from `NEW_COMMAND`'s usage), so `app:console` and every kind the CLI learns later reach it (STA-3659).
  * Boundary: standard output carries the MCP protocol only; command output is captured and returned as tool results.
  * Runtime: node
  * Governing contract: ADR 0282 (decision 5: local mode shares one core with the CLI; query the local database); R-29
- *                     (proxy the local Encore tools); STA-2906; STA-2891 (the `explain` tool).
+ *                     (proxy the local Encore tools); STA-2906; STA-2891 (the `explain` tool); STA-3659 (`newKinds`).
  */
 import { toolsOf } from "@stackra/console";
 import { NodeProcessRunnerDriver } from "@stackra/console/node";
@@ -21,6 +22,7 @@ import { DoctorCommand } from "#node/commands/doctor.command";
 import { ExplainCommand } from "#node/commands/explain.command";
 import { captureIo } from "#node/functions/capture-io.function";
 import { cliVersion } from "#node/functions/cli-version.function";
+import { newKinds } from "#node/functions/new-kinds.function";
 import type { CliCommand } from "#node/types/cli-command.type";
 
 /** The `stackra mcp` command definition. */
@@ -34,6 +36,8 @@ export const MCP_COMMAND: CliCommand = {
       root: cwd,
       // SIGTERM or SIGINT closes standard input, so the server ends with its signal instead of outliving it.
       ...(signal === undefined ? {} : { signal }),
+      // The kinds of `stackra new`, from its own usage: the one list the tool's `kind` enum is built from.
+      newKinds: newKinds(),
       // A converted command is served from its own definition; the rest stay on LOCAL_TOOLS until they are converted.
       tools: toolsOf(
         {

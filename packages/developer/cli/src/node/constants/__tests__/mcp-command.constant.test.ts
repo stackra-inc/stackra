@@ -2,7 +2,8 @@
  * Stackra file contract:
  * Purpose: unit tests of `MCP_COMMAND`: it serves the local MCP with the CLI version and the working directory, the
  *          read-only `doctor` and database inspection tools (`db_query` needs its tenant and query), and its runner runs
- *          the CLI in-process with a capturing io, returning the exit code and the output, and the run's abort signal
+ *          the CLI in-process with a capturing io, returning the exit code and the output, the `new` tool gets the
+ *          kinds `stackra new` lists (`newKinds()`, `app:console` included, STA-3659), and the run's abort signal
  *          goes to the server so a SIGTERM or SIGINT stops it.
  * Boundary: test only; `serveLocalMcp` is replaced by a fake, so no stdio server starts.
  * Runtime: node (vitest)
@@ -16,6 +17,7 @@ import { serveLocalMcp } from "@stackra/mcp/node";
 import { MCP_COMMAND } from "#node/constants/mcp-command.constant";
 import { captureIo } from "#node/functions/capture-io.function";
 import { cliVersion } from "#node/functions/cli-version.function";
+import { newKinds } from "#node/functions/new-kinds.function";
 import type { CliIo } from "#node/types/cli-io.type";
 
 vi.mock("@stackra/mcp/node", () => ({ serveLocalMcp: vi.fn(async () => undefined) }));
@@ -52,6 +54,9 @@ describe("MCP_COMMAND", () => {
     const options = vi.mocked(serveLocalMcp).mock.calls[0]?.[0];
     expect(options?.version).toBe(cliVersion());
     expect(options?.root).toBe("/repo");
+    // The `new` tool takes the kinds the CLI's own usage lists: the member, app and feature kinds.
+    expect(options?.newKinds).toEqual(newKinds());
+    expect(options?.newKinds).toEqual(expect.arrayContaining(["service", "app:console", "action"]));
     // doctor, explain and the database inspections are served from their own command definitions, read-only.
     expect(options?.tools?.map((tool) => [tool.name, tool.readOnly])).toEqual([
       ["doctor", true],
