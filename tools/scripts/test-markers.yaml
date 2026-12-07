@@ -38,6 +38,8 @@ gates:
     starts a .cmd shim in node_modules/.bin by its bare name, arguments intact: runs only on Windows, where a tool is a .cmd shim (the Windows smoke workflow, STA-2899)
   packages/developer/console/src/node/drivers/__tests__/node-process-runner.driver.test.ts:
     starts a .cmd shim by its bare name, arguments intact: runs only on Windows, where a tool is a .cmd shim (the Windows smoke workflow, STA-2899)
+  packages/developer/runway/src/node/__tests__/compose-probes.int.test.ts:
+    "compose: the probe routes served end to end (plan A17)": integration tier; runs only on a Docker host where STACKRA_COMPOSE_PROOF_APP names a created, installed and generated compose app
   packages/developer/gen/src/metro-transformer/functions/__tests__/upstream-transformer.function.test.ts:
     refuses an app without a Babel transformer: needs a machine where no root resolves a Metro Babel transformer (ci-box installs one globally)
   packages/foundation/config/src/node/drivers/__tests__/file-secret-store.driver.test.ts:
