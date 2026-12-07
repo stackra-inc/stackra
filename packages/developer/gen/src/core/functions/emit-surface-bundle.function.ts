@@ -5,7 +5,10 @@
  *          resource the app's services record, as `emitResources` writes them for an app), `clients/<service>.ts` (the
  *          client of each service a resource page reads, as `emitClients` writes them) and `bundle-entry.ts`, whose
  *          default `register(shell)` registers the panel pages, the recorded resource trees, the resources' routes and
- *          navigation links, then each of the surface's packages' `./console` entry.
+ *          navigation links, then gives the line each seed page (a landing site's `content` documents, by path),
+ *          then calls each of the surface's packages' `./<surface>` entry (`./console`, `./landing`), the export
+ *          Runway's product build checks too. A line that draws no resource pages (`resources: false`, the landing
+ *          line) gets no resources, clients or panel imports, only its pages and packages.
  * Boundary: pure. Reuses `emitResources` and `emitClients` on an app IR built from the services' committed manifests
  *           (no app member exists: the console is not app code, ADR 0515), then moves their files under the surface
  *           folder and points the resources file at the clients beside it, so the bundle needs no `#stackra/*` import
@@ -13,8 +16,10 @@
  *           link's label is the model's name in English and its group the module's until the console loads the
  *           catalogues (shortcut, see below). Refuses a duplicate resource key and any client error, writing nothing.
  * Runtime: isomorphic
- * Governing contract: ADR 0515 (decision 3); ADR 0436 (amendment of 2026-12-04, decision 3); ADR 0164 (decision 2);
- *                     ADR 0307 (rule 5); the console line's `ShellRegistry` (templates/console).
+ * Governing contract: ADR 0515 (decision 3); ADR 0436 (amendments of 2026-12-04, decision 3, and 2026-12-08);
+ *                     ADR 0164 (decision 2); ADR 0307 (rule 5); ADR 0440 (decision 3: pages are documents); the
+ *                     console line's `ShellRegistry` (templates/console) and the landing line's `LandingRegistry`
+ *                     (templates/landing).
  */
 import { CLIENTS_SPECIFIER } from "#core/constants/clients-specifier.constant";
 import { emitClients } from "#core/functions/emit-clients.function";
@@ -45,7 +50,10 @@ const objectOf = (value: unknown): Readonly<Record<string, unknown>> | undefined
  * @param input.surface - the surface key (`console`).
  * @param input.product - the product key, named in the generated headers.
  * @param input.services - every service's committed manifest in the workspace, with its folder.
- * @param input.packages - the surface's `packages` from the root runway; each is loaded through its `./console` entry.
+ * @param input.packages - the surface's `packages` from the root runway; each is loaded through its `./<surface>` entry.
+ * @param input.resources - whether the line draws the services' resource pages: true (the default) for the console
+ *                          line, false for the landing line.
+ * @param input.pages - the seed pages the line is given, by site path (`/`, `/about`): a landing site's `content`.
  * @example
  * emitSurfaceBundle({ surface: "console", product: "acme", services, packages: [] }).files.map((f) => f.path);
  * // [".stackra/surfaces/console/bundle-entry.ts", ".stackra/surfaces/console/clients/notes.ts", ...]
@@ -55,6 +63,8 @@ export function emitSurfaceBundle(input: {
   readonly product: string;
   readonly services: NonNullable<MemberIR["services"]>;
   readonly packages: readonly string[];
+  readonly resources?: boolean | undefined;
+  readonly pages?: readonly { readonly path: string; readonly document: unknown }[] | undefined;
 }): { readonly files: readonly GeneratedFile[]; readonly errors: readonly GenError[] } {
   const folder = `.stackra/surfaces/${input.surface}`;
   // The app IR the existing emitters read: an app that hosts the panel and consumes every service.
@@ -73,6 +83,12 @@ export function emitSurfaceBundle(input: {
     packages: ["@stackra/panel"],
     services: input.services,
   };
+  // A line that draws no resource pages (the landing line) gets its pages and packages only.
+  if (input.resources === false)
+    return {
+      files: [{ path: `${folder}/bundle-entry.ts`, content: entryFile(input, []) }],
+      errors: [],
+    };
   const host = hostResourcesOf(base);
   if (host.errors.length > 0) return { files: [], errors: host.errors };
 
@@ -134,6 +150,7 @@ function entryFile(
     ];
   });
   const packages = input.packages.map((name, index) => ({ name, local: `package${index}` }));
+  const pages = input.pages ?? [];
   return [
     generatedHeader({
       from: `the ui.resources of the services' committed manifests and the ${input.surface} surface's packages`,
@@ -143,7 +160,8 @@ function entryFile(
       runtime: "isomorphic",
     }),
     ...importLines(imports),
-    ...packages.map(({ name, local }) => `import * as ${local} from "${name}/console";`),
+    // The `./<surface>` entry, the export Runway's product build checks (`./console`, `./landing`).
+    ...packages.map(({ name, local }) => `import * as ${local} from "${name}/${input.surface}";`),
     "",
     "/** One navigation link without its path, which is the resource's list path. */",
     "type NavLink = { readonly label: string; readonly group?: string; readonly order?: number };",
@@ -152,12 +170,18 @@ function entryFile(
     "type Shell = {",
     "  readonly route: (...routes: RouteObject[]) => void;",
     "  readonly nav: (...entries: (NavLink & { readonly path: string })[]) => void;",
+    ...(pages.length === 0
+      ? []
+      : [
+          "  /** Gives the document drawn at a site path (the landing line). */",
+          "  readonly page: (path: string, document: unknown) => void;",
+        ]),
     "};",
     ...(packages.length === 0
       ? []
       : [
           "",
-          "/** A surface package's `./console` entry: a named `register` or the default export. */",
+          `/** A surface package's \`./${input.surface}\` entry: a named \`register\` or the default export. */`,
           "type PackageEntry = {",
           "  readonly register?: (shell: Shell) => unknown;",
           "  readonly default?: (shell: Shell) => unknown;",
@@ -165,6 +189,18 @@ function entryFile(
           "",
           "/** The surface's packages, in runway order. */",
           `const packages = [${packages.map(({ local }) => local).join(", ")}] as unknown as readonly PackageEntry[];`,
+        ]),
+    ...(pages.length === 0
+      ? []
+      : [
+          "",
+          "/** The seed pages by site path, the documents of the surface's `content` folder. */",
+          "const pages: readonly { readonly path: string; readonly document: unknown }[] = [",
+          ...pages.map(
+            ({ path, document }) =>
+              `  { path: ${JSON.stringify(path)}, document: ${JSON.stringify(document)} },`,
+          ),
+          "];",
         ]),
     ...(hasResources
       ? [
@@ -184,7 +220,7 @@ function entryFile(
         ]
       : []),
     "",
-    "/** Registers the surface's resources and packages into the shell. */",
+    "/** Registers the surface's resources, pages and packages into the shell. */",
     "export default async function register(shell: Shell): Promise<void> {",
     ...(hasResources
       ? [
@@ -200,10 +236,13 @@ function entryFile(
           "  );",
         ]
       : []),
+    ...(pages.length === 0
+      ? []
+      : ["  for (const { path, document } of pages) shell.page(path, document);"]),
     ...(packages.length === 0
       ? []
       : ["  for (const entry of packages) await (entry.register ?? entry.default)?.(shell);"]),
-    ...(hasResources || packages.length > 0 ? [] : ["  void shell;"]),
+    ...(hasResources || packages.length > 0 || pages.length > 0 ? [] : ["  void shell;"]),
     "}",
     "",
   ].join("\n");

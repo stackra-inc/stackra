@@ -160,6 +160,29 @@ describe("planDevSurface", () => {
     expect(plan.runs).toEqual([]);
   });
 
+  it("serves the Stackra landing line on its own port, beside the console's", () => {
+    const line = join(root, "node_modules", "@stackra", "stackra-landing");
+    mkdirSync(join(line, "dist"), { recursive: true });
+    writeFileSync(
+      join(line, "package.json"),
+      '{ "name": "@stackra/stackra-landing", "version": "0.35.0" }\n',
+    );
+    writeFileSync(join(line, "dist", "shell.json"), "{}\n");
+    const landing: RootSurface = {
+      shell: { owner: "stackra", name: "landing", line: 0 },
+      packages: [],
+      gatewayPort: 4000,
+      delivery: "static",
+    };
+    const plan = planDevSurface(root, "landing", landing, {});
+    expect(plan.descriptor.shell).toEqual({
+      ref: "stackra/landing@0",
+      url: "http://127.0.0.1:3720/",
+      local: false,
+    });
+    expect(plan.runs).toEqual([]);
+  });
+
   it("refuses a Stackra line the app has not installed, or one outside the surface's major", () => {
     const stackra: RootSurface = {
       shell: { owner: "stackra", name: "console", line: 0 },

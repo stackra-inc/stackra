@@ -8,7 +8,7 @@
  *          (`--shell` picks a version inside the surface's line, default the line). Vite always serves the product
  *          bundle with the surface's bundle-mode config. A Stackra line (`stackra/console@0`) needs no flag: it is the
  *          `@stackra/<owner>-<name>` package installed in the app, served by the CLI itself on the loopback address
- *          (port `STACKRA_LINE_DEV.port`), so the plan starts no process. The API is `--api`, else the root runway's
+ *          (the line's port in `STACKRA_LINE_DEV.ports`), so the plan starts no process. The API is `--api`, else the root runway's
  *          local gateway.
  * Boundary: starts nothing and writes nothing; reads only the shell app's `runway.yaml` in a local checkout. Every
  *           value comes from the runway files or a flag (configuration, not code): no origin, port or URL is built in.
@@ -170,7 +170,8 @@ export function planDevSurface(
         surface,
         shell: {
           ref,
-          url: `http://${STACKRA_LINE_DEV.host}:${STACKRA_LINE_DEV.port}/`,
+          // Each line on its own port, so a console and a landing site run side by side.
+          url: `http://${STACKRA_LINE_DEV.host}:${STACKRA_LINE_DEV.ports[name] ?? STACKRA_LINE_DEV.port}/`,
           local: false,
         },
         packages: entry.packages,
