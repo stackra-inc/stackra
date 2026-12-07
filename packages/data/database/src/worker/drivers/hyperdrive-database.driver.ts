@@ -7,7 +7,7 @@
  *          context, and closes them once the work and every nested `hyperdriveInvocation` (a wrapped `waitUntil` task)
  *          have ended, because Workers forbid reusing an I/O object across invocations.
  * Boundary: the same row-level isolation as `postgres`: `withScope` sets `app.scope_id`, `app.scope_path` and
- *           `app.scope_paths` with `set_config(..., true)` inside the transaction (`runInScope`, shared with
+ *           `app.scope_paths` with a local `set_config` inside the transaction (`runInScope`, shared with
  *           `postgres`), so a pooled connection never carries one tenant's settings into another's transaction, and an
  *           unscoped read sees no row (fail closed). Statement, lock and idle timeouts are set transaction-locally when
  *           each top-level transaction starts (`TransactionTimeoutsSubscriber`), never as session startup options.
@@ -23,7 +23,7 @@
  *           own `ConnectionGate` (`InvocationConnectionGate`), so a `requiresNew` chain always gets its next connection
  *           within `database.hyperdrive.connections`. Built with no ORM (the container's instance), it delegates to
  *           `Database.current()`, as `postgres` does (STA-2868). Statements are counted for the query guard and handed
- *           to the observers through the same `observedLogger` as `postgres` (a file of `./node` that imports no Node
+ *           to the observers through the same `observedLogger` as `postgres` (a core file that imports no Node
  *           built-in but `AsyncLocalStorage`). No read replica yet: `onReplica` runs on the primary. `PostgresDatabaseDriver`
  *           is untouched: the engine target keeps its pool, startup timeouts and replicas. Workers forbid `new
  *           Function`, with which MikroORM builds each entity's hydrators, comparators and key getters: the boot hands
@@ -58,7 +58,7 @@ import { EntityResultCacheAdapter } from "#core/orm/entity-result-cache.adapter"
 import { Database } from "#core/ports/database.port";
 import type { TransactionOptions } from "#core/types/transaction-options.type";
 import { ConnectionGate } from "#core/values/connection-gate.value";
-import { observedLogger } from "#node/functions/observed-logger.function";
+import { observedLogger } from "#core/functions/observed-logger.function";
 import { HYPERDRIVE_INVOCATION } from "#worker/constants/hyperdrive-invocation.constant";
 import { readHyperdriveBinding } from "#worker/functions/read-hyperdrive-binding.function";
 import { requireHyperdriveInvocation } from "#worker/functions/require-hyperdrive-invocation.function";

@@ -56,6 +56,7 @@ async function insert(
   name: string,
   scope: ScopeRef,
 ): Promise<void> {
+  // raw-sql: the conformance table is the suite's own fixture (no entity maps it); values are bind parameters
   await context.database
     .em()
     .execute(`insert into ${TABLE} (id, scope_id, label) values (?, ?, ?)`, [
@@ -67,6 +68,7 @@ async function insert(
 
 /** The names of this run's rows the running transaction sees, sorted. */
 async function names(context: DatabaseConformanceContext): Promise<string[]> {
+  // raw-sql: the conformance table is the suite's own fixture (no entity maps it); values are bind parameters
   const rows: readonly { label: string }[] = await context.database
     .em()
     .execute(`select label from ${TABLE} where id like ? order by label`, [`${context.tag}%`]);
@@ -197,6 +199,7 @@ export const DATABASE_CONFORMANCE_CASES: readonly DatabaseConformanceCase[] = [
       });
       const touched = await database.withScope(SCOPE_A, async () => {
         await actAs(context);
+        // raw-sql: an update that must return the rows row-level security let it touch, on the suite's fixture table
         const rows: readonly { id: string }[] = await database
           .em()
           .execute(`update ${TABLE} set label = 'taken' where id = ? returning id`, [
@@ -239,6 +242,7 @@ export const DATABASE_CONFORMANCE_CASES: readonly DatabaseConformanceCase[] = [
       for (let round = 1; round <= 5; round += 1) {
         await database.withScope(SCOPE_A, async () => {
           await actAs(context);
+          // raw-sql: a caller's own transaction-local timeout, the setting the case proves never reaches the next transaction
           await database.em().execute("set local statement_timeout = 1234");
           await names(context);
         });
@@ -260,6 +264,7 @@ export const DATABASE_CONFORMANCE_CASES: readonly DatabaseConformanceCase[] = [
       let finished = false;
       try {
         await database.transaction(
+          // raw-sql: pg_sleep outlasts the configured statement timeout, which is what the case proves cancels it
           async () => {
             await database.em().execute("select pg_sleep(2)");
             finished = true;
@@ -269,6 +274,7 @@ export const DATABASE_CONFORMANCE_CASES: readonly DatabaseConformanceCase[] = [
       } catch (error) {
         state = sqlStateOf(error);
       }
+      // raw-sql: current_setting reads the timeout the next transaction starts with; no ORM call reads a setting
       const [after]: readonly { timeout?: string }[] = await database.transaction(() =>
         database.em().execute("select current_setting('statement_timeout') as timeout"),
       );

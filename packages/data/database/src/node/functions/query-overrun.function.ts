@@ -7,7 +7,7 @@
  * Runtime: node
  * Governing contract: data-layer gaps scale-performance 8 and model-orm 12 (stackra-282, STA-1400).
  */
-import type { QueryTally } from "#node/types/query-tally.type";
+import type { QueryTally } from "#core/types/query-tally.type";
 
 /**
  * The overrun of `tally`, if any.

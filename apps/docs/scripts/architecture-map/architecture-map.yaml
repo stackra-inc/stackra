@@ -151,7 +151,7 @@ components:
   - id: lib-data
     type: database
     label: data
-    sublabel: browser, isomorphic, node, react-native
+    sublabel: browser, isomorphic, node, react-native, worker
     tag: 13 packages
     row: 4
     col: 0
