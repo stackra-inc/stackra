@@ -30,8 +30,10 @@
  *          `#stackra/inbox`; a producer with a runway `events` block gets `CrossAppFanOut`, `CrossAppRelayService`,
  *          the `outbox.events_relay` override from `#stackra/events-relay` and the Postgres `DeliveryDriver`. A host's
  *          follow-the-system ports (`systemDriverDefaults`) are listed with their config rows and default to the
- *          driver of its runtime (STA-1535, STA-1536); a web-and-native app also gets `nativeWiring`, whose defaults are
- *          the native drivers, for its native entry.
+ *          driver of its runtime (STA-1535, STA-1536), unless a config field selects the port's driver: the container
+ *          takes a default ahead of config, so there the field (whose schema default is the same driver) decides, as
+ *          `ServiceTokensConfig.driver` picks `zitadel` or `client_credentials` (STA-3567); a web-and-native app also
+ *          gets `nativeWiring`, whose defaults are the native drivers, for its native entry.
  * Boundary: pure. Derived from file paths, base classes and constructor parameter types at build time; no reflection
  *           and no string token. A driver is a lazy import, so a node-only driver never reaches a browser bundle; a
  *           package's candidate is listed only where a runtime of the member loads it (a service or worker no browser,
@@ -879,7 +881,9 @@ export function emitWiring(
     // testing-entry driver (ADR 0266: the module's tests pass on the memory driver and the fake), else the one driver it
     // marks `testDefault`. A selected port gets it too: the container takes it ahead of config, so the production value
     // there (`QueueOptions.driver` is `postgres`) does not put the queue's own tests on Postgres (STA-1299).
-    const system = systemDefaults.get(port.name);
+    // A follow-the-system default yields to a config field that selects the port's driver: the container takes a
+    // default ahead of config, so the default would hide the field (`ServiceTokensConfig.driver`, STA-3567).
+    const system = select === undefined ? systemDefaults.get(port.name) : undefined;
     // A producer's deliveries and a consumer's inbox claims are Postgres rows beside the outbox (STA-1910). A service's
     // tenancy step, where `pipelinePorts` reaches one, is the region guard over a real placement map, else the standing
     // check alone over a real standing source (STA-3545).

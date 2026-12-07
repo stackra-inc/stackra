@@ -16,7 +16,8 @@
  *          own row wins; none for a member that is not a service; STA-1385), a package's own default driver (memory,
  *          else its one testing driver, else its one testDefault driver), a selected port's included, no internal driver,
  *          the isolation, unit-of-work drivers of a service that owns tenant rows from the real tenancy and database
- *          manifests (STA-2807), and the names the container really exports.
+ *          manifests (STA-2807), a follow-the-system port defaulted unless a config field selects its driver
+ *          (STA-3565, STA-3567), and the names the container really exports.
  * Boundary: test only; asserts on the generated source text and on @stackra/container's exports.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0294 (decisions 17 and 26); ADR 0263; ADR 0457; STA-1385.
@@ -1464,5 +1465,59 @@ describe("emitWiring and the cross-app relay (STA-1910)", () => {
   it("adds nothing for a service with neither", () => {
     const wiring = emitWiring(PLAIN_IR);
     expect(wiring).not.toMatch(/CrossApp|RelayInbox|EventsRelayConfig|default: "postgres"/);
+  });
+});
+
+describe("emitWiring's follow-the-system defaults", () => {
+  /** A declared identity whose `ServiceTokens` table is selected by config, and whose `ServicePrincipals` is not. */
+  const identity: MemberIR["dependencies"][number] = {
+    package: "@stackra/identity",
+    manifest: {
+      member: "identity",
+      package: "@stackra/identity",
+      version: "0.1.0",
+      drivers: [
+        {
+          port: "ServiceTokens",
+          key: "identity.ServiceTokens",
+          candidates: ["client_credentials", "memory", "zitadel"],
+          selectedBy: "config:identity.service_tokens.driver",
+          classes: {
+            client_credentials: {
+              class: "ClientCredentialsServiceTokensDriver",
+              from: "@stackra/identity",
+            },
+            memory: { class: "MemoryServiceTokensDriver", from: "@stackra/identity" },
+            zitadel: { class: "ZitadelServiceTokensDriver", from: "@stackra/identity" },
+          },
+          config: { class: "ServiceTokensConfig", from: "@stackra/identity" },
+        },
+        {
+          port: "ServicePrincipals",
+          key: "identity.ServicePrincipals",
+          candidates: ["config", "memory"],
+          classes: {
+            config: { class: "ConfigServicePrincipalsDriver", from: "@stackra/identity" },
+            memory: { class: "MemoryServicePrincipalsDriver", from: "@stackra/identity" },
+          },
+        },
+      ],
+    },
+  };
+  const wiring = emitWiring({
+    ...COMMERCE_IR,
+    packages: ["@stackra/app", "@stackra/clients", "@stackra/identity"],
+    dependencies: [...COMMERCE_IR.dependencies, identity],
+  });
+
+  it("leaves a config-selected port to its config field, so ServiceTokensConfig.driver picks the fallback (STA-3567)", () => {
+    // The container takes a default ahead of config: a `zitadel` default here would hide `client_credentials`.
+    const tokens = table(wiring, "identity.ServiceTokens");
+    expect(tokens).toContain('selectedBy: "config:identity.service_tokens.driver",');
+    expect(tokens).not.toContain("default:");
+  });
+
+  it("still defaults a follow-the-system port that no config field selects (STA-3565)", () => {
+    expect(table(wiring, "identity.ServicePrincipals")).toContain('default: "config",');
   });
 });
