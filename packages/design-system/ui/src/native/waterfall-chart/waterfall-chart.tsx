@@ -6,8 +6,10 @@
  *          a readout of the pressed bar's change and running total, and one image whose value reads every bar.
  * Boundary: bars drawn as Skia rects on Victory's scale; axis labels through the Paragraph API. Rows are handed over
  *           reversed in Arabic so the bridge reads from the right.
+ *           The press state is `useChartPress`, a still one without the optional victory-native peer, so the
+ *           chart keeps its name and value there instead of throwing on the stand-in's null (STA-3589).
  * Runtime: react-native
- * Governing contract: ADR 0302 (decision 3); ADR 0060 (right-to-left); WCAG 2.2 SC 1.1.1 and 1.4.1; STA-1371.
+ * Governing contract: ADR 0302 (decision 3); ADR 0060 (right-to-left); WCAG 2.2 SC 1.1.1 and 1.4.1; STA-1371; STA-3589.
  */
 import { type ReactElement, useState } from "react";
 import { View } from "react-native";
@@ -28,12 +30,10 @@ import { mixOf } from "#native/chart/mix-of.function";
 import { useChartPaint } from "#native/chart/use-chart-paint";
 import type { WaterfallChartProps } from "#native/waterfall-chart/waterfall-chart.props";
 import { loadSkia } from "#native/skia/load-skia.function";
-import { loadVictoryNative } from "#native/skia/load-victory-native.function";
+import { useChartPress } from "#native/chart/use-chart-press";
 
 // Skia is an optional peer, required on first use (STA-1791).
 const { DashPathEffect, Group, Line, LinearGradient, RoundedRect, vec } = loadSkia();
-// victory-native is an optional peer (on Skia), required on first use (STA-1791).
-const { useChartPressState } = loadVictoryNative();
 
 /** About the width the value axis takes beside the plot, in points. */
 const Y_AXIS_WIDTH = 104;
@@ -66,7 +66,7 @@ export function WaterfallChart({
   const value = (figure: number) => formatChartNumber(figure, locale, valueFormat);
   const signed = (figure: number) =>
     formatChartNumber(figure, locale, { ...valueFormat, signDisplay: "exceptZero" });
-  const { state, isActive } = useChartPressState({ x: "", y: { low: 0, high: 0 } });
+  const { state, isActive } = useChartPress({ x: "", y: { low: 0, high: 0 } });
   const [pressed, setPressed] = useState(-1);
   useAnimatedReaction(
     () => (state.isActive.value ? state.matchedIndex.value : -1),

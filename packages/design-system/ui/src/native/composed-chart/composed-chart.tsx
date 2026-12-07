@@ -7,9 +7,11 @@
  * Boundary: a new chart beside `CartesianFigure`, which it does not touch. Labels are Skia paragraphs (shaping and
  *           bidi for Arabic); right to left the categories run from the right. Paths ease in only without Reduce
  *           Motion. Stacked columns are drawn grouped on native (shortcut, see below).
+ *           The press state is `useChartPress`, a still one without the optional victory-native peer, so the
+ *           chart keeps its name and value there instead of throwing on the stand-in's null (STA-3589).
  * Runtime: react-native
  * Governing contract: ADR 0302 (decision 3: one API on web and native); ADR 0303; ADR 0060 (right-to-left); chart style
- *          spec (2026-10-28) section 6; WCAG 2.2 SC 1.1.1, 1.4.11 and 2.3.3; STA-1371.
+ *          spec (2026-10-28) section 6; WCAG 2.2 SC 1.1.1, 1.4.11 and 2.3.3; STA-1371; STA-3589.
  */
 import { motionTiming, STACKRA_THEME } from "@stackra/tokens";
 import { useThemeColor } from "heroui-native";
@@ -35,12 +37,12 @@ import { haptics } from "#native/haptics/haptics";
 import { loadSkia } from "#native/skia/load-skia.function";
 import { Text } from "#native/text/text";
 import { loadVictoryNative } from "#native/skia/load-victory-native.function";
+import { useChartPress } from "#native/chart/use-chart-press";
 
 // Skia is an optional peer, required on first use (STA-1791).
 const { DashPathEffect, Group, Line: SkiaLine, Skia, TextAlign, vec } = loadSkia();
 // victory-native is an optional peer (on Skia), required on first use (STA-1791).
-const { Bar, BarGroup, CartesianChart, createParagraphLabelRenderer, Line, useChartPressState } =
-  loadVictoryNative();
+const { Bar, BarGroup, CartesianChart, createParagraphLabelRenderer, Line } = loadVictoryNative();
 
 /** The series drawing in: the theme's slow step. */
 const SLOW = motionTiming(STACKRA_THEME, "slow");
@@ -71,7 +73,7 @@ export function ComposedChart(props: ComposedChartProps): ReactElement {
     // oxlint-disable-next-line unicorn/no-array-reverse -- reverses an array built here, which nothing else holds; toReversed is ES2023 and the base lib is ES2022
     return isRtl ? copy.reverse() : copy;
   }, [data, isRtl]);
-  const { state, isActive } = useChartPressState({
+  const { state, isActive } = useChartPress({
     x: "" as string | number,
     y: Object.fromEntries(keys.map((key) => [key, 0])),
   });
