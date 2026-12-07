@@ -2,7 +2,8 @@
  * Stackra file contract:
  * Purpose: `TusHookController`, the raw endpoint tusd's HTTP hooks call (`POST /media/tus-hooks`, tusd
  *          `-hooks-http`): its `pre-create` hook asks `MediaLibrary.admitResumableUpload` whether the upload named in
- *          the creation request may start, and answers tusd with the id and metadata to store it under, or a rejection
+ *          the creation request may start, and answers tusd with the key and metadata to store it under (the key is
+ *          fresh per admission, `<upload id>.<random>`, so two racing starts never share a file), or a rejection
  *          with the status the client sees; its `post-finish` hook calls `MediaLibrary.finishResumableUpload`, so the
  *          finished upload stays claimable for `uploadExpiresIn` after its last byte. Every other hook type is
  *          acknowledged with no change.
@@ -86,7 +87,7 @@ function passwordOf(header: string | null): string | null {
  * // tusd -hooks-http https://tusd:<MEDIA_TUS_HOOK_SECRET>@api.example.com/media/tus-hooks \
  * //   -hooks-enabled-events pre-create,post-finish
  * // POST /media/tus-hooks { Type: "pre-create", Event: { Upload: { MetaData: { upload: "upl_…" }, Size: 1024, … } } }
- * // → 200 { ChangeFileInfo: { ID: "upl_…", MetaData: { upload: "upl_…", filetype: "video/mp4" } } }
+ * // → 200 { ChangeFileInfo: { ID: "upl_….<random>", MetaData: { upload: "upl_…", filetype: "video/mp4" } } }
  */
 export class TusHookController extends Controller({ path: "/media/tus-hooks" }) {
   /** The media library that admits uploads. */
@@ -136,10 +137,12 @@ export class TusHookController extends Controller({ path: "/media/tus-hooks" }) 
         id,
         upload.SizeIsDeferred ? null : upload.Size,
       );
+      // tusd stores the bytes under the fresh key the admission recorded (never the client's id), and keeps the
+      // upload id as metadata, which its post-finish hook names the upload by
       return json(200, {
         ChangeFileInfo: {
-          ID: admitted.id,
-          MetaData: { upload: admitted.id, filetype: admitted.mediaType },
+          ID: admitted.key,
+          MetaData: { upload: admitted.upload, filetype: admitted.mediaType },
         },
       });
     } catch (error) {

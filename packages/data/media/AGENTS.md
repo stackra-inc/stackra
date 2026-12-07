@@ -45,8 +45,10 @@ Entries `.`, `./contracts`, `./node`, `./react`, `./testing`.
   bytes from `readStream` for the type check, lets the scanner read what it needs, stats the file again after the
   scan and moves it with the disk's own `move` only when it is unchanged (else `ScanPendingError`); an infected or
   unscannable tus upload is deleted with its record and tusd's `.info`, so it can be neither claimed nor resumed.
-  Never sign a URL for a tus upload's key, and run tusd with `-disable-download`: the gate relies on tusd being the
-  only writer of `uploads/<tus id>`, refusing bytes once the upload is finished.
+  Never sign a URL for a tus upload's key, and run tusd with `-disable-download`: the gate relies on one tusd upload
+  being the only writer of `uploads/<key>`, refusing bytes once the upload is finished. Each admission mints a fresh
+  key (`<id>.<random>`) and records it, because the `started` check is not atomic: never store a tus upload under its
+  upload id or any key a client can name, and never let a claim read anything but the recorded key.
 - A signed `PUT` upload's claim writes the very bytes it checked and scanned (the signed URL stays valid, so a move
   could place bytes put after the scan). Never turn it into a move.
 - Media stores on the one `FileSystem` disk of `@stackra/filesystem` (`signUpload`, `move`, `stat`, `read`); there is

@@ -41,7 +41,8 @@ tests.
 
 Decision 2's tus uploads are enforced in `@stackra/media` (STA-669): `MediaLibrary.createResumableUpload` records each
 tus upload before any byte moves, tusd's `pre-create` hook (`TusHookController`, behind the `MEDIA_TUS_HOOK_SECRET`
-password) admits it once with exactly the recorded size and stores it under the server's id and media type, its
+password) admits it once with exactly the recorded size and stores it under a fresh key the server records (so two
+racing starts never write one file) and the server's media type, its
 `post-finish` hook keeps the finished upload claimable, and the claim applies the bucket rules and the scan gate to
 what tusd wrote, reading only the file's first bytes itself and moving it in the store (the `s3` disk copies part by
 part above 5 GiB), so the service never copies a multi-gigabyte file through itself (the scanner reads what it needs). The unit tests and a tusd integration test

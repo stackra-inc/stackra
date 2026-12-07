@@ -12,7 +12,8 @@ after a dropped connection, while its bytes still never pass through a service.
   `media.upload.create_resumable`, L2) exposes it; its output is `CreateResumableUploadOutput`.
 - `TusHookController` (`POST /media/tus-hooks`, `./node`) answers tusd's `pre-create` hook: behind the new secret
   `MEDIA_TUS_HOOK_SECRET` (`MediaConfig.tusHookSecret`), it lets an upload start once with exactly the recorded size
-  (`MediaLibrary.admitResumableUpload`) and stores it under the server's id and media type, replacing the client's
+  (`MediaLibrary.admitResumableUpload`) and stores it under a fresh key per admission (`<id>.<random>`, recorded, so
+  two racing starts never write the file a claim scans) and the server's media type, replacing the client's
   metadata. A repeated, resized, deferred-length, concatenated, unknown or expired start is rejected.
 - `TusUploaderDriver` (`uploader: tus`) sends `PATCH`es of `media.tus.chunkBytes`, and after a failed request pauses
   (`media.tus.retryDelaysMs`), asks tusd for its offset and resumes from there. New settings:
