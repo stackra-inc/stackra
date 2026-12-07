@@ -4,7 +4,7 @@ description: "From an empty folder to a running Stackra app: stackra create, pnp
 icon: "rocket"
 ---
 
-{/* Stackra file contract: Purpose: the customer getting-started: what a machine needs, `stackra create` (the questions, the flags and each step it runs), `pnpm dev` and what it serves, the app's layout, the first change, the Pro edition, the answers a run can give and the state of the path today. Boundary: customer-facing documentation only; the decision is ADR 0515, the command is @stackra/cli's `create` (its README holds the option reference) and registry access is /customers/install. Contributors to Stackra itself start at /quickstart. Runtime: docs. Governing contract: ADR 0515; ADR 0453 (decision 10); ADR 0517; ADR 0083; STA-1952; STA-2794. */}
+{/* Stackra file contract: Purpose: the customer getting-started: what a machine needs, `stackra create` (the questions, the flags and each step it runs), `pnpm dev` and what it serves, the app's layout, the first change, the Pro edition, the answers a run can give and the state of the path today. Boundary: customer-facing documentation only; the decision is ADR 0515, the command is @stackra/cli's `create` (its README holds the option reference) and registry access is /customers/install. Contributors to Stackra itself start at /quickstart. Runtime: docs. Governing contract: ADR 0515; ADR 0453 (decision 10); ADR 0517; ADR 0083; STA-1952; STA-2794; STA-2863. */}
 
 `stackra create` makes a new Stackra app in an empty folder, the way `laravel new` does: it asks a few questions,
 fetches the starter, installs, runs `stackra gen`, type-checks, tests and makes the first commit
@@ -13,19 +13,21 @@ module (a model, an action, a query and a migration), ready for `pnpm dev`.
 
 <Warning>
   **What works today (checked 2026-11-26 on a clean Linux machine).** The path below is not yet runnable from the
-  registry alone. Three things stand in the way, all tracked in STA-2794:
+  registry alone. Two things stand in the way, both tracked in STA-2794:
 
-- `@stackra/cli@latest` (0.33.1) does not install: some of its `@stackra/*` dependencies are not published at
-  0.33.1 yet, so `npx` stops with `ETARGET` (`No matching version found for @stackra/csp@0.33.1`).
 - `@stackra/starter` is not published yet, so `create` stops at **Fetching the starter** with
   `@stackra/starter@latest: the registry answered 404`.
 - With `@stackra/cli@0.33.0` and `--starter` pointed at a checkout of
   [stackra-template](https://github.com/stackra-inc/stackra-template), the files are written and installed, then
   **Running stackra gen** stops: the template's example service does not declare `encore.dev` yet.
 
-The fixes are written and waiting to land; the release then publishes the missing packages and the starter. This
-page describes the path as it works once they ship. Until then, contact Figentra (see [Support](/customers/support))
-rather than working around a step.
+The fixes are written and waiting to land; the release then publishes the starter. This page describes the path as
+it works once they ship. Until then, contact Figentra (see [Support](/customers/support)) rather than working around
+a step.
+
+Use `@stackra/cli` 0.34.0 or later. `0.33.1`, which `latest` once pointed at, is deprecated and incomplete: 20 of its
+packages were never published, so `npx` stopped with `ETARGET` (`No matching version found for @stackra/csp@0.33.1`).
+`latest` is 0.34.0 now, which is on the registry for every package.
 
 </Warning>
 
@@ -197,9 +199,9 @@ install step needs the same variable (see [In CI](/customers/install#in-ci)).
 
 ## Not ready yet
 
-| Item                                                              | State                                                    |
-| ----------------------------------------------------------------- | -------------------------------------------------------- |
-| `stackra create` from the registry alone                          | blocked on the 0.33.1 release and the starter (STA-2794) |
-| A development sign-in for calling authenticated endpoints locally | not built; use your own OIDC issuer                      |
-| Deploying a created app (`stackra deploy`)                        | not documented for customers yet                         |
-| Package managers other than pnpm                                  | not supported; the starter relies on pnpm catalogs       |
+| Item                                                              | State                                                  |
+| ----------------------------------------------------------------- | ------------------------------------------------------ |
+| `stackra create` from the registry alone                          | blocked on the starter (STA-2794); use 0.34.0 or later |
+| A development sign-in for calling authenticated endpoints locally | not built; use your own OIDC issuer                    |
+| Deploying a created app (`stackra deploy`)                        | not documented for customers yet                       |
+| Package managers other than pnpm                                  | not supported; the starter relies on pnpm catalogs     |
