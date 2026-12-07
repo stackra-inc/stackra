@@ -1,8 +1,9 @@
 // Stackra file contract:
 // Purpose: the Cloudflare Worker `stackra-docs` that serves the Stackra docs site at docs.stackra.figentra.com
 //          (ADR 0514 decisions 1 and 9, STA-2026). Cloudflare serves the site `stackra build` prerenders into
-//          .stackra/site/build/client and applies its generated `_redirects`; the one script route, `/-/version`
-//          (worker/main.ts), names the running version for the deploy smoke's proof (ADR 0536, STA-2783).
+//          .stackra/site/build/client and applies its generated `_redirects`; the script routes (worker/main.ts) are
+//          `/-/version`, which names the running version for the deploy smoke's proof (ADR 0536, STA-2783), and
+//          `/.well-known/security.txt` with the legacy `/security.txt` (RFC 9116, launch checklist A31).
 // Owner: release-operations · Secrets: forbidden — CI passes CLOUDFLARE_API_TOKEN in the environment.
 // Code facts only (ADR 0519 decision 1, `pnpm validate` check wrangler-operational-keys): the compatibility date,
 // workers_dev and preview URLs (false), observability and the custom domain docs.stackra.figentra.com
@@ -17,8 +18,10 @@
   "assets": {
     "directory": "./.stackra/site/build/client",
     "binding": "ASSETS",
-    // Only the version route runs the script first; every other path is the static site.
-    "run_worker_first": ["/-/version"],
+    // Only the version route and security.txt (RFC 9116, launch checklist A31) run the script first; every other
+    // path is the static site. worker/script-paths.ts lists the paths the script answers, and its test holds the two
+    // lists equal.
+    "run_worker_first": ["/-/version", "/.well-known/security.txt", "/security.txt"],
     // An unknown path returns status 404 with the prerendered 404.html.
     "not_found_handling": "404-page",
     // `/adr/0001-x` serves adr/0001-x/index.html with no redirect, and `/adr/0001-x/` redirects to it: the paths

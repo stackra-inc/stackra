@@ -5,7 +5,7 @@ Client and scoped state. One folder per package, `packages/state/<name>`, publis
 **Today:** No package yet.
 
 **Planned here** ([ADR 0127](../../apps/docs/src/docs/adr/0127-package-categories-including-infrastructure.mdx)): settings, feature flags, theming (the category is kept pending the owner's confirmation).
-The order is the [roadmap](../../apps/docs/src/docs/roadmap.mdx).
+The order is the [roadmap](../../docs/internal/roadmap.mdx).
 
 ## Rules
 

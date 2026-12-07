@@ -1,25 +1,30 @@
 ---
 title: "Introduction"
-description: "What Stackra is and how this repository is organised."
+description: "What Stackra is, how to create your first app, and where the framework, customer and contributor guides are."
 icon: "house"
 ---
 
-Stackra is a pnpm + Turborepo monorepo. It holds the `@stackra/*` packages, the apps that consume them
-(the console and this documentation site) and reference services in plain TypeScript, from which `stackra gen` generates
-the Encore application.
+{/* Stackra file contract: Purpose: the docs home: what Stackra is, the create path first, then the framework pages and the pages for contributors to the framework. Boundary: orientation only; each card links the page that holds the detail. Runtime: docs. Governing contract: ADR 0515; ADR 0514; launch checklist item A28 (customers start at the create path). */}
+
+Stackra is a TypeScript framework for products that ship one backend to many surfaces. You write the behaviour once,
+as classes in services (actions, queries, models, events), and `stackra gen` derives the rest: the HTTP endpoints,
+the wiring, typed clients for every surface and the tool configs. The `@stackra/*` packages are open source (MIT)
+and served by the Stackra registry.
+
+## Start here
 
 <CardGroup cols={2}>
-  <Card title="Quickstart" icon="rocket" href="/quickstart">
-    Install the toolchain and run the console and the docs locally.
+  <Card title="Create your first app" icon="rocket" href="/customers/create">
+    Map the registry, run `npx @stackra/cli create my-app`, and start it with `pnpm dev`.
   </Card>
-  <Card title="Repository structure" icon="folder-tree" href="/guides/structure">
-    Where apps, packages and services live, and why.
+  <Card title="Get access and install" icon="download" href="/customers/install">
+    The registry, the `.npmrc` lines, the free and Pro scopes, and tokens in CI.
   </Card>
-  <Card title="Package categories" icon="boxes" href="/guides/packages">
-    How `packages/<category>/<name>` is organised.
+  <Card title="Security overview" icon="shield-check" href="/customers/security">
+    Tenant isolation, authorization, audit evidence and the signed supply chain.
   </Card>
-  <Card title="Decisions" icon="landmark" href="/adr">
-    The architecture decision records behind the layout.
+  <Card title="Support" icon="life-buoy" href="/customers/support">
+    Where to get help, service status, versions and end-of-life.
   </Card>
 </CardGroup>
 
@@ -49,5 +54,22 @@ the Encore application.
   </Card>
   <Card title="API reference" icon="book-open-text" href="/api">
     Generated from each service's committed manifest; never written by hand.
+  </Card>
+</CardGroup>
+
+## Work on Stackra itself
+
+<CardGroup cols={2}>
+  <Card title="Contributor quickstart" icon="git-fork" href="/quickstart">
+    Clone the framework repository, install the toolchain and run the console and the docs locally.
+  </Card>
+  <Card title="Repository structure" icon="folder-tree" href="/guides/structure">
+    Where apps, packages and services live, and why.
+  </Card>
+  <Card title="Package categories" icon="boxes" href="/guides/packages">
+    How `packages/<category>/<name>` is organised.
+  </Card>
+  <Card title="Decisions" icon="landmark" href="/adr">
+    The architecture decision records behind the framework.
   </Card>
 </CardGroup>

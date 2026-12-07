@@ -40,4 +40,4 @@ block of `AGENTS.md`.
 
 Keep every rule and agent short and **true**. A wrong always-on rule is loaded into every session and misleads at a
 cost; verify each claim against a real file, and name the check that enforces it (or say "planned"). See
-[rules that don't rot](../apps/docs/src/docs/agents/rules-that-dont-rot.mdx).
+[rules that don't rot](../docs/internal/agents/rules-that-dont-rot.mdx).
