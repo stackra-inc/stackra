@@ -124,7 +124,7 @@ const lookup = useLazyQuery(FindVoucherQuery);
 failed still rejects with its own error. The transport mints each write's Idempotency-Key, as before. `useLazyQuery`
 fetches nothing on render, fetches on every press unless `reuseCached`, retries only when `retry` says so, and keeps
 only the latest press's state. `NetworkMode` and `RefreshMoment` come from `./contracts`; `queryTarget`, `QueryTarget`,
-`QueryRetry`, `QueryRetryDelay` and `ReadPolicy` from `.`.
+`QueryRetry`, `QueryRetryDelay`, `ReadPolicy` and `ActionRefresh` (the refresh fields `useAction` takes) from `.`.
 
 ## Offline
 

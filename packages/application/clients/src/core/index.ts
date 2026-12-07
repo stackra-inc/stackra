@@ -46,6 +46,7 @@ export type { ActionInput } from "#core/types/action-input.type";
 export type { ActionMember } from "#core/types/action-member.type";
 export type { ActionRef } from "#core/types/action-ref.type";
 export type { ActionRefOptions } from "#core/types/action-ref-options.type";
+export type { ActionRefresh } from "#core/types/action-refresh.type";
 export type { ActionResult } from "#core/types/action-result.type";
 export type { ActionTexts } from "#core/types/action-texts.type";
 export type { CallOptions } from "#core/types/call-options.type";
