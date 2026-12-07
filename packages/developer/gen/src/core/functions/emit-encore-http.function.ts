@@ -4,19 +4,24 @@
  *          handle)`, which every generated raw endpoint answers through, and `answerCall(req, resp, call)`, the bridge
  *          of every action, query and controller endpoint: Node's request becomes a Fetch `Request` with a streamed
  *          body (`nodeBodyStream`, never `Readable.toWeb`, which crashes on Encore's raw request, STA-2794),
- *          `serveGuardedCall` (`@stackra/app/server`) reads it under `HttpConfig.maxBodyBytes`, runs the guards
- *          over the exact bytes, authenticates through `CallAuthenticator` (unless the endpoint states
+ *          `serveGuardedCall` (`@stackra/app/server`) reads it under `HttpConfig.maxBodyBytes` and within
+ *          `HttpConfig.bodyReadTimeoutMs` (408 past it, so a slow upload never holds a load-shedding place, STA-1467),
+ *          runs the guards over the exact bytes, authenticates through `CallAuthenticator` (unless the endpoint states
  *          `credentials: "ignore"`, an inbound webhook), resolves an action's or a query's signed-in
  *          caller's scope over the call's `container` (STA-3274) and runs the call, and the answer is written
  *          to the `ServerResponse` (STA-2577), its body piped as it is produced, so a server-sent-events answer streams. It answers an `OPTIONS` preflight with 204
  *          and `corsHeaders(request, CorsConfig)`, and adds the same CORS headers to every other answer, with
  *          `Cache-Control: private, no-store` where `apiCacheControl` forces it (ADR 0325 rule 22), inside
- *          `app.handlers.run` so a drain waits for it. Whatever `handle` throws, and a refused run (the app draining), is
- *          answered by `answerFailure` (`@stackra/app/server`) instead of reaching Encore: a refusal with its kind's
- *          status and ADR 0140 envelope (a `RateLimitedError` with `rateLimitHeaders`), anything else reported once to
- *          `app.reporter` (Sentry in production) and answered 500 with the `internal` envelope. Every error answer
- *          carries one `correlationId` per request (`correlationIdOf`: the edge's request id, the `traceparent`, else
- *          Encore's trace id), which `answerCall` hands `serveGuardedCall` and the report carries. In typed mode
+ *          `app.handlers.run` so a drain waits for it, with the request's `signal`, so a call still waiting for a
+ *          load-shedding place leaves the queue when the client goes away. A call `app.handlers.run` turns away before
+ *          it starts (the instance sheds load, or it drains) is answered by `app.handlers.shed`: 503 with its
+ *          envelope and the request's `correlationId`, `Retry-After` and the CORS headers (STA-1467). Whatever
+ *          `handle` throws, and any other failure around the run, is answered by `answerFailure`
+ *          (`@stackra/app/server`) instead of reaching Encore: a refusal with its kind's status and ADR 0140 envelope
+ *          (a `RateLimitedError` with `rateLimitHeaders`), anything else reported once to `app.reporter` (Sentry in
+ *          production) and answered 500 with the `internal` envelope. Every error answer carries one `correlationId`
+ *          per request (`correlationIdOf`: the edge's request id, the `traceparent`, else Encore's trace id), which
+ *          `answerCall` hands `serveGuardedCall` and the report carries. In typed mode
  *          (`encore.endpoints.mode: Typed`, STA-2934) it also writes `answerTyped(call)`,
  *          the bridge of every typed action and query endpoint: the request Encore received (`currentRequest()`: method,
  *          path and query, headers; a `Cookie` split by Encore is joined back with `; `) becomes a body-less Fetch
@@ -28,7 +33,8 @@
  *           `app.cors`). The adapter never decides an origin itself: `corsHeaders` echoes only an allowed one and
  *           `OriginGuard` refuses the request. `Vary: Origin` is appended to what the handler set, never replacing it.
  *           No raw-endpoint error reaches Encore's own 500 (no code, no correlation id, its message in
- *           `internal_message`); an answer to a refused run has no CORS headers, since no request container was made.
+ *           `internal_message`); an answer to a run that failed for any reason but load shedding or a drain has no
+ *           CORS headers, since no request container was made.
  *           `answerTyped` never reads a credential header: the app's auth handler verified the caller before it runs,
  *           and only its auth data names the actor and its tenant.
  * Runtime: isomorphic
@@ -38,7 +44,8 @@
  *                     are sent), STA-1477; STA-2794; ADR 0237 (STA-2934 note: typed endpoints behind the app's auth
  *                     handler); ADR 0098 (the actor from the credential); ADR 0327 (decision 7 and its amendment
  *                     of 2026-12-05: the served call's scope, STA-3274); ADR 0140 (decisions 1 to 4: the envelope on
- *                     every error answer); ADR 0232 (decision 8: report what was not handled, once); STA-2048.
+ *                     every error answer); ADR 0232 (decision 8: report what was not handled, once); STA-2048; STA-1467
+ *                     (load shedding answers 503).
  */
 import { ENCORE_APP_IMPORT } from "#core/constants/encore-app-import.constant";
 import { encoreTypedBridge } from "#core/functions/encore-typed-bridge.function";
@@ -111,7 +118,9 @@ export function emitEncoreHttp(ir: MemberIR): GeneratedFile | undefined {
       " * Answers one request: an `OPTIONS` preflight with 204 and the CORS headers, any other with `handle`'s answer and",
       " * the CORS headers; `private, no-store` when the request is signed in or the answer sets a cookie (ADR 0325 r22).",
       " * Nothing it is handed throws past it: a refusal answers its kind's status and envelope, anything else is reported",
-      " * to `app.reporter` and answered 500 `internal`, each with the request's one `correlationId` (ADR 0140).",
+      " * to `app.reporter` and answered 500 `internal`, each with the request's one `correlationId` (ADR 0140). A call",
+      " * the app turns away before it starts (overloaded or draining) is answered 503 by `app.handlers.shed`; one whose",
+      " * request aborts while it waits for a place leaves the queue at once.",
       " */",
       "export async function answerHttp(",
       "  request: Request,",
@@ -136,10 +145,17 @@ export function emitEncoreHttp(ir: MemberIR): GeneratedFile | undefined {
       "      const cacheControl = apiCacheControl(request, response);",
       '      if (cacheControl !== undefined) response.headers.set("cache-control", cacheControl);',
       "      return response;",
-      "    });",
+      "    }, { signal: request.signal });",
       "  } catch (error) {",
-      "    // The run was refused (the app is draining: 503) or failed around the call: no request container, no CORS.",
-      "    return answerFailure(error, { correlationId, reporter: app.reporter });",
+      "    // The run was turned away (overloaded or draining): 503 with the CORS headers, from `shed` (STA-1467).",
+      "    try {",
+      "      return await app.handlers.shed(request, error, correlationId);",
+      "    } catch (unshed) {",
+      "      // The client went away while the call waited for a place: not a fault, and no one reads the answer.",
+      "      if (request.signal.aborted) return new Response(null, { status: 503 });",
+      "      // The run failed around the call: no request container, so no CORS headers.",
+      "      return answerFailure(unshed, { correlationId, reporter: app.reporter });",
+      "    }",
       "  }",
       "}",
       "",
@@ -172,9 +188,16 @@ export function emitEncoreHttp(ir: MemberIR): GeneratedFile | undefined {
       "  for (const [name, value] of Object.entries(req.headers))",
       '    if (value !== undefined) headers.set(name, Array.isArray(value) ? value.join(", ") : value);',
       '  const method = req.method ?? "GET";',
+      "  // A client that goes away before the answer aborts the request, so a call still waiting for a load-shedding",
+      "  // place leaves the queue instead of holding it (STA-1467).",
+      "  const gone = new AbortController();",
+      '  resp.once("close", () => {',
+      '    if (!resp.writableFinished) gone.abort(new Error("the client closed the connection"));',
+      "  });",
       '  const request = new Request(new URL(req.url ?? "/", "http://encore"), {',
       "    method,",
       "    headers,",
+      "    signal: gone.signal,",
       "    // Never `Readable.toWeb(req)`: its end-of-stream cleanup calls `req.req.removeListener`, and Encore's raw request",
       "    // keeps its native request, no emitter, in `req` (STA-2794).",
       '    ...(method === "GET" || method === "HEAD" ? {} : { body: nodeBodyStream(req), duplex: "half" }),',
@@ -190,6 +213,7 @@ export function emitEncoreHttp(ir: MemberIR): GeneratedFile | undefined {
       "      raw: call.raw === true,",
       "      credentials: call.credentials,",
       "      maxBodyBytes: container.get(HttpConfig).maxBodyBytes,",
+      "      bodyReadTimeoutMs: container.get(HttpConfig).bodyReadTimeoutMs,",
       "      guard: (guarded) => app.handlers.guard(guarded, container),",
       "      authenticate: (credentials) => new CallAuthenticator(container).authenticate(credentials),",
       "      visitor: (guarded) => new VisitorIdentityService(container.get(VisitorConfig)).resolve(guarded),",

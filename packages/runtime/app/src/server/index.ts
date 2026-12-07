@@ -1,7 +1,7 @@
 /**
  * Stackra file contract:
  * Purpose: Stand-in barrel: the `./server` runtime-target entry of @stackra/app (the server `createApp`, its app
- *          object, the `DrainTimeoutError` it reports at the drain deadline and the `NotReadyError` it reports when a readiness round finds a health indicator down, the `Controller` kind for raw HTTP, the `RequestGuard` extension point, and the signed edge-header
+ *          object, the `AppOverloadedError` it sheds load with (STA-1467), the `DrainTimeoutError` it reports at the drain deadline and the `NotReadyError` it reports when a readiness round finds a health indicator down, the `Controller` kind for raw HTTP, the `RequestGuard` extension point, and the signed edge-header
  *          guard with its `EdgeConfig`, memory, `env` and `secrets` key drivers, memory and `cache` nonce drivers and refusal, the origin and CSRF guards with their
  *          configuration and refusals, the JWKS bearer-token guard with its configuration, key drivers, refusal and the request's
  *          `VerifiedToken`, `verifyCallToken` and `devIssuerKeys` (the dev sign-in, accepted under `stackra dev` only),
@@ -43,6 +43,7 @@ export { OidcJsonWebKeysDriver } from "#server/drivers/oidc-json-web-keys.driver
 export { SecretsEdgeSigningKeysDriver } from "#server/drivers/secrets-edge-signing-keys.driver";
 export { ServiceClientSessionDriver } from "#server/drivers/service-client-session.driver";
 export { AppDrainingError } from "#server/errors/app-draining.error";
+export { AppOverloadedError } from "#server/errors/app-overloaded.error";
 export { DrainTimeoutError } from "#server/errors/drain-timeout.error";
 export { NotReadyError } from "#server/errors/not-ready.error";
 export { BearerTokenInvalidError } from "#server/errors/bearer-token-invalid.error";
@@ -86,3 +87,4 @@ export type { ProbeAnswer } from "#server/types/probe-answer.type";
 export type { ServerApp } from "#server/types/server-app.type";
 export type { ServerAppOptions } from "#server/types/server-app-options.type";
 export type { ServerHandlers } from "#server/types/server-handlers.type";
+export type { ServerRunOptions } from "#server/types/server-run-options.type";

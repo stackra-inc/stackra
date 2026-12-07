@@ -1,9 +1,9 @@
 /**
  * Stackra file contract:
  * Purpose: the consumer contract of the `./server` entry: `createApp` (the template's service entries import it),
- *          the `Controller` kind, the `RequestGuard` extension point, `AppDrainingError`, `DrainTimeoutError` (what the
- *          drain deadline reports), `NotReadyError` (what a readiness round with a down check reports, STA-3274) and the
- *          edge-header guard
+ *          the `Controller` kind, the `RequestGuard` extension point, `AppDrainingError`, `AppOverloadedError` (load
+ *          shedding, STA-1467), `DrainTimeoutError` (what the drain deadline reports), `NotReadyError` (what a readiness
+ *          round with a down check reports, STA-3274) and the edge-header guard
  *          with its key and nonce drivers (memory, `env`, `secrets`, `cache`) and refusal, the bearer-token guard with its config, key drivers, refusal and
  *          `VerifiedToken`, `CallAuthenticator` (the generated auth handler's check), `ServiceClientSessionDriver`
  *          (the tokens a service call sends), the origin and CSRF guards with
@@ -27,6 +27,7 @@ describe("@stackra/app/server", () => {
   it("exports exactly its values", () => {
     expect(Object.keys(server).sort()).toEqual([
       "AppDrainingError",
+      "AppOverloadedError",
       "BearerConfig",
       "BearerTokenGuard",
       "BearerTokenInvalidError",
