@@ -7,8 +7,9 @@
  *          spelling list learns the app's words; the package answers land in package.json in the formatter's order with
  *          the matching licence file, and every repository form is read or refused; a service's tsconfig gets the
  *          Encore paths of its imports; the gen tree groups by member and kind; a starter's files describe the
- *          doctor workspace of the app they make; each Stackra scope gets its `.npmrc` registry line, and a starter
- *          `.npmrc` that maps one to a public registry is refused (ADR 0453).
+ *          doctor workspace of the app they make; each Stackra scope gets its `.npmrc` registry line (the chosen
+ *          registry's when one is chosen), and a starter `.npmrc` that maps one to a public registry is refused
+ *          (ADR 0453, STA-2897).
  * Boundary: pure functions on in-memory files; runs no command.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022; ADR 0515; STA-1952 spec FR-006, FR-007, FR-010 and FR-015; STA-2859;
@@ -317,6 +318,35 @@ test("a profile's exclude globs keep matching files out, dot paths included; an 
     profile: "full",
   });
   assert.equal(plain.has(".github/workflows/internal-approve.yml"), true);
+});
+
+test("a chosen registry maps @stackra and moves every scope the starter maps to the default registry", () => {
+  const npmrc = [
+    "# the scopes",
+    "@stackra:registry=https://npm.stackra.figentra.com/",
+    "@stackra-pro:registry=https://npm.stackra.figentra.com",
+    "@other:registry=https://other.test/",
+    "",
+  ].join("\n");
+  const files = starterFiles(starter({ ".npmrc": npmrc }), {
+    ...options,
+    registry: "http://localhost:8787/",
+  });
+  assert.equal(
+    read(files, ".npmrc"),
+    [
+      "# the scopes",
+      "@stackra:registry=http://localhost:8787/",
+      "@stackra-pro:registry=http://localhost:8787/",
+      "@other:registry=https://other.test/",
+      "",
+    ].join("\n"),
+  );
+  // A starter without an .npmrc gets a line per Stackra scope, naming the chosen registry.
+  assert.equal(
+    read(starterFiles(starter(), { ...options, registry: "https://mirror.test/" }), ".npmrc"),
+    "@stackra:registry=https://mirror.test/\n@stackra-pro:registry=https://mirror.test/\n",
+  );
 });
 
 test("a malformed manifest, an unknown profile and a missing overlay are refused", () => {
