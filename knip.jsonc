@@ -99,6 +99,52 @@
       // `cloudflare:workers` is a workerd built-in module (the ./worker entry), not the npm `cloudflare` SDK.
       "ignoreDependencies": ["cloudflare"],
     },
+    // The Workers drivers of these packages (ADR 0542) read their bindings from `cloudflare:workers`, the workerd
+    // built-in module of their ./worker entry, not the npm `cloudflare` SDK. Otherwise as `packages/*/*`.
+    "packages/data/filesystem": {
+      "entry": [
+        "stackra.config.ts",
+        "vitest.config.ts",
+        ".stackra/**/*.{ts,tsx}",
+        "src/**/__tests__/*.e2e.page.tsx",
+        "src/**/__tests__/*.e2e.test.ts",
+      ],
+      "project": ["src/**/*.{ts,tsx}"],
+      "ignoreDependencies": ["cloudflare"],
+    },
+    "packages/runtime/locking": {
+      "entry": [
+        "stackra.config.ts",
+        "vitest.config.ts",
+        ".stackra/**/*.{ts,tsx}",
+        "src/**/__tests__/*.e2e.page.tsx",
+        "src/**/__tests__/*.e2e.test.ts",
+      ],
+      "project": ["src/**/*.{ts,tsx}"],
+      "ignoreDependencies": ["cloudflare"],
+    },
+    "packages/runtime/queue": {
+      "entry": [
+        "stackra.config.ts",
+        "vitest.config.ts",
+        ".stackra/**/*.{ts,tsx}",
+        "src/**/__tests__/*.e2e.page.tsx",
+        "src/**/__tests__/*.e2e.test.ts",
+      ],
+      "project": ["src/**/*.{ts,tsx}"],
+      "ignoreDependencies": ["cloudflare"],
+    },
+    "packages/runtime/realtime": {
+      "entry": [
+        "stackra.config.ts",
+        "vitest.config.ts",
+        ".stackra/**/*.{ts,tsx}",
+        "src/**/__tests__/*.e2e.page.tsx",
+        "src/**/__tests__/*.e2e.test.ts",
+      ],
+      "project": ["src/**/*.{ts,tsx}"],
+      "ignoreDependencies": ["cloudflare"],
+    },
     "packages/developer/mcp": {
       "entry": ["stackra.config.ts", ".stackra/**/*.{ts,tsx}"],
       "project": ["src/**/*.{ts,tsx}"],
@@ -152,7 +198,9 @@
         "src/**/__tests__/*.e2e.test.ts",
       ],
       "project": ["src/**/*.{ts,tsx}"],
-      "ignoreDependencies": ["@electric-sql/pglite-postgis"],
+      // cloudflare: `cloudflare:workers`, the workerd built-in module the ./worker entry reads its bindings from
+      // (ADR 0542), not the npm `cloudflare` SDK.
+      "ignoreDependencies": ["@electric-sql/pglite-postgis", "cloudflare"],
     },
     // The docs app scaffold template (`stackra new app:docs`), a knip workspace only so its `mint: catalog:docs` counts
     // as the docs catalog's reference; it is never installed, so its own dependencies read as unused. A Fumadocs
