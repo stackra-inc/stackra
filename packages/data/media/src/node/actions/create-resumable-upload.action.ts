@@ -13,12 +13,11 @@
  */
 import { Action, Idempotency } from "@stackra/actions";
 import { ActorKind } from "@stackra/contracts";
-import { NotFoundError } from "@stackra/errors";
 
-import { bucketByKey } from "#core/functions/bucket-by-key.function";
+import { registeredBucket } from "#core/functions/registered-bucket.function";
 import type { MediaLibrary } from "#core/services/media-library.service";
-import type { CreateUploadInput } from "#node/schemas/create-upload-input.schema";
 import { CreateResumableUploadOutput } from "#node/schemas/create-resumable-upload-output.schema";
+import type { CreateUploadInput } from "#node/schemas/create-upload-input.schema";
 
 /** Opens one resumable upload. */
 export class CreateResumableUploadAction extends Action({
@@ -38,15 +37,14 @@ export class CreateResumableUploadAction extends Action({
   }
 
   /**
-   * Records the upload and answers where and how to start it.
+   * Records the upload (bucket, media type, size, expiry) and answers the tus server's creation URL with the headers
+   * that start it. Nothing is placed or served here: the bytes reach a bucket only through a claim, past the scan gate.
    *
-   * @throws NotFoundError when no registered bucket has the key, or `bucket` is `null` and the member has none or
-   *         several.
-   * @throws UploadRejectedError when the bucket does not take the media type or the size.
+   * @throws NotFoundError from `registeredBucket`, for a bucket key the client may not reach.
+   * @throws UploadRejectedError when the bucket refuses the declared media type or size, before any byte is sent.
    */
   async handle(input: CreateUploadInput): Promise<CreateResumableUploadOutput> {
-    const bucket = bucketByKey(input.bucket);
-    if (bucket === undefined) throw NotFoundError.create();
+    const bucket = registeredBucket(input.bucket);
     const resumable = await this.media.createResumableUpload(bucket, {
       mediaType: input.mediaType,
       size: input.size,
