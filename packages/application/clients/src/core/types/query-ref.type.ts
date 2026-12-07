@@ -3,7 +3,7 @@
  * Purpose: `QueryRef<I, O, Path>`, the class `queryRef`, `ClientQuery` and `remoteQuery` return: a consumed query read by
  *          its statics (versioned key, derived permission, input and output schemas, route, cache invalidation). `Path`
  *          is the route path as a literal when the ref was written with one (gen writes it), so `useQuery` knows which
- *          input fields address the call (`QueryInput`).
+ *          input fields address the call (`UseQueryInput`).
  * Boundary: a type only. It satisfies `@stackra/query`'s `LiveQueryRef` structurally (a static `key` and
  *           `invalidateOn`), so `ServerStateCache.watch(OrderKpisQuery)` takes it. Never instantiated.
  * Runtime: isomorphic

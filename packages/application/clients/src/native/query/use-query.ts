@@ -13,7 +13,7 @@
 import { useEffect } from "react";
 import { AppState } from "react-native";
 
-import type { QueryInput } from "#core/types/query-input.type";
+import type { UseQueryInput } from "#core/types/use-query-input.type";
 import type { QueryRef } from "#core/types/query-ref.type";
 import type { RefOutput } from "#core/types/ref-output.type";
 import { focusFromAppState } from "#native/functions/focus-from-app-state.function";
@@ -32,7 +32,7 @@ import type { UseQueryResult } from "#react/query/use-query-result.type";
  */
 export function useQuery<Q extends QueryRef>(
   query: Q,
-  input: QueryInput<Q>,
+  input: UseQueryInput<Q>,
   options: UseQueryOptions = {},
 ): UseQueryResult<RefOutput<Q>> {
   useEffect(() => {

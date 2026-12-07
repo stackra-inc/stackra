@@ -8,7 +8,7 @@
  *           live: the hooks watch it through `@stackra/query`'s `ServerStateCache`. A query with `replica` is recorded
  *           with `@stackra/query`'s `registerReplicas`, so `ReplicaStore` keeps it and `useReplica` reads it; its type
  *           then carries `replica`, which `useReplica` requires. Nothing is recorded for a ref that is refused. A route
- *           path written as a literal stays in the ref's type, so `useQuery` lets its `:params` wait (`QueryInput`).
+ *           path written as a literal stays in the ref's type, so `useQuery` lets its `:params` wait (`UseQueryInput`).
  * Runtime: isomorphic
  * Governing contract: ADR 0260 (decisions 3 and 4); ADR 0305 (query `cache`); owner decision R-25 (live queries); ADR
  *                     0338 (decision 3: replicas).
