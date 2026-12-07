@@ -4,11 +4,12 @@
  *          starter-shaped `catalogs.default` in key order with the file's comments kept (R2 of the 0.34.0 CLI test
  *          matrix, STA-3472), the top-level `catalog` spelling kept when the file uses it, a named catalog and the
  *          `stackra` one (at the running CLI's version), an entry already present in either spelling left alone, a
- *          non-catalog specifier ignored, an entry with no known version reported in `unknown`, and the source
- *          returned unchanged when nothing is added.
+ *          non-catalog specifier ignored, an entry with no known version reported in `unknown`, the source
+ *          returned unchanged when nothing is added, and a new entry placed in code-point order, as pnpm sorts,
+ *          where `localeCompare` would place it elsewhere (STA-2869).
  * Boundary: test only; pure.
  * Runtime: node (vitest)
- * Governing contract: ADR 0022 (test placement); STA-3462; STA-3472.
+ * Governing contract: ADR 0022 (test placement); STA-2869; STA-3462; STA-3472.
  */
 import { describe, expect, it } from "@stackra/testing";
 import { parse } from "yaml";
@@ -123,5 +124,13 @@ describe(addCatalogEntries, () => {
     );
     expect(result.unknown).toEqual(["left-pad (catalog:)", "react (catalog:ui)"]);
     expect(result.added).toEqual([`zod@${shipped("zod")} (catalog default)`]);
+  });
+
+  it("puts a new entry at its code-point place, where localeCompare would put it elsewhere", () => {
+    // Code-point order puts every upper-case name before every lower-case one, so `zod` goes after `Zzz`;
+    // `localeCompare` ignores case at first and would put `zod` first (STA-2869).
+    const result = addCatalogEntries("catalog:\n  Zzz: 1.0.0\n", { zod: "catalog:" }, "0.34.1");
+    const parsed = parse(result.content) as { catalog: Record<string, string> };
+    expect(Object.keys(parsed.catalog)).toEqual(["Zzz", "zod"]);
   });
 });
