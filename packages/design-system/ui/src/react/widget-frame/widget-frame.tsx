@@ -7,6 +7,7 @@
  *          data, a skeleton, an EmptyState or an ErrorState with retry; then a footer; and it spans its share of a
  *          12-column grid.
  * Boundary: presents only (ADR 0307 decision 16): the caller owns the data, the sort, the comparison and the refresh.
+ *           The title is an `h3` unless `headingLevel` names another level; the look does not change (STA-3434).
  *           The PNG is the first SVG in the body. The span classes take effect inside a `grid-cols-12` parent.
  * Runtime: browser
  * Governing contract: ADR 0302 (decision 3); ADR 0307 (decisions 14 to 18); WCAG 2.2 SC 1.1.1, 1.3.1, 2.3.3 and 4.1.3;
@@ -57,6 +58,7 @@ const BARS = ["h-10", "h-16", "h-12", "h-20", "h-14", "h-24", "h-16"] as const;
 /** A dashboard widget's card. */
 export function WidgetFrame({
   title,
+  headingLevel = 3,
   description,
   actions,
   children,
@@ -84,6 +86,8 @@ export function WidgetFrame({
   const { locale } = useLocale();
   const isReduced = useReducedMotion() === true;
   const titleId = useId();
+  // The title's element: `h3` by default, or the level the page's outline needs (STA-3434); the look stays the same.
+  const Heading = `h${headingLevel}` as const;
   const anchor = `widget-${titleId.replaceAll(/[^\w-]/g, "")}`;
   const root = useRef<HTMLElement>(null);
   const body = useRef<HTMLDivElement>(null);
@@ -175,9 +179,9 @@ export function WidgetFrame({
   const headerRow = (
     <div className="flex flex-wrap items-start gap-x-3 gap-y-1">
       <div className="flex min-w-40 flex-1 flex-col gap-0.5">
-        <h3 id={titleId} className="m-0 truncate text-sm font-semibold">
+        <Heading id={titleId} className="m-0 truncate text-sm font-semibold">
           {title}
-        </h3>
+        </Heading>
         {description ? (
           <Text type="small" tone="muted">
             {description}

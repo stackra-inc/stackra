@@ -2,7 +2,8 @@
  * Stackra file contract:
  * Purpose: proves the web `WidgetFrame`: a region named by its title with its body; the EmptyState and the ErrorState
  *          with a working retry; the chart card header (updated time, refresh, sort menu); the overflow menu that
- *          swaps the body for a table of its data and downloads a CSV; and the compare switch.
+ *          swaps the body for a table of its data and downloads a CSV; the compare switch; and the title's heading
+ *          level, `h3` by default or the one the page's outline needs (STA-3434).
  * Boundary: jsdom with real HeroUI and English words; the download is caught at `URL.createObjectURL`.
  * Runtime: browser
  * Governing contract: ADR 0302 (decision 3); ADR 0307; ADR 0022 (test placement); STA-1371.
@@ -24,6 +25,20 @@ describe("WidgetFrame (web)", () => {
   it("is a region named by its title with its body", () => {
     render(<WidgetFrame title="Sales">body</WidgetFrame>);
     expect(screen.getByRole("region", { name: "Sales" }).textContent).toContain("body");
+  });
+
+  it("draws its title as an h3, or at the heading level the page's outline needs (STA-3434)", () => {
+    const { rerender } = render(<WidgetFrame title="Sales">body</WidgetFrame>);
+    expect(screen.getByRole("heading", { name: "Sales" }).tagName).toBe("H3");
+    // Under a page h1, a dashboard's panels are h2, so the outline skips no level.
+    rerender(
+      <WidgetFrame title="Sales" headingLevel={2}>
+        body
+      </WidgetFrame>,
+    );
+    const heading = screen.getByRole("heading", { name: "Sales", level: 2 });
+    expect(heading.tagName).toBe("H2");
+    expect(screen.getByRole("region", { name: "Sales" })).toBeTruthy();
   });
 
   it("shows the empty state and the error state with retry", () => {
