@@ -1,8 +1,9 @@
 /**
  * Stackra file contract:
  * Purpose: `checkReleaseFacts` runs `staleReleaseClaims` over every covered page (the customer pages; the release
- *          runbook left the site for docs/internal). Run as `node apps/docs/scripts/customer-pages/check-release-facts.ts`: it names each stale line
- *          and exits 1; the docs test runs the same check over the committed pages.
+ *          runbook left the site for docs/internal). Run as
+ *          `node apps/docs/scripts/customer-pages/check-release-facts.ts`: it names each stale line and exits 1; the
+ *          docs test runs the same check over the committed pages.
  * Boundary: reads pages and reports; it never edits them.
  * Runtime: node
  * Governing contract: ADR 0013; ADR 0453 (decision 18); STA-1575; STA-2847.
