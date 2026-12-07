@@ -4,7 +4,9 @@
  *          local tools and the engine's tools as `runtime_<name>` (no alias for the old prefix); `manifest` reads the
  *          committed manifests; `new`, `gen`, `validate` and `verify` run through the given CLI runner (the CLI's
  *          gates), with a failing exit marked as an error; invalid arguments are refused before anything runs; an
- *          engine tool call is forwarded under the engine's own name; the server resolves when the client disconnects;
+ *          engine tool call is forwarded under the engine's own name; the server resolves when the client disconnects,
+ *          or when its abort signal fires (a SIGTERM must not leave it reading standard input), closing the engine
+ *          tools proxy too;
  *          command tools (STA-1966) are served with their own schema and handler, their `--json` document as the
  *          structured result; resources (`stackra://guidelines`, the manifests, the rules and skills) and prompts
  *          (`add-feature`, `fix-gen-drift`, `explain-refusal`) answer over the protocol, with the MCP error codes for
@@ -89,6 +91,7 @@ function start(
   encore: McpPeer | null = null,
   tools: readonly LocalTool[] = [],
   skills: readonly AgentDocument[] | null = SKILLS,
+  signal?: AbortSignal,
 ) {
   const toServer = new PassThrough();
   const toClient = new PassThrough();
@@ -101,6 +104,7 @@ function start(
     encore,
     tools,
     ...(skills === null ? {} : { skills }),
+    ...(signal === undefined ? {} : { signal }),
   });
   const client = connectMcp(toClient, toServer);
   return { client, served, disconnect: () => toServer.end() };
@@ -573,5 +577,35 @@ describe("serveLocalMcp", () => {
 
     disconnect();
     await served;
+  });
+
+  it("stops when its signal aborts: the server resolves and the engine tools proxy closes", async () => {
+    const toEngine = new PassThrough();
+    const fromEngine = new PassThrough();
+    connectMcp(toEngine, fromEngine, async () => ({ tools: [] }));
+    const engine = connectMcp(fromEngine, toEngine);
+    const controller = new AbortController();
+
+    const { client, served } = start(
+      vi.fn<StackraRunner>(),
+      engine,
+      [],
+      undefined,
+      controller.signal,
+    );
+    await expect(client.request("ping")).resolves.toEqual({});
+    controller.abort("SIGTERM");
+
+    await expect(served).resolves.toBeUndefined();
+    await expect(engine.closed).resolves.toBeUndefined();
+  });
+
+  it("does not wait for a client when its signal is already aborted", async () => {
+    const controller = new AbortController();
+    controller.abort("SIGTERM");
+
+    const { served } = start(vi.fn<StackraRunner>(), null, [], undefined, controller.signal);
+
+    await expect(served).resolves.toBeUndefined();
   });
 });
