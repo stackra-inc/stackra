@@ -73,7 +73,8 @@ export const WORKER_NOTES_IR: MemberIR & { readonly workers: WorkerTargetIR } = 
   files: [],
   dependencies: [],
   errors: [],
-  packages: ["@stackra/app", "@stackra/database", "@stackra/outbox"],
+  // a service wires its ports through the container, so gen writes its Workers wiring
+  packages: ["@stackra/app", "@stackra/container", "@stackra/database", "@stackra/outbox"],
   runwayConfig: { production: WORKER_VALUES, staging: WORKER_VALUES },
   workers: {
     environments: ["production", "staging"],
