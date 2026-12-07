@@ -409,6 +409,12 @@
     "propsCount": 16,
     "react": true
   },
+  "free/cursor-layer": {
+    "native": true,
+    "partsCount": 2,
+    "propsCount": 17,
+    "react": true
+  },
   "free/cursor-pagination": {
     "native": true,
     "partsCount": 1,
@@ -855,6 +861,12 @@
     "propsCount": 16,
     "react": true
   },
+  "free/live-cursor": {
+    "native": true,
+    "partsCount": 1,
+    "propsCount": 20,
+    "react": true
+  },
   "free/loading-overlay": {
     "native": true,
     "partsCount": 1,
@@ -1124,6 +1136,12 @@
     "native": true,
     "partsCount": 1,
     "propsCount": 41,
+    "react": true
+  },
+  "free/presence-bar": {
+    "native": true,
+    "partsCount": 1,
+    "propsCount": 22,
     "react": true
   },
   "free/press-feedback": {

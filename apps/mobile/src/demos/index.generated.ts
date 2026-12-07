@@ -317,6 +317,10 @@ import FreeCountdownStopwatch from "#src/demos/free/countdown/stopwatch";
 import FreeCountdownStopwatchCode from "#src/demos/free/countdown/stopwatch.code";
 import FreeCountrySelectBasics from "#src/demos/free/country-select/basics";
 import FreeCountrySelectBasicsCode from "#src/demos/free/country-select/basics.code";
+import FreeCursorLayerCanvas from "#src/demos/free/cursor-layer/canvas";
+import FreeCursorLayerCanvasCode from "#src/demos/free/cursor-layer/canvas.code";
+import FreeCursorLayerZoom from "#src/demos/free/cursor-layer/zoom";
+import FreeCursorLayerZoomCode from "#src/demos/free/cursor-layer/zoom.code";
 import FreeDataGridSheet from "#src/demos/free/data-grid/sheet";
 import FreeDataGridSheetCode from "#src/demos/free/data-grid/sheet.code";
 import FreeDataGridMatrix from "#src/demos/free/data-grid/matrix";
@@ -863,6 +867,10 @@ import FreePopoverControlled from "#src/demos/free/popover/controlled";
 import FreePopoverControlledCode from "#src/demos/free/popover/controlled.code";
 import FreePopoverLocked from "#src/demos/free/popover/locked";
 import FreePopoverLockedCode from "#src/demos/free/popover/locked.code";
+import FreePresenceBarStudio from "#src/demos/free/presence-bar/studio";
+import FreePresenceBarStudioCode from "#src/demos/free/presence-bar/studio.code";
+import FreePresenceBarFollow from "#src/demos/free/presence-bar/follow";
+import FreePresenceBarFollowCode from "#src/demos/free/presence-bar/follow.code";
 import FreePressFeedbackBasics from "#src/demos/free/press-feedback/basics";
 import FreePressFeedbackBasicsCode from "#src/demos/free/press-feedback/basics.code";
 import FreeProgressBarSizes from "#src/demos/free/progress-bar/sizes";
@@ -1918,6 +1926,14 @@ export const DEMOS: Readonly<Record<string, ComponentDemos>> = {
     // oxlint-disable-next-line typescript/no-require-imports -- a lazy require, one JSON per opened screen
     api: () => require("@stackra/showcase/api/native/free/country-select.json") as ApiDoc,
   },
+  "free/cursor-layer": {
+    examples: {
+      canvas: { Demo: FreeCursorLayerCanvas, code: FreeCursorLayerCanvasCode },
+      zoom: { Demo: FreeCursorLayerZoom, code: FreeCursorLayerZoomCode },
+    },
+    // oxlint-disable-next-line typescript/no-require-imports -- a lazy require, one JSON per opened screen
+    api: () => require("@stackra/showcase/api/native/free/cursor-layer.json") as ApiDoc,
+  },
   "free/data-grid": {
     examples: {
       sheet: { Demo: FreeDataGridSheet, code: FreeDataGridSheetCode },
@@ -2798,6 +2814,14 @@ export const DEMOS: Readonly<Record<string, ComponentDemos>> = {
     },
     // oxlint-disable-next-line typescript/no-require-imports -- a lazy require, one JSON per opened screen
     api: () => require("@stackra/showcase/api/native/free/popover.json") as ApiDoc,
+  },
+  "free/presence-bar": {
+    examples: {
+      studio: { Demo: FreePresenceBarStudio, code: FreePresenceBarStudioCode },
+      follow: { Demo: FreePresenceBarFollow, code: FreePresenceBarFollowCode },
+    },
+    // oxlint-disable-next-line typescript/no-require-imports -- a lazy require, one JSON per opened screen
+    api: () => require("@stackra/showcase/api/native/free/presence-bar.json") as ApiDoc,
   },
   "free/press-feedback": {
     examples: {

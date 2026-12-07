@@ -1,0 +1,90 @@
+{
+  "generatedFrom": {
+    "hash": "9338aaad8544e654",
+    "propsFiles": ["ui/src/react/cursor-layer/cursor-layer.props.ts"]
+  },
+  "importLine": "import { CursorLayer } from \"@stackra/ui/react\";",
+  "key": "free/cursor-layer",
+  "parts": [
+    {
+      "name": "CursorLayer",
+      "props": [
+        {
+          "description": "The collaborators' cursors; the viewer's own pointer is never in this list.",
+          "name": "cursors",
+          "required": true,
+          "source": "stackra",
+          "type": "readonly CursorLayerItem[]"
+        },
+        {
+          "description": "The surface the cursors move over (a canvas, a grid, a document).",
+          "name": "children",
+          "required": false,
+          "source": "stackra",
+          "type": "ReactNode"
+        },
+        {
+          "description": "The surface's pan and zoom on this screen. Defaults to no pan and a zoom of 1.",
+          "name": "viewport",
+          "required": false,
+          "source": "stackra",
+          "type": "CursorLayerViewport"
+        },
+        {
+          "description": "False hides every cursor (a \"show cursors\" switch) while the surface stays. Defaults to true.",
+          "name": "isVisible",
+          "required": false,
+          "source": "stackra",
+          "type": "boolean"
+        },
+        {
+          "description": "",
+          "name": "className",
+          "required": false,
+          "source": "react-aria",
+          "type": "string"
+        },
+        {
+          "description": "",
+          "name": "id",
+          "required": false,
+          "source": "react-aria",
+          "type": "string"
+        },
+        {
+          "description": "Allows getting a ref to the component instance.\nOnce the component unmounts, React will set `ref.current` to `null`\n(or call the ref with `null` if you passed a callback ref).",
+          "name": "ref",
+          "required": false,
+          "source": "react-aria",
+          "type": "Ref<HTMLDivElement>"
+        },
+        {
+          "description": "",
+          "name": "...AriaAttributes",
+          "required": false,
+          "source": "react-aria",
+          "type": "AriaAttributes"
+        },
+        {
+          "description": "",
+          "name": "...DOMAttributes",
+          "required": false,
+          "source": "react-aria",
+          "type": "DOMAttributes"
+        },
+        {
+          "description": "",
+          "name": "...HTMLAttributes",
+          "required": false,
+          "source": "react-aria",
+          "type": "HTMLAttributes"
+        }
+      ]
+    },
+    {
+      "name": "LiveCursor",
+      "props": []
+    }
+  ],
+  "platform": "react"
+}

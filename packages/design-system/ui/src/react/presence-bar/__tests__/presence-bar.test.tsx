@@ -2,8 +2,8 @@
  * Stackra file contract:
  * Purpose: proves the web PresenceBar is one named group of people named "name, state", shows `max` of them and a
  *          named "+N" count, rings each in their slot colour with a state dot, makes them buttons only with
- *          `onMemberPress`, draws the "Show cursors" switch only with its handler, renders the app's controls, and
- *          passes root props through.
+ *          `onMemberPress`, keeps the count unpulled when `max` is 0, draws the "Show cursors" switch only with its
+ *          handler, renders the app's controls, and passes root props through.
  * Boundary: jsdom with real HeroUI and React Aria; the theme CSS is not loaded, so colours are checked by variable.
  * Runtime: browser
  * Governing contract: ADR 0022 (test placement); ADR 0302 (decision 3); ADR 0346 (decision 4); WCAG 2.2 SC 1.4.1;
@@ -66,6 +66,12 @@ describe("PresenceBar (web)", () => {
     expect(screen.queryByRole("button")).toBeNull();
     expect(screen.queryByRole("switch")).toBeNull();
     expect(screen.getByRole("img", { name: "2 more people" })).toBeTruthy();
+  });
+
+  it("does not pull the count over a face when max is 0", () => {
+    const { container } = render(<PresenceBar members={TEAM} max={0} label="Here" />);
+    const more = container.querySelector<HTMLElement>('[data-slot="presence-bar-more"]');
+    expect(more?.className).not.toContain("-ms-1");
   });
 
   it("draws the Show cursors switch and reports its changes", () => {

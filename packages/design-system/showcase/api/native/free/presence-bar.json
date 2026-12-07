@@ -1,0 +1,174 @@
+{
+  "generatedFrom": {
+    "hash": "614bd09aac02f0c9",
+    "propsFiles": ["ui/src/native/presence-bar/presence-bar.props.ts"]
+  },
+  "importLine": "import { PresenceBar } from \"@stackra/ui/native\";",
+  "key": "free/presence-bar",
+  "parts": [
+    {
+      "events": [
+        {
+          "description": "Called with a person's id when they are pressed, such as to follow their cursor; without it the avatars are not buttons.",
+          "name": "onMemberPress",
+          "required": false,
+          "source": "stackra",
+          "type": "(id: string) => void"
+        },
+        {
+          "description": "Called when the \"Show cursors\" switch changes; the switch is drawn only when this is set.",
+          "name": "onCursorsShownChange",
+          "required": false,
+          "source": "stackra",
+          "type": "(isShown: boolean) => void"
+        }
+      ],
+      "name": "PresenceBar",
+      "props": [
+        {
+          "description": "The collaborators here now, in the order they show (the first on the inline-start side).",
+          "name": "members",
+          "required": true,
+          "source": "stackra",
+          "type": "readonly PresenceMember[]"
+        },
+        {
+          "description": "The bar's accessible name, for example \"People in this design\".",
+          "name": "label",
+          "replaces": "accessibilityLabel",
+          "required": true,
+          "source": "stackra",
+          "type": "string"
+        },
+        {
+          "description": "How many people show before a \"+N\" count stands for the rest. Defaults to 5.",
+          "name": "max",
+          "required": false,
+          "source": "stackra",
+          "type": "number"
+        },
+        {
+          "default": "sm",
+          "description": "The avatars' size. Defaults to `sm`.",
+          "name": "size",
+          "required": false,
+          "source": "stackra",
+          "type": "\"sm\" | \"md\" | \"lg\""
+        },
+        {
+          "description": "Whether the cursors are shown; with `onCursorsShownChange` the bar draws a \"Show cursors\" switch.",
+          "name": "isCursorsShown",
+          "required": false,
+          "source": "stackra",
+          "type": "boolean"
+        },
+        {
+          "description": "The app's own controls at the end of the bar, such as a share button.",
+          "name": "children",
+          "required": false,
+          "source": "stackra",
+          "type": "ReactNode"
+        },
+        {
+          "description": "Uniwind classes for the root `View`. Declared here, not inherited from `ViewProps`, because an app sees\n`className` on `ViewProps` only when Uniwind's type augmentation is in its own program; without it the prop\nwould be refused (TS2322) in a consuming app such as apps/mobile.",
+          "name": "className",
+          "required": false,
+          "source": "stackra",
+          "type": "string"
+        },
+        {
+          "description": "Used to reference react managed views from native code.",
+          "name": "id",
+          "required": false,
+          "source": "heroui",
+          "type": "string"
+        },
+        {
+          "description": "",
+          "name": "style",
+          "required": false,
+          "source": "heroui",
+          "type": "StyleProp<ViewStyle>"
+        },
+        {
+          "description": "Used to locate this view in end-to-end tests.",
+          "name": "testID",
+          "required": false,
+          "source": "heroui",
+          "type": "string"
+        },
+        {
+          "description": "",
+          "name": "...AccessibilityProps",
+          "required": false,
+          "source": "heroui",
+          "type": "AccessibilityProps"
+        },
+        {
+          "description": "",
+          "name": "...AccessibilityPropsAndroid",
+          "required": false,
+          "source": "heroui",
+          "type": "AccessibilityPropsAndroid"
+        },
+        {
+          "description": "",
+          "name": "...AccessibilityPropsIOS",
+          "required": false,
+          "source": "heroui",
+          "type": "AccessibilityPropsIOS"
+        },
+        {
+          "description": "",
+          "name": "...GestureResponderHandlers",
+          "required": false,
+          "source": "heroui",
+          "type": "GestureResponderHandlers"
+        },
+        {
+          "description": "",
+          "name": "...PointerEvents",
+          "required": false,
+          "source": "heroui",
+          "type": "PointerEvents"
+        },
+        {
+          "description": "",
+          "name": "...Touchable",
+          "required": false,
+          "source": "heroui",
+          "type": "Touchable"
+        },
+        {
+          "description": "",
+          "name": "...TVViewPropsIOS",
+          "required": false,
+          "source": "heroui",
+          "type": "TVViewPropsIOS"
+        },
+        {
+          "description": "",
+          "name": "...ViewProps",
+          "required": false,
+          "source": "heroui",
+          "type": "ViewProps"
+        },
+        {
+          "description": "",
+          "name": "...ViewPropsAndroid",
+          "required": false,
+          "source": "heroui",
+          "type": "ViewPropsAndroid"
+        },
+        {
+          "description": "",
+          "name": "...ViewPropsIOS",
+          "required": false,
+          "source": "heroui",
+          "type": "ViewPropsIOS"
+        }
+      ]
+    }
+  ],
+  "platform": "native"
+}

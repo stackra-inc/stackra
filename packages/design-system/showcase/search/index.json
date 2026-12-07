@@ -12745,6 +12745,48 @@
   },
   {
     "category": "feedback_and_status",
+    "description": "Teammates' pointers with name tags, drawn over a canvas or board without blocking it.",
+    "headings": ["Teammates on a canvas", "Zoomed and panned"],
+    "key": "free/cursor-layer",
+    "keywords": ["live cursors", "cursor", "pointer", "multiplayer", "collaboration", "realtime"],
+    "lang": "en",
+    "platforms": ["react", "native"],
+    "propNames": [
+      "children",
+      "className",
+      "cursors",
+      "id",
+      "isVisible",
+      "ref",
+      "testID",
+      "viewport"
+    ],
+    "tier": "free",
+    "title": "Live cursors"
+  },
+  {
+    "category": "feedback_and_status",
+    "description": "مؤشرات زملائك بأسمائهم، فوق اللوحة دون أن تعيق العمل عليها.",
+    "headings": ["زملاء على اللوحة", "مع التكبير والتحريك"],
+    "key": "free/cursor-layer",
+    "keywords": ["مؤشرات حية", "مؤشر", "عمل جماعي", "تعاون", "لحظي"],
+    "lang": "ar",
+    "platforms": ["react", "native"],
+    "propNames": [
+      "children",
+      "className",
+      "cursors",
+      "id",
+      "isVisible",
+      "ref",
+      "testID",
+      "viewport"
+    ],
+    "tier": "free",
+    "title": "المؤشرات الحية"
+  },
+  {
+    "category": "feedback_and_status",
     "description": "What a view shows when it has nothing to show yet.",
     "headings": ["Reasons", "Parts", "Try it", "Icons", "With actions"],
     "key": "free/empty-state",
@@ -13155,6 +13197,58 @@
     ],
     "tier": "free",
     "title": "هيكل الصفحة"
+  },
+  {
+    "category": "feedback_and_status",
+    "description": "Who is working here now, each ringed in their cursor colour with an active, idle or away dot.",
+    "headings": ["Studio toolbar", "Press to follow"],
+    "key": "free/presence-bar",
+    "keywords": ["presence", "collaborators", "who is here", "avatars", "realtime", "multiplayer"],
+    "lang": "en",
+    "platforms": ["react", "native"],
+    "propNames": [
+      "children",
+      "className",
+      "id",
+      "isCursorsShown",
+      "label",
+      "max",
+      "members",
+      "onCursorsShownChange",
+      "onMemberPress",
+      "ref",
+      "size",
+      "style",
+      "testID"
+    ],
+    "tier": "free",
+    "title": "Presence bar"
+  },
+  {
+    "category": "feedback_and_status",
+    "description": "من يعمل هنا الآن، كلٌّ بحلقة بلون مؤشره ونقطة تبيّن إن كان نشطًا أو خاملًا أو غائبًا.",
+    "headings": ["شريط أدوات الاستوديو", "اضغط لتتبع زميلك"],
+    "key": "free/presence-bar",
+    "keywords": ["الحضور", "المتعاونون", "من هنا", "الصور الرمزية", "لحظي", "عمل جماعي"],
+    "lang": "ar",
+    "platforms": ["react", "native"],
+    "propNames": [
+      "children",
+      "className",
+      "id",
+      "isCursorsShown",
+      "label",
+      "max",
+      "members",
+      "onCursorsShownChange",
+      "onMemberPress",
+      "ref",
+      "size",
+      "style",
+      "testID"
+    ],
+    "tier": "free",
+    "title": "شريط الحضور"
   },
   {
     "category": "feedback_and_status",

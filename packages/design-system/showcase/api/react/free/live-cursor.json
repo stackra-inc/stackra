@@ -1,0 +1,107 @@
+{
+  "generatedFrom": {
+    "hash": "e0438e018e492eae",
+    "propsFiles": ["ui/src/react/live-cursor/live-cursor.props.ts"]
+  },
+  "importLine": "import { LiveCursor } from \"@stackra/ui/react\";",
+  "key": "free/live-cursor",
+  "parts": [
+    {
+      "name": "LiveCursor",
+      "props": [
+        {
+          "description": "The collaborator's name, shown in the name tag beside the pointer.",
+          "name": "name",
+          "required": true,
+          "source": "stackra",
+          "type": "string"
+        },
+        {
+          "description": "The horizontal position from the surface's left edge (a canvas is never mirrored). Inside a CursorLayer it is in\nsurface units and the layer applies its viewport; on its own it is in CSS pixels (points on native).",
+          "name": "x",
+          "required": true,
+          "source": "stackra",
+          "type": "number"
+        },
+        {
+          "description": "The vertical position from the surface's top edge, in the same units as `x`.",
+          "name": "y",
+          "required": true,
+          "source": "stackra",
+          "type": "number"
+        },
+        {
+          "description": "The colour slot, 1 to 5 (the theme's categorical `chart-<n>` colours). Pass `presenceSlotOf(id, slot)` so the\nperson has the colour the PresenceBar gives them; the CursorLayer does this for its cursors. Without it the slot\nis derived from `name`.",
+          "name": "colorSlot",
+          "required": false,
+          "source": "stackra",
+          "type": "number"
+        },
+        {
+          "description": "An image shown at the start of the name tag, such as the person's avatar or character portrait.",
+          "name": "src",
+          "required": false,
+          "source": "stackra",
+          "type": "string"
+        },
+        {
+          "description": "A short line under the name, such as \"Adding a table\"; omitted when empty.",
+          "name": "message",
+          "required": false,
+          "source": "stackra",
+          "type": "string"
+        },
+        {
+          "description": "True when the pointer has not moved for a while: the cursor fades so active collaborators stand out.",
+          "name": "isIdle",
+          "required": false,
+          "source": "stackra",
+          "type": "boolean"
+        },
+        {
+          "description": "",
+          "name": "className",
+          "required": false,
+          "source": "react-aria",
+          "type": "string"
+        },
+        {
+          "description": "",
+          "name": "id",
+          "required": false,
+          "source": "react-aria",
+          "type": "string"
+        },
+        {
+          "description": "Allows getting a ref to the component instance.\nOnce the component unmounts, React will set `ref.current` to `null`\n(or call the ref with `null` if you passed a callback ref).",
+          "name": "ref",
+          "required": false,
+          "source": "react-aria",
+          "type": "Ref<HTMLDivElement>"
+        },
+        {
+          "description": "",
+          "name": "...AriaAttributes",
+          "required": false,
+          "source": "react-aria",
+          "type": "AriaAttributes"
+        },
+        {
+          "description": "",
+          "name": "...DOMAttributes",
+          "required": false,
+          "source": "react-aria",
+          "type": "DOMAttributes"
+        },
+        {
+          "description": "",
+          "name": "...HTMLAttributes",
+          "required": false,
+          "source": "react-aria",
+          "type": "HTMLAttributes"
+        }
+      ]
+    }
+  ],
+  "platform": "react"
+}

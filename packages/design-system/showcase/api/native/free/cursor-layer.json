@@ -1,0 +1,139 @@
+{
+  "generatedFrom": {
+    "hash": "c6efc8bf36ced573",
+    "propsFiles": ["ui/src/native/cursor-layer/cursor-layer.props.ts"]
+  },
+  "importLine": "import { CursorLayer } from \"@stackra/ui/native\";",
+  "key": "free/cursor-layer",
+  "parts": [
+    {
+      "name": "CursorLayer",
+      "props": [
+        {
+          "description": "The collaborators' cursors; the viewer's own pointer is never in this list.",
+          "name": "cursors",
+          "required": true,
+          "source": "stackra",
+          "type": "readonly CursorLayerItem[]"
+        },
+        {
+          "description": "The surface the cursors move over (a canvas, a grid, a document).",
+          "name": "children",
+          "required": false,
+          "source": "stackra",
+          "type": "ReactNode"
+        },
+        {
+          "description": "The surface's pan and zoom on this screen. Defaults to no pan and a zoom of 1.",
+          "name": "viewport",
+          "required": false,
+          "source": "stackra",
+          "type": "CursorLayerViewport"
+        },
+        {
+          "description": "False hides every cursor (a \"show cursors\" switch) while the surface stays. Defaults to true.",
+          "name": "isVisible",
+          "required": false,
+          "source": "stackra",
+          "type": "boolean"
+        },
+        {
+          "description": "Uniwind classes for the root `View`. Declared here, not inherited from `ViewProps`, because an app sees\n`className` on `ViewProps` only when Uniwind's type augmentation is in its own program; without it the prop\nwould be refused (TS2322) in a consuming app such as apps/mobile.",
+          "name": "className",
+          "required": false,
+          "source": "stackra",
+          "type": "string"
+        },
+        {
+          "description": "Used to reference react managed views from native code.",
+          "name": "id",
+          "required": false,
+          "source": "heroui",
+          "type": "string"
+        },
+        {
+          "description": "Used to locate this view in end-to-end tests.",
+          "name": "testID",
+          "required": false,
+          "source": "heroui",
+          "type": "string"
+        },
+        {
+          "description": "",
+          "name": "...AccessibilityProps",
+          "required": false,
+          "source": "heroui",
+          "type": "AccessibilityProps"
+        },
+        {
+          "description": "",
+          "name": "...AccessibilityPropsAndroid",
+          "required": false,
+          "source": "heroui",
+          "type": "AccessibilityPropsAndroid"
+        },
+        {
+          "description": "",
+          "name": "...AccessibilityPropsIOS",
+          "required": false,
+          "source": "heroui",
+          "type": "AccessibilityPropsIOS"
+        },
+        {
+          "description": "",
+          "name": "...GestureResponderHandlers",
+          "required": false,
+          "source": "heroui",
+          "type": "GestureResponderHandlers"
+        },
+        {
+          "description": "",
+          "name": "...PointerEvents",
+          "required": false,
+          "source": "heroui",
+          "type": "PointerEvents"
+        },
+        {
+          "description": "",
+          "name": "...Touchable",
+          "required": false,
+          "source": "heroui",
+          "type": "Touchable"
+        },
+        {
+          "description": "",
+          "name": "...TVViewPropsIOS",
+          "required": false,
+          "source": "heroui",
+          "type": "TVViewPropsIOS"
+        },
+        {
+          "description": "",
+          "name": "...ViewProps",
+          "required": false,
+          "source": "heroui",
+          "type": "ViewProps"
+        },
+        {
+          "description": "",
+          "name": "...ViewPropsAndroid",
+          "required": false,
+          "source": "heroui",
+          "type": "ViewPropsAndroid"
+        },
+        {
+          "description": "",
+          "name": "...ViewPropsIOS",
+          "required": false,
+          "source": "heroui",
+          "type": "ViewPropsIOS"
+        }
+      ]
+    },
+    {
+      "name": "LiveCursor",
+      "props": []
+    }
+  ],
+  "platform": "native"
+}

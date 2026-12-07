@@ -1538,6 +1538,18 @@
         "value": "The current value, for a controlled field; pair it with `onChange`."
       }
     },
+    "cursor_layer": {
+      "CursorLayer": {
+        "children": "The surface the cursors move over (a canvas, a grid, a document).",
+        "className": "Uniwind classes for the root `View`. Declared here, not inherited from `ViewProps`, because an app sees\n`className` on `ViewProps` only when Uniwind's type augmentation is in its own program; without it the prop\nwould be refused (TS2322) in a consuming app such as apps/mobile.",
+        "cursors": "The collaborators' cursors; the viewer's own pointer is never in this list.",
+        "id": "Used to reference react managed views from native code.",
+        "isVisible": "False hides every cursor (a \"show cursors\" switch) while the surface stays. Defaults to true.",
+        "ref": "Allows getting a ref to the component instance.\nOnce the component unmounts, React will set `ref.current` to `null`\n(or call the ref with `null` if you passed a callback ref).",
+        "testID": "Used to locate this view in end-to-end tests.",
+        "viewport": "The surface's pan and zoom on this screen. Defaults to no pan and a zoom of 1."
+      }
+    },
     "cursor_pagination": {
       "CursorPagination": {
         "count": "How many items are shown now, never a total: it is announced politely when it changes. Left out, no count shows.",
@@ -3443,6 +3455,21 @@
         "value": "The current value, for a controlled field; pair it with `onChange`."
       }
     },
+    "live_cursor": {
+      "LiveCursor": {
+        "className": "Uniwind classes for the root `View`. Declared here, not inherited from `ViewProps`, because an app sees\n`className` on `ViewProps` only when Uniwind's type augmentation is in its own program; without it the prop\nwould be refused (TS2322) in a consuming app such as apps/mobile.",
+        "colorSlot": "The colour slot, 1 to 5 (the theme's categorical `chart-<n>` colours). Pass `presenceSlotOf(id, slot)` so the\nperson has the colour the PresenceBar gives them; the CursorLayer does this for its cursors. Without it the slot\nis derived from `name`.",
+        "id": "Used to reference react managed views from native code.",
+        "isIdle": "True when the pointer has not moved for a while: the cursor fades so active collaborators stand out.",
+        "message": "A short line under the name, such as \"Adding a table\"; omitted when empty.",
+        "name": "The collaborator's name, shown in the name tag beside the pointer.",
+        "ref": "Allows getting a ref to the component instance.\nOnce the component unmounts, React will set `ref.current` to `null`\n(or call the ref with `null` if you passed a callback ref).",
+        "src": "An image shown at the start of the name tag, such as the person's avatar or character portrait.",
+        "testID": "Used to locate this view in end-to-end tests.",
+        "x": "The horizontal position from the surface's left edge (a canvas is never mirrored). Inside a CursorLayer it is in\nsurface units and the layer applies its viewport; on its own it is in CSS pixels (points on native).",
+        "y": "The vertical position from the surface's top edge, in the same units as `x`."
+      }
+    },
     "loading_overlay": {
       "LoadingOverlay": {
         "children": "The region's content.",
@@ -4501,6 +4528,22 @@
         "trigger": "The pressable that opens the popover, usually a Button. It keeps its own accessible name; the popover only adds\nthe pressed and expanded state.",
         "triggerRef": "The ref for the element which the popover positions itself with respect to.\n\nWhen used within a trigger component such as DialogTrigger, MenuTrigger, Select, etc.,\nthis is set automatically. It is only required when used standalone.",
         "width": "Content width sizing strategy\n- 'content-fit': Auto-size to content width (default)\n- 'trigger': Match trigger width exactly\n- 'full': 100% width\n- number: Fixed width in pixels"
+      }
+    },
+    "presence_bar": {
+      "PresenceBar": {
+        "children": "The app's own controls at the end of the bar, such as a share button.",
+        "className": "Uniwind classes for the root `View`. Declared here, not inherited from `ViewProps`, because an app sees\n`className` on `ViewProps` only when Uniwind's type augmentation is in its own program; without it the prop\nwould be refused (TS2322) in a consuming app such as apps/mobile.",
+        "id": "Used to reference react managed views from native code.",
+        "isCursorsShown": "Whether the cursors are shown; with `onCursorsShownChange` the bar draws a \"Show cursors\" switch.",
+        "label": "The bar's accessible name, for example \"People in this design\".",
+        "max": "How many people show before a \"+N\" count stands for the rest. Defaults to 5.",
+        "members": "The collaborators here now, in the order they show (the first on the inline-start side).",
+        "onCursorsShownChange": "Called when the \"Show cursors\" switch changes; the switch is drawn only when this is set.",
+        "onMemberPress": "Called with a person's id when they are pressed, such as to follow their cursor; without it the avatars are not buttons.",
+        "ref": "Allows getting a ref to the component instance.\nOnce the component unmounts, React will set `ref.current` to `null`\n(or call the ref with `null` if you passed a callback ref).",
+        "size": "The avatars' size. Defaults to `sm`.",
+        "testID": "Used to locate this view in end-to-end tests."
       }
     },
     "press_feedback": {

@@ -3,11 +3,12 @@
  * Purpose: the native `PresenceBar`: who is working on this surface now, as overlapping Stackra Avatars, each ringed in
  *          the person's presence colour (the colour of their live cursor) with a status dot for active, idle or away,
  *          then a "+N" count for the rest; an optional "Show cursors" switch and the app's own controls follow.
- * Boundary: with `onMemberPress`, each person is a button VoiceOver and TalkBack read as "name, state", and a press
- *           plays a light haptic; without it, the people read as one image: the label, then each "name, state" and
- *           how many more. The state is always said, so the dot is never colour alone. The overlap and the dot use
- *           logical edges (`-ms-1`, `end-0`), so the bar mirrors in right-to-left. Colours are the theme's
- *           `chart-<slot>` and status roles, read through Uniwind, so they follow light and dark.
+ * Boundary: with `onMemberPress`, the row is a toolbar named by `label` and each person is a button VoiceOver and
+ *           TalkBack read as "name, state", and a press plays a light haptic; without it, the people read as one
+ *           image: the label, then each "name, state" and how many more. The state is always said, so the dot is
+ *           never colour alone. The overlap and the dot use logical edges (`-ms-1`, `end-0`), so the bar mirrors in
+ *           right-to-left. Colours are the theme's `chart-<slot>` and status roles, read through Uniwind, so they
+ *           follow light and dark.
  * Runtime: react-native
  * Governing contract: ADR 0302 (decision 3); ADR 0312; ADR 0346 (decision 4); WCAG 2.2 SC 1.4.1 and SC 4.1.2;
  *          STA-3422.
@@ -82,7 +83,7 @@ export function PresenceBar({
     });
     const ring = colours[presenceSlotOf(member.id, member.colorSlot) - 1];
     const dot = colours[DOT_INDEX[PRESENCE_STATUS_TONE[status]]];
-    return { member, status, name, ring, dot };
+    return { member, name, ring, dot };
   });
 
   // Without buttons the people are one image; its name lists each person with their state, then the count.
@@ -100,10 +101,12 @@ export function PresenceBar({
       <View
         className="flex-row items-center ps-1"
         {...(onMemberPress
-          ? { accessibilityLabel: label }
+          ? // A named toolbar, like the native Pagination: iOS and Android read the bar's label as the group's name
+            // while each person stays a separate button inside it.
+            { accessibilityRole: "toolbar" as const, accessibilityLabel: label }
           : { accessible: true, accessibilityRole: "image" as const, accessibilityLabel: summary })}
       >
-        {people.map(({ member, status, name, ring, dot }, index) => {
+        {people.map(({ member, name, ring, dot }, index) => {
           const face = (
             <View
               className="rounded-[var(--radius-pill)] border-2 bg-background p-0.5"
@@ -119,7 +122,8 @@ export function PresenceBar({
           return (
             <View
               key={member.id}
-              testID={`presence-bar-member-${status}`}
+              // One id per person (ids are unique in `members`), so two people in the same state never collide.
+              testID={`presence-bar-member-${member.id}`}
               className={index === 0 ? "" : "-ms-1"}
             >
               {onMemberPress ? (
