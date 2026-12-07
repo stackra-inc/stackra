@@ -1,12 +1,20 @@
 /**
  * Stackra file contract:
- * Purpose: `manifestPackages`, the `@stackra/*` packages a package's manifest wires from (driver candidates, their
- *          tokens and config, and service tokens).
- * Boundary: pure.
+ * Purpose: `manifestPackages`, the `@stackra/*` packages a host's generated files import once it declares the package
+ *          of this manifest: what its drivers and services wire from (driver candidates, their tokens and config, and
+ *          service tokens), `@stackra/console` when it has commands (the host's console entry imports `createConsole`,
+ *          ADR 0506), and the packages of the server contributions gen binds for it in a service
+ *          (`SERVER_CONTRIBUTIONS`: `@stackra/cache` brings the query cache evictor of `@stackra/actions`, STA-1445).
+ * Boundary: pure. Over-listing is the safe side: the result only feeds `transitiveRefusals`, which names the whole
+ *           missing set in one run (R1 of the 0.34.0 CLI test matrix: the console and the evictor's package used to
+ *           surface one gen run later each, STA-3471).
  * Runtime: isomorphic
- * Governing contract: ADR 0294 (decision 25: a dependency's facts come from its manifest); ADR 0003.
+ * Governing contract: ADR 0294 (decision 25: a dependency's facts come from its manifest); ADR 0003; ADR 0506
+ *                     (decision 6: the console entry); STA-1445; STA-3462; STA-3471.
  */
 import type { StackraManifest } from "@stackra/contracts";
+
+import { SERVER_CONTRIBUTIONS } from "#core/constants/server-contributions.constant";
 
 /** The package a specifier names. */
 function packageOf(specifier: string): string {
@@ -23,7 +31,8 @@ function froms(value: unknown): string[] {
 }
 
 /**
- * The `@stackra/*` packages `manifest`'s drivers and services wire from, sorted.
+ * The `@stackra/*` packages a host of `manifest` imports for it, sorted: its drivers' and services' tokens, the console
+ * for its commands and its server contributions' classes.
  *
  * @param manifest - a package's committed manifest.
  * @example
@@ -45,6 +54,14 @@ export function manifestPackages(manifest: StackraManifest): string[] {
   if (Array.isArray(services))
     for (const entry of services as unknown[])
       add(((entry ?? {}) as Record<string, unknown>)["deps"]);
+  // A host's console entry runs the package's commands through `createConsole` of @stackra/console.
+  if ((manifest.commands ?? []).length > 0) found.add("@stackra/console");
+  // What gen binds in a service that declares this package: the contribution's class and its tokens.
+  for (const contribution of SERVER_CONTRIBUTIONS)
+    if (contribution.package === manifest.package) {
+      add(contribution.provide);
+      add(contribution.deps);
+    }
   // oxlint-disable-next-line unicorn/no-array-sort -- sorts an array built here, which nothing else holds
   return [...found].sort();
 }
