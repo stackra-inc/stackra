@@ -9,7 +9,7 @@
     "category:data",
     "runtime:isomorphic",
     "runtime:node",
-    "runtime:worker",
     "runtime:react-native",
+    "runtime:worker",
   ],
 }

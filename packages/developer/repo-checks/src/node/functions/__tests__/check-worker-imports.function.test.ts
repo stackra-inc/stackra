@@ -55,3 +55,19 @@ test("checkWorkerImports: reads only the ./worker entry's sources, not its tests
   );
   assert.deepEqual(checkWorkerImports("packages/runtime/queue/src/worker/a.test.ts", src), []);
 });
+
+test("checkWorkerImports: lets through a reviewed ./node import of that file only", () => {
+  const src = 'import { PostgresQueueDriver } from "#node/drivers/postgres-queue.driver";';
+  const reviewed = "packages/runtime/queue/src/worker/drivers/cloudflare-queues-queue.driver.ts";
+  assert.deepEqual(checkWorkerImports(reviewed, src), []);
+  // the same import from any other worker file is still a finding
+  assert.equal(checkWorkerImports(WORKER, src).length, 1);
+  // and another ./node import from the reviewed file too
+  assert.equal(
+    checkWorkerImports(
+      reviewed,
+      'import { QueueWorkerService } from "#node/services/queue-worker.service";',
+    ).length,
+    1,
+  );
+});

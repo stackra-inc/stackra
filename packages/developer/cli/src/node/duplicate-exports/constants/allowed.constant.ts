@@ -106,4 +106,19 @@ export const ALLOWED: Readonly<Record<string, string>> = Object.freeze({
     "@stackra/cli's `stackra db:rollback` refuses staging and production before it loads the member's @stackra/database/node, so the CLI never depends on MikroORM; @stackra/database's is the command that member's console runs",
   DatabaseRunner:
     "@stackra/cli declares the runner shape it needs and loads @stackra/database/node from the member at run time, so the CLI never depends on MikroORM; the database package's service is the real runner",
+  // The Cloudflare Workers target (ADR 0542): each `./worker` entry is self-contained.
+  DurableObjectNamespaceLike:
+    "the structural Durable Object namespace each of @stackra/cache, @stackra/locking and @stackra/realtime binds; each ./worker entry types only the methods it calls, so no Workers package depends on another's worker entry for a type",
+  DurableObjectStateLike:
+    "the structural Durable Object state @stackra/locking's LockObject and @stackra/realtime's room object read; each types only the storage calls its own object makes, with no dependency between the two worker entries",
+  shardName:
+    "the object name of a shard in @stackra/cache's and in @stackra/locking's own Durable Object namespace (two namespaces, so the same text names different objects), kept in each worker entry so neither depends on the other",
+  shardOf:
+    "the key-to-shard hash of @stackra/cache and of @stackra/locking, each over its own shard count setting and namespace, kept in each worker entry so neither depends on the other",
+  workerBinding:
+    "the one-line read of a Worker binding from `cloudflare:workers` in each package with a ./worker driver; each package keeps its own so its tests mock that file alone and no worker entry imports another package's worker entry",
+  WorkerBuildFacts:
+    "@stackra/gen writes worker-facts.json and @stackra/runway parses it with its own zod schema; neither package depends on the other, and a shared test parses gen's fixture with runway's schema so the shapes stay equal",
+  WorkerVersionProof:
+    "@stackra/app's interface of the version binding, header and route a Worker answers with vs @stackra/runway's enum of the proofs a deploy checks (header, route); different things",
 });
