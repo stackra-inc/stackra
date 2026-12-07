@@ -1,7 +1,7 @@
 /**
  * Stackra file contract:
  * Purpose: `NEW_COMMAND`, `stackra new <package|service|seed-pack> <name> [--category <c>] [--area <a>]
- *          [--description <text>] [--summary <text>] [--scope <product|@npm-scope>] [--over]`: writes a new member in
+ *          [--description <text>] [--summary <text>] [--scope <product|@npm-scope>] [--over] [--dry-run]`: writes a new member in
  *          the programming model v3 shape, with the `stackra` field and turbo tags of ADR 0453 decision 11
  *          (`packages/<category>/<name>`, `services/<name>`) or a product seed pack
  *          (`seed-packs/<name>`) at the workspace root, then names the next steps. The package name comes from
@@ -9,7 +9,8 @@
  *          `stackra create` writes, else the root runway's `product.key`); a service pins the workspace's reference
  *          `encore.dev` (`encoreReferenceVersion`, else `ENCORE_VERSION`). `--over` regenerates over an existing
  *          member: it writes only the files that are missing and prints a line diff for each authored file that
- *          differs from the template, never writing it. It refuses a folder that exists (without `--over`), a name or
+ *          differs from the template, never writing it. `--dry-run` prints the files the run would write (and, with
+ *          `--over`, the same diffs) and writes nothing, for every kind (F-01 of the 0.34.0 CLI test matrix). It refuses a folder that exists (without `--over`), a name or
  *          scope that is not kebab-case, a category with no folder under `packages/`, and an area that is not an
  *          `ApiArea`.
  * Boundary: writes only inside the one member folder; never installs, formats or runs gen (the next steps say to).
@@ -17,7 +18,8 @@
  *           writes nothing under `src/`, so `src/modules/`, an authored root module and its tests are never touched. A package gets the workspace LICENSE when it has none yet. The template kinds (`tooling`,
  *           `app:console`, `app:mobile`, `app:desktop`, `app:docs`) render from `tools/scaffold/templates` through
  *           `scaffold` (was `tools/scripts/scaffold.mjs`, `pnpm new`): `--description` and `--summary` required,
- *           `--keywords`, `--title`, `--port`, `--repo <path>` and `--dry-run`, then oxfmt formats the member. A
+ *           `--keywords`, `--title`, `--port` (a TCP port from 1 to 65535, else a usage error), `--repo <path>` and
+ *           `--dry-run`, then oxfmt formats the member. A
  *           package given `--entries` or `--data` (optional react/native entries, database folders) renders the same
  *           way. The feature kinds (`module`, `model`, `migration`, `action`, `query`) add a piece of a feature inside a
  *           service through `scaffoldFeature` (`--member`, `--module`, `--model`, `--fields`, `--prefix`, `--global`,
@@ -25,7 +27,8 @@
  * Runtime: node
  * Governing contract: ADR 0282 (decision 3 and consequences: `new` moves in from `tools/scripts`); ADR 0294 (rule
  *                     R12); ADR 0295; ADR 0082 (API areas); config-model section 6 (seed packs); ADR 0349 (decision 2: product package
- *                     names); STA-1210 (`--scope`, `--over`); STA-2855 (the feature kinds; ADR 0294, 0305, 0159).
+ *                     names); STA-1210 (`--scope`, `--over`); STA-2855 (the feature kinds; ADR 0294, 0305, 0159); STA-3462
+ *                     (`--dry-run` for every kind, `--port` checked).
  */
 import {
   copyFileSync,
@@ -140,6 +143,13 @@ export const NEW_COMMAND: CliCommand = {
         throw new CliUsageError("name the member: stackra new <kind> <name>");
       const repo = text(values["repo"]);
       const port = text(values["port"]);
+      // A TCP port, checked here as a usage error (exit 2): `Number("abc")` would otherwise render NaN into the
+      // app's template (F-20 of the 0.34.0 CLI test matrix).
+      if (
+        port !== undefined &&
+        (!/^\d{1,5}$/.test(port) || Number(port) < 1 || Number(port) > 65_535)
+      )
+        throw new CliUsageError(`--port takes a TCP port from 1 to 65535, got ${port}`);
       const dryRun = values["dry-run"] === true;
       try {
         const made = scaffold({
@@ -249,6 +259,12 @@ export const NEW_COMMAND: CliCommand = {
     const where = relative(root, folder);
     if (existsSync(folder) && !over)
       throw new CliUsageError(`${where} already exists; pass --over to regenerate over it`);
+    const dryRun = values["dry-run"] === true;
+
+    // The plan comes first and the writes after it, so `--dry-run` can print the same plan and write nothing (F-01 of
+    // the 0.34.0 CLI test matrix: the own-template kinds used to ignore the flag). `announce` marks the files a real
+    // run names as it writes them: the workspace root's always, the member's only under `--over`.
+    const planned: { target: string; shown: string; content: string; announce: boolean }[] = [];
     if (freshWorkspace) {
       const manifest = JSON.parse(
         files.find((file) => file.path === "package.json")?.content ?? "{}",
@@ -262,9 +278,7 @@ export const NEW_COMMAND: CliCommand = {
       })) {
         const target = join(root, file.path);
         if (existsSync(target)) continue;
-        mkdirSync(dirname(target), { recursive: true });
-        writeFileSync(target, file.content);
-        io.out(`wrote ${file.path}\n`);
+        planned.push({ target, shown: file.path, content: file.content, announce: true });
       }
     }
     for (const file of files) {
@@ -273,22 +287,39 @@ export const NEW_COMMAND: CliCommand = {
       const target = join(folder, file.path);
       if (existsSync(target)) {
         if (KEEP_OVER.has(file.path)) continue;
+        // The diff only reads, so a dry run prints it too.
         const diff = lineDiff(readFileSync(target, "utf8"), file.content);
         if (diff !== "")
           io.out(`--- ${where}/${file.path} (authored, kept)\n+++ template\n${diff}`);
         continue;
       }
       if (over && file.path === "CHANGELOG.md") continue;
-      mkdirSync(dirname(target), { recursive: true });
-      writeFileSync(target, file.content);
-      if (over) io.out(`wrote ${where}/${file.path}\n`);
+      planned.push({
+        target,
+        shown: `${where}/${file.path}`,
+        content: file.content,
+        announce: over,
+      });
     }
-    if (
+    // A package gets the workspace LICENSE when it has none yet.
+    const copyLicence =
       kind === "package" &&
       existsSync(join(root, "LICENSE")) &&
-      !existsSync(join(folder, "LICENSE"))
-    )
-      copyFileSync(join(root, "LICENSE"), join(folder, "LICENSE"));
+      !existsSync(join(folder, "LICENSE"));
+
+    if (dryRun) {
+      io.out(`Would ${over ? "regenerate" : "create"} ${where}, writing:\n`);
+      for (const file of planned) io.out(`  ${file.shown}\n`);
+      if (copyLicence) io.out(`  ${where}/LICENSE (the workspace's)\n`);
+      if (planned.length === 0 && !copyLicence) io.out("  nothing: every file exists\n");
+      return 0;
+    }
+    for (const file of planned) {
+      mkdirSync(dirname(file.target), { recursive: true });
+      writeFileSync(file.target, file.content);
+      if (file.announce) io.out(`wrote ${file.shown}\n`);
+    }
+    if (copyLicence) copyFileSync(join(root, "LICENSE"), join(folder, "LICENSE"));
 
     io.out(
       kind === "seed-pack"

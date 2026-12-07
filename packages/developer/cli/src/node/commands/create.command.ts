@@ -35,7 +35,7 @@
  *                     `stackra.scope` for `stackra new`); A33, create half (true next steps, lesson L61); A24
  *                     (the launch files rendered for the app's own runway, lesson L25); ADR 0453 (decisions 4
  *                     and 10: a Stackra scope never resolves from npmjs; STA-2900); ADR 0524 (amendment
- *                     2026-11-27, STA-2896: the app's own region).
+ *                     2026-11-27, STA-2896: the app's own region); STA-3462 (`--profile` declares its choices).
  */
 import { existsSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
@@ -83,6 +83,9 @@ const LICENCES = [
 /** One line of text: a description or an author. */
 // No control character and no Unicode line or paragraph separator: an answer lands in LICENSE's copyright line.
 const LINE = /^[^\p{Cc}\u2028\u2029]*$/u;
+
+/** The starter profiles `--profile` takes (ADR 0515; each a `profiles` key of `stackra.starter.yaml`). */
+const STARTER_PROFILES = ["minimal", "internal", "full"];
 
 /** The published starter. */
 const STARTER = "@stackra/starter";
@@ -171,12 +174,16 @@ export class CreateCommand extends Command({
   @Str({ pattern: /^[a-z][a-z0-9-]*[a-z0-9]$/ })
   region?: string;
 
-  /** The starter profile. */
+  /**
+   * The starter profile (ADR 0515): which of the starter's files the app gets. Declared as choices, so a typo is a
+   * usage error (exit 2) before the starter is fetched, not a failure after it (F-09 of the 0.34.0 CLI test matrix).
+   */
   @Option({
     description:
       "The starter profile: minimal (the default: an app of your own with one service), internal or full",
+    choices: STARTER_PROFILES,
   })
-  @Str({ pattern: /^[a-z][a-z0-9-]*$/ })
+  @Str
   profile = "minimal";
 
   /** Take every default. */

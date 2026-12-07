@@ -3,7 +3,7 @@
  * Purpose: unit tests of `toolCommand`: its usage lists the task's options; in a member it runs gen first (not for
  *          lint, not without `stackra.config.ts`) and stops on a refusal; a package with no entry and no tsdown config
  *          has nothing to build; at the workspace root it fans out through
- *          `turbo run <task>` (`test:e2e` and `test:contract` for those tiers; `test:contract` has no `TASKS` entry, so it
+ *          `turbo run <task>` (`test:int`, `test:e2e` and `test:contract` for those tiers; `test:contract` has no `TASKS` entry, so it
  *          is a plain `turbo run`), printing the command and passing the words after `--` on
  *          (A45), with turbo from the root's own `node_modules/.bin` and no app override of a member task or of `start`
  *          (review H1, M4), and refuses `--target`; a Fumadocs docs site's `lint` builds
@@ -376,6 +376,12 @@ describe("toolCommand", () => {
     await toolCommand("test", "Test").run(context({ tier: "e2e" }));
     expect(spawn).toHaveBeenLastCalledWith(
       { command: turbo, args: ["run", "test:e2e"], cwd: root, binsUpTo: root },
+      expect.anything(),
+    );
+    // `int` at the root is the `test:int` task, as `stackra test:int` runs it (F-04).
+    await toolCommand("test", "Test").run(context({ tier: "int" }));
+    expect(spawn).toHaveBeenLastCalledWith(
+      { command: turbo, args: ["run", "test:int"], cwd: root, binsUpTo: root },
       expect.anything(),
     );
     await toolCommand("test", "Test").run(context({ tier: "contract" }));

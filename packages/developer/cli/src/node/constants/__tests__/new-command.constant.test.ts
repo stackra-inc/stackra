@@ -11,10 +11,12 @@
  *          example module and `test:int`, `--over` never writes or diffs under `src/`, `--repo` into a folder with no
  *          workspace also writes the workspace root (and into an existing one writes none), the next line is
  *          `pnpm install && stackra gen && stackra test`, and the old `services/service` template and its kind are gone.
+ *          `--dry-run` writes nothing for a package, a service (a fresh workspace root included) or a seed pack and
+ *          prints the plan, `--over --dry-run` prints the diffs only, and a `--port` that is no TCP port is refused.
  * Boundary: test only; writes a throwaway workspace in the OS temp directory.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0282 (consequences); ADR 0294 (rule R12); ADR 0349; STA-1210;
- *                     STA-2794.
+ *                     STA-2794; STA-3462 (F-01, F-20 of the 0.34.0 CLI test matrix).
  */
 import {
   existsSync,
@@ -285,6 +287,57 @@ describe("NEW_COMMAND", () => {
     for (const profile of ["minimal", "demo", "test"])
       expect(existsSync(join(root, `seed-packs/commerce/profiles/${profile}/README.md`))).toBe(
         true,
+      );
+  });
+
+  it("writes nothing on --dry-run for a package, a service and a seed pack, and prints the plan (F-01)", async () => {
+    const pkg = run(["package", "loyalty-kit"], { category: "data", "dry-run": true });
+    expect(await pkg.code).toBe(0);
+    expect(pkg.output()).toMatch(/^Would create packages\/data\/loyalty-kit, writing:\n/);
+    expect(pkg.output()).toContain("  packages/data/loyalty-kit/package.json\n");
+    expect(pkg.output()).toContain("  packages/data/loyalty-kit/LICENSE (the workspace's)\n");
+    expect(existsSync(join(root, "packages/data/loyalty-kit"))).toBe(false);
+
+    const service = run(["service", "orders"], { area: "app", "dry-run": true });
+    expect(await service.code).toBe(0);
+    expect(service.output()).toContain("  services/orders/stackra.config.ts\n");
+    expect(existsSync(join(root, "services"))).toBe(false);
+
+    const pack = run(["seed-pack", "commerce"], { "dry-run": true });
+    expect(await pack.code).toBe(0);
+    expect(pack.output()).toContain("  seed-packs/commerce/seed-pack.yaml\n");
+    expect(existsSync(join(root, "seed-packs"))).toBe(false);
+
+    // A service into a folder with no workspace: the workspace root's files are in the plan, and none is written.
+    const fresh = join(root, "fresh");
+    mkdirSync(fresh);
+    const rooted = run(["service", "demo"], { area: "app", repo: "../fresh", "dry-run": true });
+    expect(await rooted.code).toBe(0);
+    expect(rooted.output()).toContain("  pnpm-workspace.yaml\n");
+    expect(readdirSync(fresh)).toEqual([]);
+  });
+
+  it("prints --over's diffs on --dry-run and writes nothing (F-01)", async () => {
+    const folder = join(root, "services/orders");
+    mkdirSync(folder, { recursive: true });
+    writeFileSync(join(folder, "README.md"), "# authored\n");
+    const { code, output } = run(["service", "orders"], {
+      area: "app",
+      over: true,
+      "dry-run": true,
+    });
+    expect(await code).toBe(0);
+    expect(output()).toContain("--- services/orders/README.md (authored, kept)");
+    expect(output()).toContain("Would regenerate services/orders, writing:\n");
+    expect(output()).toContain("  services/orders/package.json\n");
+    expect(output()).not.toContain("wrote ");
+    expect(readdirSync(folder)).toEqual(["README.md"]);
+  });
+
+  it("refuses a --port that is no TCP port as a usage error, before anything renders (F-20)", async () => {
+    for (const port of ["abc", "0", "65536", "80.5"])
+      await expect(run(["app:docs", "handbook"], { port }).code).rejects.toThrow(
+        "--port takes a TCP port from 1 to 65535",
       );
   });
 

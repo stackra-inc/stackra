@@ -26,7 +26,7 @@ and `yaml`.
 
 | Command                                                   | Does                                                                                                                                      |
 | --------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| `stackra new <kind> <name>`                               | a v3 `package` (`--category`), `service` (`--area`) or `seed-pack`; `--scope`, `--over`                                                   |
+| `stackra new <kind> <name>`                               | a v3 `package` (`--category`), `service` (`--area`) or `seed-pack`; `--scope`, `--over`, `--dry-run` (prints the files, writes nothing)    |
 | `stackra new <tooling\|app:*> <name>`                     | a template kind from `tools/scaffold/templates` (`--description`, `--summary`, `--dry-run`)                                               |
 | `stackra new <module\|model\|migration\|action\|query> <name>` | a piece of a feature inside a service (`--module`, `--model`, `--fields`, `--prefix`, `--global`, `--table`, `--member`, `--dry-run`)     |
 | `stackra gen [--check] [--manifests]`                     | gen-core on the member or every workspace member: manifests first, then the rest; a warning prints and exits 0, a refusal exits 1         |
@@ -41,10 +41,10 @@ and `yaml`.
 | `stackra mobile onboard [--app <key>]`                    | take a product's mobile app from nothing to store-ready (ADR 0482); `--check`, `--live` in CI                                             |
 | `stackra preview serve --surface <s>`                     | serve a built surface on 127.0.0.1 as the edge would, with an `--api` proxy (STA-1676)                                                    |
 | `stackra smoke --env <e> [--only <targets>]`              | after a preview deploy: Playwright on each web surface, Maestro on the given mobile builds; exit 1 blocks promotion (STA-265)             |
-| `stackra promote --to <e> [--from <e>] [--sha <sha>]`     | ship what `--from` (default staging) runs to `--to` through runway's providers; `--approved` behind an approval                           |
+| `stackra promote --to <e> [--from <e>] [--sha <sha>]`     | ship what `--from` (default staging) runs to `--to` through runway's providers; an approval is proved by the job's OIDC token (`--approved` is ignored) |
 | `stackra start`                                           | gen, then `vite preview` of an app's web build                                                                                            |
 | `stackra typecheck`                                       | gen, then `tsc --noEmit`                                                                                                                  |
-| `stackra test [--tier unit\|int\|contract\|e2e]`          | gen, then vitest (unit, or integration and contract through `.stackra/vitest.int.config.ts` and `.stackra/vitest.contract.config.ts`), Playwright (web and desktop e2e) or Maestro (native e2e) |
+| `stackra test [--tier unit\|int\|contract\|e2e]`          | at the root, that tier in every member through turbo; in a member, gen, then vitest (unit, or integration and contract through `.stackra/vitest.int.config.ts` and `.stackra/vitest.contract.config.ts`), Playwright (web and desktop e2e) or Maestro (native e2e) |
 | `stackra lint`                                            | `oxlint .`                                                                                                                                |
 | `stackra check [flags]`                                   | the quality gate: every check phase in order at the workspace root (see below)                                                            |
 | `stackra validate`                                        | `check --only config,structure,docs,catalogues`                                                                                      |
@@ -60,7 +60,7 @@ and `yaml`.
 | `stackra ls [section]`                                    | the identities a committed `stackra.manifest.json` locks (actions, events, permissions…)                                                  |
 | `stackra mcp`                                             | the local developer MCP over stdio; its tools run these commands in-process                                                               |
 | `stackra mcp sync`                                        | render `.mcp.json` from `.mcp.yaml` (the template's `prepare`)                                                                            |
-| `stackra mcp exec --env NAME --`                          | start an MCP server with the named secrets in its environment, decrypted by `sops exec-env`; never on its argv (STA-1617)                 |
+| `stackra mcp exec [--env NAME] --`                        | start an MCP server with the named secrets in its environment, decrypted by `sops exec-env`; never on its argv (STA-1617)                 |
 | `stackra agents sync`                                     | write the project's generated agent files (`.mcp.json`)                                                                                   |
 | `stackra agents check`                                    | fail when `.mcp.json` drifted from `.mcp.yaml`                                                                                            |
 | `stackra add <kind> <name>[@version]`                     | install a registry skill, agent, MCP server, plugin or package (see below)                                                                |
@@ -75,7 +75,7 @@ and `yaml`.
 | `stackra doc-standard`                                    | contract headers and TSDoc of every source file (ADR 0007)                                                                                |
 | `stackra catalogue-completeness`                          | every lang catalogue has English's keys and placeholders (ADR 0403)                                                                       |
 | `stackra cycles`                                          | fail on any workspace package cycle, printing its path                                                                                    |
-| `stackra contract [--base <ref>] [--oasdiff <path>]`      | fail on a breaking change to any member's HTTP contract since the merge base with `--base` (`origin/main`): `oasdiff breaking` on each manifest's OpenAPI projection |
+| `stackra contract [--base <ref>] [--oasdiff <path>]`      | fail on a breaking change to any member's HTTP contract since the merge base with `--base` (`origin/main`): `oasdiff breaking` on each manifest's OpenAPI projection; `--today YYYY-MM-DD` must be a real date |
 | `stackra app-native-deps`                                 | fail when an Expo app lacks a native library its dependency closure needs                                                                 |
 | `stackra duplicate-exports`                               | fail when one exported name is declared in two packages                                                                                   |
 | `stackra any-ratchet`                                     | fail when a package has more `no-explicit-any` disables than its baseline                                                                 |
@@ -129,8 +129,8 @@ eu-central-1 and us-east-1 in that order (`STACKRA_TESTBED_REGIONS` or `--region
   from SSM `/imagebuilder/stackra-testbed/ami`.
 
 At the workspace root (a folder with `pnpm-workspace.yaml`), `dev`, `build`, `start`, `typecheck`, `test` and `lint`
-run `turbo run <task>` (`test:e2e` for `--tier e2e`, `test:contract` for `--tier contract`); each member's script calls
-`stackra <task>` again.
+run `turbo run <task>` (`test:int` for `--tier int`, `test:e2e` for `--tier e2e`, `test:contract` for
+`--tier contract`); each member's script calls `stackra <task>` again.
 
 `stackra contract` is the `oasdiff` check of the contract tier (ADR 0182 decision 4, STA-2837). For every workspace
 member that had a `stackra.manifest.json` at the merge base of `HEAD` and `--base` (`origin/main` by default; CI passes
@@ -208,13 +208,14 @@ A product with no app members (ADR 0441 decision 2) builds and deploys with two 
   `dist/product/build.json`. `--dry-run` plans the bundles and records the EAS builds; `--surfaces-only` builds the
   surfaces for real and lists the mobile apps as skipped (dev and preview). The lines' scope is `--scope`,
   else `STACKRA_LINE_SCOPE`, else the scope of the product's own packages.
-- `stackra deploy --product --env <dev|preview|staging|production> [--dry-run] [--approved] [--first-release]`
+- `stackra deploy --product --env <dev|preview|staging|production> [--dry-run] [--first-release]`
   publishes what was built: the bundles to the asset store and the `host:`, `wellknown:` and `release:` or `canary:`
   rows (wrangler), the landing seed documents listed, and each app's EAS builds submitted under its store accounts. The
   OS facts come from the deploy job: `--assets-bucket`, `--assets-origin`, `--kv-namespace`, `--served`,
   `--canary-scopes`, `--region` or their `STACKRA_*` variables. An environment whose runway names an approval
-  (`deploy.approval: github-environment`) deploys only with `--approved`, which the job behind that GitHub environment
-  passes. `--surfaces-only` publishes the surfaces with no store check or submission; `--mobile-only` submits the
+  (`deploy.approval: github-environment`) deploys only from the job behind that GitHub environment, proved by the
+  job's GitHub OIDC token (ADR 0468); `--approved` is still parsed so older jobs run, and proves nothing (`stackra
+  promote` treats it the same way). `--surfaces-only` publishes the surfaces with no store check or submission; `--mobile-only` submits the
   mobile builds alone (no edge fact needed) and holds an Android build back while Play has no release. `dist/product/deploy-<env>.json` records what was done (or, in a dry run, planned).
 
 Each tool gets `--config .stackra/<tool>.config.ts` when gen wrote it (ADR 0295 decision 5), and finds its own

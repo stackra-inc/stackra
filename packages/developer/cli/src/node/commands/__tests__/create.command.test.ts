@@ -10,7 +10,8 @@
  *          `--region` or the region question places the root runway in the app's own region, the starter's own region
  *          (`--yes`, `--region me` or the question's default) is written on staging and production so the app passes
  *          the region check, and a name that is no region is refused before anything is written (STA-2896).
- *          the app's `.npmrc` names the registry it fetched from (STA-2897).
+ *          the app's `.npmrc` names the registry it fetched from (STA-2897). A `--profile` that is not minimal,
+ *          internal or full is a usage error before the starter is fetched (F-09, STA-3462).
  * Boundary: test only; the starter is a stub, the folder a temporary one and every child process scripted.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); STA-1952 spec User Story 1; STA-1966; STA-2877 plan items A27, A13, A22, A33 and A24;
@@ -617,6 +618,18 @@ describe("CreateCommand", () => {
     expect(`${result.stdout}${result.stderr}`).toContain(
       "--region us is not a region Runway knows",
     );
+    expect(existsSync(join(root, "app"))).toBe(false);
+  });
+
+  it("refuses a --profile that is not a starter profile as a usage error, before the starter (F-09)", async () => {
+    const result = await runCommandForTest(
+      [CreateCommand],
+      [...filesOnly, "--yes", "--profile", "tiny"],
+      { cwd: root },
+    );
+    expect(result.exitCode).toBe(2);
+    expect(result.stderr).toContain("minimal, internal, full");
+    // Nothing was fetched or written: the folder was never made.
     expect(existsSync(join(root, "app"))).toBe(false);
   });
 });

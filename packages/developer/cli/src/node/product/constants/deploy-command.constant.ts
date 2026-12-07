@@ -11,6 +11,8 @@
  *            [--first-release] [--pr <n>] [--assets-bucket <b>] [--assets-origin <url>] [--kv-namespace <id>] [--served <lines>]
  *            [--canary-scopes <ids>] [--region <r>]` deploys a built product only (`runDeployProduct`); kept as the
  *            alias products' CI already calls.
+ *          In both modes `--approved` is parsed so older jobs still run, and proves nothing: the job's GitHub OIDC
+ *          token proves an environment's approval (ADR 0468, STA-2100).
  * Boundary: data plus dispatch.
  * Runtime: node
  * Governing contract: ADR 0352 (decision 1); ADR 0436 (decisions 4 and 13); ADR 0437; ADR 0439 (decision 7); ADR 0170;

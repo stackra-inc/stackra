@@ -2,11 +2,11 @@
  * Stackra file contract:
  * Purpose: `SeedPackCommand`, `stackra seed-pack <product>`: checks a product's seed pack (`--check`), or seeds one profile
  *          without touching a record a tenant changed, then runs the member's seeders of the same profile. The body is
- *          `SEED_PACK_COMMAND`, unchanged.
+ *          `SEED_PACK_COMMAND`, unchanged. The product is a required argument, as the body requires it.
  * Boundary: runs in the member's folder through its own `@stackra/database/node`; the rows are the pack's data.
  * Runtime: node
  * Governing contract: ADR 0325 (decision 7); ADR 0190 (decision 1); config-model section 6; ADR 0282 (decision 3); ADR 0506; ADR 0500
- *                     (decision 7); STA-2883.
+ *                     (decision 7); STA-2883; STA-3462 (the product argument is declared required).
  */
 import { Argument, Command, Option, type CommandIo } from "@stackra/console";
 import { Str } from "@stackra/validation";
@@ -26,13 +26,15 @@ export class SeedPackCommand extends Command({
   /** The body it runs, unchanged; every option the body reads is a field here. */
   static readonly body: CliCommand = SEED_PACK_COMMAND;
 
-  /** The product whose seed pack it reads (seed-pack:<product>) */
+  /**
+   * The product whose seed pack it reads (seed-pack:<product>). Required, as the body requires it: `--help` shows it as
+   * required and a run without it is a usage error from the parser (F-21 of the 0.34.0 CLI test matrix).
+   */
   @Argument({
     description: "The product whose seed pack it reads (seed-pack:<product>)",
-    optional: true,
   })
   @Str
-  product?: string;
+  product!: string;
 
   /** The seed profile */
   @Option({
@@ -67,7 +69,7 @@ export class SeedPackCommand extends Command({
         check: this.check,
         "allow-production": this.allowProduction,
       },
-      positionals: this.product === undefined ? [] : [this.product],
+      positionals: [this.product],
     });
   }
 }
