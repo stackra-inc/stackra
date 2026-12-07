@@ -47,6 +47,11 @@ description: "Accepted, amended by 0158, 0268, 0294, 0295, 0542 and its own amen
   runway's `probes.service` names.
 </Note>
 
+<Note>
+  Amended 2026-12-07 (below): a service adds a readiness check as a `HealthIndicator` driver, which
+  gen binds as a contribution; no service serves the probe paths itself.
+</Note>
+
 ## Context
 
 [0040](/adr/0040-ddd-feature-modules-in-services) put Encore primitives at each service's root, and
@@ -245,6 +250,19 @@ recommendations (2026-12-04) and the review of 2026-12-05.
    the status code only.
 6. **The paths stay the runtime's and runway's.** `/readyz` is the exact path runway's verify polls; gen keeps the two
    paths in `PROBE_PATHS` and adds none on its own.
+
+## Amendment 2026-12-07: a service's own readiness checks
+
+The reference health service (`services/health`) answered `/healthz` and `/readyz` with its own raw controllers, so
+gen refused it (`probe_path_taken`, rule 4), and its `/readyz` body named each check, which rule 5 forbids. A
+service does not serve the probes; it adds checks to the one `/readyz` gen writes:
+
+7. **A service's own readiness check is a `HealthIndicator` driver.** `Driver(HealthIndicator)` in the service's
+   `drivers/` folder. Gen binds each one as a contribution (ADR 0457), one binding per class, never as a driver
+   table candidate that config narrows to one driver (`MULTI_BOUND_PORTS` of `@stackra/gen`), so `getAll` lists it
+   beside the packages' indicators and `readinessOf` runs it under the same timeout, cache and bare body. A
+   package's own `HealthIndicator` driver stays a candidate of its table; a service binds it through
+   `SERVER_CONTRIBUTIONS`. No service is exempt from rule 4 (STA-2877).
 
 ## Supersedes and sources
 
