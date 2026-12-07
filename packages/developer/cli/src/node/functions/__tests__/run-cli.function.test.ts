@@ -159,12 +159,20 @@ describe("runCli", () => {
   });
 
   it("lists the commands for no command and for --help", async () => {
+    // `mcp:sync` is a script command (SCRIPT_COMMANDS): the page fits the workspace (STA-2872), so it leaves it off,
+    // counts it on the last line, and `help --all` lists it.
     for (const args of [[], ["--help"]]) {
       const { code, output } = await run(args);
       expect(code).toBe(0);
       expect(output).toContain("echo");
-      expect(output).toContain("mcp:sync");
+      expect(output).not.toContain("mcp:sync");
+      expect(output).toContain(
+        '1 more command for other workspaces and scripts: "stackra help --all"',
+      );
     }
+    const all = await run(["help", "--all"]);
+    expect(all.code).toBe(0);
+    expect(all.output).toContain("mcp:sync");
   });
 
   it("prints the version", async () => {
