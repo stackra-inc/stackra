@@ -1,0 +1,755 @@
+---
+title: "0544 — Figentra Data: self-hosted managed Postgres with Runway provisioning"
+description: "Proposed · 2026-12-08"
+---
+
+{/* Stackra file contract. Purpose: ADR 0544 (Proposed 2026-12-08, epic STA-3615), the proposal that Figentra's products keep their data on Figentra Data, our own managed Postgres, instead of AWS RDS. Each region gets one Postgres 18 cluster on Hetzner, run by the open-source Pigsty bundle: Patroni and etcd for automatic failover, HAProxy services, PgBouncer, pgBackRest to Cloudflare R2, the exporters and Pigsty's extension repository. Workers reach it through Hyperdrive with caching off. Runway owns the whole database lifecycle as configuration, for the cluster (the "master") and for each app, and renders Pigsty's declarative inventory as the one source of truth. The page records the provisioning contract the build lanes implement: four ports (DatabaseCluster, DatabaseProvisioner, HyperdriveConfigs, DatabaseBackups) beside the existing VaultWriter, their drivers, the two runway.yaml schemas and the `runway data` commands. It also covers failure, backup and restore, region pinning later, and what replaces each RDS part. It amends ADR 0160 decision 2, 0186 decision 4, 0238 decision 1, 0473 decision 1, 0493 decisions 2 and 4, and 0532 decision 3. Boundary: decision text only; nothing may rely on it until it is Accepted, and no code ships with it. The build is STA-3616 to STA-3620 with the research issues STA-3627 to STA-3658 (STA-3621 is the later GCC region). Runtime: docs. Governing contract: ADR template (apps/docs/src/docs/adr/template.mdx); ADR 0160, 0186, 0238, 0259, 0353, 0468, 0473, 0493, 0517, 0523, 0525, 0532, 0541, 0542. */}
+
+<Note>
+  Proposed on 2026-12-08 (epic STA-3615) from three owner orders of that day. The first: "go 100% with
+  Runway first and then all things so we can have good provisioning". The second: "Runway should
+  handle ALL database config for each app AND the master one, and all things and extensions and so
+  on". The third: "use Pigsty now". The owner accepted the design itself in the same exchange: Hetzner
+  per region, a streaming standby, pgBackRest to R2, PgBouncer, Hyperdrive with caching off, one
+  database and login per service, credentials only in the vault, Runway provisioning and OpenTofu for
+  the servers. The third order makes the open-source Pigsty bundle the cluster layer instead of
+  hand-written host configuration. This page turns that design into a decision and a contract. It
+  becomes Accepted when the owner accepts this text. It amends:
+
+- [0160](/adr/0160-raw-sql-at-runtime-and-the-approved-postgres-extensions) decision 2 (two
+  extensions added);
+- [0186](/adr/0186-backups-and-disaster-recovery) decision 4 (the restore drill runs weekly);
+- [0238](/adr/0238-database-and-connection-model) decision 1 (the server Figentra's products use);
+- [0473](/adr/0473-connection-pooling-a-managed-proxy-per-cloud-a-pool-budget-per-service-and-a-direct-url-for-session-tools)
+  decision 1 (PgBouncer is the proxy on a self-hosted cluster);
+- [0493](/adr/0493-runway-resources-and-workloads-one-runway-provisions-the-product-runtime)
+  decisions 2 and 4 (a new Postgres engine; credentials go to the self-hosted vault);
+- [0532](/adr/0532-infrastructure-ownership) decision 3 (Runway provisions what is inside a cluster
+  and renders the cluster's inventory).
+
+The number was not reserved with `pnpm adr:reserve`, which needs the bot's networked token. It is
+the next number free on main and in every open branch as of 2026-12-08, and this pull request
+registers it in `apps/docs/adr/numbers.yaml`.
+
+</Note>
+
+## Context
+
+Every Figentra product needs Postgres: the payments, billing and notifications products, and the shared platform
+services (identity, tenancy, access, settings, integrations, audit). Until now there have been three answers:
+
+- [0238](/adr/0238-database-and-connection-model) says RDS by default;
+- [0493](/adr/0493-runway-resources-and-workloads-one-runway-provisions-the-product-runtime) says Runway provisions
+  RDS or Aurora through Pulumi, behind RDS Proxy ([0473](/adr/0473-connection-pooling-a-managed-proxy-per-cloud-a-pool-budget-per-service-and-a-direct-url-for-session-tools));
+- [0517](/adr/0517-where-services-and-their-resources-run) says Encore Cloud creates the database in our AWS account.
+
+The owner no longer uses AWS, so none of these paths has a database behind it. STA-3597 (the first product's Postgres
+region and vendor) was left open for that reason. Meanwhile:
+
+- **The Workers target is accepted.** [0542](/adr/0542-cloudflare-workers-as-a-runway-destination-workers-first)
+  reaches Postgres only through Hyperdrive, with caching disabled because row-level security reads `app.scope_id`.
+- **The estate's own hosts already run on Hetzner.** vault, ops and apps are in Falkenstein, written as OpenTofu in
+  the estate's OpenTofu folder (modules `host`, `tunnel-site` and `backup-bucket`, settings in `terraform.tfvars`, the
+  owner applies).
+- **Secrets have a home.** They live in the self-hosted vault
+  ([0525](/adr/0525-secrets-sops-and-cloud-kms-replace-infisical), amendment of 2026-12-05).
+- **Monitoring exists.** The ops host runs Prometheus, Loki, Alloy, Grafana, GoAlert, Kener and Healthchecks.
+- **The EU cluster is being deployed with Pigsty now.** On 2026-12-08 an operator began deploying the first cluster
+  with Pigsty (primary in Falkenstein, replica in Helsinki). Its inventory is written by hand for that first run.
+  Decision 4 says how Runway takes it over.
+
+Runway already has part of the shape. The approved extensions are the `PostgresExtension` enum. `resources.<name>`
+with `kind: postgres` exists. `VaultWriter` writes a value blind. Per-service `database.poolBudget` and `extensions`
+sit in the service runway, and the Workers deploy runs `stackra db migrate` over `DATABASE_DIRECT_URL` before an
+upload. What Runway lacks is any way to create a database, a role or a grant, to hold the server's settings, or to
+say what is live. A read of Stackra's data layer against a shared, pooled cluster (STA-3627 to STA-3658) found
+thirteen changes that must land before the first product moves; they are build work under this decision, not part of
+it.
+
+Five alternatives were weighed:
+
+- **A managed vendor** (Neon, Supabase, Crunchy Bridge, PlanetScale Postgres). It is quickest to start and gives
+  point-in-time restore out of the box. But it is another vendor holding every product's data, its cost grows with
+  each database, and a GCC region would still need a second answer. Neon stays allowed for preview branches
+  ([0238](/adr/0238-database-and-connection-model) as amended).
+- **RDS in a new AWS account.** The owner ruled AWS out.
+- **Kubernetes with an operator** (CloudNativePG). This runs Postgres the way we would. But it needs a Kubernetes
+  cluster we do not have, for two to six databases.
+- **Self-hosted Postgres configured by hand** (our own cloud-init for Postgres, PgBouncer, pgBackRest and the
+  exporters). This was the first draft of this ADR. It works, but every piece of high availability, backup wiring,
+  monitoring and extension packaging would be ours to write and keep, and automatic failover would wait for later.
+- **Self-hosted Postgres on Hetzner, run by Pigsty, provisioned by Runway.** This is chosen (the owner's order of
+  2026-12-08). Pigsty is an open-source bundle that already wires Patroni and etcd (automatic failover), HAProxy
+  services, PgBouncer, pgBackRest with point-in-time restore, the exporters with Grafana dashboards, and a large
+  extension repository, all from one declarative inventory. It costs an estimated €60 to €120 a month in all, reuses
+  the estate's OpenTofu, vault and monitoring, and makes a new region "one more cluster file".
+
+Stackra keeps the mechanism and Figentra keeps its choices ([0259](/adr/0259-module-placement-three-homes)):
+
+- **Stackra (the mechanism).** The ports, schemas, commands and the generic `pigsty`, `postgres`, `pgbackrest` and
+  `cloudflare-api` drivers ship in `@stackra/runway` for any adopter.
+- **Figentra (the choices).** "Figentra Data" is Figentra's own use of them: its cluster files, its Hetzner stacks and
+  its products' declarations.
+
+## Decision
+
+### The platform
+
+1. **One Pigsty cluster per region, on Hetzner, Postgres 18.** A cluster is one Patroni-managed Postgres cluster:
+   a primary and at most one streaming replica, in Hetzner's `eu-central` network zone, joined by the private
+   network.
+   - **EU now.** Two clusters:
+     - `eu-main` for production: primary in Falkenstein (`fsn1`), replica in Helsinki (`hel1`), each a dedicated
+       4 vCPU, 16 GB class with separate volumes for data and WAL;
+     - `eu-staging` for dev, preview and staging: one smaller node in `fsn1`, a one-member Patroni cluster.
+   - **Why two.** A staging load or a staging mistake never touches production. Both still fit the cost estimate
+     (decision 16).
+   - **What each data node runs** (Pigsty's PGSQL module): Postgres 18, Patroni, PgBouncer, HAProxy, pgBackRest,
+     the Postgres, PgBouncer, node and pgBackRest exporters, and cloudflared.
+   - **The admin node.** Pigsty runs its playbooks from one admin node, which also holds its infra module
+     (metrics, logs and Grafana with Pigsty's dashboards). For `eu-main` it is a small node in a third location
+     (`nbg1`), which is also the third etcd member (decision 11). It runs the scheduled `runway data` jobs.
+   - **Settings fixed at creation.** These cost a rebuild to change, so the cluster file sets them before the first
+     run: `pg_lc_collate: C` and `pg_lc_ctype: C` (Pigsty's defaults; libc does not then decide index order, so
+     Falkenstein and Helsinki cannot disagree), `pg_encoding: UTF8`, `pg_checksum: true`, `wal_level: logical` with
+     at least 10 replication slots and senders and a `max_slot_wal_keep_size`, one OS image and one Pigsty and
+     Postgres version on every node, and `pg_vip_enabled: false` (there is no layer-2 address across Hetzner
+     locations; decision 3 routes instead).
+2. **OpenTofu builds the servers; Runway renders the inventory; the owner applies.**
+   - **The module.** A new module, `modules/postgres-cluster` in the estate's OpenTofu folder, sits beside `host`,
+     `tunnel-site` and `backup-bucket`. Built on `host`, it adds:
+     - the data, WAL and admin nodes, volumes and the private network attachment;
+     - a firewall that admits only the private network and the admin CIDRs;
+     - delete and rebuild protection;
+     - the R2 bucket of the backup repository, through `backup-bucket`, in the EU jurisdiction with a bucket lock;
+     - a Cloudflare Tunnel for the Hyperdrive origin and one for the admin endpoint, through `tunnel-site`, each
+       behind an Access application that admits only a service token.
+
+     It builds bare servers. Pigsty installs everything on them; OpenTofu does not configure Postgres.
+
+   - **One source of truth.** Runway's declarations (the cluster file, decision 5, and each app's data block,
+     decision 6) are the input. `runway data render --cluster <key>` writes from them:
+     - the Pigsty inventory of the cluster (`pigsty/<key>.yml`: the cluster group with `pg_cluster`, `pg_version`,
+       `pg_conf`, `pg_parameters`, `pg_libs`, `pg_extensions`, `pg_hba_rules`, `pg_rto`, `pg_rpo`,
+       `pgbackrest_method`, `pgbackrest_repo`, `pg_databases`, `pg_users` and the etcd group);
+     - `data-<key>.auto.tfvars.json`, the OpenTofu module's inputs (locations, server classes, volume sizes).
+
+     Both files are generated, committed and never edited by hand; a hand edit is drift (decision 8). They hold no
+     secret value: every password Pigsty needs (`pg_admin_password`, `pg_monitor_password`,
+     `pg_replication_password`, `patroni_password`, `haproxy_admin_password`, `grafana_admin_password`, the etcd
+     password and the pgBackRest cipher passphrase) is written to an extra-vars file on the admin node from the
+     vault at run time, passed with `-e @<file>` and deleted after the run. Pigsty's shipped default passwords are
+     never used.
+
+   - **Hard limits.** Agents never run `tofu apply`, never create a server, never run Pigsty's cluster-wide
+     playbooks against production and never change DNS. They produce the rendered files, `tofu plan` output and the
+     exact commands, and the owner applies (new spend and DNS are the owner's).
+
+3. **Endpoints: Pigsty's HAProxy services, the same on every node.** Every data node runs HAProxy with Pigsty's
+   four default services; each routes to the current primary through Patroni's health checks, so a failover moves
+   no address:
+
+   | Service   | Port | Goes to                     | Used by                                                  |
+   | --------- | ---- | --------------------------- | -------------------------------------------------------- |
+   | `primary` | 5433 | PgBouncer on the primary    | the pooled `DATABASE_URL` of apps on the private network |
+   | `replica` | 5434 | PgBouncer on a replica      | read replicas (later, STA-3658)                          |
+   | `default` | 5436 | Postgres on the primary     | `DATABASE_DIRECT_URL` (migrations, seeds) and Hyperdrive |
+   | `offline` | 5438 | Postgres on an offline node | not used now                                             |
+
+   A connection string for an app on the private network names both nodes (libpq multi-host), so losing either
+   node's HAProxy costs a reconnect, not an outage. Hyperdrive's origin is the `default` service, not PgBouncer,
+   because Hyperdrive already pools; a dedicated `<db>_hd` role with a `CONNECTION LIMIT` and Hyperdrive's
+   origin connection limit bound it (STA-3643). The Hyperdrive and admin tunnels run a connector on each data node,
+   pointed at the local HAProxy, so they need no change at failover.
+
+4. **Ports first, drivers by name, and the take-over of the running cluster.** Runway reaches a cluster only
+   through four ports, in `@stackra/runway`'s `core/ports`, plus the existing `VaultWriter`. Every driver is chosen
+   by name in config, so another host, cloud or region is a new driver or a new cluster file, never a change to the
+   ports or to an app. The contract is the "Contract" section below. The drivers that ship now:
+
+   | Port                  | Driver           | What it does                                                                                                       |
+   | --------------------- | ---------------- | ------------------------------------------------------------------------------------------------------------------ |
+   | `DatabaseCluster`     | `pigsty`         | renders the Pigsty inventory and OpenTofu inputs; reads state from Patroni; applies settings through Patroni       |
+   | `DatabaseProvisioner` | `pigsty`         | databases, schemas, extensions and roles through the inventory and Pigsty's playbooks; the rest through `postgres` |
+   | `DatabaseProvisioner` | `postgres`       | grants, default privileges, passwords, describe, archive and drop: plain SQL over the admin URL, any host          |
+   | `HyperdriveConfigs`   | `cloudflare-api` | creates and updates Hyperdrive configurations through the Cloudflare API; caching is always off                    |
+   | `DatabaseBackups`     | `pigsty`         | backup status, restore drill and restore plan through Pigsty's pgBackRest tooling (`pgbackrest` underneath)        |
+   | `VaultWriter`         | `infisical`      | writes a value blind to the self-hosted vault (OIDC machine identity); the port is unchanged                       |
+
+   Each port also has a `memory` driver for tests and dry runs. `postgres` and `pgbackrest` stay usable without
+   Pigsty, for an adopter that runs Postgres another way.
+
+   **Taking over the running cluster.** The EU cluster is first deployed from a hand-written inventory. Runway takes
+   it over in three steps, and only then do app databases go on it:
+   1. `runway data import --cluster eu-main --from <inventory>` reads that inventory and writes the cluster file.
+      It refuses a field it cannot express and names it.
+   2. `runway data render` must then produce an inventory equal to the deployed one (compared as data, not as
+      text). A test holds that equality.
+   3. From then on the rendered file replaces the hand-written one on the admin node, and every change goes through
+      the cluster file.
+
+### The configuration
+
+5. **The cluster file: the "master", as configuration.** A cluster is declared in one YAML file, validated by
+   `DATA_CLUSTER_SCHEMA` (strict). It sits beside the OpenTofu stack that hosts it (`data/<key>.yaml` in the
+   estate's OpenTofu folder, for Figentra). It holds:
+   - **Identity:** `key`, `driver` (`pigsty`), `pigstyVersion`, `region` (a key of the regions list, with its
+     jurisdiction) and the Postgres major `version`.
+   - **Topology:** `nodes` (each with its role, location and server class), `admin` (the admin node), `etcd` (its
+     members; three for a cluster with a replica), `replication` (`synchronous: false` by default, `maxLagBytes` and
+     `maxLagSeconds` for alerts), `failover` (`rto`: Pigsty's `pg_rto` profile, `norm` by default; `rpoBytes`:
+     Pigsty's `pg_rpo`, 1 MiB by default; `failsafe: true`).
+   - **Settings:** a named `profile` (Pigsty's `pg_conf` template: `oltp` by default, or `tiny`, `olap`, `crit`)
+     plus `overrides` keyed by Postgres parameter name, rendered to `pg_parameters`. Overrides take only names in
+     Runway's allowlist of server parameters. That covers memory (`shared_buffers`, `work_mem`,
+     `maintenance_work_mem`, `effective_cache_size`), connections (`max_connections`,
+     `superuser_reserved_connections`), WAL (`wal_level`, `max_wal_size`, `archive_timeout`, `wal_compression`,
+     `max_slot_wal_keep_size`), logging (`log_min_duration_statement`, `log_connections`, `log_lock_waits`),
+     autovacuum (`autovacuum_*`), and the timeouts `statement_timeout`, `lock_timeout`,
+     `idle_in_transaction_session_timeout`, `idle_session_timeout` and `transaction_timeout` as server defaults.
+   - **Pooler:** `pooler` (`defaultMode: transaction`, `maxClientConn`, `defaultPoolSize`, `reservePoolSize`,
+     `maxPreparedStatements`, `queryWaitTimeout`, `authQuery: true`), rendered to Pigsty's PgBouncer parameters.
+   - **Extensions:**
+     - `extensions.allowlist`: the extensions an app on this cluster may ask for, versioned as `name@version` when
+       pinned, rendered to `pg_extensions` (the packages Pigsty installs from its repository);
+     - `extensions.preload`, rendered to `pg_libs` (`pg_stat_statements` and `auto_explain` by default).
+
+     The allowlist must be a subset of `PostgresExtension`. Decision 10 adds two names to that list.
+
+   - **Admin:** `admin.vault`, the vault project, environment and path of the admin credential and of every
+     password Pigsty needs (decision 2). The admin role is Pigsty's `pg_admin_username` (`dbuser_dba`). It is held
+     only in the vault, used only by `runway data` jobs and never handed to an app (decision 9).
+   - **Cluster-wide roles:** `stackra_system_access`, created once as a no-login role so each service's migrator can
+     be granted it instead of creating it (STA-3634).
+   - **Backup defaults:** `backup` (`repository: r2`, the bucket name, `full: weekly`, `diff: daily`,
+     `retentionFull`, `pitrDays`, `cipher: aes-256-cbc`, `drill: weekly`), rendered to `pgbackrest_method`,
+     `pgbackrest_repo` (an `s3`-type repository at R2's endpoint) and Pigsty's backup schedule.
+   - **Maintenance:** `maintenance` (a weekly window in a named time zone, and `minorUpgrades: window | manual`).
+   - **Monitoring:** `monitoring` (the ops Prometheus job, the GoAlert service, the Kener component, the
+     Healthchecks check names and the alert thresholds of decision 13).
+   - **Protection:** `deletionProtection` (true by default).
+
+   Defaults for every field live in `DATA_DEFAULTS` (one constant, documented). A field the file leaves out takes the
+   default. A change to a default is a reviewed change to that constant, and a change to a cluster is a reviewed
+   change to its file. The operator console's database screens edit these same files through a pull request; they
+   never call a cluster directly ([0517](/adr/0517-where-services-and-their-resources-run) decision 10).
+
+6. **The app block: one database per service, declared where the product declares its resources.** A product's root
+   runway declares each database as a resource:
+   `resources.<name>: { kind: postgres, engine: figentra-data, data: {...} }`. `engine` gains the value
+   `figentra-data` beside `rds` and `aurora`: a database on a cluster declared by a cluster file, whatever that
+   cluster's driver. `data` is validated by `DATA_DATABASE_SCHEMA` (strict), with these fields:
+   - **Placement:** `database`, the logical name; the live name is `<database>_<environment>` unless `nameTemplate`
+     says otherwise. `cluster` gives the cluster key per environment (`{ staging: eu-staging, production: eu-main }`).
+     `region` pins the database to a region (`eu` now) and must match its cluster's region.
+   - **Structure:** `schemas`, the schemas the owner role owns, and `extensionsSchema` (`extensions` by default,
+     added to every login role's `search_path`). `searchPath` sets each login role's `search_path`. `locale` takes
+     the cluster's `C` collation by default, or `icu` with a locale; it is fixed at creation (decision 8).
+   - **Roles:** `roles`, which start from the default role profile and override per role. The live name is
+     `<db>_<kind>`:
+     - `owner` (no login): owns the schemas and every object in them;
+     - `migrator` (login): may `SET ROLE` to the owner, so migrations create owner-owned objects;
+     - `app` (login): the runtime role; read and write on tables, use of sequences, execute on functions, through
+       default privileges;
+     - `hd` (login): the Hyperdrive origin role, a member of `app`'s grants with its own connection limit;
+     - `ro` (login): select only;
+     - `analytics` (login, off by default): select on a reporting schema or on all, with a longer statement timeout.
+
+     Each login role takes `connectionLimit`, `statementTimeout`, `lockTimeout`, `idleInTransactionTimeout`,
+     `transactionTimeout`, `rotateDays` and `enabled`; timeouts are set on the role in its database
+     (`ALTER ROLE ... IN DATABASE ... SET`), never on the session (STA-3630). No role Runway creates has
+     `SUPERUSER`, `CREATEROLE`, `CREATEDB`, `REPLICATION` or `BYPASSRLS`, and none is granted Pigsty's shared
+     `dbrole_readonly`, `dbrole_readwrite` or `dbrole_admin`, which span every database of the cluster. Row-level
+     security ([0541](/adr/0541-production-stores-postgres-drivers-per-port-and-no-memory-outside-dev)) therefore
+     binds every app role. Tables use FORCE, so it binds the owner too.
+
+   - **Lock-down:** every app database is rendered with `revokeconn: true`, and `public` loses its `PUBLIC` grants,
+     so no service's role can enter another service's database (STA-3639).
+   - **Extensions:** `extensions`, each of which must be in its cluster's allowlist. A name outside the allowlist fails
+     the plan and names the cluster file to change.
+   - **Connections:** `connectionLimit` caps the database. `pool` sets the PgBouncer `mode` (`transaction` by default;
+     `session` only for a role that needs session state) and `size`. The size defaults to the service runways'
+     `database.poolBudget`
+     ([0473](/adr/0473-connection-pooling-a-managed-proxy-per-cloud-a-pool-budget-per-service-and-a-direct-url-for-session-tools)
+     decision 2). The plan fails when the cluster's sum exceeds `max_connections` less the reserve (STA-3649).
+   - **Backup and protection:** `backup` holds `logicalDays`, a daily logical dump of this database kept that many
+     days. It can only lengthen the cluster's window, never shorten it. `deletionProtection` is true by default.
+   - **Hyperdrive:** `hyperdrive` holds `enabled`, `originConnectionLimit` and `caching: false`. The schema accepts
+     only `false`: caching is refused, not defaulted
+     ([0542](/adr/0542-cloudflare-workers-as-a-runway-destination-workers-first) decision 3).
+   - **Vault:** `vault` names the project and the path root, for example `<product>-prod` and `/runtime/data/main-db`. It
+     holds names only.
+   - **Rotation:** `rotation` sets a schedule (`rotateDays` per role, 30 for `app` and `hd` and 90 for `migrator` by
+     default).
+
+   Each service member's existing `database.extensions` and `database.poolBudget` keep working: they are read as part
+   of the resource its member `uses`. `figentra-data` and the other engines stay interchangeable by the `engine`
+   field, so a Stackra adopter on RDS changes nothing.
+
+7. **Credentials are names in the vault; values never leave the job.**
+   - **Never in the inventory.** `pg_users` entries carry no `password`. Pigsty's own way to change a password
+     (edit the inventory and re-run) would put a value in a committed file, so Runway never uses it for app roles.
+   - **Generated in the job.** Every login role's password is generated inside the `runway data` job. The job
+     computes its SCRAM-SHA-256 verifier itself and sends only the verifier (`ALTER ROLE ... PASSWORD
+'SCRAM-SHA-256$...'`), so no plaintext reaches `pg_stat_statements` or the server log (STA-3644). It writes the
+     password blind through `VaultWriter`. One write lands at `<vault.project>/<environment>:<vault.path>/<role>`,
+     under the names `<RESOURCE>_<ROLE>_USER`, `<RESOURCE>_<ROLE>_PASSWORD` and `<RESOURCE>_<ROLE>_URL`
+     (`dataSecretNames`).
+   - **PgBouncer finds app roles itself.** Pigsty's `pgbouncer_auth_query` is on and app login roles are not in
+     PgBouncer's user list (`pgbouncer: false`), so PgBouncer looks each one up through a `SECURITY DEFINER`
+     function and a rotation never edits a file (STA-3648 verifies this on the deployed Pigsty version).
+   - **What consumers get.** The `app` role's pooled URL (the `primary` service) is published as `DATABASE_URL`, and
+     the migrator's direct URL (the `default` service) as `DATABASE_DIRECT_URL` (`DIRECT_DATABASE_URL_VARIABLE`). The
+     Hyperdrive id is written beside them, under the name the Workers settings' `hyperdrive.id` reads.
+   - **Where admin values live.** The admin credential, Pigsty's service passwords, the pgBackRest cipher passphrase,
+     the R2 key pair and the Access service tokens live in the vault's `data` project (`/clusters/<key>/…`). Only the
+     data job's machine identity reads it.
+   - **Never shown.** No command prints, logs or returns a value: plans and outcomes carry names and paths only, and
+     `maskSecrets` stands in front of every child process's output, Pigsty's playbooks included.
+
+### The lifecycle
+
+8. **Plan, then apply; every step is idempotent and declarative.** The `runway data` commands:
+   - **`plan [--cluster <key>] [--resource <name>] --env <env>`.** Reads the live state (`DatabaseCluster.inspect`,
+     `DatabaseProvisioner.describe`, `HyperdriveConfigs.describe`, `DatabaseBackups.status`) and the deployed
+     inventory, and diffs them with the declaration (`planData`, pure). Each change is printed as `create`, `alter`,
+     `revoke`, `restart-required` or `replace-refused`. Each setting is labelled reload or restart from
+     `pg_settings.context`. It writes nothing. A change that cannot be made in place is `replace-refused` and names
+     the manual runbook: a locale, a collation, an encoding, or a rename.
+   - **`apply`.** Renders the inventory, then runs the plan's changes in order:
+     1. server settings, through Patroni's dynamic configuration (never `ALTER SYSTEM`, which Patroni would
+        override); a restart-only setting is scheduled in the maintenance window with a Patroni scheduled restart;
+     2. database, schemas and extensions, through Pigsty's database playbook for that one database;
+     3. roles, through Pigsty's user playbook for each role (`bin/pgsql-user <cluster> <role>`);
+     4. role settings, grants, default privileges and lock-down, over SQL;
+     5. credentials, over SQL and to the vault;
+     6. Hyperdrive.
+
+     Pigsty's playbooks run on the admin node, limited to the one cluster and the one database or role (`-l` and
+     `-e`); `apply` never runs the cluster-wide install playbook. Re-running it on an unchanged declaration makes no
+     change. Runway marks every object it manages with `COMMENT ... IS 'managed-by: runway <resource>'`, revokes
+     grants it did not declare only on those objects, and never drops what it did not create.
+
+   - **`migrate`.** Hands off to Stackra's migration runner, `stackra db migrate --env <env>`, with the migrator
+     role's direct URL in `DATABASE_DIRECT_URL`. Migrations never run over Hyperdrive or PgBouncer
+     ([0542](/adr/0542-cloudflare-workers-as-a-runway-destination-workers-first) decision 3,
+     [0473](/adr/0473-connection-pooling-a-managed-proxy-per-cloud-a-pool-budget-per-service-and-a-direct-url-for-session-tools)
+     decision 3); the migration guard refuses a PgBouncer endpoint (STA-3632).
+   - **`seed`.** Runs `stackra db seed` the same way. It is refused in production unless the seed is marked
+     production-safe.
+   - **`rotate [--role <role>]`.** Rotates per decision 9.
+   - **`drill`.** Runs the restore drill (decision 12).
+   - **`status` and `drift`.** `status` prints each cluster's and database's live facts: Pigsty and Postgres
+     versions, role of each node from Patroni, replication lag, last full backup, oldest restore point, last drill,
+     connections in use, pool waits and pending restarts. `drift` exits non-zero when live differs from the
+     declaration, or the inventory on the admin node differs from the rendered one, and lists each difference. It
+     runs nightly from the admin node and reports to Healthchecks.
+   - **`archive` and `drop`.** `archive` takes a final logical dump, revokes `CONNECT` and disables the logins. `drop`
+     removes the database (Pigsty's `state: absent`), its roles and its Hyperdrive configuration. Both are refused
+     unless:
+     - `deletionProtection` is false in the committed declaration;
+     - `--confirm` repeats the live database name;
+     - for `drop`, `--final-backup <id>` names a backup taken within the hour.
+
+     In production both also wait on the owner's environment approval
+     ([0468](/adr/0468-agents-deploy-dev-and-staging-production-waits-on-one-environment-approval)).
+
+   - **`render --cluster <key>`** writes the inventory and OpenTofu inputs (decision 2); **`import`** takes over a
+     running cluster (decision 4).
+   - **`switchover --cluster <key> --to <node>`.** A planned switchover through Patroni, in the maintenance window
+     and with the owner's approval in production.
+
+   The admin endpoint is reachable from two places. The admin node, on the private network, runs the scheduled jobs
+   (drift, drill, rotation) and every Pigsty playbook. A deploy job runs `apply` and `migrate` by asking the admin
+   node to run them, or for SQL-only steps through `cloudflared access tcp` to the admin endpoint with its Access
+   service token. The commands never run from a developer's machine against production.
+
+9. **Roles, rotation and the admin role.**
+   - **Login roles alternate.** Each login role is a pair of login roles (`<db>_<kind>_a`, `<db>_<kind>_b`) that are
+     members of one no-login group role, `<db>_<kind>`, which holds every grant. All three are `pg_users` entries;
+     only the grants and passwords are set over SQL.
+   - **Rotation.** `rotateCredentials` does five things in order:
+     1. sets a new SCRAM verifier on the inactive member;
+     2. enables it;
+     3. writes the password to the vault;
+     4. updates the Hyperdrive configuration;
+     5. after the grace period (the next verified deploy, or 24 hours), disables the old member with `NOLOGIN`.
+
+     A running connection is never cut by a rotation.
+
+   - **Network access.** `pg_hba_rules` admit only `hostssl` with `scram-sha-256`: from the private network, from the
+     local PgBouncer and HAProxy, and from the tunnels' loopback, each limited to the database's own roles.
+   - **The superuser.** Runway's jobs log in as the admin role over the private network or the admin tunnel;
+     `postgres` is peer-authenticated on the host. Pigsty's monitor and replication roles keep their Pigsty roles,
+     with passwords from the vault.
+
+10. **Extensions: an allowlist per cluster, inside one approved list, from Pigsty's repository.**
+    - **Two names join the approved list.** This ADR adds `btree_gin` and `uuid-ossp` to
+      [0160](/adr/0160-raw-sql-at-runtime-and-the-approved-postgres-extensions) decision 2, so `PostgresExtension`
+      gains `BtreeGin` and `UuidOssp`. `uuid-ossp` is only for schemas imported from elsewhere: new code uses the core
+      `gen_random_uuid()` or Postgres 18's `uuidv7()`.
+    - **What the EU clusters allow:** `pgcrypto`, `citext`, `pg_trgm`, `btree_gin`, `btree_gist`, `uuid-ossp`, `ltree`,
+      `vector` (pgvector), `postgis` and `pg_stat_statements`, with `pg_stat_statements` and `auto_explain`
+      preloaded. Pigsty's repository carries many more; none is installed or allowed unless it is in the approved list
+      and the cluster file.
+    - **How an extension is installed.** The package comes from Pigsty's repository (`pg_extensions`). The extension
+      is created in the app's database, in its `extensions` schema (not `public`), by Pigsty's database playbook from
+      the database's `extensions` entry (`name`, `schema`, `version`), as the admin role, pinned to the cluster's
+      version when the allowlist pins one. It is never created in another service's database (STA-3642). Upgrading an
+      extension is a plan line (`alter`) run in the maintenance window.
+
+### Failure, backup and restore
+
+11. **Failover: automatic, by Patroni, with a third etcd voter.**
+    - **How it works.** Patroni holds the leader key in etcd. When the primary stops renewing it, the replica is
+      promoted if it is within `rpoBytes` (Pigsty's `pg_rpo`, 1 MiB by default) of the primary, on the timing of the
+      `rto` profile (Pigsty's `pg_rto`, `norm` by default). Every node's HAProxy follows Patroni's health checks, so
+      clients, PgBouncer, the tunnels and Hyperdrive reach the new primary without a DNS or configuration change.
+      The target is a failover in under a few minutes, without a person.
+    - **Why three etcd members.** Two members cannot keep a quorum when either site is lost. The third member is the
+      admin node in `nbg1`. Patroni's `failsafe_mode` is on, so a lost etcd alone never demotes a healthy primary.
+    - **What can be lost.** Replication is asynchronous, so a failover may lose up to `rpoBytes` of the newest
+      writes. A replica further behind is not promoted automatically; the person on call decides from
+      `runway data failover-plan`, which prints the manual steps with the cluster's real names (fence the old
+      primary, check the replica's last received point, promote through Patroni, verify through Hyperdrive and
+      `status`).
+    - **Rebuilding a node.** A lost replica is rebuilt by Pigsty from the backup repository, never by copying files
+      from a running primary by hand.
+    - **Alerts.** Every failover and switchover pages, and is recorded in the cluster's operations log (STA-3655).
+
+12. **Backups.** pgBackRest, wired by Pigsty, backs up each cluster to its own R2 bucket in the EU jurisdiction:
+    - continuous WAL archiving (`archive_timeout` 60 s), a weekly full backup and a daily differential;
+    - encrypted with AES-256, the passphrase in the vault;
+    - the bucket under an R2 lock rule, so the newest window cannot be deleted early.
+
+    Retention keeps five full backups (35 days of restorable backups) and 14 days of point-in-time recovery. Those
+    are [0186](/adr/0186-backups-and-disaster-recovery)'s numbers, and its objectives stay: a recovery point under 15
+    minutes (under one minute in practice, from `archive_timeout`) and a recovery time under 4 hours. A database's
+    `backup.logicalDays` adds a daily `pg_dump` of that database alone.
+
+    **Restoring one service restores to a new database by default.** pgBackRest restores a whole cluster, and
+    rolling one cluster back in place would roll back every service on it. So the default restore (STA-3647):
+    restore the cluster to a scratch node at the chosen time with Pigsty's point-in-time tooling, copy the one
+    database back under a new name, check it, switch the service's URL, and keep the old database as
+    `<db>_old_<timestamp>`. An in-place cluster restore is break-glass only, and needs the owner.
+
+    **The drill moves from quarterly to weekly, automated.** `runway data drill` runs from the admin node each week:
+    1. restores the newest backup and WAL to the latest point onto a scratch node, then destroys the node;
+    2. compares each database's table row counts and checksums of sampled ranges with the primary as of the restore
+       point;
+    3. records the result.
+
+    A failed or missed drill pages through GoAlert, and the last drill's age is on the status page and in
+    `runway data status`. This amends [0186](/adr/0186-backups-and-disaster-recovery) decision 4.
+
+13. **Monitoring goes into the estate's stack.**
+    - **Collection.** Pigsty's exporters on each node and its infra module on the admin node collect metrics and
+      logs, with Pigsty's Grafana dashboards. The ops host's Prometheus scrapes the same exporters over the private
+      network, and logs go to its Loki, so the estate's one Grafana and one alerting path see every cluster.
+    - **Where it shows.** The ops Grafana gets a dashboard per cluster and per database (Pigsty's own dashboards stay
+      available on the admin node), GoAlert pages, Kener shows one status component per cluster, and Healthchecks
+      receives the drill, drift and backup heartbeats.
+    - **The alerts:**
+      - a failover or switchover;
+      - replication lag over 60 s or 64 MB;
+      - an etcd member down, or Patroni without a leader;
+      - a WAL archive failure;
+      - a full backup older than 8 days;
+      - a drill older than 8 days;
+      - connections over 80% of `max_connections`;
+      - disk over 80%;
+      - transaction ID age over 1 billion;
+      - a transaction open over 10 minutes;
+      - PgBouncer clients waiting over 5 s;
+      - a node down.
+
+    The thresholds are fields of the cluster file's `monitoring` block, with these defaults.
+
+### What replaces RDS, and who moves
+
+14. **What replaces each RDS part.**
+
+    | RDS part (0238, 0473, 0493)               | Figentra Data                                                                           |
+    | ----------------------------------------- | --------------------------------------------------------------------------------------- |
+    | RDS instance, Multi-AZ                    | Pigsty cluster: Postgres 18 primary, replica in a second location, Patroni HA           |
+    | RDS endpoint                              | Pigsty's HAProxy services on every node (`primary`, `default`)                          |
+    | RDS Proxy                                 | PgBouncer on each node (transaction mode); Hyperdrive in front of Workers               |
+    | Automated backups, PITR, snapshots        | pgBackRest to R2: 14 days PITR, 35 days of full backups, weekly drill                   |
+    | Parameter groups                          | the cluster file's profile and overrides, rendered to Pigsty's `pg_parameters`          |
+    | IAM auth, Secrets Manager                 | roles with SCRAM, credentials in the self-hosted vault, rotated by Runway               |
+    | CloudWatch, Performance Insights          | Pigsty's exporters and dashboards, the ops Prometheus and Grafana, `pg_stat_statements` |
+    | Maintenance window, minor version upgrade | the cluster file's `maintenance` block                                                  |
+    | `resources.<name>` with `engine: rds`     | the same resource with `engine: figentra-data` and a `data` block                       |
+
+    The products move in this order (STA-3619, STA-3620):
+    1. The first product's staging moves to `eu-staging`. This answers STA-3597: Figentra Data, EU.
+    2. The other products and the shared platform services follow on staging.
+    3. Production moves to `eu-main` after the owner's environment approval.
+
+    Before step 1, the must-before-go-live items of STA-3627 to STA-3647 land (pooled timeouts, the migration guard,
+    the shared system-access role, the migrator and runtime split, partition functions, the role set and lock-down,
+    extension scope, the Hyperdrive origin, SCRAM rotation, the non-AWS model, the collation, and the restore to a
+    new database). Every product keeps its tenant isolation test
+    ([0541](/adr/0541-production-stores-postgres-drivers-per-port-and-no-memory-outside-dev)). A product kept in
+    another organisation adopts the same declaration in its own repositories. For Stackra adopters, `rds` and
+    `aurora` stay valid engines, and [0473](/adr/0473-connection-pooling-a-managed-proxy-per-cloud-a-pool-budget-per-service-and-a-direct-url-for-session-tools)
+    decision 1 ("no self-run PgBouncer") now reads "no self-run PgBouncer in front of a managed cloud database; on a
+    self-hosted cluster PgBouncer is the proxy".
+
+### Regions
+
+15. **Region pinning is designed now and built later.**
+    - **The design.** A database's `region` is a field from the first day, and a cluster belongs to exactly one region.
+      A GCC region (the UAE or KSA) gets its own Pigsty cluster on another host, since Hetzner has none there. That
+      means a new OpenTofu host module behind the same `pigsty` driver, with its own backup repository inside the
+      region.
+    - **When it gets built.** Only when a paying customer or a regulator requires data in the GCC (STA-3621, Backlog).
+    - **Per-tenant pinning.** When it comes, a product declares `data.regions: [eu, gcc]`, and Runway creates the same
+      database, roles and grants in each region. Tenancy's placement record
+      ([0541](/adr/0541-production-stores-postgres-drivers-per-port-and-no-memory-outside-dev),
+      [0353](/adr/0353-data-residency-a-region-fixed-at-sign-up-a-login-directory-that-only-routes-and-copies-within-a-jurisdiction))
+      picks the region's Hyperdrive binding or `DATABASE_URL` per call. A tenant lives in one region, and moving one
+      is its own runbook.
+
+### Cost
+
+16. **The estimate is €60 to €120 a month in all**, checked against Hetzner's and Cloudflare's price lists at plan
+    time. Pigsty itself is open source and costs nothing. The estimate covers:
+    - two dedicated nodes for `eu-main`;
+    - one small admin and etcd node in `nbg1`;
+    - one shared node for `eu-staging`;
+    - volumes;
+    - R2 storage and operations for the backups;
+    - Hyperdrive, which comes with the Workers plan already paid for.
+
+    `runway data plan` prints the cluster's monthly estimate from a size catalogue, as
+    [0493](/adr/0493-runway-resources-and-workloads-one-runway-provisions-the-product-runtime) decision 3 does. A
+    plan over the environment's `limits.monthly` cap is refused.
+
+## Contract
+
+The build lanes implement these names exactly. All ports are abstract classes that extend `Port` and are their own
+tokens (ADR 0263). Every method that writes is idempotent, and nothing in a port's input or output carries a secret
+value, except the `password` the job passes in memory to `HyperdriveConfigs.ensure`, which a driver never logs.
+
+```ts
+// core/ports/database-cluster.port.ts: the cluster (the "master").
+export abstract class DatabaseCluster extends Port {
+  abstract readonly driver: string; // "pigsty" | "memory"
+  /** Pigsty inventory, OpenTofu inputs and any other file for the cluster and its databases; pure, no secret. */
+  abstract render(cluster: DataCluster, databases: readonly DataDatabase[]): ClusterRender;
+  /** Reads a deployed inventory back into a cluster declaration; refuses what it cannot express. */
+  abstract importInventory(inventory: string): ClusterImport;
+  /** Live facts from Patroni and SQL: versions, node roles, leader, lag, settings, extensions, pooler. */
+  abstract inspect(cluster: DataCluster): Promise<ClusterState>;
+  /** Patroni dynamic configuration (never ALTER SYSTEM); answers the settings that wait for a restart. */
+  abstract applySettings(
+    cluster: DataCluster,
+    changes: readonly SettingChange[],
+  ): Promise<SettingsOutcome>;
+  /** A Patroni scheduled restart of the nodes with pending restarts, inside the maintenance window. */
+  abstract scheduleRestart(cluster: DataCluster, window: MaintenanceWindow): Promise<EnsureOutcome>;
+  /** A planned Patroni switchover to `target`; refused when the target lags more than the cluster's RPO. */
+  abstract switchover(cluster: DataCluster, target: NodeRef): Promise<SwitchoverRecord>;
+  /** A failing check reports `down`, it does not throw. */
+  abstract health(cluster: DataCluster): Promise<HealthReport>;
+}
+
+// core/ports/database-provisioner.port.ts: what lives inside a cluster, per app.
+export abstract class DatabaseProvisioner extends Port {
+  abstract readonly driver: string; // "pigsty" | "postgres" | "memory"
+  abstract ensureDatabase(spec: DatabaseSpec): Promise<EnsureOutcome>;
+  abstract ensureSchema(spec: SchemaSpec): Promise<EnsureOutcome>;
+  abstract ensureRole(spec: RoleSpec): Promise<EnsureOutcome>;
+  /** Declared privileges, default privileges and lock-down; revokes undeclared ones on managed objects only. */
+  abstract grant(spec: GrantSpec): Promise<EnsureOutcome>;
+  /** Refuses a name outside `allowlist` before any SQL or playbook. */
+  abstract ensureExtension(
+    spec: ExtensionSpec,
+    allowlist: readonly string[],
+  ): Promise<EnsureOutcome>;
+  /** Sets a SCRAM verifier on the inactive alternate, writes the password through `vault`, answers names only. */
+  abstract rotateCredentials(
+    role: RoleRef,
+    target: VaultTarget,
+    vault: VaultWriter,
+  ): Promise<RotationRecord>;
+  /** NOLOGIN on the alternate a rotation replaced, after its grace period. */
+  abstract retireCredentials(role: RoleRef, alternate: "a" | "b"): Promise<EnsureOutcome>;
+  /** Live state of one database (roles, grants, schemas, extensions, settings, connections) for plan and drift. */
+  abstract describe(database: DatabaseRef): Promise<DatabaseState>;
+  abstract archiveDatabase(
+    database: DatabaseRef,
+    confirm: DeletionConfirmation,
+  ): Promise<EnsureOutcome>;
+  abstract dropDatabase(
+    database: DatabaseRef,
+    confirm: DeletionConfirmation,
+  ): Promise<EnsureOutcome>;
+}
+
+// core/ports/hyperdrive-configs.port.ts: Hyperdrive in front of Workers; caching is never on.
+export abstract class HyperdriveConfigs extends Port {
+  abstract readonly driver: string; // "cloudflare-api" | "memory"
+  /** Creates or updates `spec.name`; `spec.caching` is the literal `false`. Answers the id (not a secret). */
+  abstract ensure(spec: HyperdriveSpec, password: string): Promise<HyperdriveRef>;
+  /** Live origin, user, connection limit and caching flag, or null; a config found with caching on is drift. */
+  abstract describe(name: string): Promise<HyperdriveState | null>;
+  abstract remove(ref: HyperdriveRef): Promise<void>;
+}
+
+// core/ports/database-backups.port.ts: the cluster's pgBackRest repository.
+export abstract class DatabaseBackups extends Port {
+  abstract readonly driver: string; // "pigsty" | "pgbackrest" | "memory"
+  /** Creates the stanza when the cluster layer has not (Pigsty creates it at install; then `unchanged`). */
+  abstract ensureStanza(cluster: DataCluster): Promise<EnsureOutcome>;
+  /** Last full and differential, archive health, oldest and newest restore points, last drill. */
+  abstract status(cluster: DataCluster): Promise<BackupStatus>;
+  /** Restore to a scratch node, verify, destroy; answers the report. */
+  abstract drill(cluster: DataCluster, request: DrillRequest): Promise<DrillReport>;
+  /** The exact steps to restore one database to a new name at a point in time; data only, runs nothing. */
+  abstract restorePlan(cluster: DataCluster, request: RestoreRequest): readonly DeployStep[];
+}
+
+// Existing, unchanged: core/ports/vault-writer.port.ts, VaultWriter.write(path, name, value).
+```
+
+The `pigsty` `DatabaseProvisioner` driver composes the `postgres` driver: it writes `pg_databases` and `pg_users`
+entries (never a password) and runs Pigsty's playbook for that one database or role on the admin node for
+`ensureDatabase`, `ensureSchema`, `ensureExtension` and `ensureRole`; it calls the `postgres` driver for `grant`,
+`rotateCredentials`, `retireCredentials`, `describe` and `archiveDatabase`; and `dropDatabase` sets Pigsty's
+`state: absent` after the `postgres` driver's checks. The `postgres` driver alone implements every method in SQL, for
+a cluster that Pigsty does not run.
+
+The types live in `core/types`, one per file. Each spec carries its target's `cluster`, `region`, `database` and
+`environment` keys, so every driver call says where it acts. The main ones:
+
+- **Cluster:** `DataCluster` (the parsed cluster file), `DataDatabase` (the parsed app block),
+  `ClusterRender` (`inventory`, `tfvars`, `files: { path, contents }[]`), `ClusterImport` (`cluster`, `refused`),
+  `ClusterState`, `SettingChange`, `SettingsOutcome`, `MaintenanceWindow`, `NodeRef`, `SwitchoverRecord`.
+- **Database and its objects:** `DatabaseSpec`, `SchemaSpec`, `RoleSpec` (`kind: owner | migrator | app | hd | ro |
+analytics`, limits, timeouts, `searchPath`), `GrantSpec`, `ExtensionSpec`, `DatabaseRef`, `RoleRef`,
+  `DatabaseState`.
+- **Outcomes and records:** `EnsureOutcome` (`created | altered | unchanged`, with the statements' or playbook
+  tasks' names and no values), `RotationRecord` (vault path, names, active alternate, rotated at, retire after),
+  `DeletionConfirmation` (`name`, `finalBackupId`).
+- **Vault:** `VaultTarget` (project, environment, path).
+- **Hyperdrive:** `HyperdriveSpec` (name, origin host and port, Access client id name, database, user,
+  `originConnectionLimit`, `caching: false`), `HyperdriveRef`, `HyperdriveState`.
+- **Backups:** `BackupStatus`, `DrillRequest`, `DrillReport`, `RestoreRequest`.
+
+Schemas, enums and functions (`core/constants`, `core/enums`, `core/functions`):
+
+- **Schemas:** `DATA_CLUSTER_SCHEMA`, `DATA_DATABASE_SCHEMA`, `DATA_DEFAULTS` and `DATA_SERVER_PARAMETERS` (the
+  allowlist of server parameter names). `RESOURCE_SCHEMA.engine` gains `figentra-data`.
+- **Enums:** `DataRoleKind` (`owner`, `migrator`, `app`, `hd`, `ro`, `analytics`), `PoolMode` (`transaction`,
+  `session`), `DataChangeKind` (`create`, `alter`, `revoke`, `restart-required`, `replace-refused`) and
+  `PigstyRtoProfile` (`fast`, `norm`, `safe`, `wide`). `RunwayCloud` gains `Hetzner: "hetzner"`, and
+  `PostgresExtension` gains `BtreeGin: "btree_gin"` and `UuidOssp: "uuid-ossp"`.
+- **Functions:** `planData(declared, live): DataPlan` (pure), `renderPigstyInventory(cluster, databases): string`
+  (pure, used by the `pigsty` driver), `parsePigstyInventory(text): ClusterImport` (pure),
+  `scramVerifier(password, salt?): string`, `dataSecretNames(resource, role)`,
+  `assertExtensionAllowed(name, allowlist)` and `dataDatabaseName(resource, environment)`.
+- **Tests:** `runDatabaseProvisionerConformance` in `./testing`, run by `memory` and by `postgres` against Postgres 18
+  with PgBouncer in transaction mode, and by `pigsty` against a one-node Pigsty sandbox in CI when one is available.
+  Its cases cover:
+  - idempotent re-apply;
+  - least privilege (the app role cannot create or alter, and `ro` cannot write);
+  - lock-down (one service's role cannot connect to another service's database);
+  - row-level security binding every app role;
+  - an extension outside the allowlist refused;
+  - rotation with no dropped connection, and no plaintext in `pg_stat_statements`;
+  - drop refused under protection;
+  - drift found and reported.
+
+  A render test proves that `renderPigstyInventory(parsePigstyInventory(x))` equals `x` as data for the deployed EU
+  inventory (decision 4).
+
+## Consequences
+
+**Good.**
+
+- **Every database is declared.** Every product's database, its roles, grants, extensions, timeouts and pool, and
+  each cluster's server settings, are reviewed files, rendered into one Pigsty inventory. What is live can be compared
+  with them at any time.
+- **High availability is not ours to write.** Patroni, etcd, HAProxy, PgBouncer and pgBackRest come wired and
+  tested by Pigsty, so failover is automatic from the first day instead of a later decision.
+- **Every product has a path.** Each product and the platform services get a Postgres without AWS. Workers reach it
+  through Hyperdrive under the same row-level security.
+- **Regions are configuration.** A new region is a cluster file and an OpenTofu stack, not new code. Backups and
+  restores are tested every week instead of assumed.
+- **Cost is flat.** It is roughly flat at €60 to €120 a month for all products.
+
+**Bad.**
+
+- **We run the most important system ourselves.** Patching, disk, replication and Pigsty's own upgrades are now our
+  chores, done in the maintenance window; there is no vendor to page.
+- **We depend on Pigsty.** Its inventory format and playbooks can change between versions. The cluster file pins
+  `pigstyVersion`, the render test runs against the pinned version, and an upgrade is a reviewed change with a
+  staging run first. The `postgres` and `pgbackrest` drivers keep a path that does not need Pigsty.
+- **Asynchronous replication can lose the newest writes.** A failover may lose up to `rpoBytes` (1 MiB by
+  default). A product that cannot accept that asks for `synchronous: true` (Pigsty's `crit` profile) in its own
+  cluster.
+- **A wider surface.** Runway gains a cluster driver, a SQL provisioner, a Hyperdrive client and a backup client,
+  each with its tests, and `@stackra/runway` must keep them out of the Workers bundle (they are `./node` only).
+- **Hyperdrive's connection is new to us.** Hyperdrive reaches the database through a Cloudflare Tunnel and Access,
+  which adds a hop; the Workers placement sits near Falkenstein to keep the latency down.
+
+**Neutral.**
+
+- **The ownership split.** [0532](/adr/0532-infrastructure-ownership)'s split stays for the estate. The estate's
+  OpenTofu owns the servers, and the owner applies. Runway now also provisions inside a cluster and renders the
+  cluster's Pigsty inventory, as the owner's ruling of 2026-12-04 ("Runway provisions") already extended it.
+- **The ADR text changes.** [0238](/adr/0238-database-and-connection-model)'s "one server per environment" now
+  reads "one cluster per region and tier, one logical database per service and environment". Its rule of one
+  database and one role per service is unchanged.
+
+## Enforcement
+
+- `DATA_DATABASE_SCHEMA` refuses `hyperdrive.caching: true`, an extension outside `PostgresExtension`, a role flag
+  outside the role profile, and a grant of Pigsty's shared `dbrole_*` roles. `DATA_CLUSTER_SCHEMA` refuses a server
+  parameter outside `DATA_SERVER_PARAMETERS`, an allowlist name outside `PostgresExtension`, `pg_vip_enabled: true`
+  across locations, and a cluster with a replica and fewer than three etcd members. Planned: STA-3616.
+- `renderPigstyInventory` never writes a `password` field, and a test fails on one. Planned: STA-3616.
+- `planData` refuses an extension outside its cluster's allowlist and marks every change that cannot be made in place
+  `replace-refused`. `apply` stops before any write on a refused line. Planned: STA-3616, with its unit tests.
+- `DatabaseProvisioner.dropDatabase` and `archiveDatabase` refuse without the confirmation and with protection on;
+  the conformance suite proves it. Planned: STA-3616.
+- `runway data drift` runs nightly from the admin node, and a non-zero exit pages; `runway data drill` runs weekly,
+  and its Healthchecks check pages when it is missed. Planned: STA-3618.
+- Review: a pull request that adds a database credential to a file, a hand edit of a rendered inventory, a
+  `tofu apply` or a cluster-wide Pigsty playbook run by an agent, or a Postgres connection built by hand in a service
+  is refused with this ADR.
+
+## Open questions for the owner
+
+1. **The admin node.** A small node in `nbg1` as Pigsty's admin node and the third etcd member (recommended), or
+   the ops host in Falkenstein (no new spend, but a Falkenstein outage then takes two of three etcd members, so
+   failover would wait for a person)?
+2. **The driver's name in the public package.** Should `engine: figentra-data` ship in `@stackra/runway`, or a
+   neutral `self-hosted` with "Figentra Data" as the name of Figentra's clusters only? Recommended: `self-hosted` in
+   the package, `figentra-data` accepted as an alias for Figentra's declarations.
+3. **Separate clusters for the ledger.** Should the payments ledger get its own cluster, so its point-in-time restore
+   involves no other service? Recommended: not for staging; decide before the first production move.
+
+## Supersedes and sources
+
+`Supersedes: none`. It amends:
+
+- 0160 decision 2;
+- 0186 decision 4;
+- 0238 decision 1;
+- 0473 decision 1;
+- 0493 decisions 2 and 4;
+- 0532 decision 3.
+
+Sources (informational):
+
+- the owner's orders of 2026-12-08 in the Figentra Data workflow, including "use Pigsty now";
+- Linear STA-3615 (epic), STA-3616 to STA-3621, and the research issues STA-3627 to STA-3658;
+- STA-3597 (the first product's Postgres decision);
+- the estate's OpenTofu README (the module and stack layout);
+- the vault layout of [0525](/adr/0525-secrets-sops-and-cloud-kms-replace-infisical) (amendment of 2026-12-05);
+- Pigsty's documentation (v4.6.0: the PGSQL module, `pg_databases`, `pg_users`, services, parameters, backup and
+  point-in-time recovery), pgBackRest's user guide, PgBouncer's configuration reference, and Cloudflare's Hyperdrive
+  documentation (private databases through Tunnel and Access; caching settings), as read on 2026-12-08.
