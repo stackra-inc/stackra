@@ -14,15 +14,15 @@ import type { ToolCall } from "#node/models/tool-call.model";
 
 /** The run repositories, by table. */
 export interface RunTables {
-  /** `ai.runs`. */
+  /** The repository of `ai.runs`, the runs themselves, removed last. */
   readonly runs: Repository<Run>;
 
-  /** `ai.run_steps`. */
+  /** The repository of `ai.run_steps`, each run's steps. */
   readonly steps: Repository<RunStep>;
 
-  /** `ai.tool_calls`. */
+  /** The repository of `ai.tool_calls`, the tool calls a run's steps made. */
   readonly calls: Repository<ToolCall>;
 
-  /** `ai.run_approvals`. */
+  /** The repository of `ai.run_approvals`, the approval decisions a run waited on. */
   readonly decisions: Repository<RunApproval>;
 }
