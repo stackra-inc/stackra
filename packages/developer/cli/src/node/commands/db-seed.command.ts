@@ -6,7 +6,7 @@
  * Boundary: the connection comes from the member's environment, never an argument; the production guard is the body's.
  * Runtime: node
  * Governing contract: ADR 0190 (profiles); ADR 0325 (decision 7); ADR 0282 (decision 3); ADR 0506; ADR 0500 (decision 7); STA-1709;
- *                     STA-2883.
+ *                     STA-2883; STA-3462 (what `--profile` means here).
  */
 import { Command, Option, type CommandIo } from "@stackra/console";
 import { Str } from "@stackra/validation";
@@ -26,9 +26,12 @@ export class DbSeedCommand extends Command({
   /** The body it runs, unchanged; every option the body reads is a field here. */
   static readonly body: CliCommand = DB_SEED_COMMAND;
 
-  /** The seed profile; minimal runs first */
+  /**
+   * The seed profile (ADR 0190): which seed records load, `minimal` first, then `demo` or `test`. Not the starter
+   * profile of `stackra create`, though both have a `minimal` (F-09 of the 0.34.0 CLI test matrix).
+   */
   @Option({
-    description: "The seed profile; minimal runs first",
+    description: "The seed profile: which seed records load (minimal first, then demo or test)",
     choices: Object.keys(SEED_PROFILES),
   })
   @Str
