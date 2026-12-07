@@ -5,6 +5,8 @@
  *          lists `worker` in `runtimes`, a `/node` one without it and a `/testing` one never; the member's own `#node`
  *          driver follows the same rule from its `Driver(Port, { runtimes })` options; a port left with no candidate
  *          stays out; the header says `Runtime: worker`; and the engine wiring of the same IR is unchanged by any of it.
+ *          A service's engine wiring, which Node runs, lists no `/worker` candidate (it imports `cloudflare:workers`),
+ *          while a worker member's keeps it (STA-2877).
  *          And the `worker_driver_not_loadable` refusals: a follow-the-system default a Worker drops (`ServiceTokens` on
  *          `zitadel` would fall back to `memory`), a port the engine binds and the Worker cannot (`JsonWebKeys` on the
  *          `oidc` server driver without `runtimes`), a driver Runway's config of a Workers environment selects
@@ -114,6 +116,19 @@ describe("emitWiring (worker variant)", () => {
     expect(engine).toContain("ValkeyLockDriver");
     expect(engine).toContain(" * Runtime: isomorphic");
     expect(engine).not.toContain("Workers container wiring");
+  });
+
+  it("keeps a package's /worker driver out of a service's engine wiring (STA-2877)", () => {
+    const engine = emitWiring(IR);
+    expect(engine).not.toContain("DurableObjectLockDriver");
+    expect(engine).not.toContain('import("@stackra/locking/worker")');
+    // The Node drivers stay, and the Workers wiring of the same service still lists the Workers one.
+    expect(engine).toContain(
+      '        "postgres": () => import("@stackra/locking/node").then((m) => m.PostgresLockDriver),',
+    );
+    expect(emitWiring(IR, "worker")).toContain("DurableObjectLockDriver");
+    // A worker member runs its engine wiring on workerd, so it keeps the candidate.
+    expect(emitWiring({ ...IR, layout: "worker" })).toContain("DurableObjectLockDriver");
   });
 
   it("keeps a member's own node driver only when it lists worker in its runtimes", () => {
