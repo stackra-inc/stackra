@@ -255,6 +255,12 @@ function isProduction(candidate: Candidate): boolean {
   return !candidate.type.from.startsWith("#testing/") && !candidate.type.from.endsWith("/testing");
 }
 
+/** A declared package's driver candidate, with the `./node` entry a portable `./worker` driver also has. */
+interface PackageCandidate extends Candidate {
+  /** The `./node` entry that exports the class too (ADR 0127 2026-10-26 note), from the manifest's `node`. */
+  readonly node?: string;
+}
+
 /** The drivers of one port in the wiring, with the names the member itself declares. */
 interface PortTable {
   readonly port: ClassRef;
@@ -266,7 +272,7 @@ interface PortTable {
 
 /** A package's driver table as its manifest records it (STA-1297). */
 interface PackageTable {
-  readonly candidates: Candidate[];
+  readonly candidates: PackageCandidate[];
   selectedBy?: string | undefined;
   config?: ClassRef | undefined;
 }
@@ -358,7 +364,13 @@ function dependencyDriverTables(ir: MemberIR): Map<string, PackageTable> {
       if (typeof classes !== "object" || classes === null) continue;
       const table = tables.get(driver.key) ?? { candidates: [] };
       for (const [name, value] of Object.entries(classes as Record<string, unknown>)) {
-        const { class: type, from, deps, runtimes } = (value ?? {}) as Record<string, unknown>;
+        const {
+          class: type,
+          from,
+          node,
+          deps,
+          runtimes,
+        } = (value ?? {}) as Record<string, unknown>;
         if (typeof type !== "string" || typeof from !== "string") continue;
         if (table.candidates.some((known) => known.name === name)) continue;
         const tokens = (Array.isArray(deps) ? deps : [])
@@ -375,6 +387,7 @@ function dependencyDriverTables(ir: MemberIR): Map<string, PackageTable> {
           ...(Array.isArray(runtimes)
             ? { runtimes: runtimes.filter((item): item is string => typeof item === "string") }
             : {}),
+          ...(typeof node === "string" ? { node } : {}),
         });
       }
       const selectedBy = driver["selectedBy"];
@@ -788,8 +801,16 @@ export function emitWiring(
     // A server never runs a browser, React Native or Electron driver, and an app never runs a server or Node one (nor
     // a native or desktop one its targets lack), so each wiring lists only what its runtimes load: a port left with
     // none (`SignInBrowser` on a server or a web app) stays out, and a port left with one (`ClientSession` in a web
-    // app) needs no selector, else the boot fails choosing a driver nothing on that runtime asks for (STA-2830).
-    const candidates = table.candidates.filter(loads);
+    // app) needs no selector, else the boot fails choosing a driver nothing on that runtime asks for (STA-2830). A
+    // portable `./worker` driver its package also exports from `./node` (Turnstile, ADR 0127 2026-10-26 note) is
+    // listed from `./node` where the engine wiring loads no `./worker` entry, so a service keeps it and the port never
+    // falls back to its memory driver alone (STA-1605); the Workers wiring keeps the `./worker` entry.
+    const candidates = table.candidates.flatMap(({ node, ...candidate }): Candidate[] => {
+      if (loads(candidate)) return [candidate];
+      if (variant === "worker" || node === undefined) return [];
+      const moved = { ...candidate, type: { ...candidate.type, from: node } };
+      return loads(moved) ? [moved] : [];
+    });
     // On Workers, what the filter took away from what the engine lists, so a lost production driver refuses below
     // instead of leaving a quieter driver in its place or the port unbound.
     if (variant === "worker") {
