@@ -7,7 +7,9 @@
  *          shown on standard error instead, its tools never take the terminal, and the data is what the body reports
  *          (`context.report`), else `toData` of the kept output (when it reads it), else `{ exitCode, output }` with the
  *          output as lines.
- *          A `CliUsageError` without a hint gets the body's usage as one (exit 2).
+ *          A `CliUsageError` without a hint gets the body's usage as one (exit 2). The run's abort `signal` goes with
+ *          the context, so a body that holds a handle open (`mcp` reading standard input) lets go of it on SIGINT or
+ *          SIGTERM.
  * Boundary: no parsing: the console has checked every field. Never writes JSON itself; the console writes the
  *           document from `io.output.json`.
  * Runtime: node
@@ -85,6 +87,7 @@ export async function runBody(io: CommandIo, body: CliCommand, input: BodyInput)
     values,
     positionals: input.positionals ?? [],
     rest: input.rest ?? [],
+    signal: io.signal,
     cli: (args, next) => runtime.cli(args, next, io.cwd),
     report: (data) => {
       reported = { data };
