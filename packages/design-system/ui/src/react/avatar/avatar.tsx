@@ -3,7 +3,11 @@
  * Purpose: the web `Avatar` on HeroUI v3's Avatar: draws the image, or else the fallback, the initials of `name` or a
  *          Lucide person icon at the Icon group's size; `tone` to `color` (default `default`), `square` to one radius
  *          class, decorative unless `label` names it as one image. Every other HeroUI root prop passes through.
- * Boundary: no styling of its own beyond the square class; the look is HeroUI's, themed by `@stackra/tokens`. A
+ * Boundary: no styling of its own beyond the square class; the look is HeroUI's, themed by `@stackra/tokens`. The
+ *           initials are CSS generated content (`::before { content: attr(data-initials) }`), not DOM text: a control
+ *           an avatar sits in (an account menu trigger) is named by its own label, and axe's label-in-name rule
+ *           (WCAG 2.5.3) counts even `aria-hidden` text as visible, so DOM initials made "CM" fail a name like
+ *           "Account menu for Casey Member" (STA-3480). A
  *           square avatar also carries `data-shape="square"` (a round one carries nothing) for a theme to select; a `data-shape` the caller passes
  *           is kept, as it was before the hook existed.
  * Runtime: browser
@@ -41,7 +45,18 @@ export function Avatar({
   const { locale } = useLocale();
   const initials = name ? initialsOf(name, locale) : "";
   const content =
-    fallback ?? (initials === "" ? <Icon name="user-round" size={size ?? "md"} /> : initials);
+    fallback ??
+    (initials === "" ? (
+      <Icon name="user-round" size={size ?? "md"} />
+    ) : (
+      // Painted by CSS from the attribute, so the letters are seen but are no text node in the DOM (STA-3480).
+      <span
+        aria-hidden="true"
+        data-slot="avatar-initials"
+        data-initials={initials}
+        className="before:content-[attr(data-initials)]"
+      />
+    ));
   // `rounded-full` is explicit: HeroUI's own `rounded-3xl` is 12px on our small `--radius`, which is a rounded square.
   // The image is `alt=""` because a `role="img"` root already carries the name and its children are presentational.
   const accessibility = label ? { role: "img", "aria-label": label } : { "aria-hidden": true };

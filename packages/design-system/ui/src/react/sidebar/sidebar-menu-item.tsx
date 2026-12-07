@@ -16,6 +16,7 @@
  *           Each row carries `data-navigation-item` (AppShell's drawer closes on it) and `data-sidebar-focus` (the arrow
  *           keys of `Sidebar.Content`). The bar of the lit place is marked `data-slot="sidebar-menu-marker"` and the
  *           icon wrapper (the monogram in the rail included) `data-slot="sidebar-menu-icon"`, for a theme to select.
+ *           The monogram's letters are CSS generated content from `data-initials`, never DOM text (STA-3480).
  * Runtime: browser
  * Governing contract: ADR 0305; ADR 0303 (decisions 1 and 7); ADR 0317 (decision 3); WCAG 2.2 SC 1.3.1, 1.4.1, 1.4.3,
  *          1.4.11, 2.4.7, 2.5.8 and 4.1.2; owner request 2026-10-29 (STA-1371); ADR 0537 (the hooks the line look
@@ -154,9 +155,12 @@ export function SidebarMenuItem({
           className="relative grid size-5 shrink-0 place-items-center"
         >
           {icon === undefined ? (
-            <span className="grid size-5 place-items-center rounded-[var(--radius-control)] bg-default text-(length:--text-3xs) font-semibold">
-              {initialsOf(label)}
-            </span>
+            // The monogram is CSS generated content, not DOM text, so the row's name (its label) holds all its
+            // visible text: axe's label-in-name rule counts aria-hidden text too (WCAG 2.5.3, STA-3480).
+            <span
+              data-initials={initialsOf(label)}
+              className="grid size-5 place-items-center rounded-[var(--radius-control)] bg-default text-(length:--text-3xs) font-semibold before:content-[attr(data-initials)]"
+            />
           ) : (
             <SlotIcon icon={icon} />
           )}

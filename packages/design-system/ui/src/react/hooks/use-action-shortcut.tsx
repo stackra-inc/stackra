@@ -6,7 +6,9 @@
  *          `wrap`, which puts the element in a Tooltip showing the keys (hidden mode, or a control with no room for an
  *          inline hint, like an icon button).
  * Boundary: a disabled action registers nothing; outside a provider nothing binds and the hint still draws. The
- *           registry, matching and settings are @stackra/shortcuts'; this only places HeroUI's Kbd.
+ *           registry, matching and settings are @stackra/shortcuts'; this only places HeroUI's Kbd. A control with no
+ *           binding of its own still announces the `aria-keyshortcuts` its caller passed (`ariaKeyShortcuts`): React
+ *           Aria's button does not forward that attribute, and the ref used to strip it (STA-3480).
  * Runtime: browser
  * Governing contract: ADR 0508 (hint modes, hold-Mod badges, aria-keyshortcuts).
  */
@@ -44,6 +46,8 @@ export function useActionShortcut(input: ActionShortcutInput): ActionShortcut {
           isDisabled: (input.isDisabled ?? false) || (input.action?.isDisabled ?? false),
         };
   const hint = useShortcutAction(action);
+  // The keys announced: the binding this hook registered, else the caller's own (an app-bound key, STA-3480).
+  const spoken = hint.ariaKeyShortcuts ?? input.ariaKeyShortcuts;
   const keys = hint.showHints ? hint.keys : undefined;
   const inline = keys !== undefined && hint.hintMode === "visible" && input.canInline !== false;
   return {
@@ -52,11 +56,12 @@ export function useActionShortcut(input: ActionShortcutInput): ActionShortcut {
       keys !== undefined && hint.isRevealed && !inline ? (
         <ShortcutHint keys={keys} isBadge isDecorative />
       ) : null,
-    aria: hint.ariaKeyShortcuts === undefined ? {} : { "aria-keyshortcuts": hint.ariaKeyShortcuts },
+    aria: spoken === undefined ? {} : { "aria-keyshortcuts": spoken },
+    // Set on the element itself: React Aria's Button filters its DOM props and never forwards `aria-keyshortcuts`.
     attach: (own) => (node) => {
       if (node !== null) {
-        if (hint.ariaKeyShortcuts === undefined) node.removeAttribute("aria-keyshortcuts");
-        else node.setAttribute("aria-keyshortcuts", hint.ariaKeyShortcuts);
+        if (spoken === undefined) node.removeAttribute("aria-keyshortcuts");
+        else node.setAttribute("aria-keyshortcuts", spoken);
       }
       if (typeof own === "function") own(node);
       // The caller handed its ref to be filled, as React would fill it.

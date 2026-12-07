@@ -21,11 +21,11 @@ import {
   Select as HeroSelect,
 } from "@heroui/react";
 import type { KeyboardEvent, ReactElement } from "react";
-import { Text } from "react-aria-components";
 
 import type { SelectItem } from "#contracts/types/select-item.type";
 import { groupSelectItems } from "#core/functions/group-select-items.function";
 import { omitUndefined } from "#core/functions/omit-undefined.function";
+import { OptionText } from "#react/listbox/option-text";
 import type { SelectProps } from "#react/select/select.props";
 
 /** One choice drawn as a list box item: its label, an optional description under it and the selected check. */
@@ -33,10 +33,8 @@ function SelectOption({ item }: { readonly item: SelectItem }) {
   return (
     <ListBox.Item id={item.id} textValue={item.label} isDisabled={item.isDisabled ?? false}>
       {item.description ? (
-        <div className="flex flex-col">
-          <Text slot="label">{item.label}</Text>
-          <Description>{item.description}</Description>
-        </div>
+        // Plain text, not label/description slots: the option's name holds its whole visible text (STA-3480).
+        <OptionText label={item.label} description={item.description} />
       ) : (
         item.label
       )}

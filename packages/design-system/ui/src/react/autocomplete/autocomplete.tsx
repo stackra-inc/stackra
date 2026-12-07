@@ -25,12 +25,13 @@ import {
   SearchField,
 } from "@heroui/react";
 import type { ReactElement } from "react";
-import { Text as AriaText, type Key, useFilter } from "react-aria-components";
+import { type Key, useFilter } from "react-aria-components";
 
 import { UI_KEYS } from "#core/constants/ui-keys.constant";
 import { omitUndefined } from "#core/functions/omit-undefined.function";
 import type { AutocompleteProps } from "#react/autocomplete/autocomplete.props";
 import { useUiText } from "#react/hooks/use-ui-text";
+import { OptionText } from "#react/listbox/option-text";
 import { Spinner } from "#react/spinner/spinner";
 import { Text } from "#react/text/text";
 
@@ -128,10 +129,9 @@ export function Autocomplete({
                 isDisabled={item.isDisabled ?? false}
               >
                 {item.description ? (
-                  <div className="flex flex-col">
-                    <AriaText slot="label">{item.label}</AriaText>
-                    <Description>{item.description}</Description>
-                  </div>
+                  // Plain text, not label/description slots: the option's name holds its whole visible text
+                  // (STA-3480).
+                  <OptionText label={item.label} description={item.description} />
                 ) : (
                   item.label
                 )}

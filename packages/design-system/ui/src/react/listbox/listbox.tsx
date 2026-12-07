@@ -12,6 +12,7 @@ import { useId, useState, type ReactElement } from "react";
 
 import type { SelectItem } from "#contracts/types/select-item.type";
 import type { ListboxProps } from "#react/listbox/listbox.props";
+import { OptionText } from "#react/listbox/option-text";
 
 /** One option with its description and checkmark. */
 function Option({ item }: { readonly item: SelectItem }) {
@@ -20,10 +21,7 @@ function Option({ item }: { readonly item: SelectItem }) {
       {item.description ? (
         // The option is named by all its text, label then description: a name of the label alone left the visible
         // description outside it (axe label-content-name-mismatch). HeroUI's description class keeps its look.
-        <div className="flex flex-col">
-          <span>{item.label}</span>
-          <span className="description">{item.description}</span>
-        </div>
+        <OptionText label={item.label} description={item.description} />
       ) : (
         item.label
       )}

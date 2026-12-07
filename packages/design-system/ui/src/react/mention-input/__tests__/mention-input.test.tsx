@@ -1,7 +1,8 @@
 /**
  * Stackra file contract:
  * Purpose: proves the web MentionInput opens a listbox of matching people after `@`, moves through it with the arrow
- *          keys while focus stays in the box, writes `@Name ` on Enter, reports the mentioned ids, and closes on Escape.
+ *          keys while focus stays in the box, writes `@Name ` on Enter, reports the mentioned ids, and closes on Escape;
+ *          an option's text is the person's name alone, the avatar's initials being no DOM text (STA-3480).
  * Boundary: jsdom with real HeroUI; English words from the catalogue.
  * Runtime: browser
  * Governing contract: ADR 0022 (test placement); STA-1371 (wave C).
@@ -39,8 +40,9 @@ describe("MentionInput (web)", () => {
     const list = screen.getByRole("listbox", { name: "People to mention" });
     expect(box.getAttribute("aria-controls")).toBe(list.id);
     expect(screen.getAllByRole("option").map((option) => option.textContent)).toEqual([
-      "SASara Al-Harbi",
-      "SOSalem Odeh",
+      // The avatars' initials are CSS content, so each option's text is the name alone (STA-3480).
+      "Sara Al-Harbi",
+      "Salem Odeh",
     ]);
     fireEvent.keyDown(box, { key: "ArrowDown" });
     expect(box.getAttribute("aria-activedescendant")).toBe(`${list.id}-1`);
