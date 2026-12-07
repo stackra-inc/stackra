@@ -4,8 +4,9 @@
  *          verifiable link after the head; a lost race retries from a fresh savepoint; five lost races and any other
  *          failure propagate; an agent with no tenant of its own is written in its
  *          human's tenant; a branch user's entry is written in the call's tree tenant (`call.scopeId`); a call in no tenant (a platform agent too) is logged as `audit_write_skipped` and never fails.
- * Boundary: test only; the table, tenant isolation and the logger are in-memory stand-ins of the calls the driver
- *           makes, so no Postgres runs.
+ * Boundary: test only; the table stand-in refuses `findOne` with an empty where as MikroORM does, so the head is read
+ *           with `find` and a limit of one, the query a real repository accepts; the table, tenant isolation and the
+ *           logger are in-memory stand-ins of the calls the driver makes, so no Postgres runs.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022; ADR 0269; ADR 0212 (decision 3); ADR 0465 (decision 4); ADR 0239.
  */
@@ -47,7 +48,15 @@ function driverWith(options: { readonly conflicts?: number; readonly failure?: E
   const rows: AuditLink[] = [];
   let conflicts = options.conflicts ?? 0;
   const entries = {
-    findOne: vi.fn(async () => rows.at(-1) ?? null),
+    // the ORM refuses `findOne` with an empty where (MikroORM's validateEmptyWhere), so the fake does too
+    findOne: vi.fn(async (where: object) => {
+      if (Object.keys(where).length === 0)
+        throw new Error("You cannot call 'EntityManager.findOne()' with empty 'where' parameter");
+      return rows.at(-1) ?? null;
+    }),
+    find: vi.fn(async (_where: object, query: { readonly limit?: number } = {}) =>
+      rows.toReversed().slice(0, query.limit ?? rows.length),
+    ),
     insert: vi.fn(async (data: AuditLink) => {
       if (options.failure !== undefined) throw options.failure;
       if (conflicts > 0) {
@@ -147,7 +156,7 @@ describe("PostgresAuditTrailDriver", () => {
     const { driver, rows, entries, tenancy } = driverWith({ conflicts: 1 });
     await driver.record(entryOf("call_1"));
     expect(tenancy.withTenant).toHaveBeenCalledTimes(2);
-    expect(entries.findOne).toHaveBeenCalledTimes(2);
+    expect(entries.find).toHaveBeenCalledTimes(2);
     expect(rows).toHaveLength(1);
   });
 

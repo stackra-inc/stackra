@@ -82,7 +82,8 @@ export class PostgresAccessLogSinkDriver extends Driver(AccessLogSink) {
 
   /** Links `record` after the current head and inserts it; on a lost race, reads the new head and retries. */
   private async append(record: AccessRecord, attempt: number): Promise<void> {
-    const head = await this.entries.findOne({}, { orderBy: { sequence: "desc" } });
+    // `find` with a limit, never `findOne({})`: the ORM refuses a `findOne` with an empty where
+    const [head] = await this.entries.find({}, { orderBy: { sequence: "desc" }, limit: 1 });
     const link = await linkAccessRecord(record, head ?? undefined);
     try {
       await this.entries.insert({ ...link, subjects: [...link.subjects] });
