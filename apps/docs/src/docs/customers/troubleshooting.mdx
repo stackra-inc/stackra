@@ -4,7 +4,7 @@ description: "The failures a first run meets, from installing to a running app: 
 icon: "wrench"
 ---
 
-{/* Stackra file contract: Purpose: the customer troubleshooting page for the path from an empty folder to a running app: the machine check, the registry and installs, Node, pnpm and mise, `stackra dev` (Docker, Encore, ports), gen, the checks and Runway, and what to send when asking for help. Boundary: customer-facing documentation only; each row is what the code prints today (doctor checks, create, gen, check, runway), and the codes themselves are on /customers/error-codes. Registry answers are owned by /customers/install. Runtime: docs. Governing contract: ADR 0027 (tools pinned in mise); ADR 0121; ADR 0453 (decision 10); ADR 0294 (decision 22); ADR 0515; STA-2853. */}
+{/* Stackra file contract: Purpose: the customer troubleshooting page for the path from an empty folder to a running app: the machine check, the registry and installs, Node, pnpm and mise, `stackra dev` (Docker, Encore, ports), gen, the checks and Runway, and what to send when asking for help. Boundary: customer-facing documentation only; each row is what the code prints today (doctor checks, create, gen, check, runway), and the codes themselves are on /customers/error-codes. Registry answers are owned by /customers/install. Runtime: docs. Governing contract: ADR 0027 (tools pinned in mise); ADR 0121; ADR 0453 (decision 10); ADR 0294 (decision 22); ADR 0515; STA-2853; STA-3462 (`stackra doctor --quick`). */}
 
 Most first-run failures are about the machine, not your code. Start every investigation with the machine check, then
 find what you see on this page. When a tool prints a code (such as `shape_number_kind` or `repo-checks/imports`), look
@@ -21,7 +21,8 @@ stackra doctor --fix    # offers each fix's command and runs it only after a yes
 install, free disk (5 GB), the network to the hosts the workspace uses, the Stackra registry, the GitHub CLI, and,
 when the workspace has services, Docker, the Encore CLI and the Encore ports. It exits 1 when a required check fails;
 a warning never fails it. It only reads: nothing is installed unless you accept a `--fix` command. `stackra dev` runs
-the quick part of it (the tools, Docker and the ports) before it starts.
+the quick part of it (the tools, Docker and the ports) before it starts; `stackra doctor --quick` runs that part alone,
+and `--json` prints every check as data.
 
 ## Installing
 

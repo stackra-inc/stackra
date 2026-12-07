@@ -4,7 +4,7 @@ description: "Point your package manager at the Stackra registry, install the fr
 icon: "download"
 ---
 
-{/* Stackra file contract: Purpose: the customer guide from zero to an installed package: the registry, the one line that starts a new app (the scope-mapped npx line), the .npmrc, the free and licensed scopes, licence tokens in CI, the answers the registry gives and what is still pending. Boundary: customer-facing documentation only; the decision is ADR 0453 and the registry's behaviour is workers/registry/README.md. Runtime: docs. Governing contract: ADR 0453 (decisions 4, 10, 13 and 18); ADR 0461; ADR 0316; ADR 0025 (decision 3); ADR 0199 (amendment of 2026-11-27); STA-1575; STA-2897. */}
+{/* Stackra file contract: Purpose: the customer guide from zero to an installed package: the registry, the one line that starts a new app (the scope-mapped npx line) with its questions and flags, the .npmrc, the free and licensed scopes, licence tokens in CI, the answers the registry gives and what is still pending. Boundary: customer-facing documentation only; the decision is ADR 0453 and the registry's behaviour is workers/registry/README.md. Runtime: docs. Governing contract: ADR 0453 (decisions 4, 10, 13 and 18); ADR 0461; ADR 0316; ADR 0025 (decision 3); ADR 0199 (amendment of 2026-11-27); STA-1575; STA-2897; STA-3462 (every create question and flag, the run without a terminal). */}
 
 Every Stackra package is served by one npm-compatible registry, `https://npm.stackra.figentra.com/`
 ([ADR 0453](/adr/0453-the-stackra-registry-one-npm-compatible-store-on-cloudflare-and-our-own-licence-engine)). It
@@ -48,15 +48,48 @@ npx -y --@stackra:registry=https://npm.stackra.figentra.com/ @stackra/cli create
 
 `--@stackra:registry` maps the `@stackra` scope to the Stackra registry for that one run: you write no `.npmrc`,
 nothing changes in your npm settings, and every other package still comes from your usual registry. `stackra create`
-asks for the app's name, scope, edition and package manager (`--yes` takes every default), fetches the starter from
-the same registry and gives the new app its own `.npmrc` with the mapping below. `STACKRA_REGISTRY` points the run at
-another Stackra registry (a mirror, or a local one).
+fetches the starter from the same registry and gives the new app its own `.npmrc` with the mapping below.
+`STACKRA_REGISTRY` points the run at another Stackra registry (a mirror, or a local one); without it, `create` reads
+the `@stackra:registry` line of the `.npmrc` in the folder you run it from, else uses the registry above.
+
+### What `create` asks
+
+In a terminal, `create` asks these questions in this order. Each one is also a flag, and a flag you pass is not asked.
+
+| Question                             | Flag                                     | Default                                                      |
+| ------------------------------------ | ---------------------------------------- | ------------------------------------------------------------ |
+| What is the app called?              | `--name <name>`                          | the folder name                                              |
+| Which npm scope do its members use?  | `--scope <@scope>`                       | `@<name>`                                                    |
+| Which edition?                       | `--edition free\|pro`                    | `free`; `pro` needs `STACKRA_LICENCE_TOKEN`                  |
+| Which package manager?               | `--pm pnpm`                              | `pnpm`, the only one (the workspace uses pnpm catalogs)      |
+| Where do staging and production run? | `--region <region>`                      | the starter's; asked only when the starter has a root runway |
+| Describe the app in one line         | `--description <text>`                   | the starter's                                                |
+| Which licence?                       | `--licence UNLICENSED\|MIT\|ISC`         | the starter's; `--license` is the same flag                  |
+| Who is the author?                   | `--author "Name <email>"`                | none                                                         |
+| Where will the code live?            | `--repository <handle\|owner/repo\|url>` | none; a GitHub one fills `homepage` and `bugs` too           |
+
+A region is an AWS or Google Cloud region id (`us-east-1`, `europe-west1`) or a preset (`me`, `eu`, `ksa`). `--yes`
+asks nothing and takes every default. Without a terminal (CI, a pipe, `-n`), `create` asks nothing either and takes
+every default, as `--yes` does; the machine check then continues on its own too.
+
+The other flags:
+
+| Flag                   | Does                                                                                                                                                  |
+| ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--profile <profile>`  | the starter profile: `minimal` (default, an app of your own with one service), `internal` or `full`; another value exits 2 before anything is fetched |
+| `--starter <dir\|tgz>` | read the starter from a template checkout or a `.tgz` instead of the registry                                                                         |
+| `--tarballs <dir>`     | install `@stackra` packages from the tarballs in that folder (pre-release checks)                                                                     |
+| `--no-doctor`          | skip the machine check                                                                                                                                |
+| `--no-install`         | stop after writing the files: no install, gen, checks or commit                                                                                       |
+| `--no-check`           | skip the type-check and tests after gen (the first commit still runs the app's git hooks)                                                             |
+| `--no-git`             | no `git init` and no first commit                                                                                                                     |
 
 <Warning>
   This line does not give you a working app yet. Three things it needs are still pending, each a row
   of [Not ready yet](#not-ready-yet): `@stackra/cli@latest` installs only once every `@stackra`
   package it depends on is published at its version (STA-2794); `stackra create` fetches the starter
-  as `@stackra/starter`, which is not on the registry yet (STA-2874); and the starter's example
+  as `@stackra/starter`, which is not on the registry yet (STA-2874), so a run stops at "Fetching
+  the starter" unless you pass `--starter` with a template checkout; and the starter's example
   service does not pass `stackra gen` yet (STA-2794). This page changes when they land.
 </Warning>
 
@@ -196,4 +229,4 @@ served at `https://npm.stackra.figentra.com/-/npm/v1/attestations/@scope%2fname@
 | `@stackra/cli@latest` installable on a clean machine               | pending (STA-2794): a package it depends on is not published at its version |
 | `@stackra/starter` on the registry (what `stackra create` fetches) | pending (STA-2874)                                                          |
 | The starter's example service passing `stackra gen`                | pending (STA-2794)                                                          |
-| `npm create stackra`                                               | pending, owner (STA-2897); use only the `npx` line above                    |
+| `npm create stackra`                                               | built (STA-2897), not on a registry yet; use only the `npx` line above      |
