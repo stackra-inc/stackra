@@ -437,6 +437,24 @@ test("a package in an app follows the app's licence, with a LICENSE only when th
   assert.equal(json(other.dest, "package.json").license, "ISC");
 });
 
+// `--repo <an UNLICENSED app>` run from this checkout: the app states its licence, so the member never borrows this
+// workspace's MIT text, which the app's structure rule would refuse as "LICENSE differs from the root LICENSE".
+test("a package rendered into an app from another workspace never takes that workspace's LICENSE", () => {
+  const unlicensed = appRoot("UNLICENSED");
+  const kit = scaffold({
+    kind: "package",
+    name: "kit-f",
+    category: "data",
+    description: "Kit.",
+    summary: "Reach for it in tests.",
+    root: unlicensed,
+    format: false,
+  });
+  assert.ok(!kit.files.includes("LICENSE"));
+  assert.ok(!existsSync(join(kit.dest, "LICENSE")));
+  assert.equal(json(kit.dest, "package.json").license, "UNLICENSED");
+});
+
 test("next free port skips taken ones", () => {
   const root = tmp();
   const a = scaffold({
