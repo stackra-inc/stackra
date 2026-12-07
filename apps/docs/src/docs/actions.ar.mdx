@@ -4,7 +4,7 @@ description: "المفتاح، ومخطط المُدخل والمُخرج، وا
 icon: "zap"
 ---
 
-{/* Stackra file contract: Purpose: the Arabic twin of /actions, a native draft awaiting a native reviewer (ar: draft, awaiting a native reviewer). Boundary: the same claims as the English page. Runtime: docs. Governing contract: ADR 0098; ADR 0294; ADR 0472; STA-2676. */}
+{/* Stackra file contract: Purpose: the Arabic twin of /actions, a native draft awaiting a native reviewer (ar: draft, awaiting a native reviewer). Boundary: the same claims as the English page. Runtime: docs. Governing contract: ADR 0098; ADR 0294; ADR 0472; STA-2676; STA-3604 (rate limits). */}
 
 الإجراء هو وحدة العمل في ستاكرا ([القرار 0098](/adr/0098-actions-are-the-unit)): كتابةٌ واحدة، لها مفتاح، والفاعلون
 الذين يجوز لهم استدعاؤها، ومخططا المُدخل والمُخرج، ومعالِج. والاستعلام توأمها للقراءة فقط. وكل استدعاء، من شاشة أو
@@ -50,6 +50,22 @@ export class CreateOrderAction extends Action({
 ويخزّن خط الأنابيب الإجابة المكتملة تحتها، ويتلقّى استدعاءٌ ثانٍ بالمفتاح نفسه الإجابة المخزّنة. و`Idempotency.Never`
 يُخرج الإجراء من ذلك. وطابور العمل دون اتصال في العميل يسكّ المفتاح حين يصفّ الاستدعاء، فتكون الإعادة بعد عودة
 الاتصال آمنة أيضًا ([العملاء وأدوات MCP](/clients-and-tools)).
+
+## حدود المعدّل
+
+`rateLimit` الخاص بالإجراء دلوُ رموزٍ تحفظه خطوة حدّ المعدّل في خط الأنابيب لكل مستدعٍ، فوق دلو منطقة الواجهة
+البرمجية. اكتبه بالدقيقة، أو حدًّا أقصى في أي نافذة زمنية:
+
+```ts
+rateLimit: { perMinute: 20 }                                  // twenty a minute for each caller
+rateLimit: { max: 5, windowSeconds: 3600, by: "principal" }   // five an hour for each caller
+rateLimit: { max: 1000, windowSeconds: 86_400, by: "tenant" } // a thousand a day for the whole tenant
+```
+
+`max` و`windowSeconds` أعداد صحيحة تبدأ من 1، و`{ perMinute: n }` هو الدلو نفسه الذي يعطيه
+`{ max: n, windowSeconds: 60 }`. وقيمة `by` هي `"principal"` حين لا تُكتب. ويتلقّى الاستدعاء المرفوض `rate_limited`
+مع `retryAfterMs`، وهو الوقت حتى يتّسع الدلو لاستدعاء آخر. ويرمي `Action({ … })` خطأً، ويرفض gen بالرمز
+`rate_limit_invalid` ([رموز الأخطاء](/customers/error-codes))، حين يخلط الحدّ بين الشكلين أو لا تكون أعداده صحيحة.
 
 ## نقطة النهاية
 

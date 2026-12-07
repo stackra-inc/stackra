@@ -17,7 +17,9 @@
  *          can see: `identity_collision`, `override_duplicate`, `permission_unknown`, `identity_missing`,
  *          `action_risk_below_write` (an action whose permission is L0 or L1, STA-2096), the public id prefix checks
  *          `prefix_invalid`, `prefix_taken` and `prefix_duplicate`, `tool_reason_missing`, `data_class_unknown` (an
- *          action's or query's `dataClass`, recorded on its entry, STA-2594), the call-shape refusals
+ *          action's or query's `dataClass`, recorded on its entry, STA-2594), `rate_limit_invalid` (an action's
+ *          `rateLimit` that is neither `{ perMinute }` nor `{ max, windowSeconds }` of whole numbers from 1, STA-3604),
+ *          the call-shape refusals
  *          of `checkCallShape` (`query_above_l1`, `query_precondition`, `action_cache`, `step_up_missing`,
  *          `idempotency_missing`), `effect_unknown`,
  *          `endpoint_param_unbound` (a route path parameter that is no input field, STA-2063),
@@ -168,6 +170,38 @@ const MERGED_SECTIONS = [
 /** Whether `value` is a class written as a value. */
 function isClassValue(value: unknown): value is ClassValue {
   return typeof value === "object" && value !== null && "$class" in value;
+}
+
+/** Whether `value` is a whole number from 1, as a `rateLimit` number must be. */
+function isWholeFromOne(value: unknown): boolean {
+  return Number.isInteger(value) && (value as number) >= 1;
+}
+
+/**
+ * What is wrong with an action's constant `rateLimit`, or undefined when it is one of its two forms (STA-3604): the
+ * per-minute shorthand `{ perMinute, by? }` or the window form `{ max, windowSeconds, by? }`, each number a whole number
+ * from 1, the forms never mixed, and `by` absent, `"principal"` or `"tenant"`. The same rules `Action()` checks.
+ */
+function rateLimitProblemOf(rateLimit: unknown): string | undefined {
+  if (typeof rateLimit !== "object" || rateLimit === null || Array.isArray(rateLimit))
+    return "is not an object";
+  const { perMinute, max, windowSeconds, by, ...rest } = rateLimit as Record<string, unknown>;
+  const extra = Object.keys(rest);
+  if (extra.length > 0) return `has unknown keys: \`${extra.join("`, `")}\``;
+  if (perMinute !== undefined && (max !== undefined || windowSeconds !== undefined))
+    return "mixes `perMinute` with `max` and `windowSeconds`";
+  if (perMinute !== undefined) {
+    if (!isWholeFromOne(perMinute))
+      return `has \`perMinute: ${JSON.stringify(perMinute)}\`, not a whole number from 1`;
+  } else {
+    if (!isWholeFromOne(max))
+      return `has \`max: ${JSON.stringify(max)}\`, not a whole number from 1`;
+    if (!isWholeFromOne(windowSeconds))
+      return `has \`windowSeconds: ${JSON.stringify(windowSeconds)}\`, not a whole number of seconds from 1`;
+  }
+  if (by !== undefined && by !== "principal" && by !== "tenant")
+    return `has \`by: ${JSON.stringify(by)}\`, which is neither "principal" nor "tenant"`;
+  return undefined;
 }
 
 /** Rewrites every local `$ref` (`#/schemas/X`) of a dependency's entry to point into that dependency. */
@@ -556,6 +590,18 @@ export function buildManifest(ir: MemberIR): {
         "use a `DataClassification` value or a `DataClass({ key })` class from an `access/` group",
       );
     if (preconditions.length > 0) entry["preconditions"] = preconditions.map((item) => item.$class);
+    // `rateLimit` is `{ perMinute }` or `{ max, windowSeconds }`, each a whole number from 1, and `by` is "principal" or
+    // "tenant" (STA-3604): a bad limit refuses here, not at the first import of the action. A limit gen cannot read as a
+    // constant (`windowSeconds: 60 * 60`) never reaches the options, so only a written mistake is refused.
+    const rateLimit = declared.options["rateLimit"];
+    const rateLimitProblem = rateLimit === undefined ? undefined : rateLimitProblemOf(rateLimit);
+    if (rateLimitProblem !== undefined)
+      fail(
+        declared,
+        "rate_limit_invalid",
+        `\`rateLimit\` ${rateLimitProblem}`,
+        'write `{ perMinute: n }` or `{ max: n, windowSeconds: s }` with whole numbers from 1, and `by` as `"principal"` or `"tenant"`',
+      );
     // Every entry records its area, written or the default, so the gateway and review read it (STA-340).
     for (const option of ["idempotency", "rateLimit", "cache"])
       if (declared.options[option] !== undefined) entry[option] = jsonOf(declared.options[option]);

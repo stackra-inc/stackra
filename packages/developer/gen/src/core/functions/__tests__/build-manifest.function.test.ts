@@ -7,7 +7,8 @@
  *          schema, merged package sections marked `from`, and the checks `identity_collision`, `override_duplicate`,
  *          `permission_unknown`, `identity_missing`, `prefix_invalid`, `prefix_taken` and `prefix_duplicate`;
  *          `event_name_prefixed` (STA-1255); the v3 tool default (L3 and L4 actions off) with `tool_reason_missing`,
- *          an action's `dataClass` with `data_class_unknown` (STA-2594), the public flag with
+ *          an action's `dataClass` with `data_class_unknown` (STA-2594), an action's `rateLimit` in either form or
+ *          `rate_limit_invalid` (STA-3604), the public flag with
  *          `public_without_endpoint`, effect tags with `effect_unknown`, `endpoint_param_unbound`
  *          (STA-2063),
  *          Integration roles and listing with `integration_role_unknown`, `webhook_event_id_undeclared` (webhooks
@@ -926,6 +927,31 @@ describe("buildManifest", () => {
         options: { ...cancel.options, dataClass: { $class: "LocalClass", from: "#node/x" } },
       };
       expect(codesOf(withClasses(unread))).toContain("data_class_unknown CancelOrderAction");
+    });
+
+    /** The cancel action with `rateLimit` as written. */
+    const limited = (rateLimit: unknown): DeclaredClass => ({
+      ...cancel,
+      options: { ...cancel.options, rateLimit },
+    });
+
+    it("records either rateLimit form and refuses a malformed one (STA-3604)", () => {
+      const hourly = { max: 5, windowSeconds: 3600, by: "principal" };
+      expect(buildManifest(withClasses(limited(hourly))).errors).toEqual([]);
+      expect(cancelEntryOf(withClasses(limited(hourly)))?.["rateLimit"]).toEqual(hourly);
+      expect(buildManifest(withClasses(limited({ perMinute: 20 }))).errors).toEqual([]);
+      for (const bad of [
+        { perMinute: 0 },
+        { max: 5 },
+        { max: 5, windowSeconds: 1.5 },
+        { perMinute: 5, max: 5, windowSeconds: 60 },
+        { max: 5, windowSeconds: 60, by: "ip" },
+        { max: 5, windowSeconds: 60, per: "hour" },
+        "5/hour",
+      ])
+        expect(codesOf(withClasses(limited(bad)))).toContain(
+          "rate_limit_invalid CancelOrderAction",
+        );
     });
 
     it("refuses `tool: false` on a user action without a reason, and records the reason", () => {

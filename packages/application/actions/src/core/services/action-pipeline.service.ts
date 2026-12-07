@@ -201,6 +201,7 @@ import { InputInvalidError } from "#core/errors/input-invalid.error";
 import { OfflineCapReachedError } from "#core/errors/offline-cap-reached.error";
 import { AnalyticsTracked } from "#core/events/analytics-tracked.event";
 import { UsageRecorded } from "#core/events/usage-recorded.event";
+import { actionRateLimitBucket } from "#core/functions/action-rate-limit-bucket.function";
 import { publicOf } from "#core/functions/public-of.function";
 import { fingerprintOf } from "#core/functions/fingerprint-of.function";
 import { isOlderRuleVersion } from "#core/functions/is-older-rule-version.function";
@@ -1206,7 +1207,8 @@ export class ActionPipeline {
 
   /**
    * Takes a token from the area's bucket (plan-sized by `RateLimitBudget` when it answers, else `RateLimitConfig`)
-   * and from the action's own, refusing when either is empty. An action with no `rateLimit` takes from the
+   * and from the action's own (sized by `actionRateLimitBucket`: `max` held and refilled over `windowSeconds`, or the
+   * per-minute shorthand, STA-3604), refusing when either is empty. An action with no `rateLimit` takes from the
    * configured `actionDefault` buckets instead: one per scope and, when the call has a client, one per hashed
    * address. The area bucket is keyed by (app, scope) (ADR 0217 decision 2): the app is the origin's id
    * (storefront, API key, agent) or, without one, the actor. A refusal carries
@@ -1252,9 +1254,11 @@ export class ActionPipeline {
     const fallback = own === undefined ? config?.actionDefault : undefined;
     if (own !== undefined) {
       const by = own.by ?? "principal";
+      // Either form of `rateLimit` (`{ perMinute }` or `{ max, windowSeconds }`, STA-3604) is one bucket; the key does not
+      // name the window, so changing an action's window keeps its callers' current buckets.
       takes.push([
         `action:${descriptor.key}:${by}:${by === "tenant" ? holder : descriptor.actor.id}`,
-        { capacity: own.perMinute, tokensPerSecond: own.perMinute / 60 },
+        actionRateLimitBucket(own),
       ]);
     } else if (fallback !== undefined) {
       const perScope = Math.min(fallback.perScope, caps?.actionPerScope ?? Infinity);
