@@ -1,10 +1,11 @@
 /**
  * Stackra file contract:
  * Purpose: unit tests of `DeliveryRecorded`: an integration event named `delivery.recorded`, version 1, built frozen
- *          from its shipped schema; an unknown status or a non-ISO time is refused.
+ *          from its shipped schema; `bounced` and `complained` are version 1 statuses (Q18); an unknown status or a
+ *          non-ISO time is refused.
  * Boundary: test only.
  * Runtime: node (vitest)
- * Governing contract: ADR 0022; ADR 0141; stackra-207 (STA-1360).
+ * Governing contract: ADR 0022; ADR 0141; stackra-207 (STA-1360); STA-3543 (Q18).
  */
 import { kindOf } from "@stackra/container";
 import { describe, expect, it } from "@stackra/testing";
@@ -31,6 +32,15 @@ describe("DeliveryRecorded", () => {
     const event = DeliveryRecorded.create(values);
     expect(Object.isFrozen(event)).toBe(true);
     expect(event.status).toBe("sent");
+  });
+
+  it("records a hard bounce and a complaint in version 1", () => {
+    expect(DeliveryRecorded.create({ ...values, channel: "mail", status: "bounced" }).status).toBe(
+      "bounced",
+    );
+    expect(
+      DeliveryRecorded.create({ ...values, channel: "mail", status: "complained" }).status,
+    ).toBe("complained");
   });
 
   it("refuses an unknown status and a time that is not ISO 8601", () => {

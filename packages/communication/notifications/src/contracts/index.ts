@@ -6,7 +6,8 @@
  *          `ContentFreeData` (STA-964), the service ports (`PushTokenStore`, `SendLog`, `TemplateOverrides`), the provider interfaces and the types they
  *          exchange (`NotificationDeliveryEvent` among them, stackra-207; the `PreferenceStore` port, `MailAttachment` and `MailFeature`, stackra-218), the client ports of the kit blocks
  *          (`NotificationPreferencesClient` with `NotificationPreferenceRow`, `PushRegistration` with `PushPermission` and
- *          `PrimerTrigger`, STA-1983), until `stackra gen` writes the entry barrels (STA-339).
+ *          `PrimerTrigger`, STA-1983), and the `SuppressionList` port with `Suppression`
+ *          and `SuppressionReason` (STA-3543), until `stackra gen` writes the entry barrels (STA-339).
  * Boundary: names each re-export and declares nothing. The leaf: it imports no other entry of this package. Each is
  *           exported here only, never from `.` (ADR 0294 decision 15).
  * Runtime: isomorphic
@@ -24,6 +25,7 @@ export { PushRegistration } from "#contracts/ports/push-registration.port";
 export { PushTransport } from "#contracts/ports/push-transport.port";
 export { SendLog } from "#contracts/ports/send-log.port";
 export { SmsTransport } from "#contracts/ports/sms-transport.port";
+export { SuppressionList } from "#contracts/ports/suppression-list.port";
 export { TemplateOverrides } from "#contracts/ports/template-overrides.port";
 export { WhatsAppInbound } from "#contracts/ports/whatsapp-inbound.port";
 export { WhatsAppTransport } from "#contracts/ports/whatsapp-transport.port";
@@ -52,4 +54,6 @@ export type { PushPermission } from "#contracts/types/push-permission.type";
 export type { PushTarget } from "#contracts/types/push-target.type";
 export type { QuietHours } from "#contracts/types/quiet-hours.type";
 export type { SmsSender } from "#contracts/types/sms-sender.type";
+export type { Suppression } from "#contracts/types/suppression.type";
+export type { SuppressionReason } from "#contracts/types/suppression-reason.type";
 export type { WhatsAppSender } from "#contracts/types/whatsapp-sender.type";

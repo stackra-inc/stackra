@@ -25,6 +25,8 @@ import type {
   OutboundMail,
   OutboundSms,
   PushPermission,
+  Suppression,
+  SuppressionReason,
 } from "#contracts/index";
 
 describe("@stackra/notifications/contracts", () => {
@@ -41,6 +43,7 @@ describe("@stackra/notifications/contracts", () => {
       "PushTransport",
       "SendLog",
       "SmsTransport",
+      "SuppressionList",
       "TemplateOverrides",
       "TemplateVariant",
       "WhatsAppInbound",
@@ -66,9 +69,11 @@ describe("@stackra/notifications/contracts", () => {
       "deliveryId" | "channel" | "provider" | "status" | "at"
     >();
     expectTypeOf<NotificationDeliveryEvent["status"]>().toEqualTypeOf<
-      "sent" | "delivered" | "failed" | "revoked"
+      "sent" | "delivered" | "failed" | "revoked" | "bounced" | "complained"
     >();
     expectTypeOf<NotificationPreferenceRow["topic"]>().toEqualTypeOf<string>();
     expectTypeOf<PushPermission>().toEqualTypeOf<"granted" | "denied" | "prompt">();
+    expectTypeOf<SuppressionReason>().toEqualTypeOf<"bounced" | "complained" | "manual">();
+    expectTypeOf<Suppression["platform"]>().toEqualTypeOf<boolean>();
   });
 });

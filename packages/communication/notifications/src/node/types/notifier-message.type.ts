@@ -2,14 +2,16 @@
  * Stackra file contract:
  * Purpose: `NotifierMessage`, one notification prepared for one principal, as the `notifications` Notifier driver hands
  *          it to its target's payload mapper: the template key, the category (and the delivery service's message
- *          category when the notification names one), the principal, the market, the data every channel renders and
- *          each rendered channel.
- * Boundary: a type only. The driver renders the mail channel once per notification in the default locale; a channel
- *           the notification does not declare is absent from `channels`. No address is here: the target service
+ *          category when the notification names one), the principal, the market, the locale its mail is written in,
+ *          the data every channel renders and each rendered channel.
+ * Boundary: a type only. The driver renders the mail channel once per locale its recipients read (each principal's
+ *           own language when an `IdentityResolver` is bound, else the default locale); a channel the notification
+ *           does not declare is absent from `channels`. The built-in targets' actions take no locale (the mail is
+ *           already rendered in it); a host target may pass it on. No address is here: the target service
  *           resolves the principal's address (ADR 0134).
  * Runtime: node
  * Governing contract: ADR 0223 (as amended by ADR 0294 and ADR 0270); ADR 0134; ADR 0422 (decision 1, as
- *                     amended by STA-1235).
+ *                     amended by STA-1235); STA-3543 (lane G: per-recipient language).
  */
 import type { PublicId } from "@stackra/contracts";
 
@@ -31,6 +33,9 @@ export interface NotifierMessage {
 
   /** The Market the call acts in (`sa`), when the host binds a `MarketContext`; undefined otherwise. */
   readonly market: string | undefined;
+
+  /** The locale `channels.mail` is written in (`ar-SA`): the recipient's own when identity answers, else the default. */
+  readonly locale: string;
 
   /** What the notification's `data(event)` returned, or the event. */
   readonly data: unknown;

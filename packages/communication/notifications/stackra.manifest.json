@@ -42,6 +42,13 @@
       "class": "NoTemplateError"
     },
     {
+      "code": "recipient_suppressed",
+      "kind": "failed_precondition",
+      "category": "precondition_failed",
+      "module": "notifications",
+      "class": "RecipientSuppressedError"
+    },
+    {
       "code": "restricted_field",
       "kind": "failed_precondition",
       "category": "precondition_failed",
@@ -93,6 +100,12 @@
                 "name": "NotificationsConfig",
                 "from": "@stackra/notifications"
               }
+            },
+            {
+              "class": {
+                "name": "IdentityResolver",
+                "from": "@stackra/contracts"
+              }
             }
           ]
         }
@@ -116,6 +129,37 @@
               "class": {
                 "name": "NotificationsConfig",
                 "from": "@stackra/notifications"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "port": "SuppressionList",
+      "key": "notifications.SuppressionList",
+      "candidates": ["memory", "postgres"],
+      "classes": {
+        "memory": {
+          "class": "MemorySuppressionListDriver",
+          "from": "@stackra/notifications",
+          "deps": [
+            {
+              "class": {
+                "name": "Clock",
+                "from": "@stackra/contracts"
+              }
+            }
+          ]
+        },
+        "postgres": {
+          "class": "PostgresSuppressionListDriver",
+          "from": "@stackra/notifications/node",
+          "deps": [
+            {
+              "class": {
+                "name": "Database",
+                "from": "@stackra/database"
               }
             }
           ]

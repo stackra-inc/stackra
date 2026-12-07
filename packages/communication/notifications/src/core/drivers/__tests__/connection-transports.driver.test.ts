@@ -5,11 +5,14 @@
  *          log returns its id and sends nothing; a new send is logged; with an outbox a send records `sent` and a
  *          provider refusal `failed` as `DeliveryRecorded`, under the provider code of the map (stackra-207); the whole
  *          mail (attachments, copies, reply address, headers) reaches the sender, a part outside its `supports` is
- *          refused before it is called and recorded `failed`, and an injected header is refused (stackra-218).
+ *          refused before it is called and recorded `failed`, and an injected header is refused (stackra-218); with
+ *          a suppression list, a suppressed recipient is refused before any provider is chosen and recorded `failed`,
+ *          a suppressed copy is dropped, and a key sent before the suppression still answers its id (STA-3543).
  * Boundary: test only; the resolver, the send log and the connection classes are in-memory stand-ins; the outbox is
  *           `OutboxFake`.
  * Runtime: node (vitest)
- * Governing contract: ADR 0022; ADR 0269; ADR 0356 (decision 2); stackra-207 (STA-1360); stackra-218 (STA-1376).
+ * Governing contract: ADR 0022; ADR 0269; ADR 0356 (decision 2); stackra-207 (STA-1360); stackra-218 (STA-1376);
+ *                     STA-3543.
  */
 import { Clock } from "@stackra/contracts";
 import { OutboxFake } from "@stackra/events/testing";
@@ -17,6 +20,7 @@ import { ProviderRefusedError } from "@stackra/integrations";
 import type { ProviderDrivers, ProviderResolver } from "@stackra/integrations";
 import { describe, expect, it } from "@stackra/testing";
 
+import { NotificationChannel } from "#contracts/enums/notification-channel.enum";
 import { SendLog } from "#contracts/ports/send-log.port";
 import type { MailSender } from "#contracts/types/mail-sender.type";
 import type { OutboundMail } from "#contracts/types/outbound-mail.type";
@@ -25,7 +29,9 @@ import type { WhatsAppSender } from "#contracts/types/whatsapp-sender.type";
 import { ConnectionMailTransportDriver } from "#core/drivers/connection-mail-transport.driver";
 import { ConnectionSmsTransportDriver } from "#core/drivers/connection-sms-transport.driver";
 import { ConnectionWhatsAppTransportDriver } from "#core/drivers/connection-whatsapp-transport.driver";
+import { MemorySuppressionListDriver } from "#core/drivers/memory-suppression-list.driver";
 import { MailFeatureUnsupportedError } from "#core/errors/mail-feature-unsupported.error";
+import { RecipientSuppressedError } from "#core/errors/recipient-suppressed.error";
 
 /** The host's maps; the vendor connection classes live in the OS integrations service, so these are stand-ins. */
 const MAIL_CONNECTIONS = {} as ProviderDrivers<MailSender>;
@@ -261,5 +267,96 @@ describe("connection transports", () => {
         "k1",
       ),
     ).rejects.toThrow(TypeError);
+  });
+
+  it("refuses a suppressed recipient before choosing a provider, and records failed", async () => {
+    const { resolver, asked } = resolverOf({ sendMail: async () => "em_1" });
+    const suppressions = new MemorySuppressionListDriver();
+    await suppressions.add(NotificationChannel.Mail, "A@B.example", "bounced");
+    const outbox = new OutboxFake();
+    const transport = new (MailOver(MAIL_CONNECTIONS))(
+      resolver,
+      new MemorySendLog(),
+      outbox,
+      undefined,
+      suppressions,
+    );
+    const refusal = await transport
+      .send({ to: "a@b.example", from: "o@acme.example", subject: "S", html: "", text: "" }, "k1")
+      .catch((error: unknown) => error);
+    expect(refusal).toBeInstanceOf(RecipientSuppressedError);
+    expect(refusal).toMatchObject({ channel: "mail", reason: "bounced" });
+    expect(asked).toEqual([]);
+    expect(outbox.take().map(({ event }) => event)).toEqual([
+      expect.objectContaining({ deliveryId: "k1", provider: "suppression", status: "failed" }),
+    ]);
+  });
+
+  it("drops a suppressed copy and sends to the rest", async () => {
+    const received: OutboundMail[] = [];
+    class PlainStandIn {
+      readonly supports = ["bcc"] as const;
+
+      async sendMail(mail: OutboundMail): Promise<string> {
+        received.push(mail);
+        return "em_1";
+      }
+    }
+    const suppressions = new MemorySuppressionListDriver();
+    await suppressions.add(NotificationChannel.Mail, "c@acme.example", "complained");
+    const transport = new (MailOver({
+      plain: PlainStandIn,
+    } as unknown as ProviderDrivers<MailSender>))(
+      resolverOf(new PlainStandIn()).resolver,
+      new MemorySendLog(),
+      undefined,
+      undefined,
+      suppressions,
+    );
+    await transport.send(
+      {
+        to: "a@b.example",
+        from: "o@acme.example",
+        subject: "S",
+        html: "",
+        text: "",
+        cc: ["c@acme.example"],
+        bcc: ["b@acme.example", "C@acme.example"],
+      },
+      "k1",
+    );
+    // The only copy left out leaves no `cc`, so a provider that cannot carry one is not refused.
+    expect(received).toEqual([
+      {
+        to: "a@b.example",
+        from: "o@acme.example",
+        subject: "S",
+        html: "",
+        text: "",
+        bcc: ["b@acme.example"],
+      },
+    ]);
+  });
+
+  it("answers a key sent before the address was suppressed", async () => {
+    const suppressions = new MemorySuppressionListDriver();
+    const transport = new (MailOver(MAIL_CONNECTIONS))(
+      resolverOf({ sendMail: async () => "em_1" }).resolver,
+      new MemorySendLog(),
+      undefined,
+      undefined,
+      suppressions,
+    );
+    const mail = {
+      to: "a@b.example",
+      from: "o@acme.example",
+      subject: "S",
+      html: "",
+      text: "",
+    } as const;
+    await expect(transport.send(mail, "k1")).resolves.toBe("em_1");
+    await suppressions.add(NotificationChannel.Mail, "a@b.example", "manual");
+    await expect(transport.send(mail, "k1")).resolves.toBe("em_1");
+    await expect(transport.send(mail, "k2")).rejects.toThrow(RecipientSuppressedError);
   });
 });
