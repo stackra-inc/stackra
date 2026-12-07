@@ -152,7 +152,7 @@ export class CloudflareQueuesQueueDriver extends Driver(QueueDriver) {
   }
 
   /** No job, whatever the queue and time: Cloudflare Queues delivers each one to `consumeJobBatch`. */
-  async reserve(): Promise<JobClaim | undefined> {
+  async reserve(_queue: string | undefined, _now: Date): Promise<JobClaim | undefined> {
     return undefined;
   }
 
