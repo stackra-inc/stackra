@@ -14,6 +14,8 @@ gates:
   .agents/hooks/__tests__/guard.test.mjs:
     the OpenCode plugin denies a call when the guard gives no answer within its bound: runs only where the OpenCode guard plugin is installed (.opencode/plugins/agent-guard)
     the OpenCode plugin puts shell and edit calls to the same guard, ask as deny: runs only where the OpenCode guard plugin is installed (.opencode/plugins/agent-guard)
+  packages/application/actions/src/core/services/__tests__/action-pipeline.load.test.ts:
+    the action pipeline under a soak: load tier; runs only where k6 is installed (the weekly load workflow)
   packages/commerce/fiscal/src/testing/__tests__/certification.int.test.ts:
     fiscal certification against authority sandboxes: runs only where an authority's sandbox credentials are configured
   packages/data/media/src/node/drivers/__tests__/c2pa-round-trip.test.ts:
@@ -42,6 +44,8 @@ gates:
     outbox row security on Postgres: integration tier; runs where TESTBED_POSTGRES_HOST names a Postgres
   packages/runtime/outbox/src/node/database/migrations/__tests__/0006-contract-outbox-tenancy.migration.int.test.ts:
     ContractOutboxTenancyMigration on Postgres: integration tier; runs where TESTBED_POSTGRES_HOST names a Postgres
+  packages/runtime/outbox/src/node/services/__tests__/outbox-relay.load.test.ts:
+    the outbox relay under a soak: load tier; runs only where k6 is installed and TESTBED_POSTGRES_HOST names a Postgres
   packages/runtime/outbox/src/node/services/__tests__/outbox-relay.service.fault.int.test.ts:
     OutboxRelayService under database faults on Postgres: integration tier; runs where TESTBED_POSTGRES_HOST names a Postgres
   packages/runtime/queue/src/node/__tests__/queue-isolation.int.test.ts:
@@ -50,6 +54,8 @@ gates:
     queue.reserve_job under concurrent workers: integration tier; runs where TESTBED_POSTGRES_HOST names a Postgres
   packages/runtime/queue/src/node/database/migrations/__tests__/0003-contract-queue-tenancy.migration.int.test.ts:
     ContractQueueTenancyMigration on Postgres: integration tier; runs where TESTBED_POSTGRES_HOST names a Postgres
+  packages/runtime/queue/src/node/services/__tests__/queue-worker.load.test.ts:
+    the queue under a soak: load tier; runs only where k6 is installed and TESTBED_POSTGRES_HOST names a Postgres
   packages/runtime/queue/src/node/services/__tests__/queue-worker.service.fault.int.test.ts:
     QueueWorkerService under database faults on Postgres: integration tier; runs where TESTBED_POSTGRES_HOST names a Postgres
   packages/runtime/scheduler/src/node/__tests__/scheduler-isolation.int.test.ts:
