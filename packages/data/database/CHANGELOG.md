@@ -1,5 +1,91 @@
 # @stackra/database
 
+## 0.34.0
+
+### Minor Changes
+
+- b30777a: A call no longer stalls when every pool connection is taken by calls that each need a second one (STA-1716). A call
+  holds its isolation transaction (ADR 0495) while a `requiresNew` store opens another connection, so with as many
+  concurrent calls as the pool had connections every call waited for a second that never came, and the `pg` pool waits
+  without a limit. `PostgresDatabaseDriver` now admits every transaction that takes a connection of its own through a
+  connection gate by its depth: `max - (nesting - 1)` units run at the top level and one place per deeper level stays free,
+  so a chain no deeper than `pool.nesting` (default 4) always finishes. A chain deeper than the pool is refused at once
+  with a `RangeError`, and a transaction that waits past `pool.acquireTimeout` (default 30 seconds) is refused with the
+  new retryable `ConnectionPoolExhaustedError` (`connection_pool_exhausted`, 503). `DatabaseConfig.pool` takes the two
+  new optional fields. `poolMaxOf` in `@stackra/runway` now refuses a `poolBudget` that gives an instance fewer than two
+  connections. See the ADR 0473 note of 2026-11-26.
+- 14b5c87: `runDevSeeders` (from `@stackra/database/node`) runs a service's `minimal` seeders at boot in `dev` (when the environment reader answers `dev`),
+  through the same `runSeeders` and seed ledger as `stackra db seed`: one line per seeder (`ran`, or `skipped ...
+  (unchanged)`), `boot` recorded as who ran it, nothing written on a second boot, and an error that names the failing
+  seeder. Any environment other than `dev` is refused before the ledger is read. `runSeeders` takes an optional
+  `onSeeder(key, outcome)` callback, called as each seeder runs or is skipped (V7, loop 1 of 4 Dec).
+- 72b14d3: Locked migrations are frozen (ADR 0159, STA-2160). A service's `stackra gen` now writes a `migrations` section to its `stackra.manifest.json`: each compiled migration's id and the SHA-256 of what it compiled to, in apply order. From then on gen refuses a locked migration that compiles to other SQL (`migration_locked_changed`), one that is gone (`migration_locked_missing`), one that an unlocked migration would run before (`migration_lock_gap`) and a malformed section (`migration_lock_malformed`). The locked migrations keep their place at the head of the order, so a new migration, a new package's included, runs after them; `stackra db diff` reads the same lock.
+  
+  `compileMigration` takes `frozen: true` for a locked migration: an authoring rule that only checks how it is written (every column states its nullability and has a comment) comes back in `warnings` instead of throwing, which gen reports as a `migration_rule_frozen` warning, and the SQL must still hash as locked. Safety rules still refuse. A migration the lock does not name stays editable and meets every rule.
+  
+  Upgrading: run `stackra gen` in each service with migrations and commit its `stackra.manifest.json`; until then `stackra gen --check` reports the manifest as stale. To change a locked migration that no environment has applied, remove its entry from `migrations` by hand and run `stackra gen` again. A package's own migrations are checked but not locked; the services that host the package lock them.
+- fa7235b: An Idempotency-Key's result now commits with the action's writes, and a committed call never frees its key, so a retry can no longer repeat a committed write (STA-2797, ADR 0495 note of 2026-11-26). The pipeline writes the result of a store that joins transactions (the Postgres store) inside the call's transaction, after the interceptors; with no `CallIsolation` bound it opens one `UnitOfWork` transaction around such a keyed call. A Valkey or memory store's claim is extended to the replay window as the last step before the commit (a claim another call took after this one's lease lapsed rolls the call back with `idempotency_key_in_progress`, so it never writes twice); the store is completed right after the commit, and if that write fails the caller still gets its output, the failure is logged as `actions.idempotency_store_failed`, and the key stays held for the window. A claim now holds its key for a 15-minute lease, separate from the 24-hour replay window, so a call whose process died before its commit frees its key after the lease instead of answering in-progress for a day. Every claim carries a holder token unique to the call, and the memory and Valkey stores extend, complete or free a key only while it still holds that call's claim.
+  
+  Breaking for anyone implementing `IdempotencyStore` (only the shipped memory, Valkey and Postgres drivers do): `claim(key, fingerprint, lease, holder)` takes the lease and the call's holder token; the new `extend(key, fingerprint, ttl, holder)` keeps the holder's claim (or a free key) held for the window and resolves `false` when the claim was lost; `complete(key, fingerprint, output, ttl, holder)` takes the fingerprint, the replay window and the holder, and writes the record when the key is held by that holder or free; `release(key, holder)` frees only the holder's claim.
+- a47d56a: Replica reads by declaration, set by configuration, with a lag guard (STA-1464). A query may declare `maxLag` (`"2s"`), the most replica lag it tolerates. The `ReplicaReads` port gains `reads(query)`, which places a query on the primary or a replica (it defaults to the query's `reads`), and `onReplica` now receives the replica visit (key, area, declaration, `maxLag`, writer, time and the carried last write); the pipeline asks only for a query, never an action. `DatabaseConfig.replicaReads` (`maxLag` 5 seconds, `probeEvery` 1 second, `queries` and `areas` overrides) places queries by key or API area without a code change. `Database.onReplica(work, { maxLag, after })` measures the replica it is about to use and runs `work` on the primary when it lags more than `maxLag` or has not replayed the caller's last write; a replica counts as caught up only once it has replayed through the primary's WAL position (read just before), never through the WAL it received itself, so a standby whose WAL receiver stopped is judged by its growing lag; `DatabaseReplicaReadsDriver` always demands the query's `maxLag` (else the configured one). gen writes a query's `maxLag` into the manifest, wires `ReplicaReads` for a service that declares `@stackra/database` and has a query, and the boot passes `replicaReads.probeEvery` to `connect` as `replicaProbe`.
+
+### Patch Changes
+
+- bea5ceb: The `PostgresDatabaseDriver` the container builds for the `Database` port from the generated wiring (with no MikroORM)
+  now stands for the database the boot connected (`Database.current()`): its calls, detached runs and `close` go to that
+  one, and a call before the boot connected throws a message that names the boot. Before, it was a second, unconnected
+  driver, so anything that took `Database` from the container (tenancy's `CallIsolationDriver`, the health indicators,
+  the Postgres stores) failed with `Cannot read properties of undefined (reading 'em')`. `orm` is now a read-only
+  accessor.
+- 1b022c7: `holdConnection` (the connection gate in front of `runTransaction` and `CrudService`'s own-transaction writes) treats
+  an entity manager without `getDriver`, such as a hand-made test double of `em`, as a database with no gate and runs its
+  work at once, instead of failing with `em.getDriver is not a function`. A real MikroORM entity manager is unaffected.
+- 3b2742a: Every package now points at its home, `github.com/stackra-inc/stackra`: `repository.url`, `homepage` and `bugs` in
+  each `package.json`, the CocoaPods `source` of the native modules, and the repository and issue links the playground,
+  showcase, console scaffold and landing content render. The release workflow signs npm provenance from
+  `stackra-inc/stackra`, and npm rejects a provenance statement whose repository differs from `repository.url`, so the
+  old `figentra/stackra` value would have failed the 0.34.0 publish.
+  
+  `@stackra/repo-checks`: `MEMBER_METADATA` names `stackra-inc/stackra`, and the library files check compares
+  `repository.url` with `MEMBER_METADATA.repositoryUrl` instead of a second literal. `@stackra/cli`: `stackra new
+  package` takes the repository from `npmMetadataFor`, so a scaffold can no longer drift from the check.
+- Updated dependencies [422f765]
+- Updated dependencies [5ef9f71]
+- Updated dependencies [5ef9f71]
+- Updated dependencies [6c6f275]
+- Updated dependencies [77c2cd9]
+- Updated dependencies [88a9d1a]
+- Updated dependencies [5c17430]
+- Updated dependencies [741de3c]
+- Updated dependencies [cf7a1e7]
+- Updated dependencies [669ea0d]
+- Updated dependencies [83f6a35]
+- Updated dependencies [fa7235b]
+- Updated dependencies [8a465a8]
+- Updated dependencies [9704a3b]
+- Updated dependencies [e4c3068]
+- Updated dependencies [5d0e7b5]
+- Updated dependencies [7b5bc58]
+- Updated dependencies [3c789d1]
+- Updated dependencies [8ca387c]
+- Updated dependencies [a47d56a]
+- Updated dependencies [3b2742a]
+- Updated dependencies [8ca387c]
+- Updated dependencies [c08a069]
+- Updated dependencies [fd33bf4]
+- Updated dependencies [601c9a3]
+  - @stackra/config@0.34.0
+  - @stackra/console@0.34.0
+  - @stackra/validation@0.34.0
+  - @stackra/contracts@0.34.0
+  - @stackra/cache@0.34.0
+  - @stackra/actions@0.34.0
+  - @stackra/model@0.34.0
+  - @stackra/errors@0.34.0
+  - @stackra/container@0.34.0
+  - @stackra/events@0.34.0
+  - @stackra/testing@0.34.0
+
 ## 0.33.1
 
 ### Patch Changes

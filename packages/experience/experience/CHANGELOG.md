@@ -1,5 +1,64 @@
 # @stackra/experience
 
+## 0.34.0
+
+### Patch Changes
+
+- 3b2742a: Every package now points at its home, `github.com/stackra-inc/stackra`: `repository.url`, `homepage` and `bugs` in
+  each `package.json`, the CocoaPods `source` of the native modules, and the repository and issue links the playground,
+  showcase, console scaffold and landing content render. The release workflow signs npm provenance from
+  `stackra-inc/stackra`, and npm rejects a provenance statement whose repository differs from `repository.url`, so the
+  old `figentra/stackra` value would have failed the 0.34.0 publish.
+  
+  `@stackra/repo-checks`: `MEMBER_METADATA` names `stackra-inc/stackra`, and the library files check compares
+  `repository.url` with `MEMBER_METADATA.repositoryUrl` instead of a second literal. `@stackra/cli`: `stackra new
+  package` takes the repository from `npmMetadataFor`, so a scaffold can no longer drift from the check.
+- 850b9f1: `AppHeader` keeps its search and its account on a narrow bar. At 375 px a node title (breadcrumbs, a logo) was `shrink-0`
+  and took the row, so the search field fell to 0 px and the account button was pushed past the edge of the bar. The title
+  now gives way first: a string title truncates, and a node title shrinks only to its own minimum content and is never
+  clipped, so a logo keeps its width and a focus ring is never cut. The search slot asks for a 6rem basis and grows into
+  spare room (`basis-24`, `grow`) while it holds a search, giving way after the title but 20 times as readily as the start
+  slot's button (`shrink-20`), and stays the `flex-1` gap when it is empty, `false` included. The end slot still never
+  shrinks. At 375 px with breadcrumbs, a search and two actions the bar no longer overflows, the account control stays on
+  the bar and the search keeps a usable width. The start button is never narrower than before: with three actions on a
+  320 px bar it can still be as narrow as 2 px, as it already could. Breadcrumbs as a title wrap onto more lines on a narrow
+  bar, so the bar can grow taller, until `Breadcrumbs` gets a collapse mode (a follow-up); a bar whose fixed parts alone are
+  wider than the bar still overflows. `SiteHeader` keeps its brand on one line (`whitespace-nowrap`), and a plain string
+  brand stays semibold, as the string title it was drawn as before; a node brand keeps its own weight. The native
+  `AppHeader` is not changed.
+- Updated dependencies [5ef9f71]
+- Updated dependencies [77c2cd9]
+- Updated dependencies [741de3c]
+- Updated dependencies [cf7a1e7]
+- Updated dependencies [669ea0d]
+- Updated dependencies [83f6a35]
+- Updated dependencies [8a465a8]
+- Updated dependencies [e4c3068]
+- Updated dependencies [7b5bc58]
+- Updated dependencies [ee066a8]
+- Updated dependencies [3c789d1]
+- Updated dependencies [3b2742a]
+- Updated dependencies [fd33bf4]
+- Updated dependencies [a58031a]
+- Updated dependencies [dcd828c]
+- Updated dependencies [850b9f1]
+- Updated dependencies [2e0edff]
+- Updated dependencies [ba35adf]
+- Updated dependencies [3f09896]
+- Updated dependencies [0c8927b]
+- Updated dependencies [c4886cf]
+  - @stackra/validation@0.34.0
+  - @stackra/contracts@0.34.0
+  - @stackra/errors@0.34.0
+  - @stackra/support@0.34.0
+  - @stackra/tokens@0.34.0
+  - @stackra/ui@0.34.0
+  - @stackra/clients@0.34.0
+  - @stackra/container@0.34.0
+  - @stackra/documents@0.34.0
+  - @stackra/i18n@0.34.0
+  - @stackra/icons@0.34.0
+
 ## 0.33.1
 
 ### Patch Changes

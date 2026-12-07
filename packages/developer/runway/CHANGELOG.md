@@ -1,5 +1,328 @@
 # @stackra/runway
 
+## 0.34.0
+
+### Minor Changes
+
+- c344c82: `stackra dev --surface console` serves a Stackra line's console end to end (A50, ADR 0515 decisions 4 and 5): after
+  gen it builds that surface from the installed `@stackra/stackra-console` and gen's bundle (`buildProduct` with the new
+  `surfaces` and `stackraVersion`), serves it on `127.0.0.1:3710` (`previewServe` with the new `intercept`) with
+  `POST /__stackra/dev/sign-in` in front, and prints the console line. The one-time code is issued only in `dev` and
+  never under `--tunnel` (nor exchanged there), judged by the socket's address (never a forwarded-for header) and a
+  loopback `Host`, printed only to a terminal and never logged; the token is the seeded dev user's. `stackra build
+  --product` builds an app on Stackra's lines alone under `@stackra`, pins a Stackra line the app has not installed to
+  this release, and `STACKRA_LINE_OWNER` moves to `@stackra/runway`. gen removes the surface bundle files of a service,
+  resource or surface that is gone, and a refused bundle's.
+- 1283d52: Runway reads a Stackra line's surface (A50, ADR 0441 and 0481 as amended on 2026-12-04): `surfaces.<s>.delivery`
+  (`edge`, the default, or `static`) in the root runway schema and its JSON copies, any other value refused.
+  `checkoutLine` checks a `stackra/*` line out of `@stackra` whatever scope the product's lines use, and takes an exact
+  `version` to fetch instead of the highest release of the major, refusing one off the line or not released.
+- b30777a: A call no longer stalls when every pool connection is taken by calls that each need a second one (STA-1716). A call
+  holds its isolation transaction (ADR 0495) while a `requiresNew` store opens another connection, so with as many
+  concurrent calls as the pool had connections every call waited for a second that never came, and the `pg` pool waits
+  without a limit. `PostgresDatabaseDriver` now admits every transaction that takes a connection of its own through a
+  connection gate by its depth: `max - (nesting - 1)` units run at the top level and one place per deeper level stays free,
+  so a chain no deeper than `pool.nesting` (default 4) always finishes. A chain deeper than the pool is refused at once
+  with a `RangeError`, and a transaction that waits past `pool.acquireTimeout` (default 30 seconds) is refused with the
+  new retryable `ConnectionPoolExhaustedError` (`connection_pool_exhausted`, 503). `DatabaseConfig.pool` takes the two
+  new optional fields. `poolMaxOf` in `@stackra/runway` now refuses a `poolBudget` that gives an instance fewer than two
+  connections. See the ADR 0473 note of 2026-11-26.
+- 760afd7: Every created app now answers the runtime's health probes. `stackra gen` writes `GET /healthz` and `GET /readyz` as
+  raw, public endpoints (`probeHealthz`, `probeReadyz`), answered by the server app's own probe (`app.probe`) with
+  `Cache-Control: no-store`, outside the request guards. Before this, a created app answered 404 on both, so runway's
+  verify, which polls `<origin>/readyz` after a deploy when the environment names an origin, could not pass.
+  
+  A path is unique within one runtime app, so the routes have one owner per app: every standalone service serves its
+  own; in a host app (several members in one existing app) the first member by path does. The root `runway.yaml` can
+  hand a host app's routes to another member with the new optional `probes.service` (a snake-case member key;
+  `@stackra/runway`'s root schema and `tools/schemas/runway-root.schema.json`). Gen refuses a key that is no host-app
+  member (`probe_service_unknown`) or that two host apps share (`probe_service_ambiguous`), and a route already on
+  `/healthz` or `/readyz` in the owner's app, its own or a host app's hand-written one (`probe_path_taken`).
+  
+  `@stackra/app`: `/readyz` now answers a bare `{"status":"ready"}` (200) or `{"status":"not_ready"}` (503) and no
+  longer names each dependency in the public body; the down checks' names are reported to the `ErrorReporter` as the
+  new `NotReadyError`, once each time the set of down checks changes. The checks run single-flight and a round is reused for `READINESS_CACHE_MS` (2 seconds), so a
+  caller looping the public route cannot multiply load on the dependencies. `ProbeAnswer.body` is typed to those status
+  words.
+  
+  `@stackra/cli`: `stackra validate`'s `any` count no longer reads `.cache` folders or symbolic links, so a dangling
+  link a test leaves under a gitignored cache cannot crash it.
+  
+  Also: the gen test of a member inside an existing app writes its workspaces inside its own per-run folder and removes
+  them, so a `stackra validate` after the tests no longer trips on the dangling link one case leaves, and two runs on one
+  checkout never delete each other's workspaces.
+- f79b3f6: Gen now sorts every compiled migration statement into one of the four ADR 0159 classes: `additive`, `online`,
+  `contract` or `banned` (STA-2866). A migration takes the highest class among its statements, and `contract` and
+  `banned` count as destructive. Each top-level statement of a raw `schema.sql()` string is classed alone. Every
+  service gets `.stackra/migration-safety.json` (`stackra.migration-safety/v1`) next to its compiled SQL, with no rows
+  when it has no migration. Gen refuses a banned statement as `migration_banned`. A banned statement is a data write, an
+  index built on an existing table without `CONCURRENTLY`, a lock or a table rewrite. A table made with
+  `CREATE TABLE IF NOT EXISTS` counts as existing, since it may be adopted. Gen never guesses safe: a statement it cannot
+  read is `contract`, a read or a `DO` block that calls a function outside a short read-only list (aggregates, settings,
+  advisory locks) is `contract`, `SELECT … INTO` and a filled `CREATE TABLE … AS` are `banned`, and comments, literals and quoted names never change the
+  class. A call's name is read whole in any script, so `ücount(` never passes as `count(`. An `ADD COLUMN` that makes
+  Postgres rewrite the table is `contract`: a volatile default such as `gen_random_uuid()` or `nextval()`, a `serial`
+  type, a stored generated column or an identity column; a constant or stable default such as `now()` stays `additive`.
+  Security that narrows what the running release reads or writes is `contract` on an existing table: `ENABLE` or
+  `FORCE ROW LEVEL SECURITY`, a restrictive policy, any `ALTER POLICY` and any `REVOKE`.
+  Ten released migrations already hold a banned statement. They are frozen, so gen keeps compiling them and classes them
+  `banned`; so is any migration the service's committed migration lock names, since a database may already have applied
+  it. New exports: `classifyMigrationStatement`, `classifyMigrations`, `emitMigrationSafety`,
+  `MIGRATION_SAFETY_FILE` and the `MigrationSafety*` types.
+  
+  `runway evidence` now fills `destructive` and `destructiveMigrations` instead of always writing `null`:
+  
+  - A service target reads the classes of each service it ships.
+  - A client target (`eas`, `mintlify`, `npm`, `electron-release`) is `false`.
+  - A Workers member is `false` when its config has no Durable Object migrations and no D1 binding.
+  
+  A service whose safety file is missing (gen has not run, as on a fresh checkout) is `null`, never `false`.
+  
+  The new `runway migrations:record` command runs after a deploy step succeeded and writes
+  `runway-migrations-<environment>.json`, the migrations that deploy applied. The next deploy to the same environment
+  passes that record to `runway evidence` with the new `--previous <file>` option, so only a destructive migration that
+  is new to the environment counts. Without it, a service that holds a destructive migration leaves `destructive` at
+  `null`, so the owner approves the deploy.
+- 5d0e7b5: One reader decides the environment a process runs as, and only the runtime sets it (STA-2844, ADR 0296 as amended on
+  2026-11-26). `@stackra/config` adds `readEnvironment(raw, platform?)`, the closed list `StackraEnvironment` (`dev`,
+  `test`, `preview`, `staging`, `production`), `isDeployedEnvironment`, `PlatformEnvironment`, `ENVIRONMENT_VARIABLE` and
+  `SAFETY_CRITICAL_VARIABLES`. A configuration field mapped to `STACKRA_ENVIRONMENT` is now runtime-only: a runway
+  `config` value or a test's `values` for it fails boot with `ConfigInvalidError`, and a `STACKRA_ENVIRONMENT` outside the
+  list (`prod`, a typo) fails boot instead of reading as some environment. `@stackra/app/server` adds
+  `providePlatformEnvironment`, and the server `createApp` builds the configuration with the reader's answer: a deployed
+  Encore service with no variable runs as its deployed environment instead of `dev`, `dev` or `test` declared on a
+  deployment fails boot, and so does a self-hosted image that reports no environment. `@stackra/gen` writes
+  `stackra-encore/<member>/environment.ts` for every service that runs `@stackra/app`, imported first by each generated
+  Encore file. `runway validate` and `stackra validate --repository` refuse a runway `config` block that sets such a field
+  (`checkRuntimeOnlyConfig`, `runtimeOnlyFields`, `runtimeOnlyFieldsOf`).
+  
+  Upgrading: remove any `environment` value from a runway `config` block or a test's `values` for a configuration mapped to
+  `STACKRA_ENVIRONMENT` (`outbox.relay_inbox`, `market_packs`), and set the variable on the runtime instead, or leave it
+  unset on Encore Cloud. Regenerate with `stackra gen` so each service gets its `environment.ts`.
+  
+  Preview needs to be named. A deployed app with `STACKRA_ENVIRONMENT` unset, on a platform that reports its environment, boots as the environment the platform reports. So a preview deployment boots as `preview` only when the platform reports preview or `STACKRA_ENVIRONMENT=preview` is set; otherwise it boots as whatever the platform says.
+- ee066a8: Public packages carry nothing internal (STA-2876). Examples, fixtures, comments, READMEs and changelogs use neutral
+  names (acme, bistro, `dev.example`, `/Users/me`) instead of internal product, person, host, account and vault names.
+  
+  `@stackra/runway`: a pull request's preview host lives in the product's own zone. Set
+  `environments.preview.domains.pullRequestZone` in the root runway (for example `preview.example`); a pull-request
+  `publishProduct` without it is refused before any upload or write. `pullRequestPreviewHost(product, n, zone)` takes the
+  zone and refuses one that is not a lowercase host name of two labels or more, and `PULL_REQUEST_PREVIEW_SETTINGS` no
+  longer has `zone`.
+  
+  `@stackra/infra-testbed`: the boxes' EC2 key pair is a stack setting, `AwsTestbedOptions.keyPair` (Pulumi config
+  `keyPair`). `TESTBED_DEFAULTS` now defaults `keyPair` to `stackra-testbed`, `keyFile` to `~/.ssh/stackra-testbed.pem`
+  and `awsProfile` to `figentra`; a stack that uses another pair names it.
+- 8ca387c: A deployed app no longer keeps Idempotency-Keys or rate-limit buckets in process memory (STA-2798). `StoresConfig`
+  gains the field `environment`, mapped to `STACKRA_ENVIRONMENT` and typed as `@stackra/config`'s closed
+  `StackraEnvironment` (the one environment reader of STA-2844; unset reads as `dev`, a misspelt name fails boot). Where
+  `isDeployedEnvironment` says the app is deployed (`preview`, `staging`, `production`), a `memory` idempotency or
+  rate-limit store fails boot with `ConfigInvalidError` naming the field: the memory store forgets every key on a restart,
+  so a retried write ran twice, and kept one set of buckets per instance. `dev` and `test` keep the memory default. The
+  environment is runtime-only: a runway `config` block or a test's `values` that sets `actions.stores.environment` fails
+  boot and `runway validate`, so runway cannot make a deployment read as `dev`.
+  
+  Before you deploy, set both stores in runway, for example in the root's `defaults.service.config` of each deployed
+  environment:
+  
+  ```yaml
+  config:
+    actions.stores: { idempotency: postgres, rateLimit: postgres }
+  ```
+  
+  `runway validate` and `stackra validate --repository` report the same thing first: the new `checkActionStores(root,
+  service, manifest)` of `@stackra/runway` names each deployed environment of a service, whose committed manifest binds
+  `actions.IdempotencyStore` or `actions.RateLimitStore`, that does not select `postgres` or `valkey`.
+- 3d99f09: An environment's `region` now takes any provider region (STA-2896). `environments.<env>.region` names an AWS region id
+  (`us-east-1`, `ap-south-1`), a Google Cloud one (`europe-west1`), or a key of the root `regions`; `me`, `eu` and `ksa`
+  stay as named presets. The new `resolveRegion(root, name)` answers the cloud and location a name stands for, and
+  `REGION_PRESETS` holds the three presets. `checkEnvironmentRegion` no longer says figentra/infra places the environment:
+  it names the three forms, refuses a region that resolves to nothing, asks any Google Cloud environment for a project
+  (`providers.gcp.projects`, or `providers.gcp.project: true`), and applies the t4g and m6g cache refusal to
+  me-central-1 by location. `unusedCloudOptIns` counts every AWS environment. The JSON schema's `region` is a lower-case
+  string instead of an enum. See the ADR 0524 amendment of 2026-11-27.
+- b052b6b: `devComposeOf(input)` plans the dev compose of a lane from the root runway's `environments.dev.infra`: every block
+  that is not Encore's own (`gateway`, `postgres`) becomes a Compose service of its kind (`DEV_INFRA_KINDS`: `valkey`,
+  `seaweedfs`, `mailpit`, `clamav`, `otel-lgtm`) or of its own `containerPorts`, published on 127.0.0.1 at the runway's
+  ports moved by lane, with health checks, named volumes, SeaweedFS buckets made at start and `when: opt-in` profiles.
+  It returns the variables a member needs to reach them (`*_VALKEY_URL`, `AWS_ENDPOINT_URL_S3`, `SMTP_HOST`/`SMTP_PORT`,
+  `OTEL_EXPORTER_OTLP_ENDPOINT`), with SeaweedFS's placeholder AWS key pair apart as `fallbackCredentials` (never a
+  global variable over a developer's own credential), and refuses a missing image or port, an unknown kind, a bad bucket or two blocks giving
+  one variable. `writeDevFacts` now writes the gateway's and each container's address into `.stackra/dev/ports.json`,
+  so a `from-port: valkey` var resolves (STA-2664). SeaweedFS runs
+  with its telemetry off (`-master.telemetry=false`).
+- eabcd6e: `plannedExtensions(services, environment, members?)` and `createExtensionsScript(extensions)` give the infrastructure
+  the Postgres extensions a server must hold and the idempotent psql script that creates them with the admin login in
+  `template1` and every database that takes connections, before any migration runs (ADR 0160 note of 2026-11-26). The
+  script refuses a name outside `PostgresExtension` and stops non-zero at the first database psql fails in.
+- b51486a: BREAKING: the engine block in the runway file is removed; delete `providers.encore` when upgrading. A root
+  `runway.yaml` that still holds it, empty or filled, is refused with one issue, code `runway_engine_block_removed`
+  (exported as `ENGINE_BLOCK_REMOVED` so the CLI's checks report the same code). The published root schema no longer
+  lists the block. Stackra runs the engine itself and needs no app key.
+  
+  Runway's root defaults are one table, `RUNWAY_DEFAULTS` (plan A42): every key carries a level (`RunwayKeyLevel`:
+  must or recommended) and, where Runway has one, a default value. The loaders apply it under the file: a root that
+  names no environment gets dev, preview, staging and production; a root that names some gets exactly those. The
+  one-line `hosting:` preset (`HostingPreset`, `compose` when absent) gives each deployed environment without a
+  `destinations` block its services destination. Self-hosting is the default and the only preset. A root that writes every default out resolves exactly
+  like one that writes `environments: {}`, and a full-form file keeps every value it sets.
+  
+  - `stackra runway show [--resolved] [--member <name>] [--diff] [--json]` prints a runway file with each value's
+    source (built-in, preset, root or member). `--diff` lists the keys written with the default value and the
+    must-have and recommended keys still without one. Read-only, no network, secret names only.
+  - The published `schema/root.json` carries `hosting` and the defaults table as `default`s, and every description
+    starts with "Must have:", "Recommended:" or "Optional:"; a test holds the table and the schema together.
+  - `runway validate` warns, instead of refusing, about the planned `compose` destination, and asks no region of a
+    self-hosted environment. A deploy to `compose` is still refused until its driver ships.
+  - New exports: `RUNWAY_DEFAULTS`, `RunwayKeyLevel`, `compareWithDefaults`, `HostingPreset`, `RunwayValueSource`,
+    `resolveRootRunway`, `resolveMemberRunway`, `renderResolvedRunway`, `PLANNED_DESTINATIONS`,
+    `plannedDestinations`, `ENGINE_BLOCK_REMOVED` and the types `DefaultsDiff`, `RunwayDefault`, `ResolvedEntry`,
+    `ResolvedRunway`.
+- c4a19e8: **Breaking: a Worker deploy now proves which version answered its smoke.** `@stackra/runway` is still 0.x (and every `@stackra/*` package shares one fixed version), so this ships as a minor bump, but it **breaks a Worker deploy that has not adopted it**. Do both steps below before upgrading, or every Worker deploy fails:
+  
+  1. **Give every Worker member at least one smoke check** (`targets.cloudflare-workers.members.<key>.smoke`). A member with none is now refused before anything ships.
+  2. **Make every Worker name its version.** Give it a `version_metadata` binding (`CF_VERSION_METADATA`) and send its id in `x-stackra-version` on every answer. For an assets-only Worker, add a script that answers only `GET /-/version` with `{ "version": "<id>" }` and the same header (`run_worker_first: ["/-/version"]`), and set `versionProof: route` on the member. A Worker whose answers name no version fails every deploy step.
+  
+  ### Breaking
+  
+  - A Worker member with no smoke check is refused before anything ships.
+  - A smoke answer with no version proof fails the step: no `x-stackra-version` header naming the version under test, or, with `versionProof: route`, no `/-/version` route answering it.
+  
+  **What changed.** The `cloudflare-workers` provider's smoke now proves which Worker version answered, so a deploy can no longer pass its smoke on the old version. Before, it smoked a new version through `Cloudflare-Workers-Version-Overrides` while that version was in no deployment. Cloudflare honours an override only for a version in the current deployment and routes any other request as usual, so the "0% smoke" checked the version already serving and passed even when the new one was broken.
+  
+  - **0% stage first.** The provider adds the new version to the deployment at 0% (`wrangler versions deploy <serving>@100 <new>@0`), smokes it there by override, and only then moves traffic in the member's `rollout` steps (10/50/100 for an `api` member in production), smoking after every step, the 100% one included. A failed 0% smoke takes the version out again and moves no traffic; a failed later step puts the previous version back.
+  - **Every answer names the version.** Each smoke answer must name the version under test, in its `x-stackra-version` header or, with `versionProof: route`, in the `/-/version` route read before and after the checks. Another version answering fails the step. A route member's `/-/version` answering 404 counts as another version.
+  - **`current` names the commit that serves.** A partial step deploys with the message `<sha> (<percent>%)` and the rollback after a failed step with `<sha> (rolled back to <version>)`. Only the 100% step carries the bare SHA, and `current` skips a failed attempt's deployments.
+  - **Promotion inside the job.** After the 0% smoke, each step's smoke has `stepSmokeAttempts` (6) attempts per check. With `RUNWAY_DEPLOY_DEADLINE` set (epoch seconds; the reusable Workers workflow sets it 3 minutes inside its 30-minute timeout), no traffic moves unless the holds fit, and a step's smoke stops before the deadline, so the previous version goes back rather than the job being killed mid-split. A failed rollback is reported together with the smoke failure that caused it, saying the traffic may still be split.
+  - **Rolling back to an older version.** `verify` proves the version its record names. A version uploaded before this change names none: its answers must still be 2xx, and Cloudflare's own deployment must show it at 100%. Core `rollback()` now rolls back every target before it throws, then names each target that is down in one `RunwayDeployFailedError`.
+  - **A never-deployed Worker** is recognised only by Cloudflare's code 10007; any other `wrangler deployments status` failure (a wrong account, a renamed Worker) stops the deploy.
+  
+  `WORKER_VERSION`, `WorkerVersionProof` and `servedVersionProblem` are exported, so another smoke (the box deploy's) can apply the same proof.
+
+### Patch Changes
+
+- 8ca387c: `checkActionStores` also requires the driver a deployed environment selects for `config.actions.stores.<field>` to be a
+  candidate of the port in the member's generated manifest (`postgres` comes with `@stackra/database`, `valkey` with
+  `@stackra/actions`), so `runway validate` and `stackra validate --repository` no longer approve a driver the service
+  cannot build. A manifest row without `candidates` is still held to durability only.
+- 5ef9f71: The commands a newcomer runs first (`stackra new`, `gen`, `dev`, `test`, `check`, `verify`, `console`, `db seed`,
+  `db diff` and the rest that still parsed their own line) are now `@stackra/console` command classes, so no command is
+  left on the console's passthrough (STA-2883, ADR 0500 decision 7).
+  
+  - `stackra <command> --help` lists every argument and option with a description and examples; an unknown option or a
+    bad choice (`gen --backend tsc`) exits 2 before anything runs.
+  - `stackra new` in a terminal asks what the line left out: the kind, the name, a service's API area, a package's
+    category, and a template kind's description and summary. Without a terminal it asks nothing and exits 2 naming the
+    flag; a template kind without `--description` or `--summary` now exits 2 (it exited 1).
+  - `--json` works on every command. `stackra gen --json` reports each member's outcome and every refusal and warning
+    with its code, file, line, column, subject, message and fix (the service runtime's files as a count);
+    `stackra check --json` (and `validate`, `verify`, `code:check`, `code:fix`) reports `{ phases, findings }`; a
+    command with no data of its own reports its exit code and output lines, and its text moves to standard error.
+  - Text output is unchanged. `legacyCommand` is gone: a command's name and description live on its class, and the
+    front door (`stackra`, `--help`, `help`) still places it under the same heading.
+  - The tool commands (`dev`, `build`, `start`, `typecheck`, `test`, `lint`) still hand the words after `--` to the
+    task's tool at the workspace root, and `stackra dev --verbose` (now the console's own `--verbose`) still shows the
+    tool's raw output. The check commands keep `--list` and `--allow-skip`; `--list --json` writes the steps as the
+    document's data.
+  
+  `stackra dev` takes the dev compose's opt-in blocks as `--opt-in <name>[,<name>]` beside `--no-infra` (never released
+  as `--infra`, which beside `--no-infra` would be its negation); Runway's dev compose message and schema text name
+  `--opt-in`.
+  `check`, `validate`, `verify`, `code:check` and `code:fix` take their shared flags from one option set (`@Options`),
+  with the same names and help.
+- 88a9d1a: Dev sign-in (STA-2795): a service run by `stackra dev` now accepts dev tokens, so a new app's protected routes can be
+  called locally with no identity provider. `stackra dev token` prints one for the workspace's seeded dev user (or
+  `--user`, `--realm`, `--scope` with `--scope-id`, `--role`, `--permission`, `--ttl`); the first `stackra dev` of a
+  service makes the ES256 key pair and the user in `.stackra/dev-issuer.json` (git-ignored, mode 600) and hands the
+  service only the public key in `STACKRA_DEV_ISSUER_KEYS` with `STACKRA_ENVIRONMENT=dev`.
+  
+  `@stackra/app`: `BearerConfig` reads `devKeys` (`STACKRA_DEV_ISSUER_KEYS`) and no environment: whether dev tokens
+  pass is the answer of the one environment reader (`readEnvironment`, STA-2844), never a configuration value, so a
+  values layer or a host override cannot turn dev sign-in on. `CallAuthenticator` and `BearerTokenGuard` verify through
+  the new `verifyCallToken(token, config, keys, environment)`, which accepts a token from `DEV_ISSUER` under the dev keys
+  with every check a real token gets, and pass it the reader's answer on every call. `devIssuerKeys(config,
+  environment)` refuses dev keys in any running environment but `dev` with `ConfigInvalidError`, and `createApp` calls it
+  with the environment it boots as, before the generated boot, so a deployed service that carries the key never
+  starts. New exports: `DEV_ISSUER`, `createDevIssuerKey`, `mintDevToken`
+  (`@stackra/app`) and `devIssuerKeys`, `verifyCallToken` (`@stackra/app/server`). ADR 0206, amendment of 2026-11-26.
+  
+  `@stackra/config`: `SAFETY_CRITICAL_VARIABLES` gains `STACKRA_DEV_ISSUER_KEYS`, so the dev key set is runtime-only
+  like the running environment: `buildConfig` refuses `app.bearer.devKeys` from a values layer and `runway validate`
+  refuses it in a runway `config` block. `@stackra/runway`: that refusal's message fits every safety-critical variable.
+  
+  `@stackra/infra-testbed`: the box sync leaves out `.stackra/dev-issuer.json`, as it does the dev secrets.
+- bb80513: Monitoring for paths a plain status check cannot see, and heartbeats for CI itself (STA-2955).
+  
+  - An `observability.uptime` entry can check a `keyword` the body must hold, or name a `package`: the monitor then runs a Playwright scenario that installs the package's `latest` from the registry at its URL (dist-tag, manifest, tarball) and fails naming the first step that does not answer. One check per entry; two are refused.
+  - `observability.heartbeats.workflows` lists scheduled CI workflows that beat a Better Stack heartbeat after they pass. `secret` names the CI secret (listed in `secrets.ci`) that holds the ping URL, never the URL. The stack declares one heartbeat per entry and exports its ping URL as the secret output `workflowHeartbeats.<secret>`; `workflowHeartbeats` is exported from `./node`.
+  - `@stackra/runway` accepts the new keys in the root runway.
+- 3b2742a: Every package now points at its home, `github.com/stackra-inc/stackra`: `repository.url`, `homepage` and `bugs` in
+  each `package.json`, the CocoaPods `source` of the native modules, and the repository and issue links the playground,
+  showcase, console scaffold and landing content render. The release workflow signs npm provenance from
+  `stackra-inc/stackra`, and npm rejects a provenance statement whose repository differs from `repository.url`, so the
+  old `figentra/stackra` value would have failed the 0.34.0 publish.
+  
+  `@stackra/repo-checks`: `MEMBER_METADATA` names `stackra-inc/stackra`, and the library files check compares
+  `repository.url` with `MEMBER_METADATA.repositoryUrl` instead of a second literal. `@stackra/cli`: `stackra new
+  package` takes the repository from `npmMetadataFor`, so a scaffold can no longer drift from the check.
+- 69526c3: `holdsEngineBlock(document)` is exported from the package entry, so `@stackra/cli` finds the removed engine block with
+  Runway's own detector and reports it with Runway's own `ENGINE_BLOCK_REMOVED` text.
+- 19a4f6c: A Worker deploy prints its progress while it runs, with every secret masked. `CloudflareWorkersProviderDriver` writes
+  one line per phase to its new `log` (standard error by default): the build, each D1 migration, the upload, the version
+  id, the 0% stage, each smoke attempt with its answer, each rollout step with its percentage, each hold with its length
+  and end time, the rollback after a failed step and its result, and the lines of `verify` and `rollback`. Each
+  command's own output (wrangler's, turbo's) streams to the same log line by line, and every line, as well as a failed
+  command's message, has the member's secrets, its smoke bearers and the Cloudflare API tokens masked as `***`.
+  Before, `runProgram` buffered a command's output until it exited and the driver printed nothing, so a deploy was
+  silent for many minutes through the upload, the 0% smoke (up to ten minutes) and each five-minute rollout hold.
+  
+  `runProgram` now runs a program with `spawn` and takes an optional `onLine` (on `CommandRunner`'s options): each
+  line the program prints, on standard output and standard error, is handed over as it is printed, and the standard
+  output is still answered whole. Without `onLine` nothing is streamed; a caller that prints the line masks it first.
+- 1893cce: The shared `secrets-decrypt` action no longer needs the Stackra registry: it runs runway's own `decryptScope` and
+  `exportToGithubEnv` from the source at the action's ref (`decrypt-from-source.mjs`, Node's built-in type stripping, no
+  install), so CI and deploys decrypt their secrets while the registry is down. The published `@stackra/runway` is the
+  fallback when that source cannot load, and the path a caller takes with an explicit `runway-version` or
+  `runway-source: registry`. The decrypt functions' file contracts now say they stay loadable without an install
+  (builtins and runway's own files only); a test runs the action's step with the registry blocked (STA-2954).
+- Updated dependencies [422f765]
+- Updated dependencies [bea5ceb]
+- Updated dependencies [b83a925]
+- Updated dependencies [422f765]
+- Updated dependencies [5ef9f71]
+- Updated dependencies [5ef9f71]
+- Updated dependencies [6c6f275]
+- Updated dependencies [77c2cd9]
+- Updated dependencies [88a9d1a]
+- Updated dependencies [a0f3ad6]
+- Updated dependencies [ebc2e42]
+- Updated dependencies [5c17430]
+- Updated dependencies [741de3c]
+- Updated dependencies [cf7a1e7]
+- Updated dependencies [512397e]
+- Updated dependencies [669ea0d]
+- Updated dependencies [83f6a35]
+- Updated dependencies [83f6a35]
+- Updated dependencies [760afd7]
+- Updated dependencies [8a465a8]
+- Updated dependencies [e4c3068]
+- Updated dependencies [5d0e7b5]
+- Updated dependencies [ee066a8]
+- Updated dependencies [3c789d1]
+- Updated dependencies [3b2742a]
+- Updated dependencies [8ca387c]
+- Updated dependencies [6add9b1]
+- Updated dependencies [d24706c]
+- Updated dependencies [fd33bf4]
+- Updated dependencies [13ce6ae]
+- Updated dependencies [601c9a3]
+  - @stackra/app@0.34.0
+  - @stackra/config@0.34.0
+  - @stackra/console@0.34.0
+  - @stackra/validation@0.34.0
+  - @stackra/contracts@0.34.0
+  - @stackra/container@0.34.0
+
 ## 0.33.1
 
 ### Patch Changes

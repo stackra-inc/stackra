@@ -1,5 +1,73 @@
 # @stackra/errors
 
+## 0.34.0
+
+### Minor Changes
+
+- fd33bf4: Every error a generated HTTP endpoint meets is answered with the ADR 0140 envelope, and an unexpected one reaches the
+  `ErrorReporter` (STA-2048). Before, a non-refusal error (a missing driver, a crash in a handler, a refused run while
+  draining) escaped the adapter, so Encore wrote its own 500 with no category, no retry flag and no correlation id, put
+  the error's message in `internal_message`, and the crash reached only the trace span, never Sentry.
+  
+  - `@stackra/app/server` adds `answerRefusal` (a refusal's kind status from `Enum.meta(ErrorKind, kind).httpStatus`,
+    its envelope, `rateLimitHeaders` on a 429, `Retry-After: 1` on a running idempotency key), `answerFailure` (a
+    refusal as above; anything else reported once and answered `500 { code: "internal", category: "internal",
+  retryable: false, correlationId }`) and `correlationIdOf` (the edge's request id, the `traceparent` trace id, the
+    runtime's trace id, else a fresh `req_` id). `ServerApp` carries `reporter`. `serveGuardedCall` puts the
+    correlation id on a refused call's envelope and answers a guard's rate limit as 429 itself.
+  - `@stackra/errors`: `ErrorReporter#report(error, context?)` takes an optional `ErrorReportContext`
+    (`{ correlationId }`); the Sentry driver sends it as the `correlation_id` tag, the memory driver keeps it in
+    `contexts`.
+  - `@stackra/gen`: the generated `answerHttp` answers every error through `answerFailure` with `app.reporter` and one
+    correlation id per request (over Encore's trace id), and hands that id to `serveGuardedCall`. A service no longer
+    needs to declare `@stackra/errors` for its 429 answer. Run `stackra gen` to regenerate `stackra-encore/*/http.ts`.
+  
+  Behaviour change: an error answer no longer carries `message` or `internal_message`, and a `ServerApp` now needs a
+  `reporter` (`ErrorReporter`).
+
+### Patch Changes
+
+- 7b5bc58: Published tarballs no longer hold the packages' own tests (STA-2917). Every `@stackra/*` package shipped `src` with
+  its `__tests__` folders: 5,641 test files in 0.33.1, about 18.6 MB of the 106.6 MB unpacked, and the fake private
+  keys, JWTs and payment keys in the tests of these six packages made consumers' secret scanners (Trivy, GitHub secret
+  scanning of vendored code) report them as leaked credentials. The workspace pack hook now leaves `__tests__`,
+  `__fixtures__`, `__snapshots__`, `__mocks__` and `*.test.*`, `*.spec.*`, `*.test-d.*` and `*.bench.*` files out of
+  every tarball, and refuses to pack a file that would still be a test or hold a secret-shaped string. The
+  `@stackra/webhooks` `signingKey` example no longer writes out a sample `whsec_` secret.
+  
+  Compatibility: no export changes. `src` still ships for source maps; only test files leave the tarball, and nothing
+  under `exports` pointed at them.
+- 3b2742a: Every package now points at its home, `github.com/stackra-inc/stackra`: `repository.url`, `homepage` and `bugs` in
+  each `package.json`, the CocoaPods `source` of the native modules, and the repository and issue links the playground,
+  showcase, console scaffold and landing content render. The release workflow signs npm provenance from
+  `stackra-inc/stackra`, and npm rejects a provenance statement whose repository differs from `repository.url`, so the
+  old `figentra/stackra` value would have failed the 0.34.0 publish.
+  
+  `@stackra/repo-checks`: `MEMBER_METADATA` names `stackra-inc/stackra`, and the library files check compares
+  `repository.url` with `MEMBER_METADATA.repositoryUrl` instead of a second literal. `@stackra/cli`: `stackra new
+  package` takes the repository from `npmMetadataFor`, so a scaffold can no longer drift from the check.
+- Updated dependencies [422f765]
+- Updated dependencies [5ef9f71]
+- Updated dependencies [77c2cd9]
+- Updated dependencies [88a9d1a]
+- Updated dependencies [741de3c]
+- Updated dependencies [cf7a1e7]
+- Updated dependencies [669ea0d]
+- Updated dependencies [83f6a35]
+- Updated dependencies [8a465a8]
+- Updated dependencies [5141b1e]
+- Updated dependencies [e4c3068]
+- Updated dependencies [5d0e7b5]
+- Updated dependencies [7b5bc58]
+- Updated dependencies [3c789d1]
+- Updated dependencies [3b2742a]
+  - @stackra/config@0.34.0
+  - @stackra/validation@0.34.0
+  - @stackra/contracts@0.34.0
+  - @stackra/logger@0.34.0
+  - @stackra/container@0.34.0
+  - @stackra/testing@0.34.0
+
 ## 0.33.1
 
 ### Patch Changes

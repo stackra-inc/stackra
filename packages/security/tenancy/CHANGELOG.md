@@ -1,5 +1,123 @@
 # @stackra/tenancy
 
+## 0.34.0
+
+### Minor Changes
+
+- 80130cb: **Breaking for anyone who builds `TenantScopeOwnershipDriver` by hand: its constructor now requires the `Database`.** `@stackra/tenancy` is still 0.x (and every `@stackra/*` package shares one fixed version), so this ships as a minor bump. The `ScopeOwnership` port and `holds(actor, scope)` are unchanged.
+  
+  ### Compatibility
+  
+  - **Before:** `new TenantScopeOwnershipDriver(tree)`. **After:** `new TenantScopeOwnershipDriver(tree, database)`, where `database` is the member's connected `Database` (`@stackra/database`).
+  - **Generated wiring:** the tenancy manifest's `ScopeOwnership` entry now lists `Database` as the driver's second dependency. Run `stackra gen` after upgrading so the wiring passes it. The member must bind a `Database`; every member that runs the inbox, the approval executor or automations already does.
+  - **If you upgrade without regenerating:** `stackra gen --check` (the template's `gen:check`, run by its pre-commit hook and CI) reports the wiring stale, and a hand-built driver fails to type-check (`Expected 2 arguments, but got 1`). A member that ships the stale wiring anyway fails closed: the check throws for every tenant actor, so no tenant actor is trusted wrongly, but inbox receipts, approvals and automation releases from tenant actors fail until the wiring passes the database. Platform actors are unaffected.
+  
+  ### What changed
+  
+  `TenantScopeOwnershipDriver` now reads the scope tree from the root of the scope's path, as `CallIsolationDriver` does. With the Postgres scope tree, its row security shows no node outside a scope session and only a branch's own subtree inside one, so the check answered "not held" for tenant actors: the inbox downgraded every tenant sender to the platform actor (and logged `outbox.actor_downgraded` for each receipt), and the approval executor and an automation's release, which ask the same question outside a scope session or inside a branch's, could refuse a requester or principal of the scope's own tenant.
+  
+  New integration tests prove, on real Postgres row security and the real `CallIsolationDriver`, that a queued job, an outbox relay delivery, a cross-app fan-out, an inbox receipt and a workflow step each see only their own tenant's rows, refuse a unit whose actor and scope name different tenants, and leave no `app.*` setting or role on the pooled connections they used (STA-1717).
+
+### Patch Changes
+
+- 3b2742a: Every package now points at its home, `github.com/stackra-inc/stackra`: `repository.url`, `homepage` and `bugs` in
+  each `package.json`, the CocoaPods `source` of the native modules, and the repository and issue links the playground,
+  showcase, console scaffold and landing content render. The release workflow signs npm provenance from
+  `stackra-inc/stackra`, and npm rejects a provenance statement whose repository differs from `repository.url`, so the
+  old `figentra/stackra` value would have failed the 0.34.0 publish.
+  
+  `@stackra/repo-checks`: `MEMBER_METADATA` names `stackra-inc/stackra`, and the library files check compares
+  `repository.url` with `MEMBER_METADATA.repositoryUrl` instead of a second literal. `@stackra/cli`: `stackra new
+  package` takes the repository from `npmMetadataFor`, so a scaffold can no longer drift from the check.
+- 6add9b1: **A served call now takes its scope from the verified caller (STA-3274).** Before, no generated endpoint asked the scope resolver chain, so a signed-in tenant user's call ran with no granted path, IAM could not see the caller's own node, and every tenant-scoped call was refused 403. A platform caller with no tenant was not affected.
+  
+  - **Every served call resolves the scope.** `serveGuardedCall` and `serveTypedCall` (`@stackra/app/server`) run the scope step for a signed-in user, agent or service of an action or a query, for every caller, generated or hand-written, and pass the answer to the call as `scope`, so `CallIsolation` opens the call's session on that scope and IAM checks the permission there. A raw controller takes none.
+  - **One shared resolution for every transport.** `resolveCallerScope(container, actor, requested?)` (`@stackra/app/server`) is the one function every server transport asks: the serve functions through `servedCallOptions`, and a transport that is not a plain request (a socket's caller, a realtime subscribe token, an MCP gateway's or an AI run's tool call) directly, with the scope path its client asked for. It refuses the same way everywhere.
+  - **Inside the caller's grants, and inside its own scope, checked in code.** `resolveRequestScope` (`@stackra/scope/node`) runs the chain inside `Database.withScope` over the caller's granted scopes, so row security shows every step only nodes the caller is granted; then it checks the answer itself: it must sit inside a grant (so the root, a claim or a header outside every grant is refused even with no database or on a connection that bypasses row security), and inside the scope the caller's credential names (so a tenant's member never acts in another tenant, even with a platform-level grant). `X-Scope-Path` still counts only inside a grant. The grant step answers a grant only where the tree still holds its node at that path.
+  - **The chain:** the header; the verified credential's scope (the token's scope path claim, else the actor's verified scope id); a new grant step, `GrantScopeResolverDriver` (the caller's one granted scope, when it holds grants in exactly one); the root, when granted.
+  - **Fail closed.** No answer is `scope_unresolved` (403) with its error envelope, never a call with no scope. A caller with grants in several scopes and no scope claim sends `X-Scope-Path`.
+  - **A requested scope is served or refused, never moved (behaviour change).** A request whose `X-Scope-Path` (or a socket's requested path) does not resolve to exactly that node, because it sits outside the caller's grants, names no node, or names a node the grants' current paths no longer reach, is now refused `scope_unresolved` (403). Before, the header was dropped and the call ran in the caller's token scope, its one granted scope or the root, so a stale console selection or a revoked grant could write into the wrong branch. Every such refusal is the same, so it reveals nothing about which scopes exist. To upgrade a client: treat a 403 `scope_unresolved` on a request with `X-Scope-Path` as "this scope is no longer yours" (clear the stored selection and ask again), and read the new `Stackra-Scope` answer header (`SCOPE_RESPONSE_HEADER`), which names the scope a successful call ran in. The ruling (ADR 0327, note of 2026-12-05) was applied under the owner's standing order and can be reversed.
+  - **CORS lets a console on another origin use it.** `CorsConfig.allowedHeaders` now includes `x-scope-path` (safe: the header is grant-checked and refused otherwise), and the new `CorsConfig.exposedHeaders` (default `["stackra-scope"]`) is sent as `Access-Control-Expose-Headers` on every answer to an allowed origin, so the page can read `Stackra-Scope`. Allowed origins and credentials are unchanged. A host that overrides `allowedHeaders` adds `x-scope-path` itself.
+  - **Current tree paths, real nodes.** The caller's grants are settled against the current tree before the chain runs, so a moved node's old path never opens a session or resolves to the node that took it over; and the answer must be the tree's node, its id at its path.
+  - **Unchanged:** anonymous visitors and API keys, and services that do not declare both `@stackra/iam` and `@stackra/scope`.
+  - **gen** binds `ScopeResolver` to `chain` and `GrantedScopes` to IAM's driver in a service that declares `@stackra/iam` and `@stackra/scope`.
+  
+  ### Breaking
+  
+  - **`ChainScopeResolverDriver`'s constructor changed** from the four step drivers to the ports its steps read, `(tree: ScopeTree, granted: GrantedScopes, config: ScopeConfig)`; it builds the header, claim, grant and root steps itself (the container resolves a driver only as its port's binding, so a chain of injected step drivers could not be wired). To upgrade a host override (`src/overrides/@stackra/scope/core/drivers/chain-scope-resolver.driver.ts`):
+    1. Change its constructor to `constructor(tree: ScopeTree, granted: GrantedScopes, config: ScopeConfig)` and call `super(tree, granted, config)`.
+    2. Build each extra step from those ports instead of taking it as a parameter, for tenancy `this.tenant = new TenantScopeResolverDriver(tree)`.
+    3. Check `steps()`: `super.steps()` now has **four** entries, header, claim, grant, root (it had three). An override that inserts by position from the end (`[...steps.slice(0, -1), this.tenant, ...steps.slice(-1)]`) still places its step before the root; one that reads fixed indexes (`const [header, claim, root] = super.steps()`) now gets the grant step as `root`, so destructure four (`const [header, claim, grant, root]`) or insert from the end.
+    4. Decide whether you still need tenancy's step. The claim step now answers the verified actor's own scope id (`actingScopeId`) at any level, so `TenantScopeResolverDriver` gives the same answer later in the chain and is redundant for a user, agent or service with a tenant. Remove the override unless your claim step differs (a host override of `ClaimScopeResolverDriver`), and keep it only for that case.
+    5. Run `stackra gen`, so the member's wiring and manifest take the new constructor.
+  - **`GuardedCallOptions` and `TypedCallOptions` require `container`** (the call's request container, `Pick<Container, "get" | "has">`), and `execute` now receives `ServedCallOptions` (`KeyCallOptions` with every field optional, plus `scope`) as its last argument (`TypedCallOptions.execute(actor, call)`). Generated code is rewritten by `stackra gen`; a hand-written caller passes its container and spreads the served options into the pipeline call: `execute: (input, actor, request, call) => pipeline.execute(X, input, { actor, ...requestCallOptions(request), ...call })`.
+  - `@stackra/app` now depends on `@stackra/scope` and `@stackra/database` at run time (both already came with `@stackra/identity`).
+- 2e0edff: The web `Form` now validates through ARIA (`validationBehavior="aria"`) by default, with or without a schema `form`.
+  Before, only the form given a schema `form` set it, so a form without one kept React Aria's `native` default and every
+  consumer had to pass `validationBehavior="aria"` itself.
+  
+  **Behaviour change for a `Form` without a schema handle (`form`):** before this release the browser blocked its
+  submit when a field was empty but `isRequired`, or broke its `type`, `minLength` or `pattern`, and showed the
+  browser's own message. Now the submit goes through: React Aria marks a required field with `aria-required` only and
+  shows no error for an empty one, so `onSubmit` receives the empty or malformed values. To keep the old behaviour, pass
+  `validationBehavior="native"` to that `Form`; otherwise check the values in `onSubmit`. An explicit value always wins
+  over the default. A `Form` with a schema handle already validated through ARIA and is unchanged. The native `Form` is
+  unchanged: it is a `View` with no browser validation.
+  
+  `@stackra/tenancy`: the `MembersPage` invite form and the `OrganizationPage` profile form do not check their values
+  themselves, so each now passes `validationBehavior="native"` and keeps blocking an empty or malformed submit as before.
+- Updated dependencies [4d1952d]
+- Updated dependencies [422f765]
+- Updated dependencies [5ef9f71]
+- Updated dependencies [5ef9f71]
+- Updated dependencies [6c6f275]
+- Updated dependencies [b30777a]
+- Updated dependencies [bea5ceb]
+- Updated dependencies [14b5c87]
+- Updated dependencies [1b022c7]
+- Updated dependencies [77c2cd9]
+- Updated dependencies [88a9d1a]
+- Updated dependencies [741de3c]
+- Updated dependencies [cf7a1e7]
+- Updated dependencies [669ea0d]
+- Updated dependencies [83f6a35]
+- Updated dependencies [72b14d3]
+- Updated dependencies [fa7235b]
+- Updated dependencies [8a465a8]
+- Updated dependencies [9704a3b]
+- Updated dependencies [e4c3068]
+- Updated dependencies [5d0e7b5]
+- Updated dependencies [7b5bc58]
+- Updated dependencies [ee066a8]
+- Updated dependencies [3c789d1]
+- Updated dependencies [8ca387c]
+- Updated dependencies [a47d56a]
+- Updated dependencies [3b2742a]
+- Updated dependencies [8ca387c]
+- Updated dependencies [a1e3a6f]
+- Updated dependencies [6add9b1]
+- Updated dependencies [fd33bf4]
+- Updated dependencies [850b9f1]
+- Updated dependencies [2e0edff]
+- Updated dependencies [ba35adf]
+- Updated dependencies [3f09896]
+- Updated dependencies [0c8927b]
+- Updated dependencies [c4886cf]
+- Updated dependencies [601c9a3]
+  - @stackra/scheduler@0.34.0
+  - @stackra/config@0.34.0
+  - @stackra/console@0.34.0
+  - @stackra/validation@0.34.0
+  - @stackra/database@0.34.0
+  - @stackra/contracts@0.34.0
+  - @stackra/actions@0.34.0
+  - @stackra/model@0.34.0
+  - @stackra/errors@0.34.0
+  - @stackra/ui@0.34.0
+  - @stackra/container@0.34.0
+  - @stackra/events@0.34.0
+  - @stackra/scope@0.34.0
+
 ## 0.33.1
 
 ### Patch Changes

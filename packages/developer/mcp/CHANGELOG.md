@@ -1,5 +1,65 @@
 # @stackra/mcp
 
+## 0.34.0
+
+### Minor Changes
+
+- 44fe750: `stackra mcp` serves MCP resources and prompts as well as tools, so an assistant whose client has no skills
+  support still gets Stackra's conventions and recipes from the server. `initialize` now advertises `resources` and
+  `prompts`. `resources/list` and `resources/read` serve `stackra://guidelines` (the always-on rules of `@stackra/skills`
+  in full, the rules and skills to read on request, and the steps every change ends with), `stackra://manifest` (every
+  committed `stackra.manifest.json`) and `stackra://manifest/<member>`, and `stackra://rules/<name>` and
+  `stackra://skills/<name>`; `resources/templates/list` names the per-item URIs, and an unknown URI answers `-32002`.
+  `prompts/list` and `prompts/get` serve `add-feature`, `fix-gen-drift` and `explain-refusal`, recipes over the server's
+  own tools that attach the manifest or skill they need and each end with `stackra gen`, `stackra gen --check` and the
+  tests (through a `test` tool when the server lists one, otherwise `verify`); an unknown prompt or a missing or invalid
+  argument answers `-32602` (`feature` takes at most 20 000 characters, `code` 200, pasted text 100 000, of which a
+  recipe quotes the last 20 000). `ServeLocalMcpOptions` takes an optional `skills` (the agent documents to serve; default
+  `loadSkillSet()`, read on the first resource or prompt request and read again after a failed load). Manifests are never
+  read through a symbolic link, and one above 5 MB is refused; an unreadable manifest leaves only its own member out of
+  `resources/list`. No served text names the engine underneath. The package now depends on `@stackra/skills` and no
+  longer on `@stackra/runway`, which nothing in it imports any more.
+  
+  Breaking for anyone who calls a proxied tool by name: the engine's local tools are now listed and called as
+  `runtime_<name>` instead of `encore_<name>` (for example `encore_call_endpoint` is now `runtime_call_endpoint`, and every
+  other proxied tool `encore_x` is now `runtime_x`), so no tool name names the engine. The proxy forwards `runtime_x` to
+  the engine as `x`. No alias is kept: `encore_x` is an unknown tool. MCP clients discover tools by name when they
+  connect, so a client picks the new names up on its next connection.
+- 3f8ee6b: `stackra mcp exec` keeps MCP server secrets off argv (STA-1617). Name each secret with
+  `stackra mcp exec --env NAME[,NAME…] -- <command>`: sops decrypts it into the server's environment, where the server
+  reads it, so no value shows in a process listing. A `$NAME` reference on the server's command line is now refused by
+  `mcpExecCommand` and by the `.mcp.yaml` check (new issue code `secret_on_argv`); `McpExecOptions` gains `secrets`.
+  Migrate `--api-key $X` to `--env X --` (the server reads its environment), and a header token to mcp-remote's
+  `--header-file` with a `${X}` placeholder. The repository's secrets rule (`.agents/rules/secrets.md`) says the same.
+
+### Patch Changes
+
+- a652bc6: `stackra mcp exec` names what it needs when no secrets checkout is given: `STACKRA_SECRETS_DIR`, default
+  `~/.stackra/secrets`, instead of one organisation's repository.
+- 576792e: `stackra mcp` starts the engine's tools server in the service folder that holds the app file `stackra gen` wrote, not at the repository root where gen refuses to keep one, so the engine finds its app and the proxied tools appear. The app id now comes from that app file, never from the runway file; an empty or missing id leaves `--app` out, and the engine serves the app of its folder. Every case that does not start (no app file, an unreadable one, a missing engine, no answer in ten seconds) prints one line saying why, which names no engine and, without an app file, says to run `stackra gen`. The README says where the app file is looked for: `services`, its members, then their sub-folders, level by level in name order, with dot folders, `node_modules` and gen's folders skipped and links never followed.
+- 3b2742a: Every package now points at its home, `github.com/stackra-inc/stackra`: `repository.url`, `homepage` and `bugs` in
+  each `package.json`, the CocoaPods `source` of the native modules, and the repository and issue links the playground,
+  showcase, console scaffold and landing content render. The release workflow signs npm provenance from
+  `stackra-inc/stackra`, and npm rejects a provenance statement whose repository differs from `repository.url`, so the
+  old `figentra/stackra` value would have failed the 0.34.0 publish.
+  
+  `@stackra/repo-checks`: `MEMBER_METADATA` names `stackra-inc/stackra`, and the library files check compares
+  `repository.url` with `MEMBER_METADATA.repositoryUrl` instead of a second literal. `@stackra/cli`: `stackra new
+  package` takes the repository from `npmMetadataFor`, so a scaffold can no longer drift from the check.
+- Updated dependencies [ba14c68]
+- Updated dependencies [77c2cd9]
+- Updated dependencies [741de3c]
+- Updated dependencies [cf7a1e7]
+- Updated dependencies [669ea0d]
+- Updated dependencies [83f6a35]
+- Updated dependencies [8a465a8]
+- Updated dependencies [e4c3068]
+- Updated dependencies [3c789d1]
+- Updated dependencies [3b2742a]
+- Updated dependencies [2f1e2c2]
+  - @stackra/skills@0.34.0
+  - @stackra/contracts@0.34.0
+
 ## 0.33.1
 
 ### Patch Changes

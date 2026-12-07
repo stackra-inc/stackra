@@ -1,5 +1,63 @@
 # @stackra/console
 
+## 0.34.0
+
+### Minor Changes
+
+- 5ef9f71: `@stackra/console` gains shared option sets: a class extending `OptionSet` declares `@Option` fields once, and each
+  command that takes them writes `@Options(SomeOptionSet) flags = new SomeOptionSet();`. The command keeps its own name,
+  its help lists each shared flag once, a run fills the set instance on the field, and a flag the set shares with another
+  option of the command is a `ConsoleDeclarationError`. `CommandField` gains an optional `set` (the command field holding
+  the set). The new kind `option_set` (`<name>.option-set.ts`, `<Name>OptionSet`) joins the field-carrying kinds of
+  `@stackra/validation`, gen's kind tables and the coding standard's `base-matches-suffix` table (STA-2924).
+
+### Patch Changes
+
+- 5ef9f71: `--no-<x>` is read as its own flag only when a boolean option declares `no-<x>` (`noInfra` is `--no-infra`), where
+  `node:util.parseArgs` read it as the negation of `<x>`; any other `--no-<x>` still negates the boolean `--<x>`. A
+  command that declares both `<x>` and `no-<x>` is a `ConsoleDeclarationError` (STA-2883).
+- 6c6f275: `TextRendererDriver` declares its `context` as a field instead of a constructor parameter property, so the package source typechecks under the `node` TypeScript preset (`erasableSyntaxOnly`). A member on that preset that imports `@stackra/database` (the docs app's task guides) reached this file through it and failed its typecheck with TS1294. Nothing else changes.
+- 8a465a8: The internal-name scrub is finished in the published packages (STA-2876). Examples, fixtures, comments, READMEs and
+  changelogs use neutral names (`acme`, `bistro`, `/Users/me`) instead of internal product names, the retired Flow's CLI
+  and config file names, and the owner's account name; the gen golden fixtures name their Encore cache cluster `acme`.
+  
+  `@stackra/cli`: `stackra testbed` now defaults to the `~/.ssh/stackra-testbed.pem` key file, the file of the
+  `stackra-testbed` key pair that `@stackra/infra-testbed` names by default (`TESTBED_DEFAULTS.keyFile`). A machine that
+  keeps the key under another name sets `STACKRA_TESTBED_SSH_KEY` or passes `--key`. The README now lists the current
+  defaults (the `figentra` profile and all four regions).
+- 3b2742a: Every package now points at its home, `github.com/stackra-inc/stackra`: `repository.url`, `homepage` and `bugs` in
+  each `package.json`, the CocoaPods `source` of the native modules, and the repository and issue links the playground,
+  showcase, console scaffold and landing content render. The release workflow signs npm provenance from
+  `stackra-inc/stackra`, and npm rejects a provenance statement whose repository differs from `repository.url`, so the
+  old `figentra/stackra` value would have failed the 0.34.0 publish.
+  
+  `@stackra/repo-checks`: `MEMBER_METADATA` names `stackra-inc/stackra`, and the library files check compares
+  `repository.url` with `MEMBER_METADATA.repositoryUrl` instead of a second literal. `@stackra/cli`: `stackra new
+  package` takes the repository from `npmMetadataFor`, so a scaffold can no longer drift from the check.
+- 601c9a3: Stackra supports macOS, Linux and Windows through WSL 2, and says so (STA-2899). `stackra doctor`, the quick check of
+  `stackra dev` and the machine check `stackra create` runs now open with a "supported system" line: a warning on native
+  Windows (run `wsl --install` and work inside the distribution) and on WSL 1 (`wsl --set-version <distribution> 2`),
+  never a failure. The two process runners, `runProcess` in `@stackra/cli` and `NodeProcessRunnerDriver` in
+  `@stackra/console`, start tools through cross-spawn, so on Windows a `.cmd` shim such as `pnpm.cmd` starts by its bare
+  name with every argument escaped for cmd.exe, instead of `stackra create` failing at "Installing with pnpm" with exit
+  127; elsewhere nothing changes. `runProcess` leaves one `PATH` key (Windows spells it `Path`), so the
+  `node_modules/.bin` folders still come first. `stackra new` writes a `clean` script that runs under any shell (`node -e`
+  with `rmSync`, no `rm -rf`), the scaffold formats through cross-spawn, and `stackra-console create` installs through the
+  process port.
+- Updated dependencies [5ef9f71]
+- Updated dependencies [77c2cd9]
+- Updated dependencies [741de3c]
+- Updated dependencies [cf7a1e7]
+- Updated dependencies [669ea0d]
+- Updated dependencies [83f6a35]
+- Updated dependencies [8a465a8]
+- Updated dependencies [e4c3068]
+- Updated dependencies [3c789d1]
+- Updated dependencies [3b2742a]
+  - @stackra/validation@0.34.0
+  - @stackra/contracts@0.34.0
+  - @stackra/container@0.34.0
+
 ## 0.33.1
 
 ### Patch Changes

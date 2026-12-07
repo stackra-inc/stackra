@@ -1,5 +1,77 @@
 # @stackra/infra-aws-runtime
 
+## 0.34.0
+
+### Minor Changes
+
+- eabcd6e: A Postgres resource whose member consumers name `environments.<env>.database.extensions` now gets a one-shot Fargate
+  task that creates them with the admin login in `template1` and every database, once per revision inside the apply, and
+  every workload migration and service using that resource waits for it. A migration that needs an extension no longer
+  fails on a fresh RDS or Aurora server. The task runs in its own outbound-only security group that the database admits,
+  reads the password from the RDS Proxy secret (never from its definition or the state), and a failure stops the apply.
+  `awsDatabases` takes an optional `ready` map that receives each run, and `awsWorkloads` an optional map it waits on.
+
+### Patch Changes
+
+- ee066a8: Public packages carry nothing internal (STA-2876). Examples, fixtures, comments, READMEs and changelogs use neutral
+  names (acme, bistro, `dev.example`, `/Users/me`) instead of internal product, person, host, account and vault names.
+  
+  `@stackra/runway`: a pull request's preview host lives in the product's own zone. Set
+  `environments.preview.domains.pullRequestZone` in the root runway (for example `preview.example`); a pull-request
+  `publishProduct` without it is refused before any upload or write. `pullRequestPreviewHost(product, n, zone)` takes the
+  zone and refuses one that is not a lowercase host name of two labels or more, and `PULL_REQUEST_PREVIEW_SETTINGS` no
+  longer has `zone`.
+  
+  `@stackra/infra-testbed`: the boxes' EC2 key pair is a stack setting, `AwsTestbedOptions.keyPair` (Pulumi config
+  `keyPair`). `TESTBED_DEFAULTS` now defaults `keyPair` to `stackra-testbed`, `keyFile` to `~/.ssh/stackra-testbed.pem`
+  and `awsProfile` to `figentra`; a stack that uses another pair names it.
+- 3b2742a: Every package now points at its home, `github.com/stackra-inc/stackra`: `repository.url`, `homepage` and `bugs` in
+  each `package.json`, the CocoaPods `source` of the native modules, and the repository and issue links the playground,
+  showcase, console scaffold and landing content render. The release workflow signs npm provenance from
+  `stackra-inc/stackra`, and npm rejects a provenance statement whose repository differs from `repository.url`, so the
+  old `figentra/stackra` value would have failed the 0.34.0 publish.
+  
+  `@stackra/repo-checks`: `MEMBER_METADATA` names `stackra-inc/stackra`, and the library files check compares
+  `repository.url` with `MEMBER_METADATA.repositoryUrl` instead of a second literal. `@stackra/cli`: `stackra new
+  package` takes the repository from `npmMetadataFor`, so a scaffold can no longer drift from the check.
+- Updated dependencies [8ca387c]
+- Updated dependencies [5ef9f71]
+- Updated dependencies [422f765]
+- Updated dependencies [c344c82]
+- Updated dependencies [5ef9f71]
+- Updated dependencies [1283d52]
+- Updated dependencies [b30777a]
+- Updated dependencies [77c2cd9]
+- Updated dependencies [88a9d1a]
+- Updated dependencies [741de3c]
+- Updated dependencies [cf7a1e7]
+- Updated dependencies [669ea0d]
+- Updated dependencies [83f6a35]
+- Updated dependencies [760afd7]
+- Updated dependencies [8a465a8]
+- Updated dependencies [f79b3f6]
+- Updated dependencies [bb80513]
+- Updated dependencies [e4c3068]
+- Updated dependencies [5d0e7b5]
+- Updated dependencies [ee066a8]
+- Updated dependencies [3c789d1]
+- Updated dependencies [8ca387c]
+- Updated dependencies [3b2742a]
+- Updated dependencies [3d99f09]
+- Updated dependencies [b052b6b]
+- Updated dependencies [69526c3]
+- Updated dependencies [eabcd6e]
+- Updated dependencies [b51486a]
+- Updated dependencies [19a4f6c]
+- Updated dependencies [1893cce]
+- Updated dependencies [c4a19e8]
+  - @stackra/runway@0.34.0
+  - @stackra/config@0.34.0
+  - @stackra/validation@0.34.0
+  - @stackra/contracts@0.34.0
+  - @stackra/container@0.34.0
+  - @stackra/infra-tools@0.34.0
+
 ## 0.33.1
 
 ### Patch Changes
