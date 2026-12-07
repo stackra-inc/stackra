@@ -4,7 +4,8 @@
  *          (`export const QuotePriceQuery = remoteQuery("pricing.price.quote@1", {...})`), which a `ServiceClient`
  *          member wraps and a test fakes with `fake.on(QuotePriceQuery)`.
  * Boundary: the service form of `queryRef`: `endpoint` names the route that `queryRef` calls `http`. The route path
- *           gen writes is a literal, so the ref's type carries it and `useQuery` lets its `:params` wait (`QueryInput`).
+ *           gen writes is a literal, so the ref's type carries it and `useQuery` lets its `:params` wait
+ *           (`UseQueryInput`).
  * Runtime: isomorphic
  * Governing contract: ADR 0260 (decisions 3, 4 and 6; amendment of 2026-11-30).
  */

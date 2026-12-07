@@ -2,8 +2,8 @@
  * Stackra file contract:
  * Purpose: unit tests of `queryObserverOptions` under a real TanStack observer: a read addressed by two arguments (a
  *          route param and a filter) keys and sends both, sends nothing while the param is missing and fetches as soon
- *          as it arrives, and the caller's `enabled: false` still wins. Also pins `QueryInput`: only a route param may
- *          be `null` for now, a ref without a literal route takes its plain input, and a ref written exactly as gen
+ *          as it arrives, and the caller's `enabled: false` still wins. Also pins `UseQueryInput`: only a route param
+ *          may be `null` for now, a ref without a literal route takes its plain input, and a ref written exactly as gen
  *          writes it (a `remoteShape` input, the app-clients golden) gets the same.
  * Boundary: test only; the transport is the client fake, so nothing reaches a network.
  * Runtime: node (vitest)
@@ -17,7 +17,7 @@ import { z } from "zod";
 import { queryRef } from "#core/functions/query-ref.function";
 import { remoteQuery } from "#core/functions/remote-query.function";
 import { remoteShape } from "#core/functions/remote-shape.function";
-import type { QueryInput } from "#core/types/query-input.type";
+import type { UseQueryInput } from "#core/types/use-query-input.type";
 import { queryObserverOptions } from "#react/query/query-observer-options.function";
 import { ClientFake } from "#testing/client.fake";
 
@@ -115,22 +115,22 @@ describe("queryObserverOptions", () => {
   });
 
   it("lets only a route param wait, and only on a ref whose route is a literal", () => {
-    const waiting: QueryInput<typeof AthleteAttendanceQuery> = { athleteId: null, filters };
-    const filterless: QueryInput<typeof AthleteAttendanceQuery> = {
+    const waiting: UseQueryInput<typeof AthleteAttendanceQuery> = { athleteId: null, filters };
+    const filterless: UseQueryInput<typeof AthleteAttendanceQuery> = {
       athleteId: "ath_1",
       // @ts-expect-error -- a filter is not a route param, so it cannot wait
       filters: null,
     };
     // @ts-expect-error -- the param is still named, even while it waits
-    const unnamed: QueryInput<typeof AthleteAttendanceQuery> = { filters };
+    const unnamed: UseQueryInput<typeof AthleteAttendanceQuery> = { filters };
     // @ts-expect-error -- a query without a literal route takes its plain input
-    const plain: QueryInput<typeof KpisQuery> = { range: null };
+    const plain: UseQueryInput<typeof KpisQuery> = { range: null };
     expect([waiting, filterless, unnamed, plain]).toHaveLength(4);
   });
 
   it("gives a generated client's query the same two arguments and the same wait", async () => {
-    const generated: QueryInput<typeof ChannelStatsQuery> = { channelId: null, filters };
-    const untyped: QueryInput<typeof ChannelStatsQuery> = {
+    const generated: UseQueryInput<typeof ChannelStatsQuery> = { channelId: null, filters };
+    const untyped: UseQueryInput<typeof ChannelStatsQuery> = {
       channelId: "chn_1",
       // @ts-expect-error -- the generated filters argument is typed, not free-form
       filters: { from: 1 },

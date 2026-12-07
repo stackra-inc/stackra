@@ -16,7 +16,7 @@
 import { notifyManager, QueryObserver } from "@tanstack/query-core";
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 
-import type { QueryInput } from "#core/types/query-input.type";
+import type { UseQueryInput } from "#core/types/use-query-input.type";
 import type { QueryRef } from "#core/types/query-ref.type";
 import type { RefOutput } from "#core/types/ref-output.type";
 import { queryObserverOptions } from "#react/query/query-observer-options.function";
@@ -36,7 +36,7 @@ import { useClientRuntime } from "#react/runtime/use-client-runtime";
  */
 export function useQuery<Q extends QueryRef>(
   query: Q,
-  input: QueryInput<Q>,
+  input: UseQueryInput<Q>,
   options: UseQueryOptions = {},
 ): UseQueryResult<RefOutput<Q>> {
   const { transport, cache } = useClientRuntime();

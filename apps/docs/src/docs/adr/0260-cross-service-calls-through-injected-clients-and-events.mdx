@@ -163,7 +163,7 @@ filters object) is one query whose input holds every argument: the record in the
 (`GET /app/athletes/:athleteId/term-review`) and the rest as query fields. Gen writes nothing new for it: the generated
 `remoteQuery` keeps the route path as a literal type, so `useQuery(TermReviewQuery, { athleteId, period })` puts every
 argument in the cache key (`[key, input]`) and in the call, and the hook waits, sending nothing, while a route `:param` is
-`null`, `undefined` or empty (`QueryInput`). Only a route param may wait; the other fields keep their types. A query
+`null`, `undefined` or empty (`UseQueryInput`). Only a route param may wait; the other fields keep their types. A query
 field that is an object travels as one JSON value (`filters={"from":"2026-09-01"}`): the HTTP client sends it so, the
 server reads it back by the input schema, and `openapi.json` declares it with `content: application/json`. The other
 decisions stand.

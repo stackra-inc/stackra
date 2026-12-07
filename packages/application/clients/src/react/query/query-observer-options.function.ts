@@ -17,7 +17,7 @@ import { clientRequest } from "#core/functions/client-request.function";
 import { queryKeyOf } from "#core/functions/query-key-of.function";
 import { waitingParams } from "#core/functions/waiting-params.function";
 import type { ClientError } from "#core/types/client-error.type";
-import type { QueryInput } from "#core/types/query-input.type";
+import type { UseQueryInput } from "#core/types/use-query-input.type";
 import type { QueryRef } from "#core/types/query-ref.type";
 import type { RefOutput } from "#core/types/ref-output.type";
 import type { UseQueryOptions } from "#react/query/use-query-options.type";
@@ -30,7 +30,7 @@ import type { UseQueryOptions } from "#react/query/use-query-options.type";
  */
 export function queryObserverOptions<Q extends QueryRef>(
   query: Q,
-  input: QueryInput<Q>,
+  input: UseQueryInput<Q>,
   options: UseQueryOptions,
   transport: ClientTransport,
 ): QueryObserverOptions<RefOutput<Q>, ClientError> {

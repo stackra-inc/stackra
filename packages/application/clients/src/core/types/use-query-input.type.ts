@@ -1,8 +1,9 @@
 /**
  * Stackra file contract:
- * Purpose: `QueryInput<Q>`, what `useQuery` takes for a query: its input as a caller writes it (`RefInput`), where each
- *          field the route's path names (`:athleteId`) may also be `null` or `undefined` while the screen does not have
- *          it yet. The hook waits until every such field is present.
+ * Purpose: `UseQueryInput<Q>`, what `useQuery` takes for a query: its input as a caller writes it (`RefInput`), where
+ *          each field the route's path names (`:athleteId`) may also be `null` or `undefined` while the screen does not
+ *          have it yet. The hook waits until every such field is present. Named for the hook, apart from
+ *          @stackra/panel's `QueryInput` (a server query class's input), so each exported name has one home.
  * Boundary: a type only. A query without a route, or whose route path is typed only as `string`, takes its plain
  *           `RefInput`; a field outside the path keeps its own type.
  * Runtime: isomorphic
@@ -24,4 +25,4 @@ type Awaiting<Input, Names extends string> = [Names] extends [never]
     };
 
 /** The input `useQuery` takes for `Q`. */
-export type QueryInput<Q extends QueryRef> = Awaiting<RefInput<Q>, PathParams<PathOf<Q>>>;
+export type UseQueryInput<Q extends QueryRef> = Awaiting<RefInput<Q>, PathParams<PathOf<Q>>>;
