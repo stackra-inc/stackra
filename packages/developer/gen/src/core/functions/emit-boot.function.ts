@@ -25,8 +25,9 @@
  *          `RealtimeRelay` or `RealtimeBroadcaster`, when the service runs `@stackra/realtime`; STA-1445), then, in dev,
  *          every module's seeders (`runDevSeeders` over `#stackra/seeders`, imported only then, when `seedsAtBoot`: a
  *          database, `@stackra/app` and a seeder; V7) and the seeded dev user's owner-at-root snapshot (`seedDevOwner`
- *          for `devSignInUser`, when the service runs `@stackra/iam` and `@stackra/app`; STA-2810), so seeding runs with
- *          the bus, inbox and workers connected, as `stackra db seed` does; then
+ *          for `devSignInUser`, when the service runs `@stackra/iam` and `@stackra/app`; STA-2810; with
+ *          `@stackra/scope` too, at the root node `seedScopeRoot` of `@stackra/scope/node` adds when missing;
+ *          STA-3274), so seeding runs with the bus, inbox and workers connected, as `stackra db seed` does; then
  *          `relay.connect(container, { service: "<member>", publishes: [...] })` (the deployment identity every
  *          envelope names as its producer, and, from the built manifest, the wire names the service publishes, so the
  *          relay dead-letters any other event; STA-1792) and
@@ -101,6 +102,9 @@ export function emitBoot(ir: MemberIR, built?: StackraManifest): string | undefi
   // Under `stackra dev` the workspace's seeded dev user holds owner at the root, in the service's own snapshot store, so
   // its dev token reaches the actions the bound AccessControl decides; nowhere else is there a dev user (STA-2810).
   const devRole = database && uses("@stackra/iam") && uses("@stackra/app");
+  // With @stackra/scope the dev boot adds the tree's root node first (seedScopeRoot) and grants the owner role there:
+  // a served call answers only a node the tree holds (STA-3274), and a fresh dev database holds none.
+  const devRoot = devRole && uses("@stackra/scope");
   // In dev every module's seeders run once boot has connected the database and the bus (V7); the list is #stackra/seeders.
   const seeds = database && seedsAtBoot(ir);
   if (
@@ -123,6 +127,7 @@ export function emitBoot(ir: MemberIR, built?: StackraManifest): string | undefi
     imports.push(
       `import { ${[...(policies ? ["connectPolicies"] : []), ...(devRole ? ["seedDevOwner"] : [])].join(", ")} } from "@stackra/iam";`,
     );
+  if (devRoot) imports.push('import { seedScopeRoot } from "@stackra/scope/node";');
   if (devRole || seeds)
     imports.push(
       `import { ${[...(devRole ? ["devSignInUser"] : []), ...(seeds ? ["runningEnvironment"] : [])].join(", ")} } from "@stackra/app/server";`,
@@ -221,7 +226,9 @@ export function emitBoot(ir: MemberIR, built?: StackraManifest): string | undefi
       "  // stackra dev only: the seeded dev user holds owner at the root (STA-2810); devSignInUser answers no one in",
       "  // any other environment, and a deployment carrying the dev issuer's keys never boots.",
       "  const devUser = devSignInUser(container);",
-      "  if (devUser !== undefined) await seedDevOwner(container, devUser);",
+      devRoot
+        ? "  if (devUser !== undefined) await seedDevOwner(container, devUser, await seedScopeRoot(container));"
+        : "  if (devUser !== undefined) await seedDevOwner(container, devUser);",
     );
   if (outbox)
     steps.push(

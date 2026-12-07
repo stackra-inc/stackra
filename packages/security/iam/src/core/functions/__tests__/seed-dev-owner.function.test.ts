@@ -2,8 +2,10 @@
  * Stackra file contract:
  * Purpose: unit tests of `seedDevOwner`: the dev user gets owner at the scope root through the production path (the
  *          store-backed `PolicySource` and the decision point), so it holds any permission at the root and below while
- *          another user still holds nothing; the root is `ScopeConfig.root` with the tree's node id when the tree has
- *          it; a held snapshot is never replaced (a restart, a real IAM event); no store bound writes nothing (STA-2810).
+ *          another user still holds nothing; the root is the one the boot seeded when it passes one, else
+ *          `ScopeConfig.root` with the tree's node id when the tree has it; a held snapshot is never replaced (a
+ *          restart, a real IAM event), except this seed's own grant at a root id the tree no longer holds, rewritten at
+ *          the next version once the root is known (STA-3274); no store bound writes nothing (STA-2810).
  * Boundary: test only; memory drivers and a minimal container stand-in.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022; ADR 0208 (decisions 1 to 4); ADR 0132 (decision 5); STA-2810.
@@ -87,5 +89,52 @@ describe(seedDevOwner, () => {
     );
     expect(await store.read(DEV)).toEqual(held);
     expect(await seedDevOwner(containerOf(new Map()), DEV)).toBe(false);
+  });
+
+  it("grants at the root node the boot seeded, so a served call finds the grant's node (STA-3274)", async () => {
+    const store = new MemoryPolicySnapshotStoreDriver();
+    const root = { id: ROOT_ID, path: "platform" };
+    expect(
+      await seedDevOwner(containerOf(new Map([[PolicySnapshotStore, store]])), DEV, root),
+    ).toBe(true);
+    const snapshot = await store.read(DEV);
+    expect(snapshot?.version).toBe(1);
+    expect(snapshot?.grants).toEqual([{ role: "owner", scope: root }]);
+  });
+
+  it("rewrites its own grant at a stale root id once the root is known, and only then (STA-3274)", async () => {
+    const store = new MemoryPolicySnapshotStoreDriver();
+    const container = containerOf(new Map([[PolicySnapshotStore, store]]));
+    // a dev database seeded before its root node existed: the grant names a stand-in id
+    expect(await seedDevOwner(container, DEV)).toBe(true);
+    const stale = await store.read(DEV);
+    expect(stale?.grants[0]?.scope.id).not.toBe(ROOT_ID);
+    // a stand-in id again (no root known) never rewrites it
+    expect(await seedDevOwner(container, DEV)).toBe(false);
+    expect(await store.read(DEV)).toEqual(stale);
+    // the boot's seeded root replaces it at the next version
+    expect(await seedDevOwner(container, DEV, { id: ROOT_ID, path: "platform" })).toBe(true);
+    const repaired = await store.read(DEV);
+    expect(repaired?.version).toBe(2);
+    expect(repaired?.grants).toEqual([{ role: "owner", scope: { id: ROOT_ID, path: "platform" } }]);
+    // a grant at the root node itself, or any other snapshot, stays
+    expect(await seedDevOwner(container, DEV, { id: ROOT_ID, path: "platform" })).toBe(false);
+    const other = new MemoryPolicySnapshotStoreDriver();
+    const held = {
+      version: 3,
+      grants: [
+        { role: "owner", scope: { id: ROOT_ID, path: "platform" } },
+        { role: "viewer", scope: { id: ROOT_ID, path: "platform" } },
+      ],
+      roles: {},
+      denies: [],
+      visibility: [],
+    };
+    await other.write(DEV, held);
+    const elsewhere = { id: "scp_01j9z3k4m5n6p7q8r9s0t1v2w9" as const, path: "platform" };
+    expect(
+      await seedDevOwner(containerOf(new Map([[PolicySnapshotStore, other]])), DEV, elsewhere),
+    ).toBe(false);
+    expect(await other.read(DEV)).toEqual(held);
   });
 });
