@@ -7,21 +7,29 @@
  *          configured target: its own action key, the mapper given the template, category, market and channels, a
  *          `null` answer skipping the principal; config `notifications.target: delivery`: `delivery.message.send@1`
  *          with the message category, template values, market and mail, to a principal or a mail address; and a
- *          TypeError, with nothing queued, for a mail address the target cannot take; and, with an `IdentityResolver`,
- *          each principal's mail in their own language (Arabic right-to-left, English left-to-right, an unshipped
- *          language and an address in the default), rendered once per locale, a principal identity refuses for good
- *          (`NotFoundError`) in the default while the others still go, and nothing queued when identity fails.
+ *          TypeError, with nothing queued, for a mail address the target cannot take; and, with the `identity`
+ *          `RecipientLocales` driver over an `IdentityResolver`, each principal's mail in their own language (Arabic
+ *          right-to-left, English left-to-right, an unshipped language and an address in the default), rendered once
+ *          per locale, a principal identity refuses for good (`NotFoundError`) in the default while the others still
+ *          go, and nothing queued when identity fails; with the `default_locale` driver, every mail in the default
+ *          locale and identity never asked. In a container built from the driver tables gen lists for a host
+ *          (STA-3601): config `notifications.localeDriver: default_locale` boots and sends with no `IdentityResolver`
+ *          bound, so the host needs neither `@stackra/identity` nor `@stackra/privacy`; `identity` with a bound
+ *          resolver sends each language; `identity` with none fails with `UnresolvedPortError` naming the port.
  * Boundary: test only; a fake `ClientTransport` records the queued requests, a fake `AssetLibrary` answers URLs and a
  *           stand-in `IdentityResolver` answers each principal's locale.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0223; ADR 0260 (decision 4: queued calls); ADR 0422 (decision 1);
- *                     ADR 0422 (as amended by STA-1235); ADR 0414 (decision 1); STA-3543 (lane G).
+ *                     ADR 0422 (as amended by STA-1235); ADR 0414 (decision 1); STA-3543 (lane G); STA-3601.
  */
-import type { AssetEntry, AssetLibrary } from "@stackra/assets";
+import { AssetLibrary } from "@stackra/assets";
+import type { AssetEntry } from "@stackra/assets";
 import { remoteAction } from "@stackra/clients";
 import { buildConfig } from "@stackra/config";
 import { ClientTransport } from "@stackra/clients/contracts";
 import type { ClientRequest } from "@stackra/clients/contracts";
+import { Container, UnresolvedPortError } from "@stackra/container";
+import type { Token, Wiring } from "@stackra/container";
 import { IdentityResolver } from "@stackra/contracts";
 import type { Email, PublicId, ScopeRef, VerifiedPrincipal } from "@stackra/contracts";
 import { I18nConfig, keys, Locale } from "@stackra/i18n";
@@ -31,7 +39,11 @@ import { describe, expect, it } from "@stackra/testing";
 import { z } from "zod";
 
 import { NotificationsConfig } from "#config/notifications.config";
+import { RecipientLocales } from "#contracts/ports/recipient-locales.port";
 import { Notification } from "#core/bases/notification.base";
+import { DefaultLocaleRecipientLocalesDriver } from "#core/drivers/default-locale-recipient-locales.driver";
+import { IdentityRecipientLocalesDriver } from "#core/drivers/identity-recipient-locales.driver";
+import { MemoryNotifierDriver } from "#core/drivers/memory-notifier.driver";
 import { NotificationCategory } from "#core/enums/notification-category.enum";
 import { Notifier } from "#core/ports/notifier.port";
 import type { MailMessage } from "#core/values/mail-message.value";
@@ -240,8 +252,11 @@ function driver(
   return { notifier, transport };
 }
 
-/** A bilingual driver whose identity answers each principal's language; the mapper keeps every message. */
-function bilingual(): {
+/**
+ * A bilingual driver reading each principal's language from `source` (identity's answers by default, or no lookup with
+ * `default_locale`); the mapper keeps every message.
+ */
+function bilingual(source: "identity" | "default_locale" = "identity"): {
   notifier: NotificationsNotifierDriver;
   transport: RecordingClientTransport;
   identity: LanguagesIdentityResolver;
@@ -269,7 +284,9 @@ function bilingual(): {
     assets as unknown as AssetLibrary,
     undefined,
     undefined,
-    identity,
+    source === "identity"
+      ? new IdentityRecipientLocalesDriver(identity)
+      : new DefaultLocaleRecipientLocalesDriver(),
   );
   return { notifier, transport, identity, seen };
 }
@@ -485,6 +502,108 @@ describe("NotificationsNotifierDriver", () => {
       );
       expect(identity.asked).toEqual([]);
       expect(seen).toMatchObject([{ locale: "en", channels: {} }]);
+    });
+
+    it("writes every principal in the default locale with default_locale, asking identity nothing", async () => {
+      const { notifier, identity, seen } = bilingual("default_locale");
+      await notifier.notify(
+        new OrderReceiptNotification(),
+        new OrderPaid([Recipient.principal(ADA), Recipient.principal(BEN)]),
+      );
+      expect(identity.asked).toEqual([]);
+      expect(seen.map((message) => message.locale)).toEqual(["en", "en"]);
+      expect(seen[0]?.channels.mail?.subject).toBe("Receipt ord_1");
+      expect(seen[0]?.channels.mail?.html).toContain('dir="ltr"');
+    });
+  });
+
+  describe("in a container, as a host's wiring lists it (STA-3601)", () => {
+    /** The two tables gen writes into a host's wiring from this package's manifest, and its config row. */
+    const WIRING: Wiring = {
+      member: "host",
+      config: [{ key: "notifications", provide: NotificationsConfig }],
+      drivers: [
+        {
+          port: RecipientLocales,
+          key: "notifications.RecipientLocales",
+          selectedBy: "config:notifications.localeDriver",
+          candidates: {
+            default_locale: () => Promise.resolve(DefaultLocaleRecipientLocalesDriver),
+            identity: () => Promise.resolve(IdentityRecipientLocalesDriver),
+          },
+          deps: { identity: [IdentityResolver] },
+        },
+        {
+          port: Notifier,
+          key: "notifications.Notifier",
+          selectedBy: "config:notifications.driver",
+          candidates: {
+            memory: () => Promise.resolve(MemoryNotifierDriver),
+            notifications: () => Promise.resolve(NotificationsNotifierDriver),
+          },
+          deps: {
+            notifications: [
+              ClientTransport,
+              I18nConfig,
+              AssetLibrary,
+              MarketContext,
+              NotificationsConfig,
+              RecipientLocales,
+            ],
+          },
+        },
+      ],
+    };
+
+    /** A container over `WIRING` with the host's own bindings and `localeDriver`; identity only when given. */
+    async function host(
+      localeDriver: "identity" | "default_locale",
+      identity?: IdentityResolver,
+    ): Promise<{ container: Container; transport: RecordingClientTransport }> {
+      const transport = new RecordingClientTransport();
+      const assets = {
+        resolve: (entry: AssetEntry) => ({ ...entry, url: `https://cdn.example/${entry.file}` }),
+      };
+      const overrides = new Map<Token, object>([
+        [ClientTransport, transport],
+        [I18nConfig, new BilingualI18nConfig()],
+        [AssetLibrary, assets],
+        [MarketContext, new SaudiMarketContext()],
+        [
+          NotificationsConfig,
+          buildConfig(NotificationsConfig, { values: { driver: "notifications", localeDriver } }),
+        ],
+        ...(identity === undefined ? [] : [[IdentityResolver, identity] as const]),
+      ]);
+      return { container: await Container.create([WIRING], { overrides }), transport };
+    }
+
+    it("boots and sends with default_locale while nothing binds IdentityResolver", async () => {
+      const { container, transport } = await host("default_locale");
+      expect(container.has(IdentityResolver)).toBe(false);
+      const notifier = container.get(Notifier);
+      expect(notifier).toBeInstanceOf(NotificationsNotifierDriver);
+      await notifier.notify(
+        new OrderReceiptNotification(),
+        new OrderPaid([Recipient.principal(ADA)]),
+      );
+      expect(transport.queued.map((request) => request.key)).toEqual(["messages.message.send@1"]);
+      expect(transport.queued[0]?.input).toMatchObject({ subject: "Receipt ord_1" });
+    });
+
+    it("sends each principal's language with identity when the host binds a resolver", async () => {
+      const { container, transport } = await host("identity", new LanguagesIdentityResolver());
+      await container
+        .get(Notifier)
+        .notify(new OrderReceiptNotification(), new OrderPaid([Recipient.principal(ADA)]));
+      expect(transport.queued[0]?.input).toMatchObject({ subject: "إيصالك ord_1" });
+    });
+
+    it("fails naming IdentityResolver when identity is selected and nothing binds one", async () => {
+      const { container, transport } = await host("identity");
+      expect(() => container.get(Notifier)).toThrow(UnresolvedPortError);
+      expect(() => container.get(Notifier)).toThrow(/IdentityResolver/);
+      expect(transport.queued).toEqual([]);
     });
   });
 });

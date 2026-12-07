@@ -8,7 +8,9 @@
  *          `memory` `PreferenceStore`, the preference answer, the signed unsubscribe link and the RFC 8058 headers, and
  *          the unsupported-mail-part refusal are here (stackra-218). The `memory` `SuppressionList`, its
  *          `suppressionKey` and the `RecipientSuppressedError` refusal are here (STA-3543), with
- *          `assertSuppressionKey`, the key check of `SuppressionList.addKey` (STA-3554).
+ *          `assertSuppressionKey`, the key check of `SuppressionList.addKey` (STA-3554). The two `RecipientLocales`
+ *          drivers (`default_locale`, `identity`) are here, so a service picks where the `notifications` driver
+ *          reads each recipient's language without hosting identity (STA-3601).
  * Boundary: names each re-export and declares nothing. `MailTransport` and `OutboundMail` are not here: they are
  *           exported from `./contracts` only (ADR 0294 decision 15). `MailMessage` is a type here: the Notifier builds
  *           it. The shipped schema is re-exported under its generated name (`NotificationsConfig$`).
@@ -25,7 +27,9 @@ export { NOTIFICATIONS_CONFIG_SCHEMA as NotificationsConfig$ } from "#core/const
 export { ConnectionMailTransportDriver } from "#core/drivers/connection-mail-transport.driver";
 export { ConnectionSmsTransportDriver } from "#core/drivers/connection-sms-transport.driver";
 export { ConnectionWhatsAppTransportDriver } from "#core/drivers/connection-whatsapp-transport.driver";
+export { DefaultLocaleRecipientLocalesDriver } from "#core/drivers/default-locale-recipient-locales.driver";
 export { DevicePushTransportDriver } from "#core/drivers/device-push-transport.driver";
+export { IdentityRecipientLocalesDriver } from "#core/drivers/identity-recipient-locales.driver";
 export { MemoryNotifierDriver } from "#core/drivers/memory-notifier.driver";
 export { MemoryPreferenceStoreDriver } from "#core/drivers/memory-preference-store.driver";
 export { MemorySuppressionListDriver } from "#core/drivers/memory-suppression-list.driver";
@@ -54,5 +58,6 @@ export { NotificationsOptions } from "#core/schemas/notifications-options.schema
 export type { NotificationDelivery } from "#core/types/notification-delivery.type";
 export type { NotificationOptions } from "#core/types/notification-options.type";
 export type { NotifierDriverName } from "#core/types/notifier-driver-name.type";
+export type { RecipientLocalesDriverName } from "#core/types/recipient-locales-driver-name.type";
 export type { MailMessage } from "#core/values/mail-message.value";
 export { Recipient } from "#core/values/recipient.value";

@@ -32,8 +32,10 @@ optional peer, needed by `./node`, `./react` and `./testing` only.
 | `.`           | `MailMessage` (type)                                                           | what `mail(data, mail)` returns: `mail.subject(key, values)`                                       |
 | `.`           | `Notifier`                                                                     | the port gen's listener calls: `notify(notification, event)`                                       |
 | `.`           | `MemoryNotifierDriver`                                                         | the `memory` driver: keeps deliveries for tests and dev                                            |
-| `.`           | `NotificationsConfig`, `NotificationsConfig$`, `NotificationsOptions`          | key `notifications`: `driver`, `target`, `mandatoryCategories`, `unsubscribeUrl`, `unsubscribeKey`, `webPushVapidSubject` |
-| `.`           | `NotificationDelivery`, `NotificationOptions`, `NotifierDriverName`            | types                                                                                              |
+| `.`           | `NotificationsConfig`, `NotificationsConfig$`, `NotificationsOptions`          | key `notifications`: `driver`, `target`, `localeDriver`, `mandatoryCategories`, `unsubscribeUrl`, `unsubscribeKey`, `webPushVapidSubject` |
+| `.`           | `NotificationDelivery`, `NotificationOptions`, `NotifierDriverName`, `RecipientLocalesDriverName` | types                                                                                              |
+| `./contracts` | `RecipientLocales`                                                             | where the `notifications` driver reads each recipient's language: `localeOf(principalId)`          |
+| `.`           | `IdentityRecipientLocalesDriver`, `DefaultLocaleRecipientLocalesDriver`        | its `identity` driver (over the host's `IdentityResolver`) and `default_locale` (no lookup)        |
 | `./contracts` | `MailTransport`, `OutboundMail` (type)                                         | the port a mail provider driver implements (`Driver(MailTransport)`)                               |
 | `./contracts` | `MailAttachment`, `MailFeature`, `MailSender` (types)                          | attachments by bytes or storage ref; the optional parts a provider carries                         |
 | `./contracts` | `PreferenceStore`                                                              | delivery preferences per recipient, category and channel: `allows`, `set`                          |
@@ -203,12 +205,38 @@ registerNotificationMails({
 ```
 
 Only the mail channel is rendered and a scope recipient is refused. Each mail is written in its reader's language
-(STA-3543): when the host binds an `IdentityResolver` (the last constructor argument), the driver reads each principal's
-locale (`principalOf(id).locale`) and matches it to the member's shipped locales (`ar-SA` reads `ar-SA`, else `ar`, else
-the default). An address with no account, an unshipped language, or a host with no resolver gets the default locale.
-The mail is rendered once per locale, and a right-to-left locale renders with `dir="rtl"` (the body's `<Html dir>`
-reads `useMail().dir`). Every language is read before anything is queued, so an identity outage queues nothing and the
-caller's retry sends the right language. `NotifierMessage.locale` names the locale for a host's own target.
+(STA-3543): the driver asks the bound `RecipientLocales` port (the last constructor argument) for each principal's
+language and matches it to the member's shipped locales (`ar-SA` reads `ar-SA`, else `ar`, else the default). An address
+with no account, a principal the source has no language for, or an unshipped language gets the default locale. The mail
+is rendered once per locale, and a right-to-left locale renders with `dir="rtl"` (the body's `<Html dir>` reads
+`useMail().dir`). Every language is read before anything is queued, so a source outage queues nothing and the caller's
+retry sends the right language. `NotifierMessage.locale` names the locale for a host's own target.
+
+Config `notifications.localeDriver` picks the `RecipientLocales` driver:
+
+| Driver           | Reads the language from                                   | Needs bound in the service                                   |
+| ---------------- | --------------------------------------------------------- | ------------------------------------------------------------ |
+| `identity`       | the host's `IdentityResolver` (`principalOf(id).locale`)  | an `IdentityResolver`: `@stackra/identity`, or a remote driver |
+| `default_locale` | nowhere: every mail is in the member's default locale     | nothing                                                      |
+
+`identity` is the default, so a host that binds identity keeps each reader's language. The driver never injects
+`IdentityResolver` itself, so a service whose identity is served remotely sends notifications without hosting
+`@stackra/identity` or `@stackra/privacy` and their actions and migrations (STA-3601): it sets the language source in its
+runway config.
+
+```yaml
+# services/platform/runway.yaml: identity is the remote OS identity service; this service only sends
+environments:
+  production:
+    config:
+      notifications:
+        driver: notifications
+        localeDriver: default_locale
+```
+
+When a remote `IdentityResolver` driver is bound in that service, switch to `identity` and each mail goes in its reader's
+language again. With `identity` selected and nothing binding `IdentityResolver`, the container refuses at boot with
+`UnresolvedPortError` naming `IdentityResolver`, never at send time.
 
 An in-app entry carries its product (`InAppMessage.product`), and `InAppStore.list(recipient, { product })` answers one
 product's entries, for a per-product inbox and the ethical wall between products.
