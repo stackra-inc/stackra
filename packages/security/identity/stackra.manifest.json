@@ -804,7 +804,8 @@
                 "from": "@stackra/contracts"
               }
             }
-          ]
+          ],
+          "runtimes": ["node", "worker"]
         }
       }
     },
@@ -1104,7 +1105,8 @@
                 "from": "@stackra/contracts"
               }
             }
-          ]
+          ],
+          "runtimes": ["node", "worker"]
         }
       }
     },
