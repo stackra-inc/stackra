@@ -1,23 +1,26 @@
 /**
  * Stackra file contract:
  * Purpose: unit tests of `emitBoot`: a service that runs the database, the outbox and segments connects them in order
- *          (the bound legal-hold registry and sequence time zone, the database at the url the Encore database provides with the
- *          replicas of `DATABASE_REPLICA_URLS`, the bound config's timeouts and pool with `DATABASE_POOL_MAX` over its max (ADR 0473), and the hold, stamp, append-only (stackra-256) and outbox writer
- *          subscribers (stackra-250) and the writer as the native-write watcher (STA-2047), then segments, then the bus and inbox connected until the shutdown signal,
- *          then the relay and its work loop on the shutdown signal); a signal already aborted connects nothing, and one
- *          aborted mid-boot disconnects at once; the `EncryptedFieldsSubscriber` only when a model encrypts a field
- *          (stackra-262); the live queries' refresh subscribed on the bus with realtime declared (STA-1445); each
- *          step only when its package is used; the record policies first when the manifest lists one (STA-2045); the
- *          queue worker connected for a service that runs `@stackra/queue` (STA-2046); no file for a package, an app or a
- *          service with nothing to connect; the dev user's owner seed after the database for a service with
- *          `@stackra/iam` and `@stackra/app`, only through `devSignInUser` (STA-2810), at the root node `seedScopeRoot`
- *          adds when the service runs `@stackra/scope` too (STA-3274); under `stackra dev` every module's
- *          seeders before it, through `runDevSeeders` over `#stackra/seeders` imported only when the running
- *          environment is `dev`, and never for a service without a seeder or `@stackra/app` (V7).
+ *          (the bound legal-hold registry and sequence time zone, the database at the url the Encore database provides
+ *          with the replicas of `DATABASE_REPLICA_URLS`, the bound config's timeouts and pool with `DATABASE_POOL_MAX`
+ *          over its max (ADR 0473), and the hold, stamp, append-only (stackra-256) and outbox writer subscribers
+ *          (stackra-250) and the writer as the native-write watcher (STA-2047), then segments, then the bus and inbox
+ *          connected until the shutdown signal, then the relay and its work loop on the shutdown signal); a signal
+ *          already aborted connects nothing, and one aborted mid-boot disconnects at once; the
+ *          `EncryptedFieldsSubscriber` only when a model encrypts a field (stackra-262); the live queries' refresh
+ *          subscribed on the bus with realtime declared (STA-1445); each step only when its package is used; the record
+ *          policies first when the manifest lists one (STA-2045); the queue worker connected for a service that runs
+ *          `@stackra/queue` (STA-2046); no file for a package, an app or a service with nothing to connect; the dev
+ *          user's owner seed after the database for a service with `@stackra/iam` and `@stackra/app`, only through
+ *          `devSignInUser` (STA-2810), at the root node `seedScopeRoot` adds when the service runs `@stackra/scope` too
+ *          (STA-3274), and the dev tenant with `@stackra/tenancy` (STA-2829), whose services also register
+ *          `TenantRequiredSubscriber`; under `stackra dev` every module's seeders before it, through `runDevSeeders`
+ *          over `#stackra/seeders` imported only when the running environment is `dev`, and never for a service without
+ *          a seeder or `@stackra/app` (V7).
  * Boundary: test only; runs on the IR fixtures.
  * Runtime: node (vitest)
- * Governing contract: ADR 0022 (test placement); ADR 0014 (decision 5); ADR 0078; ADR 0332; ADR 0295 (decision 8); ADR 0263; ADR 0260 (decision 4); ADR 0238; ADR 0473;
- *                     the loop 1 amendment of 2026-12-04 (A7, V7).
+ * Governing contract: ADR 0022 (test placement); ADR 0014 (decision 5); ADR 0078; ADR 0332; ADR 0295 (decision 8); ADR
+ *                     0263; ADR 0260 (decision 4); ADR 0238; ADR 0473; the loop 1 amendment of 2026-12-04 (A7, V7).
  */
 import type { StackraManifest } from "@stackra/contracts";
 import { describe, expect, it } from "@stackra/testing";
@@ -100,7 +103,8 @@ describe("emitBoot", () => {
         "  // stackra dev only: the seeded dev user holds owner at the root (STA-2810); devSignInUser answers no one in",
         "  // any other environment, and a deployment carrying the dev issuer's keys never boots.",
         "  const devUser = devSignInUser(container);",
-        "  if (devUser !== undefined) await seedDevOwner(container, devUser);",
+        "  // The dev token acts in the dev scope by default (STA-2829): with no scope tree it is a partition only.",
+        "  if (devUser !== undefined) await seedDevOwner(container, devUser, undefined, devSignInScope(container));",
         "  if (options.relay !== false) {",
         "    const relay = container.get(OutboxRelayService);",
         '    relay.connect(container, { service: "billing" });',
@@ -252,11 +256,13 @@ describe("emitBoot", () => {
 
   it("seeds the dev user's owner role after the database under stackra dev, with iam and app only (STA-2810)", () => {
     const boot = emitBoot(withIam("@stackra/iam", "@stackra/app")) ?? "";
-    expect(boot).toContain('import { devSignInUser } from "@stackra/app/server";');
+    expect(boot).toContain('import { devSignInScope, devSignInUser } from "@stackra/app/server";');
     expect(boot).toContain('import { seedDevOwner } from "@stackra/iam";');
+    // with no scope tree the dev scope is a partition only (STA-2829)
     const seed = [
       "  const devUser = devSignInUser(container);",
-      "  if (devUser !== undefined) await seedDevOwner(container, devUser);",
+      "  // The dev token acts in the dev scope by default (STA-2829): with no scope tree it is a partition only.",
+      "  if (devUser !== undefined) await seedDevOwner(container, devUser, undefined, devSignInScope(container));",
     ].join("\n");
     expect(boot).toContain(seed);
     // the store is the service's own table, so the seed runs once the database is connected
@@ -276,18 +282,57 @@ describe("emitBoot", () => {
 
   it("with @stackra/scope too, adds the tree's root node and grants the dev owner there (STA-3274)", () => {
     const boot = emitBoot(withIam("@stackra/iam", "@stackra/app", "@stackra/scope")) ?? "";
-    expect(boot).toContain('import { seedScopeRoot } from "@stackra/scope/node";');
+    expect(boot).toContain('import { seedScopeNode, seedScopeRoot } from "@stackra/scope/node";');
+    // and the dev scope's node under it, at the first level the tree allows, its owner in its partition (STA-2829)
     expect(boot).toContain(
       [
         "  const devUser = devSignInUser(container);",
-        "  if (devUser !== undefined) await seedDevOwner(container, devUser, await seedScopeRoot(container));",
+        "  // The dev token acts in the dev scope by default (STA-2829): its node under the root, at the first level the",
+        "  // tree allows there, and the dev user's owner snapshot in that scope's partition.",
+        "  if (devUser !== undefined) {",
+        "    const devRoot = await seedScopeRoot(container);",
+        '    const devScope = await seedScopeNode(container, devRoot, { id: devSignInScope(container), label: "dev", name: "Dev scope" });',
+        "    await seedDevOwner(container, devUser, devRoot, devScope);",
+        "  }",
       ].join("\n"),
     );
     // only behind the dev user's gate: no root node is added when devSignInUser answers none
     expect(boot.match(/seedScopeRoot\(/g)).toHaveLength(1);
-    // scope without the dev role adds no root, and the dev role without scope keeps the two-argument seed
+    // scope without the dev role adds no root, and the dev role without scope adds no node
     expect(emitBoot(withIam("@stackra/scope")) ?? "").not.toContain("seedScopeRoot");
     expect(emitBoot(withIam("@stackra/iam", "@stackra/app")) ?? "").not.toContain("seedScopeRoot");
+  });
+
+  it("with @stackra/tenancy too, seeds the dev tenant and the owner in its partition (STA-2829)", () => {
+    const boot =
+      emitBoot(withIam("@stackra/iam", "@stackra/app", "@stackra/scope", "@stackra/tenancy")) ?? "";
+    expect(boot).toContain('import { devSignInScope, devSignInUser } from "@stackra/app/server";');
+    expect(boot).toContain(
+      'import { seedDevTenant, TenantRequiredSubscriber } from "@stackra/tenancy/node";',
+    );
+    expect(boot).toContain(
+      [
+        "  const devUser = devSignInUser(container);",
+        "  // With tenancy the dev token acts in the dev tenant by default (STA-2829): the tenant node under the root, its",
+        "  // id the workspace's dev scope, and the dev user's owner snapshot in that tenant's partition.",
+        "  if (devUser !== undefined) {",
+        "    const devRoot = await seedScopeRoot(container);",
+        "    const devScope = await seedDevTenant(container, devRoot, devSignInScope(container));",
+        "    await seedDevOwner(container, devUser, devRoot, devScope);",
+        "  }",
+      ].join("\n"),
+    );
+    // only behind the dev user's gate: no tenant node is added when devSignInUser answers none
+    expect(boot.match(/seedDevTenant\(/g)).toHaveLength(1);
+  });
+
+  it("registers TenantRequiredSubscriber for a service with @stackra/tenancy, and only then (STA-2829)", () => {
+    const boot = emitBoot(withIam("@stackra/tenancy")) ?? "";
+    expect(boot).toContain('import { TenantRequiredSubscriber } from "@stackra/tenancy/node";');
+    expect(boot).toMatch(/subscribers: \[[^\]]*new TenantRequiredSubscriber\(\)/);
+    // tenancy without the dev role seeds no tenant
+    expect(boot).not.toContain("seedDevTenant");
+    expect(emitBoot(COMMERCE_IR) ?? "").not.toContain("TenantRequiredSubscriber");
   });
 
   describe("module seeds at boot under stackra dev (V7)", () => {
@@ -365,7 +410,7 @@ describe("emitBoot", () => {
     it("seeds before the dev owner, so the owner's snapshot finds a seeded scope root (STA-2810)", () => {
       const boot = emitBoot(seeded("@stackra/iam", "@stackra/app")) ?? "";
       expect(boot).toContain(
-        'import { devSignInUser, runningEnvironment } from "@stackra/app/server";',
+        'import { devSignInScope, devSignInUser, runningEnvironment } from "@stackra/app/server";',
       );
       expect(boot.indexOf("await runDevSeeders(")).toBeLessThan(
         boot.indexOf("seedDevOwner(container"),

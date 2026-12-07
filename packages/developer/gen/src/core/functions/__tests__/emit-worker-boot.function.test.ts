@@ -2,13 +2,14 @@
  * Stackra file contract:
  * Purpose: unit tests of `emitWorkerBoot`: the notes Workers service's `.stackra/gen/boot.worker.ts` connects the legal
  *          holds, the sequence time zone and the visibility resolver, then `HyperdriveDatabaseDriver.connect` with the
- *          config's Hyperdrive binding (the selected binding as the fallback), its timeouts and the engine's subscribers
- *          (the outbox writer last), then the native-write watcher, the bus and the inbox; it never connects
- *          `PostgresDatabaseDriver`, reads `process.env`, starts a relay loop, seeds or takes a shutdown signal; a
- *          service with nothing to connect, or no Workers target, gets no file.
+ *          config's Hyperdrive binding (the selected binding as the fallback), its timeouts and the engine's
+ *          subscribers (the outbox writer last; `TenantRequiredSubscriber` with `@stackra/tenancy`, STA-2829), then the
+ *          native-write watcher, the bus and the inbox; it never connects `PostgresDatabaseDriver`, reads
+ *          `process.env`, starts a relay loop, seeds or takes a shutdown signal; a service with nothing to connect, or
+ *          no Workers target, gets no file.
  * Boundary: test only.
  * Runtime: node (vitest)
- * Governing contract: ADR 0022 (test placement); ADR 0542 (decisions 1, 3 and 4).
+ * Governing contract: ADR 0022 (test placement); ADR 0542 (decisions 1, 3 and 4); STA-2829.
  */
 import { describe, expect, it } from "@stackra/testing";
 
@@ -34,6 +35,19 @@ describe(emitWorkerBoot, () => {
     expect(content).toContain("  bus.connect(container);");
     expect(content).toContain("  container.get(InboxService).connect(container);");
     expect(content).toContain("export async function boot(container: Container): Promise<void> {");
+  });
+
+  it("adds TenantRequiredSubscriber for a service with @stackra/tenancy, and no dev tenant (STA-2829)", () => {
+    const owned = emitWorkerBoot({
+      ...WORKER_NOTES_IR,
+      packages: [...(WORKER_NOTES_IR.packages ?? []), "@stackra/tenancy"],
+    });
+    expect(owned).toContain('import { TenantRequiredSubscriber } from "@stackra/tenancy/node";');
+    expect(owned).toContain(
+      "    subscribers: [new HoldSubscriber(), new StampSubscriber(), new AppendOnlySubscriber(), new TenantRequiredSubscriber(), container.get(OutboxWriterService)],",
+    );
+    expect(owned).not.toContain("seedDevTenant");
+    expect(content).not.toContain("TenantRequiredSubscriber");
   });
 
   it("never does what a Worker must not", () => {

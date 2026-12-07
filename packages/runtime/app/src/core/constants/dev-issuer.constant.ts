@@ -1,14 +1,15 @@
 /**
  * Stackra file contract:
  * Purpose: `DEV_ISSUER`, the fixed facts of the dev sign-in (STA-2795): the issuer and audience every dev token
- *          carries, the variable `stackra dev` puts the dev issuer's public key set in, and the one environment that
- *          accepts it. `mintDevToken` signs with them and `verifyCallToken` checks them.
+ *          carries, the variable `stackra dev` puts the dev issuer's public key set in, the members of that set naming
+ *          the seeded dev user and the dev scope, and the one environment that accepts it. `mintDevToken` signs with
+ *          them and `verifyCallToken` checks them.
  * Boundary: data only. The issuer is under `.invalid` (RFC 2606), so no discovery document or key set is ever fetched
  *           for it and no real provider can hold it; the audience is no ZITADEL project id. Nothing here is a secret:
  *           the private key stays in the workspace's `.stackra/dev-issuer.json`.
  * Runtime: isomorphic
  * Governing contract: ADR 0206 (decision 8, amendment of 2026-11-26: the dev issuer); ADR 0170 (decision 5: `dev` is
- *                     a developer machine only).
+ *                     a developer machine only); STA-2829 (the dev scope).
  */
 import { StackraEnvironment } from "@stackra/config";
 
@@ -34,6 +35,14 @@ export const DEV_ISSUER = Object.freeze({
    * `devSignInUser` answers so the service's boot can seed its role (STA-2810). A public `usr_` id, never a secret.
    */
   userMember: "stackra_dev_user",
+  /**
+   * The JWK Set member naming the workspace's dev scope, the `scp_` id `stackra dev token` acts in by default and the
+   * one `devSignInScope` answers, so the service's boot can add that node under the scope root (STA-2829). A public
+   * id, never a secret.
+   */
+  scopeMember: "stackra_dev_scope",
+  /** The path `stackra dev token` names for the dev scope: its label under the scope package's default root. */
+  scopePath: "platform.dev",
   /** The only running environment (`readEnvironment`) that accepts the dev issuer: a developer machine. */
   environment: StackraEnvironment.Dev,
   /** The JWS algorithm of the dev key (ECDSA P-256). */

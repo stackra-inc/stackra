@@ -5,10 +5,13 @@
  *          another user still holds nothing; the root is the one the boot seeded when it passes one, else
  *          `ScopeConfig.root` with the tree's node id when the tree has it; a held snapshot is never replaced (a
  *          restart, a real IAM event), except this seed's own grant at a root id the tree no longer holds, rewritten at
- *          the next version once the root is known (STA-3274); no store bound writes nothing (STA-2810).
+ *          the next version once the root is known (STA-3274); no store bound writes nothing (STA-2810); with the dev
+ *          scope the boot seeded, a second snapshot in that scope's partition holds owner at the dev scope only, which
+ *          a caller acting in the dev scope reaches through the decision point and nowhere above it, or, given only the
+ *          dev scope's id (no scope tree), owner at the root in that partition (STA-2829).
  * Boundary: test only; memory drivers and a minimal container stand-in.
  * Runtime: node (vitest)
- * Governing contract: ADR 0022; ADR 0208 (decisions 1 to 4); ADR 0132 (decision 5); STA-2810.
+ * Governing contract: ADR 0022; ADR 0208 (decisions 1 to 4); ADR 0132 (decision 5); STA-2810; STA-2829.
  */
 import type { Container } from "@stackra/container";
 import { type Actor, ActorKind, type Clock, type PublicId, Realm } from "@stackra/contracts";
@@ -154,5 +157,38 @@ describe(seedDevOwner, () => {
       }),
     ).toBe(false);
     expect(await changed.read(DEV)).toEqual(denied);
+  });
+
+  it("holds owner at the dev scope in its own partition, beside the root's (STA-2829)", async () => {
+    const store = new MemoryPolicySnapshotStoreDriver();
+    const container = containerOf(new Map([[PolicySnapshotStore, store]]));
+    const root = { id: ROOT_ID, path: "platform" };
+    const dev = { id: "scp_01j9z3k4m5n6p7q8r9s0t1v2w5" as const, path: "platform.dev" };
+    expect(await seedDevOwner(container, DEV, root, dev)).toBe(true);
+    expect((await store.read(DEV))?.grants).toEqual([{ role: "owner", scope: root }]);
+    expect((await store.read(DEV, dev.id))?.grants).toEqual([{ role: "owner", scope: dev }]);
+    // the dev token's caller acts in the dev scope: owner there and below, never above it
+    const pdp = new PolicyDecisionPointService(new StorePolicySourceDriver(store), clock);
+    const member: Actor = { ...user(DEV), scopeId: dev.id };
+    expect(await pdp.check(member, "note.create", { scope: dev })).toBe(true);
+    const branch = { id: dev.id, path: "platform.dev.shop" };
+    expect(await pdp.check(member, "note.create", { scope: branch })).toBe(true);
+    expect(await pdp.check(member, "note.create", { scope: root })).toBe(false);
+    // a second boot keeps both
+    expect(await seedDevOwner(container, DEV, root, dev)).toBe(false);
+    expect((await store.read(DEV, dev.id))?.version).toBe(1);
+  });
+
+  it("holds owner at the root in the dev scope's partition when the service has no scope tree (STA-2829)", async () => {
+    const store = new MemoryPolicySnapshotStoreDriver();
+    const container = containerOf(new Map([[PolicySnapshotStore, store]]));
+    const id = "scp_01j9z3k4m5n6p7q8r9s0t1v2w5" as const;
+    expect(await seedDevOwner(container, DEV, undefined, id)).toBe(true);
+    const own = await store.read(DEV, id);
+    expect(own?.grants).toEqual([
+      { role: "owner", scope: expect.objectContaining({ path: "platform" }) },
+    ]);
+    const pdp = new PolicyDecisionPointService(new StorePolicySourceDriver(store), clock);
+    expect(await pdp.check({ ...user(DEV), scopeId: id }, "note.create")).toBe(true);
   });
 });

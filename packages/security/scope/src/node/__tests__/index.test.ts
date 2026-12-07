@@ -2,7 +2,7 @@
  * Stackra file contract:
  * Purpose: pins the exports of the `./node` entry of @stackra/scope: the model, its service, the Postgres tree driver,
  *          the move event and its re-path listener, the depth entitlement, the request scope function and the dev root
- *          seed; the migration is found by path and not re-exported.
+ *          and node seeds; the migration is found by path and not re-exported.
  * Boundary: test only.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022; ADR 0294 (decision 15); ADR 0327 (decision 10).
@@ -17,7 +17,7 @@ import { ScopeNode } from "#node/models/scope-node.model";
 import { ScopeNodeService } from "#node/services/scope-node.service";
 
 describe("@stackra/scope/node", () => {
-  it("exports exactly the model, the service, the driver, the event, the re-path listener, the entitlement, the request scope function and the dev root seed", () => {
+  it("exports exactly the model, the service, the driver, the event, the re-path listener, the entitlement, the request scope function and the dev seeds", () => {
     expect(Object.keys(node).sort()).toEqual([
       "PostgresScopeTreeDriver",
       "RepathOnScopeMovedListener",
@@ -27,6 +27,7 @@ describe("@stackra/scope/node", () => {
       "ScopeNode",
       "ScopeNodeService",
       "resolveRequestScope",
+      "seedScopeNode",
       "seedScopeRoot",
     ]);
     expect(node.PostgresScopeTreeDriver).toBe(PostgresScopeTreeDriver);

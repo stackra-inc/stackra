@@ -5,20 +5,21 @@
  *          container in the engine boot's order (`emitBoot`): the record policies, the extension slots, the bound
  *          `HoldRegistry` and `SequenceTimeZone`, the visibility resolver, `HyperdriveDatabaseDriver.connect` with the
  *          bound `DatabaseConfig`'s Hyperdrive binding and session timeouts and the same subscribers (the legal-hold
- *          one, the `StampSubscriber`, the `AppendOnlySubscriber`, the trait subscribers, the `EncryptedFieldsSubscriber`
- *          and the outbox writer) followed by the native-write watcher, `segments.connect`, `AutomationService#connect`,
- *          `EventBus#connect`, the live queries' refresh, `InboxService#connect` and `RelayInboxService#connect`.
+ *          one, the `StampSubscriber`, the `AppendOnlySubscriber`, the trait subscribers, `TenantRequiredSubscriber`
+ *          with `@stackra/tenancy` (STA-2829), the `EncryptedFieldsSubscriber` and the outbox writer) followed by the
+ *          native-write watcher, `segments.connect`, `AutomationService#connect`, `EventBus#connect`, the live queries'
+ *          refresh, `InboxService#connect` and `RelayInboxService#connect`.
  * Boundary: pure. What the engine boot does that a Worker must not is left out: no `PostgresDatabaseDriver` and no
- *           `databaseUrl()` (Hyperdrive's binding replaces them, ADR 0542 decision 3), no replicas and no pool (Hyperdrive
- *           pools), no relay `work` loops (the minute Cron Trigger runs `relayOutbox`, decision 4), no shutdown signal
- *           (an isolate ends without one), no dev seeding and no dev owner (a Worker never runs as `dev`; seeds run from
- *           `stackra db seed` over a direct connection), and no `QueueWorkerService#connect` (`consumeJobBatch` of
- *           `@stackra/queue/worker` resolves its runner per batch). Connect opens no socket: the invocation's
- *           connection opens in `hyperdriveInvocation`. Written only for a service with something to connect; nothing
- *           to connect means no file and no `boot` option in the entry.
+ *           `databaseUrl()` (Hyperdrive's binding replaces them, ADR 0542 decision 3), no replicas and no pool
+ *           (Hyperdrive pools), no relay `work` loops (the minute Cron Trigger runs `relayOutbox`, decision 4), no
+ *           shutdown signal (an isolate ends without one), no dev seeding and no dev owner (a Worker never runs as
+ *           `dev`; seeds run from `stackra db seed` over a direct connection), and no `QueueWorkerService#connect`
+ *           (`consumeJobBatch` of `@stackra/queue/worker` resolves its runner per batch). Connect opens no socket: the
+ *           invocation's connection opens in `hyperdriveInvocation`. Written only for a service with something to
+ *           connect; nothing to connect means no file and no `boot` option in the entry.
  * Runtime: isomorphic
  * Governing contract: ADR 0542 (decisions 1, 3 and 4); ADR 0295 (decision 8: boot order belongs to the runtime); ADR
- *                     0263; ADR 0260 (decision 4); ADR 0465 (decision 5); ADR 0315 (decision 1); ADR 0134.
+ *                     0263; ADR 0260 (decision 4); ADR 0465 (decision 5); ADR 0315 (decision 1); ADR 0134; STA-2829.
  */
 import type { StackraManifest } from "@stackra/contracts";
 
@@ -78,7 +79,13 @@ export function emitWorkerBoot(ir: MemberIR, built?: StackraManifest): string | 
     steps.push("  connectExtensions(container);");
   }
   if (database !== undefined) {
-    const db = databaseBootLines({ outbox, traits, encrypted });
+    // A service running @stackra/tenancy refuses a tenant-owned row written with no tenant as tenant_required (412).
+    const db = databaseBootLines({
+      outbox,
+      traits,
+      encrypted,
+      ...(uses("@stackra/tenancy") ? { tenancy: [] } : {}),
+    });
     imports.push(
       ...db.imports,
       'import { HyperdriveDatabaseDriver } from "@stackra/database/worker";',

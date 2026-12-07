@@ -11,7 +11,7 @@
  *          `database` provides (`emitEncoreDatabase`; boot never imports `stackra-encore`, STA-1652), the read replicas of `DATABASE_REPLICA_URLS` (comma-separated, none when unset) with the lag guard's reading reuse (`DatabaseConfig.replicaReads.probeEvery`, STA-1464),
  *          the bound `DatabaseConfig`'s session `timeouts` and `pool` (its `max` replaced by `DATABASE_POOL_MAX`, the
  *          instance's share of the runway `poolBudget`, ADR 0473) and the subscribers: the legal-hold one, the
- *          `StampSubscriber`, the `AppendOnlySubscriber` (stackra-256), the trait subscribers of `traitSubscribers`, the `EncryptedFieldsSubscriber` over the bound `FieldCipher` and, when bound, the `KeyProvider` its blind indexes need (when a model, own or a declared package's, has
+ *          `StampSubscriber`, the `AppendOnlySubscriber` (stackra-256), the trait subscribers of `traitSubscribers`, `@stackra/tenancy/node`'s `TenantRequiredSubscriber` (a tenant-owned row written with no tenant is `tenant_required`, 412, never a 500; STA-2829) when the service runs `@stackra/tenancy`, the `EncryptedFieldsSubscriber` over the bound `FieldCipher` and, when bound, the `KeyProvider` its blind indexes need (when a model, own or a declared package's, has
  *          `HasEncryptedFields`; stackra-262) and the outbox writer among its subscribers, then the outbox writer as the
  *          native-write watcher (`connectNativeWriteWatcher`, so a native `CrudService` write reaches the change log;
  *          STA-2047),
@@ -27,7 +27,11 @@
  *          database, `@stackra/app` and a seeder; V7) and the seeded dev user's owner-at-root snapshot (`seedDevOwner`
  *          for `devSignInUser`, when the service runs `@stackra/iam` and `@stackra/app`; STA-2810; with
  *          `@stackra/scope` too, at the root node `seedScopeRoot` of `@stackra/scope/node` adds when missing;
- *          STA-3274), so seeding runs with the bus, inbox and workers connected, as `stackra db seed` does; then
+ *          STA-3274; and at the dev scope `devSignInScope` names, the scope `stackra dev token` acts in by default, in
+ *          that scope's own partition: with `@stackra/tenancy` the dev tenant `seedDevTenant` of
+ *          `@stackra/tenancy/node` adds under that root, with `@stackra/scope` alone the node `seedScopeNode` adds
+ *          there, and with neither a partition only; STA-2829), so seeding runs with the bus, inbox and workers
+ *          connected, as `stackra db seed` does; then
  *          `relay.connect(container, { service: "<member>", publishes: [...] })` (the deployment identity every
  *          envelope names as its producer, and, from the built manifest, the wire names the service publishes, so the
  *          relay dead-letters any other event; STA-1792) and
@@ -105,6 +109,11 @@ export function emitBoot(ir: MemberIR, built?: StackraManifest): string | undefi
   // With @stackra/scope the dev boot adds the tree's root node first (seedScopeRoot) and grants the owner role there:
   // a served call answers only a node the tree holds (STA-3274), and a fresh dev database holds none.
   const devRoot = devRole && uses("@stackra/scope");
+  // A service running @stackra/tenancy refuses a tenant-owned row written with no tenant as tenant_required (412).
+  const tenancy = uses("@stackra/tenancy");
+  // With @stackra/tenancy the dev boot adds the dev tenant under that root too, and grants the owner role there in the
+  // tenant's own partition: `stackra dev token` acts in it by default, so the token's writes have a tenant (STA-2829).
+  const devHome = devRoot && tenancy;
   // In dev every module's seeders run once boot has connected the database and the bus (V7); the list is #stackra/seeders.
   const seeds = database && seedsAtBoot(ir);
   if (
@@ -127,10 +136,13 @@ export function emitBoot(ir: MemberIR, built?: StackraManifest): string | undefi
     imports.push(
       `import { ${[...(policies ? ["connectPolicies"] : []), ...(devRole ? ["seedDevOwner"] : [])].join(", ")} } from "@stackra/iam";`,
     );
-  if (devRoot) imports.push('import { seedScopeRoot } from "@stackra/scope/node";');
+  if (devRoot)
+    imports.push(
+      `import { ${devHome ? "seedScopeRoot" : "seedScopeNode, seedScopeRoot"} } from "@stackra/scope/node";`,
+    );
   if (devRole || seeds)
     imports.push(
-      `import { ${[...(devRole ? ["devSignInUser"] : []), ...(seeds ? ["runningEnvironment"] : [])].join(", ")} } from "@stackra/app/server";`,
+      `import { ${[...(devRole ? ["devSignInScope", "devSignInUser"] : []), ...(seeds ? ["runningEnvironment"] : [])].join(", ")} } from "@stackra/app/server";`,
     );
   if (policies) steps.push("  connectPolicies(container);");
   if (extensions) {
@@ -138,7 +150,12 @@ export function emitBoot(ir: MemberIR, built?: StackraManifest): string | undefi
     steps.push("  connectExtensions(container);");
   }
   if (database) {
-    const db = databaseBootLines({ outbox, traits, encrypted });
+    const db = databaseBootLines({
+      outbox,
+      traits,
+      encrypted,
+      ...(tenancy ? { tenancy: devHome ? ["seedDevTenant"] : [] } : {}),
+    });
     imports.push(
       ...db.imports,
       `import { databaseUrl, PostgresDatabaseDriver${seeds ? ", runDevSeeders" : ""} } from "@stackra/database/node";`,
@@ -226,9 +243,30 @@ export function emitBoot(ir: MemberIR, built?: StackraManifest): string | undefi
       "  // stackra dev only: the seeded dev user holds owner at the root (STA-2810); devSignInUser answers no one in",
       "  // any other environment, and a deployment carrying the dev issuer's keys never boots.",
       "  const devUser = devSignInUser(container);",
-      devRoot
-        ? "  if (devUser !== undefined) await seedDevOwner(container, devUser, await seedScopeRoot(container));"
-        : "  if (devUser !== undefined) await seedDevOwner(container, devUser);",
+      ...(devHome
+        ? [
+            "  // With tenancy the dev token acts in the dev tenant by default (STA-2829): the tenant node under the root, its",
+            "  // id the workspace's dev scope, and the dev user's owner snapshot in that tenant's partition.",
+            "  if (devUser !== undefined) {",
+            "    const devRoot = await seedScopeRoot(container);",
+            "    const devScope = await seedDevTenant(container, devRoot, devSignInScope(container));",
+            "    await seedDevOwner(container, devUser, devRoot, devScope);",
+            "  }",
+          ]
+        : devRoot
+          ? [
+              "  // The dev token acts in the dev scope by default (STA-2829): its node under the root, at the first level the",
+              "  // tree allows there, and the dev user's owner snapshot in that scope's partition.",
+              "  if (devUser !== undefined) {",
+              "    const devRoot = await seedScopeRoot(container);",
+              '    const devScope = await seedScopeNode(container, devRoot, { id: devSignInScope(container), label: "dev", name: "Dev scope" });',
+              "    await seedDevOwner(container, devUser, devRoot, devScope);",
+              "  }",
+            ]
+          : [
+              "  // The dev token acts in the dev scope by default (STA-2829): with no scope tree it is a partition only.",
+              "  if (devUser !== undefined) await seedDevOwner(container, devUser, undefined, devSignInScope(container));",
+            ]),
     );
   if (outbox)
     steps.push(

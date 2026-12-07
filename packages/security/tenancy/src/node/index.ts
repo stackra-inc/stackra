@@ -2,7 +2,8 @@
  * Stackra file contract:
  * Purpose: Stand-in barrel: the `./node` entry of @stackra/tenancy (the `BelongsToTenant` trait and its nullable `BelongsToTenantOrPlatform`, its
  *          `t.belongsToTenant()` macro, `TenantIsolationService` and `CallIsolationDriver`, the `ApprovalBinding` model with its Postgres store driver, the prune job and the `tenant:list` and `tenant:create` commands, STA-1731, and the custom-hostname poll query with its
- *          permission and schemas, STA-3549) until `stackra gen` writes the entry barrels
+ *          permission and schemas, STA-3549, `TenantRequiredSubscriber`, the 412 refusal of a tenant-owned row written
+ *          with no tenant, and `seedDevTenant`, the dev tenant the generated boot adds under `stackra dev`, STA-2829) until `stackra gen` writes the entry barrels
  *          (STA-339).
  * Boundary: names each re-export and declares nothing. Server only: it reaches Postgres through @stackra/database and
  *           the call's tenant through `node:async_hooks`. The setting name and the tenant storage stay internal.
@@ -16,6 +17,7 @@ export { TenantCreateCommand } from "#node/commands/tenant-create.command";
 export { TenantListCommand } from "#node/commands/tenant-list.command";
 export { BelongsToTenantMacro } from "#node/database/macros/belongs-to-tenant.macro";
 export { CallIsolationDriver } from "#node/drivers/call-isolation.driver";
+export { seedDevTenant } from "#node/functions/seed-dev-tenant.function";
 export { EphemeralKeyProviderDriver } from "#node/drivers/ephemeral-key-provider.driver";
 export { KmsKeyProviderDriver } from "#node/drivers/kms-key-provider.driver";
 export { PostgresApprovalBindingStoreDriver } from "#node/drivers/postgres-approval-binding-store.driver";
@@ -25,6 +27,7 @@ export { ApprovalBinding } from "#node/models/approval-binding.model";
 export { TenantDataKey } from "#node/models/tenant-data-key.model";
 export { TenantDataKeyService } from "#node/services/tenant-data-key.service";
 export { TenantIsolationService } from "#node/services/tenant-isolation.service";
+export { TenantRequiredSubscriber } from "#node/orm/tenant-required.subscriber";
 export { BelongsToTenantOrPlatform } from "#node/traits/belongs-to-tenant-or-platform.trait";
 export { BelongsToTenant } from "#node/traits/belongs-to-tenant.trait";
 export { CustomHostnamePermissions } from "#node/access/custom-hostname.permissions";

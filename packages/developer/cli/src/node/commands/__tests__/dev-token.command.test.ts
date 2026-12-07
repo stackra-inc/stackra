@@ -2,13 +2,15 @@
  * Stackra file contract:
  * Purpose: unit tests of `DevTokenCommand` on the console (`stackra dev token`): it prints only a token for the
  *          seeded dev user that the workspace's dev issuer key verifies and that `verifyCallToken` accepts under
- *          `stackra dev` but refuses where no dev keys are set; `--user`, `--realm`, `--scope` with `--scope-id`,
- *          `--role`, `--permission` and `--ttl` shape it; `--json` answers the token with its user and expiry;
- *          `--scope` without `--scope-id` and a run outside a workspace are usage errors (exit 2).
+ *          `stackra dev` but refuses where no dev keys are set, acting in the workspace's dev scope (`platform.dev`,
+ *          the dev tenant, STA-2829) by default; `--user`, `--realm`, `--scope` with `--scope-id`, `--role`,
+ *          `--permission` and `--ttl` shape it, and `--platform` mints the platform caller with no scope; `--json`
+ *          answers the token with its user and expiry; `--scope` without `--scope-id`, `--platform` with `--scope` and
+ *          a run outside a workspace are usage errors (exit 2).
  * Boundary: test only; the workspace root is a temporary folder.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022; ADR 0206 (amendment of 2026-11-26: the dev issuer); ADR 0296 (amendment 2026-11-26);
- *                     STA-2795; STA-2844.
+ *                     STA-2795; STA-2844; STA-2829.
  */
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -69,13 +71,18 @@ describe("DevTokenCommand", () => {
     expect(result.exitCode).toBe(0);
     const token = result.stdout.trim();
     expect(token.split(".")).toHaveLength(3);
-    const { key, user } = await ensureDevIssuer(root);
+    const { key, user, scope } = await ensureDevIssuer(root);
     expect(result.stdout).not.toContain(String(key.privateKey.d));
     const devKeys = JSON.stringify({ keys: [key.publicKey] });
+    // by default it acts in the workspace's dev scope, the dev tenant the service's boot adds (STA-2829)
     expect(await claimsUnder(token, { STACKRA_DEV_ISSUER_KEYS: devKeys })).toMatchObject({
       sub: user.id,
       email: user.email,
       [IDENTITY_CLAIMS.realm]: "tenant",
+      [IDENTITY_CLAIMS.scopePath]: "platform.dev",
+      [IDENTITY_CLAIMS.memberships]: [
+        { scopeId: scope.id, path: "platform.dev", name: "platform.dev", roles: ["owner"] },
+      ],
     });
     expect(await claimsUnder(token, {}, StackraEnvironment.Production)).toBeUndefined();
   });
@@ -130,12 +137,34 @@ describe("DevTokenCommand", () => {
     expect(claims).not.toHaveProperty("email");
   });
 
-  it("refuses --scope without --scope-id, and a run outside a workspace", async () => {
+  it("mints the platform caller with --platform: no scope path and no membership", async () => {
+    const result = await runCommandForTest(
+      [DevTokenCommand],
+      ["dev:token", "--platform", "--json"],
+    );
+    expect(result.exitCode).toBe(0);
+    const data = (result.json as { data: Record<string, unknown> }).data;
+    expect(data).not.toHaveProperty("scope");
+    const { key } = await ensureDevIssuer(root);
+    const claims = await claimsUnder(String(data["token"]), {
+      STACKRA_DEV_ISSUER_KEYS: JSON.stringify({ keys: [key.publicKey] }),
+    });
+    expect(claims).toBeDefined();
+    expect(claims).not.toHaveProperty(IDENTITY_CLAIMS.scopePath);
+    expect(claims).not.toHaveProperty(IDENTITY_CLAIMS.memberships);
+  });
+
+  it("refuses --scope without --scope-id, --platform with --scope, and a run outside a workspace", async () => {
     const lone = await runCommandForTest(
       [DevTokenCommand],
       ["dev:token", "--scope", "platform.acme"],
     );
     expect(lone.exitCode).toBe(2);
+    const both = await runCommandForTest(
+      [DevTokenCommand],
+      ["dev:token", "--platform", "--scope", "platform.acme", "--scope-id", SCOPE_ID],
+    );
+    expect(both.exitCode).toBe(2);
     rmSync(join(root, "pnpm-workspace.yaml"));
     expect((await runCommandForTest([DevTokenCommand], ["dev:token"])).exitCode).toBe(2);
   });

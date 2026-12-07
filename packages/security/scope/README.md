@@ -33,6 +33,7 @@ its resolver, and imports it; it never re-exports it.
 | `./node`      | `ScopeDepthEntitlement`                                                            | the plan right that bounds the tree's depth (declared only)           |
 | `./node`      | `resolveRequestScope`, `RequestScopePorts`                                         | a request's scope: the chain in a session over the caller's grants    |
 | `./node`      | `seedScopeRoot`                                                                    | `stackra dev`'s boot: the root node, added when the tree has none     |
+| `./node`      | `seedScopeNode`                                                                    | `stackra dev`'s boot: the dev scope's node under the root, added when missing |
 | `./react`     | `useScope`                                                                         | the active scope in a component, web and native                       |
 | `./native`    | `rememberActiveScope`                                                              | a device app restores its last scope from `prefs` and keeps it        |
 | `./testing`   | `scopeRefOf`, `fakeScopeTree`                                                      | stable test refs for a path; a memory tree of paths and ancestors     |

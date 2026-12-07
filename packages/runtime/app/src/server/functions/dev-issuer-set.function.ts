@@ -1,22 +1,25 @@
 /**
  * Stackra file contract:
  * Purpose: `devIssuerSet(config, environment)`, the dev sign-in's parsed set (STA-2795, STA-2810): the dev issuer's
- *          public keys and the seeded dev user the set names in its `stackra_dev_user` member
- *          (`DEV_ISSUER.userMember`); none when `BearerConfig.devKeys` is empty (the default, and every deployed
- *          environment), else the set, but only when the running environment is `StackraEnvironment.Dev`, the
- *          developer machine `stackra dev` runs (ADR 0170 decision 5). The environment is the one reader's answer
- *          (`readEnvironment`, STA-2844); no configuration value names it, so neither a values layer nor a host
- *          override can turn dev sign-in on. `devIssuerKeys` and `devSignInUser` read through it.
+ *          public keys, the seeded dev user the set names in its `stackra_dev_user` member (`DEV_ISSUER.userMember`)
+ *          and the dev scope it names in `stackra_dev_scope` (`DEV_ISSUER.scopeMember`); none when
+ *          `BearerConfig.devKeys` is empty (the default, and every deployed environment), else the set, but only when
+ *          the running environment is `StackraEnvironment.Dev`, the developer machine `stackra dev` runs (ADR 0170
+ *          decision 5). The environment is the one reader's answer (`readEnvironment`, STA-2844); no configuration
+ *          value names it, so neither a values layer nor a host override can turn dev sign-in on. `devIssuerKeys`,
+ *          `devSignInUser` and `devSignInScope` read through it.
  * Boundary: dev keys in any other environment (`test`, `preview`, `staging`, `production`) are refused with
  *           `ConfigInvalidError` naming `STACKRA_DEV_ISSUER_KEYS` and the environment, never a value. So is a set that
  *           is not JSON, holds no key or more than eight, or a key that is not a public ES256 key (P-256, `x` and `y`)
  *           with a `kid`, or that carries a private member (`d`): the private half never travels; and so is a
- *           `stackra_dev_user` member that is not a `usr_` public id. The parsed set is cached per configuration
- *           instance; the environment is checked on every call. Internal: not exported from the entry.
+ *           `stackra_dev_user` member that is not a `usr_` public id, or a `stackra_dev_scope` member that is not a
+ *           `scp_` public id. The parsed set is cached per configuration instance; the environment is checked on every
+ *           call. Internal: not exported from the entry.
  * Runtime: node
  * Governing contract: ADR 0206 (decision 8, amendment of 2026-11-26: the dev issuer, accepted only in `dev`);
  *                     ADR 0296 (amendment 2026-11-26: the environment comes from the runtime only); ADR 0170
- *                     (decision 5); ADR 0295 (decision 10: a bad environment fails boot); STA-2844; STA-2810.
+ *                     (decision 5); ADR 0295 (decision 10: a bad environment fails boot); STA-2844; STA-2810;
+ *                     STA-2829.
  */
 import { ConfigInvalidError, ENVIRONMENT_VARIABLE } from "@stackra/config";
 import type { StackraEnvironment } from "@stackra/config";
@@ -71,9 +74,13 @@ function parse(text: string): DevIssuerSet {
   const user = (value as Record<string, unknown>)[DEV_ISSUER.userMember];
   if (user !== undefined && !publicId("usr").safeParse(user).success)
     throw refuse(`names a ${DEV_ISSUER.userMember} that is not a usr_ public id`);
+  const scope = (value as Record<string, unknown>)[DEV_ISSUER.scopeMember];
+  if (scope !== undefined && !publicId("scp").safeParse(scope).success)
+    throw refuse(`names a ${DEV_ISSUER.scopeMember} that is not a scp_ public id`);
   return Object.freeze({
     keys: Object.freeze(keys.map((key) => Object.freeze({ ...key }))),
     ...(user === undefined ? {} : { user: user as PublicId<"usr"> }),
+    ...(scope === undefined ? {} : { scope: scope as PublicId<"scp"> }),
   });
 }
 
