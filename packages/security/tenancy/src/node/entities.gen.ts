@@ -20,37 +20,37 @@ import { EntitySchema, type OptionalProps, registerEntities } from "@stackra/dat
 
 declare module "#node/models/invitation.model" {
   interface Invitation {
-    [OptionalProps]?: "id" | "tenantId" | "status" | "createdAt" | "updatedAt" | "createdBy" | "updatedBy";
+    [OptionalProps]?: "createdAt" | "createdBy" | "id" | "status" | "tenantId" | "updatedAt" | "updatedBy";
   }
 }
 
 declare module "#node/models/issued-token.model" {
   interface IssuedToken {
-    [OptionalProps]?: "id" | "tenantId" | "createdAt" | "updatedAt";
+    [OptionalProps]?: "createdAt" | "id" | "tenantId" | "updatedAt";
   }
 }
 
 declare module "#node/models/membership.model" {
   interface Membership {
-    [OptionalProps]?: "id" | "tenantId" | "createdAt" | "updatedAt";
+    [OptionalProps]?: "createdAt" | "id" | "tenantId" | "updatedAt";
   }
 }
 
 declare module "#node/models/placed-tenant.model" {
   interface PlacedTenant {
-    [OptionalProps]?: "id" | "createdAt" | "updatedAt";
+    [OptionalProps]?: "createdAt" | "id" | "updatedAt";
   }
 }
 
 declare module "#node/models/profile.model" {
   interface Profile {
-    [OptionalProps]?: "id" | "tenantId" | "legalName" | "logoLight" | "logoDark" | "createdAt" | "updatedAt";
+    [OptionalProps]?: "createdAt" | "id" | "legalName" | "logoDark" | "logoLight" | "tenantId" | "updatedAt";
   }
 }
 
 declare module "#node/models/share-party.model" {
   interface ShareParty {
-    [OptionalProps]?: "id" | "tenantId" | "target" | "revokedBy" | "createdAt" | "updatedAt";
+    [OptionalProps]?: "createdAt" | "id" | "revokedBy" | "target" | "tenantId" | "updatedAt";
   }
 }
 
@@ -62,7 +62,7 @@ declare module "#node/models/tenant-data-key.model" {
 
 declare module "#node/models/tenant.model" {
   interface Tenant {
-    [OptionalProps]?: "id" | "isOperations" | "createdAt" | "updatedAt";
+    [OptionalProps]?: "createdAt" | "id" | "isOperations" | "updatedAt";
   }
 }
 
@@ -100,10 +100,10 @@ export const InvitationSchema = new EntitySchema<Invitation>({
     email: { type: "string" },
     role: { type: "string" },
     kind: { enum: true, items: ["internal","external"] },
-    status: { enum: true, items: ["pending","accepted","revoked"] },
+    status: { enum: true, items: ["pending","accepted","revoked"], default: "pending" },
     expiresAt: { type: "datetime" },
-    id: { type: "string", primary: true },
     tenantId: { type: "string" },
+    id: { type: "string", primary: true },
     createdAt: { type: "datetime" },
     updatedAt: { type: "datetime", onUpdate: () => new Date() },
     createdBy: { type: "string", nullable: true },
@@ -120,9 +120,9 @@ export const IssuedTokenSchema = new EntitySchema<IssuedToken>({
     tokenHash: { type: "string" },
     purpose: { type: "string" },
     id: { type: "string", primary: true },
-    tenantId: { type: "string" },
     createdAt: { type: "datetime" },
     updatedAt: { type: "datetime", onUpdate: () => new Date() },
+    tenantId: { type: "string" },
   },
 });
 
@@ -185,21 +185,21 @@ export const SharePartySchema = new EntitySchema<ShareParty>({
   schema: "tenancy",
   tableName: "share_parties",
   properties: {
-    shareId: { type: "string" },
-    proposer: { type: "string" },
-    receiver: { type: "string" },
     source: { type: "json" },
     target: { type: "json", nullable: true },
     items: { type: "json" },
+    shareId: { type: "string" },
+    proposer: { type: "string" },
+    receiver: { type: "string" },
     crossRegion: { type: "boolean" },
     status: { enum: true, items: ["proposed","active","declined","revoked"] },
     proposedAt: { type: "datetime" },
     changedAt: { type: "datetime" },
     revokedBy: { type: "string", nullable: true },
     id: { type: "string", primary: true },
-    tenantId: { type: "string" },
     createdAt: { type: "datetime" },
     updatedAt: { type: "datetime", onUpdate: () => new Date() },
+    tenantId: { type: "string" },
   },
 });
 
@@ -226,7 +226,7 @@ export const TenantSchema = new EntitySchema<Tenant>({
     scopeId: { type: "string" },
     scopePath: { type: "string" },
     name: { type: "string" },
-    isOperations: { type: "boolean" },
+    isOperations: { type: "boolean", default: false },
     createdBy: { type: "string" },
     id: { type: "string", primary: true },
     createdAt: { type: "datetime" },
