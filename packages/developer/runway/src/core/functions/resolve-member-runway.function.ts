@@ -3,15 +3,17 @@
  * Purpose: `resolveMemberRunway(root, member, kind)`, a member's effective runway (plan items A42 and A55, the
  *          member half): for each environment, the root's defaults for its kind (`environments.<env>.defaults.service`
  *          or `.app`) under the member's own `environments.<env>` block, plus, for a service, `destination`, the place
- *          the root ships services in that environment (from the root file or its hosting preset). The member's other
- *          keys (`requires`, `uses`, `secrets`, `health`, …) are its own. Each value keeps its source: the member file,
- *          the root file, the root's preset or a built-in default.
+ *          it ships to in that environment: its own `environments.<env>.destinations.services` when it writes one
+ *          (ADR 0542 decision 2: some services of a repository on Workers), else the root's (from the root file or
+ *          its hosting preset). The member's other keys (`requires`, `uses`, `secrets`, `health`, …) are its own.
+ *          Each value keeps its source: the member file, the root file, the root's preset or a built-in default.
  * Boundary: pure; a view for `stackra runway show --resolved --member`, not a member document (`destination` is not
  *           a member key, and nothing writes the view back). The member file itself stays minimal: the owner's rule
- *           (2026-12-04) is that a member writes only what differs, so nothing here is copied into it.
+ *           (2026-12-04) is that a member writes only what differs, so nothing here is copied into it. A member's own
+ *           `destinations` block shows as `destination`, so the view has one line per environment, whoever set it.
  * Runtime: isomorphic
  * Governing contract: ADR 0296 (decision 1: what a member states; defaults members inherit); ADR 0173 (names only);
- *                     plan A42, A55 (option 4).
+ *                     plan A42, A55 (option 4); ADR 0542 (decision 2: the destination per service and environment).
  */
 import { Enum } from "@stackra/contracts";
 
@@ -25,6 +27,27 @@ import type { ResolvedRunway } from "#core/types/resolved-runway.type";
 /** A plain object as YAML parses a mapping. */
 function isMapping(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+/**
+ * The member file with each environment's own `destinations.services` written as `destination`, the view's key, so it
+ * overrides the root's line instead of standing beside it. Anything else is returned as it is.
+ */
+function ownDestinations(member: unknown): unknown {
+  if (!isMapping(member) || !isMapping(member["environments"])) return member;
+  const environments: Record<string, unknown> = {};
+  for (const [name, block] of Object.entries(member["environments"])) {
+    const destinations = isMapping(block) ? block["destinations"] : undefined;
+    const services = isMapping(destinations) ? destinations[DeployKind.Services] : undefined;
+    if (!isMapping(block) || typeof services !== "string") {
+      environments[name] = block;
+      continue;
+    }
+    const view: Record<string, unknown> = { destination: services, ...block };
+    delete view["destinations"];
+    environments[name] = view;
+  }
+  return { ...member, environments };
 }
 
 /**
@@ -75,7 +98,10 @@ export function resolveMemberRunway(
   };
   const { value, entries } = mergeRunwayLayers([
     { value: { environments: inherited }, source: inheritedSource },
-    { value: member, source: RunwayValueSource.Member },
+    {
+      value: kind === RunwayKind.Service ? ownDestinations(member) : member,
+      source: RunwayValueSource.Member,
+    },
   ]);
   return { value, hosting: root.hosting, entries };
 }
