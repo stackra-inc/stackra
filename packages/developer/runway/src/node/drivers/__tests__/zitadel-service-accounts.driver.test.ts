@@ -1,7 +1,8 @@
 /**
  * Stackra file contract:
  * Purpose: unit tests of `ZitadelServiceAccountsDriver` (STA-3586): it finds a machine user by exact user name (none is
- *          `null`, two are refused), creates one with JWT access tokens and answers its id, and issues a JSON key whose
+ *          `null`, two are refused), creates one with JWT access tokens and answers its id, answers the latest expiry
+ *          of its keys (none is `null`, a date that does not parse is refused), and issues a JSON key whose
  *          decoded file it answers; each call goes to the issuer's management API with the provisioner token and the
  *          organisation header; a missing issuer or token, a failed call, and a key that is not that account's key
  *          file are refused without quoting the token or the file.
@@ -95,6 +96,29 @@ describe(ZitadelServiceAccountsDriver, () => {
       description: "pay.payments",
       accessTokenType: "ACCESS_TOKEN_TYPE_JWT",
     });
+  });
+
+  it("answers the latest expiry of the account's keys, or null when it has none", async () => {
+    const { accounts, sent } = driver([
+      {
+        body: {
+          result: [
+            { id: "k1", type: "KEY_TYPE_JSON", expirationDate: "2027-01-01T00:00:00Z" },
+            { id: "k2", type: "KEY_TYPE_JSON", expirationDate: "2027-12-07T00:00:00Z" },
+          ],
+        },
+      },
+      { body: {} },
+      { body: { result: [{ id: "k3", expirationDate: "soon" }] } },
+    ]);
+
+    expect(await accounts.keyExpiry("300")).toEqual(new Date("2027-12-07T00:00:00.000Z"));
+    expect(sent[0]?.url).toBe("https://id.example.com/management/v1/users/300/keys/_search");
+    expect(sent[0]?.body).toEqual({ query: { limit: 1000 } });
+    expect(await accounts.keyExpiry("300")).toBeNull();
+    await expect(accounts.keyExpiry("300")).rejects.toThrow(
+      "ZITADEL: the key k3 of 300 came back without a valid expiry",
+    );
   });
 
   it("issues a JSON key and answers its decoded file", async () => {

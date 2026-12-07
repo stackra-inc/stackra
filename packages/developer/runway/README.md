@@ -174,7 +174,10 @@ account for each caller (the `ServiceAccounts` port: `ZitadelServiceAccountsDriv
 writes a new account's key file blind as the caller's Worker secret (`IDENTITY_SERVICE_ACCOUNT_KEY`, or the name the
 caller's `identity.service_tokens.keySecret` gives; the `VaultWriter` port's `WranglerWorkerSecretsDriver`), and prints
 each receiving member's `identity.service_principals` rows; `--write` puts them in its `runway.yaml`, where
-`@stackra/identity`'s `ConfigServicePrincipalsDriver` reads them. An existing account keeps its key unless `--rotate`.
+`@stackra/identity`'s `ConfigServicePrincipalsDriver` reads them. An existing account keeps its key unless `--rotate`,
+or unless it has none or its key expires within 30 days (half of `--key-days` at most): then it gets a new one, so a
+scheduled run keeps keys from running out. A new key does not revoke the older ones; a key issued but not written stops
+the run, naming `--rotate`.
 
 ## Template lines
 

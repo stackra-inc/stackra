@@ -2,7 +2,8 @@
  * Stackra file contract:
  * Purpose: unit tests of `provisionServicePrincipals` and `writeServicePrincipalRows` (STA-3586): a dry run prints the
  *          plan and calls nothing; an applied run creates a missing caller account, writes a new key into the caller's
- *          Worker secret valid for the asked days, leaves an existing account's key alone unless rotating, looks a
+ *          Worker secret valid for the asked days, leaves an existing account's key alone unless rotating, issues one
+ *          for an existing account with no key or a key running out, refuses a failed write naming --rotate, looks a
  *          foreign principal up only, and answers each receiver's rows; a second run changes nothing; an applied run
  *          outside a proved CI job, or with a key life out of range, is refused before any call; the rows go into each
  *          receiving member's runway.yaml under its environment's config, keeping the file's comments.
@@ -19,6 +20,7 @@ import { describe, expect, it } from "@stackra/testing";
 import { parse } from "yaml";
 
 import { RunwayUnresolvedError } from "#core/errors/runway-unresolved.error";
+import type { VaultWriter } from "#core/ports/vault-writer.port";
 import type { ServicePrincipalPlan } from "#core/types/service-principal-plan.type";
 import { MemoryServiceAccountsDriver } from "#node/drivers/memory-service-accounts.driver";
 import { MemoryVaultWriterDriver } from "#node/drivers/memory-vault-writer.driver";
@@ -57,8 +59,8 @@ const NOW = () => new Date("2026-12-07T00:00:00.000Z");
 async function run(
   options: { apply: boolean; rotate?: boolean; ci?: boolean; keyDays?: number },
   accounts = seeded(),
+  secrets: VaultWriter & { readonly names: string[] } = new MemoryVaultWriterDriver(),
 ) {
-  const secrets = new MemoryVaultWriterDriver();
   const lines: string[] = [];
   const outcome = await provisionServicePrincipals({
     plan: PLAN,
@@ -118,15 +120,60 @@ describe("provisionServicePrincipals", () => {
   it("leaves an existing account's key alone, and rotates it when asked", async () => {
     const accounts = seeded();
     accounts.accounts.set("svc.pay.payments.production", "300");
+    accounts.keys.set("300", [new Date("2027-06-01T00:00:00.000Z")]);
     const again = await run({ apply: true }, accounts);
     expect([again.accounts.calls, again.secrets.names]).toEqual([[], []]);
     expect(again.lines.at(-1)).toBe(
-      "svc.pay.payments.production exists (300): payments-production keeps its key; --rotate issues a new one",
+      "svc.pay.payments.production exists (300): payments-production keeps its key, valid until 2027-06-01; --rotate issues a new one",
     );
 
     const rotated = await run({ apply: true, rotate: true, keyDays: 90 }, accounts);
     expect(rotated.accounts.calls).toEqual(["issueKey 300 2027-03-07T00:00:00.000Z"]);
     expect(rotated.secrets.names).toEqual(["payments-production/IDENTITY_SERVICE_ACCOUNT_KEY"]);
+  });
+
+  it("issues a key for an existing account with none, or whose key runs out within the window", async () => {
+    const bare = seeded();
+    bare.accounts.set("svc.pay.payments.production", "300");
+    const mended = await run({ apply: true }, bare);
+    expect(mended.accounts.calls).toEqual(["issueKey 300 2027-12-07T00:00:00.000Z"]);
+    expect(mended.secrets.names).toEqual(["payments-production/IDENTITY_SERVICE_ACCOUNT_KEY"]);
+    expect(mended.lines).toContain(
+      "svc.pay.payments.production exists (300) with no key: issuing one",
+    );
+
+    const ending = seeded();
+    ending.accounts.set("svc.pay.payments.production", "300");
+    ending.keys.set("300", [new Date("2026-12-20T00:00:00.000Z")]);
+    const renewed = await run({ apply: true }, ending);
+    expect(renewed.accounts.calls).toEqual(["issueKey 300 2027-12-07T00:00:00.000Z"]);
+    expect(renewed.lines).toContain(
+      "svc.pay.payments.production exists (300): its key ends 2026-12-20, within 30 days: issuing a new one",
+    );
+
+    // A key life of 10 days renews within 5, not 30: a 10-day key issued today is kept on the next run.
+    const short = seeded();
+    short.accounts.set("svc.pay.payments.production", "300");
+    short.keys.set("300", [new Date("2026-12-17T00:00:00.000Z")]);
+    expect((await run({ apply: true, keyDays: 10 }, short)).accounts.calls).toEqual([]);
+  });
+
+  it("refuses a key it issued but did not write, naming --rotate and never the key", async () => {
+    /** A Worker whose secret write fails, reported as runway's drivers report it: names only. */
+    class FailingWriter extends MemoryVaultWriterDriver {
+      override async write(path: string, name: string): Promise<void> {
+        throw new RunwayUnresolvedError(`the Worker ${path} refused ${name}`);
+      }
+    }
+    const failure = await run({ apply: true }, seeded(), new FailingWriter()).catch(
+      (error: unknown) => error,
+    );
+
+    expect(failure).toBeInstanceOf(RunwayUnresolvedError);
+    expect(String(failure)).toContain(
+      "issued key key-2 of svc.pay.payments.production but did not write it into payments-production as IDENTITY_SERVICE_ACCOUNT_KEY: the Worker payments-production refused IDENTITY_SERVICE_ACCOUNT_KEY. Fix that, then run runway principals production --apply --rotate",
+    );
+    expect(String(failure)).not.toContain("stand-in");
   });
 
   it("refuses rows for a foreign principal whose account does not exist yet", async () => {

@@ -5,18 +5,25 @@
  *          and key secret, and the principals each member accepts, and calls nothing. An applied run, only in a GitHub
  *          Actions job its OIDC token proves, finds each principal's service account through the `ServiceAccounts`
  *          port; for a principal a member of this repository calls with, creates a missing account and, when it was
- *          just created or `rotate` is set, issues a key valid for `keyDays` and writes its file blind into the
- *          caller's Worker secret through the `VaultWriter` port; then answers every account's subject and the
- *          `identity.service_principals` rows of each receiving member (`servicePrincipalRowsOf`).
+ *          just created, `rotate` is set, or its longest-lived key is missing or expires within the renewal window
+ *          (`SERVICE_PRINCIPAL_SETTINGS.renewWithinDays`, at most half of `keyDays`), issues a key valid for `keyDays`
+ *          and writes its file blind into the caller's Worker secret through the `VaultWriter` port; then answers
+ *          every account's subject and the `identity.service_principals` rows of each receiving member
+ *          (`servicePrincipalRowsOf`).
  * Boundary: names, ids and subjects only in every line; a key file goes from the port's answer straight to
- *           `VaultWriter.write` and is dropped. An existing account keeps its key unless `rotate` is set, so a re-run
- *           changes nothing. A principal owned by another repository is only looked up; one whose account does not
+ *           `VaultWriter.write` and is dropped. An existing account with a key that outlives the renewal window keeps
+ *           it unless `rotate` is set, so a re-run changes nothing; a run that stopped between creating an account
+ *           and issuing its key, or a key that is running out, is mended by the next run. A key issued whose write
+ *           failed is refused naming `--rotate`, since the account then holds a key the Worker does not. An issued
+ *           key never revokes the older ones: they stay valid until they expire. A principal owned by another
+ *           repository is only looked up; one whose account does not
  *           exist yet fails the rows naming it (`RunwayUnresolvedError`). An applied run outside a proved CI job is
  *           refused before any call.
  * Runtime: node
  * Governing contract: ADR 0209 (decision 3); ADR 0482 (decision 7: generated keys written blind); ADR 0542 (decision
  *                     8); ADR 0173; STA-2100 (proved CI jobs); STA-3586.
  */
+import { SERVICE_PRINCIPAL_SETTINGS } from "#core/constants/service-principal-settings.constant";
 import { RunwayUnresolvedError } from "#core/errors/runway-unresolved.error";
 import { servicePrincipalRowsOf } from "#core/functions/service-principal-rows-of.function";
 import type { ServiceAccounts } from "#core/ports/service-accounts.port";
@@ -37,7 +44,7 @@ const DAY = 86_400_000;
  * @param input.accounts - the identity provider's service accounts.
  * @param input.secrets - where a key file goes: the Worker's secrets (`WranglerWorkerSecretsDriver`).
  * @param input.apply - false prints the plan and calls nothing.
- * @param input.rotate - issue and write a new key for every caller, not only for a new account.
+ * @param input.rotate - issue and write a new key for every caller, not only for a new account or a key running out.
  * @param input.keyDays - how long an issued key lives, in days.
  * @param input.log - receives each line, names only.
  * @param input.ci - a test's answer to "is this a proved CI job"; by default the GitHub OIDC token answers it.
@@ -81,6 +88,12 @@ export async function provisionServicePrincipals(input: {
     throw new RunwayUnresolvedError(`--key-days must be a whole number from 1 to 3650`);
 
   const now = input.now ?? (() => new Date());
+  // A key is renewed when it expires within this window; half the key life at most, so a short-lived key is not
+  // reissued on every run.
+  const renewDays = Math.min(
+    SERVICE_PRINCIPAL_SETTINGS.renewWithinDays,
+    Math.floor(input.keyDays / 2),
+  );
   const subjects = new Map<string, string>();
   for (const principal of plan.principals) {
     // oxlint-disable-next-line no-await-in-loop -- reason: one account at a time, in plan order, so a failure stops the rest
@@ -100,16 +113,34 @@ export async function provisionServicePrincipals(input: {
     }
     subjects.set(principal.resource, subject);
     if (!fresh && !input.rotate) {
+      // oxlint-disable-next-line no-await-in-loop -- reason: as above
+      const current = await input.accounts.keyExpiry(subject);
+      if (current !== null && current.getTime() > now().getTime() + renewDays * DAY) {
+        log(
+          `${principal.account} exists (${subject}): ${caller.worker} keeps its key, valid until ${current.toISOString().slice(0, 10)}; --rotate issues a new one`,
+        );
+        continue;
+      }
       log(
-        `${principal.account} exists (${subject}): ${caller.worker} keeps its key; --rotate issues a new one`,
+        current === null
+          ? `${principal.account} exists (${subject}) with no key: issuing one`
+          : `${principal.account} exists (${subject}): its key ends ${current.toISOString().slice(0, 10)}, within ${renewDays} days: issuing a new one`,
       );
-      continue;
     }
     const expiresAt = new Date(now().getTime() + input.keyDays * DAY);
     // oxlint-disable-next-line no-await-in-loop -- reason: as above
     const key = await input.accounts.issueKey(subject, expiresAt);
-    // oxlint-disable-next-line no-await-in-loop -- reason: as above
-    await input.secrets.write(caller.worker, caller.secret, key.file);
+    try {
+      // oxlint-disable-next-line no-await-in-loop -- reason: as above
+      await input.secrets.write(caller.worker, caller.secret, key.file);
+    } catch (error) {
+      // The account now holds a key the Worker does not, so a plain re-run would keep it: name the way out. Only
+      // runway's own errors (names only, as the Workers driver throws) are quoted; any other text could echo input.
+      const reason = error instanceof RunwayUnresolvedError ? `: ${error.message}` : "";
+      throw new RunwayUnresolvedError(
+        `issued key ${key.id} of ${principal.account} but did not write it into ${caller.worker} as ${caller.secret}${reason}. Fix that, then run runway principals ${plan.environment} --apply --rotate`,
+      );
+    }
     log(
       `wrote key ${key.id} of ${principal.account} into ${caller.worker} as ${caller.secret}, valid until ${expiresAt.toISOString().slice(0, 10)}`,
     );
