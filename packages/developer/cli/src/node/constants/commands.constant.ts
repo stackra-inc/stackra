@@ -7,7 +7,7 @@
  *          preview serve commands (ADR 0482, STA-1676), the production watch (`prod-watch`, STA-3695), the db commands (the read-only `db:schema`, `db:query` and
  *          `db:migrations:status` inspections among them, STA-2906), the seed-pack
  *          command, the engine fetch (`engine fetch`, the pinned engine for offline work), the settings pack commands, the search reindex and status commands, the offline audit check, the operator bootstrap (`ops
- *          bootstrap-operator`, STA-1586), ls, the testbed (`testbed <verb>`, ADR 0484), the consumer gate (`consumer-gate`, ADR 0500), the local MCP and agent-file commands (`agents sync`/`check`, `spec gate`/`trace`, retired 2026-12-04 and kept one release as notices, STA-2941),
+ *          bootstrap-operator`, STA-1586), ls, the testbed (`testbed <verb>`, ADR 0484), the consumer gate (`consumer-gate`, ADR 0500), the local MCP and agent-file commands (`agents setup`/`sync`/`check`, setup since STA-3624; `spec gate`/`trace`, retired 2026-12-04 and kept one release as notices, STA-2941),
  *          the registry item commands (add, publish; ADR 0453), and the repository commands moved from
  *          `tools/scripts` (doctor, explain (an error code, STA-2891), eas-preflight, structure, architecture-map, the
  *          single checks `pnpm validate` runs and `validate --repository`), and last the front-door task commands and `x`
@@ -48,6 +48,7 @@ import { VerifyCommand } from "#node/commands/verify.command";
 import { GatesCommand } from "#node/commands/gates.command";
 import { AddCommand } from "#node/commands/add.command";
 import { AgentsCheckCommand } from "#node/commands/agents-check.command";
+import { AgentsSetupCommand } from "#node/commands/agents-setup.command";
 import { AgentsSyncCommand } from "#node/commands/agents-sync.command";
 import { AnyRatchetCommand } from "#node/commands/any-ratchet.command";
 import { RowSecurityDeclarationsCommand } from "#node/commands/row-security-declarations.command";
@@ -145,6 +146,7 @@ export const COMMANDS: CliCommands = [
   McpCommand,
   McpSyncCommand,
   McpExecCommand,
+  AgentsSetupCommand,
   AgentsSyncCommand,
   AgentsCheckCommand,
   SpecGateCommand,

@@ -1,0 +1,156 @@
+# Stackra file contract:
+# Purpose: the headless setup smoke test in CI (STA-3624). Builds core, checks out the starter template (stackra-template
+#          at `main`, or the ref a dispatch names), packs every publishable package, and runs
+#          `tools/scripts/headless-setup-smoke.mjs` inside a clean Linux container started without a terminal (no `-t`,
+#          no `-i`, `CI` not passed in): `stackra create` with every question as a flag and again with `--yes`, then
+#          `stackra agents setup` for claude-code, opencode, cursor and codex and `stackra agents check`. Any question
+#          asked, or any wait on input, fails the job. Runs on each pull request and push to main that touches the CLI,
+#          the agents kit, the console, the script or this workflow, and by dispatch.
+# Boundary: read-only: `contents: read`, and `id-token: write` only for the sops decrypt of the turbo cache scope; no
+#           write token, no secret value reaches the container. Advisory, not a required check (ADR 0166). The
+#           container runs as the runner's own user, so everything it writes under the workspace stays the runner's.
+#           The summary is the step summary, the logs an artifact.
+# Owner: release-operations
+# Governing contract: ADR 0515 (`stackra create`); ADR 0282 (agents setup, sync and check); ADR 0166 (CI policy);
+#                     ADR 0019 (supply chain); ADR 0027 (mise); ADR 0525 (sops scopes); STA-1730 spec FR-023;
+#                     STA-3624.
+name: Headless setup smoke test
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths:
+      - "packages/developer/cli/**"
+      - "packages/developer/agents/**"
+      - "packages/developer/console/**"
+      - "tools/scripts/headless-setup-smoke.mjs"
+      - "tools/scripts/create-smoke.mjs"
+      - ".github/workflows/headless-setup-smoke.yml"
+  push:
+    branches: [main]
+    paths:
+      - "packages/developer/cli/**"
+      - "packages/developer/agents/**"
+      - "packages/developer/console/**"
+      - "tools/scripts/headless-setup-smoke.mjs"
+      - "tools/scripts/create-smoke.mjs"
+      - ".github/workflows/headless-setup-smoke.yml"
+  workflow_dispatch:
+    inputs:
+      template-ref:
+        description: "The stackra-template branch, tag or commit to create the app from"
+        type: string
+        default: main
+
+permissions: {}
+
+concurrency:
+  group: headless-setup-smoke-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  smoke:
+    name: Headless setup smoke test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    permissions:
+      contents: read
+      id-token: write # ADR 0525: the sops decrypt of ci/build/turbo only
+    env:
+      # The container image: Node at the major core pins, on Debian trixie (git included; its glibc is newer than the
+      # runner's, so the native binaries built here run inside it).
+      SMOKE_IMAGE: node:24-trixie
+    steps:
+      # ADR 0019 D1: every action is pinned to a full commit SHA, the version in the trailing comment.
+      - name: Checkout
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+          submodules: false # .notes is a private owner-only submodule; CI never needs it (STA-178)
+
+      - name: Toolchain (mise)
+        uses: jdx/mise-action@9b200bcecbfd6303e69a4a261b2e09e3757440a7 # v5.2.0
+        with:
+          version: 2026.11.4
+          install_args: node pnpm
+
+      # The cache only speeds the build up: without this workflow's grant on ci/build/turbo, or on a fork, the job
+      # builds without it.
+      - name: Turborepo remote cache (sops)
+        if: ${{ !github.event.pull_request.head.repo.fork }}
+        continue-on-error: true
+        uses: ./.github/actions/secrets-decrypt # zizmor: ignore[self-repository]
+        with:
+          scope: ci/build/turbo
+
+      # As the Quality Gate: the two members that alias `uniwind` to Uniwind Pro are left out (a licensed download).
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile --filter='!@figentra/mobile' --filter='!@figentra/playground'
+
+      # The script never builds core; it runs the CLI this builds and installs the packages packed below.
+      - name: Build the packages
+        run: pnpm exec turbo run build --filter='./packages/**'
+
+      # Packed on the runner (the workspace's own pnpm), so the container only creates and sets up.
+      - name: Pack the packages
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/tarballs"
+          node --input-type=module -e '
+            import { listPackages } from "./tools/scripts/create-smoke.mjs";
+            for (const pack of listPackages(".")) console.log(pack.dir);
+          ' | while read -r dir; do
+            (cd "$dir" && pnpm pack --pack-destination "$RUNNER_TEMP/tarballs" >/dev/null)
+          done
+
+      - name: Checkout the starter template
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          repository: stackra-inc/stackra-template
+          ref: ${{ inputs.template-ref || 'main' }}
+          path: .headless-smoke-template
+          persist-credentials: false
+
+      # No `-t` and no `-i`: the container has no terminal and its standard input is empty. `CI` is not passed in, so
+      # only the missing terminal keeps the commands quiet. Corepack's shims go to a folder the runner's user owns.
+      - name: Smoke test (in a container, no terminal)
+        run: |
+          set -euo pipefail
+          mv .headless-smoke-template "$RUNNER_TEMP/template"
+          mkdir -p "$RUNNER_TEMP/headless-setup-smoke"
+          docker run --rm \
+            --user "$(id -u):$(id -g)" \
+            -e HOME=/tmp/home \
+            -v "$GITHUB_WORKSPACE:/core" \
+            -v "$RUNNER_TEMP/template:/template:ro" \
+            -v "$RUNNER_TEMP/tarballs:/tarballs:ro" \
+            -v "$RUNNER_TEMP/headless-setup-smoke:/out" \
+            "$SMOKE_IMAGE" \
+            sh -ec '
+              mkdir -p "$HOME/bin"
+              corepack enable --install-directory "$HOME/bin"
+              export PATH="$HOME/bin:$PATH"
+              node /core/tools/scripts/headless-setup-smoke.mjs \
+                --core /core --template /template --tarballs /tarballs --out /out/run
+            '
+
+      - name: Step summary
+        if: always()
+        run: |
+          if [ -f "$RUNNER_TEMP/headless-setup-smoke/run/headless-setup-smoke.md" ]; then
+            cat "$RUNNER_TEMP/headless-setup-smoke/run/headless-setup-smoke.md" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "No headless setup smoke summary: the run stopped before its first step (see the Smoke test step)." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Upload the summary and logs
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: headless-setup-smoke
+          path: |
+            ${{ runner.temp }}/headless-setup-smoke/run/headless-setup-smoke.*
+            ${{ runner.temp }}/headless-setup-smoke/run/logs/
+          if-no-files-found: warn
+          retention-days: 14

@@ -40,7 +40,13 @@
  *          entry (`surfaces.console` and `surfaces.admin` on `stackra/console@0`, `mobile.app` on `stackra/mobile@0`)
  *          and drops each declared one not chosen, adds the console line package the app serves them from, and a
  *          mobile app also takes the starter's mobile assets and per-locale store listing; with no terminal and no
- *          flag nothing is asked, the profile's surfaces are kept and the run says which (STA-3662).
+ *          flag nothing is asked, the profile's surfaces are kept and the run says which (STA-3662). Every question,
+ *          and the doctor's "create anyway?", is also a flag or takes its default under `--yes` or without a
+ *          terminal, and `--registry` names the registry the starter comes from and the app's `.npmrc` maps (default:
+ *          `STACKRA_REGISTRY`, the working folder's `.npmrc`, then the Stackra registry), so a script, CI or an
+ *          agent's sandbox runs `npx @stackra/cli create <dir> --name … --target … --yes` without a single prompt;
+ *          every child step runs with its tools' "do not ask" switches (`NO_PROMPT_ENV`), since none gets standard
+ *          input (STA-3624).
  * Boundary: writes only inside `<directory>` and runs pnpm, gen and git there. The starter tarball is checked
  *           against the registry's SHA-512 integrity; `STACKRA_LICENCE_TOKEN` is checked for presence only and sent
  *           only to the registry origin. A failed step stops the run, keeps the folder and names the step; the
@@ -55,7 +61,8 @@
  *                     (the launch files rendered for the app's own runway, lesson L25); ADR 0453 (decisions 4
  *                     and 10: a Stackra scope never resolves from npmjs; STA-2900); ADR 0524 (amendment
  *                     2026-11-27, STA-2896: the app's own region); ADR 0542 (`--target workers`);
- *                     STA-3462 (`--profile` declares its choices); STA-3662 (`--surfaces`); ADR 0441 (decision 3).
+ *                     STA-3462 (`--profile` declares its choices); STA-3662 (`--surfaces`); ADR 0441 (decision 3);
+ *                     STA-3624 (fully non-interactive: `--registry`, and `--yes` answers the doctor's question too).
  */
 import { existsSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
@@ -69,6 +76,7 @@ import { Str } from "@stackra/validation";
 import { ITEM_SCOPES } from "#node/constants/item-scopes.constant";
 import { GIT_IDENTITY_COMMANDS } from "#node/create/constants/git-identity-commands.constant";
 import { CREATE_SURFACES } from "#node/create/constants/create-surfaces.constant";
+import { NO_PROMPT_ENV } from "#node/create/constants/no-prompt-env.constant";
 import { appMetadata } from "#node/create/functions/app-metadata.function";
 import { applySurfaces } from "#node/create/functions/apply-surfaces.function";
 import { declaredSurfaces } from "#node/create/functions/declared-surfaces.function";
@@ -230,6 +238,18 @@ export class CreateCommand extends Command({
   @Str
   profile = "minimal";
 
+  /**
+   * The registry the starter is fetched from and the app's `.npmrc` maps the Stackra scopes to. Left out, it is
+   * `registryOrigin`'s answer (`STACKRA_REGISTRY`, the working folder's `.npmrc`, then the default origin), so the
+   * default never changes; a value that is not a URL is a usage error before anything is fetched.
+   */
+  @Option({
+    description:
+      "The Stackra registry to fetch the starter from and map @stackra to in the app's .npmrc (default: STACKRA_REGISTRY, the .npmrc here, then the Stackra registry)",
+  })
+  @Str
+  registry?: string;
+
   /** Where the app's services run once deployed. */
   @Option({
     description:
@@ -306,6 +326,8 @@ export class CreateCommand extends Command({
     const licenceFlag = this.licence ?? this.license;
     // Checked before anything is asked or fetched: an unknown surface is a usage error (exit 2), STA-3662.
     const surfacesFlag = this.surfaces === undefined ? undefined : parseSurfaces(this.surfaces);
+    // Before any question: a `--registry` that is not a URL is a usage error (exit 2), not a failure after the answers.
+    const registry = registryOrigin(cwd, this.registry);
 
     const ask = async <T>(
       flag: T | undefined,
@@ -359,7 +381,6 @@ export class CreateCommand extends Command({
     );
 
     const version = cliVersion();
-    const registry = registryOrigin(cwd, undefined);
     const starter = await io.output.task("Fetching the starter", () =>
       this.readStarter(cwd, registry, version),
     );
@@ -522,7 +543,10 @@ export class CreateCommand extends Command({
       );
       if (results.some((result) => result.status !== "ok")) {
         for (const line of renderDoctor(results).split("\n")) io.output.line(line);
+        // `--yes` answers this question too (its default), so a terminal run with `--yes` never stops here; without a
+        // terminal the console's prompter takes the same default (STA-3624).
         if (
+          !this.yes &&
           !(await io.prompt.confirm({
             message: "Create the app anyway? (`stackra dev` stops until these are fixed)",
             default: true,
@@ -552,8 +576,9 @@ export class CreateCommand extends Command({
     }
 
     // A failed step ends the run and its task shows the tail of the step's output (the process port's detail).
+    // No step gets standard input, so each runs with its tools' "do not ask" switches (`NO_PROMPT_ENV`, STA-3624).
     const step = (command: string, args: readonly string[]) =>
-      io.process.run(command, args, { cwd: directory });
+      io.process.run(command, args, { cwd: directory, env: NO_PROMPT_ENV });
 
     // The repository comes first (A27): the install's hook step (lefthook's postinstall, the app's `prepare`) only
     // writes the git hooks when `.git` exists, and the app's own script tests (`test-tiers`) read `git ls-files`. A
@@ -752,6 +777,7 @@ export class CreateCommand extends Command({
     const get = async (key: string): Promise<{ value: string | undefined } | undefined> => {
       const { code, output } = await io.process.run(pm, ["config", "get", key, "--json"], {
         cwd: directory,
+        env: NO_PROMPT_ENV,
         check: false,
       });
       return code === 0 ? { value: npmConfigValue(output) } : undefined;

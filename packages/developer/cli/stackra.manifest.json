@@ -46,6 +46,16 @@
       "entry": "node"
     },
     {
+      "name": "agents:setup",
+      "aliases": [],
+      "hidden": false,
+      "audit": false,
+      "bin": true,
+      "class": "AgentsSetupCommand",
+      "file": "src/node/commands/agents-setup.command.ts",
+      "entry": "node"
+    },
+    {
       "name": "agents:sync",
       "aliases": [],
       "hidden": false,
