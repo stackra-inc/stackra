@@ -25,6 +25,7 @@ The Stackra documentation site, built with [Fumadocs](https://fumadocs.dev) (ADR
 | `scripts/error-codes/`      | the error-code reference guard: reads the codes gen, the checks and Runway emit and compares them with `customers/error-codes` |
 | `scripts/serve-site/`       | the local server over the built site, with the Worker's path rules (the accessibility suite's page server) |
 | `e2e/__tests__/`            | the accessibility suite (Playwright and axe, `playwright.config.ts`) |
+| `scripts/runbooks/`         | the checks behind the public runbooks (no environment details; the incident and recovery pages state the ADRs) |
 
 | Command                                   | Does                                                              |
 | ----------------------------------------- | ----------------------------------------------------------------- |
@@ -42,6 +43,15 @@ page that does not exist, a media file in `src/assets` no page references, and a
 Deploy: the root `runway.yaml` places this member on `cloudflare-workers`; `.github/workflows/deploy-docs.yml` ships
 `.stackra/site/build/client` as the `stackra-docs` Worker (`wrangler.jsonc`) at docs.stackra.figentra.com, behind the
 production approval. `llms.txt` and `llms-full.txt` are served at the site root.
+
+## Runbook checks
+
+`scripts/runbooks/` keeps the public runbooks public (ADR 0185 decision 4, STA-27). Its tests, run by `pnpm test` and
+so by `pnpm verify`, fail when a page under `src/docs/runbooks/` carries an AWS account id, a host IPv4 address, a
+phone number or a reachable e-mail address (those go in the environment's private runbook), and when the incident
+response, on-call, postmortem or disaster-recovery page is missing, unlisted, or no longer states the numbers of
+ADRs 0170, 0185 and 0186. A page that still carries environment details is listed in `KNOWN_ENVIRONMENT_SPECIFIC`
+with the issue that cleans it; the test fails once the page is clean and the entry is still there.
 
 ## System map
 
