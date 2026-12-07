@@ -7,13 +7,15 @@
  *           restart no longer matches `publicKey()` after it: never bind this driver where a signature must outlive
  *           the process. Production binds `kms`. The key id is `SignerConfig.keyId`, or `ephemeral` when empty.
  * Runtime: isomorphic
- * Governing contract: ADR 0416; ADR 0266 (memory first); ADR 0263 (a driver is named by its file: `ephemeral`).
+ * Governing contract: ADR 0416; ADR 0266 (memory first); ADR 0263 (a driver is named by its file: `ephemeral`); the lazy
+ *                     delegate is `lazySigner`, shared with the `secret` driver (STA-3542).
  */
 import { Driver } from "@stackra/container";
 import { MemorySignerDriver, Signer } from "@stackra/contracts";
 import type { Signature, SignerPublicKey } from "@stackra/contracts";
 
 import type { SignerConfig } from "#config/signer.config";
+import { lazySigner } from "#core/functions/lazy-signer.function";
 
 /** The key id when the config names none. */
 const DEFAULT_KEY_ID = "ephemeral";
@@ -26,10 +28,13 @@ const DEFAULT_KEY_ID = "ephemeral";
  * const signature = await signer.sign(bytes);
  */
 export class EphemeralSignerDriver extends Driver(Signer, { testDefault: true }) {
+  /** The id signatures name; read on first use, never at construction. */
   private readonly config: SignerConfig;
 
-  /** The contracts driver over the generated key pair, once made. */
-  private delegate: Promise<MemorySignerDriver> | undefined;
+  /** The contracts driver over this process's key pair, generated on first use under the config's key id. */
+  private readonly delegate = lazySigner(() =>
+    MemorySignerDriver.generate(this.config.keyId === "" ? DEFAULT_KEY_ID : this.config.keyId),
+  );
 
   /**
    * @param config - the id signatures name.
@@ -41,19 +46,11 @@ export class EphemeralSignerDriver extends Driver(Signer, { testDefault: true })
 
   /** A detached ES256 signature of `message`. */
   async sign(message: Uint8Array): Promise<Signature> {
-    return (await this.signer()).sign(message);
+    return this.delegate.sign(message);
   }
 
   /** The public key of this process's key pair. */
   async publicKey(): Promise<SignerPublicKey> {
-    return (await this.signer()).publicKey();
-  }
-
-  /** The delegate, generating the key pair on first use. */
-  private signer(): Promise<MemorySignerDriver> {
-    this.delegate ??= MemorySignerDriver.generate(
-      this.config.keyId === "" ? DEFAULT_KEY_ID : this.config.keyId,
-    );
-    return this.delegate;
+    return this.delegate.publicKey();
   }
 }

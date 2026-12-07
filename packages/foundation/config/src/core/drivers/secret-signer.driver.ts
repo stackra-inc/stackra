@@ -24,6 +24,7 @@ import type { Signature, SignerPublicKey } from "@stackra/contracts";
 
 import type { SignerConfig } from "#config/signer.config";
 import type { SecretStore } from "#contracts/ports/secret-store.port";
+import { lazySigner } from "#core/functions/lazy-signer.function";
 
 /** The Web Crypto algorithm of ES256. */
 const ES256 = { name: "ECDSA", namedCurve: "P-256" } as const;
@@ -63,8 +64,8 @@ export class SecretSignerDriver extends Driver(Signer) {
   /** Where the secret is read from. */
   private readonly secrets: SecretStore;
 
-  /** The contracts driver over the imported key pair, once imported. */
-  private delegate: Promise<MemorySignerDriver> | undefined;
+  /** The contracts driver over the imported key pair, imported on first use; a failed import is read again next call. */
+  private readonly delegate = lazySigner(() => this.importKey());
 
   /**
    * @param config - the secret's name and the id signatures name.
@@ -118,7 +119,7 @@ export class SecretSignerDriver extends Driver(Signer) {
    * @throws RangeError when no secret is configured or set, or it is not a P-256 private key.
    */
   async sign(message: Uint8Array): Promise<Signature> {
-    return (await this.signer()).sign(message);
+    return this.delegate.sign(message);
   }
 
   /**
@@ -127,16 +128,7 @@ export class SecretSignerDriver extends Driver(Signer) {
    * @throws RangeError when no secret is configured or set, or it is not a P-256 private key.
    */
   async publicKey(): Promise<SignerPublicKey> {
-    return (await this.signer()).publicKey();
-  }
-
-  /** The delegate, importing the key on first use; a failed import is dropped so the next call reads again. */
-  private signer(): Promise<MemorySignerDriver> {
-    this.delegate ??= this.importKey().catch((error: unknown) => {
-      this.delegate = undefined;
-      throw error;
-    });
-    return this.delegate;
+    return this.delegate.publicKey();
   }
 
   /** Reads the secret and imports it as an ES256 key pair whose private half cannot be exported. */
