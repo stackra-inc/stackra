@@ -1,7 +1,7 @@
 /**
  * Stackra file contract:
  * Purpose: `whiteLabelVariantOf(event)`, the `MobileVariant` a `white_label.build.requested.v1` event describes: its
- *          scope, its entitlements and the identity parts the scope sets.
+ *          scope, its entitlements, the identity parts the scope sets and its own EAS project (STA-3666).
  * Boundary: pure. A null, empty or blank identity part is dropped, so `runMobileJob` keeps the runway entry's value
  *           for it; a name keeps only its non-blank locales.
  * Runtime: node
@@ -26,9 +26,22 @@ export function whiteLabelVariantOf(event: WhiteLabelBuildRequested): MobileVari
   const bundleId = identity.ios?.bundleId;
   const androidPackage = identity.android?.package;
   const scheme = identity.scheme ?? undefined;
+  const project = event.eas?.project;
+  const slug = event.eas?.slug ?? undefined;
+  const owner = event.eas?.owner ?? undefined;
   return {
     scope: event.scopeId,
     entitlements: [...event.entitlements],
+    // The scope's own EAS project (STA-3666): its builds and updates never land in another tenant's project.
+    ...(isSet(project)
+      ? {
+          eas: {
+            project,
+            ...(isSet(slug) ? { slug } : {}),
+            ...(isSet(owner) ? { owner } : {}),
+          },
+        }
+      : {}),
     identity: {
       ...(Object.keys(name).length === 0 ? {} : { name }),
       ...(isSet(bundleId) ? { ios: { bundleId } } : {}),

@@ -44,7 +44,8 @@ function nameOf(plugin: ExpoPluginEntry): string {
  * @param input.app - the app key under `mobile`.
  * @param input.entry - the runway app.
  * @param input.capabilities - `capabilityConfig` of the app's flags on the template line.
- * @param input.variant - the white-label variant, whose identity replaces the entry's key by key.
+ * @param input.variant - the white-label variant, whose identity replaces the entry's key by key and whose own EAS
+ *        project (and slug) replaces the entry's.
  * @example
  * expoConfigOf(template.expo, { project: "bistro", app: "staff", entry, capabilities }).ios;
  * // { bundleIdentifier: "com.figentra.bistro.staff", … }
@@ -63,7 +64,10 @@ export function expoConfigOf(
   const identity = { ...entry.identity, ...variant?.identity };
   const links = identity.links ?? [];
   const name = Object.values(identity.name ?? {})[0];
-  const projectId = entry.eas?.project;
+  // A scope's own EAS project replaces the entry's for its white-label build (STA-3666).
+  const projectId = variant?.eas?.project ?? entry.eas?.project;
+  // A scope's own project lives in its own Expo account; without one it is the entry's.
+  const easOwner = variant?.eas === undefined ? entry.eas?.owner : variant.eas.owner;
 
   const ios = without(base["ios"], []);
   if (identity.ios?.bundleId !== undefined) ios["bundleIdentifier"] = identity.ios.bundleId;
@@ -112,8 +116,12 @@ export function expoConfigOf(
   return {
     ...base,
     ...(name === undefined ? {} : { name }),
-    slug: entry.eas?.slug ?? `${input.project}-${input.app}`,
-    ...(entry.eas?.owner === undefined ? {} : { owner: entry.eas.owner }),
+    // A scope's own project is created as `<project>-<app>` in its own EAS account unless its event names a slug.
+    slug:
+      variant?.eas === undefined
+        ? (entry.eas?.slug ?? `${input.project}-${input.app}`)
+        : (variant.eas.slug ?? `${input.project}-${input.app}`),
+    ...(easOwner === undefined ? {} : { owner: easOwner }),
     ...(identity.scheme === undefined ? {} : { scheme: identity.scheme }),
     // The template line is the native line: an update only reaches binaries built from the same line.
     runtimeVersion: entry.template.replaceAll(/[^A-Za-z0-9._+-]+/g, "-"),
