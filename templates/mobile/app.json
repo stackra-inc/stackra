@@ -1,0 +1,38 @@
+{
+  "expo": {
+    "name": "Stackra",
+    "slug": "stackra-mobile",
+    "scheme": "stackra",
+    "version": "0.0.1",
+    "orientation": "default",
+    "userInterfaceStyle": "automatic",
+    "icon": "./assets/app-icon-ios-1024.png",
+    "ios": {
+      "supportsTablet": true,
+      "config": { "usesNonExemptEncryption": false },
+      "infoPlist": { "CFBundleAllowMixedLocalizations": true },
+      "entitlements": {}
+    },
+    "android": {
+      "predictiveBackGestureEnabled": false,
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/app-icon-android-foreground-1024.png",
+        "backgroundColor": "#FFFFFF"
+      },
+      "blockedPermissions": []
+    },
+    "extra": { "supportsRTL": true, "capabilities": [] },
+    "plugins": [
+      "expo-localization",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/st-tile-light-256.png",
+          "imageWidth": 96,
+          "backgroundColor": "#F5F6F3",
+          "dark": { "image": "./assets/st-tile-dark-256.png", "backgroundColor": "#0B0D0F" }
+        }
+      ]
+    ]
+  }
+}

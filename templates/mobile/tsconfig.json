@@ -1,0 +1,4 @@
+// TypeScript project for this member: extends exactly one @stackra/typescript-config preset and sets nothing else
+// (pnpm validate checks the preset). `expo`: the line is an Expo app; its ambient types are src/env.d.ts.
+// Owner: release-operations · Secrets: forbidden
+{ "extends": "@stackra/typescript-config/expo" }
