@@ -4,7 +4,8 @@
  * Boundary: test only.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022; ADR 0355 (decision 1); ADR 0231; ADR 0447 (the edi, fraud-scoring and document-store
- *                     kinds); STA-793 (the ad-platform kind).
+ *                     kinds); STA-793 (the ad-platform kind);
+ *                     STA-3540 (the MCP server kind).
  */
 import { Enum } from "@stackra/contracts";
 import { describe, expect, it } from "@stackra/testing";
@@ -30,6 +31,7 @@ describe("IntegrationRole and ConnectorKind", () => {
       "fraud_scoring",
       "document_store",
       "ad_platform",
+      "mcp_server",
     ]);
   });
 });

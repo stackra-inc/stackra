@@ -1,7 +1,8 @@
 /**
  * Stackra file contract:
  * Purpose: the consumer contract of the `./contracts` entry of @stackra/ai: the six runtime ports, the run
- *          enums, the client tool enums, the Tamo part enums, the `PageReader` port and `PageReadRefusal` are exported, nothing else is as a value, and the exchanged records resolve.
+ *          enums, the client tool enums, the Tamo part enums, the `PageReader` port and `PageReadRefusal`, the
+ *          `RemoteToolSource` port and `RemoteToolRefusal` are exported, nothing else is as a value, and the exchanged records resolve.
  * Boundary: test only; imports the stand-in barrel through its `#contracts` alias.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0294 (decision 15); STA-781; ADR 0450; ADR 0490.
@@ -34,6 +35,8 @@ describe("@stackra/ai/contracts", () => {
       "InstructionSource",
       "PageReadRefusal",
       "PageReader",
+      "RemoteToolRefusal",
+      "RemoteToolSource",
       "RunApprovalStatus",
       "RunStatus",
       "RunStore",

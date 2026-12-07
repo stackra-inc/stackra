@@ -3,7 +3,7 @@
  * Purpose: Stand-in barrel: the `./contracts` entry of @stackra/integrations, the leaf entry with the `CmsSigner`,
  *          `ConnectionContext`, `ProviderDefaults`, `MarketContext` and `ManagedProvisioning` ports, the managed-or-BYO
  *          words and records, and the interfaces a provider's Connection implements (accounting, the commerce
- *          connectors, the EDI, fraud-scoring and document-store connectors, telephony, the store accounts), and the
+ *          connectors, the EDI, fraud-scoring, document-store and MCP-server connectors, telephony, the store accounts), and the
  *          voice folder (`Speech`, the `AudioDevice` and `RegionMapSource` ports, `AudioEncoding` and the stream types),
  *          and the accounting folder (`AccountMap`, `AccountMapped`: the account mapping a Connection holds), and the
  *          ads folder (`AdPlatformConnector`, `ConversionEvent`, `MatchKeys`, `AdBatchResult`: conversions API and
@@ -74,6 +74,7 @@ export type { AccountingJournalEntry } from "#contracts/types/accounting-journal
 export type { AccountingJournalLine } from "#contracts/types/accounting-journal-line.type";
 export type { ManagedCostEvent } from "#contracts/types/managed-cost-event.type";
 export type { ManagedResource } from "#contracts/types/managed-resource.type";
+export type { McpServerConnector } from "#contracts/types/mcp-server-connector.type";
 export type { OutboundCall } from "#contracts/types/outbound-call.type";
 export type { PayInput } from "#contracts/types/pay-input.type";
 export type { PayInputBatch } from "#contracts/types/pay-input-batch.type";
