@@ -3,15 +3,20 @@
  * Purpose: unit tests of `runBody`: the body gets its options by flag name (a false or absent flag left out), its
  *          positionals and the words after `--`; its writes reach the streams byte for byte; a `CliUsageError` exits 2
  *          with the body's usage; and under `--json` standard output holds the document alone, whose data is what the
- *          body reports, else `toData` of its output, else the exit code and the output as lines.
- * Boundary: test only; fake bodies, run through the console's test runner.
+ *          body reports, else `toData` of its output, else the exit code and the output as lines; and the body gets
+ *          the run's abort signal, which SIGTERM aborts (exit 143) and SIGINT too (exit 130), so a body holding a handle
+ *          open (`mcp` reading standard input) can let go of it. Before, `stackra mcp` ignored both signals.
+ * Boundary: test only; fake bodies, run through the console's test runner; the signals are a manual source, no
+ *           process signal is sent.
  * Runtime: node (vitest)
- * Governing contract: ADR 0022 (test placement); ADR 0506; ADR 0500 (decision 7); STA-2883.
+ * Governing contract: ADR 0022 (test placement); ADR 0506; ADR 0500 (decision 7); ADR 0282 (decision 5); STA-2883.
  */
-import { Argument, Command, Option, type CommandIo } from "@stackra/console";
-import { runCommandForTest } from "@stackra/console/testing";
+import { Argument, Command, Option, createConsole, type CommandIo } from "@stackra/console";
+import { nodePorts } from "@stackra/console/node";
+import { manualSignals, runCommandForTest } from "@stackra/console/testing";
 import { describe, expect, it } from "@stackra/testing";
 import { List, Str } from "@stackra/validation";
+import { vi } from "vitest";
 
 import { CliUsageError } from "#node/errors/cli-usage.error";
 import { runBody } from "#node/functions/run-body.function";
@@ -119,5 +124,68 @@ describe("runBody", () => {
     expect(result.json).toMatchObject({
       data: { exitCode: 3, output: ["first line", "second line"] },
     });
+  });
+});
+
+/** What the waiting body saw: its signal, once it started. */
+let waited: { signal: AbortSignal | undefined } | undefined;
+
+/** A body that resolves only when its signal aborts, as `mcp` does when its input closes. */
+const WAITING: CliCommand = {
+  name: "wait",
+  summary: "Waits for its signal",
+  usage: "stackra wait",
+  run: ({ signal }) =>
+    new Promise<number>((resolve) => {
+      waited = { signal };
+      signal?.addEventListener("abort", () => resolve(0));
+    }),
+};
+
+/** Runs `WAITING`. */
+class WaitCommand extends Command({
+  name: "wait",
+  description: WAITING.summary,
+}) {
+  handle(io: CommandIo): Promise<number> {
+    return runBody(io, WAITING, { values: {} });
+  }
+}
+
+/** Runs `stackra wait` with a manual signal source and resolves the run's exit code. */
+function runWaiting(signals: ReturnType<typeof manualSignals>): Promise<number> {
+  waited = undefined;
+  return createConsole({ name: "stackra", version: "0.0.0", commands: [WaitCommand] }).run(
+    ["wait"],
+    {
+      ...nodePorts(),
+      stdout: { write: () => undefined },
+      stderr: { write: () => undefined },
+      signals,
+    },
+  );
+}
+
+describe("runBody signal", () => {
+  it("gives the body the run's abort signal, which SIGTERM aborts and the run ends with 143", async () => {
+    const signals = manualSignals();
+    const running = runWaiting(signals);
+
+    await vi.waitFor(() => expect(waited?.signal).toBeDefined());
+    expect(waited?.signal?.aborted).toBe(false);
+    signals.send("SIGTERM");
+
+    await expect(running).resolves.toBe(143);
+    expect(waited?.signal?.aborted).toBe(true);
+  });
+
+  it("ends a run on SIGINT with 130", async () => {
+    const signals = manualSignals();
+    const running = runWaiting(signals);
+
+    await vi.waitFor(() => expect(waited).toBeDefined());
+    signals.send("SIGINT");
+
+    await expect(running).resolves.toBe(130);
   });
 });
