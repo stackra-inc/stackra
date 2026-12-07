@@ -1,6 +1,6 @@
 /**
  * Stackra file contract:
- * Purpose: integration test of `MigrationsCheckService` on a real Postgres: after the member's compiled migrations run
+ * Purpose: integration test of `MigrationsHealthIndicatorDriver` on a real Postgres: after the member's compiled migrations run
  *          through the real runner (`migrate`, which writes `schema_migrations`), the check is up; a dirty version, an
  *          empty ledger, a missing ledger and a missing model table each make it down.
  * Boundary: integration tier (`.int`, `stackra test --tier int`, Docker); the migrations are the `.stackra/migrations` gen
@@ -17,7 +17,7 @@ import { migrate } from "@stackra/database/node";
 import { usePostgres } from "@stackra/database/testing";
 import { beforeAll, describe, expect, it } from "@stackra/testing";
 
-import { MigrationsCheckService } from "#modules/health/services/migrations-check.service";
+import { MigrationsHealthIndicatorDriver } from "#modules/health/drivers/migrations-health-indicator.driver";
 
 /** The member's folder, where `.stackra/migrations` lives. */
 const memberRoot = fileURLToPath(new URL("../../../../../", import.meta.url));
@@ -26,12 +26,12 @@ const memberRoot = fileURLToPath(new URL("../../../../../", import.meta.url));
 const postgres = usePostgres({ migrations: [] });
 
 /** The check over the connected database. */
-const check = () => new MigrationsCheckService(postgres.database).check();
+const check = () => new MigrationsHealthIndicatorDriver(postgres.database).check();
 
 /** Runs `sql` as the container's user. */
 const run = (sql: string) => postgres.database.em().execute(sql);
 
-describe(MigrationsCheckService, () => {
+describe(MigrationsHealthIndicatorDriver, () => {
   beforeAll(async () => {
     process.env["DATABASE_DIRECT_URL"] = postgres.url;
     await migrate({ cwd: memberRoot, environment: "dev" });
@@ -111,9 +111,11 @@ describe(MigrationsCheckService, () => {
     await run(
       'create schema health_probe; create table "health_probe"."Probe Rows" (id int primary key)',
     );
-    expect((await new MigrationsCheckService(database).check()).status).toBe(HealthStatus.Up);
+    expect((await new MigrationsHealthIndicatorDriver(database).check()).status).toBe(
+      HealthStatus.Up,
+    );
     await run('drop table "health_probe"."Probe Rows"');
-    const report = await new MigrationsCheckService(database).check();
+    const report = await new MigrationsHealthIndicatorDriver(database).check();
     expect(report).toEqual({
       status: HealthStatus.Down,
       detail: '1 tables are not migrated: "health_probe"."Probe Rows"',

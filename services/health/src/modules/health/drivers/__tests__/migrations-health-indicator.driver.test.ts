@@ -1,6 +1,6 @@
 /**
  * Stackra file contract:
- * Purpose: unit tests of `MigrationsCheckService`: up on one clean ledger version with every model table
+ * Purpose: unit tests of `MigrationsHealthIndicatorDriver`: up on one clean ledger version with every model table
  *          present; down on a missing, empty, multi-row or dirty ledger, on a missing model table and on a database
  *          error; its report names an error's class, never its message.
  * Boundary: test only; a stand-in `Database` answers the ledger and catalogue queries from a script. The real ledger
@@ -12,7 +12,7 @@ import { HealthStatus } from "@stackra/contracts";
 import type { Database } from "@stackra/database";
 import { describe, expect, it } from "@stackra/testing";
 
-import { MigrationsCheckService } from "#modules/health/services/migrations-check.service";
+import { MigrationsHealthIndicatorDriver } from "#modules/health/drivers/migrations-health-indicator.driver";
 
 /** What the stand-in database holds. */
 interface Script {
@@ -44,17 +44,17 @@ const clean = [{ version: 18, dirty: false }];
 const notes = [{ schema: "notes", tableName: "notes" }, { tableName: "plain" }];
 
 /** The migrations check. */
-describe(MigrationsCheckService, () => {
+describe(MigrationsHealthIndicatorDriver, () => {
   /** The port it serves names it in the probe's answer. */
   it("is the `migrations` check", () => {
     const { database } = databaseOf({});
-    expect(new MigrationsCheckService(database).name).toBe("migrations");
+    expect(new MigrationsHealthIndicatorDriver(database).name).toBe("migrations");
   });
 
   /** One clean version and every table: up, with the latency. */
   it("is up on one clean ledger version and every model table", async () => {
     const { database, lookups } = databaseOf({ ledger: clean, tables: notes });
-    const report = await new MigrationsCheckService(database).check();
+    const report = await new MigrationsHealthIndicatorDriver(database).check();
     expect(report.status).toBe(HealthStatus.Up);
     expect(report.latency).toBeDefined();
     expect(lookups).toEqual(['"notes"."notes"', '"public"."plain"']);
@@ -63,14 +63,16 @@ describe(MigrationsCheckService, () => {
   /** A model with no table (an abstract or embedded one) is not looked up. */
   it("skips a model without a table", async () => {
     const { database, lookups } = databaseOf({ ledger: clean, tables: [{ schema: "x" }] });
-    expect((await new MigrationsCheckService(database).check()).status).toBe(HealthStatus.Up);
+    expect((await new MigrationsHealthIndicatorDriver(database).check()).status).toBe(
+      HealthStatus.Up,
+    );
     expect(lookups).toEqual([]);
   });
 
   /** No version row: nothing was applied. */
   it("is down on an empty ledger", async () => {
     const { database } = databaseOf({ ledger: [], tables: notes });
-    const report = await new MigrationsCheckService(database).check();
+    const report = await new MigrationsHealthIndicatorDriver(database).check();
     expect(report).toEqual({
       status: HealthStatus.Down,
       detail: "the migration ledger holds no single version",
@@ -85,13 +87,15 @@ describe(MigrationsCheckService, () => {
         { version: 18, dirty: false },
       ],
     });
-    expect((await new MigrationsCheckService(database).check()).status).toBe(HealthStatus.Down);
+    expect((await new MigrationsHealthIndicatorDriver(database).check()).status).toBe(
+      HealthStatus.Down,
+    );
   });
 
   /** A crashed migration leaves the version dirty. */
   it("is down on a dirty version and names it", async () => {
     const { database } = databaseOf({ ledger: [{ version: "18", dirty: true }] });
-    const report = await new MigrationsCheckService(database).check();
+    const report = await new MigrationsHealthIndicatorDriver(database).check();
     expect(report).toEqual({ status: HealthStatus.Down, detail: "version 18 is dirty" });
   });
 
@@ -102,7 +106,7 @@ describe(MigrationsCheckService, () => {
       tables: notes,
       missing: ['"notes"."notes"'],
     });
-    const report = await new MigrationsCheckService(database).check();
+    const report = await new MigrationsHealthIndicatorDriver(database).check();
     expect(report).toEqual({
       status: HealthStatus.Down,
       detail: '1 tables are not migrated: "notes"."notes"',
@@ -115,7 +119,7 @@ describe(MigrationsCheckService, () => {
       name: "TableNotFoundException",
     });
     const { database } = databaseOf({ failure });
-    const report = await new MigrationsCheckService(database).check();
+    const report = await new MigrationsHealthIndicatorDriver(database).check();
     expect(report.status).toBe(HealthStatus.Down);
     expect(report.detail).toBe("the migration state could not be read (TableNotFoundException)");
     expect(JSON.stringify(report)).not.toContain("does not exist");
