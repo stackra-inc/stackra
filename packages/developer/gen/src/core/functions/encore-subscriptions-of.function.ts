@@ -20,6 +20,7 @@ import { CLIENTS_SPECIFIER } from "#core/constants/clients-specifier.constant";
 import { encoreServiceFolder } from "#core/functions/encore-service-folder.function";
 import { integrationWireNames } from "#core/functions/integration-wire-names.function";
 import { serviceManifest } from "#core/functions/service-manifest.function";
+import { reactsTo } from "#core/functions/reacts-to.function";
 import type { EncoreSubscriptionPlan } from "#core/types/encore-subscription-plan.type";
 import type { EncoreTopicSource } from "#core/types/encore-topic-source.type";
 import type { MemberIR } from "#core/types/member-ir.type";
@@ -69,7 +70,8 @@ export function encoreSubscriptionsOf(
   const byService = new Map<string, Set<string>>();
   const listeners: Record<string, string> = {};
   for (const declared of ir.classes) {
-    const event = declared.kind === "listener" ? declared.handle?.event : undefined;
+    // A listener's event, or a notification's trigger, which gen's generated listener reacts to (STA-3602).
+    const event = reactsTo(declared);
     if (event === undefined) continue;
     // An own event (its own module, a hosted package's, or its own client path) is on its own topic.
     const service = event.from.startsWith(CLIENTS_SPECIFIER)

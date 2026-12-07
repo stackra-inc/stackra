@@ -95,6 +95,12 @@ Gen derives the key (`orders.order_receipt`), the trigger (`OrderPaid`), the cha
 (`notifications`) and the mail body (`order-receipt.mail.tsx`). Its listener calls `Notifier#notify` once per event id,
 after commit. No recipient means no data read; a recipient named twice gets one delivery.
 
+The listener is generated: `stackra gen` writes `OrderReceiptNotificationListener` to `#stackra/notifications`, binds it
+with the `Notifier` and the notification, and subscribes it to `OrderPaid` (STA-3602), so you write none. An older
+hand-written listener that injects the notification keeps working: gen then writes none for it, so nothing is sent
+twice. A notification whose `recipients` parameter is not an event gets no listener: send it with
+`app.get(Notifier).notify(notification, input)`.
+
 ## A mail body
 
 ```tsx
@@ -191,16 +197,16 @@ the target's `addressPayload` as a `NotifierAddressMessage` (`email` in place of
 anything is queued when the target has none (`MESSAGES_NOTIFIER_TARGET` takes principals only). Use
 `Recipient.principal(id)` whenever the person has an account, so the address stays with identity (ADR 0134).
 
-The `notifications` driver needs the body of each notification and the member's lang loaders, which gen registers at
-startup:
+The `notifications` driver needs the body of each notification and the member's lang loaders. Gen writes the call into
+`#stackra/registrations` when a notification has a `.mail.tsx` body, so an app never writes it (STA-3602):
 
 ```ts
 import { registerNotificationMails } from "@stackra/notifications/node";
-import { loaders } from "#stackra/i18n";
+import { catalogues } from "#stackra/i18n";
 
 registerNotificationMails({
   bodies: [[OrderReceiptNotification, OrderReceiptMail]],
-  catalogues: loaders,
+  catalogues,
 });
 ```
 

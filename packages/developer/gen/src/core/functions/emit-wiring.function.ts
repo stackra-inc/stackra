@@ -24,6 +24,8 @@
  *          the pipeline's own ports for what a service declares (`pipelinePorts`, STA-2573), with the tenancy step,
  *          where one is reached, defaulting to tenancy's `region_guard` over a real placement map and to
  *          `tenant_standing_check` over a real standing source without one (`hasRealDriver`, STA-3545),
+ *          the listener gen writes for each notification with an event trigger (`notificationListeners`, with the
+ *          `Notifier` port it reaches, STA-3602),
  *          and the `ReplicaReads` driver table when a query reads a replica (`replicaReadsPorts`, STA-1504), and the
  *          cross-app relay (STA-1910): a consumer of a contract-only producer's events gets the inbox route
  *          (`InboundEventsController` over `RelayInboxService`) and its `outbox.relay_inbox` override from
@@ -80,6 +82,7 @@ import { hasEncryptedFields } from "#core/functions/has-encrypted-fields.functio
 import { hasRealDriver } from "#core/functions/has-real-driver.function";
 import { importLines } from "#core/functions/import-lines.function";
 import { modelKey } from "#core/functions/model-key.function";
+import { notificationListeners } from "#core/functions/notification-listeners.function";
 import { packageSpecifier } from "#core/functions/package-specifier.function";
 import { pipelinePorts } from "#core/functions/pipeline-ports.function";
 import { portKey } from "#core/functions/port-key.function";
@@ -505,10 +508,12 @@ export function emitWiring(
     );
   }
 
-  // Bindings and the platform set: constructor tokens from @stackra packages.
+  // Bindings and the platform set: constructor tokens from @stackra packages. The member's own classes, then the
+  // listener gen writes for each notification (`#stackra/notifications`, STA-3602).
   const platform: string[] = [];
   const bindingLines: string[] = [];
-  for (const declared of ir.classes) {
+  const generatedListeners = notificationListeners(ir);
+  for (const declared of [...ir.classes, ...generatedListeners]) {
     if (!BINDING_KINDS.includes(declared.kind) || contributed(ir, declared)) continue;
     const deps = depsOf(declared);
     for (const dep of deps)
@@ -747,7 +752,8 @@ export function emitWiring(
   const used: { readonly module: string; readonly dep: TokenRef }[] = [];
   // A seeder is no binding (the setup registers its tokens for `.seed()`), but what it injects must be bound: a minimal
   // seeder's `SettingsPackService` is wired by nothing else (os#256).
-  for (const declared of ir.classes)
+  // A generated notification listener reaches the `Notifier` port, so its driver table is written (STA-3602).
+  for (const declared of [...ir.classes, ...generatedListeners])
     if (
       (BINDING_KINDS.includes(declared.kind) && !contributed(ir, declared)) ||
       declared.kind === "driver" ||

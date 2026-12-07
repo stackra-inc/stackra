@@ -6,7 +6,9 @@
  *          their manifests, STA-1667, or an older manifest's entity list), the model partners of each
  *          `CrudService<M>` (and of every `CrudService<M>` its packages' manifests list with its model, `services[].partner`), the integration events' wire names (its own, and those of the consumed services' events its
  *          listeners import from `#stackra/clients/<service>`, so its inbox rebuilds them), each listener with the event
- *          class it reacts to, the relay listeners, the change consumers with the models their `@ConsumesChanges` names, the outbound webhooks, the job actions for the queue
+ *          class it reacts to (and gen's listener of each notification with an event trigger, `#stackra/notifications`,
+ *          STA-3602), each notification's `.mail.tsx` body with the lang loaders (`registerNotificationMails`, only when a
+ *          notification has a body), the relay listeners, the change consumers with the models their `@ConsumesChanges` names, the outbound webhooks, the job actions for the queue
  *          and the scheduler, the cached queries with invalidating events (`registerCachedQueries`, STA-1445), the connections, the webhook events (its own, each with its Integration's Connection even when a hosted package ships it, and those its hosted packages' manifests list in `webhookEvents`), the sequences, the entitlements with the calls they gate (`registerEntitlements`, STA-903)
  *          the `@Searchable` models, each report with its source model (`registerReportSources`, ADR 0470), and the
  *          locked key of every `Permission` static and module role, the hosted packages' included (`registerPermissions`,
@@ -35,11 +37,13 @@ import { camelCase } from "@stackra/support";
 import { CLIENTS_SPECIFIER } from "#core/constants/clients-specifier.constant";
 import { connectionOf } from "#core/functions/connection-of.function";
 import { emitHostedEntities } from "#core/functions/emit-hosted-entities.function";
+import { emitI18n } from "#core/functions/emit-i18n.function";
 import { entitiesFile } from "#core/functions/entities-file.function";
 import { entitiesName } from "#core/functions/entities-name.function";
 import { generatedHeader } from "#core/functions/generated-header.function";
 import { hostedWebhookEvents } from "#core/functions/hosted-webhook-events.function";
 import { importLines } from "#core/functions/import-lines.function";
+import { notificationListeners } from "#core/functions/notification-listeners.function";
 import { ownClass } from "#core/functions/own-class.function";
 import { packageSpecifier } from "#core/functions/package-specifier.function";
 import { schemaModules } from "#core/functions/schema-modules.function";
@@ -190,7 +194,10 @@ export function emitRegistrations(ir: MemberIR, manifest: StackraManifest): stri
       : `{ type: ${type}, name: ${JSON.stringify(entry["name"])} }`;
   };
   // A consumed service's event a listener imports: its wire name from the producer's manifest.
-  const listeners = ir.classes.filter((declared) => declared.kind === "listener");
+  // The member's own listeners, then the one gen writes for each notification (`#stackra/notifications`, STA-3602).
+  const listeners = [...ir.classes, ...notificationListeners(ir)].filter(
+    (declared) => declared.kind === "listener",
+  );
   const remote = new Map<string, string>();
   for (const declared of listeners) {
     const event = declared.handle?.event;
@@ -219,6 +226,34 @@ export function emitRegistrations(ir: MemberIR, manifest: StackraManifest): stri
       .filter((declared) => declared.handle?.relay === true)
       .map((declared) => ref({ name: declared.name, from: declared.importPath })),
   );
+
+  // Each notification's `.mail.tsx` body, with the member's lang loaders (`#stackra/i18n`'s `catalogues`), for the
+  // `notifications` Notifier driver (STA-3602). Written only when a notification has a body: the call lives in
+  // `@stackra/notifications/node`, which renders with react-dom, and a member that writes a body has React.
+  const mails = ir.classes.filter(
+    (declared) =>
+      declared.kind === "notification" && declared.abstract !== true && declared.mail !== undefined,
+  );
+  if (mails.length > 0) {
+    use("@stackra/notifications/node", "registerNotificationMails");
+    const catalogues = emitI18n(ir) === undefined ? "{}" : "catalogues";
+    if (catalogues === "catalogues") use("#stackra/i18n", "catalogues");
+    calls.push(
+      "registerNotificationMails({",
+      "  bodies: [",
+      ...mails.flatMap((declared) =>
+        declared.mail === undefined
+          ? []
+          : [
+              `    [${ref({ name: declared.name, from: declared.importPath })}, ${ref(declared.mail)}],`,
+            ],
+      ),
+      "  ],",
+      `  catalogues: ${catalogues},`,
+      "});",
+      "",
+    );
+  }
 
   // Each `@ConsumesChanges(Model)` (or `([A, B])`) service with the models it watches (data-layer gap cdc2).
   call(

@@ -43,7 +43,9 @@
  *          `deprecation_window_short`, `deprecation_invalid` and `deprecation_not_constant` (STA-2836). A config override
  *          of a built package (its options class named by `ConfigClass<X, …>`) written as a literal union reads as an
  *          enum or a literal union, `narrowed` when it admits fewer values; a widening one is `shape_override_widens`
- *          and a union with a non-literal member stays `shape_unknown_type` (STA-3603).
+ *          and a union with a non-literal member stays `shape_unknown_type` (STA-3603). A notification's
+ *          trigger is the event class its `recipients` parameter takes (own, or a consumed service's by its import),
+ *          none for any other parameter, and its sibling `.mail.tsx` export is its mail body (STA-3602).
  * Boundary: test only; writes the fixture under `.cache/` and opens TypeScript on it.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0294 (decision 26, 2026-10-23 item 13, decision 28); ADR 0305
@@ -2803,5 +2805,97 @@ describe("createSourceReader on deprecations (STA-2836)", async () => {
     expect(classes.find((declared) => declared.name === "BadForm")).not.toHaveProperty(
       "deprecated",
     );
+  });
+});
+
+/**
+ * Notifications with their triggers and mail bodies (STA-3602): an own event, a consumed service's event by its
+ * import, a parameter that is no event (a notification sent by hand), and a sibling `.mail.tsx` body.
+ */
+const NOTIFICATION_SOURCES: Readonly<Record<string, string>> = {
+  "node_modules/@stackra/notifications/package.json": JSON.stringify({
+    name: "@stackra/notifications",
+    types: "./index.d.ts",
+  }),
+  "node_modules/@stackra/notifications/index.d.ts": [
+    'export declare abstract class NotificationBase { readonly "~kind": "notification"; }',
+    "export declare function Notification(options: { readonly category: string }): abstract new () => NotificationBase;",
+    "",
+  ].join("\n"),
+  "src/core/events/order-paid.event.ts": [
+    'import { IntegrationEvent } from "@stackra/events";',
+    'export class OrderPaid extends IntegrationEvent({ name: "order.paid" }) {}',
+    "",
+  ].join("\n"),
+  "src/core/notifications/order-receipt.notification.ts": [
+    'import { Notification } from "@stackra/notifications";',
+    'import { OrderPaid } from "#core/events/order-paid.event";',
+    'export class OrderReceiptNotification extends Notification({ category: "transactional" }) {',
+    "  recipients(event: OrderPaid): string[] {",
+    "    return [];",
+    "  }",
+    "}",
+    "",
+  ].join("\n"),
+  "src/core/notifications/order-receipt.mail.tsx": [
+    "export class OrderReceiptMail {",
+    "  render() {",
+    "    return null;",
+    "  }",
+    "}",
+    "",
+  ].join("\n"),
+  "src/core/notifications/shipped.notification.ts": [
+    'import { Notification } from "@stackra/notifications";',
+    'import type { OrderShipped } from "#stackra/clients/shipping";',
+    'export class ShippedNotification extends Notification({ category: "activity" }) {',
+    "  recipients(event: OrderShipped): string[] {",
+    "    return [];",
+    "  }",
+    "}",
+    "",
+  ].join("\n"),
+  "src/core/notifications/invite.notification.ts": [
+    'import { Notification } from "@stackra/notifications";',
+    'export class InviteNotification extends Notification({ category: "transactional" }) {',
+    "  recipients(input: { readonly email: string }): string[] {",
+    "    return [input.email];",
+    "  }",
+    "}",
+    "",
+  ].join("\n"),
+};
+
+describe("createSourceReader on notifications (STA-3602)", async () => {
+  const root = writeFixtureMember("notices", NOTIFICATION_SOURCES);
+  const host = await openHost(join(root, "tsconfig.json"));
+  const reader = createSourceReader(host, readMemberFacts(root));
+  const classes = reader.sources.flatMap((file) => reader.classes(file));
+  host.close();
+  const notification = (name: string) => classes.find((declared) => declared.name === name);
+
+  it("reads the trigger from the event class `recipients` takes, own or consumed", () => {
+    expect(notification("OrderReceiptNotification")?.kind).toBe("notification");
+    const own = notification("OrderReceiptNotification")?.handle?.event;
+    expect(own?.name).toBe("OrderPaid");
+    expect(own?.from).toContain("order-paid.event");
+    expect(notification("ShippedNotification")?.handle).toEqual({
+      event: { name: "OrderShipped", from: "#stackra/clients/shipping" },
+    });
+  });
+
+  it("reads no trigger, and refuses nothing, for a notification sent by hand", () => {
+    expect(notification("InviteNotification")).not.toHaveProperty("handle");
+    expect(reader.errors.filter((error) => error.subject.startsWith("InviteNotification"))).toEqual(
+      [],
+    );
+  });
+
+  it("reads the sibling `.mail.tsx` body, and none where there is no body", () => {
+    expect(notification("OrderReceiptNotification")?.mail).toEqual({
+      name: "OrderReceiptMail",
+      from: "#core/notifications/order-receipt.mail",
+    });
+    expect(notification("ShippedNotification")).not.toHaveProperty("mail");
   });
 });

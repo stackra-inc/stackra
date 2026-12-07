@@ -18,7 +18,8 @@
  *          the isolation, unit-of-work drivers of a service that owns tenant rows from the real tenancy and database
  *          manifests (STA-2807), the scheduler service the cron endpoints and the Cron Triggers resolve, in the engine
  *          and the Workers wiring (STA-3765), a follow-the-system port defaulted unless a config field selects its
- *          driver (STA-3565, STA-3567), and the names the container really exports.
+ *          driver (STA-3565, STA-3567), the names the container really exports, and gen's listener of each triggered
+ *          notification bound with the `Notifier` port and its notification (STA-3602).
  * Boundary: test only; asserts on the generated source text and on @stackra/container's exports.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0294 (decisions 17 and 26); ADR 0263; ADR 0457; STA-1385.
@@ -36,6 +37,7 @@ import { BILLING_IR } from "#core/__tests__/fixtures/billing-ir.fixture";
 import { COMMERCE_IR } from "#core/__tests__/fixtures/commerce-ir.fixture";
 import { INBOX_IR, PLAIN_IR, PRODUCER_IR } from "#core/__tests__/fixtures/cross-app-ir.fixture";
 import { LOYALTY_KIT_IR } from "#core/__tests__/fixtures/loyalty-kit-ir.fixture";
+import { NOTIFICATIONS_IR } from "#core/__tests__/fixtures/notifications-ir.fixture";
 
 const service = (deps: readonly { name: string; from: string }[]) => ({
   name: "InvoiceScanService",
@@ -1558,5 +1560,29 @@ describe("emitWiring's follow-the-system defaults", () => {
 
   it("still defaults a follow-the-system port that no config field selects (STA-3565)", () => {
     expect(table(wiring, "identity.ServicePrincipals")).toContain('default: "config",');
+  });
+});
+
+describe("emitWiring and the generated notification listeners (STA-3602)", () => {
+  const wiring = emitWiring(NOTIFICATIONS_IR);
+
+  it("binds gen's listener of each triggered notification with the Notifier and the notification", () => {
+    expect(wiring).toContain(
+      '    { module: "support", kind: "listener", provide: TicketAnsweredNotificationListener, deps: [Notifier, TicketAnsweredNotification] },',
+    );
+    expect(wiring).toContain(
+      '    { module: "support", kind: "listener", provide: TicketClosedNotificationListener, deps: [Notifier, TicketClosedNotification] },',
+    );
+    expect(wiring).toContain(
+      'import { TicketAnsweredNotificationListener, TicketClosedNotificationListener } from "#stackra/notifications";',
+    );
+    expect(wiring).toContain(
+      '    { module: "support", kind: "notification", provide: TicketAnsweredNotification, deps: [] },',
+    );
+  });
+
+  it("writes no listener for a notification sent by hand", () => {
+    expect(wiring).toContain("provide: InviteNotification,");
+    expect(wiring).not.toContain("InviteNotificationListener");
   });
 });
