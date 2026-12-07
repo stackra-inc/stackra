@@ -20,13 +20,34 @@ import { z } from "zod";
 /** An env var name the deploy job holds. */
 const VAR = z.string().regex(/^[A-Z][A-Z0-9_]*$/, "Expected a SCREAMING_SNAKE env var name");
 
-/** The consumer limits of one queue. */
+/** The range of each consumer limit, with no default: the defaults belong to the all-queues block alone. */
+const LIMITS = {
+  maxBatchSize: z.int().min(1).max(100),
+  maxBatchTimeout: z.int().min(0).max(60),
+  maxRetries: z.int().min(0).max(100),
+  maxConcurrency: z.int().min(1).max(250).nullable(),
+  retryDelay: z.int().min(0).max(43_200),
+};
+
+/** The consumer limits of every queue, each with its default. */
 const CONSUMER_SCHEMA = z.strictObject({
-  maxBatchSize: z.int().min(1).max(100).default(10),
-  maxBatchTimeout: z.int().min(0).max(60).default(5),
-  maxRetries: z.int().min(0).max(100).default(3),
-  maxConcurrency: z.int().min(1).max(250).nullable().default(null),
-  retryDelay: z.int().min(0).max(43_200).default(30),
+  maxBatchSize: LIMITS.maxBatchSize.default(10),
+  maxBatchTimeout: LIMITS.maxBatchTimeout.default(5),
+  maxRetries: LIMITS.maxRetries.default(3),
+  maxConcurrency: LIMITS.maxConcurrency.default(null),
+  retryDelay: LIMITS.retryDelay.default(30),
+});
+
+/**
+ * One queue's own limits: each optional and never defaulted, so a limit the queue leaves unset keeps the all-queues
+ * value (`CONSUMER_SCHEMA.partial()` would fill every unset limit with its default and override the consumer block).
+ */
+const PER_QUEUE_SCHEMA = z.strictObject({
+  maxBatchSize: LIMITS.maxBatchSize.optional(),
+  maxBatchTimeout: LIMITS.maxBatchTimeout.optional(),
+  maxRetries: LIMITS.maxRetries.optional(),
+  maxConcurrency: LIMITS.maxConcurrency.optional(),
+  retryDelay: LIMITS.retryDelay.optional(),
 });
 
 /**
@@ -64,7 +85,7 @@ export const WORKER_SERVICE_SETTINGS_SCHEMA = z.strictObject({
   queues: z
     .strictObject({
       consumer: CONSUMER_SCHEMA.default(() => CONSUMER_SCHEMA.parse({})),
-      perQueue: z.record(z.string().min(1), CONSUMER_SCHEMA.partial()).default(() => ({})),
+      perQueue: z.record(z.string().min(1), PER_QUEUE_SCHEMA).default(() => ({})),
       deadLetterSuffix: z
         .string()
         .regex(/^-[a-z0-9-]+$/)
