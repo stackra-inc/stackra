@@ -5,7 +5,8 @@
  *          peer, that the boundary preset still carries the two non-negotiable patterns (packages never import
  *          apps/services; no deep src imports), and that base.jsonc carries the rule-gap cheap set (stackra-229)
  *          and the B group rows B-1, B-2 and B-5 with no warn level left (stackra-230), plus B-3 (stackra-231)
- *          B-4 (stackra-232), B-6 and B-8 (stackra-233) and B-7 (stackra-234).
+ *          B-4 (stackra-232), B-6 and B-8 (stackra-233) and B-7 (stackra-234), and that the `.claude/hooks` links of
+ *          agent hooks get their source's N-1 and N-10 exemptions (STA-2829).
  * Boundary: test only; reads the preset files and the plugin's source as text, imports no workspace package.
  * Runtime: node (vitest)
  * Governing contract: ADR 0129; ADR 0421; docs/constitution/boundaries.md; rule-gap list N-1 to N-10, B-1 to B-8.
@@ -191,5 +192,23 @@ describe("@stackra/oxlint-config presets", () => {
     ])
       expect(override).toContain(`"${glob}"`);
     expect(override).not.toContain('"**/packages/**"');
+  });
+
+  /**
+   * A created app's first commit stages `.claude/hooks/guard.mjs`, the link `stackra agents sync` makes to
+   * `.agents/hooks/guard.mjs`, and its pre-commit oxlint lints the link under that path. Without the `.claude/hooks`
+   * globs the one-declaration rule refused the guard there, so every `stackra create` app's first commit failed
+   * (STA-2829). The link must be treated exactly like its source in both overrides.
+   */
+  it("base.jsonc treats the .claude/hooks links of agent hooks like their .agents/hooks source (N-1, N-10)", () => {
+    const text = readFileSync(join(root, "src", "base.jsonc"), "utf8");
+    const filesOf = (rules: string): string =>
+      new RegExp(`"files": \\[([^\\]]*)\\],\\s*"rules": \\{ ${rules} \\}`).exec(text)?.[1] ?? "";
+    const oneDeclaration = filesOf('"stackra/one-declaration-per-file": "off"');
+    expect(oneDeclaration).toContain('"**/.agents/hooks/*.mjs"');
+    expect(oneDeclaration).toContain('"**/.claude/hooks/*.mjs"');
+    const noConsole = filesOf('"no-console": "off"');
+    expect(noConsole).toContain('"**/.agents/hooks/**"');
+    expect(noConsole).toContain('"**/.claude/hooks/**"');
   });
 });

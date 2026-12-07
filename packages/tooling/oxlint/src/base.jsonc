@@ -306,10 +306,12 @@
     },
     {
       // N-10: tools, agent hooks, editor plugins, a package's build scripts, apps and workers (tier:app) print by
-      // design; package source uses the logger.
+      // design; package source uses the logger. `.claude/hooks/` holds the links `stackra agents sync` makes to the
+      // `.agents/hooks/` scripts, and a commit hook lints a staged link under its own path, so it is named too.
       "files": [
         "**/tools/**",
         "**/.agents/hooks/**",
+        "**/.claude/hooks/**",
         "**/.opencode/plugins/**",
         "**/packages/*/*/scripts/**",
         "**/apps/**",
@@ -319,8 +321,15 @@
     },
     {
       // N-1: a single-entry CLI (a repo script, an agent hook, an editor plugin) keeps its helpers beside its entry;
-      // splitting them into files buys nothing. Member source keeps the rule.
-      "files": ["**/tools/scripts/*.mjs", "**/.agents/hooks/*.mjs", "**/.opencode/plugins/**"],
+      // splitting them into files buys nothing. Member source keeps the rule. `.claude/hooks/*.mjs` are the links
+      // `stackra agents sync` makes to the `.agents/hooks/` scripts: a created app's first commit stages the link
+      // `.claude/hooks/guard.mjs`, and its pre-commit oxlint lints it under that path (STA-2829).
+      "files": [
+        "**/tools/scripts/*.mjs",
+        "**/.agents/hooks/*.mjs",
+        "**/.claude/hooks/*.mjs",
+        "**/.opencode/plugins/**",
+      ],
       "rules": { "stackra/one-declaration-per-file": "off" },
     },
     {
