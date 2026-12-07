@@ -3,16 +3,16 @@ title: "0543 — Tenant agent work runs in container sandboxes, behind an egress
 description: "Proposed · 2026-12-07"
 ---
 
-{/* Stackra file contract. Purpose: ADR 0543 (Proposed 2026-12-07, STA-3538 and STA-3539), the proposal that an agent acting for a tenant may run its work in a container sandbox: one SandboxHost port in @stackra/sandbox with Cloudflare Containers first, Daytona as the fallback and Docker for local runs and tests, every tenant sandbox behind the egress gateway (allow-list, credentials added outside the sandbox, one access-log entry per request), limits and plans as data; it amends ADR 0154 decisions 1 and 3, ADR 0287 decisions 1 and 2 and the microVM row of ADR 0227. Boundary: decision text only; nothing may rely on it until it is Accepted, and no code ships with it. Runtime: docs. Governing contract: ADR template (apps/docs/src/docs/adr/template.mdx); ADR 0154, 0227, 0287, 0308, 0492. */}
+{/* Stackra file contract. Purpose: ADR 0543 (Proposed 2026-12-07, STA-3538 and STA-3539), the proposal that an agent acting for a tenant may run its work in a container sandbox: one SandboxHost port in @stackra/sandbox with Cloudflare Containers first, Daytona as the fallback and Docker for local runs and tests, every tenant sandbox behind the egress gateway (allow-list, credentials added outside the sandbox, one access-log entry per request), limits and plans as data; it amends ADR 0154 decisions 1 and 3, ADR 0287 decisions 1, 2 and 6 and the microVM row of ADR 0227. Boundary: decision text only; nothing may rely on it until it is Accepted, and no code ships with it. Runtime: docs. Governing contract: ADR template (apps/docs/src/docs/adr/template.mdx); ADR 0154, 0227, 0287, 0308, 0492. */}
 
 <Note>
   Proposed (STA-3538, STA-3539), from the owner's answer to question 13 of the wave-3 plan on
   2026-12-07 ("all recommended": allow it through a new ADR, Cloudflare Containers first, Daytona as
   the fallback, Docker for local runs and tests, and the egress gateway required for every tenant
   sandbox). Amends [0154](/adr/0154-tenant-code-runs-only-in-a-sandboxed-code-step) decisions 1 and
-  3, [0287](/adr/0287-agent-sandboxes-and-the-remote-runner) decisions 1 and 2, and the microVM row
-  of [0227](/adr/0227-rejected-and-deferred-technologies-refreshed). Nothing may rely on this page
-  until it is Accepted.
+  3, [0287](/adr/0287-agent-sandboxes-and-the-remote-runner) decisions 1, 2 and 6, and the microVM
+  row of [0227](/adr/0227-rejected-and-deferred-technologies-refreshed). Nothing may rely on this
+  page until it is Accepted.
 </Note>
 
 ## Context
@@ -115,8 +115,9 @@ one access-log entry per request.
 
 `Supersedes: none.` Amends [0154](/adr/0154-tenant-code-runs-only-in-a-sandboxed-code-step) decisions 1 and 3 (a
 second place for tenant code, for agent work only, and not identical on every install),
-[0287](/adr/0287-agent-sandboxes-and-the-remote-runner) decisions 1 and 2 (tenant work may use container sandboxes;
-the planned `SandboxProvider` is the `SandboxHost` port) and the microVM row of
+[0287](/adr/0287-agent-sandboxes-and-the-remote-runner) decisions 1, 2 and 6 (tenant work may use container sandboxes;
+the planned `SandboxProvider` is the `SandboxHost` port; for tenant agent work, VM-isolated hosted containers replace
+the hosted Firecracker (E2B) that decision 6 named as the first choice) and the microVM row of
 [0227](/adr/0227-rejected-and-deferred-technologies-refreshed) (VM-isolated hosted containers are allowed for tenant
 agent work; a self-hosted microVM tier stays Deferred). Related:
 [0100](/adr/0100-ai-model-and-ownership), [0308](/adr/0308-integrations-v3-1-provider-descriptions-connection-stores-and-webhooks),
