@@ -12,7 +12,7 @@ export type McpIssue = {
   readonly path: string;
   /**
    * A snake_case code: a zod issue code, or `secret_on_argv`, `secret_without_exec`, `secret_in_remote_server`,
-   * `unpinned_npx_server`.
+   * `unpinned_npx_server`, `separate_encore_server`.
    */
   readonly code: string;
   /** What is wrong and how to fix it. */
