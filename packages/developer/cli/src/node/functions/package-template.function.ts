@@ -127,6 +127,8 @@ export function packageTemplate(options: TemplateOptions): readonly TemplateFile
     },
     {
       // One member per line, as the app's oxfmt writes it: the one-line object ran past 100 columns (STA-2869).
+      // In the Stackra repository (`workspace:*`) oxfmt keeps its default trailing commas in JSONC; a product app's
+      // starter turns them off.
       path: "turbo.jsonc",
       content: turboJsonc(
         [
@@ -134,6 +136,7 @@ export function packageTemplate(options: TemplateOptions): readonly TemplateFile
           "// Owner: release-operations · Secrets: forbidden",
         ],
         turboTagsFor(stackra),
+        { trailingComma: stackraVersion === "workspace:*" },
       ),
     },
     {

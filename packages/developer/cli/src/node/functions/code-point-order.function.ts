@@ -1,7 +1,9 @@
 /**
  * Stackra file contract:
- * Purpose: `codePointOrder(left, right)`, the comparator of plain UTF-16 code-unit string order, the order pnpm writes
- *          dependency maps in and oxfmt's package.json sort leaves them in. `localeCompare` differs from it on case
+ * Purpose: `codePointOrder(left, right)`, the comparator of plain string order (`<` on UTF-16 code units, the same as
+ *          code-point order for every character below U+10000, so for every npm name), the order pnpm writes
+ *          dependency maps in and oxfmt's package.json sort leaves them in. It is what `sort()` does with no
+ *          comparator, named so a template states the order it relies on. `localeCompare` differs from it on case
  *          and punctuation, so a template sorted with it could fail the app's `oxfmt --check .` (STA-2869).
  * Boundary: pure.
  * Runtime: node
