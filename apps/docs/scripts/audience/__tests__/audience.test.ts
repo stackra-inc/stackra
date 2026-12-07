@@ -14,7 +14,7 @@ import { fileURLToPath } from "node:url";
 
 import { describe, expect, it } from "@stackra/testing";
 
-import { StackraDocsConfig } from "../../../src/config/docs.config";
+import { StackraDocsConfig } from "#config/docs.config";
 import { audienceFindings } from "#scripts/audience/audience-findings";
 
 /** The docs member's folder. */

@@ -32,7 +32,7 @@ const PAGES: readonly SamplePage[] = [
   { path: "/quickstart", lang: "en", status: 200 },
   { path: "/design-system", lang: "en", status: 200 },
   { path: "/standards/ui-and-accessibility", lang: "en", status: 200 },
-  { path: "/runbooks/ci", lang: "en", status: 200 },
+  { path: "/runbooks/security-testing", lang: "en", status: 200 },
   { path: "/adr/0302-stackra-design-system-tokens-ui-and-the-playground", lang: "en", status: 200 },
   { path: "/customers/install", lang: "en", status: 200 },
   { path: "/no-such-page", lang: "en", status: 404 },

@@ -24,6 +24,7 @@
   },
   "type": "module",
   "imports": {
+    "#config/*": "./src/config/*.ts",
     "#scripts/*": "./scripts/*.ts"
   },
   "scripts": {
