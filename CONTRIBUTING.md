@@ -98,8 +98,9 @@ The commit hook checks the format when you commit.
 3. Push the branch to your fork and open a pull request against `main`. Fill in the template;
    leave the Linear, Lane and Change risk lines blank if you do not know them.
 4. A maintainer approves the CI run for a first-time contributor. The required check is `Quality
-Gate`. The `Mobile apps (Uniwind Pro)` job needs the licence token, always fails on a pull request
-   from a fork and is not required.
+Gate`. The `Mobile apps (Uniwind Pro)` job runs only when a pull request changes the mobile apps or
+   a package they use directly; it needs the licence token, so it fails on a pull request from a fork,
+   and it is not required.
 5. A maintainer reviews the change. Answer review comments with new commits; do not force-push
    after review has started. Maintainers squash-merge accepted pull requests, so you never need
    write access.

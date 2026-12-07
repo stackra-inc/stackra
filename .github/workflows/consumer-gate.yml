@@ -6,7 +6,7 @@
 #          generated, typechecked, linted, built and tested against this core. Runs on the "version packages" pull
 #          request (`changeset-release/main`, so a release is checked against a consumer before it publishes), on a
 #          pull request labelled `consumer-gate`, on each push to main that touches a package, by dispatch, and as a
-#          reusable workflow.
+#          reusable workflow. A pull request that changes none of the trigger's paths starts no run (STA-3462).
 # Boundary: read-only: `contents: read`, and `id-token: write` only for the sops decrypt of the turbo cache scope; no
 #           write token, no secret value. The starter is a public repository. The product consumers (billing, pay,
 #           invoicing, tamo) do not run here: their repositories and overlay manifests are private, so they run by hand
@@ -20,6 +20,23 @@ on:
   pull_request:
     branches: [main]
     types: [opened, synchronize, reopened, labeled]
+    # STA-3462 (owner order 2026-12-07, path filters accepted): a pull request starts this workflow only when it changes
+    # what the gate builds, packs or runs; the job's `if:` below still picks which of those run it. The same paths as
+    # the push trigger, plus `.changeset/**`. The version packages pull request (`changeset-release/main`) always
+    # changes `packages/*/package.json` and deletes `.changeset/*.md`, so it always runs; a pull request labelled
+    # `consumer-gate` that touches none of these paths does not (dispatch the workflow on its branch instead).
+    paths:
+      # Every package the scaffold consumer installs as a packed tarball.
+      - "packages/**"
+      # The gate's matrix (the starter pin) and its fixtures.
+      - "tools/consumer-gate/**"
+      # The pending release notes the version packages pull request consumes.
+      - ".changeset/**"
+      # The install the gate builds core with.
+      - "pnpm-lock.yaml"
+      - "pnpm-workspace.yaml"
+      # This workflow.
+      - ".github/workflows/consumer-gate.yml"
   push:
     branches: [main]
     paths:
