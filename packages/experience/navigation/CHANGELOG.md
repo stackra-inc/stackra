@@ -1,5 +1,39 @@
 # @stackra/navigation
 
+## 0.35.0
+
+### Patch Changes
+
+- Updated dependencies [a1f251b]
+- Updated dependencies [6b90f5f]
+- Updated dependencies [2738f35]
+- Updated dependencies [d614b4b]
+- Updated dependencies [bc454f8]
+- Updated dependencies [31613c2]
+- Updated dependencies [1f9406f]
+- Updated dependencies [dc2c4df]
+- Updated dependencies [4a2a90f]
+- Updated dependencies [6ad379f]
+- Updated dependencies [5bc9dbe]
+- Updated dependencies [1856557]
+- Updated dependencies [8e0fd54]
+- Updated dependencies [8e0fd54]
+  - @stackra/config@0.35.0
+  - @stackra/clients@0.35.0
+  - @stackra/testing@0.35.0
+  - @stackra/contracts@0.35.0
+  - @stackra/ui@0.35.0
+  - @stackra/iam@0.35.0
+  - @stackra/container@0.35.0
+  - @stackra/seo@0.35.0
+  - @stackra/icons@0.35.0
+  - @stackra/platform@0.35.0
+  - @stackra/errors@0.35.0
+  - @stackra/i18n@0.35.0
+  - @stackra/feature-flags@0.35.0
+  - @stackra/settings@0.35.0
+  - @stackra/validation@0.35.0
+
 ## 0.34.0
 
 ### Patch Changes

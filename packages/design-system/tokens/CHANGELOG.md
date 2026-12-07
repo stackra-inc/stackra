@@ -1,5 +1,17 @@
 # @stackra/tokens
 
+## 0.35.0
+
+### Patch Changes
+
+- Updated dependencies [a1f251b]
+- Updated dependencies [8e0fd54]
+- Updated dependencies [8e0fd54]
+  - @stackra/config@0.35.0
+  - @stackra/container@0.35.0
+  - @stackra/errors@0.35.0
+  - @stackra/validation@0.35.0
+
 ## 0.34.0
 
 ### Minor Changes

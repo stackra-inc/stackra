@@ -1,5 +1,27 @@
 # @stackra/theming
 
+## 0.35.0
+
+### Patch Changes
+
+- Updated dependencies [a1f251b]
+- Updated dependencies [31613c2]
+- Updated dependencies [dc2c4df]
+- Updated dependencies [4a2a90f]
+- Updated dependencies [6ad379f]
+- Updated dependencies [5bc9dbe]
+- Updated dependencies [1856557]
+- Updated dependencies [8e0fd54]
+- Updated dependencies [8e0fd54]
+  - @stackra/config@0.35.0
+  - @stackra/contracts@0.35.0
+  - @stackra/ui@0.35.0
+  - @stackra/container@0.35.0
+  - @stackra/assets@0.35.0
+  - @stackra/storage@0.35.0
+  - @stackra/tokens@0.35.0
+  - @stackra/validation@0.35.0
+
 ## 0.34.0
 
 ### Patch Changes

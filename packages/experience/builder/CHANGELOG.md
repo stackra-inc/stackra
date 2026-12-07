@@ -1,5 +1,23 @@
 # @stackra/builder
 
+## 0.35.0
+
+### Patch Changes
+
+- Updated dependencies [31613c2]
+- Updated dependencies [5143aaf]
+- Updated dependencies [8e0fd54]
+- Updated dependencies [8e0fd54]
+- Updated dependencies [8e0fd54]
+  - @stackra/contracts@0.35.0
+  - @stackra/workflow@0.35.0
+  - @stackra/container@0.35.0
+  - @stackra/rules@0.35.0
+  - @stackra/collaboration@0.35.0
+  - @stackra/errors@0.35.0
+  - @stackra/experience@0.35.0
+  - @stackra/validation@0.35.0
+
 ## 0.34.0
 
 ### Patch Changes

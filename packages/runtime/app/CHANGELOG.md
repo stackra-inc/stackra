@@ -1,5 +1,168 @@
 # @stackra/app
 
+## 0.35.0
+
+### Minor Changes
+
+- 31613c2: An overload or a slow provider no longer cascades into a whole-service failure. `@stackra/contracts` adds `Bulkhead`
+  (bounded concurrency with a bounded first-come queue and wait) and `CircuitBreaker` (closed, open, half open with trial
+  calls). The server `createApp` admits every call of `handlers.run` through one `Bulkhead` sized by `app.http`
+  (`maxConcurrentCalls` 1024, `maxQueuedCalls` 1024, `maxQueueWaitMs` 5000; `maxConcurrentCalls: 0` turns it off) and
+  refuses the excess with the new `AppOverloadedError` (`app_overloaded`, 503, retryable) before its request container
+  exists, counting `app.calls.shed` on the bound `Metrics`. The new `handlers.shed` answers a shed or draining call 503
+  with its envelope, `Retry-After`, `Cache-Control: no-store` and the CORS headers, and the HTTP adapter gen writes calls
+  it, so regenerate after upgrading `@stackra/app` and `@stackra/gen` together. A cron run is never shed: the generated
+  cron adapter calls `handlers.run(call, { shed: false })` (the new `ServerRunOptions`), since Encore never retries a
+  failed CronJob invocation. An HTTP call reads its body while it holds its place, so `serveGuardedCall` bounds that read
+  by the new `app.http` `bodyReadTimeoutMs` (30000; 0 turns it off) and answers a slower body 408 (`request_timeout`)
+  before any guard, and the generated adapter passes it. `Bulkhead#enter` takes the caller's `AbortSignal`. `ServerRunOptions.signal` passes the request's signal to it, and the generated HTTP adapter aborts its request when the client closes the connection, so a client that goes away while its call is queued frees the place at once and the call rejects with that reason. The
+  integrations managed client aborts each attempt at the Integration's new `timeout` (30
+  seconds by default, the body read included) and goes through a circuit breaker per Integration and origin (5 failures in
+  a row open it for 30 seconds; `circuitBreaker` tunes it or `false` turns it off) and, with the new `concurrency` option,
+  a bulkhead; an answer counts for the circuit only once its body arrived, `circuitBreaker.by: RateLimitScope.Credential`
+  keeps one circuit per connection, and a caller that aborts while queued for the bulkhead leaves the queue. A call
+  refused without being sent, or whose last attempt timed out, is `ProviderUnavailableError` with `reason`
+  `circuit_open`, `bulkhead_full` or `timeout` (STA-1467).
+- 470da06: Provider webhooks now reach a generated app (STA-1955). gen bound the inbound webhook route, `InboundWebhooksController` of `#stackra/webhooks`, but wrote no Encore endpoint for it, so a Paymob, Tamara, Resend or Stripe delivery had nowhere to land. A service that receives webhooks now gets two `api.raw` adapters per Integration in `.stackra/encore/<member>/api.ts`: `/webhooks/<module>/<name>` (the platform account) and `/webhooks/<module>/<name>/:connectionId`, any method, answered through `answerCall` behind the request guards and the body cap. There is no `/webhooks/*rest` route per service, which two services of one app would both claim.
+  
+  `serveGuardedCall` takes a new `credentials: "ignore"` option (and the generated `answerCall` passes it through): the call reads no credential and runs as the anonymous actor, while the `Authorization` header still reaches the handler. Every webhook adapter sets it, because a provider's `Authorization` header is its own signature (Tamara sends a JWT there), which the receiver verifies; before this, such a delivery would have been answered 401 by `CallAuthenticator`. Run `stackra gen` to write the adapters; the generated `http.ts` of every service gains the pass-through.
+- 8e0fd54: Declare the Cloudflare Workers service target of ADR 0542 (STA-3397). Each package that owns a port gains a `./worker`
+  entry with its Workers driver: `cloudflare_queues` for the broker publisher and the queue (`@stackra/queue/worker`, with
+  `consumeJobBatch`), `hyperdrive` for the database (`@stackra/database/worker`, with `hyperdriveInvocation`),
+  `durable_object` for locks, cache and realtime (with the `LockObject`, `CacheObject` and `RealtimeRoomObject` classes),
+  `r2` for the filesystem, the event consumer and one-pass relay (`@stackra/outbox/worker`) and the Cron Trigger dispatch
+  (`@stackra/scheduler/worker`). `@stackra/app/worker` adds `createWorkerService` with its router, call answer and env
+  resolution; gen adds the Workers emitters and `MemberIR.workers`; Runway adds the Workers build facts and service
+  settings schemas, `renderWorkerBindings` and `workerServiceSteps`; `Driver(Port, { runtimes })` lets a `./node` driver
+  declare it also runs on Workers. New config keys carry defaults (`queue.broker.cloudflareQueues`,
+  `database.hyperdrive`, `locking.durableObject`, `cache.durableObject`, `realtime.durableObject`, `filesystem.r2`,
+  `scheduler.workers`), and the shared conformance suites (`runBrokerPublisherConformance`, `runScheduleConformance`,
+  `runLockConformance`, `runCacheConformance`, `runRealtimeDriverConformance`, `runDatabaseConformance`,
+  `runFileSystemConformance`) are declared in each `./testing` entry. The new functions and drivers are contract
+  declarations that throw until their lanes fill them; nothing selects them by default, so the engine target behaves as
+  before.
+
+### Patch Changes
+
+- 76c533c: `CallAuthenticator` resolves the `JsonWebKeys` key source only once a bearer token is well formed, so a malformed token
+  is refused with 401 (`BearerTokenInvalidError`) even where no key source is bound; it was a 500 from the missing driver
+  (STA-2838). `verifyCallToken` now takes any key source with a `find` method.
+- 1f9406f: A read addressed by more than one argument (an athlete and a term, an athlete and a filters object) is now one
+  generated query a screen reads with `useQuery` (STA-2943, ADR 0260 amendment of 2026-11-30). The route path a
+  `remoteQuery` or `queryRef` names stays in its type (`QueryRef<I, O, Path>`), so `useQuery(AthleteAttendanceQuery,
+  { athleteId: picked ?? null, filters })` accepts a route `:param` that is not there yet and waits, sending nothing,
+  until it is; every argument is in the cache key `[key, input]` and in the call. New types `UseQueryInput` and
+  `PathParams`. The server now reads a GET query field that is an object from the JSON text the client sends for it, and
+  gen's `openapi.json` declares such a field with `content: application/json` instead of an exploded `schema`.
+- 8e0fd54: Close four gaps a Workers service hit at run time (ADR 0542, STA-3397).
+  
+  `@stackra/gen`: the Workers wiring keeps a `./server` driver that declares `runtimes: ["node", "worker"]`, as it keeps
+  such a `./node` one (ADR 0542 decision 5, amendment of 2026-12-07). Without it a service on Workers had no
+  `JsonWebKeys` source, so every bearer token failed, and the edge header guard had no signing keys or nonce store.
+  
+  `@stackra/app`: the `oidc` and `memory` `JsonWebKeys` drivers, the `env`, `secrets` and `memory` `EdgeSigningKeys`
+  drivers, the `cache` and `memory` `EdgeNonceStore` drivers and the `service` `ClientSession` driver declare that they
+  run on Workers. After every Worker invocation the runtime also flushes the bound `Logger`, so log lines sent through
+  the OTLP log reporter leave with the invocation's spans and error reports.
+  
+  `@stackra/logger`: the channel `Logger` driver has `flush()`, which hands on to a `LogReporter` that buffers (the OTLP
+  one) and resolves at once for one that does not. It never rejects.
+  
+  `@stackra/iam`: the `postgres` `PolicySnapshotStore` declares that it runs on Workers, so a service there reads its
+  policy snapshots through Hyperdrive instead of an empty in-memory store that refused every permissioned call.
+  
+  `@stackra/container`: the `DriverOptions.runtimes` documentation names `./server` beside `./node`.
+  
+  Every committed `stackra.manifest.json` now carries `runtimes: ["node", "worker"]` for each driver that declares it
+  (@stackra/actions, @stackra/app, @stackra/database, @stackra/iam, @stackra/locking, @stackra/outbox,
+  @stackra/scheduler, @stackra/scope, @stackra/tenancy, @stackra/workflow). Gen reads a dependency's runtimes from its
+  manifest, so before this a generated Workers wiring kept none of the Postgres drivers the pipeline needs and fell back
+  to the in-memory ones or left the port unbound.
+- 8e0fd54: Join the seven Workers lanes into one target and close the gaps between them (ADR 0542, STA-3397).
+  
+  `@stackra/app/worker`: readiness on Workers uses the same single-flight, cached round as the engine (`readinessOf`), so
+  `/readyz` answers the bare `ready` or `not_ready` body and a newly down indicator is reported once as a `NotReadyError`.
+  A queue batch finds its handler by its exact name or by the name after the per-environment prefix Runway deploys the
+  queue under (`{environment}-` by default), so staging and production queues reach their handlers without a separate
+  entry per environment. The entry also exports `RequestGuard`, `CorsConfig`, `HttpConfig` and `VisitorConfig`, so a
+  Worker never imports the Node-only `./server` entry for them.
+  
+  `@stackra/gen`: the Workers entry embeds the scheduler planner's Cron Trigger plan as it is (`cronTriggerPlanOf`) and
+  hands every named minute task to `dispatchScheduled`, each a step of its own after the tick. A new `sweep` task runs the
+  queue's overdue-job sweep (`publishDueJobs`) for every service that runs `@stackra/queue`, after the outbox relay, so a
+  failed relay never holds the sweep back and no job is stranded without a message.
+  
+  `@stackra/queue`: the engine's work loop keeps beating its heartbeat while an attempt runs through the shared job
+  runner (`JobRunnerContext.during`); `process`, `drain` and the Workers consumer run the attempt as before.
+  
+  `@stackra/runway`: a Worker member's `vars` or `secrets` may not name `STACKRA_WORKER_PLATFORM`
+  (`WORKER_RESERVED_VARIABLES`), which would let a deployed Worker read as a developer machine.
+  
+  `@stackra/infra-cloudflare`: every Hyperdrive configuration `workerServiceResources` declares has query caching
+  disabled, so a cached read can never answer another tenant's rows.
+- 8e0fd54: Fill the Workers service runtime and gen's Workers emitters (ADR 0542, STA-3397, lane router).
+  
+  `@stackra/app/worker`: `createWorkerService` boots once per isolate from the first invocation's bindings (Secrets Store
+  refs through `resolveWorkerEnv`, the running environment read fail-closed through `WORKER_PLATFORM`, Runway's values of
+  that environment), opens a request container and the invocation scopes per invocation, answers the version route and
+  the probes, runs the request guards before a WebSocket upgrade hook, and serves the route table through
+  `answerWorkerCall`, the Fetch form of the engine adapter over the same `serveGuardedCall`; `matchWorkerRoute` ranks a
+  literal segment over a parameter over a trailing wildcard; unrouted paths answer 404 or 405 with the ADR 0140
+  envelope; queue batches retry on a throw or an unknown queue; a failing Cron Trigger is reported and rethrown;
+  readiness runs its indicators inside the invocation scopes; after every invocation the buffering telemetry drivers
+  (`Tracer`, `Metrics`, `ErrorReporter` with `flush()`) are flushed through `ctx.waitUntil`. New:
+  `WORKER_PLATFORM`, `WorkerHandlerMissingError`, `WorkerSecretMissingError`, `WorkerServiceOptions.runway`.
+  `runningEnvironment` answers the environment a Worker settled at boot; the engine target reads `process.env` as before.
+  
+  `@stackra/gen`: `emitWorkerFiles` writes the Workers wiring (`emitWiring(ir, "worker")`, only the candidates
+  `isWorkerLoadable` keeps), the Workers boot (`emitWorkerBoot`), the route table, the facts and the entry for a service an
+  environment sends to `cloudflare-workers` (`readWorkerTarget` sets `MemberIR.workers`, with the queue name prefix of the
+  member's Workers settings, so each queue handler is keyed by the name Runway deploys); the manifest records a driver's
+  `runtimes`; `workerDurableObjectsOf`, `workerConfigValues`, `workerResourceBindingsOf`, `WORKER_RESOURCE_BINDINGS` and
+  `WORKER_TARGET_DEFAULTS` read the selections from Runway's values. A service with no Workers environment gets exactly
+  the files it got before.
+  
+  `@stackra/actions`, `@stackra/tenancy`, `@stackra/scope`: `AsyncContextStorageDriver`, `CallIsolationDriver` and
+  `PostgresScopeTreeDriver` declare `runtimes: ["node", "worker"]`, so a Workers service keeps them.
+  
+  `@stackra/repo-checks`: the `worker-imports` rule (`checkWorkerImports`, `WORKER_NODE_BUILTINS`) keeps every
+  `src/worker/` file off Node-only modules and `./node` entries.
+- Updated dependencies [a9ec0c3]
+- Updated dependencies [a1f251b]
+- Updated dependencies [9648943]
+- Updated dependencies [f697ee7]
+- Updated dependencies [18a1acf]
+- Updated dependencies [6b90f5f]
+- Updated dependencies [9648943]
+- Updated dependencies [d614b4b]
+- Updated dependencies [5a6e854]
+- Updated dependencies [bc454f8]
+- Updated dependencies [31613c2]
+- Updated dependencies [5143aaf]
+- Updated dependencies [b2e95b4]
+- Updated dependencies [1f9406f]
+- Updated dependencies [8e0fd54]
+- Updated dependencies [8e0fd54]
+- Updated dependencies [8e0fd54]
+- Updated dependencies [8e0fd54]
+- Updated dependencies [a7de8d2]
+- Updated dependencies [8e0fd54]
+  - @stackra/actions@0.35.0
+  - @stackra/config@0.35.0
+  - @stackra/database@0.35.0
+  - @stackra/cache@0.35.0
+  - @stackra/clients@0.35.0
+  - @stackra/identity@0.35.0
+  - @stackra/contracts@0.35.0
+  - @stackra/container@0.35.0
+  - @stackra/scope@0.35.0
+  - @stackra/navigation@0.35.0
+  - @stackra/errors@0.35.0
+  - @stackra/i18n@0.35.0
+  - @stackra/csp@0.35.0
+  - @stackra/settings@0.35.0
+  - @stackra/validation@0.35.0
+
 ## 0.34.0
 
 ### Minor Changes

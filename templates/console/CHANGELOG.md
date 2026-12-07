@@ -1,5 +1,27 @@
 # @stackra/stackra-console
 
+## 0.35.0
+
+### Patch Changes
+
+- Updated dependencies [6b90f5f]
+- Updated dependencies [06b5fea]
+- Updated dependencies [d614b4b]
+- Updated dependencies [1f9406f]
+- Updated dependencies [dc2c4df]
+- Updated dependencies [4a2a90f]
+- Updated dependencies [6ad379f]
+- Updated dependencies [5bc9dbe]
+- Updated dependencies [1856557]
+  - @stackra/clients@0.35.0
+  - @stackra/panel@0.35.0
+  - @stackra/ui@0.35.0
+  - @stackra/query@0.35.0
+  - @stackra/tokens@0.35.0
+  - @stackra/navigation@0.35.0
+  - @stackra/i18n@0.35.0
+  - @stackra/experience@0.35.0
+
 ## 0.34.0
 
 ### Minor Changes

@@ -1,5 +1,70 @@
 # @stackra/ui
 
+## 0.35.0
+
+### Minor Changes
+
+- 6ad379f: Live collaboration parts for web and native (STA-3422, ADR 0346 decision 4). `CursorLayer` wraps a surface and draws
+  the collaborators' live cursors over it on a click-through overlay, turning surface units into screen points with a
+  `viewport` (pan and zoom), so a caller writes no positioning style. `LiveCursor` is one pointer with a name tag (an
+  optional image and activity line) that glides to each position and fades while idle. `PresenceBar` shows who is here
+  as avatars ringed in their cursor colour with an active, idle or away dot and word, a "+N" count, an optional "Show
+  cursors" switch and a slot for the app's own controls; with `onMemberPress` each person is a button. `presenceSlotOf`
+  gives a person the same colour slot (the theme's `chart-1` to `chart-5`) in the bar and on the layer. New contract
+  types `PresenceStatus`, `PresenceMember`, `CursorLayerItem`, `CursorLayerViewport` and the three props contracts; new
+  words under `ui::presence_bar` in all seven locales.
+
+### Patch Changes
+
+- dc2c4df: Charts take the caller's own words for the phrases they write themselves (STA-3457). `FunnelChart` takes a
+  `conversionLabel(share)` prop for the line under each step, given the share already formatted as a percent in the
+  locale; `HeatmapChart` and `CalendarHeatmap` take `lessLabel` and `moreLabel` for the two ends of the scale under the
+  grid. Web and native both read them. Without them, the `ui` catalogue's `funnel_chart.conversion`, `chart.less` and
+  `chart.more` answer in the active locale, as before; those words exist in all seven locales, so an app that loads the
+  `ui` catalogue into its `I18nProvider` already gets "من المرحلة السابقة", "أقل" and "أكثر" on Arabic pages. An app that
+  does not load it now has a prop for each phrase instead of English it cannot replace.
+- 4a2a90f: Avatars, picker options and buttons now pass WCAG 2.5.3 (Label in Name) checks and announce their keys
+  (STA-3480). The web `Avatar` paints its initials as CSS generated content from `data-initials` (marked
+  `data-slot="avatar-initials"`), so an avatar inside a named control, such as an account menu trigger named
+  "Account menu for Casey Member", no longer leaves "CM" as visible DOM text outside the control's name; the sidebar
+  rail's monogram does the same. An option with a description in `Select`, `ComboBox`, `Autocomplete`, `EntityPicker`
+  and `Listbox` is now named by its label and description together, so axe's `label-content-name-mismatch` rule passes
+  it; before, a React Aria label slot named it by the label alone. The web `Button` now forwards an
+  `aria-keyshortcuts` the caller passes, on a button and on a link, so a key the app binds itself (a global Ctrl+K /
+  ⌘K search drawn with a `ShortcutHint` child) is announced; before, React Aria dropped it and the shortcut ref stripped
+  it. A `shortcut` or `action` binding still announces its own keys and wins over it. A test that read an avatar's
+  initials from `textContent` reads `data-initials` instead.
+- 5bc9dbe: Prerendered pages now hydrate with a `MediaPlayer` or a `DataView`, and an `Image` can paint before hydration
+  (STA-3479, STA-3453). The web `MediaPlayer` and `DataView` read whether the page may go full screen through a new
+  internal hook, `useFullscreenEnabled`, which answers `false` on the server and while hydrating; before, they read
+  `document.fullscreenEnabled` while rendering, so the browser's first render drew a full-screen button the server had
+  not drawn and React refused to hydrate the page (minified error #418). The button now appears on the render right after
+  hydration. `Thumbnail` and `Image` take a new `isPriority` prop for a first-paint image, such as a large picture above
+  the fold: on the web the image is `loading="eager"` with `fetchpriority="high"` and fully opaque in the server's
+  markup, so it paints before React hydrates and does not hold back the page's largest paint; on native it shows as
+  soon as it loads, with no fade. Without it nothing changes: images load lazily and fade in.
+- 1856557: Three gaps the Studio pass found are closed (STA-3434). `StackedMeter` takes a `totalLabel(used, max)` prop for the
+  caller's own "used of whole" words, and each amount in that line is now wrapped in Unicode directional isolates, so a
+  currency amount such as "US$ 250.00" keeps its order on an Arabic page; before, the bidi algorithm reordered it into
+  "US$ 250.00 US$ of 101.80". Without the prop the `ui` catalogue's `stacked_meter.total` answers in the active locale,
+  as before. The web `ScrollArea` takes a `ref` (the scrolling element) and an `onScroll` handler, so a live view such as
+  a log that follows its newest line can read and set its scroll position. `WidgetFrame` takes a `headingLevel`
+  (3 by default), so a dashboard directly under a page's `h1` can draw its panel titles as `h2` and skip no level; the
+  look does not change, and native, which has no heading levels, still marks the title a header. A test that read the
+  meter's total as plain "50 of 100" now finds each amount between U+2068 and U+2069.
+- Updated dependencies [a1f251b]
+- Updated dependencies [31613c2]
+- Updated dependencies [8e0fd54]
+- Updated dependencies [8e0fd54]
+  - @stackra/config@0.35.0
+  - @stackra/contracts@0.35.0
+  - @stackra/container@0.35.0
+  - @stackra/icons@0.35.0
+  - @stackra/tokens@0.35.0
+  - @stackra/i18n@0.35.0
+  - @stackra/shortcuts@0.35.0
+  - @stackra/validation@0.35.0
+
 ## 0.34.0
 
 ### Minor Changes

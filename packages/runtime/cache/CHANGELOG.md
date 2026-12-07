@@ -1,5 +1,62 @@
 # @stackra/cache
 
+## 0.35.0
+
+### Minor Changes
+
+- 8e0fd54: Fill the Durable Object lock and cache drivers of the Cloudflare Workers target (ADR 0542, STA-3397).
+  
+  - `@stackra/locking/worker`: `DurableObjectLockDriver` (`locking.driver: durable_object`) holds each key in the
+    `LockObject` shard its key hashes to. A lease across shards is taken all or none, with a fencing token from a
+    shard-wide counter that only grows; renewal and release match the owner and the token, and a lease lapses after its
+    ttl on the object's clock, with lapsed holds swept by the object's alarm.
+  - `PostgresLockDriver` is marked worker-safe (`runtimes: ["node", "worker"]`): it holds no session state.
+  - `@stackra/locking/testing`: `runLockConformance` runs the port's rules (`lock.exclusive`, `lock.all-or-none`,
+    `lock.fencing`, `lock.renew`, `lock.release-own`, `lock.ttl`) on any driver; the memory, Durable Object, Valkey and
+    Postgres drivers pass it. The package gains an integration tier (`test:int`).
+  - `@stackra/cache/worker`: `DurableObjectCacheDriver` (`cache.driver: durable_object`) is a stored cache over
+    `CacheObject` shards, consistent across isolates, with an atomic `add`. Keys route by namespace and their first two
+    segments, so `forget` of a record asks one object.
+  - `WorkersCacheDriver` (KV) now checks that its binding is a whole KV namespace and refuses a key past KV's 512 bytes
+    with a clear `RangeError` before KV is called.
+  - `@stackra/cache/testing`: `runCacheConformance(make, options)` hands `make` a `CacheConformanceHarness` (a namespace
+    and a clock the suite moves) and runs `cache.put-get`, `cache.forget`, `cache.tags`, `cache.remember`, `cache.add` and
+    `cache.namespace`; every shipped driver passes it, the per-driver namespace test now being its `cache.namespace` case.
+- 8e0fd54: Declare the Cloudflare Workers service target of ADR 0542 (STA-3397). Each package that owns a port gains a `./worker`
+  entry with its Workers driver: `cloudflare_queues` for the broker publisher and the queue (`@stackra/queue/worker`, with
+  `consumeJobBatch`), `hyperdrive` for the database (`@stackra/database/worker`, with `hyperdriveInvocation`),
+  `durable_object` for locks, cache and realtime (with the `LockObject`, `CacheObject` and `RealtimeRoomObject` classes),
+  `r2` for the filesystem, the event consumer and one-pass relay (`@stackra/outbox/worker`) and the Cron Trigger dispatch
+  (`@stackra/scheduler/worker`). `@stackra/app/worker` adds `createWorkerService` with its router, call answer and env
+  resolution; gen adds the Workers emitters and `MemberIR.workers`; Runway adds the Workers build facts and service
+  settings schemas, `renderWorkerBindings` and `workerServiceSteps`; `Driver(Port, { runtimes })` lets a `./node` driver
+  declare it also runs on Workers. New config keys carry defaults (`queue.broker.cloudflareQueues`,
+  `database.hyperdrive`, `locking.durableObject`, `cache.durableObject`, `realtime.durableObject`, `filesystem.r2`,
+  `scheduler.workers`), and the shared conformance suites (`runBrokerPublisherConformance`, `runScheduleConformance`,
+  `runLockConformance`, `runCacheConformance`, `runRealtimeDriverConformance`, `runDatabaseConformance`,
+  `runFileSystemConformance`) are declared in each `./testing` entry. The new functions and drivers are contract
+  declarations that throw until their lanes fill them; nothing selects them by default, so the engine target behaves as
+  before.
+
+### Patch Changes
+
+- 18a1acf: The Valkey drivers (idempotency and rate-limit stores, cache, lock, queue broker publisher, realtime fan-out) and the Postgres lock and cache drivers now have integration tests that run against a real Valkey and a real Postgres (Testcontainers), including several instances racing on one lock, bucket, key or tag. A new queue test runs several workers on `queue.reserve_job` at once and shows that every due job is reserved exactly once, that a worker skips a job another worker holds instead of waiting for it, and that a lapsed lease goes to one worker only. `@stackra/actions`, `@stackra/cache`, `@stackra/locking` and `@stackra/realtime` gain a `test:int` script. No runtime code changes.
+- Updated dependencies [16e6993]
+- Updated dependencies [030d798]
+- Updated dependencies [a1f251b]
+- Updated dependencies [9648943]
+- Updated dependencies [c2c1b23]
+- Updated dependencies [31613c2]
+- Updated dependencies [06dfe27]
+- Updated dependencies [8e0fd54]
+- Updated dependencies [8e0fd54]
+  - @stackra/console@0.35.0
+  - @stackra/config@0.35.0
+  - @stackra/contracts@0.35.0
+  - @stackra/container@0.35.0
+  - @stackra/storage@0.35.0
+  - @stackra/validation@0.35.0
+
 ## 0.34.0
 
 ### Minor Changes

@@ -1,5 +1,86 @@
 # @stackra/infra-cloudflare
 
+## 0.35.0
+
+### Minor Changes
+
+- ad89035: Ship the custom-hostname lifecycle (Cloudflare for SaaS) in `@stackra/tenancy` (STA-3549). `.` adds the
+  `CustomHostnames` port with `CloudflareCustomHostnamesDriver` (fetch only, so it runs on Node and Workers) and
+  `MemoryCustomHostnamesDriver`, `CustomHostnamesConfig` (`tenancy.custom_hostnames`: the driver, the SaaS zone, the
+  `TENANCY_CLOUDFLARE_API_TOKEN` secret, the TLS floor and the timeout), the `CustomHostname` and `DnsTxtRecord` types with the `TlsVersion` and `DnsTxtRecordPurpose` enums, and
+  the `CustomHostnameInvalidError`, `CustomHostnameTakenError` and `CustomHostnamesUnavailableError` refusals. `./node`
+  adds `PollCustomHostnameQuery` (`tenancy.custom_hostname.poll@1`), which answers a hostname's state and the TXT records
+  still to add, only in its own tenant. The pure helpers `customHostnameRequest`, `customHostnameState` and
+  `CustomHostnameState` move from `@stackra/infra-cloudflare` to `@stackra/tenancy`: import them from
+  `@stackra/tenancy` instead. `customHostnameRequest` now refuses malformed input with `CustomHostnameInvalidError`
+  (field errors by name) instead of `CloudflareConfigInvalidError`. In `@stackra/infra-cloudflare`, `accessGate` and
+  `workerAccess` now declare their Access applications through one internal `selfHostedAccessApplication` helper; the
+  declared resources are unchanged.
+- 8e0fd54: Cloudflare Workers is a Runway destination for generated Stackra services (ADR 0542, STA-3397). A
+  `targets.cloudflare-workers` member with a `service` block ships under `services` and keeps no hand-written
+  `wrangler.jsonc`: `renderWorkerBindings` and `renderWorkerServiceConfig` render its Hyperdrive, queue producers and
+  consumers (limits for all queues, then per queue, with dead letter queues, each name prefixed with the environment by
+  `queueNamePrefixOf` so staging and production never share a queue), R2, KV, Durable Objects with one migration
+  per class, Cron Triggers, Secrets Store, version metadata and placement from gen's facts and its settings, ids read from
+  the deploy job's environment by env var name. `workerServiceSteps` plans the export and the Postgres migrations over the
+  direct database URL before the upload. The Workers provider exports the build through gen (injected by the CLI),
+  migrates, uploads with the rendered config, names the Worker in every wrangler command, smokes the service's `/healthz`
+  and `/readyz` on its Custom Domains when it lists no smoke of its own, moves its triggers with `wrangler triggers deploy`,
+  and reads the live Durable Object classes and migration tag so a deploy whose classes are all live keeps the staged
+  rollout. Worker settings gain `placement`, `logpush` and `tailConsumers`; the hosting preset `cloudflare` sends services
+  and web apps to Workers; `SERVICE_TARGETS` includes `cloudflare-workers` for its service members; `secretSyncPlan` gives
+  those services the writer `cloudflare-workers`. The CLI adds `stackra create --target workers`,
+  `stackra runway workers:export`, the `worker` test tier (`stackra test --tier worker`) and the Workers build of a service
+  (`wrangler deploy --dry-run` on the exported config); the consumer gate gains a `test:worker` step and a
+  `scaffold-workers` product, and the testbed a `workers` preset. `@stackra/vitest-config/worker` adds `workerTier`,
+  `startWorkerHarness`, `workerHarnessFromBuild` and `workerTestDatabase` (Miniflare from the member's wrangler); gen writes
+  `.stackra/vitest.worker.config.ts` for a member with a `.worker.test.ts` and a worker smoke test for a service sent to
+  Workers, and the unit tier leaves `.worker.test.ts` files out. `@stackra/infra-cloudflare/node` adds
+  `workerServiceResources` (queues, dead letter queues and the Hyperdrive configuration from the same facts). Nothing
+  changes for a service no environment sends to Workers.
+
+### Patch Changes
+
+- 8e0fd54: Join the seven Workers lanes into one target and close the gaps between them (ADR 0542, STA-3397).
+  
+  `@stackra/app/worker`: readiness on Workers uses the same single-flight, cached round as the engine (`readinessOf`), so
+  `/readyz` answers the bare `ready` or `not_ready` body and a newly down indicator is reported once as a `NotReadyError`.
+  A queue batch finds its handler by its exact name or by the name after the per-environment prefix Runway deploys the
+  queue under (`{environment}-` by default), so staging and production queues reach their handlers without a separate
+  entry per environment. The entry also exports `RequestGuard`, `CorsConfig`, `HttpConfig` and `VisitorConfig`, so a
+  Worker never imports the Node-only `./server` entry for them.
+  
+  `@stackra/gen`: the Workers entry embeds the scheduler planner's Cron Trigger plan as it is (`cronTriggerPlanOf`) and
+  hands every named minute task to `dispatchScheduled`, each a step of its own after the tick. A new `sweep` task runs the
+  queue's overdue-job sweep (`publishDueJobs`) for every service that runs `@stackra/queue`, after the outbox relay, so a
+  failed relay never holds the sweep back and no job is stranded without a message.
+  
+  `@stackra/queue`: the engine's work loop keeps beating its heartbeat while an attempt runs through the shared job
+  runner (`JobRunnerContext.during`); `process`, `drain` and the Workers consumer run the attempt as before.
+  
+  `@stackra/runway`: a Worker member's `vars` or `secrets` may not name `STACKRA_WORKER_PLATFORM`
+  (`WORKER_RESERVED_VARIABLES`), which would let a deployed Worker read as a developer machine.
+  
+  `@stackra/infra-cloudflare`: every Hyperdrive configuration `workerServiceResources` declares has query caching
+  disabled, so a cached read can never answer another tenant's rows.
+- Updated dependencies [16e6993]
+- Updated dependencies [7ebd2cf]
+- Updated dependencies [a1f251b]
+- Updated dependencies [31613c2]
+- Updated dependencies [a3bb49a]
+- Updated dependencies [901e269]
+- Updated dependencies [4e996d1]
+- Updated dependencies [8e0fd54]
+- Updated dependencies [8e0fd54]
+- Updated dependencies [8e0fd54]
+- Updated dependencies [8e0fd54]
+- Updated dependencies [35891b9]
+  - @stackra/runway@0.35.0
+  - @stackra/config@0.35.0
+  - @stackra/contracts@0.35.0
+  - @stackra/container@0.35.0
+  - @stackra/validation@0.35.0
+
 ## 0.34.0
 
 ### Patch Changes

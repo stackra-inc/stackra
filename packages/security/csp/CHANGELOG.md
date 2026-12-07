@@ -1,5 +1,13 @@
 # @stackra/csp
 
+## 0.35.0
+
+### Patch Changes
+
+- Updated dependencies [a1f251b]
+  - @stackra/config@0.35.0
+  - @stackra/validation@0.35.0
+
 ## 0.34.0
 
 ### Minor Changes

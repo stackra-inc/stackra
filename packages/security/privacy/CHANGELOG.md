@@ -1,5 +1,64 @@
 # @stackra/privacy
 
+## 0.35.0
+
+### Minor Changes
+
+- 5143aaf: A topic no longer proves who sent an event on its own, and an incomplete erasure now says so wherever completeness is read (STA-1792, STA-2629).
+  
+  Producer: `OutboxRelayService.connect` takes the wire names its service publishes (`{ service, publishes }`; the generated boot passes the built manifest's integration events, hosted packages' included) and dead-letters at once, unpublished, an event message of any other wire name (code `event_not_published`, log `outbox.message_foreign`). A consumer imports another service's event class to listen to it, and its topics for its subscriptions, so without this it could send that service's event on that service's topic. The new `InboxService.receiveFromTopic(envelope, owner)` takes the topic's owner as the verified producer only when the relay's stamp names the same service, and otherwise delivers with no producer; generated Encore subscriptions call it instead of `receive`. Regenerate each service (`stackra gen`) so its boot passes `publishes` and its subscriptions call `receiveFromTopic`.
+  
+  Erasure: `SubjectErased` gains an optional `unredacted` count (`privacy.subject.erased.v1`, additive), and the erasure saga lists the held outbox messages it could not redact as a `kept` entry (`outbox.message`, reason `unredacted`) on its receipt, on `SubjectErased` and on the `ServiceAcked` a cross-service erasure waits on, so the waiting service's `AllServicesAcked.kept` shows them; it also logs `privacy.erasure_unredacted` (the erasure id and the count only). `KeptRecords.reason` and `KeptRecords$` accept `unredacted`. `EraseSubjectWorkflow` takes the `Container` as an optional fourth constructor argument (generated wiring passes it; a saga built by hand with the three 0.34 arguments still compiles and records the count, without the log line).
+- 5143aaf: An erasure that cannot reach a held outbox message no longer reads as complete, and personal data is kept out of messages no erasure could reach (STA-2629). `OutboxDriver.rewrite` now resolves whether it changed the row (the Postgres driver answers `false` when row security hides a platform message from the subject's tenant), and `redactSubjectMessages` resolves a `SubjectRedaction` (`{ rewritten, unrewritable }`) instead of a bare count. The erasure saga reports the messages it found but could not rewrite as the receipt's new `unredacted` count (`EraseSubjectOutput.unredacted`), and still reads a run stored before this change. The outbox's message insert refuses an event whose class declares a `@Classified` field when the transaction has no tenant (`PlatformPersonalEventError`, code `platform_personal_event`), before writing anything.
+  
+  Breaking for anyone implementing `OutboxDriver` (only the shipped memory and Postgres drivers do): `rewrite` resolves a boolean. Breaking for a direct caller of `redactSubjectMessages`: it resolves `{ rewritten, unrewritable }`.
+
+### Patch Changes
+
+- 2947027: `EraseSubjectWorkflow`'s new fourth constructor argument, the container, is optional (STA-3462), so a saga built by
+  hand with the three arguments of 0.34 (the starter's erasure test, for one) still compiles. A service gets the
+  container from gen and logs `privacy.erasure_unredacted`; a saga built without one still counts the unredacted
+  messages on its receipt, `SubjectErased` and ack, and logs nothing.
+- Updated dependencies [a9ec0c3]
+- Updated dependencies [a1f251b]
+- Updated dependencies [9648943]
+- Updated dependencies [f697ee7]
+- Updated dependencies [18a1acf]
+- Updated dependencies [9648943]
+- Updated dependencies [2738f35]
+- Updated dependencies [bc454f8]
+- Updated dependencies [31613c2]
+- Updated dependencies [5143aaf]
+- Updated dependencies [5143aaf]
+- Updated dependencies [5143aaf]
+- Updated dependencies [b2e95b4]
+- Updated dependencies [4f170a1]
+- Updated dependencies [8e0fd54]
+- Updated dependencies [8e0fd54]
+- Updated dependencies [8e0fd54]
+- Updated dependencies [8e0fd54]
+- Updated dependencies [a7de8d2]
+- Updated dependencies [8e0fd54]
+- Updated dependencies [8e0fd54]
+- Updated dependencies [8e0fd54]
+  - @stackra/actions@0.35.0
+  - @stackra/config@0.35.0
+  - @stackra/database@0.35.0
+  - @stackra/queue@0.35.0
+  - @stackra/testing@0.35.0
+  - @stackra/outbox@0.35.0
+  - @stackra/contracts@0.35.0
+  - @stackra/events@0.35.0
+  - @stackra/workflow@0.35.0
+  - @stackra/search@0.35.0
+  - @stackra/model@0.35.0
+  - @stackra/iam@0.35.0
+  - @stackra/container@0.35.0
+  - @stackra/scheduler@0.35.0
+  - @stackra/filesystem@0.35.0
+  - @stackra/data-transfer@0.35.0
+  - @stackra/validation@0.35.0
+
 ## 0.34.0
 
 ### Minor Changes

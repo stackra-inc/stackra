@@ -1,5 +1,51 @@
 # @stackra/entitlements
 
+## 0.35.0
+
+### Minor Changes
+
+- 6b90f5f: Quota-gated actions can run: `MeterTotals` has its first two drivers (STA-3542, ADR 0216 amendment of 2026-12-07).
+  Before, a call gated by a `Quota` entitlement threw because no package or service implemented `MeterTotals`.
+  
+  - `postgres` (`PostgresMeterTotalsDriver`, new `@stackra/entitlements/node` entry): a product's own rollup of
+    `usage.recorded` events, one row per tenant, scope, meter and UTC day. `RollUpMeterTotalOnUsageRecordedListener`
+    fills it once per event id, only while this driver is the bound `MeterTotals`. It answers count, sum, max, last and
+    unique meters over whole UTC days, and refuses any other window. Its migration,
+    `entitlements.0001_create_meter_totals`, creates three tenant-owned tables in the platform form (ADR 0239); a
+    `unique` meter stores only the SHA-256 of each value.
+  - `service` (`ServiceMeterTotalsDriver`): the usage service's totals through the new `MeterServiceChannel` port,
+    cached for the `maxAgeSeconds` the usage service sends. It fails closed: a failed call or an answer for another
+    scope, meter or window throws, so the call is refused rather than run unmetered. `@stackra/clients` ships
+    `TransportMeterServiceChannelDriver`, which calls `usage.meters.meter.total@1` (`GET /app/meters/total`).
+  
+  A host picks the driver by configuration and moves from `postgres` to `service` without code changes.
+
+### Patch Changes
+
+- Updated dependencies [a9ec0c3]
+- Updated dependencies [9648943]
+- Updated dependencies [f697ee7]
+- Updated dependencies [18a1acf]
+- Updated dependencies [9648943]
+- Updated dependencies [bc454f8]
+- Updated dependencies [31613c2]
+- Updated dependencies [5143aaf]
+- Updated dependencies [5143aaf]
+- Updated dependencies [b2e95b4]
+- Updated dependencies [8e0fd54]
+- Updated dependencies [8e0fd54]
+- Updated dependencies [8e0fd54]
+- Updated dependencies [8e0fd54]
+- Updated dependencies [a7de8d2]
+- Updated dependencies [8e0fd54]
+  - @stackra/actions@0.35.0
+  - @stackra/database@0.35.0
+  - @stackra/locking@0.35.0
+  - @stackra/contracts@0.35.0
+  - @stackra/events@0.35.0
+  - @stackra/container@0.35.0
+  - @stackra/errors@0.35.0
+
 ## 0.34.0
 
 ### Patch Changes

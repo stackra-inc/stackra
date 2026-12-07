@@ -1,5 +1,94 @@
 # @stackra/identity
 
+## 0.35.0
+
+### Minor Changes
+
+- 5a6e854: Tenant administrators can read and set their tenant's login policy, including forcing a second factor for everyone:
+  `ShowLoginPolicyQuery` (`identity.login_policy.read@1`, L1) and `SetLoginPolicyAction` (`identity.login_policy.set@1`,
+  L3 with an `aal2` step-up, audited before and after). The organisation comes from the session's scope through the
+  host's new `IdpOrganizations` port (memory driver included); a policy that would lock everyone out or names an
+  unconfigured provider is refused with `LoginPolicyRejectedError` before any provider write. `IdpAdmin` gains
+  `getLoginPolicy` (ZITADEL and memory drivers).
+  
+  `ZitadelIdpAdminDriver.setLoginPolicy` fixes, found against a live ZITADEL: a second change of an organisation's policy
+  no longer fails with 409 (ZITADEL leaves `isDefault: false` out of its answer, so the driver always re-added the
+  policy); saving rules already in force no longer fails with `Errors.Org.LoginPolicy.NotChanged`; and the first change
+  keeps the default's check lifetimes, passkey (multi-factor) setting, second factors and providers instead of resetting
+  them.
+  
+  The policy's separate provider writes now run in a sign-in-safe order: the missing second factors and providers are
+  added first, a forced second factor or a sign-in method turned off is applied only after every addition succeeded,
+  and the factors and providers no longer listed are removed last (a relaxed rule goes first). A write that fails part
+  way leaves a looser policy, never a tenant forced to a factor it is not offered or with no way to sign in.
+  
+  `IdpOrganizations.organizationOf` answers an `IdpOrganization` (the organisation and the scope node it belongs to) and
+  only for that exact node, never a descendant; both login policy calls refuse with `NotFoundError` unless that node is
+  the call's own scope, so a grant held at a branch can never change the whole tenant's sign-in rules. The set call
+  records its audit (the policy before and the one attempted) before the provider writes, so a refused write is still
+  recorded with what it tried.
+  
+  A forced second factor covers everyone: `ZitadelIdpAdminDriver` writes ZITADEL's `forceMfaLocalOnly` as `false` with
+  the rules (it was carried over, so a policy forced on local sign-ins only left external-provider users without a second
+  factor), keeps it until the added factors are offered, and `getLoginPolicy` reads a policy forced on local sign-ins
+  only as not forced. The driver also reads every page of the providers a login policy links, not the first 100.
+
+### Patch Changes
+
+- Updated dependencies [a9ec0c3]
+- Updated dependencies [a1f251b]
+- Updated dependencies [9648943]
+- Updated dependencies [f697ee7]
+- Updated dependencies [18a1acf]
+- Updated dependencies [6b90f5f]
+- Updated dependencies [9648943]
+- Updated dependencies [2738f35]
+- Updated dependencies [d614b4b]
+- Updated dependencies [bc454f8]
+- Updated dependencies [31613c2]
+- Updated dependencies [5143aaf]
+- Updated dependencies [5143aaf]
+- Updated dependencies [5143aaf]
+- Updated dependencies [b2e95b4]
+- Updated dependencies [2947027]
+- Updated dependencies [ad89035]
+- Updated dependencies [1f9406f]
+- Updated dependencies [dc2c4df]
+- Updated dependencies [4a2a90f]
+- Updated dependencies [6ad379f]
+- Updated dependencies [5bc9dbe]
+- Updated dependencies [1856557]
+- Updated dependencies [8e0fd54]
+- Updated dependencies [8e0fd54]
+- Updated dependencies [8e0fd54]
+- Updated dependencies [8e0fd54]
+- Updated dependencies [a7de8d2]
+- Updated dependencies [8e0fd54]
+- Updated dependencies [8e0fd54]
+- Updated dependencies [8e0fd54]
+  - @stackra/actions@0.35.0
+  - @stackra/config@0.35.0
+  - @stackra/database@0.35.0
+  - @stackra/queue@0.35.0
+  - @stackra/clients@0.35.0
+  - @stackra/outbox@0.35.0
+  - @stackra/contracts@0.35.0
+  - @stackra/events@0.35.0
+  - @stackra/privacy@0.35.0
+  - @stackra/tenancy@0.35.0
+  - @stackra/ui@0.35.0
+  - @stackra/iam@0.35.0
+  - @stackra/container@0.35.0
+  - @stackra/scheduler@0.35.0
+  - @stackra/scope@0.35.0
+  - @stackra/query@0.35.0
+  - @stackra/storage@0.35.0
+  - @stackra/errors@0.35.0
+  - @stackra/market-packs@0.35.0
+  - @stackra/support@0.35.0
+  - @stackra/transport@0.35.0
+  - @stackra/validation@0.35.0
+
 ## 0.34.0
 
 ### Minor Changes

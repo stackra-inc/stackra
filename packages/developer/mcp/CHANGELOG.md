@@ -1,5 +1,49 @@
 # @stackra/mcp
 
+## 0.35.0
+
+### Minor Changes
+
+- f697ee7: A coding agent can now look at the local database the way the app reads it (STA-2906). Three read-only inspections in
+  `@stackra/database/node` (`describeSchema`, `queryInScope`, `migrationStatus`) back the new `stackra db:schema`,
+  `stackra db:query <scope> <sql>` and `stackra db:migrations:status` commands, which `stackra mcp` serves as the
+  `db_schema`, `db_query` and `db_migrations_status` tools. `db_query` runs one SELECT in a READ ONLY transaction as the
+  app's role, with `app.tenant_id` set to the tenant's scope id given for that transaction only, a row limit (100, at most 1000) and a
+  statement timeout, so a table under row-level security answers that tenant's rows instead of none. It refuses a role
+  that can bypass row-level security (pass the service's runtime role with `--role` on a superuser connection), a query
+  that calls `set_config`, and a second statement (the query runs on the extended protocol). Every inspection reads local
+  dev and the testbed only: `STACKRA_ENVIRONMENT` must be `dev` or `test`, and in dev the connection must reach this
+  machine; with no `DATABASE_URL` set, the CLI asks the delivered, pinned engine for the member's local database.
+  `db:migrations:status` takes no lock and creates no table, and flags a migration edited after it ran. A `.mcp.yaml` now
+  fails on a separate local Encore server (`separate_encore_server`, ADR 0334 rule 8): `stackra mcp` is the one Encore
+  path. Remove an `encore` entry that runs `encore mcp`; the remote `encore-cloud` entry stays. The proxied
+  `runtime_query_database` now says in its description that it runs with no tenant set, so a table under row-level
+  security answers no rows there, and points to `db_query`.
+
+### Patch Changes
+
+- 030d798: Four fixes from the 0.34.0 CLI test run (STA-3462).
+  
+  - A prompt whose input ends before it is answered (a terminal that went away, or a script that feeds fewer answers
+    than the run asks for) now exits 2 with `No answer to "<question>": the input closed`, instead of exit 13 and
+    Node's "unsettled top-level await" warning. The new `PromptInputClosedError` (a `UsageError`) is exported from
+    `@stackra/console`, and the prompt shows the cursor again. `terminalPrompter` does the same.
+  - `stackra mcp` answers every request it already received when its input ends, so a client that pipes its requests
+    (`printf … | stackra mcp`) gets the `tools/list` answer before the server exits. A last line without its newline
+    is read too. SIGTERM or SIGINT still stops it at once, even while it finishes those answers; `connectMcp` takes
+    an optional abort signal for this.
+  - `stackra console <member> <command>` and a member command run at the top level keep the module runner open until
+    the command settles, so a command that imports a module while it runs no longer fails with "Vite module runner has
+    been closed".
+  - `stackra encore:prepare` runs only in a service (a `stackra.config.ts` that calls `defineService`). At the
+    workspace root, or in an app, package or worker, it refuses and writes nothing; before, it pinned a runtime
+    package in the root package.json.
+- aeef5a4: `stackra mcp` ends on SIGTERM and SIGINT. A client stops a stdio MCP server with a signal, but the server kept reading standard input after the console kernel had already answered the signal, so the process stayed running (it left a process behind on every client shutdown) until stdin closed. `CliContext` now carries the run's abort `signal` (`runBody` passes the command's), `serveLocalMcp` takes it and closes its input on abort (resolving and closing the engine tools proxy as a disconnect does), and `stackra mcp` exits 143 on SIGTERM and 130 on SIGINT within milliseconds.
+- Updated dependencies [16e6993]
+- Updated dependencies [31613c2]
+  - @stackra/skills@0.35.0
+  - @stackra/contracts@0.35.0
+
 ## 0.34.0
 
 ### Minor Changes
