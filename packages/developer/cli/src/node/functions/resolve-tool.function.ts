@@ -9,8 +9,10 @@
  *          and vitest, tsc
  *          and oxlint everywhere (`--tier int` runs the `.stackra/vitest.int.config.ts` gen writes for a member with an
  *          `.int.test.ts`, `--tier contract` the `.stackra/vitest.contract.config.ts` it writes for one with a
- *          `.contract.test.ts`; `--coverage` runs the unit tier under the member's coverage floor, ADR 0182 decision 2).
- *          Each tool reads the config gen wrote into `.stackra/` when there is one, otherwise the
+ *          `.contract.test.ts`, and `--tier load` the `.stackra/vitest.load.config.ts` it writes for one with a
+ *          `.load.test.ts`, whose files drive k6 against the subject, STA-317; `--coverage` runs the unit tier under
+ *          the member's coverage floor, ADR 0182 decision 2). Each tool reads the config gen wrote into `.stackra/`
+ *          when there is one, otherwise the
  *          member-root config it finds itself. A service's dev run never opens the runtime's dashboard in a browser
  *          (`--browser=never`), serves on the gateway port of the dev facts `stackra dev` wrote (`--port`, so a lane
  *          above 0 gets its shifted port), is called `the service runtime` in the CLI's messages and has the runtime's
@@ -52,8 +54,8 @@ const WEB_TARGETS = new Set(["web", "pwa"]);
 /** The targets Expo and Maestro serve. */
 const NATIVE_TARGETS = new Set(["ios", "android"]);
 
-/** The test tiers a member command runs; the load tier of ADR 0182 runs under its own task. */
-const TIERS = new Set(["unit", "int", "contract", "e2e"]);
+/** The test tiers a member command runs; the other tiers of ADR 0182 run under their own tasks. */
+const TIERS = new Set(["unit", "int", "contract", "load", "e2e"]);
 
 /**
  * Where `stackra dev` writes the resolved dev facts, under the workspace root. `@stackra/runway` keeps the same path
@@ -179,7 +181,9 @@ export function resolveTool(
     case "test": {
       const tier = options.tier ?? "unit";
       if (!TIERS.has(tier))
-        throw new CliUsageError(`unknown tier: ${tier} (expected unit, int, contract or e2e)`);
+        throw new CliUsageError(
+          `unknown tier: ${tier} (expected unit, int, contract, load or e2e)`,
+        );
       if (options.coverage === true && tier !== "unit")
         throw new CliUsageError(`--coverage measures the unit tier, not ${tier}`);
       if (tier === "unit") {
@@ -195,6 +199,16 @@ export function resolveTool(
         return existsSync(join(root, ".stackra", file))
           ? at("vitest", ["run", ...config(file)])
           : refuse(`gen wrote no .stackra/${file}, so the member has no \`.${tier}.test.ts\``);
+      }
+      if (tier === "load") {
+        // Gen writes this config for a package or service that has a `.load.test.ts`; nobody authors one (STA-317).
+        if (layout !== "package" && layout !== "service")
+          return refuse("load tests run in a package or a service");
+        return existsSync(join(root, ".stackra", "vitest.load.config.ts"))
+          ? at("vitest", ["run", ...config("vitest.load.config.ts")])
+          : refuse(
+              "gen wrote no .stackra/vitest.load.config.ts, so the member has no `.load.test.ts`",
+            );
       }
       if (layout === "package") {
         // Gen writes this config for a package that has a `<name>.e2e.page.tsx`; nobody authors one.
