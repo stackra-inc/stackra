@@ -461,10 +461,13 @@ test("tools/release/registry-actions.json is valid and names the known-bad versi
   const deprecated = file.deprecate.map((entry) => entry.version).sort();
   assert.deepEqual(deprecated, ["0.10.0", "0.28.0", "0.33.1"]);
   assert.ok(file.deprecate.every((entry) => /Use|Install/.test(entry.message)));
-  assert.deepEqual(
-    file.distTags.map(
-      (entry) => `${entry.packages.join(",")}#${entry.tag} ${entry.from.join(",")} -> ${entry.to}`,
-    ),
-    ["@stackra/*#latest 0.33.1 -> 0.33.0"],
-  );
+  // 0.33.1 names its 98 packages one by one (no wildcard: the retired @stackra/flow-preset has no 0.34.0) and
+  // points at 0.34.0, which every one of them has; `latest` is already 0.34.0, so no tag moves (STA-2863).
+  const partial = file.deprecate.find((entry) => entry.version === "0.33.1");
+  assert.equal(partial.packages.length, 98);
+  assert.equal(new Set(partial.packages).size, 98);
+  assert.ok(partial.packages.every((name) => name.startsWith("@stackra/") && !name.endsWith("/*")));
+  assert.ok(!partial.packages.includes("@stackra/flow-preset"));
+  assert.match(partial.message, /0\.34\.0 or later/);
+  assert.deepEqual(file.distTags, []);
 });
