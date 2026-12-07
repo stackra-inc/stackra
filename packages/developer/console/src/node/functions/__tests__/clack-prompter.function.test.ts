@@ -1,7 +1,9 @@
 /**
  * Stackra file contract:
  * Purpose: proves the Clack prompter maps each request kind to its Clack prompt with the default preselected and the
- *          choices as options, keeps the request's `validate`, and throws `PromptCancelledError` on a cancel.
+ *          choices as options, keeps the request's `validate`, and throws `PromptCancelledError` on a cancel; an input
+ *          that has ended, or that ends while a prompt waits, rejects with `PromptInputClosedError` (exit 2) and shows
+ *          the cursor again, and an answered prompt leaves no listener on the input (STA-3462, R13).
  * Boundary: unit test; `@clack/prompts` is replaced by a fake that records each call.
  * Runtime: node
  * Governing contract: STA-1966 spec FR-005; ADR 0022 (test placement).
@@ -10,6 +12,8 @@
 import { PassThrough } from "node:stream";
 
 import { PromptCancelledError } from "#core/errors/prompt-cancelled.error";
+import { PromptInputClosedError } from "#core/errors/prompt-input-closed.error";
+import { UsageError } from "#core/errors/usage.error";
 import { clackPrompter } from "#node/functions/clack-prompter.function";
 
 const fake = vi.hoisted(() => ({
@@ -124,5 +128,48 @@ describe("clackPrompter", () => {
     await expect(prompter.ask({ kind: "text", message: "Name?" })).rejects.toBeInstanceOf(
       PromptCancelledError,
     );
+  });
+
+  it("rejects with PromptInputClosedError when the input ends while a prompt waits (R13)", async () => {
+    const input = new PassThrough();
+    const output = new PassThrough();
+    const drawn: string[] = [];
+    output.on("data", (chunk: Buffer) => drawn.push(chunk.toString()));
+    // A Clack prompt on an ended input never settles: no keypress can arrive.
+    fake.next = new Promise(() => {});
+    const asked = clackPrompter(input, output).ask({
+      kind: "text",
+      message: "What is the app called?",
+    });
+    input.end();
+    input.resume();
+    const failure = await asked.catch((error: unknown) => error);
+    expect(failure).toBeInstanceOf(PromptInputClosedError);
+    // A usage error, so the run exits 2 with the line, not 13 with Node's unsettled-await warning.
+    expect(failure).toBeInstanceOf(UsageError);
+    expect((failure as Error).message).toBe(
+      'No answer to "What is the app called?": the input closed',
+    );
+    // The cursor the prompt hid is shown again.
+    await vi.waitFor(() => expect(drawn.join("")).toContain("\u001B[?25h"));
+  });
+
+  it("rejects at once when the input has already ended, and an answer leaves no listener behind", async () => {
+    const input = new PassThrough();
+    const events = ["end", "close", "error"] as const;
+    const before = events.map((event) => input.listenerCount(event));
+    fake.next = "acme";
+    await clackPrompter(input, new PassThrough()).ask({ kind: "text", message: "Name?" });
+    expect(events.map((event) => input.listenerCount(event))).toEqual(before);
+
+    input.end();
+    input.resume();
+    await new Promise((resolve) => {
+      input.once("end", resolve);
+    });
+    fake.next = new Promise(() => {});
+    await expect(
+      clackPrompter(input, new PassThrough()).ask({ kind: "confirm", message: "Install?" }),
+    ).rejects.toBeInstanceOf(PromptInputClosedError);
   });
 });
