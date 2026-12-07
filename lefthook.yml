@@ -23,6 +23,9 @@ pre-commit:
         - "packages/*/api-client/src/generated/**"
         # Semgrep rule fixtures hold the insecure code their rules must find; .oxlintrc.jsonc ignores them too
         - "tools/security/semgrep/__tests__/__fixtures__/**"
+        # lint fixtures are banned imports on purpose and .oxlintrc.jsonc ignores them, so a commit whose only
+        # lintable file is such a fixture has nothing to lint and is not refused
+        - "**/__tests__/fixtures/**"
       run: |
         if [ ! -d node_modules/@stackra/oxlint-config ] && grep -qs @stackra/oxlint-config .oxlintrc.json .oxlintrc.jsonc; then
           echo "oxlint skipped: its config extends @stackra/oxlint-config and no workspace install has it; CI lints this commit"
