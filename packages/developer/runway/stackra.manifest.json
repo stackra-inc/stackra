@@ -206,12 +206,31 @@
       }
     },
     {
+      "port": "ServiceAccounts",
+      "key": "runway.ServiceAccounts",
+      "candidates": ["memory", "zitadel"],
+      "classes": {
+        "memory": {
+          "class": "MemoryServiceAccountsDriver",
+          "from": "@stackra/runway/node"
+        },
+        "zitadel": {
+          "class": "ZitadelServiceAccountsDriver",
+          "from": "@stackra/runway/node"
+        }
+      }
+    },
+    {
       "port": "VaultWriter",
       "key": "runway.VaultWriter",
-      "candidates": ["memory"],
+      "candidates": ["memory", "wrangler_worker_secrets"],
       "classes": {
         "memory": {
           "class": "MemoryVaultWriterDriver",
+          "from": "@stackra/runway/node"
+        },
+        "wrangler_worker_secrets": {
+          "class": "WranglerWorkerSecretsDriver",
           "from": "@stackra/runway/node"
         }
       }
@@ -368,6 +387,16 @@
       "entry": "node"
     },
     {
+      "name": "principals",
+      "aliases": [],
+      "hidden": false,
+      "audit": false,
+      "bin": true,
+      "class": "RunwayPrincipalsCommand",
+      "file": "src/node/commands/runway-principals.command.ts",
+      "entry": "node"
+    },
+    {
       "name": "promote",
       "aliases": [],
       "hidden": false,
@@ -507,7 +536,7 @@
     },
     "runway.ResourceKind": {
       "type": "string",
-      "enum": ["postgres", "queue", "topic", "cache", "bucket", "gotenberg"]
+      "enum": ["postgres", "queue", "topic", "cache", "bucket", "gotenberg", "service_principal"]
     },
     "runway.ResourceSize": {
       "type": "string",
