@@ -104,8 +104,10 @@ const SYSTEM_PORTS: readonly SystemPort[] = [
     server: "config",
   },
   // A service's generated clients send its own token, and the user's it may forward, through app's `service` session;
-  // the token comes from its ZITADEL service account (`zitadel`, read through `ServiceTokensConfig`). Both need all three
-  // packages declared, since the wiring imports each (ADR 0209 A8, STA-2558).
+  // the token comes from its ZITADEL service account (`zitadel`, read through `ServiceTokensConfig`, whose `driver`
+  // selects the `client_credentials` fallback instead). Both need all three packages declared, since the wiring imports
+  // each (ADR 0209 A8, STA-2558). The config row is the root entry's, which every server runtime loads, so the Workers
+  // target binds the Web Crypto driver without `./node` (STA-3567).
   {
     package: "@stackra/app",
     requires: ["@stackra/clients", "@stackra/identity"],
@@ -116,7 +118,7 @@ const SYSTEM_PORTS: readonly SystemPort[] = [
     package: "@stackra/identity",
     requires: ["@stackra/app", "@stackra/clients"],
     port: { name: "ServiceTokens", from: "@stackra/identity/contracts" },
-    config: { name: "ServiceTokensConfig", from: "@stackra/identity/node" },
+    config: { name: "ServiceTokensConfig", from: "@stackra/identity" },
     server: "zitadel",
   },
   // The pipeline's permission step: IAM's decision point in any service that declares @stackra/iam and the scope
