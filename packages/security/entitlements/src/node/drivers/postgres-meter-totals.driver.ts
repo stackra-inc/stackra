@@ -35,10 +35,16 @@ const SUBJECTS = '"entitlements"."meter_subjects"';
 const EVENTS = '"entitlements"."meter_events"';
 
 /**
+ * The kind a day row takes when the same meter was counted under two kinds on that day (a meter whose declaration
+ * changed mid-day), so `total` refuses it rather than answering a total mixed from two aggregations.
+ */
+const MIXED_KIND = "mixed";
+
+/**
  * The day row's upsert, built once at module load from the fixed `MeterKind` values (never from a call's input, so
  * every value of a call stays a bind parameter). How a second value combines depends on the meter's kind: `max` keeps
  * the larger, `last` the later, `unique` keeps 0 (its distinct values live in `meter_subjects`), and `count` and `sum`
- * add.
+ * add. A second value of another kind marks the row `mixed` (`MIXED_KIND`), which `total` refuses.
  */
 const UPSERT_TOTAL =
   `insert into ${TOTALS} (scope_id, meter, day, kind, total, last_at) values (?, ?, ?, ?, ?, ?) ` +
@@ -49,7 +55,8 @@ const UPSERT_TOTAL =
   "then excluded.total else meter_totals.total end " +
   `when '${MeterKind.Unique}' then 0 ` +
   "else meter_totals.total + excluded.total end, " +
-  "kind = excluded.kind, last_at = greatest(meter_totals.last_at, excluded.last_at)";
+  `kind = case when meter_totals.kind = excluded.kind then excluded.kind else '${MIXED_KIND}' end, ` +
+  "last_at = greatest(meter_totals.last_at, excluded.last_at)";
 
 /** The call's own rows: its tenant's, or the platform's outside a tenant, as the tables' policies write them. */
 const OWN = "tenant_id is not distinct from nullif(current_setting('app.tenant_id', true), '')";
@@ -113,7 +120,7 @@ export class PostgresMeterTotalsDriver extends Driver(MeterTotals) {
    * Implements `MeterTotals.total`, documented there. A meter with no usage in the window totals 0.
    *
    * @throws RangeError when the window does not start and end at UTC midnight, or ends before it starts.
-   * @throws Error when the meter was rolled up under more than one kind in the window.
+   * @throws Error when the meter was rolled up under more than one kind in the window, across days or on one day.
    */
   async total(meter: string, scope: PublicId | undefined, from: Date, to: Date): Promise<number> {
     const aligned =
@@ -134,6 +141,10 @@ export class PostgresMeterTotalsDriver extends Driver(MeterTotals) {
     if (other !== undefined)
       throw new Error(
         `${meter} was rolled up as both ${row.kind} and ${other.kind}, so its total is unknown`,
+      );
+    if (row.kind === MIXED_KIND)
+      throw new Error(
+        `${meter} was rolled up under two kinds on one day of the window, so its total is unknown`,
       );
     if (row.kind === MeterKind.Unique) return this.distinct(meter, scope, from, to);
     if (row.kind === MeterKind.Max) return Number(row.largest ?? 0);

@@ -1,8 +1,8 @@
 /**
  * Stackra file contract:
  * Purpose: proves `ServiceMeterTotalsDriver` reads the usage service's totals and fails closed: it returns the answer's
- *          total, caches it for `maxAgeSeconds` per scope, meter and window, asks again on every check when the max
- *          age is 0, and throws (caching nothing) for a failed call, an answer for another scope, meter or window, a
+ *          total, caches it for `maxAgeSeconds` per scope, meter and window, drops lapsed answers when it caches a
+ *          new one, asks again on every check when the max age is 0, and throws (caching nothing) for a failed call, an answer for another scope, meter or window, a
  *          total that is not a number, and a platform-wide read.
  * Boundary: unit tier; a scripted `MeterServiceChannel` and a settable clock, no network.
  * Runtime: node
@@ -70,6 +70,11 @@ class ScriptedMeterServiceChannelDriver extends Driver(MeterServiceChannel) {
   }
 }
 
+/** How many answers `driver` holds in its private cache (read, never written, by the lapse test). */
+function cachedAnswers(driver: ServiceMeterTotalsDriver): number {
+  return (driver as unknown as { readonly cache: ReadonlyMap<string, unknown> }).cache.size;
+}
+
 /** Guards that a quota check reads the tenant's billed usage and never lets a call through unread. */
 describe(ServiceMeterTotalsDriver, () => {
   /** One call for two checks within the max age; a new call once it lapses. */
@@ -86,6 +91,24 @@ describe(ServiceMeterTotalsDriver, () => {
     channel.answer = { ...WIRE, total: 1300 };
     await expect(driver.total("ai.tokens", ACME, FROM, TO)).resolves.toBe(1300);
     expect(channel.reads).toHaveLength(2);
+  });
+
+  /** A long-lived process keeps only fresh answers, never one per scope it ever checked. */
+  it("drops lapsed answers when it caches a new one", async () => {
+    const clock = new SteppedClockDriver();
+    const channel = new ScriptedMeterServiceChannelDriver(WIRE);
+    const driver = new ServiceMeterTotalsDriver(channel, clock);
+
+    await driver.total("ai.tokens", ACME, FROM, TO);
+    channel.answer = { ...WIRE, scopeId: OTHER };
+    await driver.total("ai.tokens", OTHER, FROM, TO);
+    expect(cachedAnswers(driver)).toBe(2);
+
+    clock.at = new Date(clock.at.getTime() + 5000);
+    channel.answer = WIRE;
+    await driver.total("ai.tokens", ACME, FROM, TO);
+    // OTHER's answer lapsed and was dropped; ACME's was replaced by the fresh one
+    expect(cachedAnswers(driver)).toBe(1);
   });
 
   /** A max age of 0 is the usage service asking to be read on every check. */

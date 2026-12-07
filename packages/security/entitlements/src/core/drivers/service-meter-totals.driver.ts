@@ -8,7 +8,9 @@
  *           number throws, so the plan check refuses the quota-gated call instead of letting it run unmetered; nothing
  *           failed is cached, so the next check asks again. A platform-wide read (`undefined` scope) throws too: the
  *           usage service meters tenants only. The cache is per process and per (scope, meter, window); the usage
- *           service decides how stale an answer may be, so the staleness is its setting, never a number here.
+ *           service decides how stale an answer may be, so the staleness is its setting, never a number here. Lapsed
+ *           answers are dropped whenever a new one is cached, so a long-lived process that sees many scopes and
+ *           windows keeps only the answers still fresh, never one per scope it ever checked.
  * Runtime: isomorphic
  * Governing contract: ADR 0216 (decisions 3 and 5, as amended 2026-12-07: a host picks the Postgres rollup or the
  *                     usage service by config); ADR 0263 (a driver is named by its class); ADR 0260 (decision 6);
@@ -89,8 +91,20 @@ export class ServiceMeterTotalsDriver extends Driver(MeterTotals) {
       throw new Error(`the usage service answered ${meter} for another scope or window`);
     if (!Number.isFinite(wire.total))
       throw new Error(`the usage service answered ${meter} with a total that is not a number`);
-    if (wire.maxAgeSeconds > 0)
+    if (wire.maxAgeSeconds > 0) {
+      this.dropLapsed(now);
       this.cache.set(key, { total: wire.total, until: now + wire.maxAgeSeconds * 1000 });
+    }
     return wire.total;
+  }
+
+  /**
+   * Drops every cached answer that has lapsed by `now`, so the cache holds only fresh answers. Called before each
+   * write; the live entries are bounded by the scopes checked within the longest max age the usage service sends.
+   *
+   * @param now - the epoch millisecond to compare each answer's lapse time against.
+   */
+  private dropLapsed(now: number): void {
+    for (const [key, cached] of this.cache) if (cached.until <= now) this.cache.delete(key);
   }
 }

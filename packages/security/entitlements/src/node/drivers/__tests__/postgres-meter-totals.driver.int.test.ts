@@ -2,7 +2,7 @@
  * Stackra file contract:
  * Purpose: integration tests of `PostgresMeterTotalsDriver` on real Postgres, including the tenant isolation test:
  *          usage rolls up per UTC day and answers a month window for count, sum, max, last and unique meters; a
- *          redelivered event counts once; one tenant's totals are invisible to another tenant and to a session in no
+ *          meter counted under two kinds on one day is refused; a redelivered event counts once; one tenant's totals are invisible to another tenant and to a session in no
  *          tenant, and a platform call's totals never reach a tenant's answer; an unwrapped read (no `app.tenant_id`)
  *          sees no tenant's rows.
  * Boundary: integration tier (`.int`): needs Docker for Testcontainers; the compiled 0001 migration creates the tables.
@@ -143,6 +143,16 @@ describe(PostgresMeterTotalsDriver, () => {
     await expect(
       inOwner(ACME, (totals) => totals.total("api.calls", SCOPE, FROM, TO)),
     ).resolves.toBe(1);
+  });
+
+  it("refuses a meter counted under two kinds on one day", async () => {
+    await recordAll(ACME, [
+      usage("evt_k1", "files.size", MeterKind.Sum, 5, "2026-12-08T08:00:00Z"),
+      usage("evt_k2", "files.size", MeterKind.Max, 3, "2026-12-08T09:00:00Z"),
+    ]);
+    await expect(
+      inOwner(ACME, (totals) => totals.total("files.size", SCOPE, FROM, TO)),
+    ).rejects.toThrow(/two kinds on one day/);
   });
 
   it("keeps each tenant's totals to itself (the isolation test)", async () => {
