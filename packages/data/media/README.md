@@ -130,10 +130,13 @@ service: tusd receives them and writes them to the same `FileSystem` store.
    on `s3` (S3, R2, MinIO) a move above 5 GiB is a multipart copy (`UploadPartCopy`), on `gcs` the store's rewrite, on
    `local` a rename. One tusd upload at most writes a tus upload's key (fresh per admission; no URL is signed for it)
    and tusd takes no byte once the upload is finished; the claim also stats the file again after the scan and moves
-   nothing that changed (`ScanPendingError`; the next claim scans it anew), so the file moved is the file scanned. The scanner reads what it
-   needs: `guard_duty` scans in the bucket and reads the object back to pin its verdict to those bytes, and `clamav`
-   reads the file whole and calls one above `media.clamav.maxBytes` unscannable, so raise that limit (and clamd's
-   `StreamMaxLength`) for buckets that take large tus uploads, or they are refused. The `encore_bucket` disk has no
+   nothing that changed (`ScanPendingError`; the next claim scans it anew), so the file moved is the file scanned. The
+   claim hands the scanner the size it stat'ed, so no scanner reads a large upload whole to judge it: `guard_duty`
+   calls a clean tag on an object of that size clean without reading or fetching its bytes (a signed `PUT` upload's
+   claim passes no size, so there it still reads the object back to pin its verdict to the claim's bytes), and
+   `clamav` calls a file above `media.clamav.maxBytes` unscannable before reading it. `clamav` reads a file within its
+   limit whole and frames it in memory, so raise that limit (and clamd's `StreamMaxLength`) only as far as the
+   service's memory allows; above it, large tus uploads are refused as `unscannable`. The `encore_bucket` disk has no
    streamed read or server-side move (Encore's bucket API downloads and uploads whole), so there the claim holds the
    whole file in memory: send large tus uploads to an `s3`, `gcs` or `local` disk.
 

@@ -4,7 +4,9 @@
  *          reads its verdict, for the regions where AWS GuardDuty malware protection is not offered (GCP Dammam) and
  *          for a local stack.
  * Boundary: talks to clamd over TCP at `media.clamav.{host, port}`; a file larger than `media.clamav.maxBytes` is not
- *           sent and is `failed`, as clamd itself would refuse it. clamd's `FOUND` is `infected` with the signature
+ *           sent and is `failed`, as clamd itself would refuse it; when the caller passes the file's `size` (a tus
+ *           upload's claim, which may be gigabytes), that check comes before `read`, so such a file is never read
+ *           into memory only to be refused. A file within the limit is read whole and framed in memory. clamd's `FOUND` is `infected` with the signature
  *           name, its `ERROR` is `failed`; a connection that fails or times out throws, so the caller retries. The
  *           daemon and its signature updates are the infrastructure package's.
  * Runtime: node
@@ -65,16 +67,15 @@ export class ClamavFileScannerDriver extends Driver(FileScanner) {
   /**
    * Streams the file to clamd and maps its verdict.
    *
+   * @param size - the file's size when the caller knows it without reading it: one above `maxBytes` is `failed`
+   *               before `read` is called.
    * @throws Error when clamd cannot be reached or does not answer in time.
    */
-  async scan(_path: string, read: () => Promise<Uint8Array>): Promise<ScanResult> {
+  async scan(_path: string, read: () => Promise<Uint8Array>, size?: number): Promise<ScanResult> {
+    // a size the caller already holds is checked first: a multi-gigabyte tus upload is refused without being read
+    if (size !== undefined && size > this.maxBytes) return this.tooLarge();
     const bytes = await read();
-    if (bytes.length > this.maxBytes)
-      return {
-        verdict: ScanVerdict.Failed,
-        threats: [],
-        detail: `larger than ${this.maxBytes} bytes`,
-      };
+    if (bytes.length > this.maxBytes) return this.tooLarge();
     const reply = await new Promise<string>((resolve, reject) => {
       const socket = connect({ host: this.host, port: this.port });
       const received: Buffer[] = [];
@@ -89,5 +90,14 @@ export class ClamavFileScannerDriver extends Driver(FileScanner) {
       });
     });
     return clamdResult(reply);
+  }
+
+  /** The verdict on a file above `maxBytes`: `failed`, as clamd itself would refuse to scan it. */
+  private tooLarge(): ScanResult {
+    return {
+      verdict: ScanVerdict.Failed,
+      threats: [],
+      detail: `larger than ${this.maxBytes} bytes`,
+    };
   }
 }

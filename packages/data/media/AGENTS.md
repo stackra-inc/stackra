@@ -42,7 +42,9 @@ Entries `.`, `./contracts`, `./node`, `./react`, `./testing`.
   `post-finish` (`finishResumableUpload`) only ever lengthens its expiry, to `uploadExpiresIn` after the last byte.
 - A tus upload reaches a served path only through `claim`, and so only through the scan gate: never place, move,
   link or sign a tus upload from a tus hook (`admitResumableUpload`, `finishResumableUpload`). Its claim reads 64
-  bytes from `readStream` for the type check, lets the scanner read what it needs, stats the file again after the
+  bytes from `readStream` for the type check, hands the scanner the size it stat'ed (`FileScanner.scan`'s `size`, so
+  `guard_duty` never reads the bytes and `clamav` refuses one above its limit before reading; never drop it, and never
+  pass a size for a signed `PUT` upload, whose verdict must stay pinned to the bytes read), stats the file again after the
   scan and moves it with the disk's own `move` only when it is unchanged (else `ScanPendingError`); an infected or
   unscannable tus upload is deleted with its record and tusd's `.info`, so it can be neither claimed nor resumed.
   Never sign a URL for a tus upload's key, and run tusd with `-disable-download`: the gate relies on one tusd upload

@@ -19,7 +19,9 @@
  *          goes through the same scan gate: neither tus hook places anything; the claim scans it where it waits and
  *          moves it only when clean; an infected or unscannable one is deleted with its record and `.info`, so it can
  *          be neither claimed, restarted nor finished; a pending or unreachable scan keeps it; and one that changed
- *          while it was scanned is not moved (pending) until a later claim scans it anew.
+ *          while it was scanned is not moved (pending) until a later claim scans it anew. A tus upload's claim hands
+ *          the scanner the size it stat'ed, so no scanner reads a large upload whole; a signed `PUT` upload's claim
+ *          hands none, so the scanner pins its verdict to the bytes the claim read.
  * Boundary: test only; the memory `FileSystem` disk stands in for S3 and receives the bytes as a browser's signed `PUT`
  *           would, and the bytes and `.info` file a tus server (tusd) writes beside the record. A hand-moved clock
  *           drives expiry. The memory scanner finds the EICAR test file; a scripted scanner answers the verdicts a
@@ -75,10 +77,13 @@ class InvoicesBucket extends Bucket({
 
 /**
  * A scanner that answers the verdict a test sets (`null` throws, as an unreachable scanner does), and records each
- * call with the bytes it read and what the bucket paths held at that moment.
+ * call with the bytes it read and what the bucket paths held at that moment, and the size it was handed.
  */
 class ScriptedScanner extends FileScanner {
   readonly calls: { path: string; bytes: Uint8Array; placed: string[] }[] = [];
+
+  /** The size each call was handed: `undefined` when the caller passed none. */
+  readonly sizes: (number | undefined)[] = [];
 
   verdict: ScanVerdict | null = ScanVerdict.Clean;
 
@@ -89,7 +94,8 @@ class ScriptedScanner extends FileScanner {
     super();
   }
 
-  async scan(path: string, read: () => Promise<Uint8Array>): Promise<ScanResult> {
+  async scan(path: string, read: () => Promise<Uint8Array>, size?: number): Promise<ScanResult> {
+    this.sizes.push(size);
     const placed = [...(await this.disk.list("public/")), ...(await this.disk.list("private/"))];
     this.calls.push({ path, bytes: await read(), placed });
     await this.during();
@@ -522,6 +528,15 @@ describe("MediaLibrary scan gate (ADR 0222)", () => {
       ]);
       expect(file.scan).toBe(ScanVerdict.Clean);
       expect(await disk.exists(file.path)).toBe(true);
+    });
+
+    it("hands the scanner no size: its verdict is pinned to the bytes the claim read", async () => {
+      const { disk, media, scanner } = scripted();
+      const pending = await uploaded(disk, media);
+
+      await media.claim(pending.upload, InvoicesBucket);
+
+      expect(scanner.sizes).toEqual([undefined]);
     });
 
     it("places the bytes it scanned, not ones put again while the scan ran", async () => {
@@ -1262,6 +1277,15 @@ describe("MediaLibrary scan gate of a tus upload (ADR 0222)", () => {
     });
     expect(await disk.read(file.path)).toEqual(PDF);
     expect(await disk.list("uploads/")).toEqual([]);
+  });
+
+  it("hands the scanner the size it stat'ed, so no scanner has to read a large upload whole", async () => {
+    const { disk, media, scanner } = scripted();
+    const { upload } = await tusUploaded(disk, media);
+
+    await media.claim(upload, InvoicesBucket);
+
+    expect(scanner.sizes).toEqual([PDF.byteLength]);
   });
 
   it("quarantines an infected upload: deleted with its record and .info, never placed, never claimed, restarted or finished", async () => {

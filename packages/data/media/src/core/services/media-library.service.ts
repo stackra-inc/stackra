@@ -38,10 +38,11 @@
  *           `ScanPendingError`, so the caller claims the same upload again later; a scanner that cannot be reached
  *           throws and keeps the upload. A signed `PUT` upload's claim reads the whole file and writes the very bytes
  *           it checked and scanned, because the signed URL stays valid and could replace the object mid-claim. A tus
- *           upload's claim reads only the first 64 bytes for the type check (from `readStream`), lets the scanner read
- *           what it needs, and moves the file with the disk's own move, so a multi-gigabyte upload is not copied
- *           through the service (s3, gcs, local): one tusd upload at most writes a tus upload's key (no URL is ever
- *           signed for it, each admission names a fresh key, so two creation requests that race past the `started`
+ *           upload's claim reads only the first 64 bytes for the type check (from `readStream`), hands the scanner
+ *           the size it stat'ed (so `guard_duty` vouches for the tagged object without reading it and `clamav`
+ *           refuses one above its limit before reading it), and moves the file with the disk's own move, so a
+ *           multi-gigabyte upload is not copied through the service (s3, gcs, local): one tusd upload at most writes
+ *           a tus upload's key (no URL is ever signed for it, each admission names a fresh key, so two creation requests that race past the `started`
  *           check still land under two keys and only the recorded one is ever claimed, and tusd refuses bytes to a
  *           finished upload), and the claim stats the file again after the scan and treats any change of size or last
  *           write as not scanned yet (`ScanPendingError`), so the file moved is the file scanned. `temporaryUrl` links
@@ -562,7 +563,9 @@ export class MediaLibrary extends Service {
       throw await this.rejected(id, record, mediaType === undefined ? "media_type" : "size");
     if (!contentMatches(await headOf(this.disk, staged), mediaType))
       throw await this.rejected(id, record, "content");
-    await this.gate(id, staged, record, () => this.disk.read(staged));
+    // the size, so a scanner judges the file where it waits without reading it whole (guard_duty by its tag, clamav by
+    // its limit); only a scanner that must send the bytes (clamav within its limit) reads them
+    await this.gate(id, staged, record, () => this.disk.read(staged), object.size);
     // the file moved must be the file scanned: one tus upload at most holds this key (fresh per admission), tusd
     // refuses bytes to a finished upload and no URL is signed for a tus key; this second stat refuses to move anything
     // that changed anyway
@@ -595,6 +598,8 @@ export class MediaLibrary extends Service {
    *
    * @param id - the upload id (its record is `uploads/<id>.json`).
    * @param staged - where the scanned file waits: `uploads/<id>`, or a tus upload's `uploads/<key>`.
+   * @param size - a tus upload's size from the claim's stat (the claim holds no bytes and moves the file as stored);
+   *               omitted for a signed `PUT` upload, whose scanner pins its verdict to the bytes the claim read.
    * @throws ScanPendingError when the scanner has not decided yet.
    * @throws UploadRejectedError when the scanner found a threat (`malware`) or could not scan it (`unscannable`).
    */
@@ -603,8 +608,9 @@ export class MediaLibrary extends Service {
     staged: string,
     record: UploadRecord,
     read: () => Promise<Uint8Array>,
+    size?: number,
   ): Promise<void> {
-    const verdict = await this.verdictOf(staged, read);
+    const verdict = await this.verdictOf(staged, read, size);
     if (verdict === ScanVerdict.Clean) return;
     if (verdict === ScanVerdict.Pending) throw ScanPendingError.create({ upload: id });
     throw await this.rejected(id, record, BLOCKED[verdict]);
@@ -708,8 +714,20 @@ export class MediaLibrary extends Service {
       await this.disk.delete(`${UPLOADS}${record.key}.info`);
   }
 
-  /** The scanner's verdict on the object at `path`, whose bytes `read` gives. */
-  private async verdictOf(path: string, read: () => Promise<Uint8Array>): Promise<ScanVerdict> {
-    return (await this.scanner.scan(path, read)).verdict;
+  /**
+   * The scanner's verdict on the object at `path`, whose bytes `read` gives; with `size` (a tus upload's claim only),
+   * the scanner may judge the object as stored without reading it. No size is passed at all when there is none, so a
+   * scanner sees exactly the two arguments a signed `PUT` upload's claim, `store` and `temporaryUrl` always gave.
+   */
+  private async verdictOf(
+    path: string,
+    read: () => Promise<Uint8Array>,
+    size?: number,
+  ): Promise<ScanVerdict> {
+    const result =
+      size === undefined
+        ? await this.scanner.scan(path, read)
+        : await this.scanner.scan(path, read, size);
+    return result.verdict;
   }
 }
