@@ -14,12 +14,33 @@
  *                     ADR 0022.
  */
 import { PGlite } from "@electric-sql/pglite";
-import { describe, expect, it } from "@stackra/testing";
+import { afterEach, describe, expect, it } from "@stackra/testing";
 
 import { Migration } from "#core/bases/migration.base";
 import { compileMigration } from "#core/functions/compile-migration.function";
 import type { CompiledMigration } from "#core/types/compiled-migration.type";
 import type { SchemaBuilder } from "#core/types/schema-builder.type";
+
+/**
+ * The budget of one test here: booting PGlite (a WebAssembly Postgres) takes most of a test's time, and on a loaded
+ * build box it can take several seconds, past vitest's 5 s default. Every engine is closed after its test, so a slow
+ * boot is the only thing this covers; no test waits on another's engine.
+ */
+const PGLITE_TEST_TIMEOUT_MS = 60_000;
+
+/** The engines this file's current test opened; each test closes its own, so no WebAssembly heap outlives it. */
+const opened: PGlite[] = [];
+
+/** A fresh in-memory PGlite for this test only, closed after it. */
+function freshPglite(options?: ConstructorParameters<typeof PGlite>[0]): PGlite {
+  const pg = new PGlite(options);
+  opened.push(pg);
+  return pg;
+}
+
+afterEach(async () => {
+  await Promise.all(opened.splice(0).map((pg) => pg.close()));
+});
 
 /** Compiles `up` on the `shop` schema. */
 function compiled(up: (schema: SchemaBuilder) => void): CompiledMigration {
@@ -89,7 +110,7 @@ function run(pg: PGlite, from: number, release?: string): void {
 
 /** A table under forced row-level security on `app.tenant_id`, with a row for each of two owners and an unprivileged reader. */
 async function scopedRows(): Promise<PGlite> {
-  const pg = new PGlite();
+  const pg = freshPglite();
   await pg.exec(`
     create schema shop;
     create table shop.customer (id text primary key, tenant_id text not null, name text not null);
@@ -112,7 +133,7 @@ async function namesAs(pg: PGlite, relation: string, owner: string): Promise<str
   });
 }
 
-describe("SchemaRecord table steps on Postgres", () => {
+describe("SchemaRecord table steps on Postgres", { timeout: PGLITE_TEST_TIMEOUT_MS }, () => {
   it("keeps a renamed table under its old name, writable, with the caller's row security", async () => {
     const pg = await scopedRows();
     await apply(
@@ -234,7 +255,7 @@ describe("SchemaRecord table steps on Postgres", () => {
   });
 
   it("refuses a contract step while a backfill has rows to reach, and passes once it has none", async () => {
-    const pg = new PGlite();
+    const pg = freshPglite();
     await pg.exec(
       "create schema shop; create table shop.orders (id text primary key, subtotal bigint not null, total bigint); insert into shop.orders values ('a', 5, null), ('b', 7, 7);",
     );
@@ -291,7 +312,7 @@ describe("SchemaRecord table steps on Postgres", () => {
   });
 
   it("refuses a contract step as a role without SELECT on the table, naming the missing grant", async () => {
-    const pg = new PGlite();
+    const pg = freshPglite();
     // no row-level security here: the role simply was never granted SELECT on the table it migrates
     await pg.exec(`
       create schema shop;
