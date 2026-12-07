@@ -7,11 +7,15 @@
  *          columns, the model's new fields with decorated ones first), `--dry-run`, and every refusal: no service, a
  *          missing or existing module, an unknown model, a NOT NULL or create migration, a `--table` that is not
  *          snake_case, and a file that exists (nothing written); a query on a model with no Permissions class writes
- *          `read` at L0.
+ *          `read` at L0. The `catalog:` entries the new files name that the workspace lacks (the PGlite peers) go
+ *          into its pnpm-workspace.yaml, only reported on a dry run (STA-3472), and a tenant-owned model in a tenancy
+ *          service brings the `test:int` script and the Postgres container peers its generated isolation test runs
+ *          on (STA-3471).
  * Boundary: test only; writes a throwaway service in the OS temp directory and never formats (`format: false`); gen
  *           over the same output is `scaffold-feature-gen.function.test.ts`.
  * Runtime: node (vitest)
- * Governing contract: ADR 0022 (test placement); ADR 0294; ADR 0305; ADR 0159; ADR 0239; ADR 0135; STA-2855.
+ * Governing contract: ADR 0022 (test placement); ADR 0294; ADR 0305; ADR 0159; ADR 0239; ADR 0135; STA-2855;
+ *                     STA-3462; STA-3471; STA-3472.
  */
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -56,6 +60,9 @@ const run = (options: Omit<FeatureOptions, "cwd">) =>
 
 /** A file of the service. */
 const read = (path: string): string => readFileSync(join(member, path), "utf8");
+
+/** The workspace's pnpm-workspace.yaml. */
+const workspace = (): string => readFileSync(join(root, "pnpm-workspace.yaml"), "utf8");
 
 /** The service's package.json. */
 const manifest = () =>
@@ -346,6 +353,56 @@ describe(scaffoldFeature, () => {
       "already there, nothing written: src/modules/orders/actions/create-order.action.ts",
     );
     expect(read("src/modules/orders/access/order.permissions.ts")).toBe(before);
+  });
+
+  it("adds the catalog entries the new files name to the workspace, writing nothing on a dry run (R2)", () => {
+    const before = workspace();
+    const planned = run({ kind: "module", name: "orders", dryRun: true });
+    expect(planned.changed).toEqual(
+      expect.arrayContaining([expect.stringMatching(/^\.\.\/\.\.\/pnpm-workspace\.yaml \(added /)]),
+    );
+    expect(workspace()).toBe(before);
+
+    const made = run({ kind: "module", name: "orders" });
+    expect(made.changed).toEqual(
+      expect.arrayContaining([expect.stringMatching(/^\.\.\/\.\.\/pnpm-workspace\.yaml \(added /)]),
+    );
+    for (const name of [
+      "@electric-sql/pglite",
+      "@electric-sql/pglite-pgvector",
+      "@mikro-orm/pglite",
+    ])
+      expect(workspace()).toContain(`"${name}":`);
+    // A plain service's model brings no integration tier: gen writes no isolation test without tenancy.
+    expect((JSON.parse(read("package.json")) as { scripts?: unknown }).scripts).toBeUndefined();
+    // The next scaffold finds every entry there and leaves the file alone.
+    const after = workspace();
+    const next = run({ kind: "model", name: "region", module: "orders" });
+    expect(next.changed.some((change) => change.includes("pnpm-workspace.yaml"))).toBe(false);
+    expect(workspace()).toBe(after);
+  });
+
+  it("gives a tenancy service test:int and the container peers with its first tenant-owned model", () => {
+    writeService({ "@stackra/tenancy": "catalog:stackra" });
+    const made = run({ kind: "module", name: "orders" });
+    expect(made.changed).toContain(
+      "package.json (added the test:int script: stackra test --tier int)",
+    );
+    const pkg = JSON.parse(read("package.json")) as {
+      scripts: Record<string, string>;
+      devDependencies: Record<string, string>;
+    };
+    expect(pkg.scripts["test:int"]).toBe("stackra test --tier int");
+    expect(pkg.devDependencies).toMatchObject({
+      "@testcontainers/postgresql": "catalog:",
+      testcontainers: "catalog:",
+    });
+    expect(readFileSync(join(root, "pnpm-workspace.yaml"), "utf8")).toContain(
+      '"@testcontainers/postgresql":',
+    );
+    // A global model in the same service adds no second script.
+    const region = run({ kind: "model", name: "region", module: "orders", global: true });
+    expect(region.changed.some((change) => change.includes("test:int"))).toBe(false);
   });
 
   it("refuses outside a service", () => {

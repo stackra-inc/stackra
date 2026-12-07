@@ -10,11 +10,14 @@
  *          `services/example/runway.yaml` (A55): the editor schema line, `version`, `environments: {}` and a
  *          commented example, with no empty `requires` or `secrets`. A change to what `stackra new service` writes
  *          fails here until the fixture, and the template's copy, change with it. No generated file names an owner
- *          team in its header (A37): the house header has no `Owner:` field.
+ *          team in its header (A37): the house header has no `Owner:` field. Every service declares
+ *          `SERVICE_WIRING_PACKAGES`, the packages gen's wiring, console entry and health indicators import, so its
+ *          first `stackra gen` passes (R1 of the 0.34.0 CLI test matrix, STA-3471), with its dependencies in key order,
+ *          and has the `#schemas/*` alias gen's import of a `src/schemas/` file needs.
  * Boundary: test only; pure, apart from reading the fixture file beside it.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0294 (rule R12); ADR 0295 (no authored tool config); STA-1819;
- *                     STA-2859.
+ *                     STA-2859; STA-3462; STA-3471.
  */
 import { readFileSync } from "node:fs";
 
@@ -23,6 +26,7 @@ import { describe, expect, it } from "@stackra/testing";
 import { checkEncoreService, stripJsonc } from "@stackra/repo-checks/node";
 
 import { ENCORE_VERSION } from "#node/constants/encore-version.constant";
+import { SERVICE_WIRING_PACKAGES } from "#node/constants/service-wiring-packages.constant";
 import { serviceTemplate } from "#node/functions/service-template.function";
 
 const OPTIONS = {
@@ -170,6 +174,49 @@ describe("serviceTemplate", () => {
         "zod",
       ]),
     );
+  });
+
+  it("declares every package gen's generated files import, plain and --data, in key order (R1, STA-3471)", () => {
+    for (const data of [false, true]) {
+      const { dependencies, devDependencies } = manifest(data);
+      for (const wired of [
+        "@stackra/app",
+        "@stackra/container",
+        "@stackra/contracts",
+        ...SERVICE_WIRING_PACKAGES,
+      ]) {
+        expect(dependencies[wired], `${wired} (data: ${data})`).toBe("workspace:*");
+        // A runtime import is a dependency, never only a dev one.
+        expect(devDependencies[wired], wired).toBeUndefined();
+      }
+      const names = Object.keys(dependencies);
+      expect(names).toEqual(names.toSorted((left, right) => left.localeCompare(right)));
+    }
+    // The eight the 0.34.0 test matrix found missing, one gen run at a time.
+    expect([...SERVICE_WIRING_PACKAGES].toSorted()).toEqual([
+      "@stackra/actions",
+      "@stackra/cache",
+      "@stackra/config",
+      "@stackra/console",
+      "@stackra/database",
+      "@stackra/events",
+      "@stackra/queue",
+      "@stackra/storage",
+    ]);
+  });
+
+  it("maps #schemas/* to src/schemas, in package.json and the tsconfig paths (STA-3471)", () => {
+    const pkg = JSON.parse(content(false, "package.json")) as { imports: Record<string, unknown> };
+    expect(pkg.imports["#schemas/*"]).toEqual([
+      "./src/schemas/*",
+      "./src/schemas/*.ts",
+      "./src/schemas/*.tsx",
+      "./src/schemas/*/index.ts",
+    ]);
+    const tsconfig = JSON.parse(stripJsonc(content(false, "tsconfig.json"))) as {
+      compilerOptions: { paths: Record<string, string[]> };
+    };
+    expect(tsconfig.compilerOptions.paths["#schemas/*"]).toEqual(["./src/schemas/*"]);
   });
 
   it("writes a tsconfig whose paths mirror its imports, so Encore can parse the service (STA-2794)", () => {

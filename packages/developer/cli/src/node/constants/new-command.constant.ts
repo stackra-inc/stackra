@@ -16,7 +16,10 @@
  *          kebab-case, a category that is neither, and an area that is not an `ApiArea`.
  * Boundary: writes only inside the one member folder; never installs, formats or runs gen (the next steps say to).
  *           `--over` never touches `CHANGELOG.md` or an existing `runway.yaml` (its ports and sizes are authored), and
- *           writes nothing under `src/`, so `src/modules/`, an authored root module and its tests are never touched. A package gets the workspace LICENSE when it has none yet. The template kinds (`tooling`,
+ *           writes nothing under `src/`, so `src/modules/`, an authored root module and its tests are never touched. A
+ *           service written into an existing workspace also adds the `catalog:` entries it names that the workspace's
+ *           catalogs lack to its `pnpm-workspace.yaml` (`ensureWorkspaceCatalogs`, STA-3472), and says so under
+ *           "Changed:". A package gets the workspace LICENSE when it has none yet. The template kinds (`tooling`,
  *           `app:console`, `app:mobile`, `app:desktop`, `app:docs`) render through `scaffold` from the workspace's
  *           `tools/scaffold/templates`, else the copy `@stackra/cli` ships (was `tools/scripts/scaffold.mjs`, `pnpm new`): `--description` and `--summary` required,
  *           `--keywords`, `--title`, `--port`, `--repo <path>` and `--dry-run`, then oxfmt formats the member; a
@@ -52,6 +55,7 @@ import { seedPackTemplate } from "#node/functions/seed-pack-template.function";
 import { FEATURE_KINDS } from "#node/feature-scaffold/constants/feature-kinds.constant";
 import { scaffoldFeature } from "#node/feature-scaffold/functions/scaffold-feature.function";
 import { cliVersion } from "#node/functions/cli-version.function";
+import { ensureWorkspaceCatalogs } from "#node/functions/ensure-workspace-catalogs.function";
 import { serviceTemplate } from "#node/functions/service-template.function";
 import { sorted } from "#node/functions/sorted.function";
 import { workspaceRoot } from "#node/functions/workspace-root.function";
@@ -340,6 +344,23 @@ export const NEW_COMMAND: CliCommand = {
           ? `${over ? "regenerated" : "created"} ${where}\nnext, in ${where}: \`pnpm install && stackra gen && stackra test\`\n`
           : `${over ? "regenerated" : "created"} ${where}\nnext: \`pnpm install\`, then \`stackra gen\` in ${where}\n`,
     );
+    // A service in an existing workspace: the `catalog:` entries it names that the workspace's catalogs lack go into
+    // pnpm-workspace.yaml, so the `pnpm install` above resolves them (R2 of the 0.34.0 CLI test matrix, STA-3472).
+    if (kind === "service" && !freshWorkspace) {
+      const service = JSON.parse(
+        files.find((file) => file.path === "package.json")?.content ?? "{}",
+      ) as { dependencies?: Record<string, string>; devDependencies?: Record<string, string> };
+      const catalogs = ensureWorkspaceCatalogs({
+        root,
+        dependencies: { ...service.dependencies, ...service.devDependencies },
+      });
+      if (catalogs.added.length > 0)
+        io.out(`Changed:\n  pnpm-workspace.yaml (added ${catalogs.added.join(", ")})\n`);
+      if (catalogs.unknown.length > 0)
+        io.out(
+          `No catalog in pnpm-workspace.yaml holds ${catalogs.unknown.join(", ")}; add each to a catalog before installing (catalogMode: strict)\n`,
+        );
+    }
     return 0;
   },
 };

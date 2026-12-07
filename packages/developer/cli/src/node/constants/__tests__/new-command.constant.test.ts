@@ -13,10 +13,13 @@
  *          example module and `test:int`, `--over` never writes or diffs under `src/`, `--repo` into a folder with no
  *          workspace also writes the workspace root (and into an existing one writes none), the next line is
  *          `pnpm install && stackra gen && stackra test`, and the old `services/service` template and its kind are gone.
+ *          A service written into an existing workspace adds the `catalog:` entries it names that the workspace's
+ *          catalogs lack (the PGlite test peers of `--data`), keeping the file's comments and entries, and names them
+ *          under "Changed:" (R2 of the 0.34.0 CLI test matrix, STA-3472).
  * Boundary: test only; writes a throwaway workspace in the OS temp directory.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0282 (consequences); ADR 0294 (rule R12); ADR 0349; STA-1210;
- *                     STA-2794.
+ *                     STA-2794; STA-3462; STA-3472.
  */
 import {
   existsSync,
@@ -163,6 +166,40 @@ describe("NEW_COMMAND", () => {
     expect(pkg.scripts["test:int"]).toBe("stackra test --tier int");
     expect(pkg.devDependencies["@stackra/testing"]).toBe("workspace:*");
     expect(pkg.devDependencies["testcontainers"]).toBe("catalog:");
+  });
+
+  it("adds the catalog entries a --data service names that the workspace lacks, keeping the file (R2)", async () => {
+    // The starter's shape: the default catalog under `catalogs`, a comment, and zod already there.
+    writeFileSync(
+      join(root, "pnpm-workspace.yaml"),
+      [
+        "packages:",
+        "  - services/*",
+        "# The versions every member names.",
+        "catalogs:",
+        "  default:",
+        "    # Schemas.",
+        "    zod: 4.6.7",
+        "",
+      ].join("\n"),
+    );
+    const { code, output } = run(["service", "notes"], { area: "app", data: true });
+    expect(await code).toBe(0);
+    const workspace = readFileSync(join(root, "pnpm-workspace.yaml"), "utf8");
+    expect(workspace).toContain("# The versions every member names.");
+    expect(workspace).toContain("# Schemas.");
+    // The three PGlite peers, at the versions the CLI ships, in the existing default catalog and in key order.
+    expect(workspace).toMatch(
+      /default:\n(?:.*\n)*?\s+"@electric-sql\/pglite": 0\.5\.15\n\s+"@electric-sql\/pglite-pgvector": 0\.0\.16\n/,
+    );
+    expect(workspace).toContain('"@mikro-orm/pglite": 7.2.5');
+    expect(workspace.match(/zod:/g)).toHaveLength(1);
+    expect(workspace).not.toMatch(/^catalog:/m);
+    expect(output()).toContain("Changed:\n  pnpm-workspace.yaml (added ");
+    expect(output()).toContain("@electric-sql/pglite@0.5.15 (catalog default)");
+    // A second service finds every entry there and leaves the file alone.
+    expect(await run(["service", "other"], { area: "app", data: true }).code).toBe(0);
+    expect(readFileSync(join(root, "pnpm-workspace.yaml"), "utf8")).toBe(workspace);
   });
 
   it("writes the workspace root when --repo names a folder with none, never over an existing one", async () => {
