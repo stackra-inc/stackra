@@ -22,6 +22,9 @@ export interface ConfiguredServicePrincipal {
   /** The calling service, `<product>.<member>` (`ship.shipping`). */
   readonly key: string;
 
-  /** The tenant the principal is bound to (a public id); absent for a platform principal. */
-  readonly scopeId?: string;
+  /**
+   * The tenant the principal is bound to (a public id); absent for a platform principal. `undefined` is allowed as well,
+   * since the shipped schema's optional field parses to `string | undefined` and `@Field` checks the two agree.
+   */
+  readonly scopeId?: string | undefined;
 }
