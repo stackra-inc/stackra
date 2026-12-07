@@ -248,9 +248,31 @@ describe("stackra new app:* in an app made by stackra create", () => {
       expect.stringContaining("console surface on stackra/console@0"),
     ]);
     expect(render("app:mobile", "companion", true).notes).toEqual([
-      expect.stringContaining("apps/companion/app.json"),
+      expect.stringContaining("would add mobile.companion (member: apps/companion)"),
     ]);
     expect(render("app:docs", "docs", true).notes).toEqual([]);
+  });
+
+  it("adds the mobile app's root runway entry, keeping the rest, and never adds it twice (STA-3665)", () => {
+    const made = render("app:mobile", "companion");
+    expect(made.notes).toEqual([expect.stringContaining("added mobile.companion")]);
+    const runway = parse(readFileSync(join(app, "runway.yaml"), "utf8")) as Record<string, unknown>;
+    expect(runway["surfaces"]).toEqual({
+      console: { shell: "stackra/console@0", delivery: "static" },
+    });
+    expect(runway["mobile"]).toEqual({
+      companion: {
+        member: "apps/companion",
+        identity: { name: { en: "Companion" } },
+        eas: { channel: "production" },
+      },
+    });
+    const text = readFileSync(join(app, "runway.yaml"), "utf8");
+    rmSync(join(app, "apps"), { recursive: true });
+    expect(render("app:mobile", "companion").notes).toEqual([
+      expect.stringContaining("runway.yaml already has mobile.companion"),
+    ]);
+    expect(readFileSync(join(app, "runway.yaml"), "utf8")).toBe(text);
   });
 
   it("takes --scope over the app's own scope", () => {

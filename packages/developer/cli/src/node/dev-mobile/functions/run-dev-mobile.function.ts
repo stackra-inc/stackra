@@ -51,6 +51,10 @@ export async function runDevMobile(
 
   const entry = readRunway(join(cwd, "runway.yaml"), "root").mobile?.[app];
   if (entry === undefined) throw new CliUsageError(`unknown mobile app: ${app}`);
+  if (entry.template === undefined)
+    throw new CliUsageError(
+      `mobile ${app} is the member ${entry.member ?? ""}: run it from its own folder (pnpm --dir ${entry.member ?? ""} dev)`,
+    );
   const name = entry.template.split("/")[1]?.split("@")[0] ?? "";
   const local = resolve(cwd, os, "apps", name);
   if (!existsSync(join(local, "package.json")))

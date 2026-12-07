@@ -45,7 +45,10 @@ export type ProductBuild = {
     Record<
       string,
       {
+        /** The line checked out, or for a member app the member's folder with its package and version. */
         readonly template: LineRelease;
+        /** The `app:mobile` member it was built from (`apps/field`), when it has no template line. */
+        readonly member?: string;
         readonly dir: string;
         readonly capabilities: readonly string[];
         readonly packages: Readonly<Record<string, string>>;
