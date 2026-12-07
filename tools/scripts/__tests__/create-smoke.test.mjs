@@ -113,6 +113,8 @@ function fakeWorld(breaks = {}) {
             : `\u001B[2mdev issuer ready\u001B[0m\n${TOKEN}\n`,
         };
       }
+      if (command === "mise" && breaks.miseInstall && args[0] === "install")
+        return { code: 1, output: "mise ERROR failed to install aqua:google/osv-scanner" };
       return { code: 0, output: "" };
     },
     start: (command, args, options) => {
@@ -191,6 +193,14 @@ test("passes every step, in order, against a sound app", async () => {
     "/out/tarballs",
   ]);
   assert.equal(create.cwd, "/out");
+  // The app's mise tools are trusted and installed in the app before `stackra dev` runs its quick doctor.
+  assert.deepEqual(
+    calls.run.filter((run) => run.command === "mise").map((run) => [run.args, run.cwd]),
+    [
+      [["trust"], "/out/app"],
+      [["install"], "/out/app"],
+    ],
+  );
   assert.deepEqual(calls.start.args, ["exec", "stackra", "dev"]);
   assert.equal(calls.start.cwd, "/out/app/services/example");
   assert.equal(
@@ -213,6 +223,7 @@ const BROKEN = [
   ["pack", { pack: true }, /@stackra\/app: pnpm pack .*exited 1: ERR_PNPM_PACK/],
   ["pack", { noPackages: true }, /no publishable @stackra package/],
   ["create", { create_app: true }, /exited 1: Type-checking\nerror TS2307/],
+  ["start", { miseInstall: true }, /mise install exited 1: mise ERROR failed to install/],
   [
     "start",
     { devExits: true },
