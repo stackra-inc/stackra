@@ -42,6 +42,6 @@ export interface MiniflareInstance {
     }>;
   }>;
 
-  /** Stops workerd. */
+  /** Stops the workerd process and frees its port and storage. */
   readonly dispose: () => Promise<void>;
 }
