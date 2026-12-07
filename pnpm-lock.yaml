@@ -10463,22 +10463,82 @@ importers:
 
   services/health:
     dependencies:
+      '@stackra/actions':
+        specifier: workspace:*
+        version: link:../../packages/application/actions
+      '@stackra/app':
+        specifier: workspace:*
+        version: link:../../packages/runtime/app
+      '@stackra/cache':
+        specifier: workspace:*
+        version: link:../../packages/runtime/cache
+      '@stackra/config':
+        specifier: workspace:*
+        version: link:../../packages/foundation/config
+      '@stackra/console':
+        specifier: workspace:*
+        version: link:../../packages/developer/console
       '@stackra/container':
         specifier: workspace:*
         version: link:../../packages/foundation/container
+      '@stackra/contracts':
+        specifier: workspace:*
+        version: link:../../packages/foundation/contracts
+      '@stackra/database':
+        specifier: workspace:*
+        version: link:../../packages/data/database
+      '@stackra/events':
+        specifier: workspace:*
+        version: link:../../packages/foundation/events
+      '@stackra/iam':
+        specifier: workspace:*
+        version: link:../../packages/security/iam
+      '@stackra/queue':
+        specifier: workspace:*
+        version: link:../../packages/runtime/queue
+      '@stackra/storage':
+        specifier: workspace:*
+        version: link:../../packages/data/storage
+      '@stackra/validation':
+        specifier: workspace:*
+        version: link:../../packages/foundation/validation
       encore.dev:
         specifier: 1.58.10
         version: 1.58.10
+      zod:
+        specifier: 'catalog:'
+        version: 4.6.7
     devDependencies:
+      '@electric-sql/pglite':
+        specifier: 'catalog:'
+        version: 0.5.15
+      '@electric-sql/pglite-pgvector':
+        specifier: 'catalog:'
+        version: 0.0.16(@electric-sql/pglite@0.5.15)
+      '@faker-js/faker':
+        specifier: 'catalog:'
+        version: 10.6.0
+      '@mikro-orm/pglite':
+        specifier: 'catalog:'
+        version: 7.2.5(@mikro-orm/core@7.2.5)
       '@stackra/cli':
         specifier: workspace:*
         version: link:../../packages/developer/cli
+      '@stackra/testing':
+        specifier: workspace:*
+        version: link:../../packages/developer/testing
       '@stackra/tsdown-config':
         specifier: workspace:*
         version: link:../../packages/tooling/tsdown
       '@stackra/typescript-config':
         specifier: workspace:*
         version: link:../../packages/tooling/typescript
+      '@stackra/vitest-config':
+        specifier: workspace:*
+        version: link:../../packages/tooling/vitest
+      '@testcontainers/postgresql':
+        specifier: 'catalog:'
+        version: 12.2.0(supports-color@10.2.2)
       '@types/node':
         specifier: 'catalog:'
         version: 26.6.4
@@ -10488,12 +10548,18 @@ importers:
       oxlint:
         specifier: catalog:quality
         version: 1.86.0
+      testcontainers:
+        specifier: 'catalog:'
+        version: 12.2.1(supports-color@10.2.2)
       tsdown:
         specifier: catalog:build
         version: 0.23.1(@arethetypeswrong/core@0.18.5)(oxc-resolver@11.24.2)(publint@0.3.25)(typescript@7.0.2)
       typescript:
         specifier: catalog:build
         version: 7.0.2
+      vitest:
+        specifier: catalog:quality
+        version: 5.0.5(@opentelemetry/api@1.10.0)(@types/node@26.6.4)(@vitest/coverage-v8@5.0.5)(jsdom@30.1.0(@noble/hashes@1.8.0))(vite@8.3.3(@types/node@26.6.4)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.3)(yaml@2.9.1))
 
   templates/console:
     dependencies:
