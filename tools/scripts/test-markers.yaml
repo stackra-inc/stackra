@@ -42,6 +42,8 @@ gates:
     OutboxRelayService under database faults on Postgres: integration tier; runs where TESTBED_POSTGRES_HOST names a Postgres
   packages/runtime/queue/src/node/__tests__/queue-isolation.int.test.ts:
     queue row security on Postgres: integration tier; runs where TESTBED_POSTGRES_HOST names a Postgres
+  packages/runtime/queue/src/node/__tests__/queue-reserve-concurrency.int.test.ts:
+    queue.reserve_job under concurrent workers: integration tier; runs where TESTBED_POSTGRES_HOST names a Postgres
   packages/runtime/queue/src/node/database/migrations/__tests__/0003-contract-queue-tenancy.migration.int.test.ts:
     ContractQueueTenancyMigration on Postgres: integration tier; runs where TESTBED_POSTGRES_HOST names a Postgres
   packages/runtime/queue/src/node/services/__tests__/queue-worker.service.fault.int.test.ts:
