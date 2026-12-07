@@ -44,6 +44,7 @@ import {
   readdirSync,
   writeFileSync,
 } from "node:fs";
+import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -508,9 +509,14 @@ export async function runCheck({ packs, registry, fetchImpl }) {
 // smoke: Node, Vite and Metro in a throwaway consumer
 // ---------------------------------------------------------------------------------------------------------------
 
-/** The consumer's tools, versions the repository's own lockfile already holds (see the test that checks it). */
+/**
+ * The consumer's tools, versions the repository's own lockfile already holds (see the test that checks it), read from
+ * `release-gate/consumer-tools.yaml` (repo-owned config is YAML). `yaml` is loaded through `require` so this stays
+ * synchronous for `consumerManifest`, and only when called, as `readBaseline` loads it.
+ */
 export function consumerTools() {
-  return JSON.parse(readFileSync(join(GATE_DIR, "consumer-tools.json"), "utf8")).tools;
+  const { parse } = createRequire(import.meta.url)("yaml");
+  return parse(readFileSync(join(GATE_DIR, "consumer-tools.yaml"), "utf8")).tools;
 }
 
 /**
