@@ -145,11 +145,6 @@ id = "GHSA-5qxq-cgm8-6j7r"
 ignoreUntil = 2027-01-04
 reason = "tar 7 (fixed only in tar 8), published 2026-12-07: only under @pulumi/pulumi's arborist (pacote, node-gyp), which reads node_modules and never extracts untrusted archives; pacote and node-gyp need tar 7's stream API. Uniwind Pro already gets tar 8 (pnpm override)."
 
-[[IgnoredVulns]]
-id = "GHSA-c6wh-w8c3-cv3g"
-ignoreUntil = 2027-01-04
-reason = "glob 7.1.6 (fixed only in glob 14), medium: only under unzipper 0.10 -> fstream 1.0 -> rimraf 2.7, which deletes its own temporary paths with no user-supplied root, cwd or ignore pattern; glob 14 is not API-compatible with rimraf 2."
-
 # ---------------------------------------------------------------------------------------------------------------------
 # Licences (ADR 0174 decision 3; the allow-list is .github/licence-allowlist.yaml).
 # ---------------------------------------------------------------------------------------------------------------------

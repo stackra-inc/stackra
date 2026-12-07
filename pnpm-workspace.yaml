@@ -453,9 +453,11 @@ overrides:
   # brings buffers 0.1.1: no licence in its tarball or on the registry, so the licence gate denies it. unzipper 0.12
   # drops binary (with chainsaw) and fstream. c2pa-node calls unzipper only in its postinstall, as
   # `res.body.pipe(unzipper.ParseOne()).pipe(file)` to unpack its prebuilt binding (off here, see allowBuilds); 0.12
-  # keeps ParseOne with the same stream shape. 0.12.3, not 0.12.5: 0.12.4 pins fs-extra 11.3.1 exactly, a second copy
-  # beside c2pa-node's ^11.3.4. Drop this once c2pa-node depends on unzipper >= 0.12 itself.
-  "@contentauth/c2pa-node>unzipper": "0.12.3"
+  # keeps ParseOne with the same stream shape. 0.12.5, the newest: 0.12.3 and below write outside the target through a
+  # sibling-prefix path (GHSA-2756-j7rr-9464, Zip Slip; fixed in 0.12.4). 0.12.4 and 0.12.5 pin fs-extra 11.3.1 exactly,
+  # a second copy beside c2pa-node's ^11.3.4, kept rather than overridden so unzipper runs on the copy it was tested on.
+  # Drop this once c2pa-node depends on unzipper >= 0.12.4 itself.
+  "@contentauth/c2pa-node>unzipper": "0.12.5"
 
 # Dependencies a published package uses without declaring.
 packageExtensions:
