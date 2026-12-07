@@ -58,6 +58,11 @@ product's bundles, and publishes them with the host rows to the edge. The **bran
 per surface and app from the brand the product pins, so icons, splash screens and theme CSS are generated, never
 committed.
 
+A mobile app's template line is `stackra/mobile@0` (`@stackra/stackra-mobile`, Stackra's MIT line, open to every
+Stackra app) or a product owner's own line such as Figentra's restricted `os/mobile@3`. Both follow the same contract
+(`app.json`, `capabilities.json`, `eas.json`, `src/products/product-modules.ts`), so `stackra build --product` and the
+store workflow build either the same way.
+
 ## Read next
 
 - `@stackra/runway`: the package README, with every reader and provider.

@@ -1,0 +1,124 @@
+{
+  "name": "@stackra/stackra-mobile",
+  "version": "0.35.0",
+  "private": false,
+  "description": "The Stackra mobile shell line stackra/mobile@0: an Expo and HeroUI Native app any Stackra app's mobile entry builds from, with its product packages registered into it and no Figentra licence needed",
+  "keywords": [
+    "expo",
+    "heroui-native",
+    "mobile",
+    "shell",
+    "shell-line",
+    "stackra"
+  ],
+  "homepage": "https://github.com/stackra-inc/stackra/tree/main/templates/mobile#readme",
+  "bugs": {
+    "url": "https://github.com/stackra-inc/stackra/issues"
+  },
+  "license": "MIT",
+  "author": "Figentra (https://figentra.com)",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/stackra-inc/stackra.git",
+    "directory": "templates/mobile"
+  },
+  "files": [
+    "app.json",
+    "assets",
+    "babel.config.js",
+    "capabilities.json",
+    "eas.json",
+    "metro.config.js",
+    "src",
+    "stackra.manifest.json",
+    "tsconfig.json",
+    "uniwind-types.d.ts"
+  ],
+  "main": "src/main.ts",
+  "imports": {
+    "#src/*": [
+      "./src/*",
+      "./src/*.ts",
+      "./src/*.tsx",
+      "./src/*/index.ts"
+    ]
+  },
+  "exports": {
+    "./app.json": "./app.json",
+    "./capabilities.json": "./capabilities.json",
+    "./package.json": "./package.json",
+    "./shell": "./src/shell/index.ts"
+  },
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  },
+  "scripts": {
+    "dev": "expo start",
+    "ios": "expo run:ios",
+    "android": "expo run:android",
+    "export": "expo export --platform ios --platform android --output-dir dist",
+    "typecheck": "tsc --noEmit",
+    "lint": "oxlint .",
+    "format": "oxfmt --write .",
+    "format:check": "oxfmt --check .",
+    "test": "vitest run",
+    "doctor": "expo install --check",
+    "clean": "rm -rf dist .expo ios android .turbo coverage"
+  },
+  "dependencies": {
+    "@react-navigation/native": "catalog:mobile",
+    "@react-navigation/native-stack": "catalog:mobile",
+    "@stackra/tokens": "workspace:*",
+    "expo": "catalog:mobile",
+    "expo-build-properties": "catalog:mobile",
+    "expo-camera": "catalog:mobile",
+    "expo-constants": "catalog:mobile",
+    "expo-linking": "catalog:mobile",
+    "expo-local-authentication": "catalog:mobile",
+    "expo-localization": "catalog:mobile",
+    "expo-location": "catalog:mobile",
+    "expo-media-library": "catalog:mobile",
+    "expo-notifications": "catalog:mobile",
+    "expo-splash-screen": "catalog:mobile",
+    "expo-status-bar": "catalog:mobile",
+    "expo-system-ui": "catalog:mobile",
+    "expo-updates": "catalog:mobile",
+    "heroui-native": "catalog:mobile",
+    "react": "catalog:mobile",
+    "react-dom": "catalog:mobile",
+    "react-native": "catalog:mobile",
+    "react-native-gesture-handler": "catalog:mobile",
+    "react-native-reanimated": "catalog:mobile",
+    "react-native-safe-area-context": "catalog:mobile",
+    "react-native-screens": "catalog:mobile",
+    "react-native-svg": "catalog:mobile",
+    "react-native-worklets": "catalog:mobile",
+    "tailwind-merge": "catalog:mobile",
+    "tailwind-variants": "catalog:mobile",
+    "tailwindcss": "catalog:frontend",
+    "uniwind": "catalog:mobile"
+  },
+  "devDependencies": {
+    "@stackra/typescript-config": "workspace:*",
+    "@stackra/vitest-config": "workspace:*",
+    "@types/node": "catalog:",
+    "@types/react": "catalog:mobile",
+    "babel-preset-expo": "catalog:mobile",
+    "oxfmt": "catalog:quality",
+    "oxlint": "catalog:quality",
+    "typescript": "catalog:mobile",
+    "vitest": "catalog:quality"
+  },
+  "engines": {
+    "node": ">=24.0.0"
+  },
+  "stackra": {
+    "kind": "package",
+    "tier": "app",
+    "runtimes": [
+      "react-native"
+    ],
+    "summary": "Work here on the Stackra mobile shell line stackra/mobile@0: the Expo app a root runway mobile entry builds from, the capability catalogue, the screen registry product packages fill and the shell's English and Arabic chrome."
+  }
+}

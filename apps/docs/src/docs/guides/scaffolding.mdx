@@ -58,6 +58,14 @@ pnpm install && stackra gen && stackra test
 | `app:desktop` | `templates/apps/desktop`                             | `apps/<name>`                | An Electron app packaged by electron-builder                                          |
 | `app:docs`    | `templates/apps/docs`                                | `apps/<name>`                | A Mintlify site; port from 3334                                                       |
 
+**A phone app without an app member.** Before `stackra new app:mobile`, check whether a shell line fits: a root
+`runway.yaml` mobile entry on **`stackra/mobile@0`** (`@stackra/stackra-mobile`, MIT, usable by any Stackra app) gives
+an Expo and HeroUI Native app whose screens come from your packages' `./native` entries, built and submitted by
+`stackra build --product` and Runway's store workflow with no hand-made EAS setup. `os/mobile@3` is Figentra's own,
+restricted line for its products; both follow the same Runway contract, so an entry moves between them by changing
+`template`. An `app:mobile` member is for an app no line can hold. See the line's README for the entry and the
+`register(shell)` contract.
+
 `--category` is required for `package` and must be one of: foundation, application, communication, commerce, connectors, cross-cutting, data, design-system, developer, experience, infrastructure, runtime, security, state. A missing folder for one of these is created (a created app starts with no `packages/`); any other category must already be a folder. Names are kebab-case. There is no Next.js kind.
 
 ## Flags
