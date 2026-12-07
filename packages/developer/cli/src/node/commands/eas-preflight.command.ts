@@ -5,7 +5,8 @@
  *          unchanged.
  * Boundary: reads git and the disk; `record` appends one line to the record file and writes nothing else.
  * Runtime: node
- * Governing contract: ADR 0282 (decision 3); ADR 0506; ADR 0500 (decision 7); STA-2883.
+ * Governing contract: ADR 0282 (decision 3); ADR 0506; ADR 0500 (decision 7); STA-2883; STA-3462 (what `--profile`
+ *                     means here).
  */
 import { Argument, Command, Option, type CommandIo } from "@stackra/console";
 import { Str } from "@stackra/validation";
@@ -58,8 +59,11 @@ export class EasPreflightCommand extends Command({
   @Str
   rolloutId?: string;
 
-  /** record: the EAS build profile */
-  @Option({ description: "record: the EAS build profile" })
+  /**
+   * record: the EAS build profile (a key under `build` in the app's `eas.json`), logged with the build id. Unrelated to
+   * the starter or seed profiles of other commands (F-09 of the 0.34.0 CLI test matrix).
+   */
+  @Option({ description: "record: the EAS build profile (a key under build in eas.json)" })
   @Str
   profile?: string;
 

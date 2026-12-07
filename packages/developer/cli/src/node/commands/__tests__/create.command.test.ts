@@ -16,7 +16,8 @@
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0515 (enforcement); STA-1952 spec User Story 1; STA-1966;
  *                     STA-2794; STA-2877 plan items A27, A13, A22, A33 and A24; ADR 0453 (decisions 4 and 10;
- *                     STA-2900); ADR 0524 (amendment 2026-11-27, STA-2896).
+ *                     STA-2900); ADR 0524 (amendment 2026-11-27, STA-2896); STA-3462 (F-08: the licence is
+ *                     `--licence`, `--license` its alias, and the two disagreeing are a usage error).
  */
 import {
   existsSync,
@@ -286,6 +287,7 @@ describe("CreateCommand", () => {
     expect(result.stdout).toMatch(/Next[\s\S]*pnpm run format/);
   });
 
+  // `--license` is the alias of `--licence` (F-08): this call keeps the spelling older scripts use.
   it("writes the package answers given as flags into package.json and LICENSE (A22)", async () => {
     const result = await runCommandForTest(
       [CreateCommand],
@@ -317,6 +319,38 @@ describe("CreateCommand", () => {
     expect(readFileSync(join(root, "app", "LICENSE"), "utf8")).toMatch(
       /Copyright \(c\) \d{4} Jane Doe/,
     );
+  });
+
+  it("takes the licence as --licence, keeps --license as its alias, and refuses the two disagreeing (F-08)", async () => {
+    const primary = await runCommandForTest(
+      [CreateCommand],
+      [...filesOnly, "--yes", "--licence", "ISC"],
+      { cwd: root },
+    );
+    expect(primary.exitCode).toBe(0);
+    expect(manifestOf()).toMatchObject({ license: "ISC" });
+    expect(existsSync(join(root, "app", "LICENSE"))).toBe(true);
+
+    // The same value twice is one answer.
+    rmSync(join(root, "app"), { recursive: true, force: true });
+    const both = await runCommandForTest(
+      [CreateCommand],
+      [...filesOnly, "--yes", "--licence", "MIT", "--license", "MIT"],
+      { cwd: root },
+    );
+    expect(both.exitCode).toBe(0);
+    expect(manifestOf()).toMatchObject({ license: "MIT" });
+
+    // Two values are a usage error, and nothing is written.
+    rmSync(join(root, "app"), { recursive: true, force: true });
+    const clash = await runCommandForTest(
+      [CreateCommand],
+      [...filesOnly, "--yes", "--licence", "MIT", "--license", "ISC"],
+      { cwd: root },
+    );
+    expect(clash.exitCode).toBe(2);
+    expect(clash.stderr).toContain("--licence MIT and --license ISC disagree");
+    expect(existsSync(join(root, "app"))).toBe(false);
   });
 
   it("asks nothing it requires in a run with no terminal: each question takes its default (A22)", async () => {

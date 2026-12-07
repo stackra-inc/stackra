@@ -34,9 +34,13 @@ export class SeedPackCommand extends Command({
   @Str
   product?: string;
 
-  /** The seed profile */
+  /**
+   * The seed profile (ADR 0190): which of the pack's profile folders load, `minimal` first, then `demo` or `test`. Not
+   * the starter profile of `stackra create`, though both have a `minimal` (F-09 of the 0.34.0 CLI test matrix).
+   */
   @Option({
-    description: "The seed profile",
+    description:
+      "The seed profile: which of the pack's profile folders load (minimal first, then demo or test)",
     choices: Object.keys(SEED_PROFILES),
   })
   @Str

@@ -181,6 +181,22 @@ needed. `stackra dev --mobile <app> --os <checkout> --device <udid>` prepares `.
 `prepareMobileDev`, then `expo prebuild` and a Release `expo run:ios` with no bundler; `stackra dev --product` runs
 them all.
 
+## `--profile` means four things
+
+Five commands take `--profile`, and the word names four different things. `minimal` is a value of the first two rows,
+with two different meanings.
+
+| Command                     | `--profile` is                                | Values                                                         |
+| --------------------------- | --------------------------------------------- | -------------------------------------------------------------- |
+| `stackra create`            | the starter profile: which starter files the app gets (ADR 0515) | `minimal` (default), `internal`, `full`; another value exits 2 |
+| `stackra db seed`, `seed-pack` | the seed profile: which seed records load (ADR 0190) | `minimal` (default), `demo`, `test`; `minimal` always loads first |
+| `stackra testbed`           | the AWS CLI profile the box commands run under | a profile of `~/.aws/config` (default: `STACKRA_TESTBED_AWS_PROFILE`) |
+| `stackra eas-preflight record` | the EAS build profile logged with the build id | a key under `build` in the app's `eas.json`                    |
+
+`stackra create` spells the licence flag `--licence`, as Stackra spells the word everywhere else
+(`STACKRA_LICENCE_TOKEN`, `skill-licences`); `--license` is its alias, so a call written either way runs, and the two
+given with different values exit 2.
+
 ## Help, questions and --json
 
 Each command is a console class over its body (the `CliCommand` that does the work, unchanged). The class declares
@@ -401,7 +417,8 @@ presence only and sent only to the registry origin. The walk-through for custome
 | `--name <name>` | the folder name | the app's package name: lower case, digits and dashes |
 | `--scope <@scope>` | `@<name>` | the npm scope of its members |
 | `--description <line>` | the starter's | a one-line description for `package.json` |
-| `--license UNLICENSED\|MIT\|ISC` | the starter's; `UNLICENSED` for `minimal` | written to `package.json` and `LICENSE`; `UNLICENSED` writes no licence file |
+| `--licence UNLICENSED\|MIT\|ISC` | the starter's; `UNLICENSED` for `minimal` | written to `package.json` and `LICENSE`; `UNLICENSED` writes no licence file |
+| `--license UNLICENSED\|MIT\|ISC` | none | the alias of `--licence`; both with different values exit 2 before anything is written |
 | `--author <Name <email>>` | none | the author for `package.json` and the licence's copyright line |
 | `--repository <handle\|owner/repo\|url>` | none | a GitHub handle (the repository is `<handle>/<name>`), `owner/repo` or a git URL; fills `repository`, `homepage` and `bugs` |
 | `--edition free\|pro` | `free` | the edition; `pro` needs `STACKRA_LICENCE_TOKEN` and is offered only when it is set |

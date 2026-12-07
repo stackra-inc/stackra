@@ -7,7 +7,7 @@
  *          <dir|tgz>`), asks where staging and production run when the starter has a root runway (`--region`: any
  *          AWS or Google Cloud region id, a key of the starter's `regions`, or a preset me, eu or ksa; the default
  *          is the starter's) and places the root runway there (`placeRegion`, for every answer, the starter's own
- *          too: staging and production must name their `region` for `runway validate`), then asks the description, licence, author and repository with the starter's own values as
+ *          too: staging and production must name their `region` for `runway validate`), then asks the description, licence (`--licence`, alias `--license`), author and repository with the starter's own values as
  *          defaults and writes them into the root `package.json` (with `homepage` and `bugs` derived from a GitHub
  *          repository, and the scope as `stackra.scope`, which `stackra new` names new members under), the licence
  *          file and the root `NOTICE` (each question also a flag; `--yes` takes every default; without a terminal
@@ -40,7 +40,7 @@
 import { existsSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
 
-import { Argument, Command, Option, type CommandIo } from "@stackra/console";
+import { Argument, Command, Option, UsageError, type CommandIo } from "@stackra/console";
 import { tarballSpecs } from "@stackra/console/node";
 import { resolveRegion } from "@stackra/runway";
 import { Str } from "@stackra/validation";
@@ -79,6 +79,9 @@ const LICENCES = [
   { value: "MIT", hint: "open: writes LICENSE" },
   { value: "ISC", hint: "open: writes LICENSE" },
 ];
+
+/** The licence ids `--licence` (and its alias `--license`) take. */
+const LICENCE_ID = /^(UNLICENSED|MIT|ISC)$/;
 
 /** One line of text: a description or an author. */
 // No control character and no Unicode line or paragraph separator: an answer lands in LICENSE's copyright line.
@@ -129,12 +132,24 @@ export class CreateCommand extends Command({
   @Str({ pattern: LINE })
   description?: string;
 
-  /** The licence, an SPDX id. */
+  /**
+   * The licence, an SPDX id. `--licence` is the flag, written as Stackra writes the word everywhere else
+   * (`STACKRA_LICENCE_TOKEN`, `skill-licences`, the docs); `--license` stays as its alias (F-08 of the 0.34.0 CLI test
+   * matrix).
+   */
   @Option({
     description:
       "The licence: UNLICENSED (private, no licence file), MIT or ISC, written to package.json and LICENSE (default: the starter's; UNLICENSED for minimal)",
   })
-  @Str({ pattern: /^(UNLICENSED|MIT|ISC)$/ })
+  @Str({ pattern: LICENCE_ID })
+  licence?: string;
+
+  /**
+   * The US spelling of `--licence`, kept so every call written with it still runs; giving both with two different
+   * values is refused as a usage error.
+   */
+  @Option({ description: "The same as --licence (the US spelling, kept as an alias)" })
+  @Str({ pattern: LICENCE_ID })
   license?: string;
 
   /** The author for the root `package.json`. */
@@ -228,6 +243,13 @@ export class CreateCommand extends Command({
     const directory = resolve(cwd, this.directory);
     if (existsSync(directory) && readdirSync(directory).length > 0)
       throw new Error(`${directory} exists and is not empty; choose a new folder`);
+    // `--licence` and its alias `--license` are one answer: two different values are a usage error, before anything runs.
+    if (this.licence !== undefined && this.license !== undefined && this.licence !== this.license)
+      throw new UsageError(
+        `--licence ${this.licence} and --license ${this.license} disagree`,
+        "Pass one of them (--licence is the flag; --license is its alias)",
+      );
+    const licenceFlag = this.licence ?? this.license;
 
     const ask = async <T>(
       flag: T | undefined,
@@ -340,7 +362,7 @@ export class CreateCommand extends Command({
         option: "description",
       }),
     );
-    const license = await ask(this.license, starterLicence, () =>
+    const license = await ask(licenceFlag, starterLicence, () =>
       io.prompt.select({
         message: "Which licence?",
         default: starterLicence,
@@ -350,7 +372,7 @@ export class CreateCommand extends Command({
             : [{ value: starterLicence, hint: "the starter's" }]),
           ...LICENCES,
         ],
-        option: "license",
+        option: "licence",
       }),
     );
     const author = await ask(this.author, "", () =>
