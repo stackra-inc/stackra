@@ -3658,6 +3658,9 @@ importers:
       react-dom:
         specifier: catalog:frontend
         version: 19.3.0(react@19.3.0)
+      testcontainers:
+        specifier: 'catalog:'
+        version: 12.2.1(supports-color@10.2.2)
       tsdown:
         specifier: catalog:build
         version: 0.23.1(@arethetypeswrong/core@0.18.5)(oxc-resolver@11.24.2)(publint@0.3.25)(typescript@7.0.2)
