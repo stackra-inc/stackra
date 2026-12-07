@@ -11,6 +11,7 @@
  */
 import type { QueueDriver } from "#contracts/index";
 import { QUEUE_CONFORMANCE_CASES } from "#testing/constants/queue-conformance-cases.constant";
+import { runConformanceCases } from "#testing/functions/run-conformance-cases.function";
 import type { QueueConformanceResult } from "#testing/types/queue-conformance-result.type";
 
 /**
@@ -20,20 +21,9 @@ import type { QueueConformanceResult } from "#testing/types/queue-conformance-re
  * const results = await runQueueConformance(() => new MemoryQueueDriver());
  * expect(results.flatMap((result) => result.mismatches)).toEqual([]);
  */
-export async function runQueueConformance(
+export function runQueueConformance(
   makeDriver: () => QueueDriver | Promise<QueueDriver>,
   options: { readonly skip?: readonly string[] } = {},
 ): Promise<QueueConformanceResult[]> {
-  const results: QueueConformanceResult[] = [];
-  for (const conformance of QUEUE_CONFORMANCE_CASES) {
-    if (options.skip?.includes(conformance.id) === true) continue;
-    let mismatches: string[];
-    try {
-      mismatches = await conformance.run(await makeDriver());
-    } catch (error) {
-      mismatches = [`threw: ${error instanceof Error ? error.message : String(error)}`];
-    }
-    results.push({ caseId: conformance.id, mismatches });
-  }
-  return results;
+  return runConformanceCases(QUEUE_CONFORMANCE_CASES, makeDriver, options.skip);
 }

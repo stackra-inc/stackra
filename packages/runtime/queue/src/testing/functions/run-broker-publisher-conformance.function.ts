@@ -19,6 +19,8 @@
  * Governing contract: ADR 0142 (every driver passes its port's suite); ADR 0542 (conformance plan); ADR 0269.
  */
 import type { BrokerPublisher, BrokerMessage } from "#contracts/index";
+import { jsonMismatch } from "#testing/functions/json-mismatch.function";
+import { runConformanceCases } from "#testing/functions/run-conformance-cases.function";
 import type { BrokerPublisherConformanceResult } from "#testing/types/broker-publisher-conformance-result.type";
 
 /** What a case reads from the broker: each message that reached it, with its topic, in order. */
@@ -49,13 +51,6 @@ const OTHER = "conformance.other.v1";
 /** A body with a nested value, so "equal" means a deep JSON equality. */
 const BODY = { kind: "conformance", n: 1, nested: { list: [1, "two", null] } };
 
-/** The mismatch of `got` against `want`, compared as JSON; empty when equal. */
-function same(label: string, got: unknown, want: unknown): string[] {
-  return JSON.stringify(got) === JSON.stringify(want)
-    ? []
-    : [`${label}: expected ${JSON.stringify(want)}, got ${JSON.stringify(got)}`];
-}
-
 /** The rejection of `work`, or `undefined` when it resolves. */
 async function rejection(work: () => Promise<unknown>): Promise<unknown> {
   try {
@@ -76,7 +71,7 @@ const CASES: readonly {
     run: async ({ publisher, delivered }) => {
       await publisher.publish(TOPIC, { id: "msg_delivers", body: BODY });
       const got = (await delivered()).filter((entry) => entry.topic === TOPIC);
-      return same(
+      return jsonMismatch(
         "delivered",
         got.map((entry) => [entry.message.id, entry.message.body]),
         [["msg_delivers", BODY]],
@@ -90,12 +85,12 @@ const CASES: readonly {
       await publisher.publish(OTHER, { id: "msg_there", body: BODY });
       const got = await delivered();
       return [
-        ...same(
+        ...jsonMismatch(
           TOPIC,
           got.filter((entry) => entry.topic === TOPIC).map((entry) => entry.message.id),
           ["msg_here"],
         ),
-        ...same(
+        ...jsonMismatch(
           OTHER,
           got.filter((entry) => entry.topic === OTHER).map((entry) => entry.message.id),
           ["msg_there"],
@@ -110,7 +105,7 @@ const CASES: readonly {
       await publisher.publish(TOPIC, message);
       await publisher.publish(TOPIC, message);
       const got = (await delivered()).filter((entry) => entry.topic === TOPIC);
-      return same(
+      return jsonMismatch(
         "both deliveries carry the id",
         got.map((entry) => entry.message.id),
         ["msg_twice", "msg_twice"],
@@ -127,7 +122,7 @@ const CASES: readonly {
         misses.push(`unknown topic: expected a TypeError, got ${String(error)}`);
       else if (!error.message.includes(topic))
         misses.push(`unknown topic: the TypeError does not name ${topic}: ${error.message}`);
-      return [...misses, ...same("nothing delivered", (await delivered()).length, 0)];
+      return [...misses, ...jsonMismatch("nothing delivered", (await delivered()).length, 0)];
     },
   },
   {
@@ -141,7 +136,7 @@ const CASES: readonly {
         ...(error instanceof RangeError
           ? []
           : [`too large: expected a RangeError, got ${String(error)}`]),
-        ...same("nothing delivered", (await delivered()).length, 0),
+        ...jsonMismatch("nothing delivered", (await delivered()).length, 0),
       ];
     },
   },
@@ -154,7 +149,7 @@ const CASES: readonly {
  * const results = await runBrokerPublisherConformance(make, { skip: ["broker.too-large"] });
  * expect(results.flatMap((result) => result.mismatches)).toEqual([]);
  */
-export async function runBrokerPublisherConformance(
+export function runBrokerPublisherConformance(
   make: () => Promise<{
     readonly publisher: BrokerPublisher;
     readonly delivered: () => Promise<
@@ -163,16 +158,10 @@ export async function runBrokerPublisherConformance(
   }>,
   options: Options = {},
 ): Promise<BrokerPublisherConformanceResult[]> {
-  const results: BrokerPublisherConformanceResult[] = [];
-  for (const conformance of CASES) {
-    if (options.skip?.includes(conformance.id) === true) continue;
-    let mismatches: string[];
-    try {
-      mismatches = await conformance.run(await make(), options);
-    } catch (error) {
-      mismatches = [`threw: ${error instanceof Error ? error.message : String(error)}`];
-    }
-    results.push({ caseId: conformance.id, mismatches });
-  }
-  return results;
+  // each case also reads the run's options (`maxMessageBytes`, `unknownTopic`)
+  const cases = CASES.map((conformance) => ({
+    id: conformance.id,
+    run: (subject: Subject) => conformance.run(subject, options),
+  }));
+  return runConformanceCases(cases, make, options.skip);
 }

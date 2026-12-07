@@ -16,8 +16,7 @@
  */
 import type { Container } from "@stackra/container";
 
-import { EdgeHeader } from "#contracts/enums/edge-header.enum";
-import { RequestGuard } from "#server/bases/request-guard.base";
+import { checkRequestGuards } from "#server/functions/check-request-guards.function";
 import { WORKER_GUARDED_REQUESTS } from "#worker/constants/worker-guarded-requests.constant";
 import { WORKER_TRACE_CARRIERS } from "#worker/constants/worker-trace-carriers.constant";
 
@@ -33,15 +32,7 @@ export async function runRequestGuards(
   container: Pick<Container, "getAll">,
 ): Promise<void> {
   if (WORKER_GUARDED_REQUESTS.has(container)) return;
-  // Array#sort is stable, so guards of equal order keep wiring order.
-  // oxlint-disable-next-line unicorn/no-array-sort -- sorts an array built here, which nothing else holds; toSorted is ES2023 and the base lib is ES2022
-  const guards = container.getAll(RequestGuard).sort((a, b) => a.order - b.order);
-  for (const guard of guards) await guard.check(request);
+  // the engine target's guard step (`handlers.guard`), so the order and the carrier fill are the same
+  await checkRequestGuards(request, container, WORKER_TRACE_CARRIERS.get(container));
   WORKER_GUARDED_REQUESTS.add(container);
-  const carrier = WORKER_TRACE_CARRIERS.get(container);
-  if (carrier === undefined) return;
-  const traceparent = request.headers.get("traceparent");
-  const requestId = request.headers.get(EdgeHeader.RequestId);
-  if (traceparent !== null) carrier.traceparent = traceparent;
-  if (requestId !== null) carrier.requestId = requestId;
 }
