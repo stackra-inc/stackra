@@ -5,4 +5,11 @@
   "$schema": "https://turborepo.dev/schema.json",
   "extends": ["//"],
   "tags": ["tier:service", "runtime:node"],
+  "tasks": {
+    // `stackra lint` runs the built CLI (packages/developer/cli/dist/stackra.mjs), so unlike the root lint, which
+    // deliberately skips ^build, this one waits for the CLI's build. Without it the Quality Gate's lint can start
+    // before the CLI is built and fail with "Cannot find module .../cli/dist/stackra.mjs" (same override as
+    // apps/docs/turbo.jsonc).
+    "lint": { "dependsOn": ["@stackra/cli#build"] },
+  },
 }
