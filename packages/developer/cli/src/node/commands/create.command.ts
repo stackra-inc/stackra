@@ -34,7 +34,13 @@
  *          is not on PATH), say that commits run the hooks, and name no engine. `--target workers` sends the app's
  *          services to Cloudflare Workers in every deployed environment (`workersTarget`: the `cloudflare` hosting
  *          preset, the Workers drivers as config defaults and a generated service member per service, ADR 0542); the
- *          default, `compose`, keeps the starter's self-hosted runway as it is.
+ *          default, `compose`, keeps the starter's self-hosted runway as it is. `--surfaces console,admin,mobile` (or,
+ *          in a terminal, the surface question, whose default is what the profile's root runway already declares)
+ *          picks the surfaces the app ships (`CREATE_SURFACES`): `applySurfaces` writes each chosen one's root runway
+ *          entry (`surfaces.console` and `surfaces.admin` on `stackra/console@0`, `mobile.app` on `stackra/mobile@0`)
+ *          and drops each declared one not chosen, adds the console line package the app serves them from, and a
+ *          mobile app also takes the starter's mobile assets and per-locale store listing; with no terminal and no
+ *          flag nothing is asked, the profile's surfaces are kept and the run says which (STA-3662).
  * Boundary: writes only inside `<directory>` and runs pnpm, gen and git there. The starter tarball is checked
  *           against the registry's SHA-512 integrity; `STACKRA_LICENCE_TOKEN` is checked for presence only and sent
  *           only to the registry origin. A failed step stops the run, keeps the folder and names the step; the
@@ -49,7 +55,7 @@
  *                     (the launch files rendered for the app's own runway, lesson L25); ADR 0453 (decisions 4
  *                     and 10: a Stackra scope never resolves from npmjs; STA-2900); ADR 0524 (amendment
  *                     2026-11-27, STA-2896: the app's own region); ADR 0542 (`--target workers`);
- *                     STA-3462 (`--profile` declares its choices).
+ *                     STA-3462 (`--profile` declares its choices); STA-3662 (`--surfaces`); ADR 0441 (decision 3).
  */
 import { existsSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
@@ -62,10 +68,14 @@ import { Str } from "@stackra/validation";
 
 import { ITEM_SCOPES } from "#node/constants/item-scopes.constant";
 import { GIT_IDENTITY_COMMANDS } from "#node/create/constants/git-identity-commands.constant";
+import { CREATE_SURFACES } from "#node/create/constants/create-surfaces.constant";
 import { appMetadata } from "#node/create/functions/app-metadata.function";
+import { applySurfaces } from "#node/create/functions/apply-surfaces.function";
+import { declaredSurfaces } from "#node/create/functions/declared-surfaces.function";
 import { genTree } from "#node/create/functions/gen-tree.function";
 import { gitHooksInstalled } from "#node/create/functions/git-hooks-installed.function";
 import { gitIdentityMissing } from "#node/create/functions/git-identity-missing.function";
+import { parseSurfaces } from "#node/create/functions/parse-surfaces.function";
 import { placeRegion } from "#node/create/functions/place-region.function";
 import { readStarter } from "#node/create/functions/read-starter.function";
 import { regionPlaceable } from "#node/create/functions/region-placeable.function";
@@ -228,6 +238,16 @@ export class CreateCommand extends Command({
   @Str({ pattern: /^(compose|workers)$/ })
   target = "compose";
 
+  /**
+   * The surfaces the app ships (STA-3662): a comma list of `CREATE_SURFACES` names, or `none`. Absent, a terminal
+   * asks, and a run without one keeps the profile's own (the minimal profile turns on the console).
+   */
+  @Option({
+    description: `The surfaces the app ships, comma-separated: ${CREATE_SURFACES.map((surface) => `${surface.name} (${surface.hint})`).join("; ")}; or none (default: the profile's own)`,
+  })
+  @Str
+  surfaces?: string;
+
   /** Take every default. */
   @Option({ description: "Ask nothing; take every default" })
   yes = false;
@@ -284,6 +304,8 @@ export class CreateCommand extends Command({
         "Pass one of them (--licence is the flag; --license is its alias)",
       );
     const licenceFlag = this.licence ?? this.license;
+    // Checked before anything is asked or fetched: an unknown surface is a usage error (exit 2), STA-3662.
+    const surfacesFlag = this.surfaces === undefined ? undefined : parseSurfaces(this.surfaces);
 
     const ask = async <T>(
       flag: T | undefined,
@@ -341,7 +363,7 @@ export class CreateCommand extends Command({
     const starter = await io.output.task("Fetching the starter", () =>
       this.readStarter(cwd, registry, version),
     );
-    const written = starterFiles(starter, {
+    const starterOptions = {
       profile: this.profile,
       name,
       scope,
@@ -350,7 +372,46 @@ export class CreateCommand extends Command({
       ...(this.tarballs === undefined
         ? {}
         : { tarballs: tarballSpecs(resolve(cwd, this.tarballs)) }),
-    });
+    };
+    let written = starterFiles(starter, starterOptions);
+    // The surfaces (STA-3662): the flag, else the question in a terminal, else (no terminal, `--yes`) what the
+    // profile's root runway declares, said so a run in CI or by an agent shows what it got.
+    const declared = declaredSurfaces(written);
+    let surfaces = declared;
+    if (written.has("runway.yaml")) {
+      const answer = await ask(surfacesFlag, declared, () =>
+        io.prompt.multiselect({
+          message: "Which surfaces does the app ship?",
+          default: declared,
+          choices: CREATE_SURFACES.map((surface) => ({ value: surface.name, hint: surface.hint })),
+          option: "surfaces",
+        }),
+      );
+      // In the table's order, whatever order the answer ticked them in, so the comparison below is by content.
+      surfaces = CREATE_SURFACES.map((surface) => surface.name).filter((surfaceName) =>
+        answer.includes(surfaceName),
+      );
+      if (surfacesFlag === undefined && (this.yes || !io.interactive))
+        io.output.info(
+          `surfaces: ${declared.length === 0 ? "none" : declared.join(", ")} (the ${this.profile} profile's own; pass --surfaces ${CREATE_SURFACES.map((surface) => surface.name).join(",")} or none to choose)`,
+        );
+      if (surfaces.join(",") !== declared.join(",")) {
+        // A surface the profile did not have brings its own starter paths (the mobile app's assets and store listing).
+        const include = CREATE_SURFACES.filter(
+          (surface) => surfaces.includes(surface.name) && !declared.includes(surface.name),
+        ).flatMap((surface) => surface.include ?? []);
+        if (include.length > 0) written = starterFiles(starter, { ...starterOptions, include });
+        written = applySurfaces(written, surfaces, {
+          name,
+          key: name.replaceAll(/[^a-z0-9]/g, ""),
+          stackraVersion: version,
+        });
+      }
+    } else if (surfacesFlag !== undefined)
+      // Said, not dropped silently: with no root runway there is nowhere to write a surface.
+      io.output.warn(
+        `--surfaces ${this.surfaces ?? ""} placed nothing: the starter's ${this.profile} profile has no root runway.yaml`,
+      );
     // A starter with no root runway, or one with nothing to place (the minimal profile keeps staging and production
     // commented out), is not asked: the answer would be dropped. A `--region` is still checked (STA-3462, R6).
     const placed = starterRegion(written);
@@ -644,6 +705,12 @@ export class CreateCommand extends Command({
         // Only the app's own scripts: `stackra` itself is a dev dependency, not on PATH, so the doctor runs as
         // `pnpm run doctor` (A33, L61).
         ...(scripts.has("dev") ? [`${pm} dev`] : []),
+        // The mobile app's ids are placeholders from the app's key until the developer sets the store's (STA-3662).
+        ...(surfaces.includes("mobile") && !declared.includes("mobile")
+          ? [
+              "# set mobile.app.identity (bundle id, package, scheme) in runway.yaml before the first store build",
+            ]
+          : []),
         ...(scripts.has("doctor") ? [`${pm} run doctor   # what the machine still needs`] : []),
         "https://docs.stackra.figentra.com",
       ].join("\n"),
@@ -659,6 +726,7 @@ export class CreateCommand extends Command({
       // Only a region that was placed: a `--region` the starter had nowhere to put is not reported as the app's.
       ...(region === undefined || !placeable ? {} : { region }),
       profile: this.profile,
+      surfaces,
       files: files.size,
       generated,
       git: gitStarted,

@@ -17,7 +17,10 @@
  *          commands in the next steps, never as the hooks' refusal (STA-3462);
  *          the app's `.npmrc` names the registry it fetched from (STA-2897); and the package README documents the
  *          command and every one of its options. A `--profile` that is not minimal, internal or full is a usage error
- *          before the starter is fetched (F-09, STA-3462).
+ *          before the starter is fetched (F-09, STA-3462). `--surfaces` (or its question in a terminal) writes the
+ *          chosen surfaces' root runway entries, the console line package and the mobile app's starter assets; a run
+ *          with no terminal and no flag keeps the profile's surfaces and says which; an unknown surface is a usage
+ *          error before anything is written (STA-3662).
  * Boundary: test only; the starter is a stub, the folder a temporary one and every child process scripted.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0515 (enforcement); STA-1952 spec User Story 1; STA-1966;
@@ -757,7 +760,8 @@ describe("CreateCommand", () => {
     extra.set("runway.yaml", STARTER_RUNWAY);
     const result = await runCommandForTest([CreateCommand], [...filesOnly, ...answered], {
       cwd: root,
-      answers: ["europe-west1", "", "UNLICENSED", "", ""],
+      // The surface question comes first (no surface chosen), then the region (STA-3662).
+      answers: [[], "europe-west1", "", "UNLICENSED", "", ""],
     });
     expect(result.exitCode).toBe(0);
     expect(runwayOf()).toContain("    region: europe-west1");
@@ -772,7 +776,8 @@ describe("CreateCommand", () => {
     extra.set("runway.yaml", minimal);
     const asked = await runCommandForTest([CreateCommand], [...filesOnly, ...answered], {
       cwd: root,
-      answers: ["", "UNLICENSED", "", ""],
+      // The surface question (no surface chosen), then the package questions (STA-3662).
+      answers: [[], "", "UNLICENSED", "", ""],
     });
     expect(asked.exitCode).toBe(0);
     expect(asked.asked.some((question) => question.startsWith("Where do staging"))).toBe(false);
@@ -864,6 +869,70 @@ describe("CreateCommand", () => {
     const rows = new Set([...section.matchAll(/^\| `(--[a-z-]+)/gm)].map((match) => match[1]));
     expect(flags.filter((flag) => !rows.has(flag))).toEqual([]);
     expect([...rows].filter((row) => !flags.includes(row ?? ""))).toEqual([]);
+  });
+
+  it("writes the chosen surfaces' runway entries, the console line package and the mobile assets (STA-3662)", async () => {
+    extra.set("runway.yaml", "version: 3\nproject: app\nenvironments:\n  dev: {}\n");
+    extra.set("pnpm-workspace.yaml", 'catalogs:\n  stackra:\n    "@stackra/cli": 0.1.0\n');
+    extra.set("assets/store/app/en/name.txt", "Acme\n");
+    extra.set("assets/store/app/ar/name.txt", "أكمي\n");
+    const result = await runCommandForTest(
+      [CreateCommand],
+      [...filesOnly, "--yes", "--surfaces", "mobile,console"],
+      { cwd: root },
+    );
+    expect(result.exitCode).toBe(0);
+    const runway = parse(runwayOf()) as Record<string, Record<string, Record<string, unknown>>>;
+    expect(runway["surfaces"]).toEqual({
+      console: { shell: "stackra/console@0", delivery: "static" },
+    });
+    expect(runway["mobile"]?.["app"]).toMatchObject({
+      template: "stackra/mobile@0",
+      store: "assets/store/app",
+      identity: { ios: { bundleId: "com.app.app" }, scheme: "app" },
+    });
+    expect(manifestOf()["devDependencies"]).toEqual({
+      "@stackra/stackra-console": "catalog:stackra",
+    });
+    // The per-locale store listing the profile left out comes with the mobile app.
+    for (const locale of ["en", "ar"])
+      expect(existsSync(join(root, "app", "assets/store/app", locale, "name.txt"))).toBe(true);
+    expect(result.stdout).toContain("set mobile.app.identity");
+  });
+
+  it("asks which surfaces in a terminal, and says which it kept in a run without one (STA-3662)", async () => {
+    extra.set(
+      "runway.yaml",
+      "version: 3\nproject: app\nsurfaces:\n  console:\n    shell: stackra/console@0\nenvironments:\n  dev: {}\n",
+    );
+    const asked = await runCommandForTest([CreateCommand], [...filesOnly, ...answered], {
+      cwd: root,
+      answers: [["admin"], "", "UNLICENSED", "", ""],
+    });
+    expect(asked.exitCode).toBe(0);
+    expect(asked.asked[0]).toBe("Which surfaces does the app ship?");
+    expect(Object.keys((parse(runwayOf()) as { surfaces: object }).surfaces)).toEqual(["admin"]);
+
+    // No terminal and no flag: nothing asked, the profile's own surfaces kept, and the run says so.
+    rmSync(join(root, "app"), { recursive: true });
+    const kept = await runCommandForTest([CreateCommand], filesOnly, { cwd: root });
+    expect(kept.exitCode).toBe(0);
+    expect(kept.asked).toEqual([]);
+    expect(Object.keys((parse(runwayOf()) as { surfaces: object }).surfaces)).toEqual(["console"]);
+    expect(`${kept.stdout}${kept.stderr}`).toContain(
+      "surfaces: console (the minimal profile's own; pass --surfaces console,admin,mobile or none to choose)",
+    );
+  });
+
+  it("refuses an unknown surface as a usage error, before the starter (STA-3662)", async () => {
+    const result = await runCommandForTest(
+      [CreateCommand],
+      [...filesOnly, "--yes", "--surfaces", "console,till"],
+      { cwd: root },
+    );
+    expect(result.exitCode).toBe(2);
+    expect(result.stderr).toContain("till is not a surface");
+    expect(existsSync(join(root, "app"))).toBe(false);
   });
 
   it("refuses a --profile that is not a starter profile as a usage error, before the starter (F-09)", async () => {
