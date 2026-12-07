@@ -59,6 +59,10 @@ describe("emitEncoreBrokerMessage", () => {
   it("declares exactly the members of @stackra/queue's BrokerMessage", () => {
     const emitted = emitEncoreBrokerMessage(BILLING_IR, files)?.content ?? "";
     expect(membersOf(emitted)).toEqual(membersOf(readFileSync(QUEUE_TYPE, "utf8")));
-    expect(membersOf(emitted)).toEqual(["readonly id: string", "readonly body: unknown"]);
+    expect(membersOf(emitted)).toEqual([
+      "readonly id: string",
+      "readonly body: unknown",
+      "readonly delaySeconds?: number",
+    ]);
   });
 });
