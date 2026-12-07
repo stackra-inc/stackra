@@ -6,7 +6,8 @@
  *          and a held message it could not rewrite shows as `unredacted` (STA-2629);
  *          `receipt` records `SubjectErased` and, when asked, the `ServiceAcked` erasure ack; `output` is the receipt;
  *          an unredacted message reaches the recorded `SubjectErased` (its count and a `kept` entry) and the ack's
- *          `kept`, and is logged as a warning with ids and counts only;
+ *          `kept`, and is logged as a warning with ids and counts only; a saga built without a container (the three
+ *          arguments of 0.34, STA-3462) still counts and records it, and logs nothing;
  *          a shredded field that is not subject-sealed, or a declared method weaker than its field's data class,
  *          refuses the erasure before any row is touched, and so does a declaration that resolves to no field.
  * Boundary: test only; the steps are called directly in order with a hand-built run and step context, the memory
@@ -351,6 +352,42 @@ describe("EraseSubjectWorkflow", () => {
     expect(logger.warnings).toEqual([
       { event: "privacy.erasure_unredacted", context: { erasureId: "era_6", unredacted: 1 } },
     ]);
+  });
+
+  it("builds with the three arguments of 0.34 and still reports an unredacted message (STA-3462)", async () => {
+    registerPersonalData("crm", [CustomerPersonalData, AddressPersonalData]);
+    /** The subject's tenant session: row security hides the platform message `evt_P` from its update. */
+    class OwnerSessionOutbox extends MemoryOutboxDriver {
+      override async rewrite(id: `evt_${string}`, data: unknown): Promise<boolean> {
+        return id === "evt_P" ? false : super.rewrite(id, data);
+      }
+    }
+    const outbox = new OwnerSessionOutbox();
+    const at = new Date(NOW);
+    await outbox.write([
+      {
+        kind: MessageKind.Event,
+        type: "crm.customer.moved.v1",
+        meta: {},
+        occurredAt: at,
+        attempts: 0,
+        availableAt: at,
+        id: "evt_P",
+        data: { userId: SUBJECT, phone: "+966500000000" },
+      },
+    ]);
+
+    // No container: the starter's erasure test builds the saga this way, so 0.35 must not refuse it.
+    const { output, events } = await runAll(
+      new EraseSubjectWorkflow(seeded(), SubjectSaltStoreFake.holding([SUBJECT]), outbox),
+      { erasureId: "era_7", subject: SUBJECT },
+    );
+
+    const unredacted = { kind: "outbox.message", reason: "unredacted", count: 1 };
+    expect(output.unredacted).toBe(1);
+    expect(output.kept).toEqual([unredacted]);
+    const receipt = events.find((event) => event instanceof SubjectErased) as SubjectErased;
+    expect(receipt.unredacted).toBe(1);
   });
 
   it("reads a redact result stored as a bare count by a run started before STA-2629", async () => {
