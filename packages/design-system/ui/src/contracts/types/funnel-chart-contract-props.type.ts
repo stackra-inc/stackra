@@ -1,7 +1,8 @@
 /**
  * Stackra file contract:
  * Purpose: `FunnelChartContractProps`, the props of every runtime's `FunnelChart`: the stages in order, the name, the
- *          number format, the colour and whether each step shows its conversion from the step before.
+ *          number format, the colour, whether each step shows its conversion from the step before, and the words that
+ *          conversion is written in when the caller wants its own (STA-3457).
  * Boundary: types only. Bars are centred and as wide as their share of the first stage; the numbers are text, so they
  *           are read and shaped like any other text.
  * Runtime: isomorphic
@@ -25,4 +26,10 @@ export interface FunnelChartContractProps {
   readonly showConversion?: boolean | undefined;
   /** Orders the categories: largest first, smallest first, or by label; the rows' own order by default. */
   readonly sort?: ChartSort | undefined;
+  /**
+   * Writes one step's conversion from the step before, given that share already formatted as a percent in the locale
+   * ("92.9%" or "٩٢٫٩٪"). Omitted, the `ui` catalogue's `funnel_chart.conversion` answers in the active locale
+   * ("92.9% of the step before", "٩٢٫٩٪ من المرحلة السابقة"); an app passes its own words when it has them.
+   */
+  readonly conversionLabel?: ((share: string) => string) | undefined;
 }

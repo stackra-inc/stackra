@@ -30,12 +30,17 @@ export function FunnelChart({
   color = "chart-ramp-1",
   showConversion = true,
   sort,
+  conversionLabel,
   className,
 }: FunnelChartProps): ReactElement {
   const { locale } = useChartLocale();
   const t = useUiText();
   const percent = (value: number) =>
     formatChartNumber(value, locale, { style: "percent", maximumFractionDigits: 1 });
+  // A step's conversion line: the caller's words when given, else the catalogue's in the active locale (STA-3457).
+  const conversionOf = (share: number) =>
+    conversionLabel?.(percent(share)) ??
+    t(UI_KEYS.ui.funnel_chart.conversion, { value: percent(share) });
   return (
     <figure
       data-slot="funnel-chart"
@@ -74,9 +79,7 @@ export function FunnelChart({
                 {formatChartNumber(stage.value, locale, valueFormat)}
               </span>
               {showConversion && conversion !== null ? (
-                <span className="text-xs text-muted tabular-nums">
-                  {t(UI_KEYS.ui.funnel_chart.conversion, { value: percent(conversion) })}
-                </span>
+                <span className="text-xs text-muted tabular-nums">{conversionOf(conversion)}</span>
               ) : null}
             </span>
           </li>
