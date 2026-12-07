@@ -287,7 +287,14 @@ await suppressions.add(NotificationChannel.Mail, "ada@example.com", "bounced");
 ```
 
 The provider's delivery callbacks (Resend webhooks in the OS connections) add `bounced` and `complained` entries and
-record the matching `DeliveryRecorded` status.
+record the matching `DeliveryRecorded` status. The service that receives a callback is not always the one that keeps
+the list, and an address never crosses the event bus, so the receiver relays `suppressionKey`'s hash of each bounced
+or complaining address and the keeper adds it with `addKey` (STA-3554). `assertSuppressionKey` refuses a key that is
+not 64 lower-case hex characters, so a key computed another way is never stored where no `find` could match it.
+
+```ts
+await suppressions.addKey(NotificationChannel.Mail, report.recipientKey, "complained");
+```
 
 ### Delivery events (stackra-207)
 

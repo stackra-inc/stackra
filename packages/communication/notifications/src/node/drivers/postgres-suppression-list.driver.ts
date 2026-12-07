@@ -8,9 +8,10 @@
  *           never written here. `find` reads the call's own entry first and the platform's after it (the policy lets
  *           a tenant read both, and the statement names both as well); `remove` names the call's own owner as well, so a tenant never lifts the platform's
  *           entry, and a role that bypasses row-level security still deletes only its own. Raw SQL with every value
- *           bound (ADR 0160). No address is ever stored or logged.
+ *           bound (ADR 0160). No address is ever stored or logged. `addKey` writes the given key as it is, after
+ *           `assertSuppressionKey`, through the same statement as `add`, so both reach the same row.
  * Runtime: node
- * Governing contract: ADR 0239 (2026-11-07 amendment, gap C); ADR 0160; ADR 0134; STA-3543.
+ * Governing contract: ADR 0239 (2026-11-07 amendment, gap C); ADR 0160; ADR 0134; STA-3543; STA-3554 (`addKey`).
  */
 import { Driver } from "@stackra/container";
 import type { Database } from "@stackra/database";
@@ -19,6 +20,7 @@ import type { NotificationChannel } from "#contracts/enums/notification-channel.
 import { SuppressionList } from "#contracts/ports/suppression-list.port";
 import type { Suppression } from "#contracts/types/suppression.type";
 import type { SuppressionReason } from "#contracts/types/suppression-reason.type";
+import { assertSuppressionKey } from "#core/functions/assert-suppression-key.function";
 import { suppressionKey } from "#core/functions/suppression-key.function";
 
 /** The table. */
@@ -64,14 +66,16 @@ export class PostgresSuppressionListDriver extends Driver(SuppressionList) {
     address: string,
     reason: SuppressionReason,
   ): Promise<void> {
-    const hash = await suppressionKey(channel, address);
-    await this.sql().execute(
-      // raw-sql: one entry per owner, channel and hash; a repeat takes the newest reason and time
-      `insert into ${SUPPRESSIONS} (channel, address_hash, reason, suppressed_at) values (?, ?, ?, now()) ` +
-        "on conflict (tenant_id, channel, address_hash) do update " +
-        "set reason = excluded.reason, suppressed_at = excluded.suppressed_at",
-      [channel, hash, reason],
-    );
+    await this.upsert(channel, await suppressionKey(channel, address), reason);
+  }
+
+  /** Implements `SuppressionList.addKey`, documented there. */
+  async addKey(
+    channel: NotificationChannel,
+    key: string,
+    reason: SuppressionReason,
+  ): Promise<void> {
+    await this.upsert(channel, assertSuppressionKey(key), reason);
   }
 
   /** Implements `SuppressionList.find`, documented there. */
@@ -102,6 +106,21 @@ export class PostgresSuppressionListDriver extends Driver(SuppressionList) {
       [channel, hash],
     )) as readonly unknown[];
     return rows.length > 0;
+  }
+
+  /** Writes one entry for the call's owner under `hash`; a conflict takes the newest reason and time. */
+  private async upsert(
+    channel: NotificationChannel,
+    hash: string,
+    reason: SuppressionReason,
+  ): Promise<void> {
+    await this.sql().execute(
+      // raw-sql: one entry per owner, channel and hash; a repeat takes the newest reason and time
+      `insert into ${SUPPRESSIONS} (channel, address_hash, reason, suppressed_at) values (?, ?, ?, now()) ` +
+        "on conflict (tenant_id, channel, address_hash) do update " +
+        "set reason = excluded.reason, suppressed_at = excluded.suppressed_at",
+      [channel, hash, reason],
+    );
   }
 
   /** The running transaction's entity manager, as raw SQL. */

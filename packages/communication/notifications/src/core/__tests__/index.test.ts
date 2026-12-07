@@ -4,7 +4,8 @@
  *          and `Recipient` values and `MailMessage` type, plus the registry row's configuration and memory driver
  *          (gen's wiring imports `MemoryNotifierDriver` from here), and the inbound WhatsApp drivers with Meta's signature
  *          recipe (ADR 0448), the content-free check and mandatory-category answer (STA-964) and the `DeliveryRecorded`
- *          event (stackra-207), and the preference, unsubscribe and mail-part names (stackra-218) are exported, nothing else is.
+ *          event (stackra-207), and the preference, unsubscribe and mail-part names (stackra-218), and the suppression list's memory driver,
+ *          key and key check (STA-3543, STA-3554) are exported, nothing else is.
  * Boundary: test only; imports the stand-in barrel through its `#core` alias.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0269 (tests import @stackra/testing); ADR 0294 (decision 15).
@@ -42,6 +43,7 @@ describe("@stackra/notifications", () => {
       "RecipientSuppressedError",
       "RestrictedFieldError",
       "assertContentFree",
+      "assertSuppressionKey",
       "canMute",
       "dueEscalations",
       "listUnsubscribeHeaders",
