@@ -254,11 +254,18 @@ export function scaffold({
       else writeFileSync(target, fill(readFileSync(src, "utf8"), /\.jsonc?$/.test(out)));
     }
   const licensed = kind === "package" || kind === "tooling";
-  // The LICENSE comes from the target repo, else the workspace this runs in; an app made UNLICENSED has neither, so
-  // its member gets none (copying a missing file threw ENOENT) and states the app's licence instead (R3 of the 0.34.0
-  // CLI test matrix).
+  // The app's own licence choice (the root package.json's `license`, from `stackra create --license`), or undefined
+  // for a target that states none, such as an empty folder given to `--repo`.
+  const appLicense = appLicence(root);
+  // The LICENSE comes from the target repo. Only a target that states no licence borrows the LICENSE of the workspace
+  // this runs in: an app that chose one keeps its own text, so `--repo <an UNLICENSED app>` run from another workspace
+  // never copies that workspace's licence text into the app ("LICENSE differs from the root LICENSE"). An app made
+  // UNLICENSED therefore has no LICENSE to copy, its member gets none (copying a missing file threw ENOENT) and it
+  // states the app's licence instead (R3 of the 0.34.0 CLI test matrix).
   const licenceSource = licensed
-    ? [join(root, "LICENSE"), join(home, "LICENSE")].find((path) => existsSync(path))
+    ? [join(root, "LICENSE"), ...(appLicense === undefined ? [join(home, "LICENSE")] : [])].find(
+        (path) => existsSync(path),
+      )
     : undefined;
   if (licenceSource !== undefined) files.push("LICENSE");
   let missing: string[] = [];
@@ -277,7 +284,6 @@ export function scaffold({
     }
     // A product member states the app's licence (the root package.json's, from `stackra create --license`), as
     // `stackra new package` does; a `@stackra/*` member keeps the template's MIT.
-    const appLicense = appLicence(root);
     if (licensed && appLicense !== undefined && !String(pkg["name"] ?? "").startsWith("@stackra/"))
       pkg["license"] = appLicense;
     const { fields, tags } = memberMetadata({
