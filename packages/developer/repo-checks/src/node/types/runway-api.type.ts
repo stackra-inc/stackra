@@ -5,7 +5,8 @@
  * Boundary: type only; `checkRunwayFiles` receives a value of it, so tests pass a fake.
  * Runtime: node
  * Governing contract: ADR 0296 (runway files are checked against their kind's schema; amendment 2026-11-26: a
- *                     runway `config` block never sets a field only the runtime may set, STA-2844).
+ *                     runway `config` block never sets a field only the runtime may set, STA-2844); ADR 0542
+ *                     (decision 2: a service member's own destination).
  */
 import type { RuntimeOnlyFieldShape } from "#node/types/runtime-only-field-shape.type";
 
@@ -50,6 +51,16 @@ export type RunwayApi = {
     root: unknown,
     service: unknown,
     manifest: unknown,
+  ) => readonly { readonly path: string; readonly message: string }[];
+
+  /**
+   * A parsed service runway's own services destinations that no driver serves, or that the root's Workers members do
+   * not ship (ADR 0542 decision 2; absent before it).
+   */
+  readonly checkServiceDestinations?: (
+    root: unknown,
+    service: unknown,
+    member: { readonly key: string; readonly path: string },
   ) => readonly { readonly path: string; readonly message: string }[];
 
   /** The `config` blocks of a parsed runway that set a runtime-only field (STA-2844; absent before it). */

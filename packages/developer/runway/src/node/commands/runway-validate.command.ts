@@ -3,7 +3,9 @@
  * Purpose: `RunwayValidateCommand`, `runway validate` (ADR 0352): every runway file of the repository against its
  *          kind's schema (the root, and each member under apps/, services/ and workers/), then the root's placement
  *          (`checkPlacement`), its destinations and target blocks against the drivers (`checkDestinations`, owner
- *          decision O8), each service's requirements (`checkRequires`) and its action stores in every deployed
+ *          decision O8), each service's own services destination against the drivers and the root's Workers members
+ *          (`checkServiceDestinations`, ADR 0542 decision 2), each service's requirements (`checkRequires`) and its
+ *          action stores in every deployed
  *          environment (`checkActionStores` against its generated manifest, STA-2798) and, in every file, the `config`
  *          blocks against the fields only the runtime may set (`checkRuntimeOnlyConfig` over `runtimeOnlyFieldsOf`, the
  *          `env` rows of the manifests the files configure, STA-2844). Each finding is one line,
@@ -14,7 +16,7 @@
  * Boundary: reads the runway files and the `stackra.manifest.json` files they configure; changes nothing.
  * Runtime: node
  * Governing contract: ADR 0352; ADR 0296 (enforcement, and the amendment of 2026-11-26); ADR 0506 (decision 8);
- *                     STA-2100; STA-2844; STA-2798.
+ *                     ADR 0542 (decision 2); STA-2100; STA-2844; STA-2798; STA-3559.
  */
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -29,8 +31,10 @@ import { checkEnvironmentRegion } from "#core/functions/check-environment-region
 import { checkPlacement } from "#core/functions/check-placement.function";
 import { checkRequires } from "#core/functions/check-requires.function";
 import { checkRuntimeOnlyConfig } from "#core/functions/check-runtime-only-config.function";
+import { checkServiceDestinations } from "#core/functions/check-service-destinations.function";
 import { deprecatedFields } from "#core/functions/deprecated-fields.function";
 import { plannedDestinations } from "#core/functions/planned-destinations.function";
+import { plannedServiceDestinations } from "#core/functions/planned-service-destinations.function";
 import { unusedCloudOptIns } from "#core/functions/unused-cloud-opt-ins.function";
 import type { RootRunway } from "#core/types/root-runway.type";
 import type { ServiceRunway } from "#core/types/service-runway.type";
@@ -71,7 +75,8 @@ export class RunwayValidateCommand extends Command({
     };
     const parsedRoot = read("runway.yaml", RunwayKind.Root) as RootRunway | undefined;
     if (parsedRoot !== undefined) runtimeOnlyIn("runway.yaml", parsedRoot);
-    const services: [string, ServiceRunway, unknown][] = [];
+    // Each service: its file, the parsed runway, its manifest and its key and folder (the Workers members match either).
+    const services: [string, ServiceRunway, unknown, { key: string; path: string }][] = [];
     /** A service's committed manifest (which action stores it binds), or undefined when it has none. */
     const manifestOf = (file: string): unknown =>
       existsSync(join(root, file))
@@ -83,7 +88,12 @@ export class RunwayValidateCommand extends Command({
         const service = read(file, RunwayKind.Service) as ServiceRunway | undefined;
         if (service !== undefined) {
           // the generated manifest says which action stores the member binds; none yet, nothing to check
-          services.push([file, service, manifestOf(`${folder}/${member}/stackra.manifest.json`)]);
+          services.push([
+            file,
+            service,
+            manifestOf(`${folder}/${member}/stackra.manifest.json`),
+            { key: member, path: `${folder}/${member}` },
+          ]);
           runtimeOnlyIn(file, service);
         }
       } else {
@@ -108,12 +118,17 @@ export class RunwayValidateCommand extends Command({
         ...plannedDestinations(parsedRoot),
       ])
         io.output.warn(`runway.yaml: ${path}: ${message}`);
-      for (const [file, service, manifest] of services)
+      for (const [file, service, manifest, identity] of services) {
         for (const { path, message } of [
           ...checkRequires(parsedRoot, service),
           ...checkActionStores(parsedRoot, service, manifest),
+          // ADR 0542 decision 2: a member's own destination is held to the drivers as the root's is.
+          ...checkServiceDestinations(parsedRoot, service, identity),
         ])
           findings.push(`${file}: ${path}: ${message}`);
+        for (const { path, message } of plannedServiceDestinations(service))
+          io.output.warn(`${file}: ${path}: ${message}`);
+      }
     }
     for (const finding of findings) io.output.error(finding);
     if (findings.length === 0) io.output.success(`${members.length + 1} runway files valid`);

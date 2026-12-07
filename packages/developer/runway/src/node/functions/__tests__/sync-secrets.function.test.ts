@@ -6,7 +6,8 @@
  *          stdin, reads everything before it writes, and its dry run reads nothing. Only an environment whose services
  *          ship to `encore-cloud` uses that writer; a self-hosted one is `self-hosted`, and its sync refuses in
  *          neutral words (it arrives with the Compose target), naming neither the variable nor the engine; services on
- *          Cloudflare Workers go to the Workers provider with no gateway entry (ADR 0542). The app it writes into is
+ *          Cloudflare Workers go to the Workers provider with no gateway entry (ADR 0542), and a service's own
+ *          destination wins over the root's, the gateway staying with the services off Workers (decision 2). The app it writes into is
  *          `RunwayConfig.encoreApp` from the job's environment (`ENGINE_APP_VARIABLE`), never the runway file, whose
  *          engine block is removed in 0.34.0; unset, the sync refuses naming the variable. Canary values prove no value
  *          reaches an argument, a printed line or an error.
@@ -507,5 +508,57 @@ describe("secretSyncPlan (services on Cloudflare Workers, ADR 0542)", () => {
         .filter(({ folder }) => folder.startsWith("services/"))
         .map(({ writer }) => writer),
     ).toEqual(["encore", "encore"]);
+  });
+
+  it("follows a service's own destination over the root's, and keeps the gateway for the rest", () => {
+    // ADR 0542 decision 2: the root ships staging's services to Encore; `api` sends itself to Workers.
+    const someOnWorkers: DeployRunways = {
+      ...RUNWAYS,
+      root: { ...RUNWAYS.root, secrets: { gateway: ["GATEWAY_VISITOR_SIGNING_KEY"] } },
+      members: RUNWAYS.members.map((entry) =>
+        entry.member === "api"
+          ? {
+              ...entry,
+              runway: {
+                ...entry.runway,
+                environments: {
+                  staging: {
+                    secrets: ["MAIL_TOKEN"],
+                    destinations: { services: "cloudflare-workers" },
+                  },
+                },
+              },
+            }
+          : entry,
+      ),
+    };
+    const plan = secretSyncPlan("staging", someOnWorkers);
+    expect(
+      plan
+        .filter(({ folder }) => folder.startsWith("services/"))
+        .map(({ member, writer }) => [member, writer]),
+    ).toEqual([
+      ["api", "cloudflare-workers"],
+      ["billing", "encore"],
+    ]);
+    // `billing` still makes the Encore app, so the gateway's names go there with its writer.
+    expect(plan.find(({ member }) => member === "gateway")?.writer).toBe("encore");
+    // Every service on Workers by its own line: no gateway, as when the root sends them all.
+    const allOnWorkers: DeployRunways = {
+      ...someOnWorkers,
+      members: someOnWorkers.members.map((entry) =>
+        entry.folder === "services"
+          ? {
+              ...entry,
+              runway: {
+                environments: { staging: { destinations: { services: "cloudflare-workers" } } },
+              },
+            }
+          : entry,
+      ),
+    };
+    expect(secretSyncPlan("staging", allOnWorkers).some(({ member }) => member === "gateway")).toBe(
+      false,
+    );
   });
 });
