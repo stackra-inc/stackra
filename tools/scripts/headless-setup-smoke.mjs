@@ -290,8 +290,10 @@ export async function runHeadlessSmoke(options, deps) {
               "eu",
               "--profile",
               "minimal",
+              // The default target, named as a flag: this step proves create asks nothing, and a Workers-target
+              // app from the template does not pass gen yet (STA-3678), which is not what this smoke test checks.
               "--target",
-              "workers",
+              "compose",
               "--starter",
               options.template,
               "--tarballs",

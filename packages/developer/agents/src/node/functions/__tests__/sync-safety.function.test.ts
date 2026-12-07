@@ -146,7 +146,7 @@ describe("syncAgents reports what it cannot fix", () => {
 
 describe("syncAgents checks OpenCode's guard plugin (M5)", () => {
   const drift =
-    ".opencode/plugins: no OpenCode plugin runs .agents/hooks/guard.mjs, so OpenCode calls are not guarded; add the template's guard plugin (.opencode/plugins/guard/) by hand";
+    ".opencode/plugins: no OpenCode plugin runs .agents/hooks/guard.mjs, so OpenCode calls are not guarded; run `stackra agents setup --target opencode` to add the guard plugin (.opencode/plugins/guard/)";
 
   it("reports drift where OpenCode is set up and no plugin runs the guard, by folder or by config alone", () => {
     for (const files of [

@@ -15,7 +15,8 @@
  *          source gets its agent links and passes `stackra agents check` as created (STA-3462, R5);
  *          a first commit git refuses for want of a user identity is named as that, with the two `git config`
  *          commands in the next steps, never as the hooks' refusal (STA-3462);
- *          the app's `.npmrc` names the registry it fetched from (STA-2897); and the package README documents the
+ *          the app's `.npmrc` names the registry it fetched from (STA-2897), and the scope check judges the mapping
+ *          against `--registry` when one is given (STA-3624); and the package README documents the
  *          command and every one of its options. A `--profile` that is not minimal, internal or full is a usage error
  *          before the starter is fetched (F-09, STA-3462). `--surfaces` (or its question in a terminal) writes the
  *          chosen surfaces' root runway entries, the console line package and the mobile app's starter assets; a run
@@ -696,6 +697,29 @@ describe("CreateCommand", () => {
     expect(result.exitCode).toBe(0);
     expect(result.stdout).toContain("could not read the package manager's config");
     expect(unread.calls.map((call) => call.line)).toContain("pnpm install");
+  });
+
+  it("checks the scopes against --registry, not a STACKRA_REGISTRY the flag overrode (STA-3624)", async () => {
+    // The app's .npmrc maps the scopes to --registry; the check must judge them against that same host.
+    vi.stubEnv("STACKRA_REGISTRY", "https://other.example.test/");
+    try {
+      const process = mapped(new MemoryProcessRunnerDriver(), '"https://registry.example.test/"\n')
+        .on("git init -q")
+        .on("pnpm install")
+        .on("pnpm exec stackra gen");
+      const result = await runCommandForTest(
+        [CreateCommand],
+        [...argv, "--no-check", "--registry", "https://registry.example.test"],
+        { process, cwd: root },
+      );
+      expect(result.exitCode).toBe(0);
+      expect(result.stdout).not.toContain("not the Stackra registry");
+      expect(readFileSync(join(root, "app", ".npmrc"), "utf8")).toContain(
+        "@stackra:registry=https://registry.example.test/",
+      );
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 
   it("reads no config with --no-install: nothing resolves until the developer installs", async () => {
