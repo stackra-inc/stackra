@@ -234,9 +234,12 @@ environments:
         localeDriver: default_locale
 ```
 
-When a remote `IdentityResolver` driver is bound in that service, switch to `identity` and each mail goes in its reader's
-language again. With `identity` selected and nothing binding `IdentityResolver`, the container refuses at boot with
-`UnresolvedPortError` naming `IdentityResolver`, never at send time.
+Runway config is per environment, so set `localeDriver: default_locale` beside `driver: notifications` in every
+environment that selects that driver (`preview` and `staging` too); an environment on the `memory` driver reads no
+language. When a remote `IdentityResolver` driver is bound in that service, switch to `identity` and each mail goes in
+its reader's language again. With `identity` selected and nothing binding `IdentityResolver`, the container throws
+`UnresolvedPortError` naming `IdentityResolver` when it builds the `Notifier` (at boot, for a host whose listener
+injects it), before anything is queued.
 
 An in-app entry carries its product (`InAppMessage.product`), and `InAppStore.list(recipient, { product })` answers one
 product's entries, for a per-product inbox and the ethical wall between products.
