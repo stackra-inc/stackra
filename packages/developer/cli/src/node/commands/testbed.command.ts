@@ -6,7 +6,8 @@
  *          `testbed` from @figentra/testbed (ADR 0522).
  * Boundary: starts `aws`, `ssh`, `rsync` and `gh` without a shell (the body's `TestbedDeps`); never prints a secret.
  * Runtime: node
- * Governing contract: ADR 0484; ADR 0522; ADR 0282 (decision 3); ADR 0506; ADR 0500 (decision 7); STA-2883.
+ * Governing contract: ADR 0484; ADR 0522; ADR 0282 (decision 3); ADR 0506; ADR 0500 (decision 7); STA-2883; STA-3462
+ *                     (what `--profile` means here).
  */
 import { Argument, Command, Option, type CommandIo } from "@stackra/console";
 import { List, Str } from "@stackra/validation";
@@ -73,8 +74,14 @@ export class TestbedCommand extends Command({
   @Option({ description: "Reach the box over SSH directly, not through SSM" })
   sshDirect = false;
 
-  /** The AWS profile */
-  @Option({ description: "The AWS profile" })
+  /**
+   * The AWS CLI profile (a section of `~/.aws/config`) the box commands run under; `STACKRA_TESTBED_AWS_PROFILE`
+   * otherwise. Unrelated to the starter or seed profiles of other commands (F-09 of the 0.34.0 CLI test matrix).
+   */
+  @Option({
+    description:
+      "The AWS CLI profile the box commands run under (default: STACKRA_TESTBED_AWS_PROFILE, else the built-in one)",
+  })
   @Str
   profile?: string;
 
