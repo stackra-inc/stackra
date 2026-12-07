@@ -606,7 +606,7 @@ export class CreateCommand extends Command({
     let generated: string[] = [];
     if (this.install) {
       // Before anything resolves: an unmapped Stackra scope would install from where anyone can publish (ADR 0453).
-      await this.refuseUnmappedScopes(io, directory, pm);
+      await this.refuseUnmappedScopes(io, directory, pm, registry);
       await io.output.task(`Installing with ${pm}`, () => step(pm, ["install"]));
       if (gitStarted && lefthook) {
         hooks = gitHooksInstalled(directory);
@@ -769,10 +769,17 @@ export class CreateCommand extends Command({
    * @param io - the command's console: the process port runs `<pm> config get`, the output shows flagged rows.
    * @param directory - the new app's folder, where the config is read as the install will read it.
    * @param pm - the package manager the install runs.
+   * @param origin - the registry the app's `.npmrc` maps the Stackra scopes to (`--registry`, else
+   *                 `registryOrigin`'s answer), so a `--registry` run is checked against the registry it wrote, not
+   *                 against a `STACKRA_REGISTRY` the flag overrode (STA-3624).
    * @throws Error when a Stackra scope is unmapped or mapped to a public registry.
    */
-  private async refuseUnmappedScopes(io: CommandIo, directory: string, pm: string): Promise<void> {
-    const origin = registryOrigin(directory, undefined);
+  private async refuseUnmappedScopes(
+    io: CommandIo,
+    directory: string,
+    pm: string,
+    origin: string,
+  ): Promise<void> {
     // One `config get` per key, as the install will read it; undefined when the package manager could not answer.
     const get = async (key: string): Promise<{ value: string | undefined } | undefined> => {
       const { code, output } = await io.process.run(pm, ["config", "get", key, "--json"], {
