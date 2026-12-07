@@ -8,10 +8,11 @@
  * Boundary: test only; writes each service under `<cli>/.cache/fixtures/` (gitignored) inside a fixture workspace (its
  *           own `pnpm-workspace.yaml`, a root runway with no engine block, this repository's `@stackra/*` packages
  *           and oxfmt linked into its `node_modules`), and runs gen on it. The service starts from `serviceTemplate`
- *           without its root module and with `encore.dev`, as STA-2794 writes it.
+ *           without its root module and with `encore.dev`, as STA-2794 writes it, and declares nothing more by hand
+ *           beyond `@stackra/tenancy` for the tenant-owned case (STA-3471).
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0294; ADR 0305; ADR 0239; STA-2096 and STA-2808 (strict gen);
- *                     STA-2855.
+ *                     STA-2855; STA-3462; STA-3471.
  */
 import { mkdirSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -74,10 +75,9 @@ function writeService(name: string, tenancy: boolean): string {
     dependencies: Record<string, string>;
   };
   pkg.dependencies["encore.dev"] = "1.58.8";
-  // Since @stackra/app depends on @stackra/cache, gen wires the cache contributions and wants the service to declare
-  // what they import; the service template does not declare them yet, which is not what this test is about.
-  for (const dependency of ["@stackra/cache", "@stackra/config", "@stackra/storage"])
-    pkg.dependencies[dependency] = "catalog:stackra";
+  // Nothing else is added by hand: the template declares `SERVICE_WIRING_PACKAGES` (among them the cache and config
+  // that @stackra/app's edge drivers wire, and the cache's storage), so a package gen's wiring needs and the template
+  // lacks fails here (R1 of the 0.34.0 CLI test matrix, STA-3471).
   if (tenancy) pkg.dependencies["@stackra/tenancy"] = "catalog:stackra";
   files[`services/${name}/package.json`] = `${JSON.stringify(pkg, null, 2)}\n`;
   for (const [path, content] of Object.entries(files)) {

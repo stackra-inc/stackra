@@ -84,7 +84,10 @@ The Stackra compiler. Member at `packages/developer/gen` (`tier:lib`), in the pr
 - Transitive refusals: when `generated_dependency_missing` fires, `transitiveRefusals` adds every `@stackra/*` package
   the undeclared ones' own manifests wire from (`ir.transitiveDependencies`, read by `readTransitiveDependencies` from
   the real folder of the package that brought each in), plus one `package.json` hint of lines to paste. Those manifests
-  only discover what is missing; nothing is emitted from an undeclared package.
+  only discover what is missing; nothing is emitted from an undeclared package. `manifestPackages` also counts
+  `@stackra/console` for a package with commands and the packages of its `SERVER_CONTRIBUTIONS` (the cache brings the
+  evictor's `@stackra/actions`), so those arrive in the same run (STA-3471). Packages a service needs only through the
+  root runway's defaults (the Postgres stores, the queue) are not in any manifest and can still arrive one run later.
 - Client modules and permissions (STA-1296): `emitClients` writes a `moduleRef` class per manifest module and a
   `permissionsRef` class per Permissions class (the manifest's permission `class`, else derived from the key). Service
   keys match in snake or kebab case (`readServiceManifests`).

@@ -3,12 +3,15 @@
  * Purpose: runs gen's member generation (`generate` from `@stackra/gen/node`) over what `serviceTemplate` writes, plain
  *          and `--data`, and expects zero refusals: the template states no root module gen refuses as `empty_module`
  *          (gen writes `#stackra/module`), and declares every package a generated file imports, `encore.dev` (the
- *          Encore service declaration) included, so nothing is `generated_dependency_missing` (STA-2794).
+ *          Encore service declaration) included, so nothing is `generated_dependency_missing` (STA-2794). The fixture
+ *          declares only what the template writes, so a package the wiring starts to need that
+ *          `SERVICE_WIRING_PACKAGES` lacks fails here (the cache and config that `@stackra/app`'s edge drivers wire,
+ *          and the cache's storage, were the first: R1 of the 0.34.0 CLI test matrix).
  * Boundary: test only; writes each member under `<cli>/.cache/fixtures/` (gitignored), inside a fixture workspace (its
  *           own `pnpm-workspace.yaml` and a root runway with no engine block), and runs gen on it.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0305 (rule 15: the module is optional); ADR 0091 (decision 2:
- *                     `encore.dev` pinned literally); STA-1296; STA-2794.
+ *                     `encore.dev` pinned literally); STA-1296; STA-2794; STA-3462; STA-3471.
  */
 import { mkdirSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
