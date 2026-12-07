@@ -4,6 +4,15 @@ description: "Accepted · 2026-10-22"
 ---
 
 <Note>
+  2026-12-07: [0543](/adr/0543-tenant-agent-work-in-container-sandboxes-behind-an-egress-gateway)
+  (Proposed, STA-3538) proposes amending decisions 1 and 2. Until 0543 is Accepted, this page stands
+  as written. The proposed change: tenant agent work may run in container sandboxes (Cloudflare
+  Containers, then Daytona; Docker for local runs and tests), each behind the egress gateway, and
+  the `SandboxProvider` port planned here is the `SandboxHost` port. Internal agent sandboxes keep
+  this page's drivers and limits.
+</Note>
+
+<Note>
   Amends [0194](/adr/0194-developer-and-agent-compute): decisions 2 and 5 (the single box and the
   limit of three worktree agents). Worktrees for agent work move into one fresh sandbox per task on
   a pool of agent boxes, and the box plan stays. Amends

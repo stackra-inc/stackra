@@ -1,0 +1,125 @@
+---
+title: "0543 — Tenant agent work runs in container sandboxes, behind an egress gateway"
+description: "Proposed · 2026-12-07"
+---
+
+{/* Stackra file contract. Purpose: ADR 0543 (Proposed 2026-12-07, STA-3538 and STA-3539), the proposal that an agent acting for a tenant may run its work in a container sandbox: one SandboxHost port in @stackra/sandbox with Cloudflare Containers first, Daytona as the fallback and Docker for local runs and tests, every tenant sandbox behind the egress gateway (allow-list, credentials added outside the sandbox, one access-log entry per request), limits and plans as data; it amends ADR 0154 decisions 1 and 3, ADR 0287 decisions 1 and 2 and the microVM row of ADR 0227. Boundary: decision text only; nothing may rely on it until it is Accepted, and no code ships with it. Runtime: docs. Governing contract: ADR template (apps/docs/src/docs/adr/template.mdx); ADR 0154, 0227, 0287, 0308, 0492. */}
+
+<Note>
+  Proposed (STA-3538, STA-3539), from the owner's answer to question 13 of the wave-3 plan on
+  2026-12-07 ("all recommended": allow it through a new ADR, Cloudflare Containers first, Daytona as
+  the fallback, Docker for local runs and tests, and the egress gateway required for every tenant
+  sandbox). Amends [0154](/adr/0154-tenant-code-runs-only-in-a-sandboxed-code-step) decisions 1 and
+  3, [0287](/adr/0287-agent-sandboxes-and-the-remote-runner) decisions 1 and 2, and the microVM row
+  of [0227](/adr/0227-rejected-and-deferred-technologies-refreshed). Nothing may rely on this page
+  until it is Accepted.
+</Note>
+
+## Context
+
+[0154](/adr/0154-tenant-code-runs-only-in-a-sandboxed-code-step) lets tenant code run in one place only: the sandboxed
+code step, QuickJS-WASM and Pyodide in a worker pool, with no filesystem, no processes and JSON in and out.
+[0287](/adr/0287-agent-sandboxes-and-the-remote-runner) put container sandboxes in `@stackra/sandbox`, but for internal
+agent development only, with Docker and OpenSandbox drivers, and left tenant code in the 0154 pool.
+[0227](/adr/0227-rejected-and-deferred-technologies-refreshed) defers a microVM tier for untrusted code.
+
+A coding-agent product built on Stackra has agents that act for a tenant on the tenant's own repositories: they clone,
+install, build, run tests, start a preview server and keep the workspace between steps. None of that fits a WASM code
+step. Its module map lists three gaps that follow: a container sandbox host (exec, files, ports, snapshots), an egress
+gateway for container sandboxes (allow-list, credentials added outside the sandbox, audit), and MCP client connections
+(built in `@stackra/ai` under STA-3540).
+
+The alternatives weighed were: keep tenant code in the 0154 pool only (the product cannot work); reuse 0287's order, Docker
+on our boxes and OpenSandbox (a fleet of boxes to run and isolate per tenant); or hosted container services with
+VM-level isolation, picked by configuration. The owner chose the third. It matches the Workers-first destination
+proposed with STA-3397 (core PR #1405), and it needs no fleet of our own boxes.
+
+## Decision
+
+1. **Two places tenant code may run.** The sandboxed code step of 0154 stays the only place for tenant logic in
+   automations, unchanged. A **tenant container sandbox** is the second place, and only for agent work: an agent
+   principal acting for a tenant (ADR 0100 decision 4) that needs processes, files or a network service. Tenant data
+   still carries no code; the 0227 row on data that carries code is unchanged.
+
+2. **One port, `SandboxHost`, in `@stackra/sandbox`.** It is keyed `sandbox.SandboxHost` and covers what an agent task
+   needs: `create(spec)` from an image and a size class, `exec` with streamed output, an exit code and a time limit,
+   files (read, write, list, upload, download), `expose(port)` for a preview behind the platform's proxy (a short-lived,
+   tenant-scoped URL, never the provider's raw address), `snapshot` and `restore`, and `destroy`. The 0287 port planned
+   as `SandboxProvider` is this port: nothing was built under the old name. Internal agent work binds the 0287 drivers;
+   tenant work binds the drivers of decision 3. A conformance suite in `@stackra/sandbox/testing` runs against every
+   driver.
+
+3. **Driver order: Cloudflare Containers, then Daytona, with Docker for local runs and tests.** Cloudflare Containers is
+   the production driver (it needs the Workers target of STA-3397). Daytona is the managed fallback, bound where
+   Cloudflare Containers cannot meet a size class, a region or a feature a tenant's plan needs. Docker serves local
+   development, the conformance suite and CI, and is never bound for tenant work in production. A memory driver serves
+   unit tests. Which driver a deployment binds, and per size class, is Runway configuration, never code.
+
+4. **The egress gateway is required for every tenant sandbox.** A tenant sandbox has no direct network. All of its
+   traffic leaves through the egress gateway, which:
+   - denies by default, and allows only the hosts on the task's allow-list, which is data (per tenant, per project and
+     per task, edited in the console) on top of a platform floor that is never allowed (private ranges, link-local and
+     cloud metadata addresses, the platform's own control plane);
+   - adds credentials outside the sandbox: for an allowed host with a credential, the gateway reads the Connection from
+     the integrations vault ([0308](/adr/0308-integrations-v3-1-provider-descriptions-connection-stores-and-webhooks)
+     rule 12) and sets the header on the way out, so the secret never enters the sandbox;
+   - writes one access-log entry per request (tenant, task, sandbox, actor, host, method, path without the query,
+     status, bytes, duration), never a body, a query string or a credential.
+
+   The same gateway backs an `EgressGatewayFetchProxyDriver` for `SandboxFetchProxy`, so the 0154 code step can share
+   it. A `SandboxHost` driver that cannot force all egress through the gateway fails the conformance suite and cannot be
+   bound for tenant work.
+
+5. **Isolation.** One sandbox per task (0287 decision 4), never shared between tasks or tenants, created from a pinned
+   image and destroyed when the task ends. The providers of decision 3 isolate each sandbox at the VM level. A
+   sandbox holds no long-lived secret: a tool that must authenticate from inside (a git push) goes through the
+   gateway, which adds the credential.
+
+6. **Limits and plans are data.** The size classes (vCPU, memory, disk), the idle stop, the longest life, the snapshots
+   kept, and the sandboxes a tenant may run at once are settings rows with seeded defaults, and a plan's entitlements
+   cap them. Use is metered as `sandbox.container_seconds` per size class through `usage.recorded`, so Billing prices
+   it as rate-card data.
+
+7. **Residency and data.** A tenant sandbox, its snapshots and its logs are tenant data. They run and rest in the
+   tenant's region; a driver that cannot place a sandbox there is not bound for that region. Snapshots are encrypted,
+   kept for the settings' retention, and erased with the tenant.
+
+8. **Audit.** Creating a sandbox, each `exec`, each exposed port, each snapshot and each destroy is recorded with the
+   acting agent principal and the human it acts for.
+
+9. **Installs without a hosted provider.** On-prem and air-gapped installs keep the 0154 code step and offer no tenant
+   container sandboxes until a self-hosted VM-isolated driver exists (decision 3 binds Docker only for local runs and
+   tests).
+
+## Consequences
+
+- A coding-agent product's `sandbox`, `orchestrator` and `egress` modules get Stackra ports instead of product code, and
+  any other agent product (the assistant's background agents) can bind the same port.
+- Tenant code now runs in two places with two sets of limits. Both are data-driven, audited and metered.
+- The egress gateway becomes a security boundary to build, test and run in each region. Its allow-list floor and its
+  access log are reviewed like IAM.
+- Two hosted providers mean two contracts, two bills and two regions lists to watch; the conformance suite keeps the
+  drivers interchangeable.
+- The sandbox host and egress gateway builds (STA-3538, STA-3539) wait for this ADR to be Accepted. The Cloudflare
+  Containers driver also waits for the Workers target (STA-3397).
+
+## Enforcement
+
+planned: the `SandboxHost` conformance suite in `@stackra/sandbox/testing`, run against every driver in CI, fails a
+driver that lets a sandbox reach the network except through the egress gateway, reach a floor address, or keep a
+credential inside; the tenancy isolation test proves one tenant's task cannot list, exec in,
+snapshot or reach another tenant's sandbox; the gateway's own tests prove the allow-list, credential injection and the
+one access-log entry per request.
+
+## Supersedes and sources
+
+`Supersedes: none.` Amends [0154](/adr/0154-tenant-code-runs-only-in-a-sandboxed-code-step) decisions 1 and 3 (a
+second place for tenant code, for agent work only, and not identical on every install),
+[0287](/adr/0287-agent-sandboxes-and-the-remote-runner) decisions 1 and 2 (tenant work may use container sandboxes;
+the planned `SandboxProvider` is the `SandboxHost` port) and the microVM row of
+[0227](/adr/0227-rejected-and-deferred-technologies-refreshed) (VM-isolated hosted containers are allowed for tenant
+agent work; a self-hosted microVM tier stays Deferred). Related:
+[0100](/adr/0100-ai-model-and-ownership), [0308](/adr/0308-integrations-v3-1-provider-descriptions-connection-stores-and-webhooks),
+[0492](/adr/0492-one-ai-runtime-and-mcp-gateway-behind-the-edge-hybrid-retrieval-with-a-reranker-and-python-only-as-tools-stack-workers).
+Sources: the wave-3 plan, question 13, answered "all recommended" by the owner on 2026-12-07; the coding-agent
+product's module map; Linear STA-3538, STA-3539, STA-3540, STA-3397.
