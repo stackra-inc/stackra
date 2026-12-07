@@ -4,7 +4,7 @@ description: "Move an app from 0.34.x to 0.35.0: each change that needs work, wi
 icon: "arrow-up-circle"
 ---
 
-{/* Stackra file contract: Purpose: the upgrade note of the 0.35 release line (ADR 0013 decision 5) for every app on 0.34.x, written ahead of the release from the changesets waiting on main: each change of 0.35.0 that asks something of an app (the audit that fails closed, the media scan gate and its versioned bucket, committed compiled migrations and the release a migrate run names, the gen refusals, the coverage phase, the CLI behaviour changes), with what changes, how to find it and the exact edit, then the changes that need no work, the pins, the ordered steps, the checks and the rollback. Modelled on the 0.34 note; it replaces the earlier 0.35 draft, which covered only the media scan gate (STA-669), and keeps its five sections so the release-note rule holds it. Built from the 37 changesets on main at 5976df31a. Boundary: customer-facing documentation only; the per-package CHANGELOG.md files stay the full record, and a later break of the 0.35 line adds its own change here. Runtime: docs. Governing contract: ADR 0013 (decisions 4 and 5); ADR 0025 (decision 5); ADR 0212 (decisions 1 and 4); ADR 0222; ADR 0159 (decision 3); ADR 0182; ADR 0465 (decision 5); STA-2835. */}
+{/* Stackra file contract: Purpose: the upgrade note of the 0.35 release line (ADR 0013 decision 5) for every app on 0.34.x, written ahead of the release from the changesets waiting on main: each change of 0.35.0 that asks something of an app (the audit that fails closed, the media scan gate and its versioned bucket, committed compiled migrations and the release a migrate run names, the gen refusals, the coverage phase, the CLI behaviour changes, the outbox's verified producer and its erasure report), with what changes, how to find it and the exact edit, then the changes that need no work, the pins, the ordered steps, the checks and the rollback. Modelled on the 0.34 note; it replaces the earlier 0.35 draft, which covered only the media scan gate (STA-669), and keeps its five sections so the release-note rule holds it. Built from the 37 changesets on main at 5976df31a. Boundary: customer-facing documentation only; the per-package CHANGELOG.md files stay the full record, and a later break of the 0.35 line adds its own change here. Runtime: docs. Governing contract: ADR 0013 (decisions 4 and 5); ADR 0025 (decision 5); ADR 0212 (decisions 1 and 4); ADR 0222; ADR 0159 (decision 3); ADR 0182; ADR 0465 (decision 5); STA-2835; STA-1792; STA-2629. */}
 
 From **0.34.x** to **0.35.0** (pending). Upgrade to 0.34 first
 ([Upgrade to 0.34](/customers/upgrading/0-34)). Every `@stackra/*` package moves together, so you
@@ -40,6 +40,8 @@ hit needs nothing.
 | 15  | Closed prompt input and usage errors exit 2            | scripts that pipe answers or match an exit code                   |
 | 16  | `PostgresConversationStoreDriver` takes the run stores | code that builds the driver by hand                               |
 | 17  | The integration-test Postgres image is renamed         | machines that run `.int.test.ts` (optional clean-up)              |
+| 18  | A listener learns the producer from the transport      | code that reads `ListenerContext.producer` or binds approvals     |
+| 19  | An erasure reports the outbox rows it could not redact | custom `OutboxDriver`s and direct `redactSubjectMessages` callers |
 
 ### Deploys and the runtime
 
@@ -359,6 +361,40 @@ names them.
 
 **Edit.** Nothing is required. You can delete the old image you built by hand.
 
+#### 18. A listener learns the producer from the transport
+
+**What changes.** `ListenerContext.producer` (`@stackra/events`) is set only by what the transport
+verified; a `producer` key in an event's metadata is dropped. The outbox relay (`@stackra/outbox`)
+stamps the producer from the deployment identity gen passes (`relay.connect(container, { service })`),
+so regenerate. `@stackra/actions` drops the interim `ApprovalGrantOrigin` port:
+`ApprovalExecutorListener` acts only on a delivery from the service named by
+`actions.approvals.storeService`, and on none while it is empty.
+
+**Find it.**
+
+```bash
+git grep -nE "ApprovalGrantOrigin|\.producer\b" -- '*.ts'   # bindings and listeners that read it
+```
+
+**Edit.** Drop any `ApprovalGrantOrigin` binding, set `actions.approvals.storeService` in runway to
+the member that stores approvals, and run `stackra gen` in every service.
+
+#### 19. An erasure reports the outbox rows it could not redact
+
+**What changes.** `OutboxDriver.rewrite` (`@stackra/outbox`) resolves a boolean and
+`redactSubjectMessages` resolves `{ rewritten, unrewritable }` instead of a count; the erasure
+receipt of `@stackra/privacy` gains `unredacted`. Inserting an event with a `@Classified` field
+outside a tenant transaction is refused with `PlatformPersonalEventError` (`platform_personal_event`).
+
+**Find it.**
+
+```bash
+git grep -nE "redactSubjectMessages|implements OutboxDriver" -- '*.ts'
+```
+
+**Edit.** A custom `OutboxDriver` resolves `rewrite` to whether it changed the row, and a direct
+caller of `redactSubjectMessages` reads `{ rewritten, unrewritable }`.
+
 ### No work needed
 
 These ship in 0.35.0 and ask nothing of an existing app:
@@ -402,7 +438,7 @@ Run them in order, on a branch of their own.
     then run `stackra install`.
   </Step>
   <Step title="Edit code">
-    Apply changes 4, 7, 9, 12, 13, 14, 15 and 16 where their `git grep` lines hit.
+    Apply changes 4, 7, 9, 12, 13, 14, 15, 16, 18 and 19 where their `git grep` lines hit.
   </Step>
   <Step title="Regenerate and commit the migrations">
     Delete the ignore lines of change 5, run `stackra gen` in every service, and commit what it
