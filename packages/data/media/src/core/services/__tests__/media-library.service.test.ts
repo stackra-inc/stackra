@@ -8,10 +8,20 @@
  *          The scan gate (ADR 0222): claim and store place a file only after the scanner called it clean where it
  *          waits under `uploads/`; an infected or unscannable file is deleted and refused, a pending verdict keeps the
  *          upload for a later claim (store's retention included), an unreachable scanner keeps the upload, and
- *          `temporaryUrl` links only a clean record, scanning one without a verdict first.
+ *          `temporaryUrl` links only a clean record, scanning one without a verdict first. A
+ *          tus upload records its media type and size, lives `resumableUploadExpiresIn` (a transfer longer than
+ *          `uploadExpiresIn` is still claimed), is admitted to the tus server once with exactly that size, stays
+ *          claimable `uploadExpiresIn` after the tus server reports it finished (never shortened), is claimed with the
+ *          recorded type, kept while still short of its size, refused when larger, and its tus `.info` file is dropped
+ *          with the record. The service reads only the first 64 bytes of a tus upload, from its stream. A tus upload
+ *          goes through the same scan gate: neither tus hook places anything; the claim scans it where it waits and
+ *          moves it only when clean; an infected or unscannable one is deleted with its record and `.info`, so it can
+ *          be neither claimed, restarted nor finished; a pending or unreachable scan keeps it; and one that changed
+ *          while it was scanned is not moved (pending) until a later claim scans it anew.
  * Boundary: test only; the memory `FileSystem` disk stands in for S3 and receives the bytes as a browser's signed `PUT`
- *           would. A hand-moved clock drives expiry. The memory scanner finds the EICAR test file; a scripted scanner
- *           answers the verdicts a test needs (GuardDuty's `pending`, `failed`, an unreachable scanner).
+ *           would, and the bytes and `.info` file a tus server (tusd) writes beside the record. A hand-moved clock
+ *           drives expiry. The memory scanner finds the EICAR test file; a scripted scanner answers the verdicts a
+ *           test needs (GuardDuty's `pending`, `failed`, an unreachable scanner).
  * Runtime: node (vitest)
  * Governing contract: ADR 0022; ADR 0269; ADR 0222 (decisions 1 to 3).
  */
@@ -38,6 +48,7 @@ import { UploadRejectedError } from "#core/errors/upload-rejected.error";
 import { registerBuckets } from "#core/functions/register-buckets.function";
 import { MediaLibrary } from "#core/services/media-library.service";
 import type { PendingUpload } from "#core/types/pending-upload.type";
+import type { ResumableUpload } from "#core/types/resumable-upload.type";
 
 /** A clock a test moves by hand. */
 class TestClock extends Clock {
@@ -86,7 +97,7 @@ class ScriptedScanner extends FileScanner {
 }
 
 /** A library over a memory disk serving from `https://cdn.test`, scanned by the memory (EICAR) scanner. */
-function setup(values: { uploadExpiresIn?: Duration } = {}) {
+function setup(values: { uploadExpiresIn?: Duration; resumableUploadExpiresIn?: Duration } = {}) {
   const clock = new TestClock();
   const disk = new MemoryFileSystemDriver(
     buildConfig(FilesystemConfig, { values: { url: "https://cdn.test" } }),
@@ -723,5 +734,553 @@ describe("MediaLibrary scan gate (ADR 0222)", () => {
         expect(await disk.exists(file.path)).toBe(true);
       },
     );
+  });
+});
+
+/** Writes `bytes` (by default a PNG head) and a tus `.info` file for the tus upload `id`, as tusd does on finishing it. */
+async function tusWrite(
+  disk: MemoryFileSystemDriver,
+  id: string,
+  bytes = new Uint8Array(HEADS["image/png"] ?? []),
+): Promise<void> {
+  await disk.write(`uploads/${id}`, bytes, { contentType: "application/octet-stream" });
+  await disk.write(`uploads/${id}.info`, "{}", { contentType: "application/json" });
+}
+
+describe("MediaLibrary.createResumableUpload", () => {
+  it("records the bucket, media type, size and expiry and answers how to start the tus upload", async () => {
+    const { disk, media } = setup();
+    const resumable = await media.createResumableUpload(ProductImagesBucket, {
+      mediaType: MediaType.Png,
+      size: 8,
+    });
+    const id = resumable.upload.id;
+    expect(id).toMatch(/^upl_[0-9a-hjkmnp-tv-z]{26}$/);
+    expect(resumable.url).toBe("/files/");
+    expect(resumable.headers).toEqual({
+      "tus-resumable": "1.0.0",
+      "upload-metadata": `upload ${btoa(id)}`,
+    });
+    expect(resumable.expiresAt).toEqual(new Date("2026-10-25T09:00:00.000Z"));
+    const record = await disk.read(`uploads/${id}.json`);
+    expect(JSON.parse(new TextDecoder().decode(record))).toEqual({
+      bucket: "product_images",
+      expires: "2026-10-25T09:00:00.000Z",
+      transfer: "tus",
+      mediaType: "image/png",
+      size: 8,
+      started: false,
+    });
+  });
+
+  it("works on a disk that cannot sign uploads: nothing is signed", async () => {
+    const { clock } = setup();
+    class UnsignedDisk extends MemoryFileSystemDriver {
+      override async signUpload(): Promise<never> {
+        throw new TypeError("This disk cannot sign uploads");
+      }
+    }
+    const unsigned = new UnsignedDisk(buildConfig(FilesystemConfig), clock);
+    const media = new MediaLibrary(
+      unsigned,
+      buildConfig(MediaConfig),
+      clock,
+      new MemoryFileScannerDriver(),
+    );
+    const resumable = await media.createResumableUpload(ProductImagesBucket, {
+      mediaType: MediaType.Png,
+      size: 8,
+    });
+    expect(await unsigned.list("uploads/")).toEqual([`uploads/${resumable.upload.id}.json`]);
+  });
+
+  it("takes its lifetime from resumableUploadExpiresIn, not the signed-URL lifetime", async () => {
+    const { media } = setup({
+      uploadExpiresIn: Duration.minutes(5),
+      resumableUploadExpiresIn: Duration.hours(6),
+    });
+    const resumable = await media.createResumableUpload(ProductImagesBucket, {
+      mediaType: MediaType.Png,
+      size: 8,
+    });
+    expect(resumable.expiresAt).toEqual(new Date("2026-10-24T15:00:00.000Z"));
+  });
+
+  it("names the configured tus server", async () => {
+    const clock = new TestClock();
+    const disk = new MemoryFileSystemDriver(buildConfig(FilesystemConfig), clock);
+    const media = new MediaLibrary(
+      disk,
+      buildConfig(MediaConfig, {
+        values: {
+          tus: { endpoint: "https://uploads.test/files/", chunkBytes: 1024, retryDelaysMs: [] },
+        },
+      }),
+      clock,
+      new MemoryFileScannerDriver(),
+    );
+    const resumable = await media.createResumableUpload(InvoicesBucket, {
+      mediaType: MediaType.Pdf,
+      size: 50,
+    });
+    expect(resumable.url).toBe("https://uploads.test/files/");
+  });
+
+  it("refuses a media type or size the bucket does not take, and records nothing", async () => {
+    const { disk, media } = setup();
+    await expect(
+      media.createResumableUpload(ProductImagesBucket, { mediaType: MediaType.Pdf, size: 4 }),
+    ).rejects.toMatchObject({ code: "upload_rejected", reason: "media_type" });
+    for (const size of [0, 1.5, 11])
+      // oxlint-disable-next-line no-await-in-loop -- each size is its own refusal
+      await expect(
+        media.createResumableUpload(ProductImagesBucket, { mediaType: MediaType.Png, size }),
+      ).rejects.toMatchObject({ code: "upload_rejected", reason: "size" });
+    expect(await disk.list("uploads/")).toEqual([]);
+  });
+});
+
+describe("MediaLibrary.admitResumableUpload", () => {
+  it("admits the tus upload once, with the id and media type of its record", async () => {
+    const { disk, media } = setup();
+    const { upload } = await media.createResumableUpload(ProductImagesBucket, {
+      mediaType: MediaType.Png,
+      size: 8,
+    });
+    expect(await media.admitResumableUpload(upload.id, 8)).toEqual({
+      id: upload.id,
+      mediaType: MediaType.Png,
+    });
+    const record = JSON.parse(
+      new TextDecoder().decode(await disk.read(`uploads/${upload.id}.json`)),
+    );
+    expect(record.started).toBe(true);
+    await expect(media.admitResumableUpload(upload.id, 8)).rejects.toMatchObject({
+      code: "upload_rejected",
+      bucket: "product_images",
+      reason: "started",
+    });
+  });
+
+  it.each([7, 9, null])(
+    "refuses a start with a size of %s, and leaves it to start right",
+    async (size) => {
+      const { media } = setup();
+      const { upload } = await media.createResumableUpload(ProductImagesBucket, {
+        mediaType: MediaType.Png,
+        size: 8,
+      });
+      await expect(media.admitResumableUpload(upload.id, size)).rejects.toMatchObject({
+        code: "upload_rejected",
+        reason: "size",
+      });
+      expect((await media.admitResumableUpload(upload.id, 8)).id).toBe(upload.id);
+    },
+  );
+
+  it("refuses an id that is not a waiting tus upload", async () => {
+    const { media } = setup();
+    const signed = await media.createUpload(ProductImagesBucket, {
+      mediaType: MediaType.Png,
+      size: 4,
+    });
+    for (const id of [
+      "",
+      "../uploads/x",
+      "upl_../../public/x",
+      "upl_01jb3m0000000000000000000a",
+      signed.upload.id,
+    ])
+      // oxlint-disable-next-line no-await-in-loop -- each id is its own refusal
+      await expect(media.admitResumableUpload(id, 4)).rejects.toBeInstanceOf(UploadIncompleteError);
+  });
+
+  it("refuses a tus upload whose lifetime has passed", async () => {
+    const { clock, media } = setup();
+    const { upload } = await media.createResumableUpload(ProductImagesBucket, {
+      mediaType: MediaType.Png,
+      size: 8,
+    });
+    clock.at = new Date("2026-10-25T09:00:00.001Z");
+    await expect(media.admitResumableUpload(upload.id, 8)).rejects.toBeInstanceOf(
+      UploadExpiredError,
+    );
+  });
+
+  it("refuses a record that names a media type it does not know", async () => {
+    const { disk, media } = setup();
+    const { upload } = await media.createResumableUpload(ProductImagesBucket, {
+      mediaType: MediaType.Png,
+      size: 8,
+    });
+    const path = `uploads/${upload.id}.json`;
+    const record = JSON.parse(new TextDecoder().decode(await disk.read(path)));
+    await disk.write(path, JSON.stringify({ ...record, mediaType: "image/svg+xml" }));
+    await expect(media.admitResumableUpload(upload.id, 8)).rejects.toBeInstanceOf(
+      UploadIncompleteError,
+    );
+  });
+});
+
+/** The expiry recorded for the upload `id`. */
+const expiresOf = async (disk: MemoryFileSystemDriver, id: string): Promise<string> =>
+  JSON.parse(new TextDecoder().decode(await disk.read(`uploads/${id}.json`))).expires;
+
+describe("MediaLibrary.finishResumableUpload", () => {
+  it("keeps an upload that finished late in its lifetime claimable for uploadExpiresIn after its last byte", async () => {
+    const { clock, disk, media } = setup();
+    const { upload } = await media.createResumableUpload(ProductImagesBucket, {
+      mediaType: MediaType.Png,
+      size: 8,
+    });
+    await media.admitResumableUpload(upload.id, 8);
+    clock.at = new Date("2026-10-25T08:30:00.000Z");
+    await tusWrite(disk, upload.id);
+    await media.finishResumableUpload(upload.id);
+    expect(await expiresOf(disk, upload.id)).toBe("2026-10-25T09:30:00.000Z");
+
+    clock.at = new Date("2026-10-25T09:20:00.000Z");
+    expect((await media.claim(upload, ProductImagesBucket)).size).toBe(8);
+  });
+
+  it("never shortens the expiry of an upload that finished early", async () => {
+    const { clock, disk, media } = setup();
+    const { upload } = await media.createResumableUpload(ProductImagesBucket, {
+      mediaType: MediaType.Png,
+      size: 8,
+    });
+    await media.admitResumableUpload(upload.id, 8);
+    clock.at = new Date("2026-10-24T09:10:00.000Z");
+    await media.finishResumableUpload(upload.id);
+    expect(await expiresOf(disk, upload.id)).toBe("2026-10-25T09:00:00.000Z");
+  });
+
+  it("refuses an id that is not a tus upload the tus server started", async () => {
+    const { media } = setup();
+    const signed = await media.createUpload(ProductImagesBucket, {
+      mediaType: MediaType.Png,
+      size: 4,
+    });
+    const { upload: unstarted } = await media.createResumableUpload(ProductImagesBucket, {
+      mediaType: MediaType.Png,
+      size: 8,
+    });
+    for (const id of [
+      "",
+      "../uploads/x",
+      "upl_01jb3m0000000000000000000a",
+      signed.upload.id,
+      unstarted.id,
+    ])
+      // oxlint-disable-next-line no-await-in-loop -- each id is its own refusal
+      await expect(media.finishResumableUpload(id)).rejects.toBeInstanceOf(UploadIncompleteError);
+  });
+
+  it("refuses an upload whose lifetime passed before it finished, and leaves it expired", async () => {
+    const { clock, disk, media } = setup();
+    const { upload } = await media.createResumableUpload(ProductImagesBucket, {
+      mediaType: MediaType.Png,
+      size: 8,
+    });
+    await media.admitResumableUpload(upload.id, 8);
+    clock.at = new Date("2026-10-25T09:00:00.001Z");
+    await expect(media.finishResumableUpload(upload.id)).rejects.toBeInstanceOf(UploadExpiredError);
+    expect(await expiresOf(disk, upload.id)).toBe("2026-10-25T09:00:00.000Z");
+  });
+});
+
+describe("MediaLibrary.claim of a tus upload", () => {
+  it("claims it with the recorded media type and drops the record and the .info file", async () => {
+    const { disk, media } = setup();
+    const { upload } = await media.createResumableUpload(ProductImagesBucket, {
+      mediaType: MediaType.Png,
+      size: 8,
+    });
+    await media.admitResumableUpload(upload.id, 8);
+    await tusWrite(disk, upload.id);
+
+    const file = await media.claim(upload, ProductImagesBucket);
+
+    const path = `public/product_images/${upload.id}.png`;
+    expect(file).toMatchObject({ id: upload.id, path, mediaType: MediaType.Png, size: 8 });
+    expect(await disk.list("uploads/")).toEqual([]);
+    expect(await disk.stat(path)).toMatchObject({ size: 8 });
+  });
+
+  it("claims a transfer that outlived the signed-URL lifetime (uploadExpiresIn)", async () => {
+    const { clock, disk, media } = setup();
+    const { upload } = await media.createResumableUpload(ProductImagesBucket, {
+      mediaType: MediaType.Png,
+      size: 8,
+    });
+    await media.admitResumableUpload(upload.id, 8);
+    // three hours of pauses and resumes: three times uploadExpiresIn (PT1H)
+    clock.at = new Date("2026-10-24T12:00:00.000Z");
+    await tusWrite(disk, upload.id);
+    expect((await media.claim(upload, ProductImagesBucket)).size).toBe(8);
+  });
+
+  it("reads only the first 64 bytes of the file itself, from its stream, and moves it when clean", async () => {
+    const clock = new TestClock();
+    /** A disk that streams in 16-byte chunks, counts what was pulled, and refuses to read an upload whole. */
+    class StreamingDisk extends MemoryFileSystemDriver {
+      pulled = 0;
+
+      cancelled = false;
+
+      override async read(path: string): Promise<Uint8Array> {
+        if (!path.endsWith(".json")) throw new Error(`read the whole of ${path}`);
+        return super.read(path);
+      }
+
+      override async readStream(path: string): Promise<ReadableStream<Uint8Array>> {
+        const bytes = await super.read(path);
+        return new ReadableStream<Uint8Array>(
+          {
+            pull: (controller) => {
+              if (this.pulled >= bytes.byteLength) return controller.close();
+              const chunk = bytes.slice(this.pulled, this.pulled + 16);
+              this.pulled += chunk.byteLength;
+              controller.enqueue(chunk);
+            },
+            cancel: () => {
+              this.cancelled = true;
+            },
+          },
+          { highWaterMark: 0 },
+        );
+      }
+    }
+    /** A scanner that scans the object in place, as GuardDuty does, and so never asks for the bytes. */
+    class InPlaceScanner extends FileScanner {
+      readonly paths: string[] = [];
+
+      async scan(path: string): Promise<ScanResult> {
+        this.paths.push(path);
+        return { verdict: ScanVerdict.Clean, threats: [] };
+      }
+    }
+    const disk = new StreamingDisk(buildConfig(FilesystemConfig), clock);
+    const scanner = new InPlaceScanner();
+    const media = new MediaLibrary(disk, buildConfig(MediaConfig), clock, scanner);
+    const { upload } = await media.createResumableUpload(InvoicesBucket, {
+      mediaType: MediaType.Pdf,
+      size: 100,
+    });
+    await media.admitResumableUpload(upload.id, 100);
+    const pdf = new Uint8Array(100);
+    pdf.set(HEADS["application/pdf"] ?? []);
+    await tusWrite(disk, upload.id, pdf);
+
+    const file = await media.claim(upload, InvoicesBucket);
+
+    expect(file).toMatchObject({ mediaType: MediaType.Pdf, size: 100, scan: ScanVerdict.Clean });
+    expect(scanner.paths).toEqual([`uploads/${upload.id}`]);
+    expect(disk.pulled).toBe(64);
+    expect(disk.cancelled).toBe(true);
+  });
+
+  it("keeps an upload still short of its size and claims it once complete", async () => {
+    const { disk, media } = setup();
+    const { upload } = await media.createResumableUpload(ProductImagesBucket, {
+      mediaType: MediaType.Png,
+      size: 8,
+    });
+    await media.admitResumableUpload(upload.id, 8);
+    await tusWrite(disk, upload.id, new Uint8Array((HEADS["image/png"] ?? []).slice(0, 5)));
+    await expect(media.claim(upload, ProductImagesBucket)).rejects.toBeInstanceOf(
+      UploadIncompleteError,
+    );
+    expect(await disk.list("uploads/")).toHaveLength(3);
+
+    await tusWrite(disk, upload.id);
+    expect((await media.claim(upload, ProductImagesBucket)).size).toBe(8);
+  });
+
+  it("refuses and deletes an upload larger than its recorded size", async () => {
+    const { disk, media } = setup();
+    const { upload } = await media.createResumableUpload(ProductImagesBucket, {
+      mediaType: MediaType.Png,
+      size: 8,
+    });
+    await tusWrite(disk, upload.id, new Uint8Array([...(HEADS["image/png"] ?? []), 0]));
+    await expect(media.claim(upload, ProductImagesBucket)).rejects.toMatchObject({
+      code: "upload_rejected",
+      reason: "size",
+    });
+    expect(await disk.list("uploads/")).toEqual([]);
+  });
+
+  it("refuses and deletes an upload whose bytes are not the recorded media type", async () => {
+    const { disk, media } = setup();
+    const { upload } = await media.createResumableUpload(ProductImagesBucket, {
+      mediaType: MediaType.Png,
+      size: 4,
+    });
+    await tusWrite(disk, upload.id, new Uint8Array(HEADS["image/jpeg"] ?? []));
+    await expect(media.claim(upload, ProductImagesBucket)).rejects.toMatchObject({
+      code: "upload_rejected",
+      reason: "content",
+    });
+    expect(await disk.list("uploads/")).toEqual([]);
+  });
+
+  it("refuses a tus upload whose bytes never arrived", async () => {
+    const { media } = setup();
+    const { upload } = await media.createResumableUpload(ProductImagesBucket, {
+      mediaType: MediaType.Png,
+      size: 8,
+    });
+    await expect(media.claim(upload, ProductImagesBucket)).rejects.toBeInstanceOf(
+      UploadIncompleteError,
+    );
+  });
+});
+
+/** A started tus upload into the invoices bucket whose bytes tusd has finished writing, `.info` included. */
+async function tusUploaded(
+  disk: MemoryFileSystemDriver,
+  media: MediaLibrary,
+  bytes: Uint8Array<ArrayBuffer> = PDF,
+): Promise<ResumableUpload<InvoicesBucket>> {
+  const resumable = await media.createResumableUpload(InvoicesBucket, {
+    mediaType: MediaType.Pdf,
+    size: bytes.byteLength,
+  });
+  await media.admitResumableUpload(resumable.upload.id, bytes.byteLength);
+  await tusWrite(disk, resumable.upload.id, bytes);
+  await media.finishResumableUpload(resumable.upload.id);
+  return resumable;
+}
+
+/** The three files a finished tus upload leaves under `uploads/`: the bytes, the record and tusd's `.info`. */
+const tusFilesOf = (id: string): string[] =>
+  [`uploads/${id}`, `uploads/${id}.info`, `uploads/${id}.json`].sort();
+
+describe("MediaLibrary scan gate of a tus upload (ADR 0222)", () => {
+  it("places nothing through the tus hooks: admission and finish leave the file under uploads/, unscanned", async () => {
+    const { disk, media, scanner } = scripted();
+
+    const { upload } = await tusUploaded(disk, media);
+
+    expect(scanner.calls).toEqual([]);
+    expect(await disk.list("private/")).toEqual([]);
+    expect(await disk.list("public/")).toEqual([]);
+    expect((await disk.list("uploads/")).sort()).toEqual(tusFilesOf(upload.id));
+  });
+
+  it("scans the finished upload where it waits, with its bytes, before anything reaches a bucket path", async () => {
+    const { disk, media, scanner } = scripted();
+    const { upload } = await tusUploaded(disk, media);
+
+    const file = await media.claim(upload, InvoicesBucket);
+
+    expect(scanner.calls).toEqual([{ path: `uploads/${upload.id}`, bytes: PDF, placed: [] }]);
+    expect(file).toMatchObject({
+      path: `private/invoices/${upload.id}.pdf`,
+      size: PDF.byteLength,
+      scan: ScanVerdict.Clean,
+    });
+    expect(await disk.read(file.path)).toEqual(PDF);
+    expect(await disk.list("uploads/")).toEqual([]);
+  });
+
+  it("quarantines an infected upload: deleted with its record and .info, never placed, never claimed, restarted or finished", async () => {
+    const { disk, media } = setup();
+    const { upload } = await tusUploaded(disk, media, EICAR_PDF);
+
+    const refused = media.claim(upload, InvoicesBucket);
+
+    await expect(refused).rejects.toBeInstanceOf(UploadRejectedError);
+    await expect(refused).rejects.toMatchObject({ bucket: "invoices", reason: "malware" });
+    expect(await disk.list("")).toEqual([]);
+    await expect(media.claim(upload, InvoicesBucket)).rejects.toBeInstanceOf(UploadIncompleteError);
+    await expect(
+      media.admitResumableUpload(upload.id, EICAR_PDF.byteLength),
+    ).rejects.toBeInstanceOf(UploadIncompleteError);
+    await expect(media.finishResumableUpload(upload.id)).rejects.toBeInstanceOf(
+      UploadIncompleteError,
+    );
+  });
+
+  it("refuses and deletes an upload the scanner cannot scan, its .info included", async () => {
+    const { disk, media, scanner } = scripted();
+    scanner.verdict = ScanVerdict.Failed;
+    const { upload } = await tusUploaded(disk, media);
+
+    await expect(media.claim(upload, InvoicesBucket)).rejects.toMatchObject({
+      code: "upload_rejected",
+      reason: "unscannable",
+    });
+    expect(await disk.list("")).toEqual([]);
+  });
+
+  it("keeps a pending upload unplaced and claims it once the scanner calls it clean", async () => {
+    const { disk, media, scanner } = scripted();
+    scanner.verdict = ScanVerdict.Pending;
+    const { upload } = await tusUploaded(disk, media);
+
+    const waiting = media.claim(upload, InvoicesBucket);
+
+    await expect(waiting).rejects.toBeInstanceOf(ScanPendingError);
+    await expect(waiting).rejects.toMatchObject({ upload: upload.id, retryable: true });
+    expect(await disk.list("private/")).toEqual([]);
+    expect((await disk.list("uploads/")).sort()).toEqual(tusFilesOf(upload.id));
+
+    scanner.verdict = ScanVerdict.Clean;
+    const file = await media.claim(upload, InvoicesBucket);
+    expect(file.scan).toBe(ScanVerdict.Clean);
+    expect(await disk.list("uploads/")).toEqual([]);
+  });
+
+  it("keeps the upload unplaced when the scanner cannot be reached", async () => {
+    const { disk, media, scanner } = scripted();
+    scanner.verdict = null;
+    const { upload } = await tusUploaded(disk, media);
+
+    await expect(media.claim(upload, InvoicesBucket)).rejects.toThrow("ECONNREFUSED");
+    expect(await disk.list("private/")).toEqual([]);
+    expect((await disk.list("uploads/")).sort()).toEqual(tusFilesOf(upload.id));
+
+    scanner.verdict = ScanVerdict.Clean;
+    expect((await media.claim(upload, InvoicesBucket)).scan).toBe(ScanVerdict.Clean);
+  });
+
+  it.each([
+    ["other bytes of another size", EICAR_PDF, 0],
+    ["other bytes of the same size, written later", new TextEncoder().encode("%PDF-1.9"), 1000],
+  ])(
+    "moves nothing when the file changed while it was scanned (%s), and scans it anew on the next claim",
+    async (_case, swapped, laterMs) => {
+      const { clock, disk, media, scanner } = scripted();
+      const { upload } = await tusUploaded(disk, media);
+      scanner.during = async () => {
+        scanner.during = async () => {};
+        clock.at = new Date(clock.at.getTime() + laterMs);
+        await disk.write(`uploads/${upload.id}`, swapped, {
+          contentType: "application/octet-stream",
+        });
+      };
+
+      await expect(media.claim(upload, InvoicesBucket)).rejects.toBeInstanceOf(ScanPendingError);
+      expect(await disk.list("private/")).toEqual([]);
+
+      // the next claim checks and scans what is there now: the swapped bytes, never the ones scanned before
+      scanner.verdict = ScanVerdict.Infected;
+      await expect(media.claim(upload, InvoicesBucket)).rejects.toMatchObject({
+        reason: swapped.byteLength === PDF.byteLength ? "malware" : "size",
+      });
+      expect(await disk.list("")).toEqual([]);
+    },
+  );
+
+  it("links the claimed file without scanning it again: its record says clean", async () => {
+    const { disk, media, scanner } = scripted();
+    const { upload } = await tusUploaded(disk, media);
+    const file = await media.claim(upload, InvoicesBucket);
+
+    await media.temporaryUrl(file, Duration.minutes(5));
+
+    expect(scanner.calls).toHaveLength(1);
   });
 });
