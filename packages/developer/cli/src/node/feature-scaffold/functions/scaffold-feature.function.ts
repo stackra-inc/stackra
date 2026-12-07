@@ -5,9 +5,15 @@
  *          `migration` (the next migration of a module, adding nullable columns to one of its tables and the matching
  *          fields to its model), `action` and `query` (`<verb>-<model>`, with schemas and a unit test, and the action's
  *          L2 permission added to the model's Permissions class). Each declares the packages its files import in the
- *          service's package.json, with the version spec the service already uses for `@stackra/*`.
+ *          service's package.json, with the version spec the service already uses for `@stackra/*`, and adds the
+ *          `catalog:` entries of those packages that the workspace's catalogs lack to its `pnpm-workspace.yaml`
+ *          (`ensureWorkspaceCatalogs`: the PGlite test peers of a model or migration were in no starter catalog, so
+ *          `pnpm install` failed, STA-3472). A tenant-owned model in a service that runs `@stackra/tenancy` also gets
+ *          the service a `test:int` script and the Postgres container peers, since gen then writes the row-security
+ *          test of the integration tier (STA-3471).
  * Boundary: writes only inside the service: the new files, the Permissions class or model it extends, and
- *           package.json. Refuses before writing anything when a file it would create exists, a name is not
+ *           package.json; outside it, only the missing catalog entries of the workspace's `pnpm-workspace.yaml`.
+ *           Refuses before writing anything when a file it would create exists, a name is not
  *           kebab-case, the module or model is missing (or, for `module`, already there). `dryRun` writes nothing.
  *           Never installs or runs gen; the next steps say to. The written files are formatted with the oxfmt the
  *           workspace installs (`node_modules/.bin/oxfmt` between the service and the workspace root), as `scaffold`
@@ -15,11 +21,12 @@
  *           model is tenant-owned unless `global`.
  * Runtime: node
  * Governing contract: ADR 0282 (decision 3); ADR 0294 (decisions 13, 20 and 21); ADR 0305; ADR 0159 (as amended);
- *                     ADR 0239 (decision 1); ADR 0135 (rule 2); ADR 0099 and STA-2096 (the L2 write floor); ADR 0136.
+ *                     ADR 0239 (decision 1); ADR 0135 (rule 2); ADR 0099 and STA-2096 (the L2 write floor); ADR 0136;
+ *                     STA-3462; STA-3471; STA-3472.
  */
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { dirname, join, relative } from "node:path";
 
 import { PUBLIC_ID_PREFIXES } from "@stackra/gen";
 import { camelCase, snakeCase } from "@stackra/support";
@@ -45,6 +52,7 @@ import { FEATURE_KINDS } from "#node/feature-scaffold/constants/feature-kinds.co
 import type { FeatureOptions } from "#node/feature-scaffold/types/feature-options.type";
 import type { FeatureResult } from "#node/feature-scaffold/types/feature-result.type";
 import { cliVersion } from "#node/functions/cli-version.function";
+import { ensureWorkspaceCatalogs } from "#node/functions/ensure-workspace-catalogs.function";
 import { workspaceRoot } from "#node/functions/workspace-root.function";
 import type { TemplateFile } from "#node/types/template-file.type";
 
@@ -106,6 +114,15 @@ const TESTING: Readonly<Record<string, readonly string[]>> = {
   action: ["@stackra/container", "@stackra/testing"],
   query: ["@stackra/container", "@stackra/testing"],
 };
+
+/**
+ * The integration tier's peers: the Postgres container the row-security test gen writes for a tenant-owned model runs
+ * on (`@stackra/testing`'s postgres helper loads them on first use).
+ */
+const INT_TESTING: readonly string[] = ["@testcontainers/postgresql", "testcontainers"];
+
+/** The script that runs the integration tier, as `stackra new service --data` writes it. */
+const TEST_INT = "stackra test --tier int";
 
 /** A package manifest's dependency maps. */
 type Manifest = {
@@ -408,7 +425,38 @@ export function scaffoldFeature(options: FeatureOptions): FeatureResult {
   ])
     declare("dependencies", dependency);
   for (const dependency of TESTING[pieces] ?? []) declare("devDependencies", dependency);
+  // A tenant-owned model makes gen write `.stackra/tests/tenant-isolation.int.test.ts` (with @stackra/database,
+  // @stackra/tenancy and @stackra/testing declared), which runs under `test:int` on a Postgres container: the script
+  // and the container peers come with the model, so the generated test has a task to run it (STA-3471).
+  let scripted = false;
+  if (tenancy && pieces === "model" && options.global !== true) {
+    for (const dependency of INT_TESTING) declare("devDependencies", dependency);
+    const scripts = (manifest["scripts"] ?? {}) as Record<string, string>;
+    if (scripts["test:int"] === undefined) {
+      manifest["scripts"] = { ...scripts, "test:int": TEST_INT };
+      scripted = true;
+    }
+  }
   if (added.length > 0) changed.push(`package.json (declared ${added.join(", ")})`);
+  if (scripted) changed.push(`package.json (added the test:int script: ${TEST_INT})`);
+  // The `catalog:` entries just declared that the workspace's catalogs lack go into its pnpm-workspace.yaml, so the
+  // next `pnpm install` resolves them (STA-3472); a dry run only reports them.
+  const workspace = workspaceRoot(member);
+  const catalogs = ensureWorkspaceCatalogs({
+    root: workspace,
+    dependencies: Object.fromEntries(
+      added.map((dependency) => [dependency, declared[dependency] ?? ""]),
+    ),
+    dryRun: options.dryRun === true,
+  });
+  if (catalogs.added.length > 0)
+    changed.push(
+      `${relative(member, join(workspace, "pnpm-workspace.yaml"))} (added ${catalogs.added.join(", ")})`,
+    );
+  for (const entry of catalogs.unknown)
+    notes.push(
+      `add ${entry} to a catalog in pnpm-workspace.yaml before installing (catalogMode: strict)`,
+    );
 
   if (options.dryRun !== true) {
     for (const file of files) {
@@ -417,12 +465,13 @@ export function scaffoldFeature(options: FeatureOptions): FeatureResult {
       writeFileSync(target, file.content);
     }
     for (const [path, text] of edits) writeFileSync(join(member, path), text);
-    if (added.length > 0) writeFileSync(manifestFile, `${JSON.stringify(manifest, null, 2)}\n`);
+    if (added.length > 0 || scripted)
+      writeFileSync(manifestFile, `${JSON.stringify(manifest, null, 2)}\n`);
     if (options.format !== false) {
       const touched = [
         ...files.map((file) => file.path),
         ...edits.keys(),
-        ...(added.length > 0 ? ["package.json"] : []),
+        ...(added.length > 0 || scripted ? ["package.json"] : []),
       ].map((path) => join(member, path));
       const root = workspaceRoot(member);
       let oxfmt: string | undefined;

@@ -2,9 +2,11 @@
  * Stackra file contract:
  * Purpose: `serviceTemplate(options)`, the files of a new service member (`options.packageName`: `@figentra/service-
  *          <name>`, `@figentra/<product>-service-<name>` or `@<scope>/service-<name>`) in the shape of stackra/template's
- *          services: package.json (the `#src`, `#modules`, `#config`, `#contracts`, `#assets` and `#stackra` imports,
- *          the `./assets/*` export, `@stackra/app` and `@stackra/container` for the generated server entry and
- *          Encore app, the other `@stackra/*` at `options.stackraVersion`, scripts that call `stackra <task>` and
+ *          services: package.json (the `#src`, `#modules`, `#config`, `#contracts`, `#schemas`, `#assets` and
+ *          `#stackra` imports, the `./assets/*` export, `@stackra/app` and `@stackra/container` for the generated
+ *          server entry and Encore app, every package of `SERVICE_WIRING_PACKAGES` the rest of gen's output imports
+ *          (so the first `stackra gen` passes, R1 of the 0.34.0 CLI test matrix, STA-3471), the other `@stackra/*` at
+ *          `options.stackraVersion`, scripts that call `stackra <task>` and
  *          `test:coverage` (`stackra test --coverage`, with `@vitest/coverage-v8`: services join the coverage gate,
  *          ADR 0182 decision 2)),
  *          tsconfig.json (the `service` preset and the Encore `paths` of its imports, `encoreTsconfig`),
@@ -17,8 +19,10 @@
  *          15). `encore.dev` is a literal version (`options.encoreVersion`, else `ENCORE_VERSION`), since gen writes an
  *          Encore service declaration for every service, and the package.json has no `"sideEffects": false`: the
  *          generated Encore files import `./database` for its side effects, which that flag lets Encore's bundler drop
- *          (STA-2794). With `data`: the database test peers, `@stackra/testing`, `@stackra/console` and zod (the
- *          console entry and schemas gen writes), `test:int`, and one example module `src/modules/notes/` (a model,
+ *          (STA-2794). `#schemas/*` is there because gen imports a file under `src/<folder>/` as `#<folder>/...`, and
+ *          a service-level options schema lives in `src/schemas/`. With `data`: the database test peers,
+ *          `@stackra/testing`, `@stackra/model`, `@stackra/validation` and zod (the schemas gen compiles),
+ *          `test:int`, and one example module `src/modules/notes/` (a model,
  *          its migration, a unit test on PGlite and one `.int.test.ts`). No `main.ts`, Encore file or tool config:
  *          gen derives and writes them, the vitest configs (unit and int) included.
  * Boundary: pure; returns text and writes nothing. The area is the author's choice, passed in, never defaulted.
@@ -28,14 +32,16 @@
  * Runtime: node
  * Governing contract: ADR 0294 (rule R12); ADR 0295 (decisions 1, 5 and 9); ADR 0296 (decision 1: runway v3); ADR
  *                     0305 (rule 15); ADR 0091 and 0124 (Encore is generated); ADR 0282 (consequences); ADR 0349
- *                     (decision 2: product package names); STA-1210; STA-2794.
+ *                     (decision 2: product package names); STA-1210; STA-2794; STA-3462; STA-3471.
  */
 import { npmMetadataFor, turboTagsFor } from "@stackra/repo-checks/node";
 
 import { ENCORE_VERSION } from "#node/constants/encore-version.constant";
+import { SERVICE_WIRING_PACKAGES } from "#node/constants/service-wiring-packages.constant";
 import { encoreTsconfig } from "#node/encore/functions/encore-tsconfig.function";
 import { cleanScript } from "#node/functions/clean-script.function";
 import { serviceExampleModule } from "#node/functions/service-example-module.function";
+import { sorted } from "#node/functions/sorted.function";
 import type { TemplateFile } from "#node/types/template-file.type";
 import type { TemplateOptions } from "#node/types/template-options.type";
 
@@ -172,6 +178,8 @@ export function serviceTemplate(options: TemplateOptions): readonly TemplateFile
       "#config/*": aliasOf("src/config"),
       "#contracts/*": aliasOf("src/contracts"),
       "#modules/*": aliasOf("src/modules"),
+      // Gen imports `src/<folder>/x.ts` as `#<folder>/x`: a service-level options schema in `src/schemas/` needs this.
+      "#schemas/*": aliasOf("src/schemas"),
       "#assets/*": "./assets/*",
       "#stackra/*": aliasOf(".stackra/gen"),
     },
@@ -185,24 +193,29 @@ export function serviceTemplate(options: TemplateOptions): readonly TemplateFile
       clean: cleanScript(["dist", "coverage", ".turbo", ".stackra"]),
     },
     // Gen refuses an undeclared generated dependency: the server entry (`.stackra/entry/server.ts`) imports
-    // `@stackra/app`, the Encore app (`stackra-encore/<member>/http.ts`) imports `@stackra/container`, and the Encore
+    // `@stackra/app`, the Encore app (`stackra-encore/<member>/http.ts`) imports `@stackra/container`, the Encore
     // service declaration (`stackra-encore/<member>/encore.service.ts`) imports `encore.dev`, pinned literally because
-    // Encore rewrites any other spec, `catalog:` included (ADR 0091).
-    dependencies: {
-      "@stackra/app": stackraVersion,
-      "@stackra/container": stackraVersion,
-      "@stackra/contracts": stackraVersion,
-      // With `data`: the console entry gen writes for @stackra/database's commands imports `@stackra/console`, and
-      // the schemas it compiles from the example module's shapes import zod (`schema_dependency_missing` without it).
-      ...(data && {
-        "@stackra/console": stackraVersion,
-        "@stackra/database": stackraVersion,
-        "@stackra/model": stackraVersion,
-        "@stackra/validation": stackraVersion,
-      }),
-      "encore.dev": options.encoreVersion ?? ENCORE_VERSION,
-      ...(data && { zod: "catalog:" }),
-    },
+    // Encore rewrites any other spec, `catalog:` included (ADR 0091), and the wiring, the console entry and the health
+    // indicators import `SERVICE_WIRING_PACKAGES`. Sorted by name, as pnpm writes them.
+    dependencies: Object.fromEntries(
+      sorted(
+        Object.entries({
+          "@stackra/app": stackraVersion,
+          "@stackra/container": stackraVersion,
+          "@stackra/contracts": stackraVersion,
+          ...Object.fromEntries(SERVICE_WIRING_PACKAGES.map((wired) => [wired, stackraVersion])),
+          // With `data`: the example module's model, and the schemas gen compiles from its shapes import zod
+          // (`schema_dependency_missing` without it).
+          ...(data && {
+            "@stackra/model": stackraVersion,
+            "@stackra/validation": stackraVersion,
+            zod: "catalog:",
+          }),
+          "encore.dev": options.encoreVersion ?? ENCORE_VERSION,
+        }),
+        ([left], [right]) => left.localeCompare(right),
+      ),
+    ),
     devDependencies: {
       "@stackra/cli": stackraVersion,
       "@stackra/tsdown-config": stackraVersion,
@@ -221,7 +234,6 @@ export function serviceTemplate(options: TemplateOptions): readonly TemplateFile
         "@electric-sql/pglite-pgvector": "catalog:",
         "@faker-js/faker": "catalog:",
         "@mikro-orm/pglite": "catalog:",
-        "@stackra/events": stackraVersion,
         "@stackra/testing": stackraVersion,
         "@testcontainers/postgresql": "catalog:",
         testcontainers: "catalog:",
