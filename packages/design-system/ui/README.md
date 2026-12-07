@@ -393,7 +393,9 @@ Stackra draws its own charts (STA-1371): Recharts on web, Victory Native and Ski
 - `recharts` (web) and `victory-native` with `@shopify/react-native-skia` (native) are optional peers: an app that draws
   a chart installs them. The native entry loads without them: its charts, maps and chart export reach them through
   `loadSkia()` and `loadVictoryNative()`, lazy `require`s the build keeps for Metro, and draw nothing where they are
-  missing (STA-1791).
+  missing (STA-1791). Without them a chart (a `Sparkline`, a `Stat` with a `sparkline`, any chart of the kit) still
+  renders its accessible name and spoken value, and its view-drawn parts take their colours from a CSS parser in place
+  of Skia's; it never reads a value the missing-peer stand-in returns (STA-3589).
 
 ## Data primitives
 

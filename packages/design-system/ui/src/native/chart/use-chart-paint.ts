@@ -6,10 +6,12 @@
  *          the categorical and status colours, the muted ticks, a grid and track of the muted colour at 15%, the bar
  *          cursor's foreground at 5%, the surface for rings and slice gaps, and the marks' top light from the
  *          material highlight share.
- * Boundary: a React hook over `useCSSVariable` (what heroui-native's useThemeColor reads) and Skia's colour parser;
- *           no colour is written here, only derived from the theme.
+ * Boundary: a React hook over `useCSSVariable` (what heroui-native's useThemeColor reads) and `colorChannelsOf`
+ *           (Skia's colour parser, or a CSS one where the optional Skia peer is absent: a view-drawn chart such as the
+ *           heatmap or funnel reads its paint here without Skia, STA-3589); no colour is written here, only derived
+ *           from the theme.
  * Runtime: react-native
- * Governing contract: ADR 0302 (decision 3: one API on web and native); ADR 0340 (decision 9); STA-1371.
+ * Governing contract: ADR 0302 (decision 3: one API on web and native); ADR 0340 (decision 9); STA-1371; STA-3589.
  */
 import { use } from "react";
 import { useCSSVariable } from "uniwind";
@@ -18,11 +20,8 @@ import type { ChartColor } from "#contracts/enums/chart-color.enum";
 import { chartRampOf } from "#core/functions/chart-ramp-of.function";
 import { alphaOf } from "#native/chart/alpha-of.function";
 import type { ChartPaint } from "#native/chart/chart-paint.type";
-import { loadSkia } from "#native/skia/load-skia.function";
+import { colorChannelsOf } from "#native/skia/color-channels-of.function";
 import { DesignSystemContext } from "#native/design-system-provider/design-system-context";
-
-// Skia is an optional peer, required on first use (STA-1791).
-const { Skia } = loadSkia();
 
 /** The roles the chrome reads, then the five ramp overrides a theme may define. */
 const ROLES = ["muted", "foreground", "surface", "accent", "field-border"] as const;
@@ -45,8 +44,8 @@ export function useChartPaint(colors: readonly ChartColor[]): ChartPaint {
   const scheme = use(DesignSystemContext)?.resolvedColorScheme === "dark" ? "dark" : "light";
   const [muted = "", foreground = "", surface = "", accent = "", fieldBorder = ""] =
     values as string[];
-  // oxlint-disable-next-line react/capitalized-calls -- Skia.Color is Skia's colour parser, a namespace method, not a component
-  const [red = 0, green = 0, blue = 0] = Skia.Color(accent || "transparent");
+  // Never destructure Skia.Color itself: without the optional peer it is the stand-in, which returns null (STA-3589).
+  const [red, green, blue] = colorChannelsOf(accent || "transparent");
   const derived = chartRampOf([red * 255, green * 255, blue * 255], scheme);
   const ramp = RAMP.map((_, index) => values[ROLES.length + index] ?? derived[index] ?? accent);
   const series = colors.map((color, index) => {

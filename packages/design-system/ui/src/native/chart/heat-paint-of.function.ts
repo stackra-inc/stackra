@@ -2,7 +2,7 @@
  * Stackra file contract:
  * Purpose: `heatPaintOf`, the colour of a native heatmap shade: the muted track for level 0, the chart colour at rising
  *          strength over the card's surface for levels 1 to 4.
- * Boundary: pure over Skia's colour parser.
+ * Boundary: pure over `alphaOf`, so it works with or without the optional Skia peer (STA-3589).
  * Runtime: react-native
  * Governing contract: ADR 0302 (decision 3); ADR 0305 (one declaration per file); STA-1371.
  */

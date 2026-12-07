@@ -6,7 +6,8 @@
  * Boundary: drawn with Skia arcs (Victory Native has no radial bar); never mirrored. The arcs sweep in once, and
  *           stand drawn at once under Reduce Motion. No press readout: the spoken value reads every number.
  * Runtime: react-native
- * Governing contract: ADR 0302 (decision 3: one API on web and native); ADR 0303; WCAG 2.2 SC 1.1.1, 1.4.11 and 2.3.3; STA-1371.
+ * Governing contract: ADR 0302 (decision 3: one API on web and native); ADR 0303; WCAG 2.2 SC 1.1.1, 1.4.11 and 2.3.3; STA-1371;
+ *          STA-3589 (no throw without the optional Skia peer: the arcs are built only when Skia is installed).
  */
 import { motionTiming, STACKRA_THEME } from "@stackra/tokens";
 import { type ReactElement, useEffect } from "react";
@@ -22,6 +23,7 @@ import { sliceColorsOf } from "#native/chart/slice-colors-of.function";
 import { useCanvasSize } from "#native/chart/use-canvas-size";
 import { useChartLocale } from "#native/chart/use-chart-locale";
 import { useChartPaint } from "#native/chart/use-chart-paint";
+import { isSkiaLoaded } from "#native/skia/is-skia-loaded.function";
 import { loadSkia } from "#native/skia/load-skia.function";
 import type { RadialBarChartProps } from "#native/radial-bar-chart/radial-bar-chart.props";
 
@@ -74,7 +76,9 @@ export function RadialBarChart(props: RadialBarChartProps): ReactElement {
       className={props.className}
     >
       <View style={{ height }} onLayout={onLayout}>
-        {width > 0 ? (
+        {/* The arcs are built while this tree is built, so without the optional Skia peer (whose Path.Make is the
+            stand-in's null) the canvas is left out; the centre label and the frame's name and value stay (STA-3589). */}
+        {width > 0 && isSkiaLoaded() ? (
           <Canvas style={{ width, height }}>
             {values.map((figure, index) => [
               <Path

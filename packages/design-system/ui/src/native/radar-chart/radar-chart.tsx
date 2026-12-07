@@ -7,7 +7,8 @@
  *           shape Arabic. Never mirrored. Static, so Reduce Motion has nothing to stop; no press readout: the spoken
  *           value reads every number.
  * Runtime: react-native
- * Governing contract: ADR 0302 (decision 3: one API on web and native); ADR 0303; WCAG 2.2 SC 1.1.1, 1.4.11 and 2.3.3; STA-1371.
+ * Governing contract: ADR 0302 (decision 3: one API on web and native); ADR 0303; WCAG 2.2 SC 1.1.1, 1.4.11 and 2.3.3; STA-1371;
+ *          STA-3589 (no throw without the optional Skia peer: the paths are built only when Skia is installed).
  */
 import type { ReactElement } from "react";
 import { View } from "react-native";
@@ -22,6 +23,7 @@ import { useChartLocale } from "#native/chart/use-chart-locale";
 import { useChartPaint } from "#native/chart/use-chart-paint";
 import type { RadarChartProps } from "#native/radar-chart/radar-chart.props";
 import { Text } from "#native/text/text";
+import { isSkiaLoaded } from "#native/skia/is-skia-loaded.function";
 import { loadSkia } from "#native/skia/load-skia.function";
 
 // Skia is an optional peer, required on first use (STA-1791).
@@ -72,13 +74,20 @@ export function RadarChart(props: RadarChartProps): ReactElement {
     path.close();
     return path;
   };
-  // oxlint-disable-next-line react/capitalized-calls -- Skia.Path.Make is Skia's path factory, a namespace method, not a component
-  const spokes = Skia.Path.Make();
-  data.forEach((_, index) => {
-    const point = at(index, 1);
-    spokes.moveTo(centre.x, centre.y);
-    spokes.lineTo(point.x, point.y);
-  });
+  /** The spokes from the centre to each axis; built only inside the canvas, which needs Skia. */
+  const spokesOf = () => {
+    // oxlint-disable-next-line react/capitalized-calls -- Skia.Path.Make is Skia's path factory, a namespace method, not a component
+    const spokes = Skia.Path.Make();
+    data.forEach((_, index) => {
+      const point = at(index, 1);
+      spokes.moveTo(centre.x, centre.y);
+      spokes.lineTo(point.x, point.y);
+    });
+    return spokes;
+  };
+  // Without the optional Skia peer, Skia.Path.Make() is the stand-in's null, so no path may be built: the frame keeps
+  // the name, the spoken value and the legend, and the canvas is left out (STA-3589).
+  const isDrawn = width > 0 && isSkiaLoaded();
   return (
     <ChartFrame
       label={label}
@@ -88,7 +97,7 @@ export function RadarChart(props: RadarChartProps): ReactElement {
       className={props.className}
     >
       <View style={{ height }} onLayout={onLayout}>
-        {width > 0 ? (
+        {isDrawn ? (
           <Canvas style={{ width, height }}>
             {Array.from({ length: STEPS }, (_, step) => (
               <Path
@@ -101,7 +110,7 @@ export function RadarChart(props: RadarChartProps): ReactElement {
               />
             ))}
             <Path
-              path={spokes}
+              path={spokesOf()}
               color={paint.grid}
               // oxlint-disable-next-line react/style-prop-object -- Skia's paint style is the string "stroke" or "fill", not a style object
               style="stroke"

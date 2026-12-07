@@ -6,9 +6,10 @@
  *          system share sheet (React Native's `Share`).
  * Boundary: a phone shares rather than downloads, and has no SVG, so `svg` is left out; CSV needs `data`, since a
  *           native chart has no data table to read back. CSV text is guarded against formula injection by `chartCsvOf`.
+ *           Without the optional Skia peer there is no snapshot, so "Share as image" is not offered (STA-3589).
  * Runtime: react-native
  * Governing contract: ADR 0302 (decision 3); ADR 0307 (decisions 14 to 18); WCAG 2.2 SC 4.1.2; STA-1371 (gap wave,
- *          2026-10-31).
+ *          2026-10-31); STA-3589.
  */
 import { type ReactElement, useState } from "react";
 import { Share, View } from "react-native";
@@ -20,6 +21,7 @@ import { chartCsvOf } from "#core/functions/chart-csv-of.function";
 import { useUiText } from "#react/hooks/use-ui-text";
 import { ActionMenu } from "#native/action-menu/action-menu";
 import type { ChartExportProps } from "#native/chart-export/chart-export.props";
+import { isSkiaLoaded } from "#native/skia/is-skia-loaded.function";
 import { loadSkia } from "#native/skia/load-skia.function";
 
 // Skia is an optional peer, required on first use (STA-1791).
@@ -49,7 +51,8 @@ export function ChartExport({
       });
   };
   const items = [
-    ...(formats.includes("png")
+    // A snapshot needs Skia: without the optional peer, makeImageFromView is the stand-in and gives nothing.
+    ...(formats.includes("png") && isSkiaLoaded()
       ? [
           {
             id: "png",

@@ -11,9 +11,12 @@
  *           axis for `secondaryKeys` on the other side). Annotations are dashed guides through their category; a
  *           `log` value scale is Victory's own; `syncId` is web only. Labels are Skia
  *           paragraphs, which shape Arabic and fall back to a system face that has Arabic-Indic digits. Paths ease
- *           in only when Reduce Motion is off.
+ *           in only when Reduce Motion is off. Without the optional Skia and victory-native peers the plot draws
+ *           nothing (Victory's chart is the inert stand-in) while the frame keeps the name, value and table; colours
+ *           and the press state then come from `colorChannelsOf` and `useChartPress`, which never touch the
+ *           stand-in's null results (STA-3589).
  * Runtime: react-native
- * Governing contract: ADR 0302 (decision 3: one API on web and native); ADR 0303; ADR 0060 (right-to-left); WCAG 2.2 SC 1.1.1, 1.4.11 and 2.3.3; STA-1371.
+ * Governing contract: ADR 0302 (decision 3: one API on web and native); ADR 0303; ADR 0060 (right-to-left); WCAG 2.2 SC 1.1.1, 1.4.11 and 2.3.3; STA-1371; STA-3589.
  */
 import { motionTiming, STACKRA_THEME } from "@stackra/tokens";
 import { Fragment, type ReactElement, type ReactNode, useMemo, useState } from "react";
@@ -48,6 +51,8 @@ import { ChartReadout } from "#native/chart/chart-readout";
 import { CHART_CONTEXT_SHARE } from "#core/constants/chart-context-share.constant";
 import { mixOf } from "#native/chart/mix-of.function";
 import { useChartLocale } from "#native/chart/use-chart-locale";
+import { useChartPress } from "#native/chart/use-chart-press";
+import { colorChannelsOf } from "#native/skia/color-channels-of.function";
 import { loadSkia } from "#native/skia/load-skia.function";
 import { useChartPaint } from "#native/chart/use-chart-paint";
 import { loadVictoryNative } from "#native/skia/load-victory-native.function";
@@ -76,7 +81,6 @@ const {
   Scatter,
   StackedArea,
   StackedBar,
-  useChartPressState,
 } = loadVictoryNative();
 
 /** The series drawing in: the theme's slow step. */
@@ -92,7 +96,7 @@ type PressState = ChartPressState<{ x: string | number; y: Record<string, number
 
 /** `color` at `alpha`, for a gradient stop. */
 function faded(color: string, alpha: number): Float32Array {
-  const [red = 0, green = 0, blue = 0] = Skia.Color(color);
+  const [red, green, blue] = colorChannelsOf(color);
   return Float32Array.of(red, green, blue, alpha);
 }
 
@@ -224,7 +228,7 @@ export function CartesianFigure(props: CartesianFigureProps): ReactElement {
         : raw,
     [raw, isShare, series],
   );
-  const { state, isActive } = useChartPressState({
+  const { state, isActive } = useChartPress({
     x: "" as string | number,
     // Every key the plot can ever draw, so hiding a series or turning the comparison on keeps a press state for each.
     y: Object.fromEntries(
