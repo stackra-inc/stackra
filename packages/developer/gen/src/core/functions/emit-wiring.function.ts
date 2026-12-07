@@ -12,7 +12,10 @@
  *          extends `@stackra/database/testing`, which loads Vitest, so a factory pair is registered by the generated
  *          test setup and the seed entry only, `factoryPairsOf`; a runtime wiring that imported one loaded Vitest in
  *          the server and stopped a Worker at start with "Disallowed operation called within global scope", STA-3765),
- *          typed `satisfies Wiring`. Gen adds
+ *          typed `satisfies Wiring`. A
+ *          service's own drivers of a multi-bound port (`MULTI_BOUND_PORTS`: its `HealthIndicator`s) are contributions,
+ *          one binding each that `getAll` lists and `/readyz` runs, never a driver table candidate (ADR 0457,
+ *          STA-2877). Gen adds
  *          the bindings no class declares: one per per-model token (`repositoryOf(M)`, `journalOf(M)` with `[Locks]`),
  *          an Integration's `IntegrationRuntime`, an Agent's `AgentRuntime` (STA-903), each generated service client (`#stackra/clients/<service>`, with the
  *          `ClientTransport` the topology picks), the generated inbound webhook route, and the platform services of
@@ -71,6 +74,7 @@ import { BINDING_KINDS } from "#core/constants/binding-kinds.constant";
 import { BOOT_SERVICES } from "#core/constants/boot-services.constant";
 import { CLIENTS_SPECIFIER } from "#core/constants/clients-specifier.constant";
 import { MODEL_TOKENS } from "#core/constants/model-tokens.constant";
+import { MULTI_BOUND_PORTS } from "#core/constants/multi-bound-ports.constant";
 import { CONTAINER_BUILT } from "#core/constants/container-built.constant";
 import { PLATFORM_BINDINGS } from "#core/constants/platform-bindings.constant";
 import { SERVER_CONTRIBUTIONS } from "#core/constants/server-contributions.constant";
@@ -207,6 +211,25 @@ function own(declared: DeclaredClass): ClassRef {
 function contributed(ir: MemberIR, declared: DeclaredClass): boolean {
   return SERVER_CONTRIBUTIONS.some(
     ({ provide }) => provide.name === declared.name && packageOf(provide.from) === ir.package,
+  );
+}
+
+/**
+ * Whether `declared` is a service's own driver of a multi-bound port (`MULTI_BOUND_PORTS`, `HealthIndicator`): gen
+ * binds it as a contribution, which `getAll(Port)` lists beside the others, instead of making it one candidate of a
+ * driver table config narrows to one. A package's own driver of such a port stays a candidate (its tests pick it).
+ */
+function contributesToPort(ir: MemberIR, declared: DeclaredClass): boolean {
+  const partner = declared.partner;
+  return (
+    ir.layout === "service" &&
+    declared.kind === "driver" &&
+    declared.abstract !== true &&
+    declared.options["internal"] !== true &&
+    partner !== undefined &&
+    MULTI_BOUND_PORTS.some(
+      (port) => port.name === partner.name && packageOf(partner.from) === port.from,
+    )
   );
 }
 
@@ -535,6 +558,35 @@ export function emitWiring(
     );
   }
 
+  // A service's own drivers of a multi-bound port (its `HealthIndicator`s) are contributions: one binding each, so the
+  // runtime's `getAll(HealthIndicator)` lists them with the packages' indicators and `/readyz` runs them (ADR 0457).
+  // A Workers wiring binds only the ones a Worker loads.
+  for (const declared of ir.classes) {
+    if (!contributesToPort(ir, declared)) continue;
+    const runtimes = declared.options["runtimes"];
+    const candidate: Candidate = {
+      name: declared.name,
+      type: own(declared),
+      deps: declared.deps,
+      ...(Array.isArray(runtimes)
+        ? { runtimes: runtimes.filter((item): item is string => typeof item === "string") }
+        : {}),
+    };
+    if (!loads(candidate)) continue;
+    const deps = depsOf(declared);
+    for (const dep of deps)
+      if (
+        dep.class.from.startsWith("@stackra/") &&
+        dep.named === undefined &&
+        dep.of === undefined &&
+        !platform.includes(ref(dep.class))
+      )
+        platform.push(ref(dep.class));
+    bindingLines.push(
+      `    { module: ${JSON.stringify(declared.module)}, kind: "service", provide: ${ref(own(declared))}, deps: ${list(deps.map(token))} },`,
+    );
+  }
+
   // A hosted package module's actions and queries are its surface, so the host binds each one whether or not a class
   // injects it (a test or a client calls it by class), with its constructor tokens from the manifest's `services`; a
   // service host binds its raw controllers too.
@@ -620,11 +672,13 @@ export function emitWiring(
   const ports = new Map<string, PortTable>();
   for (const declared of ir.classes) {
     // An abstract driver is a base the candidates extend, never one itself; an internal one no host may select.
+    // A service's own driver of a multi-bound port is a contribution, bound above, never a candidate here.
     if (
       declared.kind !== "driver" ||
       declared.partner === undefined ||
       declared.abstract === true ||
-      declared.options["internal"] === true
+      declared.options["internal"] === true ||
+      contributesToPort(ir, declared)
     )
       continue;
     const port: ClassRef = { name: declared.partner.name, from: declared.partner.from };

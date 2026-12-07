@@ -10,10 +10,11 @@ the entry, the wiring and the Encore app into `.stackra/`; nobody writes `main.t
   (`provideDatabaseUrl`), and a bundler that honours the flag drops that import: the app then fails at boot with "no
   database url was provided". A service is an application, not a tree-shaken library.
 - Never import another service; use its generated client or its events.
-- `/healthz` calls no dependency (it must not fail because one is down). `/readyz` answers a status per check and never a
-  check's detail: no host, no error message, no row.
-- A readiness check reports a failure as `down`; it never throws. The readiness service also catches a throw and a
-  check that outlasts `PROBE_TIMEOUT_MS`, and counts both `down`.
+- No route on `/healthz` or `/readyz`: gen writes both probe routes and refuses a service's own (`probe_path_taken`).
+  A readiness check is a `Driver(HealthIndicator)` in `src/modules/health/drivers/`, which gen binds as a contribution
+  and the generated `/readyz` runs; its answer is bare (`ready` or `not_ready`), never a check's name or detail.
+- A readiness check reports a failure as `down`; it never throws, and its detail names an error's class, never its
+  message. The runtime also counts a throw and a check that outlasts `HEALTH_TIMEOUT_MS` as `down`.
 - One declaration per file; each file sits in its kind's group folder under `src/modules/health/`.
 - Versions are `catalog:<name>` or `workspace:*` only.
 - `tsconfig.json` extends one `@stackra/typescript-config` preset and nothing else.
@@ -29,4 +30,4 @@ that differs from what gen writes.
 
 | Data | Where | Handling                                                                                                              |
 | ---- | ----- | --------------------------------------------------------------------------------------------------------------------- |
-| None | n/a   | Stores and receives no personal data. A probe carries no body, and its answer is a status per dependency, never data. |
+| None | n/a   | Stores and receives no personal data. A probe carries no body, and its answer is `ready` or `not_ready`, never data. |

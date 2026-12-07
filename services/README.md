@@ -8,7 +8,7 @@ the packages and the generator; product services live in Figentra OS
 | Service              | Package                     | Holds                                                |
 | -------------------- | --------------------------- | ---------------------------------------------------- |
 | [`example`](example) | `@figentra/service-example` | the reference service; root module `ExampleModule`   |
-| [`health`](health)   | `@figentra/service-health`  | `GET /healthz` liveness and `GET /readyz` readiness  |
+| [`health`](health)   | `@figentra/service-health`  | readiness checks (`migrations`, `pipeline`) behind the generated `/readyz` |
 
 `health` is a programming-model v3 member ([ADR 0294](../apps/docs/src/docs/adr/0294-programming-model-v3-grammar-folders-identities-and-naming.mdx), 0295):
 `stackra.config.ts`, a root module that gen derives, feature modules under `src/modules/`, and no `main.ts`.

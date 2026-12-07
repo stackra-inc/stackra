@@ -108,6 +108,42 @@ const ownerOf = (port: string, name: string): MemberIR["dependencies"][number] =
   } as unknown as MemberIR["dependencies"][number]["manifest"],
 });
 
+/** A service's own `HealthIndicator` drivers, as the reference health service declares them. */
+const indicator = (name: string, deps: readonly { name: string; from: string }[]) =>
+  billingClass(`${name}HealthIndicatorDriver`, "driver", {
+    file: `src/modules/billing/drivers/${name.toLowerCase()}-health-indicator.driver.ts`,
+    importPath: `#modules/billing/drivers/${name.toLowerCase()}-health-indicator.driver`,
+    deps: deps.map((type) => ({ class: type })),
+    partner: { name: "HealthIndicator", kind: "port", from: "@stackra/contracts" },
+  });
+
+/** The billing service with its own `migrations` and `pipeline` indicators (STA-2877). */
+const withIndicators: MemberIR = {
+  ...BILLING_IR,
+  classes: [
+    ...BILLING_IR.classes,
+    indicator("Migrations", [{ name: "Database", from: "@stackra/database" }]),
+    indicator("Pipeline", [{ name: "Container", from: "@stackra/container" }]),
+  ],
+};
+
+/**
+ * `withIndicators` with its pipeline indicator in a `./node` entry, which a Worker loads only with `worker` in its
+ * `runtimes` (ADR 0542 decision 5).
+ */
+const onNode = (runtimes?: readonly string[]): MemberIR => ({
+  ...withIndicators,
+  classes: withIndicators.classes.map((declared) =>
+    declared.name === "PipelineHealthIndicatorDriver"
+      ? {
+          ...declared,
+          importPath: "#node/drivers/pipeline-health-indicator.driver",
+          options: runtimes === undefined ? declared.options : { ...declared.options, runtimes },
+        }
+      : declared,
+  ),
+});
+
 describe("emitWiring", () => {
   const wiring = emitWiring(COMMERCE_IR);
 
@@ -1443,6 +1479,36 @@ describe("emitWiring", () => {
     expect(content).not.toContain("OriginGuard");
     expect(content).not.toContain("HealthIndicatorDriver");
     expect(content).not.toContain('key: "app.cors"');
+  });
+
+  it("binds a service's own HealthIndicator drivers as contributions, never as a driver table (STA-2877)", () => {
+    const content = emitWiring(withIndicators);
+    for (const line of [
+      '    { module: "billing", kind: "service", provide: MigrationsHealthIndicatorDriver, deps: [Database] },',
+      '    { module: "billing", kind: "service", provide: PipelineHealthIndicatorDriver, deps: [Container] },',
+    ])
+      expect(content).toContain(line);
+    // Two own indicators and no selector would be a driver table the container cannot choose from at boot.
+    expect(content).not.toContain('"contracts.HealthIndicator"');
+    // The packages' indicators are still bound beside them.
+    expect(content).toContain(
+      '    { module: "billing", kind: "service", provide: DatabaseHealthIndicatorDriver, deps: [Database, DatabaseConfig] },',
+    );
+  });
+
+  it("binds a service's own indicator in its Workers wiring only when a Worker loads it", () => {
+    expect(emitWiring(onNode(), "worker")).not.toContain("provide: PipelineHealthIndicatorDriver");
+    expect(emitWiring(onNode(), "engine")).toContain("provide: PipelineHealthIndicatorDriver");
+    const both = emitWiring(onNode(["node", "worker"]), "worker");
+    expect(both).toContain("provide: PipelineHealthIndicatorDriver");
+    expect(both).toContain("provide: MigrationsHealthIndicatorDriver");
+    expect(both).not.toContain('"contracts.HealthIndicator"');
+  });
+
+  it("keeps a package's own HealthIndicator driver a candidate of its driver table", () => {
+    const content = emitWiring({ ...withIndicators, layout: "package" });
+    expect(content).toContain('key: "contracts.HealthIndicator"');
+    expect(content).not.toContain("provide: MigrationsHealthIndicatorDriver");
   });
 });
 
