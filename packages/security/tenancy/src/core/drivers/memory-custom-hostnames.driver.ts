@@ -4,7 +4,8 @@
  *          (STA-3549). A created hostname waits for ownership with one ownership and one certificate TXT record;
  *          `settle` moves it to any state, as the provider would.
  * Boundary: process memory only; never shared between instances, never calls a network. Ids are `mem_<n>`. The input
- *           is checked as the Cloudflare driver checks it (`customHostnameRequest`), so a test sees the same refusal.
+ *           is checked as the Cloudflare driver checks it (`customHostnameRequest`), so a test sees the same refusal,
+ *           and a host name another scope already holds is `CustomHostnameTakenError`, as the provider answers it.
  *           An active hostname has no records left to add.
  * Runtime: isomorphic
  * Governing contract: ADR 0276 (decisions 3 and 7); ADR 0263 (ports and drivers); STA-3549.
@@ -13,6 +14,7 @@ import { Driver } from "@stackra/container";
 
 import { CustomHostnameState } from "#core/enums/custom-hostname-state.enum";
 import { DnsTxtRecordPurpose } from "#core/enums/dns-txt-record-purpose.enum";
+import { CustomHostnameTakenError } from "#core/errors/custom-hostname-taken.error";
 import { customHostnameRequest } from "#core/functions/custom-hostname-request.function";
 import { CustomHostnames } from "#core/ports/custom-hostnames.port";
 import type { CustomHostname } from "#core/types/custom-hostname.type";
@@ -32,16 +34,24 @@ export class MemoryCustomHostnamesDriver extends Driver(CustomHostnames) {
   /** The last id handed out. */
   private next = 0;
 
-  /** Implements `CustomHostnames.create`, documented there. */
+  /**
+   * Implements `CustomHostnames.create`, documented there.
+   *
+   * @throws CustomHostnameTakenError when another scope holds the host name.
+   */
   async create(input: {
     readonly hostname: string;
     readonly scopeId: string;
   }): Promise<CustomHostname> {
     customHostnameRequest({ action: "create", zoneId: "memory", ...input });
+    // one host name, one owner: the same scope answers its own, another scope is refused, as Cloudflare does
     const existing = [...this.hostnames.values()].find(
-      (hostname) => hostname.hostname === input.hostname && hostname.scopeId === input.scopeId,
+      (hostname) => hostname.hostname === input.hostname,
     );
-    if (existing !== undefined) return existing;
+    if (existing !== undefined) {
+      if (existing.scopeId !== input.scopeId) throw CustomHostnameTakenError.create();
+      return existing;
+    }
     this.next += 1;
     const id = `mem_${this.next}`;
     const created: CustomHostname = {
