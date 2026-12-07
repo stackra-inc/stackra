@@ -22,9 +22,7 @@ import { join } from "node:path";
 
 import { MikroORM } from "@mikro-orm/postgresql";
 
-import { DATABASE_CONFIG_SCHEMA } from "#core/constants/database-config-schema.constant";
-import { assertDirectConnection } from "#core/functions/assert-direct-connection.function";
-import { directDatabaseUrl } from "#node/functions/direct-database-url.function";
+import { directSessionUrl } from "#node/functions/direct-session-url.function";
 import { readMigrationFiles } from "#node/functions/read-migration-files.function";
 import type { MigrationSession } from "#node/types/migration-session.type";
 
@@ -49,12 +47,8 @@ export async function openMigrationSession<T>(
   run: (session: MigrationSession) => Promise<T>,
   pooledHosts?: readonly string[],
 ): Promise<T> {
-  const url = directDatabaseUrl();
   // the session-level advisory lock and session SETs below need one real session (ADR 0542 decision 3)
-  assertDirectConnection(
-    url,
-    pooledHosts ?? DATABASE_CONFIG_SCHEMA.shape.hyperdrive.parse(undefined).pooledHosts,
-  );
+  const url = directSessionUrl(pooledHosts);
   const files = readMigrationFiles(join(cwd, MIGRATIONS_FOLDER));
   const orm = await MikroORM.init({
     clientUrl: url,
