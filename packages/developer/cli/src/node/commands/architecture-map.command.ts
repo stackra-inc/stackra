@@ -4,11 +4,14 @@
  *          (`MAP_SOURCE`) from the workspace and renders it with the vendored archify skill into `MAP_OUTPUT`, exiting
  *          with archify's own code (its output shown when it fails); `--check` instead reports the drift as a failed
  *          checklist row (the findings are the `--json` data) and exits 1 (was `tools/scripts/architecture-map.mjs`,
- *          STA-1373).
+ *          STA-1373). The map is the Stackra core repository's docs map (its tiers, its `apps/docs` site and the
+ *          vendored archify skill), so in an app made by `stackra create` both forms skip with a note and exit 0
+ *          rather than report the core map as drifted or write into folders the app does not have (STA-3462, R4).
  * Boundary: writes only the candidate, a JSON copy and archify's delivery receipt under node_modules/.cache, and
- *           (through archify, run by `io.process`) the HTML asset.
+ *           (through archify, run by `io.process`) the HTML asset; writes nothing in an app.
  * Runtime: node
- * Governing contract: ADR 0003 (tiers); ADR 0452 (system graph); STA-1373; ADR 0282 (decision 3); ADR 0506; STA-1966.
+ * Governing contract: ADR 0003 (tiers); ADR 0452 (system graph); STA-1373; ADR 0282 (decision 3); ADR 0506; STA-1966;
+ *                     STA-3462.
  */
 import { existsSync, mkdirSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -22,7 +25,9 @@ import { MAP_SOURCE } from "#node/architecture-map/constants/map-source.constant
 import { architectureMapFindings } from "#node/architecture-map/functions/architecture-map-findings.function";
 import { readArchitectureInputs } from "#node/architecture-map/functions/read-architecture-inputs.function";
 import { renderArchitectureMap } from "#node/architecture-map/functions/render-architecture-map.function";
+import { checkoutKind } from "#node/functions/checkout-kind.function";
 import { reportFindings } from "#node/functions/report-findings.function";
+import { reportSkipped } from "#node/functions/report-skipped.function";
 import { workspaceRoot } from "#node/functions/workspace-root.function";
 
 /** The header of the committed candidate. */
@@ -33,6 +38,11 @@ const MAP_HEADER = `# Stackra file contract:
 # Runtime: none
 # Governing contract: ADR 0452; STA-1373.
 `;
+
+/** Why an app skips the map: it is the core repository's own, and an app has neither its docs site nor archify. */
+const APP_SKIP =
+  "skipped: the architecture map is the Stackra core repository's docs map (apps/docs and the archify skill); " +
+  "an app made by stackra create has none to write or check";
 
 /** The vendored archify CLI, repository-relative. */
 const ARCHIFY = ".agents/skills/archify/bin/archify.mjs";
@@ -48,9 +58,10 @@ export class ArchitectureMapCommand extends Command({
   @Option({ description: "Fail when the committed map drifted, instead of writing it" })
   check = false;
 
-  /** Checks the committed map, or writes the candidate and renders it with archify. */
+  /** Checks the committed map, or writes the candidate and renders it with archify; skips in an app. */
   async handle(io: CommandIo): Promise<number> {
     const root = workspaceRoot(io.cwd);
+    if (checkoutKind(root) === "app") return reportSkipped(io, APP_SKIP);
     if (this.check)
       return reportFindings(io, architectureMapFindings(root), "the architecture map is current");
     const map = renderArchitectureMap(readArchitectureInputs(root));

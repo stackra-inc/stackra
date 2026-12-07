@@ -15,9 +15,13 @@ import { join } from "node:path";
 import { parse } from "yaml";
 
 import { ALLOWED_LICENCES } from "#node/skill-licences/constants/allowed-licences.constant";
+import { LICENCE_RECORD } from "#node/skill-licences/constants/licence-record.constant";
 
-const RECORD = ".agents/skills/.licences.yaml";
+/** The licence record, as the findings name it. */
+const RECORD = LICENCE_RECORD;
+/** The folders whose skill folders (a SKILL.md each) must carry a recorded licence. */
 const SKILL_ROOTS = [".agents/skills", ".agents/reference"];
+/** A licence file's text that forbids commercial use. */
 const NONCOMMERCIAL = /noncommercial|non-commercial|polyform/i;
 
 /** Skill folders (holding a SKILL.md) under `dir`, as paths relative to `.agents`. */

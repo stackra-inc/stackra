@@ -2,7 +2,8 @@
  * Stackra file contract:
  * Purpose: `measureMembers(root, minTokens?, run?)`, every member with a `src/` to its duplicated percentages of
  *          `src` and of its tests, by one jscpd run per part (moved from `tools/scripts/duplication.mjs`).
- * Boundary: reads pnpm-workspace.yaml; runs the jscpd binary of the workspace into a temp folder it removes.
+ * Boundary: reads pnpm-workspace.yaml; runs the jscpd binary of the workspace (`jscpdBin`) into a temp folder it
+ *           removes.
  * Runtime: node
  * Governing contract: rule-gap B-9 (notes handover/testing/rule-gap-list.md); ADR 0022 (tests beside the code).
  */
@@ -13,6 +14,7 @@ import { join } from "node:path";
 
 import { DEFAULT_SETTINGS } from "#node/duplication/constants/default-settings.constant";
 import { jscpdArgs } from "#node/duplication/functions/jscpd-args.function";
+import { jscpdBin } from "#node/duplication/functions/jscpd-bin.function";
 import { reportTotals } from "#node/duplication/functions/report-totals.function";
 import type { JscpdReport } from "#node/duplication/types/jscpd-report.type";
 import { readManifestMembers } from "#node/functions/read-workspace-members.function";
@@ -29,11 +31,10 @@ type JscpdRunner = (
 const runJscpd: JscpdRunner = (root, srcDir, part, minTokens) => {
   const output = mkdtempSync(join(tmpdir(), "duplication-"));
   try {
-    const result = spawnSync(
-      join(root, "node_modules", ".bin", "jscpd"),
-      jscpdArgs(srcDir, part, minTokens, output),
-      { cwd: root, encoding: "utf8" },
-    );
+    const result = spawnSync(jscpdBin(root), jscpdArgs(srcDir, part, minTokens, output), {
+      cwd: root,
+      encoding: "utf8",
+    });
     const reportFile = join(output, "jscpd-report.json");
     if (result.status !== 0 || !existsSync(reportFile))
       throw new Error(

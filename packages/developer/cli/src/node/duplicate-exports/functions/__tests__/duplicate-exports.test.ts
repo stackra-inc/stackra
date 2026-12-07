@@ -4,7 +4,9 @@
  *          both; re-exports, tests, `.d.ts` and `.template.ts` files, one package declaring a value and a type of one name, and members
  *          outside `packages/` do not count; `ALLOWED` and `PENDING` exempt a name; stale allow-list entries are listed;
  *          a `PENDING` entry with no duplicate left is a finding (shrink-only, rule-gap N-6);
- *          the shipped lists keep the copies stackra-224 removed out of them.
+ *          the shipped lists keep the copies stackra-224 removed out of them; in an app (`kind` `app`) the core
+ *          repository's `ALLOWED` and `PENDING` lists neither exempt nor ratchet, and the advice names no core file
+ *          (STA-3462, R4).
  * Boundary: writes fixture workspaces into temp directories; reads nothing of this checkout.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (tests live in tests folders); ADR 0305; stackra-224 (STA-1382).
@@ -127,6 +129,43 @@ test("a PENDING entry whose duplicate is gone is a finding, so the list only shr
     },
   ]);
   assert.deepEqual(duplicateExportFindings(root, { gone: "intended" }, { one: "stackra-225" }), []);
+});
+
+test("in an app the core lists neither exempt a name nor raise a stale PENDING finding", () => {
+  const root = workspace(
+    { "packages/data/billing": "@acme/billing", "packages/data/orders": "@acme/orders" },
+    {
+      "packages/data/billing/src/core/a.ts": "export const money = 1;\n",
+      "packages/data/orders/src/core/b.ts": "export const money = 1;\n",
+    },
+  );
+  // A name the core lists exempt is still the app's own duplicate, and a core-only PENDING name raises nothing.
+  assert.deepEqual(
+    duplicateExportFindings(root, { money: "intended" }, { money: "x", gone: "y" }, "app"),
+    [
+      {
+        dir: "packages/data/billing",
+        text:
+          "exported name money is declared in @acme/billing (packages/data/billing/src/core/a.ts), " +
+          "@acme/orders (packages/data/orders/src/core/b.ts): give it one home and import it from there",
+      },
+    ],
+  );
+});
+
+test("an app without duplicates is clean even though the shipped PENDING list names core packages", () => {
+  const root = workspace(
+    { "packages/data/billing": "@acme/billing" },
+    {
+      "packages/data/billing/src/core/a.ts": "export const money = 1;\n",
+    },
+  );
+  assert.deepEqual(duplicateExportFindings(root, ALLOWED, PENDING, "app"), []);
+  // The same tree read as the core repository flags every shipped PENDING name, which is why an app must not.
+  assert.equal(
+    duplicateExportFindings(root, ALLOWED, PENDING, "core").length,
+    Object.keys(PENDING).length,
+  );
 });
 
 test("the shipped lists never exempt a helper stackra-224 gave one home", () => {
