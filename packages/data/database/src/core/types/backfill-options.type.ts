@@ -3,7 +3,8 @@
  * Purpose: `BackfillOptions`, what `Backfill({ ... })` states: its key, the table it walks and the keyset column, which
  *          rows it still has to reach, the SQL that fills them (or the class's `apply`), and its batch size and pause.
  * Boundary: a type only; `Backfill` checks each value when the class is declared. Every SQL part is a literal over the
- *           table's own columns, one line, never built from input.
+ *           table's own columns, one line without `;`, `?` or `$$`, never built from input: `Backfill` composes it into
+ *           the batch statements once, and a run binds its values (cursor, keys, batch size) as parameters.
  * Runtime: node
  * Governing contract: ADR 0159 (decision 3: backfills run as queue jobs); ADR 0334 (rule 4: a data change is a seeder
  *                     or a backfill job, never a migration).

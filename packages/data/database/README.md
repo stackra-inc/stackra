@@ -335,11 +335,29 @@ export class CopyNoteBackfill extends Backfill({
   key: "orders.copy_note",
   table: "orders.orders",
   pending: "memo is null and note is not null",
-  set: "memo = note", // or override apply(batch) and write through batch.execute(... where ${batch.where})
+  set: "memo = note", // or leave it out and override apply(batch), below
   batch: 500,
   pause: 50,
 }) {}
+
+export class FillSlugBackfill extends Backfill({
+  key: "orders.fill_slug",
+  table: "orders.orders",
+  pending: "slug is null",
+}) {
+  override async apply(batch: BackfillBatch): Promise<void> {
+    // every value is a bound `?`: the batch's keys fill the `in (?)` list
+    await batch.execute("update orders.orders set slug = lower(code) where id in (?)", [batch.keys]);
+  }
+}
 ```
+
+`pending` and `set` are SQL fragments of the declaration (one line, no `;`, `?` or `$$`): `Backfill` composes them
+into the batch statements once, when the class is declared. Every value a run handles (the key, the cursor, the batch's
+keys and size, an error's code) travels as a bind parameter, never in SQL text (ADR 0160). A `BackfillSession` runs
+`query(sql, params)` with `?` placeholders, an array value filling an `in (?)` list, as MikroORM's
+`execute(sql, params)` does; `apply(batch)` writes through `batch.execute(sql, params)` the same way, and
+`batch.where` (`"id" in (?)`) with `batch.params` (`[keys]`) selects exactly the batch's rows.
 
 `backfill(CopyNoteBackfill, { maxBatches: 100 })` (`./node`) runs it on the direct URL with the runner's timeouts;
 `runBackfill(type, session, options)` takes any session. Each batch selects the next `pending` rows past the cursor by
@@ -360,7 +378,8 @@ rows, not the ledger, so a fresh database passes. Both walk every tenant's rows,
 - `schema_migrations(version, dirty)` keeps golang-migrate's shape; `schema_migrations_history(version, name,
 checksum, applied_at, release_id)` records each applied file's SHA-256 and the release that applied it. A run refuses to start when an applied file's text no
   longer matches (a frozen migration was edited); files applied before the ledger existed are recorded on the first
-  run. A dev `rollback` removes the reverted rows.
+  run. A dev `rollback` removes the reverted rows. The runner's ledger writes bind each file's name and checksum and
+  the release as parameters (ADR 0160); a file's version goes clean and its history row is written in one statement.
 - Sessions run with `lock_timeout 5s` and `statement_timeout 5min`; a file whose leading comment lines hold
   `-- stackra:timeout=30min` runs with its own statement timeout.
 - When a file fails, the INVALID indexes it named (a failed `create index concurrently`) are dropped and the version

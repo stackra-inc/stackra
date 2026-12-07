@@ -154,8 +154,10 @@ VALID` plus its own `VALIDATE CONSTRAINT` step (`ColumnRecord.validateSql`); nev
 - `t.check` is `NOT VALID` plus its own validation step on an existing table; `t.exclude` goes on a new table only
   (Postgres has no online exclusion constraint). Names: `ck_`, `ex_`, `trg_` through `constraintName`.
 - `Backfill` is the data kind a contract step waits for (ADR 0159 d3): batches by its keyset column, the cursor moved in
-  the batch's transaction, the ledger `database.backfill_runs` (migration 0009, a platform table in `PLATFORM_TABLES`). `runBackfill` builds
-  SQL from the declaration's literals and quoted keys only, and records an error's SQLSTATE, never its message. A
+  the batch's transaction, the ledger `database.backfill_runs` (migration 0009, a platform table in `PLATFORM_TABLES`). `Backfill` composes
+  the batch statements once, from the declaration's `pending`/`set` fragments (no `;`, `?` or `$$`) and quoted names;
+  `runBackfill` binds every value it handles (key, cursor, keys, batch size, error code) to a `?` placeholder of the
+  session's `query(sql, params)`, never into SQL text (ADR 0160), and records an error's SQLSTATE, never its message. A
   migration's data gate is `schema.requireBackfill`, which reads rows, never the ledger, so a fresh database passes.
   The gate and each batch run with `row_security` off so a role that row security would filter fails (42501) instead
   of seeing no rows; never count or walk a table's rows under a policy where an empty result lets a drop through.

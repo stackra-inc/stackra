@@ -29,10 +29,15 @@
  *           applies every pending file records its release as finished in `schema_migrations_releases`, with the last
  *           file version it holds; a failed run records nothing, so its release never counts as serving. "Finished"
  *           means this run applied every pending file, so a pipeline runs migrate right before it rolls the release
- *           out: a contract step's gate takes the release whose run finished last as the one serving.
+ *           out: a contract step's gate takes the release whose run finished last as the one serving. The runner's
+ *           ledger writes that carry a value (a file's name and checksum, the release) bind it to a `?` placeholder
+ *           through the session's `query`; marking a file clean and recording its history row is one statement, so
+ *           the two commit together. Only the release gate's settings, which open the file's own multi-statement
+ *           transaction, carry the release as a literal, and `RELEASE_PATTERN` admits no quote.
  * Runtime: node
  * Governing contract: ADR 0159 (decision 2 as amended 2026-10-24, decision 3: timeouts per session; destructive steps
- *                     deferred to a later release); ADR 0495 (decision 3: transaction-local settings).
+ *                     deferred to a later release); ADR 0495 (decision 3: transaction-local settings); ADR 0160
+ *                     (runtime SQL is parameterised).
  */
 import { ROLLBACK_ENVIRONMENTS } from "@stackra/console";
 
@@ -53,6 +58,20 @@ const RELEASE_VARIABLE = "STACKRA_RELEASE";
 
 /** A release id: a version, tag or commit, such as `v1.4.0`, `2026.11.26-3` or a commit sha. */
 const RELEASE_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._+/-]{0,127}$/;
+
+/**
+ * The ledger row of an applied file; a re-applied version (after a dev rollback) takes the new checksum and release.
+ * Binds the version, name, checksum and release (`historyValues`).
+ */
+const HISTORY_UPSERT =
+  "insert into schema_migrations_history (version, name, checksum, release_id) values (?, ?, ?, ?) on conflict (version) do update set name = excluded.name, checksum = excluded.checksum, release_id = excluded.release_id, applied_at = now()";
+
+/**
+ * A finished run of a release and the last file version it holds; a later run of the same release keeps the higher
+ * version and its own finish time. Binds the release and the version.
+ */
+const RELEASE_FINISHED =
+  "insert into schema_migrations_releases (release_id, through_version) values (?, ?) on conflict (release_id) do update set through_version = greatest(schema_migrations_releases.through_version, excluded.through_version), finished_at = now()";
 
 /**
  * Applies the pending migrations.
@@ -80,7 +99,7 @@ export async function migrate(
       `the release ${JSON.stringify(release)} is not a version, tag or commit (letters, digits and . _ + / -, up to 128)`,
     );
   return openMigrationSession(options.cwd, async (session) => {
-    const { files, execute, state } = session;
+    const { files, execute, query, state } = session;
     const current = await state();
     const last = files.find((file) => file.version === current.version);
     if (current.dirty)
@@ -126,9 +145,11 @@ export async function migrate(
         if (file.timeout !== undefined)
           await execute(`set statement_timeout = '${SESSION_STATEMENT_TIMEOUT}'`, false);
       }
-      await execute(
-        `update schema_migrations set dirty = false where version = ${file.version}; ${historyInsert(file, release)}`,
-        true,
+      // raw-sql: the version row goes clean and the file's history row is written in one statement, so both commit
+      // together; the version, name, checksum and release are bound values
+      await query(
+        `with clean as (update schema_migrations set dirty = false where version = ? returning version) ${HISTORY_UPSERT}`,
+        [file.version, ...historyValues(file, release)],
       );
       previous = file.version;
       applied.push(file.name);
@@ -136,10 +157,7 @@ export async function migrate(
     if (forwardOnly && release !== undefined) {
       // raw-sql: the runner's ledger of finished release runs, which a contract step's release gate reads; the version
       // is the last file this release holds, so a finished run of an older release never counts for a newer file
-      await execute(
-        `insert into schema_migrations_releases (release_id, through_version) values (${sqlLiteral(release)}, ${files.at(-1)?.version ?? 0}) on conflict (release_id) do update set through_version = greatest(schema_migrations_releases.through_version, excluded.through_version), finished_at = now()`,
-        true,
-      );
+      await query(RELEASE_FINISHED, [release, files.at(-1)?.version ?? 0]);
     }
     return { applied };
   });
@@ -181,15 +199,16 @@ function refuseSameReleaseContract(pending: readonly MigrationFile[]): void {
 }
 
 /**
- * The ledger row of an applied file under `release` (none for a file adopted from before the ledger); a re-applied
- * version (after a dev rollback) takes the new checksum and release.
+ * The values `HISTORY_UPSERT` binds for an applied file under `release` (none, `null`, for a file adopted from before
+ * the ledger).
  */
-function historyInsert(file: MigrationFile, release?: string): string {
-  return `insert into schema_migrations_history (version, name, checksum, release_id) values (${file.version}, ${sqlLiteral(file.name)}, ${sqlLiteral(file.checksum)}, ${release === undefined ? "null" : sqlLiteral(release)}) on conflict (version) do update set name = excluded.name, checksum = excluded.checksum, release_id = excluded.release_id, applied_at = now()`;
+function historyValues(file: MigrationFile, release?: string): readonly unknown[] {
+  return [file.version, file.name, file.checksum, release ?? null];
 }
 
 /**
- * Refuses an applied file whose text changed, then adopts the applied files the ledger does not hold yet.
+ * Refuses an applied file whose text changed, then adopts the applied files the ledger does not hold yet, one bound
+ * statement each (a run cut short adopts the rest next time).
  *
  * @throws Error naming the first edited file.
  */
@@ -205,8 +224,8 @@ async function checkHistory(session: MigrationSession, version: number): Promise
       );
   }
   const unrecorded = appliedFiles.filter((file) => !recorded.has(file.version));
-  if (unrecorded.length > 0)
-    await session.execute(unrecorded.map((file) => historyInsert(file)).join("; "), true);
+  // raw-sql: the runner's ledger of applied files; each file's version, name and checksum are bound values
+  for (const file of unrecorded) await session.query(HISTORY_UPSERT, historyValues(file));
 }
 
 /** Drops the INVALID indexes a failed concurrent build of `file` left, and returns their names. */
