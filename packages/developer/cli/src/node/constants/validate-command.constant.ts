@@ -12,9 +12,9 @@
  *          the shared-box test rules (ADR 0182 decision 4, STA-2842). `--repository` prints the findings as `<dir>: <finding>` and a count and exits 1,
  *          or prints nothing; it reports `{ findings: [{ dir, text }], skipped: [text] }` (`context.report`, the
  *          `--json` data). In an app made by `stackra create` the core repository's own rules (the duplicate-export
- *          lists, the architecture map, the test markers without the app's own review list) do not apply:
- *          `coreScopedFindings` runs what fits the app and returns a note per skipped rule, printed as `note: <text>`
- *          and listed under `skipped` (STA-3462, R4).
+ *          lists, the architecture map, the test-marker review without the app's own list) do not apply:
+ *          `coreScopedFindings` runs what fits the app (a committed `.only` is still a finding) and returns a note
+ *          per skipped rule, printed as `note: <text>` and listed under `skipped` (STA-3462, R4).
  * Boundary: reads the checkout and runs `pnpm -r list`; notices (an unbuilt runway package, a skipped rule) go to
  *           `io.err`.
  * Runtime: node
