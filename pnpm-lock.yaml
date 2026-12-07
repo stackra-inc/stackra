@@ -9436,9 +9436,15 @@ importers:
       '@stackra/market-packs':
         specifier: workspace:*
         version: link:../../foundation/market-packs
+      '@stackra/model':
+        specifier: workspace:*
+        version: link:../../data/model
       '@stackra/outbox':
         specifier: workspace:*
         version: link:../../runtime/outbox
+      '@stackra/panel':
+        specifier: workspace:*
+        version: link:../../experience/panel
       '@stackra/privacy':
         specifier: workspace:*
         version: link:../privacy
@@ -9454,6 +9460,9 @@ importers:
       '@stackra/scope':
         specifier: workspace:*
         version: link:../scope
+      '@stackra/settings':
+        specifier: workspace:*
+        version: link:../../state/settings
       '@stackra/storage':
         specifier: workspace:*
         version: link:../../data/storage

@@ -15,6 +15,42 @@
   ],
   "actions": [
     {
+      "key": "identity.waitlist_entry.admit@1",
+      "kind": "action",
+      "module": "identity",
+      "class": "AdmitWaitlistEntryAction",
+      "file": "src/node/actions/admit-waitlist-entry.action.ts",
+      "permission": "identity.waitlist_entry.admit",
+      "risk": "L3",
+      "actors": ["user", "agent"],
+      "idempotency": "optional",
+      "area": "app",
+      "endpoint": {
+        "method": "POST",
+        "path": "/app/waitlist-entries/admit",
+        "derived": true
+      },
+      "tool": {
+        "name": "identity_waitlist_entry_admit",
+        "default": false,
+        "reason": "an agent may admit people for an admin; L3, so only with a person's approval",
+        "hints": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": false,
+          "openWorldHint": false
+        }
+      },
+      "input": {
+        "$ref": "@stackra/identity#/schemas/identity.AdmitWaitlistEntryInput"
+      },
+      "output": {
+        "$ref": "@stackra/identity#/schemas/identity.WaitlistEntryOutput"
+      },
+      "refusals": ["forbidden"],
+      "from": "@stackra/identity"
+    },
+    {
       "key": "identity.operator.bootstrap@1",
       "kind": "action",
       "module": "identity",
@@ -250,6 +286,71 @@
       "output": {
         "$ref": "@stackra/identity#/schemas/identity.EraseDueAccountsOutput"
       },
+      "from": "@stackra/identity"
+    },
+    {
+      "key": "identity.waitlist_entry.invite@1",
+      "kind": "action",
+      "module": "identity",
+      "class": "InviteToSignupAction",
+      "file": "src/node/actions/invite-to-signup.action.ts",
+      "permission": "identity.waitlist_entry.invite",
+      "risk": "L3",
+      "actors": ["user", "agent"],
+      "idempotency": "optional",
+      "area": "app",
+      "endpoint": {
+        "method": "POST",
+        "path": "/app/waitlist-entries/invite",
+        "derived": true
+      },
+      "tool": {
+        "name": "identity_waitlist_entry_invite",
+        "default": false,
+        "reason": "an agent may invite people for an admin; L3, so only with a person's approval",
+        "hints": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": false,
+          "openWorldHint": false
+        }
+      },
+      "input": {
+        "$ref": "@stackra/identity#/schemas/identity.InviteToSignupInput"
+      },
+      "output": {
+        "$ref": "@stackra/identity#/schemas/identity.WaitlistEntryOutput"
+      },
+      "from": "@stackra/identity"
+    },
+    {
+      "key": "identity.waitlist_entry.join@1",
+      "kind": "action",
+      "module": "identity",
+      "class": "JoinWaitlistAction",
+      "file": "src/node/actions/join-waitlist.action.ts",
+      "permission": "identity.waitlist_entry.join",
+      "risk": "L2",
+      "actors": ["anonymous", "user"],
+      "idempotency": "optional",
+      "rateLimit": {
+        "perMinute": 5
+      },
+      "area": "public",
+      "anonymous": true,
+      "endpoint": {
+        "method": "POST",
+        "path": "/public/waitlist-entries/join",
+        "derived": true
+      },
+      "toolOff": "joining a waitlist is the person's own step, never an agent's",
+      "input": {
+        "$ref": "@stackra/identity#/schemas/identity.JoinWaitlistInput"
+      },
+      "output": {
+        "$ref": "@stackra/identity#/schemas/identity.JoinWaitlistOutput"
+      },
+      "refusals": ["waitlist_closed", "rate_limited"],
       "from": "@stackra/identity"
     },
     {
@@ -516,6 +617,18 @@
         "$ref": "@stackra/identity#/schemas/identity.AppApprovalRequested"
       },
       "from": "@stackra/identity"
+    },
+    {
+      "name": "identity.waitlist_entry.admitted.v1",
+      "module": "identity",
+      "class": "WaitlistEntryAdmitted",
+      "file": "src/core/events/waitlist-entry-admitted.event.ts",
+      "kind": "integration",
+      "version": 1,
+      "fields": {
+        "$ref": "@stackra/identity#/schemas/identity.WaitlistEntryAdmitted"
+      },
+      "from": "@stackra/identity"
     }
   ],
   "permissions": [
@@ -654,6 +767,42 @@
       "module": "identity",
       "member": "endUser",
       "file": "src/node/access/session.permissions.ts",
+      "from": "@stackra/identity"
+    },
+    {
+      "key": "identity.waitlist_entry.read",
+      "risk": "L0",
+      "class": "WaitlistEntryPermissions",
+      "module": "identity",
+      "member": "read",
+      "file": "src/node/access/waitlist-entry.permissions.ts",
+      "from": "@stackra/identity"
+    },
+    {
+      "key": "identity.waitlist_entry.join",
+      "risk": "L2",
+      "class": "WaitlistEntryPermissions",
+      "module": "identity",
+      "member": "join",
+      "file": "src/node/access/waitlist-entry.permissions.ts",
+      "from": "@stackra/identity"
+    },
+    {
+      "key": "identity.waitlist_entry.admit",
+      "risk": "L3",
+      "class": "WaitlistEntryPermissions",
+      "module": "identity",
+      "member": "admit",
+      "file": "src/node/access/waitlist-entry.permissions.ts",
+      "from": "@stackra/identity"
+    },
+    {
+      "key": "identity.waitlist_entry.invite",
+      "risk": "L3",
+      "class": "WaitlistEntryPermissions",
+      "module": "identity",
+      "member": "invite",
+      "file": "src/node/access/waitlist-entry.permissions.ts",
       "from": "@stackra/identity"
     }
   ],
@@ -835,6 +984,14 @@
       "from": "@stackra/identity"
     },
     {
+      "code": "signup_closed",
+      "kind": "forbidden",
+      "category": "forbidden",
+      "module": "identity",
+      "class": "SignupClosedError",
+      "from": "@stackra/identity"
+    },
+    {
       "code": "staff_pin_locked",
       "kind": "rate_limited",
       "category": "rate_limited",
@@ -864,6 +1021,14 @@
       "category": "unavailable",
       "module": "identity",
       "class": "VerificationUnavailableError",
+      "from": "@stackra/identity"
+    },
+    {
+      "code": "waitlist_closed",
+      "kind": "failed_precondition",
+      "category": "precondition_failed",
+      "module": "identity",
+      "class": "WaitlistClosedError",
       "from": "@stackra/identity"
     },
     {
@@ -1749,6 +1914,102 @@
         "computed": []
       },
       "from": "@stackra/ai"
+    },
+    {
+      "key": "identity.waitlist_entry",
+      "class": "WaitlistEntry",
+      "file": "src/node/models/waitlist-entry.model.ts",
+      "table": "identity.waitlist_entries",
+      "publicId": "wle",
+      "traits": ["HasPublicId", "BelongsToTenantOrPlatform", "Timestamps"],
+      "entity": {
+        "module": "identity",
+        "fields": [
+          {
+            "name": "email",
+            "optional": false,
+            "nullable": false,
+            "type": {
+              "kind": "string"
+            }
+          },
+          {
+            "name": "admittedBy",
+            "optional": false,
+            "nullable": true,
+            "type": {
+              "kind": "string"
+            }
+          },
+          {
+            "name": "status",
+            "optional": false,
+            "nullable": false,
+            "type": {
+              "kind": "enum",
+              "name": "WaitlistStatus",
+              "values": ["waiting", "admitted"],
+              "module": "identity"
+            },
+            "default": "waiting"
+          },
+          {
+            "name": "admittedAt",
+            "optional": false,
+            "nullable": true,
+            "type": {
+              "kind": "date"
+            }
+          },
+          {
+            "name": "invited",
+            "optional": false,
+            "nullable": false,
+            "type": {
+              "kind": "boolean"
+            },
+            "default": false
+          },
+          {
+            "name": "id",
+            "optional": false,
+            "nullable": false,
+            "type": {
+              "kind": "public_id",
+              "prefix": "wle"
+            }
+          },
+          {
+            "name": "createdAt",
+            "optional": false,
+            "nullable": false,
+            "type": {
+              "kind": "date"
+            }
+          },
+          {
+            "name": "updatedAt",
+            "optional": false,
+            "nullable": false,
+            "type": {
+              "kind": "date"
+            }
+          },
+          {
+            "name": "tenantId",
+            "optional": false,
+            "nullable": true,
+            "type": {
+              "kind": "public_id",
+              "prefix": "scp"
+            }
+          }
+        ],
+        "relations": [],
+        "optional": [],
+        "computed": ["isAdmitted"]
+      },
+      "from": "@stackra/identity"
     }
   ],
   "drivers": [
@@ -4675,5 +4936,102 @@
       "file": "src/routes/year-picker/year-picker.route.ts"
     }
   ],
+  "ui": {
+    "resources": {
+      "identity.waitlist_entry": {
+        "module": "identity",
+        "class": "WaitlistEntryResource",
+        "from": "@stackra/identity/node",
+        "options": {
+          "area": "admin",
+          "operations": {
+            "list": true,
+            "get": true,
+            "create": "identity.waitlist_entry.invite@1"
+          }
+        },
+        "table": {
+          "columns": [
+            {
+              "kind": "value",
+              "key": "email",
+              "copyable": true
+            },
+            {
+              "kind": "value",
+              "key": "status"
+            },
+            {
+              "kind": "value",
+              "key": "invited"
+            },
+            {
+              "kind": "value",
+              "key": "admittedAt"
+            },
+            {
+              "kind": "value",
+              "key": "createdAt",
+              "sortable": true
+            }
+          ],
+          "filters": [
+            {
+              "kind": "value",
+              "key": "status"
+            }
+          ],
+          "defaultSort": {
+            "key": "createdAt",
+            "direction": "asc"
+          },
+          "count": "estimated"
+        },
+        "form": {
+          "fields": [
+            {
+              "kind": "value",
+              "key": "email"
+            }
+          ]
+        },
+        "infolist": {
+          "entries": [
+            {
+              "kind": "value",
+              "key": "email"
+            },
+            {
+              "kind": "value",
+              "key": "status"
+            },
+            {
+              "kind": "value",
+              "key": "invited"
+            },
+            {
+              "kind": "value",
+              "key": "admittedAt"
+            },
+            {
+              "kind": "value",
+              "key": "admittedBy"
+            },
+            {
+              "kind": "value",
+              "key": "createdAt"
+            }
+          ]
+        },
+        "actions": [
+          {
+            "kind": "run",
+            "action": "identity.waitlist_entry.admit@1",
+            "bulk": true
+          }
+        ]
+      }
+    }
+  },
   "schemas": {}
 }

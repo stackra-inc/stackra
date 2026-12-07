@@ -11,7 +11,8 @@
  *          `OperatorBootstrapOutcome`, the operator bootstrap's outcome codes, `CodeSendTier`, the client tier of an
  *          emailed sign-in code send (STA-3683), the `NativeSignInCodes` port with `NativeSignInCode` (STA-3684),
  *          native device attestation's ports (`DeviceChallenges`, `AppAttestVerifier`, `AppAttestKeys`,
- *          `PlayIntegrityVerifier`) with its enums and types (STA-3682), and `PasswordPolicy`)
+ *          `PlayIntegrityVerifier`) with its enums and types (STA-3682), `PasswordPolicy`, and the sign-up gate's
+ *          `SignupMode` and `WaitlistStatus` (STA-3546))
  *          until `stackra gen` writes the entry barrels (STA-339).
  * Boundary: names each re-export and declares nothing. The leaf entry: it imports no other entry of this package. Each
  *           symbol here is exported from this entry only (ADR 0294 decision 15).
@@ -102,3 +103,5 @@ export type { VerificationCandidate } from "#contracts/types/verification-candid
 export type { VerificationProvider } from "#contracts/types/verification-provider.type";
 export type { VerificationRequest } from "#contracts/types/verification-request.type";
 export type { VerificationResult } from "#contracts/types/verification-result.type";
+export { SignupMode } from "#contracts/enums/signup-mode.enum";
+export { WaitlistStatus } from "#contracts/enums/waitlist-status.enum";

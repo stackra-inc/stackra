@@ -11,7 +11,8 @@
  *                     Pay's checkout calls reviewed 2026-11-07 (STA-2515); the checkout's framers 2026-11-08 (STA-2564);
  *                     the checkout's method choice 2026-11-08; the checkout's details and terms submit 2026-11-09
  *                     (figentra/pay#194); Figentra Geo's three places reads 2026-11-09; Figentra Notify's marketing
- *                     opt-out link 2026-11-09; the OS landing lead form 2026-11-09 (os#233, os#267).
+ *                     opt-out link 2026-11-09; the OS landing lead form 2026-11-09 (os#233, os#267); the sign-up
+ *                     waitlist join 2026-12-07 (STA-3546).
  */
 
 /** Locked key to why an anonymous caller may make the call. */
@@ -48,6 +49,10 @@ export const REVIEWED_ANONYMOUS_SURFACES: Readonly<Record<string, string>> = Obj
   "identity.passkey.verify@1":
     "finishes a passkey sign-in (ADR 0206 d7-8); the identity provider checks the signature against the challenge " +
     "session, a refusal is UnauthenticatedError, and the bearer token it answers is never logged; 10 calls a minute",
+  "identity.waitlist_entry.join@1":
+    "puts an email on the sign-up waitlist (STA-3546) only while identity.signup.mode is waitlist; the same receipt " +
+    "for a new, a waiting and an admitted email, so no membership signal; the email is never logged or returned; " +
+    "runs in the call's owner under row security; 5 calls a minute",
   "leads.lead.submit@1":
     "a Figentra landing's lead form (STA-2041): anonymous only through the landing's edge Worker, which checks the " +
     "challenge, maps the host to its tenant and signs the forwarded form, so the call runs in that verified tenant " +

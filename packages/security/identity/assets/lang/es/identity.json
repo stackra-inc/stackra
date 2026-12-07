@@ -12,6 +12,15 @@
       "no_sign_in_method": "Elige al menos una forma de iniciar sesión",
       "no_second_factor": "Ofrece al menos un segundo factor antes de exigirlo",
       "unknown_provider": "Este proveedor de inicio de sesión no está configurado para tu organización"
+    },
+    "signup_mode": {
+      "open": "Abierto a todos",
+      "waitlist": "Lista de espera",
+      "invite_only": "Solo con invitación"
+    },
+    "waitlist_status": {
+      "waiting": "En espera",
+      "admitted": "Admitido"
     }
   },
   "ui": {
@@ -28,6 +37,52 @@
       "step_up": "Vuelve a iniciar sesión para confirmar que eres tú.",
       "verify_prompt": "Confirma para eliminar tu cuenta",
       "held": "Debemos conservar algunos de tus datos por un motivo legal; el resto se elimina según lo previsto."
+    }
+  },
+  "resources": {
+    "waitlist_entry": {
+      "title": "Lista de espera"
+    }
+  },
+  "settings": {
+    "title": "Identidad",
+    "signup": {
+      "label": "Registro",
+      "help": "Quién puede crear una cuenta aquí.",
+      "mode": {
+        "label": "Modo de registro",
+        "help": "Abierto: cualquiera puede registrarse. Lista de espera: las personas se apuntan y se registran cuando las admites. Solo con invitación: solo las personas que invites."
+      }
+    }
+  },
+  "permissions": {
+    "waitlist_entry": {
+      "read": "Ver la lista de espera",
+      "join": "Unirse a la lista de espera",
+      "admit": "Admitir personas de la lista de espera",
+      "invite": "Invitar a personas a registrarse"
+    }
+  },
+  "actions": {
+    "waitlist_entry": {
+      "join": {
+        "success": "Ya estás en la lista. Te escribiremos cuando puedas registrarte."
+      },
+      "admit": {
+        "confirm": "¿Admitir a esta persona? Podrá registrarse de inmediato.",
+        "success": "Admitido"
+      },
+      "invite": {
+        "success": "Invitación enviada"
+      }
+    }
+  },
+  "errors": {
+    "signup_closed": {
+      "message": "Ahora mismo el registro es solo con invitación o desde la lista de espera."
+    },
+    "waitlist_closed": {
+      "message": "La lista de espera no está abierta ahora mismo."
     }
   }
 }

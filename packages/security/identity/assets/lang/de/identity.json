@@ -12,6 +12,15 @@
       "no_sign_in_method": "Wählen Sie mindestens eine Anmeldemethode",
       "no_second_factor": "Bieten Sie mindestens einen zweiten Faktor an, bevor Sie ihn verlangen",
       "unknown_provider": "Dieser Anmeldeanbieter ist für Ihre Organisation nicht eingerichtet"
+    },
+    "signup_mode": {
+      "open": "Für alle offen",
+      "waitlist": "Warteliste",
+      "invite_only": "Nur auf Einladung"
+    },
+    "waitlist_status": {
+      "waiting": "Wartet",
+      "admitted": "Zugelassen"
     }
   },
   "ui": {
@@ -28,6 +37,52 @@
       "step_up": "Melde dich erneut an, um zu bestätigen, dass du es bist.",
       "verify_prompt": "Bestätigen, um dein Konto zu löschen",
       "held": "Einige deiner Daten müssen wir aus rechtlichen Gründen aufbewahren; der Rest wird wie geplant gelöscht."
+    }
+  },
+  "resources": {
+    "waitlist_entry": {
+      "title": "Warteliste"
+    }
+  },
+  "settings": {
+    "title": "Identität",
+    "signup": {
+      "label": "Registrierung",
+      "help": "Wer hier ein Konto anlegen darf.",
+      "mode": {
+        "label": "Registrierungsmodus",
+        "help": "Offen: jeder kann sich registrieren. Warteliste: Personen tragen sich ein und registrieren sich, sobald Sie sie zulassen. Nur auf Einladung: nur eingeladene Personen."
+      }
+    }
+  },
+  "permissions": {
+    "waitlist_entry": {
+      "read": "Warteliste ansehen",
+      "join": "Auf die Warteliste setzen",
+      "admit": "Personen von der Warteliste zulassen",
+      "invite": "Personen zur Registrierung einladen"
+    }
+  },
+  "actions": {
+    "waitlist_entry": {
+      "join": {
+        "success": "Sie stehen auf der Liste. Wir schreiben Ihnen, sobald Sie sich registrieren können."
+      },
+      "admit": {
+        "confirm": "Diese Person zulassen? Sie kann sich sofort registrieren.",
+        "success": "Zugelassen"
+      },
+      "invite": {
+        "success": "Einladung gesendet"
+      }
+    }
+  },
+  "errors": {
+    "signup_closed": {
+      "message": "Die Registrierung ist derzeit nur auf Einladung oder über die Warteliste möglich."
+    },
+    "waitlist_closed": {
+      "message": "Die Warteliste ist derzeit nicht geöffnet."
     }
   }
 }

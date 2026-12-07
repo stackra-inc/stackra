@@ -12,6 +12,15 @@
       "no_sign_in_method": "Choisissez au moins un moyen de connexion",
       "no_second_factor": "Proposez au moins un second facteur avant de l'exiger",
       "unknown_provider": "Ce fournisseur de connexion n'est pas configuré pour votre organisation"
+    },
+    "signup_mode": {
+      "open": "Ouvert à tous",
+      "waitlist": "Liste d'attente",
+      "invite_only": "Sur invitation uniquement"
+    },
+    "waitlist_status": {
+      "waiting": "En attente",
+      "admitted": "Admis"
     }
   },
   "ui": {
@@ -28,6 +37,52 @@
       "step_up": "Reconnectez-vous pour confirmer qu'il s'agit bien de vous.",
       "verify_prompt": "Confirmez pour supprimer votre compte",
       "held": "Nous devons conserver certaines de vos données pour une raison légale ; le reste est supprimé comme prévu."
+    }
+  },
+  "resources": {
+    "waitlist_entry": {
+      "title": "Liste d'attente"
+    }
+  },
+  "settings": {
+    "title": "Identité",
+    "signup": {
+      "label": "Inscription",
+      "help": "Qui peut créer un compte ici.",
+      "mode": {
+        "label": "Mode d'inscription",
+        "help": "Ouvert : tout le monde peut s'inscrire. Liste d'attente : les personnes s'inscrivent sur la liste et créent leur compte une fois admises. Sur invitation uniquement : seules les personnes invitées."
+      }
+    }
+  },
+  "permissions": {
+    "waitlist_entry": {
+      "read": "Voir la liste d'attente",
+      "join": "Rejoindre la liste d'attente",
+      "admit": "Admettre des personnes de la liste d'attente",
+      "invite": "Inviter des personnes à s'inscrire"
+    }
+  },
+  "actions": {
+    "waitlist_entry": {
+      "join": {
+        "success": "Vous êtes sur la liste. Nous vous écrirons dès que vous pourrez vous inscrire."
+      },
+      "admit": {
+        "confirm": "Admettre cette personne ? Elle pourra s'inscrire tout de suite.",
+        "success": "Admis"
+      },
+      "invite": {
+        "success": "Invitation envoyée"
+      }
+    }
+  },
+  "errors": {
+    "signup_closed": {
+      "message": "L'inscription se fait actuellement sur invitation ou depuis la liste d'attente."
+    },
+    "waitlist_closed": {
+      "message": "La liste d'attente n'est pas ouverte pour le moment."
     }
   }
 }

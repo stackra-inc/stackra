@@ -12,6 +12,15 @@
       "no_sign_in_method": "Scegli almeno un metodo di accesso",
       "no_second_factor": "Offri almeno un secondo fattore prima di renderlo obbligatorio",
       "unknown_provider": "Questo provider di accesso non è configurato per la tua organizzazione"
+    },
+    "signup_mode": {
+      "open": "Aperto a tutti",
+      "waitlist": "Lista d'attesa",
+      "invite_only": "Solo su invito"
+    },
+    "waitlist_status": {
+      "waiting": "In attesa",
+      "admitted": "Ammesso"
     }
   },
   "ui": {
@@ -28,6 +37,52 @@
       "step_up": "Accedi di nuovo per confermare che sei tu.",
       "verify_prompt": "Conferma per eliminare il tuo account",
       "held": "Dobbiamo conservare alcuni tuoi dati per un motivo legale; il resto viene eliminato come previsto."
+    }
+  },
+  "resources": {
+    "waitlist_entry": {
+      "title": "Lista d'attesa"
+    }
+  },
+  "settings": {
+    "title": "Identità",
+    "signup": {
+      "label": "Registrazione",
+      "help": "Chi può creare un account qui.",
+      "mode": {
+        "label": "Modalità di registrazione",
+        "help": "Aperto: chiunque può registrarsi. Lista d'attesa: le persone si iscrivono alla lista e si registrano quando le ammetti. Solo su invito: solo le persone che inviti."
+      }
+    }
+  },
+  "permissions": {
+    "waitlist_entry": {
+      "read": "Vedere la lista d'attesa",
+      "join": "Iscriversi alla lista d'attesa",
+      "admit": "Ammettere persone dalla lista d'attesa",
+      "invite": "Invitare persone a registrarsi"
+    }
+  },
+  "actions": {
+    "waitlist_entry": {
+      "join": {
+        "success": "Sei in lista. Ti scriveremo quando potrai registrarti."
+      },
+      "admit": {
+        "confirm": "Ammettere questa persona? Potrà registrarsi subito.",
+        "success": "Ammesso"
+      },
+      "invite": {
+        "success": "Invito inviato"
+      }
+    }
+  },
+  "errors": {
+    "signup_closed": {
+      "message": "Al momento la registrazione è solo su invito o dalla lista d'attesa."
+    },
+    "waitlist_closed": {
+      "message": "La lista d'attesa non è aperta al momento."
     }
   }
 }

@@ -56,7 +56,7 @@ describe("anonymousSurfacesOf", () => {
       // oxlint-disable-next-line unicorn/no-array-sort -- sorts an array built here, which nothing else holds
       .sort();
     expect(keys.filter((key) => !(key in REVIEWED_ANONYMOUS_SURFACES))).toEqual([]);
-    expect(keys).toHaveLength(5);
+    expect(keys).toHaveLength(6);
   });
 
   it("records the product checkout calls this repository cannot see, each with its reason", () => {

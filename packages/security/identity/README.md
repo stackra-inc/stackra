@@ -598,6 +598,31 @@ challenge and to the request's subject (the address a code goes to).
   it before `onShouldStartLoadWithRequest`), allow non-top frames and give the wrapper a minimum height, or the
   challenge never completes (Turnstile error 300031).
 
+## The sign-up gate: waitlist and invitations (STA-3546)
+
+Who may create an account is a setting, not code: `identity.signup.mode` (`IdentitySettings`, section `signup`) is
+`open` (anyone, the default), `waitlist` (people join a list and sign up once an admin admits them) or `invite_only`
+(only people an admin invites). An admin changes it in the dashboard; the platform's value governs the product's own
+sign-up, and a tenant's value governs sign-up into that tenant. The mode is sent to clients, so a sign-up screen can
+show the waitlist form instead, and the platform can lock it for every tenant.
+
+- `JoinWaitlistAction` (`identity.waitlist_entry.join@1`) is anonymous and public, 5 calls a minute. It works only in
+  `waitlist` mode (`WaitlistClosedError` otherwise) and answers the same receipt whether the email is new, waiting or
+  admitted, so it never tells who is on the list.
+- `AdmitWaitlistEntryAction` (`.admit@1`) lets a waiting entry in; `InviteToSignupAction` (`.invite@1`) lets an email
+  in without waiting (and is how people get in under `invite_only`). Both are L3, so the panel confirms them, and both
+  record `identity.waitlist_entry.admitted.v1` (ids only) for a notifications listener to send the message.
+- `WaitlistEntryResource` is the admin page: the list with a status filter, the View page, Admit on rows and in bulk,
+  and the Invite form. The host places it in its own navigation.
+- `SignupGateService.check(email, { invited })` is the gate. The host calls it on its account-creation path (its BFF's
+  sign-up handler, or the provider's pre-creation callback) before the provider user is made. It refuses with one
+  `SignupClosedError` (only the mode, never whether the email is listed). Pass `invited: true` when the host holds its
+  own valid invitation for the email, such as a tenant membership invitation.
+
+Entries live in `identity.waitlist_entries` (migration `identity.0002`), one per owner and email (stored trimmed and
+lower-cased), each owner's rows behind row-level security. The email is personal data: only admins see it, and it is
+never logged, returned to the joiner or put in an event.
+
 ## The login directory (ADR 0451)
 
 Sign-in finds a person's region through a global directory that holds keyed hashes only (ADR 0353 decision 4).

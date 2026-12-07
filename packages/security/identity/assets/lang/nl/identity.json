@@ -12,6 +12,15 @@
       "no_sign_in_method": "Kies ten minste één manier om in te loggen",
       "no_second_factor": "Bied ten minste één tweede factor aan voordat je die verplicht stelt",
       "unknown_provider": "Deze inlogprovider is niet ingesteld voor je organisatie"
+    },
+    "signup_mode": {
+      "open": "Open voor iedereen",
+      "waitlist": "Wachtlijst",
+      "invite_only": "Alleen op uitnodiging"
+    },
+    "waitlist_status": {
+      "waiting": "Wacht",
+      "admitted": "Toegelaten"
     }
   },
   "ui": {
@@ -28,6 +37,52 @@
       "step_up": "Log opnieuw in om te bevestigen dat jij het bent.",
       "verify_prompt": "Bevestig om je account te verwijderen",
       "held": "Sommige gegevens moeten we om juridische redenen bewaren; de rest wordt zoals gepland verwijderd."
+    }
+  },
+  "resources": {
+    "waitlist_entry": {
+      "title": "Wachtlijst"
+    }
+  },
+  "settings": {
+    "title": "Identiteit",
+    "signup": {
+      "label": "Aanmelden",
+      "help": "Wie hier een account mag aanmaken.",
+      "mode": {
+        "label": "Aanmeldmodus",
+        "help": "Open: iedereen kan zich aanmelden. Wachtlijst: mensen zetten zich op de lijst en melden zich aan zodra je ze toelaat. Alleen op uitnodiging: alleen mensen die je uitnodigt."
+      }
+    }
+  },
+  "permissions": {
+    "waitlist_entry": {
+      "read": "Wachtlijst bekijken",
+      "join": "Op de wachtlijst zetten",
+      "admit": "Mensen van de wachtlijst toelaten",
+      "invite": "Mensen uitnodigen om zich aan te melden"
+    }
+  },
+  "actions": {
+    "waitlist_entry": {
+      "join": {
+        "success": "Je staat op de lijst. We mailen je zodra je je kunt aanmelden."
+      },
+      "admit": {
+        "confirm": "Deze persoon toelaten? Diegene kan zich meteen aanmelden.",
+        "success": "Toegelaten"
+      },
+      "invite": {
+        "success": "Uitnodiging verstuurd"
+      }
+    }
+  },
+  "errors": {
+    "signup_closed": {
+      "message": "Aanmelden kan nu alleen op uitnodiging of via de wachtlijst."
+    },
+    "waitlist_closed": {
+      "message": "De wachtlijst is nu niet open."
     }
   }
 }
