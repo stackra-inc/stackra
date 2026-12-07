@@ -6,7 +6,9 @@
  *          (the engine's own name after the prefix); `resources/list`, `resources/templates/list` and
  *          `resources/read` with `stackra://guidelines`, the manifests and the rules and skills of
  *          `@stackra/skills`; and `prompts/list` and `prompts/get` with the `LOCAL_PROMPTS` recipes (STA-2919).
- *          Resolves when the client disconnects or the `signal` aborts.
+ *          Resolves when the client disconnects or the `signal` aborts. A client that disconnects by ending its
+ *          input (piped requests) still gets an answer to every request it sent (`connectMcp` drains, STA-3462 R17);
+ *          an abort stops at once, without waiting for an answer still underway.
  * Boundary: every write runs through the given `StackraRunner`, the CLI's own commands and gates; this file writes
  *           nothing itself. Tool and prompt arguments are checked before anything runs; resources and prompts only
  *           read files. The skill set is loaded on the first resource or prompt request, never by `initialize` or a
