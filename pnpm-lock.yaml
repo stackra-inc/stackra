@@ -8867,6 +8867,9 @@ importers:
       '@stackra/errors':
         specifier: workspace:*
         version: link:../../foundation/errors
+      '@stackra/events':
+        specifier: workspace:*
+        version: link:../../foundation/events
       '@stackra/locking':
         specifier: workspace:*
         version: link:../../runtime/locking

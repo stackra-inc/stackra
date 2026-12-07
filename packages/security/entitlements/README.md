@@ -39,6 +39,9 @@ An entitlement is a commercial right. It is never a release switch (that is a fl
 | `.`           | `LimitReachedError`                                                                     | `limit_reached`: the refusal of a create past the plan's limit             |
 | `.`           | `QuotaPeriod`, `quotaWindow`, `QuotaExceededError`                                      | a quota's period, its UTC window, and the `quota_exceeded` refusal         |
 | `./contracts` | `MeterTotals`, `QuotaWarnings`                                                          | a meter's period total (the usage service); the soft-quota warning         |
+| `.`           | `ServiceMeterTotalsDriver`; `./contracts` `MeterServiceChannel`, `MeterTotalWire`       | the `service` driver of `MeterTotals`: the usage service's totals          |
+| `./node`      | `PostgresMeterTotalsDriver`, `RollUpMeterTotalOnUsageRecordedListener`                  | the `postgres` driver of `MeterTotals`: a day rollup of `usage.recorded`   |
+| `./node`      | `CreateMeterTotalsMigration`, `MeterUsage`                                              | the rollup's tables; one counted call as the driver records it             |
 | `.`           | `registerEntitlements`, `entitlementKey`                                                | what gen's entry calls at boot; the locked key a keyed source looks up     |
 | `.`           | `isEntitled`                                                                            | yes or no for one entitlement in one scope, by class or by key             |
 | `./contracts` | `EntitlementKey` (also re-exported from `.`)                                            | an entitlement named by its key: `billing` or `catalogue.product_limit`    |
@@ -91,12 +94,36 @@ export class TokenQuotaEntitlement extends Entitlement({
 ```
 
 The plan grants a number, or a `LimitGrant` for a soft quota with grace and a ceiling. `PlanEntitlementCheckDriver`
-reads the meter's total for the current UTC period from `MeterTotals` (the usage service implements it) and refuses
+reads the meter's total for the current UTC period from `MeterTotals` and refuses
 `quota_exceeded` once the total reaches the grant; the details carry the key, the meter, the allowance and
 `resetsAt`. A soft quota past its allowance passes while its grace runs and tells the optional `QuotaWarnings`. Bind
 the totals as the fourth constructor argument; a quota-gated call with none bound throws rather than pass unmetered.
 The total is read before the call, so one call may overshoot by its own units (ADR 0216 open question 1). Gen gates
 every action that feeds the quota's meter.
+
+### Where a quota's total comes from
+
+`MeterTotals` has two drivers, and the host's configuration picks one (ADR 0216, 2026-12-07 amendment):
+
+- **`postgres`** (`PostgresMeterTotalsDriver`, `@stackra/entitlements/node`): the product's own rollup. The
+  `RollUpMeterTotalOnUsageRecordedListener` adds each `usage.recorded` event to one row per tenant, scope, meter and
+  UTC day, once per event id, and only while this driver is the bound one. `total` answers whole UTC days (every
+  `QuotaPeriod`); a `unique` meter keeps only the SHA-256 of each value. Run `CreateMeterTotalsMigration`
+  (`entitlements.0001_create_meter_totals`) with the host's migrations.
+- **`service`** (`ServiceMeterTotalsDriver`): the usage service (Figentra Billing's `usage`) answers
+  `usage.meters.meter.total@1` through `MeterServiceChannel`; bind `@stackra/clients`'
+  `TransportMeterServiceChannelDriver` for it. Each answer is cached for the `maxAgeSeconds` the usage service sends.
+  It fails closed: when the usage service cannot answer, or answers for another scope, meter or window, the check
+  throws and the call is refused.
+
+```ts
+// today: the product's own rollup
+container.bind(MeterTotals, PostgresMeterTotalsDriver);
+
+// later: the usage service, by changing only the drivers the host binds
+container.bind(MeterServiceChannel, TransportMeterServiceChannelDriver);
+container.bind(MeterTotals, ServiceMeterTotalsDriver);
+```
 
 ## Plan-sized rate limits
 

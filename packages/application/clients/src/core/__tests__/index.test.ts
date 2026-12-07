@@ -42,6 +42,7 @@ describe("@stackra/clients", () => {
       "ServerRefusalError",
       "ServiceClient",
       "TransportError",
+      "TransportMeterServiceChannelDriver",
       "TransportPlanServiceChannelDriver",
       "actionRef",
       "clientModule",

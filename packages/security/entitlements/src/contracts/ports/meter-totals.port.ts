@@ -2,12 +2,14 @@
  * Stackra file contract:
  * Purpose: the `MeterTotals` port: how much of a meter (`usage.recorded` events of that meter name) a scope used in a
  *          window, so the plan driver can refuse a call once a quota entitlement's allowance is used up.
- * Boundary: an abstract class that is its own token, implemented by the usage service that aggregates the meters (an
- *           OS service, ADR 0216 decisions 3 and 5); this package never reads usage events. The total is the meter's
- *           aggregate (a count, a sum of units) over `[from, to)`.
+ * Boundary: an abstract class that is its own token. Two drivers, picked by the host's configuration (ADR 0216 as
+ *           amended 2026-12-07): `service` asks the usage service that aggregates the meters (ADR 0216 decisions 3
+ *           and 5), `postgres` (`./node`) reads the product's own day rollup of `usage.recorded`. The total is the
+ *           meter's aggregate (a count, a sum of units, a maximum, the last value, a distinct count) over `[from, to)`.
  * Runtime: isomorphic
- * Governing contract: ADR 0216 (decisions 3, 5 and 6: aggregation in the usage service, free contracts here); ADR 0263
- *                     (ports resolve by type); stackra-309.
+ * Governing contract: ADR 0216 (decisions 3, 5 and 6: aggregation in the usage service, free contracts here; the
+ *                     2026-12-07 amendment: the Postgres rollup); ADR 0263 (ports resolve by type); stackra-309;
+ *                     STA-3542.
  */
 import { Port, type PublicId } from "@stackra/contracts";
 

@@ -37,3 +37,26 @@ planned — the outbox test checks the same-transaction rule for usage; the mete
 ## Supersedes and sources
 
 Supersedes: none. Sources: owner usage answers P6, U1, PP5 (`stackra-decisions-2026-10-19.md` L389–402, L789–791, 2026-10-20). Contradiction C-35.
+
+## Amendment, 2026-12-07: quota totals before the usage service (STA-3542)
+
+Owner ruling, 2026-12-07 (wave 3 plan, question 15, recommended answer A). Decisions 3 and 5 put aggregation in the usage
+service, but a quota-gated action throws while no `MeterTotals` is bound, and quotas are on the revenue path. So
+`@stackra/entitlements` ships two `MeterTotals` drivers, and a host picks one by configuration, never by code:
+
+1. **`postgres` (`PostgresMeterTotalsDriver`, `./node`).** A product's own rollup: the
+   `RollUpMeterTotalOnUsageRecordedListener` adds each `usage.recorded.v1` to one row per tenant, scope, meter and UTC
+   day (`entitlements.meter_totals`), idempotent on the event id (`entitlements.meter_events`). `total` answers a
+   window of whole UTC days (every `QuotaPeriod` is one) and refuses any other window, and refuses a meter rolled up
+   under two kinds. A `unique` meter keeps only the SHA-256 of each distinct value. The tables are tenant-owned in the
+   platform form of [0239](/adr/0239-rls-shape-equality-on-tenant-id-with-read-models-for-org-views), and every
+   statement names the call's own owner. The listener rolls up only while the `postgres` driver is the bound one.
+2. **`service` (`ServiceMeterTotalsDriver`).** The usage service takes over: the driver asks
+   `usage.meters.meter.total@1` through the `MeterServiceChannel` port (`TransportMeterServiceChannelDriver` in
+   `@stackra/clients`) in the call's own scope, and caches each answer for the `maxAgeSeconds` the usage service sends,
+   which is that service's setting. It fails closed: a failed call, an answer for another scope, meter or window, or a
+   total that is not a number throws, so the quota-gated call is refused and never runs unmetered.
+
+Decision 3 still holds: the usage service owns rating, billing and its own totals, and the Postgres rollup is a quota
+reader only, never a billing source. Moving a host from `postgres` to `service` is a configuration change; the rollup
+tables stay until the host drops them.

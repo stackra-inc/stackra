@@ -2,7 +2,7 @@
   "name": "@stackra/entitlements",
   "version": "0.34.0",
   "private": false,
-  "description": "Stackra entitlements: the Entitlement({ kind, counts }) kind for plan rights (feature, limit, module), the EntitlementSource, EntitlementUsage, PlanSnapshots and SeatLedger ports, the plan driver of the action pipeline's entitlement step with soft limits and grace, the plan-snapshot source, reserve-then-commit at a limit, the seat-kind meter, LimitReachedError, SeatLimitReachedError, the EntitlementGate kit block (./react) and fakeEntitlements",
+  "description": "Stackra entitlements: the Entitlement({ kind, counts }) kind for plan rights (feature, limit, module), the EntitlementSource, EntitlementUsage, PlanSnapshots and SeatLedger ports, the plan driver of the action pipeline's entitlement step with soft limits and grace, the plan-snapshot source, reserve-then-commit at a limit, the seat-kind meter, LimitReachedError, SeatLimitReachedError, the MeterTotals quota totals from the usage service or a Postgres rollup (./node), the EntitlementGate kit block (./react) and fakeEntitlements",
   "keywords": [
     "billing",
     "entitlements",
@@ -45,6 +45,11 @@
       "./src/core/*.ts",
       "./src/core/*/index.ts"
     ],
+    "#node/*": [
+      "./src/node/*",
+      "./src/node/*.ts",
+      "./src/node/*/index.ts"
+    ],
     "#react/*": [
       "./src/react/*",
       "./src/react/*.ts",
@@ -74,6 +79,11 @@
       "types": "./dist/contracts.d.mts",
       "default": "./dist/contracts.mjs"
     },
+    "./node": {
+      "@stackra/source": "./src/node/index.ts",
+      "types": "./dist/node.d.mts",
+      "default": "./dist/node.mjs"
+    },
     "./react": {
       "@stackra/source": "./src/react/index.ts",
       "types": "./dist/react.d.mts",
@@ -95,6 +105,7 @@
     "lint": "oxlint .",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
+    "test:int": "vitest run --config vitest.int.config.ts",
     "format": "oxfmt --write .",
     "format:check": "oxfmt --check .",
     "clean": "rm -rf dist coverage .turbo"
@@ -105,6 +116,7 @@
     "@stackra/contracts": "workspace:*",
     "@stackra/database": "workspace:*",
     "@stackra/errors": "workspace:*",
+    "@stackra/events": "workspace:*",
     "@stackra/locking": "workspace:*"
   },
   "devDependencies": {

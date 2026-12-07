@@ -10,8 +10,8 @@ Governing contract: ADR 0215; ADR 0294; STA-1225 (grant by key); stackra-117 (ST
 # AGENTS — @stackra/entitlements
 
 The `Entitlement` kind, its ports and the plan driver of the pipeline's entitlement step. Member at
-`packages/security/entitlements` (`tier:lib`), in the programming model v3.1 shape (ADR 0294, 0305). Entries `.`, `./contracts` and
-`./testing`.
+`packages/security/entitlements` (`tier:lib`), in the programming model v3.1 shape (ADR 0294, 0305). Entries `.`,
+`./contracts`, `./node`, `./react` and `./testing`.
 
 ## Where code goes
 
@@ -20,6 +20,8 @@ The `Entitlement` kind, its ports and the plan driver of the pipeline's entitlem
 | The kind base (`Entitlement`) | `src/core/bases/entitlement.base.ts`        |
 | A port                        | `src/core/ports/<name>.port.ts`             |
 | A driver                      | `src/core/drivers/<name>.driver.ts`         |
+| A Postgres driver, migration  | `src/node/{drivers,database/migrations}/`   |
+| A listener                    | `src/node/listeners/<name>.listener.ts`     |
 | A refusal                     | `src/core/errors/<name>.error.ts`           |
 | A function, an enum, a type   | `src/core/{functions,enums,types}/`         |
 | A test helper                 | `src/testing/functions/`                    |
@@ -56,8 +58,14 @@ The `Entitlement` kind, its ports and the plan driver of the pipeline's entitlem
 - Edition bundles (ADR 0335 d6): an edition's base entitlements reach its tiers only through `bundleEditionCatalogue`;
   never grant a base module by name in a driver, and never sell an unbundled one.
 - A quota (`EntitlementKind.Quota`, stackra-309) names a meter and a `QuotaPeriod`; its total comes only from the
-  `MeterTotals` port (the usage service aggregates, ADR 0216 d3). Never count usage events here, never let a
-  quota-gated call through when no totals are bound, and keep the allowance and the grace in the plan grant.
+  `MeterTotals` port. Never let a quota-gated call through when no totals are bound or the totals cannot be read, and
+  keep the allowance and the grace in the plan grant.
+- `MeterTotals` has two drivers, picked by the host's configuration (ADR 0216, 2026-12-07 amendment, STA-3542):
+  `service` (`ServiceMeterTotalsDriver`, the usage service through `MeterServiceChannel`, failing closed) and
+  `postgres` (`PostgresMeterTotalsDriver` in `./node`, a day rollup that
+  `RollUpMeterTotalOnUsageRecordedListener` fills only while it is the bound driver). The rollup is a quota reader,
+  never a billing source; rating and billing stay in the usage service. Its SQL names the call's own owner in every
+  statement, stays idempotent on the event id, and never stores a `unique` meter's value (only its SHA-256).
 - A check that must never pass a limit holds the limit's lock (`LimitReservationService`, `SeatMeterService`).
 - No parameter properties and no `#private` fields: apps typecheck this source under `erasableSyntaxOnly`.
 
