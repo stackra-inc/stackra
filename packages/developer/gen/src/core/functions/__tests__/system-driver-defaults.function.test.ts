@@ -8,7 +8,8 @@
  *          it, and a `nativeWiring` for a mixed app; a service that declares iam and scope binds `AccessControl` to `iam`
  *          over the `store` source, and one that declares neither, or only one of them, binds and writes
  *          none (STA-2810); the same service binds `GrantedScopes` to `iam` and `ScopeResolver` to `chain`, and
- *          nothing else does (STA-3274).
+ *          nothing else does (STA-3274); a service that declares app and identity binds `ServicePrincipals` to the
+ *          configured list (`config`), and nothing else does (STA-3565).
  * Boundary: test only; asserts on the returned rows and the generated source text.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0263; ADR 0266; STA-1535; STA-1536.
@@ -155,6 +156,22 @@ describe("systemDriverDefaults", () => {
     expect(
       pairs({ ...WEB_APP_IR, targets: ["web"], packages: ["@stackra/app"] }),
     ).not.toContainEqual(keys);
+  });
+
+  it("binds the configured ServicePrincipals in a service that declares app and identity, and nowhere else", () => {
+    const principals = ["ServicePrincipals", "config"];
+    const both = ["@stackra/app", "@stackra/identity"];
+    const rows = systemDriverDefaults({ ...COMMERCE_IR, packages: both });
+    expect(rows.find(({ port }) => port.name === "ServicePrincipals")).toEqual({
+      port: { name: "ServicePrincipals", from: "@stackra/identity/contracts" },
+      driver: "config",
+      config: { name: "ServicePrincipalsConfig", from: "@stackra/identity" },
+    });
+    for (const one of both)
+      expect(pairs({ ...COMMERCE_IR, packages: [one] })).not.toContainEqual(principals);
+    expect(pairs({ ...WEB_APP_IR, targets: ["web"], packages: both })).not.toContainEqual(
+      principals,
+    );
   });
 
   it("binds the service session and ZITADEL tokens in a service that declares app, clients and identity, and nowhere else", () => {

@@ -10,9 +10,10 @@
  *          `expo` on an Expo app, each with the config class its drivers read. A service that declares
  *          `@stackra/identity` binds the actions pipeline's `StepUpCheck` to identity's `identity` driver (STA-340), and one
  *          that declares `@stackra/app` binds `JsonWebKeys` to its `oidc` driver with `BearerConfig`, the generated
- *          auth handler's key source (STA-2558). One that declares `@stackra/app`, `@stackra/clients` and
- *          `@stackra/identity` binds `ClientSession` to app's `service` driver and `ServiceTokens` to identity's `zitadel`
- *          driver with `ServiceTokensConfig`, so its generated clients send its own token with no host wiring. One that
+ *          auth handler's key source (STA-2558); with `@stackra/identity` too it binds `ServicePrincipals` to
+ *          identity's `config` driver with `ServicePrincipalsConfig`, the list of callers it accepts (STA-3565).
+ *          One that declares `@stackra/app`, `@stackra/clients` and `@stackra/identity` binds `ClientSession` to
+ *          app's `service` driver and `ServiceTokens` to identity's `zitadel` driver with `ServiceTokensConfig`, so its generated clients send its own token with no host wiring. One that
  *          declares `@stackra/iam` and `@stackra/scope` binds the pipeline's `AccessControl` to IAM's `iam` driver over
  *          the production `store` `PolicySource`; with `@stackra/database` its `PolicySnapshotStore` takes `postgres`,
  *          and one that declares `@stackra/scope` and `@stackra/database` binds `ScopeTree` to `postgres` (STA-2810).
@@ -90,6 +91,17 @@ const SYSTEM_PORTS: readonly SystemPort[] = [
     port: { name: "JsonWebKeys", from: "@stackra/app/contracts" },
     config: { name: "BearerConfig", from: "@stackra/app/server" },
     server: "oidc",
+  },
+  // The service principals an inbound service token may be: the list runway renders into
+  // `identity.service_principals` (`config`), in any service that declares @stackra/app (whose `CallAuthenticator`
+  // asks for them) and @stackra/identity. An empty list refuses every service token, as no driver did before; the
+  // driver does no I/O and imports no Node-only module, so the Workers target takes it too (STA-3565).
+  {
+    package: "@stackra/identity",
+    requires: ["@stackra/app"],
+    port: { name: "ServicePrincipals", from: "@stackra/identity/contracts" },
+    config: { name: "ServicePrincipalsConfig", from: "@stackra/identity" },
+    server: "config",
   },
   // A service's generated clients send its own token, and the user's it may forward, through app's `service` session;
   // the token comes from its ZITADEL service account (`zitadel`, read through `ServiceTokensConfig`). Both need all three
