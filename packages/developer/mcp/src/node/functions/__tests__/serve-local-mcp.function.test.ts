@@ -6,7 +6,8 @@
  *          gates), with a failing exit marked as an error; invalid arguments are refused before anything runs; an
  *          engine tool call is forwarded under the engine's own name; the server resolves when the client disconnects,
  *          or when its abort signal fires (a SIGTERM must not leave it reading standard input), closing the engine
- *          tools proxy too;
+ *          tools proxy too; a client that pipes its requests and ends its input (`printf … | stackra mcp`) still gets
+ *          the `tools/list` answer, the engine's tools included, before the server resolves (STA-3462, R17);
  *          command tools (STA-1966) are served with their own schema and handler, their `--json` document as the
  *          structured result; resources (`stackra://guidelines`, the manifests, the rules and skills) and prompts
  *          (`add-feature`, `fix-gen-drift`, `explain-refusal`) answer over the protocol, with the MCP error codes for
@@ -171,6 +172,46 @@ describe("serveLocalMcp", () => {
     await expect(client.request("completion/complete")).rejects.toMatchObject({ code: -32_601 });
     disconnect();
     await expect(served).resolves.toBeUndefined();
+  });
+
+  it("answers every piped request before it resolves when the input ends (R17)", async () => {
+    // The requests of `printf … | stackra mcp`: the input ends right after the last one, before any answer is out.
+    const input = new PassThrough();
+    const output = new PassThrough();
+    const lines: string[] = [];
+    output.on("data", (chunk: Buffer) =>
+      lines.push(...chunk.toString().split("\n").filter(Boolean)),
+    );
+    const served = serveLocalMcp({
+      version: "1.2.3",
+      root,
+      input,
+      output,
+      run: vi.fn<StackraRunner>(),
+      encore: fakeEngineTools().peer,
+      skills: SKILLS,
+    });
+    input.end(
+      [
+        '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2024-11-05"}}',
+        '{"jsonrpc":"2.0","method":"notifications/initialized"}',
+        '{"jsonrpc":"2.0","id":2,"method":"tools/list"}',
+        "",
+      ].join("\n"),
+    );
+    await expect(served).resolves.toBeUndefined();
+    await vi.waitFor(() => expect(lines).toHaveLength(2));
+    const answers = lines.map((line) => JSON.parse(line) as { id: number; result: unknown });
+    expect(answers.map((answer) => answer.id)).toEqual([1, 2]);
+    const listed = answers[1]?.result as { tools: { name: string }[] } | undefined;
+    expect(listed?.tools.map((tool) => tool.name)).toEqual([
+      "manifest",
+      "new",
+      "gen",
+      "validate",
+      "verify",
+      "runtime_call_endpoint",
+    ]);
   });
 
   it("reads manifests, filtered by member and narrowed to a section", async () => {
