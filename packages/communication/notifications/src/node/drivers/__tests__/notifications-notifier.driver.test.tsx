@@ -9,7 +9,8 @@
  *          with the message category, template values, market and mail, to a principal or a mail address; and a
  *          TypeError, with nothing queued, for a mail address the target cannot take; and, with an `IdentityResolver`,
  *          each principal's mail in their own language (Arabic right-to-left, English left-to-right, an unshipped
- *          language and an address in the default), rendered once per locale, and nothing queued when identity fails.
+ *          language and an address in the default), rendered once per locale, a principal identity refuses for good
+ *          (`NotFoundError`) in the default while the others still go, and nothing queued when identity fails.
  * Boundary: test only; a fake `ClientTransport` records the queued requests, a fake `AssetLibrary` answers URLs and a
  *           stand-in `IdentityResolver` answers each principal's locale.
  * Runtime: node (vitest)
@@ -25,6 +26,7 @@ import { IdentityResolver } from "@stackra/contracts";
 import type { Email, PublicId, ScopeRef, VerifiedPrincipal } from "@stackra/contracts";
 import { I18nConfig, keys, Locale } from "@stackra/i18n";
 import { MarketContext } from "@stackra/integrations/contracts";
+import { NotFoundError } from "@stackra/errors";
 import { describe, expect, it } from "@stackra/testing";
 import { z } from "zod";
 
@@ -176,7 +178,12 @@ class BilingualI18nConfig extends I18nConfig {
   };
 }
 
-/** Answers each principal's language: Ada Saudi Arabic, Ben British English, Cy French; Dee is unknown. */
+const EVE: PublicId<"usr"> = "usr_01j9z3k4m5n6p7q8r9s0t1v2w7";
+
+/**
+ * Answers each principal's language: Ada Saudi Arabic, Ben British English, Cy French; Eve has no account (a
+ * `NotFoundError`, a refusal for good); asking for Dee fails as an outage would.
+ */
 class LanguagesIdentityResolver extends IdentityResolver {
   readonly asked: string[] = [];
 
@@ -189,6 +196,7 @@ class LanguagesIdentityResolver extends IdentityResolver {
   async principalOf(principalId: PublicId<"usr">): Promise<VerifiedPrincipal> {
     this.asked.push(principalId);
     const locale = this.locales[principalId];
+    if (principalId === EVE) throw NotFoundError.create();
     if (locale === undefined) throw new Error("identity is unavailable");
     return { id: principalId, email: `${principalId}@example.com` as Email, locale };
   }
@@ -457,6 +465,16 @@ describe("NotificationsNotifierDriver", () => {
       ).rejects.toThrow(/identity is unavailable/);
       expect(seen).toEqual([]);
       expect(transport.queued).toEqual([]);
+    });
+
+    it("sends a principal identity refuses for good in the default locale, and still sends the others", async () => {
+      const { notifier, seen } = bilingual();
+      await notifier.notify(
+        new OrderReceiptNotification(),
+        new OrderPaid([Recipient.principal(ADA), Recipient.principal(EVE)]),
+      );
+      expect(seen.map((message) => message.locale)).toEqual(["ar-SA", "en"]);
+      expect(seen[1]?.channels.mail?.subject).toBe("Receipt ord_1");
     });
 
     it("asks identity nothing for a mail-less notification's address recipients", async () => {
