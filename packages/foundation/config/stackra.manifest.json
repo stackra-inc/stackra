@@ -52,7 +52,7 @@
     {
       "port": "Signer",
       "key": "contracts.Signer",
-      "candidates": ["ephemeral", "kms"],
+      "candidates": ["ephemeral", "kms", "secret"],
       "classes": {
         "ephemeral": {
           "class": "EphemeralSignerDriver",
@@ -79,6 +79,24 @@
             {
               "class": {
                 "name": "KmsClient",
+                "from": "@stackra/config/contracts"
+              }
+            }
+          ]
+        },
+        "secret": {
+          "class": "SecretSignerDriver",
+          "from": "@stackra/config",
+          "deps": [
+            {
+              "class": {
+                "name": "SignerConfig",
+                "from": "@stackra/config"
+              }
+            },
+            {
+              "class": {
+                "name": "SecretStore",
                 "from": "@stackra/config/contracts"
               }
             }

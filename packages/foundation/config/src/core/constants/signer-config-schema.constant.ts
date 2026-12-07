@@ -2,7 +2,7 @@
  * Stackra file contract:
  * Purpose: `SIGNER_CONFIG_SCHEMA`, the zod schema this package ships for `SignerConfig` (exported as `SignerConfig$`):
  *          the key id signatures name, the KMS key the `kms` driver signs with and the region its
- *          `aws-sdk` client calls.
+ *          `aws-sdk` client calls, and the secret the `secret` driver reads its key from.
  * Boundary: the stand-in for what gen writes for this package. Every field has a default, so `.parse({})` gives the
  *           full defaults; they equal `SignerOptions`' initializers (tested). Ids only, never a key.
  * Runtime: isomorphic
@@ -17,5 +17,6 @@ export const SIGNER_CONFIG_SCHEMA = z.object({
   driver: z.enum(SIGNER_DRIVERS).default("ephemeral"),
   keyId: z.string().default(""),
   kmsKeyId: z.string().default(""),
+  secretName: z.string().default(""),
   region: z.string().default(""),
 });
