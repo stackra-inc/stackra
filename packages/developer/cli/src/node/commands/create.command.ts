@@ -28,8 +28,9 @@
  *          `format:check`), type-checks and tests, then runs the app's own `validate` script when it has one (the
  *          config, structure and docs checks `pnpm verify` runs without code, so a profile whose own files fail them
  *          is not reported green: a finding is a warning and a next step, STA-3476), each step a task, and makes the
- *          first commit, which the app's git hooks check like any other. The next steps name only scripts the app has (`pnpm run doctor`, not a `stackra`
- *          that is not on PATH), say that commits run the hooks, and name no engine.
+ *          first commit, which the app's git hooks check like any other. The next steps name only scripts the app
+ *          has (`pnpm run doctor`, not a `stackra` that is not on PATH), say that commits run the hooks, and name no
+ *          engine.
  * Boundary: writes only inside `<directory>` and runs pnpm, gen and git there. The starter tarball is checked
  *           against the registry's SHA-512 integrity; `STACKRA_LICENCE_TOKEN` is checked for presence only and sent
  *           only to the registry origin. A failed step stops the run, keeps the folder and names the step; the
