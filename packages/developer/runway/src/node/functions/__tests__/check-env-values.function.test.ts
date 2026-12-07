@@ -3,7 +3,8 @@
  * Purpose: unit tests of `checkEnvValues`, `envOrphans`, `envValueFailure` and `runway env check --values`: a value
  *          that passes, one missing, one with a refused prefix, a broken type, each read from the job's environment and
  *          placed in the environment's sops scope; orphans are the scope's ciphertext names nothing declares; no
- *          output or error ever holds a value; outside a proved CI job nothing is read.
+ *          output or error ever holds a value; outside a proved CI job nothing is read; a root runway with no
+ *          `providers` (the minimal starter) is refused in one line, not a TypeError (STA-3462, R8).
  * Boundary: test only; builds repositories in a temporary folder, with a plain object for the job's environment.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0525; ADR 0173 (amendment 2026-11-04, decision 4); STA-2104.
@@ -55,12 +56,12 @@ const MANIFEST = JSON.stringify({
 
 const CANARY = "sk_live_CANARY_VALUE_123";
 
-/** A repository with the api service. */
-function repository(): string {
+/** A repository with the api service, under `root` as its root runway (the one above by default). */
+function repository(root = ROOT): string {
   const folder = mkdtempSync(join(tmpdir(), "runway-env-values-"));
   const files = {
     "pnpm-workspace.yaml": "packages:\n  - services/*\n",
-    "runway.yaml": ROOT,
+    "runway.yaml": root,
     "services/api/runway.yaml": "version: 3\n",
     "services/api/stackra.manifest.json": MANIFEST,
   };
@@ -156,6 +157,15 @@ describe("envOrphans", () => {
     expect(orphans).toEqual([{ name: "OLD_TOKEN", where: "products/acme/staging" }]);
     await expect(envOrphans({ root, environment: "dev", ci: true })).rejects.toThrow(
       /no ciphertext for products\/acme\/dev/,
+    );
+  });
+
+  /** The minimal starter's root runway has no `providers`: the proof refuses it, with no TypeError (R8). */
+  it("refuses a root runway with no providers in one line", async () => {
+    const bare = ROOT.replace("providers:\n  github:\n    org: acme\n    repo: platform\n", "");
+    const root = repository(bare);
+    await expect(envOrphans({ root, environment: "staging", env: {} })).rejects.toThrow(
+      "runway.yaml names no providers.github repository",
     );
   });
 });

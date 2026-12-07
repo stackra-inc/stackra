@@ -8,6 +8,7 @@
  * Runtime: node
  * Governing contract: ADR 0170; STA-268.
  */
+import { githubRepositoryOf } from "#node/functions/github-repository-of.function";
 import { rollbackMessage } from "#node/functions/rollback-message.function";
 import type { DeployRunways } from "#node/types/deploy-runways.type";
 import type { WorkflowDispatches } from "#node/types/workflow-dispatches.type";
@@ -25,6 +26,7 @@ type Workflow =
 /**
  * The dispatches of a deploy (or, with `promote`, a promote) of `targets` at `sha`.
  *
+ * @throws RunwayUnresolvedError when the root runway names no `providers.github` repository.
  * @example
  * workflowDispatches({ root, targets: ["mintlify"], sha, readWorkflow }).runs[0]?.slice(0, 3); // ["workflow", "run", "deploy-docs.yml"]
  */
@@ -41,7 +43,9 @@ export function workflowDispatches({
   readonly promote?: boolean;
   readonly readWorkflow: (file: string) => Workflow;
 }): WorkflowDispatches {
-  const repo = `${root.providers.github.org}/${root.providers.github.repo}`;
+  // Refuses a root runway with no `providers.github` in one line (STA-3462, R8).
+  const github = githubRepositoryOf(root);
+  const repo = `${github.org}/${github.repo}`;
   const runs: string[][] = [];
   const skipped: { target: string; file: string }[] = [];
   for (const target of targets)

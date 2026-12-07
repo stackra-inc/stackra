@@ -27,8 +27,17 @@ export interface DeployRunways {
         | undefined
       >
     >;
-    readonly providers: {
-      readonly github: { readonly org: string; readonly repo: string };
+    /**
+     * The providers block; optional, since the starter's minimal root runway ships none. `githubRepositoryOf`
+     * refuses a missing `github` block with one line instead of a TypeError (STA-3462, R8).
+     */
+    readonly providers?: {
+      readonly github?: {
+        readonly org: string;
+        readonly repo: string;
+        /** The GitHub environments the repository declares beyond the runway's own (with their reviewers). */
+        readonly environments?: Readonly<Record<string, unknown>>;
+      };
     };
     /** The mobile apps, by app member folder name. */
     readonly mobile?: Readonly<Record<string, unknown>>;

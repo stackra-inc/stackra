@@ -14,6 +14,7 @@ import { Enum } from "@stackra/contracts";
 import { Argument, Command, type CommandIo } from "@stackra/console";
 
 import { RunwayEnvironment } from "#core/enums/runway-environment.enum";
+import { githubRepositoryOf } from "#node/functions/github-repository-of.function";
 import { readRunways } from "#node/functions/read-runways.function";
 import { repositoryRoot } from "#node/functions/repository-root.function";
 
@@ -38,16 +39,20 @@ export class RunwayStatusCommand extends Command({
   api: (path: string) => unknown = (path) =>
     JSON.parse(execFileSync("gh", ["api", path], { encoding: "utf8" }));
 
-  /** Reads and returns one row per environment. */
+  /**
+   * Reads and returns one row per environment.
+   *
+   * @throws RunwayUnresolvedError when the root runway names no `providers.github` repository (a minimal app).
+   */
   handle(io: CommandIo): readonly Record<string, string>[] {
     const { root } = readRunways(repositoryRoot(io.cwd));
-    const { org, repo } = root.providers.github;
+    // A root runway without `providers.github` is refused with one line, not a TypeError (STA-3462, R8).
+    const github = githubRepositoryOf(root);
+    const { org, repo } = github;
     const names = [
       ...new Set([
         ...Enum.values(RunwayEnvironment).map(String),
-        ...Object.keys(
-          (root.providers.github as { environments?: Record<string, unknown> }).environments ?? {},
-        ),
+        ...Object.keys(github.environments ?? {}),
       ]),
     ].filter((name) => this.environment === undefined || name === this.environment);
     const rows = names.map((name) => {

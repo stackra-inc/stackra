@@ -45,7 +45,8 @@ export async function readMemberSecrets(input: {
       `secret values are read only in a CI deploy job of the repository (proved by its GitHub OIDC token); run the sync with --dry-run here to see the names`,
     );
   // The proof's refusal names what is missing; it never carries the token.
-  if (input.ci === undefined) await proveGithubJob({ github: runways.root.providers.github });
+  // `providers` is optional (a minimal app has none); the proof refuses a missing repository in one line.
+  if (input.ci === undefined) await proveGithubJob({ github: runways.root.providers?.github });
   const entry = secretSyncPlan(environment, runways).find((item) => item.member === member);
   if (entry === undefined) return new Map();
   const env = input.env ?? process.env;
