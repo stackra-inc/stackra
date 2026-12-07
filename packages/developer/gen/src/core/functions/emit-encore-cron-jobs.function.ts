@@ -11,7 +11,8 @@
  *          `SchedulerService.tick(undefined, { crons: [this member's cron keys] })` (its own cron actions and its stored
  *          schedules, never another member's, re-review R-H1) through the app's handlers. It starts
  *          only when the environment sets `STACKRA_SCHEDULER=in-process` (Runway's Compose target), where no engine
- *          CronJob fires; every replica runs it and the tick's lock lets one through per minute (STA-3273).
+ *          CronJob fires; every replica runs it and the tick's lock lets one through per minute (STA-3273). Like the
+ *          CronJobs, its tick runs outside the load-shedding bulkhead (`{ shed: false }`, STA-1467).
  * Boundary: pure; reads the manifest's actions, the hosted packages' included (`cronJobsOf`); each CronJob id is
  *           `encoreNameOf`'s, so an id the manifest locks or adopts is the one Encore gets (STA-2933). Written only for a service that has a
  *           cron action or runs `@stackra/scheduler`. Each endpoint is internal (`expose: false`) and reaches the
@@ -91,9 +92,13 @@ export function emitEncoreCronJobs(
     "// It names this member's cron keys: other members in the same process tick their own, in their own store.",
     "startInProcessScheduler({",
     "  tick: () =>",
-    "    app.handlers.run(async (container) => {",
-    `      await container.get(SchedulerService).tick(undefined, { crons: ${JSON.stringify(keys)} });`,
-    "    }),",
+    "    app.handlers.run(",
+    "      async (container) => {",
+    `        await container.get(SchedulerService).tick(undefined, { crons: ${JSON.stringify(keys)} });`,
+    "      },",
+    "      // Never shed, as the CronJobs above: a minute's tick turned away would be a run lost (STA-1467).",
+    "      { shed: false },",
+    "    ),",
     "});",
     "",
   ];
