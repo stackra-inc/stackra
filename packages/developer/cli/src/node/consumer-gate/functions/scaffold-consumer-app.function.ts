@@ -4,8 +4,9 @@
  *          tree's own built CLI: `stackra create <root> --starter <checkout> --tarballs <tarballs>` (files only: no
  *          doctor, install or git; the `@stackra/*` packages resolve to the packed tarballs through `overrides:`), then
  *          `stackra new service <service> --area app --data` in it, then the matrix `fixture` folder copied into that
- *          service and the matrix `dependencies` added to its `package.json` (what a user's `pnpm add` does). Resolves with one step result each for `scaffold/create` and `scaffold/service`; a failed create
- *          skips the service. A dry run plans both and runs neither.
+ *          service and the matrix `dependencies` added to its `package.json` (what a user's `pnpm add` does: the map stays
+ *          sorted by name, so the app's `oxfmt --check .` passes on it). Resolves with one step result each for
+ *          `scaffold/create` and `scaffold/service`; a failed create skips the service. A dry run plans both and runs neither.
  * Boundary: writes only `root` (under `--out`); reads the starter checkout, the tarball folder and the fixture; runs
  *           the CLI through `deps.exec` with node, never through a shell, and with `STACKRA_DELEGATED=1`: the app
  *           pins `@stackra/cli` but is not installed yet, so without it the front door (`delegateToAppCli`) refuses
@@ -13,7 +14,7 @@
  *           A scaffold failure is core's own (its create or new is broken), so it is never judged by the allow-list.
  * Runtime: node
  * Governing contract: ADR 0500 (decision 3); ADR 0515 (decision 3: `create --starter`, `--tarballs`); STA-1813
- *                     (FR-013); STA-2705.
+ *                     (FR-013); STA-2705; STA-2869 and STA-3462 (the added map keeps code-point order).
  */
 import { cpSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
@@ -22,6 +23,8 @@ import { CONSUMER_GATE_SCAFFOLD } from "#node/consumer-gate/constants/consumer-g
 import type { ConsumerGateDeps } from "#node/consumer-gate/types/consumer-gate-deps.type";
 import type { ConsumerGateProduct } from "#node/consumer-gate/types/consumer-gate-product.type";
 import type { ConsumerGateStepResult } from "#node/consumer-gate/types/consumer-gate-step-result.type";
+import { codePointOrder } from "#node/functions/code-point-order.function";
+import { sorted } from "#node/functions/sorted.function";
 
 /** A line of a failed CLI run worth showing: an error box line, a pnpm or Node error code, or a FAIL task. */
 const ERROR_LINE = /error|ERR_|FAIL|refus|not found|cannot/i;
@@ -140,7 +143,15 @@ export function scaffoldConsumerApp(
       const manifest = JSON.parse(readFileSync(file, "utf8")) as {
         dependencies?: Record<string, string>;
       };
-      manifest.dependencies = { ...manifest.dependencies, ...spec.dependencies };
+      // Sorted by name in code-point order, as `pnpm add` writes the map and as the app's `oxfmt --check .` (which
+      // sorts package.json dependency maps) expects it: appended after the template's sorted list, the added
+      // `@stackra/*` names followed `zod` and the gate's own `format` step failed on the service (STA-3462).
+      manifest.dependencies = Object.fromEntries(
+        sorted(
+          Object.entries({ ...manifest.dependencies, ...spec.dependencies }),
+          ([left], [right]) => codePointOrder(left, right),
+        ),
+      );
       writeFileSync(file, `${JSON.stringify(manifest, null, 2)}\n`);
     }
   }

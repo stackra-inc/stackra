@@ -191,7 +191,8 @@ function fakeCli(calls: Call[], failCreate = false): ConsumerGateDeps["exec"] {
         JSON.stringify({
           name: "@consumer-gate/gate-example",
           scripts: { "test:int": "x" },
-          dependencies: { "@stackra/database": "catalog:stackra" },
+          // Sorted like the real template's map, which ends with `zod`: the added names must not follow it.
+          dependencies: { "@stackra/database": "catalog:stackra", zod: "catalog:" },
         }),
       );
     }
@@ -238,15 +239,22 @@ describe("runConsumerGate on a scaffold", () => {
         "utf8",
       ),
     ).toBe("export const a = 1;\n");
-    // The fixture's imports are added to the service as `pnpm add` would, beside what `new service` declared.
-    expect(
-      JSON.parse(readFileSync(join(root, "services/gate-example/package.json"), "utf8")),
-    ).toMatchObject({
-      dependencies: {
-        "@stackra/database": "catalog:stackra",
-        "@stackra/actions": "catalog:stackra",
-      },
+    // The fixture's imports are added to the service as `pnpm add` would, beside what `new service` declared, and
+    // the map stays in code-point order: the app's `oxfmt --check .` sorts it and failed the gate when the added
+    // names followed `zod` (STA-3462).
+    const manifest = JSON.parse(
+      readFileSync(join(root, "services/gate-example/package.json"), "utf8"),
+    ) as { dependencies: Record<string, string> };
+    expect(manifest.dependencies).toEqual({
+      "@stackra/actions": "catalog:stackra",
+      "@stackra/database": "catalog:stackra",
+      zod: "catalog:",
     });
+    expect(Object.keys(manifest.dependencies)).toEqual([
+      "@stackra/actions",
+      "@stackra/database",
+      "zod",
+    ]);
     // Packed before the app is made, since create reads the tarball folder.
     const packed = calls.findIndex((call) => call.argv[1] === "pack");
     expect(packed).toBeGreaterThanOrEqual(0);
