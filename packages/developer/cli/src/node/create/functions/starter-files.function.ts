@@ -102,8 +102,13 @@ function pinWorkspace(source: string, options: StarterOptions): string {
   return document.toString();
 }
 
-/** The default registry origin as a pattern, with or without its final `/`. */
-const DEFAULT_ORIGIN = `${REGISTRY_ORIGIN_DEFAULT.replace(/\/$/, "").replaceAll(/[.*+?^${}()|[\]\\]/g, "\\$&")}/?`;
+/**
+ * The Stackra registry's origins as one pattern, each with or without its final `/`: the default host and the stackra
+ * host it still answers on, permanently (STA-2892), so a starter whose `.npmrc` names the older host moves too.
+ */
+const DEFAULT_ORIGIN = `(?:${[REGISTRY_ORIGIN_DEFAULT, "https://npm.stackra.figentra.com/"]
+  .map((origin) => origin.replace(/\/$/, "").replaceAll(/[.*+?^${}()|[\]\\]/g, "\\$&"))
+  .join("|")})/?`;
 
 /** A scope line of `.npmrc` that maps a scope to the default Stackra registry. */
 const DEFAULT_SCOPE_LINE = new RegExp(

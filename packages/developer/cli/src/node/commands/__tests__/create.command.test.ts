@@ -95,7 +95,7 @@ afterEach(() => {
 const argv = ["create", "app", "--starter", "starter", "--yes", "--no-doctor"];
 
 /** The Stackra registry, as `pnpm config get --json` prints it. */
-const ORIGIN = '"https://npm.stackra.figentra.com/"\n';
+const ORIGIN = '"https://npm.figentra.com/"\n';
 
 /** The public npm registry, as `pnpm config get --json` prints it. */
 const NPMJS = '"https://registry.npmjs.org/"\n';
@@ -493,8 +493,8 @@ describe("CreateCommand", () => {
     expect(result.exitCode).toBe(1);
     const out = `${result.stdout}${result.stderr}`;
     expect(out).toContain("not mapped: @stackra/* would install from https://registry.npmjs.org/");
-    expect(out).toContain("@stackra:registry=https://npm.stackra.figentra.com/");
-    expect(out).toContain("@stackra-pro:registry=https://npm.stackra.figentra.com/");
+    expect(out).toContain("@stackra:registry=https://npm.figentra.com/");
+    expect(out).toContain("@stackra-pro:registry=https://npm.figentra.com/");
     expect(out).toContain("refusing to install");
     expect(process.calls.map((call) => call.line)).toEqual(["git init -q", ...CONFIG]);
   });
@@ -544,7 +544,7 @@ describe("CreateCommand", () => {
     expect(process.calls).toEqual([]);
     // The written .npmrc maps both scopes, so that install resolves from the Stackra registry.
     expect(readFileSync(join(root, "app", ".npmrc"), "utf8")).toBe(
-      "@stackra:registry=https://npm.stackra.figentra.com/\n@stackra-pro:registry=https://npm.stackra.figentra.com/\n",
+      "@stackra:registry=https://npm.figentra.com/\n@stackra-pro:registry=https://npm.figentra.com/\n",
     );
   });
 

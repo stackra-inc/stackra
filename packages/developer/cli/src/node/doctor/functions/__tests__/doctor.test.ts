@@ -223,7 +223,7 @@ test("scopeRegistryCheck never offers a public registry as the line to add", () 
   assert.equal(row.status, "fail");
   assert.equal(
     row.fix,
-    "replace the @stackra:registry line (in .npmrc, ~/.npmrc or the registries of pnpm-workspace.yaml) with: @stackra:registry=https://npm.stackra.figentra.com/",
+    "replace the @stackra:registry line (in .npmrc, ~/.npmrc or the registries of pnpm-workspace.yaml) with: @stackra:registry=https://npm.figentra.com/",
   );
 });
 
