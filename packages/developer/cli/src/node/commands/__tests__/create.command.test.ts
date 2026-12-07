@@ -9,7 +9,10 @@
  *          unmapped or on a public registry is refused before the install, with the `.npmrc` line to add (ADR 0453);
  *          `--region` or the region question places the root runway in the app's own region, the starter's own region
  *          (`--yes`, `--region me` or the question's default) is written on staging and production so the app passes
- *          the region check, and a name that is no region is refused before anything is written (STA-2896);
+ *          the region check, and a name that is no region is refused before anything is written (STA-2896); a root
+ *          runway with staging and production still commented out (the minimal profile) is not asked about, and a
+ *          `--region` for it is warned about, not reported as placed (STA-3462, R6); a starter with an `.agents/`
+ *          source gets its agent links and passes `stackra agents check` as created (STA-3462, R5);
  *          the app's `.npmrc` names the registry it fetched from (STA-2897); and the package README documents the
  *          command and every one of its options.
  * Boundary: test only; the starter is a stub, the folder a temporary one and every child process scripted.
@@ -21,6 +24,7 @@
  */
 import {
   existsSync,
+  lstatSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -31,6 +35,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+import { syncAgents } from "@stackra/agents/node";
 import { readCommand } from "@stackra/console";
 import { MemoryProcessRunnerDriver, runCommandForTest } from "@stackra/console/testing";
 import { checkEnvironmentRegion, type RootRunway } from "@stackra/runway";
@@ -641,6 +646,64 @@ describe("CreateCommand", () => {
     expect(result.exitCode).toBe(0);
     expect(runwayOf()).toContain("    region: europe-west1");
     expect(runwayOf()).toContain("    cloud: gcp\n    location: europe-west1");
+  });
+
+  /** The minimal profile keeps staging and production commented out: nothing to place, so nothing is asked (R6). */
+  it("asks no region and warns on --region when the root runway has nothing to place", async () => {
+    const minimal =
+      "version: 3\nproject: app\nenvironments:\n  dev:\n    infra:\n      gateway:\n        port: 4000\n" +
+      "    # Uncomment when this app ships.\n    #   staging:\n    #     region: <me, eu or ksa>\n";
+    extra.set("runway.yaml", minimal);
+    const asked = await runCommandForTest([CreateCommand], [...filesOnly, ...answered], {
+      cwd: root,
+      answers: ["", "UNLICENSED", "", ""],
+    });
+    expect(asked.exitCode).toBe(0);
+    expect(asked.asked.some((question) => question.startsWith("Where do staging"))).toBe(false);
+
+    rmSync(join(root, "app"), { recursive: true });
+    const flagged = await runCommandForTest(
+      [CreateCommand],
+      [...filesOnly, "--yes", "--region", "us-east-1", "--json"],
+      { cwd: root },
+    );
+    expect(flagged.exitCode).toBe(0);
+    expect(runwayOf()).toBe(minimal);
+    expect(`${flagged.stdout}${flagged.stderr}`).toContain(
+      "--region us-east-1 placed nothing: the starter's root runway has no staging or production yet",
+    );
+    expect((flagged.json as { data: Record<string, unknown> }).data).not.toHaveProperty("region");
+
+    // A name that is no region is still refused.
+    rmSync(join(root, "app"), { recursive: true });
+    const refused = await runCommandForTest(
+      [CreateCommand],
+      [...filesOnly, "--yes", "--region", "us"],
+      { cwd: root },
+    );
+    expect(refused.exitCode).toBe(1);
+  });
+
+  /** A tarball holds no links: create makes the agent links, so the app passes `agents check` as created (R5). */
+  it("makes the agent links and keeps the starter's CLAUDE.md, so agents check passes", async () => {
+    const documented =
+      "<!--\nStackra file contract:\nPurpose: Claude Code's entry file; it imports AGENTS.md.\n-->\n\n@AGENTS.md\n";
+    extra.set(
+      "stackra.starter.yaml",
+      "version: 1\nrename: []\nprofiles:\n  minimal:\n    include: ['**']\n",
+    );
+    extra.set("AGENTS.md", "# Agents\n");
+    extra.set("CLAUDE.md", documented);
+    extra.set(".claude/launch.json", '{ "version": "0.0.1", "configurations": [] }\n');
+    extra.set(".agents/templates/note.md", "# Note\n");
+    const result = await runCommandForTest([CreateCommand], [...filesOnly, "--yes"], { cwd: root });
+    expect(result.exitCode).toBe(0);
+    const app = join(root, "app");
+    expect(lstatSync(join(app, ".claude/hooks/guard.mjs")).isSymbolicLink()).toBe(true);
+    expect(lstatSync(join(app, ".claude/templates/note.md")).isSymbolicLink()).toBe(true);
+    expect(readFileSync(join(app, "CLAUDE.md"), "utf8")).toBe(documented);
+    const check = syncAgents(app, { check: true });
+    expect([...check.drift, ...check.conflict, ...check.broken]).toEqual([]);
   });
 
   it("refuses a --region that is no region before writing anything", async () => {
