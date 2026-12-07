@@ -189,7 +189,7 @@ describe("systemDriverDefaults", () => {
     expect(rows.find(({ port }) => port.name === "ServiceTokens")).toEqual({
       port: { name: "ServiceTokens", from: "@stackra/identity/contracts" },
       driver: "zitadel",
-      config: { name: "ServiceTokensConfig", from: "@stackra/identity/node" },
+      config: { name: "ServiceTokensConfig", from: "@stackra/identity" },
     });
     for (const missing of all) {
       const some = pairs({ ...COMMERCE_IR, packages: all.filter((name) => name !== missing) });

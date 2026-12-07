@@ -1,8 +1,9 @@
 /**
  * Stackra file contract:
  * Purpose: unit tests of `ZitadelServiceTokensDriver` against a fake token endpoint: it is the `ServiceTokens` port; it
- *          signs an RS256 JWT-profile assertion with the key file from the secret store (`kid` the key id, `iss` and
- *          `sub` the service user, `aud` the issuer, a short `exp`) and asks for the audience's project scope with the
+ *          signs, with Web Crypto, an RS256 JWT-profile assertion with the key file from the secret store (`kid` the
+ *          key id, `iss` and `sub` the service user, `aud` the issuer, a short `exp`), from a PKCS#1 key (what ZITADEL
+ *          issues) or a PKCS#8 one, that Node's own RSA verify accepts, and asks for the audience's project scope with the
  *          jwt-bearer grant; it reuses a token until the skew before expiry and renews it then; callers asking at once
  *          share one request; an issuer refusal is `ServiceTokenRefusedError`, an unreachable or failing issuer
  *          `ServiceTokenUnavailableError`, and neither carries the key, the assertion or a token; a missing or unreadable
@@ -11,7 +12,7 @@
  * Boundary: test only; the key pair is generated here and thrown away, `fetch` is stubbed, the clock is fixed and moved
  *           by hand.
  * Runtime: node (vitest)
- * Governing contract: ADR 0022; ADR 0209 (decision 3); RFC 7523; STA-2558.
+ * Governing contract: ADR 0022; ADR 0209 (decision 3); RFC 7523; STA-2558; STA-3567.
  */
 import { generateKeyPairSync, verify } from "node:crypto";
 import { inspect } from "node:util";
@@ -27,7 +28,7 @@ import { ServiceTokensConfig } from "#config/service-tokens.config";
 import { ServiceTokens } from "#contracts/index";
 import { ServiceTokenRefusedError } from "#core/errors/service-token-refused.error";
 import { ServiceTokenUnavailableError } from "#core/errors/service-token-unavailable.error";
-import { ZitadelServiceTokensDriver } from "#node/drivers/zitadel-service-tokens.driver";
+import { ZitadelServiceTokensDriver } from "#core/drivers/zitadel-service-tokens.driver";
 
 const ISSUER = "https://id.example.test";
 const SERVICE_USER = "312909075212460001";
@@ -157,6 +158,28 @@ describe(ZitadelServiceTokensDriver, () => {
     });
   });
 
+  it("signs with a PKCS#8 key as well", async () => {
+    const pkcs8 = generateKeyPairSync("rsa", {
+      modulusLength: 2048,
+      privateKeyEncoding: { type: "pkcs8", format: "pem" },
+      publicKeyEncoding: { type: "spki", format: "pem" },
+    });
+    const endpoint = tokenEndpoint();
+    const { driver } = driverOf({
+      secret: JSON.stringify({ keyId: KEY_ID, key: pkcs8.privateKey, userId: SERVICE_USER }),
+    });
+    expect(await driver.for(PAY_PROJECT)).toBe("throwaway-token-1");
+    const [header, claims, signature] = (endpoint.requests[0]?.get("assertion") ?? "").split(".");
+    expect(
+      verify(
+        "RSA-SHA256",
+        Buffer.from(`${header}.${claims}`),
+        pkcs8.publicKey,
+        Buffer.from(signature ?? "", "base64url"),
+      ),
+    ).toBe(true);
+  });
+
   it("reuses a token until the skew before expiry, then renews it", async () => {
     const endpoint = tokenEndpoint();
     const { driver, clock } = driverOf();
@@ -241,6 +264,16 @@ describe(ZitadelServiceTokensDriver, () => {
           secret: JSON.stringify({
             keyId: KEY_ID,
             key: "BEGIN RSA throwaway",
+            userId: SERVICE_USER,
+          }),
+        },
+        /no usable RSA key/,
+      ],
+      [
+        {
+          secret: JSON.stringify({
+            keyId: KEY_ID,
+            key: "-----BEGIN RSA PRIVATE KEY-----\nAAAAthrowaway\n-----END RSA PRIVATE KEY-----",
             userId: SERVICE_USER,
           }),
         },
