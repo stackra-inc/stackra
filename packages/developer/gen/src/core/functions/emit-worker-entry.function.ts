@@ -9,7 +9,12 @@
  *          `publishDueJobs`, `workflows` the native workflow runner's `tickWorkflows`), every expression dispatched by
  *          `dispatchScheduled`, and the invocation scope and upgrade hook of the selected drivers
  *          (`hyperdriveInvocation` when a Workers environment selects `database.driver: hyperdrive`,
- *          `routeRealtimeUpgrade` for `realtime.driver: durable_object`), and
+ *          `routeRealtimeUpgrade` for `realtime.driver: durable_object`). The deployment identity is written where the
+ *          engine target's boot and subscriptions carry it (STA-1792): `relayOutbox(container, { service, publishes })`
+ *          with the member and its manifest's integration wire names (`integrationWireNames`), so every envelope names
+ *          its producer and the relay refuses another service's event; and each event queue's consumer is
+ *          `consumeEventBatch(batch, container, "<owner>")` with its topic's owning service (`workerEventOwnersOf`),
+ *          which the inbox takes as the verified producer when the relay's stamp agrees. Then
  *          `export default createWorkerService(wiring, {...})` with the Secrets Store refs, the version proof and the
  *          probe paths of `ir.workers`; keys each queue handler by its facts name, with `ir.workers.queuePrefix` before
  *          it when Runway's settings give a literal one (the runtime also finds a handler under the per-environment
@@ -24,7 +29,7 @@
  *           with an unknown token is refused by `cronTriggerPlanOf`. Its header says `Runtime: worker`.
  * Runtime: isomorphic
  * Governing contract: ADR 0542 (decisions 1, 4 and 5); ADR 0295 (decision 8: runtime entries); ADR 0296 (Runway's
- *                     values).
+ *                     values); ADR 0511 (decision 11: the verified producer).
  */
 import type { StackraManifest } from "@stackra/contracts";
 
@@ -35,32 +40,42 @@ import { emitRunwayConfig } from "#core/functions/emit-runway-config.function";
 import { emitWorkerBoot } from "#core/functions/emit-worker-boot.function";
 import { emitWorkerRoutes } from "#core/functions/emit-worker-routes.function";
 import { generatedHeader } from "#core/functions/generated-header.function";
+import { integrationWireNames } from "#core/functions/integration-wire-names.function";
 import { workerConfigValues } from "#core/functions/worker-config-values.function";
 import { workerCronsOf } from "#core/functions/worker-crons-of.function";
 import { workerDurableObjectsOf } from "#core/functions/worker-durable-objects-of.function";
+import { workerEventOwnersOf } from "#core/functions/worker-event-owners-of.function";
 import { workerQueuesOf } from "#core/functions/worker-queues-of.function";
 import { workerResourceBindingsOf } from "#core/functions/worker-resource-bindings-of.function";
 import type { GeneratedFile } from "#core/types/generated-file.type";
 import type { MemberIR } from "#core/types/member-ir.type";
 
+/** One named minute task's import and the handler line the entry writes for a service and its manifest. */
+interface CronTaskHandler {
+  readonly from: string;
+  readonly name: string;
+  readonly line: (ir: MemberIR, manifest: StackraManifest) => string;
+}
+
 /** The import and handler line of each named minute task a Cron Trigger plan may list (`WORKER_CRON_TASKS`). */
-const CRON_TASK_HANDLERS: Readonly<
-  Record<string, { readonly from: string; readonly name: string; readonly line: string }>
-> = {
+const CRON_TASK_HANDLERS: Readonly<Record<string, CronTaskHandler>> = {
   relay: {
     from: "@stackra/outbox/worker",
     name: "relayOutbox",
-    line: "  relay: (container) => relayOutbox(container),",
+    // The deployment identity, as the engine boot connects the relay: the producer every envelope names and the wire
+    // names it may publish, so the relay dead-letters another service's event (STA-1792).
+    line: (ir, manifest) =>
+      `  relay: (container) => relayOutbox(container, { service: ${JSON.stringify(ir.member)}, publishes: ${JSON.stringify(integrationWireNames(manifest))} }),`,
   },
   sweep: {
     from: "@stackra/queue/worker",
     name: "publishDueJobs",
-    line: "  sweep: (container) => publishDueJobs(container),",
+    line: () => "  sweep: (container) => publishDueJobs(container),",
   },
   workflows: {
     from: "@stackra/workflow",
     name: "tickWorkflows",
-    line: "  workflows: (container, at) => tickWorkflows(container, at),",
+    line: () => "  workflows: (container, at) => tickWorkflows(container, at),",
   },
 };
 
@@ -96,6 +111,8 @@ export function emitWorkerEntry(
   const boots = emitWorkerBoot(ir, manifest) !== undefined;
   const routed = emitWorkerRoutes(ir, manifest) !== undefined;
   const consumed = workerQueuesOf(ir, manifest).filter((queue) => queue.consume);
+  // Each consumed event queue's owning service, which its consumer hands the inbox (STA-1792).
+  const owners = workerEventOwnersOf(ir, manifest);
   // Runway deploys each queue as `<namePrefix><name>`, and `batch.queue` names it so: the handler map uses that name.
   const queuePrefix = workers.queuePrefix ?? "";
   const plan = cronTriggerPlanOf(workerCronsOf(ir, manifest));
@@ -157,7 +174,7 @@ export function emitWorkerEntry(
               "",
               "/** The handler of each named task the plan lists; each runs as a step of its own after the scheduler. */",
               "const CRON_TASKS: Readonly<Record<string, CronTriggerTask>> = {",
-              ...tasks.map((name) => CRON_TASK_HANDLERS[name]?.line ?? ""),
+              ...tasks.map((name) => CRON_TASK_HANDLERS[name]?.line(ir, manifest) ?? ""),
               "};",
             ]
           : []),
@@ -183,7 +200,12 @@ export function emitWorkerEntry(
           "  queues: {",
           ...consumed.map(
             (queue) =>
-              `    ${JSON.stringify(`${queuePrefix}${queue.name}`)}: ${queue.carries === "jobs" ? "consumeJobBatch" : "consumeEventBatch"},`,
+              `    ${JSON.stringify(`${queuePrefix}${queue.name}`)}: ${
+                queue.carries === "jobs"
+                  ? "consumeJobBatch"
+                  : // the topic's owner, this service when no source names one (its own topic), as producerOf does
+                    `(batch, container) => consumeEventBatch(batch, container, ${JSON.stringify(owners.get(queue.name) ?? ir.member)})`
+              },`,
           ),
           "  },",
         ]
