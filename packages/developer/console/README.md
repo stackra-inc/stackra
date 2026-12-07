@@ -124,6 +124,9 @@ option, else `STACKRA_RELEASE`, else the commit of the checkout at `io.cwd` (`gi
 `io.process`), else none. `stackra db migrate` and the member console's `db:migrate` both use it, so a deploy that runs
 either in its checkout names its release without a flag.
 
+`ROLLBACK_ENVIRONMENTS` (dev, preview and test) is where a rollback may run; every other environment rolls forward.
+`stackra db rollback` and the database runner's `rollback` and `migrate` read this one list.
+
 ## Themes
 
 `STACKRA_THEME` is the default. Another product builds its own from its brand kit's colour tokens:
