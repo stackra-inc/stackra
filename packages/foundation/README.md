@@ -5,7 +5,7 @@ The kernel every other package builds on. One folder per package, `packages/foun
 **Today:** No package yet.
 
 **Planned here** ([ADR 0127](../../apps/docs/src/docs/adr/0127-package-categories-including-infrastructure.mdx)): contracts, validation, errors. Draft specs for contracts, support, container, config, logger, validation and events are in [`.agents/specs`](../../.agents/specs) (STA-74 to STA-80).
-The order is the [roadmap](../../apps/docs/src/docs/roadmap.mdx).
+The order is the [roadmap](../../docs/internal/roadmap.mdx).
 
 ## Rules
 

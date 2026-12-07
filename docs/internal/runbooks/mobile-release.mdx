@@ -8,11 +8,12 @@ icon: "smartphone"
   Status: target. `apps/mobile` has `eas.json` with `development` (simulator), `development-device`,
   `preview` and `production` profiles, but there is no Expo project link (`extra.eas.projectId`), no
   store records, no `.eas/workflows/`, no `updates` config and no `staging` profile. The app
-  installs the licensed Uniwind Pro ([0310](/adr/0310-stackra-ui-pro-private-heroui-pro-wrappers)
+  installs the licensed Uniwind Pro
+  ([0310](https://docs.stackra.figentra.com/adr/0310-stackra-ui-pro-private-heroui-pro-wrappers)
   decision 11; no HeroUI Pro,
-  [0469](/adr/0469-stackra-ships-no-heroui-pro-free-heroui-and-stackras-own-components-only)), so an
-  EAS build needs `UNIWIND_AUTH_TOKEN` as a secret variable (the licence-token steps below). App:
-  Expo SDK 57, code-based React Navigation.
+  [0469](https://docs.stackra.figentra.com/adr/0469-stackra-ships-no-heroui-pro-free-heroui-and-stackras-own-components-only)),
+  so an EAS build needs `UNIWIND_AUTH_TOKEN` as a secret variable (the licence-token steps below).
+  App: Expo SDK 57, code-based React Navigation.
 </Note>
 
 ## Concepts
@@ -33,7 +34,7 @@ Always run EAS from `apps/mobile`, never the repo root. Every build costs money:
 
 ## One-time store bootstrap (human only)
 
-No API can do these steps. A human does them; an agent never does, and no value goes into chat, a ticket or a commit. Tokens go to EAS as secret variables ([Secrets](/runbooks/secrets)).
+No API can do these steps. A human does them; an agent never does, and no value goes into chat, a ticket or a commit. Tokens go to EAS as secret variables ([Secrets](secrets.mdx)).
 
 <Steps>
   <Step title="Apple: the company's organisation account">
@@ -217,4 +218,4 @@ Validate with `eas workflow:validate .eas/workflows/<file>.yml`; run by hand wit
 | The app launches before promotion     | `runway-smoke.yml` (`stackra smoke`, Maestro) on CI (STA-265)                              | Built     |
 | Local build from a clean deployed sha | `pnpm eas:preflight check` (`stackra eas-preflight`, + test)                               | Manual    |
 
-See also [Secrets](/runbooks/secrets), [CI](/runbooks/ci) and [Upgrade](/runbooks/upgrade).
+See also [Secrets](secrets.mdx), [CI](ci.mdx) and [Upgrade](upgrade.mdx).

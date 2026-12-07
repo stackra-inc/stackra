@@ -1,6 +1,6 @@
 /**
  * Stackra file contract:
- * Purpose: `StaleReleaseClaim`, one line of a customer page or the release runbook that states a release fact which
+ * Purpose: `StaleReleaseClaim`, one line of a customer page that states a release fact which
  *          goes stale (page, line, reason).
  * Boundary: type only; `staleReleaseClaims` produces it.
  * Runtime: node

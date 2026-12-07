@@ -6,7 +6,7 @@ icon: "list-checks"
 
 No code is written without an answered questionnaire and a plan. That is a written rule. Since release 0.34.0 no
 hook, gate or check enforces it: Figentra Flow, its `flow-*` skills, the specs folder and the spec gate and trace of
-[ADR 0502](/adr/0502-spec-tiers-and-approval-stops) were retired by the owner's ruling of 2026-12-04, and the
+[ADR 0502](https://docs.stackra.figentra.com/adr/0502-spec-tiers-and-approval-stops) were retired by the owner's ruling of 2026-12-04, and the
 `stackra spec` commands only print a retirement notice until they are removed. The reviewer holds the rule.
 
 `.agents/` stays the one source for every AI tool: the agents, rules, skills, hooks, the plan template
@@ -35,13 +35,13 @@ Every change has an issue in the Linear team `STA`, its branch is `figentra/sta-
 
 ## The constitution
 
-`.agents/constitution.md` is **generated** from [the laws](/constitution) in `apps/docs/src/docs/constitution/*.mdx` by `stackra constitution`. Edit the laws, run `stackra constitution`, and `pnpm validate` fails on drift. Never edit the generated file.
+`.agents/constitution.md` is **generated** from [the laws](https://docs.stackra.figentra.com/constitution) in `apps/docs/src/docs/constitution/*.mdx` by `stackra constitution`. Edit the laws, run `stackra constitution`, and `pnpm validate` fails on drift. Never edit the generated file.
 
 ## Review checklist
 
 A plan passes review when every row is **PASS** or **N/A with a reason**. Reviewers check against the real tree, not the prose.
 
-1. **Decisions honoured.** Each applicable law and ADR is cited where the plan honours it. See [Constitution](/constitution/boundaries) and [Architecture decisions](/adr).
+1. **Decisions honoured.** Each applicable law and ADR is cited where the plan honours it. See [Constitution](https://docs.stackra.figentra.com/constitution/boundaries) and [Architecture decisions](https://docs.stackra.figentra.com/adr).
 2. **Cross-package consistency.** Every symbol the plan imports exists in that package's current barrel. Dependency direction has no cycle. Events a package emits are listed once, and ones it consumes exist in the owner.
 3. **Hygiene.** Every answered question is covered by a step of the plan. No `TBD`, `later`, `for now`, `temporary` or `stub`. The plan has no open question at approval.
 4. **Impact is true.** The Impact answers match the files the plan actually touches.
@@ -83,6 +83,6 @@ Nothing checks for that line, and there is no findings ledger. A ledger would be
 
 ## Small tasks
 
-A questionnaire can be short. Small work is a Linear issue on a Linear-named branch, in the bug or chore lane of [ADR 0120](/adr/0120-sdlc-spec-location-lanes-and-change-risk). A task is done only when its code is on the main branch.
+A questionnaire can be short. Small work is a Linear issue on a Linear-named branch, in the bug or chore lane of [ADR 0120](https://docs.stackra.figentra.com/adr/0120-sdlc-spec-location-lanes-and-change-risk). A task is done only when its code is on the main branch.
 
-Related: [Roster](/agents/roster), [Delegation](/constitution/delegation), [Definition of done](/guides/definition-of-done).
+Related: [Roster](roster.mdx), [Delegation](https://docs.stackra.figentra.com/constitution/delegation), [Definition of done](https://docs.stackra.figentra.com/guides/definition-of-done).

@@ -55,7 +55,7 @@ Where a scan may point is fixed in code, not left to whoever runs it:
 ## Run it on the box
 
 Both commands run their scanner from a Docker image pinned by digest, so the box and CI run the same tool. Use box 2
-inside its demo container (see [Test infrastructure](/runbooks/test-infrastructure)), never a workstation.
+inside its demo container (see [Test infrastructure](https://github.com/stackra-inc/stackra/blob/main/docs/internal/runbooks/test-infrastructure.mdx)), never a workstation.
 
 ```bash
 pnpm security:sast --test                     # the rule fixtures
