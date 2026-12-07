@@ -2,12 +2,14 @@
  * Stackra file contract:
  * Purpose: unit tests of `PollCustomHostnameQuery` (STA-3549): `custom_hostname.poll` under its L0 permission for a
  *          person, an agent, a service or a job, as a tool; it answers the hostname's state and remaining records; in a
- *          tenant's call another tenant's hostname or a missing one is `NotFoundError`; a platform call reads any.
+ *          tenant's call another tenant's hostname or a missing one is `NotFoundError`; a platform call reads any; with
+ *          no isolation entered, the call's own tenant (`ctx.scopeId`) still keeps another tenant's hostname hidden.
  * Boundary: test only; the action runs over `MemoryCustomHostnamesDriver`, and the call's tenant is set through the
  *           tenancy storage the pipeline fills.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022; ADR 0269; ADR 0276; ADR 0239; STA-3549.
  */
+import type { QueryContext } from "@stackra/actions";
 import { kindOf } from "@stackra/container";
 import { ActorKind, type PublicId } from "@stackra/contracts";
 import { NotFoundError } from "@stackra/errors";
@@ -22,6 +24,10 @@ import { PollCustomHostnameInput } from "#node/schemas/poll-custom-hostname-inpu
 
 const tenantA = "scp_01ja0000000000000000000001" as PublicId<"scp">;
 const tenantB = "scp_01ja0000000000000000000002" as PublicId<"scp">;
+
+/** The query context of a call in `scopeId`, or of a platform call; the query reads only `scopeId`. */
+const contextIn = (scopeId?: PublicId<"scp">): QueryContext =>
+  (scopeId === undefined ? {} : { scopeId }) as QueryContext;
 
 describe("PollCustomHostnameQuery", () => {
   it("is custom_hostname.poll under its L0 permission, as a tool", () => {
@@ -40,7 +46,7 @@ describe("PollCustomHostnameQuery", () => {
     const action = new PollCustomHostnameQuery(hostnames);
 
     const output = await ACTIVE_TENANT.run(tenantA, () =>
-      action.handle(PollCustomHostnameInput.create({ customHostnameId: id })),
+      action.handle(PollCustomHostnameInput.create({ customHostnameId: id }), contextIn(tenantA)),
     );
 
     expect(output).toMatchObject({
@@ -56,12 +62,22 @@ describe("PollCustomHostnameQuery", () => {
     const { id } = await hostnames.create({ hostname: "shop.acme.example", scopeId: tenantA });
     const action = new PollCustomHostnameQuery(hostnames);
     const poll = (customHostnameId: string) =>
-      action.handle(PollCustomHostnameInput.create({ customHostnameId }));
+      action.handle(PollCustomHostnameInput.create({ customHostnameId }), contextIn());
 
     await expect(ACTIVE_TENANT.run(tenantB, () => poll(id))).rejects.toBeInstanceOf(NotFoundError);
     await expect(ACTIVE_TENANT.run(tenantA, () => poll("mem_9"))).rejects.toBeInstanceOf(
       NotFoundError,
     );
     expect((await poll(id)).state).toBe(CustomHostnameState.PendingOwnership);
+  });
+
+  it("keeps another tenant's hostname hidden when no isolation entered a tenant", async () => {
+    const hostnames = new MemoryCustomHostnamesDriver();
+    const { id } = await hostnames.create({ hostname: "shop.acme.example", scopeId: tenantA });
+    const action = new PollCustomHostnameQuery(hostnames);
+    const input = PollCustomHostnameInput.create({ customHostnameId: id });
+
+    await expect(action.handle(input, contextIn(tenantB))).rejects.toBeInstanceOf(NotFoundError);
+    expect((await action.handle(input, contextIn(tenantA))).hostname).toBe("shop.acme.example");
   });
 });

@@ -29,6 +29,7 @@ export abstract class CustomHostnames extends Port {
    * name the provider already has for the same scope answers that one.
    *
    * @throws CustomHostnameInvalidError when the host name or the scope id is malformed.
+   * @throws CustomHostnameTakenError when another scope already holds the host name.
    */
   abstract create(input: {
     readonly hostname: string;
