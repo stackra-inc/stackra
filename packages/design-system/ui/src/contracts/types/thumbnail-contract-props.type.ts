@@ -1,7 +1,8 @@
 /**
  * Stackra file contract:
  * Purpose: the props every runtime's `Thumbnail` takes: the image, a blurred low-resolution placeholder, the
- *          accessible name, the size, the aspect ratio, how the image fits and the fallback icon.
+ *          accessible name, the size, the aspect ratio, how the image fits, the fallback icon, and whether it is a
+ *          first-paint image shown at once (`isPriority`, STA-3453).
  * Boundary: types only.
  * Runtime: isomorphic
  * Governing contract: ADR 0302 (decision 3: one API on web and native); design-system gap inventory row 12; WCAG 2.2
@@ -26,4 +27,11 @@ export interface ThumbnailContractProps {
   readonly fit?: "cover" | "contain" | undefined;
   /** The icon drawn with no image or a broken one. Defaults to the image icon, or the broken-image icon after an error. */
   readonly fallback?: IconSlot | undefined;
+  /**
+   * True for an image that must paint at once, such as a large picture above the fold: on the web it loads eagerly
+   * (`loading="eager"`, `fetchpriority="high"`) and is fully opaque in the server's markup, so it paints before React
+   * hydrates and does not delay the page's largest paint; on native it shows as soon as it loads, with no fade.
+   * Off by default: images load lazily and fade in.
+   */
+  readonly isPriority?: boolean | undefined;
 }

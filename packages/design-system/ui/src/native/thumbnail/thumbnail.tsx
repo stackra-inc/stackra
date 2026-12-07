@@ -4,7 +4,8 @@
  *          given aspect ratio with the theme's large radius. A blurred `placeholderSrc` (React Native's `blurRadius`)
  *          shows while `src` loads, then the image fades in over it with Reanimated; with no image, or a broken one,
  *          an image icon shows on the default fill.
- * Boundary: reduced motion shows the image at once. Decorative unless `alt` names it as one image. Uses React Native's
+ * Boundary: reduced motion, or `isPriority` (a first-paint image, STA-3453), shows the image at once with no fade.
+ *           Decorative unless `alt` names it as one image. Uses React Native's
  *           Image, so no new dependency; colours and radius are tokens.
  * Runtime: react-native
  * Governing contract: ADR 0302 (decision 3); ADR 0312; design-system gap inventory row 12; WCAG 2.2 SC 1.1.1.
@@ -47,6 +48,7 @@ export function Thumbnail({
   aspectRatio = 1,
   fit = "cover",
   fallback,
+  isPriority = false,
   className,
   style,
   ...rest
@@ -93,7 +95,12 @@ export function Thumbnail({
             style={[StyleSheet.absoluteFill, fade]}
             // Each load, of this src or a new one, starts hidden.
             onLoadStart={() => opacity.set(0)}
-            onLoad={() => opacity.set(isReduced ? 1 : withTiming(1, { duration: BASE.durationMs }))}
+            // A first-paint image shows the moment it loads; any other fades in, unless motion is reduced.
+            onLoad={() =>
+              opacity.set(
+                isReduced || isPriority ? 1 : withTiming(1, { duration: BASE.durationMs }),
+              )
+            }
             onError={() => setBrokenSrc(src)}
           />
         </>

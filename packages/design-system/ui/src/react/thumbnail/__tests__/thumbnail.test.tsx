@@ -2,13 +2,15 @@
  * Stackra file contract:
  * Purpose: proves the web Thumbnail is decorative without `alt` and one named image with it, sizes itself by `size`
  *          and `aspectRatio`, draws the blurred placeholder and hides the image until it loads, falls back to an icon
- *          with no image or a broken one, restarts on a new `src` and passes its root props through.
+ *          with no image or a broken one, restarts on a new `src` and passes its root props through; a priority image
+ *          (`isPriority`) is eager, high-priority and opaque in the server's markup, before any load event (STA-3453).
  * Boundary: jsdom never loads images, so `load` and `error` are fired by hand; the theme CSS is not loaded.
  * Runtime: browser
  * Governing contract: ADR 0302 (decision 3); ADR 0022 (test placement); design-system gap inventory row 12.
  */
 // @vitest-environment jsdom
 import { fireEvent, render, screen } from "@testing-library/react";
+import { renderToString } from "react-dom/server";
 
 import { Thumbnail } from "#react/thumbnail/thumbnail";
 
@@ -57,6 +59,23 @@ describe("Thumbnail (web)", () => {
     rerender(<Thumbnail src="/other.jpg" />);
     expect(image(container)?.getAttribute("src")).toBe("/other.jpg");
     expect(root(container)?.dataset["status"]).toBe("loading");
+  });
+
+  it("paints a priority image at once: eager, high priority and opaque in the server's markup (STA-3453)", () => {
+    // The server's HTML is what the browser paints before React hydrates and sees any load event.
+    const html = renderToString(<Thumbnail src="/studio.jpg" isPriority />);
+    const host = document.createElement("div");
+    host.innerHTML = html;
+    const served = image(host);
+    expect(served?.getAttribute("loading")).toBe("eager");
+    expect(served?.getAttribute("fetchpriority")).toBe("high");
+    expect(served?.style.opacity).toBe("1");
+    expect(served?.style.transition).toBe("");
+    // Without it, the image stays lazy and hidden until it loads, then fades in.
+    host.innerHTML = renderToString(<Thumbnail src="/studio.jpg" />);
+    expect(image(host)?.getAttribute("loading")).toBe("lazy");
+    expect(image(host)?.hasAttribute("fetchpriority")).toBe(false);
+    expect(image(host)?.style.opacity).toBe("0");
   });
 
   it("draws the caller's fallback element", () => {
