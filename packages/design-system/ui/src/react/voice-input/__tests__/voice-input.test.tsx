@@ -2,10 +2,12 @@
  * Stackra file contract:
  * Purpose: proves the web VoiceInput starts and stops a recorder from its toggle (`aria-pressed`, named for the next
  *          press), shows the level while listening, announces each state, waits in "Processing" while `onRecord`
- *          runs, cancels on Escape, and says when the microphone is refused.
+ *          runs, cancels on Escape, and says when the microphone is refused; and that `stopLabel`, `statusLabels` and
+ *          `cancelHintLabel` win over the catalogue (the status region announces the caller's words), so an app with
+ *          no i18n provider is not stuck with English (STA-3591).
  * Boundary: jsdom with real HeroUI; the recorder is the mock driver.
  * Runtime: browser
- * Governing contract: ADR 0022 (test placement); WCAG 2.2 SC 4.1.2, 4.1.3; STA-1371 (wave D).
+ * Governing contract: ADR 0022 (test placement); WCAG 2.2 SC 4.1.2, 4.1.3; STA-1371 (wave D); STA-3591.
  */
 // @vitest-environment jsdom
 import { act, fireEvent, render, screen } from "@testing-library/react";
@@ -75,5 +77,36 @@ describe("VoiceInput (web)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Dictate a reply" }));
     await settle();
     expect(screen.getByRole("status").textContent).toContain("Microphone access is blocked");
+  });
+
+  it("speaks the caller's words over the catalogue (STA-3591)", async () => {
+    render(
+      <VoiceInput
+        recorder={createMockVoiceRecorder()}
+        label="ابدأ"
+        stopLabel="أوقف"
+        cancelHintLabel="Esc للإلغاء"
+        statusLabels={{ listening: "أسمعك…", cancelled: "أُلغي" }}
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "ابدأ" }));
+    await settle();
+    expect(screen.getByRole("status").textContent).toBe("أسمعك…· Esc للإلغاء");
+    fireEvent.keyDown(screen.getByRole("button", { name: "أوقف" }), { key: "Escape" });
+    expect(screen.getByRole("status").textContent).toBe("أُلغي");
+  });
+
+  it("keeps the catalogue's word for a state the caller left out, and announces a hidden status", async () => {
+    render(
+      <VoiceInput
+        recorder={createMockVoiceRecorder()}
+        isStatusVisible={false}
+        statusLabels={{ idle: "Tap to talk" }}
+      />,
+    );
+    expect(screen.getByRole("status").textContent).toBe("Tap to talk");
+    fireEvent.click(screen.getByRole("button", { name: "Start recording" }));
+    await settle();
+    expect(screen.getByRole("status").textContent).toBe("Listening…");
   });
 });

@@ -5,10 +5,12 @@
  *          microphone, listening, processing, denied or failed. Press to start and to stop; Escape cancels.
  * Boundary: the behaviour is `useVoiceInput`; this draws it. The button is a toggle (`aria-pressed` while listening)
  *           named for what a press does; the status line is a polite status region, so each state is announced. The
- *           bars are decorative (`aria-hidden`); under reduced motion they give way to the level as a still number.
+ *           bars are decorative (`aria-hidden`); under reduced motion they give way to the level as a still number. The
+ *           names, status words and hint are `label`, `stopLabel`, `statusLabels` and `cancelHintLabel` when given,
+ *           else the catalogue's, so an app without a Stackra i18n provider is not stuck with English (STA-3591).
  * Runtime: browser
  * Governing contract: ADR 0302 (decision 3); WCAG 2.2 SC 2.1.1, 2.3.3, 4.1.2, 4.1.3; STA-1371 (wave D, owner approval
- *          2026-10-30).
+ *          2026-10-30); STA-3591.
  */
 import { Mic, Square } from "@stackra/icons/react/lucide-icons";
 import { useReducedMotion } from "motion/react";
@@ -41,6 +43,9 @@ export function VoiceInput({
   onRecord,
   onStateChange,
   label,
+  stopLabel,
+  statusLabels,
+  cancelHintLabel,
   isStatusVisible = true,
   isDisabled = false,
   size = "md",
@@ -58,8 +63,11 @@ export function VoiceInput({
   const isWorking = isListening || state === "requesting";
   const isTrouble = state === "denied" || state === "error";
 
+  // The caller's words win over the catalogue's (STA-3591); the status region announces the same words.
   const status =
-    state === "idle" && isCancelled ? t(K.cancelled) : t(VOICE_INPUT_STATUS_KEYS[state]);
+    state === "idle" && isCancelled
+      ? (statusLabels?.cancelled ?? t(K.cancelled))
+      : (statusLabels?.[state] ?? t(VOICE_INPUT_STATUS_KEYS[state]));
   const onKeyDown = (event: KeyboardEvent) => {
     if (event.key !== "Escape" || !isWorking) return;
     event.preventDefault();
@@ -69,7 +77,9 @@ export function VoiceInput({
   const line = (
     <Text type="small" tone={isTrouble ? "danger" : "muted"} className="min-w-0">
       {status}
-      {isWorking ? <span className="ms-1 text-muted">· {t(K.cancel_hint)}</span> : null}
+      {isWorking ? (
+        <span className="ms-1 text-muted">· {cancelHintLabel ?? t(K.cancel_hint)}</span>
+      ) : null}
     </Text>
   );
 
@@ -81,7 +91,7 @@ export function VoiceInput({
     >
       <IconButton
         icon={isListening ? <Square /> : <Mic />}
-        label={isListening ? t(K.stop) : (label ?? t(K.start))}
+        label={isListening ? (stopLabel ?? t(K.stop)) : (label ?? t(K.start))}
         variant={isListening ? "danger" : "secondary"}
         size={size}
         isDisabled={isDisabled}

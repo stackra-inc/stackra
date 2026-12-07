@@ -5,11 +5,12 @@
  *          line: idle, waiting for the microphone, listening, processing, denied or failed. Press to start and to stop.
  * Boundary: the behaviour is `useVoiceInput`; this draws it. The button reports `checked` while listening and is named
  *           for what a press does; each state change is announced (`announceForAccessibility`, and a polite live
- *           region on Android). The bars are hidden from assistive technology and change height without animating;
+ *           region on Android). The names and status words are `label`, `stopLabel` and `statusLabels` when given,
+ *           else the catalogue's, so an app without a Stackra i18n provider is not stuck with English (STA-3591). The bars are hidden from assistive technology and change height without animating;
  *           under reduced motion they give way to the level as a still number.
  * Runtime: react-native
  * Governing contract: ADR 0302 (decision 3); WCAG 2.2 SC 2.3.3, 4.1.2, 4.1.3; STA-1371 (wave D, owner approval
- *          2026-10-30).
+ *          2026-10-30); STA-3591.
  */
 import { Mic, Square } from "@stackra/icons/native/lucide-icons";
 import { useEffect, useMemo, type ReactElement } from "react";
@@ -45,6 +46,8 @@ export function VoiceInput({
   onRecord,
   onStateChange,
   label,
+  stopLabel,
+  statusLabels,
   isStatusVisible = true,
   isDisabled = false,
   size = "md",
@@ -56,8 +59,11 @@ export function VoiceInput({
   const isReduced = useReducedMotion();
   const isListening = state === "listening";
   const isTrouble = state === "denied" || state === "error";
+  // The caller's words win over the catalogue's (STA-3591); the same words are shown and announced.
   const status =
-    state === "idle" && isCancelled ? t(K.cancelled) : t(VOICE_INPUT_STATUS_KEYS[state]);
+    state === "idle" && isCancelled
+      ? (statusLabels?.cancelled ?? t(K.cancelled))
+      : (statusLabels?.[state] ?? t(VOICE_INPUT_STATUS_KEYS[state]));
 
   // Every change but the first idle is said; a screen reader on iOS has no live region.
   useEffect(() => {
@@ -68,7 +74,7 @@ export function VoiceInput({
     <View className={["flex-row items-center gap-3", className].filter(Boolean).join(" ")}>
       <IconButton
         icon={isListening ? <Square /> : <Mic />}
-        label={isListening ? t(K.stop) : (label ?? t(K.start))}
+        label={isListening ? (stopLabel ?? t(K.stop)) : (label ?? t(K.start))}
         variant={isListening ? "danger" : "secondary"}
         size={size}
         isDisabled={isDisabled}
