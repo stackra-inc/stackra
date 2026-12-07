@@ -4,12 +4,14 @@
  *          version, writes tsconfig `paths` from `imports` with no `baseUrl` (keeping the header comments, above the
  *          object or inside its braces), and a second
  *          run changes nothing; the root package.json's neutral `stackra.engine` key wins over the catalog, the
- *          deprecated `stackra.encore` still works, and two root keys that disagree are refused (STA-3270).
+ *          deprecated `stackra.encore` still works, and two root keys that disagree are refused (STA-3270); at the
+ *          workspace root, or in a folder whose stackra.config.ts does not call defineService, it refuses and writes
+ *          nothing (STA-3462, R10).
  * Boundary: test only; writes a temporary workspace.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0091 (decision 2, amendment of 2026-11-09).
  */
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -21,11 +23,22 @@ import { EncorePrepareCommand } from "#node/commands/encore-prepare.command";
 let root = "";
 afterEach(() => rmSync(root, { recursive: true, force: true }));
 
+/** The `stackra.config.ts` of a service, which the command requires (R10). */
+const SERVICE_CONFIG =
+  'import { defineService } from "@stackra/contracts";\n\nexport default defineService({});\n';
+
+/** Creates the service folder `path` under the temporary workspace, with its `stackra.config.ts`. */
+function serviceFolder(path: string): string {
+  const service = join(root, path);
+  mkdirSync(service, { recursive: true });
+  writeFileSync(join(service, "stackra.config.ts"), SERVICE_CONFIG);
+  return service;
+}
+
 describe("EncorePrepareCommand", () => {
   it("pins encore.dev and mirrors imports into tsconfig paths, then changes nothing", async () => {
     root = mkdtempSync(join(tmpdir(), "stackra-cli-encore-"));
-    const service = join(root, "services/orders");
-    mkdirSync(service, { recursive: true });
+    const service = serviceFolder("services/orders");
     writeFileSync(join(root, "pnpm-workspace.yaml"), "catalog:\n  encore.dev: 1.58.8\n");
     writeFileSync(
       join(service, "package.json"),
@@ -69,8 +82,7 @@ describe("EncorePrepareCommand", () => {
 
   it("keeps Encore's own ~encore/* path, which a typed service's generated http.ts needs (STA-2934)", async () => {
     root = mkdtempSync(join(tmpdir(), "stackra-cli-encore-"));
-    const service = join(root, "services/notes");
-    mkdirSync(service, { recursive: true });
+    const service = serviceFolder("services/notes");
     writeFileSync(join(root, "pnpm-workspace.yaml"), "catalog:\n  encore.dev: 1.58.8\n");
     writeFileSync(
       join(service, "package.json"),
@@ -94,8 +106,7 @@ describe("EncorePrepareCommand", () => {
 
   it("keeps a file contract written inside the tsconfig's braces, where the formatter leaves it", async () => {
     root = mkdtempSync(join(tmpdir(), "stackra-cli-encore-"));
-    const service = join(root, "services/messaging");
-    mkdirSync(service, { recursive: true });
+    const service = serviceFolder("services/messaging");
     writeFileSync(join(root, "pnpm-workspace.yaml"), "catalog:\n  encore.dev: 1.58.8\n");
     writeFileSync(
       join(service, "package.json"),
@@ -138,8 +149,7 @@ describe("EncorePrepareCommand", () => {
 
   it("pins the version of the root's stackra.engine key, ahead of the catalog, and refuses two keys that disagree", async () => {
     root = mkdtempSync(join(tmpdir(), "stackra-cli-encore-"));
-    const service = join(root, "services/billing");
-    mkdirSync(service, { recursive: true });
+    const service = serviceFolder("services/billing");
     writeFileSync(join(root, "pnpm-workspace.yaml"), "catalog:\n  encore.dev: 1.58.8\n");
     const pin = (stackra: Record<string, string>): void =>
       writeFileSync(join(root, "package.json"), JSON.stringify({ name: "root", stackra }));
@@ -175,5 +185,35 @@ describe("EncorePrepareCommand", () => {
     pin({ encore: "1.58.9" });
     await runCommandForTest([EncorePrepareCommand], ["encore:prepare"], { cwd: service });
     expect(pinned()).toBe("1.58.9");
+  });
+
+  it("refuses at the workspace root and in a folder that is not a service, and writes nothing (R10)", async () => {
+    root = mkdtempSync(join(tmpdir(), "stackra-cli-encore-"));
+    writeFileSync(join(root, "pnpm-workspace.yaml"), "catalog:\n  encore.dev: 1.58.8\n");
+    const rootJson = JSON.stringify({ name: "root", private: true });
+    writeFileSync(join(root, "package.json"), rootJson);
+    const atRoot = await runCommandForTest([EncorePrepareCommand], ["encore:prepare", "--json"], {
+      cwd: root,
+    });
+    expect(atRoot.exitCode).not.toBe(0);
+    expect(`${atRoot.stdout}${atRoot.stderr}`).toMatch(/runs in a service/);
+    // The root package.json gains no runtime pin, and no tsconfig is written.
+    expect(readFileSync(join(root, "package.json"), "utf8")).toBe(rootJson);
+    expect(existsSync(join(root, "tsconfig.json"))).toBe(false);
+
+    // A package is not a service either.
+    const pkg = join(root, "packages/kit");
+    mkdirSync(pkg, { recursive: true });
+    writeFileSync(
+      join(pkg, "stackra.config.ts"),
+      'import { definePackage } from "@stackra/contracts";\n\nexport default definePackage({});\n',
+    );
+    const pkgJson = JSON.stringify({ name: "@figentra/kit", imports: { "#src/*": "./src/*" } });
+    writeFileSync(join(pkg, "package.json"), pkgJson);
+    const inPackage = await runCommandForTest([EncorePrepareCommand], ["encore:prepare"], {
+      cwd: pkg,
+    });
+    expect(inPackage.exitCode).not.toBe(0);
+    expect(readFileSync(join(pkg, "package.json"), "utf8")).toBe(pkgJson);
   });
 });
