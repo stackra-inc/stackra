@@ -5,8 +5,8 @@
  *          At the workspace root the words after `--` go to the task's tool (A45).
  * Boundary: the body is `toolCommand("test")`, unchanged: it resolves the member's tool and starts it without a shell.
  * Runtime: node
- * Governing contract: ADR 0295 (decision 5); ADR 0282 (decision 3); ADR 0182 (decision 1: the contract tier); ADR 0506;
- *                     ADR 0500 (decision 7); STA-2883; STA-2837; STA-2838;
+ * Governing contract: ADR 0295 (decision 5); ADR 0282 (decision 3); ADR 0182 (decision 1: the contract and load
+ *                     tiers); STA-317; ADR 0506; ADR 0500 (decision 7); STA-2883; STA-2837; STA-2838;
  *                     amendment 2026-12-04 item A45.
  */
 import { Argument, Command, Option, type CommandIo } from "@stackra/console";
@@ -19,7 +19,7 @@ import type { CliCommand } from "#node/types/cli-command.type";
 /** The body: gen, then the member's tool. */
 const TEST_BODY = toolCommand(
   "test",
-  "Generate, then run the member's tests (--tier unit, int, contract, e2e or wiring)",
+  "Generate, then run the member's tests (--tier unit, int, contract, load, e2e or wiring)",
 );
 
 /** Runs the member's tests. */
@@ -27,7 +27,12 @@ export class TestCommand extends Command({
   name: "test",
   description: TEST_BODY.summary,
   bin: true,
-  examples: ["stackra test", "stackra test --tier int", "stackra test --json"],
+  examples: [
+    "stackra test",
+    "stackra test --tier int",
+    "stackra test --tier load",
+    "stackra test --json",
+  ],
 }) {
   /** The body it runs, unchanged; every option the body reads is a field here. */
   static readonly body: CliCommand = TEST_BODY;
@@ -35,10 +40,10 @@ export class TestCommand extends Command({
   /** The test tier. */
   @Option({
     description:
-      "unit (default), int (with its services), contract, e2e or wiring; a workspace runs unit, contract, e2e or wiring",
+      "unit (default), int (with its services), contract, load (k6, STA-317), e2e or wiring; a workspace runs unit, contract, load, e2e or wiring",
     // The tiers the body accepts (resolveTool for a member, toolCommand at the workspace root, ADR 0182 decision 1;
-    // wiring, the generated wiring suite in the engine's test run, STA-2838).
-    choices: ["unit", "int", "contract", "e2e", "wiring"],
+    // load, the k6 soaks of STA-317; wiring, the generated wiring suite in the engine's test run, STA-2838).
+    choices: ["unit", "int", "contract", "load", "e2e", "wiring"],
   })
   @Str
   tier?: string;
