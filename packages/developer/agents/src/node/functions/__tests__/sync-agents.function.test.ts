@@ -3,7 +3,8 @@
  * Purpose: unit tests of `syncAgents`: from `.agents/` it writes each assistant's agents, links skills, hooks and
  *          templates, the reviewer list, `CLAUDE.md`, `.mcp.json` and, where their folders exist, Cursor rules and
  *          Codex's config (the agent guard and the settings floor have their own file,
- *          deliver-guard.function.test.ts); `check` reports drift and writes nothing; a hand-written file is a conflict; a removed
+ *          deliver-guard.function.test.ts); `check` reports drift and writes nothing; a hand-written file is a conflict,
+ *          but a `CLAUDE.md` that only imports `AGENTS.md` (the starter's) is kept and passes check (STA-3462); a removed
  *          source prunes its output; a broken source or models file is reported.
  * Boundary: test only; writes small repositories under the OS temp directory.
  * Runtime: node (vitest)
@@ -117,6 +118,20 @@ describe("syncAgents", () => {
     writeFileSync(join(root, ".agents/agents/other.md"), "---\ndescription: Other.\n---\n# o\n");
     const next = syncAgents(root);
     expect(next.pruned).toEqual([".claude/agents/reviewer.md", ".opencode/agents/reviewer.md"]);
+  });
+
+  /** The starter's `CLAUDE.md` carries its file contract and the import: kept as it is, and check passes (R5). */
+  it("keeps a CLAUDE.md that only imports AGENTS.md, in sync and in check", () => {
+    const documented =
+      "<!--\nStackra file contract:\nPurpose: Claude Code's entry file; it imports AGENTS.md.\n-->\n\n@AGENTS.md\n";
+    const root = repository({ ...SOURCES, "CLAUDE.md": documented });
+    const first = syncAgents(root);
+    expect(first.conflict).toEqual([]);
+    expect(first.written).not.toContain("CLAUDE.md");
+    expect(readFileSync(join(root, "CLAUDE.md"), "utf8")).toBe(documented);
+    const check = syncAgents(root, { check: true });
+    expect(check.drift).toEqual([]);
+    expect(check.conflict).toEqual([]);
   });
 
   it("reports broken sources", () => {
