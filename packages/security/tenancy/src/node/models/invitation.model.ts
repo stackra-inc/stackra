@@ -6,7 +6,8 @@
  *           through `BelongsToTenant` with the forced equality policy. The email address is personal: it rests sealed
  *           with the tenant's key (`HasEncryptedFields({ scope: "tenantId" })`), so a row copied to another tenant does
  *           not open, and it is never logged. `UserStamps` records the sender from the call's actor, never from input.
- *           `expired` is never stored: a pending invitation past `expiresAt` reads as expired.
+ *           The kind and status are `MemberKind` and `InvitationStatus` codes; `expired` is never stored: a pending
+ *           invitation past `expiresAt` reads as expired.
  * Runtime: node
  * Governing contract: ADR 0541 (decision 3); ADR 0208 (memberships); ADR 0476 (sealed fields); ADR 0465 (decision 5:
  *                     classified personal data); ADR 0239; ADR 0294 (decisions 4 and 20).
@@ -22,6 +23,8 @@ import {
 } from "@stackra/model";
 import { Classified } from "@stackra/validation";
 
+import { InvitationStatus } from "#core/enums/invitation-status.enum";
+import type { MemberKind } from "#core/enums/member-kind.enum";
 import { BelongsToTenant } from "#node/traits/belongs-to-tenant.trait";
 
 /** One invitation to a tenant. Traits add `id`, `tenantId`, the timestamps and the user stamps. */
@@ -41,10 +44,10 @@ export class Invitation extends Model.with(
   role!: string;
 
   /** `internal` for staff, `external` for an outside member. */
-  kind!: "internal" | "external";
+  kind!: MemberKind;
 
   /** Where the invitation stands; a pending one past its expiry reads as expired. */
-  status: "pending" | "accepted" | "revoked" = "pending";
+  status: InvitationStatus = InvitationStatus.Pending;
 
   /** When it stops working. */
   expiresAt!: Date;
