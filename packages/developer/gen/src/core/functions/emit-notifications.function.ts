@@ -78,7 +78,7 @@ export function emitNotifications(ir: MemberIR): string | undefined {
     purpose: `the notification listeners of ${ir.package}: one per notification with an event trigger, which sends it through the \`Notifier\` port.`,
     boundary:
       "the wiring binds each listener with the `Notifier` and its notification, and the registrations subscribe it " +
-      "to its event; a notification a hand-written listener injects gets none here.",
+      "to its event; a notification an own class already injects gets none here.",
     runtime: "isomorphic",
   });
   return [header, ...importLines(imports), "", ...classes].join("\n");
