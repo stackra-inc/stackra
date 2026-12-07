@@ -29,26 +29,25 @@ PGP key yet, so put sensitive details in the GitHub form rather than in email.
 
 ## Scope
 
-| In scope                                                             | Out of scope                                                               |
-| -------------------------------------------------------------------- | -------------------------------------------------------------------------- |
-| the `@stackra/*` and `@stackra-pro/*` packages and the `stackra` CLI | an app built on Stackra: report it to the team that runs it                |
-| the starter that `stackra create` writes (`@stackra/starter`)        | your own deployment settings, cloud accounts and secrets                   |
-| the Stackra registry at `npm.stackra.figentra.com`                   | third-party services and packages: report to their maintainers             |
-| this docs site                                                       | denial of service by traffic volume, spam, and social engineering of staff |
-| the release pipeline: provenance, signatures and the SBOM            | reports from automated scanners with no proof of impact                    |
+| In scope                                                                  | Out of scope                                                               |
+| ------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
+| the `@stackra/*` and `@stackra-pro/*` packages and the `stackra` CLI      | an app built on Stackra: report it to the team that runs it                |
+| the starter that `stackra create` writes (`@stackra/starter`)             | your own deployment settings, cloud accounts and secrets                   |
+| the Stackra registry at `npm.figentra.com` and `npm.stackra.figentra.com` | third-party services and packages: report to their maintainers             |
+| this docs site                                                            | denial of service by traffic volume, spam, and social engineering of staff |
+| the release pipeline: provenance, signatures and the SBOM                 | reports from automated scanners with no proof of impact                    |
 
 ## Supported versions
 
-Stackra is before 1.0. Every package releases at the same version, and a fix always ships as a new version: a
-published version is never changed.
+Stackra is before 1.0. Every package releases at the same version, from one branch, and a fix always ships as the
+next release: a published version is never changed, and a fix is not back-ported to an older version.
 
-| Version         | Security fixes                         |
-| --------------- | -------------------------------------- |
-| 0.34.x          | yes                                    |
-| older than 0.34 | no: upgrade to the newest 0.34 release |
+| Version                            | Security fixes |
+| ---------------------------------- | -------------- |
+| The latest release of `@stackra/*` | yes            |
+| Any earlier release                | no: upgrade    |
 
-Whether an older minor line also gets fixes for a time after a new minor ships is not decided yet. See
-[Support, versioning and end-of-life](/customers/support).
+A longer support window is not offered yet. See [Support, versioning and end-of-life](/customers/support).
 
 ## What happens after you report
 

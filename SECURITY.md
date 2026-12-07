@@ -14,15 +14,6 @@ Do not open a public issue, discussion or pull request. Report privately, by eit
 Include the affected package or member, the version or commit, steps to reproduce, and the impact you see. Never put a
 secret value in a report; name the secret instead.
 
-## Supported versions
-
-Every `@stackra/*` package releases at the same version, and a fix always ships as a new version.
-
-| Version         | Security fixes                         |
-| --------------- | -------------------------------------- |
-| 0.34.x          | yes                                    |
-| older than 0.34 | no: upgrade to the newest 0.34 release |
-
 ## What to expect
 
 | Step                                              | Target                       |
@@ -73,5 +64,5 @@ cosign-signed CycloneDX SBOM attached to each GitHub release; the release's `sha
 ## Scope
 
 The `@stackra/*` and `@stackra-pro/*` packages, the `stackra` CLI and the starter it writes, the Stackra registry
-(`npm.stackra.figentra.com`), the docs site, and the reference apps and services in this repository. The programme
+(`npm.figentra.com`, also answering on `npm.stackra.figentra.com`), the docs site, and the reference apps and services in this repository. The programme
 behind this policy is [ADR 0187](apps/docs/src/docs/adr/0187-security-and-compliance-programme.mdx).

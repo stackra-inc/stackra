@@ -71,16 +71,16 @@ npx -y --@stackra:registry=https://npm.stackra.figentra.com/ @stackra/cli@0.34.0
 
   </Step>
   <Step title="Answer the questions">
-    | Question                            | Default                    | Flag                                   |
-    | ----------------------------------- | -------------------------- | -------------------------------------- |
-    | What is the app called?             | the folder name            | `--name my-app`                        |
-    | Which npm scope do its members use? | `@<name>`                  | `--scope @my-company`                  |
-    | Which edition?                      | Free                       | `--edition free` or `pro`              |
-    | Which package manager?              | pnpm                       | `--pm pnpm`                            |
-    | A one-line description              | the starter's              | `--description "..."`                  |
+    | Question                            | Default                        | Flag                                   |
+    | ----------------------------------- | ------------------------------ | -------------------------------------- |
+    | What is the app called?             | the folder name                | `--name my-app`                        |
+    | Which npm scope do its members use? | `@<name>`                      | `--scope @my-company`                  |
+    | Which edition?                      | Free                           | `--edition free` or `pro`              |
+    | Which package manager?              | pnpm                           | `--pm pnpm`                            |
+    | A one-line description              | the starter's                  | `--description "..."`                  |
     | Which licence?                      | `UNLICENSED` (no licence file) | `--license UNLICENSED`, `MIT` or `ISC` |
-    | Who is the author?                  | none                       | `--author "Name <email>"`              |
-    | Where is the repository?            | none                       | `--repository owner/repo`              |
+    | Who is the author?                  | none                           | `--author "Name <email>"`              |
+    | Where is the repository?            | none                           | `--repository owner/repo`              |
 
     The name is lower case, digits and dashes. Pro is offered only when `STACKRA_LICENCE_TOKEN` is set (see
     [The Pro edition](#the-pro-edition)). `--yes` takes every default. A run without a terminal, such as CI, asks
@@ -211,6 +211,7 @@ delete `services/example`.
 | `--repository <handle\|owner/repo\|url>` | none            | fills `repository`, `homepage` and `bugs`                                              |
 | `--edition free\|pro`                    | `free`          | the edition; `pro` needs `STACKRA_LICENCE_TOKEN`                                       |
 | `--pm pnpm`                              | `pnpm`          | the package manager                                                                    |
+| `--region <region>`                      | the starter's   | where staging and production run (`us-east-1` or `eu`); `minimal` places none          |
 | `--profile minimal\|internal\|full`      | `minimal`       | how much of the template you get (see [Profiles](#profiles))                           |
 | `--yes`                                  | off             | ask nothing; take every default                                                        |
 | `--starter <dir\|tgz>`                   | the registry    | read the starter from a template checkout or a `.tgz`                                  |
