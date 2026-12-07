@@ -51,7 +51,7 @@ async function containerOf(configs: NonNullable<Wiring["config"]>): Promise<Cont
         },
       ],
     },
-    { env: { STACKRA_CORS_ALLOWED_ORIGINS: "https://app.test" } },
+    { env: { STACKRA_CORS_ALLOWED_ORIGINS: '["https://app.test"]' } },
   );
   return container.forRequest();
 }
