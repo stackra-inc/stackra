@@ -40,7 +40,10 @@
  *          inferred one is `token_not_a_class` (STA-1536). A `.d.mts` base typed `import("@stackra/config").ConfigClass`
  *          keeps its kind (STA-1738). `@Deprecated` on a class and a field and a trait's `deprecated` option read as
  *          their terms (never a facet), and a sunset inside the window, a malformed one and a non-constant one are
- *          `deprecation_window_short`, `deprecation_invalid` and `deprecation_not_constant` (STA-2836).
+ *          `deprecation_window_short`, `deprecation_invalid` and `deprecation_not_constant` (STA-2836). A config override
+ *          of a built package (its options class named by `ConfigClass<X, …>`) written as a literal union reads as an
+ *          enum or a literal union, `narrowed` when it admits fewer values; a widening one is `shape_override_widens`
+ *          and a union with a non-literal member stays `shape_unknown_type` (STA-3603).
  * Boundary: test only; writes the fixture under `.cache/` and opens TypeScript on it.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0294 (decision 26, 2026-10-23 item 13, decision 28); ADR 0305
@@ -2556,6 +2559,106 @@ describe("createSourceReader on a .d.mts base typed by an import type (STA-1738)
 
   it('reads the kind from `import("@stackra/config").ConfigClass`', () => {
     expect(classes.find((declared) => declared.name === "TillConfig")?.kind).toBe("config");
+  });
+});
+
+/**
+ * A built package config, its options class named only by the `.d.mts` `ConfigClass<NotifyOptions, …>`, overridden by
+ * the member with literal unions: the same union, a narrowed one, a number union, a narrowed `string`, a widening one,
+ * a new field and a union with a non-literal member (STA-3603, the support module port of tanel-hq/tanel#5).
+ */
+const NARROWING_SOURCES: Readonly<Record<string, string>> = {
+  "node_modules/@stackra/notify-fixture/package.json": JSON.stringify({
+    name: "@stackra/notify-fixture",
+    types: "./index.d.mts",
+  }),
+  "node_modules/@stackra/notify-fixture/index.d.mts": [
+    'import { Schema } from "@stackra/validation";',
+    "declare class NotifyOptions extends Schema {",
+    '  target: "messages" | "delivery";',
+    '  mode: "a" | "b" | "c";',
+    "  level: 1 | 2 | 3;",
+    '  wide: "a" | "b";',
+    "  driver: string;",
+    "}",
+    'declare const NotifyConfig_base: import("@stackra/config").ConfigClass<NotifyOptions, Record<never, never>>;',
+    "export declare class NotifyConfig extends NotifyConfig_base {}",
+    "export { NotifyOptions };",
+    "",
+  ].join("\n"),
+  "src/config/notify.config.ts": [
+    'import { NotifyConfig as BaseNotifyConfig } from "@stackra/notify-fixture";',
+    "",
+    "export class NotifyConfig extends BaseNotifyConfig {",
+    '  override target: "messages" | "delivery" = "delivery";',
+    '  override mode: "a" | "b" = "b";',
+    "  override level: 1 | 2 = 2;",
+    '  override driver: "memory" = "memory";',
+    '  override wide: "a" | "z" = "a";',
+    '  added: "x" | "y" = "x";',
+    '  mixed: "x" | Date = "x";',
+    "}",
+    "",
+  ].join("\n"),
+};
+
+describe("createSourceReader on a config override that narrows a package's literal union (STA-3603)", async () => {
+  const root = writeFixtureMember("notify", NARROWING_SOURCES);
+  const host = await openHost(join(root, "tsconfig.json"));
+  const reader = createSourceReader(host, readMemberFacts(root));
+  const shapes = reader.sources.flatMap((file) => reader.shapes(file));
+  host.close();
+  const field = (name: string) =>
+    shapes
+      .find((candidate) => candidate.name === "NotifyConfig")
+      ?.fields.find((candidate) => candidate.name === name);
+  const codes = reader.errors.map((error) => `${error.code} ${error.subject}`);
+
+  it("accepts the package's own union, keeping the package's schema", () => {
+    expect(codes).not.toContain("shape_unknown_type NotifyConfig.target");
+    expect(field("target")?.type).toEqual({
+      kind: "enum",
+      name: '"messages" | "delivery"',
+      values: ["messages", "delivery"],
+    });
+    expect(field("target")?.default?.value).toBe("delivery");
+    expect(field("target")).not.toHaveProperty("narrowed");
+  });
+
+  it("reads a narrowing override as its own enum or literal union, marked narrowed", () => {
+    expect(field("mode")).toMatchObject({
+      type: { kind: "enum", values: ["a", "b"] },
+      narrowed: true,
+      default: { value: "b" },
+    });
+    expect(field("level")).toMatchObject({
+      type: { kind: "hatch", source: "z.union([z.literal(1), z.literal(2)])" },
+      narrowed: true,
+    });
+    expect(field("driver")).toMatchObject({
+      type: { kind: "enum", values: ["memory"] },
+      narrowed: true,
+    });
+  });
+
+  it("refuses a widening override with the values the package admits", () => {
+    const widens = reader.errors.find((error) => error.subject === "NotifyConfig.wide");
+    expect(widens?.code).toBe("shape_override_widens");
+    expect(widens?.message).toContain('`"z"`');
+    expect(widens?.fix).toContain('"a" | "b"');
+    expect(field("wide")).not.toHaveProperty("narrowed");
+  });
+
+  it("reads a new literal-union field, and refuses a union with a non-literal member", () => {
+    expect(field("added")).toMatchObject({
+      type: { kind: "enum", values: ["x", "y"] },
+      narrowed: true,
+    });
+    expect(
+      reader.errors
+        .filter((error) => error.code === "shape_unknown_type")
+        .map((error) => error.subject),
+    ).toEqual(["NotifyConfig.mixed"]);
   });
 });
 

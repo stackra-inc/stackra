@@ -9,7 +9,7 @@
  *           collides; zod is imported only when the file builds a schema. A `@Hidden` field is left out of `X$` and of `X$Check` (stackra-260); `@Lowercase` compiles to
  *           `.toLowerCase()` after `.trim()`. A settings section field is `.prefault(() => ({}))` (STA-1826). `?:` compiles to `.exactOptional()`, `Date` to the ISO 8601 codec, `Money` to its codec, an enum
  *           to its codes in source order; a member base is `.extend`ed and a package base's shipped `X$` gets only new
- *           defaults. A field naming a shape declared later in the file (itself, or a cycle) is a zod getter, so a
+ *           defaults, except a field a config override narrows to fewer literals, which gets its own schema (STA-3603). A field naming a shape declared later in the file (itself, or a cycle) is a zod getter, so a
  *           cycle still loads and its type is inferred (STA-1683). A
  *           `Translated` field is a locale map decoded through `Translated.of` (`TranslatedStrings` to `{ values }`),
  *           its `@Str` rules on each text; an `Upload<Bucket>` field is `@stackra/media`'s `Upload.schema`. A bare
@@ -318,6 +318,8 @@ function shapeOf(context: Context, shape: ShapeIR): string[] {
     const alias = `Base${base.name}$`;
     use(context.imports, base.from, `${base.name}$ as ${alias}`);
     const overrides = wire.map((field) => {
+      // A narrowing override (`override target: "delivery"`) writes its own schema: the base's is wider (STA-3603).
+      if (field.narrowed === true) return `  ${field.name}: ${fieldOf(context, field, shape)},`;
       if (field.default === undefined) return `  ${field.name}: ${alias}.shape.${field.name},`;
       for (const [name, from] of field.default.imports) use(context.imports, from, name);
       return `  ${field.name}: ${alias}.shape.${field.name}.default(${field.default.code}),`;

@@ -283,6 +283,14 @@ export const ERROR_CODES: readonly ErrorCodeEntry[] = [
     fix: "Write the zod inline, or move the value to an exported constant imported by a package or `#` path.",
   },
   {
+    code: "shape_override_widens",
+    tool: "gen",
+    group: "Shapes and fields",
+    anchor: "shapes-and-fields",
+    cause: "A package config override's literal union admits a value the package's field does not.",
+    fix: "Narrow the union to values the package's field admits, or drop the type and keep the package's.",
+  },
+  {
     code: "relation_decorator_missing",
     tool: "gen",
     group: "Shapes and fields",

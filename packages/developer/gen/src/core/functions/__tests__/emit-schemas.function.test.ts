@@ -6,7 +6,8 @@
  *          reused through `Base<Name>$`, a later reference made lazy, a sibling module imported, the
  *          `registerSchemas` call of gap G1, the `registerChanges` call beside it, and the translated and upload
  *          kinds (STA-1218), and a package's shipped `X$` imported as `ShippedX$` (STA-1290), and a hatch's imports
- *          with nullable applied once (STA-1293), and a consumed shape's `schema` extended (STA-1363).
+ *          with nullable applied once (STA-1293), and a consumed shape's `schema` extended (STA-1363), and a package
+ *          config override's narrowed literal union written as its own schema (STA-3603).
  * Boundary: test only; asserts on the generated source text.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0294 (decision 26); ADR 0305 (rules 1 and 14); registry v3.1 G1;
@@ -691,6 +692,67 @@ describe("emitSchemas", () => {
     expect(content).toContain("export const GizmoOptions$ = BaseGizmoOptions$.extend({");
     expect(content).toContain("  mode: BaseGizmoOptions$.shape.mode,");
     expect(content).not.toContain("HatchGizmoOptions$");
+  });
+
+  it("writes a narrowing override's own enum or literal union, not the base's wider shape (STA-3603)", () => {
+    const override: ShapeIR = {
+      name: "NotificationsConfig",
+      kind: "config",
+      module: "orders",
+      file: "src/config/notifications.config.ts",
+      importPath: "#config/notifications.config",
+      base: { kind: "package", name: "NotificationsConfig", from: "@stackra/notifications" },
+      fields: [
+        {
+          name: "target",
+          optional: false,
+          nullable: false,
+          type: { kind: "enum", name: '"delivery"', values: ["delivery"] },
+          rules: [],
+          default: { value: "delivery", code: '"delivery"', imports: [] },
+          narrowed: true,
+        },
+        {
+          name: "level",
+          optional: false,
+          nullable: false,
+          type: {
+            kind: "hatch",
+            source: "z.union([z.literal(1), z.literal(2)])",
+            imports: [["z", "zod"]],
+          },
+          rules: [],
+          default: { value: 2, code: "2", imports: [] },
+          narrowed: true,
+        },
+        {
+          name: "driver",
+          optional: false,
+          nullable: false,
+          type: {
+            kind: "enum",
+            name: '"memory" | "notifications"',
+            values: ["memory", "notifications"],
+          },
+          rules: [],
+          default: { value: "notifications", code: '"notifications"', imports: [] },
+        },
+      ],
+      relations: [],
+    };
+    const content = emitSchemas(
+      { ...COMMERCE_IR, shapes: [override], enums: [], classes: [] },
+      "orders",
+    );
+    expect(content).toContain(
+      "export const NotificationsConfig$ = BaseNotificationsConfig$.extend({",
+    );
+    expect(content).toContain('  target: z.enum(["delivery"]).default("delivery"),');
+    expect(content).toContain("  level: z.union([z.literal(1), z.literal(2)]).default(2),");
+    expect(content).toContain(
+      '  driver: BaseNotificationsConfig$.shape.driver.default("notifications"),',
+    );
+    expect(content).toMatch(/import \{ z \} from "zod";/);
   });
 
   it("imports what a hatch's source uses and applies nullable once (STA-1293)", () => {
