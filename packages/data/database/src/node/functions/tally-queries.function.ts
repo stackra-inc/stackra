@@ -7,8 +7,8 @@
  * Runtime: node
  * Governing contract: data-layer gaps scale-performance 8 and model-orm 12 (stackra-282, STA-1400).
  */
-import { QUERY_TALLY } from "#node/constants/query-tally.constant";
-import type { QueryTally } from "#node/types/query-tally.type";
+import { QUERY_TALLY } from "#core/constants/query-tally.constant";
+import type { QueryTally } from "#core/types/query-tally.type";
 
 /**
  * Counts the statements `work` runs.

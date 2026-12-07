@@ -16,6 +16,10 @@ gates:
     the OpenCode plugin puts shell and edit calls to the same guard, ask as deny: runs only where the OpenCode guard plugin is installed (.opencode/plugins/agent-guard)
   packages/commerce/fiscal/src/testing/__tests__/certification.int.test.ts:
     fiscal certification against authority sandboxes: runs only where an authority's sandbox credentials are configured
+  packages/data/database/src/worker/drivers/__tests__/hyperdrive-database.driver.int.test.ts:
+    HyperdriveDatabaseDriver behind a transaction pool: integration tier; runs where STACKRA_WORKER_TEST_DIRECT_URL and STACKRA_WORKER_TEST_PGBOUNCER_URL name a Postgres and its pgbouncer transaction pool (the worker tier job)
+  packages/data/filesystem/src/node/drivers/__tests__/s3-file-system.driver.int.test.ts:
+    S3FileSystemDriver conformance: integration tier; runs where STACKRA_TEST_S3_ENDPOINT and STACKRA_TEST_S3_BUCKET name an S3-compatible store
   packages/data/search/src/node/__tests__/search-index-isolation.int.test.ts:
     search index registry row security on Postgres: integration tier; runs where TESTBED_POSTGRES_HOST names a Postgres
   packages/data/search/src/node/database/migrations/__tests__/0010-contract-search-index-tenancy.migration.int.test.ts:
@@ -32,6 +36,8 @@ gates:
     starts a .cmd shim by its bare name, arguments intact: runs only on Windows, where a tool is a .cmd shim (the Windows smoke workflow, STA-2899)
   packages/developer/gen/src/metro-transformer/functions/__tests__/upstream-transformer.function.test.ts:
     refuses an app without a Babel transformer: needs a machine where no root resolves a Metro Babel transformer (ci-box installs one globally)
+  packages/runtime/app/src/worker/__tests__/workers-e2e.worker.test.ts:
+    the Workers target end to end on workerd: worker tier; runs where STACKRA_WORKER_TEST_DATABASE_URL or TESTBED_POSTGRES_HOST names a Postgres (the worker tier job)
   packages/runtime/outbox/src/node/__tests__/cross-app-relay.int.test.ts:
     cross-app relay end to end: integration tier; runs where TESTBED_POSTGRES_HOST names a Postgres
   packages/runtime/outbox/src/node/__tests__/outbox-isolation.int.test.ts:
@@ -48,10 +54,18 @@ gates:
     ContractQueueTenancyMigration on Postgres: integration tier; runs where TESTBED_POSTGRES_HOST names a Postgres
   packages/runtime/queue/src/node/services/__tests__/queue-worker.service.fault.int.test.ts:
     QueueWorkerService under database faults on Postgres: integration tier; runs where TESTBED_POSTGRES_HOST names a Postgres
+  packages/runtime/queue/src/worker/drivers/__tests__/cloudflare-queues-queue.driver.int.test.ts:
+    cloudflare_queues rows on Postgres: integration tier; runs where TESTBED_POSTGRES_HOST names a Postgres
+  packages/runtime/realtime/src/worker/__tests__/realtime-room.worker.test.ts:
+    realtime on workerd (worker tier): worker tier; runs where STACKRA_WORKER_TEST_REALTIME_SCRIPT names the bundled room Worker (the worker tier job)
   packages/runtime/scheduler/src/node/__tests__/scheduler-isolation.int.test.ts:
     scheduler row security and the tick on Postgres: integration tier; runs where TESTBED_POSTGRES_HOST names a Postgres
   packages/runtime/scheduler/src/node/database/migrations/__tests__/0002-contract-scheduler-tenancy.migration.int.test.ts:
     ContractSchedulerTenancyMigration on Postgres: integration tier; runs where TESTBED_POSTGRES_HOST names a Postgres
+  packages/runtime/scheduler/src/node/drivers/__tests__/postgres-schedule.conformance.int.test.ts:
+    PostgresScheduleDriver conformance: integration tier; runs where TESTBED_POSTGRES_HOST names a Postgres
+  packages/runtime/scheduler/src/worker/functions/__tests__/dispatch-scheduled.int.test.ts:
+    dispatchScheduled overlap safety on Postgres: integration tier; runs where TESTBED_POSTGRES_HOST names a Postgres
   packages/runtime/workflow/src/node/__tests__/journal-isolation.int.test.ts:
     workflow journal row security on Postgres: integration tier; runs where TESTBED_POSTGRES_HOST names a Postgres
   packages/runtime/workflow/src/node/__tests__/step-isolation.int.test.ts:

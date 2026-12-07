@@ -3,7 +3,8 @@
  * Purpose: `observedLogger(options, observers)`, the MikroORM logger every connection of this package uses: MikroORM's
  *          own logger (so `debug` still prints), plus, for every statement the ORM runs, a count in each running
  *          `QueryTally` frame (by normalised shape) and a `QuerySample` handed to each `QueryObserver`.
- * Boundary: internal to this package's drivers (`loggerFactory`). MikroORM calls `logQuery` after every statement
+ * Boundary: internal to this package's drivers (`loggerFactory`), the Postgres (`./node`) and Hyperdrive (`./worker`)
+ *           ones alike, so it lives in core: it imports no Node built-in but `AsyncLocalStorage` (via `QUERY_TALLY`). MikroORM calls `logQuery` after every statement
  *           whatever the debug mode, so counting does not depend on it. A context without a statement is neither
  *           printed nor counted. Transaction control (`begin`, `commit`, `rollback`, `savepoint`, `release`, `set`) is
  *           not counted or observed. An observer that throws is ignored: telemetry never fails a query. Samples carry
@@ -17,7 +18,7 @@ import type { LogContext, Logger, LoggerOptions } from "@mikro-orm/core";
 import type { QueryObserver } from "#contracts/ports/query-observer.port";
 import type { QuerySample } from "#contracts/types/query-sample.type";
 import { statementShape } from "#core/functions/statement-shape.function";
-import { QUERY_TALLY } from "#node/constants/query-tally.constant";
+import { QUERY_TALLY } from "#core/constants/query-tally.constant";
 
 /** Transaction control, which is not a query of the work. */
 const CONTROL = new Set(["begin", "start", "commit", "rollback", "savepoint", "release", "set"]);
