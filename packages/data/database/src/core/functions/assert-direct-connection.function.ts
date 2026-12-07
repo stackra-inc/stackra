@@ -60,10 +60,11 @@ export function assertDirectConnection(url: string, pooledHosts: readonly string
     throw new RangeError(
       `The migration connection string uses ${parsed.protocol}, not postgres://: set DATABASE_DIRECT_URL to the direct URL of the database`,
     );
-  // a socket-path URL names its host in the query string; libpq takes the last one given
-  const hosts = [parsed.hostname, ...parsed.searchParams.getAll("host")].filter(
-    (host) => host !== "",
-  );
+  // a socket-path URL names its host in the query string; libpq takes the last one given. A postgres:// host is opaque
+  // to the URL parser, which keeps its case, so each is lower-cased here: the error names the host as DNS reads it.
+  const hosts = [parsed.hostname, ...parsed.searchParams.getAll("host")]
+    .filter((host) => host !== "")
+    .map((host) => host.toLowerCase());
   for (const host of hosts) {
     const pooled = pooledHosts.find((suffix) => underHost(host, suffix));
     if (pooled !== undefined)
