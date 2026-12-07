@@ -264,8 +264,8 @@ export const DATABASE_CONFORMANCE_CASES: readonly DatabaseConformanceCase[] = [
       let finished = false;
       try {
         await database.transaction(
-          // raw-sql: pg_sleep outlasts the configured statement timeout, which is what the case proves cancels it
           async () => {
+            // raw-sql: pg_sleep outlasts the configured statement timeout, which is what the case proves cancels it
             await database.em().execute("select pg_sleep(2)");
             finished = true;
           },
