@@ -16,7 +16,7 @@ import { z } from "zod";
 
 import { Duration } from "@stackra/contracts";
 
-import { CANONICAL_DURATION_SCHEMA } from "#core/constants/canonical-duration-schema.constant";
+import { QUEUE_DURATION_SCHEMA } from "#core/constants/queue-duration-schema.constant";
 import { HEALTH_CHECK_SCHEMA } from "#core/constants/health-check-schema.constant";
 import { QUEUE_DRIVERS } from "#core/constants/queue-drivers.constant";
 
@@ -26,8 +26,8 @@ export const QUEUE_CONFIG_SCHEMA = z.object({
   health: HEALTH_CHECK_SCHEMA,
   cloudflareQueues: z
     .object({
-      commitGrace: CANONICAL_DURATION_SCHEMA.default(Duration.minutes(1)),
-      sweepAfter: CANONICAL_DURATION_SCHEMA.default(Duration.minutes(5)),
+      commitGrace: QUEUE_DURATION_SCHEMA.default(Duration.minutes(1)),
+      sweepAfter: QUEUE_DURATION_SCHEMA.default(Duration.minutes(5)),
       sweepLimit: z.number().int().min(1).max(1000).default(100),
     })
     .default(() => ({
