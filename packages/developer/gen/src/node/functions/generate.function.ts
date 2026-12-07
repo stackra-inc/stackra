@@ -46,10 +46,13 @@
  *           host app on a probe path (`probe_path_taken`, `probePathsInHost`; its own routes are `checkProbePaths`'),
  *           STA-3274.
  *           A service's full run also writes its compiled migrations to `.stackra/migrations` (`compileMigrations`,
- *           stackra-248) and removes any `.sql` file there it did not produce; `--check` reports a stale, missing or
- *           leftover one. It locks them in the `migrations` section of `stackra.manifest.json` (each id and SHA-256,
- *           in apply order); a migration the committed lock names is frozen: changed, gone or out of place, it is
- *           refused, and a rule added since its lock only warns (STA-2160). A malformed lock is refused
+ *           stackra-248) and their copies to `stackra-encore/<member>/migrations`, and removes any `.sql` file in
+ *           either it did not produce; both are committed (STA-2788), so `--check` reports a stale, missing or
+ *           leftover one, as it does the manifest. A package with migrations of its own also writes and commits their
+ *           compiled SQL to `src/node/database/compiled-migrations` (`emitPackageMigrations`), checked the same way.
+ *           It locks a service's migrations in the `migrations` section of `stackra.manifest.json` (each id and
+ *           SHA-256, in apply order); a migration the committed lock names is frozen: changed, gone or out of place,
+ *           it is refused, and a rule added since its lock only warns (STA-2160). A malformed lock is refused
  *           (`migration_lock_malformed`). A package's own migrations are checked but not locked: only a service's
  *           database applies them, so the lock of each service that hosts the package freezes them. Beside them it
  *           writes `.stackra/migration-safety.json`, the ADR 0159 class of each migration (`classifyMigrations`,
@@ -75,7 +78,7 @@
  *                     an existing Encore app) and ADR 0029 (the Encore app file); ADR 0159
  *                     (the compiled migrations, and the 2026-10-23 note: the SHA-256 lock); ADR 0514 (amendment of
  *                     2026-11-09: the docs member); STA-2160 (frozen migrations); STA-2877 (a 0.33 app adopts its
- *                     applied migrations once).
+ *                     applied migrations once); STA-2788 (the compiled migrations are committed).
  */
 import {
   closeSync,
@@ -98,6 +101,7 @@ import { ENCORE_HOST_COMMITTED } from "#core/constants/encore-host-committed.con
 import { ENCORE_SERVICES_DIR } from "#core/constants/encore-services-dir.constant";
 import { GENERATED_NOTICE } from "#core/constants/generated-notice.constant";
 import { MIGRATIONS_DIR } from "#core/constants/migrations-dir.constant";
+import { PACKAGE_MIGRATIONS_DIR } from "#core/constants/package-migrations-dir.constant";
 import { PACKAGE_ENTITIES_FILE } from "#core/constants/package-entities-file.constant";
 import { ROOT_DTS_TSCONFIG } from "#core/constants/root-dts-tsconfig.constant";
 import { emitE2ePageFiles } from "#core/functions/emit-e2e-page-files.function";
@@ -110,6 +114,7 @@ import { encoreServiceFolder } from "#core/functions/encore-service-folder.funct
 import { formatJson } from "#core/functions/format-json.function";
 import { generateMember } from "#core/functions/generate-member.function";
 import { migrationLockOf } from "#core/functions/migration-lock-of.function";
+import { isCommittedMigration } from "#core/functions/is-committed-migration.function";
 import type { GenError } from "#core/types/gen-error.type";
 import type { GeneratedFile } from "#core/types/generated-file.type";
 import { compileMigrations } from "#node/functions/compile-migrations.function";
@@ -191,20 +196,28 @@ function hatchErrors(root: string): GenError[] {
   return errors;
 }
 
-/** The files a member commits (ADR 0294 R10, a package's entity list since STA-1874); the rest is gitignored output. */
+/**
+ * The files a member commits (ADR 0294 R10, a package's entity list since STA-1874), with a service's compiled migrations
+ * (`isCommittedMigration`, STA-2788); the rest is gitignored output.
+ */
 const COMMITTED = new Set([MANIFEST_FILE, "openapi.json", PACKAGE_ENTITIES_FILE]);
 
-/** Whether `path` is committed: always for the contract files, and for a member of an existing Encore app its output. */
+/**
+ * Whether `path` is committed: always for the contract files and a service's compiled migrations
+ * (`isCommittedMigration`, STA-2788), and for a member of an existing Encore app its output.
+ */
 const committedIn =
   (host: boolean) =>
   (path: string): boolean =>
     COMMITTED.has(path) ||
+    isCommittedMigration(path) ||
     (host &&
       (path.startsWith("../") || ENCORE_HOST_COMMITTED.some((prefix) => path.startsWith(prefix))));
 
 /**
  * The paths of `files` that differ from disk under `root`, written unless `check`. A check passes a missing file that
- * is not committed: a clean clone has no gitignored output until gen runs (STA-1742).
+ * is not committed: a clean clone has no gitignored output until gen runs (STA-1742). A missing compiled migration
+ * fails it, since a clean clone holds every committed one (STA-2788).
  */
 function write(
   root: string,
@@ -229,24 +242,36 @@ function write(
 /** The merged `Blueprint` augmentation `compileMigrations` writes for a service's own macros. */
 const BLUEPRINT_FILE = ".stackra/gen/blueprint.ts";
 
+/** The `.sql` files of the member-relative `folder` under `root`, as member-relative paths; none when it is absent. */
+const sqlFilesOf = (root: string, folder: string): string[] =>
+  existsSync(join(root, folder))
+    ? readdirSync(join(root, folder))
+        .filter((name) => name.endsWith(".sql"))
+        .map((name) => `${folder}/${name}`)
+    : [];
+
 /**
- * The `.sql` files in `.stackra/migrations` this run did not produce (a renumbered or removed migration), deleted
- * unless `check`, so the runner never applies a stale file; with `compiled` (the migrations ran), also a leftover
- * `.stackra/gen/blueprint.ts`, which would import a deleted macro. `--check` reports them as changed. The
- * `.stackra/migration-safety.json` of a service is rewritten on every run, never left stale.
+ * The `.sql` files in `.stackra/migrations`, in the Encore copy (`stackra-encore/<member>/migrations`) and in a
+ * package's committed `src/node/database/compiled-migrations` this run did not produce (a renumbered or removed
+ * migration), deleted unless `check`, so no runner applies a stale file and none is left committed; with `compiled`
+ * (a service's full run, where the migrations ran), also a leftover `.stackra/gen/blueprint.ts`, which would import a
+ * deleted macro. `--check` reports them as changed. A manifests pass compiles no migrations, so it leaves them alone
+ * (`full`). The `.stackra/migration-safety.json` of a service is rewritten on every run, never left stale.
  */
 function staleMigrations(
   root: string,
   files: readonly GeneratedFile[],
   check: boolean,
-  compiled: boolean,
+  run: { readonly full: boolean; readonly compiled: boolean; readonly member: string },
 ): string[] {
-  const dir = join(root, MIGRATIONS_DIR);
+  const { full, compiled, member } = run;
+  if (!full) return [];
   const kept = new Set(files.map((file) => file.path));
-  const stale = (existsSync(dir) ? readdirSync(dir) : [])
-    .filter((name) => name.endsWith(".sql"))
-    .map((name) => `${MIGRATIONS_DIR}/${name}`)
-    .filter((path) => !kept.has(path));
+  const stale = [
+    ...sqlFilesOf(root, MIGRATIONS_DIR),
+    ...sqlFilesOf(root, PACKAGE_MIGRATIONS_DIR),
+    ...(compiled ? sqlFilesOf(root, `${encoreServiceFolder(member)}/migrations`) : []),
+  ].filter((path) => !kept.has(path));
   if (compiled && !kept.has(BLUEPRINT_FILE) && existsSync(join(root, BLUEPRINT_FILE)))
     stale.push(BLUEPRINT_FILE);
   if (!check) for (const path of stale) rmSync(join(root, path));
@@ -682,12 +707,11 @@ export async function generate(
         ...partial,
         ...write(root, result.files, check, committedIn(host)),
         ...leftovers.stale,
-        ...staleMigrations(
-          root,
-          result.files,
-          check,
-          ir.layout === "service" && options.pass === undefined,
-        ),
+        ...staleMigrations(root, result.files, check, {
+          full: options.pass === undefined,
+          compiled: ir.layout === "service" && options.pass === undefined,
+          member: ir.member,
+        }),
       ]),
     ],
   };

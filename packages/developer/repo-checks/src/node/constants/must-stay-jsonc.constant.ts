@@ -21,4 +21,8 @@ export const MUST_STAY_JSONC: readonly (readonly [RegExp, string])[] = [
   [/^knip\.jsonc$/, "knip: JSON/JSONC or knip.ts"],
   [/^opencode\.jsonc$/, "OpenCode: opencode.json / .jsonc only"],
   [/(^|\/)wrangler\.jsonc$/, "Wrangler: wrangler.toml / .json / .jsonc only (ADR 0284)"],
+  [
+    /^tools\/scripts\/squawk-baseline\.jsonc$/,
+    "squawk-baseline.mjs: node built-ins only, so stackra/verify's judge image runs it with no YAML parser (STA-2788)",
+  ],
 ];
