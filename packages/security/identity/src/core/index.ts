@@ -5,7 +5,8 @@
  *          for a call's actor, user or service), the claims action's answer and the check of its `ZITADEL-Signature`
  *          (`claimsActionResponse`, `verifyZitadelSignature`), the `ClientSession`,
  *          `OfflineSession` and memory `IdentityResolver` drivers, step-up, external sign-in, staff PINs, API keys and
- *          their verification by hash, automation and service principals and service tokens in memory, the identity provider admin drivers (ZITADEL, memory) with their configuration,
+ *          their verification by hash, automation and service principals and service tokens in memory, the configured service principals a receiving
+ *          service accepts (`ConfigServicePrincipalsDriver` with `ServicePrincipalsConfig`), the identity provider admin drivers (ZITADEL, memory) with their configuration,
  *          guardians acting for minors, KYC and KYB verification, the built-in sign-in methods, app approval (number
  *          matching and QR, sign-in and step-up) with its memory driver and events, the login directory writer with its
  *          configuration and memory driver, the passkeys memory driver with the client halves of a passkey sign-in and
@@ -22,11 +23,14 @@
 export { IdentityConfig } from "#config/identity.config";
 export { IdpAdminConfig } from "#config/idp-admin.config";
 export { LoginDirectoryConfig } from "#config/login-directory.config";
+export { ServicePrincipalsConfig } from "#config/service-principals.config";
 export { IDENTITY_CLAIMS } from "#core/constants/identity-claims.constant";
 export { IDENTITY_CONFIG_SCHEMA as IdentityConfig$ } from "#core/constants/identity-config-schema.constant";
 export { IDP_ADMIN_CONFIG_SCHEMA as IdpAdminConfig$ } from "#core/constants/idp-admin-config-schema.constant";
 export { LOGIN_DIRECTORY_CONFIG_SCHEMA as LoginDirectoryConfig$ } from "#core/constants/login-directory-config-schema.constant";
+export { SERVICE_PRINCIPALS_CONFIG_SCHEMA as ServicePrincipalsConfig$ } from "#core/constants/service-principals-config-schema.constant";
 export { BffSessionStoreDriver } from "#core/drivers/bff-session-store.driver";
+export { ConfigServicePrincipalsDriver } from "#core/drivers/config-service-principals.driver";
 export { MemoryAccountDeletionsDriver } from "#core/drivers/memory-account-deletions.driver";
 export { MemoryApiKeyStoreDriver } from "#core/drivers/memory-api-key-store.driver";
 export { MemoryAppApprovalChallengesDriver } from "#core/drivers/memory-app-approval-challenges.driver";
@@ -91,6 +95,7 @@ export { stepUpSignIn } from "#core/functions/step-up-sign-in.function";
 export { IdentityOptions } from "#core/schemas/identity-options.schema";
 export { IdpAdminOptions } from "#core/schemas/idp-admin-options.schema";
 export { LoginDirectoryOptions } from "#core/schemas/login-directory-options.schema";
+export { ServicePrincipalsOptions } from "#core/schemas/service-principals-options.schema";
 export { ApiKeyVerifierService } from "#core/services/api-key-verifier.service";
 export { AppApprovalService } from "#core/services/app-approval.service";
 export { GuardianActingService } from "#core/services/guardian-acting.service";
@@ -105,6 +110,7 @@ export type { AppApprovalPrompt } from "#core/types/app-approval-prompt.type";
 export type { AppApprovalRequest } from "#core/types/app-approval-request.type";
 export type { AppApprovalTicket } from "#core/types/app-approval-ticket.type";
 export type { AppApprover } from "#core/types/app-approver.type";
+export type { ConfiguredServicePrincipal } from "#core/types/configured-service-principal.type";
 export type { Assurance } from "#core/types/assurance.type";
 export type { DelegatedPrincipal } from "#core/types/delegated-principal.type";
 export type { ManagerOverride } from "#core/types/manager-override.type";

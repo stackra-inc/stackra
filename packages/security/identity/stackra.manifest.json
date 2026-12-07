@@ -679,6 +679,29 @@
       }
     },
     {
+      "port": "ServicePrincipals",
+      "key": "identity.ServicePrincipals",
+      "candidates": ["config", "memory"],
+      "classes": {
+        "config": {
+          "class": "ConfigServicePrincipalsDriver",
+          "from": "@stackra/identity",
+          "deps": [
+            {
+              "class": {
+                "name": "ServicePrincipalsConfig",
+                "from": "@stackra/identity"
+              }
+            }
+          ]
+        },
+        "memory": {
+          "class": "MemoryServicePrincipalsDriver",
+          "from": "@stackra/identity"
+        }
+      }
+    },
+    {
       "port": "AccountDeletions",
       "key": "identity.AccountDeletions",
       "candidates": ["memory", "postgres"],
@@ -831,17 +854,6 @@
         "expo": {
           "class": "ExpoPasskeysDriver",
           "from": "@stackra/identity/native"
-        }
-      }
-    },
-    {
-      "port": "ServicePrincipals",
-      "key": "identity.ServicePrincipals",
-      "candidates": ["memory"],
-      "classes": {
-        "memory": {
-          "class": "MemoryServicePrincipalsDriver",
-          "from": "@stackra/identity"
         }
       }
     },
@@ -1063,6 +1075,11 @@
     {
       "key": "identity.login_directory",
       "class": "LoginDirectoryConfig",
+      "from": "@stackra/identity"
+    },
+    {
+      "key": "identity.service_principals",
+      "class": "ServicePrincipalsConfig",
       "from": "@stackra/identity"
     },
     {

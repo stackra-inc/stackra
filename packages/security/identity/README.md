@@ -36,6 +36,7 @@ screen reads, and the claims mapping that turns a provider's token into a Stackr
 | `.`           | `ApiKeyKind`, `mintApiKey`, `parseApiKey`, `checkPublishableKey`, `isOriginAllowed`                                           | secret and publishable keys; the origin-bound Storefront key                                   |
 | `.`           | `ApiKeyVerifierService`, `hashApiKey`, `MemoryApiKeyStoreDriver`                                                              | the gateway's verification of a key by its hash, over the `ApiKeyStore` port                   |
 | `./node`      | `ZitadelServiceTokensDriver`, `ServiceTokensConfig`                                                                           | the `ServiceTokens` port: this service's own token per project audience (JWT profile, cached)  |
+| `.`           | `ConfigServicePrincipalsDriver`, `ServicePrincipalsConfig`                                                                    | the `ServicePrincipals` port from config: the callers a service accepts, by token subject      |
 | `.`           | `ZitadelIdpAdminDriver`, `MemoryIdpAdminDriver`, `IdpAdminConfig`                                                             | the `IdpAdmin` port: users, machine users, sessions, device flow, login policy, methods        |
 | `.`           | `signInWithPasskey`, `registerPasskey`                                                                                        | a `Passkeys` driver wired to the passkey actions (the client half)                             |
 | `./node`      | `BffService`, `BffConfig`, `BffOptions`, `BffConfig$`                                                                         | the BFF's login, callback, session and logout routes with server-side sign-out                 |
@@ -469,6 +470,27 @@ them to a `SessionUser`, whose memberships are the tenancy package's `TenantMemb
 
 Bind `SessionClientSessionDriver` as `@stackra/clients`' `ClientSession`: each call carries `Authorization: Bearer …`
 on a PKCE session and the active scope's path as `X-Scope-Path`; `can(permission)` reads the user's permissions.
+
+## Service principals: who may call a service
+
+An inbound service-to-service call carries the calling service's own token. The receiver verifies it by JWKS, then asks
+the `ServicePrincipals` port which principal the token's subject is. In a service that declares `@stackra/app` and
+`@stackra/identity`, gen binds `ConfigServicePrincipalsDriver` (`config`), which reads the list from
+`identity.service_principals`. Runway renders the list per receiving service from the principals the OS provisions, so
+adding a caller is a configuration change, not a code change:
+
+```ts
+// what runway's config.identity.service_principals layer sets for the receiving service
+export class ServicePrincipalsConfig extends BaseServicePrincipalsConfig {
+  override principals = [
+    { subject: "312909075212468632", id: "svc_01j9z3k4m5n6p7q8r9s0t1v2w5", key: "pay.payments" },
+  ];
+}
+```
+
+The list holds ids and names only, never a key or a token. A subject appears once. An empty list, the default, refuses
+every service token while user tokens still pass. The driver does no I/O and imports no Node-only module, so it runs on
+the Workers target too.
 
 ## Testing
 
