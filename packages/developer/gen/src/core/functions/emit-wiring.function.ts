@@ -790,9 +790,7 @@ export function emitWiring(ir: MemberIR): string {
       (candidate) =>
         candidate.type.from.startsWith("#testing/") || candidate.type.from.endsWith("/testing"),
     );
-    // A follow-the-system default yields to a config field that selects the port's driver: the container takes a
-    // default ahead of config, so the default would hide the field (`ServiceTokensConfig.driver`, STA-3567).
-    const system = select === undefined ? systemDefaults.get(port.name) : undefined;
+    const system = systemDefaults.get(port.name);
     // A producer's deliveries and a consumer's inbox claims are Postgres rows beside the outbox (STA-1910).
     const forced =
       (producer && key === "outbox.DeliveryDriver") || (inbox && key === "outbox.InboxDriver")
@@ -801,7 +799,11 @@ export function emitWiring(ir: MemberIR): string {
     const fallback =
       forced !== undefined && candidates.some((candidate) => candidate.name === forced)
         ? forced
-        : system !== undefined && candidates.some((candidate) => candidate.name === system)
+        : // A follow-the-system default yields to a config field that selects the port's driver: the container
+          // takes a default ahead of config, so it would hide the field (`ServiceTokensConfig.driver`, STA-3567).
+          system !== undefined &&
+            select === undefined &&
+            candidates.some((candidate) => candidate.name === system)
           ? system
           : ir.layout !== "package" || candidates.length < 2
             ? undefined
