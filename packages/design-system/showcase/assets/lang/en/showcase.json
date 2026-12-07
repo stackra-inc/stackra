@@ -1998,6 +1998,16 @@
         "title": "LocaleSwitcher (i18n)",
         "description": "The language field bound to the app's active locale, switching and remembering the choice.",
         "keywords": "language, locale, switcher, translation, right-to-left"
+      },
+      "presence_bar": {
+        "title": "Presence bar",
+        "description": "Who is working here now, each ringed in their cursor colour with an active, idle or away dot.",
+        "keywords": "presence, collaborators, who is here, avatars, realtime, multiplayer"
+      },
+      "cursor_layer": {
+        "title": "Live cursors",
+        "description": "Teammates' pointers with name tags, drawn over a canvas or board without blocking it.",
+        "keywords": "live cursors, cursor, pointer, multiplayer, collaboration, realtime"
       }
     }
   },
@@ -5933,6 +5943,22 @@
       "i18n_locale_switcher": {
         "basics": {
           "title": "Basics"
+        }
+      },
+      "presence_bar": {
+        "studio": {
+          "title": "Studio toolbar"
+        },
+        "follow": {
+          "title": "Press to follow"
+        }
+      },
+      "cursor_layer": {
+        "canvas": {
+          "title": "Teammates on a canvas"
+        },
+        "zoom": {
+          "title": "Zoomed and panned"
         }
       }
     }
@@ -10017,6 +10043,22 @@
           "what": "The i18n module's binding of the locale switcher to the active locale and the remembered choice.",
           "when": "In the header, the account menu or a settings page, wherever people pick the app's language.",
           "rtl": "Switching to Arabic turns the whole app right to left, and each language is named in itself."
+        },
+        "presence_bar": {
+          "headline": "See who is building with you.",
+          "intro": "Overlapping avatars of everyone on the surface now, each ringed in the colour of their live cursor, with a dot and a word for their state.",
+          "tags": "Presence · State · Follow",
+          "what": "The people working on this surface now, with their state and cursor colour.",
+          "when": "Use it in the toolbar of any surface people edit together: a design, a board, a form builder.",
+          "rtl": "The avatars start at the right and overlap toward the left, and the state dot moves to the other side."
+        },
+        "cursor_layer": {
+          "headline": "Every teammate's pointer, live.",
+          "intro": "Wrap a canvas and pass the cursors from your presence feed: each pointer glides to its place with the person's name, in the same colour the presence bar gives them.",
+          "tags": "Live · Zoom · Click-through",
+          "what": "A see-through layer of teammates' pointers and name tags over a surface.",
+          "when": "Use it on surfaces edited together in real time, such as a design canvas or a whiteboard.",
+          "rtl": "Cursor positions are canvas coordinates, so they stay where the teammate pointed; names keep their own direction."
         }
       }
     }

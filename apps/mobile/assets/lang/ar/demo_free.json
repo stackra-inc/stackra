@@ -5082,5 +5082,27 @@
       "with_logo": "الشعار الخاص بالنظام الظاهر على الشاشة",
       "without_logo": "لا شعار بعد: اسم العلامة بدلًا منه"
     }
+  },
+  "presence_bar": {
+    "studio": {
+      "label": "الأشخاص في هذا التصميم",
+      "share": "مشاركة",
+      "cursors_on": "المؤشرات ظاهرة على اللوحة.",
+      "cursors_off": "المؤشرات مخفية."
+    },
+    "follow": {
+      "label": "الأشخاص في هذا التصميم",
+      "following": "تتبع {name}",
+      "following_none": "اضغط على زميل لتتبع مؤشره."
+    }
+  },
+  "cursor_layer": {
+    "canvas": {
+      "canvas": "لوحة التصميم",
+      "adding_table": "يضيف جدولًا"
+    },
+    "zoom": {
+      "zoom": "بتكبير {zoom, number}٪"
+    }
   }
 }

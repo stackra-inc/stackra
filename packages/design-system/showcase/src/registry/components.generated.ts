@@ -73,6 +73,7 @@ import { FREE_CONVERSATION_LIST } from "#src/registry/components/free/conversati
 import { FREE_COPY_BUTTON } from "#src/registry/components/free/copy-button";
 import { FREE_COUNTDOWN } from "#src/registry/components/free/countdown";
 import { FREE_COUNTRY_SELECT } from "#src/registry/components/free/country-select";
+import { FREE_CURSOR_LAYER } from "#src/registry/components/free/cursor-layer";
 import { FREE_CURSOR_PAGINATION } from "#src/registry/components/free/cursor-pagination";
 import { FREE_DASHBOARD_GRID } from "#src/registry/components/free/dashboard-grid";
 import { FREE_DATA_GRID } from "#src/registry/components/free/data-grid";
@@ -188,6 +189,7 @@ import { FREE_PIE_CHART } from "#src/registry/components/free/pie-chart";
 import { FREE_POLAR_CHART } from "#src/registry/components/free/polar-chart";
 import { FREE_POPCONFIRM } from "#src/registry/components/free/popconfirm";
 import { FREE_POPOVER } from "#src/registry/components/free/popover";
+import { FREE_PRESENCE_BAR } from "#src/registry/components/free/presence-bar";
 import { FREE_PRESS_FEEDBACK } from "#src/registry/components/free/press-feedback";
 import { FREE_PROGRESS_BAR } from "#src/registry/components/free/progress-bar";
 import { FREE_PROGRESS_BUTTON } from "#src/registry/components/free/progress-button";
@@ -510,6 +512,7 @@ export const COMPONENTS: readonly ComponentEntry[] = Object.freeze([
   FREE_TRUNCATE,
   FREE_WIDGET_FRAME,
   FREE_ALERT,
+  FREE_CURSOR_LAYER,
   FREE_EMPTY_STATE,
   FREE_ENVIRONMENT_BANNER,
   FREE_ERROR_PAGE,
@@ -519,6 +522,7 @@ export const COMPONENTS: readonly ComponentEntry[] = Object.freeze([
   FREE_METER,
   FREE_NOTIFICATIONS_PANEL,
   FREE_PAGE_SKELETON,
+  FREE_PRESENCE_BAR,
   FREE_PROGRESS_BAR,
   FREE_PROGRESS_CIRCLE,
   FREE_PULL_TO_REFRESH,
