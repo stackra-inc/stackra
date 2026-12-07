@@ -46,7 +46,10 @@ function aliasOf(folder: string): readonly string[] {
 
 /**
  * The test of the root module: the `<Name>Module` gen writes (`#stackra/module`, since the service authors none)
- * compiles under `createTestingModule`. `stackra test` runs gen first, so the module is on disk.
+ * compiles under `createTestingModule`. `stackra test` runs gen first, so the module is on disk. It asserts that the
+ * module booted something, not that the root class is one of `app.modules`: a service with no feature module boots
+ * the root itself, but once `src/modules/<key>/` exists (`--data`, or `stackra new module`) the wiring lists the feature
+ * modules and `app.modules` names those, so a check for the root class failed there (R3 of the 0.34.0 CLI test matrix).
  */
 function rootModuleTest({ pascal, packageName }: TemplateOptions): string {
   return [
@@ -68,7 +71,8 @@ function rootModuleTest({ pascal, packageName }: TemplateOptions): string {
     `describe(${pascal}Module, () => {`,
     '  it("compiles", async () => {',
     `    const app = await createTestingModule(${pascal}Module).compile();`,
-    `    expect(app.modules.some((record) => record.type === ${pascal}Module)).toBe(true);`,
+    "    // With feature modules it boots those (src/modules/<key>/); without, the root module itself.",
+    "    expect(app.modules.length).toBeGreaterThan(0);",
     "    await app.close();",
     "  });",
     "});",

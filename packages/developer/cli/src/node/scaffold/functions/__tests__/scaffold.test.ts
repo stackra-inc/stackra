@@ -1,14 +1,22 @@
 /**
  * Stackra file contract:
  * Purpose: hold `scaffold` (the template kinds of `stackra new`, was `scaffold.mjs`) to its templates' contract: each member kind renders the v3 shape with no token
- *          left, the entries and data flags, and the files copied byte for byte.
+ *          left, the entries and data flags, and the files copied byte for byte. In an app, a package states the
+ *          app's licence and carries a LICENSE only when the app has one (R3 of the 0.34.0 CLI test matrix).
  * Boundary: renders into temp directories; never writes this checkout.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (tests live in tests folders); ADR 0182 (testing strategy). ADR 0126 (member shapes and
  *                     scaffold templates).
  */
 import assert from "node:assert/strict";
-import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -387,6 +395,46 @@ test("description is JSON-escaped and the target repo's LICENSE is copied", () =
     format: false,
   });
   assert.ok(!existsSync(join(svc.dest, "LICENSE")));
+});
+
+/** An app root like `stackra create` writes, with the given licence, rendering from this checkout's templates. */
+function appRoot(license: string, licenceText?: string): string {
+  const home = tmp();
+  mkdirSync(join(home, "tools/scaffold"), { recursive: true });
+  symlinkSync(
+    fileURLToPath(new URL("../../../../../../../../tools/scaffold/templates", import.meta.url)),
+    join(home, "tools/scaffold/templates"),
+  );
+  writeFileSync(
+    join(home, "package.json"),
+    `${JSON.stringify({ name: "min", license, stackra: { scope: "@min" } })}\n`,
+  );
+  if (licenceText !== undefined) writeFileSync(join(home, "LICENSE"), licenceText);
+  return home;
+}
+
+// R3 of the 0.34.0 CLI test matrix: `new package --entries` in an UNLICENSED app wrote an MIT package with no
+// LICENSE (none to copy), which the app's structure rule refused.
+test("a package in an app follows the app's licence, with a LICENSE only when the app has one", () => {
+  const options = {
+    kind: "package",
+    category: "data",
+    description: "Kit.",
+    summary: "Reach for it in tests.",
+    format: false,
+  };
+  const unlicensed = appRoot("UNLICENSED");
+  const kit = scaffold({ ...options, name: "kit-d", home: unlicensed, root: unlicensed });
+  assert.ok(!kit.files.includes("LICENSE"));
+  assert.ok(!existsSync(join(kit.dest, "LICENSE")));
+  assert.equal(json(kit.dest, "package.json").name, "@min/kit-d");
+  assert.equal(json(kit.dest, "package.json").license, "UNLICENSED");
+
+  const isc = appRoot("ISC", "ISC licence text.\n");
+  const other = scaffold({ ...options, name: "kit-e", home: isc, root: isc });
+  assert.ok(other.files.includes("LICENSE"));
+  assert.equal(readFileSync(join(other.dest, "LICENSE"), "utf8"), "ISC licence text.\n");
+  assert.equal(json(other.dest, "package.json").license, "ISC");
 });
 
 test("next free port skips taken ones", () => {

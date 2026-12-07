@@ -6,8 +6,9 @@
  *          `options.stackraVersion`, scripts that call `stackra <task>`), tsconfig.json, turbo.jsonc,
  *          `stackra.config.ts` with one `definePackage({})`, `assets/.gitkeep`, README.md, AGENTS.md and CHANGELOG.md.
  *          Only a `@stackra/*` package gets the MIT licence, the repository link and the `publishConfig` (no
- *          registry: the workspace `.npmrc` scope mapping sets it, ADR 0453); a product or scoped package is
- *          `UNLICENSED` and publishes nowhere until its product decides (ADR 0349 d4).
+ *          registry: the workspace `.npmrc` scope mapping sets it, ADR 0453); a product or scoped package states the
+ *          app's licence (`options.license`, the root `package.json`'s, which `stackra create --license` wrote), else
+ *          `UNLICENSED`, and publishes nowhere until its product decides (ADR 0349 d4).
  *          No root module, entry barrel or tool config: a member with no root module is one module keyed by its
  *          folder, gen writes the barrels and the tool configs into `.stackra/`, and an entry is exported with its
  *          first file.
@@ -53,7 +54,9 @@ export function packageTemplate(options: TemplateOptions): readonly TemplateFile
     description,
     keywords: ["stackra", category],
     ...(framework && { homepage: metadata.homepage, bugs: metadata.bugs }),
-    license: framework ? "MIT" : "UNLICENSED",
+    // The app's own choice, so the package and the LICENSE `stackra new` copies from the root agree (R3 of the
+    // 0.34.0 CLI test matrix); an UNLICENSED app has no root LICENSE, and the structure rule then wants none.
+    license: framework ? "MIT" : (options.license ?? "UNLICENSED"),
     ...(framework && { author: metadata.author }),
     ...(framework && {
       // ADR 0453 decision 11: the repository comes from `MEMBER_METADATA`, never a literal, so it cannot drift.

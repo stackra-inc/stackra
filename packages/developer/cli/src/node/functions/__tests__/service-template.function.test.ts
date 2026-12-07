@@ -10,7 +10,9 @@
  *          `services/example/runway.yaml` (A55): the editor schema line, `version`, `environments: {}` and a
  *          commented example, with no empty `requires` or `secrets`. A change to what `stackra new service` writes
  *          fails here until the fixture, and the template's copy, change with it. No generated file names an owner
- *          team in its header (A37): the house header has no `Owner:` field.
+ *          team in its header (A37): the house header has no `Owner:` field. The module test asserts what holds with
+ *          and without feature modules, and the `--data` example module passes the doc-standard rule an app's own
+ *          `stackra check` runs (R3 of the 0.34.0 CLI test matrix).
  * Boundary: test only; pure, apart from reading the fixture file beside it.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0294 (rule R12); ADR 0295 (no authored tool config); STA-1819;
@@ -20,7 +22,7 @@ import { readFileSync } from "node:fs";
 
 import { describe, expect, it } from "@stackra/testing";
 
-import { checkEncoreService, stripJsonc } from "@stackra/repo-checks/node";
+import { checkDocFile, checkEncoreService, stripJsonc } from "@stackra/repo-checks/node";
 
 import { ENCORE_VERSION } from "#node/constants/encore-version.constant";
 import { serviceTemplate } from "#node/functions/service-template.function";
@@ -72,6 +74,24 @@ describe("serviceTemplate", () => {
     expect(test).toContain('from "@stackra/container/testing"');
     expect(test).toContain('import { DemoModule } from "#stackra/module";');
     expect(test).toContain("await createTestingModule(DemoModule).compile()");
+  });
+
+  // With a feature module (`--data`'s notes, or `stackra new module`), gen's wiring lists the feature modules, not the
+  // root class, so `app.modules` never holds `DemoModule` there; the test asserts what holds either way.
+  it("writes a module test that holds with and without feature modules", () => {
+    for (const data of [false, true]) {
+      const test = content(data, "src/__tests__/demo.module.test.ts");
+      expect(test).toContain("expect(app.modules.length).toBeGreaterThan(0);");
+      expect(test).not.toContain("record.type === DemoModule");
+    }
+  });
+
+  it("writes an example module whose sources pass the doc-standard rule of the created app", () => {
+    const sources = serviceTemplate({ ...OPTIONS, data: true }).filter(
+      (file) => file.path.startsWith("src/modules/") && !file.path.includes("__tests__"),
+    );
+    expect(sources.length).toBeGreaterThan(0);
+    for (const file of sources) expect(checkDocFile(file.path, file.content)).toEqual([]);
   });
 
   it("writes a runway.yaml whose header names no one organisation's secret repository", () => {

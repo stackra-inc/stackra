@@ -2,7 +2,9 @@
  * Stackra file contract:
  * Purpose: `readModel(text)`, the facts of one model file that the action and query scaffolds build on: the exported
  *          class, its `HasPublicId` prefix and its own plain fields (string, number, boolean or Date, nullable or not)
- *          with the doc comment and decorators written above each, and where each decorator is imported from.
+ *          with the doc comment and decorators written above each, and where each decorator is imported from. A field
+ *          written with no doc gets a purpose sentence naming the model ("The note of the order."), so the inputs and
+ *          views the scaffolds copy it into pass `doc-standard` (ADR 0007: three words or more).
  * Boundary: pure; reads the source text the way the model scaffold writes it (one class, one property per line). A
  *           field of another type (a public id, an enum, a value object) and a field decorated from `@stackra/model`
  *           (a relation) are left out, so the scaffolds never guess at them.
@@ -108,7 +110,11 @@ export function readModel(text: string, file: string): ModelFacts {
           type,
           nullable,
           decorators,
-          doc: doc === "" ? `The ${snakeCase(name).replaceAll("_", " ")}.` : doc,
+          // A bare "The note." is a label to `doc-standard`; the model's name makes it a sentence.
+          doc:
+            doc === ""
+              ? `The ${snakeCase(name).replaceAll("_", " ")} of the ${snakeCase(className).replaceAll("_", " ")}.`
+              : doc,
         });
     }
     if (line !== "") {

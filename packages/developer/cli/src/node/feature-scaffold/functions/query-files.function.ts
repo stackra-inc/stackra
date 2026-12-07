@@ -3,9 +3,11 @@
  * Purpose: `queryFiles(options)`, the files of `stackra new query <verb>-<model>`: the query (key `<model>.<verb>`,
  *          users and agents), its input and output schemas and its unit test. `get` answers one row by public id;
  *          `list` and any other verb (`search`, `feed`) answer one cursor page, newest first.
- * Boundary: pure; returns text and writes nothing. The query reads the model's L0 `read` permission (gen's default
- *           for a query whose verb the Permissions class does not declare), which the model scaffold writes. The cursor
- *           is the last row's public id: ids are minted over UUIDv7, so their order is the creation order.
+ * Boundary: pure; returns text and writes nothing. Every TSDoc block it writes is a purpose sentence of three words or
+ *           more, which an app's `doc-standard` check requires (ADR 0007). The query reads the model's L0 `read`
+ *           permission (gen's default for a query whose verb the Permissions class does not declare), which the model
+ *           scaffold writes. The cursor is the last row's public id: ids are minted over UUIDv7, so their order is the
+ *           creation order.
  * Runtime: node
  * Governing contract: ADR 0294 (decisions 20 and 21); ADR 0155 (queries are MCP tools); ADR 0305 (rule 11); the
  *                     HTTP conventions (cursor pagination; a query reads at L0 or L1); ADR 0022 (tests).
@@ -93,7 +95,8 @@ export function queryFiles(options: {
         }),
         `import { ${view} } from "#modules/${names.module}/schemas/${names.stem}-view.schema";`,
         "",
-        `/** The ${words}. */`,
+        // "The order." is a label to `doc-standard` (fewer than three words, ADR 0007); the block is a sentence.
+        `/** The ${words} the query reads, as its view shows it. */`,
         `export class ${output} extends ${view} {}`,
         "",
       ].join("\n")

@@ -71,7 +71,8 @@ describe(readModel, () => {
         type: "string",
         nullable: true,
         decorators: [],
-        doc: "The note.",
+        // No doc in the source: the fallback names the model, a sentence `doc-standard` accepts (ADR 0007).
+        doc: "The note of the order.",
       },
     ]);
     expect(facts.imports.get("Str")).toBe("@stackra/validation");

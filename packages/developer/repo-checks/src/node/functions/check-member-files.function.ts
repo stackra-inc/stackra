@@ -2,7 +2,9 @@
  * Stackra file contract:
  * Purpose: `checkMemberFiles(member)`, the required-files and manifest-hygiene findings of one member: README, AGENTS (with a
  *          PII section), CHANGELOG and LICENSE, the licence by tier, a description, and a library's sideEffects,
- *          exports, repository and publishConfig.
+ *          exports, repository and publishConfig. In a product repository whose root has no LICENSE (an app made by
+ *          `stackra create --license UNLICENSED`), an UNLICENSED member needs none either: there is no licence text
+ *          to copy, and `stackra new package` follows the app's choice (R3 of the 0.34.0 CLI test matrix).
  * Boundary: pure: the caller passes the top-level entry names and the texts it read.
  * Runtime: node
  * Governing contract: ADR 0195 (decision 7); ADR 0177 (amendment 2026-10-21); ADR 0025; ADR 0453 (the registry);
@@ -39,7 +41,16 @@ export function checkMemberFiles(member: {
   const unlicensed =
     (["tier:app", "tier:service"].includes(tierFor(dir) ?? "") && !line) ||
     pkg.stackra?.kind === "docs";
-  for (const f of ["README.md", "AGENTS.md", "CHANGELOG.md", ...(unlicensed ? [] : ["LICENSE"])])
+  // A product repository with no root LICENSE is UNLICENSED as a whole; its UNLICENSED members have no licence text to
+  // carry. Such a member may still keep a LICENSE (this is not "must not exist"), and a member of another licence, or
+  // one in a repository whose root has a LICENSE, still needs its own.
+  const noLicenceText = !stackra && rootLicense === undefined && pkg.license === "UNLICENSED";
+  for (const f of [
+    "README.md",
+    "AGENTS.md",
+    "CHANGELOG.md",
+    ...(unlicensed || noLicenceText ? [] : ["LICENSE"]),
+  ])
     if (!files.includes(f)) out.push(`${f} missing`);
   if (files.includes("AGENTS.md") && !/^## PII/m.test(agents ?? ""))
     out.push('AGENTS.md has no "## PII" section');

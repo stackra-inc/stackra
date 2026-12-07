@@ -5,7 +5,8 @@
  *          and one integration test that runs it on Testcontainers Postgres. The model, migration and their shape are
  *          the consumer gate's fixture (STA-1813): a plain non-tenant model with a public id and timestamps.
  * Boundary: pure; returns text and writes nothing. The model is not tenant-owned; the tenancy rule applies to the
- *           first tenant-owned table. The tests read the table through raw SQL, since they check the migration.
+ *           first tenant-owned table. The tests read the table through raw SQL, since they check the migration. Every
+ *           TSDoc block is a purpose sentence, so the created app's own `doc-standard` check passes (ADR 0007).
  * Runtime: node
  * Governing contract: ADR 0294 (the v3 shape); ADR 0159 (migrations); ADR 0182 (test tiers); ADR 0266 and 0269 (the
  *                     memory driver and `usePostgres`); STA-1819.
@@ -49,7 +50,8 @@ export function serviceExampleModule({ packageName }: TemplateOptions): readonly
         'import { HasPublicId, Model, Timestamps } from "@stackra/model";',
         'import { Str } from "@stackra/validation";',
         "",
-        "/** A note. */",
+        // Purpose sentences of three words or more: an app's `doc-standard` reads "A note." as a label (ADR 0007).
+        "/** One note, a short text kept with its public id and timestamps. */",
         'export class Note extends Model.with(HasPublicId("not"), Timestamps) {',
         "  /** The note's text. */",
         "  @Str({ max: 500 })",
@@ -71,7 +73,7 @@ export function serviceExampleModule({ packageName }: TemplateOptions): readonly
         "",
         "/** Creates the notes table. */",
         "export class CreateNotesMigration extends Migration {",
-        "  /** The table. */",
+        "  /** Creates the table with its public id, timestamps and text column. */",
         "  up(schema: SchemaBuilder): void {",
         '    schema.create("notes", (t: Blueprint) => {',
         '      t.hasPublicId("not");',
