@@ -6,10 +6,10 @@
  *          reaches the service's actions through the production decision point instead of a 403.
  * Boundary: writes one snapshot for `user` with no tenant (a dev token minted without `--scope`), and only when the
  *           container binds a `PolicySnapshotStore`; a store that already holds a snapshot for the user keeps it, so a
- *           restart or a real IAM event is never rolled back. The one exception is this seed's own grant at a root
- *           node the tree no longer holds (a dev database seeded before the root node existed): once the root is a
- *           node the tree holds, that grant is rewritten at the next version, since a served call drops a grant whose
- *           node the tree does not hold (STA-3274). The root is `root` when the boot passes it (`seedScopeRoot` of
+ *           restart or a real IAM event is never rolled back. The one exception is this seed's own snapshot,
+ *           unchanged, naming another id for the root's path (a dev database seeded before the root node existed):
+ *           once the root is a node the tree holds, it is rewritten at the next version, since a served call drops a
+ *           grant whose node the tree does not hold (STA-3274). The root is `root` when the boot passes it (`seedScopeRoot` of
  *           `@stackra/scope/node`, which adds the node to a fresh dev database), else `ScopeConfig.root` (`platform`
  *           without the scope package) with its node's id when the tree shows it, else a new id. It decides nothing
  *           about the environment: its only caller is the generated boot, which seeds only for the user
@@ -44,18 +44,36 @@ function devOwnerSnapshot(root: ScopeRef, version: number): PolicySnapshot {
   });
 }
 
-/** Whether `held` is this seed's own grant: owner at `root`'s path, under an id that is not `root`'s node. */
+/**
+ * Whether `held` is exactly this seed's snapshot, at a root id that is not `root`'s node: one owner grant at `root`'s
+ * path under another id, the owner role holding only the wildcard, and no deny, visibility, field or break-glass rule.
+ * Any other snapshot (a real IAM event's, or one a developer changed) is never rewritten.
+ */
 function isStaleSeed(held: PolicySnapshot, root: ScopeRef): boolean {
   const [grant, ...others] = held.grants;
+  const [role, ...otherRoles] = Object.entries(held.roles);
+  const [key, permissions = []] = role ?? [];
   return (
     others.length === 0 &&
     grant?.role === SystemRole.Owner &&
     grant.scope.path === root.path &&
-    grant.scope.id !== root.id
+    grant.scope.id !== root.id &&
+    otherRoles.length === 0 &&
+    key === SystemRole.Owner &&
+    permissions.length === 1 &&
+    permissions[0] === "*" &&
+    held.denies.length === 0 &&
+    held.visibility.length === 0 &&
+    (held.fields ?? []).length === 0 &&
+    (held.breakGlass ?? []).length === 0
   );
 }
 
-/** The root at `ScopeConfig.root`, and whether it is a node the tree shows (else a new id stands in for it). */
+/**
+ * The root at `ScopeConfig.root`, and whether it is a node the tree shows (else a new id stands in for it). Only for a
+ * boot that passes no root: this read runs outside any scope session, where a Postgres tree under row security shows
+ * no node, so a service with the Postgres tree gets its root from `seedScopeRoot` instead.
+ */
 async function rootOf(container: Container): Promise<{ root: ScopeRef; known: boolean }> {
   const path = container.has(ScopeConfig) ? container.get(ScopeConfig).root : DEFAULT_ROOT;
   const node = container.has(ScopeTree) ? await container.get(ScopeTree).byPath(path) : undefined;
