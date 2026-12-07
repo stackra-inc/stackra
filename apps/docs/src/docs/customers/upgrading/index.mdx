@@ -4,7 +4,7 @@ description: "The upgrade note of each breaking Stackra release, the versions to
 icon: "arrow-up-circle"
 ---
 
-{/* Stackra file contract: Purpose: the index of the upgrade notes (ADR 0013 decision 5): which note covers which move, the versions to skip, and the rule that keeps a note per breaking release. Boundary: customer-facing documentation only; each note is its own page in this folder, and the per-package CHANGELOG.md files stay the full record. Runtime: docs. Governing contract: ADR 0013 (decisions 4 and 5); ADR 0025 (decision 5); STA-2835. */}
+{/* Stackra file contract: Purpose: the index of the upgrade notes (ADR 0013 decision 5): which note covers which move, the versions to skip, and the rule that keeps a note per breaking release. Boundary: customer-facing documentation only; each note is its own page in this folder, and the per-package CHANGELOG.md files stay the full record. Runtime: docs. Governing contract: ADR 0013 (decisions 4 and 5); ADR 0025 (decision 5); ADR 0453 (decisions 4 and 7); STA-2835, STA-2851. */}
 
 Before 1.0.0, a minor release (`0.y.0`) may change what your app must do. Each one that does has an
 upgrade note here: what changes, the pins, the steps, how to verify and how to roll back. A patch
@@ -33,9 +33,10 @@ each. Breaks released before 0.30.0 have no note; read the packages' `CHANGELOG.
 | `0.33.0` | breaks `stackra typecheck` in every service | `0.33.1`     |
 
 <Note>
-  A published version is never replaced or unpublished ([0013](/adr/0013-versioning-and-release)
-  decision 4), and no release workflow deprecates one yet. This table is the warning: check it
-  before you move your pins.
+  A published version is never replaced or unpublished
+  ([0453](/adr/0453-the-stackra-registry-one-npm-compatible-store-on-cloudflare-and-our-own-licence-engine)
+  decisions 4 and 7), and no release workflow deprecates one yet. This table is the warning: check
+  it before you move your pins.
 </Note>
 
 ## How you pin
