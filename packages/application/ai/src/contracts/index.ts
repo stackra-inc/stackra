@@ -2,16 +2,18 @@
  * Stackra file contract:
  * Purpose: Stand-in barrel: the `./contracts` entry of @stackra/ai (the agent runtime's ports, the run vocabulary,
  *          the records the ports exchange, and the `PageReader` port with its reading, hints and refusals, and the client tool vocabulary: `ClientToolKind`,
- *          `SurfaceKind`, the tool row and table, the surface descriptor, the part, answer and pending call, and Tamo's typed chat data parts) until
+ *          `SurfaceKind`, the tool row and table, the `RemoteToolSource` port of outside MCP servers with its records and
+ *          `RemoteToolRefusal`, the surface descriptor, the part, answer and pending call, and Tamo's typed chat data parts) until
  *          `stackra gen` writes the entry barrels (STA-339).
  * Boundary: names each re-export and declares nothing. The leaf entry: it imports no other entry of this package
  *           (ADR 0294 decision 15).
  * Runtime: isomorphic
- * Governing contract: ADR 0294 (decision 15); the STA-347 stand-in barrel decision; STA-781; ADR 0450 (page reader); ADR 0490 (client tools).
+ * Governing contract: ADR 0294 (decision 15); the STA-347 stand-in barrel decision; STA-781; ADR 0450 (page reader); ADR 0490 (client tools); ADR 0492 and STA-3540 (remote tools).
  */
 export { A2aDirection } from "#contracts/enums/a2a-direction.enum";
 export { ClientToolKind } from "#contracts/enums/client-tool-kind.enum";
 export { PageReadRefusal } from "#contracts/enums/page-read-refusal.enum";
+export { RemoteToolRefusal } from "#contracts/enums/remote-tool-refusal.enum";
 export { RunApprovalStatus } from "#contracts/enums/run-approval-status.enum";
 export { RunStatus } from "#contracts/enums/run-status.enum";
 export { SurfaceKind } from "#contracts/enums/surface-kind.enum";
@@ -24,6 +26,7 @@ export { AgentQueue } from "#contracts/ports/agent-queue.port";
 export { ConversationStore } from "#contracts/ports/conversation-store.port";
 export { InstructionSource } from "#contracts/ports/instruction-source.port";
 export { PageReader } from "#contracts/ports/page-reader.port";
+export { RemoteToolSource } from "#contracts/ports/remote-tool-source.port";
 export { RunStore } from "#contracts/ports/run-store.port";
 export { ToolDispatcher } from "#contracts/ports/tool-dispatcher.port";
 export type { AgentTool } from "#contracts/types/agent-tool.type";
@@ -37,6 +40,12 @@ export type { PageReadResult } from "#contracts/types/page-read-result.type";
 export type { PageReading } from "#contracts/types/page-reading.type";
 export type { ProductHint } from "#contracts/types/product-hint.type";
 export type { RecordScope } from "#contracts/types/record-scope.type";
+export type { RemoteTool } from "#contracts/types/remote-tool.type";
+export type { RemoteToolCallResult } from "#contracts/types/remote-tool-call-result.type";
+export type { RemoteToolContent } from "#contracts/types/remote-tool-content.type";
+export type { RemoteToolFailure } from "#contracts/types/remote-tool-failure.type";
+export type { RemoteToolListResult } from "#contracts/types/remote-tool-list-result.type";
+export type { RemoteToolServer } from "#contracts/types/remote-tool-server.type";
 export type { RunApprovalRecord } from "#contracts/types/run-approval-record.type";
 export type { RunChange } from "#contracts/types/run-change.type";
 export type { RunRecord } from "#contracts/types/run-record.type";

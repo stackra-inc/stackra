@@ -6,7 +6,8 @@
  *          guardrails (the layered check, `GuardrailBlockedError`, and its pattern, PII, prompt-injection and model-classifier drivers), evals
  *          and intents, the token meter (`AiMeter`, `AI_METERS`), the `ModelProviders` token, and the agent runtime
  *          (`Agent`, `Promptable`, `AgentRuntime`, the memory stores), and the page reader drivers (memory,
- *          egress-bounded HTTP) with `checkEgress` and `parsePage`, and the client tool vocabulary of ADR 0490:
+ *          egress-bounded HTTP) with `checkEgress` and `parsePage`, the remote tool drivers of outside MCP servers
+ *          (memory, streamable HTTP) with `remoteToolAllowed`, and the client tool vocabulary of ADR 0490:
  *          `offerClientTools`, the page context (`PageContext`, `resolvePageContext`), `ClientResultInput` with
  *          `CLIENT_RESULT_ACTION`, and `ClientToolNotPendingError`.
  * Boundary: names each re-export and declares nothing. The one entry serves the module's `ai/` group, the generated
@@ -28,9 +29,11 @@ export { HttpPageReaderDriver } from "#core/drivers/http-page-reader.driver";
 export { InjectionGuardrailDriver } from "#core/drivers/injection-guardrail.driver";
 export { MemoryConversationStoreDriver } from "#core/drivers/memory-conversation-store.driver";
 export { MemoryPageReaderDriver } from "#core/drivers/memory-page-reader.driver";
+export { MemoryRemoteToolSourceDriver } from "#core/drivers/memory-remote-tool-source.driver";
 export { MemoryRunStoreDriver } from "#core/drivers/memory-run-store.driver";
 export { PatternGuardrailDriver } from "#core/drivers/pattern-guardrail.driver";
 export { PiiGuardrailDriver } from "#core/drivers/pii-guardrail.driver";
+export { StreamableHttpRemoteToolSourceDriver } from "#core/drivers/streamable-http-remote-tool-source.driver";
 export { ActionPermission } from "#core/enums/action-permission.enum";
 export { ApprovalMode } from "#core/enums/approval-mode.enum";
 export { Approval } from "#core/enums/approval.enum";
@@ -48,6 +51,7 @@ export { checkEgress } from "#core/functions/check-egress.function";
 export { decide } from "#core/functions/decide.function";
 export { offerClientTools } from "#core/functions/offer-client-tools.function";
 export { parsePage } from "#core/functions/parse-page.function";
+export { remoteToolAllowed } from "#core/functions/remote-tool-allowed.function";
 export { redact } from "#core/functions/redact.function";
 export { resolveApproval } from "#core/functions/resolve-approval.function";
 export { resolveModel } from "#core/functions/resolve-model.function";
@@ -107,7 +111,10 @@ export type { PromptCall } from "#core/types/prompt-call.type";
 export type { PromptClass } from "#core/types/prompt-class.type";
 export type { PromptOptions } from "#core/types/prompt-options.type";
 export type { QueuedRun } from "#core/types/queued-run.type";
+export type { MemoryRemoteTool } from "#core/types/memory-remote-tool.type";
 export type { RedactionRule } from "#core/types/redaction-rule.type";
+export type { RemoteToolCredentials } from "#core/types/remote-tool-credentials.type";
+export type { RemoteToolPolicy } from "#core/types/remote-tool-policy.type";
 export type { RegionRule } from "#core/types/region-rule.type";
 export type { ResumeDecision } from "#core/types/resume-decision.type";
 export type { ResolvedPageContext } from "#core/types/resolved-page-context.type";
@@ -118,6 +125,7 @@ export type { RouteChoice } from "#core/types/route-choice.type";
 export type { RouteIntentOptions } from "#core/types/route-intent-options.type";
 export type { RouteRequest } from "#core/types/route-request.type";
 export type { RouteTable } from "#core/types/route-table.type";
+export type { StreamableHttpRemoteToolOptions } from "#core/types/streamable-http-remote-tool-options.type";
 export type { SkillClass } from "#core/types/skill-class.type";
 export type { SkillExample } from "#core/types/skill-example.type";
 export type { SkillOptions } from "#core/types/skill-options.type";

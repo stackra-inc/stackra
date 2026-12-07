@@ -44,6 +44,8 @@ tools, which change only the viewer's screen, come from its own declarations the
 | `routeIntent(text, intents, { model })`                                          | the intent router: a phrase match, else one `decide` among the keys                                         |
 | `PageReader` (`./contracts`), `MemoryPageReaderDriver`, `HttpPageReaderDriver`   | read one URL into text and product hints (ADR 0450)                                                         |
 | `checkEgress(url, policy)`, `parsePage(html, baseUrl, maxChars)`                 | the page reader's egress check and its HTML extraction, shared by both drivers                              |
+| `RemoteToolSource` (`./contracts`), `MemoryRemoteToolSourceDriver`, `StreamableHttpRemoteToolSourceDriver` | the granted tools of outside MCP servers, listed and called (see Remote tools)                    |
+| `remoteToolAllowed(server, name)`, `RemoteToolPolicy`, `RemoteToolCredentials`   | the per-scope allow-list both drivers enforce, the HTTP driver's bound and its credentials resolver         |
 | `A2aDirection` (`./contracts`)                                                   | `inbound` or `outbound`: the direction of an `A2aTask` row                                                  |
 | `offerClientTools`, `ClientToolKind`, `SurfaceKind` (`./contracts`)              | the client tools a screen is offered; none for an MCP host, WhatsApp or a background run (ADR 0490 d3)      |
 | `resolvePageContext`, `PageContext`, `ClientResultInput`, `CLIENT_RESULT_ACTION` | the page context the SDK sends and its server resolution; the client result action's input and contract     |
@@ -284,6 +286,38 @@ if (result.ok) draft(result.page.products); // [{ name: "Black Abaya", price: "1
   goes through its egress proxy, which cannot reach private addresses.
 - A reading is untrusted: hand it to a model as data, under the guardrails.
 - `MemoryPageReaderDriver.of({ [url]: html })` serves tests and evals through the same `parsePage`.
+
+## Remote tools (MCP client)
+
+`RemoteToolSource` (`ai.RemoteToolSource`) lets an agent run use the tools of an outside MCP server, through the one AI
+runtime (ADR 0492; one client for every agent product, STA-3540). `tools(server)` lists the server's tools that the grant
+allows, and `call(server, name, input)` calls one; both answer a `RemoteToolRefusal` code instead of throwing.
+
+```ts
+const remote = StreamableHttpRemoteToolSourceDriver.within(settings.remoteTools, {
+  // The server key is the Connection's id; the secret is read in this process, never in a sandbox.
+  credentials: async (server) => (await connections.byId(LinearMcpConnection, server.key)).credentials(),
+  fetcher: egressFetch,
+});
+const server = { key: connection.id, url: connection.url, allowTools: connection.allowTools };
+const listed = await remote.tools(server); // only the granted tools, `server` set on each
+const answer = await remote.call(server, "create_issue", { title: "Broken link" });
+```
+
+- The server row is data: the scope's MCP server Connection (`McpServerConnector`, `ConnectorKind.McpServer` of
+  `@stackra/integrations`) holds the URL and `allowTools` (exact names, `prefix*`, or `*`; empty grants nothing).
+  `remoteToolAllowed` is checked first in both drivers: an ungranted tool is never listed, and a call to it is refused
+  (`not_allowed`) before anything is sent.
+- Credentials are added outside any sandbox: the HTTP driver asks its `RemoteToolCredentials` resolver for headers per
+  request and keeps none. A credential naming a protocol header (`content-type`, `accept`, `mcp-*`) is dropped.
+- The HTTP driver speaks MCP's streamable-HTTP transport: `initialize` and `notifications/initialized` once per server
+  (a 404 on the session opens it once more), `tools/list` page by page up to `maxPages`, `tools/call`, with answers read
+  as JSON or as an event stream. Every URL passes `checkEgress`; redirects are refused, never followed.
+- `RemoteToolPolicy` (`maxBytes`, `timeoutMs`, `maxPages`, `protocolVersion`, `clientName`, `clientVersion`,
+  `allowHosts`, `denyHosts`) comes from settings; nothing here sets a default.
+- Descriptions and answers are untrusted: hand them to a model as data, under the guardrails. `readOnly` is the
+  server's hint, never a grant; the run's approval mode decides.
+- `MemoryRemoteToolSourceDriver.of({ [serverKey]: tools })` serves tests and evals under the same allow-list.
 
 ## Client tools and page context
 

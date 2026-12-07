@@ -5,7 +5,8 @@
  *          the resolver runs, and the filter and the Market pass through.
  * Boundary: test only; the resolver is a stand-in that records its calls.
  * Runtime: node (vitest)
- * Governing contract: ADR 0022; ADR 0447 (decisions 2 and 3); ADR 0356 (decision 2); STA-793 (`ads`).
+ * Governing contract: ADR 0022; ADR 0447 (decisions 2 and 3); ADR 0356 (decision 2); STA-793 (`ads`); STA-3540
+ *                     (`mcpServer`).
  */
 import { describe, expect, it } from "@stackra/testing";
 
@@ -64,10 +65,23 @@ class AdNetConnection extends Connection<AdNetIntegration> {
   }
 }
 
+class LinearMcpIntegration extends Integration({
+  ...BASE,
+  provider: "linear-mcp",
+  category: IntegrationCategory.Ai,
+  connectors: [ConnectorKind.McpServer],
+}) {}
+class LinearMcpConnection extends Connection<LinearMcpIntegration> {
+  async check(): Promise<ConnectedAccount> {
+    return ConnectedAccount.create({ id: "linear-mcp" });
+  }
+}
+
 registerConnections([
   { connection: ShipBobConnection, integration: ShipBobIntegration, key: "fulfilment.shipbob" },
   { connection: NoonConnection, integration: NoonIntegration, key: "channels.noon" },
   { connection: AdNetConnection, integration: AdNetIntegration, key: "ads.adnet" },
+  { connection: LinearMcpConnection, integration: LinearMcpIntegration, key: "agents.linear_mcp" },
 ]);
 
 /** A filter the gateway passes through untouched. */
@@ -105,6 +119,8 @@ describe(ConnectorGateway, () => {
     ]);
     await new ConnectorGateway(resolver).ads({ provider: "adnet" });
     expect(calls[2]?.slice(0, 2)).toEqual(["ad_platform", { adnet: AdNetConnection }]);
+    await new ConnectorGateway(resolver).mcpServer({ provider: "linear-mcp" });
+    expect(calls[3]?.slice(0, 2)).toEqual(["mcp_server", { "linear-mcp": LinearMcpConnection }]);
   });
 
   it("refuses a provider with no registered Connection of the kind", async () => {
