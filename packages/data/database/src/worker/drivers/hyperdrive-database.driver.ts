@@ -35,7 +35,7 @@
  */
 import { AsyncLocalStorage } from "node:async_hooks";
 
-import { GeneratedCacheAdapter, RequestContext, TransactionContext } from "@mikro-orm/core";
+import { GeneratedCacheAdapter } from "@mikro-orm/core";
 import type { Dictionary } from "@mikro-orm/core";
 import { MikroORM, PostgreSqlConnection } from "@mikro-orm/postgresql";
 import type { EntityManager, Options } from "@mikro-orm/postgresql";
@@ -48,8 +48,11 @@ import { CONNECTION_GATES } from "#core/constants/connection-gates.constant";
 import { DATABASE_CONFIG_SCHEMA } from "#core/constants/database-config-schema.constant";
 import { POOL_GATE_DEFAULTS } from "#core/constants/pool-gate-defaults.constant";
 import { REGISTERED_ENTITIES } from "#core/constants/registered-entities.constant";
+import { closeConnectedOrm } from "#core/functions/close-connected-orm.function";
 import { connectDetachedRuns } from "#core/functions/connect-detached-runs.function";
+import { contextEntityManager } from "#core/functions/context-entity-manager.function";
 import { deleteFilters } from "#core/functions/delete-filters.function";
+import { runDetachedStep } from "#core/functions/run-detached-step.function";
 import { runInScope } from "#core/functions/run-in-scope.function";
 import { hyperdriveOrmShape } from "#core/functions/hyperdrive-orm-shape.function";
 import { runTransaction } from "#core/functions/run-transaction.function";
@@ -227,30 +230,21 @@ export class HyperdriveDatabaseDriver extends Driver(Database) {
     }
   }
 
-  /**
-   * Implements `Database.detached`, documented there: this instance's own store, never another database's; the
-   * container's instance answers the connected database's (none before the boot connected one).
-   */
+  /** Implements `Database.detached` as `postgres` does: this instance's store, or the connected database's. */
   override detached(): DetachedStep | undefined {
     if (this.connection === undefined) return ACTIVE_DATABASE.current?.detached();
     return this.detachedSteps.getStore();
   }
 
-  /**
-   * Implements `Database.runDetached`, documented there: `work` runs on a fresh fork as the transaction context, so
-   * neither it nor a step it opens joins the call's committed transaction, which MikroORM keeps in the context.
-   */
+  /** Implements `Database.runDetached` through `runDetachedStep`, shared with `postgres`. */
   override runDetached<T>(step: DetachedStep, work: () => Promise<T>): Promise<T> {
     if (this.connection === undefined) return this.connected().runDetached(step, work);
-    return this.detachedSteps.run(step, () => TransactionContext.create(this.orm.em.fork(), work));
+    return runDetachedStep(this.detachedSteps, this.orm.em, step, work);
   }
 
   /** Implements `Database.em`, documented there: the running transaction's or request's, else a fresh fork. */
   em(): EntityManager {
-    const root = this.orm.em;
-    const context =
-      TransactionContext.getEntityManager(root.name) ?? RequestContext.getEntityManager(root.name);
-    return (context as EntityManager | undefined) ?? root.fork();
+    return contextEntityManager(this.orm.em);
   }
 
   /**
@@ -276,9 +270,7 @@ export class HyperdriveDatabaseDriver extends Driver(Database) {
   /** Implements `Database.close`, documented there; the container's instance closes the connected database. */
   async close(): Promise<void> {
     if (this.connection === undefined) return this.connected().close();
-    if (ACTIVE_DATABASE.current === this) ACTIVE_DATABASE.current = undefined;
-    CONNECTION_GATES.delete(this.orm.em.getDriver());
-    await this.orm.close(true);
+    await closeConnectedOrm(this, this.orm);
   }
 
   /**
