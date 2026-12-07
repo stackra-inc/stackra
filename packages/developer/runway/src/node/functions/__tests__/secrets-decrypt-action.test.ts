@@ -353,6 +353,13 @@ describe("resolveScope", () => {
       environment: "prod",
       path: "/ci/release",
     });
+    // A product's own deploy folder in ci-production (STA-3446): figentra/agentic's deploy-production.yml and
+    // deploy-sites.yml read the Tanel Workers' CLOUDFLARE_API_TOKEN from it.
+    expect(module.resolveScope(table, "ci/production/tanel")).toEqual({
+      project: "ci-production",
+      environment: "prod",
+      path: "/ci/tanel",
+    });
     expect(module.resolveScope(table, "products/stackra/staging")).toEqual({
       project: "stackra",
       environment: "staging",
