@@ -155,6 +155,16 @@ function isLiteral(value: unknown): value is Literal {
   return typeof value === "string" || typeof value === "number" || typeof value === "boolean";
 }
 
+/**
+ * The kinds a notification's trigger may be (STA-3602): the event kinds `registerListeners` dispatches. An analytics
+ * event never reaches a listener, and `Event` itself is abstract.
+ */
+const TRIGGER_KINDS: ReadonlySet<string> = new Set([
+  "domain_event",
+  "integration_event",
+  "webhook_event",
+]);
+
 /** A secret name: SCREAMING_SNAKE words, as `@Secret` of `@stackra/config` checks it. */
 const SECRET_NAME = /^[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)*$/;
 
@@ -2862,8 +2872,75 @@ export function createSourceReader(
     return { event: refOf(type.typeName, symbol) };
   };
 
+  /**
+   * A notification's trigger (STA-3602): the event class its `recipients` parameter is typed with, which gen's
+   * generated listener reacts to: an event of this member or a package (a class of an event kind), or a consumed
+   * service's from `#stackra/clients/<service>` by its import. Undefined, with no refusal, for any other parameter: a
+   * notification typed with something else is sent by hand (`notifier.notify(notification, input)`), and gen writes it
+   * no listener.
+   */
+  const notificationTriggerOf = (node: TsNode): DeclaredClass["handle"] => {
+    const recipients = (node.members ?? []).find(
+      (member) => host.kind(member) === "MethodDeclaration" && nameOf(member.name) === "recipients",
+    );
+    const type = recipients?.parameters?.[0]?.type;
+    if (
+      recipients === undefined ||
+      type === undefined ||
+      host.kind(type) !== "TypeReference" ||
+      type.typeName === undefined
+    )
+      return undefined;
+    const specifier = importsOf(host.fileName(recipients)).get(nameOf(type.typeName));
+    if (specifier?.startsWith(CLIENTS_SPECIFIER) === true)
+      return { event: { name: nameOf(type.typeName), from: specifier } };
+    const symbol = host.symbolAt(type.typeName);
+    const declaration = classDeclarationOf(symbol);
+    const kind = declaration === undefined ? undefined : kindInfo(declaration)?.kind;
+    if (symbol === undefined || kind === undefined || !TRIGGER_KINDS.has(kind)) return undefined;
+    return { event: refOf(type.typeName, symbol) };
+  };
+
+  /**
+   * A notification's mail body (STA-3602): the class component (or function) its sibling `<stem>.mail.tsx` exports,
+   * `<Stem>Mail` first, else the file's one export; undefined when there is no such file or it exports nothing. Read
+   * from the program when the file is in it, else from the file's text, so a body outside `tsconfig` is still found.
+   */
+  const mailBodyOf = (path: string): ClassRef | undefined => {
+    if (!path.endsWith(".notification.ts")) return undefined;
+    const mail = `${path.slice(0, -".notification.ts".length)}.mail.tsx`;
+    const file = byPath.get(mail);
+    let exported: string[];
+    if (file !== undefined)
+      exported = (file.statements ?? [])
+        .filter(
+          (statement) =>
+            has(statement, "ExportKeyword") &&
+            (host.kind(statement) === "ClassDeclaration" ||
+              host.kind(statement) === "FunctionDeclaration"),
+        )
+        .map((statement) => nameOf(statement.name))
+        .filter((name) => name !== "");
+    else if (existsSync(mail))
+      exported = [
+        ...readFileSync(mail, "utf8").matchAll(
+          /^export\s+(?:class|function)\s+([A-Za-z_$][\w$]*)/gm,
+        ),
+      ].map((match) => match[1] ?? "");
+    else return undefined;
+    const stem = mail.slice(mail.lastIndexOf("/") + 1, -".mail.tsx".length);
+    const preferred = `${pascalCase(stem)}Mail`;
+    const name = exported.includes(preferred)
+      ? preferred
+      : exported.length === 1
+        ? exported[0]
+        : undefined;
+    return name === undefined ? undefined : { name, from: importPathOf(mail) };
+  };
+
   const handleOf = (node: TsNode, kind: string): DeclaredClass["handle"] => {
     if (kind === "listener") return listenerHandleOf(node);
+    if (kind === "notification") return notificationTriggerOf(node);
     if (kind !== "action" && kind !== "query") return undefined;
     const name = nameOf(node.name);
     const fix =
@@ -3138,6 +3215,7 @@ export function createSourceReader(
         : [];
 
     const handle = handleOf(node, info.kind);
+    const mail = info.kind === "notification" && !isAbstract ? mailBodyOf(path) : undefined;
     return {
       name,
       kind: info.kind,
@@ -3160,6 +3238,7 @@ export function createSourceReader(
       ...(renamed !== undefined ? { renamed } : {}),
       ...(deprecated !== undefined ? { deprecated } : {}),
       ...(isAbstract ? { abstract: true as const } : {}),
+      ...(mail !== undefined ? { mail } : {}),
       // `Model.global(...)`: global by design (stackra-258).
       ...(direct && info.kind === "model" && heritage.method === "global"
         ? { global: true as const }

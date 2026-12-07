@@ -16,6 +16,7 @@ import type { StackraManifest } from "@stackra/contracts";
 
 import { CLIENTS_SPECIFIER } from "#core/constants/clients-specifier.constant";
 import { serviceManifest } from "#core/functions/service-manifest.function";
+import { reactsTo } from "#core/functions/reacts-to.function";
 import type { MemberGraph } from "#core/types/member-graph.type";
 import type { MemberIR } from "#core/types/member-ir.type";
 
@@ -46,7 +47,8 @@ export function memberGraphOf(ir: MemberIR, manifest: StackraManifest): MemberGr
 
   const eventsIn: string[] = [];
   for (const declared of ir.classes) {
-    const event = declared.kind === "listener" ? declared.handle?.event : undefined;
+    // A listener's event, or a notification's trigger, which gen's generated listener reacts to (STA-3602).
+    const event = reactsTo(declared);
     const service = event === undefined ? undefined : clientService(event.from);
     if (event === undefined || service === undefined || service === ir.member) continue;
     const wire = (serviceManifest(ir, service)?.events ?? []).find(

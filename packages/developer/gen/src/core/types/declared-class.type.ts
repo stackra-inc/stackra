@@ -1,8 +1,9 @@
 /**
  * Stackra file contract:
  * Purpose: `DeclaredClass`, one class of the member that extends a kind base, as discovery read it from source: its
- *          kind, module, options, partner, constructor tokens, facets, `handle` signature (a listener's event), the
- *          refusals its body raises, the workflows it starts and, for a query, what it reads of its caller. Every
+ *          kind, module, options, partner, constructor tokens, facets, `handle` signature (a listener's event, a
+ *          notification's trigger), the refusals its body raises, the workflows it starts, for a query what it reads of
+ *          its caller and for a notification its `.mail.tsx` body (STA-3602). Every
  *          identity, binding and manifest entry is derived from these records.
  * Boundary: a type only. Options are read from the heritage clause of the member's own source, never from a `.d.ts`
  *           (ADR 0294 decision 25); a class from a dependency is described by that dependency's manifest instead.
@@ -64,7 +65,9 @@ export interface DeclaredClass {
    * `ReplicaPage` from `@stackra/actions` (a replica query, ADR 0338), which has no shape class of the member; `stream`
    * when it is `ReadableStream<…>` (a `stream: true` action's server-sent events, G1b), which has none either. For a
    * listener: `event`, the event class its `handle` parameter is typed with (its own, or a consumed service's from
-   * `#stackra/clients/<service>`), or `relay` when that parameter is `EventEnvelope` (every event, envelope only).
+   * `#stackra/clients/<service>`), or `relay` when that parameter is `EventEnvelope` (every event, envelope only). For a
+   * notification: `event`, its trigger, the event class its `recipients` parameter is typed with, which gen's
+   * generated listener reacts to (STA-3602); none when that parameter is not an event (a notification sent by hand).
    */
   readonly handle?: {
     readonly input?: string;
@@ -108,4 +111,11 @@ export interface DeclaredClass {
 
   /** A model whose base is `Model.global(...)`: global by design, no scope column (ADR 0210; stackra-258). */
   readonly global?: true;
+
+  /**
+   * A notification's mail body: the class component its sibling `<stem>.mail.tsx` exports (`OrderReceiptMail` beside
+   * `order-receipt.notification.ts`), which gen registers with `registerNotificationMails` (STA-3602); none when the
+   * notification has no `.mail.tsx`.
+   */
+  readonly mail?: ClassRef;
 }

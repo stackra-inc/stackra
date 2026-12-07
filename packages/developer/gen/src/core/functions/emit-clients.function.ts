@@ -34,6 +34,7 @@ import { generatedHeader } from "#core/functions/generated-header.function";
 import { importLines } from "#core/functions/import-lines.function";
 import { serviceManifest } from "#core/functions/service-manifest.function";
 import { zodOfJsonSchema } from "#core/functions/zod-of-json-schema.function";
+import { reactsTo } from "#core/functions/reacts-to.function";
 import type { GenError } from "#core/types/gen-error.type";
 import type { GeneratedFile } from "#core/types/generated-file.type";
 import type { MemberIR } from "#core/types/member-ir.type";
@@ -335,10 +336,12 @@ export function emitClients(
     { readonly name: string; readonly file: string; readonly subject: string }[]
   >();
   for (const declared of ir.classes) {
-    const event = declared.kind === "listener" ? declared.handle?.event : undefined;
+    // A listener's event, or a notification's trigger, which gen's generated listener reacts to (STA-3602).
+    const event = reactsTo(declared);
     if (event === undefined || !event.from.startsWith(CLIENTS_SPECIFIER)) continue;
     const service = event.from.slice(CLIENTS_SPECIFIER.length);
-    const at = { name: event.name, file: declared.file, subject: `${declared.name}.handle` };
+    const method = declared.kind === "notification" ? "recipients" : "handle";
+    const at = { name: event.name, file: declared.file, subject: `${declared.name}.${method}` };
     if (!consumers.has(service)) consumers.set(service, at);
     subscribed.set(service, [...(subscribed.get(service) ?? []), at]);
   }
