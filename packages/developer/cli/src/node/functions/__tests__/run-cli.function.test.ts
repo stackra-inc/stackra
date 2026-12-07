@@ -4,11 +4,12 @@
  *          exits as before (usage error 2 with the body's usage, failure 1), `--help` and `help <command>` never run
  *          a command, an unknown command exits 2 naming the closest, the version, spaced command names, `cli` in the
  *          context running another command from the same folder, the run's runtime reaching the body (a capture never
- *          takes the terminal), and no command left on passthrough (ADR 0500 decision 7).
+ *          takes the terminal), no command left on passthrough (ADR 0500 decision 7), and every error screen linked
+ *          to the troubleshooting page when nothing closer is named.
  * Boundary: test only; runs fake commands, never a tool.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0282 (decisions 3 and 5); ADR 0500 (decision 7); STA-1966;
- *                     STA-2883.
+ *                     STA-2883; STA-2891.
  */
 import { Argument, Command, Option, readCommand, type CommandIo } from "@stackra/console";
 import { passthroughCommands } from "@stackra/console/testing";
@@ -18,6 +19,7 @@ import { vi } from "vitest";
 
 import { RunwayCommand } from "#node/commands/runway.command";
 import { COMMANDS } from "#node/constants/commands.constant";
+import { TROUBLESHOOTING_DOCS } from "#node/constants/troubleshooting-docs.constant";
 import { CliUsageError } from "#node/errors/cli-usage.error";
 import { captureIo } from "#node/functions/capture-io.function";
 import { cliVersion } from "#node/functions/cli-version.function";
@@ -171,6 +173,20 @@ describe("runCli", () => {
     expect(code).toBe(2);
     expect(output).toContain("ecko");
     expect(output).toContain("echo");
+  });
+
+  it("links every error to the troubleshooting page when nothing closer is named (STA-2891)", async () => {
+    const unknown = await run(["ecko"]);
+    const failed = await run(["fail"]);
+    const unknownJson = await run(["ecko", "--json"]);
+
+    expect(unknown.output).toMatch(
+      /Docs\s+https:\/\/docs\.stackra\.figentra\.com\/customers\/troubleshooting/,
+    );
+    expect(failed.output).toContain(TROUBLESHOOTING_DOCS);
+    expect(JSON.parse(unknownJson.output)).toMatchObject({
+      error: { code: "usage", docs: TROUBLESHOOTING_DOCS },
+    });
   });
 
   it("gives a body the cwd and a cli that runs another command from the same folder", async () => {

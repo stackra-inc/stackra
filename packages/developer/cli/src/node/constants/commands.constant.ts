@@ -8,8 +8,9 @@
  *          command, the engine fetch (`engine fetch`, the pinned engine for offline work), the settings pack commands, the search reindex and status commands, the offline audit check, the operator bootstrap (`ops
  *          bootstrap-operator`, STA-1586), ls, the testbed (`testbed <verb>`, ADR 0484), the consumer gate (`consumer-gate`, ADR 0500), the local MCP and agent-file commands (`agents sync`/`check`, `spec gate`/`trace`, retired 2026-12-04 and kept one release as notices, STA-2941),
  *          the registry item commands (add, publish; ADR 0453), and the repository commands moved from
- *          `tools/scripts` (doctor, eas-preflight, structure, architecture-map, the single checks `pnpm validate` runs
- *          and `validate --repository`), and last the front-door task commands and `x` (A45).
+ *          `tools/scripts` (doctor, explain (an error code, STA-2891), eas-preflight, structure, architecture-map, the
+ *          single checks `pnpm validate` runs and `validate --repository`), and last the front-door task commands and `x`
+ *          (A45).
  * Boundary: data only. Figentra-internal operations (Linear, bot identities, merge, the secrets inbox, delegation)
  *           are never added here (ADR 0282 decision 4); `stackra db seed` runs the member's seeders (STA-1709) and
  *           `stackra db diff` compares models with the migrations (STA-1808); `db structure` and `db diff --write`
@@ -66,6 +67,7 @@ import { DevTokenCommand } from "#node/commands/dev-token.command";
 import { DocStandardCommand } from "#node/commands/doc-standard.command";
 import { DoctorCommand } from "#node/commands/doctor.command";
 import { DuplicateExportsCommand } from "#node/commands/duplicate-exports.command";
+import { ExplainCommand } from "#node/commands/explain.command";
 import { DuplicationCommand } from "#node/commands/duplication.command";
 import { LsCommand } from "#node/commands/ls.command";
 import { McpSyncCommand } from "#node/commands/mcp-sync.command";
@@ -138,6 +140,7 @@ export const COMMANDS: CliCommands = [
   AddCommand,
   PublishCommand,
   DoctorCommand,
+  ExplainCommand,
   EasPreflightCommand,
   StructureCommand,
   ArchitectureMapCommand,
