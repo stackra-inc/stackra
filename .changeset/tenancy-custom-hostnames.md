@@ -12,4 +12,6 @@ adds `PollCustomHostnameQuery` (`tenancy.custom_hostname.poll@1`), which answers
 still to add, only in its own tenant. The pure helpers `customHostnameRequest`, `customHostnameState` and
 `CustomHostnameState` move from `@stackra/infra-cloudflare` to `@stackra/tenancy`: import them from
 `@stackra/tenancy` instead. `customHostnameRequest` now refuses malformed input with `CustomHostnameInvalidError`
-(field errors by name) instead of `CloudflareConfigInvalidError`.
+(field errors by name) instead of `CloudflareConfigInvalidError`. In `@stackra/infra-cloudflare`, `accessGate` and
+`workerAccess` now declare their Access applications through one internal `selfHostedAccessApplication` helper; the
+declared resources are unchanged.
