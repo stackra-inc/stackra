@@ -356,6 +356,12 @@ describe(scaffoldFeature, () => {
     expect(read("src/modules/orders/models/order.model.ts")).toContain(
       'import type { OrderStage } from "#modules/orders/enums/order-stage.enum";',
     );
+    // The view gets the enum field too, with the same `import type`, so it compiles on its own (STA-3462).
+    const stagedView = read("src/modules/orders/schemas/order-view.schema.ts");
+    expect(stagedView).toContain("  stage!: OrderStage | null;");
+    expect(stagedView).toContain(
+      'import type { OrderStage } from "#modules/orders/enums/order-stage.enum";',
+    );
   });
 
   it("refuses an enum with no model, a bad code or a code given twice (STA-3474)", () => {
