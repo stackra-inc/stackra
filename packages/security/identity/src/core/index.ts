@@ -5,7 +5,8 @@
  *          for a call's actor, user or service), the claims action's answer and the check of its `ZITADEL-Signature`
  *          (`claimsActionResponse`, `verifyZitadelSignature`), the `ClientSession`,
  *          `OfflineSession` and memory `IdentityResolver` drivers, step-up, external sign-in, staff PINs, API keys and
- *          their verification by hash, automation and service principals and service tokens in memory, the identity provider admin drivers (ZITADEL, memory) with their configuration,
+ *          their verification by hash, automation and service principals and service tokens in memory, the configured service principals a receiving
+ *          service accepts (`ConfigServicePrincipalsDriver` with `ServicePrincipalsConfig`), the identity provider admin drivers (ZITADEL, memory) with their configuration,
  *          the memory scope-to-organisation driver and the login policy checks (`loginPolicyRejectionOf`),
  *          guardians acting for minors, KYC and KYB verification, the built-in sign-in methods, app approval (number
  *          matching and QR, sign-in and step-up) with its memory driver and events, the login directory writer with its
@@ -44,6 +45,7 @@ export { DEVICE_ATTESTATION_CONFIG_SCHEMA as DeviceAttestationConfig$ } from "#c
 export { DEVICE_PROOF_CHECKED } from "#core/constants/device-proof-checked.constant";
 export { DEVICE_PROOF_HEADER } from "#core/constants/device-proof-header.constant";
 export { GOOGLE_PLAY_INTEGRITY_CONFIG_SCHEMA as GooglePlayIntegrityConfig$ } from "#core/constants/google-play-integrity-config-schema.constant";
+export { ServicePrincipalsConfig } from "#config/service-principals.config";
 export { IDENTITY_CLAIMS } from "#core/constants/identity-claims.constant";
 export { IDENTITY_CONFIG_SCHEMA as IdentityConfig$ } from "#core/constants/identity-config-schema.constant";
 export { IDP_ADMIN_CONFIG_SCHEMA as IdpAdminConfig$ } from "#core/constants/idp-admin-config-schema.constant";
@@ -52,8 +54,10 @@ export { STORE_REVIEW_SIGN_IN_CONFIG_SCHEMA as StoreReviewSignInConfig$ } from "
 export { STORE_REVIEW_SIGN_IN_AUDIT_KEY } from "#core/constants/store-review-sign-in-audit-key.constant";
 export { STORE_REVIEW_SIGN_IN_CODE_NOT_READY } from "#core/constants/store-review-sign-in-code-not-ready.constant";
 export { STORE_REVIEW_SIGN_IN_REFUSED } from "#core/constants/store-review-sign-in-refused.constant";
+export { SERVICE_PRINCIPALS_CONFIG_SCHEMA as ServicePrincipalsConfig$ } from "#core/constants/service-principals-config-schema.constant";
 export { AppleAppAttestVerifierDriver } from "#core/drivers/apple-app-attest-verifier.driver";
 export { BffSessionStoreDriver } from "#core/drivers/bff-session-store.driver";
+export { ConfigServicePrincipalsDriver } from "#core/drivers/config-service-principals.driver";
 export { GooglePlayIntegrityVerifierDriver } from "#core/drivers/google-play-integrity-verifier.driver";
 export { MemoryAccountDeletionsDriver } from "#core/drivers/memory-account-deletions.driver";
 export { MemoryApiKeyStoreDriver } from "#core/drivers/memory-api-key-store.driver";
@@ -133,6 +137,7 @@ export { IdentityOptions } from "#core/schemas/identity-options.schema";
 export { IdpAdminOptions } from "#core/schemas/idp-admin-options.schema";
 export { LoginDirectoryOptions } from "#core/schemas/login-directory-options.schema";
 export { StoreReviewSignInOptions } from "#core/schemas/store-review-sign-in-options.schema";
+export { ServicePrincipalsOptions } from "#core/schemas/service-principals-options.schema";
 export { ApiKeyVerifierService } from "#core/services/api-key-verifier.service";
 export { AppApprovalService } from "#core/services/app-approval.service";
 export { CodeSendLimitsService } from "#core/services/code-send-limits.service";
@@ -151,6 +156,7 @@ export type { AppApprovalRequest } from "#core/types/app-approval-request.type";
 export type { AppApprovalTicket } from "#core/types/app-approval-ticket.type";
 export type { AppApprover } from "#core/types/app-approver.type";
 export type { CodeSendRequest } from "#core/types/code-send-request.type";
+export type { ConfiguredServicePrincipal } from "#core/types/configured-service-principal.type";
 export type { Assurance } from "#core/types/assurance.type";
 export type { DelegatedPrincipal } from "#core/types/delegated-principal.type";
 export type { ManagerOverride } from "#core/types/manager-override.type";
