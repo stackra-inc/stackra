@@ -32,6 +32,7 @@ its resolver, and imports it; it never re-exports it.
 | `./node`      | `ScopeNode`, `ScopeNodeService`, `ScopeMoved`, `PostgresScopeTreeDriver`           | the node table, adding and moving nodes, the server's `ScopeTree`     |
 | `./node`      | `ScopeDepthEntitlement`                                                            | the plan right that bounds the tree's depth (declared only)           |
 | `./node`      | `resolveRequestScope`, `RequestScopePorts`                                         | a request's scope: the chain in a session over the caller's grants    |
+| `./node`      | `ensureScopeRoot`                                                                  | the root node a fresh database lacks, added once (the dev boot)       |
 | `./react`     | `useScope`                                                                         | the active scope in a component, web and native                       |
 | `./native`    | `rememberActiveScope`                                                              | a device app restores its last scope from `prefs` and keeps it        |
 | `./testing`   | `scopeRefOf`, `fakeScopeTree`                                                      | stable test refs for a path; a memory tree of paths and ancestors     |

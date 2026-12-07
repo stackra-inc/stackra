@@ -273,6 +273,25 @@ describe("emitBoot", () => {
     );
   });
 
+  it("with the scope package, seeds the dev owner at the root node the boot ensures (STA-2829)", () => {
+    const boot = emitBoot(withIam("@stackra/iam", "@stackra/app", "@stackra/scope")) ?? "";
+    expect(boot).toContain('import { ensureScopeRoot } from "@stackra/scope/node";');
+    const seed = [
+      "  const devUser = devSignInUser(container);",
+      "  if (devUser !== undefined) await seedDevOwner(container, devUser, await ensureScopeRoot(container));",
+    ].join("\n");
+    expect(boot).toContain(seed);
+    // the root is written to the service's own table, so it is ensured once the database is connected
+    expect(boot.indexOf("await PostgresDatabaseDriver.connect(")).toBeLessThan(boot.indexOf(seed));
+    // only under the dev user's gate: no root is written when devSignInUser answers none
+    expect(boot.match(/ensureScopeRoot\(container\)/g)).toHaveLength(1);
+    // without iam and app there is no dev role, so the scope package alone writes no root
+    expect(emitBoot(withIam("@stackra/scope")) ?? "").not.toContain("ensureScopeRoot");
+    expect(emitBoot(withIam("@stackra/iam", "@stackra/app")) ?? "").not.toContain(
+      "ensureScopeRoot",
+    );
+  });
+
   describe("module seeds at boot under stackra dev (V7)", () => {
     /** A minimal seeder of the orders module, as discovery reads one. */
     const seeder = {

@@ -3,10 +3,12 @@
  * Purpose: unit tests of `seedDevOwner`: the dev user gets owner at the scope root through the production path (the
  *          store-backed `PolicySource` and the decision point), so it holds any permission at the root and below while
  *          another user still holds nothing; the root is `ScopeConfig.root` with the tree's node id when the tree has
- *          it; a held snapshot is never replaced (a restart, a real IAM event); no store bound writes nothing (STA-2810).
+ *          it, or the node the caller passes (`ensureScopeRoot`'s, STA-2829); a held snapshot is never replaced (a
+ *          restart, a real IAM event) except this seed's own one naming the root by an id the tree does not hold, which
+ *          the next version replaces with the real id; no store bound writes nothing (STA-2810).
  * Boundary: test only; memory drivers and a minimal container stand-in.
  * Runtime: node (vitest)
- * Governing contract: ADR 0022; ADR 0208 (decisions 1 to 4); ADR 0132 (decision 5); STA-2810.
+ * Governing contract: ADR 0022; ADR 0208 (decisions 1 to 4); ADR 0132 (decision 5); STA-2810; STA-2829.
  */
 import type { Container } from "@stackra/container";
 import { type Actor, ActorKind, type Clock, type PublicId, Realm } from "@stackra/contracts";
@@ -87,5 +89,45 @@ describe(seedDevOwner, () => {
     );
     expect(await store.read(DEV)).toEqual(held);
     expect(await seedDevOwner(containerOf(new Map()), DEV)).toBe(false);
+  });
+
+  it("grants at the root the caller passes, the node the service's tree stores", async () => {
+    const store = new MemoryPolicySnapshotStoreDriver();
+    const container = containerOf(new Map([[PolicySnapshotStore, store]]));
+    const root = { id: ROOT_ID, path: "platform" };
+    expect(await seedDevOwner(container, DEV, root)).toBe(true);
+    expect((await store.read(DEV))?.grants).toEqual([{ role: "owner", scope: root }]);
+  });
+
+  it("replaces its own stale snapshot (another id at the root's path) by the next version, once", async () => {
+    const store = new MemoryPolicySnapshotStoreDriver();
+    const container = containerOf(new Map([[PolicySnapshotStore, store]]));
+    // an older boot: no root passed and no tree, so the grant names a new id the tree never held
+    expect(await seedDevOwner(container, DEV)).toBe(true);
+    const stale = await store.read(DEV);
+    expect(stale?.grants[0]?.scope.id).not.toBe(ROOT_ID);
+    const root = { id: ROOT_ID, path: "platform" };
+    expect(await seedDevOwner(container, DEV, root)).toBe(true);
+    const repaired = await store.read(DEV);
+    expect(repaired?.version).toBe((stale?.version ?? 0) + 1);
+    expect(repaired?.grants).toEqual([{ role: "owner", scope: root }]);
+    // a restart with the same root changes nothing
+    expect(await seedDevOwner(container, DEV, root)).toBe(false);
+  });
+
+  it("never replaces a snapshot an IAM event wrote, even with the root passed", async () => {
+    const store = new MemoryPolicySnapshotStoreDriver();
+    const other = { id: "scp_01j9z3k4m5n6p7q8r9s0t1v2w7", path: "platform" } as const;
+    const held = {
+      version: 3,
+      grants: [{ role: "manager", scope: other }],
+      roles: { manager: ["note.read"] },
+      denies: [],
+      visibility: [],
+    };
+    await store.write(DEV, held);
+    const container = containerOf(new Map([[PolicySnapshotStore, store]]));
+    expect(await seedDevOwner(container, DEV, { id: ROOT_ID, path: "platform" })).toBe(false);
+    expect(await store.read(DEV)).toEqual(held);
   });
 });
