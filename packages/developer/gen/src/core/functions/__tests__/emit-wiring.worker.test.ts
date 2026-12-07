@@ -9,7 +9,9 @@
  *          `zitadel` would fall back to `memory`), a port the engine binds and the Worker cannot (`JsonWebKeys` on the
  *          `oidc` server driver without `runtimes`), a driver Runway's config of a Workers environment selects
  *          (`locking.driver: valkey`), and an open choice the filter narrows to `memory`; none for a worker-safe
- *          setup, and none on the engine variant.
+ *          setup, and none on the engine variant. A port of `WORKER_PORT_GAPS` (`KeyProvider`) is refused as not
+ *          available on Workers, with the reason, the tracking issue and the table's fix; any other keeps the
+ *          generic fix.
  * Boundary: test only; the billing IR fixture with a hand-written locking manifest.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0542 (decision 5); ADR 0294 (decision 26).
@@ -18,6 +20,7 @@ import { describe, expect, it } from "@stackra/testing";
 
 import { BILLING_IR } from "#core/__tests__/fixtures/billing-ir.fixture";
 import { WORKER_NOTES_IR } from "#core/__tests__/fixtures/worker-notes-ir.fixture";
+import { WORKER_PORT_GAPS } from "#core/constants/worker-port-gaps.constant";
 import { emitWiring } from "#core/functions/emit-wiring.function";
 import type { GenError } from "#core/types/gen-error.type";
 import type { MemberIR } from "#core/types/member-ir.type";
@@ -204,6 +207,35 @@ describe("emitWiring (worker variant) refusals", () => {
     ]);
     expect(refusals[0]?.message).toContain("`oidc` (@stackra/app/server)");
     expect(refusals[0]?.message).toContain("leave the port unbound");
+  });
+
+  it("says a port of WORKER_PORT_GAPS is not available on Workers, why, and what to do instead", () => {
+    const keys = dependency("@stackra/tenancy", "tenancy", {
+      port: "KeyProvider",
+      key: "contracts.KeyProvider",
+      candidates: ["ephemeral", "kms"],
+      classes: {
+        ephemeral: { class: "EphemeralKeyProviderDriver", from: "@stackra/tenancy/node" },
+        kms: { class: "KmsKeyProviderDriver", from: "@stackra/tenancy/node" },
+      },
+    });
+    const refusals = refusalsOf({ ...IR, dependencies: [...IR.dependencies, keys] });
+    expect(refusals).toEqual([
+      expect.objectContaining({
+        code: "worker_driver_not_loadable",
+        subject: "contracts.KeyProvider",
+      }),
+    ]);
+    expect(refusals[0]?.message).toContain("leave the port unbound");
+    expect(refusals[0]?.message).toContain(
+      "KeyProvider is not available on Cloudflare Workers in this release: its `kms` driver",
+    );
+    expect(refusals[0]?.message).toContain("(STA-3671)");
+    expect(refusals[0]?.fix).toBe(WORKER_PORT_GAPS["KeyProvider"]?.fix);
+    // a port with no named gap keeps the generic advice
+    const generic = refusalsOf({ ...IR, dependencies: [...IR.dependencies, app()] });
+    expect(generic[0]?.message).not.toContain("not available on Cloudflare Workers");
+    expect(generic[0]?.fix).toContain("a web-standard driver declares");
   });
 
   it("refuses nothing when every production driver is worker-safe", () => {
