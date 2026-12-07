@@ -4,7 +4,8 @@
  *          among them) and the inbound `WhatsAppInbound` port are exported as values, nothing else is, and the types they exchange
  *          resolve (`ContentFreeData` among them, STA-964; `NotificationDeliveryEvent` with its exact keys and statuses,
  *          stackra-207; the `PreferenceStore` port, `MailAttachment` and `MailFeature`, stackra-218; the
- *          `NotificationPreferencesClient` and `PushRegistration` client ports, STA-1983).
+ *          `NotificationPreferencesClient` and `PushRegistration` client ports, STA-1983; the `RecipientLocales` port,
+ *          STA-3601).
  * Boundary: test only; imports the stand-in barrel through its `#contracts` alias.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0269 (tests import @stackra/testing); ADR 0294 (decision 15).
@@ -41,6 +42,7 @@ describe("@stackra/notifications/contracts", () => {
       "PushRegistration",
       "PushTokenStore",
       "PushTransport",
+      "RecipientLocales",
       "SendLog",
       "SmsTransport",
       "SuppressionList",

@@ -59,6 +59,34 @@
   "models": [],
   "drivers": [
     {
+      "port": "RecipientLocales",
+      "key": "notifications.RecipientLocales",
+      "candidates": ["default_locale", "identity"],
+      "classes": {
+        "default_locale": {
+          "class": "DefaultLocaleRecipientLocalesDriver",
+          "from": "@stackra/notifications"
+        },
+        "identity": {
+          "class": "IdentityRecipientLocalesDriver",
+          "from": "@stackra/notifications",
+          "deps": [
+            {
+              "class": {
+                "name": "IdentityResolver",
+                "from": "@stackra/contracts"
+              }
+            }
+          ]
+        }
+      },
+      "selectedBy": "config:notifications.localeDriver",
+      "config": {
+        "class": "NotificationsConfig",
+        "from": "@stackra/notifications"
+      }
+    },
+    {
       "port": "Notifier",
       "key": "notifications.Notifier",
       "candidates": ["memory", "notifications"],
@@ -103,8 +131,8 @@
             },
             {
               "class": {
-                "name": "IdentityResolver",
-                "from": "@stackra/contracts"
+                "name": "RecipientLocales",
+                "from": "@stackra/notifications/contracts"
               }
             }
           ]

@@ -7,7 +7,8 @@
  *          exchange (`NotificationDeliveryEvent` among them, stackra-207; the `PreferenceStore` port, `MailAttachment` and `MailFeature`, stackra-218), the client ports of the kit blocks
  *          (`NotificationPreferencesClient` with `NotificationPreferenceRow`, `PushRegistration` with `PushPermission` and
  *          `PrimerTrigger`, STA-1983), and the `SuppressionList` port with `Suppression`
- *          and `SuppressionReason` (STA-3543), until `stackra gen` writes the entry barrels (STA-339).
+ *          and `SuppressionReason` (STA-3543), and the `RecipientLocales` port the `notifications` driver reads each
+ *          recipient's language from (STA-3601), until `stackra gen` writes the entry barrels (STA-339).
  * Boundary: names each re-export and declares nothing. The leaf: it imports no other entry of this package. Each is
  *           exported here only, never from `.` (ADR 0294 decision 15).
  * Runtime: isomorphic
@@ -23,6 +24,7 @@ export { PreferenceStore } from "#contracts/ports/preference-store.port";
 export { PushTokenStore } from "#contracts/ports/push-token-store.port";
 export { PushRegistration } from "#contracts/ports/push-registration.port";
 export { PushTransport } from "#contracts/ports/push-transport.port";
+export { RecipientLocales } from "#contracts/ports/recipient-locales.port";
 export { SendLog } from "#contracts/ports/send-log.port";
 export { SmsTransport } from "#contracts/ports/sms-transport.port";
 export { SuppressionList } from "#contracts/ports/suppression-list.port";

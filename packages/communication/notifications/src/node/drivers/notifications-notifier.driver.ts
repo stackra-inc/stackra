@@ -10,31 +10,33 @@
  *           a scope recipient, or an address the target cannot take, is refused before anything is queued, because
  *           the target addresses one person. A message the mapper answers `null` for is skipped. The mail body comes
  *           from `registerNotificationMails`; the subject and body are rendered once per locale the recipients read:
- *           with a bound `IdentityResolver`, each principal's own language (`principalOf(id).locale`, matched to the
- *           member's shipped locales, so `ar-SA` reads `ar-SA`, else `ar`), and the default locale for an address with
- *           no account, an unshipped language, or a host that binds no resolver. Every recipient's language is read
- *           before anything is queued, so an identity outage queues nothing and the caller's retry sends the right
- *           language; a principal identity refuses for good (unknown, no verified address) reads the default locale
- *           and is still handed to the target, which answers for its address. A right-to-left locale renders `dir="rtl"`. The market is the bound `MarketContext`'s, read once
- *           per notification. A redelivered queued call
- *           is harmless: the target action derives its Idempotency-Key from the input. The constructor takes class
+ *           each principal's language as the bound `RecipientLocales` answers it (matched to the member's shipped
+ *           locales, so `ar-SA` reads `ar-SA`, else `ar`), and the default locale for an address with no account, a
+ *           principal the source has no language for, or an unshipped language. The driver never injects
+ *           `IdentityResolver` itself: config `notifications.localeDriver` picks the source (`identity`, the
+ *           default, over the host's resolver; `default_locale`, no lookup), so a service whose identity is remote
+ *           sends without hosting `@stackra/identity` or `@stackra/privacy` (STA-3601). Every recipient's language
+ *           is read before anything is queued, so a source outage queues nothing and the caller's retry sends the
+ *           right language; a principal identity refuses for good (unknown, no verified address) reads the default
+ *           locale and is still handed to the target, which answers for its address. A right-to-left locale renders
+ *           `dir="rtl"`. The market is the bound `MarketContext`'s, read once per notification. A redelivered queued
+ *           call is harmless: the target action derives its Idempotency-Key from the input. The constructor takes class
  *           tokens only (ADR 0294 rule 17), so a host target is a member, not an argument.
  * Runtime: node
  * Governing contract: ADR 0223 (as amended by ADR 0294 and ADR 0270); ADR 0260 (decision 4: queued calls); ADR 0266
  *                     (decision 5: config picks the driver); ADR 0134 (no address leaves the producer); ADR 0422
  *                     (decision 1, as amended by STA-1235); ADR 0414 (decision 1: the principal's locale); STA-3543
- *                     (lane G: mail in each recipient's language).
+ *                     (lane G: mail in each recipient's language); STA-3601 (the language source is a port).
  */
 import type { AssetLibrary } from "@stackra/assets";
 import type { ClientTransport } from "@stackra/clients/contracts";
 import { Driver, kindOf } from "@stackra/container";
-import type { IdentityResolver } from "@stackra/contracts";
-import { isRefusal } from "@stackra/errors";
 import { formatMessage, matchDeviceLocale, mergeCatalogues, NumberingSystem } from "@stackra/i18n";
 import type { I18nConfig, I18nKey, Locale } from "@stackra/i18n";
 import type { MarketContext } from "@stackra/integrations/contracts";
 
 import type { NotificationsConfig } from "#config/notifications.config";
+import type { RecipientLocales } from "#contracts/ports/recipient-locales.port";
 import type { Notification } from "#core/bases/notification.base";
 import { prepareNotification } from "#core/functions/prepare-notification.function";
 import { Notifier } from "#core/ports/notifier.port";
@@ -95,7 +97,7 @@ export class NotificationsNotifierDriver extends Driver(Notifier) {
   private readonly assets: AssetLibrary;
 
   /** Answers each principal's language; none renders every mail in the default locale. */
-  private readonly identity: IdentityResolver | undefined;
+  private readonly locales: RecipientLocales | undefined;
 
   /** The merged catalogues by locale, loaded once. */
   private readonly messages = new Map<Locale, Promise<Messages>>();
@@ -107,8 +109,8 @@ export class NotificationsNotifierDriver extends Driver(Notifier) {
    * @param market - the running call's Market, passed to the mapper; none when the host binds no `MarketContext`.
    * @param config - the notifications configuration; its `target` names the built-in target (`messages` when
    *                 absent).
-   * @param identity - answers each principal's language, so each mail is rendered in it; none renders every mail in
-   *                   the default locale.
+   * @param locales - answers each principal's language (config `notifications.localeDriver` picks its driver), so
+   *                  each mail is rendered in it; none renders every mail in the default locale.
    */
   constructor(
     transport: ClientTransport,
@@ -116,7 +118,7 @@ export class NotificationsNotifierDriver extends Driver(Notifier) {
     assets: AssetLibrary,
     market?: MarketContext,
     config?: NotificationsConfig,
-    identity?: IdentityResolver,
+    locales?: RecipientLocales,
   ) {
     super();
     this.client = new NotificationsClient(transport);
@@ -124,7 +126,7 @@ export class NotificationsNotifierDriver extends Driver(Notifier) {
     this.i18n = i18n;
     this.assets = assets;
     this.market = market;
-    this.identity = identity;
+    this.locales = locales;
   }
 
   /**
@@ -195,25 +197,20 @@ export class NotificationsNotifierDriver extends Driver(Notifier) {
   }
 
   /**
-   * The locale `recipient`'s mail is written in: a principal's own language matched to the shipped locales, when an
-   * `IdentityResolver` is bound; else, or for an address with no account, the default locale.
+   * The locale `recipient`'s mail is written in: a principal's own language matched to the shipped locales, when the
+   * bound `RecipientLocales` answers one; else, or for an address with no account, the default locale.
    *
-   * A principal identity refuses for good (a non-retryable refusal: unknown, or no verified address) also gets the
-   * default locale: its language cannot be read, and refusing the whole fan-out would hold every other recipient's
-   * mail behind one account the target service answers for on its own, as it did before languages were read.
+   * A principal the source has no language for (it does not look one up, or identity refuses that principal for
+   * good) also gets the default locale: refusing the whole fan-out would hold every other recipient's mail behind
+   * one account the target service answers for on its own, as it did before languages were read.
    *
-   * @throws when identity cannot answer for a principal (an outage, a retryable refusal); nothing is queued yet.
+   * @throws when the source cannot answer for a principal (an outage, a retryable refusal); nothing is queued yet.
    */
   private async localeOf(recipient: Recipient): Promise<Locale> {
-    if (this.identity === undefined || recipient.principalId === null)
+    if (this.locales === undefined || recipient.principalId === null)
       return this.i18n.defaultLocale;
-    let locale: string;
-    try {
-      ({ locale } = await this.identity.principalOf(recipient.principalId));
-    } catch (error) {
-      if (isRefusal(error) && !error.retryable) return this.i18n.defaultLocale;
-      throw error;
-    }
+    const locale = await this.locales.localeOf(recipient.principalId);
+    if (locale === undefined) return this.i18n.defaultLocale;
     return matchDeviceLocale([locale], this.i18n.locales) ?? this.i18n.defaultLocale;
   }
 
