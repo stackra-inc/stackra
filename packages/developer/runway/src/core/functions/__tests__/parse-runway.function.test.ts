@@ -12,12 +12,14 @@
  *          exactly one origin; the npm provider's registry is an https URL ending in / and its scope an npm scope;
  *          a version other than 3, a misspelt environment, a duplicated secret and an inverted
  *          instance range fail with their paths. The root's `probes` block names the host-app member that serves the
- *          health probes by its snake-case member key; it is closed, and any other spelling is refused (STA-3274).
+ *          health probes by its snake-case member key; it is closed, and any other spelling is refused (STA-3274). A
+ *          service environment may name its own services destination (ADR 0542 decision 2) and nothing else there.
  * Boundary: test only; the fixtures mirror the template's `runway.yaml` files, trimmed.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0269 (tests import @stackra/testing); ADR 0296 (decisions 1, 2
  *                     and 5, its 2026-10-24 note, and enforcement); ADR 0227; ADR 0294 (decision 4, store drivers);
- *                     ADR 0160 (decision 2 and its notes); ADR 0091 (amendment of 2026-12-05: `probes.service`).
+ *                     ADR 0160 (decision 2 and its notes); ADR 0091 (amendment of 2026-12-05: `probes.service`);
+ *                     ADR 0542 (decision 2: the destination per service and environment).
  */
 import { describe, expect, expectTypeOf, it } from "@stackra/testing";
 
@@ -185,6 +187,32 @@ describe("parseRunway", () => {
       reason: COMMERCE.requires.cache.reason,
     });
     expect(commerce.environments.production?.cache?.eviction).toBe("volatile-ttl");
+  });
+
+  it("lets a service environment name its own services destination, and only that", () => {
+    const own = {
+      version: 3,
+      environments: { staging: { destinations: { services: "cloudflare-workers" } } },
+    };
+    expect(parseRunway("service", own).environments.staging?.destinations).toEqual({
+      services: "cloudflare-workers",
+    });
+    expect(
+      issuePaths(() =>
+        parseRunway("service", {
+          version: 3,
+          environments: { staging: { destinations: { services: "cloudflare-workers", web: "x" } } },
+        }),
+      ),
+    ).toEqual(["environments.staging.destinations"]);
+    expect(
+      issuePaths(() =>
+        parseRunway("service", {
+          version: 3,
+          environments: { staging: { destinations: { services: "" } } },
+        }),
+      ),
+    ).toEqual(["environments.staging.destinations.services"]);
   });
 
   it("parses the template's app runway, typed AppRunway, adding no defaults", () => {
