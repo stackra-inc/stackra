@@ -1,14 +1,17 @@
 /**
  * Stackra file contract:
- * Purpose: `HeldServiceTokens`, the per-audience token cache a `ServiceTokens` driver keeps: a token is reused until
- *          `skewSeconds` before it expires, and callers asking for one audience at once share one request.
+ * Purpose: `HeldServiceTokens`, the per-audience token cache a `ServiceTokens` driver keeps: it refuses an audience
+ *          that is not a project id, reuses a token until `skewSeconds` before it expires, and lets callers asking for
+ *          one audience at once share one request.
  * Boundary: process-local (one per driver instance, which the container keeps as a singleton); a failed request keeps
- *           nothing, so the next call asks again. Tokens stay in this instance and are never logged.
+ *           nothing, so the next call asks again. Tokens stay in this instance and are never logged. The audience check
+ *           sits here, before any request, so nothing can be added to a token request's scope by either driver.
  * Runtime: isomorphic
  * Governing contract: ADR 0209 (decision 3 and its 2026-11-07 amendment, point 1); STA-2558; STA-3567.
  */
 import type { Clock } from "@stackra/contracts";
 
+import { SERVICE_TOKEN_AUDIENCE } from "#core/constants/service-token-audience.constant";
 import type { IssuedServiceToken } from "#core/types/issued-service-token.type";
 
 /** A token and when it stops being reused, in epoch milliseconds. */
@@ -43,9 +46,14 @@ export class HeldServiceTokens {
   /**
    * The held token for `audience`, or the one `request` answers, which is then held.
    *
+   * @throws TypeError when `audience` is not a project id; `request` is never called then.
    * @throws whatever `request` throws; nothing is held then.
    */
   for(audience: string, request: () => Promise<IssuedServiceToken>): Promise<string> {
+    if (!SERVICE_TOKEN_AUDIENCE.test(audience))
+      return Promise.reject(
+        new TypeError(`a service token audience is a project id, got ${audience}`),
+      );
     const kept = this.held.get(audience);
     if (kept !== undefined && kept.renewAt > this.clock.now().getTime())
       return Promise.resolve(kept.token);
