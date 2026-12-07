@@ -12,10 +12,12 @@
  *          text field, so `allowsCustomValue` and `menuTrigger` do not exist here, and the picked choices of multiple
  *          mode show as the trigger's text, not as tags. A read-only field is one that never opens. A field without a
  *          visible `label` names itself with `accessibilityLabel`, which passes through.
+ *           Without the optional `@gorhom/bottom-sheet` peer the list opens as HeroUI Native's dialog instead
+ *           (`sheetPresentation`), since its sheet is undefined there (STA-3590).
  * Runtime: react-native
  * Governing contract: ADR 0302 (decision 3); ADR 0165 (HeroUI Native on native); ADR 0055 (one field contract); owner
  *          decision 6 of STA-350 (thin wrappers); the component catalogue, row ComboBox ("build on HN Select +
- *          SearchField in BottomSheet").
+ *          SearchField in BottomSheet"); STA-3590.
  */
 import {
   cn,
@@ -34,6 +36,7 @@ import { omitUndefined } from "#core/functions/omit-undefined.function";
 import { Spinner } from "#native/spinner/spinner";
 import { Text } from "#native/text/text";
 import type { ComboBoxProps } from "#native/combo-box/combo-box.props";
+import { sheetPresentation } from "#native/bottom-sheet-layer/sheet-presentation.function";
 
 /** The list's bound: the sheet sizes itself to its content, so a long list needs a height to scroll inside. */
 const LIST_STYLE = Object.freeze({ maxHeight: 320 });
@@ -109,6 +112,8 @@ export function ComboBox({
 }: ComboBoxProps): ReactElement {
   // Owner decision 2026-10-24: every native sheet is HeroUI Native's inset style, detached and clear of the home bar.
   const insets = useSafeAreaInsets();
+  // The sheet needs the optional @gorhom/bottom-sheet peer; without it the list opens as the dialog (STA-3590).
+  const presentation = sheetPresentation("dialog");
   const [ownText, setOwnText] = useState("");
   const text = inputValue ?? ownText;
   const isMultiple = selectionMode === "multiple";
@@ -142,7 +147,7 @@ export function ComboBox({
     <HeroSelect
       {...rest}
       className={cn(isFullWidth ? undefined : "self-start", className) ?? ""}
-      presentation="bottom-sheet"
+      presentation={presentation}
       {...omitUndefined({ isDisabled })}
       {...selection}
       {...(isReadOnly ? { isOpen: false } : {})}
@@ -168,11 +173,15 @@ export function ComboBox({
       <HeroSelect.Portal>
         <HeroSelect.Overlay />
         <HeroSelect.Content
-          presentation="bottom-sheet"
-          detached
-          bottomInset={insets.bottom + 12}
-          className="mx-4"
-          backgroundClassName="rounded-[var(--radius-container)]"
+          presentation={presentation}
+          {...(presentation === "bottom-sheet"
+            ? {
+                detached: true,
+                bottomInset: insets.bottom + 12,
+                className: "mx-4",
+                backgroundClassName: "rounded-[var(--radius-container)]",
+              }
+            : {})}
         >
           {label ? <HeroSelect.ListLabel>{label}</HeroSelect.ListLabel> : null}
           <SearchField value={text} onChange={setText}>

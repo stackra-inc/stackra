@@ -12,9 +12,11 @@
  *           no keyboard. Native has no Escape key, so the menu closes on an outside press or a choice. An action with
  *           an `href` goes to the nearest `RouterProvider` for an app path, and to the system browser otherwise.
  *           Selection is scoped to a section, as on web.
+ *           A `bottom-sheet` asked for without the optional `@gorhom/bottom-sheet` peer opens as the popover instead
+ *           (`sheetPresentation`), since HeroUI Native's sheet is undefined there (STA-3590).
  * Runtime: react-native
  * Governing contract: ADR 0302 (decision 3); ADR 0312; ADR 0165 (HeroUI Native on native); ADR 0060 (right-to-left);
- *          owner decision 6 of STA-350 (thin wrappers).
+ *          owner decision 6 of STA-350 (thin wrappers); STA-3590.
  */
 import { Menu as HeroMenu, Separator, SubMenu, useIsRTL } from "heroui-native";
 import { Fragment, use, useState, type ReactNode, type ReactElement } from "react";
@@ -28,6 +30,7 @@ import { Icon } from "#native/icon/icon";
 import { followHref } from "#native/router-provider/follow-href.function";
 import { RouterContext } from "#native/router-provider/router-context";
 import type { MenuProps } from "#native/menu/menu.props";
+import { sheetPresentation } from "#native/bottom-sheet-layer/sheet-presentation.function";
 
 // Developer log text, read in the console only, so it stays English (ADR 0080 translates what users see).
 const COULD_NOT_OPEN = "Menu could not open the link of an action";
@@ -89,9 +92,11 @@ export function Menu({
   defaultOpen,
   onOpenChange,
   // Taken out of `rest` because the root and its content must be given the same one.
-  presentation = "popover",
+  presentation: asked = "popover",
   ...rest
 }: MenuProps): ReactElement {
+  // A bottom sheet needs the optional @gorhom/bottom-sheet peer; without it the menu opens as the popover (STA-3590).
+  const presentation = asked === "bottom-sheet" ? sheetPresentation("popover") : asked;
   const navigate = use(RouterContext);
   const isRtl = useIsRTL();
   // The menu always runs controlled: HeroUI Native hands back a `Set` per group, and one list of strings is the contract.

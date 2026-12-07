@@ -11,7 +11,7 @@
  *           draws.
  * Runtime: node
  * Governing contract: ADR 0302 (decision 3, adapted forms); ADR 0312; WCAG 2.2 SC 2.1.2 and 4.1.2; ADR 0022 (test
- *          placement).
+ *          placement); STA-3590 (the bottom-sheet peer is mocked present).
  */
 // @vitest-environment jsdom
 // @covers sta-350:FR-100 sta-350:FR-098
@@ -30,6 +30,12 @@ import { SheetBackdropContext } from "#native/sheet/sheet-backdrop-context";
 
 /** The props each stand-in was last handed, by name, as the real component would receive them. */
 const received = vi.hoisted(() => ({ props: {} as Record<string, Record<string, unknown>> }));
+
+// The optional @gorhom/bottom-sheet peer is installed here, so the sheet is HeroUI Native's; the fallback without it is
+// proven in bottom-sheet-layer/__tests__ (STA-3590).
+vi.mock("#native/bottom-sheet-layer/is-bottom-sheet-installed.function", () => ({
+  isBottomSheetInstalled: () => true,
+}));
 
 vi.mock("react-native-safe-area-context", () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 20, left: 0, right: 0 }),
@@ -79,6 +85,8 @@ vi.mock("react-native", async () => {
 });
 
 vi.mock("react-native-reanimated", () => ({
+  // BottomSheetLayer.Portal reads Reduce Motion for its fallback's slide (STA-3590).
+  useReducedMotion: () => false,
   SlideInLeft: "SlideInLeft",
   SlideInRight: "SlideInRight",
   SlideOutLeft: "SlideOutLeft",

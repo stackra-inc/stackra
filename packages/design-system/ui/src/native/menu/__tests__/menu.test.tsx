@@ -10,7 +10,7 @@
  * Boundary: React Native does not render in vitest, so heroui-native, react-native and the native Icon are replaced by
  *           recording stand-ins that render plain DOM; what reaches HeroUI Native is checked, not its rendering.
  * Runtime: node
- * Governing contract: ADR 0302 (decision 3); ADR 0312; ADR 0022 (test placement).
+ * Governing contract: ADR 0302 (decision 3); ADR 0312; ADR 0022 (test placement); STA-3590 (the bottom-sheet peer is mocked present).
  */
 // @vitest-environment jsdom
 // @covers sta-350:FR-107
@@ -31,6 +31,12 @@ const received = vi.hoisted(() => ({
   icons: [] as Record<string, unknown>[],
   isRtl: false,
   openURL: undefined as unknown as (url: string) => Promise<void>,
+}));
+
+// The optional @gorhom/bottom-sheet peer is installed here, so the sheet is HeroUI Native's; the fallback without it is
+// proven in bottom-sheet-layer/__tests__ (STA-3590).
+vi.mock("#native/bottom-sheet-layer/is-bottom-sheet-installed.function", () => ({
+  isBottomSheetInstalled: () => true,
 }));
 
 vi.mock("react-native", async () => {

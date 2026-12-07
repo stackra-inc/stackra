@@ -11,9 +11,11 @@
  *          and is given to both the root and the content, which HeroUI Native requires to agree. Choices that name a
  *          `section` are drawn under a header (`Select.ListLabel`, read as a heading) by `groupSelectItems`. A field without a
  *          visible `label` names itself with `accessibilityLabel`, which passes through.
+ *           A `bottom-sheet` asked for without the optional `@gorhom/bottom-sheet` peer opens as the dialog instead
+ *           (`sheetPresentation`), since HeroUI Native's sheet is undefined there (STA-3590).
  * Runtime: react-native
  * Governing contract: ADR 0302 (decision 3); ADR 0165 (HeroUI Native on native); ADR 0055 (one field contract); owner
- *          decision 6 of STA-350 (thin wrappers).
+ *          decision 6 of STA-350 (thin wrappers); STA-3590.
  */
 import type { ReactElement } from "react";
 import { cn, Description, FieldError, Label, Select as HeroSelect } from "heroui-native";
@@ -24,6 +26,7 @@ import type { SelectItem } from "#contracts/types/select-item.type";
 import { groupSelectItems } from "#core/functions/group-select-items.function";
 import { omitUndefined } from "#core/functions/omit-undefined.function";
 import type { SelectProps } from "#native/select/select.props";
+import { sheetPresentation } from "#native/bottom-sheet-layer/sheet-presentation.function";
 
 /** The option HeroUI Native holds for a key: its key and label, or nothing when no choice has that key. */
 function optionOf(items: readonly SelectItem[], key: string | null | undefined) {
@@ -66,10 +69,12 @@ export function Select({
   defaultValue,
   onChange,
   // Taken out of `rest` because the root and its content must be given the same one.
-  presentation = "popover",
+  presentation: asked = "popover",
   className,
   ...rest
 }: SelectProps): ReactElement {
+  // A bottom sheet needs the optional @gorhom/bottom-sheet peer; without it the list opens as the dialog (STA-3590).
+  const presentation = asked === "bottom-sheet" ? sheetPresentation("dialog") : asked;
   // Owner decision 2026-10-24: every native sheet is HeroUI Native's inset style, detached and clear of the home bar.
   const insets = useSafeAreaInsets();
   return (

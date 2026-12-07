@@ -17,10 +17,13 @@
  *           drills into views inside one drawer, popped by the same button. Header, Body and Footer are the adapted forms shared with `Modal`; Title and Close
  *           are HeroUI Native's, with the contract's props. The portal asks iOS VoiceOver to stay inside the sheet
  *           (`unstable_accessibilityContainerViewIsModal`, which HeroUI Native marks unstable). Needs the app's
- *           `HeroUINativeProvider`, GestureHandlerRootView and the `@gorhom/bottom-sheet` peer.
+ *           `HeroUINativeProvider` and GestureHandlerRootView. The sheet's portal, overlay and content are
+ *           `BottomSheetLayer`'s: HeroUI Native's own with the optional `@gorhom/bottom-sheet` peer, else a React
+ *           Native `Modal` sheet with the same props, label, backdrop and dismissal, which does not drag or snap
+ *           (STA-3590: without the peer HeroUI's content was undefined and the drawer threw).
  * Runtime: react-native
  * Governing contract: ADR 0302 (decision 3, adapted forms); ADR 0303 (decision 7); ADR 0312; ADR 0165 (HeroUI Native
- *          on native); owner decision 6 of STA-350 (thin wrappers); WCAG 2.2 SC 2.1.2, 2.4.3 and 4.1.2.
+ *          on native); owner decision 6 of STA-350 (thin wrappers); WCAG 2.2 SC 2.1.2, 2.4.3 and 4.1.2; STA-3590.
  */
 /* oxlint-disable react/only-export-components -- the compound is Object.assign(Root, parts), so the export is the
    root function, which React Refresh takes as a component; the boundary holds (rule-gap B-6). */
@@ -40,6 +43,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import type { DrawerSize } from "#contracts/enums/drawer-size.enum";
 import { DRAWER_MAX_DEPTH } from "#core/constants/drawer-max-depth.constant";
+import { BottomSheetLayer } from "#native/bottom-sheet-layer/bottom-sheet-layer";
 import { omitUndefined } from "#core/functions/omit-undefined.function";
 import { DesignSystemContext } from "#native/design-system-provider/design-system-context";
 import { DrawerBack } from "#native/drawer/drawer-back";
@@ -181,11 +185,15 @@ function DrawerRoot({
   return (
     <BottomSheet {...open}>
       {trigger ? <BottomSheet.Trigger asChild>{trigger}</BottomSheet.Trigger> : null}
-      <BottomSheet.Portal unstable_accessibilityContainerViewIsModal>
+      {/* BottomSheetLayer, not BottomSheet's own parts: those need the optional @gorhom/bottom-sheet peer (STA-3590). */}
+      <BottomSheetLayer.Portal
+        unstable_accessibilityContainerViewIsModal
+        isDismissable={isDismissable}
+      >
         {/* Inside the portal, which moves its children away from this tree and its contexts. */}
         <DrawerSnapContext value={snap}>
-          <BottomSheet.Overlay {...overlay} />
-          <BottomSheet.Content
+          <BottomSheetLayer.Overlay {...overlay} />
+          <BottomSheetLayer.Content
             ref={sheet}
             detached={inset}
             bottomInset={inset ? insets.bottom + 12 : 0}
@@ -202,9 +210,9 @@ function DrawerRoot({
             {...(label ? { accessibilityLabel: label } : {})}
           >
             {parts}
-          </BottomSheet.Content>
+          </BottomSheetLayer.Content>
         </DrawerSnapContext>
-      </BottomSheet.Portal>
+      </BottomSheetLayer.Portal>
     </BottomSheet>
   );
 }
