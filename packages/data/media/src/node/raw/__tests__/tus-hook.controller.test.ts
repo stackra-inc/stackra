@@ -2,8 +2,9 @@
  * Stackra file contract:
  * Purpose: unit tests of `TusHookController`: it is a raw controller at `/media/tus-hooks`; it refuses a call without
  *          the hook password, every call while the password is unset, a method other than POST and a body that is not
- *          a tusd hook request; it admits a `pre-create` of a waiting tus upload once, answering tusd with the stored
- *          id and metadata from the server's record; it rejects a repeated, wrongly sized, deferred-length,
+ *          a tusd hook request; it admits a `pre-create` of a waiting tus upload once, answering tusd with a fresh
+ *          storage key and the metadata from the server's record; it rejects a repeated, wrongly sized,
+ *          deferred-length,
  *          concatenated, unknown or expired upload with the status the client sees; its `post-finish` keeps the
  *          finished upload claimable for `uploadExpiresIn`, and one for an unknown, unstarted or expired upload changes
  *          nothing; it acknowledges every other hook.
@@ -141,8 +142,16 @@ describe("TusHookController", () => {
       }),
     );
     expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({
-      ChangeFileInfo: { ID: id, MetaData: { upload: id, filetype: "video/mp4" } },
+    const answer = (await response.json()) as {
+      ChangeFileInfo: { ID: string; MetaData: Record<string, string> };
+    };
+    // tusd stores the bytes under a fresh key the server recorded, never under the client's id
+    expect(answer.ChangeFileInfo.ID).toMatch(new RegExp(`^${id}\\.[0-9a-f]{32}$`));
+    expect(answer).toEqual({
+      ChangeFileInfo: {
+        ID: answer.ChangeFileInfo.ID,
+        MetaData: { upload: id, filetype: "video/mp4" },
+      },
     });
   });
 

@@ -18,12 +18,14 @@
  *           `<visibility>/<bucket>/<id>.<ext>` and deletes the upload and its record. A second claim of the same token
  *           finds no record and is refused. Keeps no state of its own. The local and Electron disks cannot sign
  *           uploads, so `createUpload` refuses on them.
- *           A tus upload goes to the tus server (tusd), which writes it to the same `uploads/<id>` on the same disk:
- *           its record also holds the media type and size checked at creation and whether the tus server started it;
- *           `admitResumableUpload` lets the tus server start it once (its pre-create hook) and names the id and media
- *           type to store it under; its claim takes the recorded media type (a tus server on a local disk records
- *           none), refuses as incomplete a file still short of the recorded size (kept, as a local tus directory grows
- *           it in place) and as rejected a larger one, and drops the tus server's `uploads/<id>.info` with the record.
+ *           A tus upload goes to the tus server (tusd), which writes it under `uploads/` on the same disk: its record
+ *           (`uploads/<id>.json`) also holds the media type and size checked at creation, whether the tus server
+ *           started it and the key it stores it under; `admitResumableUpload` lets the tus server start it once (its
+ *           pre-create hook) and names a fresh key per admission (`<id>.<random>`, never a valid upload id) and the
+ *           media type to store it under, recording the key; its claim reads only `uploads/<key>`, takes the recorded
+ *           media type (a tus server on a local disk records none), refuses as incomplete a file still short of the
+ *           recorded size (kept, as a local tus directory grows it in place) and as rejected a larger one, and drops
+ *           the tus server's `uploads/<key>.info` with the record.
  *           A tus upload lives `resumableUploadExpiresIn` (the transfer may take that long), not the signed-URL
  *           lifetime, and `finishResumableUpload` (the tus server's post-finish hook) keeps it claimable for at least
  *           `uploadExpiresIn` after its last byte. Neither hook places or links anything: a tus upload reaches a
@@ -38,11 +40,13 @@
  *           it checked and scanned, because the signed URL stays valid and could replace the object mid-claim. A tus
  *           upload's claim reads only the first 64 bytes for the type check (from `readStream`), lets the scanner read
  *           what it needs, and moves the file with the disk's own move, so a multi-gigabyte upload is not copied
- *           through the service (s3, gcs, local): nothing but tusd writes a tus upload's key (no URL is ever signed for
- *           it, and tusd refuses bytes to a finished upload and a second start), and the claim stats the file again
- *           after the scan and treats any change of size or last write as not scanned yet (`ScanPendingError`), so the
- *           file moved is the file scanned. `temporaryUrl` links a file only when its record says `clean`, and scans a
- *           record without that verdict (one made before the gate) first. A file `store` stages while the scan is
+ *           through the service (s3, gcs, local): one tusd upload at most writes a tus upload's key (no URL is ever
+ *           signed for it, each admission names a fresh key, so two creation requests that race past the `started`
+ *           check still land under two keys and only the recorded one is ever claimed, and tusd refuses bytes to a
+ *           finished upload), and the claim stats the file again after the scan and treats any change of size or last
+ *           write as not scanned yet (`ScanPendingError`), so the file moved is the file scanned. `temporaryUrl` links
+ *           a file only when its record says `clean`, and scans a record without that verdict (one made before the
+ *           gate) first. A file `store` stages while the scan is
  *           pending keeps its `retainUntil` in the record, and the later claim writes it with that retention.
  * Runtime: isomorphic
  * Governing contract: ADR 0222 (decisions 1 to 3; Consequences: an unscanned file is never served); ADR 0354 (the
@@ -97,14 +101,16 @@ type PutRecord = {
 };
 
 /**
- * What the server remembers about a tus upload: also the media type and size checked at creation, and whether the
- * tus server started it. A tus upload never carries a retention (only `store` stages one).
+ * What the server remembers about a tus upload: also the media type and size checked at creation, whether the tus
+ * server started it, and the key it stores the bytes under (`uploads/<key>`), named at admission (`null` before).
+ * A tus upload never carries a retention (only `store` stages one).
  */
 type TusRecord = Omit<PutRecord, "retainUntil"> & {
   readonly transfer: "tus";
   readonly mediaType: MediaType;
   readonly size: number;
   readonly started: boolean;
+  readonly key: string | null;
 };
 
 /** What the server remembers about one upload. */
@@ -116,6 +122,22 @@ const BLOCKED = { infected: "malware", failed: "unscannable" } as const;
 /** The media types a record may name. */
 const MEDIA_TYPES: readonly string[] = Enum.values(MediaType);
 
+/**
+ * The form of the key a tus upload is stored under: its upload id, a dot and 32 random hex digits. The dot keeps it
+ * from ever being an upload id, so no signed `PUT` upload, record or claim token can name it.
+ */
+const TUS_KEY = /^upl_[0-9a-z]{26}\.[0-9a-f]{32}$/;
+
+/**
+ * A fresh key for one admission of the tus upload `id`: `<id>.<32 random hex digits>`. Each admission gets its own,
+ * so two tus uploads never share a key, even when two creation requests race past the `started` check.
+ */
+function mintTusKey(id: string): string {
+  const bytes = new Uint8Array(16);
+  crypto.getRandomValues(bytes);
+  return `${id}.${Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("")}`;
+}
+
 /** The record of a staged upload, or `null` when there is none or it does not parse. */
 async function recordOf(disk: FileSystem, path: string): Promise<UploadRecord | null> {
   let text: string;
@@ -125,9 +147,10 @@ async function recordOf(disk: FileSystem, path: string): Promise<UploadRecord | 
     if (error instanceof FileNotFoundError) return null;
     throw error;
   }
-  let record: Partial<Omit<TusRecord, "transfer">> & {
+  let record: Partial<Omit<TusRecord, "transfer" | "key">> & {
     transfer?: unknown;
     retainUntil?: unknown;
+    key?: unknown;
   };
   try {
     record = (JSON.parse(text) ?? {}) as typeof record;
@@ -148,6 +171,9 @@ async function recordOf(disk: FileSystem, path: string): Promise<UploadRecord | 
     typeof record.size !== "number"
   )
     return null;
+  // A started record names the key its bytes live under; one that names none, or no key of the tus form, is unreadable.
+  const key = typeof record.key === "string" && TUS_KEY.test(record.key) ? record.key : null;
+  if (record.started === true && key === null) return null;
   return {
     bucket: record.bucket,
     expires: record.expires,
@@ -155,6 +181,7 @@ async function recordOf(disk: FileSystem, path: string): Promise<UploadRecord | 
     mediaType: record.mediaType,
     size: record.size,
     started: record.started === true,
+    key,
   };
 }
 
@@ -275,6 +302,7 @@ export class MediaLibrary extends Service {
       mediaType: request.mediaType,
       size: request.size,
       started: false,
+      key: null,
     };
     await this.disk.write(`${UPLOADS}${id}.json`, JSON.stringify(record), {
       contentType: "application/json",
@@ -288,8 +316,11 @@ export class MediaLibrary extends Service {
   }
 
   /**
-   * Lets the tus server start the tus upload `id` of `size` bytes (its pre-create hook asks), once: marks it started
-   * and answers the id to store it under and the media type to store it with, both from the record.
+   * Lets the tus server start the tus upload `id` of `size` bytes (its pre-create hook asks), once: marks it started,
+   * records a fresh key (`<id>.<random>`) and answers that key for the tus server to store the bytes under, with the
+   * media type from the record. The `started` check is a read then a write, so two creation requests that race can
+   * both pass it; each still gets its own key, only the last one recorded is ever claimed, and so one tus upload at
+   * most writes the bytes a claim scans and moves (the other is never served and expires under `uploads/`).
    *
    * @param id - the upload id the creation request named (tus `Upload-Metadata` `upload`); anything else is refused.
    * @param size - the length the creation request declared (`Upload-Length`); `null` when it deferred it.
@@ -308,9 +339,10 @@ export class MediaLibrary extends Service {
       throw UploadRejectedError.create({ bucket: record.bucket, reason: "started" });
     if (size !== record.size)
       throw UploadRejectedError.create({ bucket: record.bucket, reason: "size" });
-    const started: TusRecord = { ...record, started: true };
+    const key = mintTusKey(id);
+    const started: TusRecord = { ...record, started: true, key };
     await this.disk.write(recordPath, JSON.stringify(started), { contentType: "application/json" });
-    return { id: id as PublicId<"upl">, mediaType: record.mediaType };
+    return { key, upload: id as PublicId<"upl">, mediaType: record.mediaType };
   }
 
   /**
@@ -361,11 +393,11 @@ export class MediaLibrary extends Service {
     // An unreadable expiry is NaN, which fails the comparison: refused as expired.
     if (!(Date.parse(record.expires) >= this.clock.now().getTime()))
       throw UploadExpiredError.create();
+    if (isTus(record)) return this.claimResumable(upload.id, bucket, options, record);
     const object = await this.statOf(staged);
-    if (isTus(record)) return this.claimResumable(upload.id, bucket, options, record, object);
     const mediaType = options.accept.find((type) => type === object.contentType);
     if (mediaType === undefined || object.size < 1 || object.size > options.maxBytes) {
-      await this.discard(staged, record, true);
+      await this.discard(upload.id, record, true);
       throw UploadRejectedError.create({
         bucket: key,
         reason: mediaType === undefined ? "media_type" : "size",
@@ -382,7 +414,7 @@ export class MediaLibrary extends Service {
           ? null
           : "content";
     if (reason !== null) {
-      await this.discard(staged, record, true);
+      await this.discard(upload.id, record, true);
       throw UploadRejectedError.create({ bucket: key, reason });
     }
     await this.gate(upload.id, staged, record, key, async () => bytes);
@@ -393,7 +425,7 @@ export class MediaLibrary extends Service {
       contentType: mediaType,
       ...(record.retainUntil === undefined ? {} : { retainUntil: new Date(record.retainUntil) }),
     });
-    await this.discard(staged, record, true);
+    await this.discard(upload.id, record, true);
     return {
       id: upload.id,
       bucket: key,
@@ -522,21 +554,26 @@ export class MediaLibrary extends Service {
   }
 
   /**
-   * The tus half of `claim`, after the record, the bucket and the expiry were checked and `object` was stat'ed: the
-   * recorded media type and size, the content check on the first bytes, the scan gate, then the disk's own move, so a
-   * multi-gigabyte upload is not copied through the service. The file is stat'ed again after the scan: a change of
-   * size or last write means the bytes scanned may not be the bytes moved, so nothing moves and the claim is pending
-   * (the next one scans the file anew).
+   * The tus half of `claim`, after the record, the bucket and the expiry were checked: the file under the key the
+   * admission recorded (never `uploads/<id>`, which no tus upload writes), the recorded media type and size, the
+   * content check on the first bytes, the scan gate, then the disk's own move, so a multi-gigabyte upload is not
+   * copied through the service. The key is fresh per admission, so the one tus upload that holds it is the only writer
+   * of the file. The file is stat'ed again after the scan: a change of size or last write means the bytes scanned may
+   * not be the bytes moved, so nothing moves and the claim is pending (the next one scans the file anew).
+   *
+   * @throws UploadIncompleteError when the tus server never started it, or its file is not (all) there yet.
    */
   private async claimResumable<B extends BucketBase>(
     id: Upload<B>["id"],
     bucket: BucketClass<B>,
     options: BucketOptions,
     record: TusRecord,
-    object: FileStat,
   ): Promise<MediaFile> {
     const key = record.bucket;
-    const staged = `${UPLOADS}${id}`;
+    // never admitted: the tus server stored nothing for it
+    if (record.key === null) throw UploadIncompleteError.create();
+    const staged = `${UPLOADS}${record.key}`;
+    const object = await this.statOf(staged);
     // A tus server writing to a local directory grows the file in place: short of the admitted size, it is still
     // arriving, so it is kept and the claim refused as incomplete (an object store shows it only once complete).
     if (object.size < record.size) throw UploadIncompleteError.create();
@@ -545,19 +582,20 @@ export class MediaLibrary extends Service {
     const sized =
       object.size >= 1 && object.size <= options.maxBytes && object.size === record.size;
     if (mediaType === undefined || !sized) {
-      await this.discard(staged, record, true);
+      await this.discard(id, record, true);
       throw UploadRejectedError.create({
         bucket: key,
         reason: mediaType === undefined ? "media_type" : "size",
       });
     }
     if (!contentMatches(await headOf(this.disk, staged), mediaType)) {
-      await this.discard(staged, record, true);
+      await this.discard(id, record, true);
       throw UploadRejectedError.create({ bucket: key, reason: "content" });
     }
     await this.gate(id, staged, record, key, () => this.disk.read(staged));
-    // the file moved must be the file scanned: tusd refuses bytes to a finished upload and no URL is signed for a tus
-    // key, and this second stat refuses to move anything that changed anyway
+    // the file moved must be the file scanned: one tus upload at most holds this key (fresh per admission), tusd
+    // refuses bytes to a finished upload and no URL is signed for a tus key; this second stat refuses to move anything
+    // that changed anyway
     if (!sameWrite(object, await this.statOf(staged)))
       throw ScanPendingError.create({ upload: id });
     const path = filePathOf(bucket, id, mediaType);
@@ -568,7 +606,7 @@ export class MediaLibrary extends Service {
       if (error instanceof FileNotFoundError) throw UploadIncompleteError.create();
       throw error;
     }
-    await this.discard(staged, record, false);
+    await this.discard(id, record, false);
     return {
       id,
       bucket: key,
@@ -585,6 +623,8 @@ export class MediaLibrary extends Service {
    * record and (tus) tusd's `.info` and refuse, so the upload can be neither claimed nor resumed; `pending` keeps
    * everything and raises the retryable `ScanPendingError`; a scanner that cannot be reached throws and keeps it.
    *
+   * @param id - the upload id (its record is `uploads/<id>.json`).
+   * @param staged - where the scanned file waits: `uploads/<id>`, or a tus upload's `uploads/<key>`.
    * @throws ScanPendingError when the scanner has not decided yet.
    * @throws UploadRejectedError when the scanner found a threat (`malware`) or could not scan it (`unscannable`).
    */
@@ -598,7 +638,7 @@ export class MediaLibrary extends Service {
     const verdict = await this.verdictOf(staged, read);
     if (verdict === ScanVerdict.Clean) return;
     if (verdict === ScanVerdict.Pending) throw ScanPendingError.create({ upload: id });
-    await this.discard(staged, record, true);
+    await this.discard(id, record, true);
     throw UploadRejectedError.create({ bucket: key, reason: BLOCKED[verdict] });
   }
 
@@ -645,13 +685,16 @@ export class MediaLibrary extends Service {
   }
 
   /**
-   * Deletes what the upload staged at `staged` left: the file itself when `withFile`, its record and, for a tus upload,
-   * the tus server's `uploads/<id>.info`.
+   * Deletes what the upload `id` left under `uploads/`: its file when `withFile` (`uploads/<id>`, or for a tus upload
+   * `uploads/<key>`), its record `uploads/<id>.json` and, for a started tus upload, the tus server's
+   * `uploads/<key>.info`, so tusd no longer knows it and it can be neither resumed nor rewritten.
    */
-  private async discard(staged: string, record: UploadRecord, withFile: boolean): Promise<void> {
-    if (withFile) await this.disk.delete(staged);
-    await this.disk.delete(`${staged}.json`);
-    if (isTus(record)) await this.disk.delete(`${staged}.info`);
+  private async discard(id: string, record: UploadRecord, withFile: boolean): Promise<void> {
+    const stored = isTus(record) ? record.key : id;
+    if (withFile && stored !== null) await this.disk.delete(`${UPLOADS}${stored}`);
+    await this.disk.delete(`${UPLOADS}${id}.json`);
+    if (isTus(record) && record.key !== null)
+      await this.disk.delete(`${UPLOADS}${record.key}.info`);
   }
 
   /** The scanner's verdict on the object at `path`, whose bytes `read` gives. */

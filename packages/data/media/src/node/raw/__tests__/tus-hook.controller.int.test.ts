@@ -12,7 +12,8 @@
  *          tusd itself serving no download (`-disable-download`). tusd refuses a second start of the same upload, an
  *          unknown upload and every start when the hook password is wrong.
  * Boundary: test only. tusd v2 stores into a temporary folder that the local `FileSystem` disk is rooted at (tusd's
- *           filestore writes `uploads/<id>` and `uploads/<id>.info`, the layout its S3 store keeps under the prefix
+ *           filestore writes `uploads/<key>` and `uploads/<key>.info`, `<key>` being the fresh key the admission named,
+ *           the layout its S3 store keeps under the prefix
  *           `uploads/`). tusd runs in a Testcontainers `tusproject/tusd` container, or as the local binary
  *           `TUSD_BINARY` names when Docker is not at hand; the hook and the action are served from this process.
  * Runtime: node (vitest, int tier)
@@ -199,7 +200,7 @@ async function infoOf(
 }
 
 /** The server's record of the upload `id`. */
-async function recordOf(id: string): Promise<{ expires: string }> {
+async function recordOf(id: string): Promise<{ expires: string; key: string | null }> {
   return JSON.parse(await readFile(join(root, "uploads", `${id}.json`), "utf8")) as never;
 }
 
@@ -263,6 +264,7 @@ describe("tus uploads through tusd", () => {
     const offsets: string[] = [];
     let patches = 0;
     let id = "";
+    let tusKey = "";
     let claimedEarly: unknown;
     let expiresMidway = 0;
     vi.stubGlobal("fetch", async (url: string, init: RequestInit = {}): Promise<Response> => {
@@ -277,7 +279,9 @@ describe("tus uploads through tusd", () => {
       // The second chunk: half of it reaches tusd, then the connection drops.
       const half = (init.body as Blob).slice(0, CHUNK / 2);
       expect((await real(url, { ...init, headers, body: half })).status).toBe(204);
-      id = new URL(url).pathname.split("/").pop() ?? "";
+      // tusd names the upload by the key the admission minted: the upload id, a dot, 32 hex digits
+      tusKey = new URL(url).pathname.split("/").pop() ?? "";
+      id = tusKey.split(".")[0] ?? "";
       claimedEarly = await media
         .claim({ id } as Upload<VideosBucket>, VideosBucket)
         .catch((error: unknown) => error);
@@ -292,6 +296,7 @@ describe("tus uploads through tusd", () => {
     }
 
     expect(id).toBe(upload.id);
+    expect(tusKey).toMatch(new RegExp(`^${upload.id}\\.[0-9a-f]{32}$`));
     // The third PATCH starts where tusd says the dropped one stopped, not at a chunk boundary.
     expect(offsets).toEqual([
       "0",
@@ -300,8 +305,8 @@ describe("tus uploads through tusd", () => {
       String(2 * CHUNK + CHUNK / 2),
     ]);
     expect(claimedEarly).toBeInstanceOf(UploadIncompleteError);
-    expect(await infoOf(upload.id)).toMatchObject({
-      ID: upload.id,
+    expect(await infoOf(tusKey)).toMatchObject({
+      ID: tusKey,
       Size: VIDEO.length,
       MetaData: { upload: upload.id, filetype: "video/mp4" },
     });
@@ -341,8 +346,9 @@ describe("tus uploads through tusd", () => {
       "library.videos",
     );
     // tusd finished it: the bytes wait under uploads/, unscanned and unserved
-    expect((await readFile(join(root, "uploads", upload.id))).equals(infected)).toBe(true);
-    const location = `${tusEndpoint}${upload.id}`;
+    const key = (await recordOf(upload.id)).key ?? "";
+    expect((await readFile(join(root, "uploads", key))).equals(infected)).toBe(true);
+    const location = `${tusEndpoint}${key}`;
     expect((await fetch(location)).status).toBeGreaterThanOrEqual(400);
 
     const refused = media.claim(upload as Upload<VideosBucket>, VideosBucket);
