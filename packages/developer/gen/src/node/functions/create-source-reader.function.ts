@@ -29,6 +29,9 @@
  *                     STA-1296 (a package config override reads its fields' type and `this.<field>` default from the
  *                     base's `Config({ schema })` options class; `Object.freeze`, shared constants and `I18n` keys
  *                     read as constants; a shipped `X$` of a declared package not in the program is still found);
+ *                     STA-3603 (a built package's options class is read from its `.d.mts` `ConfigClass<X, …>`; an
+ *                     override written as a literal union reads as an enum or literal union, `narrowed` when it admits
+ *                     fewer values, `shape_override_widens` when it admits one the package's field does not);
  *                     STA-1306 (`kind_base_name_reserved`, `secret_name_missing`, `partner_mismatch` for every
  *                     same-stem kind, and each file's exported class names for `kind_unregistered_base`);
  *                     STA-1251 (a `@Classify(Class)` facet carries its data class's constant effects as
@@ -143,6 +146,14 @@ interface DecoratorUse {
 
 /** A field read from its declaration, or a relation left to the entity emitter. */
 type FieldRead = FieldIR | "relation";
+
+/** A literal a config override's union may hold: a string, a number or a boolean (STA-3603). */
+type Literal = string | number | boolean;
+
+/** Whether a checker literal is one a config override's union may hold (a bigint is not). */
+function isLiteral(value: unknown): value is Literal {
+  return typeof value === "string" || typeof value === "number" || typeof value === "boolean";
+}
 
 /** A secret name: SCREAMING_SNAKE words, as `@Secret` of `@stackra/config` checks it. */
 const SECRET_NAME = /^[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)*$/;
@@ -1824,6 +1835,122 @@ export function createSourceReader(
     );
   };
 
+  /**
+   * The values of a type node written as a union of string, number or boolean literals (`"messages" | "delivery"`,
+   * `1 | 2`, `true`), in source order and without repeats, and whether it admits `null` (`| undefined` is the `?`'s
+   * business); undefined for any other node, a union with one non-literal member included (STA-3603).
+   */
+  const literalUnionOf = (
+    node: TsNode | undefined,
+  ): { values: Literal[]; nullable: boolean } | undefined => {
+    if (node === undefined) return undefined;
+    if (host.kind(node) === "ParenthesizedType") return literalUnionOf(node.type);
+    const members = host.kind(node) === "UnionType" ? (node.types ?? []) : [node];
+    const values: Literal[] = [];
+    let nullable = false;
+    for (const member of members) {
+      if (isNullish(member)) {
+        nullable ||= host.kind(member) !== "UndefinedKeyword";
+        continue;
+      }
+      const literal = host.kind(member) === "LiteralType" ? member.literal : undefined;
+      const kind = literal === undefined ? "" : host.kind(literal);
+      const text = literal === undefined ? "" : host.text(literal);
+      if (literal !== undefined && kind === "StringLiteral") values.push(nameOf(literal));
+      else if (
+        kind === "NumericLiteral" ||
+        (kind === "PrefixUnaryExpression" && /^-\s*\d/.test(text))
+      )
+        values.push(Number(text.replaceAll(/\s+/g, "")));
+      else if (kind === "TrueKeyword" || kind === "FalseKeyword")
+        values.push(kind === "TrueKeyword");
+      else return undefined;
+    }
+    return values.length > 0 ? { values: [...new Set(values)], nullable } : undefined;
+  };
+
+  /**
+   * What a base field admits, from the checker: its literal values when its type is a union of literals (an `Enum.of`
+   * type, a `@Field(zod)` field typed `"a" | "b"`, a declaration file's literal union, `boolean`), or the primitive it
+   * is (`string`, `number`); undefined for any other type, whose override is not read as a narrowing (STA-3603).
+   */
+  const admittedBy = (
+    declaration: TsNode,
+  ): { values: ReadonlySet<Literal> } | { primitive: "string" | "number" } | undefined => {
+    const type = host.typeAt(declaration.name ?? declaration);
+    const members = (host.unionMembers(type) ?? [type]).filter(
+      (member) => !host.typeHas(member, "Null") && !host.typeHas(member, "Undefined"),
+    );
+    const literals = members.map((member) => host.literal(member));
+    if (literals.length > 0 && literals.every(isLiteral)) return { values: new Set(literals) };
+    const [only] = members;
+    if (members.length !== 1 || only === undefined) return undefined;
+    if (host.typeHas(only, "String")) return { primitive: "string" };
+    if (host.typeHas(only, "Number")) return { primitive: "number" };
+    return undefined;
+  };
+
+  /**
+   * The type of a config override written as a literal union (STA-3603): `override target: "delivery" = "delivery"`
+   * on a package's `NotificationsConfig`. Its values must be ones the base field admits; a widening one, or a literal
+   * of another type, is `shape_override_widens` and the base field's type stands. Strings read as a module-less
+   * `enum` (`z.enum([...])`), numbers and booleans as `z.literal` members. `narrowed` marks an override that admits
+   * fewer values than the base field, or one with no base field to read, so the emitter writes its own schema and
+   * not the base's `BaseX$.shape.<field>` (whose wider output would fail `X$Check`). Undefined when `override` is not
+   * written as a literal union, or the base field's type is neither a literal union nor a primitive.
+   *
+   * @param subject - `Shape.field`, for a refusal.
+   * @param declaration - the base-most declaration of the field (the package options class's, or `override` itself).
+   * @param override - the most derived own declaration that writes a type.
+   */
+  const narrowingOf = (
+    subject: string,
+    declaration: TsNode,
+    override: TsNode,
+  ): { type: TypeDesc; nullable: boolean; narrowed: boolean } | undefined => {
+    const written = literalUnionOf(override.type);
+    if (written === undefined) return undefined;
+    const base = override === declaration ? undefined : admittedBy(declaration);
+    if (override !== declaration && base === undefined) return undefined;
+    const outside =
+      base === undefined
+        ? []
+        : written.values.filter((value) =>
+            "values" in base ? !base.values.has(value) : typeof value !== base.primitive,
+          );
+    if (base !== undefined && outside.length > 0) {
+      const allowed =
+        "values" in base
+          ? [...base.values].map((value) => JSON.stringify(value)).join(" | ")
+          : `${base.primitive} literals`;
+      fail(
+        override.type ?? override,
+        subject,
+        "shape_override_widens",
+        `the override \`${host.text(override.type ?? override)}\` admits ${outside.map((value) => `\`${JSON.stringify(value)}\``).join(", ")}, which the package's field does not`,
+        `narrow the union to values the package's field admits (${allowed}), or drop the type and keep the package's`,
+      );
+      return undefined;
+    }
+    const strings = written.values.filter((value): value is string => typeof value === "string");
+    const members = written.values.map((value) => `z.literal(${JSON.stringify(value)})`);
+    const type: TypeDesc =
+      strings.length === written.values.length
+        ? {
+            kind: "enum",
+            name: strings.map((value) => JSON.stringify(value)).join(" | "),
+            values: strings,
+          }
+        : {
+            kind: "hatch",
+            source: members.length === 1 ? members.join("") : `z.union([${members.join(", ")}])`,
+            imports: [["z", "zod"]],
+          };
+    const narrowed =
+      base === undefined || !("values" in base) || written.values.length < base.values.size;
+    return { type, nullable: written.nullable, narrowed };
+  };
+
   const readField = (
     shape: string,
     declaration: TsNode,
@@ -1831,6 +1958,7 @@ export function createSourceReader(
     quiet: boolean,
     quietDefault: boolean,
     self?: SelfOf,
+    written?: { readonly type: TypeDesc; readonly nullable: boolean },
   ): FieldRead => {
     const name = nameOf(declaration.name);
     const subject = `${shape}.${name}`;
@@ -1840,7 +1968,9 @@ export function createSourceReader(
     const hatch = decorators.find((use) => use.name === "Field");
     let type: TypeDesc;
     let nullable: boolean;
-    if (hatch !== undefined) {
+    // A config override's literal union (`narrowingOf`, STA-3603) replaces the base field's type, hatch included.
+    if (written !== undefined) ({ type, nullable } = written);
+    else if (hatch !== undefined) {
       if (!quiet && !/\/\/\s*reason:/.test(host.leading(declaration)))
         fail(
           hatch.node,
@@ -2005,22 +2135,34 @@ export function createSourceReader(
       return NOT_CONSTANT;
     };
 
-  /** The fields of a chain (base-most declaration holds type and rules, most derived initializer is the default). */
+  /**
+   * The fields of a chain (base-most declaration holds type and rules, most derived initializer is the default). With
+   * `narrow`, a package config override's own field written as a literal union reads as that union, checked against
+   * the base field (`narrowingOf`, STA-3603); any other written override type still gives way to the base's.
+   */
   const fieldsOf = (
     shape: string,
     chain: readonly TsNode[],
     only?: TsNode,
+    narrow = false,
   ): { fields: FieldIR[]; relations: string[] } => {
-    const byName = new Map<string, { declaration: TsNode; value: TsNode; at: number }>();
+    const byName = new Map<
+      string,
+      { declaration: TsNode; value: TsNode; at: number; typed?: TsNode }
+    >();
     for (let index = chain.length - 1; index >= 0; index -= 1)
       for (const property of propertiesOf(chain[index] as TsNode)) {
         const name = nameOf(property.name);
         const entry = byName.get(name);
         if (entry === undefined)
           byName.set(name, { declaration: property, value: property, at: index });
-        else if (property.initializer !== undefined) {
-          entry.value = property;
-          entry.at = index;
+        else {
+          if (property.initializer !== undefined) {
+            entry.value = property;
+            entry.at = index;
+          }
+          // The most derived override that writes a type (`override target: "delivery"`).
+          if (property.type !== undefined) entry.typed = property;
         }
       }
     const declaredHere =
@@ -2029,8 +2171,13 @@ export function createSourceReader(
         : new Set(propertiesOf(only).map((property) => nameOf(property.name)));
     const fields: FieldIR[] = [];
     const relations: string[] = [];
-    for (const [name, { declaration, value, at }] of byName) {
+    for (const [name, { declaration, value, at, typed }] of byName) {
       if (declaredHere !== undefined && !declaredHere.has(name)) continue;
+      const override = typed ?? declaration;
+      const narrowing =
+        narrow && isOwn(host.fileName(override))
+          ? narrowingOf(`${shape}.${name}`, declaration, override)
+          : undefined;
       // A dependency's declaration is read for its type and rules but never reported on: the author cannot fix it.
       const field = readField(
         shape,
@@ -2039,9 +2186,10 @@ export function createSourceReader(
         !isOwn(host.fileName(declaration)),
         !isOwn(host.fileName(value)),
         selfOf(chain, at, name),
+        narrowing,
       );
       if (field === "relation") relations.push(name);
-      else fields.push(field);
+      else fields.push(narrowing?.narrowed === true ? { ...field, narrowed: true } : field);
     }
     return { fields, relations };
   };
@@ -2154,21 +2302,52 @@ export function createSourceReader(
   };
 
   /**
+   * The options class a built package's config names in its declaration file, where the `Config({ schema: X })` call
+   * is gone: `declare const NotificationsConfig_base: import("@stackra/config").ConfigClass<NotificationsOptions, …>`
+   * names it as the first type argument. A published package resolves through its `.d.mts` (nothing that ships sets
+   * the `@stackra/source` condition), so without this an app's override of a package config had no base field to
+   * read its type from and was read alone (`override target: "messages" | "delivery"` was `shape_unknown_type`,
+   * STA-3603). Undefined when the base is not a `ConfigClass` or its argument is not a class (`ConfigClass<{ … }>`).
+   */
+  const declaredOptionsOf = (target: TsNode): TsNode | undefined => {
+    const symbol = host.symbolAt(target);
+    for (const candidate of symbol === undefined ? [] : host.declarations(symbol)) {
+      const type = candidate.type;
+      const typeName = type?.typeName ?? type?.qualifier;
+      if (
+        host.kind(candidate) !== "VariableDeclaration" ||
+        typeName === undefined ||
+        host.text(typeName).split(".").pop() !== "ConfigClass"
+      )
+        continue;
+      const argument = type?.typeArguments?.[0];
+      const argumentName = argument?.typeName ?? argument?.qualifier;
+      return classDeclarationOf(
+        argumentName === undefined ? undefined : host.symbolAt(argumentName),
+      );
+    }
+    return undefined;
+  };
+
+  /**
    * A package config's chain with the options class of its `Config({ schema: X })` base appended: the base config
    * declares no fields, `X` does, so an override takes the field's type and rules from `X` and reads `this.<field>`
-   * as `X`'s default (STA-1296).
+   * as `X`'s default (STA-1296). A built package's declaration file names `X` as `ConfigClass<X, …>` instead
+   * (`declaredOptionsOf`, STA-3603).
    */
   const configChain = (chain: readonly TsNode[]): readonly TsNode[] => {
     const last = chain.at(-1);
-    const options = last === undefined ? undefined : heritageOf(last)?.call?.arguments?.[0];
-    if (options === undefined || host.kind(options) !== "ObjectLiteralExpression") return chain;
-    const schema = (options.properties ?? []).find(
-      (property) =>
-        host.kind(property) === "PropertyAssignment" && nameOf(property.name) === "schema",
-    )?.initializer;
-    const declaration = classDeclarationOf(
-      schema === undefined ? undefined : host.symbolAt(schema),
-    );
+    const heritage = last === undefined ? undefined : heritageOf(last);
+    const options = heritage?.call?.arguments?.[0];
+    let declaration: TsNode | undefined;
+    if (options !== undefined && host.kind(options) === "ObjectLiteralExpression") {
+      const schema = (options.properties ?? []).find(
+        (property) =>
+          host.kind(property) === "PropertyAssignment" && nameOf(property.name) === "schema",
+      )?.initializer;
+      declaration = classDeclarationOf(schema === undefined ? undefined : host.symbolAt(schema));
+    } else if (heritage !== undefined && heritage.call === undefined)
+      declaration = declaredOptionsOf(heritage.target);
     if (declaration === undefined) return chain;
     return [...chain, ...(kindInfo(declaration)?.chain ?? [declaration])];
   };
@@ -2266,7 +2445,7 @@ export function createSourceReader(
     const heritage = heritageOf(node);
 
     if (info.base !== undefined && !info.base.own && info.kind === "config") {
-      const { fields, relations } = fieldsOf(name, configChain(info.chain), node);
+      const { fields, relations } = fieldsOf(name, configChain(info.chain), node, true);
       return {
         ...head,
         base: { kind: "package", name: info.base.name, from: info.base.from },

@@ -1,7 +1,8 @@
 /**
  * Stackra file contract:
  * Purpose: `FieldIR`, one data field of a shape class as the shape compiler read it: its name, its type, whether it
- *          is optional or nullable, its rules, its default and its `@Classified` class.
+ *          is optional or nullable, its rules, its default and its `@Classified` class, and whether a package config
+ *          override narrows it (STA-3603).
  * Boundary: a type only. Relations (model fields with a relation decorator) are not fields here: they belong to the
  *           entity emitter of the data wave.
  * Runtime: isomorphic
@@ -57,4 +58,11 @@ export interface FieldIR {
 
   /** `@ShownOnce`: the caller sees the field once; the idempotency store never keeps it (STA-2568). */
   readonly shownOnce?: true;
+
+  /**
+   * A package config override narrows the field to fewer literals than the package's (`override target: "delivery"`
+   * over `"messages" | "delivery"`), or adds a literal-union field the package has not: `X$` writes the field's own
+   * schema, not the base's `BaseX$.shape.<field>`, so its output matches the class (STA-3603).
+   */
+  readonly narrowed?: true;
 }
