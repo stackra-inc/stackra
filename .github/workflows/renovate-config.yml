@@ -6,7 +6,7 @@
 #           required check.
 # Owner: release-operations
 # Governing contract: ADR 0019 (supply chain), ADR 0174 decision 3 (Renovate). Runbook:
-#                     apps/docs/src/docs/runbooks/renovate.mdx.
+#                     docs/internal/runbooks/renovate.mdx.
 name: Renovate config
 
 on:

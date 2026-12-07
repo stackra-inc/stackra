@@ -7,9 +7,10 @@ icon: "phone-call"
 <Note>
   Status: the schedule is not live yet. The monitors and heartbeats that page are declared in
   `@stackra/infra-observability` and applied by `apply-observability.yml` once the owner finishes
-  the Better Stack setup ([Monitoring](/runbooks/monitoring), STA-1574). One person is on call
-  today, so SEV1 pages reach that person at any hour, but no contract offers 24/7 cover until a
-  second on-call person or an outside provider exists ([ADR
+  the Better Stack setup
+  ([Monitoring](https://github.com/stackra-inc/stackra/blob/main/docs/internal/runbooks/monitoring.mdx),
+  STA-1574). One person is on call today, so SEV1 pages reach that person at any hour, but no
+  contract offers 24/7 cover until a second on-call person or an outside provider exists ([ADR
   0185](/adr/0185-incident-response-on-call-status-page-and-support-tiers) open question 1). The
   rota, names and phone numbers live in Better Stack and the private runbook, never on this page
   (decision 4).
@@ -65,7 +66,7 @@ The waits between steps are set in Better Stack and recorded in the private runb
 
 - The Better Stack app is installed, signed in, and allowed through Do Not Disturb for critical alerts.
 - You can reach a laptop with access to GitHub, the cloud consoles, the deploy approvals and `figentra/secrets`
-  ([Secrets](/runbooks/secrets)). Break-glass production access works for you and raises its alert
+  ([Secrets](https://github.com/stackra-inc/stackra/blob/main/docs/internal/runbooks/secrets.mdx)). Break-glass production access works for you and raises its alert
   ([ADR 0188](/adr/0188-operator-access-and-the-encryption-key-hierarchy) decision 1).
 - You have read the last hand-over note.
 - After a change to your phone or to the escalation policy, send yourself a test incident from Better Stack and
@@ -116,5 +117,5 @@ When the next person acknowledges the note, the open incidents are theirs.
 | This page holds no environment details and names the on-call facts | `apps/docs/scripts/runbooks` tests (STA-27)                            | Live                                 |
 | The rota and the escalation policy                                 | Better Stack, set by the owner                                         | Not set                              |
 
-See also [Incident response](/runbooks/incident-response), [Monitoring](/runbooks/monitoring) and
+See also [Incident response](/runbooks/incident-response), [Monitoring](https://github.com/stackra-inc/stackra/blob/main/docs/internal/runbooks/monitoring.mdx) and
 [Postmortem](/runbooks/postmortem).

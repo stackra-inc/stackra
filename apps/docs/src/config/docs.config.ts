@@ -1,17 +1,54 @@
 /**
  * Stackra file contract:
  * Purpose: the site configuration of @figentra/docs, the Stackra docs: name, theme, colours, logo and favicon, the tabs
- *          and their navigation groups, and the paths that moved (`redirects`). Gen renders the Fumadocs site in
- *          `.stackra/site/` from it (ADR 0514, STA-2026).
+ *          and their navigation groups, and the paths that moved (`redirects`), with the maintainers' pages that left
+ *          the site for `docs/internal`. Gen renders the Fumadocs site in `.stackra/site/` from it (ADR 0514,
+ *          STA-2026).
  * Boundary: data only (field initializers); gen imports the file and reads the fields of the one exported class.
  *           Logo and favicon are paths under `src/assets`; a page is its path under `src/docs` without the extension,
  *           and `{ folder }` lists every page of one folder (`adr` keeps every ADR at `/adr/<file>`).
  * Runtime: node
  * Governing contract: ADR 0002 (2026-10-27 amendment); ADR 0295 (decisions 3 and 4); stackra-177 (STA-1317); STA-1575
  *                     (the customer tab and the /licensing redirect); ADR 0514; STA-2026; STA-2853 (the troubleshooting
- *                     and error-code pages).
+ *                     and error-code pages); launch checklist item A29 (the maintainers' pages out of the site).
  */
 import { DocsConfig } from "@stackra/gen";
+
+/** The framework's public repository. */
+const REPOSITORY_URL = "https://github.com/stackra-inc/stackra";
+
+/**
+ * The maintainers' pages that moved out of the site to `docs/internal` (launch checklist A29), as their old site paths
+ * without the leading slash. Each one redirects to its file on GitHub; the audience test checks every page in
+ * docs/internal has its redirect.
+ */
+const INTERNAL_PAGES = [
+  "roadmap",
+  "runbooks/setup",
+  "runbooks/secrets",
+  "runbooks/token-rotation",
+  "runbooks/github-identities",
+  "runbooks/ci",
+  "runbooks/release",
+  "runbooks/mobile-release",
+  "runbooks/mobile-onboarding",
+  "runbooks/renovate",
+  "runbooks/deploys",
+  "runbooks/monitoring",
+  "runbooks/restore-drill",
+  "runbooks/test-infrastructure",
+  "runbooks/runway",
+  "runbooks/upgrade",
+  "runbooks/fresh-machine",
+  "agents/index",
+  "agents/roster",
+  "agents/hooks",
+  "agents/skills",
+  "agents/plugins",
+  "agents/spec-lifecycle",
+  "agents/concurrent-sessions",
+  "agents/rules-that-dont-rot",
+] as const;
 
 /** The Stackra docs site. */
 export class StackraDocsConfig extends DocsConfig {
@@ -48,7 +85,9 @@ export class StackraDocsConfig extends DocsConfig {
       // oxlint-disable-next-line stackra/no-raw-key-literal -- reason: a Lucide icon name for the site navigation, not a Stackra icon key
       icon: "book-open",
       groups: [
-        { group: "Get started", pages: ["index", "roadmap", "quickstart", "development"] },
+        // Customers start at "Create your first app" (the For customers tab, linked from index); the contributor
+        // pages sit in their own group, and the roadmap is internal (docs/internal, launch checklist A28, A29).
+        { group: "Get started", pages: ["index"] },
         {
           // The framework in eight pages (STA-2676): the model, actions, clients and tools, the design system,
           // experience documents, Runway, the CLI and where the API reference comes from.
@@ -98,6 +137,7 @@ export class StackraDocsConfig extends DocsConfig {
           ],
         },
         { group: "Build", pages: [{ folder: "build" }] },
+        { group: "Contribute to Stackra", pages: ["quickstart", "development"] },
       ],
     },
     {
@@ -181,31 +221,17 @@ export class StackraDocsConfig extends DocsConfig {
       icon: "zap",
       groups: [
         {
+          // The maintainers' runbooks live in docs/internal, outside the site (launch checklist A29); only the
+          // runbooks an app's operator needs stay here.
           group: "Operations",
           pages: [
-            "runbooks/setup",
-            "runbooks/secrets",
-            "runbooks/token-rotation",
             "runbooks/cross-app-event-relay",
-            "runbooks/github-identities",
-            "runbooks/ci",
-            "runbooks/release",
-            "runbooks/mobile-release",
-            "runbooks/mobile-onboarding",
-            "runbooks/renovate",
-            "runbooks/deploys",
-            "runbooks/monitoring",
             "runbooks/incident-response",
             "runbooks/on-call",
             "runbooks/postmortem",
             "runbooks/disaster-recovery",
-            "runbooks/restore-drill",
             "runbooks/security-testing",
             "runbooks/capacity",
-            "runbooks/test-infrastructure",
-            "runbooks/runway",
-            "runbooks/upgrade",
-            "runbooks/fresh-machine",
           ],
         },
         {
@@ -232,26 +258,6 @@ export class StackraDocsConfig extends DocsConfig {
       ],
     },
     {
-      tab: "Agents",
-      // oxlint-disable-next-line stackra/no-raw-key-literal -- reason: a Lucide icon name for the site navigation, not a Stackra icon key
-      icon: "cpu",
-      groups: [
-        {
-          group: "Setup",
-          pages: [
-            "agents/index",
-            "agents/roster",
-            "agents/hooks",
-            "agents/skills",
-            "agents/plugins",
-            "agents/spec-lifecycle",
-            "agents/concurrent-sessions",
-            "agents/rules-that-dont-rot",
-          ],
-        },
-      ],
-    },
-    {
       tab: "Writing docs",
       // oxlint-disable-next-line stackra/no-raw-key-literal -- reason: a Lucide icon name for the site navigation, not a Stackra icon key
       icon: "pen-line",
@@ -273,6 +279,17 @@ export class StackraDocsConfig extends DocsConfig {
     },
   ];
 
-  /** Paths that moved; the site writes them to `_redirects`. The registry points `npm login` at /licensing. */
-  override readonly redirects = [{ from: "/licensing", to: "/customers/install" }];
+  /**
+   * Paths that moved; the site writes them to `_redirects`. The registry points `npm login` at /licensing. The
+   * maintainers' pages moved out of the site to docs/internal (launch checklist A29): each old path answers with a
+   * permanent redirect to the file on GitHub, so links in agent files, issues and bookmarks keep working.
+   */
+  override readonly redirects = [
+    { from: "/licensing", to: "/customers/install" },
+    ...INTERNAL_PAGES.map((page) => ({
+      from: `/${page}`,
+      to: `${REPOSITORY_URL}/blob/main/docs/internal/${page}.mdx`,
+    })),
+    { from: "/agents", to: `${REPOSITORY_URL}/blob/main/docs/internal/agents/index.mdx` },
+  ];
 }

@@ -36,7 +36,7 @@ A member's `package.json` names the catalog, never a version:
 
 ## Toolchain pins
 
-`mise.toml` pins `node`, `pnpm` and `gitleaks`. The `pnpm` pin must equal `packageManager` in the root `package.json`: corepack reads that one, and a mismatch is a bug, not a choice. `.node-version` and `engines` agree with it. CI installs the toolchain from these files (see [CI](/runbooks/ci)).
+`mise.toml` pins `node`, `pnpm` and `gitleaks`. The `pnpm` pin must equal `packageManager` in the root `package.json`: corepack reads that one, and a mismatch is a bug, not a choice. `.node-version` and `engines` agree with it. CI installs the toolchain from these files (see [CI](https://github.com/stackra-inc/stackra/blob/main/docs/internal/runbooks/ci.mdx)).
 
 ## Install-time controls
 
@@ -81,14 +81,14 @@ The validator rejects a manifest that depends on a package the architecture reje
 
 ## What enforces this
 
-| Rule                                                       | Check                                                                                                                                              | Status                  |
-| ---------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------- |
-| Only `catalog:` or `workspace:*` specifiers (peers exempt) | `stackra validate --repository`                                                                                                                    | Yes                     |
-| New versions come from a catalog                           | `catalogMode: strict`                                                                                                                              | Yes                     |
-| No forbidden dependency                                    | `stackra validate --repository` (`FORBIDDEN_DEPENDENCIES`)                                                                                         | Yes                     |
-| Install scripts reviewed                                   | `allowBuilds` (install fails otherwise)                                                                                                            | Yes                     |
-| Dead catalog entry visible                                 | `knip` (`catalog: warn`)                                                                                                                           | Yes                     |
-| Release age set explicitly (one day)                       | `minimumReleaseAge: 1440` in `pnpm-workspace.yaml`; `tools/scripts/__tests__/supply-chain-policy.test.mjs`                                         | Yes                     |
-| Licence allow-list                                         | CI `Dependency scan (OSV-Scanner)` with `--licenses`; the policy test above                                                                        | Yes                     |
-| `mise.toml` `pnpm` equals `packageManager`                 | planned: pin-agreement test in `tools/scripts`                                                                                                     | No                      |
-| Automated updates, no automerge                            | `renovate.json5`, checked by the policy test and `renovate-config.yml`; the Renovate app is installed by an admin ([Renovate](/runbooks/renovate)) | Config yes, app pending |
+| Rule                                                       | Check                                                                                                                                                                                                                | Status                  |
+| ---------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------- |
+| Only `catalog:` or `workspace:*` specifiers (peers exempt) | `stackra validate --repository`                                                                                                                                                                                      | Yes                     |
+| New versions come from a catalog                           | `catalogMode: strict`                                                                                                                                                                                                | Yes                     |
+| No forbidden dependency                                    | `stackra validate --repository` (`FORBIDDEN_DEPENDENCIES`)                                                                                                                                                           | Yes                     |
+| Install scripts reviewed                                   | `allowBuilds` (install fails otherwise)                                                                                                                                                                              | Yes                     |
+| Dead catalog entry visible                                 | `knip` (`catalog: warn`)                                                                                                                                                                                             | Yes                     |
+| Release age set explicitly (one day)                       | `minimumReleaseAge: 1440` in `pnpm-workspace.yaml`; `tools/scripts/__tests__/supply-chain-policy.test.mjs`                                                                                                           | Yes                     |
+| Licence allow-list                                         | CI `Dependency scan (OSV-Scanner)` with `--licenses`; the policy test above                                                                                                                                          | Yes                     |
+| `mise.toml` `pnpm` equals `packageManager`                 | planned: pin-agreement test in `tools/scripts`                                                                                                                                                                       | No                      |
+| Automated updates, no automerge                            | `renovate.json5`, checked by the policy test and `renovate-config.yml`; the Renovate app is installed by an admin ([Renovate](https://github.com/stackra-inc/stackra/blob/main/docs/internal/runbooks/renovate.mdx)) | Config yes, app pending |

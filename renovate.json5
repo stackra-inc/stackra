@@ -7,7 +7,7 @@
 //           human reviews against the Quality Gate.
 // Runtime: Renovate app; validated by .github/workflows/renovate-config.yml (`renovate-config-validator --strict`).
 // Governing contract: ADR 0013 (versions only from catalogs), ADR 0174 decision 3 (Renovate, one-day release age, no
-//                     automerge). Runbook: apps/docs/src/docs/runbooks/renovate.mdx. Tests:
+//                     automerge). Runbook: docs/internal/runbooks/renovate.mdx. Tests:
 //                     tools/scripts/__tests__/supply-chain-policy.test.mjs.
 // Owner: release-operations
 // Secrets: forbidden
