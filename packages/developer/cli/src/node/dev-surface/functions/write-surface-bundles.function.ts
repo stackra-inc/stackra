@@ -6,13 +6,18 @@
  *          each file reported `written`, `current` or `removed`. Each surface folder keeps the list of files gen wrote
  *          there (`bundle-files.json`); a file on that list that the new bundle does not hold (a removed service or
  *          resource, a surface no longer on a Stackra line, a refused bundle) is removed, so no stale page survives.
- * Boundary: reads the root `runway.yaml`, the workspace members and each `services/*` member's `stackra.manifest.json`;
+ *          A surface on a line that draws no resource pages (`stackra/landing@0`) gets no resources: its bundle gives
+ *          the line the seed pages of its `content` folder (`index.json` or `home.json` is `/`, `about.json` is
+ *          `/about`) and loads its packages' `./landing` entries (STA-3668).
+ * Boundary: reads the root `runway.yaml`, the workspace members, each `services/*` member's `stackra.manifest.json`
+ *           and a landing surface's `content` JSON files;
  *           writes and removes only under `<root>/.stackra/surfaces/`, and only files on gen's own list there. A surface on any other owner's line is Runway's
  *           (`buildProduct` writes its entry from its packages). Under `check` it writes and reports nothing: the
  *           bundle is build output under `.stackra/`, never committed. A refused bundle writes nothing and returns its
  *           errors, formatted as gen prints them.
  * Runtime: node
- * Governing contract: ADR 0515 (decision 3); ADR 0436 (amendment of 2026-12-04); ADR 0441 (root runway surfaces).
+ * Governing contract: ADR 0515 (decision 3); ADR 0436 (amendments of 2026-12-04 and 2026-12-08); ADR 0441 (root
+ *                     runway surfaces); ADR 0440 (decision 3: landing pages are documents).
  */
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, relative } from "node:path";
@@ -28,11 +33,58 @@ import { workspaceMembers } from "#node/functions/workspace-members.function";
 /** The root runway fields this step reads. */
 type RootRunway = {
   readonly product?: { key?: unknown };
-  readonly surfaces?: Record<string, { shell?: unknown; packages?: unknown } | null>;
+  readonly surfaces?: Record<
+    string,
+    { shell?: unknown; packages?: unknown; content?: unknown } | null
+  >;
 };
 
 /** One file of a bundle and what this run did to it. */
 type BundleFile = { readonly file: string; readonly status: "current" | "written" | "removed" };
+
+/**
+ * The Stackra lines whose shell draws the services' resource pages (the console). Any other Stackra line (the landing
+ * line) is given its seed pages and packages only.
+ */
+const RESOURCE_LINES: ReadonlySet<string> = new Set(["console"]);
+
+/** The file names that are a content folder's home page (`/`), in the order they are looked for. */
+const HOME_FILES = ["index.json", "home.json"];
+
+/**
+ * The seed pages of a landing surface's `content` folder, by site path: `index.json` (else `home.json`) is `/`, and
+ * every other `<name>.json` is `/<name>`. A missing folder gives none; a file that is not JSON is an error.
+ */
+function seedPages(
+  root: string,
+  content: unknown,
+): {
+  readonly pages: { readonly path: string; readonly document: unknown }[];
+  readonly errors: string[];
+} {
+  if (typeof content !== "string") return { pages: [], errors: [] };
+  const folder = join(root, content);
+  if (!existsSync(folder)) return { pages: [], errors: [] };
+  const names = readdirSync(folder)
+    .filter((name) => name.endsWith(".json"))
+    .toSorted();
+  const home = HOME_FILES.find((name) => names.includes(name));
+  const pages: { path: string; document: unknown }[] = [];
+  const errors: string[] = [];
+  for (const name of names) {
+    // `home.json` beside `index.json` is an ordinary page, `/home`.
+    const path = name === home ? "/" : `/${name.slice(0, -".json".length).toLowerCase()}`;
+    try {
+      pages.push({
+        path,
+        document: JSON.parse(readFileSync(join(folder, name), "utf8")) as unknown,
+      });
+    } catch {
+      errors.push(`${content}/${name}: not JSON; a landing page is one experience document`);
+    }
+  }
+  return { pages, errors };
+}
 
 /** The list of files gen wrote into a surface folder, beside them. */
 const LIST = "bundle-files.json";
@@ -70,6 +122,8 @@ export function writeSurfaceBundles(
       ? [
           {
             surface,
+            line: parseShellRef(entry.shell).name,
+            content: entry.content,
             packages: Array.isArray(entry.packages)
               ? entry.packages.filter((name): name is string => typeof name === "string")
               : [],
@@ -115,11 +169,16 @@ export function writeSurfaceBundles(
   const product = typeof runway.product?.key === "string" ? runway.product.key : basename(root);
 
   const errors: string[] = [];
-  for (const { surface, packages } of surfaces) {
+  for (const { surface, line, content: contentFolder, packages } of surfaces) {
     const folder = join(surfacesDir, surface);
-    const bundle = emitSurfaceBundle({ surface, product, services, packages });
-    if (bundle.errors.length > 0) {
-      errors.push(...bundle.errors.map((error) => formatGenError(error)));
+    const resources = RESOURCE_LINES.has(line);
+    const seed = resources ? { pages: [], errors: [] } : seedPages(root, contentFolder);
+    const bundle =
+      seed.errors.length > 0
+        ? { files: [], errors: [] }
+        : emitSurfaceBundle({ surface, product, services, packages, resources, pages: seed.pages });
+    if (seed.errors.length > 0 || bundle.errors.length > 0) {
+      errors.push(...seed.errors, ...bundle.errors.map((error) => formatGenError(error)));
       // A refused bundle leaves no earlier one to load: the console shows the refusal, not stale pages.
       prune(folder, []);
       continue;

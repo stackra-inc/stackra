@@ -2,7 +2,8 @@
 
 The deployable front ends, one workspace member each, tagged `tier:app`. They are reference apps that prove the
 packages, not products ([ADR 0075](docs/src/adr/0075-stackra-ships-packages-figentra-os-ships-services.mdx)). The
-web console is not an app here: it is the `stackra/console@0` shell line in `../templates/console`.
+web console and the landing site are not apps here: they are the `stackra/console@0` and `stackra/landing@0` shell lines in
+`../templates/console` and `../templates/landing`.
 
 | App                  | Package             | What it is                                                                                 | Run            |
 | -------------------- | ------------------- | ------------------------------------------------------------------------------------------ | -------------- |

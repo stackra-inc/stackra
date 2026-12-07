@@ -357,6 +357,17 @@
         "@stackra/tokens",
       ],
     },
+    "templates/landing": {
+      // The landing shell line (ADR 0436 amendment of 2026-12-08, STA-3668). Its Vite config and browser entry are
+      // found by knip's Vite plugin; each component folder's entry is the component's public face (its props type
+      // included), as in the console line.
+      "entry": ["src/components/*/index.ts"],
+      "project": ["src/**/*.{ts,tsx}"],
+      // Shared through the import map (`src/constants/shared-modules.constant.ts` names them as strings, `shellBuild`
+      // builds each into an entry); the stylesheet packages are imported by `src/styles/app.css`, which knip does not
+      // follow.
+      "ignoreDependencies": ["@heroui/styles", "@stackra/tokens"],
+    },
     "templates/mobile": {
       // The mobile shell line stackra/mobile@0 (STA-3661). No line source imports these on purpose:
       // expo-camera, expo-local-authentication, expo-location, expo-media-library, expo-notifications: the native

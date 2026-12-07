@@ -1,8 +1,8 @@
 /**
  * Stackra file contract:
- * Purpose: `STACKRA_LINE_DEV`, where `stackra dev` serves a Stackra line's console: the loopback address only (the
- *          one-time sign-in code is refused anywhere else) and the line's default port, the same the line's own
- *          `pnpm dev` uses (templates/console `package.json`).
+ * Purpose: `STACKRA_LINE_DEV`, where `stackra dev` serves a Stackra line's surface: the loopback address only (the
+ *          one-time sign-in code is refused anywhere else) and each line's port, the same its own `pnpm dev` uses
+ *          (templates/console and templates/landing `package.json`), so a console and a landing site run side by side.
  * Boundary: constant only; a default, read by `planDevSurface`.
  * Runtime: node
  * Governing contract: ADR 0515 (decisions 4 and 5).
@@ -15,4 +15,7 @@ export const STACKRA_LINE_DEV = {
 
   /** The console's default port, the same one the line's own `pnpm dev` uses (templates/console). */
   port: 3710,
+
+  /** Each Stackra line's port by line name; a line not listed takes `port`. */
+  ports: { console: 3710, landing: 3720 } as Readonly<Record<string, number>>,
 } as const;

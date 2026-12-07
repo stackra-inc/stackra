@@ -19,7 +19,7 @@ OS and relicensed to MIT on port ([ADR 0084](../apps/docs/src/docs/adr/0084-fige
 | Path                                                   | Holds                                                                                                  |
 | ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------ |
 | [`apps/`](../apps)                                     | `@figentra/mobile` (Expo), `@figentra/playground` (web), `@figentra/docs` (Mintlify docs and the ADRs) |
-| [`templates/`](../templates)                           | `@stackra/stackra-console`, the console shell line `stackra/console@0`                                 |
+| [`templates/`](../templates)                           | the shell lines `stackra/console@0` and `stackra/landing@0` (`@stackra/stackra-<name>`)                |
 | [`packages/<category>/<name>`](../packages)            | `@stackra/<name>` libraries, one folder per category (foundation, application, communication, …)       |
 | [`packages/tooling/`](../packages/tooling)             | `@stackra/{typescript,oxlint,vitest,tsdown}-config` presets every member extends                       |
 | [`services/`](../services)                             | `@figentra/service-<name>` reference services (`example`, `health`), plain TypeScript                  |

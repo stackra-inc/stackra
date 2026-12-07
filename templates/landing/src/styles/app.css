@@ -1,0 +1,14 @@
+/*
+ * Stackra file contract:
+ * Purpose: the landing shell's stylesheet: Tailwind v4, the free HeroUI styles, the Stackra fonts and the default
+ *          `stackra` theme. A tenant's theme arrives at run time as the startup record's token stylesheet.
+ * Boundary: styles only; no HeroUI Pro styles (ADR 0469). Built into the shell's entry stylesheet (`dist/shell.json`).
+ * Runtime: browser
+ * Governing contract: ADR 0436 (amendment of 2026-12-04); ADR 0469; ADR 0441 (the brand kit gives the theme).
+ */
+@import "tailwindcss";
+@import "@heroui/styles";
+@import "@stackra/tokens/fonts/fonts.css";
+@import "@stackra/tokens/themes/stackra/web.css";
+
+@custom-variant dark (&:where(.dark, .dark *));

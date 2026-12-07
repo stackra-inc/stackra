@@ -69,6 +69,26 @@ export class StatementBlock extends Block({ category: BlockCategory.Marketing, i
 يستورد Runway وثائق البذرة مرة واحدة إلى خدمة التجربة في أو إس لمستأجر المنتج؛ وبعدها يحرّر التسويق الصفحات في
 المنشئ، ويرسمها هيكل الهبوط في أو إس على مضيف المنتج. وتُرفض عند الاستيراد بذرةٌ تسمّي كتلة غير مسجّلة.
 
+## موقع هبوط تطبيق Stackra
+
+يستخدم التطبيق المبني بـ Stackra وحده، دون أو إس ودون ترخيص من Figentra، خطَّ الهبوط الخاص بـ Stackra:
+`stackra/landing@0` (`@stackra/stackra-landing`، برخصة MIT، في `templates/landing` في النواة):
+
+```yaml
+surfaces:
+  landing:
+    shell: stackra/landing@0
+    content: assets/landing # index.json هي "/"، وabout.json هي "/about"
+    delivery: static # أو edge
+    packages: ["@acme/acme-ui"] # اختياري: المدخل ./landing لكل حزمة
+```
+
+يحزم `stackra gen` وثائق `content` صفحاتٍ للموقع (لا حاجة إلى خدمة تجربة: تُشحن الصفحات مع الحزمة وتتغيّر مع
+كل نشر)، ويضيف المدخل `./landing` لكل حزمة أقسامًا للصفحة الرئيسية وروابط للترويسة وصفحاتٍ خاصة بها (ينشئ
+`stackra new ui-package` واحدة). ويرسم الخط الصفحات بهذه الكتل، بالعربية والإنجليزية، فاتحًا وداكنًا؛ ويقدّمه
+`stackra dev` على المنفذ 3720، ويبنيه Runway وينشره كما ينشر خط لوحة التحكم. ويظلّ لحافةٍ فيها خدمة تجربة أن تكتب
+الوثيقة المنشورة لصفحة، فتتقدّم حينها على البذرة.
+
 ## اقرأ بعد ذلك
 
 - `@stackra/experience`: ملف README الحزمة، ومعه مصيِّر الخادم لقوالب البريد ووثائق الطباعة.
