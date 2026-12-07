@@ -4,11 +4,14 @@
  *          `--surface`, `--mobile` or `--product` a product surface, a mobile app or every one of them against an OS
  *          checkout; `--tunnel` runs this machine's Cloudflare Tunnel beside it. The body is `DEV_COMMAND`, unchanged.
  *          At the workspace root the words after `--` go to the task's tool (A45); `--verbose` (the console's own
- *          flag) shows the tool's raw output (A48).
+ *          flag) shows the tool's raw output (A48). Where a service runs is read from runway.yaml, not a flag: when the
+ *          dev environment sends services to `cloudflare-workers` the body serves it on local workerd with no Docker
+ *          (`runDevWorker`), so `--target` stays an app's target and `--opt-in` is refused there (STA-3294 Q10).
  * Boundary: parses nothing itself; a surface flag without its mode is refused by the body (exit 2).
  * Runtime: node
  * Governing contract: ADR 0436 (decision 6); ADR 0282 (decision 3); ADR 0290 (decisions 4 and 5); ADR 0506; ADR 0500
- *                     (decision 7); STA-1952 spec FR-019; STA-2883; amendment 2026-12-04 items A45 and A48.
+ *                     (decision 7); STA-1952 spec FR-019; STA-2883; amendment 2026-12-04 items A45 and A48; ADR 0542;
+ *                     STA-3294 (Q10).
  */
 import { Argument, Command, Option, type CommandIo } from "@stackra/console";
 import { List, Str } from "@stackra/validation";

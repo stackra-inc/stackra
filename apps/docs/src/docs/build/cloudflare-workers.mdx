@@ -1,15 +1,15 @@
 ---
 title: "Cloudflare Workers"
-description: "Run a Stackra service on Cloudflare Workers: the opt-in, the runway.yaml member, the drivers by config, what a deploy does, and the worker test tier."
+description: "Run a Stackra service on Cloudflare Workers: the opt-in, the runway.yaml member, the drivers by config, developing without Docker, what a deploy does, and the worker test tier."
 icon: "cloud"
 ---
 
-{/* Stackra file contract. Purpose: the guide to the Cloudflare Workers service destination (ADR 0542): starting an app on Workers (`stackra create --target workers`), the `targets.cloudflare-workers` member with its `service` block, the drivers chosen by config, what Runway's deploy does (export, migrations over the direct URL, rendered bindings, staged rollout, probes, triggers), the secrets, the account resources, and the `worker` test tier. Boundary: documentation; the code is the contract (`@stackra/runway`, `@stackra/cli`, `@stackra/vitest-config/worker`, `@stackra/infra-cloudflare/node`). Runtime: docs. Governing contract: ADR 0542; ADR 0519 (amended); ADR 0173; ADR 0182. */}
+{/* Stackra file contract. Purpose: the guide to the Cloudflare Workers service destination (ADR 0542): starting an app on Workers (`stackra create --target workers`), the `targets.cloudflare-workers` member with its `service` block, the drivers chosen by config, `stackra dev` on local workerd with no Docker (STA-3294 Q10), what Runway's deploy does (export, migrations over the direct URL, rendered bindings, staged rollout, probes, triggers), the secrets, the account resources, and the `worker` test tier. Boundary: documentation; the code is the contract (`@stackra/runway`, `@stackra/cli`, `@stackra/vitest-config/worker`, `@stackra/infra-cloudflare/node`). Runtime: docs. Governing contract: ADR 0542; ADR 0519 (amended); ADR 0173; ADR 0182. */}
 
 A Stackra service can run on Cloudflare Workers as well as on the self-hosted engine
 ([ADR 0542](/adr/0542-cloudflare-workers-as-a-runway-destination-workers-first)). It is a choice in `runway.yaml`, per
-environment: your actions, models and modules do not change, and `stackra dev` keeps running the service on your
-machine. Self-hosting with Compose stays the default.
+environment: your actions, models and modules do not change, and `stackra dev` runs the service on your machine, on
+local workerd with no Docker when dev is sent to Workers too. Self-hosting with Compose stays the default.
 
 ## Start an app on Workers
 
@@ -17,7 +17,7 @@ machine. Self-hosting with Compose stays the default.
 stackra create my-app --target workers
 ```
 
-`--target workers` writes three things into the root `runway.yaml`:
+`--target workers` writes four things into the root `runway.yaml`:
 
 - `hosting: cloudflare`, which sends every deployed environment's services and web apps to `cloudflare-workers` (an
   environment that writes its own `destinations` gets `services: cloudflare-workers` there).
@@ -25,7 +25,10 @@ stackra create my-app --target workers
   config defaults: `queue.driver` and `queue.broker.driver` are `cloudflare_queues`, `database.driver` is
   `hyperdrive`, `locking.driver` and `cache.driver` are `durable_object`, and `app.edge.nonces` is `cache`, so the edge
   guard refuses a replayed nonce in every isolate, not only the one that saw it first. Each is a value in your
-  `runway.yaml` that you can change. Dev keeps its own drivers.
+  `runway.yaml` that you can change.
+- `destinations.services: cloudflare-workers` and the same preset in the `dev` environment, so
+  [`stackra dev`](#develop-without-docker) runs each service on local workerd with no Docker. The hosting preset never
+  sends dev anywhere, so dev names Workers itself; remove that line to develop on the self-hosted engine instead.
 - One member per service under `targets.cloudflare-workers`, with a `service` block naming the env var that holds its
   Hyperdrive id.
 
@@ -90,6 +93,48 @@ Cloudflare.
 
 Schedules run from one minute Cron Trigger by default (`scheduler.workers.mode: tick`); stored schedules stay in
 Postgres, because Cron Triggers cannot be created at run time.
+
+## Develop without Docker
+
+When the dev environment sends services to Workers, `stackra dev` runs each service the way Cloudflare will, on local
+workerd through `wrangler dev`, and starts no Docker container:
+
+```yaml
+environments:
+  dev:
+    destinations:
+      services: cloudflare-workers # stackra create --target workers writes this
+```
+
+In a service folder (or for every service at once from the root), `stackra dev`:
+
+1. Runs gen and `stackra runway workers:export --env dev`, so the Worker is the same build the deploy uploads.
+2. Finds a Postgres: the one `DATABASE_URL` names (a local Postgres, a sandbox's), else PGlite, started on a free local
+   port with its data in `.stackra/dev/pglite/<service>` and the approved extensions loaded. Add
+   `@electric-sql/pglite` and `@electric-sql/pglite-socket` to the service's devDependencies to use PGlite.
+3. Applies the pending migrations over that direct URL (`stackra db migrate --env dev`), before the Worker starts.
+4. Writes `.stackra/worker/wrangler.dev.jsonc`: the build config plus the local bindings (the Hyperdrive binding, a
+   consumer for each queue the service consumes, KV and R2). The database URL reaches the Hyperdrive binding through
+   `wrangler dev`'s environment, never the file; the dev secrets and the dev sign-in keys go in `.dev.vars` beside it,
+   removed when dev stops.
+5. Serves on the service's dev port (else the gateway port, `4000`), with Durable Objects, queues, KV and R2 kept in
+   `.stackra/dev/worker-state`, and fires each Cron Trigger at the start of its minute, so the minute tick, the outbox
+   relay and the stored schedules run as they do on Cloudflare.
+6. Reloads on every edit: `wrangler dev` reloads the Worker, and an edit under `src/` runs gen, the export and the
+   migrations again, so a new action, queue or model reaches the running Worker.
+
+| Setting     | Where                                      | Default                       |
+| ----------- | ------------------------------------------ | ----------------------------- |
+| Dev runtime | `environments.dev.destinations.services`   | the self-hosted engine        |
+| Database    | `DATABASE_URL`                             | PGlite                        |
+| Port        | the service's `environments.dev.port`      | the gateway port, then `4000` |
+| Drivers     | `environments.dev.defaults.service.config` | the Workers preset            |
+
+The dev environment is checked like a deployed one: gen refuses a dev driver a Worker cannot load
+(`worker_driver_not_loadable`), so pick Workers drivers there too. `--opt-in` (dev compose blocks) is refused on this
+runtime, and the doctor's quick check skips the Docker engine. PGlite is one Postgres process behind a multiplexer:
+when something needs a full server, point `DATABASE_URL` at one. The Node target keeps today's path: a dev environment
+without the line runs the self-hosted engine and its Docker dev compose.
 
 ## What a deploy does
 
