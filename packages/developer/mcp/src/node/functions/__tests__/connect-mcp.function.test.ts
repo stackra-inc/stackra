@@ -4,7 +4,8 @@
  *          newline-delimited JSON split across chunks; a handler's `McpProtocolError` reaches the caller with its code;
  *          an unknown method and a line that is not JSON get the JSON-RPC errors; closing fails waiting requests; an
  *          input that ends (a piped client) still gets an answer to every request it sent, the last line read even
- *          without its newline, before the connection closes (STA-3462, R17).
+ *          without its newline, before the connection closes (STA-3462, R17); its abort signal closes it at once, a
+ *          drain included, and drops an answer that arrives later.
  * Boundary: test only; in-memory streams.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0282 (decision 5).
@@ -125,5 +126,44 @@ describe("connectMcp", () => {
     input.write('{"jsonrpc":"2.0","id":1,"method":"tools/call"}\n');
     input.destroy();
     await expect(server.closed).resolves.toBeUndefined();
+  });
+
+  it("closes at once when its signal aborts during a drain, without waiting for the answer underway", async () => {
+    const input = new PassThrough();
+    const output = new PassThrough();
+    const written: string[] = [];
+    output.on("data", (chunk: Buffer) => written.push(chunk.toString()));
+    // The answer comes only when the test lets it: a long tool call still running when the signal fires.
+    let answer!: () => void;
+    const controller = new AbortController();
+    const server = connectMcp(
+      input,
+      output,
+      () =>
+        new Promise((resolve) => {
+          answer = () => resolve({ late: true });
+        }),
+      controller.signal,
+    );
+    // The input ends with the request still unanswered, so the connection drains; an ended input that is then
+    // destroyed sends no further event, so only the signal can stop the drain.
+    input.end('{"jsonrpc":"2.0","id":1,"method":"tools/call"}\n');
+    await vi.waitFor(() => expect(answer).toBeTypeOf("function"));
+    controller.abort("SIGTERM");
+    await expect(server.closed).resolves.toBeUndefined();
+    // An answer that arrives after the abort is dropped, not written.
+    answer();
+    await new Promise((resolve) => {
+      setTimeout(resolve, 0);
+    });
+    expect(written).toEqual([]);
+  });
+
+  it("does not open when its signal has already aborted", async () => {
+    const controller = new AbortController();
+    controller.abort("SIGTERM");
+    const peer = connectMcp(new PassThrough(), new PassThrough(), undefined, controller.signal);
+    await expect(peer.closed).resolves.toBeUndefined();
+    await expect(peer.request("ping")).rejects.toThrow("MCP connection closed");
   });
 });

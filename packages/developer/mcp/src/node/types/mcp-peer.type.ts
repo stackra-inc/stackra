@@ -20,8 +20,9 @@ export type McpPeer = {
   /** Closes both streams and fails every request still waiting. */
   readonly close: () => void;
   /**
-   * Settles when `close` is called, when the input is destroyed or fails, or when the input ends and every request
-   * already received is answered (a piped client that closes its end still gets each answer, STA-3462 R17).
+   * Settles when `close` is called, when the input is destroyed or fails, when the `signal` given to `connectMcp`
+   * aborts, or when the input ends and every request already received is answered (a piped client that closes its
+   * end still gets each answer, STA-3462 R17).
    */
   readonly closed: Promise<void>;
 };
