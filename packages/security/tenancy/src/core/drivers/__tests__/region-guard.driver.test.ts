@@ -3,7 +3,8 @@
  * Purpose: unit tests of `RegionGuardDriver`, `MemoryTenantPlacementDriver` and
  *          `TenantPlacementConnectionResolverDriver`: the guard passes a call with no scope, a scope above every tenant
  *          and a tenant placed in this region, refuses `region_mismatch` for one placed elsewhere (a branch through
- *          its tenant), and fails closed with no placement or no deployment region; the resolver names the tenant's
+ *          its tenant), and fails closed with no placement or no deployment region, and refuses a suspended tenant's
+ *          action before the region check (STA-3545); the resolver names the tenant's
  *          cell, the primary for platform work, and throws for an unplaced tenant.
  * Boundary: test only; the tree is the scope package's memory driver, the config is built from its defaults.
  * Runtime: node (vitest)
@@ -19,10 +20,14 @@ import { MemoryScopeTreeDriver } from "@stackra/scope";
 import type { ScopeEntry } from "@stackra/scope/contracts";
 import { describe, expect, it } from "@stackra/testing";
 
+import { TenantStandingConfig } from "#config/tenant-standing.config";
 import { MemoryTenantPlacementDriver } from "#core/drivers/memory-tenant-placement.driver";
+import { MemoryTenantStandingDriver } from "#core/drivers/memory-tenant-standing.driver";
 import { RegionGuardDriver } from "#core/drivers/region-guard.driver";
 import { TenantPlacementConnectionResolverDriver } from "#core/drivers/tenant-placement-connection-resolver.driver";
+import { TenantStandingState } from "#core/enums/tenant-standing-state.enum";
 import { RegionMismatchError } from "#core/errors/region-mismatch.error";
+import { TenantSuspendedError } from "#core/errors/tenant-suspended.error";
 
 const ROOT: ScopeEntry = {
   id: "scp_01j9z3k4m5n6p7q8r9s0t1v2w0",
@@ -60,6 +65,10 @@ const placements = new MemoryTenantPlacementDriver()
   .place(GCC.id as `scp_${string}`, "me")
   .place(EU.id as `scp_${string}`, "eu", "eu_cell_2");
 
+/** Every tenant active, the defaults of what a standing blocks. */
+const standing = new MemoryTenantStandingDriver();
+const standingConfig = buildConfig(TenantStandingConfig);
+
 /** The deployment's database config with `region`. */
 const configIn = (region: string): DatabaseConfig =>
   buildConfig(DatabaseConfig, { values: { region } });
@@ -78,7 +87,7 @@ function callIn(scope?: ScopeRef): CallDescriptor {
 }
 
 describe("RegionGuardDriver", () => {
-  const guard = new RegionGuardDriver(placements, tree, configIn("me"));
+  const guard = new RegionGuardDriver(placements, tree, configIn("me"), standing, standingConfig);
 
   it("is a TenancyCheck driver", () => {
     expect(guard).toBeInstanceOf(TenancyCheck);
@@ -101,8 +110,27 @@ describe("RegionGuardDriver", () => {
   it("fails closed with no placement or no deployment region", async () => {
     await expect(guard.check(callIn(UNPLACED))).rejects.toThrow(/has no placement/);
     await expect(
-      new RegionGuardDriver(placements, tree, configIn("")).check(callIn(GCC)),
+      new RegionGuardDriver(placements, tree, configIn(""), standing, standingConfig).check(
+        callIn(GCC),
+      ),
     ).rejects.toThrow(/region is not set/);
+  });
+
+  it("refuses a suspended tenant's action before its region is checked", async () => {
+    const held = new MemoryTenantStandingDriver().set(
+      EU.id as `scp_${string}`,
+      TenantStandingState.Suspended,
+    );
+    const refused = await new RegionGuardDriver(
+      placements,
+      tree,
+      configIn("me"),
+      held,
+      standingConfig,
+    )
+      .check(callIn(EU_BRANCH))
+      .catch((error: unknown) => error);
+    expect(refused).toBeInstanceOf(TenantSuspendedError);
   });
 });
 

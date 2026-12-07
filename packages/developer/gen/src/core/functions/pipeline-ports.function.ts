@@ -16,10 +16,14 @@
  *          - `CallIsolation` when the service owns tenant rows (`ownsScopedRows`) or declares `@stackra/tenancy`, so
  *            every call runs in the caller's isolation transaction with `app.tenant_id` set (tenancy's
  *            `CallIsolationDriver`): without it the forced row-level policy refuses every write and hides every row;
- *          - `TenancyCheck` (tenancy's `RegionGuardDriver`) only where `CallIsolation` is reached and a placement map
- *            other than the empty `memory` one is declared (an own `TenantPlacement` driver, or a hosted package's
- *            non-`memory` candidate): the guard fails closed on a tenant with no placement, so binding it over the
- *            empty map would refuse every tenant call. It is off until a real placement map exists.
+ *          - `TenancyCheck` where `CallIsolation` is reached and the service has a placement map or a standing source
+ *            other than the shipped `memory` one (`hasRealDriver`): `emitWiring` defaults it to tenancy's
+ *            `RegionGuardDriver` over a real map (the standing check, then the region) and to
+ *            `TenantStandingCheckDriver` without one, since the guard fails closed on a tenant with no placement and
+ *            would refuse every tenant call over the empty map. Over only the memory sources it stays off: the empty
+ *            map would refuse every tenant, and the memory standing (every tenant active) would refuse no one while
+ *            costing a scope lookup per call. So a suspended or closed tenant is refused wherever calls are isolated
+ *            and the owner of tenant state is bound (STA-2807, STA-3545).
  *          - `AuditConfig` (a config row, `actions.audit`, from `STACKRA_ENVIRONMENT`) when an own or hosted action
  *            runs, so outside `dev` and `test` an action with no `AuditTrail` bound fails closed (STA-1571).
  * Boundary: pure; reads the IR only. A service only, like `replicaReadsPorts`: a package's own wiring is registered by
@@ -35,6 +39,7 @@
  *                     (decision 1); ADR 0495 (decisions 1 to 3); ADR 0353 (decision 1); STA-2573, STA-2807; ADR 0212
  *                     (decisions 1 and 4: no action unaudited outside dev and test), STA-1571.
  */
+import { hasRealDriver } from "#core/functions/has-real-driver.function";
 import { ownsScopedRows } from "#core/functions/owns-scoped-rows.function";
 import type { MemberIR } from "#core/types/member-ir.type";
 import type { TokenRef } from "#core/types/token-ref.type";
@@ -92,23 +97,11 @@ export function pipelinePorts(ir: MemberIR): TokenRef[] {
     actions.length > 0 ||
     hosted.some((manifest) => (manifest.actions ?? []).some((action) => action.kind === "action"));
   const isolated = ownsScopedRows(ir) || declares("@stackra/tenancy");
-  // The region guard fails closed on an unplaced tenant, so it is bound only over a placement map that is not empty.
-  const placed =
-    ir.classes.some(
-      (declared) =>
-        declared.kind === "driver" &&
-        declared.abstract !== true &&
-        declared.partner?.name === "TenantPlacement",
-    ) ||
-    hosted.some((manifest) =>
-      (manifest.drivers ?? []).some(
-        (driver) =>
-          driver.port === "TenantPlacement" &&
-          Object.keys((driver["classes"] ?? {}) as Record<string, unknown>).some(
-            (name) => name !== "memory",
-          ),
-      ),
-    );
+  // The tenancy step runs over a real source only: the region guard (which also checks the standing) over a placement
+  // map that is not the empty memory one, since it fails closed on an unplaced tenant; the standing check alone over a
+  // standing source that is not the memory one, which knows every tenant as active (STA-3545).
+  const checked =
+    isolated && (hasRealDriver(ir, "TenantPlacement") || hasRealDriver(ir, "TenantStanding"));
   return [
     ...(publishes ? [EVENT_OUTBOX] : []),
     ...(keyed ? [actionsPort("IdempotencyStore")] : []),
@@ -121,7 +114,7 @@ export function pipelinePorts(ir: MemberIR): TokenRef[] {
       : []),
     ...(acts && declares("@stackra/database") ? [actionsPort("UnitOfWork")] : []),
     ...(isolated ? [actionsPort("CallIsolation")] : []),
-    ...(isolated && placed ? [actionsPort("TenancyCheck")] : []),
+    ...(checked ? [actionsPort("TenancyCheck")] : []),
     ...(actions.length > 0 || hostsActions ? [AUDIT_CONFIG] : []),
   ];
 }

@@ -86,6 +86,24 @@ const committed = (path: string, name: string): MemberIR["dependencies"][number]
   ) as MemberIR["dependencies"][number]["manifest"],
 });
 
+/** A hosted package of the owner of tenant state, whose `port` table has the one candidate `name` (STA-3545). */
+const ownerOf = (port: string, name: string): MemberIR["dependencies"][number] => ({
+  package: "@acme/tenants",
+  manifest: {
+    member: "tenants",
+    package: "@acme/tenants",
+    version: "0.0.0",
+    drivers: [
+      {
+        port,
+        key: `tenancy.${port}`,
+        candidates: [name],
+        classes: { [name]: { class: `Remote${port}Driver`, from: "@acme/tenants" } },
+      },
+    ],
+  } as unknown as MemberIR["dependencies"][number]["manifest"],
+});
+
 describe("emitWiring", () => {
   const wiring = emitWiring(COMMERCE_IR);
 
@@ -748,8 +766,23 @@ describe("emitWiring", () => {
       expect(content).toContain(line);
     // The CallIsolation driver's own service is bound, so the container can build it.
     expect(content).toMatch(/provide: TenantIsolationService, deps: \[Database\]/);
-    // The tenancy package ships only the empty memory placement map, so the fail-closed region guard stays unbound.
+    // The tenancy package ships only the memory placement map and standing source, so no tenancy step is bound: the
+    // region guard would fail closed on every unplaced tenant, and the memory standing refuses no one (STA-3545).
     expect(content).not.toContain('key: "actions.TenancyCheck"');
+    // A real standing source (the owner of tenant state's driver) binds the standing check alone; a real placement map
+    // binds the region guard, which checks the standing first (STA-3545).
+    const standing = emitWiring({
+      ...owning,
+      dependencies: [...owning.dependencies, ownerOf("TenantStanding", "remote")],
+    });
+    expect(standing).toContain('key: "actions.TenancyCheck"');
+    expect(standing).toContain('default: "tenant_standing_check"');
+    const placed = emitWiring({
+      ...owning,
+      dependencies: [...owning.dependencies, ownerOf("TenantPlacement", "registry")],
+    });
+    expect(placed).toContain('key: "actions.TenancyCheck"');
+    expect(placed).toContain('default: "region_guard"');
     // Without owned rows or tenancy, nothing tenant-wise is reached.
     const plain = emitWiring(COMMERCE_IR);
     expect(plain).not.toContain('key: "actions.CallIsolation"');
