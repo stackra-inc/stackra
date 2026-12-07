@@ -123,6 +123,14 @@ lean app; `./react` re-exports them beside the kit's blocks (STA-2832).
   session is among the caller's `IdpAdmin.listSessions` before it ends it, and answers `NotFoundError` otherwise, so a
   foreign session id is neither ended nor confirmed. `EndUserSessionsAction` is the admin call (L3, audited); the
   provider's sessions are not scoped, so it is granted to platform or support roles only. No screen in core (STA-284).
+- Sign-up gate (STA-3546): the mode is the `identity.signup.mode` setting (`IdentitySettings`), never a constant or
+  config, and `SignupGateService` is the one reader that decides with it. `WaitlistService` is the only writer of a
+  `WaitlistEntry`'s status, which moves `waiting` to `admitted` only. Every closed case is one `SignupClosedError`
+  carrying only the mode, and the anonymous join answers one receipt, so nothing tells whether an email is listed.
+  The email is personal data: stored trimmed and lower-cased, shown only on the admin page, never logged, returned to
+  the joiner or put in an event (`waitlist_entry.admitted` carries the entry id). Rows are the tenant's or the
+  platform's (`BelongsToTenantOrPlatform`); nothing here names an owner. The admit and invite actor is `ctx.actor`,
+  never input. The gate never creates users: the host calls `check` before its provider user is made.
 - No parameter properties and no `#private` fields: apps typecheck this source under `erasableSyntaxOnly`.
 
 ## Rules that fail the build

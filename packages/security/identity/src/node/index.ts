@@ -7,8 +7,10 @@
  *          and schemas, the tenant login policy read and set (MFA enforcement) with their permissions and schemas, the listener that ends an erased subject's provider sessions, and the BFF's login, callback,
  *          session and logout routes (`BffService`) with their configuration, the receiver of ZITADEL's auth
  *          events into the audit chain (`ZitadelAuthEventsService`), and this service's own tokens from its ZITADEL
- *          service account (`ZitadelServiceTokensDriver`) with their configuration until `stackra gen` writes the entry barrels
- *          (STA-339).
+ *          service account (`ZitadelServiceTokensDriver`) with their configuration, and the sign-up gate (STA-3546): the
+ *          `IdentitySettings` group with its `signup` section, the `WaitlistEntry` model with its migration, entities,
+ *          permissions, service and admin page (`WaitlistEntryResource`), the join, admit and invite actions with their
+ *          schemas, and `SignupGateService`, until `stackra gen` writes the entry barrels (STA-339).
  * Boundary: names each re-export and declares nothing. Imports `contracts` and `core`, never `testing`.
  * Runtime: node
  * Governing contract: ADR 0294 (decision 15); the STA-347 stand-in barrel decision.
@@ -69,3 +71,20 @@ export { SessionsInput } from "#node/schemas/sessions-input.schema";
 export { SessionsOutput } from "#node/schemas/sessions-output.schema";
 export { VerifyPasskeyInput } from "#node/schemas/verify-passkey-input.schema";
 export { VerifyPasskeyOutput } from "#node/schemas/verify-passkey-output.schema";
+export { WaitlistEntryPermissions } from "#node/access/waitlist-entry.permissions";
+export { AdmitWaitlistEntryAction } from "#node/actions/admit-waitlist-entry.action";
+export { InviteToSignupAction } from "#node/actions/invite-to-signup.action";
+export { JoinWaitlistAction } from "#node/actions/join-waitlist.action";
+export { CreateWaitlistEntriesMigration } from "#node/database/migrations/0002-create-waitlist-entries.migration";
+export { IdentitySettings } from "#node/identity.settings";
+export { WaitlistEntry } from "#node/models/waitlist-entry.model";
+export { WaitlistEntryResource } from "#node/resources/waitlist-entry/waitlist-entry.resource";
+export { AdmitWaitlistEntryInput } from "#node/schemas/admit-waitlist-entry-input.schema";
+export { InviteToSignupInput } from "#node/schemas/invite-to-signup-input.schema";
+export { JoinWaitlistInput } from "#node/schemas/join-waitlist-input.schema";
+export { JoinWaitlistOutput } from "#node/schemas/join-waitlist-output.schema";
+export { SignupSettings } from "#node/schemas/signup-settings.schema";
+export { WaitlistEntryOutput } from "#node/schemas/waitlist-entry-output.schema";
+export { SignupGateService } from "#node/services/signup-gate.service";
+export { WaitlistService } from "#node/services/waitlist.service";
+export { IDENTITY_ENTITIES } from "#node/entities.gen";

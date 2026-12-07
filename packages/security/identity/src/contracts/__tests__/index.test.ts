@@ -43,11 +43,13 @@ describe("@stackra/identity/contracts", () => {
       "ServiceTokens",
       "SessionStore",
       "SignInBrowser",
+      "SignupMode",
       "StaffPinStore",
       "Verification",
       "VerificationKind",
       "VerificationStatus",
       "VerificationUse",
+      "WaitlistStatus",
       "loginDirectoryPrefix",
     ]);
   });
