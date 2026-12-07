@@ -3,11 +3,11 @@
  * Purpose: `customHostnameState(result)`, a Cloudflare custom hostname's report mapped onto the verification states of
  *          ADR 0276: hostname validation pending is `pending_ownership`, a validated hostname whose certificate is not
  *          live is `pending_certificate`, both live is `active`, and a blocked, moved, deleted or timed-out one is
- *          `failed`.
+ *          `failed`. Moved here from @stackra/infra-cloudflare (STA-3549); `CustomHostnames` drivers answer with it.
  * Boundary: pure. Cloudflare cannot see the scope's CNAME to the edge, so `pending_dns` is the tenancy service's own
  *           DNS check, and `removed` is its own record; this function never returns either.
  * Runtime: isomorphic
- * Governing contract: ADR 0276 (decisions 3 and 7; open detail 1), ADR 0437 (decision 10).
+ * Governing contract: ADR 0276 (decisions 3 and 7; open detail 1), ADR 0437 (decision 10); STA-3549.
  */
 import { CustomHostnameState } from "#core/enums/custom-hostname-state.enum";
 

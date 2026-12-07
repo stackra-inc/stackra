@@ -36,8 +36,9 @@ service uses. Member at `packages/infrastructure/infra-cloudflare`
 
 - The edge Worker's code and version uploads are wrangler's; `edgeWorker` only moves traffic between uploaded versions
   and never holds a signing-key value (only the slot names from `signingKeySlots`).
-- Custom hostnames are created and deleted at run time by OS tenancy through `customHostnameRequest`, never declared in
-  the stack; new names stay scope-named (`scopeId`, `scope`), never tenant-named (ADR 0323).
+- Custom hostnames are created and deleted at run time by OS tenancy through @stackra/tenancy's `CustomHostnames`
+  port (`customHostnameRequest` lives there since STA-3549), never declared in the stack; new names stay scope-named
+  (`scopeId`, `scope`), never tenant-named (ADR 0323).
 - Regional services are an option per host; never default a market into one.
 - The login directory (ADR 0451) is its own Worker and namespace, never the edge Worker's. Its key format is
   `@stackra/identity/contracts`' `loginDirectoryPrefix`, passed in by the host; never spell a `dir:` key here and never

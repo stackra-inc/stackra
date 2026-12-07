@@ -45,6 +45,39 @@
       "output": {
         "$ref": "#/schemas/tenancy.PruneApprovalBindingsOutput"
       }
+    },
+    {
+      "key": "tenancy.custom_hostname.poll@1",
+      "kind": "query",
+      "module": "tenancy",
+      "class": "PollCustomHostnameQuery",
+      "file": "src/node/queries/poll-custom-hostname.query.ts",
+      "permission": "tenancy.custom_hostname.poll",
+      "risk": "L0",
+      "actors": ["user", "agent", "service", "job"],
+      "area": "app",
+      "endpoint": {
+        "method": "GET",
+        "path": "/app/custom-hostnames/poll",
+        "derived": true
+      },
+      "tool": {
+        "name": "tenancy_custom_hostname_poll",
+        "default": false,
+        "hints": {
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      },
+      "input": {
+        "$ref": "#/schemas/tenancy.PollCustomHostnameInput"
+      },
+      "output": {
+        "$ref": "#/schemas/tenancy.PollCustomHostnameOutput"
+      },
+      "refusals": ["not_found"]
     }
   ],
   "events": [
@@ -68,9 +101,38 @@
       "member": "prune",
       "file": "src/node/access/approval-binding.permissions.ts",
       "system": true
+    },
+    {
+      "key": "tenancy.custom_hostname.poll",
+      "risk": "L0",
+      "class": "CustomHostnamePermissions",
+      "module": "tenancy",
+      "member": "poll",
+      "file": "src/node/access/custom-hostname.permissions.ts"
     }
   ],
   "errors": [
+    {
+      "code": "custom_hostname_invalid",
+      "kind": "validation",
+      "category": "validation",
+      "module": "tenancy",
+      "class": "CustomHostnameInvalidError"
+    },
+    {
+      "code": "custom_hostname_taken",
+      "kind": "conflict",
+      "category": "conflict",
+      "module": "tenancy",
+      "class": "CustomHostnameTakenError"
+    },
+    {
+      "code": "custom_hostnames_unavailable",
+      "kind": "unavailable",
+      "category": "unavailable",
+      "module": "tenancy",
+      "class": "CustomHostnamesUnavailableError"
+    },
     {
       "code": "external_role_not_allowed",
       "kind": "failed_precondition",
@@ -369,6 +431,34 @@
     }
   ],
   "drivers": [
+    {
+      "port": "CustomHostnames",
+      "key": "tenancy.CustomHostnames",
+      "candidates": ["cloudflare", "memory"],
+      "classes": {
+        "cloudflare": {
+          "class": "CloudflareCustomHostnamesDriver",
+          "from": "@stackra/tenancy",
+          "deps": [
+            {
+              "class": {
+                "name": "CustomHostnamesConfig",
+                "from": "@stackra/tenancy"
+              }
+            }
+          ]
+        },
+        "memory": {
+          "class": "MemoryCustomHostnamesDriver",
+          "from": "@stackra/tenancy"
+        }
+      },
+      "selectedBy": "config:tenancy.custom_hostnames.driver",
+      "config": {
+        "class": "CustomHostnamesConfig",
+        "from": "@stackra/tenancy"
+      }
+    },
     {
       "port": "SandboxTenants",
       "key": "tenancy.SandboxTenants",
@@ -710,9 +800,25 @@
   "roles": [],
   "config": [
     {
+      "key": "tenancy.custom_hostnames",
+      "class": "CustomHostnamesConfig",
+      "from": "@stackra/tenancy"
+    },
+    {
       "key": "tenancy.tenant_keys",
       "class": "TenantKeysConfig",
       "from": "@stackra/tenancy"
+    }
+  ],
+  "env": [
+    {
+      "name": "TENANCY_CLOUDFLARE_API_TOKEN",
+      "kind": "secret",
+      "type": "string",
+      "required": false,
+      "config": "tenancy.custom_hostnames",
+      "class": "CustomHostnamesConfig",
+      "field": "apiToken"
     }
   ],
   "services": [
@@ -795,6 +901,18 @@
       ]
     },
     {
+      "class": "PollCustomHostnameQuery",
+      "from": "@stackra/tenancy/node",
+      "deps": [
+        {
+          "class": {
+            "name": "CustomHostnames",
+            "from": "@stackra/tenancy"
+          }
+        }
+      ]
+    },
+    {
       "class": "TenantDataKeyService",
       "from": "@stackra/tenancy/node",
       "partner": {
@@ -838,6 +956,21 @@
     }
   ],
   "schemas": {
+    "tenancy.CustomHostnameState": {
+      "type": "string",
+      "enum": [
+        "pending_ownership",
+        "pending_dns",
+        "pending_certificate",
+        "active",
+        "failed",
+        "removed"
+      ]
+    },
+    "tenancy.DnsTxtRecordPurpose": {
+      "type": "string",
+      "enum": ["ownership", "certificate"]
+    },
     "tenancy.RevokedCopy": {
       "type": "string",
       "enum": ["keep", "delete"]
@@ -853,6 +986,10 @@
     "tenancy.TenantEnvironment": {
       "type": "string",
       "enum": ["live", "sandbox"]
+    },
+    "tenancy.TlsVersion": {
+      "type": "string",
+      "enum": ["1.2", "1.3"]
     },
     "tenancy.TenantDataKeyMinted": {
       "type": "object",
@@ -976,6 +1113,53 @@
         "tenantId": {
           "type": "string",
           "pattern": "^scp_[0-9A-Za-z]{26}$"
+        }
+      }
+    },
+    "tenancy.DnsTxtRecordLine": {
+      "type": "object",
+      "required": ["purpose", "name", "value"],
+      "properties": {
+        "purpose": {
+          "$ref": "#/schemas/tenancy.DnsTxtRecordPurpose"
+        },
+        "name": {
+          "type": "string"
+        },
+        "value": {
+          "type": "string"
+        }
+      }
+    },
+    "tenancy.PollCustomHostnameInput": {
+      "type": "object",
+      "required": ["customHostnameId"],
+      "properties": {
+        "customHostnameId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        }
+      }
+    },
+    "tenancy.PollCustomHostnameOutput": {
+      "type": "object",
+      "required": ["customHostnameId", "hostname", "state", "records"],
+      "properties": {
+        "customHostnameId": {
+          "type": "string"
+        },
+        "hostname": {
+          "type": "string"
+        },
+        "state": {
+          "$ref": "#/schemas/tenancy.CustomHostnameState"
+        },
+        "records": {
+          "type": "array",
+          "items": {
+            "$ref": "#/schemas/tenancy.DnsTxtRecordLine"
+          }
         }
       }
     },

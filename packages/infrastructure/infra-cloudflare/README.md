@@ -27,13 +27,12 @@ Agents never run `pulumi` and never call Cloudflare. The programs run in the pri
 | `.`      | `parseStorefront(settings)`, `shopperLimitRules(policy)`                 | a tenant's campaign settings checked; the per-shopper edge rules                 |
 | `.`      | `edgeKvKey(kind, ...parts)`                                              | a key of the edge Worker's KV copy (`host:`, `boot:`, `shell:`, …)               |
 | `.`      | `signingKeySlots(keyIds)`                                                | the two active edge-signing keys as secret names; the newest signs               |
-| `.`      | `customHostnameRequest(call)`, `customHostnameState(result)`             | the Cloudflare for SaaS calls tenancy makes, and their state                     |
 | `.`      | `regionalHostnameRequest(call)`                                          | keep a scope's custom hostname in one region (data localisation)                 |
 | `.`      | `loginDirectoryHandler(options)`                                         | the login directory Worker's handler: an identifier to its regions               |
 | `.`      | `loginDirectoryKvRequest(call)`                                          | a region's KV bulk put or delete of its directory rows                           |
 | `.`      | `workersCacheNamespaces(root)`                                           | the KV namespace title of each environment on the `workers` cache driver         |
 | `.`      | `CloudflareHealthIndicatorDriver`, `InfraCloudflareConfig`               | the health driver: an edge host answers; its target is `config.infra_cloudflare` |
-| `.`      | `ZonePlan`, `WafMode`, `BotMode`, `OriginLock`, `CustomHostnameState`    | enums                                                                            |
+| `.`      | `ZonePlan`, `WafMode`, `BotMode`, `OriginLock`                           | enums                                                                            |
 | `.`      | `CloudflareConfigInvalidError`                                           | every input failure, with each path                                              |
 | `.`      | `EdgePolicy`, `CloudflareStack`, `ZoneOptions`, `TunnelIngressRule`      | types                                                                            |
 | `.`      | `EdgeWorker`, `EdgeKvKeyParts`, `SigningKeySlot`, `CloudflareApiRequest` | types                                                                            |
@@ -202,9 +201,10 @@ edgeWorker:
 ## Custom domains and regional services (ADR 0276, 0437 decisions 10 and 12)
 
 The OS tenancy service creates and deletes each scope's custom hostname at run time on the zone holding the SaaS
-`fallbackOrigin`. `customHostnameRequest` describes each call (create with a TXT-validated DV certificate and the scope
-id in custom metadata; get; delete) and `customHostnameState` maps Cloudflare's report onto `pending_ownership`,
-`pending_certificate`, `active` or `failed` (tenancy decides `pending_dns` and `removed` itself).
+`fallbackOrigin`. The lifecycle (create with a TXT-validated DV certificate and the scope id in custom metadata, poll,
+delete) is @stackra/tenancy's `CustomHostnames` port with its Cloudflare driver, `customHostnameRequest` and
+`customHostnameState` (moved there from this package in STA-3549, so a runtime service can use them); this package
+keeps the zone and its fallback origin.
 
 For a regulated market (KSA: NCA, JUR-215), a host can be kept in one Cloudflare region: a platform host through its
 zone's `regional` stack config (`api-ksa.figentra.com: <region key>`), a scope's custom hostname through
