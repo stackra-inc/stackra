@@ -5,7 +5,8 @@
  *          `offline.cap`, `accepts` and `stepUp` reach their stores; a declared workflow reaches `WorkflowRunner`; a
  *          service with an action and `@stackra/database` reaches `UnitOfWork`; one that owns tenant rows (own or
  *          hosted) or declares `@stackra/tenancy` reaches `CallIsolation`, and `TenancyCheck` only over a placement map
- *          that is not the empty memory one (STA-2807); an own or hosted action reaches the `AuditConfig` row, last, a
+ *          or a standing source that is not the memory one (STA-2807, STA-3545); an own or hosted action reaches the
+ *          `AuditConfig` row, last, a
  *          service with none does not (STA-1571); a package reaches none.
  * Boundary: test only; runs on the commerce IR fixture.
  * Runtime: node (vitest)
@@ -229,7 +230,7 @@ describe("pipelinePorts", () => {
     ]);
   });
 
-  it("reaches TenancyCheck only over a placement map that is not the empty memory one (STA-2807)", () => {
+  it("reaches TenancyCheck only over a placement map or standing source that is not the memory one (STA-2807, STA-3545)", () => {
     const memoryOnly: MemberIR = {
       ...owning(),
       dependencies: [
@@ -244,6 +245,27 @@ describe("pipelinePorts", () => {
       ],
     };
     expect(names(memoryOnly)).toEqual(["CallIsolation", "AuditConfig"]);
+    // the owner of tenant state's standing source reaches the check without a placement map (STA-3545)
+    const standing: MemberIR = {
+      ...memoryOnly,
+      dependencies: [
+        ...memoryOnly.dependencies,
+        {
+          package: "@acme/tenants",
+          manifest: hostedManifest({
+            drivers: [
+              {
+                port: "TenantStanding",
+                key: "tenancy.TenantStanding",
+                candidates: ["remote"],
+                classes: { remote: { class: "RemoteTenantStandingDriver", from: "@acme/tenants" } },
+              },
+            ],
+          }),
+        },
+      ],
+    };
+    expect(names(standing)).toEqual(["CallIsolation", "TenancyCheck", "AuditConfig"]);
     const registry: MemberIR = {
       ...memoryOnly,
       dependencies: [

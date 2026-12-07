@@ -107,6 +107,13 @@
       "class": "ShareTransitionInvalidError"
     },
     {
+      "code": "tenant_closed",
+      "kind": "failed_precondition",
+      "category": "precondition_failed",
+      "module": "tenancy",
+      "class": "TenantClosedError"
+    },
+    {
       "code": "tenant_membership_missing",
       "kind": "forbidden",
       "category": "forbidden",
@@ -133,6 +140,13 @@
       "category": "precondition_failed",
       "module": "tenancy",
       "class": "TenantScopeUnresolvedError"
+    },
+    {
+      "code": "tenant_suspended",
+      "kind": "failed_precondition",
+      "category": "precondition_failed",
+      "module": "tenancy",
+      "class": "TenantSuspendedError"
     },
     {
       "code": "tenant_switch_refused",
@@ -453,6 +467,17 @@
       }
     },
     {
+      "port": "TenantStanding",
+      "key": "tenancy.TenantStanding",
+      "candidates": ["memory"],
+      "classes": {
+        "memory": {
+          "class": "MemoryTenantStandingDriver",
+          "from": "@stackra/tenancy"
+        }
+      }
+    },
+    {
       "port": "TenantTokens",
       "key": "tenancy.TenantTokens",
       "candidates": ["memory"],
@@ -466,7 +491,7 @@
     {
       "port": "TenancyCheck",
       "key": "actions.TenancyCheck",
-      "candidates": ["region_guard"],
+      "candidates": ["region_guard", "tenant_standing_check"],
       "classes": {
         "region_guard": {
           "class": "RegionGuardDriver",
@@ -488,6 +513,42 @@
               "class": {
                 "name": "DatabaseConfig",
                 "from": "@stackra/database"
+              }
+            },
+            {
+              "class": {
+                "name": "TenantStanding",
+                "from": "@stackra/tenancy"
+              }
+            },
+            {
+              "class": {
+                "name": "TenantStandingConfig",
+                "from": "@stackra/tenancy"
+              }
+            }
+          ]
+        },
+        "tenant_standing_check": {
+          "class": "TenantStandingCheckDriver",
+          "from": "@stackra/tenancy",
+          "deps": [
+            {
+              "class": {
+                "name": "TenantStanding",
+                "from": "@stackra/tenancy"
+              }
+            },
+            {
+              "class": {
+                "name": "TenantStandingConfig",
+                "from": "@stackra/tenancy"
+              }
+            },
+            {
+              "class": {
+                "name": "ScopeTree",
+                "from": "@stackra/scope/contracts"
               }
             }
           ]
@@ -713,6 +774,11 @@
       "key": "tenancy.tenant_keys",
       "class": "TenantKeysConfig",
       "from": "@stackra/tenancy"
+    },
+    {
+      "key": "tenancy.tenant_standing",
+      "class": "TenantStandingConfig",
+      "from": "@stackra/tenancy"
     }
   ],
   "services": [
@@ -846,6 +912,10 @@
       "type": "string",
       "enum": ["proposed", "active", "declined", "revoked"]
     },
+    "tenancy.StandingBlock": {
+      "type": "string",
+      "enum": ["nothing", "actions", "everything"]
+    },
     "tenancy.TenancyScopes": {
       "type": "string",
       "enum": ["tenant"]
@@ -853,6 +923,10 @@
     "tenancy.TenantEnvironment": {
       "type": "string",
       "enum": ["live", "sandbox"]
+    },
+    "tenancy.TenantStandingState": {
+      "type": "string",
+      "enum": ["active", "suspended", "closed"]
     },
     "tenancy.TenantDataKeyMinted": {
       "type": "object",

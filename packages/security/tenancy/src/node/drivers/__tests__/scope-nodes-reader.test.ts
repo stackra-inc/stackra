@@ -41,7 +41,8 @@ const CALL_UNIT = /\/(?:actions|queries|listeners)\//;
  * gen's two files name it only to bind its `postgres` driver in generated wiring and read no node; `seedDevOwner`
  * reads one node, the scope root by its path, in the dev-only boot step that seeds the dev user's owner grant. None
  * reads a tenant's nodes or skips the port. ADR 0239's table lists all three (rows reviewed 2026-12-04, STA-3274), and
- * `resolveCallerScope`, which hands the port to the scope package's `resolveRequestScope` (row added 2026-12-05).
+ * `resolveCallerScope`, which hands the port to the scope package's `resolveRequestScope` (row added 2026-12-05), and
+ * the tenant standing check's two files, which find the call's tenant for its standing (rows added 2026-12-07).
  */
 const PORT_CONSUMERS = [
   "packages/developer/gen/src/core/constants/gen-reached-ports.constant.ts",
@@ -56,6 +57,9 @@ const PORT_CONSUMERS = [
   "packages/security/tenancy/src/core/drivers/tenant-scope-ownership.driver.ts",
   "packages/security/tenancy/src/core/drivers/tenant-scope-resolver.driver.ts",
   "packages/security/tenancy/src/core/functions/tenant-of.function.ts",
+  // the tenant standing check (STA-3545, ADR 0239's rows of 2026-12-07)
+  "packages/security/tenancy/src/core/drivers/tenant-standing-check.driver.ts",
+  "packages/security/tenancy/src/core/functions/check-tenant-standing.function.ts",
   DRIVER,
 ];
 
