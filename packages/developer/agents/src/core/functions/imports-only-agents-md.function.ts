@@ -13,13 +13,14 @@
 /** An HTML comment, possibly over several lines. */
 const COMMENT = /<!--[\s\S]*?-->/g;
 
+// The example never quotes the contract header's marker: ADR 0007's doc check reads a block holding it as a header.
 /**
  * Whether `text` only imports `AGENTS.md`.
  *
  * @param text - a `CLAUDE.md`'s text.
  * @returns true when its one line outside comments is `@AGENTS.md`.
  * @example
- * importsOnlyAgentsMd("<!-- Stackra file contract: … -->\n\n@AGENTS.md\n"); // true
+ * importsOnlyAgentsMd("<!-- the file's contract header -->\n\n@AGENTS.md\n"); // true
  * importsOnlyAgentsMd("@AGENTS.md\n\nAlways answer in French.\n"); // false
  */
 export function importsOnlyAgentsMd(text: string): boolean {
