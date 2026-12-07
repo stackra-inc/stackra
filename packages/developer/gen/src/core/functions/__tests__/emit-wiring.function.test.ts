@@ -1488,6 +1488,9 @@ describe("emitWiring", () => {
       '    { module: "billing", kind: "service", provide: PipelineHealthIndicatorDriver, deps: [Container] },',
     ])
       expect(content).toContain(line);
+    // `Container` is injected, so it is a platform class (its constructor is private: never bound, STA-2553).
+    expect(content).toMatch(/ {2}platform: \[[^\]]*\bContainer\b[^\]]*\],/);
+    expect(content).not.toContain("provide: Container,");
     // Two own indicators and no selector would be a driver table the container cannot choose from at boot.
     expect(content).not.toContain('"contracts.HealthIndicator"');
     // The packages' indicators are still bound beside them.
