@@ -26,8 +26,10 @@
  *          line to add), installs, runs `stackra gen` and shows what it wrote as a tree, formats everything with the
  *          app's own `format` script (a renamed name must not break a table's alignment, so the app passes its own
  *          `format:check`), type-checks and tests, each step a task, and makes the first commit, which the app's git
- *          hooks check like any other. The next steps name only scripts the app has (`pnpm run doctor`, not a `stackra`
- *          that is not on PATH), say that commits run the hooks, and name no engine.
+ *          hooks check like any other; a commit git refuses for want of a user identity (a fresh machine) is
+ *          named as that, with the two `git config` commands, not as the hooks' refusal (STA-3462). The next steps
+ *          name only scripts the app has (`pnpm run doctor`, not a `stackra` that is not on PATH), say that commits
+ *          run the hooks, and name no engine.
  * Boundary: writes only inside `<directory>` and runs pnpm, gen and git there. The starter tarball is checked
  *           against the registry's SHA-512 integrity; `STACKRA_LICENCE_TOKEN` is checked for presence only and sent
  *           only to the registry origin. A failed step stops the run, keeps the folder and names the step; the
@@ -52,9 +54,11 @@ import { resolveRegion } from "@stackra/runway";
 import { Str } from "@stackra/validation";
 
 import { ITEM_SCOPES } from "#node/constants/item-scopes.constant";
+import { GIT_IDENTITY_COMMANDS } from "#node/create/constants/git-identity-commands.constant";
 import { appMetadata } from "#node/create/functions/app-metadata.function";
 import { genTree } from "#node/create/functions/gen-tree.function";
 import { gitHooksInstalled } from "#node/create/functions/git-hooks-installed.function";
+import { gitIdentityMissing } from "#node/create/functions/git-identity-missing.function";
 import { placeRegion } from "#node/create/functions/place-region.function";
 import { readStarter } from "#node/create/functions/read-starter.function";
 import { regionPlaceable } from "#node/create/functions/region-placeable.function";
@@ -537,6 +541,9 @@ export class CreateCommand extends Command({
     const message = "chore: create the app with stackra create";
     const hooksRan = gitStarted && lefthook && hooks;
     let committed = false;
+    // Set when git refused the commit for want of a user identity (a fresh machine: no `user.name`/`user.email`),
+    // which no hook caused; the warning and the next steps then give the two `git config` commands (STA-3462).
+    let identityMissing = false;
     if (gitStarted) {
       try {
         await io.output.task(
@@ -551,10 +558,19 @@ export class CreateCommand extends Command({
         committed = true;
       } catch (error) {
         const detail = error instanceof Error ? error.message : String(error);
+        // The step's output (a `CommandError`'s detail) is where git says why; the message only names the exit code.
+        const output = (error as { readonly detail?: unknown } | null)?.detail;
+        identityMissing = gitIdentityMissing(
+          `${detail}\n${typeof output === "string" ? output : ""}`,
+        );
+        // Git with no identity refuses every commit, hooks or none: blaming the hooks would send the developer to
+        // fix files that are fine (seen on a fresh build box, exit 128), so that case is named on its own.
         io.output.warn(
-          hooksRan
-            ? `the app's git hooks refused the first commit, so the folder is ready but not committed: ${detail}. Fix what they name (often \`${pm} run format\`), then run \`git add -A && git commit -m "${message}"\``
-            : `the folder is ready but not committed: ${detail}`,
+          identityMissing
+            ? `git has no user identity on this machine (no user.name or user.email), so the folder is ready but not committed: ${detail}. Set one with \`${GIT_IDENTITY_COMMANDS.join("` and `")}\`, then run \`git add -A && git commit -m "${message}"\``
+            : hooksRan
+              ? `the app's git hooks refused the first commit, so the folder is ready but not committed: ${detail}. Fix what they name (often \`${pm} run format\`), then run \`git add -A && git commit -m "${message}"\``
+              : `the folder is ready but not committed: ${detail}`,
         );
       }
     }
@@ -571,6 +587,8 @@ export class CreateCommand extends Command({
             ]),
         ...(this.install && gitStarted && !hooks ? [`${pm} exec lefthook install`] : []),
         ...(this.install && !formatted ? [`${pm} run format`] : []),
+        // Git needs an identity before the commit below can work (STA-3462).
+        ...(gitStarted && identityMissing ? GIT_IDENTITY_COMMANDS : []),
         ...(gitStarted && !committed ? [`git add -A && git commit -m "${message}"`] : []),
         // Say it before the developer's first commit meets them (review M3).
         ...(gitStarted && lefthook

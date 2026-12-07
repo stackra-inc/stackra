@@ -13,6 +13,8 @@
  *          runway with staging and production still commented out (the minimal profile) is not asked about, and a
  *          `--region` for it is warned about, not reported as placed (STA-3462, R6); a starter with an `.agents/`
  *          source gets its agent links and passes `stackra agents check` as created (STA-3462, R5);
+ *          a first commit git refuses for want of a user identity is named as that, with the two `git config`
+ *          commands in the next steps, never as the hooks' refusal (STA-3462);
  *          the app's `.npmrc` names the registry it fetched from (STA-2897); and the package README documents the
  *          command and every one of its options.
  * Boundary: test only; the starter is a stub, the folder a temporary one and every child process scripted.
@@ -507,6 +509,50 @@ describe("CreateCommand", () => {
       'git add -A && git commit -m "chore: create the app with stackra create"',
     );
     expect(result.stdout).toMatch(/Next[\s\S]*git add -A && git commit -m/);
+    // A hook's refusal is not a missing identity: no `git config` step is named.
+    expect(all).not.toContain("git has no user identity");
+    expect(result.stdout).not.toContain("git config --global user.email");
+  });
+
+  it("names git's missing identity, not the hooks, when the first commit fails for it, with the two config commands (STA-3462)", async () => {
+    extra.set("lefthook.yml", "pre-commit:\n  jobs: []\n");
+    // What git printed on a fresh build box: no user.name or user.email, exit 128; the hooks themselves passed.
+    const refused = hooking("pnpm install").on(
+      "git commit -q -m chore: create the app with stackra create",
+      {
+        code: 128,
+        output:
+          "Author identity unknown\n\n*** Please tell me who you are.\n\nfatal: unable to auto-detect email address (got 'root@box.(none)')\n",
+      },
+    );
+    const result = await runCommandForTest([CreateCommand], argv, { process: refused, cwd: root });
+    expect(result.exitCode).toBe(0);
+    const all = `${result.stdout}${result.stderr}`;
+    expect(all).toContain("git has no user identity on this machine");
+    expect(all).not.toContain("the app's git hooks refused the first commit");
+    // The next steps set the identity before the commit they give to run again.
+    expect(result.stdout).toMatch(
+      /Next[\s\S]*git config --global user\.name "Your Name"[\s\S]*git config --global user\.email "you@example\.com"[\s\S]*git add -A && git commit -m/,
+    );
+  });
+
+  it("names git's missing identity when the app has no hooks either (STA-3462)", async () => {
+    const refused = mapped(new MemoryProcessRunnerDriver())
+      .on("git init -q")
+      .on("pnpm install")
+      .on("pnpm exec stackra gen")
+      .on("pnpm run typecheck")
+      .on("pnpm run test")
+      .on("git add -A")
+      .on("git commit -q -m chore: create the app with stackra create", {
+        code: 128,
+        output: "fatal: no email was given and auto-detection is disabled\n",
+      });
+    const result = await runCommandForTest([CreateCommand], argv, { process: refused, cwd: root });
+    expect(result.exitCode).toBe(0);
+    const all = `${result.stdout}${result.stderr}`;
+    expect(all).toContain("git has no user identity on this machine");
+    expect(result.stdout).toContain('git config --global user.email "you@example.com"');
   });
 
   it("refuses an author with a line separator, which would break LICENSE's copyright line (L6)", async () => {
