@@ -25,6 +25,12 @@ const SUPPORT_URL = "https://support.figentra.com";
 const REPOSITORY_URL = "https://github.com/stackra-inc/stackra";
 
 /**
+ * The RFC 9116 contact file, by its full URL: the docs Worker answers it ahead of the static assets, so the prerendered
+ * site has no file there and the build's link check (checkDocsLinks) would report a site path as broken.
+ */
+const SECURITY_TXT_URL = "https://docs.stackra.figentra.com/.well-known/security.txt";
+
+/**
  * The maintainers' pages that moved out of the site to `docs/internal` (launch checklist A29), as their old site paths
  * without the leading slash. Each one redirects to its file on GitHub; the audience test checks every page in
  * docs/internal has its redirect.
@@ -284,7 +290,7 @@ export class StackraDocsConfig extends DocsConfig {
         items: [
           { label: "Security overview", href: "/customers/security" },
           { label: "Report a vulnerability", href: "/customers/disclosure" },
-          { label: "security.txt", href: "/.well-known/security.txt" },
+          { label: "security.txt", href: SECURITY_TXT_URL },
         ],
       },
       {
