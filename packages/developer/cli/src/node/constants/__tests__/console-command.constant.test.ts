@@ -1,7 +1,9 @@
 /**
  * Stackra file contract:
  * Purpose: unit tests of `CONSOLE_COMMAND`: it runs the member's console entry with the arguments and returns its exit
- *          code, runs it in the member's folder (STA-2888), finds the member by path or by workspace folder name,
+ *          code, runs it in the member's folder (STA-2888), keeps the module runner open while the command runs, so a
+ *          module the command imports on the way loads (STA-3462, R16), finds the member by path or by workspace
+ *          folder name,
  *          exits 2 and says so when the member has no
  *          console entry, and refuses a missing or unknown member.
  * Boundary: test only; the member is a throwaway folder whose entry is a plain script, run by the real `node`.
@@ -84,6 +86,25 @@ describe("CONSOLE_COMMAND", () => {
       "--json",
       1,
     ]);
+  });
+
+  it("keeps the module runner open until the command settles, for a module it imports while running (R16)", async () => {
+    // A handler loaded on first use: imported by `run`, after the entry itself has loaded.
+    service(
+      "billing",
+      [
+        "export const run = async (argv: readonly string[]): Promise<number> => {",
+        '  const { exitCodeOf } = await import("./handler");',
+        "  return exitCodeOf(argv);",
+        "};",
+        "",
+      ].join("\n"),
+    );
+    writeFileSync(
+      join(root, "services", "billing", ".stackra", "entry", "handler.ts"),
+      "export const exitCodeOf = (argv: readonly string[]): number => argv.length + 40;\n",
+    );
+    expect(await CONSOLE_COMMAND.run(context(["billing", "db:status"], ["--json"]).run)).toBe(42);
   });
 
   // @covers sta-1731:FR-009
