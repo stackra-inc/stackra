@@ -3,7 +3,8 @@
  * Purpose: `checkRunwayFiles(input)`, ADR 0296 enforcement (STA-598): each runway file parses as YAML with no repeated key
  *          and passes `parseRunway` for its kind; the root also passes `checkPlacement` against the service keys, and each
  *          service runway passes `checkRequires` against the root (STA-2049) and, when the runway build has it,
- *          `checkActionStores` against the root and the member's committed manifest (STA-2798); the root passes
+ *          `checkActionStores` against the root and the member's committed manifest (STA-2798) and, when the runway
+ *          build has it, `checkServiceDestinations` (its own services destination, ADR 0542 decision 2); the root passes
  *          `checkDestinations`, when the runway build has it (O8, STA-2100), and `checkEnvironmentRegion` (ADR 0524).
  *          Every parsed file passes `checkRuntimeOnlyConfig` against `runtimeOnly`, when the runway build has it: a
  *          `config` block never sets a field only the runtime may set (STA-2844).
@@ -11,13 +12,20 @@
  *           Errors other than `RunwayInvalidError` propagate.
  * Runtime: node
  *          A service member inside a product folder and a deployed integration are placed by `members` (STA-2936).
- * Governing contract: ADR 0296 (and its amendment of 2026-11-26, STA-2844); STA-2798; STA-2936.
+ * Governing contract: ADR 0296 (and its amendment of 2026-11-26, STA-2844); STA-2798; STA-2936; ADR 0542
+ *                     (decision 2); STA-3559.
  */
 import { parseDocument } from "yaml";
 
 import { runwayKindOf } from "#node/functions/runway-kind-of.function";
 import type { RunwayApi } from "#node/types/runway-api.type";
 import type { RuntimeOnlyFieldShape } from "#node/types/runtime-only-field-shape.type";
+
+/** A service runway file's member: its folder (`services/identity`) and that folder's last segment as its key. */
+function memberOf(file: string): { key: string; path: string } {
+  const path = file.replace(/\/?runway\.yaml$/, "");
+  return { key: path.slice(path.lastIndexOf("/") + 1), path };
+}
 
 /**
  * The runway-file findings.
@@ -93,6 +101,8 @@ export function checkRunwayFiles(input: {
           parsed,
           readManifest?.(file.replace(/runway\.yaml$/, "stackra.manifest.json")),
         ) ?? []),
+        // ADR 0542 decision 2: the member's own destination, matched by key or folder as gen matches it.
+        ...(runway.checkServiceDestinations?.(root, parsed, memberOf(file)) ?? []),
       ])
         out.push(`${file}: ${path}: ${message}`);
   return out;

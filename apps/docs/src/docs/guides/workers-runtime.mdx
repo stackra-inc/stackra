@@ -46,8 +46,9 @@ environments:
 ```
 
 The member's destination wins over the root's in that environment only, and `stackra runway show --resolved --member`
-shows it as the member's `destination`. The service still ships only when the root lists it under
-`targets.cloudflare-workers.members`.
+shows it as the member's `destination`; the secret sync hands that service's names to the Workers provider. The service
+still ships only when the root lists it under `targets.cloudflare-workers.members`, so `runway validate` refuses a
+Workers line the root does not list, and a destination name no driver serves.
 
 When at least one environment sends a service to Workers, `stackra gen` writes these files beside the engine output.
 A service no environment sends to Workers gets none of them, and its engine output stays byte for byte the same.

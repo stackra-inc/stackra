@@ -9,12 +9,14 @@
  *          no manifest is not checked, and a runway block that names the stores' environment is refused as runtime-only.
  *          The self-hosted default (plan A42): a root that names no environment passes with no vendor account, one
  *          warning per environment that ships to the planned `compose` destination; a root that still holds the
- *          engine block removed in 0.34.0 fails with `runway_engine_block_removed`.
+ *          engine block removed in 0.34.0 fails with `runway_engine_block_removed`. A service's own destination (ADR
+ *          0542 decision 2): a misspelt one and a Workers one the root does not ship fail with the file and the path,
+ *          and a planned `compose` one is a warning.
  * Boundary: test only; builds repositories in a temporary folder, with an installed package's manifest under the
  *           member's `node_modules`.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0352; ADR 0296 (enforcement, and the amendment of 2026-11-26);
- *                     STA-2844; STA-2798.
+ *                     STA-2844; STA-2798; ADR 0542 (decision 2); STA-3559.
  */
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -281,5 +283,40 @@ describe("runway validate (the self-hosted default, plan A42)", () => {
     expect(output).toContain(
       "runway.yaml is invalid: providers.encore: runway_engine_block_removed",
     );
+  });
+});
+
+/** The `api` service runway naming `destination` as its own in staging. */
+const sendingTo = (destination: string): string =>
+  [
+    "version: 3",
+    "environments:",
+    "  staging:",
+    "    destinations:",
+    `      services: ${destination}`,
+    "",
+  ].join("\n");
+
+describe("runway validate (a service's own destination, ADR 0542 decision 2)", () => {
+  it("refuses a misspelt destination with the file and the path", async () => {
+    const run = await validate(repository(sendingTo("cloudfare-workers")));
+    expect(run.exitCode).toBe(1);
+    expect(run.stderr).toContain(
+      "services/api/runway.yaml: environments.staging.destinations.services: No driver ships services to cloudfare-workers",
+    );
+  });
+
+  it("refuses a Workers line the root does not ship", async () => {
+    const run = await validate(repository(sendingTo("cloudflare-workers")));
+    expect(run.exitCode).toBe(1);
+    expect(run.stderr).toContain("targets.cloudflare-workers.members has no entry for it");
+  });
+
+  it("warns about a planned destination and passes", async () => {
+    const run = await validate(repository(sendingTo("compose")));
+    expect(run.stdout + run.stderr).toContain(
+      "services/api/runway.yaml: environments.staging.destinations.services: compose is self-hosting",
+    );
+    expect(run.exitCode).toBe(0);
   });
 });
