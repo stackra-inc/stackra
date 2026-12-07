@@ -246,6 +246,14 @@
       "from": "@stackra/app"
     },
     {
+      "code": "app_overloaded",
+      "kind": "unavailable",
+      "category": "unavailable",
+      "module": "app",
+      "class": "AppOverloadedError",
+      "from": "@stackra/app"
+    },
+    {
       "code": "bearer_token_invalid",
       "kind": "unauthenticated",
       "category": "unauthenticated",
@@ -283,6 +291,14 @@
       "category": "precondition_failed",
       "module": "database",
       "class": "AppendOnlyWriteError",
+      "from": "@stackra/database"
+    },
+    {
+      "code": "connection_pool_exhausted",
+      "kind": "unavailable",
+      "category": "unavailable",
+      "module": "database",
+      "class": "ConnectionPoolExhaustedError",
       "from": "@stackra/database"
     },
     {
@@ -422,6 +438,14 @@
       "from": "@stackra/queue"
     },
     {
+      "code": "job_settled",
+      "kind": "conflict",
+      "category": "conflict",
+      "module": "queue",
+      "class": "JobSettledError",
+      "from": "@stackra/queue"
+    },
+    {
       "code": "job_timed_out",
       "kind": "unavailable",
       "category": "unavailable",
@@ -448,6 +472,11 @@
   ],
   "models": [],
   "drivers": [
+    {
+      "port": "HealthIndicator",
+      "key": "contracts.HealthIndicator",
+      "candidates": ["migrations", "pipeline"]
+    },
     {
       "port": "DeviceSequenceStore",
       "key": "actions.DeviceSequenceStore",
@@ -655,7 +684,8 @@
       "classes": {
         "async": {
           "class": "AsyncContextStorageDriver",
-          "from": "@stackra/actions/node"
+          "from": "@stackra/actions/node",
+          "runtimes": ["node", "worker"]
         }
       },
       "from": "@stackra/actions"
@@ -721,9 +751,40 @@
       "from": "@stackra/actions"
     },
     {
+      "port": "EdgeNonceStore",
+      "key": "app.EdgeNonceStore",
+      "candidates": ["cache", "memory"],
+      "classes": {
+        "cache": {
+          "class": "CacheEdgeNonceStoreDriver",
+          "from": "@stackra/app/server",
+          "deps": [
+            {
+              "class": {
+                "name": "Cache",
+                "from": "@stackra/cache/contracts"
+              }
+            }
+          ],
+          "runtimes": ["node", "worker"]
+        },
+        "memory": {
+          "class": "MemoryEdgeNonceStoreDriver",
+          "from": "@stackra/app/server",
+          "runtimes": ["node", "worker"]
+        }
+      },
+      "selectedBy": "config:app.edge.nonces",
+      "config": {
+        "class": "EdgeConfig",
+        "from": "@stackra/app/server"
+      },
+      "from": "@stackra/app"
+    },
+    {
       "port": "EdgeSigningKeys",
       "key": "app.EdgeSigningKeys",
-      "candidates": ["env", "memory"],
+      "candidates": ["env", "memory", "secrets"],
       "classes": {
         "env": {
           "class": "EnvEdgeSigningKeysDriver",
@@ -735,31 +796,35 @@
                 "from": "@stackra/app/server"
               }
             }
-          ]
+          ],
+          "runtimes": ["node", "worker"]
         },
         "memory": {
           "class": "MemoryEdgeSigningKeysDriver",
-          "from": "@stackra/app/server"
+          "from": "@stackra/app/server",
+          "runtimes": ["node", "worker"]
+        },
+        "secrets": {
+          "class": "SecretsEdgeSigningKeysDriver",
+          "from": "@stackra/app/server",
+          "deps": [
+            {
+              "class": {
+                "name": "SecretStore",
+                "from": "@stackra/config/contracts"
+              }
+            },
+            {
+              "class": {
+                "name": "EdgeConfig",
+                "from": "@stackra/app/server"
+              }
+            }
+          ],
+          "runtimes": ["node", "worker"]
         }
       },
       "selectedBy": "config:app.edge.keys",
-      "config": {
-        "class": "EdgeConfig",
-        "from": "@stackra/app/server"
-      },
-      "from": "@stackra/app"
-    },
-    {
-      "port": "EdgeNonceStore",
-      "key": "app.EdgeNonceStore",
-      "candidates": ["memory"],
-      "classes": {
-        "memory": {
-          "class": "MemoryEdgeNonceStoreDriver",
-          "from": "@stackra/app/server"
-        }
-      },
-      "selectedBy": "config:app.edge.nonces",
       "config": {
         "class": "EdgeConfig",
         "from": "@stackra/app/server"
@@ -773,7 +838,8 @@
       "classes": {
         "memory": {
           "class": "MemoryJsonWebKeysDriver",
-          "from": "@stackra/app/server"
+          "from": "@stackra/app/server",
+          "runtimes": ["node", "worker"]
         },
         "oidc": {
           "class": "OidcJsonWebKeysDriver",
@@ -785,7 +851,8 @@
                 "from": "@stackra/app/server"
               }
             }
-          ]
+          ],
+          "runtimes": ["node", "worker"]
         }
       },
       "from": "@stackra/app"
@@ -811,10 +878,485 @@
                 "from": "@stackra/clients"
               }
             }
-          ]
+          ],
+          "runtimes": ["node", "worker"]
         }
       },
       "from": "@stackra/app"
+    },
+    {
+      "port": "HealthIndicator",
+      "key": "contracts.HealthIndicator",
+      "candidates": ["cache"],
+      "classes": {
+        "cache": {
+          "class": "CacheHealthIndicatorDriver",
+          "from": "@stackra/cache",
+          "deps": [
+            {
+              "class": {
+                "name": "Cache",
+                "from": "@stackra/cache/contracts"
+              }
+            },
+            {
+              "class": {
+                "name": "CacheConfig",
+                "from": "@stackra/cache"
+              }
+            }
+          ]
+        }
+      },
+      "from": "@stackra/cache"
+    },
+    {
+      "port": "CacheMetrics",
+      "key": "cache.CacheMetrics",
+      "candidates": ["counting", "logger", "none"],
+      "classes": {
+        "counting": {
+          "class": "CountingCacheMetricsDriver",
+          "from": "@stackra/cache"
+        },
+        "logger": {
+          "class": "LoggerCacheMetricsDriver",
+          "from": "@stackra/cache",
+          "deps": [
+            {
+              "class": {
+                "name": "Logger",
+                "from": "@stackra/contracts"
+              }
+            }
+          ]
+        },
+        "none": {
+          "class": "NoneCacheMetricsDriver",
+          "from": "@stackra/cache"
+        }
+      },
+      "selectedBy": "config:cache.metrics",
+      "config": {
+        "class": "CacheConfig",
+        "from": "@stackra/cache"
+      },
+      "from": "@stackra/cache"
+    },
+    {
+      "port": "CacheLock",
+      "key": "cache.CacheLock",
+      "candidates": ["local"],
+      "classes": {
+        "local": {
+          "class": "LocalCacheLockDriver",
+          "from": "@stackra/cache"
+        }
+      },
+      "selectedBy": "config:cache.lock",
+      "config": {
+        "class": "CacheConfig",
+        "from": "@stackra/cache"
+      },
+      "from": "@stackra/cache"
+    },
+    {
+      "port": "Cache",
+      "key": "cache.Cache",
+      "candidates": [
+        "memory",
+        "storage",
+        "encore",
+        "postgres",
+        "valkey",
+        "durable_object",
+        "workers"
+      ],
+      "classes": {
+        "memory": {
+          "class": "MemoryCacheDriver",
+          "from": "@stackra/cache",
+          "deps": [
+            {
+              "class": {
+                "name": "CacheConfig",
+                "from": "@stackra/cache"
+              }
+            },
+            {
+              "class": {
+                "name": "CacheNamespace",
+                "from": "@stackra/cache/contracts"
+              }
+            },
+            {
+              "class": {
+                "name": "Clock",
+                "from": "@stackra/contracts"
+              }
+            },
+            {
+              "class": {
+                "name": "CacheMetrics",
+                "from": "@stackra/cache/contracts"
+              }
+            }
+          ]
+        },
+        "storage": {
+          "class": "StorageCacheDriver",
+          "from": "@stackra/cache",
+          "deps": [
+            {
+              "class": {
+                "name": "Storage",
+                "from": "@stackra/storage/contracts"
+              }
+            },
+            {
+              "class": {
+                "name": "CacheNamespace",
+                "from": "@stackra/cache/contracts"
+              }
+            },
+            {
+              "class": {
+                "name": "Clock",
+                "from": "@stackra/contracts"
+              }
+            },
+            {
+              "class": {
+                "name": "CacheMetrics",
+                "from": "@stackra/cache/contracts"
+              }
+            }
+          ]
+        },
+        "encore": {
+          "class": "EncoreCacheDriver",
+          "from": "@stackra/cache/node",
+          "deps": [
+            {
+              "class": {
+                "name": "CacheConfig",
+                "from": "@stackra/cache"
+              }
+            },
+            {
+              "class": {
+                "name": "CacheNamespace",
+                "from": "@stackra/cache/contracts"
+              }
+            },
+            {
+              "class": {
+                "name": "Clock",
+                "from": "@stackra/contracts"
+              }
+            },
+            {
+              "class": {
+                "name": "CacheLock",
+                "from": "@stackra/cache/contracts"
+              }
+            },
+            {
+              "class": {
+                "name": "CacheMetrics",
+                "from": "@stackra/cache/contracts"
+              }
+            }
+          ]
+        },
+        "postgres": {
+          "class": "PostgresCacheDriver",
+          "from": "@stackra/cache/node",
+          "deps": [
+            {
+              "class": {
+                "name": "CacheConfig",
+                "from": "@stackra/cache"
+              }
+            },
+            {
+              "class": {
+                "name": "CacheSql",
+                "from": "@stackra/cache/contracts"
+              }
+            },
+            {
+              "class": {
+                "name": "CacheNamespace",
+                "from": "@stackra/cache/contracts"
+              }
+            },
+            {
+              "class": {
+                "name": "Clock",
+                "from": "@stackra/contracts"
+              }
+            },
+            {
+              "class": {
+                "name": "CacheLock",
+                "from": "@stackra/cache/contracts"
+              }
+            },
+            {
+              "class": {
+                "name": "CacheMetrics",
+                "from": "@stackra/cache/contracts"
+              }
+            }
+          ]
+        },
+        "valkey": {
+          "class": "ValkeyCacheDriver",
+          "from": "@stackra/cache/node",
+          "deps": [
+            {
+              "class": {
+                "name": "CacheConfig",
+                "from": "@stackra/cache"
+              }
+            },
+            {
+              "class": {
+                "name": "CacheNamespace",
+                "from": "@stackra/cache/contracts"
+              }
+            },
+            {
+              "class": {
+                "name": "Clock",
+                "from": "@stackra/contracts"
+              }
+            },
+            {
+              "class": {
+                "name": "CacheLock",
+                "from": "@stackra/cache/contracts"
+              }
+            },
+            {
+              "class": {
+                "name": "CacheMetrics",
+                "from": "@stackra/cache/contracts"
+              }
+            }
+          ]
+        },
+        "durable_object": {
+          "class": "DurableObjectCacheDriver",
+          "from": "@stackra/cache/worker",
+          "deps": [
+            {
+              "class": {
+                "name": "CacheConfig",
+                "from": "@stackra/cache"
+              }
+            },
+            {
+              "class": {
+                "name": "CacheNamespace",
+                "from": "@stackra/cache/contracts"
+              }
+            },
+            {
+              "class": {
+                "name": "Clock",
+                "from": "@stackra/contracts"
+              }
+            },
+            {
+              "class": {
+                "name": "CacheLock",
+                "from": "@stackra/cache/contracts"
+              }
+            },
+            {
+              "class": {
+                "name": "CacheMetrics",
+                "from": "@stackra/cache/contracts"
+              }
+            }
+          ]
+        },
+        "workers": {
+          "class": "WorkersCacheDriver",
+          "from": "@stackra/cache/worker",
+          "deps": [
+            {
+              "class": {
+                "name": "CacheConfig",
+                "from": "@stackra/cache"
+              }
+            },
+            {
+              "class": {
+                "name": "CacheNamespace",
+                "from": "@stackra/cache/contracts"
+              }
+            },
+            {
+              "class": {
+                "name": "Clock",
+                "from": "@stackra/contracts"
+              }
+            },
+            {
+              "class": {
+                "name": "CacheLock",
+                "from": "@stackra/cache/contracts"
+              }
+            },
+            {
+              "class": {
+                "name": "CacheMetrics",
+                "from": "@stackra/cache/contracts"
+              }
+            }
+          ]
+        }
+      },
+      "selectedBy": "config:cache.driver",
+      "config": {
+        "class": "CacheConfig",
+        "from": "@stackra/cache"
+      },
+      "from": "@stackra/cache"
+    },
+    {
+      "port": "CacheNamespace",
+      "key": "cache.CacheNamespace",
+      "candidates": ["shared"],
+      "classes": {
+        "shared": {
+          "class": "SharedCacheNamespaceDriver",
+          "from": "@stackra/cache"
+        }
+      },
+      "selectedBy": "config:cache.namespace",
+      "config": {
+        "class": "CacheConfig",
+        "from": "@stackra/cache"
+      },
+      "from": "@stackra/cache"
+    },
+    {
+      "port": "SecretStore",
+      "key": "config.SecretStore",
+      "candidates": ["encore", "memory", "aws_secrets_manager"],
+      "classes": {
+        "encore": {
+          "class": "EncoreSecretStoreDriver",
+          "from": "@stackra/config"
+        },
+        "memory": {
+          "class": "MemorySecretStoreDriver",
+          "from": "@stackra/config"
+        },
+        "aws_secrets_manager": {
+          "class": "AwsSecretsManagerSecretStoreDriver",
+          "from": "@stackra/config/node",
+          "deps": [
+            {
+              "class": {
+                "name": "AwsSecretsManagerConfig",
+                "from": "@stackra/config"
+              }
+            }
+          ]
+        }
+      },
+      "selectedBy": "config:config.secrets.store",
+      "config": {
+        "class": "SecretsConfig",
+        "from": "@stackra/config"
+      },
+      "from": "@stackra/config"
+    },
+    {
+      "port": "Signer",
+      "key": "contracts.Signer",
+      "candidates": ["ephemeral", "kms", "secret"],
+      "classes": {
+        "ephemeral": {
+          "class": "EphemeralSignerDriver",
+          "from": "@stackra/config",
+          "deps": [
+            {
+              "class": {
+                "name": "SignerConfig",
+                "from": "@stackra/config"
+              }
+            }
+          ]
+        },
+        "kms": {
+          "class": "KmsSignerDriver",
+          "from": "@stackra/config",
+          "deps": [
+            {
+              "class": {
+                "name": "SignerConfig",
+                "from": "@stackra/config"
+              }
+            },
+            {
+              "class": {
+                "name": "KmsClient",
+                "from": "@stackra/config/contracts"
+              }
+            }
+          ]
+        },
+        "secret": {
+          "class": "SecretSignerDriver",
+          "from": "@stackra/config",
+          "deps": [
+            {
+              "class": {
+                "name": "SignerConfig",
+                "from": "@stackra/config"
+              }
+            },
+            {
+              "class": {
+                "name": "SecretStore",
+                "from": "@stackra/config/contracts"
+              }
+            }
+          ]
+        }
+      },
+      "selectedBy": "config:config.signer.driver",
+      "config": {
+        "class": "SignerConfig",
+        "from": "@stackra/config"
+      },
+      "from": "@stackra/config"
+    },
+    {
+      "port": "KmsClient",
+      "key": "config.KmsClient",
+      "candidates": ["aws_sdk"],
+      "classes": {
+        "aws_sdk": {
+          "class": "AwsSdkKmsClientDriver",
+          "from": "@stackra/config/node",
+          "deps": [
+            {
+              "class": {
+                "name": "SignerConfig",
+                "from": "@stackra/config"
+              }
+            }
+          ]
+        }
+      },
+      "from": "@stackra/config"
     },
     {
       "port": "Renderer",
@@ -933,7 +1475,8 @@
                 "from": "@stackra/database"
               }
             }
-          ]
+          ],
+          "runtimes": ["node", "worker"]
         }
       },
       "from": "@stackra/database"
@@ -959,7 +1502,8 @@
                 "from": "@stackra/contracts"
               }
             }
-          ]
+          ],
+          "runtimes": ["node", "worker"]
         }
       },
       "from": "@stackra/database"
@@ -979,7 +1523,8 @@
                 "from": "@stackra/database"
               }
             }
-          ]
+          ],
+          "runtimes": ["node", "worker"]
         }
       },
       "from": "@stackra/database"
@@ -991,7 +1536,8 @@
       "classes": {
         "database": {
           "class": "DatabaseUnitOfWorkDriver",
-          "from": "@stackra/database/node"
+          "from": "@stackra/database/node",
+          "runtimes": ["node", "worker"]
         }
       },
       "from": "@stackra/database"
@@ -1023,7 +1569,8 @@
                 "from": "@stackra/actions/contracts"
               }
             }
-          ]
+          ],
+          "runtimes": ["node", "worker"]
         }
       },
       "from": "@stackra/database"
@@ -1031,7 +1578,7 @@
     {
       "port": "Database",
       "key": "database.Database",
-      "candidates": ["postgres", "memory"],
+      "candidates": ["postgres", "memory", "hyperdrive"],
       "classes": {
         "postgres": {
           "class": "PostgresDatabaseDriver",
@@ -1048,6 +1595,18 @@
         "memory": {
           "class": "MemoryDatabaseDriver",
           "from": "@stackra/database/testing"
+        },
+        "hyperdrive": {
+          "class": "HyperdriveDatabaseDriver",
+          "from": "@stackra/database/worker",
+          "deps": [
+            {
+              "class": {
+                "name": "PostgreSqlMikroORM",
+                "from": "@mikro-orm/postgresql"
+              }
+            }
+          ]
         }
       },
       "selectedBy": "config:database.driver",
@@ -1072,7 +1631,8 @@
                 "from": "@stackra/database"
               }
             }
-          ]
+          ],
+          "runtimes": ["node", "worker"]
         }
       },
       "from": "@stackra/database"
@@ -1092,7 +1652,8 @@
                 "from": "@stackra/database"
               }
             }
-          ]
+          ],
+          "runtimes": ["node", "worker"]
         }
       },
       "from": "@stackra/database"
@@ -1104,7 +1665,8 @@
       "classes": {
         "primary": {
           "class": "PrimaryConnectionResolverDriver",
-          "from": "@stackra/database/node"
+          "from": "@stackra/database/node",
+          "runtimes": ["node", "worker"]
         }
       },
       "from": "@stackra/database"
@@ -1124,7 +1686,8 @@
                 "from": "@stackra/database/contracts"
               }
             }
-          ]
+          ],
+          "runtimes": ["node", "worker"]
         }
       },
       "from": "@stackra/database"
@@ -1238,7 +1801,8 @@
                 "from": "@stackra/database"
               }
             }
-          ]
+          ],
+          "runtimes": ["node", "worker"]
         }
       },
       "from": "@stackra/iam"
@@ -1302,7 +1866,7 @@
     {
       "port": "BrokerPublisher",
       "key": "queue.BrokerPublisher",
-      "candidates": ["memory", "topic", "valkey"],
+      "candidates": ["memory", "topic", "valkey", "cloudflare_queues"],
       "classes": {
         "memory": {
           "class": "MemoryBrokerPublisherDriver",
@@ -1323,6 +1887,18 @@
               }
             }
           ]
+        },
+        "cloudflare_queues": {
+          "class": "CloudflareQueuesBrokerPublisherDriver",
+          "from": "@stackra/queue/worker",
+          "deps": [
+            {
+              "class": {
+                "name": "BrokerConfig",
+                "from": "@stackra/queue"
+              }
+            }
+          ]
         }
       },
       "selectedBy": "config:queue.broker.driver",
@@ -1335,7 +1911,7 @@
     {
       "port": "QueueDriver",
       "key": "queue.QueueDriver",
-      "candidates": ["memory", "broker", "postgres"],
+      "candidates": ["memory", "broker", "postgres", "cloudflare_queues"],
       "classes": {
         "memory": {
           "class": "MemoryQueueDriver",
@@ -1367,6 +1943,36 @@
               "class": {
                 "name": "Database",
                 "from": "@stackra/database"
+              }
+            }
+          ]
+        },
+        "cloudflare_queues": {
+          "class": "CloudflareQueuesQueueDriver",
+          "from": "@stackra/queue/worker",
+          "deps": [
+            {
+              "class": {
+                "name": "BrokerPublisher",
+                "from": "@stackra/queue/contracts"
+              }
+            },
+            {
+              "class": {
+                "name": "Database",
+                "from": "@stackra/database"
+              }
+            },
+            {
+              "class": {
+                "name": "Clock",
+                "from": "@stackra/contracts"
+              }
+            },
+            {
+              "class": {
+                "name": "QueueConfig",
+                "from": "@stackra/queue"
               }
             }
           ]
@@ -1424,6 +2030,75 @@
         }
       },
       "from": "@stackra/queue"
+    },
+    {
+      "port": "Storage",
+      "key": "storage.Storage",
+      "candidates": ["web", "memory", "native"],
+      "classes": {
+        "web": {
+          "class": "WebStorageDriver",
+          "from": "@stackra/storage/browser"
+        },
+        "memory": {
+          "class": "MemoryStorageDriver",
+          "from": "@stackra/storage"
+        },
+        "native": {
+          "class": "NativeStorageDriver",
+          "from": "@stackra/storage/native"
+        }
+      },
+      "selectedBy": "config:storage.driver",
+      "config": {
+        "class": "StorageConfig",
+        "from": "@stackra/storage"
+      },
+      "from": "@stackra/storage"
+    },
+    {
+      "port": "PayloadSeal",
+      "key": "storage.PayloadSeal",
+      "candidates": ["memory", "web_crypto", "safe_storage"],
+      "classes": {
+        "memory": {
+          "class": "MemoryPayloadSealDriver",
+          "from": "@stackra/storage",
+          "deps": [
+            {
+              "class": {
+                "name": "Storage",
+                "from": "@stackra/storage/contracts"
+              }
+            }
+          ]
+        },
+        "web_crypto": {
+          "class": "WebCryptoPayloadSealDriver",
+          "from": "@stackra/storage",
+          "deps": [
+            {
+              "class": {
+                "name": "Storage",
+                "from": "@stackra/storage/contracts"
+              }
+            }
+          ]
+        },
+        "safe_storage": {
+          "class": "SafeStoragePayloadSealDriver",
+          "from": "@stackra/storage/desktop",
+          "deps": [
+            {
+              "class": {
+                "name": "Storage",
+                "from": "@stackra/storage/contracts"
+              }
+            }
+          ]
+        }
+      },
+      "from": "@stackra/storage"
     }
   ],
   "integrations": [],
@@ -1443,6 +2118,16 @@
       "class": "StoresConfig",
       "field": "valkeyUrl",
       "from": "@stackra/actions"
+    },
+    {
+      "name": "CACHE_VALKEY_URL",
+      "kind": "secret",
+      "type": "string",
+      "required": false,
+      "config": "cache",
+      "class": "CacheConfig",
+      "field": "valkeyUrl",
+      "from": "@stackra/cache"
     },
     {
       "name": "QUEUE_BROKER_VALKEY_URL",
@@ -1485,6 +2170,16 @@
       "from": "@stackra/app"
     },
     {
+      "name": "STACKRA_DEV_ISSUER_KEYS",
+      "kind": "config",
+      "type": "string",
+      "required": false,
+      "config": "app.bearer",
+      "class": "BearerConfig",
+      "field": "devKeys",
+      "from": "@stackra/app"
+    },
+    {
       "name": "STACKRA_EDGE_SIGNING_KEYS",
       "kind": "secret",
       "type": "string",
@@ -1493,6 +2188,27 @@
       "class": "EdgeConfig",
       "field": "signingKeys",
       "from": "@stackra/app"
+    },
+    {
+      "name": "STACKRA_ENVIRONMENT",
+      "kind": "config",
+      "type": "enum",
+      "values": ["dev", "test", "preview", "staging", "production"],
+      "required": false,
+      "config": "actions.audit",
+      "class": "AuditConfig",
+      "field": "environment",
+      "from": "@stackra/actions"
+    },
+    {
+      "name": "STACKRA_HEARTBEAT_URLS",
+      "kind": "secret",
+      "type": "string",
+      "required": false,
+      "config": "queue.heartbeat",
+      "class": "HeartbeatConfig",
+      "field": "urls",
+      "from": "@stackra/queue"
     },
     {
       "name": "STACKRA_VISITOR_SIGNING_KEY",
@@ -1516,6 +2232,17 @@
     }
   ],
   "commands": [
+    {
+      "name": "cache:clear",
+      "aliases": [],
+      "hidden": false,
+      "audit": false,
+      "bin": false,
+      "class": "CacheClearCommand",
+      "file": "src/node/commands/cache-clear.command.ts",
+      "entry": "node",
+      "from": "@stackra/cache"
+    },
     {
       "name": "db:migrate",
       "aliases": [],
@@ -1599,8 +2326,36 @@
       {
         "kind": "service",
         "subject": "service",
-        "name": "health",
-        "class": "HealthModule"
+        "name": "health"
+      },
+      {
+        "kind": "database",
+        "subject": "database",
+        "name": "health"
+      },
+      {
+        "kind": "topic",
+        "subject": "actions.analytics.tracked.v1",
+        "name": "health-event-actions-analytics-tracked-v1",
+        "class": "AnalyticsTracked"
+      },
+      {
+        "kind": "topic",
+        "subject": "actions.approval.granted.v1",
+        "name": "health-event-actions-approval-granted-v1",
+        "class": "ApprovalGranted"
+      },
+      {
+        "kind": "topic",
+        "subject": "actions.audit_entry.recorded.v1",
+        "name": "health-event-actions-audit-entry-recorded-v1",
+        "class": "AuditEntryRecorded"
+      },
+      {
+        "kind": "topic",
+        "subject": "actions.usage.recorded.v1",
+        "name": "health-event-actions-usage-recorded-v1",
+        "class": "UsageRecorded"
       }
     ]
   },
@@ -1619,5 +2374,59 @@
         }
       }
     }
-  }
+  },
+  "migrations": [
+    {
+      "id": "database.0001_create_sequence_tables",
+      "sha256": "4d77d0a66d2ef9d731f143c651599820f2703268821f865bb27ab535f288bd7c"
+    },
+    {
+      "id": "database.0002_create_action_store_tables",
+      "sha256": "015a8556f1d3c32d4dd2e37a6d107b5eecb4c8253808c60a63f70a9d1e3a4ac3"
+    },
+    {
+      "id": "database.0003_create_seed_records",
+      "sha256": "320abd310e87af7a23126e26fdedae6298bd44f0e93f660b44bbc89ed5f66c20"
+    },
+    {
+      "id": "database.0004_create_projection_rows",
+      "sha256": "3715ef3300789147f5b4529c681da7988690ad213cd407d16f8436044968b82b"
+    },
+    {
+      "id": "database.0005_create_cache_tables",
+      "sha256": "441efc71d65ffb050fc18c01404e40e7b357cde6e2becfda583dcee19cb6194f"
+    },
+    {
+      "id": "database.0006_add_isolation_scope",
+      "sha256": "2ded8f6fa89f07e53767b3aa0002d36020e2542082b7aa82d78f72a88d39e8c8"
+    },
+    {
+      "id": "database.0007_contract_isolation_scope",
+      "sha256": "fb50412e6643022810bf7bd4a25a72a20e0ee687181ff437133b3bdb38ce1fe7"
+    },
+    {
+      "id": "database.0008_add_idempotency_refusal",
+      "sha256": "4ebe6132e885fb320696e4418db1041086c561a30b41e598ca1106871a50a4a7"
+    },
+    {
+      "id": "database.0009_create_backfill_runs",
+      "sha256": "96b96a3e5e2a090997659af463cc489fe6ccd350bc879d8ff97b0f5462ab4aa1"
+    },
+    {
+      "id": "iam.0001_create_policy_snapshots",
+      "sha256": "e0f78602947d07db003d976dff81622ea7054b5d9f594c41441c0dacb2f09778"
+    },
+    {
+      "id": "queue.0001_create_jobs",
+      "sha256": "2d7d52979f411220a3b6bc08aa5b72671e1b4c0a798da76962b4286a4250c855"
+    },
+    {
+      "id": "queue.0002_add_job_fairness",
+      "sha256": "ccbaee05b3b1d339889eeafa450a9466a087dca344427417ae160dfa61eac4a8"
+    },
+    {
+      "id": "queue.0003_contract_queue_tenancy",
+      "sha256": "67281404e0cf718989b6df7a7cc8b4a9b6487a76042ba76d704cafe1d0fa5b83"
+    }
+  ]
 }
