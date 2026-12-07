@@ -1,8 +1,9 @@
 /**
  * Stackra file contract:
  * Purpose: Stand-in barrel: the `.` entry of @stackra/platform (the capability codes and the config vocabulary, the
- *          app lock, desktop, PWA and push configurations with their shipped schemas, and the memory drivers) until
- *          `stackra gen` writes the entry barrels (STA-339).
+ *          app lock, desktop, PWA and push configurations with their shipped schemas, the memory drivers, and
+ *          `CaptchaFailedError`, the refusal of a failed captcha check) until `stackra gen` writes the entry barrels
+ *          (STA-339).
  * Boundary: names each re-export and declares nothing. `Platform` is exported from `./contracts` only (registry A3,
  *           ADR 0294 decision 15). The option shapes, the share inbox and the refusal builder stay internal.
  * Runtime: isomorphic
@@ -49,6 +50,7 @@ export { PromptMoment } from "#core/enums/prompt-moment.enum";
 export { TrayClickAction } from "#core/enums/tray-click-action.enum";
 export { UpdateStrategy } from "#core/enums/update-strategy.enum";
 export { WindowKind } from "#core/enums/window-kind.enum";
+export { CaptchaFailedError } from "#core/errors/captcha-failed.error";
 export { appLockPolicy } from "#core/functions/app-lock-policy.function";
 export { enterKioskOnLaunch } from "#core/functions/enter-kiosk-on-launch.function";
 export type { AppLockPolicy } from "#core/types/app-lock-policy.type";
