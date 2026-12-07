@@ -29,6 +29,15 @@ interface ConsoleEntry {
 }
 
 /**
+ * The `module-sync` export condition when this Node resolves it, as `runnerImport` reads it from Vite's own
+ * `#module-sync-enabled` import (not public): Node matches `module-sync` exactly where `require(esm)` is supported.
+ */
+const MODULE_SYNC: readonly string[] =
+  "require_module" in process.features && process.features.require_module === true
+    ? ["module-sync"]
+    : [];
+
+/**
  * Imports `entry` through a Vite module runner for the member at `root` and calls `use` with it, closing the runner
  * only once `use` settles. The environment is the one `runnerImport` builds (an `inline` server environment that
  * externalizes every bare import, with the module-runner transform), with the house legacy decorator transform, since
@@ -57,7 +66,8 @@ async function withEntry<T>(
         inline: {
           consumer: "server",
           dev: { moduleRunnerTransform: true },
-          resolve: { external: true, mainFields: [], conditions: ["node"] },
+          // `runnerImport` adds `module-sync` where Node resolves it, which is where `require(esm)` is on.
+          resolve: { external: true, mainFields: [], conditions: ["node", ...MODULE_SYNC] },
         },
       },
     },
