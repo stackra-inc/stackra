@@ -1,5 +1,70 @@
 # @stackra/access-log
 
+## 0.35.0
+
+### Patch Changes
+
+- 821ca57: The Postgres write audit and access log can append on a real database (STA-1583). Both `PostgresAuditTrailDriver` and
+  `PostgresAccessLogSinkDriver` read their chain's head with `find({}, { orderBy: { sequence: "desc" }, limit: 1 })`
+  instead of `findOne({}, ...)`, which MikroORM 7 refuses with "You cannot call 'EntityManager.findOne()' with empty
+  'where' parameter". Before, on Postgres every audited action threw, so a deployment that bound the `postgres` audit
+  trail (required since actions refuse to run unaudited) could not run an action; and every logged read lost its access
+  record (`access_log_write_failed`), or was refused for a class that fails closed. No migration and no schema change:
+  the query is the only difference, and the stored chain is unchanged.
+- 06b5fea: The entity of a model field typed through the `@Field(zod)` hatch now takes its ORM type from the field's migration column, not always `json`. The migration owns the column type (ADR 0159), so `t.string`, `t.enum` and `t.uuid` columns are `string`, `t.integer` is `integer`, `t.bigint` is `bigint`, `t.decimal` is `double`, `t.boolean` is `boolean`, `t.timestamp` is `datetime` and `t.jsonb` stays `json`. A hatch with no column found keeps `json`.
+  
+  Before, the ORM stored every hatch value JSON-encoded, so a date like `"2026-11-01"` was written with its quotes. GEO's `varchar(10)` column and any `t.enum()` column with a check constraint refused every such write, in production too. In core the same latent bug sat on `StoredView.sharing` and `StoredView.layout` (panel) and `AuditLogEntry.outcome` (access-log); their committed `src/node/entities.gen.ts` now type them `string`.
+  
+  Gen prints one `info` line per hatch field whose type is taken from its column, for example `info hatch_column_type AuditLogEntry.outcome: stored as string, from t.enum() in <migration file>`. It is a notice: it never blocks and is not counted among the warnings.
+  
+  `hatch_column_unmapped` is the one refusal: a hatch whose column is added with a method that has no ORM type (`t.tsvector`, `t.point`, `t.polygon`, `t.line`). It names the model, the field and the migration, and blocks at once.
+  
+  A bump can change `entities.gen.ts` for such fields in a member that passed gen before (`json` becomes `string`, `integer` and so on); regenerate and commit it. A member with a hatch field on an unmapped column can also surface `hatch_column_unmapped`.
+- Updated dependencies [a9ec0c3]
+- Updated dependencies [16e6993]
+- Updated dependencies [030d798]
+- Updated dependencies [a1f251b]
+- Updated dependencies [9648943]
+- Updated dependencies [f697ee7]
+- Updated dependencies [18a1acf]
+- Updated dependencies [9648943]
+- Updated dependencies [2738f35]
+- Updated dependencies [c2c1b23]
+- Updated dependencies [bc454f8]
+- Updated dependencies [31613c2]
+- Updated dependencies [5143aaf]
+- Updated dependencies [5143aaf]
+- Updated dependencies [5143aaf]
+- Updated dependencies [b2e95b4]
+- Updated dependencies [4f170a1]
+- Updated dependencies [06dfe27]
+- Updated dependencies [ad89035]
+- Updated dependencies [8e0fd54]
+- Updated dependencies [8e0fd54]
+- Updated dependencies [8e0fd54]
+- Updated dependencies [8e0fd54]
+- Updated dependencies [a7de8d2]
+- Updated dependencies [8e0fd54]
+- Updated dependencies [8e0fd54]
+- Updated dependencies [8e0fd54]
+  - @stackra/actions@0.35.0
+  - @stackra/console@0.35.0
+  - @stackra/config@0.35.0
+  - @stackra/database@0.35.0
+  - @stackra/queue@0.35.0
+  - @stackra/testing@0.35.0
+  - @stackra/outbox@0.35.0
+  - @stackra/contracts@0.35.0
+  - @stackra/events@0.35.0
+  - @stackra/model@0.35.0
+  - @stackra/tenancy@0.35.0
+  - @stackra/iam@0.35.0
+  - @stackra/container@0.35.0
+  - @stackra/scheduler@0.35.0
+  - @stackra/errors@0.35.0
+  - @stackra/support@0.35.0
+  - @stackra/validation@0.35.0
+
 ## 0.34.0
 
 ### Patch Changes

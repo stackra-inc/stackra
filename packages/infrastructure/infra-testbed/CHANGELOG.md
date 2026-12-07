@@ -1,5 +1,12 @@
 # @stackra/infra-testbed
 
+## 0.35.0
+
+### Patch Changes
+
+- Updated dependencies [31613c2]
+  - @stackra/contracts@0.35.0
+
 ## 0.34.0
 
 ### Minor Changes

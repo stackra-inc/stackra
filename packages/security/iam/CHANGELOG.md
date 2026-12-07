@@ -1,5 +1,66 @@
 # @stackra/iam
 
+## 0.35.0
+
+### Patch Changes
+
+- 8e0fd54: Close four gaps a Workers service hit at run time (ADR 0542, STA-3397).
+  
+  `@stackra/gen`: the Workers wiring keeps a `./server` driver that declares `runtimes: ["node", "worker"]`, as it keeps
+  such a `./node` one (ADR 0542 decision 5, amendment of 2026-12-07). Without it a service on Workers had no
+  `JsonWebKeys` source, so every bearer token failed, and the edge header guard had no signing keys or nonce store.
+  
+  `@stackra/app`: the `oidc` and `memory` `JsonWebKeys` drivers, the `env`, `secrets` and `memory` `EdgeSigningKeys`
+  drivers, the `cache` and `memory` `EdgeNonceStore` drivers and the `service` `ClientSession` driver declare that they
+  run on Workers. After every Worker invocation the runtime also flushes the bound `Logger`, so log lines sent through
+  the OTLP log reporter leave with the invocation's spans and error reports.
+  
+  `@stackra/logger`: the channel `Logger` driver has `flush()`, which hands on to a `LogReporter` that buffers (the OTLP
+  one) and resolves at once for one that does not. It never rejects.
+  
+  `@stackra/iam`: the `postgres` `PolicySnapshotStore` declares that it runs on Workers, so a service there reads its
+  policy snapshots through Hyperdrive instead of an empty in-memory store that refused every permissioned call.
+  
+  `@stackra/container`: the `DriverOptions.runtimes` documentation names `./server` beside `./node`.
+  
+  Every committed `stackra.manifest.json` now carries `runtimes: ["node", "worker"]` for each driver that declares it
+  (@stackra/actions, @stackra/app, @stackra/database, @stackra/iam, @stackra/locking, @stackra/outbox,
+  @stackra/scheduler, @stackra/scope, @stackra/tenancy, @stackra/workflow). Gen reads a dependency's runtimes from its
+  manifest, so before this a generated Workers wiring kept none of the Postgres drivers the pipeline needs and fell back
+  to the in-memory ones or left the port unbound.
+- Updated dependencies [a9ec0c3]
+- Updated dependencies [9648943]
+- Updated dependencies [f697ee7]
+- Updated dependencies [18a1acf]
+- Updated dependencies [9648943]
+- Updated dependencies [2738f35]
+- Updated dependencies [bc454f8]
+- Updated dependencies [31613c2]
+- Updated dependencies [5143aaf]
+- Updated dependencies [b2e95b4]
+- Updated dependencies [4f170a1]
+- Updated dependencies [dc2c4df]
+- Updated dependencies [4a2a90f]
+- Updated dependencies [6ad379f]
+- Updated dependencies [5bc9dbe]
+- Updated dependencies [1856557]
+- Updated dependencies [8e0fd54]
+- Updated dependencies [8e0fd54]
+- Updated dependencies [8e0fd54]
+- Updated dependencies [a7de8d2]
+- Updated dependencies [8e0fd54]
+  - @stackra/actions@0.35.0
+  - @stackra/database@0.35.0
+  - @stackra/testing@0.35.0
+  - @stackra/contracts@0.35.0
+  - @stackra/model@0.35.0
+  - @stackra/ui@0.35.0
+  - @stackra/container@0.35.0
+  - @stackra/scope@0.35.0
+  - @stackra/rules@0.35.0
+  - @stackra/errors@0.35.0
+  - @stackra/validation@0.35.0
+
 ## 0.34.0
 
 ### Minor Changes

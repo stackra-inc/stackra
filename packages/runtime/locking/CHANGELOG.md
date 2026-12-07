@@ -1,5 +1,90 @@
 # @stackra/locking
 
+## 0.35.0
+
+### Minor Changes
+
+- 8e0fd54: Fill the Durable Object lock and cache drivers of the Cloudflare Workers target (ADR 0542, STA-3397).
+  
+  - `@stackra/locking/worker`: `DurableObjectLockDriver` (`locking.driver: durable_object`) holds each key in the
+    `LockObject` shard its key hashes to. A lease across shards is taken all or none, with a fencing token from a
+    shard-wide counter that only grows; renewal and release match the owner and the token, and a lease lapses after its
+    ttl on the object's clock, with lapsed holds swept by the object's alarm.
+  - `PostgresLockDriver` is marked worker-safe (`runtimes: ["node", "worker"]`): it holds no session state.
+  - `@stackra/locking/testing`: `runLockConformance` runs the port's rules (`lock.exclusive`, `lock.all-or-none`,
+    `lock.fencing`, `lock.renew`, `lock.release-own`, `lock.ttl`) on any driver; the memory, Durable Object, Valkey and
+    Postgres drivers pass it. The package gains an integration tier (`test:int`).
+  - `@stackra/cache/worker`: `DurableObjectCacheDriver` (`cache.driver: durable_object`) is a stored cache over
+    `CacheObject` shards, consistent across isolates, with an atomic `add`. Keys route by namespace and their first two
+    segments, so `forget` of a record asks one object.
+  - `WorkersCacheDriver` (KV) now checks that its binding is a whole KV namespace and refuses a key past KV's 512 bytes
+    with a clear `RangeError` before KV is called.
+  - `@stackra/cache/testing`: `runCacheConformance(make, options)` hands `make` a `CacheConformanceHarness` (a namespace
+    and a clock the suite moves) and runs `cache.put-get`, `cache.forget`, `cache.tags`, `cache.remember`, `cache.add` and
+    `cache.namespace`; every shipped driver passes it, the per-driver namespace test now being its `cache.namespace` case.
+- 8e0fd54: Declare the Cloudflare Workers service target of ADR 0542 (STA-3397). Each package that owns a port gains a `./worker`
+  entry with its Workers driver: `cloudflare_queues` for the broker publisher and the queue (`@stackra/queue/worker`, with
+  `consumeJobBatch`), `hyperdrive` for the database (`@stackra/database/worker`, with `hyperdriveInvocation`),
+  `durable_object` for locks, cache and realtime (with the `LockObject`, `CacheObject` and `RealtimeRoomObject` classes),
+  `r2` for the filesystem, the event consumer and one-pass relay (`@stackra/outbox/worker`) and the Cron Trigger dispatch
+  (`@stackra/scheduler/worker`). `@stackra/app/worker` adds `createWorkerService` with its router, call answer and env
+  resolution; gen adds the Workers emitters and `MemberIR.workers`; Runway adds the Workers build facts and service
+  settings schemas, `renderWorkerBindings` and `workerServiceSteps`; `Driver(Port, { runtimes })` lets a `./node` driver
+  declare it also runs on Workers. New config keys carry defaults (`queue.broker.cloudflareQueues`,
+  `database.hyperdrive`, `locking.durableObject`, `cache.durableObject`, `realtime.durableObject`, `filesystem.r2`,
+  `scheduler.workers`), and the shared conformance suites (`runBrokerPublisherConformance`, `runScheduleConformance`,
+  `runLockConformance`, `runCacheConformance`, `runRealtimeDriverConformance`, `runDatabaseConformance`,
+  `runFileSystemConformance`) are declared in each `./testing` entry. The new functions and drivers are contract
+  declarations that throw until their lanes fill them; nothing selects them by default, so the engine target behaves as
+  before.
+
+### Patch Changes
+
+- 18a1acf: The Valkey drivers (idempotency and rate-limit stores, cache, lock, queue broker publisher, realtime fan-out) and the Postgres lock and cache drivers now have integration tests that run against a real Valkey and a real Postgres (Testcontainers), including several instances racing on one lock, bucket, key or tag. A new queue test runs several workers on `queue.reserve_job` at once and shows that every due job is reserved exactly once, that a worker skips a job another worker holds instead of waiting for it, and that a lapsed lease goes to one worker only. `@stackra/actions`, `@stackra/cache`, `@stackra/locking` and `@stackra/realtime` gain a `test:int` script. No runtime code changes.
+- 8e0fd54: Close four gaps a Workers service hit at run time (ADR 0542, STA-3397).
+  
+  `@stackra/gen`: the Workers wiring keeps a `./server` driver that declares `runtimes: ["node", "worker"]`, as it keeps
+  such a `./node` one (ADR 0542 decision 5, amendment of 2026-12-07). Without it a service on Workers had no
+  `JsonWebKeys` source, so every bearer token failed, and the edge header guard had no signing keys or nonce store.
+  
+  `@stackra/app`: the `oidc` and `memory` `JsonWebKeys` drivers, the `env`, `secrets` and `memory` `EdgeSigningKeys`
+  drivers, the `cache` and `memory` `EdgeNonceStore` drivers and the `service` `ClientSession` driver declare that they
+  run on Workers. After every Worker invocation the runtime also flushes the bound `Logger`, so log lines sent through
+  the OTLP log reporter leave with the invocation's spans and error reports.
+  
+  `@stackra/logger`: the channel `Logger` driver has `flush()`, which hands on to a `LogReporter` that buffers (the OTLP
+  one) and resolves at once for one that does not. It never rejects.
+  
+  `@stackra/iam`: the `postgres` `PolicySnapshotStore` declares that it runs on Workers, so a service there reads its
+  policy snapshots through Hyperdrive instead of an empty in-memory store that refused every permissioned call.
+  
+  `@stackra/container`: the `DriverOptions.runtimes` documentation names `./server` beside `./node`.
+  
+  Every committed `stackra.manifest.json` now carries `runtimes: ["node", "worker"]` for each driver that declares it
+  (@stackra/actions, @stackra/app, @stackra/database, @stackra/iam, @stackra/locking, @stackra/outbox,
+  @stackra/scheduler, @stackra/scope, @stackra/tenancy, @stackra/workflow). Gen reads a dependency's runtimes from its
+  manifest, so before this a generated Workers wiring kept none of the Postgres drivers the pipeline needs and fell back
+  to the in-memory ones or left the port unbound.
+- Updated dependencies [a1f251b]
+- Updated dependencies [9648943]
+- Updated dependencies [f697ee7]
+- Updated dependencies [18a1acf]
+- Updated dependencies [9648943]
+- Updated dependencies [31613c2]
+- Updated dependencies [b2e95b4]
+- Updated dependencies [8e0fd54]
+- Updated dependencies [8e0fd54]
+- Updated dependencies [8e0fd54]
+- Updated dependencies [8e0fd54]
+- Updated dependencies [a7de8d2]
+  - @stackra/config@0.35.0
+  - @stackra/database@0.35.0
+  - @stackra/cache@0.35.0
+  - @stackra/contracts@0.35.0
+  - @stackra/container@0.35.0
+  - @stackra/errors@0.35.0
+  - @stackra/validation@0.35.0
+
 ## 0.34.0
 
 ### Patch Changes

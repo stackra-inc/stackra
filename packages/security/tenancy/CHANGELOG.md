@@ -1,5 +1,116 @@
 # @stackra/tenancy
 
+## 0.35.0
+
+### Minor Changes
+
+- ad89035: Ship the custom-hostname lifecycle (Cloudflare for SaaS) in `@stackra/tenancy` (STA-3549). `.` adds the
+  `CustomHostnames` port with `CloudflareCustomHostnamesDriver` (fetch only, so it runs on Node and Workers) and
+  `MemoryCustomHostnamesDriver`, `CustomHostnamesConfig` (`tenancy.custom_hostnames`: the driver, the SaaS zone, the
+  `TENANCY_CLOUDFLARE_API_TOKEN` secret, the TLS floor and the timeout), the `CustomHostname` and `DnsTxtRecord` types with the `TlsVersion` and `DnsTxtRecordPurpose` enums, and
+  the `CustomHostnameInvalidError`, `CustomHostnameTakenError` and `CustomHostnamesUnavailableError` refusals. `./node`
+  adds `PollCustomHostnameQuery` (`tenancy.custom_hostname.poll@1`), which answers a hostname's state and the TXT records
+  still to add, only in its own tenant. The pure helpers `customHostnameRequest`, `customHostnameState` and
+  `CustomHostnameState` move from `@stackra/infra-cloudflare` to `@stackra/tenancy`: import them from
+  `@stackra/tenancy` instead. `customHostnameRequest` now refuses malformed input with `CustomHostnameInvalidError`
+  (field errors by name) instead of `CloudflareConfigInvalidError`. In `@stackra/infra-cloudflare`, `accessGate` and
+  `workerAccess` now declare their Access applications through one internal `selfHostedAccessApplication` helper; the
+  declared resources are unchanged.
+
+### Patch Changes
+
+- 8e0fd54: Close four gaps a Workers service hit at run time (ADR 0542, STA-3397).
+  
+  `@stackra/gen`: the Workers wiring keeps a `./server` driver that declares `runtimes: ["node", "worker"]`, as it keeps
+  such a `./node` one (ADR 0542 decision 5, amendment of 2026-12-07). Without it a service on Workers had no
+  `JsonWebKeys` source, so every bearer token failed, and the edge header guard had no signing keys or nonce store.
+  
+  `@stackra/app`: the `oidc` and `memory` `JsonWebKeys` drivers, the `env`, `secrets` and `memory` `EdgeSigningKeys`
+  drivers, the `cache` and `memory` `EdgeNonceStore` drivers and the `service` `ClientSession` driver declare that they
+  run on Workers. After every Worker invocation the runtime also flushes the bound `Logger`, so log lines sent through
+  the OTLP log reporter leave with the invocation's spans and error reports.
+  
+  `@stackra/logger`: the channel `Logger` driver has `flush()`, which hands on to a `LogReporter` that buffers (the OTLP
+  one) and resolves at once for one that does not. It never rejects.
+  
+  `@stackra/iam`: the `postgres` `PolicySnapshotStore` declares that it runs on Workers, so a service there reads its
+  policy snapshots through Hyperdrive instead of an empty in-memory store that refused every permissioned call.
+  
+  `@stackra/container`: the `DriverOptions.runtimes` documentation names `./server` beside `./node`.
+  
+  Every committed `stackra.manifest.json` now carries `runtimes: ["node", "worker"]` for each driver that declares it
+  (@stackra/actions, @stackra/app, @stackra/database, @stackra/iam, @stackra/locking, @stackra/outbox,
+  @stackra/scheduler, @stackra/scope, @stackra/tenancy, @stackra/workflow). Gen reads a dependency's runtimes from its
+  manifest, so before this a generated Workers wiring kept none of the Postgres drivers the pipeline needs and fell back
+  to the in-memory ones or left the port unbound.
+- 8e0fd54: Fill the Workers service runtime and gen's Workers emitters (ADR 0542, STA-3397, lane router).
+  
+  `@stackra/app/worker`: `createWorkerService` boots once per isolate from the first invocation's bindings (Secrets Store
+  refs through `resolveWorkerEnv`, the running environment read fail-closed through `WORKER_PLATFORM`, Runway's values of
+  that environment), opens a request container and the invocation scopes per invocation, answers the version route and
+  the probes, runs the request guards before a WebSocket upgrade hook, and serves the route table through
+  `answerWorkerCall`, the Fetch form of the engine adapter over the same `serveGuardedCall`; `matchWorkerRoute` ranks a
+  literal segment over a parameter over a trailing wildcard; unrouted paths answer 404 or 405 with the ADR 0140
+  envelope; queue batches retry on a throw or an unknown queue; a failing Cron Trigger is reported and rethrown;
+  readiness runs its indicators inside the invocation scopes; after every invocation the buffering telemetry drivers
+  (`Tracer`, `Metrics`, `ErrorReporter` with `flush()`) are flushed through `ctx.waitUntil`. New:
+  `WORKER_PLATFORM`, `WorkerHandlerMissingError`, `WorkerSecretMissingError`, `WorkerServiceOptions.runway`.
+  `runningEnvironment` answers the environment a Worker settled at boot; the engine target reads `process.env` as before.
+  
+  `@stackra/gen`: `emitWorkerFiles` writes the Workers wiring (`emitWiring(ir, "worker")`, only the candidates
+  `isWorkerLoadable` keeps), the Workers boot (`emitWorkerBoot`), the route table, the facts and the entry for a service an
+  environment sends to `cloudflare-workers` (`readWorkerTarget` sets `MemberIR.workers`, with the queue name prefix of the
+  member's Workers settings, so each queue handler is keyed by the name Runway deploys); the manifest records a driver's
+  `runtimes`; `workerDurableObjectsOf`, `workerConfigValues`, `workerResourceBindingsOf`, `WORKER_RESOURCE_BINDINGS` and
+  `WORKER_TARGET_DEFAULTS` read the selections from Runway's values. A service with no Workers environment gets exactly
+  the files it got before.
+  
+  `@stackra/actions`, `@stackra/tenancy`, `@stackra/scope`: `AsyncContextStorageDriver`, `CallIsolationDriver` and
+  `PostgresScopeTreeDriver` declare `runtimes: ["node", "worker"]`, so a Workers service keeps them.
+  
+  `@stackra/repo-checks`: the `worker-imports` rule (`checkWorkerImports`, `WORKER_NODE_BUILTINS`) keeps every
+  `src/worker/` file off Node-only modules and `./node` entries.
+- Updated dependencies [a9ec0c3]
+- Updated dependencies [16e6993]
+- Updated dependencies [030d798]
+- Updated dependencies [a1f251b]
+- Updated dependencies [9648943]
+- Updated dependencies [f697ee7]
+- Updated dependencies [18a1acf]
+- Updated dependencies [9648943]
+- Updated dependencies [c2c1b23]
+- Updated dependencies [bc454f8]
+- Updated dependencies [31613c2]
+- Updated dependencies [5143aaf]
+- Updated dependencies [5143aaf]
+- Updated dependencies [b2e95b4]
+- Updated dependencies [4f170a1]
+- Updated dependencies [06dfe27]
+- Updated dependencies [dc2c4df]
+- Updated dependencies [4a2a90f]
+- Updated dependencies [6ad379f]
+- Updated dependencies [5bc9dbe]
+- Updated dependencies [1856557]
+- Updated dependencies [8e0fd54]
+- Updated dependencies [8e0fd54]
+- Updated dependencies [8e0fd54]
+- Updated dependencies [a7de8d2]
+- Updated dependencies [8e0fd54]
+- Updated dependencies [8e0fd54]
+  - @stackra/actions@0.35.0
+  - @stackra/console@0.35.0
+  - @stackra/config@0.35.0
+  - @stackra/database@0.35.0
+  - @stackra/contracts@0.35.0
+  - @stackra/events@0.35.0
+  - @stackra/model@0.35.0
+  - @stackra/ui@0.35.0
+  - @stackra/container@0.35.0
+  - @stackra/scheduler@0.35.0
+  - @stackra/scope@0.35.0
+  - @stackra/errors@0.35.0
+  - @stackra/validation@0.35.0
+
 ## 0.34.0
 
 ### Minor Changes

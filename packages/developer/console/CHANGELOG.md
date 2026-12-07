@@ -1,5 +1,64 @@
 # @stackra/console
 
+## 0.35.0
+
+### Minor Changes
+
+- 9648943: `stackra db migrate` takes `--release <id>`, the release the run applies (the deploy's version or commit), and passes it to the member's `@stackra/database` runner, whose contract-step release gates compare it; without it the command names `STACKRA_RELEASE`, else the commit the member's checkout is at (`git rev-parse HEAD`, the commit `stackra deploy` ships), so a deploy that runs it in its checkout passes a release by default (STA-1406, ADR 0159 decision 3). The chain is `migrationRelease(option, io, env)`, new in `@stackra/console`, and the member console's `db:migrate` in `@stackra/database` uses it too, so both name the same release. The `DatabaseRunner` type's `migrate` options gain `release?`. Operators: pass `--release <version or commit>` (or set `STACKRA_RELEASE`) in your release step when it runs outside a git checkout; the default `stackra db migrate` in a deploy's checkout does this for you.
+- 06dfe27: `stackra explain <code>` explains any code gen, `stackra check` or Runway prints: its cause, its fix, a link to its section of the error-code reference and the command that shows the finding again (`--json` for the data). A `stackra check` finding pasted as printed, `<tool>/<rule>` (`repo-checks/imports`), explains its rule. A mistyped code exits 2 with the closest codes. The local developer MCP serves the same command as its read-only `explain` tool (STA-2891).
+  
+  Every gen finding now prints a third line, `  docs: <link> (stackra explain <code>)`, linking the code's section of the reference. `@stackra/gen` exports the catalogue behind it: `ERROR_CODES` (copied from the reference page by apps/docs `pnpm error-codes:write`, and checked against it), `ERROR_CODES_PAGE`, `errorCodeEntry`, `errorCodeDocs` and the type `ErrorCodeEntry`.
+  
+  `@stackra/console`'s `ConsoleConfig` takes an optional `docs`: the link an error screen (and `--json` error) shows when neither the error nor its command names one. `stackra` sets it to the troubleshooting page, so every `stackra` command error carries a docs link.
+
+### Patch Changes
+
+- 16e6993: A fresh app from `stackra create` now passes its own agent, region and runway commands (STA-3462, the CLI 0.34.0
+  test report's R5, R6, R8, R9, R14 and R15).
+  
+  - `stackra agents sync` and `stackra agents check` accept a `CLAUDE.md` that only imports `AGENTS.md`, as the
+    starter's documented one does, instead of calling it a conflict. `stackra create` runs the agent sync once when the
+    starter carries an `.agents/` source, so the links a starter tarball cannot hold (`.claude/hooks/guard.mjs`) exist
+    and the app passes `stackra agents check` as created.
+  - `stackra create` asks where staging and production run only when the root runway has something to place. With the
+    minimal profile (staging and production still commented out) it asks nothing, warns that an explicit `--region`
+    placed nothing, and leaves the region out of the `--json` result.
+  - `runway status`, `runway env orphans`, `runway env check --values` and a deploy's workflow dispatches refuse a root
+    runway with no `providers.github` in one line ("runway.yaml names no providers.github repository") instead of a
+    TypeError.
+  - `stackra add` reads the registry's version rows (`{ version, publishedAt, deprecated }`) as version strings, and an
+    answer it cannot read is one line naming the field, not the raw schema issue list.
+  - `--version` answers on every command, also when the command's own required argument is missing
+    (`stackra create --version`).
+  - A starter `.tgz` made with macOS tar is read: its AppleDouble `._*` entries are skipped, and a file with no top
+    folder is refused with the one-folder shape a `.tgz` must have.
+- 030d798: Four fixes from the 0.34.0 CLI test run (STA-3462).
+  
+  - A prompt whose input ends before it is answered (a terminal that went away, or a script that feeds fewer answers
+    than the run asks for) now exits 2 with `No answer to "<question>": the input closed`, instead of exit 13 and
+    Node's "unsettled top-level await" warning. The new `PromptInputClosedError` (a `UsageError`) is exported from
+    `@stackra/console`, and the prompt shows the cursor again. `terminalPrompter` does the same.
+  - `stackra mcp` answers every request it already received when its input ends, so a client that pipes its requests
+    (`printf … | stackra mcp`) gets the `tools/list` answer before the server exits. A last line without its newline
+    is read too. SIGTERM or SIGINT still stops it at once, even while it finishes those answers; `connectMcp` takes
+    an optional abort signal for this.
+  - `stackra console <member> <command>` and a member command run at the top level keep the module runner open until
+    the command settles, so a command that imports a module while it runs no longer fails with "Vite module runner has
+    been closed".
+  - `stackra encore:prepare` runs only in a service (a `stackra.config.ts` that calls `defineService`). At the
+    workspace root, or in an app, package or worker, it refuses and writes nothing; before, it pinned a runtime
+    package in the root package.json.
+- c2c1b23: New workspaces and console apps map `@stackra` to the registry's main host, `https://npm.figentra.com/` (STA-2892).
+  The registry keeps answering on `https://npm.stackra.figentra.com/`, permanently, and names tarballs on the host a
+  request came in on, so an existing `.npmrc` or lockfile keeps working. `stackra doctor` probes the main host and the
+  host the workspace `.npmrc` names.
+- Updated dependencies [31613c2]
+- Updated dependencies [8e0fd54]
+- Updated dependencies [8e0fd54]
+  - @stackra/contracts@0.35.0
+  - @stackra/container@0.35.0
+  - @stackra/validation@0.35.0
+
 ## 0.34.0
 
 ### Minor Changes

@@ -1,5 +1,55 @@
 # @stackra/realtime
 
+## 0.35.0
+
+### Minor Changes
+
+- 8e0fd54: Fill the Workers realtime target of ADR 0542 (STA-3397). `DurableObjectRealtimeDriver` (`realtime.driver:
+  durable_object`) publishes each broadcast to the `RealtimeRoomObject` of its channel's audience, which holds the
+  sockets with the WebSocket hibernation API and delivers to the sessions that may receive it; a principal's own channel
+  also reaches that principal's subscribers in their tenant objects. `RealtimeRoomObject` serves document rooms with the
+  same protocol, caps and close codes as `RealtimeRooms`, keeps presence across hibernation, redeems each token once and
+  closes expired and idle sockets from an alarm. `routeRealtimeUpgrade` opens the token and forwards a WebSocket upgrade
+  on `realtime.durableObject.path` (and its `/room` path) to the right object. A new `RealtimeTokenSeal` port decides
+  where a token's claims live, chosen by `realtime.tokenSeal`: `process` (the default) keeps today's in-process tokens,
+  and `hmac` (`HmacRealtimeTokenSealDriver`, with the `REALTIME_TOKEN_KEY` secret) seals them into the token so any
+  Workers isolate can redeem it; `durable_object` and `hmac` go together, and a mismatch stops the boot with a
+  `TypeError` naming both settings. The room key, message check, caps and close codes are now shared pure functions, with
+  the engine's behaviour as before. `runRealtimeDriverConformance` is filled with its four cases and exported with
+  `REALTIME_CONFORMANCE_PERMISSION`.
+- 8e0fd54: Declare the Cloudflare Workers service target of ADR 0542 (STA-3397). Each package that owns a port gains a `./worker`
+  entry with its Workers driver: `cloudflare_queues` for the broker publisher and the queue (`@stackra/queue/worker`, with
+  `consumeJobBatch`), `hyperdrive` for the database (`@stackra/database/worker`, with `hyperdriveInvocation`),
+  `durable_object` for locks, cache and realtime (with the `LockObject`, `CacheObject` and `RealtimeRoomObject` classes),
+  `r2` for the filesystem, the event consumer and one-pass relay (`@stackra/outbox/worker`) and the Cron Trigger dispatch
+  (`@stackra/scheduler/worker`). `@stackra/app/worker` adds `createWorkerService` with its router, call answer and env
+  resolution; gen adds the Workers emitters and `MemberIR.workers`; Runway adds the Workers build facts and service
+  settings schemas, `renderWorkerBindings` and `workerServiceSteps`; `Driver(Port, { runtimes })` lets a `./node` driver
+  declare it also runs on Workers. New config keys carry defaults (`queue.broker.cloudflareQueues`,
+  `database.hyperdrive`, `locking.durableObject`, `cache.durableObject`, `realtime.durableObject`, `filesystem.r2`,
+  `scheduler.workers`), and the shared conformance suites (`runBrokerPublisherConformance`, `runScheduleConformance`,
+  `runLockConformance`, `runCacheConformance`, `runRealtimeDriverConformance`, `runDatabaseConformance`,
+  `runFileSystemConformance`) are declared in each `./testing` entry. The new functions and drivers are contract
+  declarations that throw until their lanes fill them; nothing selects them by default, so the engine target behaves as
+  before.
+
+### Patch Changes
+
+- 18a1acf: The Valkey drivers (idempotency and rate-limit stores, cache, lock, queue broker publisher, realtime fan-out) and the Postgres lock and cache drivers now have integration tests that run against a real Valkey and a real Postgres (Testcontainers), including several instances racing on one lock, bucket, key or tag. A new queue test runs several workers on `queue.reserve_job` at once and shows that every due job is reserved exactly once, that a worker skips a job another worker holds instead of waiting for it, and that a lapsed lease goes to one worker only. `@stackra/actions`, `@stackra/cache`, `@stackra/locking` and `@stackra/realtime` gain a `test:int` script. No runtime code changes.
+- Updated dependencies [a1f251b]
+- Updated dependencies [31613c2]
+- Updated dependencies [5143aaf]
+- Updated dependencies [5143aaf]
+- Updated dependencies [8e0fd54]
+- Updated dependencies [8e0fd54]
+  - @stackra/config@0.35.0
+  - @stackra/contracts@0.35.0
+  - @stackra/events@0.35.0
+  - @stackra/container@0.35.0
+  - @stackra/errors@0.35.0
+  - @stackra/transport@0.35.0
+  - @stackra/validation@0.35.0
+
 ## 0.34.0
 
 ### Patch Changes

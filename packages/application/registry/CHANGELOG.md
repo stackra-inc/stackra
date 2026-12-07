@@ -1,5 +1,14 @@
 # @stackra/registry
 
+## 0.35.0
+
+### Patch Changes
+
+- Updated dependencies [31613c2]
+  - @stackra/contracts@0.35.0
+  - @stackra/money@0.35.0
+  - @stackra/validation@0.35.0
+
 ## 0.34.0
 
 ### Patch Changes

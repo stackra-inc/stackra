@@ -1,5 +1,54 @@
 # @stackra/container
 
+## 0.35.0
+
+### Minor Changes
+
+- 8e0fd54: Declare the Cloudflare Workers service target of ADR 0542 (STA-3397). Each package that owns a port gains a `./worker`
+  entry with its Workers driver: `cloudflare_queues` for the broker publisher and the queue (`@stackra/queue/worker`, with
+  `consumeJobBatch`), `hyperdrive` for the database (`@stackra/database/worker`, with `hyperdriveInvocation`),
+  `durable_object` for locks, cache and realtime (with the `LockObject`, `CacheObject` and `RealtimeRoomObject` classes),
+  `r2` for the filesystem, the event consumer and one-pass relay (`@stackra/outbox/worker`) and the Cron Trigger dispatch
+  (`@stackra/scheduler/worker`). `@stackra/app/worker` adds `createWorkerService` with its router, call answer and env
+  resolution; gen adds the Workers emitters and `MemberIR.workers`; Runway adds the Workers build facts and service
+  settings schemas, `renderWorkerBindings` and `workerServiceSteps`; `Driver(Port, { runtimes })` lets a `./node` driver
+  declare it also runs on Workers. New config keys carry defaults (`queue.broker.cloudflareQueues`,
+  `database.hyperdrive`, `locking.durableObject`, `cache.durableObject`, `realtime.durableObject`, `filesystem.r2`,
+  `scheduler.workers`), and the shared conformance suites (`runBrokerPublisherConformance`, `runScheduleConformance`,
+  `runLockConformance`, `runCacheConformance`, `runRealtimeDriverConformance`, `runDatabaseConformance`,
+  `runFileSystemConformance`) are declared in each `./testing` entry. The new functions and drivers are contract
+  declarations that throw until their lanes fill them; nothing selects them by default, so the engine target behaves as
+  before.
+
+### Patch Changes
+
+- 8e0fd54: Close four gaps a Workers service hit at run time (ADR 0542, STA-3397).
+  
+  `@stackra/gen`: the Workers wiring keeps a `./server` driver that declares `runtimes: ["node", "worker"]`, as it keeps
+  such a `./node` one (ADR 0542 decision 5, amendment of 2026-12-07). Without it a service on Workers had no
+  `JsonWebKeys` source, so every bearer token failed, and the edge header guard had no signing keys or nonce store.
+  
+  `@stackra/app`: the `oidc` and `memory` `JsonWebKeys` drivers, the `env`, `secrets` and `memory` `EdgeSigningKeys`
+  drivers, the `cache` and `memory` `EdgeNonceStore` drivers and the `service` `ClientSession` driver declare that they
+  run on Workers. After every Worker invocation the runtime also flushes the bound `Logger`, so log lines sent through
+  the OTLP log reporter leave with the invocation's spans and error reports.
+  
+  `@stackra/logger`: the channel `Logger` driver has `flush()`, which hands on to a `LogReporter` that buffers (the OTLP
+  one) and resolves at once for one that does not. It never rejects.
+  
+  `@stackra/iam`: the `postgres` `PolicySnapshotStore` declares that it runs on Workers, so a service there reads its
+  policy snapshots through Hyperdrive instead of an empty in-memory store that refused every permissioned call.
+  
+  `@stackra/container`: the `DriverOptions.runtimes` documentation names `./server` beside `./node`.
+  
+  Every committed `stackra.manifest.json` now carries `runtimes: ["node", "worker"]` for each driver that declares it
+  (@stackra/actions, @stackra/app, @stackra/database, @stackra/iam, @stackra/locking, @stackra/outbox,
+  @stackra/scheduler, @stackra/scope, @stackra/tenancy, @stackra/workflow). Gen reads a dependency's runtimes from its
+  manifest, so before this a generated Workers wiring kept none of the Postgres drivers the pipeline needs and fell back
+  to the in-memory ones or left the port unbound.
+- Updated dependencies [31613c2]
+  - @stackra/contracts@0.35.0
+
 ## 0.34.0
 
 ### Patch Changes

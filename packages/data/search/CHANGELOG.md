@@ -1,5 +1,55 @@
 # @stackra/search
 
+## 0.35.0
+
+### Minor Changes
+
+- 4f170a1: A field that rests encrypted can no longer reach the search index as plain text (STA-2241). The index reads the loaded
+  row, which holds a `HasEncryptedFields` field opened, so a `@Searchable` path to one would store its plain text in the
+  search columns, hand it to the embedder of a `semantic: true` facet and show it in snippets. Gen now refuses
+  `searchable_field_encrypted` when an own model's text, filter, sortable or range path ends at an encrypted field (its
+  own, an own base model's, or one reached through a relation to an own model), with a fix that drops the path and points
+  at `HasEncryptedFields({ lookup })` and `whereEncrypted`. `@stackra/search` refuses the same at runtime with
+  `refuseEncryptedSearchPath`: `searchDocumentOf` (so indexing and the semantic passage) and `SearchIndex.snippets` throw a
+  `TypeError` naming `searchable_field_encrypted` before any opened value is read, also for a package model gen could not
+  see. `HasEncryptedFields`' contract names the refusal. ADR 0465 (decision 5).
+
+### Patch Changes
+
+- Updated dependencies [a9ec0c3]
+- Updated dependencies [a1f251b]
+- Updated dependencies [9648943]
+- Updated dependencies [f697ee7]
+- Updated dependencies [18a1acf]
+- Updated dependencies [9648943]
+- Updated dependencies [2738f35]
+- Updated dependencies [bc454f8]
+- Updated dependencies [31613c2]
+- Updated dependencies [5143aaf]
+- Updated dependencies [5143aaf]
+- Updated dependencies [5143aaf]
+- Updated dependencies [b2e95b4]
+- Updated dependencies [4f170a1]
+- Updated dependencies [ad89035]
+- Updated dependencies [8e0fd54]
+- Updated dependencies [8e0fd54]
+- Updated dependencies [8e0fd54]
+- Updated dependencies [a7de8d2]
+- Updated dependencies [8e0fd54]
+- Updated dependencies [8e0fd54]
+  - @stackra/actions@0.35.0
+  - @stackra/config@0.35.0
+  - @stackra/database@0.35.0
+  - @stackra/outbox@0.35.0
+  - @stackra/contracts@0.35.0
+  - @stackra/model@0.35.0
+  - @stackra/tenancy@0.35.0
+  - @stackra/container@0.35.0
+  - @stackra/errors@0.35.0
+  - @stackra/i18n@0.35.0
+  - @stackra/settings@0.35.0
+  - @stackra/validation@0.35.0
+
 ## 0.34.0
 
 ### Patch Changes

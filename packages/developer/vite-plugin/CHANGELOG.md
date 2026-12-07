@@ -1,5 +1,45 @@
 # @stackra/vite-plugin
 
+## 0.35.0
+
+### Patch Changes
+
+- Updated dependencies [16e6993]
+- Updated dependencies [7ebd2cf]
+- Updated dependencies [452d2d1]
+- Updated dependencies [9648943]
+- Updated dependencies [a9ec0c3]
+- Updated dependencies [9177338]
+- Updated dependencies [06b5fea]
+- Updated dependencies [a9ec0c3]
+- Updated dependencies [ef01538]
+- Updated dependencies [bc454f8]
+- Updated dependencies [31613c2]
+- Updated dependencies [22c9a21]
+- Updated dependencies [252effa]
+- Updated dependencies [5143aaf]
+- Updated dependencies [5143aaf]
+- Updated dependencies [a3bb49a]
+- Updated dependencies [901e269]
+- Updated dependencies [4f170a1]
+- Updated dependencies [4e996d1]
+- Updated dependencies [06dfe27]
+- Updated dependencies [1f9406f]
+- Updated dependencies [470da06]
+- Updated dependencies [7bd3f65]
+- Updated dependencies [8e0fd54]
+- Updated dependencies [8e0fd54]
+- Updated dependencies [8e0fd54]
+- Updated dependencies [8e0fd54]
+- Updated dependencies [8e0fd54]
+- Updated dependencies [8e0fd54]
+- Updated dependencies [8e0fd54]
+- Updated dependencies [35891b9]
+  - @stackra/runway@0.35.0
+  - @stackra/gen@0.35.0
+  - @stackra/contracts@0.35.0
+  - @stackra/i18n@0.35.0
+
 ## 0.34.0
 
 ### Minor Changes

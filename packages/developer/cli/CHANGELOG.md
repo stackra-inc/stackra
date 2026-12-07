@@ -1,5 +1,328 @@
 # @stackra/cli
 
+## 0.35.0
+
+### Minor Changes
+
+- e6fff11: `stackra new` works inside an app made by `stackra create` (STA-1954). The CLI now ships the scaffold templates as
+  `dist/scaffold-templates`, so `app:console`, `app:mobile`, `app:desktop`, `app:docs`, `tooling` and a package with
+  `--entries` or `--data` render in a repository without core's `tools/scaffold/templates` (a workspace that has its own
+  still wins). A rendered member takes the target's catalogs: each `catalog:` or `workspace:` dependency points at the
+  catalog that holds the package (`catalog:` for React, `catalog:stackra` for the framework in a product), and
+  `stackra new` names any package no catalog holds. A package is named as `stackra new package` names it (the product's
+  name in a product). `stackra new package` makes a standard category's folder when it is missing, since a created app
+  starts with no `packages/`. `--dry-run` now writes nothing for every kind and lists the files it would write
+  (STA-2616). The package template's config and root module are the `Config` and `Module` kinds (with an options
+  schema and their dependencies), and it no longer authors `tsdown.config.ts` or `vitest.config.ts`, so `stackra gen`,
+  typecheck, test and build pass on a new package.
+- 0ba631e: `stackra test --tier wiring` runs a service's generated wiring suite (ADR 0182 decision 3, STA-2838). In a service it
+  generates, delivers the pinned engine (as `dev` does), then starts the engine's test run with `STACKRA_TEST_TIER=wiring`;
+  the `stackra test` that run starts reads the tier from that variable, skips gen, and runs Vitest with
+  `.stackra/vitest.wiring.config.ts` inside the runtime. At the workspace root it runs `turbo run test:wiring` (a new
+  uncached task). `stackra new service` writes a `test:wiring` script. It needs Docker. `STACKRA_TEST_TIER` counts only
+  inside the engine's test run: anywhere else `stackra test` refuses it, a run that carries it never starts a second test
+  run, and a test run that exits 0 without the inner run having started the suite fails. The outer test run is local-only
+  (the id `""` in `encore.app` while it runs, gen's file put back afterwards), so the tier needs no login to the engine
+  vendor's cloud.
+- 7ebd2cf: A service's compiled migrations are committed, and an Encore deploy applies exactly the committed SQL (STA-2788). `stackra gen` still writes `.stackra/migrations/*.sql` and the Encore copy in `stackra-encore/<member>/migrations/`, but both are now committed output, like `stackra.manifest.json`: `stackra gen --check` fails on a changed, missing or leftover file, a write run removes leftovers in both folders, and a manifests pass no longer deletes them. Runway's Encore Cloud deploy ships those files as the source commit holds them and refuses a working tree whose gen wrote different, extra or missing SQL, so the SQL a pull request shows (and Squawk lints) is the SQL Encore runs. `stackra db migrate` holds a release to the same rule: on preview, staging and production, inside a git checkout whose `.stackra/migrations` differs from the commit (a changed, staged, deleted, untracked or ignored `.sql` file), it refuses with exit 1 before it connects; dev and test apply the stream as gen wrote it, and outside a checkout the shipped stream applies. To adopt: stop ignoring `**/.stackra/migrations/` and `**/stackra-encore/*/migrations/` in `.gitignore` (see Stackra's own), run `stackra gen` in every service and commit the compiled migrations before the next deploy; until then the deploy refuses.
+  
+  A package with migrations of its own also commits and ships their compiled SQL, `src/node/database/compiled-migrations/<module>_<NNNN>_<stem>[_<step>].{up,down}.sql`, each step byte for byte as a host service's stream holds it, checked by `stackra gen --check` the same way. A host's gen refuses a declared package installed from a registry whose shipped SQL differs from what its migrations compile to in the host (`migration_package_drift`), so the SQL a host applies is the SQL the package committed and Squawk linted; a package that ships no such folder (an earlier version) is compiled as before.
+  
+  `stackra validate --repository` accepts `tools/scripts/squawk-baseline.jsonc` as JSONC (`MUST_STAY_JSONC`): its reader, the Quality Gate's dependency-free `squawk-baseline.mjs`, has no YAML parser.
+- acb536d: The coverage floors now run. `stackra check --with-tests` (and so `stackra verify`) adds a `coverage` phase after
+  `test`: `turbo run test:coverage`, one finding per member below its floor. `stackra test --coverage` measures a
+  member's unit tier (`turbo run test:coverage` at the workspace root), and `stackra new service` writes a
+  `test:coverage` script and `@vitest/coverage-v8`, so services join the coverage gate (ADR 0182 decision 2).
+- 9648943: `stackra db migrate` takes `--release <id>`, the release the run applies (the deploy's version or commit), and passes it to the member's `@stackra/database` runner, whose contract-step release gates compare it; without it the command names `STACKRA_RELEASE`, else the commit the member's checkout is at (`git rev-parse HEAD`, the commit `stackra deploy` ships), so a deploy that runs it in its checkout passes a release by default (STA-1406, ADR 0159 decision 3). The chain is `migrationRelease(option, io, env)`, new in `@stackra/console`, and the member console's `db:migrate` in `@stackra/database` uses it too, so both name the same release. The `DatabaseRunner` type's `migrate` options gain `release?`. Operators: pass `--release <version or commit>` (or set `STACKRA_RELEASE`) in your release step when it runs outside a git checkout; the default `stackra db migrate` in a deploy's checkout does this for you.
+- f697ee7: A coding agent can now look at the local database the way the app reads it (STA-2906). Three read-only inspections in
+  `@stackra/database/node` (`describeSchema`, `queryInScope`, `migrationStatus`) back the new `stackra db:schema`,
+  `stackra db:query <scope> <sql>` and `stackra db:migrations:status` commands, which `stackra mcp` serves as the
+  `db_schema`, `db_query` and `db_migrations_status` tools. `db_query` runs one SELECT in a READ ONLY transaction as the
+  app's role, with `app.tenant_id` set to the tenant's scope id given for that transaction only, a row limit (100, at most 1000) and a
+  statement timeout, so a table under row-level security answers that tenant's rows instead of none. It refuses a role
+  that can bypass row-level security (pass the service's runtime role with `--role` on a superuser connection), a query
+  that calls `set_config`, and a second statement (the query runs on the extended protocol). Every inspection reads local
+  dev and the testbed only: `STACKRA_ENVIRONMENT` must be `dev` or `test`, and in dev the connection must reach this
+  machine; with no `DATABASE_URL` set, the CLI asks the delivered, pinned engine for the member's local database.
+  `db:migrations:status` takes no lock and creates no table, and flags a migration edited after it ran. A `.mcp.yaml` now
+  fails on a separate local Encore server (`separate_encore_server`, ADR 0334 rule 8): `stackra mcp` is the one Encore
+  path. Remove an `encore` entry that runs `encore mcp`; the remote `encore-cloud` entry stays. The proxied
+  `runtime_query_database` now says in its description that it runs with no tenant set, so a table under row-level
+  security answers no rows there, and points to `db_query`.
+- bc454f8: The load tier of ADR 0182 (decisions 1 and 4). A `<subject>.load.test.ts` in a package or service serves its subject in
+  its own process and drives it with k6, then checks what the subject did with the load and keeps the numbers.
+  
+  - `@stackra/testing/node` (new entry): `serveLoadTarget` (a loopback HTTP target whose `POST /scenarios/<name>` runs one
+    unit of a scenario and times it server-side), `runK6` (one `k6 run` of a built-in script, answering the summary and the
+    crossed thresholds), `soakLoad` (an arrival-rate load that `STACKRA_LOAD_RATE` and `STACKRA_LOAD_DURATION` stretch
+    into a soak), `k6Binary` (`STACKRA_K6`, else `k6` on `PATH`; a load test skips without one), `writeLoadReport`
+    (`<STACKRA_LOAD_REPORT_DIR>/<name>.json`) and the latency helpers.
+  - `@stackra/vitest-config/load` (new entry): `loadTier`, which narrows a member's config to the `.load.test.ts` files,
+    one file and one test at a time, no retry, a two-hour timeout.
+  - `@stackra/gen` writes `.stackra/vitest.load.config.ts` for a member with a `.load.test.ts`.
+  - `@stackra/cli`: `stackra test --tier load` runs it in a member; at the workspace root it runs `turbo run test:load --concurrency=1`, so two members' soaks never share the box.
+  - `@stackra/actions`, `@stackra/queue` and `@stackra/outbox` gain a `test:load` script and their first soaks: the action
+    pipeline, the queue (four workers on Postgres) and the outbox relay (two relays on one lock, on Postgres), each
+    checking every unit of work ran exactly once inside its ceilings, plus a backlog-drain test for the queue and the
+    relay that measures their ceiling.
+  
+  The weekly `load.yml` workflow runs the tier with a ten-minute soak per file and uploads the reports; the capacity
+  runbook records the measured numbers.
+- 7277585: The code `stackra new action`, `stackra new query` and `stackra new model` write now matches the template's `notes`
+  example and passes the app's own checks unchanged (STA-3474):
+  
+  - A `create` action requires its idempotency key (`Idempotency.Required`), as a create is not idempotent by itself.
+    `update`, `delete` and other verbs keep an optional key.
+  - An action of another verb takes `--collection` to act on the collection instead of one row: no id in its input,
+    `POST /<models>/<verb>` by the endpoint convention, and it answers how many rows it acted on. Without the flag it
+    still loads one row by public id (`PUT /<models>/:<model>Id/<verb>`).
+  - A list query's input declares `limit` (1 to 100, 20 by default) and `cursor` itself instead of extending
+    `CursorInput`, whose rules gen does not carry over from a published base.
+  - Actions and queries hold their service in an explicit field set after `super()`, not a parameter property.
+  - The generated tests no longer reject with `new Error`. Their stand-in services record what they were asked.
+  - The generated docs use the right article ("an audit entry").
+  - `--fields` takes two more types. `json` makes a `jsonb` column typed `Json`. `enum(<a>|<b>)` writes the model's
+    `Enum.of` file in the module's `enums/` folder and a `t.enum` column. The action and query scaffolds read both kinds
+    back from the model.
+- 4025acd: `stackra new app:console`, `app:docs`, `app:mobile` and `app:desktop` make a working member in an app made by
+  `stackra create` (STA-3470). The app takes the product's name, as `stackra new package` gives it (`--scope`, which
+  the app kinds now take too, else the app's own `stackra.scope`, else the root runway's `product.key`), and a member
+  rendered into a product carries none of core's repository links. A created app's `pnpm-workspace.yaml` lists no
+  `apps/*`, so the first `new app:*` adds it to `packages` after the last glob, keeping the file's comments; `--dry-run`
+  writes nothing and says it would. A `!` glob that excludes the new member is refused with the glob named. oxfmt formats
+  the member with the target's own install and config when the target has one. When the root runway already turns on a
+  console surface, `app:console` notes that the shell line serves the services' resources with no app member; in a
+  product, `app:mobile` and `app:desktop` note the app id to set before the first build. The app templates name their
+  package through a new `{{PACKAGE}}` token, and the mobile template's Metro config and ambient types carry the file
+  contract docblock.
+- 06dfe27: `stackra explain <code>` explains any code gen, `stackra check` or Runway prints: its cause, its fix, a link to its section of the error-code reference and the command that shows the finding again (`--json` for the data). A `stackra check` finding pasted as printed, `<tool>/<rule>` (`repo-checks/imports`), explains its rule. A mistyped code exits 2 with the closest codes. The local developer MCP serves the same command as its read-only `explain` tool (STA-2891).
+  
+  Every gen finding now prints a third line, `  docs: <link> (stackra explain <code>)`, linking the code's section of the reference. `@stackra/gen` exports the catalogue behind it: `ERROR_CODES` (copied from the reference page by apps/docs `pnpm error-codes:write`, and checked against it), `ERROR_CODES_PAGE`, `errorCodeEntry`, `errorCodeDocs` and the type `ErrorCodeEntry`.
+  
+  `@stackra/console`'s `ConsoleConfig` takes an optional `docs`: the link an error screen (and `--json` error) shows when neither the error nor its command names one. `stackra` sets it to the troubleshooting page, so every `stackra` command error carries a docs link.
+- 7782802: Run a member's own console commands at the top level: `stackra db:status --json` runs what `stackra console <member> db:status -- --json` ran, with the flags as typed. `stackra` reads the commands each app, service and worker declares in its committed `stackra.manifest.json` (never a package's, whose commands run in its host) and adds them beside its own, so the console's command list (`stackra -n`; the bare `stackra` is the front door's page) shows them under a heading per member and help, Tab completion and "did you mean" know them. When several members declare a name, the command runs in the member you stand in; elsewhere a terminal asks which one and a run with no terminal exits 2 naming the members and `stackra console <member> <command>`. `stackra`'s own commands keep their names, the first lone `--` is dropped as `stackra console` drops it (`stackra db:status -- --help` shows the command's own help), and a line that names a `stackra` command reads no manifest. A member's console, by either form, now runs in the member's folder (or in the folder you stand in inside it), so a command whose default folder is the current one, `db:status --cwd`, acts on its member from the workspace root.
+  
+  **Behaviour change**: `stackra console <member> <command>` used to run in the folder you typed it in. Run from outside the member, it now runs in the member's root, so a relative path argument typed at the workspace root (`--out report.csv`) resolves inside the member instead of where you typed it. Pass an absolute path (`--out "$PWD/report.csv"`) or run the command from inside the member to keep the old meaning.
+- 8e0fd54: Cloudflare Workers is a Runway destination for generated Stackra services (ADR 0542, STA-3397). A
+  `targets.cloudflare-workers` member with a `service` block ships under `services` and keeps no hand-written
+  `wrangler.jsonc`: `renderWorkerBindings` and `renderWorkerServiceConfig` render its Hyperdrive, queue producers and
+  consumers (limits for all queues, then per queue, with dead letter queues, each name prefixed with the environment by
+  `queueNamePrefixOf` so staging and production never share a queue), R2, KV, Durable Objects with one migration
+  per class, Cron Triggers, Secrets Store, version metadata and placement from gen's facts and its settings, ids read from
+  the deploy job's environment by env var name. `workerServiceSteps` plans the export and the Postgres migrations over the
+  direct database URL before the upload. The Workers provider exports the build through gen (injected by the CLI),
+  migrates, uploads with the rendered config, names the Worker in every wrangler command, smokes the service's `/healthz`
+  and `/readyz` on its Custom Domains when it lists no smoke of its own, moves its triggers with `wrangler triggers deploy`,
+  and reads the live Durable Object classes and migration tag so a deploy whose classes are all live keeps the staged
+  rollout. Worker settings gain `placement`, `logpush` and `tailConsumers`; the hosting preset `cloudflare` sends services
+  and web apps to Workers; `SERVICE_TARGETS` includes `cloudflare-workers` for its service members; `secretSyncPlan` gives
+  those services the writer `cloudflare-workers`. The CLI adds `stackra create --target workers`,
+  `stackra runway workers:export`, the `worker` test tier (`stackra test --tier worker`) and the Workers build of a service
+  (`wrangler deploy --dry-run` on the exported config); the consumer gate gains a `test:worker` step and a
+  `scaffold-workers` product, and the testbed a `workers` preset. `@stackra/vitest-config/worker` adds `workerTier`,
+  `startWorkerHarness`, `workerHarnessFromBuild` and `workerTestDatabase` (Miniflare from the member's wrangler); gen writes
+  `.stackra/vitest.worker.config.ts` for a member with a `.worker.test.ts` and a worker smoke test for a service sent to
+  Workers, and the unit tier leaves `.worker.test.ts` files out. `@stackra/infra-cloudflare/node` adds
+  `workerServiceResources` (queues, dead letter queues and the Hyperdrive configuration from the same facts). Nothing
+  changes for a service no environment sends to Workers.
+
+### Patch Changes
+
+- 16e6993: A fresh app from `stackra create` now passes its own agent, region and runway commands (STA-3462, the CLI 0.34.0
+  test report's R5, R6, R8, R9, R14 and R15).
+  
+  - `stackra agents sync` and `stackra agents check` accept a `CLAUDE.md` that only imports `AGENTS.md`, as the
+    starter's documented one does, instead of calling it a conflict. `stackra create` runs the agent sync once when the
+    starter carries an `.agents/` source, so the links a starter tarball cannot hold (`.claude/hooks/guard.mjs`) exist
+    and the app passes `stackra agents check` as created.
+  - `stackra create` asks where staging and production run only when the root runway has something to place. With the
+    minimal profile (staging and production still commented out) it asks nothing, warns that an explicit `--region`
+    placed nothing, and leaves the region out of the `--json` result.
+  - `runway status`, `runway env orphans`, `runway env check --values` and a deploy's workflow dispatches refuse a root
+    runway with no `providers.github` in one line ("runway.yaml names no providers.github repository") instead of a
+    TypeError.
+  - `stackra add` reads the registry's version rows (`{ version, publishedAt, deprecated }`) as version strings, and an
+    answer it cannot read is one line naming the field, not the raw schema issue list.
+  - `--version` answers on every command, also when the command's own required argument is missing
+    (`stackra create --version`).
+  - A starter `.tgz` made with macOS tar is read: its AppleDouble `._*` entries are skipped, and a file with no top
+    folder is refused with the one-folder shape a `.tgz` must have.
+- b1892d8: `stackra create` no longer blames the app's git hooks when the first commit fails because git has no user identity
+  on the machine (no `user.name` or `user.email`, such as a fresh build box, where git exits 128 with "unable to
+  auto-detect email address"). It now says git has no identity, and the next steps print
+  `git config --global user.name "Your Name"` and `git config --global user.email "you@example.com"` before the commit
+  to run again. The hooks message stays for a commit a hook actually refused (STA-3462).
+- cd37906: `stackra eas-preflight` with no step, an unknown step, or `record` without a known `--platform` is now a usage error
+  (exit 2) that names the `stackra eas-preflight` usage; it exited 1 with the old `pnpm eas:preflight` text. The README
+  now lists `create`, `dev token`, `dev secrets init`, the `db` commands, `console`, `audit verify`, `constitution` and
+  `row-security-declarations`, the flags the matrix found undocumented, the global flags (`-V` is the version, `-v` is
+  verbose), what `--json` does on a streaming command, and every exit code (3 for `mobile onboard`, 73 and 75 for
+  `testbed`, the deliberate 0 of the retired spec commands) (STA-3462).
+- 85d54d4: `stackra create --licence` is the licence flag, written as Stackra writes the word everywhere else
+  (`STACKRA_LICENCE_TOKEN`, `skill-licences`, the docs). `--license` stays as its alias, so every call written with it
+  still runs; the two given with different values exit 2 before anything is written. The `--profile` option of
+  `db seed`, `seed-pack`, `testbed` and `eas-preflight` now says in `--help` which profile it means (a seed, AWS CLI or
+  EAS build profile; `create`'s already says starter profile), and the README has a table of the four meanings
+  (STA-3462).
+- 40b871e: `stackra new service` and `stackra new package` now write files that already pass the app's own
+  `oxfmt --check .` (STA-2869). Before, a new member failed the starter's formatter check on four files until someone
+  ran `pnpm format`: devDependencies were out of order (the `--data` test peers came after `vitest`), turbo.jsonc was a
+  single line over 100 columns, and README.md and AGENTS.md were not wrapped the way the starter's
+  `proseWrap: "always"` wraps them. Now dependency maps and keywords are written in oxfmt's package.json order,
+  turbo.jsonc has one key per line, Markdown paragraphs are wrapped at 100 columns whatever the description's length,
+  and the package AGENTS.md table is aligned. A unit test formats every written file with oxfmt and the starter's
+  options, and fails if any file would change. A member written before this release still differs from the template
+  under `stackra new --over`; run `pnpm format` once to clear it.
+- 030d798: Four fixes from the 0.34.0 CLI test run (STA-3462).
+  
+  - A prompt whose input ends before it is answered (a terminal that went away, or a script that feeds fewer answers
+    than the run asks for) now exits 2 with `No answer to "<question>": the input closed`, instead of exit 13 and
+    Node's "unsettled top-level await" warning. The new `PromptInputClosedError` (a `UsageError`) is exported from
+    `@stackra/console`, and the prompt shows the cursor again. `terminalPrompter` does the same.
+  - `stackra mcp` answers every request it already received when its input ends, so a client that pipes its requests
+    (`printf … | stackra mcp`) gets the `tools/list` answer before the server exits. A last line without its newline
+    is read too. SIGTERM or SIGINT still stops it at once, even while it finishes those answers; `connectMcp` takes
+    an optional abort signal for this.
+  - `stackra console <member> <command>` and a member command run at the top level keep the module runner open until
+    the command settles, so a command that imports a module while it runs no longer fails with "Vite module runner has
+    been closed".
+  - `stackra encore:prepare` runs only in a service (a `stackra.config.ts` that calls `defineService`). At the
+    workspace root, or in an app, package or worker, it refuses and writes nothing; before, it pinned a runtime
+    package in the root package.json.
+- 7ea7091: The README documents `stackra create`: a row in the Commands table and a New apps section with what the command does,
+  where the starter comes from and every option (ADR 0515). A test now fails when a `create` option is missing from that
+  section or the section names one the command does not have.
+- 9b9832c: `stackra consumer-gate --product scaffold` runs `stackra create` and `stackra new service` with core's own CLI again
+  (STA-3462). The new app pins `@stackra/cli` but the gate installs it only later, from the packed tarballs, so the
+  front door refused `new service` ("this app pins @stackra/cli ... but has not installed it"). The scaffold steps now
+  run with `STACKRA_DELEGATED=1`, the documented way to force the launcher's own copy, and a gate step can pass its own
+  environment variables through `ConsumerGateDeps.exec`.
+  
+  A step's log file name now turns `:` into `-` as well as `/` (`test:int/example` writes `test-int-example.log`), since
+  actions/upload-artifact refuses a path with a colon and the CI job lost every log with it.
+  
+  `stackra new service --data` writes full purpose sentences on the example `Note` model and its migration's `up`,
+  so a new app's `validate` (repo-checks doc-standard, ADR 0007) no longer flags them.
+- 739d006: `stackra consumer-gate` keeps the scaffold service's dependency map sorted when it adds the matrix
+  `dependencies` (STA-3462). It appended them after the map `stackra new service` writes, so `@stackra/actions`,
+  `@stackra/iam`, `@stackra/queue` and `@stackra/scheduler` followed `zod` and the gate's own `format` step failed on
+  `services/gate-example/package.json`. The names are now merged in code-point order, as `pnpm add` writes them and as
+  the app's `oxfmt --check .` expects.
+- 9e78b9a: `stackra create` no longer reports green while the new app fails its own checks (STA-3476). After the type-check and
+  the tests, it now runs the app's own `validate` script when the app has one: the config, structure and docs checks
+  that `pnpm verify` runs without code. A finding is a warning, not a stop. The app still builds and runs, so the folder
+  is still committed, but the run shows what the checks found and the next steps name `pnpm run validate`. `--no-check`
+  skips this step together with the type-check and the tests.
+- c2c1b23: New workspaces and console apps map `@stackra` to the registry's main host, `https://npm.figentra.com/` (STA-2892).
+  The registry keeps answering on `https://npm.stackra.figentra.com/`, permanently, and names tarballs on the host a
+  request came in on, so an existing `.npmrc` or lockfile keeps working. `stackra doctor` probes the main host and the
+  host the workspace `.npmrc` names.
+- 06b5fea: The entity of a model field typed through the `@Field(zod)` hatch now takes its ORM type from the field's migration column, not always `json`. The migration owns the column type (ADR 0159), so `t.string`, `t.enum` and `t.uuid` columns are `string`, `t.integer` is `integer`, `t.bigint` is `bigint`, `t.decimal` is `double`, `t.boolean` is `boolean`, `t.timestamp` is `datetime` and `t.jsonb` stays `json`. A hatch with no column found keeps `json`.
+  
+  Before, the ORM stored every hatch value JSON-encoded, so a date like `"2026-11-01"` was written with its quotes. GEO's `varchar(10)` column and any `t.enum()` column with a check constraint refused every such write, in production too. In core the same latent bug sat on `StoredView.sharing` and `StoredView.layout` (panel) and `AuditLogEntry.outcome` (access-log); their committed `src/node/entities.gen.ts` now type them `string`.
+  
+  Gen prints one `info` line per hatch field whose type is taken from its column, for example `info hatch_column_type AuditLogEntry.outcome: stored as string, from t.enum() in <migration file>`. It is a notice: it never blocks and is not counted among the warnings.
+  
+  `hatch_column_unmapped` is the one refusal: a hatch whose column is added with a method that has no ORM type (`t.tsvector`, `t.point`, `t.polygon`, `t.line`). It names the model, the field and the migration, and blocks at once.
+  
+  A bump can change `entities.gen.ts` for such fields in a member that passed gen before (`json` becomes `string`, `integer` and so on); regenerate and commit it. A member with a hatch field on an unmapped column can also surface `hatch_column_unmapped`.
+- aeef5a4: `stackra mcp` ends on SIGTERM and SIGINT. A client stops a stdio MCP server with a signal, but the server kept reading standard input after the console kernel had already answered the signal, so the process stayed running (it left a process behind on every client shutdown) until stdin closed. `CliContext` now carries the run's abort `signal` (`runBody` passes the command's), `serveLocalMcp` takes it and closes its input on abort (resolving and closing the engine tools proxy as a disconnect does), and `stackra mcp` exits 143 on SIGTERM and 130 on SIGINT within milliseconds.
+- 70d2a01: `stackra new` in an app created before `stackra create` wrote `stackra.scope` no longer names its members in
+  `@figentra` (STA-2890): without `stackra.scope`, the scope of the root package's own name counts when it is not a
+  first-party scope (`@stackra`, `@stackra-pro`, `@figentra`), before the root runway's `product.key`. So `stackra new
+  service orders` in an app whose root package is `@acme/platform` writes `@acme/service-orders`. `--scope` and
+  `stackra.scope` still win, an invalid `stackra.scope` is still ignored, and a Figentra product repository (an unscoped
+  or first-party root package) keeps the ADR 0349 names.
+- 252effa: A service made by `stackra new service` now passes its first `stackra gen` (R1 and R2 of the 0.34.0 CLI test matrix,
+  STA-3471, STA-3472). The service declares every package the files gen writes for it import (`@stackra/actions`,
+  `cache`, `config`, `console`, `database`, `events`, `queue` and `storage`, beside `app`, `container` and
+  `contracts`), with its dependencies in key order, and maps `#schemas/*` to `src/schemas/`, so a service-level options
+  schema resolves. Written into an existing workspace, the service also adds the `catalog:` entries it names that the
+  workspace's catalogs lack to `pnpm-workspace.yaml` (the three PGlite test peers of `--data`, at the versions the CLI
+  ships), keeping the file's comments and entries, and lists them under "Changed:"; `pnpm install` then resolves them
+  instead of failing with `ERR_PNPM_CATALOG_ENTRY_NOT_FOUND_FOR_SPEC`. The `module`, `model` and `migration` scaffolds
+  do the same for the packages they declare, and a tenant-owned model in a service that runs `@stackra/tenancy` brings
+  the `test:int` script and the Postgres container peers the generated isolation test runs on. When gen refuses
+  undeclared packages, it now also names the console a package's commands need and the packages of the server
+  contributions it binds for a declared package (the query cache evictor of `@stackra/actions` that comes with
+  `@stackra/cache`) in the same run, instead of one more layer per run.
+- 824c763: The repository checks now know whether they run in the Stackra core repository or in an app made by
+  `stackra create` (STA-3462). In an app, `stackra validate --repository` and `stackra duplicate-exports` compare only
+  the app's own packages, without core's `ALLOWED` and `PENDING` lists; the architecture map is skipped (it is core's
+  docs map); the test markers are checked once the app keeps `tools/scripts/test-markers.yaml`, and a committed `.only`
+  is a finding either way. Each skipped rule is a
+  `note:` line and is listed under `skipped` in the `--json` data, so a fresh app of any profile no longer fails with
+  core's own findings. `stackra architecture-map` skips in an app, `stackra skill-licences` skips an app that keeps no
+  `.agents/skills/.licences.yaml`, and `stackra duplication` explains how to add jscpd when an app does not install it
+  (in core, a missing jscpd is one clear error line instead of a spawn crash).
+- 35891b9: The Workers target's service config defaults are one preset in Runway, and gen honours the `cloudflare` hosting
+  preset (ADR 0542, STA-3397).
+  
+  `@stackra/runway`: `WORKERS_SERVICE_CONFIG` holds the drivers a service takes on Cloudflare Workers, by config key:
+  queues and the broker on `cloudflare_queues`, the database through `hyperdrive`, locks and the shared cache on
+  `durable_object`, and the edge guard's nonce store on `cache`, so a replayed nonce is refused in every isolate.
+  
+  `@stackra/cli`: `stackra create --target workers` writes that preset into each deployed environment's
+  `defaults.service.config` instead of a list of its own, so the edge nonce store and the Durable Object cache are set
+  too. Each stays a value in `runway.yaml`.
+  
+  `@stackra/gen`: under `hosting: cloudflare`, a deployed environment (preview, staging, production) that writes no
+  `destinations` block is a Workers environment, as Runway resolves it. Before this gen saw only environments that named
+  `cloudflare-workers` themselves, so an app made with `--target workers` got Workers files only for those.
+- Updated dependencies [b219753]
+- Updated dependencies [76c533c]
+- Updated dependencies [16e6993]
+- Updated dependencies [030d798]
+- Updated dependencies [7ebd2cf]
+- Updated dependencies [a1f251b]
+- Updated dependencies [9648943]
+- Updated dependencies [f697ee7]
+- Updated dependencies [452d2d1]
+- Updated dependencies [9648943]
+- Updated dependencies [c2c1b23]
+- Updated dependencies [a9ec0c3]
+- Updated dependencies [9177338]
+- Updated dependencies [06b5fea]
+- Updated dependencies [a9ec0c3]
+- Updated dependencies [ef01538]
+- Updated dependencies [bc454f8]
+- Updated dependencies [31613c2]
+- Updated dependencies [aeef5a4]
+- Updated dependencies [22c9a21]
+- Updated dependencies [252effa]
+- Updated dependencies [5143aaf]
+- Updated dependencies [5143aaf]
+- Updated dependencies [e8a6e11]
+- Updated dependencies [a3bb49a]
+- Updated dependencies [901e269]
+- Updated dependencies [4f170a1]
+- Updated dependencies [4e996d1]
+- Updated dependencies [06dfe27]
+- Updated dependencies [1f9406f]
+- Updated dependencies [f8dea3a]
+- Updated dependencies [470da06]
+- Updated dependencies [7bd3f65]
+- Updated dependencies [8e0fd54]
+- Updated dependencies [8e0fd54]
+- Updated dependencies [8e0fd54]
+- Updated dependencies [8e0fd54]
+- Updated dependencies [8e0fd54]
+- Updated dependencies [8e0fd54]
+- Updated dependencies [8e0fd54]
+- Updated dependencies [35891b9]
+  - @stackra/repo-checks@0.35.0
+  - @stackra/app@0.35.0
+  - @stackra/agents@0.35.0
+  - @stackra/console@0.35.0
+  - @stackra/runway@0.35.0
+  - @stackra/skills@0.35.0
+  - @stackra/mcp@0.35.0
+  - @stackra/gen@0.35.0
+  - @stackra/config@0.35.0
+  - @stackra/contracts@0.35.0
+  - @stackra/support@0.35.0
+  - @stackra/validation@0.35.0
+
 ## 0.34.0
 
 ### Minor Changes

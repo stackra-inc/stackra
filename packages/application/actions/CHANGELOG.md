@@ -1,5 +1,117 @@
 # @stackra/actions
 
+## 0.35.0
+
+### Minor Changes
+
+- a9ec0c3: An action no longer runs unaudited in a deployment (STA-1571, ADR 0212 decisions 1 and 4). In a deployed environment
+  (`preview`, `staging`, `production`), an action with no `AuditTrail` bound now throws
+  `AuditTrail is not bound in <environment>: ...` before any step runs, the same way a missing `AccessControl` does;
+  before, every write and refusal went unaudited without a word. The environment comes from the one reader of
+  `@stackra/config` (STA-2844): the new `AuditConfig` (key `actions.audit`, exported with `AuditConfig$` and
+  `AuditOptions`) holds it as one of `StackraEnvironment`, read from `STACKRA_ENVIRONMENT` in the runtime only, so a
+  misspelt name (`prod`) fails boot and a runway `config` value for it is refused. It has no default of its own: unset,
+  and in a container that binds no `AuditConfig`, the pipeline asks `readEnvironment` over the process environment, so a
+  deployment is never exempt because a field was unset or a wiring was not regenerated. Queries are unchanged. To upgrade
+  a deployed service, bind an `AuditTrail` driver (`outbox` from `@stackra/actions`, or `@stackra/access-log`'s
+  `postgres`), upgrade every `@stackra/*` package together and regenerate (`stackra gen`). A test that runs actions with
+  `STACKRA_ENVIRONMENT` set to a deployed name needs a trail bound.
+- 5143aaf: A listener now learns which service published an event from what the transport verified, never from the event (STA-1792, ADR 0509 decision 7, ADR 0511 decision 11). `ListenerContext.producer` is set only by `EventBus.deliver`'s new third argument; a `producer` key in the metadata is dropped and a dispatched event has none. The outbox relay stamps `EventEnvelope.producer` from the deployment identity the generated boot passes (`relay.connect(container, { service: "<member>" })`), never from the stored message. `InboxService.receive(envelope, producer?)` takes the verified producer from its caller: each generated Encore subscription passes its topic's owning service, `RelayInboxService` the verified cross-app signer, and the in-process publisher its own relay's stamp. A cross-app delivery still never sends `producer`. In tests, `deliverRemoteEvent(Type, fields, meta, producer)` delivers as that service.
+  
+  Breaking for `@stackra/actions`: the interim `ApprovalGrantOrigin` port is removed. `ApprovalExecutorListener` acts only on a delivery whose `ctx.producer` is the service named by the new `ApprovalsConfig.storeService` (key `actions.approvals`, set in runway); left empty, it acts on none. A service that bound an `ApprovalGrantOrigin` driver drops it and sets `actions.approvals.storeService` to the approval store's member.
+
+### Patch Changes
+
+- 18a1acf: The Valkey drivers (idempotency and rate-limit stores, cache, lock, queue broker publisher, realtime fan-out) and the Postgres lock and cache drivers now have integration tests that run against a real Valkey and a real Postgres (Testcontainers), including several instances racing on one lock, bucket, key or tag. A new queue test runs several workers on `queue.reserve_job` at once and shows that every due job is reserved exactly once, that a worker skips a job another worker holds instead of waiting for it, and that a lapsed lease goes to one worker only. `@stackra/actions`, `@stackra/cache`, `@stackra/locking` and `@stackra/realtime` gain a `test:int` script. No runtime code changes.
+- bc454f8: The load tier of ADR 0182 (decisions 1 and 4). A `<subject>.load.test.ts` in a package or service serves its subject in
+  its own process and drives it with k6, then checks what the subject did with the load and keeps the numbers.
+  
+  - `@stackra/testing/node` (new entry): `serveLoadTarget` (a loopback HTTP target whose `POST /scenarios/<name>` runs one
+    unit of a scenario and times it server-side), `runK6` (one `k6 run` of a built-in script, answering the summary and the
+    crossed thresholds), `soakLoad` (an arrival-rate load that `STACKRA_LOAD_RATE` and `STACKRA_LOAD_DURATION` stretch
+    into a soak), `k6Binary` (`STACKRA_K6`, else `k6` on `PATH`; a load test skips without one), `writeLoadReport`
+    (`<STACKRA_LOAD_REPORT_DIR>/<name>.json`) and the latency helpers.
+  - `@stackra/vitest-config/load` (new entry): `loadTier`, which narrows a member's config to the `.load.test.ts` files,
+    one file and one test at a time, no retry, a two-hour timeout.
+  - `@stackra/gen` writes `.stackra/vitest.load.config.ts` for a member with a `.load.test.ts`.
+  - `@stackra/cli`: `stackra test --tier load` runs it in a member; at the workspace root it runs `turbo run test:load --concurrency=1`, so two members' soaks never share the box.
+  - `@stackra/actions`, `@stackra/queue` and `@stackra/outbox` gain a `test:load` script and their first soaks: the action
+    pipeline, the queue (four workers on Postgres) and the outbox relay (two relays on one lock, on Postgres), each
+    checking every unit of work ran exactly once inside its ceilings, plus a backlog-drain test for the queue and the
+    relay that measures their ceiling.
+  
+  The weekly `load.yml` workflow runs the tier with a ten-minute soak per file and uploads the reports; the capacity
+  runbook records the measured numbers.
+- 8e0fd54: Close four gaps a Workers service hit at run time (ADR 0542, STA-3397).
+  
+  `@stackra/gen`: the Workers wiring keeps a `./server` driver that declares `runtimes: ["node", "worker"]`, as it keeps
+  such a `./node` one (ADR 0542 decision 5, amendment of 2026-12-07). Without it a service on Workers had no
+  `JsonWebKeys` source, so every bearer token failed, and the edge header guard had no signing keys or nonce store.
+  
+  `@stackra/app`: the `oidc` and `memory` `JsonWebKeys` drivers, the `env`, `secrets` and `memory` `EdgeSigningKeys`
+  drivers, the `cache` and `memory` `EdgeNonceStore` drivers and the `service` `ClientSession` driver declare that they
+  run on Workers. After every Worker invocation the runtime also flushes the bound `Logger`, so log lines sent through
+  the OTLP log reporter leave with the invocation's spans and error reports.
+  
+  `@stackra/logger`: the channel `Logger` driver has `flush()`, which hands on to a `LogReporter` that buffers (the OTLP
+  one) and resolves at once for one that does not. It never rejects.
+  
+  `@stackra/iam`: the `postgres` `PolicySnapshotStore` declares that it runs on Workers, so a service there reads its
+  policy snapshots through Hyperdrive instead of an empty in-memory store that refused every permissioned call.
+  
+  `@stackra/container`: the `DriverOptions.runtimes` documentation names `./server` beside `./node`.
+  
+  Every committed `stackra.manifest.json` now carries `runtimes: ["node", "worker"]` for each driver that declares it
+  (@stackra/actions, @stackra/app, @stackra/database, @stackra/iam, @stackra/locking, @stackra/outbox,
+  @stackra/scheduler, @stackra/scope, @stackra/tenancy, @stackra/workflow). Gen reads a dependency's runtimes from its
+  manifest, so before this a generated Workers wiring kept none of the Postgres drivers the pipeline needs and fell back
+  to the in-memory ones or left the port unbound.
+- 8e0fd54: Fill the Workers service runtime and gen's Workers emitters (ADR 0542, STA-3397, lane router).
+  
+  `@stackra/app/worker`: `createWorkerService` boots once per isolate from the first invocation's bindings (Secrets Store
+  refs through `resolveWorkerEnv`, the running environment read fail-closed through `WORKER_PLATFORM`, Runway's values of
+  that environment), opens a request container and the invocation scopes per invocation, answers the version route and
+  the probes, runs the request guards before a WebSocket upgrade hook, and serves the route table through
+  `answerWorkerCall`, the Fetch form of the engine adapter over the same `serveGuardedCall`; `matchWorkerRoute` ranks a
+  literal segment over a parameter over a trailing wildcard; unrouted paths answer 404 or 405 with the ADR 0140
+  envelope; queue batches retry on a throw or an unknown queue; a failing Cron Trigger is reported and rethrown;
+  readiness runs its indicators inside the invocation scopes; after every invocation the buffering telemetry drivers
+  (`Tracer`, `Metrics`, `ErrorReporter` with `flush()`) are flushed through `ctx.waitUntil`. New:
+  `WORKER_PLATFORM`, `WorkerHandlerMissingError`, `WorkerSecretMissingError`, `WorkerServiceOptions.runway`.
+  `runningEnvironment` answers the environment a Worker settled at boot; the engine target reads `process.env` as before.
+  
+  `@stackra/gen`: `emitWorkerFiles` writes the Workers wiring (`emitWiring(ir, "worker")`, only the candidates
+  `isWorkerLoadable` keeps), the Workers boot (`emitWorkerBoot`), the route table, the facts and the entry for a service an
+  environment sends to `cloudflare-workers` (`readWorkerTarget` sets `MemberIR.workers`, with the queue name prefix of the
+  member's Workers settings, so each queue handler is keyed by the name Runway deploys); the manifest records a driver's
+  `runtimes`; `workerDurableObjectsOf`, `workerConfigValues`, `workerResourceBindingsOf`, `WORKER_RESOURCE_BINDINGS` and
+  `WORKER_TARGET_DEFAULTS` read the selections from Runway's values. A service with no Workers environment gets exactly
+  the files it got before.
+  
+  `@stackra/actions`, `@stackra/tenancy`, `@stackra/scope`: `AsyncContextStorageDriver`, `CallIsolationDriver` and
+  `PostgresScopeTreeDriver` declare `runtimes: ["node", "worker"]`, so a Workers service keeps them.
+  
+  `@stackra/repo-checks`: the `worker-imports` rule (`checkWorkerImports`, `WORKER_NODE_BUILTINS`) keeps every
+  `src/worker/` file off Node-only modules and `./node` entries.
+- Updated dependencies [a1f251b]
+- Updated dependencies [18a1acf]
+- Updated dependencies [2738f35]
+- Updated dependencies [bc454f8]
+- Updated dependencies [31613c2]
+- Updated dependencies [5143aaf]
+- Updated dependencies [5143aaf]
+- Updated dependencies [8e0fd54]
+- Updated dependencies [8e0fd54]
+- Updated dependencies [8e0fd54]
+  - @stackra/config@0.35.0
+  - @stackra/cache@0.35.0
+  - @stackra/testing@0.35.0
+  - @stackra/contracts@0.35.0
+  - @stackra/events@0.35.0
+  - @stackra/container@0.35.0
+  - @stackra/errors@0.35.0
+  - @stackra/validation@0.35.0
+
 ## 0.34.0
 
 ### Minor Changes

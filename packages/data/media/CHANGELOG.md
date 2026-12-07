@@ -1,5 +1,60 @@
 # @stackra/media
 
+## 0.35.0
+
+### Minor Changes
+
+- b47df0b: The `c2pa` content-credentials driver no longer presents an untrusted signer's credential as verified (STA-2791, CTO decision of 2026-11-25). `ContentCredentials.read` now answers `null` for an image with no manifest, or a `ContentCredentialReading`: `{ trust: "trusted", credential }` only when c2pa-rs validates the manifest and its signer chains to an allowed anchor, `{ trust: "unverified", credential }` when the manifest validates but the signer is on no trust list (a self-made or unknown CA, which the driver returned as a plain credential before), and `{ trust: "invalid" }` when it does not validate (an image changed after signing, which was `null` before). New `ContentCredentialTrust` enum and `ContentCredentialReading` type in `@stackra/media/contracts`.
+  
+  The anchors are the official C2PA trust list, pinned in the package from `c2pa-org/conformance-public` (commit `c68494b5`, SHA-256 checked by a test) and never fetched at run time, plus our own signing certificates: the configured signing certificate and the new `media.c2pa.trustedSigners` (public PEM certificates kept after a rotation; default empty). The read fails closed: expired anchors and signers are dropped, and with no usable anchor nothing is `trusted`. It also no longer fetches a remote manifest or an OCSP answer while reading.
+  
+  Breaking for callers of `ContentCredentials.read` (it returned `ContentCredential | null`): read `reading.credential` after checking `reading.trust`, and show a credential as genuine only when `trust` is `trusted`. Breaking for anyone implementing the port: `read` returns `Promise<ContentCredentialReading | null>`.
+- 22c9a21: `MediaLibrary` now enforces the ADR 0222 scan gate: an unscanned file is never served. `claim` and `store` place a
+  file at its bucket path only after the `FileScanner` that `media.scanner` picks called it clean while it waited under
+  `uploads/`. An infected file is deleted and refused (`UploadRejectedError` reason `malware`), as is one the scanner
+  cannot scan (`unscannable`). A pending verdict (GuardDuty before it has tagged the object) keeps the file unplaced and
+  raises the retryable `ScanPendingError`, so the same claim succeeds later; a `store` that waits becomes an upload into
+  the bucket that `claim({ id: error.upload }, bucket)` finishes, retention included. `MediaFile` gains `scan`
+  (`clean` for every file the library places), and `temporaryUrl` links only a clean record: a record stored before
+  this change is scanned on its first link and refused with `ScanPendingError` or the new `FileBlockedError` when it
+  is not clean.
+  
+  The `memory` scanner (the default, which finds only the EICAR test file) is refused outside `dev` and `test`:
+  `MediaConfig` gains `environment`, read from `STACKRA_ENVIRONMENT` in the runtime only through the one environment
+  reader of `@stackra/config` (a runway or test value for it fails boot), and a `preview`, `staging` or `production`
+  boot with `media.scanner: memory` fails with `ConfigInvalidError` on `scanner`. Set `config.media.scanner` to
+  `guard_duty` or `clamav` for each deployed environment in runway before upgrading. The `guard_duty` scanner now pins
+  GuardDuty's verdict to the bytes the library places: it reads the tag of the object version it heads, and a clean tag
+  counts only when that version holds the caller's bytes; otherwise the verdict is `pending` and the next claim reads
+  the object anew. It requires a versioned bucket: an object with no version is refused with a `TypeError` (the claim
+  keeps the upload). Its role needs `s3:GetObject`, `s3:GetObjectVersion` and `s3:GetObjectVersionTagging`.
+  
+  Breaking for code that builds `MediaLibrary` by hand: its constructor takes the scanner as a fourth argument
+  (`new MediaLibrary(disk, config, clock, new MemoryFileScannerDriver())` in a test). Gen's wiring binds it
+  (`PLATFORM_BINDINGS` now lists `FileScanner`), with the memory scanner under `.useDrivers("memory")`. Record the
+  returned `MediaFile` with its `scan`, and let the CDN serve `public/*` only, never `uploads/*`.
+
+### Patch Changes
+
+- Updated dependencies [a9ec0c3]
+- Updated dependencies [a1f251b]
+- Updated dependencies [18a1acf]
+- Updated dependencies [bc454f8]
+- Updated dependencies [31613c2]
+- Updated dependencies [5143aaf]
+- Updated dependencies [8e0fd54]
+- Updated dependencies [8e0fd54]
+- Updated dependencies [8e0fd54]
+- Updated dependencies [8e0fd54]
+  - @stackra/actions@0.35.0
+  - @stackra/config@0.35.0
+  - @stackra/contracts@0.35.0
+  - @stackra/iam@0.35.0
+  - @stackra/container@0.35.0
+  - @stackra/filesystem@0.35.0
+  - @stackra/errors@0.35.0
+  - @stackra/validation@0.35.0
+
 ## 0.34.0
 
 ### Minor Changes

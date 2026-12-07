@@ -1,5 +1,67 @@
 # @stackra/clients
 
+## 0.35.0
+
+### Minor Changes
+
+- 6b90f5f: Quota-gated actions can run: `MeterTotals` has its first two drivers (STA-3542, ADR 0216 amendment of 2026-12-07).
+  Before, a call gated by a `Quota` entitlement threw because no package or service implemented `MeterTotals`.
+  
+  - `postgres` (`PostgresMeterTotalsDriver`, new `@stackra/entitlements/node` entry): a product's own rollup of
+    `usage.recorded` events, one row per tenant, scope, meter and UTC day. `RollUpMeterTotalOnUsageRecordedListener`
+    fills it once per event id, only while this driver is the bound `MeterTotals`. It answers count, sum, max, last and
+    unique meters over whole UTC days, and refuses any other window. Its migration,
+    `entitlements.0001_create_meter_totals`, creates three tenant-owned tables in the platform form (ADR 0239); a
+    `unique` meter stores only the SHA-256 of each value.
+  - `service` (`ServiceMeterTotalsDriver`): the usage service's totals through the new `MeterServiceChannel` port,
+    cached for the `maxAgeSeconds` the usage service sends. It fails closed: a failed call or an answer for another
+    scope, meter or window throws, so the call is refused rather than run unmetered. `@stackra/clients` ships
+    `TransportMeterServiceChannelDriver`, which calls `usage.meters.meter.total@1` (`GET /app/meters/total`).
+  
+  A host picks the driver by configuration and moves from `postgres` to `service` without code changes.
+- d614b4b: The client hooks now take the runtime options hand-written hooks needed (STA-2944, ADR 0079). `useAction` gains
+  `refreshFrom` (queries the answer names), `refreshOn: RefreshMoment.Settled` (refresh after a failed call too),
+  `batchRefresh` (writes of one turn share one refetch per query) and `onSettled`; `invalidates` also takes one input
+  with `queryTarget(Query, input)`. `useQuery` gains `initialData`, `initialDataUpdatedAt`, `networkMode`, `retry` and
+  `retryDelay`; `useInfiniteQuery` gains `networkMode`, `retry` and `retryDelay`, retrying a failed page with its cursor.
+  New `useLazyQuery(Query)` fetches on a press into the same cache. New exports: `NetworkMode`, `RefreshMoment`
+  (`./contracts`), `queryTarget`, `QueryTarget`, `QueryRetry`, `QueryRetryDelay`, `ReadPolicy` (`.`), `useLazyQuery`,
+  `UseLazyQueryOptions`, `UseLazyQueryResult`, `ActionSettlement` (`./react`, `./native`). Every existing call keeps
+  its behaviour.
+- 1f9406f: A read addressed by more than one argument (an athlete and a term, an athlete and a filters object) is now one
+  generated query a screen reads with `useQuery` (STA-2943, ADR 0260 amendment of 2026-11-30). The route path a
+  `remoteQuery` or `queryRef` names stays in its type (`QueryRef<I, O, Path>`), so `useQuery(AthleteAttendanceQuery,
+  { athleteId: picked ?? null, filters })` accepts a route `:param` that is not there yet and waits, sending nothing,
+  until it is; every argument is in the cache key `[key, input]` and in the call. New types `UseQueryInput` and
+  `PathParams`. The server now reads a GET query field that is an object from the JSON text the client sends for it, and
+  gen's `openapi.json` declares such a field with `content: application/json` instead of an exploded `schema`.
+
+### Patch Changes
+
+- Updated dependencies [a9ec0c3]
+- Updated dependencies [a1f251b]
+- Updated dependencies [18a1acf]
+- Updated dependencies [6b90f5f]
+- Updated dependencies [bc454f8]
+- Updated dependencies [31613c2]
+- Updated dependencies [5143aaf]
+- Updated dependencies [5143aaf]
+- Updated dependencies [8e0fd54]
+- Updated dependencies [8e0fd54]
+- Updated dependencies [8e0fd54]
+  - @stackra/actions@0.35.0
+  - @stackra/config@0.35.0
+  - @stackra/entitlements@0.35.0
+  - @stackra/contracts@0.35.0
+  - @stackra/events@0.35.0
+  - @stackra/iam@0.35.0
+  - @stackra/container@0.35.0
+  - @stackra/query@0.35.0
+  - @stackra/errors@0.35.0
+  - @stackra/i18n@0.35.0
+  - @stackra/transport@0.35.0
+  - @stackra/validation@0.35.0
+
 ## 0.34.0
 
 ### Patch Changes

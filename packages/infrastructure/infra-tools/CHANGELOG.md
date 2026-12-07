@@ -1,5 +1,22 @@
 # @stackra/infra-tools
 
+## 0.35.0
+
+### Patch Changes
+
+- Updated dependencies [16e6993]
+- Updated dependencies [7ebd2cf]
+- Updated dependencies [31613c2]
+- Updated dependencies [a3bb49a]
+- Updated dependencies [901e269]
+- Updated dependencies [4e996d1]
+- Updated dependencies [8e0fd54]
+- Updated dependencies [8e0fd54]
+- Updated dependencies [8e0fd54]
+- Updated dependencies [35891b9]
+  - @stackra/runway@0.35.0
+  - @stackra/contracts@0.35.0
+
 ## 0.34.0
 
 ### Patch Changes

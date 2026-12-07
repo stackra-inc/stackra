@@ -1,5 +1,133 @@
 # @stackra/database
 
+## 0.35.0
+
+### Minor Changes
+
+- 9648943: `stackra db migrate` takes `--release <id>`, the release the run applies (the deploy's version or commit), and passes it to the member's `@stackra/database` runner, whose contract-step release gates compare it; without it the command names `STACKRA_RELEASE`, else the commit the member's checkout is at (`git rev-parse HEAD`, the commit `stackra deploy` ships), so a deploy that runs it in its checkout passes a release by default (STA-1406, ADR 0159 decision 3). The chain is `migrationRelease(option, io, env)`, new in `@stackra/console`, and the member console's `db:migrate` in `@stackra/database` uses it too, so both name the same release. The `DatabaseRunner` type's `migrate` options gain `release?`. Operators: pass `--release <version or commit>` (or set `STACKRA_RELEASE`) in your release step when it runs outside a git checkout; the default `stackra db migrate` in a deploy's checkout does this for you.
+- f697ee7: A coding agent can now look at the local database the way the app reads it (STA-2906). Three read-only inspections in
+  `@stackra/database/node` (`describeSchema`, `queryInScope`, `migrationStatus`) back the new `stackra db:schema`,
+  `stackra db:query <scope> <sql>` and `stackra db:migrations:status` commands, which `stackra mcp` serves as the
+  `db_schema`, `db_query` and `db_migrations_status` tools. `db_query` runs one SELECT in a READ ONLY transaction as the
+  app's role, with `app.tenant_id` set to the tenant's scope id given for that transaction only, a row limit (100, at most 1000) and a
+  statement timeout, so a table under row-level security answers that tenant's rows instead of none. It refuses a role
+  that can bypass row-level security (pass the service's runtime role with `--role` on a superuser connection), a query
+  that calls `set_config`, and a second statement (the query runs on the extended protocol). Every inspection reads local
+  dev and the testbed only: `STACKRA_ENVIRONMENT` must be `dev` or `test`, and in dev the connection must reach this
+  machine; with no `DATABASE_URL` set, the CLI asks the delivered, pinned engine for the member's local database.
+  `db:migrations:status` takes no lock and creates no table, and flags a migration edited after it ran. A `.mcp.yaml` now
+  fails on a separate local Encore server (`separate_encore_server`, ADR 0334 rule 8): `stackra mcp` is the one Encore
+  path. Remove an `encore` entry that runs `encore mcp`; the remote `encore-cloud` entry stays. The proxied
+  `runtime_query_database` now says in its description that it runs with no tenant set, so a table under row-level
+  security answers no rows there, and points to `db_query`.
+- 9648943: The migration DSL now drops and renames through expand and contract steps, so zero-downtime removals no longer need raw `schema.sql` (STA-1406, ADR 0159 decision 3). `t.dropColumn(column, { after, type })`, `t.finishRenameColumn(from, to, { after, type })`, `schema.finishRename(from, to, { after })` and `schema.drop(table, { after })` are contract steps: each opens its transaction with a release gate that refuses the migration while the migration named in `after` was applied under the release this run applies, or while the run of another release that finished last does not hold `after`, and `after` becomes one of the migration's edges, so gen orders the two and refuses an unknown id. `stackra db migrate --release <id>` (else `STACKRA_RELEASE`, else the checkout's commit) names the deploy's release, records it on each `schema_migrations_history` row (new `release_id` column) and, outside dev, preview and test, sets `stackra.migrate_from_version` and `stackra.migrate_release`; a retried deploy of the same release and a run naming no release are refused, and so is every later release while the run of another release that finished last does not hold `after`, which covers a failed deploy (each named forward-only run that applies every pending file records its release and when it finished in the new `schema_migrations_releases` table, so a failed deploy never counts as serving) and a rollback (an older release finishing a run again holds the step until a release holding `after` finishes last). "Finished" means the migrate run completed, so the pipeline runs `stackra db migrate` right before it rolls the release out. A run that would apply `after` and the contract step together is refused before any change, and a forward-only run naming no release is refused before any change on a database that already has applied migrations only while a pending file holds a contract step, with a message that says to pass `--release <version or commit>` or set `STACKRA_RELEASE`; plain additive files apply with no release named as before; the gate passes on a fresh database and wherever Encore's runner or a test applies the files. The data gate and every backfill batch run with `row_security` off, so a role that row-level security would filter, or one without SELECT on the table, fails with a refusal naming both causes instead of counting no rows. `t.renameColumn(from, to, { type })` adds the new, nullable column (no default, generation or NOT NULL) with a `trg_<table>_<from>_<to>` trigger that keeps both names equal on every write, and `schema.rename(from, to)` renames a table and leaves a `security_invoker` view under the old name, so the release before the rename keeps reading and writing. `t.check(name, expression)` adds `ck_<table>_<name>` (`NOT VALID` plus a validation step on an existing table), `t.exclude(name, elements, options)` adds an `ex_<table>_<name>` exclusion constraint to a new table, `t.timeRange(name)` is a `tstzrange` column, and `t.dropIndex` and `t.dropCheck` drop what an earlier migration built, each with a dev inverse.
+  
+  The new `Backfill` kind (`database/backfills/<name>.backfill.ts`) is the data half of a contract step: `Backfill({ key, table, pending, set?, by?, batch?, pause? })` runs in keyset batches through `runBackfill(type, session)` or `backfill(type, { maxBatches })` from `./node`, moving its cursor in each batch's transaction, pausing between batches, and keeping its progress in the new `database.backfill_runs` ledger (migration `database.0009_create_backfill_runs`), so a queue job runs a slice and queues itself again until it is finished. `pending` and `set` are one-line SQL fragments of the declaration (no `;`, `?` or `$$`), composed into the batch statements once when the class is declared; every value a run handles (the key, the cursor, the batch's keys and size, an error's code) is a bind parameter: a `BackfillSession` runs `query(sql, params)` with `?` placeholders (an array fills an `in (?)` list, as MikroORM's `execute(sql, params)` does), and `apply(batch)` writes through `batch.execute(sql, params)`, with `batch.where` (`"id" in (?)`) and `batch.params` (`[keys]`) selecting the batch's rows. `schema.requireBackfill(key, { table, pending })` refuses a contract step while any row is still pending. Gen, the `base-matches-suffix` lint table and the module-group check know the `backfill` kind.
+- 8e0fd54: Declare the Cloudflare Workers service target of ADR 0542 (STA-3397). Each package that owns a port gains a `./worker`
+  entry with its Workers driver: `cloudflare_queues` for the broker publisher and the queue (`@stackra/queue/worker`, with
+  `consumeJobBatch`), `hyperdrive` for the database (`@stackra/database/worker`, with `hyperdriveInvocation`),
+  `durable_object` for locks, cache and realtime (with the `LockObject`, `CacheObject` and `RealtimeRoomObject` classes),
+  `r2` for the filesystem, the event consumer and one-pass relay (`@stackra/outbox/worker`) and the Cron Trigger dispatch
+  (`@stackra/scheduler/worker`). `@stackra/app/worker` adds `createWorkerService` with its router, call answer and env
+  resolution; gen adds the Workers emitters and `MemberIR.workers`; Runway adds the Workers build facts and service
+  settings schemas, `renderWorkerBindings` and `workerServiceSteps`; `Driver(Port, { runtimes })` lets a `./node` driver
+  declare it also runs on Workers. New config keys carry defaults (`queue.broker.cloudflareQueues`,
+  `database.hyperdrive`, `locking.durableObject`, `cache.durableObject`, `realtime.durableObject`, `filesystem.r2`,
+  `scheduler.workers`), and the shared conformance suites (`runBrokerPublisherConformance`, `runScheduleConformance`,
+  `runLockConformance`, `runCacheConformance`, `runRealtimeDriverConformance`, `runDatabaseConformance`,
+  `runFileSystemConformance`) are declared in each `./testing` entry. The new functions and drivers are contract
+  declarations that throw until their lanes fill them; nothing selects them by default, so the engine target behaves as
+  before.
+- 8e0fd54: Postgres through Hyperdrive and the R2 disk for the Cloudflare Workers target (ADR 0542).
+  
+  - `@stackra/database/worker`: `HyperdriveDatabaseDriver` (`database.driver: hyperdrive`) connects once per isolate with
+    no socket and opens each invocation's own connections from the Hyperdrive binding (`hyperdriveInvocation`), at most
+    `database.hyperdrive.connections` (new, default 4). Scope settings and the configured timeouts are set inside each
+    transaction with `set_config(..., true)`, so nothing reaches the next transaction on a pooled connection. A
+    `waitUntil` task wrapped in `hyperdriveInvocation` keeps the invocation's connections open until it ends.
+  - `assertDirectConnection` now guards `openMigrationSession`, `openSeedSession` and `migrate`: a Hyperdrive host
+    (`database.hyperdrive.pooledHosts`) or a pooler option in the connection string is refused before anything connects.
+    `DatabaseRunner` takes the configured pooled hosts and passes them to `migrate`, `rollback`, `status` and the seed
+    sessions. A direct URL works as before.
+  - The idempotency and rate-limit stores, health indicator, query budget, replica reads, unit of work, query observer,
+    primary connection resolver and hold registry drivers are marked as also running on the Workers target.
+  - `runDatabaseConformance` and `databaseConformanceSql` (`./testing`) run the shared `Database` suite.
+  - `@stackra/filesystem/worker`: `R2FileSystemDriver` (`filesystem.disk: r2`) streams reads and multipart writes, moves
+    by copy then delete, and presigns SigV4 URLs with WebCrypto when `filesystem.r2.presign` is `s3`, reading the token
+    from the secret store under `filesystem.r2.credentials` (new).
+  - `runFileSystemConformance` (`./testing`) runs the shared `FileSystem` suite; the `fs.content-type` case is new.
+- a7de8d2: The Hyperdrive database runs MikroORM without generating code at runtime, which Cloudflare Workers forbid (ADR 0542).
+  
+  - `compileOrmFunctions(entities)` (`@stackra/database/node`, new) generates MikroORM's per-entity functions (hydrators,
+    comparators, snapshot generators, result mappers and primary-key getters) ahead of time, in Node, as the source of an
+    ES module, the same set MikroORM's own `mikro-orm compile` command makes.
+  - `HyperdriveDatabaseDriver.connect` takes that module's default export as `compiledFunctions` (MikroORM's option of
+    the same name), so a Worker looks each function up instead of calling `new Function`. Both build their MikroORM
+    configuration from one shared shape, so the keys and bodies agree. A function still generated at boot fails it with
+    an error that names the fix, its `EvalError` as the cause.
+
+### Patch Changes
+
+- 18a1acf: The Valkey drivers (idempotency and rate-limit stores, cache, lock, queue broker publisher, realtime fan-out) and the Postgres lock and cache drivers now have integration tests that run against a real Valkey and a real Postgres (Testcontainers), including several instances racing on one lock, bucket, key or tag. A new queue test runs several workers on `queue.reserve_job` at once and shows that every due job is reserved exactly once, that a worker skips a job another worker holds instead of waiting for it, and that a lapsed lease goes to one worker only. `@stackra/actions`, `@stackra/cache`, `@stackra/locking` and `@stackra/realtime` gain a `test:int` script. No runtime code changes.
+- b2e95b4: `usePostgres()` now builds its default Postgres image natively on Apple Silicon (linux/arm64). The image starts from
+  the official `postgres:18-trixie` image and adds the PGDG PostGIS 3 and pgvector packages, because `postgis/postgis`
+  has no arm64 build and every `.int.test.ts` failed with "Failed to build image" on an arm64 Mac. The image tag is now
+  `stackra-postgres-test:18-trixie-postgis3-pgvector`, so the first run builds it again and an amd64 image built by
+  hand under the old tag is no longer used. You can delete that old image (STA-3475).
+- 8e0fd54: Close four gaps a Workers service hit at run time (ADR 0542, STA-3397).
+  
+  `@stackra/gen`: the Workers wiring keeps a `./server` driver that declares `runtimes: ["node", "worker"]`, as it keeps
+  such a `./node` one (ADR 0542 decision 5, amendment of 2026-12-07). Without it a service on Workers had no
+  `JsonWebKeys` source, so every bearer token failed, and the edge header guard had no signing keys or nonce store.
+  
+  `@stackra/app`: the `oidc` and `memory` `JsonWebKeys` drivers, the `env`, `secrets` and `memory` `EdgeSigningKeys`
+  drivers, the `cache` and `memory` `EdgeNonceStore` drivers and the `service` `ClientSession` driver declare that they
+  run on Workers. After every Worker invocation the runtime also flushes the bound `Logger`, so log lines sent through
+  the OTLP log reporter leave with the invocation's spans and error reports.
+  
+  `@stackra/logger`: the channel `Logger` driver has `flush()`, which hands on to a `LogReporter` that buffers (the OTLP
+  one) and resolves at once for one that does not. It never rejects.
+  
+  `@stackra/iam`: the `postgres` `PolicySnapshotStore` declares that it runs on Workers, so a service there reads its
+  policy snapshots through Hyperdrive instead of an empty in-memory store that refused every permissioned call.
+  
+  `@stackra/container`: the `DriverOptions.runtimes` documentation names `./server` beside `./node`.
+  
+  Every committed `stackra.manifest.json` now carries `runtimes: ["node", "worker"]` for each driver that declares it
+  (@stackra/actions, @stackra/app, @stackra/database, @stackra/iam, @stackra/locking, @stackra/outbox,
+  @stackra/scheduler, @stackra/scope, @stackra/tenancy, @stackra/workflow). Gen reads a dependency's runtimes from its
+  manifest, so before this a generated Workers wiring kept none of the Postgres drivers the pipeline needs and fell back
+  to the in-memory ones or left the port unbound.
+- Updated dependencies [a9ec0c3]
+- Updated dependencies [16e6993]
+- Updated dependencies [030d798]
+- Updated dependencies [a1f251b]
+- Updated dependencies [9648943]
+- Updated dependencies [18a1acf]
+- Updated dependencies [2738f35]
+- Updated dependencies [c2c1b23]
+- Updated dependencies [bc454f8]
+- Updated dependencies [31613c2]
+- Updated dependencies [5143aaf]
+- Updated dependencies [5143aaf]
+- Updated dependencies [4f170a1]
+- Updated dependencies [06dfe27]
+- Updated dependencies [8e0fd54]
+- Updated dependencies [8e0fd54]
+- Updated dependencies [8e0fd54]
+- Updated dependencies [8e0fd54]
+  - @stackra/actions@0.35.0
+  - @stackra/console@0.35.0
+  - @stackra/config@0.35.0
+  - @stackra/cache@0.35.0
+  - @stackra/testing@0.35.0
+  - @stackra/contracts@0.35.0
+  - @stackra/events@0.35.0
+  - @stackra/model@0.35.0
+  - @stackra/container@0.35.0
+  - @stackra/errors@0.35.0
+  - @stackra/validation@0.35.0
+
 ## 0.34.0
 
 ### Minor Changes

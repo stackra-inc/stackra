@@ -1,5 +1,121 @@
 # @stackra/scheduler
 
+## 0.35.0
+
+### Minor Changes
+
+- 8e0fd54: Declare the Cloudflare Workers service target of ADR 0542 (STA-3397). Each package that owns a port gains a `./worker`
+  entry with its Workers driver: `cloudflare_queues` for the broker publisher and the queue (`@stackra/queue/worker`, with
+  `consumeJobBatch`), `hyperdrive` for the database (`@stackra/database/worker`, with `hyperdriveInvocation`),
+  `durable_object` for locks, cache and realtime (with the `LockObject`, `CacheObject` and `RealtimeRoomObject` classes),
+  `r2` for the filesystem, the event consumer and one-pass relay (`@stackra/outbox/worker`) and the Cron Trigger dispatch
+  (`@stackra/scheduler/worker`). `@stackra/app/worker` adds `createWorkerService` with its router, call answer and env
+  resolution; gen adds the Workers emitters and `MemberIR.workers`; Runway adds the Workers build facts and service
+  settings schemas, `renderWorkerBindings` and `workerServiceSteps`; `Driver(Port, { runtimes })` lets a `./node` driver
+  declare it also runs on Workers. New config keys carry defaults (`queue.broker.cloudflareQueues`,
+  `database.hyperdrive`, `locking.durableObject`, `cache.durableObject`, `realtime.durableObject`, `filesystem.r2`,
+  `scheduler.workers`), and the shared conformance suites (`runBrokerPublisherConformance`, `runScheduleConformance`,
+  `runLockConformance`, `runCacheConformance`, `runRealtimeDriverConformance`, `runDatabaseConformance`,
+  `runFileSystemConformance`) are declared in each `./testing` entry. The new functions and drivers are contract
+  declarations that throw until their lanes fill them; nothing selects them by default, so the engine target behaves as
+  before.
+- 8e0fd54: Run the scheduler from Cloudflare Cron Triggers on the Workers target (ADR 0542, STA-3397).
+  
+  - `@stackra/scheduler/worker` `dispatchScheduled(controller, container, plan, tasks?)` runs what the generated plan says
+    for the expression that fired: `tick` at the firing's scheduled time (with or without the cron actions), `fire` for
+    each cron action key, then the named minute tasks the entry hands it (`relay`, `workflows`). A late firing runs the
+    slot it was scheduled for; overlapping firings push each run once (the tick lock plus the fire record). An
+    unplanned expression is reported as `CronTriggerUnplannedError` and a task with no handler as
+    `CronTriggerTaskMissingError`; each firing logs `scheduler.cron_dispatched` and records `scheduler.cron.*` metrics.
+  - `SchedulerService.fire(key, at?)` takes the instant whose slot fires; the engine's CronJob call is unchanged.
+  - `scheduler.workers` gains `maxTriggers` (default 5) and `tickCron` must be five valid cron fields.
+  - `runScheduleConformance` (`./testing`) is filled: seven cases every `ScheduleDriver` passes; the memory driver skips
+    `schedule.transaction`.
+  - `PostgresScheduleDriver` and `PostgresWorkflowJournalDriver` declare `runtimes: ["node", "worker"]`.
+  - `@stackra/gen`: `workerCronsOf` plans the Cron Triggers (`tick` or `triggers` mode, grouped expressions, the
+    `relay` and `workflows` tasks, a fallback to `tick` past `maxTriggers`), `cronTriggerPlanOf` turns them into the
+    plan the entry embeds, `checkWorkerCrons` warns on the fallback or on settings the Workers environments disagree on,
+    with `WORKER_CRON_DEFAULTS`, `WORKER_CRON_TASKS` and the `WorkerCronPlan` type.
+    Each trigger is written in Cloudflare's form: the day of the week by name (Cloudflare counts 1 as Sunday), and an
+    action that sets both the day of the month and the day of the week stays with the minute tick.
+  - `@stackra/workflow`: `tickWorkflows(container, at)` runs one native runner pass from the minute trigger.
+
+### Patch Changes
+
+- 8e0fd54: Close four gaps a Workers service hit at run time (ADR 0542, STA-3397).
+  
+  `@stackra/gen`: the Workers wiring keeps a `./server` driver that declares `runtimes: ["node", "worker"]`, as it keeps
+  such a `./node` one (ADR 0542 decision 5, amendment of 2026-12-07). Without it a service on Workers had no
+  `JsonWebKeys` source, so every bearer token failed, and the edge header guard had no signing keys or nonce store.
+  
+  `@stackra/app`: the `oidc` and `memory` `JsonWebKeys` drivers, the `env`, `secrets` and `memory` `EdgeSigningKeys`
+  drivers, the `cache` and `memory` `EdgeNonceStore` drivers and the `service` `ClientSession` driver declare that they
+  run on Workers. After every Worker invocation the runtime also flushes the bound `Logger`, so log lines sent through
+  the OTLP log reporter leave with the invocation's spans and error reports.
+  
+  `@stackra/logger`: the channel `Logger` driver has `flush()`, which hands on to a `LogReporter` that buffers (the OTLP
+  one) and resolves at once for one that does not. It never rejects.
+  
+  `@stackra/iam`: the `postgres` `PolicySnapshotStore` declares that it runs on Workers, so a service there reads its
+  policy snapshots through Hyperdrive instead of an empty in-memory store that refused every permissioned call.
+  
+  `@stackra/container`: the `DriverOptions.runtimes` documentation names `./server` beside `./node`.
+  
+  Every committed `stackra.manifest.json` now carries `runtimes: ["node", "worker"]` for each driver that declares it
+  (@stackra/actions, @stackra/app, @stackra/database, @stackra/iam, @stackra/locking, @stackra/outbox,
+  @stackra/scheduler, @stackra/scope, @stackra/tenancy, @stackra/workflow). Gen reads a dependency's runtimes from its
+  manifest, so before this a generated Workers wiring kept none of the Postgres drivers the pipeline needs and fell back
+  to the in-memory ones or left the port unbound.
+- Updated dependencies [a9ec0c3]
+- Updated dependencies [7ebd2cf]
+- Updated dependencies [a1f251b]
+- Updated dependencies [9648943]
+- Updated dependencies [f697ee7]
+- Updated dependencies [18a1acf]
+- Updated dependencies [452d2d1]
+- Updated dependencies [9648943]
+- Updated dependencies [2738f35]
+- Updated dependencies [a9ec0c3]
+- Updated dependencies [9177338]
+- Updated dependencies [06b5fea]
+- Updated dependencies [a9ec0c3]
+- Updated dependencies [ef01538]
+- Updated dependencies [bc454f8]
+- Updated dependencies [31613c2]
+- Updated dependencies [22c9a21]
+- Updated dependencies [252effa]
+- Updated dependencies [5143aaf]
+- Updated dependencies [5143aaf]
+- Updated dependencies [b2e95b4]
+- Updated dependencies [4f170a1]
+- Updated dependencies [4e996d1]
+- Updated dependencies [06dfe27]
+- Updated dependencies [1f9406f]
+- Updated dependencies [470da06]
+- Updated dependencies [8e0fd54]
+- Updated dependencies [7bd3f65]
+- Updated dependencies [8e0fd54]
+- Updated dependencies [8e0fd54]
+- Updated dependencies [8e0fd54]
+- Updated dependencies [8e0fd54]
+- Updated dependencies [a7de8d2]
+- Updated dependencies [8e0fd54]
+- Updated dependencies [8e0fd54]
+- Updated dependencies [8e0fd54]
+- Updated dependencies [8e0fd54]
+- Updated dependencies [35891b9]
+  - @stackra/actions@0.35.0
+  - @stackra/gen@0.35.0
+  - @stackra/config@0.35.0
+  - @stackra/database@0.35.0
+  - @stackra/locking@0.35.0
+  - @stackra/queue@0.35.0
+  - @stackra/testing@0.35.0
+  - @stackra/contracts@0.35.0
+  - @stackra/container@0.35.0
+  - @stackra/errors@0.35.0
+  - @stackra/validation@0.35.0
+
 ## 0.34.0
 
 ### Minor Changes

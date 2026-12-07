@@ -1,5 +1,34 @@
 # @stackra/infra-aws
 
+## 0.35.0
+
+### Minor Changes
+
+- 160d5c1: `awsBaselineConfig` refuses `media.scanner: guard_duty` over a files bucket with `shared.buckets.versioning: false`
+  (`RunwayInvalidError` at `environments.<env>.shared.buckets.versioning`): the `guard_duty` scanner of `@stackra/media`
+  pins GuardDuty's verdict to an object version (STA-669). Versioning stays on by default; a runway that turned it off
+  turns it back on or selects `clamav`.
+
+### Patch Changes
+
+- Updated dependencies [16e6993]
+- Updated dependencies [7ebd2cf]
+- Updated dependencies [a1f251b]
+- Updated dependencies [31613c2]
+- Updated dependencies [a3bb49a]
+- Updated dependencies [901e269]
+- Updated dependencies [4e996d1]
+- Updated dependencies [8e0fd54]
+- Updated dependencies [8e0fd54]
+- Updated dependencies [8e0fd54]
+- Updated dependencies [8e0fd54]
+- Updated dependencies [35891b9]
+  - @stackra/runway@0.35.0
+  - @stackra/config@0.35.0
+  - @stackra/contracts@0.35.0
+  - @stackra/container@0.35.0
+  - @stackra/validation@0.35.0
+
 ## 0.34.0
 
 ### Patch Changes

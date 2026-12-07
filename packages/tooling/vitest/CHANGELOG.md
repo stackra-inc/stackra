@@ -1,5 +1,75 @@
 # @stackra/vitest-config
 
+## 0.35.0
+
+### Minor Changes
+
+- acb536d: `withCoverage` now gives each member its ADR 0182 coverage floor: 80% lines and functions and 70% branches for every
+  member, and 90/90/80 for the packages in the new `STRICT_COVERAGE_PACKAGES` (every `packages/security` package, plus
+  actions, outbox, workflow, versioning and validation). It reads the member's name from the `package.json` in the
+  config's `root`, or in the working directory a `test:coverage` script runs in. The `./coverage` entry also exports
+  `STRICT_COVERAGE_THRESHOLDS` and `coverageThresholdsFor(name)`. A member's documented override still wins.
+  
+  `CoverageOverrides.thresholds` now takes any number: it was typed as the frozen floor's literal values, so a member
+  could not write the lowered threshold the change policy allows.
+- bc454f8: The load tier of ADR 0182 (decisions 1 and 4). A `<subject>.load.test.ts` in a package or service serves its subject in
+  its own process and drives it with k6, then checks what the subject did with the load and keeps the numbers.
+  
+  - `@stackra/testing/node` (new entry): `serveLoadTarget` (a loopback HTTP target whose `POST /scenarios/<name>` runs one
+    unit of a scenario and times it server-side), `runK6` (one `k6 run` of a built-in script, answering the summary and the
+    crossed thresholds), `soakLoad` (an arrival-rate load that `STACKRA_LOAD_RATE` and `STACKRA_LOAD_DURATION` stretch
+    into a soak), `k6Binary` (`STACKRA_K6`, else `k6` on `PATH`; a load test skips without one), `writeLoadReport`
+    (`<STACKRA_LOAD_REPORT_DIR>/<name>.json`) and the latency helpers.
+  - `@stackra/vitest-config/load` (new entry): `loadTier`, which narrows a member's config to the `.load.test.ts` files,
+    one file and one test at a time, no retry, a two-hour timeout.
+  - `@stackra/gen` writes `.stackra/vitest.load.config.ts` for a member with a `.load.test.ts`.
+  - `@stackra/cli`: `stackra test --tier load` runs it in a member; at the workspace root it runs `turbo run test:load --concurrency=1`, so two members' soaks never share the box.
+  - `@stackra/actions`, `@stackra/queue` and `@stackra/outbox` gain a `test:load` script and their first soaks: the action
+    pipeline, the queue (four workers on Postgres) and the outbox relay (two relays on one lock, on Postgres), each
+    checking every unit of work ran exactly once inside its ceilings, plus a backlog-drain test for the queue and the
+    relay that measures their ceiling.
+  
+  The weekly `load.yml` workflow runs the tier with a ten-minute soak per file and uploads the reports; the capacity
+  runbook records the measured numbers.
+- 8e0fd54: Cloudflare Workers is a Runway destination for generated Stackra services (ADR 0542, STA-3397). A
+  `targets.cloudflare-workers` member with a `service` block ships under `services` and keeps no hand-written
+  `wrangler.jsonc`: `renderWorkerBindings` and `renderWorkerServiceConfig` render its Hyperdrive, queue producers and
+  consumers (limits for all queues, then per queue, with dead letter queues, each name prefixed with the environment by
+  `queueNamePrefixOf` so staging and production never share a queue), R2, KV, Durable Objects with one migration
+  per class, Cron Triggers, Secrets Store, version metadata and placement from gen's facts and its settings, ids read from
+  the deploy job's environment by env var name. `workerServiceSteps` plans the export and the Postgres migrations over the
+  direct database URL before the upload. The Workers provider exports the build through gen (injected by the CLI),
+  migrates, uploads with the rendered config, names the Worker in every wrangler command, smokes the service's `/healthz`
+  and `/readyz` on its Custom Domains when it lists no smoke of its own, moves its triggers with `wrangler triggers deploy`,
+  and reads the live Durable Object classes and migration tag so a deploy whose classes are all live keeps the staged
+  rollout. Worker settings gain `placement`, `logpush` and `tailConsumers`; the hosting preset `cloudflare` sends services
+  and web apps to Workers; `SERVICE_TARGETS` includes `cloudflare-workers` for its service members; `secretSyncPlan` gives
+  those services the writer `cloudflare-workers`. The CLI adds `stackra create --target workers`,
+  `stackra runway workers:export`, the `worker` test tier (`stackra test --tier worker`) and the Workers build of a service
+  (`wrangler deploy --dry-run` on the exported config); the consumer gate gains a `test:worker` step and a
+  `scaffold-workers` product, and the testbed a `workers` preset. `@stackra/vitest-config/worker` adds `workerTier`,
+  `startWorkerHarness`, `workerHarnessFromBuild` and `workerTestDatabase` (Miniflare from the member's wrangler); gen writes
+  `.stackra/vitest.worker.config.ts` for a member with a `.worker.test.ts` and a worker smoke test for a service sent to
+  Workers, and the unit tier leaves `.worker.test.ts` files out. `@stackra/infra-cloudflare/node` adds
+  `workerServiceResources` (queues, dead letter queues and the Hyperdrive configuration from the same facts). Nothing
+  changes for a service no environment sends to Workers.
+
+### Patch Changes
+
+- f8dea3a: `@stackra/vitest-config` pins `@vitest/coverage-v8` at 5.0.5, the version of the `vitest` it pins beside it. It shipped 5.0.3 next to 5.0.5, and vitest peers the coverage package at exactly its own version, so a consumer resolved two copies of vitest and `describe` from `@stackra/testing` threw "Cannot read properties of undefined (reading 'config')". `stackra validate --repository` now has a `vitest-pair` rule that refuses a catalog pinning the two at different versions.
+- 7bd3f65: Fail loudly where a Workers service would run on the wrong driver (ADR 0542 decision 5, STA-3397).
+  
+  `@stackra/gen`: the Workers wiring refuses the run with `worker_driver_not_loadable`, naming the port and the driver,
+  when a port's production driver is one a Worker cannot load: the engine's default for it (a follow-the-system or
+  forced driver), its only driver, the driver Runway's config selects for a Workers environment, a choice the engine
+  leaves open that the Workers filter would narrow to one driver (a `memory` store in production), or a port the engine
+  binds and the Worker cannot. Before this the Workers wiring kept whatever driver was left, or left the port unbound,
+  without a word. `emitWorkerFiles` answers `{ files, errors }`, and `generateMember` writes nothing when it refuses.
+  
+  `@stackra/vitest-config`: `startWorkerHarness` starts the Worker with Miniflare 5's options, the version wrangler
+  4.148 locks: one `workers` entry whose `config` holds the module manifest, typed `env` bindings, the Durable Object
+  `exports` on SQLite storage and the queue consumer `triggers`.
+
 ## 0.34.0
 
 ### Minor Changes

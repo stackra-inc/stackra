@@ -1,5 +1,48 @@
 # @stackra/ai
 
+## 0.35.0
+
+### Patch Changes
+
+- 1c9fef6: A subject's erasure reaches runs. `ConversationStore.forget` in the Postgres store now removes each erased conversation's runs, steps, tool calls and approvals first: a run references its conversation with no cascade, so `forget` failed on the foreign key as soon as the person had a run, which rolled the whole erasure back. New `RunStore.forget(principalId)` (both drivers) removes the runs that acted for the person in other conversations, as the actor or the person an agent acts for, up to two delegations deep. A legal hold still keeps what it covers. `PostgresConversationStoreDriver` takes the four run repositories too; the container injects them.
+- Updated dependencies [a9ec0c3]
+- Updated dependencies [9648943]
+- Updated dependencies [f697ee7]
+- Updated dependencies [18a1acf]
+- Updated dependencies [9648943]
+- Updated dependencies [2738f35]
+- Updated dependencies [bc454f8]
+- Updated dependencies [31613c2]
+- Updated dependencies [5143aaf]
+- Updated dependencies [5143aaf]
+- Updated dependencies [5143aaf]
+- Updated dependencies [b2e95b4]
+- Updated dependencies [4f170a1]
+- Updated dependencies [ad89035]
+- Updated dependencies [dc2c4df]
+- Updated dependencies [4a2a90f]
+- Updated dependencies [6ad379f]
+- Updated dependencies [5bc9dbe]
+- Updated dependencies [1856557]
+- Updated dependencies [8e0fd54]
+- Updated dependencies [8e0fd54]
+- Updated dependencies [8e0fd54]
+- Updated dependencies [a7de8d2]
+- Updated dependencies [8e0fd54]
+- Updated dependencies [8e0fd54]
+  - @stackra/actions@0.35.0
+  - @stackra/database@0.35.0
+  - @stackra/outbox@0.35.0
+  - @stackra/contracts@0.35.0
+  - @stackra/events@0.35.0
+  - @stackra/search@0.35.0
+  - @stackra/model@0.35.0
+  - @stackra/tenancy@0.35.0
+  - @stackra/ui@0.35.0
+  - @stackra/container@0.35.0
+  - @stackra/errors@0.35.0
+  - @stackra/validation@0.35.0
+
 ## 0.34.0
 
 ### Patch Changes

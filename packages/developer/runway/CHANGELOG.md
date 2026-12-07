@@ -1,5 +1,168 @@
 # @stackra/runway
 
+## 0.35.0
+
+### Minor Changes
+
+- 7ebd2cf: A service's compiled migrations are committed, and an Encore deploy applies exactly the committed SQL (STA-2788). `stackra gen` still writes `.stackra/migrations/*.sql` and the Encore copy in `stackra-encore/<member>/migrations/`, but both are now committed output, like `stackra.manifest.json`: `stackra gen --check` fails on a changed, missing or leftover file, a write run removes leftovers in both folders, and a manifests pass no longer deletes them. Runway's Encore Cloud deploy ships those files as the source commit holds them and refuses a working tree whose gen wrote different, extra or missing SQL, so the SQL a pull request shows (and Squawk lints) is the SQL Encore runs. `stackra db migrate` holds a release to the same rule: on preview, staging and production, inside a git checkout whose `.stackra/migrations` differs from the commit (a changed, staged, deleted, untracked or ignored `.sql` file), it refuses with exit 1 before it connects; dev and test apply the stream as gen wrote it, and outside a checkout the shipped stream applies. To adopt: stop ignoring `**/.stackra/migrations/` and `**/stackra-encore/*/migrations/` in `.gitignore` (see Stackra's own), run `stackra gen` in every service and commit the compiled migrations before the next deploy; until then the deploy refuses.
+  
+  A package with migrations of its own also commits and ships their compiled SQL, `src/node/database/compiled-migrations/<module>_<NNNN>_<stem>[_<step>].{up,down}.sql`, each step byte for byte as a host service's stream holds it, checked by `stackra gen --check` the same way. A host's gen refuses a declared package installed from a registry whose shipped SQL differs from what its migrations compile to in the host (`migration_package_drift`), so the SQL a host applies is the SQL the package committed and Squawk linted; a package that ships no such folder (an earlier version) is compiled as before.
+  
+  `stackra validate --repository` accepts `tools/scripts/squawk-baseline.jsonc` as JSONC (`MUST_STAY_JSONC`): its reader, the Quality Gate's dependency-free `squawk-baseline.mjs`, has no YAML parser.
+- a3bb49a: Deploy images are scanned, described by an SBOM and signed (ADR 0174, STA-609). `runway image:publish` (`publishImage`)
+  builds the generated Encore app as one image with `encore build docker` from its deploy commit, refuses it before the
+  push when Trivy finds a critical vulnerability with a released fix, pushes it, writes a syft CycloneDX SBOM, signs and
+  attests the registry's digest with cosign (keyless with the job's GitHub OIDC identity, or a KMS key for an air-gapped
+  signer, with no transparency log unless a private Sigstore's `--signing-config` is named) and verifies both, then writes
+  `runway-image-<name>.json`. `runway image:verify` (`verifyImage`) is the check a deploy runs first; it refuses a tag,
+  pins a keyless signature to Runway's workflow at a commit, `runway-v<n>` tag or Stackra's main and to the caller's ref
+  (`--ref`, default `refs/heads/main`), and checks a KMS signature with no Sigstore service unless `--trusted-root` is
+  named. The reusable workflow `runway-image.yml` runs the step in a deploy or release job.
+  Each architecture is tagged `<image>:<sha>-<arch>`; the digest is what is signed and pinned. A keyless signature
+  publishes the caller repository, its ref, the commit SHA, the run URL and the repository's visibility to the public
+  Rekor log; a private repository that must not disclose them signs with a KMS key or its own Sigstore.
+  New exports: `RunwayImageRejectedError` and `ImageStep` from `.`; `publishImage`, `verifyImage`,
+  `IMAGE_SUPPLY_CHAIN_SETTINGS` and the `ImagePublishRequest`, `ImagePublication`, `ImageVerifyRequest` and `ImageTrust`
+  types from `./node`. `EncoreDeployTree` also answers the checkout folder (`dir`).
+- 901e269: Runway now provisions the identity each calling service uses for service-to-service calls (STA-3586).
+  
+  `@stackra/runway`: a `service_principal` resource in the root `runway.yaml` names a calling service (`key`,
+  `<product>.<member>`), its `svc_` public `id` (the one OS access grants name), an optional tenant (`scopeId`) and, when
+  a member of this repository calls with it, that member (`caller`). A service member accepts calls from a principal by
+  naming it in its `uses`. The new `runway principals <env>` command prints the plan anywhere. With `--apply`, in a CI
+  job only, it creates each caller's ZITADEL service account, writes a new account's key file as the caller's Worker
+  secret (`IDENTITY_SERVICE_ACCOUNT_KEY`, or the name its `identity.service_tokens.keySecret` gives), and prints each
+  receiving member's `identity.service_principals` rows; `--write` puts them in its `runway.yaml`, where
+  `ConfigServicePrincipalsDriver` reads them. An existing account keeps its key unless `--rotate` is given. New: the
+  `ServiceAccounts` port with `ZitadelServiceAccountsDriver` and `MemoryServiceAccountsDriver`, the
+  `WranglerWorkerSecretsDriver` of the `VaultWriter` port, `servicePrincipalPlan`, `servicePrincipalRowsOf`,
+  `serviceAccountNameOf`, `provisionServicePrincipals`, `writeServicePrincipalRows` and `SERVICE_PRINCIPAL_SETTINGS`. No
+  key file is ever printed or written to disk.
+  
+  `@stackra/infra-aws-runtime`: the runtime plan skips a `service_principal` resource. It is an identity, not an AWS
+  resource, so it plans nothing and costs nothing.
+- 8e0fd54: Declare the Cloudflare Workers service target of ADR 0542 (STA-3397). Each package that owns a port gains a `./worker`
+  entry with its Workers driver: `cloudflare_queues` for the broker publisher and the queue (`@stackra/queue/worker`, with
+  `consumeJobBatch`), `hyperdrive` for the database (`@stackra/database/worker`, with `hyperdriveInvocation`),
+  `durable_object` for locks, cache and realtime (with the `LockObject`, `CacheObject` and `RealtimeRoomObject` classes),
+  `r2` for the filesystem, the event consumer and one-pass relay (`@stackra/outbox/worker`) and the Cron Trigger dispatch
+  (`@stackra/scheduler/worker`). `@stackra/app/worker` adds `createWorkerService` with its router, call answer and env
+  resolution; gen adds the Workers emitters and `MemberIR.workers`; Runway adds the Workers build facts and service
+  settings schemas, `renderWorkerBindings` and `workerServiceSteps`; `Driver(Port, { runtimes })` lets a `./node` driver
+  declare it also runs on Workers. New config keys carry defaults (`queue.broker.cloudflareQueues`,
+  `database.hyperdrive`, `locking.durableObject`, `cache.durableObject`, `realtime.durableObject`, `filesystem.r2`,
+  `scheduler.workers`), and the shared conformance suites (`runBrokerPublisherConformance`, `runScheduleConformance`,
+  `runLockConformance`, `runCacheConformance`, `runRealtimeDriverConformance`, `runDatabaseConformance`,
+  `runFileSystemConformance`) are declared in each `./testing` entry. The new functions and drivers are contract
+  declarations that throw until their lanes fill them; nothing selects them by default, so the engine target behaves as
+  before.
+- 8e0fd54: Cloudflare Workers is a Runway destination for generated Stackra services (ADR 0542, STA-3397). A
+  `targets.cloudflare-workers` member with a `service` block ships under `services` and keeps no hand-written
+  `wrangler.jsonc`: `renderWorkerBindings` and `renderWorkerServiceConfig` render its Hyperdrive, queue producers and
+  consumers (limits for all queues, then per queue, with dead letter queues, each name prefixed with the environment by
+  `queueNamePrefixOf` so staging and production never share a queue), R2, KV, Durable Objects with one migration
+  per class, Cron Triggers, Secrets Store, version metadata and placement from gen's facts and its settings, ids read from
+  the deploy job's environment by env var name. `workerServiceSteps` plans the export and the Postgres migrations over the
+  direct database URL before the upload. The Workers provider exports the build through gen (injected by the CLI),
+  migrates, uploads with the rendered config, names the Worker in every wrangler command, smokes the service's `/healthz`
+  and `/readyz` on its Custom Domains when it lists no smoke of its own, moves its triggers with `wrangler triggers deploy`,
+  and reads the live Durable Object classes and migration tag so a deploy whose classes are all live keeps the staged
+  rollout. Worker settings gain `placement`, `logpush` and `tailConsumers`; the hosting preset `cloudflare` sends services
+  and web apps to Workers; `SERVICE_TARGETS` includes `cloudflare-workers` for its service members; `secretSyncPlan` gives
+  those services the writer `cloudflare-workers`. The CLI adds `stackra create --target workers`,
+  `stackra runway workers:export`, the `worker` test tier (`stackra test --tier worker`) and the Workers build of a service
+  (`wrangler deploy --dry-run` on the exported config); the consumer gate gains a `test:worker` step and a
+  `scaffold-workers` product, and the testbed a `workers` preset. `@stackra/vitest-config/worker` adds `workerTier`,
+  `startWorkerHarness`, `workerHarnessFromBuild` and `workerTestDatabase` (Miniflare from the member's wrangler); gen writes
+  `.stackra/vitest.worker.config.ts` for a member with a `.worker.test.ts` and a worker smoke test for a service sent to
+  Workers, and the unit tier leaves `.worker.test.ts` files out. `@stackra/infra-cloudflare/node` adds
+  `workerServiceResources` (queues, dead letter queues and the Hyperdrive configuration from the same facts). Nothing
+  changes for a service no environment sends to Workers.
+
+### Patch Changes
+
+- 16e6993: A fresh app from `stackra create` now passes its own agent, region and runway commands (STA-3462, the CLI 0.34.0
+  test report's R5, R6, R8, R9, R14 and R15).
+  
+  - `stackra agents sync` and `stackra agents check` accept a `CLAUDE.md` that only imports `AGENTS.md`, as the
+    starter's documented one does, instead of calling it a conflict. `stackra create` runs the agent sync once when the
+    starter carries an `.agents/` source, so the links a starter tarball cannot hold (`.claude/hooks/guard.mjs`) exist
+    and the app passes `stackra agents check` as created.
+  - `stackra create` asks where staging and production run only when the root runway has something to place. With the
+    minimal profile (staging and production still commented out) it asks nothing, warns that an explicit `--region`
+    placed nothing, and leaves the region out of the `--json` result.
+  - `runway status`, `runway env orphans`, `runway env check --values` and a deploy's workflow dispatches refuse a root
+    runway with no `providers.github` in one line ("runway.yaml names no providers.github repository") instead of a
+    TypeError.
+  - `stackra add` reads the registry's version rows (`{ version, publishedAt, deprecated }`) as version strings, and an
+    answer it cannot read is one line naming the field, not the raw schema issue list.
+  - `--version` answers on every command, also when the command's own required argument is missing
+    (`stackra create --version`).
+  - A starter `.tgz` made with macOS tar is read: its AppleDouble `._*` entries are skipped, and a file with no top
+    folder is refused with the one-folder shape a `.tgz` must have.
+- 4e996d1: A service's runway queue settings now reach its generated Encore subscriptions (STA-2050). Each queue's subscription
+  gets an `ackDeadline` equal to the largest `visibilityTimeoutSeconds` any environment of the service's `runway.yaml`
+  gives the queue, so a job that runs longer than 30 seconds is no longer handed to a second worker. A `dlq: false` on a
+  job queue is the new warning `queue_dlq_unsupported`, since Encore always dead-letters a message once its retries run
+  out. Discovery fills the new `MemberIR.queueSettings`, and `QueueSettings` is exported. Runway's service environment
+  schema documents that a queue's settings size the Encore subscription its jobs ride.
+- 8e0fd54: Join the seven Workers lanes into one target and close the gaps between them (ADR 0542, STA-3397).
+  
+  `@stackra/app/worker`: readiness on Workers uses the same single-flight, cached round as the engine (`readinessOf`), so
+  `/readyz` answers the bare `ready` or `not_ready` body and a newly down indicator is reported once as a `NotReadyError`.
+  A queue batch finds its handler by its exact name or by the name after the per-environment prefix Runway deploys the
+  queue under (`{environment}-` by default), so staging and production queues reach their handlers without a separate
+  entry per environment. The entry also exports `RequestGuard`, `CorsConfig`, `HttpConfig` and `VisitorConfig`, so a
+  Worker never imports the Node-only `./server` entry for them.
+  
+  `@stackra/gen`: the Workers entry embeds the scheduler planner's Cron Trigger plan as it is (`cronTriggerPlanOf`) and
+  hands every named minute task to `dispatchScheduled`, each a step of its own after the tick. A new `sweep` task runs the
+  queue's overdue-job sweep (`publishDueJobs`) for every service that runs `@stackra/queue`, after the outbox relay, so a
+  failed relay never holds the sweep back and no job is stranded without a message.
+  
+  `@stackra/queue`: the engine's work loop keeps beating its heartbeat while an attempt runs through the shared job
+  runner (`JobRunnerContext.during`); `process`, `drain` and the Workers consumer run the attempt as before.
+  
+  `@stackra/runway`: a Worker member's `vars` or `secrets` may not name `STACKRA_WORKER_PLATFORM`
+  (`WORKER_RESERVED_VARIABLES`), which would let a deployed Worker read as a developer machine.
+  
+  `@stackra/infra-cloudflare`: every Hyperdrive configuration `workerServiceResources` declares has query caching
+  disabled, so a cached read can never answer another tenant's rows.
+- 35891b9: The Workers target's service config defaults are one preset in Runway, and gen honours the `cloudflare` hosting
+  preset (ADR 0542, STA-3397).
+  
+  `@stackra/runway`: `WORKERS_SERVICE_CONFIG` holds the drivers a service takes on Cloudflare Workers, by config key:
+  queues and the broker on `cloudflare_queues`, the database through `hyperdrive`, locks and the shared cache on
+  `durable_object`, and the edge guard's nonce store on `cache`, so a replayed nonce is refused in every isolate.
+  
+  `@stackra/cli`: `stackra create --target workers` writes that preset into each deployed environment's
+  `defaults.service.config` instead of a list of its own, so the edge nonce store and the Durable Object cache are set
+  too. Each stays a value in `runway.yaml`.
+  
+  `@stackra/gen`: under `hosting: cloudflare`, a deployed environment (preview, staging, production) that writes no
+  `destinations` block is a Workers environment, as Runway resolves it. Before this gen saw only environments that named
+  `cloudflare-workers` themselves, so an app made with `--target workers` got Workers files only for those.
+- Updated dependencies [76c533c]
+- Updated dependencies [16e6993]
+- Updated dependencies [030d798]
+- Updated dependencies [a1f251b]
+- Updated dependencies [9648943]
+- Updated dependencies [c2c1b23]
+- Updated dependencies [31613c2]
+- Updated dependencies [06dfe27]
+- Updated dependencies [1f9406f]
+- Updated dependencies [470da06]
+- Updated dependencies [8e0fd54]
+- Updated dependencies [8e0fd54]
+- Updated dependencies [8e0fd54]
+- Updated dependencies [8e0fd54]
+  - @stackra/app@0.35.0
+  - @stackra/console@0.35.0
+  - @stackra/config@0.35.0
+  - @stackra/contracts@0.35.0
+  - @stackra/container@0.35.0
+  - @stackra/validation@0.35.0
+
 ## 0.34.0
 
 ### Minor Changes
