@@ -28,10 +28,8 @@ import { base64url } from "@stackra/support";
 
 import type { ServiceTokensConfig } from "#config/service-tokens.config";
 import { ServiceTokens } from "#contracts/index";
-import { SERVICE_TOKEN_AUDIENCE } from "#core/constants/service-token-audience.constant";
 import { pkcs8Of } from "#core/functions/pkcs8-of-pem.function";
 import { requestServiceToken } from "#core/functions/request-service-token.function";
-import type { IssuedServiceToken } from "#core/types/issued-service-token.type";
 import { HeldServiceTokens } from "#core/values/held-service-tokens.value";
 
 /** The OAuth grant type of a JWT-profile token request (RFC 7523). */
@@ -93,23 +91,12 @@ export class ZitadelServiceTokensDriver extends Driver(ServiceTokens) {
    * @throws ServiceTokenRefusedError when the issuer refuses the key or answers no token.
    */
   for(audience: string): Promise<string> {
-    if (!SERVICE_TOKEN_AUDIENCE.test(audience))
-      return Promise.reject(
-        new TypeError(`a service token audience is a project id, got ${audience}`),
-      );
-    return this.held.for(audience, () => this.request(audience));
-  }
-
-  /** Asks the issuer for a token for `audience`. */
-  private async request(audience: string): Promise<IssuedServiceToken> {
-    const issuer = this.config.issuer.replace(/\/+$/, "");
-    if (issuer === "") throw new Error("ServiceTokensConfig.issuer is not set");
-    const form = new URLSearchParams({
-      grant_type: JWT_BEARER,
-      scope: `openid urn:zitadel:iam:org:project:id:${audience}:aud`,
-      assertion: await this.assertion(issuer),
-    });
-    return requestServiceToken(issuer, form, { timeoutSeconds: this.config.timeoutSeconds });
+    // The cache refuses an audience that is not a project id; the request signs a fresh assertion for the issuer.
+    return this.held.for(audience, () =>
+      requestServiceToken(this.config, audience, async (issuer) => ({
+        fields: { grant_type: JWT_BEARER, assertion: await this.assertion(issuer) },
+      })),
+    );
   }
 
   /**
