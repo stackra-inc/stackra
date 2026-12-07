@@ -246,10 +246,7 @@ export class MediaLibrary extends Service {
    *         started it (`started`).
    */
   async admitResumableUpload(id: string, size: number | null): Promise<AdmittedUpload> {
-    if (!Upload.schema.safeParse({ id }).success) throw UploadIncompleteError.create();
-    const recordPath = `${UPLOADS}${id}.json`;
-    const record = await recordOf(this.disk, recordPath);
-    if (record === null || !isTus(record)) throw UploadIncompleteError.create();
+    const { recordPath, record } = await this.tusRecordOf(id);
     // An unreadable expiry is NaN, which fails the comparison: refused as expired.
     if (!(Date.parse(record.expires) >= this.clock.now().getTime()))
       throw UploadExpiredError.create();
@@ -272,10 +269,8 @@ export class MediaLibrary extends Service {
    * @throws UploadExpiredError when the upload's lifetime passed before it finished.
    */
   async finishResumableUpload(id: string): Promise<void> {
-    if (!Upload.schema.safeParse({ id }).success) throw UploadIncompleteError.create();
-    const recordPath = `${UPLOADS}${id}.json`;
-    const record = await recordOf(this.disk, recordPath);
-    if (record === null || !isTus(record) || !record.started) throw UploadIncompleteError.create();
+    const { recordPath, record } = await this.tusRecordOf(id);
+    if (!record.started) throw UploadIncompleteError.create();
     const now = this.clock.now().getTime();
     const expires = Date.parse(record.expires);
     // An unreadable expiry is NaN, which fails the comparison: refused as expired.
@@ -404,6 +399,20 @@ export class MediaLibrary extends Service {
         `${path} is not a file of the ${bucketKeyOf(bucket)} bucket (${prefix}…)`,
       );
     return this.disk.temporaryUrl(path, expiresIn);
+  }
+
+  /**
+   * The record of the tus upload `id` and where it is kept, for the tus server's hooks.
+   *
+   * @throws UploadIncompleteError when `id` is not an upload id, or no tus upload waits under it (never created, a
+   *         signed `PUT` upload, or already claimed).
+   */
+  private async tusRecordOf(id: string): Promise<{ recordPath: string; record: TusRecord }> {
+    if (!Upload.schema.safeParse({ id }).success) throw UploadIncompleteError.create();
+    const recordPath = `${UPLOADS}${id}.json`;
+    const record = await recordOf(this.disk, recordPath);
+    if (record === null || !isTus(record)) throw UploadIncompleteError.create();
+    return { recordPath, record };
   }
 
   /** The key of `bucket` when it takes a file of `request`'s media type and size. */

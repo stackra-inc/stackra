@@ -11,37 +11,23 @@
  *           restart, a busy or locked upload); the creation `POST` is never repeated, since the service admits each
  *           upload once. Every answer is checked: a malformed service answer, a missing `Location`, an offset that
  *           does not move forward or passes the file's size is a refusal. Every failure is an `UploadFailedError`;
- *           neither the file nor a URL is ever logged or put in an error.
+ *           neither the file nor a URL is ever logged or put in an error. The endpoint call and the network
+ *           failures of the creation `POST` are the shared `askForUpload` and `sendUploadRequest`.
  * Runtime: isomorphic
  * Governing contract: ADR 0222 (decision 2: tus uploads); ADR 0142 (drivers behind a port); ADR 0294 (decision 16).
  */
 import { Driver } from "@stackra/container";
-import { z } from "zod";
 
 import type { MediaConfig } from "#config/media.config";
 import { TUS_VERSION } from "#core/constants/tus-version.constant";
 import { UploadFailedError } from "#core/errors/upload-failed.error";
+import { askForUpload } from "#core/functions/ask-for-upload.function";
+import { sendUploadRequest } from "#core/functions/send-upload-request.function";
 import { Uploader } from "#core/ports/uploader.port";
-import { Upload } from "#core/values/upload.value";
-
-/** The part of the `upload.create_resumable` answer the client needs. */
-const RESUMABLE_UPLOAD = z.object({
-  upload: Upload.schema,
-  url: z.string().min(1),
-  headers: z.record(z.string(), z.string()),
-});
+import type { Upload } from "#core/values/upload.value";
 
 /** tus answers worth a retry besides a server failure: offset conflict, locked, too many requests, checksum mismatch. */
 const RETRYABLE = new Set([409, 423, 429, 460]);
-
-/** `fetch`, with a network failure turned into an `UploadFailedError` of status 0. */
-async function send(url: string, init: RequestInit): Promise<Response> {
-  try {
-    return await fetch(url, init);
-  } catch (error) {
-    throw UploadFailedError.create({ status: 0, serviceCode: null }, { cause: error });
-  }
-}
 
 /** `fetch`, with a network failure answered as `null` so the caller can retry it. */
 async function attempt(url: string, init: RequestInit): Promise<Response | null> {
@@ -50,16 +36,6 @@ async function attempt(url: string, init: RequestInit): Promise<Response | null>
   } catch {
     return null;
   }
-}
-
-/** The refusal for a failed service answer, with the service's refusal code when its body is an error envelope. */
-async function failureOf(response: Response): Promise<UploadFailedError> {
-  const body: unknown = await response.json().catch(() => null);
-  const code = (body as { code?: unknown } | null)?.code;
-  return UploadFailedError.create({
-    status: response.status,
-    serviceCode: typeof code === "string" ? code : null,
-  });
 }
 
 /** The refusal for a tus answer of `status`. */
@@ -108,18 +84,10 @@ export class TusUploaderDriver extends Driver(Uploader) {
 
   /** Asks for a resumable upload of `file`, sends its bytes to the tus server and returns the token. */
   async upload(file: Blob, bucket: string | null): Promise<Upload> {
-    const asked = await send(this.endpoint, {
-      method: "POST",
-      credentials: "include",
-      headers: { "content-type": "application/json", accept: "application/json" },
-      body: JSON.stringify({ bucket, mediaType: file.type, size: file.size }),
-    });
-    if (!asked.ok) throw await failureOf(asked);
-    const answer = RESUMABLE_UPLOAD.safeParse(await asked.json().catch(() => null));
-    if (!answer.success) throw refused(asked.status);
-    const location = await this.start(answer.data.url, answer.data.headers, file.size);
+    const answer = await askForUpload(this.endpoint, file, bucket);
+    const location = await this.start(answer.url, answer.headers, file.size);
     await this.transfer(location, file);
-    return answer.data.upload;
+    return answer.upload;
   }
 
   /** Creates the upload on the tus server and returns its URL. Never retried: the service admits an upload once. */
@@ -128,7 +96,7 @@ export class TusUploaderDriver extends Driver(Uploader) {
     headers: Readonly<Record<string, string>>,
     size: number,
   ): Promise<string> {
-    const created = await send(url, {
+    const created = await sendUploadRequest(url, {
       method: "POST",
       headers: { ...headers, "tus-resumable": TUS_VERSION, "upload-length": String(size) },
     });
