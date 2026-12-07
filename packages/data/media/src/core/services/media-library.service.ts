@@ -220,6 +220,12 @@ const sameWrite = (before: FileStat, after: FileStat): boolean =>
   (before.lastModified?.getTime() ?? null) === (after.lastModified?.getTime() ?? null);
 
 /**
+ * Whether a record's expiry (`expires`, ISO 8601) has passed at `now`. An unreadable expiry parses to NaN, which fails
+ * the comparison, so it counts as passed: a damaged record is refused as expired, never trusted.
+ */
+const expiredAt = (expires: string, now: Date): boolean => !(Date.parse(expires) >= now.getTime());
+
+/**
  * Issues and claims uploads.
  *
  * @example
@@ -264,15 +270,12 @@ export class MediaLibrary extends Service {
     const key = this.admissibleKey(bucket, request);
     const id = mintUploadId();
     const lifetime = this.config.uploadExpiresIn;
-    const expiresAt = new Date(this.clock.now().getTime() + Duration.toMilliseconds(lifetime));
+    const expiresAt = this.expiryIn(lifetime);
     const target = await this.disk.signUpload(`${UPLOADS}${id}`, {
       contentType: request.mediaType,
       expiresIn: lifetime,
     });
-    const record: PutRecord = { bucket: key, expires: expiresAt.toISOString() };
-    await this.disk.write(`${UPLOADS}${id}.json`, JSON.stringify(record), {
-      contentType: "application/json",
-    });
+    await this.writeRecord(id, { bucket: key, expires: expiresAt.toISOString() });
     return { ...target, upload: { id }, expiresAt };
   }
 
@@ -283,8 +286,8 @@ export class MediaLibrary extends Service {
    * R2, MinIO, GCS, a local directory): nothing is signed. The finished file is claimed like any upload, through the
    * scan gate.
    *
-   * @throws UploadRejectedError when the bucket does not accept `mediaType`, or `size` is not a whole number from 1 up
-   *         to the bucket's `maxBytes`.
+   * @throws UploadRejectedError (from `admissibleKey`, the same rules as `createUpload`) for a media type the bucket
+   *         does not take or a size that is not a whole number of bytes within its `maxBytes`.
    * @throws TypeError when `bucket` does not extend `Bucket({...})`.
    */
   async createResumableUpload<B extends BucketBase>(
@@ -292,10 +295,10 @@ export class MediaLibrary extends Service {
     request: { readonly mediaType: MediaType; readonly size: number },
   ): Promise<ResumableUpload<B>> {
     const key = this.admissibleKey(bucket, request);
+    // the transfer may take this long: a signed `PUT` upload's lifetime would cut a slow multi-gigabyte one short
+    const expiresAt = this.expiryIn(this.config.resumableUploadExpiresIn);
     const id = mintUploadId();
-    const lifetime = this.config.resumableUploadExpiresIn;
-    const expiresAt = new Date(this.clock.now().getTime() + Duration.toMilliseconds(lifetime));
-    const record: TusRecord = {
+    await this.writeRecord(id, {
       bucket: key,
       expires: expiresAt.toISOString(),
       transfer: "tus",
@@ -303,9 +306,6 @@ export class MediaLibrary extends Service {
       size: request.size,
       started: false,
       key: null,
-    };
-    await this.disk.write(`${UPLOADS}${id}.json`, JSON.stringify(record), {
-      contentType: "application/json",
     });
     return {
       upload: { id },
@@ -331,17 +331,14 @@ export class MediaLibrary extends Service {
    *         started it (`started`).
    */
   async admitResumableUpload(id: string, size: number | null): Promise<AdmittedUpload> {
-    const { recordPath, record } = await this.tusRecordOf(id);
-    // An unreadable expiry is NaN, which fails the comparison: refused as expired.
-    if (!(Date.parse(record.expires) >= this.clock.now().getTime()))
-      throw UploadExpiredError.create();
+    const record = await this.tusRecordOf(id);
+    if (expiredAt(record.expires, this.clock.now())) throw UploadExpiredError.create();
     if (record.started)
       throw UploadRejectedError.create({ bucket: record.bucket, reason: "started" });
     if (size !== record.size)
       throw UploadRejectedError.create({ bucket: record.bucket, reason: "size" });
     const key = mintTusKey(id);
-    const started: TusRecord = { ...record, started: true, key };
-    await this.disk.write(recordPath, JSON.stringify(started), { contentType: "application/json" });
+    await this.writeRecord(id, { ...record, started: true, key });
     return { key, upload: id as PublicId<"upl">, mediaType: record.mediaType };
   }
 
@@ -356,16 +353,14 @@ export class MediaLibrary extends Service {
    * @throws UploadExpiredError when the upload's lifetime passed before it finished.
    */
   async finishResumableUpload(id: string): Promise<void> {
-    const { recordPath, record } = await this.tusRecordOf(id);
+    const record = await this.tusRecordOf(id);
     if (!record.started) throw UploadIncompleteError.create();
-    const now = this.clock.now().getTime();
-    const expires = Date.parse(record.expires);
-    // An unreadable expiry is NaN, which fails the comparison: refused as expired.
-    if (!(expires >= now)) throw UploadExpiredError.create();
-    const window = now + Duration.toMilliseconds(this.config.uploadExpiresIn);
-    if (expires >= window) return;
-    const renewed: TusRecord = { ...record, expires: new Date(window).toISOString() };
-    await this.disk.write(recordPath, JSON.stringify(renewed), { contentType: "application/json" });
+    const now = this.clock.now();
+    if (expiredAt(record.expires, now)) throw UploadExpiredError.create();
+    // the claim window from now; an expiry already past it is kept (never shortened)
+    const window = this.expiryIn(this.config.uploadExpiresIn, now);
+    if (Date.parse(record.expires) >= window.getTime()) return;
+    await this.writeRecord(id, { ...record, expires: window.toISOString() });
   }
 
   /**
@@ -385,24 +380,15 @@ export class MediaLibrary extends Service {
   async claim<B extends BucketBase>(upload: Upload<B>, bucket: BucketClass<B>): Promise<MediaFile> {
     const options = bucketOptionsOf(bucket);
     const key = bucketKeyOf(bucket);
-    if (!Upload.schema.safeParse(upload).success) throw UploadIncompleteError.create();
-    const staged = `${UPLOADS}${upload.id}`;
-    const record = await recordOf(this.disk, `${staged}.json`);
-    if (record === null) throw UploadIncompleteError.create();
+    const record = await this.recordOfUpload(upload);
     if (record.bucket !== key) throw UploadBucketMismatchError.create({ bucket: key });
-    // An unreadable expiry is NaN, which fails the comparison: refused as expired.
-    if (!(Date.parse(record.expires) >= this.clock.now().getTime()))
-      throw UploadExpiredError.create();
+    if (expiredAt(record.expires, this.clock.now())) throw UploadExpiredError.create();
     if (isTus(record)) return this.claimResumable(upload.id, bucket, options, record);
+    const staged = `${UPLOADS}${upload.id}`;
     const object = await this.statOf(staged);
     const mediaType = options.accept.find((type) => type === object.contentType);
-    if (mediaType === undefined || object.size < 1 || object.size > options.maxBytes) {
-      await this.discard(upload.id, record, true);
-      throw UploadRejectedError.create({
-        bucket: key,
-        reason: mediaType === undefined ? "media_type" : "size",
-      });
-    }
+    if (mediaType === undefined || object.size < 1 || object.size > options.maxBytes)
+      throw await this.rejected(upload.id, record, mediaType === undefined ? "media_type" : "size");
     // the whole staged file (bounded by maxBytes, checked above): its head for the content check, all of it for a
     // scanner that reads the bytes
     const bytes = await this.disk.read(staged);
@@ -413,11 +399,8 @@ export class MediaLibrary extends Service {
         : contentMatches(bytes.subarray(0, HEAD), mediaType)
           ? null
           : "content";
-    if (reason !== null) {
-      await this.discard(upload.id, record, true);
-      throw UploadRejectedError.create({ bucket: key, reason });
-    }
-    await this.gate(upload.id, staged, record, key, async () => bytes);
+    if (reason !== null) throw await this.rejected(upload.id, record, reason);
+    await this.gate(upload.id, staged, record, async () => bytes);
     // the bytes that were checked and scanned are the bytes placed: a second PUT through the still-valid signed URL
     // while the scan ran never reaches the bucket path, as a move of the staged object would let it
     const path = filePathOf(bucket, upload.id, mediaType);
@@ -477,18 +460,12 @@ export class MediaLibrary extends Service {
       throw error;
     }
     if (verdict === ScanVerdict.Pending) {
-      const expiresAt = new Date(
-        this.clock.now().getTime() + Duration.toMilliseconds(this.config.uploadExpiresIn),
-      );
-      const record: PutRecord = {
+      await this.writeRecord(id, {
         bucket: key,
-        expires: expiresAt.toISOString(),
+        expires: this.expiryIn(this.config.uploadExpiresIn).toISOString(),
         ...(retention.retainUntil === undefined
           ? {}
           : { retainUntil: retention.retainUntil.toISOString() }),
-      };
-      await this.disk.write(`${staged}.json`, JSON.stringify(record), {
-        contentType: "application/json",
       });
       throw ScanPendingError.create({ upload: id });
     }
@@ -581,18 +558,11 @@ export class MediaLibrary extends Service {
     const mediaType = options.accept.find((type) => type === record.mediaType);
     const sized =
       object.size >= 1 && object.size <= options.maxBytes && object.size === record.size;
-    if (mediaType === undefined || !sized) {
-      await this.discard(id, record, true);
-      throw UploadRejectedError.create({
-        bucket: key,
-        reason: mediaType === undefined ? "media_type" : "size",
-      });
-    }
-    if (!contentMatches(await headOf(this.disk, staged), mediaType)) {
-      await this.discard(id, record, true);
-      throw UploadRejectedError.create({ bucket: key, reason: "content" });
-    }
-    await this.gate(id, staged, record, key, () => this.disk.read(staged));
+    if (mediaType === undefined || !sized)
+      throw await this.rejected(id, record, mediaType === undefined ? "media_type" : "size");
+    if (!contentMatches(await headOf(this.disk, staged), mediaType))
+      throw await this.rejected(id, record, "content");
+    await this.gate(id, staged, record, () => this.disk.read(staged));
     // the file moved must be the file scanned: one tus upload at most holds this key (fresh per admission), tusd
     // refuses bytes to a finished upload and no URL is signed for a tus key; this second stat refuses to move anything
     // that changed anyway
@@ -632,14 +602,27 @@ export class MediaLibrary extends Service {
     id: string,
     staged: string,
     record: UploadRecord,
-    key: string,
     read: () => Promise<Uint8Array>,
   ): Promise<void> {
     const verdict = await this.verdictOf(staged, read);
     if (verdict === ScanVerdict.Clean) return;
     if (verdict === ScanVerdict.Pending) throw ScanPendingError.create({ upload: id });
+    throw await this.rejected(id, record, BLOCKED[verdict]);
+  }
+
+  /**
+   * The refusal of the staged upload `id` for `reason`, made only after its file, its record and (tus) tusd's `.info`
+   * are deleted, so a refused upload can be neither claimed again nor resumed. Every claim refusal goes through it.
+   *
+   * @param record - the upload's record; its bucket key is the one the refusal names.
+   */
+  private async rejected(
+    id: string,
+    record: UploadRecord,
+    reason: UploadRejectedError["reason"],
+  ): Promise<UploadRejectedError> {
     await this.discard(id, record, true);
-    throw UploadRejectedError.create({ bucket: key, reason: BLOCKED[verdict] });
+    return UploadRejectedError.create({ bucket: record.bucket, reason });
   }
 
   /**
@@ -662,12 +645,40 @@ export class MediaLibrary extends Service {
    * @throws UploadIncompleteError when `id` is not an upload id, or no tus upload waits under it (never created, a
    *         signed `PUT` upload, or already claimed).
    */
-  private async tusRecordOf(id: string): Promise<{ recordPath: string; record: TusRecord }> {
-    if (!Upload.schema.safeParse({ id }).success) throw UploadIncompleteError.create();
-    const recordPath = `${UPLOADS}${id}.json`;
-    const record = await recordOf(this.disk, recordPath);
-    if (record === null || !isTus(record)) throw UploadIncompleteError.create();
-    return { recordPath, record };
+  private async tusRecordOf(id: string): Promise<TusRecord> {
+    const record = await this.recordOfUpload({ id });
+    if (!isTus(record)) throw UploadIncompleteError.create();
+    return record;
+  }
+
+  /**
+   * The record of the upload the token `upload` names (`uploads/<id>.json`). The token is parsed first, so a value that
+   * is not one (wrong shape, not an upload id) never reaches the disk.
+   *
+   * @throws UploadIncompleteError when `upload` is not an upload token, or no readable record waits under its id
+   *         (never created, already claimed, or damaged).
+   */
+  private async recordOfUpload(upload: unknown): Promise<UploadRecord> {
+    const token = Upload.schema.safeParse(upload);
+    if (!token.success) throw UploadIncompleteError.create();
+    const record = await recordOf(this.disk, `${UPLOADS}${token.data.id}.json`);
+    if (record === null) throw UploadIncompleteError.create();
+    return record;
+  }
+
+  /**
+   * Writes `record` beside the upload `id`, as `uploads/<id>.json`: the only place a record is written, so every kind
+   * of upload (signed `PUT`, tus, a pending `store`) keeps the same file and JSON form `recordOf` reads back.
+   */
+  private async writeRecord(id: string, record: UploadRecord): Promise<void> {
+    await this.disk.write(`${UPLOADS}${id}.json`, JSON.stringify(record), {
+      contentType: "application/json",
+    });
+  }
+
+  /** The moment `lifetime` after `from` (now by default), as an upload's expiry. */
+  private expiryIn(lifetime: Duration, from: Date = this.clock.now()): Date {
+    return new Date(from.getTime() + Duration.toMilliseconds(lifetime));
   }
 
   /** The key of `bucket` when it takes a file of `request`'s media type and size. */

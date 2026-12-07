@@ -11,9 +11,8 @@
  */
 import { Action, Idempotency } from "@stackra/actions";
 import { ActorKind } from "@stackra/contracts";
-import { NotFoundError } from "@stackra/errors";
 
-import { bucketByKey } from "#core/functions/bucket-by-key.function";
+import { registeredBucket } from "#core/functions/registered-bucket.function";
 import type { MediaLibrary } from "#core/services/media-library.service";
 import type { CreateUploadInput } from "#node/schemas/create-upload-input.schema";
 import { CreateUploadOutput } from "#node/schemas/create-upload-output.schema";
@@ -38,13 +37,12 @@ export class CreateUploadAction extends Action({
   /**
    * Signs the upload.
    *
-   * @throws NotFoundError when no registered bucket has the key, or `bucket` is `null` and the member has none or
-   *         several.
+   * @throws NotFoundError (from `registeredBucket`) when no registered bucket has the key, or `bucket` is `null` and
+   *         the member has none or several.
    * @throws UploadRejectedError when the bucket does not take the media type or the size.
    */
   async handle(input: CreateUploadInput): Promise<CreateUploadOutput> {
-    const bucket = bucketByKey(input.bucket);
-    if (bucket === undefined) throw NotFoundError.create();
+    const bucket = registeredBucket(input.bucket);
     const pending = await this.media.createUpload(bucket, {
       mediaType: input.mediaType,
       size: input.size,

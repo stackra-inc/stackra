@@ -18,11 +18,14 @@ import { sendUploadRequest } from "#core/functions/send-upload-request.function"
 import type { AskedUpload } from "#core/types/asked-upload.type";
 import { Upload } from "#core/values/upload.value";
 
-/** The part of an upload endpoint's answer the client needs. */
+/**
+ * The part of an upload endpoint's answer the client needs: where to send the bytes (`url`, with `headers`), then the
+ * token it hands to the claiming action (`upload`). Any other field (`method`, `expiresAt`) is dropped.
+ */
 const UPLOAD_ANSWER = z.object({
-  upload: Upload.schema,
   url: z.string().min(1),
   headers: z.record(z.string(), z.string()),
+  upload: Upload.schema,
 });
 
 /** The refusal for a failed answer, with the service's refusal code when its body is an error envelope. */

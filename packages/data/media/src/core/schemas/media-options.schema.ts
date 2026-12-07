@@ -50,7 +50,7 @@ export class MediaOptions extends Schema {
 
   /**
    * The password tusd's hook calls carry (HTTP basic auth, from the user info of tusd's `-hooks-http` URL). Empty until
-   * set; while empty, `TusHookReceiver` refuses every hook call, so no tus upload starts.
+   * set; while empty, `TusHookController` refuses every hook call, so no tus upload starts.
    */
   @Secret("MEDIA_TUS_HOOK_SECRET")
   tusHookSecret = "";

@@ -12,7 +12,8 @@
  *           upload once. Every answer is checked: a malformed service answer, a missing `Location`, an offset that
  *           does not move forward or passes the file's size is a refusal. Every failure is an `UploadFailedError`;
  *           neither the file nor a URL is ever logged or put in an error. The endpoint call and the network
- *           failures of the creation `POST` are the shared `askForUpload` and `sendUploadRequest`.
+ *           failures of the creation `POST` are the shared `askForUpload` and `sendUploadRequest`; each answer's
+ *           offset is read by `tusOffsetOf`.
  * Runtime: isomorphic
  * Governing contract: ADR 0222 (decision 2: tus uploads); ADR 0142 (drivers behind a port); ADR 0294 (decision 16).
  */
@@ -23,6 +24,7 @@ import { TUS_VERSION } from "#core/constants/tus-version.constant";
 import { UploadFailedError } from "#core/errors/upload-failed.error";
 import { askForUpload } from "#core/functions/ask-for-upload.function";
 import { sendUploadRequest } from "#core/functions/send-upload-request.function";
+import { tusOffsetOf } from "#core/functions/tus-offset-of.function";
 import { Uploader } from "#core/ports/uploader.port";
 import type { Upload } from "#core/values/upload.value";
 
@@ -38,15 +40,9 @@ async function attempt(url: string, init: RequestInit): Promise<Response | null>
   }
 }
 
-/** The refusal for a tus answer of `status`. */
-const refused = (status: number): UploadFailedError =>
-  UploadFailedError.create({ status, serviceCode: null });
-
-/** The `Upload-Offset` of `response` as a whole number of bytes, or `null` when it is missing or malformed. */
-function offsetOf(response: Response): number | null {
-  const text = response.headers.get("upload-offset");
-  return text !== null && /^\d{1,15}$/.test(text) ? Number(text) : null;
-}
+/** The refusal for a tus answer of `status` (0 when no usable answer arrived), keeping what caused it, if anything. */
+const refused = (status: number, cause?: unknown): UploadFailedError =>
+  UploadFailedError.create({ status, serviceCode: null }, { cause });
 
 /** `reference` resolved against `base`, itself resolved against the page in a browser. */
 function resolved(reference: string, base: string): string {
@@ -54,7 +50,8 @@ function resolved(reference: string, base: string): string {
   try {
     return new URL(reference, new URL(base, page)).href;
   } catch (error) {
-    throw UploadFailedError.create({ status: 0, serviceCode: null }, { cause: error });
+    // a `Location` that is not a URL: no request can follow it
+    throw refused(0, error);
   }
 }
 
@@ -132,7 +129,7 @@ export class TusUploaderDriver extends Driver(Uploader) {
             body: file.slice(offset, offset + this.chunkBytes),
           });
       if (response !== null && response.ok) {
-        const next = offsetOf(response);
+        const next = tusOffsetOf(response);
         if (next === null || next > file.size || (!stale && next <= offset))
           throw refused(response.status);
         if (next > offset) failures = 0;
