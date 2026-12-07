@@ -81,6 +81,15 @@ describe("whiteLabelVariantOf", () => {
     );
     expect(blank.identity).toEqual({ name: { en: "Acme" }, links: ["shop.acme.example"] });
   });
+
+  it("carries the scope's own EAS project, and none when the event names none (STA-3666)", () => {
+    expect(
+      whiteLabelVariantOf({ ...EVENT, eas: { project: "eas-acme", slug: null, owner: "acme" } })
+        .eas,
+    ).toEqual({ project: "eas-acme", owner: "acme" });
+    expect(whiteLabelVariantOf({ ...EVENT, eas: null }).eas).toBeUndefined();
+    expect(whiteLabelVariantOf({ ...EVENT, eas: { project: " " } })).not.toHaveProperty("eas");
+  });
 });
 
 describe("startWhiteLabelJob", () => {

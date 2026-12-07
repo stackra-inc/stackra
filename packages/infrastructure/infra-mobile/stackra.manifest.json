@@ -37,7 +37,32 @@
       }
     }
   ],
-  "integrations": [],
+  "integrations": [
+    {
+      "key": "infra_mobile.app_store_connect",
+      "class": "AppStoreConnectIntegration",
+      "module": "infra_mobile",
+      "file": "src/core/drivers/app-store-connect.integration.ts",
+      "connection": "AppStoreConnectConnection",
+      "connectionFile": "src/core/drivers/app-store-connect.connection.ts",
+      "roles": ["driver"],
+      "egress": {
+        "origin": "https://api.appstoreconnect.apple.com"
+      }
+    },
+    {
+      "key": "infra_mobile.google_play",
+      "class": "GooglePlayIntegration",
+      "module": "infra_mobile",
+      "file": "src/core/drivers/google-play.integration.ts",
+      "connection": "GooglePlayConnection",
+      "connectionFile": "src/core/drivers/google-play.connection.ts",
+      "roles": ["driver"],
+      "egress": {
+        "origin": "https://androidpublisher.googleapis.com"
+      }
+    }
+  ],
   "sequences": [],
   "outcomes": [],
   "agents": [],

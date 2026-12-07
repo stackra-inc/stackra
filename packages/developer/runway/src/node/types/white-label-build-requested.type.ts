@@ -32,4 +32,13 @@ export type WhiteLabelBuildRequested = {
   };
   /** Every entitlement key the scope's plan grants, sorted. */
   readonly entitlements: readonly string[];
+  /**
+   * The scope's own EAS project (its id, its slug when it is not `<project>-<app>`, and the Expo account that owns
+   * it), so each tenant's app builds and takes updates in its own project; absent or null for the entry's (STA-3666).
+   */
+  readonly eas?: {
+    readonly project: string;
+    readonly slug?: string | null;
+    readonly owner?: string | null;
+  } | null;
 };

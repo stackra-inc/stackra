@@ -134,6 +134,30 @@ describe("expoConfigOf", () => {
     );
   });
 
+  it("builds a variant in the scope's own EAS project and account (STA-3666)", () => {
+    const entry = { ...ENTRY, eas: { ...ENTRY.eas, slug: "shopper", owner: "figentra" } };
+    const config = expoConfigOf(BASE, {
+      project: "commerce",
+      app: "shopper",
+      entry,
+      capabilities: CAPABILITIES,
+      variant: {
+        scope: "scope_123",
+        identity: { ios: { bundleId: "com.acme.shop" } },
+        eas: { project: "7c1d2e3f-4a5b-4c6d-8e9f-0a1b2c3d4e5f", owner: "acme" },
+      },
+    });
+    expect((config["extra"] as Record<string, Record<string, unknown>>)["eas"]).toEqual({
+      projectId: "7c1d2e3f-4a5b-4c6d-8e9f-0a1b2c3d4e5f",
+    });
+    expect(config["updates"]).toMatchObject({
+      url: "https://u.expo.dev/7c1d2e3f-4a5b-4c6d-8e9f-0a1b2c3d4e5f",
+    });
+    // The tenant's own project is `<project>-<app>` in its own account; the entry's slug and owner are not its.
+    expect(config["slug"]).toBe("commerce-shopper");
+    expect(config["owner"]).toBe("acme");
+  });
+
   it("adds the Sign in with Apple entitlement only when the app offers Apple", () => {
     expect(iosOf({ ...ENTRY, signIn: { social: ["google", "apple"] } })).toMatchObject({
       usesAppleSignIn: true,

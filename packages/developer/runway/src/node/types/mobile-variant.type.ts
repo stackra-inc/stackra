@@ -23,4 +23,6 @@ export type MobileVariant = {
     readonly scheme?: string;
     readonly links?: readonly string[];
   };
+  /** The scope's own EAS project, which replaces the entry's `eas.project`, `eas.slug` and `eas.owner` for this build. */
+  readonly eas?: { readonly project: string; readonly slug?: string; readonly owner?: string };
 };

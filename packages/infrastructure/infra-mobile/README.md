@@ -116,6 +116,39 @@ storeAccountsOf(root.mobile!.shopper!, [
 
 The white-label mode check and the Apple 4.2.6 and 4.3 record are the job's, not this function's.
 
+### Bring your own accounts (STA-3666)
+
+A scope connects its own store accounts as two Connection kinds, under `IntegrationCategory.AppStores`:
+
+| Kind | Fields | Secret (by vault name) | `check()` |
+| ---- | ------ | ---------------------- | --------- |
+| `AppStoreConnectConnection` | `keyId`, `issuerId` | `privateKey` (`ASC_API_PRIVATE_KEY`) | lists one app with a JWT signed by the key |
+| `GooglePlayConnection` | `clientEmail`, `privateKeyId` | `privateKey` (`GOOGLE_PLAY_SERVICE_ACCOUNT_KEY`) | trades the key for a token and asks about a probe package |
+
+The connection store runs `check()` before it stores anything, keeps the private key encrypted under the scope and
+never returns or logs it, and answers a lookup only for the running call's scope, so one tenant never reaches another's
+accounts. Disconnecting a Connection destroys its credentials, and the next job does not find it. `findApp(appId)`
+tells the console whether the account holds the app before a release.
+
+`startScopeMobileJob` (`./node`) is the job a tenant starts: it reads the scope's connections
+(`storeConnectionsOf`), refuses an `accounts: "own"` job a targeted store has no connection for, resolves each store
+with `storeAccountsOf`, and hands the `white_label.build.requested.v1` event to Runway's white-label job. The event
+carries the tenant's own bundle id and package name and its own EAS project (`eas.project`, with `slug` and `owner`
+when they differ from `<project>-<app>` and the entry's account); Runway writes them into that build's Expo config.
+
+Setting a tenant up, once:
+
+1. The tenant creates its app records (App Store Connect, Play Console) under its own ids, and an EAS project in its
+   own Expo account (`<project>-<app>`, or a slug the event names).
+2. In the console it connects its App Store Connect API key and its Play service account; each is checked before it
+   is stored.
+3. Its builds then start from the OS event with `accounts: "own"`.
+
+A tenant without its own accounts publishes under the platform's accounts (managed). Before the first such iOS build,
+the Apple guideline 4.2.6 and 4.3 checks must be recorded as passed (ADR 0439 decision 8, `apple-guidelines.json`
+beside the app's store listing); the white-label job refuses until then. Nothing here submits to a store: the store
+workflow does, and only in a live run.
+
 ## Not here
 
 - Syncing runway `vars` into EAS environments, and creating a custom EAS environment such as `staging`: runway's deploy
