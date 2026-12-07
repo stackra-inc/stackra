@@ -5,10 +5,14 @@
  *          driver tables and the replacements the container reads, plus the sections other packages read.
  * Boundary: a type only. The container reads `modules`, `bindings`, `config`, `drivers`, `replaces` and `root`;
  *           every other section (`platform`, `extensionPoints`, `partners`, `seeders`, `contexts`, `checks`, ...) is
- *           owned by the package that reads it, so the shape stays open for them.
+ *           owned by the package that reads it, so the shape stays open for them. `platform` may list `Container`
+ *           itself, as a binding's `deps` may: a member's class that injects the container (an Explorer, a readiness
+ *           check that runs the pipeline in a request container) gets it listed there by gen, and its constructor is
+ *           private, so it is no `AnyClass` (STA-2553, STA-2877).
  * Runtime: isomorphic
  * Governing contract: ADR 0263 (decision 11); ADR 0294 (decision 17); ADR 0227 2026-10-24 note (build-time wiring).
  */
+import type { Container } from "#core/services/container.service";
 import type { AnyClass } from "#core/types/any-class.type";
 import type { ModuleClass } from "#core/types/module-class.type";
 import type { WiringBinding } from "#core/types/wiring-binding.type";
@@ -41,8 +45,11 @@ export interface Wiring {
   /** The module graph by module key, in topological order. */
   readonly modules?: Readonly<Record<string, WiringModule>>;
 
-  /** The closed platform set the member injects without a declaration. */
-  readonly platform?: readonly AnyClass[];
+  /**
+   * The closed platform set the member injects without a declaration: the classes the container or a platform package
+   * provides, `Container` among them when a class injects it (the container registers itself, so it is never bound).
+   */
+  readonly platform?: readonly (AnyClass | typeof Container)[];
 
   /** Every class the container builds. */
   readonly bindings?: readonly WiringBinding[];
