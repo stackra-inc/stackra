@@ -30,6 +30,7 @@ import { parse } from "yaml";
 
 import { deployPlan } from "#node/functions/deploy-plan.function";
 import { deployPreflight } from "#node/functions/deploy-preflight.function";
+import { githubRepositoryOf } from "#node/functions/github-repository-of.function";
 import { readRunways } from "#node/functions/read-runways.function";
 import { rollbackMessage } from "#node/functions/rollback-message.function";
 import { workflowDispatches } from "#node/functions/workflow-dispatches.function";
@@ -93,8 +94,9 @@ export function runRunway(
     if (!values["dry-run"]) io.gh(args);
   }
   // Readiness is the provider's smoke step; the run, its environment approval and its record are on GitHub.
-  if (!values["dry-run"] && runs.length)
-    io.log(
-      `follow the runs: gh run list --repo ${root.providers.github.org}/${root.providers.github.repo} --event workflow_dispatch`,
-    );
+  if (!values["dry-run"] && runs.length) {
+    // The dispatches above already refused a root runway without `providers.github` (STA-3462, R8).
+    const { org, repo } = githubRepositoryOf(root);
+    io.log(`follow the runs: gh run list --repo ${org}/${repo} --event workflow_dispatch`);
+  }
 }

@@ -59,7 +59,8 @@ export async function prepareEnvRead(input: EnvReadInput): Promise<{
     throw new RunwayUnresolvedError(
       "environment values are read only in a CI job of the repository (proved by its GitHub OIDC token); `runway env check` checks the names anywhere",
     );
-  if (input.ci === undefined) await proveGithubJob({ github: runways.root.providers.github });
+  // `providers` is optional (a minimal app has none); the proof refuses a missing repository in one line.
+  if (input.ci === undefined) await proveGithubJob({ github: runways.root.providers?.github });
   if (runways.root.environments?.[input.environment] === undefined)
     throw new RunwayUnresolvedError(`runway.yaml has no environment ${input.environment}`);
   return {
