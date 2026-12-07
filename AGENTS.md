@@ -40,7 +40,7 @@ never npmjs. The plan is the [roadmap](apps/docs/src/docs/roadmap.mdx).
 | Path                         | Holds                                                                                   |
 | ---------------------------- | --------------------------------------------------------------------------------------- |
 | `apps/`                      | `@figentra/mobile`, `@figentra/playground` and `@figentra/docs`                         |
-| `templates/`                 | the shell lines: `@stackra/stackra-console` is `stackra/console@0`                      |
+| `templates/`                 | the shell lines: `stackra/console@0` and `stackra/landing@0` (`@stackra/stackra-<name>`) |
 | `packages/<category>/<name>` | the `@stackra/<name>` libraries; `packages/tooling/` holds the config presets           |
 | `services/`                  | `@figentra/service-<name>` reference services, plain TypeScript                         |
 | `workers/`                   | `@figentra/worker-<name>` Cloudflare Workers (`static`, static.figentra.com)            |
@@ -69,6 +69,7 @@ global rules. Full guides: `apps/docs` (`pnpm docs`). Every member keeps its cod
 Where things live (path: what it holds, tier tag):
 
 - `templates/console`: `@stackra/stackra-console` — the console shell line `stackra/console@0`, published with every core release; an app turns it on with `surfaces.console` (ADR 0436, 0481 amended 2026-12-04) (`tier:app`)
+- `templates/landing`: `@stackra/stackra-landing` — the landing shell line `stackra/landing@0`, published with every core release; an app turns it on with `surfaces.landing` and its pages in `assets/landing` (ADR 0436 amended 2026-12-08) (`tier:app`)
 - `apps/mobile`: `@figentra/mobile` — Expo app; authored `src/main.ts` until v3 generates the entry (ADR 0295) (`tier:app`)
 - `apps/docs`: `@figentra/docs` — Fumadocs (ADR 0514); pages in `src/docs/` (ADRs in `src/docs/adr`), site config `src/config/docs.config.ts` (`tier:app`)
 - `packages/<category>/<name>`: `@stackra/<name>`, flat inside one category: foundation, application, communication, connectors, cross-cutting, data, developer, experience, runtime, security, state (`tier:lib`)

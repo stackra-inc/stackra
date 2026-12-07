@@ -2,7 +2,7 @@
  * Stackra file contract:
  * Purpose: `serveStackraLine(context, surface, descriptor)`, the console of a Stackra line in `stackra dev`: builds the
  *          surface (the installed line and gen's bundle, `buildProduct` for that surface only), serves it on the
- *          loopback address and port the plan names (`previewServe`, the API prefixes proxied to the local API) with
+ *          loopback address and the line's port the plan names (`previewServe`, the API prefixes proxied to the local API) with
  *          the one-time sign-in route in front, prints the console line, and runs until interrupted.
  * Boundary: writes what `buildProduct` writes (`.stackra/lines/`, `dist/`). A code is issued only in `dev` and never
  *           under `--tunnel` (`devSignInCodes`), is printed only to a terminal (`consoleAnnouncement`) and is never
@@ -71,7 +71,8 @@ export async function serveStackraLine(
     repository: cwd,
     surface,
     host: STACKRA_LINE_DEV.host,
-    port: STACKRA_LINE_DEV.port,
+    // The port the plan chose for this line (`STACKRA_LINE_DEV.ports`), written into the descriptor's shell URL.
+    port: Number(new URL(descriptor.shell.url).port) || STACKRA_LINE_DEV.port,
     api: descriptor.api,
     intercept: devSignInRoute(codes),
   });

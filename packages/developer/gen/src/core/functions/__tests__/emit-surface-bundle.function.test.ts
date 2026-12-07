@@ -4,11 +4,13 @@
  *          the panel pages, the resource tree, its routes and its navigation entry, with the resources file and the
  *          service's client beside it under `.stackra/surfaces/<surface>/`; a service with no resource gives an entry
  *          that registers nothing but the surface's packages; a resource without `navigation` gets routes and no link;
- *          a duplicate resource key is refused.
+ *          a duplicate resource key is refused; a landing-line surface (`resources: false`) gets no resources even when
+ *          a service records one, gives the line each seed page, and loads its packages' `./landing` entry.
  * Boundary: test only; hand-written service manifests, no files read.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0515 (decision 3: gen writes the console bundle from the
- *                     services' recorded resources); ADR 0436 (amendment of 2026-12-04); ADR 0164 (decision 2).
+ *                     services' recorded resources); ADR 0436 (amendments of 2026-12-04 and 2026-12-08); ADR 0164 (decision 2);
+ *                     ADR 0440 (decision 3).
  */
 import { describe, expect, it } from "@stackra/testing";
 
@@ -168,5 +170,41 @@ describe("emitSurfaceBundle", () => {
     });
     expect(files).toEqual([]);
     expect(errors.map((error) => error.code)).toEqual(["resource_duplicate"]);
+  });
+
+  it("writes a landing bundle: seed pages and the packages' ./landing entries, no resources", () => {
+    const home = { type: "statement", props: { text: "Hello" } };
+    const { files, errors } = emitSurfaceBundle({
+      surface: "landing",
+      product: "acme",
+      services: [NOTES],
+      packages: ["@acme/acme-ui"],
+      resources: false,
+      pages: [{ path: "/", document: home }],
+    });
+    expect(errors).toEqual([]);
+    expect(files.map((file) => file.path)).toEqual([".stackra/surfaces/landing/bundle-entry.ts"]);
+    const entry = fileAt(files, ".stackra/surfaces/landing/bundle-entry.ts");
+    expect(entry).not.toContain("@stackra/panel");
+    expect(entry).not.toContain("resourceTrees");
+    expect(entry).toContain('import * as package0 from "@acme/acme-ui/landing";');
+    expect(entry).toContain(`  { path: "/", document: ${JSON.stringify(home)} },`);
+    expect(entry).toContain(
+      "  for (const { path, document } of pages) shell.page(path, document);",
+    );
+    expect(entry).toContain(
+      "  for (const entry of packages) await (entry.register ?? entry.default)?.(shell);",
+    );
+  });
+
+  it("writes an empty landing bundle that still type-checks when there is nothing to register", () => {
+    const { files } = emitSurfaceBundle({
+      surface: "landing",
+      product: "acme",
+      services: [],
+      packages: [],
+      resources: false,
+    });
+    expect(fileAt(files, ".stackra/surfaces/landing/bundle-entry.ts")).toContain("  void shell;");
   });
 });
