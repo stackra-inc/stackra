@@ -50,7 +50,7 @@ import { StackraNamingStrategy } from "#core/orm/stackra.naming-strategy";
 import { StampSubscriber } from "#core/orm/stamp.subscriber";
 import { Database } from "#core/ports/database.port";
 import { runTransaction } from "#core/functions/run-transaction.function";
-import { observedLogger } from "#node/functions/observed-logger.function";
+import { observedLogger } from "#core/functions/observed-logger.function";
 import type { TransactionOptions } from "#core/types/transaction-options.type";
 import { readMigrationFiles } from "#node/functions/read-migration-files.function";
 import { bootstrapPglite } from "#testing/functions/bootstrap-pglite.function";

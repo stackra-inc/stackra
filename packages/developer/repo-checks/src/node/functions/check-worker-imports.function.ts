@@ -6,11 +6,13 @@
  *          bundle cannot run reaches it through a static import, a re-export or a dynamic `import()`.
  * Boundary: pure, text only; a file outside a `src/worker/` folder, and a test or fixture inside one, gives nothing. A
  *           type-only import counts too: the rule is about the entry's dependency graph, and a type import from a
- *           `./node` entry means a type the Worker cannot honour. Comment lines are skipped.
+ *           `./node` entry means a type the Worker cannot honour. Comment lines are skipped. One import reviewed in
+ *           `WORKER_NODE_ENTRY_EXCEPTIONS` (that file and that specifier only) is let through.
  * Runtime: node
  * Governing contract: ADR 0542 (Enforcement; decision 5); ADR 0294 (decision 15: runtime entries).
  */
 import { WORKER_NODE_BUILTINS } from "#node/constants/worker-node-builtins.constant";
+import { WORKER_NODE_ENTRY_EXCEPTIONS } from "#node/constants/worker-node-entry-exceptions.constant";
 
 /** A file of a package's `./worker` entry, tests and fixtures left out. */
 const WORKER_SOURCE = /\/src\/worker\/(?!.*(?:__tests__|__fixtures__)\/).+\.(?:ts|tsx|mts)$/;
@@ -44,7 +46,10 @@ export function checkWorkerImports(path: string, text: string): string[] {
         findings.push(
           `${path}:${index + 1}: imports ${specifier}, which a Worker cannot run; use a Web API or a module of WORKER_NODE_BUILTINS (ADR 0542)`,
         );
-      else if (NODE_ENTRY.test(specifier))
+      else if (
+        NODE_ENTRY.test(specifier) &&
+        WORKER_NODE_ENTRY_EXCEPTIONS[`${path} ${specifier}`] === undefined
+      )
         findings.push(
           `${path}:${index + 1}: imports the ./node entry ${specifier}; a ./worker entry imports \`.\`, ./contracts and ./worker entries only (ADR 0542)`,
         );

@@ -11,7 +11,7 @@ import { describe, expect, it } from "@stackra/testing";
 
 import { QueryObserver } from "#contracts/ports/query-observer.port";
 import type { QuerySample } from "#contracts/types/query-sample.type";
-import { observedLogger } from "#node/functions/observed-logger.function";
+import { observedLogger } from "#core/functions/observed-logger.function";
 import { queryOverrun } from "#node/functions/query-overrun.function";
 import { tallyQueries } from "#node/functions/tally-queries.function";
 

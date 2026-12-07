@@ -67,7 +67,7 @@ import { EntityResultCacheAdapter } from "#core/orm/entity-result-cache.adapter"
 import { StackraNamingStrategy } from "#core/orm/stackra.naming-strategy";
 import { Database } from "#core/ports/database.port";
 import { ConnectionGate } from "#core/values/connection-gate.value";
-import { observedLogger } from "#node/functions/observed-logger.function";
+import { observedLogger } from "#core/functions/observed-logger.function";
 import type { DatabaseOptions } from "#core/types/database-options.type";
 import type { ReplicaFreshness } from "#core/types/replica-freshness.type";
 import type { ReplicaPosition } from "#core/types/replica-position.type";
