@@ -71,7 +71,8 @@ describe("@Options", () => {
   it("keeps each command's own name and lists both", async () => {
     expect(readCommand(LintCommand).name).toBe("lint");
     expect(readCommand(FormatCommand).name).toBe("format");
-    const listed = (await data(["list"])) as { name: string }[];
+    // The list is the line with no command (`route`: no name, or `help` alone); there is no `list` command.
+    const listed = (await data([])) as { name: string }[];
     expect(listed.map((row) => row.name)).toEqual(expect.arrayContaining(["lint", "format"]));
   });
 
