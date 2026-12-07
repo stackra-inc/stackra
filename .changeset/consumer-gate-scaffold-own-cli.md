@@ -10,3 +10,6 @@ environment variables through `ConsumerGateDeps.exec`.
 
 A step's log file name now turns `:` into `-` as well as `/` (`test:int/example` writes `test-int-example.log`), since
 actions/upload-artifact refuses a path with a colon and the CI job lost every log with it.
+
+`stackra new service --data` writes full purpose sentences on the example `Note` model and its migration's `up`,
+so a new app's `validate` (repo-checks doc-standard, ADR 0007) no longer flags them.

@@ -8,7 +8,7 @@
 import { HasPublicId, Model, Timestamps } from "@stackra/model";
 import { Str } from "@stackra/validation";
 
-/** A note. */
+/** A note with a text, the one model the fixture adds to the service. */
 export class GateNote extends Model.with(HasPublicId("gnt"), Timestamps) {
   /** The note's text. */
   @Str({ max: 500 })

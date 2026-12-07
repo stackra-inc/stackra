@@ -9,7 +9,7 @@ import { type Blueprint, Migration, type SchemaBuilder } from "@stackra/database
 
 /** Creates the notes table. */
 export class CreateGateNotesMigration extends Migration {
-  /** The table. */
+  /** Creates the gate_notes table: a public id, timestamps and the text. */
   up(schema: SchemaBuilder): void {
     schema.create("gate_notes", (t: Blueprint) => {
       t.hasPublicId("gnt");
