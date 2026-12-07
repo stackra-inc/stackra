@@ -6,14 +6,15 @@
  *          server-sent event stream, within a `RemoteToolPolicy`.
  * Boundary: built by `within(policy, options?)`; its constructor takes nothing so gen can name it, and a driver built
  *           without a policy is unusable (the policy comes from settings, never a default). Order of checks: the
- *           allow-list (`remoteToolAllowed`, a refused call sends nothing), then the egress bound (`checkEgress` on the
- *           server URL), then the network. Every request is a POST with `redirect: "manual"` (a redirect is an
- *           `http_error`, never followed, so credentials never reach another host), `credentials: "omit"`, the
- *           policy's time limit and byte limit. Credentials come from the injected resolver per request and are
- *           neither kept nor returned. One session per server key and URL is kept in the instance; a 404 on a session
- *           opens a new one once (the server forgot it). A refusal carries the code, the HTTP status or the JSON-RPC
- *           error code, never a body, header or message. Server requests and notifications inside an event stream are
- *           skipped: the client declares no capabilities. Server only (Node, Workers): it needs `redirect: "manual"`.
+ *           allow-list (`remoteToolAllowed`, a refused call sends nothing, and an empty allow-list lists nothing
+ *           unsent), then the egress bound (`checkEgress` on the server URL), then the network. Every request is a
+ *           POST with `redirect: "manual"` (a redirect is an `http_error`, never followed, so credentials never reach
+ *           another host), `credentials: "omit"`, the policy's time limit and byte limit. Credentials come from the
+ *           injected resolver per request and are neither kept nor returned. One session per server key and URL is
+ *           kept in the instance; a 404 on a session opens a new one once (the server forgot it). A refusal carries
+ *           the code, the HTTP status or the JSON-RPC error code, never a body, header or message. Server requests and
+ *           notifications inside an event stream are skipped: the client declares no capabilities. Server only (Node,
+ *           Workers): it needs `redirect: "manual"`.
  * Runtime: node
  * Governing contract: ADR 0492 (one AI runtime); ADR 0450 (decision 3, the egress bound); ADR 0308 (rule 12); wave-3
  *                     plan Q14; STA-3540; STA-3557; MCP specification, "Transports: Streamable HTTP" (2025-06-18).
@@ -237,8 +238,12 @@ export class StreamableHttpRemoteToolSourceDriver extends Driver(RemoteToolSourc
     return driver;
   }
 
-  /** The granted tools of `server`, read page by page up to the policy's page limit, or the refusal. */
+  /**
+   * The granted tools of `server`, read page by page up to the policy's page limit, or the refusal. An empty allow-list
+   * grants nothing, so it lists nothing without opening a session: no request and no credential reaches the server.
+   */
   async tools(server: RemoteToolServer): Promise<RemoteToolListResult> {
+    if (server.allowTools.length === 0) return { ok: true, tools: Object.freeze([]) };
     if (checkEgress(server.url, this.policy) !== undefined)
       return { ok: false, refusal: RemoteToolRefusal.EgressRefused };
     const tools: RemoteTool[] = [];
