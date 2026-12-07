@@ -46,6 +46,7 @@ describe("@stackra/entitlements", () => {
       "SeatLimitReachedError",
       "SeatMeterService",
       "SecondApproverRequiredError",
+      "ServiceMeterTotalsDriver",
       "ServicePlanSnapshotsDriver",
       "bundleEditionCatalogue",
       "entitlementKey",

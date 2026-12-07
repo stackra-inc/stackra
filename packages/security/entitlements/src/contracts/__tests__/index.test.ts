@@ -1,7 +1,8 @@
 /**
  * Stackra file contract:
  * Purpose: the consumer contract of the `./contracts` entry: it exports exactly the `EntitlementSource`,
- *          `EntitlementUsage`, `PlanSnapshots`, `SeatLedger`, `MeterTotals` and `QuotaWarnings` ports and
+ *          `EntitlementUsage`, `PlanSnapshots`, `SeatLedger`, `MeterTotals`, `MeterServiceChannel` and `QuotaWarnings`
+ *          ports and
  *          `CatalogueVersionState`.
  * Boundary: test only; imports the stand-in barrel through its `#contracts` alias.
  * Runtime: node (vitest)
@@ -18,6 +19,7 @@ describe("@stackra/entitlements/contracts", () => {
       "CatalogueVersions",
       "EntitlementSource",
       "EntitlementUsage",
+      "MeterServiceChannel",
       "MeterTotals",
       "PlanServiceChannel",
       "PlanSnapshots",

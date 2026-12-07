@@ -210,6 +210,43 @@
           ]
         }
       }
+    },
+    {
+      "port": "MeterTotals",
+      "key": "entitlements.MeterTotals",
+      "candidates": ["service", "postgres"],
+      "classes": {
+        "service": {
+          "class": "ServiceMeterTotalsDriver",
+          "from": "@stackra/entitlements",
+          "deps": [
+            {
+              "class": {
+                "name": "MeterServiceChannel",
+                "from": "@stackra/entitlements/contracts"
+              }
+            },
+            {
+              "class": {
+                "name": "Clock",
+                "from": "@stackra/contracts"
+              }
+            }
+          ]
+        },
+        "postgres": {
+          "class": "PostgresMeterTotalsDriver",
+          "from": "@stackra/entitlements/node",
+          "deps": [
+            {
+              "class": {
+                "name": "Database",
+                "from": "@stackra/database"
+              }
+            }
+          ]
+        }
+      }
     }
   ],
   "integrations": [],

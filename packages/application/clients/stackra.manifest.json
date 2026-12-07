@@ -115,6 +115,25 @@
       }
     },
     {
+      "port": "MeterServiceChannel",
+      "key": "entitlements.MeterServiceChannel",
+      "candidates": ["transport"],
+      "classes": {
+        "transport": {
+          "class": "TransportMeterServiceChannelDriver",
+          "from": "@stackra/clients",
+          "deps": [
+            {
+              "class": {
+                "name": "ClientTransport",
+                "from": "@stackra/clients/contracts"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
       "port": "PlanServiceChannel",
       "key": "entitlements.PlanServiceChannel",
       "candidates": ["transport"],
