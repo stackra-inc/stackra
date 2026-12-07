@@ -402,7 +402,9 @@ as a task: fetch the starter, check the machine (`stackra doctor` in its fresh m
 repository (before the install, so the app's git hooks go in), install, `stackra gen` (its files drawn as a tree),
 format with the app's own `format` script, type-check, test and the first commit. A failed step stops the run, keeps
 the folder and shows the tail of the step's output; a failed format or commit only warns and is named in the next
-steps. It writes nothing outside `<directory>`.
+steps. It writes nothing outside `<directory>`. When the starter carries an `.agents/` source, it runs
+`stackra agents sync` once after writing the files, so the agent links a tarball cannot hold (`.claude/hooks/guard.mjs`)
+exist and the app passes `stackra agents check` as created; a sync finding is a warning.
 
 The starter is `@stackra/starter`, the Stackra template packed by its release workflow, fetched from the Stackra
 registry at this CLI's version (`latest` when that version is missing) and checked against the registry's SHA-512
@@ -423,7 +425,7 @@ presence only and sent only to the registry origin. The walk-through for custome
 | `--repository <handle\|owner/repo\|url>` | none | a GitHub handle (the repository is `<handle>/<name>`), `owner/repo` or a git URL; fills `repository`, `homepage` and `bugs` |
 | `--edition free\|pro` | `free` | the edition; `pro` needs `STACKRA_LICENCE_TOKEN` and is offered only when it is set |
 | `--pm pnpm` | `pnpm` | the package manager; pnpm only, because the workspace uses pnpm catalogs |
-| `--region <region\|preset>` | the starter's region | where staging and production run: an AWS or Google Cloud region id (`us-east-1`, `europe-west1`), a key of the starter's `regions` or a preset (`me`, `eu`, `ksa`); asked when the starter has a root runway, and a name that is no region is refused before anything is written |
+| `--region <region\|preset>` | the starter's region | where staging and production run: an AWS or Google Cloud region id (`us-east-1`, `europe-west1`), a key of the starter's `regions` or a preset (`me`, `eu`, `ksa`); asked when the starter's root runway has something to place (staging, production, a `region` or a `regions` list); with none (the `minimal` profile keeps staging and production commented out) nothing is asked, a `--region` only warns that it placed nothing and `--json` reports no region; a name that is no region is refused before anything is written |
 | `--profile minimal\|internal\|full` | `minimal` | `minimal` and `internal`: services and packages, no `apps/` folder, the console a runway surface on a shell line; `full`: the whole template |
 | `--yes` | off | ask nothing and take every default; a run without a terminal never asks |
 | `--starter <dir\|tgz>` | the registry | read the starter from a template checkout or a packed `.tgz` instead |
