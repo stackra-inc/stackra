@@ -28,8 +28,11 @@ const postgres = usePostgres({ migrations: [] });
 /** The check over the connected database. */
 const check = () => new MigrationsHealthIndicatorDriver(postgres.database).check();
 
-/** Runs `sql` as the container's user. */
-const run = (sql: string) => postgres.database.em().execute(sql);
+/**
+ * Runs `sql` as the container's user. Values travel as bound `params` (`?` placeholders), never spliced into the text,
+ * so the test models the same parameterised SQL the driver itself uses.
+ */
+const run = (sql: string, params?: unknown[]) => postgres.database.em().execute(sql, params);
 
 describe(MigrationsHealthIndicatorDriver, () => {
   beforeAll(async () => {
@@ -76,7 +79,9 @@ describe(MigrationsHealthIndicatorDriver, () => {
       });
     } finally {
       for (const row of rows)
-        await run(`insert into schema_migrations (version, dirty) values (${row.version}, false)`);
+        await run("insert into schema_migrations (version, dirty) values (?, false)", [
+          row.version,
+        ]);
     }
     expect((await check()).status).toBe(HealthStatus.Up);
   });
