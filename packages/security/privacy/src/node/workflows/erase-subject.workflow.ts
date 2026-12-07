@@ -119,20 +119,25 @@ export class EraseSubjectWorkflow extends Workflow<EraseSubjectInput>({ timeout:
   /** The service's outbox, whose held messages may still carry the subject's fields. */
   private readonly outbox: OutboxDriver;
 
-  /** The container, asked for the bound `Logger` when an erasure is incomplete. */
-  private readonly container: Container;
+  /**
+   * The container, asked for the bound `Logger` when an erasure is incomplete. Gen wires it in a service; a caller
+   * that builds the saga by hand with three arguments (0.34 code, a test) gets no warning, and the receipt still
+   * counts the unredacted messages.
+   */
+  private readonly container: Container | undefined;
 
   /**
    * @param store - reads and disposes of the subject's rows.
    * @param salts - destroys the subject key's salt.
    * @param outbox - the service's outbox store.
-   * @param container - the container, whose `Logger` (when bound) is warned of an incomplete erasure.
+   * @param container - the container, whose `Logger` (when bound) is warned of an incomplete erasure; optional, so
+   *        a saga built by hand with the three arguments of 0.34 still compiles (STA-3462).
    */
   constructor(
     store: PersonalDataStore,
     salts: SubjectSaltStore,
     outbox: OutboxDriver,
-    container: Container,
+    container?: Container,
   ) {
     super();
     this.store = store;
@@ -235,7 +240,7 @@ export class EraseSubjectWorkflow extends Workflow<EraseSubjectInput>({ timeout:
     );
     if (ackAs !== undefined)
       ctx.record(ServiceAcked.create({ subject: erasureId, service: ackAs, kept }));
-    if (unredacted > 0 && this.container.has(Logger))
+    if (unredacted > 0 && this.container?.has(Logger) === true)
       this.container.get(Logger).warn(UNREDACTED_LOG_EVENT, { erasureId, unredacted });
     return at;
   }
