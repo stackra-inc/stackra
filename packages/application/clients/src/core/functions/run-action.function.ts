@@ -26,13 +26,14 @@ import { TransportError } from "#core/errors/transport.error";
 import { clientRequest } from "#core/functions/client-request.function";
 import { refreshQueries } from "#core/functions/refresh-queries.function";
 import type { ActionRef } from "#core/types/action-ref.type";
+import type { ActionRefresh } from "#core/types/action-refresh.type";
 import type { ActionResult } from "#core/types/action-result.type";
 import type { QueryTarget } from "#core/types/query-target.type";
 import type { RefInput } from "#core/types/ref-input.type";
 import type { RefOutput } from "#core/types/ref-output.type";
 
-/** What a run uses. */
-interface ActionRuntime<A extends ActionRef = ActionRef> {
+/** What a run uses: the transport, the offline queue and the cache, and what a sent call makes stale. */
+interface ActionRuntime<A extends ActionRef = ActionRef> extends ActionRefresh<A> {
   /** Sends the call. */
   readonly transport: ClientTransport;
 
@@ -41,18 +42,6 @@ interface ActionRuntime<A extends ActionRef = ActionRef> {
 
   /** The query cache whose results the call makes stale. */
   readonly client?: QueryClient;
-
-  /** The queries whose cached results are stale after a sent call. */
-  readonly invalidates?: readonly QueryTarget[];
-
-  /** The queries the answer makes stale, read from the answer and the input after a call that answered. */
-  readonly refreshFrom?: (data: RefOutput<A>, input: RefInput<A>) => readonly QueryTarget[];
-
-  /** When the declared invalidations run; `success` when unset. */
-  readonly refreshOn?: RefreshMoment;
-
-  /** Shares one refresh with the other batched writes of this turn. */
-  readonly batchRefresh?: boolean;
 }
 
 /** The record the call changes: the value of the route's first `:param`, when it has one. */
