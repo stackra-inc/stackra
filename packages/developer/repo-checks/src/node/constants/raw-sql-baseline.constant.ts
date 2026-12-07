@@ -18,7 +18,6 @@ export const RAW_SQL_BASELINE: Readonly<Record<string, number>> = Object.freeze(
   "packages/data/database/src/node/drivers/database-health-indicator.driver.ts": 1,
   "packages/data/database/src/node/drivers/postgres-rate-limit-store.driver.ts": 1,
   "packages/data/database/src/node/functions/migrate.function.ts": 1,
-  "packages/data/database/src/node/functions/open-migration-session.function.ts": 4,
   "packages/data/database/src/node/functions/open-seed-session.function.ts": 3,
   "packages/data/database/src/testing/functions/assert-row-security.function.ts": 11,
   "packages/runtime/outbox/src/node/drivers/postgres-change-feed.driver.ts": 1,

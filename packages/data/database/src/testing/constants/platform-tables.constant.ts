@@ -67,6 +67,10 @@ export const PLATFORM_TABLES: ReadonlyMap<string, string> = new Map([
     "database.0003: the ledger of product defaults; a tenant's own values are never written here",
   ],
   [
+    "database.backfill_runs",
+    "database.0009: one row per backfill key, a platform job's progress over every tenant's rows",
+  ],
+  [
     "scope.scope_nodes",
     "scope.0001: the scope tree, read outside its package only through the scope-tree port by the allowed readers (ADR 0239 amendment, item 2)",
   ],

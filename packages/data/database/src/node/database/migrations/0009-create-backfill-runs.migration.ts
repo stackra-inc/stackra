@@ -4,7 +4,9 @@
  *          behind `runBackfill`, one row per backfill key holding its keyset cursor, the rows and batches it filled,
  *          when it last reached the end and the code of its last failure, so a run resumes where the last one stopped.
  * Boundary: a frozen snapshot, never edited once on main: it imports only this package's own migration API and every
- *           name is a literal. A backfill walks every tenant's rows, so its progress is no tenant's: a platform table.
+ *           name is a literal. A backfill walks every tenant's rows, so its progress is no tenant's: a platform table,
+ *           listed with this package's other own tables in `PLATFORM_TABLES` (as `database.seed_records` is), not a
+ *           `t.platformTable` declaration, which is for a member's migrations.
  *           `last_error` holds a SQLSTATE or error class, never a message, which can quote row values. No `down()`:
  *           gen derives the dev inverse.
  * Runtime: node
@@ -18,9 +20,6 @@ export class CreateBackfillRunsMigration extends Migration {
   /** One table keyed by the backfill's key. */
   up(schema: SchemaBuilder): void {
     schema.create("backfill_runs", (t: Blueprint) => {
-      t.platformTable(
-        "one row per backfill key: a platform job's progress over every tenant's rows",
-      );
       t.string("key", 127).notNull().comment("The backfill's key, <module>.<name> (Backfill).");
       t.string("last_key")
         .nullable()

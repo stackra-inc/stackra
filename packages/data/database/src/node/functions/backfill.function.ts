@@ -40,8 +40,9 @@ export async function backfill(
   });
   try {
     const em = orm.em.fork();
-    // raw-sql: the runner's session settings, as the migration session sets them
+    // raw-sql: the session's lock timeout, as the migration session sets it, so a batch never queues behind a lock
     await em.execute("set lock_timeout = '5s'");
+    // raw-sql: the session's statement timeout, as the migration session sets it, so one batch cannot run unbounded
     await em.execute("set statement_timeout = '5min'");
     return await runBackfill(
       type,
