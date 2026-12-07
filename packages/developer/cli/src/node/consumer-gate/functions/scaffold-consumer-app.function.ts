@@ -7,8 +7,10 @@
  *          service and the matrix `dependencies` added to its `package.json` (what a user's `pnpm add` does). Resolves with one step result each for `scaffold/create` and `scaffold/service`; a failed create
  *          skips the service. A dry run plans both and runs neither.
  * Boundary: writes only `root` (under `--out`); reads the starter checkout, the tarball folder and the fixture; runs
- *           the CLI through `deps.exec` with node, never through a shell. A scaffold failure is core's own (its create
- *           or new is broken), so it is never judged by the allow-list.
+ *           the CLI through `deps.exec` with node, never through a shell, and with `STACKRA_DELEGATED=1`: the app
+ *           pins `@stackra/cli` but is not installed yet, so without it the front door (`delegateToAppCli`) refuses
+ *           every command but `install` and `stackra new service` never runs; the gate means core's own CLI here.
+ *           A scaffold failure is core's own (its create or new is broken), so it is never judged by the allow-list.
  * Runtime: node
  * Governing contract: ADR 0500 (decision 3); ADR 0515 (decision 3: `create --starter`, `--tarballs`); STA-1813
  *                     (FR-013); STA-2705.
@@ -23,6 +25,13 @@ import type { ConsumerGateStepResult } from "#node/consumer-gate/types/consumer-
 
 /** A line of a failed CLI run worth showing: an error box line, a pnpm or Node error code, or a FAIL task. */
 const ERROR_LINE = /error|ERR_|FAIL|refus|not found|cannot/i;
+
+/**
+ * The variables every scaffold step runs with. `STACKRA_DELEGATED=1` makes the CLI run its own copy and never hand the
+ * command line to the app's pinned `@stackra/cli` (which the gate installs only later, from the tarballs): the train
+ * under test is core's built CLI, so `create` and `new service` must be that copy, not a refusal to run.
+ */
+const SCAFFOLD_ENV: Readonly<Record<string, string>> = { STACKRA_DELEGATED: "1" };
 
 /** The lines of a failed step's log that say why, at most three; else its last line. */
 function failureLines(logFile: string): string[] {
@@ -115,7 +124,7 @@ export function scaffoldConsumerApp(
       results.push({ id, status: "skipped", reason: "the app could not be created" });
       continue;
     }
-    const code = deps.exec(argv, { cwd, logFile: logOf(id) });
+    const code = deps.exec(argv, { cwd, logFile: logOf(id), env: SCAFFOLD_ENV });
     results.push(
       code === 0
         ? { id, code, status: "pass" }

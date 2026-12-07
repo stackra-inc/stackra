@@ -157,15 +157,15 @@ function fixture() {
 
 const head = (dir: string): string => (dir.endsWith("starter") ? REF : "core0000");
 
-type Call = { argv: readonly string[]; cwd: string };
+type Call = { argv: readonly string[]; cwd: string; env?: Readonly<Record<string, string>> };
 
 /**
  * A fake executor that writes what `stackra create`, `stackra new service` and a tarball install would, and records
  * each call.
  */
 function fakeCli(calls: Call[], failCreate = false): ConsumerGateDeps["exec"] {
-  return (argv, { cwd, logFile }) => {
-    calls.push({ argv, cwd });
+  return (argv, { cwd, logFile, env }) => {
+    calls.push({ argv, cwd, env });
     const command = argv[2];
     if (command === "create") {
       if (failCreate) {
@@ -215,6 +215,10 @@ describe("runConsumerGate on a scaffold", () => {
     );
     const added = calls.find((call) => call.argv[2] === "new");
     expect(added?.cwd).toBe(root);
+    // Both scaffold steps force core's own CLI: the app pins @stackra/cli but has not installed it yet, and the front
+    // door would refuse `new service` there (STA-3462).
+    expect(create?.env).toEqual({ STACKRA_DELEGATED: "1" });
+    expect(added?.env).toEqual({ STACKRA_DELEGATED: "1" });
     expect(added?.argv.slice(2, 8)).toEqual([
       "new",
       "service",

@@ -1,0 +1,9 @@
+---
+"@stackra/cli": patch
+---
+
+`stackra consumer-gate --product scaffold` runs `stackra create` and `stackra new service` with core's own CLI again
+(STA-3462). The new app pins `@stackra/cli` but the gate installs it only later, from the packed tarballs, so the
+front door refused `new service` ("this app pins @stackra/cli ... but has not installed it"). The scaffold steps now
+run with `STACKRA_DELEGATED=1`, the documented way to force the launcher's own copy, and a gate step can pass its own
+environment variables through `ConsumerGateDeps.exec`.
