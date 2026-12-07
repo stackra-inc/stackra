@@ -10,7 +10,10 @@
  *          (`ensureWorkspaceCatalogs`: the PGlite test peers of a model or migration were in no starter catalog, so
  *          `pnpm install` failed, STA-3472). A tenant-owned model in a service that runs `@stackra/tenancy` also gets
  *          the service a `test:int` script and the Postgres container peers, since gen then writes the row-security
- *          test of the integration tier (STA-3471).
+ *          test of the integration tier (STA-3471). An `enum(<a>|<b>)` field also writes its `Enum.of` file in the
+ *          module's `enums/` (unless the module has it), and a `json` or enum field added by a migration brings its
+ *          `import type` into the model; an action of another verb with `collection` acts on the collection, not one
+ *          row (STA-3474).
  * Boundary: writes only inside the service: the new files, the Permissions class or model it extends, and
  *           package.json; outside it, only the missing catalog entries of the workspace's `pnpm-workspace.yaml`.
  *           Refuses before writing anything when a file it would create exists, a name is not
@@ -22,7 +25,7 @@
  * Runtime: node
  * Governing contract: ADR 0282 (decision 3); ADR 0294 (decisions 13, 20 and 21); ADR 0305; ADR 0159 (as amended);
  *                     ADR 0239 (decision 1); ADR 0135 (rule 2); ADR 0099 and STA-2096 (the L2 write floor); ADR 0136;
- *                     STA-3462; STA-3471; STA-3472.
+ *                     STA-3462; STA-3471; STA-3472; STA-3474.
  */
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -38,6 +41,7 @@ import { contractHeader } from "#node/feature-scaffold/functions/contract-header
 import { decoratorNames } from "#node/feature-scaffold/functions/decorator-names.function";
 import { derivePrefix } from "#node/feature-scaffold/functions/derive-prefix.function";
 import { ensureImport } from "#node/feature-scaffold/functions/ensure-import.function";
+import { enumFile } from "#node/feature-scaffold/functions/enum-file.function";
 import { migrationFiles } from "#node/feature-scaffold/functions/migration-files.function";
 import { modelFiles } from "#node/feature-scaffold/functions/model-files.function";
 import { modelNames } from "#node/feature-scaffold/functions/model-names.function";
@@ -49,6 +53,7 @@ import { readModel } from "#node/feature-scaffold/functions/read-model.function"
 import { resolveMember } from "#node/feature-scaffold/functions/resolve-member.function";
 import { singular } from "#node/feature-scaffold/functions/singular.function";
 import { FEATURE_KINDS } from "#node/feature-scaffold/constants/feature-kinds.constant";
+import type { FeatureField } from "#node/feature-scaffold/types/feature-field.type";
 import type { FeatureOptions } from "#node/feature-scaffold/types/feature-options.type";
 import type { FeatureResult } from "#node/feature-scaffold/types/feature-result.type";
 import { cliVersion } from "#node/functions/cli-version.function";
@@ -187,6 +192,48 @@ function permissionLines(
 }
 
 /**
+ * `text` importing `name` as a type from `from`: merged into the file's `import type` line of that source, or a new
+ * line after the last import (after a blank line when it is the module's own `#` import and the file has none yet).
+ */
+function ensureTypeImport(text: string, name: string, from: string): string {
+  const quoted = JSON.stringify(from);
+  const line = new RegExp(
+    `^import type \\{([^}]*)\\} from ${quoted.replaceAll("/", "\\/")};$`,
+    "m",
+  );
+  const match = line.exec(text);
+  if (match !== null) {
+    const names = new Set(
+      (match[1] ?? "")
+        .split(",")
+        .map((entry) => entry.trim())
+        .filter(Boolean),
+    );
+    names.add(name);
+    return text.replace(
+      line,
+      `import type { ${[...names].toSorted().join(", ")} } from ${quoted};`,
+    );
+  }
+  // The line joins its group: a package after the last package import, a `#` import after the last `#` import; the
+  // first `#` import of a file goes after the packages, a blank line between.
+  const local = from.startsWith("#");
+  const imports = [...text.matchAll(/^import [^;]*;$/gm)];
+  const group = imports.filter((entry) => entry[0].includes('from "#') === local);
+  const added = `import type { ${name} } from ${quoted};`;
+  const last = group.at(-1) ?? (local ? imports.at(-1) : undefined);
+  if (last === undefined) {
+    const first = imports.at(0);
+    return first === undefined
+      ? `${added}\n${text}`
+      : `${text.slice(0, first.index)}${added}\n${text.slice(first.index)}`;
+  }
+  const end = last.index + last[0].length;
+  const gap = local && group.length === 0 ? "\n" : "";
+  return `${text.slice(0, end)}\n${gap}${added}${text.slice(end)}`;
+}
+
+/**
  * Writes one piece of a feature into a service.
  *
  * @param options - the kind, the name and the flags.
@@ -232,6 +279,26 @@ export function scaffoldFeature(options: FeatureOptions): FeatureResult {
   const notes: string[] = [];
   const read = (path: string): string =>
     edits.get(path) ?? readFileSync(join(member, path), "utf8");
+  // The source of a `#modules/...` import (an enum's codes, for `readModel`), or undefined when it is not there.
+  const readSource = (from: string): string | undefined => {
+    const path = `${from.replace(/^#modules\//, "src/modules/")}.ts`;
+    const planned = files.find((file) => file.path === path)?.content;
+    return planned ?? (existsSync(join(member, path)) ? read(path) : undefined);
+  };
+  // The `Enum.of` file of each enum field the module does not have yet (STA-3474). gen derives a label key for each
+  // code (`enums.<enum>.<code>`) and wants it in every base locale that ships the module's catalogue, so a note says.
+  const enumFiles = (fields: readonly FeatureField[], modelWords: string): TemplateFile[] => {
+    const made = fields
+      .map((field) => enumFile(field, modelWords))
+      .filter((file): file is TemplateFile => file !== undefined)
+      .filter((file) => !existsSync(join(member, file.path)));
+    for (const field of fields)
+      if (field.typeImport !== undefined && field.enumValues !== undefined)
+        notes.push(
+          `when the module ships a lang catalogue, label each code of ${field.typeImport.name} there: enums.${snakeCase(field.typeImport.name)}.<code> (${field.enumValues.join(", ")})`,
+        );
+    return made;
+  };
 
   if (kind === "module" || kind === "model") {
     const model = kind === "module" ? (options.model ?? singular(name)) : name;
@@ -248,10 +315,12 @@ export function scaffoldFeature(options: FeatureOptions): FeatureResult {
       ))
         taken.add(prefix);
     const owned = manifest.dependencies?.["@stackra/tenancy"] !== undefined;
+    const fields = parseFields(options.fields, names);
     files.push(
+      ...enumFiles(fields, names.snake.replaceAll("_", " ")),
       ...modelFiles({
         names,
-        fields: parseFields(options.fields),
+        fields,
         prefix: derivePrefix(names.stem, taken, options.prefix),
         owner: options.global === true ? "global" : owned ? "tenant" : "plain",
         number: nextMigrationNumber(join(moduleFolder, "database/migrations")),
@@ -299,7 +368,12 @@ export function scaffoldFeature(options: FeatureOptions): FeatureResult {
         throw new CliUsageError(
           `a table is created with its model: \`stackra new model <name> --module ${moduleKey}\` writes the model and its create migration`,
         );
-      const fields = parseFields(options.fields);
+      // An enum field belongs to the model the migration is about: it names the enum and its file (STA-3474).
+      const owner =
+        options.table === undefined && model !== undefined && models.includes(model)
+          ? modelNames(moduleKey, model)
+          : undefined;
+      const fields = parseFields(options.fields, owner);
       if (fields.length === 0)
         throw new CliUsageError(
           "a migration needs --fields <name>:<type>?, the nullable columns it adds; a drop, a rename or NOT NULL is written by hand (expand and contract)",
@@ -316,6 +390,7 @@ export function scaffoldFeature(options: FeatureOptions): FeatureResult {
       const names = model === undefined ? undefined : modelNames(moduleKey, model);
       const table = options.table ?? names?.table ?? "";
       files.push(
+        ...enumFiles(fields, (names?.snake ?? "").replaceAll("_", " ")),
         ...migrationFiles({
           module: moduleKey,
           schema: snakeCase(moduleKey),
@@ -328,7 +403,7 @@ export function scaffoldFeature(options: FeatureOptions): FeatureResult {
       // The model gets the fields its table now has, so the entity and the migrations agree.
       if (names !== undefined && options.table === undefined) {
         const path = `src/modules/${moduleKey}/models/${names.stem}.model.ts`;
-        const known = readModel(read(path), path);
+        const known = readModel(read(path), path, readSource);
         const fresh = fields.filter(
           (field) => !known.fields.some((existing) => existing.name === field.name),
         );
@@ -340,6 +415,10 @@ export function scaffoldFeature(options: FeatureOptions): FeatureResult {
         );
         const decorators = decoratorNames(fresh);
         if (decorators.length > 0) text = ensureImport(text, decorators, "@stackra/validation");
+        // `Json` and the module's enums, as types (STA-3474).
+        for (const { typeImport } of fresh)
+          if (typeImport !== undefined)
+            text = ensureTypeImport(text, typeImport.name, typeImport.from);
         edits.set(path, text);
         changed.push(`${path} (added ${fresh.map((field) => field.name).join(", ")})`);
         notes.push(
@@ -355,10 +434,17 @@ export function scaffoldFeature(options: FeatureOptions): FeatureResult {
       const verb = snakeCase(verbWords.join("-"));
       const names = modelNames(moduleKey, model);
       const modelPath = `src/modules/${moduleKey}/models/${names.stem}.model.ts`;
-      const facts = readModel(read(modelPath), modelPath);
+      const facts = readModel(read(modelPath), modelPath, readSource);
+      const standard = verb === "create" || verb === "update" || verb === "delete";
+      if (options.collection === true && (kind !== "action" || standard))
+        throw new CliUsageError(
+          kind === "action"
+            ? `--collection is for a verb other than create, update or delete; ${verb} has its own route`
+            : "--collection is for an action; a query of another verb already reads a page of the collection",
+        );
       files.push(
         ...(kind === "action"
-          ? actionFiles({ name, verb, names, model: facts })
+          ? actionFiles({ name, verb, names, model: facts, collection: options.collection })
           : queryFiles({ name, verb, names, model: facts })),
       );
       const permission = kind === "action" ? camelCase(verb) : "read";
@@ -386,9 +472,11 @@ export function scaffoldFeature(options: FeatureOptions): FeatureResult {
             `${permissionsPath}: ${permission} is ${existing[1]}, but an action writes, so gen wants L2 or above`,
           );
       }
-      if (kind === "action" && verb !== "create" && verb !== "update" && verb !== "delete")
+      if (kind === "action" && !standard)
         notes.push(
-          `write what ${verb.replaceAll("_", " ")} does in src/modules/${moduleKey}/actions/${name}.action.ts (it loads the ${names.snake.replaceAll("_", " ")} and answers it)`,
+          options.collection === true
+            ? `write what ${verb.replaceAll("_", " ")} does in src/modules/${moduleKey}/actions/${name}.action.ts (it acts on the ${names.table.replaceAll("_", " ")} and answers how many) and the fields it takes in ${name}-input.schema.ts`
+            : `write what ${verb.replaceAll("_", " ")} does in src/modules/${moduleKey}/actions/${name}.action.ts (it loads the ${names.snake.replaceAll("_", " ")} and answers it); for an action on the collection, not one row, use --collection`,
         );
     }
   }

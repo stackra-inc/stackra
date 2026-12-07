@@ -5,7 +5,11 @@
  *          `list` and any other verb (`search`, `feed`) answer one cursor page, newest first.
  * Boundary: pure; returns text and writes nothing. The query reads the model's L0 `read` permission (gen's default
  *           for a query whose verb the Permissions class does not declare), which the model scaffold writes. The cursor
- *           is the last row's public id: ids are minted over UUIDv7, so their order is the creation order.
+ *           is the last row's public id: ids are minted over UUIDv7, so their order is the creation order. The shapes
+ *           follow the template's `notes` example (STA-3474): the page input declares `limit` and `cursor` itself
+ *           rather than extending `CursorInput` (gen compiles a published base's fields without their rules, so
+ *           `limit` would lose its bounds and default), the query holds its service in an explicit field set after
+ *           `super()`, and the test's stand-in service records what it was asked and never throws.
  * Runtime: node
  * Governing contract: ADR 0294 (decisions 20 and 21); ADR 0155 (queries are MCP tools); ADR 0305 (rule 11); the
  *                     HTTP conventions (cursor pagination; a query reads at L0 or L1); ADR 0022 (tests).
@@ -72,14 +76,21 @@ export function queryFiles(options: {
         contractHeader({
           purpose: `\`${input}\`, the input of \`${identity}\`: the cursor of the page to read and its size.`,
           boundary:
-            "a shape class in its own file; `CursorInput` gives `cursor` and `limit` (1 to 100, 20 by default). A filter is a field added here.",
+            "a shape class in its own file. It declares both fields of the cursor convention itself rather than extending `CursorInput`: gen compiles a published base class's fields without their rules, which would leave `limit` unbounded and without its default. `limit` is 1 to 100, 20 by default; `cursor` is the `nextCursor` of the previous page, absent for the first. A filter is a field added here.",
           runtime: "node",
           contract: `${CONTRACT} The HTTP conventions (cursor pagination).`,
         }),
-        `import { CursorInput } from "@stackra/validation";`,
+        `import { Int, Schema } from "@stackra/validation";`,
         "",
         `/** Which page of ${names.table.replaceAll("_", " ")} to read. */`,
-        `export class ${input} extends CursorInput {}`,
+        `export class ${input} extends Schema {`,
+        `  /** How many ${names.table.replaceAll("_", " ")} to return, 1 to 100. */`,
+        "  @Int({ min: 1, max: 100 })",
+        "  limit = 20;",
+        "",
+        "  /** The opaque cursor of the page to read; absent for the first page. */",
+        "  cursor?: string;",
+        "}",
         "",
       ].join("\n");
 
@@ -156,11 +167,14 @@ export function queryFiles(options: {
     `  key: ${JSON.stringify(key)},`,
     "  actors: [ActorKind.User, ActorKind.Agent],",
     "}) {",
+    `  private readonly ${names.plural}: ${service};`,
+    "",
     "  /**",
     `   * @param ${names.plural} - reads the rows.`,
     "   */",
-    `  constructor(private readonly ${names.plural}: ${service}) {`,
+    `  constructor(${names.plural}: ${service}) {`,
     "    super();",
+    `    this.${names.plural} = ${names.plural};`,
     "  }",
     "",
     `  /** ${one ? `The ${words} with \`input.${idField}\`.` : "The page after `input.cursor` (the first page without one)."} */`,
@@ -180,10 +194,13 @@ export function queryFiles(options: {
         `const ${names.camel}Id = ${JSON.stringify(`${prefix}_01ja0000000000000000000001`)} as PublicId<${JSON.stringify(prefix)}>;`,
         `const createdAt = new Date("2026-01-01T00:00:00.000Z");`,
         "",
-        `/** A ${words} service holding one row. */`,
+        "/** What the stand-in service was asked, and the service: it answers the one row and never throws. */",
+        "const asked: object[] = [];",
         `const ${names.plural} = {`,
-        "  findOneOrFail: async (where: { id: string }) =>",
-        `    where.id === ${names.camel}Id ? ${row(`${names.camel}Id`, "createdAt")} : Promise.reject(new Error("not found")),`,
+        "  findOneOrFail: async (where: object) => {",
+        "    asked.push(where);",
+        `    return ${row(`${names.camel}Id`, "createdAt")};`,
+        "  },",
         `} as unknown as ${service};`,
         "",
         `/** The ${key} query. */`,
@@ -201,6 +218,7 @@ export function queryFiles(options: {
         `      ${input}.create({ ${idField}: ${names.camel}Id }),`,
         "      fakeActionContext() as never,",
         "    );",
+        `    expect(asked).toEqual([{ id: ${names.camel}Id }]);`,
         `    expect({ ...output }).toEqual({ id: ${names.camel}Id${sample.map((entry) => `, ${entry}`).join("")}, createdAt });`,
         "  });",
         "});",

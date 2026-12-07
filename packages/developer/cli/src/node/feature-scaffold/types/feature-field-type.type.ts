@@ -17,4 +17,7 @@ export type FeatureFieldType = {
 
   /** The Blueprint call for a column named `column`. */
   readonly blueprint: (column: string) => string;
+
+  /** The import the TypeScript type needs (`Json` from `@stackra/contracts`), written `import type`; none for a built-in. */
+  readonly typeImport?: { readonly name: string; readonly from: string };
 };

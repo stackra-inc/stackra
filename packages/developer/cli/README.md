@@ -30,7 +30,7 @@ and `yaml`.
 | `stackra create <directory>` | a new app in an empty folder from `@stackra/starter`: install, gen, type-check, test, first commit (below) |
 | `stackra new <kind> <name>`                               | a v3 `package` (`--category`), `service` (`--area`) or `seed-pack`; `--scope`, `--over`                                                   |
 | `stackra new <tooling\|app:*> <name>`                     | a template kind, from the templates the CLI ships (`--description`, `--summary`); `--dry-run` writes nothing for any kind                 |
-| `stackra new <module\|model\|migration\|action\|query> <name>` | a piece of a feature inside a service (`--module`, `--model`, `--fields`, `--prefix`, `--global`, `--table`, `--member`, `--dry-run`)     |
+| `stackra new <module\|model\|migration\|action\|query> <name>` | a piece of a feature inside a service (`--module`, `--model`, `--fields`, `--prefix`, `--global`, `--table`, `--collection`, `--member`, `--dry-run`) |
 | `stackra create <folder>`                                 | a new app from the starter: nine questions (each a flag; `--yes` or no terminal takes every default), then write, install, gen, check, first commit; `--profile minimal\|internal\|full`, `--starter`, `--tarballs`, `--no-doctor`, `--no-install`, `--no-check`, `--no-git` (ADR 0515) |
 | `stackra gen [--check] [--manifests] [--backend <b>]`     | gen-core on the member or every workspace member: manifests first, then the rest; a warning prints and exits 0, a refusal exits 1         |
 | `stackra gen --adopt-existing-migrations`                 | once, when upgrading a 0.33 app: each service with no migration lock locks its own applied migrations (`grandfathered` when banned)       |
@@ -531,11 +531,14 @@ strict (STA-2855; ADR 0294, 0305, 0159):
 | `module <key> [--model <name>]`              | `src/modules/<key>/` with its first model (the singular of the key, or `--model`), as `model` writes it.                                                                                                                              |
 | `model <name> --module <key> [--fields ...]` | the model (`HasPublicId` with a free prefix, `Timestamps`, the fields), its create migration (next number, nullability and a comment per column) with a PGlite test, its `CrudService`, its view schema and its Permissions (`read` at L0). |
 | `migration <add-...> --module <key> --fields`| the next migration, adding the fields as nullable columns (the expand step), its PGlite test, and the same fields on the model. A NOT NULL column, a drop or a rename is written by hand.                                           |
-| `action <verb>-<model> --module <key>`       | the action (`<model>.<verb>`, users and agents, `Idempotency.Optional`), its input and output schemas and a unit test; its permission is added to the model's Permissions at L2. `create`, `update` and `delete` are complete.        |
+| `action <verb>-<model> --module <key>`       | the action (`<model>.<verb>`, users and agents; `create` requires an idempotency key, the others take an optional one), its input and output schemas and a unit test; its permission is added to the model's Permissions at L2. `create`, `update` and `delete` are complete. Any other verb loads one row by public id (`PUT /<models>/:id/<verb>`), or with `--collection` acts on the collection (`POST /<models>/<verb>`, no id) and answers a count. |
 | `query <verb>-<model> --module <key>`        | the query, its schemas and a unit test: `get` reads one row by public id, `list` and any other verb read one cursor page newest first.                                                                                                 |
 
-`--fields` is `name:type[?]`, comma-separated, with `string`, `text`, `int`, `bool`, `timestamp` and `uuid`; `?` makes
-the column nullable. In a service that runs `@stackra/tenancy` a new model is tenant-owned (`BelongsToTenant`,
+`--fields` is `name:type[?]`, comma-separated, with `string`, `text`, `int`, `bool`, `timestamp`, `uuid`, `json` (a
+`jsonb` column typed `Json`) and `enum(<a>|<b>)` (quote it in the shell: the model gets a `<Model><Field>` enum written
+with `Enum.of` in the module's `enums/`, and the column is `t.enum`); `?` makes the column nullable. The generated
+files follow the template's `notes` example: a list input declares `limit` and `cursor` itself, an action or query
+holds its service in a field set after `super()`, and the tests' stand-in services never throw. In a service that runs `@stackra/tenancy` a new model is tenant-owned (`BelongsToTenant`,
 `t.belongsToTenant()`), or `Model.global` with `--global`. The prefix is kept clear of the shared registry and the
 service's own models (`--prefix` to pick one). Each kind declares the packages its files and gen's wiring import, with
 the spec the service already uses for `@stackra/*`, formats what it wrote with the workspace's oxfmt, and refuses before
@@ -544,7 +547,9 @@ calls `defineService`, or `--member <path>`.
 
 ```bash
 stackra new module orders --fields title:string,notes:text?
+stackra new migration add-status-to-orders --module orders --fields 'status:enum(draft|sent|paid)?'
 stackra new action create-order --module orders
+stackra new action export-orders --module orders --collection
 stackra new query list-orders --module orders
 stackra new migration add-due-at-to-orders --module orders --fields dueAt:timestamp?
 pnpm install && stackra gen && stackra test

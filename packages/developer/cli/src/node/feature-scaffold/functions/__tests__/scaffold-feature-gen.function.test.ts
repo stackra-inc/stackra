@@ -1,8 +1,9 @@
 /**
  * Stackra file contract:
  * Purpose: runs gen's member generation (`generate` from `@stackra/gen/node`, strict, so the staged refusals block)
- *          over a service built only with the feature kinds of `stackra new` — a module with a fielded model, a second
- *          model, create, update, delete and a custom-verb action, list and get queries, and an alter migration — and
+ *          over a service built only with the feature kinds of `stackra new` — a module with a fielded model (`json`
+ *          and `enum` fields among them), a second model, create, update, delete, a custom-verb and a collection
+ *          action, list and get queries, and two alter migrations (the second adds an enum and a json column) — and
  *          expects zero refusals, in a plain service and in one that runs `@stackra/tenancy` (tenant-owned models).
  *          The files come out formatted by the workspace's oxfmt.
  * Boundary: test only; writes each service under `<cli>/.cache/fixtures/` (gitignored) inside a fixture workspace (its
@@ -12,7 +13,7 @@
  *           beyond `@stackra/tenancy` for the tenant-owned case (STA-3471).
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0294; ADR 0305; ADR 0239; STA-2096 and STA-2808 (strict gen);
- *                     STA-2855; STA-3462; STA-3471.
+ *                     STA-2855; STA-3462; STA-3471; STA-3474.
  */
 import { mkdirSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -113,17 +114,27 @@ const PIECES: readonly Omit<FeatureOptions, "cwd">[] = [
     kind: "module",
     name: "catalog",
     model: "product",
-    fields: "title:string,notes:text?,quantity:int,active:bool,dueAt:timestamp?",
+    // `json` and `enum(...)` too (STA-3474): gen compiles `Json` and the module's `Enum.of`.
+    fields:
+      "title:string,notes:text?,quantity:int,active:bool,dueAt:timestamp?,details:json?,status:enum(draft|live)",
   },
   { kind: "model", name: "price-list", module: "catalog", fields: "label:string" },
   { kind: "action", name: "create-product", module: "catalog" },
   { kind: "action", name: "update-product", module: "catalog" },
   { kind: "action", name: "delete-product", module: "catalog" },
   { kind: "action", name: "archive-product", module: "catalog" },
+  // An action on the collection, not one row (STA-3474).
+  { kind: "action", name: "export-products", module: "catalog", collection: true },
   { kind: "query", name: "list-products", module: "catalog" },
   { kind: "query", name: "get-product", module: "catalog" },
   { kind: "query", name: "list-price-lists", module: "catalog" },
   { kind: "migration", name: "add-sku-to-products", module: "catalog", fields: "sku:string?" },
+  {
+    kind: "migration",
+    name: "add-stage-to-products",
+    module: "catalog",
+    fields: "stage:enum(new|used)?,extra:json?",
+  },
 ];
 
 describe("scaffoldFeature under gen", () => {

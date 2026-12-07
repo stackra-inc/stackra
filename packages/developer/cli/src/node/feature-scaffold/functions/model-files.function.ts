@@ -7,7 +7,9 @@
  * Boundary: pure; returns text and writes nothing. The owner is decided by the caller: tenant-owned
  *           (`BelongsToTenant`, `t.belongsToTenant()`) in a member that runs `@stackra/tenancy`, `Model.global` when
  *           asked, plain otherwise. Every column states its nullability and a comment. A file the module already has
- *           (its Permissions class) is left to the caller to skip.
+ *           (its Permissions class) is left to the caller to skip. A `json` or `enum` field's type is imported with
+ *           `import type` in the model and the view (`Json`, the module's enum); the enum file itself is the caller's
+ *           (`enumFile`, STA-3474).
  * Runtime: node
  * Governing contract: ADR 0294 (decisions 13 and 20); ADR 0305 (partners, one declaration per file); ADR 0159 (as
  *                     amended: frozen snapshots, nullability and comments); ADR 0239 (decision 1: owned or global);
@@ -18,12 +20,19 @@ import { pascalCase } from "@stackra/support";
 import { contractHeader } from "#node/feature-scaffold/functions/contract-header.function";
 import { decoratorNames } from "#node/feature-scaffold/functions/decorator-names.function";
 import { propertyLines } from "#node/feature-scaffold/functions/property-lines.function";
+import { typeImportLines } from "#node/feature-scaffold/functions/type-import-lines.function";
 import type { FeatureField } from "#node/feature-scaffold/types/feature-field.type";
 import type { ModelNames } from "#node/feature-scaffold/types/model-names.type";
 import type { TemplateFile } from "#node/types/template-file.type";
 
 /** The contract line of the model's files. */
 const SHAPE = "ADR 0294 (the v3 shape); ADR 0305 (partners, one declaration per file)";
+
+/** Import lines sorted by the source they name, the way the house import order puts packages. */
+const sortedImports = (lines: readonly string[]): string[] =>
+  lines.toSorted((left, right) =>
+    (/from "([^"]+)"/.exec(left)?.[1] ?? "").localeCompare(/from "([^"]+)"/.exec(right)?.[1] ?? ""),
+  );
 
 /**
  * The files of a new model.
@@ -51,6 +60,8 @@ export function modelFiles(options: {
     "Timestamps",
   ].join(", ");
   const decorators = decoratorNames(fields);
+  // `Json` and the enums the fields' types name (STA-3474), as `import type` lines.
+  const typeImports = typeImportLines(fields);
   const ownerWords =
     owner === "tenant"
       ? "tenant-owned: `BelongsToTenant` gives the table its `tenant_id` and row-level security"
@@ -64,12 +75,17 @@ export function modelFiles(options: {
       runtime: "node",
       contract: `${SHAPE}; ADR 0239 (decision 1: owned or global).`,
     }),
-    `import { HasPublicId, Model, Timestamps } from "@stackra/model";`,
-    ...(owner === "tenant" ? [`import { BelongsToTenant } from "@stackra/tenancy/node";`] : []),
-    ...(decorators.length > 0
-      ? [`import { ${decorators.join(", ")} } from "@stackra/validation";`]
-      : []),
+    ...sortedImports([
+      ...typeImports.packages,
+      `import { HasPublicId, Model, Timestamps } from "@stackra/model";`,
+      ...(owner === "tenant" ? [`import { BelongsToTenant } from "@stackra/tenancy/node";`] : []),
+      ...(decorators.length > 0
+        ? [`import { ${decorators.join(", ")} } from "@stackra/validation";`]
+        : []),
+    ]),
     "",
+    // An enum field's type comes from the module's own `enums/`, after the packages (STA-3474).
+    ...(typeImports.local.length > 0 ? [...typeImports.local, ""] : []),
     `/** One row of \`${schema}.${table}\`. */`,
     fields.length === 0
       ? `export class ${className} extends Model.${owner === "global" ? "global" : "with"}(${traits}) {}`
@@ -155,9 +171,13 @@ export function modelFiles(options: {
       runtime: "node",
       contract: `${SHAPE}.`,
     }),
-    `import type { PublicId } from "@stackra/contracts";`,
-    `import { ${["Schema", ...decorators].toSorted().join(", ")} } from "@stackra/validation";`,
+    // `PublicId` shares its line with `Json` when a field is one.
+    ...sortedImports([
+      ...typeImportLines(fields, new Map([["@stackra/contracts", ["PublicId"]]])).packages,
+      `import { ${["Schema", ...decorators].toSorted().join(", ")} } from "@stackra/validation";`,
+    ]),
     "",
+    ...(typeImports.local.length > 0 ? [...typeImports.local, ""] : []),
     `/** One ${names.snake.replaceAll("_", " ")} as the list and the console show it. */`,
     `export class ${className}View extends Schema {`,
     ...propertyLines([

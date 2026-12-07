@@ -39,6 +39,12 @@ export type FeatureOptions = {
   /** `--table`: the table a migration alters, when it is not a model's of the module. */
   readonly table?: string | undefined;
 
+  /**
+   * `--collection`: an action of a verb other than create, update or delete acts on the collection (`POST
+   * /<models>/<verb>`, no id in its input), not on one row by public id (STA-3474).
+   */
+  readonly collection?: boolean | undefined;
+
   /** `--dry-run`: list the files without writing them. */
   readonly dryRun?: boolean | undefined;
 
