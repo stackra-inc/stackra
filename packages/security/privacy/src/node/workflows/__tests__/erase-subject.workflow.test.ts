@@ -2,8 +2,11 @@
  * Stackra file contract:
  * Purpose: unit tests of `EraseSubjectWorkflow`: `erase` deletes delete-rows, anonymises anonymise-rows and leaves
  *          shred-rows to the key; a legal hold keeps its rows and, when they carry shredded fields, keeps the key;
- *          `redact` nulls the declared fields in held outbox messages naming the subject and the receipt counts them;
+ *          `redact` nulls the declared fields in held outbox messages naming the subject and the receipt counts them,
+ *          and a held message it could not rewrite shows as `unredacted` (STA-2629);
  *          `receipt` records `SubjectErased` and, when asked, the `ServiceAcked` erasure ack; `output` is the receipt;
+ *          an unredacted message reaches the recorded `SubjectErased` (its count and a `kept` entry) and the ack's
+ *          `kept`, and is logged as a warning with ids and counts only;
  *          a shredded field that is not subject-sealed, or a declared method weaker than its field's data class,
  *          refuses the erasure before any row is touched, and so does a declaration that resolves to no field.
  * Boundary: test only; the steps are called directly in order with a hand-built run and step context, the memory
@@ -12,8 +15,9 @@
  * Governing contract: ADR 0022; ADR 0269; ADR 0189 (decisions 2 and 4); ADR 0134; ADR 0212; STA-1375; stackra-263;
  *                     ADR 0540 (decision 5).
  */
-import type { AnyClass } from "@stackra/container";
+import type { AnyClass, Container } from "@stackra/container";
 import { Driver } from "@stackra/container";
+import { Logger } from "@stackra/contracts";
 import {
   AiAudience,
   Classify,
@@ -107,6 +111,32 @@ class CaseFilePersonalData extends PersonalData({
 /** When every run ends. */
 const NOW = new Date("2026-10-28T12:00:00Z");
 
+/** Keeps the warnings it is given. */
+class RecordingLogger extends Logger {
+  readonly warnings: { event: string; context: unknown }[] = [];
+
+  debug(): void {}
+
+  info(): void {}
+
+  warn(event: string, context?: unknown): void {
+    this.warnings.push({ event, context });
+  }
+
+  error(): void {}
+}
+
+/** A container that binds `logger` as the `Logger`. */
+function logging(logger: RecordingLogger): Container {
+  return {
+    has: (type: unknown) => type === Logger,
+    get: () => logger,
+  } as unknown as Container;
+}
+
+/** A container that binds no logger. */
+const QUIET = { has: () => false, get: () => undefined } as unknown as Container;
+
 /** Holds the listed ids of one model. */
 class ListHoldRegistryDriver extends Driver(HoldRegistry) {
   readonly held: Set<string>;
@@ -164,7 +194,7 @@ describe("EraseSubjectWorkflow", () => {
     const salts = SubjectSaltStoreFake.holding([SUBJECT]);
 
     const { output, events } = await runAll(
-      new EraseSubjectWorkflow(store, salts, new MemoryOutboxDriver()),
+      new EraseSubjectWorkflow(store, salts, new MemoryOutboxDriver(), QUIET),
       {
         erasureId: "era_1",
         subject: SUBJECT,
@@ -187,10 +217,12 @@ describe("EraseSubjectWorkflow", () => {
       ],
       kept: [],
       shredded: true,
+      unredacted: 0,
       at: NOW.toISOString(),
     });
     expect(events).toHaveLength(1);
     expect(events[0]).toBeInstanceOf(SubjectErased);
+    expect((events[0] as SubjectErased).unredacted).toBe(0);
   });
 
   it("keeps held rows and the key when a held row has shredded fields", async () => {
@@ -200,7 +232,7 @@ describe("EraseSubjectWorkflow", () => {
     const salts = SubjectSaltStoreFake.holding([SUBJECT]);
 
     const { output } = await runAll(
-      new EraseSubjectWorkflow(store, salts, new MemoryOutboxDriver()),
+      new EraseSubjectWorkflow(store, salts, new MemoryOutboxDriver(), QUIET),
       {
         erasureId: "era_2",
         subject: SUBJECT,
@@ -227,7 +259,7 @@ describe("EraseSubjectWorkflow", () => {
     const salts = SubjectSaltStoreFake.holding([SUBJECT]);
 
     const { output } = await runAll(
-      new EraseSubjectWorkflow(seeded(), salts, new MemoryOutboxDriver()),
+      new EraseSubjectWorkflow(seeded(), salts, new MemoryOutboxDriver(), QUIET),
       {
         erasureId: "era_3",
         subject: SUBJECT,
@@ -260,7 +292,7 @@ describe("EraseSubjectWorkflow", () => {
     ]);
 
     const { output } = await runAll(
-      new EraseSubjectWorkflow(seeded(), SubjectSaltStoreFake.holding([SUBJECT]), outbox),
+      new EraseSubjectWorkflow(seeded(), SubjectSaltStoreFake.holding([SUBJECT]), outbox, QUIET),
       { erasureId: "era_5", subject: SUBJECT },
     );
 
@@ -269,6 +301,75 @@ describe("EraseSubjectWorkflow", () => {
       { userId: "usr_other", line: "3 Tahlia St" },
     ]);
     expect(output.erased).toContainEqual({ kind: "outbox.message", method: "anonymise", count: 1 });
+    expect(output.unredacted).toBe(0);
+  });
+
+  it("reports a held platform message it could not rewrite as unredacted (STA-2629)", async () => {
+    registerPersonalData("crm", [CustomerPersonalData, AddressPersonalData]);
+    /** The subject's tenant session: row security hides the platform message `evt_P` from its update. */
+    class OwnerSessionOutbox extends MemoryOutboxDriver {
+      override async rewrite(id: `evt_${string}`, data: unknown): Promise<boolean> {
+        return id === "evt_P" ? false : super.rewrite(id, data);
+      }
+    }
+    const outbox = new OwnerSessionOutbox();
+    const at = new Date(NOW);
+    const held = {
+      kind: MessageKind.Event,
+      type: "crm.customer.moved.v1",
+      meta: {},
+      occurredAt: at,
+      attempts: 0,
+      availableAt: at,
+    };
+    await outbox.write([
+      { ...held, id: "evt_A", data: { userId: SUBJECT, phone: "+966500000000" } },
+      { ...held, id: "evt_P", data: { userId: SUBJECT, phone: "+966500000000" } },
+    ]);
+
+    const logger = new RecordingLogger();
+    const { output, events } = await runAll(
+      new EraseSubjectWorkflow(
+        seeded(),
+        SubjectSaltStoreFake.holding([SUBJECT]),
+        outbox,
+        logging(logger),
+      ),
+      { erasureId: "era_6", subject: SUBJECT, ackAs: "commerce" },
+    );
+
+    const unredacted = { kind: "outbox.message", reason: "unredacted", count: 1 };
+    expect(output.unredacted).toBe(1);
+    expect(output.kept).toEqual([unredacted]);
+    expect(output.erased).toContainEqual({ kind: "outbox.message", method: "anonymise", count: 1 });
+    // what completeness is read from: the durable receipt and the ack the coordinating service waits on
+    const receipt = events.find((event) => event instanceof SubjectErased) as SubjectErased;
+    expect(receipt.unredacted).toBe(1);
+    expect(receipt.kept).toEqual([unredacted]);
+    const ack = events.find((event) => event instanceof ServiceAcked) as ServiceAcked;
+    expect(ack.kept).toEqual([unredacted]);
+    expect(logger.warnings).toEqual([
+      { event: "privacy.erasure_unredacted", context: { erasureId: "era_6", unredacted: 1 } },
+    ]);
+  });
+
+  it("reads a redact result stored as a bare count by a run started before STA-2629", async () => {
+    registerPersonalData("crm", [AddressPersonalData]);
+    const workflow = new EraseSubjectWorkflow(
+      seeded(),
+      SubjectSaltStoreFake.holding([SUBJECT]),
+      new MemoryOutboxDriver(),
+      QUIET,
+    );
+    const results: Record<string, unknown> = {};
+    const run = { id: "wfr_1", input: { erasureId: "era_7", subject: SUBJECT }, results } as never;
+    results["erase"] = await workflow.erase(run);
+    results["redact"] = 2;
+    results["shred"] = await workflow.shred(run);
+    results["receipt"] = NOW.toISOString();
+    const output = workflow.output(run);
+    expect(output.erased).toContainEqual({ kind: "outbox.message", method: "anonymise", count: 2 });
+    expect(output.unredacted).toBe(0);
   });
 
   it("acks the waiting service with what it kept", async () => {
@@ -280,6 +381,7 @@ describe("EraseSubjectWorkflow", () => {
         seeded(),
         SubjectSaltStoreFake.holding([]),
         new MemoryOutboxDriver(),
+        QUIET,
       ),
       { erasureId: "era_4", subject: SUBJECT, ackAs: "commerce" },
     );
@@ -301,7 +403,7 @@ describe("EraseSubjectWorkflow", () => {
     registerPersonalData("crm", [CustomerPersonalData, NotePersonalData]);
     const store = seeded();
     const salts = SubjectSaltStoreFake.holding([SUBJECT]);
-    const workflow = new EraseSubjectWorkflow(store, salts, new MemoryOutboxDriver());
+    const workflow = new EraseSubjectWorkflow(store, salts, new MemoryOutboxDriver(), QUIET);
 
     await expect(runAll(workflow, { erasureId: "era_1", subject: SUBJECT })).rejects.toThrow(
       /crm\.note\.body/,

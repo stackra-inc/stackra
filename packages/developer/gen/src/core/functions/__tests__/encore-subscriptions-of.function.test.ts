@@ -2,10 +2,11 @@
  * Stackra file contract:
  * Purpose: unit tests of `encoreSubscriptionsOf`: a typed listener of the service's own integration event subscribes
  *          on `./events`, with its class; a relay listener hears the own topics and each sibling's, and a typed
- *          listener of a wire the relay hears gets no second subscription; nothing for a package or a quiet service.
+ *          listener of a wire the relay hears gets no second subscription; each source names its producing service
+ *          (STA-1792); nothing for a package or a quiet service.
  * Boundary: test only; runs on the IR fixtures and the manifests built from them.
  * Runtime: node (vitest)
- * Governing contract: ADR 0022 (test placement); ADR 0260 (decision 4); STA-1302; STA-2933.
+ * Governing contract: ADR 0022 (test placement); ADR 0260 (decision 4); STA-1302; STA-2933; STA-1792.
  */
 import { describe, expect, it } from "@stackra/testing";
 
@@ -51,7 +52,7 @@ function planOf(ir: MemberIR): ReturnType<typeof encoreSubscriptionsOf> {
 describe("encoreSubscriptionsOf", () => {
   it("subscribes a typed listener of an own integration event on ./events", () => {
     expect(planOf({ ...COMMERCE_IR, classes: [...COMMERCE_IR.classes, OWN] })).toEqual({
-      typed: [{ from: "./events", wires: ["orders.order.paid.v1"] }],
+      typed: [{ from: "./events", wires: ["orders.order.paid.v1"], producer: "commerce" }],
       listeners: { "orders.order.paid.v1": "AuditOnOrderPaidListener" },
     });
   });
@@ -68,10 +69,11 @@ describe("encoreSubscriptionsOf", () => {
       relay: {
         class: "FanOutListener",
         sources: [
-          { from: "./events", wires: ["orders.order.paid.v1"] },
+          { from: "./events", wires: ["orders.order.paid.v1"], producer: "commerce" },
           {
             from: "../../../billing/stackra-encore/billing/events",
             wires: ["billing.invoice.issued.v2"],
+            producer: "billing",
           },
         ],
       },
