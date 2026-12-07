@@ -13,6 +13,9 @@
 #          Branch protection and the merge queue require the `Quality Gate` job by name; never rename it. A newer push
 #          to the same pull request cancels its older run; schedule, merge-queue and dispatch runs are never cancelled
 #          (STA-3376). `deploy-staging` is a placeholder that deploys nothing.
+#          The gate job runs on the self-hosted runner tanel-build-1 for this repository's own code, and on
+#          ubuntu-latest for a fork's pull request or when the repository variable GATE_RUNNER is `github` (STA-3462,
+#          see the job's `runs-on`). The other jobs stay on GitHub-hosted runners.
 #          A nightly scheduled run on main checks the whole tree and, once it passes, beats the `ci-nightly` Better
 #          Stack heartbeat (root runway.yaml observability.heartbeats.workflows, STA-2955), so a main that went red,
 #          or a CI that stopped running, opens an incident after the period and grace (24 h + 3 h).
@@ -90,7 +93,18 @@ jobs:
 
   gate:
     name: Quality Gate
-    runs-on: ubuntu-latest
+    # STA-3462: the gate runs on the self-hosted runner tanel-build-1 (8 dedicated cores, no queue) for this
+    # repository's own code only: a merge-queue group, the nightly schedule, a push to main, or a pull request whose
+    # head branch is in this repository. A fork's pull request, a dispatch and anything else run on ubuntu-latest.
+    # This expression is not the guard (a fork's pull request runs its own copy of this file): the runner's
+    # job-started hook refuses any job that is not this repository's gate on those events, reading the event payload
+    # GitHub wrote (platform/hosts/tanel-build/RUNBOOK-runner.md). The repository variable GATE_RUNNER=github sends
+    # every run back to ubuntu-latest without a pull request (the runner down, the box needed elsewhere).
+    runs-on: >-
+      ${{ vars.GATE_RUNNER != 'github' && (github.event_name == 'merge_group' || github.event_name == 'schedule' ||
+      (github.event_name == 'push' && github.ref == 'refs/heads/main') || (github.event_name == 'pull_request' &&
+      github.event.pull_request.head.repo.full_name == github.repository)) &&
+      fromJSON('["self-hosted", "linux", "x64", "tanel-build"]') || 'ubuntu-latest' }}
     permissions:
       contents: read
       id-token: write # ADR 0525: GitHub OIDC token, exchanged with the vault for ci/build/turbo (and one ci/build name)
