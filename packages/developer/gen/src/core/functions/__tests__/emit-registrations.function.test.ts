@@ -10,7 +10,9 @@
  *          permissions first (STA-1702); each record policy with its model, own and hosted (STA-2045); a hosted
  *          package's webhook events with their Integration and Connection from its manifest, an own event typed
  *          against a hosted Integration with that Integration's hosted Connection, a service listener of a hosted
- *          event, and no change for a host without hosted webhook events.
+ *          event, and no change for a host without hosted webhook events; gen's listener of each triggered notification
+ *          subscribed to its trigger and each `.mail.tsx` body registered with `registerNotificationMails`, none for a
+ *          notification a hand-written listener injects, and no mail call when no notification has a body (STA-3602).
  * Boundary: test only; runs on the IR fixtures and the manifests `buildManifest` derives from them.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0294 (decisions 20 and 22); ADR 0097; ADR 0141; ADR 0308;
@@ -26,6 +28,7 @@ import type { MemberIR } from "#core/types/member-ir.type";
 import { BILLING_IR } from "#core/__tests__/fixtures/billing-ir.fixture";
 import { COMMERCE_IR } from "#core/__tests__/fixtures/commerce-ir.fixture";
 import { CONNECTOR_PACKAGES } from "#core/__tests__/fixtures/connector-packages.fixture";
+import { NOTIFICATIONS_IR, notification } from "#core/__tests__/fixtures/notifications-ir.fixture";
 import { COURIER_PACKAGE_IR } from "#core/__tests__/fixtures/courier-package-ir.fixture";
 import { WEB_APP_IR } from "#core/__tests__/fixtures/web-app-ir.fixture";
 
@@ -810,5 +813,72 @@ describe("emitRegistrations for a hosted package's webhook events", () => {
     );
     expect(buildManifest(hostingCourier(COURIER)).manifest).not.toHaveProperty("webhookEvents");
     expect(buildManifest(BILLING_IR).manifest).not.toHaveProperty("webhookEvents");
+  });
+});
+
+describe("emitRegistrations for notifications (STA-3602)", () => {
+  const content = registrationsOf(NOTIFICATIONS_IR) ?? "";
+
+  it("subscribes gen's listener of each triggered notification to its trigger", () => {
+    expect(content).toContain("  [TicketAnswered, TicketAnsweredNotificationListener],");
+    expect(content).toContain("  [TicketClosed, TicketClosedNotificationListener],");
+    expect(content).toContain(
+      'import { TicketAnsweredNotificationListener, TicketClosedNotificationListener } from "#stackra/notifications";',
+    );
+  });
+
+  it("registers each mail body with the member's lang loaders", () => {
+    expect(content).toContain(
+      [
+        "registerNotificationMails({",
+        "  bodies: [",
+        "    [TicketAnsweredNotification, TicketAnsweredMail],",
+        "  ],",
+        "  catalogues: {},",
+        "});",
+      ].join("\n"),
+    );
+    expect(content).toContain(
+      'import { registerNotificationMails } from "@stackra/notifications/node";',
+    );
+    expect(content).toContain(
+      'import { TicketAnsweredMail } from "#modules/support/notifications/ticket-answered.mail";',
+    );
+  });
+
+  it("leaves a notification a hand-written listener injects to it, and writes no mail call without a body", () => {
+    const hand: DeclaredClass = {
+      ...notification("TicketAnsweredNotification"),
+      name: "SendTicketAnsweredListener",
+      kind: "listener",
+      file: "src/modules/support/listeners/send-ticket-answered.listener.ts",
+      importPath: "#modules/support/listeners/send-ticket-answered.listener",
+      deps: [
+        {
+          class: {
+            name: "TicketAnsweredNotification",
+            from: "#modules/support/notifications/ticket-answered.notification",
+          },
+        },
+      ],
+      handle: {
+        event: { name: "TicketAnswered", from: "#modules/support/events/ticket-answered.event" },
+      },
+    };
+    const handWired =
+      registrationsOf({ ...NOTIFICATIONS_IR, classes: [...NOTIFICATIONS_IR.classes, hand] }) ?? "";
+    expect(handWired).toContain("  [TicketAnswered, SendTicketAnsweredListener],");
+    expect(handWired).not.toContain("TicketAnsweredNotificationListener");
+    const bodiless =
+      registrationsOf({
+        ...NOTIFICATIONS_IR,
+        classes: [
+          notification("TicketClosedNotification", {
+            handle: { event: { name: "TicketClosed", from: "#stackra/clients/crm" } },
+          }),
+        ],
+      }) ?? "";
+    expect(bodiless).toContain("  [TicketClosed, TicketClosedNotificationListener],");
+    expect(bodiless).not.toContain("registerNotificationMails");
   });
 });
