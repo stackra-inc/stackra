@@ -17,7 +17,7 @@
  * Governing contract: ADR 0159 (decision 3: backfills run as queue jobs, batched and resumable); ADR 0022.
  */
 import { PGlite } from "@electric-sql/pglite";
-import { describe, expect, it } from "@stackra/testing";
+import { afterEach, describe, expect, it } from "@stackra/testing";
 
 import { Backfill } from "#core/bases/backfill.base";
 import { compileMigration } from "#core/functions/compile-migration.function";
@@ -27,9 +27,30 @@ import type { BackfillClass } from "#core/types/backfill-class.type";
 import type { BackfillSession } from "#core/types/backfill-session.type";
 import { CreateBackfillRunsMigration } from "#node/database/migrations/0009-create-backfill-runs.migration";
 
+/**
+ * The budget of one test here: booting PGlite (a WebAssembly Postgres) takes most of a test's time, and on a loaded
+ * build box it can take several seconds, past vitest's 5 s default. Every engine is closed after its test, so a slow
+ * boot is the only thing this covers; no test waits on another's engine.
+ */
+const PGLITE_TEST_TIMEOUT_MS = 60_000;
+
+/** The engines this file's current test opened; each test closes its own, so no WebAssembly heap outlives it. */
+const opened: PGlite[] = [];
+
+/** A fresh in-memory PGlite for this test only, closed after it. */
+function freshPglite(options?: ConstructorParameters<typeof PGlite>[0]): PGlite {
+  const pg = new PGlite(options);
+  opened.push(pg);
+  return pg;
+}
+
+afterEach(async () => {
+  await Promise.all(opened.splice(0).map((pg) => pg.close()));
+});
+
 /** A PGlite with the ledger and `shop.orders`, five rows whose totals are unset. */
 async function database(): Promise<PGlite> {
-  const pg = new PGlite();
+  const pg = freshPglite();
   const { steps } = compileMigration(CreateBackfillRunsMigration, {
     schema: "database",
     createsSchema: true,
@@ -114,7 +135,7 @@ class FillTotalsBackfill extends Backfill({
   pause: 25,
 }) {}
 
-describe(runBackfill, () => {
+describe(runBackfill, { timeout: PGLITE_TEST_TIMEOUT_MS }, () => {
   it("fills every pending row in keyset batches and records its progress", async () => {
     const pg = await database();
     const pauses: number[] = [];
