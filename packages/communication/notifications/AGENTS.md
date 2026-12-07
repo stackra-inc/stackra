@@ -61,7 +61,8 @@ Messages to people (ADR 0086, 0223 as amended by 0294; R-26). Member at `package
 - No "tenant" vocabulary: a scope recipient keeps the scope's id only (R-59). The suppression table is the one
   tenant-owned table here, in the platform form (`tenant_id` from `app.tenant_id`, ADR 0239).
 - Suppression (STA-3543): never store or log an address; drivers keep `suppressionKey`'s hash. The migration is frozen
-  once on main; gen writes `compiled-migrations/` from it.
+  once on main; gen writes `compiled-migrations/` from it. A relayed callback carries the hash, never the address, and
+  is added with `addKey`, checked by `assertSuppressionKey` (STA-3554).
 - A mail is rendered in each reader's locale (`IdentityResolver`); read every locale before queueing anything.
 - No parameter properties and no `#private` fields; the source keeps to erasable syntax.
 - Configuration, not code: a provider is chosen by `ProviderResolver` (ADR 0356); quiet hours, mandatory categories,

@@ -7,7 +7,8 @@
  *          mandatory-category answer are here (STA-964). The `DeliveryRecorded` integration event is here (stackra-207). The
  *          `memory` `PreferenceStore`, the preference answer, the signed unsubscribe link and the RFC 8058 headers, and
  *          the unsupported-mail-part refusal are here (stackra-218). The `memory` `SuppressionList`, its
- *          `suppressionKey` and the `RecipientSuppressedError` refusal are here (STA-3543).
+ *          `suppressionKey` and the `RecipientSuppressedError` refusal are here (STA-3543), with
+ *          `assertSuppressionKey`, the key check of `SuppressionList.addKey` (STA-3554).
  * Boundary: names each re-export and declares nothing. `MailTransport` and `OutboundMail` are not here: they are
  *           exported from `./contracts` only (ADR 0294 decision 15). `MailMessage` is a type here: the Notifier builds
  *           it. The shipped schema is re-exported under its generated name (`NotificationsConfig$`).
@@ -43,6 +44,7 @@ export { listUnsubscribeHeaders } from "#core/functions/list-unsubscribe-headers
 export { preferenceAllows } from "#core/functions/preference-allows.function";
 export { resolveTemplate } from "#core/functions/resolve-template.function";
 export { sendAfter } from "#core/functions/send-after.function";
+export { assertSuppressionKey } from "#core/functions/assert-suppression-key.function";
 export { suppressionKey } from "#core/functions/suppression-key.function";
 export { twiml } from "#core/functions/twiml.function";
 export { unsubscribeLink } from "#core/functions/unsubscribe-link.function";

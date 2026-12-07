@@ -9,10 +9,13 @@
  *           only `suppressionKey(channel, address)`, the SHA-256 hash of the trimmed, lower-cased address, never the
  *           address itself (ADR 0134). Entries are owned by the call's tenant, or by the platform outside one, and a
  *           platform entry is honoured by every tenant (a bounce of the platform's sending domain is a bounce for
- *           all). Adding an entry again keeps one entry with the newest reason and time.
+ *           all). Adding an entry again keeps one entry with the newest reason and time. `addKey` adds an entry by
+ *           its stored key alone, for a caller that never holds the address: a provider's delivery callback relayed
+ *           from the service that received it carries `suppressionKey`'s hash, so no address crosses the event bus
+ *           (STA-3554).
  * Runtime: isomorphic
  * Governing contract: ADR 0294 (decisions 15, 16 and 17); ADR 0305 (rule 8); ADR 0266; ADR 0134; ADR 0239 (platform
- *                     form); STA-3543.
+ *                     form); STA-3543; STA-3554 (`addKey`, the delivery callbacks).
  */
 import { Port } from "@stackra/contracts";
 
@@ -25,6 +28,7 @@ import type { SuppressionReason } from "#contracts/types/suppression-reason.type
  *
  * @example
  * await suppressions.add(NotificationChannel.Mail, "ada@example.com", "bounced");
+ * await suppressions.addKey(NotificationChannel.Mail, report.recipientKey, "complained"); // a relayed callback
  * const entry = await suppressions.find(NotificationChannel.Mail, "Ada@Example.com"); // { reason: "bounced", ... }
  */
 export abstract class SuppressionList extends Port {
@@ -32,6 +36,18 @@ export abstract class SuppressionList extends Port {
   abstract add(
     channel: NotificationChannel,
     address: string,
+    reason: SuppressionReason,
+  ): Promise<void>;
+
+  /**
+   * Suppresses the address whose `suppressionKey(channel, address)` is `key`, for the call's owner, exactly as `add`
+   * would; an existing entry takes the new reason and time.
+   *
+   * @throws TypeError when `key` is not 64 lower-case hex characters (a SHA-256 hex digest).
+   */
+  abstract addKey(
+    channel: NotificationChannel,
+    key: string,
     reason: SuppressionReason,
   ): Promise<void>;
 

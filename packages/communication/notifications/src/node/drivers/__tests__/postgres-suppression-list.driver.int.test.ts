@@ -3,17 +3,18 @@
  * Purpose: integration tests of `PostgresSuppressionListDriver` on real Postgres: an added address is found under any
  *          case with its reason, adding again keeps one row with the newest reason, `remove` lifts it once, the stored
  *          row holds the hash and never the address, entries are kept per owner, and a platform entry is honoured by
- *          every tenant but never lifted by one.
+ *          every tenant but never lifted by one; an entry added by its key (`addKey`) is the row the address finds.
  * Boundary: integration tier (`.int`): needs Docker for Testcontainers; the compiled 0001 migration creates the table.
  *           Each case runs in a transaction that sets `app.tenant_id`, as a scoped session would.
  * Runtime: node (vitest)
- * Governing contract: ADR 0022; ADR 0269; ADR 0239 (gap C); ADR 0134; STA-3543.
+ * Governing contract: ADR 0022; ADR 0269; ADR 0239 (gap C); ADR 0134; STA-3543; STA-3554 (`addKey`).
  */
 import { compileMigration } from "@stackra/database";
 import { usePostgres } from "@stackra/database/testing";
 import { describe, expect, it } from "@stackra/testing";
 
 import { NotificationChannel } from "#contracts/enums/notification-channel.enum";
+import { suppressionKey } from "#core/functions/suppression-key.function";
 import { CreateSuppressionsMigration } from "#node/database/migrations/0001-create-suppressions.migration";
 import { PostgresSuppressionListDriver } from "#node/drivers/postgres-suppression-list.driver";
 
@@ -97,5 +98,25 @@ describe(PostgresSuppressionListDriver, () => {
     await expect(
       inPartition("ten_globex", (list) => list.find(NotificationChannel.Mail, "cy@example.com")),
     ).resolves.toMatchObject({ platform: true });
+  });
+
+  it("adds by key the same row an address finds, and refuses a malformed key", async () => {
+    const key = await suppressionKey(NotificationChannel.Mail, "dee@example.com");
+    await inPartition("ten_acme", async (list, sql) => {
+      await list.addKey(NotificationChannel.Mail, key, "complained");
+      await list.add(NotificationChannel.Mail, "DEE@example.com", "bounced");
+      await expect(list.find(NotificationChannel.Mail, "dee@example.com")).resolves.toMatchObject({
+        reason: "bounced",
+        platform: false,
+      });
+      const rows = (await sql.execute(
+        "select address_hash from notifications.suppressions where tenant_id = 'ten_acme' and address_hash = ?",
+        [key],
+      )) as readonly Record<string, unknown>[];
+      expect(rows).toHaveLength(1);
+      await expect(
+        list.addKey(NotificationChannel.Mail, "dee@example.com", "bounced"),
+      ).rejects.toThrow(TypeError);
+    });
   });
 });
