@@ -10,7 +10,8 @@
  *          step only when its package is used; the record policies first when the manifest lists one (STA-2045); the
  *          queue worker connected for a service that runs `@stackra/queue` (STA-2046); no file for a package, an app or a
  *          service with nothing to connect; the dev user's owner seed after the database for a service with
- *          `@stackra/iam` and `@stackra/app`, only through `devSignInUser` (STA-2810); under `stackra dev` every module's
+ *          `@stackra/iam` and `@stackra/app`, only through `devSignInUser` (STA-2810), at the root node `seedScopeRoot`
+ *          adds when the service runs `@stackra/scope` too (STA-3274); under `stackra dev` every module's
  *          seeders before it, through `runDevSeeders` over `#stackra/seeders` imported only when the running
  *          environment is `dev`, and never for a service without a seeder or `@stackra/app` (V7).
  * Boundary: test only; runs on the IR fixtures.
@@ -271,6 +272,22 @@ describe("emitBoot", () => {
     expect(emitBoot(withIam("@stackra/iam", "@stackra/app"), manifest)).toContain(
       'import { connectPolicies, seedDevOwner } from "@stackra/iam";',
     );
+  });
+
+  it("with @stackra/scope too, adds the tree's root node and grants the dev owner there (STA-3274)", () => {
+    const boot = emitBoot(withIam("@stackra/iam", "@stackra/app", "@stackra/scope")) ?? "";
+    expect(boot).toContain('import { seedScopeRoot } from "@stackra/scope/node";');
+    expect(boot).toContain(
+      [
+        "  const devUser = devSignInUser(container);",
+        "  if (devUser !== undefined) await seedDevOwner(container, devUser, await seedScopeRoot(container));",
+      ].join("\n"),
+    );
+    // only behind the dev user's gate: no root node is added when devSignInUser answers none
+    expect(boot.match(/seedScopeRoot\(/g)).toHaveLength(1);
+    // scope without the dev role adds no root, and the dev role without scope keeps the two-argument seed
+    expect(emitBoot(withIam("@stackra/scope")) ?? "").not.toContain("seedScopeRoot");
+    expect(emitBoot(withIam("@stackra/iam", "@stackra/app")) ?? "").not.toContain("seedScopeRoot");
   });
 
   describe("module seeds at boot under stackra dev (V7)", () => {
