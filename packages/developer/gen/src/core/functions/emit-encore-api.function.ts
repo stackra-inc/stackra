@@ -75,7 +75,6 @@ import { importLines } from "#core/functions/import-lines.function";
 import { schemaKeyOf } from "#core/functions/schema-key-of.function";
 import { shapeOfRef } from "#core/functions/shape-of-ref.function";
 import { webhookIntegrations } from "#core/functions/webhook-integrations.function";
-import type { ClassRef } from "#core/types/class-ref.type";
 import type { GeneratedFile } from "#core/types/generated-file.type";
 import type { MemberIR } from "#core/types/member-ir.type";
 
