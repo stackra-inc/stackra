@@ -10,10 +10,15 @@
  *          catalogue exports (STA-1798), the launch files' drift from the runways (STA-2081) and the
  *          session settings (ADR 0495 decision 3, STA-1699), the test markers against the flaky-test quarantine list and
  *          the shared-box test rules (ADR 0182 decision 4, STA-2842). `--repository` prints the findings as `<dir>: <finding>` and a count and exits 1,
- *          or prints nothing; it reports `{ findings: [{ dir, text }] }` (`context.report`, the `--json` data).
- * Boundary: reads the checkout and runs `pnpm -r list`; notices (an unbuilt runway package) go to `io.err`.
+ *          or prints nothing; it reports `{ findings: [{ dir, text }], skipped: [text] }` (`context.report`, the
+ *          `--json` data). In an app made by `stackra create` the core repository's own rules (the duplicate-export
+ *          lists, the architecture map, the test markers without the app's own review list) do not apply:
+ *          `coreScopedFindings` runs what fits the app and returns a note per skipped rule, printed as `note: <text>`
+ *          and listed under `skipped` (STA-3462, R4).
+ * Boundary: reads the checkout and runs `pnpm -r list`; notices (an unbuilt runway package, a skipped rule) go to
+ *           `io.err`.
  * Runtime: node
- * Governing contract: ADR 0129; ADR 0492 (decision 7); ADR 0495 (decision 3); ADR 0022; ADR 0282 (decision 3); ADR 0182 (decision 4); ADR 0506 (`--json` data); STA-2883 FR-005; STA-1373; STA-1544; stackra-224; stackra-229.
+ * Governing contract: ADR 0129; ADR 0492 (decision 7); ADR 0495 (decision 3); ADR 0022; ADR 0282 (decision 3); ADR 0182 (decision 4); ADR 0506 (`--json` data); STA-2883 FR-005; STA-1373; STA-1544; stackra-224; stackra-229; STA-3462.
  */
 import {
   catalogueFindings,
@@ -25,10 +30,10 @@ import {
 
 import { anyRatchetFindings } from "#node/any-ratchet/functions/any-ratchet-findings.function";
 import { appNativeDependencyFindings } from "#node/app-native-deps/functions/app-native-dependency-findings.function";
-import { architectureMapFindings } from "#node/architecture-map/functions/architecture-map-findings.function";
 import { packageCycleFindings } from "#node/cycles/functions/package-cycle-findings.function";
-import { duplicateExportFindings } from "#node/duplicate-exports/functions/duplicate-export-findings.function";
 import { checkCommand } from "#node/functions/check-command.function";
+import { checkoutKind } from "#node/functions/checkout-kind.function";
+import { coreScopedFindings } from "#node/functions/core-scoped-findings.function";
 import { workspaceRoot } from "#node/functions/workspace-root.function";
 import { launchConfigFindings } from "#node/launch-config/functions/launch-config-findings.function";
 import { langAssetsFindings } from "#node/lang-assets/functions/lang-assets-findings.function";
@@ -38,8 +43,6 @@ import { rowSecurityDeclarationFindings } from "#node/row-security-declarations/
 import { sessionSettingFindings } from "#node/session-settings/functions/session-setting-findings.function";
 import { sharedBoxFindings } from "#node/test-markers/functions/shared-box-findings.function";
 import { testFiles } from "#node/test-markers/functions/test-files.function";
-import { testMarkerFindings } from "#node/test-markers/functions/test-marker-findings.function";
-import { testMarkers } from "#node/test-markers/functions/test-markers.function";
 import type { CliCommand } from "#node/types/cli-command.type";
 
 /** The check phases `validate` runs without `--repository`. */
@@ -60,6 +63,8 @@ export const VALIDATE_COMMAND: CliCommand = {
     const root = workspaceRoot(cwd);
     const repo = readRepoContext(root);
     const tests = testFiles(root);
+    // The duplicate exports, the architecture map and the test markers depend on core or app (STA-3462, R4).
+    const scoped = coreScopedFindings(root, checkoutKind(root), tests);
     const findings = [
       ...configFindings(repo),
       ...layoutFindings(repo),
@@ -70,19 +75,22 @@ export const VALIDATE_COMMAND: CliCommand = {
       })),
       ...packageCycleFindings(root),
       ...appNativeDependencyFindings(root),
-      ...duplicateExportFindings(root),
+      ...scoped.findings,
       ...anyRatchetFindings(root),
       ...rowSecurityDeclarationFindings(root),
-      ...architectureMapFindings(root),
       ...pythonPlacementFindings(root),
       ...packageEntitiesFindings(root),
       ...langAssetsFindings(root),
       ...launchConfigFindings(root),
       ...sessionSettingFindings(root),
-      ...testMarkerFindings(root, new Date(), testMarkers(root, tests)),
       ...sharedBoxFindings(root, tests),
     ];
-    context.report?.({ findings: findings.map(({ dir, text }) => ({ dir: dir || ".", text })) });
+    context.report?.({
+      findings: findings.map(({ dir, text }) => ({ dir: dir || ".", text })),
+      skipped: scoped.skipped,
+    });
+    // A skipped rule is a note, never a finding: the gate says what it left out of an app and why.
+    for (const text of scoped.skipped) io.err(`note: ${text}\n`);
     for (const { dir, text } of findings) io.err(`${dir || "."}: ${text}\n`);
     if (findings.length > 0) {
       io.err(`\n${findings.length} finding(s).\n`);

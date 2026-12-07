@@ -3,7 +3,8 @@
  * Purpose: unit tests of the check-family command classes (`check`, `verify`, `validate`, `code:check`, `code:fix`):
  *          under `--json` the document's data is `{ phases, findings }`, each phase's status, counts and `durationMs`
  *          and every finding, with or without `--format json`; `validate --repository --json` reports its findings as
- *          `{ dir, text }`; standard output then holds the document alone; and `--list --json` is the array of steps
+ *          `{ dir, text }` with the skipped rules' notes (none in the core repository, the core-only rules in an app:
+ *          STA-3462, R4); standard output then holds the document alone; and `--list --json` is the array of steps
  *          (each with the command that runs it alone, `--allow-skip` on the row it names), with no phase run.
  * Boundary: test only; `CHECK_PHASES` and the repository finding functions are replaced, so no tool runs. Runs in a
  *           throwaway folder in the OS temp directory.
@@ -27,7 +28,9 @@ import { VerifyCommand } from "#node/commands/verify.command";
 import { toolFinding } from "#node/functions/tool-finding.function";
 import type { CheckPhase } from "#node/types/check-phase.type";
 
-const state = vi.hoisted(() => ({ phases: [] as CheckPhase[] }));
+const state = vi.hoisted(() => ({ phases: [] as CheckPhase[], kind: "core" as "core" | "app" }));
+
+vi.mock("#node/functions/checkout-kind.function", () => ({ checkoutKind: () => state.kind }));
 
 vi.mock("#node/constants/check-phases.constant", () => ({
   get CHECK_PHASES() {
@@ -97,6 +100,8 @@ let cwd: string;
 
 beforeEach(() => {
   cwd = mkdtempSync(join(tmpdir(), "stackra-check-"));
+  // The core repository by default, as the gate always ran; the app case sets its own.
+  state.kind = "core";
   state.phases = [
     { name: "config", tool: "repo-checks", adr: null, run: async () => ({ findings: [FINDING] }) },
     { name: "spelling", tool: "cspell", adr: null, run: async () => ({ findings: [] }) },
@@ -170,7 +175,25 @@ describe("the check commands under --json", () => {
         { dir: "packages/a", text: "convert a.json (ADR 0007)" },
         { dir: ".", text: "a stray folder" },
       ],
+      skipped: [],
     });
+  });
+
+  it("validate --repository --json in an app lists the core-only rules it skipped, as notes", async () => {
+    state.kind = "app";
+    const result = await runCommandForTest(
+      [ValidateCommand],
+      ["validate", "--repository", "--json"],
+      { cwd },
+    );
+    const data = (result.json as { data: { findings: unknown[]; skipped: string[] } }).data;
+    // The skips never add a finding: the two stand-in findings are still all there is.
+    expect(data.findings).toHaveLength(2);
+    expect(data.skipped).toEqual([
+      expect.stringContaining("skipped the architecture map"),
+      expect.stringContaining("skipped the test-marker review"),
+    ]);
+    expect(result.stderr).toContain("note: skipped the architecture map");
   });
 
   // @covers sta-2883:FR-005
