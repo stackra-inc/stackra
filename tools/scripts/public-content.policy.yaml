@@ -88,6 +88,6 @@ allow:
     reason: "Historic ADR text: the line records what was decided when Figentra Flow and its CLI ran the workflow (retired 2026-12-04); rewording it would falsify the record."
     issue: "STA-2876"
   - path: "apps/docs/src/docs/adr/index.mdx"
-    lineSha256: "4d673612d2332cfc24cf38af09557e4d760de7906961c513caddfaac24cc81d3"
+    lineSha256: "067124c4df23a942a242818b56a816ba205fb15052381d70b1de96f38901c3fc"
     reason: "Historic ADR text: the line records what was decided when Figentra Flow and its CLI ran the workflow (retired 2026-12-04); rewording it would falsify the record."
     issue: "STA-2876"
