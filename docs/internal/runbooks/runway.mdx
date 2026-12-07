@@ -13,7 +13,7 @@ icon: "plane-takeoff"
   deploy spike (STA-136), the staging deploy, images and generated CI pipelines.
 </Note>
 
-Runway is the deploy layer of Stackra: the runway files say what each member needs and where it runs ([0296](/adr/0296-runway-v3-member-requires-and-root-topology-groups)), and public reusable workflows in this repository deploy it ([0168](/adr/0168-runway-public-reusable-workflows-build-order-and-runway-yaml)). Promotion, rollback and records follow [0170](/adr/0170-deployment-what-deploys-where-and-how-a-release-is-promoted); secrets follow [0525](/adr/0525-secrets-sops-and-cloud-kms-replace-infisical).
+Runway is the deploy layer of Stackra: the runway files say what each member needs and where it runs ([0296](https://docs.stackra.figentra.com/adr/0296-runway-v3-member-requires-and-root-topology-groups)), and public reusable workflows in this repository deploy it ([0168](https://docs.stackra.figentra.com/adr/0168-runway-public-reusable-workflows-build-order-and-runway-yaml)). Promotion, rollback and records follow [0170](https://docs.stackra.figentra.com/adr/0170-deployment-what-deploys-where-and-how-a-release-is-promoted); secrets follow [0525](https://docs.stackra.figentra.com/adr/0525-secrets-sops-and-cloud-kms-replace-infisical).
 
 ## Runway files
 
@@ -25,14 +25,14 @@ Runway is the deploy layer of Stackra: the runway files say what each member nee
 
 `pnpm validate` reads every one of them, checks it against the version 3 schema of its kind with `@stackra/runway`, and checks that a grouped topology places each service member exactly once (`checkRunwayFiles`). A `runway.yaml` anywhere else is a finding. The check uses the built package: the Quality Gate builds before it validates, and a local `pnpm validate` before a build prints a notice instead.
 
-Core's root runway declares only `dev` and `production`: Stackra deploys only its own infrastructure, the static Worker, the docs and the npm packages ([0170](/adr/0170-deployment-what-deploys-where-and-how-a-release-is-promoted) decision 1). The docs member has its runway ([0299](/adr/0299-docs-runway) decision 6); `apps/playground`, `apps/mobile` and `workers/static` have one for their dev port only (STA-2081), and `workers/static` gets the rest with gen, when its hand-written `wrangler.jsonc` goes ([0284](/adr/0284-hosted-static-files-one-cloudflare-static-assets-worker) decision 8).
+Core's root runway declares only `dev` and `production`: Stackra deploys only its own infrastructure, the static Worker, the docs and the npm packages ([0170](https://docs.stackra.figentra.com/adr/0170-deployment-what-deploys-where-and-how-a-release-is-promoted) decision 1). The docs member has its runway ([0299](https://docs.stackra.figentra.com/adr/0299-docs-runway) decision 6); `apps/playground`, `apps/mobile` and `workers/static` have one for their dev port only (STA-2081), and `workers/static` gets the rest with gen, when its hand-written `wrangler.jsonc` goes ([0284](https://docs.stackra.figentra.com/adr/0284-hosted-static-files-one-cloudflare-static-assets-worker) decision 8).
 
 ## Local servers for Claude and VS Code
 
 The runways are the one list of what runs locally. `stackra gen` at the workspace root (`pnpm gen:workspace`) writes it
 twice: Claude Code's `.claude/launch.json`, which the desktop app's preview tools read, and one `dev: <name>` task per
 server in `.vscode/tasks.json` (Tasks: Run Task). Both files are committed, because a Claude session opens in a fresh
-worktree before any gen has run ([0295](/adr/0295-build-and-entry-stackra-config-generated-tool-configs-and-entries),
+worktree before any gen has run ([0295](https://docs.stackra.figentra.com/adr/0295-build-and-entry-stackra-config-generated-tool-configs-and-entries),
 amendment of 2026-11-03). Never edit the generated entries: change the runway and run gen.
 
 | Source                                                                         | Server          | Command                                                                                 | Port                              |
@@ -56,12 +56,12 @@ amendment of 2026-11-03). Never edit the generated entries: change the runway an
   projects are the members' `vitest.config.ts` files; each merges the `.stackra/vitest.config` gen writes through
   `loadGeneratedConfig`, so it loads before gen has run too (STA-2939).
 - Later: a surface serves a production build through the local edge today. When `stackra dev --surface <key>` runs
-  without an OS checkout (gen writes the bundle-mode Vite config, [0436](/adr/0436-products-ship-packages-and-figentra-os-ships-the-shells)
+  without an OS checkout (gen writes the bundle-mode Vite config, [0436](https://docs.stackra.figentra.com/adr/0436-products-ship-packages-and-figentra-os-ships-the-shells)
   decision 6), the `surface-<key>` entries switch to it with the same name and port, and nothing else changes for Claude.
 
 ## Provider workflows
 
-Each provider is a `workflow_call` workflow in `.github/workflows/`. Its job takes its GitHub environment from an input, so the environment's protection, its OIDC subject and GitHub's deployment record apply to every deploy. Each job decrypts the `figentra/secrets` scopes it needs with the shared `secrets-decrypt` action, signed in to Google Cloud as itself through GitHub OIDC, and takes only the names it uses from each. figentra/infra's `estate/secret-callers.mjs` grants each caller workflow, in its environment, its scopes; a job with no row is refused at the decrypt ([Secrets](/runbooks/secrets#reading-in-ci)).
+Each provider is a `workflow_call` workflow in `.github/workflows/`. Its job takes its GitHub environment from an input, so the environment's protection, its OIDC subject and GitHub's deployment record apply to every deploy. Each job decrypts the `figentra/secrets` scopes it needs with the shared `secrets-decrypt` action, signed in to Google Cloud as itself through GitHub OIDC, and takes only the names it uses from each. figentra/infra's `estate/secret-callers.mjs` grants each caller workflow, in its environment, its scopes; a job with no row is refused at the decrypt ([Secrets](secrets.mdx#reading-in-ci)).
 
 | Provider                        | Caller here                            | Does                                                                                                                                                              |
 | ------------------------------- | -------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -72,7 +72,7 @@ npm checks the calling workflow, not the reusable one, so each package's trusted
 
 ### Calling a provider from another repository
 
-A release of the providers is the tag `runway-v<n>` on a commit of main. Pin the commit, with the tag in a comment, as for every action ([0019](/adr/0019-supply-chain-hardening) D1):
+A release of the providers is the tag `runway-v<n>` on a commit of main. Pin the commit, with the tag in a comment, as for every action ([0019](https://docs.stackra.figentra.com/adr/0019-supply-chain-hardening) D1):
 
 ```yaml
 jobs:
@@ -92,7 +92,7 @@ The calling job grants the permissions the provider's job asks for; `id-token: w
 
 ## The deploy command
 
-`pnpm runway` is the one way to start a deploy, for people and CI alike (STA-268). It never builds or deploys on your machine: it checks the commit and dispatches the same caller workflow a merge runs. Each command has its own page under **Runway commands**, with its arguments, exit codes and where it may run, starting at [plan](/runway/plan).
+`pnpm runway` is the one way to start a deploy, for people and CI alike (STA-268). It never builds or deploys on your machine: it checks the commit and dispatches the same caller workflow a merge runs. Each command has its own page under **Runway commands**, with its arguments, exit codes and where it may run, starting at [plan](https://docs.stackra.figentra.com/runway/plan).
 
 ```bash
 pnpm runway plan production
@@ -124,7 +124,7 @@ are not built yet. When the root runway says `secrets.sync: on-deploy`, `stackra
 inside its deploy lock before it ships anything, whenever the deploy includes services; a failed sync ships nothing,
 and `--dry-run` prints the sync's names with the plan.
 
-1. **Source.** figentra/secrets holds every value as a sops file ([0525](/adr/0525-secrets-sops-and-cloud-kms-replace-infisical)). Member runways name secrets; a product's runtime values for an environment live in the scope `products/<project>/<dev|staging|production>`, where `project` is the root runway's and a preview reads dev's. CI-only names are root `secrets.ci` and never reach a runtime. `providers.infisical` and `secrets.defaultPath` are ignored, and `runway validate` warns until they are removed.
+1. **Source.** figentra/secrets holds every value as a sops file ([0525](https://docs.stackra.figentra.com/adr/0525-secrets-sops-and-cloud-kms-replace-infisical)). Member runways name secrets; a product's runtime values for an environment live in the scope `products/<project>/<dev|staging|production>`, where `project` is the root runway's and a preview reads dev's. CI-only names are root `secrets.ci` and never reach a runtime. `providers.infisical` and `secrets.defaultPath` are ignored, and `runway validate` warns until they are removed.
 2. **Who reads.** Before the deploy step, the job runs `.github/actions/secrets-decrypt` for its scope. The decrypt is pinned per repository, environment and workflow in figentra/infra, so a staging job cannot decrypt production. The values are masked in the job's environment, and the sync reads them from there.
 3. **Plan first.** Before writing, the job prints the names it will write and where (`pnpm runway plan <env>` shows the same list). A name the member declares and the job's environment lacks fails the deploy before anything changes.
 4. **Write from stdin only.** A value never appears in argv, a file, `GITHUB_ENV`, an output, an artifact or a log:
@@ -135,7 +135,7 @@ and `--dry-run` prints the sync's names with the plan.
    | Cloudflare Workers | `wrangler secret bulk` with a JSON document on stdin    | `vars` in the generated `wrangler.jsonc` | gen writing the Workers config; no Worker needs a secret today |
    | EAS                | `eas env:create --visibility secret`                    | `eas env:create --visibility plaintext`  | the EAS project (STA-17)                                       |
 
-5. **Vars.** A member's per-environment `vars` are public values. A `ref:<path>` value resolves from the stacks repository's Pulumi config at deploy time ([0171](/adr/0171-infrastructure-as-code-pulumi-typescript-owned-by-stackra)); a `${pr}` value from the build environment.
+5. **Vars.** A member's per-environment `vars` are public values. A `ref:<path>` value resolves from the stacks repository's Pulumi config at deploy time ([0171](https://docs.stackra.figentra.com/adr/0171-infrastructure-as-code-pulumi-typescript-owned-by-stackra)); a `${pr}` value from the build environment.
 6. **Drift.** A name in the runtime that no runway declares is reported, never deleted, until a prune rule is decided.
 
 ## Resources and workloads
@@ -223,4 +223,4 @@ Agents cannot do these (STA-605):
 4. Apply `.github/rulesets/release-tags.json` to the `release-tags` ruleset.
 5. After the merge, tag `runway-v1` on the merge commit.
 
-See also [Deploys](/runbooks/deploys), [Release](/runbooks/release), [Secrets](/runbooks/secrets) and [CI](/runbooks/ci).
+See also [Deploys](deploys.mdx), [Release](release.mdx), [Secrets](secrets.mdx) and [CI](ci.mdx).
