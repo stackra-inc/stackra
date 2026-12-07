@@ -111,7 +111,9 @@ icon: "package-check"
 
 `.github/workflows/consumer-gate.yml` (STA-2705) checks a release against a real consumer before it publishes. It runs
 on the version pull request (`changeset-release/main`), on a pull request labelled `consumer-gate`, on each push to
-`main` that touches a package, and by dispatch. It builds core, checks out the starter template at the commit
+`main` that touches a package, and by dispatch. A pull request starts it only when it changes `packages/**`,
+`tools/consumer-gate/**`, `.changeset/**`, the lockfile, the workspace file or the workflow (STA-3462); dispatch it to
+gate a labelled pull request that changes none of them. It builds core, checks out the starter template at the commit
 `tools/consumer-gate/matrix.yaml` pins for `scaffold`, and runs
 `stackra consumer-gate --product scaffold`: `stackra create` makes an app from the starter on packed tarballs of every
 publishable package, `stackra new service gate-example --data` adds a service, the fixture (an action, a model with a

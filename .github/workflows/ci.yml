@@ -12,7 +12,9 @@
 #          commit the `Change range` step picks: the PR merge's first parent, or the group's `base_sha`).
 #          Branch protection and the merge queue require the `Quality Gate` job by name; never rename it. A newer push
 #          to the same pull request cancels its older run; schedule, merge-queue and dispatch runs are never cancelled
-#          (STA-3376). `deploy-staging` is a placeholder that deploys nothing.
+#          (STA-3376). `deploy-staging` is a placeholder that deploys nothing. The non-required Mobile apps job runs
+#          on a pull request only when `mobile-changes` finds a change to its two members, a package they depend on
+#          directly, their presets or the install (STA-3462); deeper changes wait for the nightly run.
 #          A nightly scheduled run on main checks the whole tree and, once it passes, beats the `ci-nightly` Better
 #          Stack heartbeat (root runway.yaml observability.heartbeats.workflows, STA-2955), so a main that went red,
 #          or a CI that stopped running, opens an incident after the period and grace (24 h + 3 h).
@@ -352,16 +354,100 @@ jobs:
       - name: Secrets scan
         run: pnpm secrets:scan
 
-  # STA-310: refuse a pull request that adds a dependency with a known high or critical advisory. The OSV step in the
-  # gate scans the whole lockfile; this job reads only the pull request's dependency diff.
-  # The two Uniwind Pro members, apart from the required gate, so a used-up licence quota never blocks a merge. It runs
-  # only when a change can reach them, and its tarball cache means one licensed download per cache entry.
+  # STA-3462 (owner order 2026-12-07, path filters accepted): decides whether a pull request changes the two Uniwind
+  # Pro members or a package they use directly, so the Mobile apps job below skips one that does not. A job, not a
+  # `paths:` filter on the workflow: the required Quality Gate in this workflow must report on every pull request. It
+  # reads the pull request's file list through the API (no checkout, no install) and runs on pull requests only; the
+  # nightly run, a dispatch and any run it cannot decide still run the Mobile apps job, so a deeper package change
+  # that breaks the mobile apps shows up within a day.
+  mobile-changes:
+    name: Mobile apps (changes)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    if: github.event_name == 'pull_request'
+    permissions:
+      pull-requests: read # the pull request's changed files
+    outputs:
+      mobile: ${{ steps.paths.outputs.mobile }}
+    steps:
+      - name: Changed paths that reach the mobile apps
+        id: paths
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+          CHANGED: ${{ github.event.pull_request.changed_files }}
+        run: |
+          set -euo pipefail
+          # The two members, every workspace package they depend on directly, their lint, typecheck and test presets,
+          # the install and this workflow. A package only one of those depends on further down is left to the nightly
+          # run (the accepted trade-off). A path ending in `/` is a folder prefix; any other is one file.
+          reach=(
+            # The two members the job checks.
+            apps/mobile/ apps/playground/
+            # The ui, tokens, icons and showcase packages both members render.
+            packages/design-system/
+            # Navigation, panel, platform, shortcuts, experience and the native-* packages (customer display, share).
+            packages/experience/
+            # The translations and the theme both members read on every screen.
+            packages/foundation/i18n/ packages/state/theming/
+            # The members' other direct dependencies: foundation and state.
+            packages/foundation/config/ packages/foundation/container/ packages/foundation/contracts/
+            packages/state/query/ packages/state/settings/
+            # The members' other direct dependencies: application, security, data, communication, commerce, runtime
+            # and developer.
+            packages/application/ai/ packages/application/clients/
+            packages/security/consent/ packages/security/identity/ packages/security/scope/ packages/security/tenancy/
+            packages/data/filesystem/ packages/data/media/ packages/communication/notifications/
+            packages/commerce/payments/ packages/commerce/pricing/ packages/runtime/app/ packages/developer/console/
+            # The lint, typecheck and test presets the members extend (the gate leaves both members out of all three).
+            .oxlintrc.jsonc packages/tooling/oxlint/ packages/tooling/typescript/ packages/tooling/vitest/
+            # The install: catalogs, the lockfile (the Uniwind Pro version and its cache key), hooks and pins.
+            package.json pnpm-lock.yaml pnpm-workspace.yaml .pnpmfile.mjs .npmrc turbo.jsonc mise.toml
+            # This workflow and the action that decrypts the licence token.
+            .github/workflows/ci.yml .github/actions/secrets-decrypt/
+          )
+          # The files API stops at 3,000 files: a larger pull request runs the job rather than guess.
+          changed=$CHANGED
+          if [ "$changed" -ge 3000 ]; then
+            echo "mobile=true" >> "$GITHUB_OUTPUT"
+            echo "$changed changed files, past the files API limit: the Mobile apps job runs"
+            exit 0
+          fi
+          # A renamed file counts at its old path too: moving a file out of a member changes the member.
+          files=$(gh api --paginate "repos/$REPO/pulls/$PR/files?per_page=100" \
+            --jq '.[] | .filename, (.previous_filename // empty)')
+          hit=""
+          while IFS= read -r file; do
+            for path in "${reach[@]}"; do
+              if { [[ $path == */ ]] && [[ $file == "$path"* ]]; } || [[ $file == "$path" ]]; then
+                hit=$file
+                break 2
+              fi
+            done
+          done <<< "$files"
+          if [ -n "$hit" ]; then
+            echo "mobile=true" >> "$GITHUB_OUTPUT"
+            echo "$hit can change the mobile apps: the Mobile apps job runs"
+          else
+            echo "mobile=false" >> "$GITHUB_OUTPUT"
+            echo "No change to the mobile apps or their direct dependencies: Mobile apps skips (nightly covers it)"
+          fi
+
+  # The two Uniwind Pro members, apart from the required gate, so a used-up licence quota never blocks a merge. On a
+  # pull request it runs only when `mobile-changes` finds a change to them or their direct dependencies (or could not
+  # decide); the nightly
+  # run on main and a dispatch always run it. Its tarball cache means one licensed download per cache entry.
   # Skipped on a merge-queue group (STA-3376): not a required check, so the queue never waits for it, and the PR's own
   # run already checked the mobile apps; a second run per PR would only spend runner time and licence quota.
   mobile:
     name: Mobile apps (Uniwind Pro)
     runs-on: ubuntu-latest
-    if: github.event_name != 'merge_group'
+    needs: mobile-changes
+    # `!cancelled()`: `mobile-changes` is skipped outside pull requests, and a skipped need would skip this job too.
+    if: >-
+      ${{ !cancelled() && github.event_name != 'merge_group' && (github.event_name != 'pull_request' ||
+      needs.mobile-changes.result != 'success' || needs.mobile-changes.outputs.mobile == 'true') }}
     permissions:
       contents: read
       id-token: write # ADR 0525: GitHub OIDC token, exchanged with the vault for the ci/build scope only
@@ -487,6 +573,8 @@ jobs:
       - name: Test the mobile app
         run: pnpm exec turbo run test --filter=@figentra/mobile
 
+  # STA-310: refuse a pull request that adds a dependency with a known high or critical advisory. The OSV step in the
+  # gate scans the whole lockfile; this job reads only the pull request's dependency diff.
   dependency-review:
     name: Dependency Review
     runs-on: ubuntu-latest
