@@ -1,0 +1,145 @@
+---
+title: "0544 — White-label apps: one picker app under Figentra's Apple account, branded apps under the member's own"
+description: "Proposed · 2026-12-08"
+---
+
+{/* Stackra file contract. Purpose: ADR 0544 (Proposed 2026-12-08, STA-3667), the recommended answer on Apple App Review guidelines 4.2.6 and 4.3 for white-label mobile apps built by Runway: no per-member branded binary under Figentra's Apple account, one aggregated picker app per product there instead, and branded apps only under the member's own Apple and Google accounts; it proposes to amend ADR 0439 decision 8. Boundary: decision text only; nothing may rely on it until it is Accepted, and no code ships with it (run-mobile-job keeps today's refusal). Runtime: docs. Governing contract: ADR template (apps/docs/src/docs/adr/template.mdx); ADR 0180, 0439, 0482. */}
+
+<Note>
+  Proposed (STA-3667, under the epic STA-3626). This page records a **recommended** answer; it is
+  not decided. Until the owner accepts it, `runMobileJob` keeps today's behaviour: a white-label
+  build under Figentra's Apple account is refused unless the app's `apple-guidelines.json` records
+  4.2.6 and 4.3 as passed. It proposes to amend
+  [0439](/adr/0439-mobile-apps-from-one-os-template-with-capability-flags) decision 8, which asked
+  for this record.
+</Note>
+
+## Context
+
+[0439](/adr/0439-mobile-apps-from-one-os-template-with-capability-flags) decision 8 lets a member (a merchant, or a
+member organisation of a membership product) get a white-label mobile app built by Runway from tenant data, published either under the
+member's own store accounts or under Figentra's. It asks for Apple's rules to be checked and recorded before the first
+build under Figentra's account, and `runMobileJob` refuses such a build until `<store>/apple-guidelines.json` records
+4.2.6 and 4.3 as `pass`. The owner's priority of 8 December 2026 says every member app of a membership product is built
+with Stackra and that members can ship mobile under their own Apple and Google accounts or under Figentra's.
+
+Apple's App Review Guidelines, read on 2026-12-08, say:
+
+- **4.2.6**: "Apps created from a commercialized template or app generation service will be rejected unless they are
+  submitted directly by the provider of the app's content. These services should not submit apps on behalf of their
+  clients and should offer tools that let their clients create customized, innovative apps that provide unique
+  customer experiences. Another acceptable option for template providers is to create a single binary to host all
+  client content in an aggregated or 'picker' model, for example as a restaurant finder app with separate customized
+  entries or pages for each client restaurant, or as an event app with separate entries for each client event."
+- **4.3(a)**: "Don't create multiple Bundle IDs of the same app … If your app has different versions for specific
+  locations, sports teams, universities, etc., consider submitting a single app and providing the variations using
+  in-app purchase."
+- **5.2.1**: "Apps should be submitted by the person or legal entity that owns or has licensed the intellectual
+  property and other relevant rights." **5.1.1(ix)** asks apps in regulated fields (banking, healthcare and others)
+  to be submitted by the legal entity that provides the service.
+
+So a Runway white-label build is exactly a "commercialized template", and Figentra is not "the provider of the app's
+content". One branded binary per member under Figentra's account is the case 4.2.6 names as rejected and 4.3(a) calls
+spam, and a `pass` written into `apple-guidelines.json` by us cannot change what App Review decides. Worse, the risk
+is shared: Apple acts on the developer account, and Figentra's account also carries Figentra's own product apps
+(0439 decision 7). Google Play has no template rule, but its spam policy refuses repetitive apps and its impersonation
+policy refuses an app whose developer is not the brand it shows.
+
+Alternatives weighed:
+
+- **A. Per-member branded binaries under Figentra's account, unlocked by a recorded `pass`** (today's gate). Rejected:
+  it contradicts 4.2.6 and 4.3(a) as written, and puts every Figentra app at risk for one member's rejection.
+- **B. Unlisted App Store distribution under Figentra's account.** Rejected: unlisted apps go through the same review
+  and the same guidelines; it hides the listing, not the rule.
+- **C. One aggregated ("picker") app per product under Figentra's account, branded binaries only under the member's
+  own account.** Recommended below: it is the option 4.2.6 itself names, and it keeps "or Figentra's account" true for
+  members without their own.
+- **D. No store app for members without accounts; the installable web app only.** Kept as a complement (decision 5),
+  not a replacement: some members want to be in the stores.
+
+## Decision (recommended)
+
+1. **Figentra's Apple account carries no per-member branded binary.** Runway never builds a white-label variant (a
+   member's name, icon, bundle id) for upload under Figentra's App Store Connect account. Figentra's own product apps
+   (0439 decision 7) are not white-label and are unaffected: Figentra is their content provider.
+
+2. **Under Figentra's account, a member joins the product's picker app.** Each product that offers white-label mobile
+   ships one aggregated app under Figentra's account (for a membership product, one members app), built from the product's root
+   `runway.yaml` like any product app, with no variant. A member is an entry inside it: its own pages, its theme and
+   its content, reached by a picker, a search, or a universal link on the member's host (the member's Workers for
+   Platforms host serves the `apple-app-site-association` and `assetlinks.json` entries that open its entry). Adding
+   a member is a data change, not a build or a review. The app's name, icon and listing are the product's, not the
+   member's.
+
+3. **A member's own branded app is published under the member's own accounts.** The member enrols in the Apple
+   Developer Program as an organisation (the legal entity that owns the brand, as 5.2.1 and 5.1.1(ix) ask) and
+   connects an App Store Connect API key, and for Android a Google Play service account, as Connections (0439
+   decision 8). Runway builds the branded binary and submits it through those connections; the member is the seller
+   of record. Store keys are tenant secrets in the vault, read by name only (0482). The member also answers the
+   distinctness questions of decision 6, because 4.2.6 still asks a template app to offer "unique customer
+   experiences" whoever submits it.
+
+4. **Google Play follows the same rule by default.** Under Figentra's Google Play account a member joins the picker
+   app; a branded Android app is published under the member's own Play account. This keeps one model for members and
+   one set of docs. Allowing per-member Android binaries under Figentra's Play account is a per-product setting the
+   owner may turn on later (question 2 below); it defaults to off.
+
+5. **No store account, no picker: the installable web app.** A member who wants its own icon on the home screen but
+   has no store account and does not want the picker app gets the installable web app (manifest, icons, offline
+   shell) from its own host. This needs no store review.
+
+6. **What `runMobileJob` checks (planned, once Accepted).**
+   - A white-label variant whose Apple store account is the platform's (`owner: platform`) is refused, always. The
+     refusal names this ADR and the two ways forward: connect the member's own App Store Connect key, or join the
+     product's picker app. `apple-guidelines.json` no longer unlocks it.
+   - The same for Google Play while the per-product setting of decision 4 is off.
+   - A white-label variant under the member's own account (`owner: scope`) runs when: the Connection exists (by vault
+     name); the connected Apple team is not Figentra's team (the platform team id is a runway setting, not code); the
+     listing names the member as seller and copyright holder; and the member's listing data records its answers to the
+     distinctness questions (its own name and brand, its own content, which features it switches on, its support and
+     privacy URLs). The questions are runway data, editable per product, not code.
+   - The picker app is a product app with no variant, so it goes through the ordinary mobile job.
+
+7. **What a member is told.** The member-facing docs and the console's mobile settings say, in English and Arabic:
+   with your own Apple and Google accounts you get your own app, name and icon, and you are its seller; without them
+   you appear inside the product's app under Figentra's account, or you use the installable web app. The runbook
+   says Figentra never submits a member's branded app under its own account.
+
+## Questions for the owner
+
+1. Accept decision 1: no per-member branded binary under Figentra's Apple account? (Recommended: yes.)
+2. Google Play: picker by default (decision 4), or allow per-member Android binaries under Figentra's Play account?
+   (Recommended: picker by default; revisit if a member asks and Play's repetitive-content policy is checked for that
+   case.)
+3. Does Figentra offer help with Apple and Google enrolment (D-U-N-S number, organisation verification) as a paid or
+   free service to members? (No recommendation: a commercial choice.)
+
+## Consequences
+
+- Nothing ships under Figentra's account that App Review's template rule names as rejected; Figentra's own apps are not
+  put at risk by a member's app.
+- Each product offering white-label mobile owns one more app, its picker app, and its entry pages, deep links and
+  member search. For a membership product this is its members app.
+- A member's branded app needs the member's own developer accounts, which take days to weeks to open (organisation
+  verification). The installable web app and the picker app cover that gap.
+- `runMobileJob`, the white-label docs, the runbook and the console's mobile settings change once this is Accepted
+  (decision 6 and 7); `apple-guidelines.json` becomes the member's distinctness record, not Figentra's unlock.
+- Store review can still reject a member's own app; that rejection reaches the member's account, not Figentra's.
+
+## Enforcement
+
+- planned — `packages/developer/runway/src/node/functions/run-mobile-job.function.ts` refuses a white-label variant
+  whose Apple (and, by default, Google) account is the platform's, with a message that points at this ADR, and checks
+  the member-account conditions of decision 6, each with a test in its `__tests__` folder.
+- planned — the platform Apple team id and the distinctness questions are runway data (the root `runway.yaml`), with
+  no value in code.
+- Until this page is Accepted, today's check stands: the job refuses a white-label build under the platform's Apple
+  account unless `apple-guidelines.json` records 4.2.6 and 4.3 as `pass`.
+
+## Supersedes and sources
+
+`Supersedes: none`. Proposes to amend [0439](/adr/0439-mobile-apps-from-one-os-template-with-capability-flags)
+decision 8. Sources: Apple App Review Guidelines 4.2.6, 4.3, 5.1.1(ix) and 5.2.1
+(developer.apple.com/app-store/review/guidelines, read 2026-12-08); Google Play Developer Policy (spam, impersonation);
+STA-3667 and STA-3626; the owner's priority of 2026-12-08; `run-mobile-job.function.ts` and
+`apple-guideline-checks.constant.ts` at core main.
