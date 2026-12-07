@@ -70,6 +70,7 @@ import { encoreSetupImports } from "#core/functions/encore-setup-imports.functio
 import { encoreServiceFolder } from "#core/functions/encore-service-folder.function";
 import { encoreWireTypes } from "#core/functions/encore-wire-types.function";
 import { generatedHeader } from "#core/functions/generated-header.function";
+import { importCollector } from "#core/functions/import-collector.function";
 import { importLines } from "#core/functions/import-lines.function";
 import { schemaKeyOf } from "#core/functions/schema-key-of.function";
 import { shapeOfRef } from "#core/functions/shape-of-ref.function";
@@ -124,27 +125,8 @@ const PROBE_HELPER = [
 export function emitEncoreApi(ir: MemberIR, manifest: StackraManifest): GeneratedFile | undefined {
   if (ir.layout !== "service") return undefined;
   const typed = ir.encoreEndpoints?.mode === "typed";
-  const imports = new Map<string, Map<string, boolean>>();
-  const local = new Map<string, string>();
-  const taken = new Set(RESERVED);
-  const use = (from: string, name: string, typeOnly: boolean): void => {
-    const names = imports.get(from) ?? new Map<string, boolean>();
-    names.set(name, typeOnly && names.get(name) !== false);
-    imports.set(from, names);
-  };
-  /** The local name a class is printed by, importing it once; a clash gets an alias. */
-  const ref = (target: ClassRef, typeOnly: boolean): string => {
-    const key = `${target.from}#${target.name}`;
-    let name = local.get(key);
-    if (name === undefined) {
-      name = target.name;
-      for (let index = 2; taken.has(name); index += 1) name = `${target.name}${index}`;
-      taken.add(name);
-      local.set(key, name);
-    }
-    use(target.from, name === target.name ? name : `${target.name} as ${name}`, typeOnly);
-    return name;
-  };
+  // each class printed by its local name, imported once; a clash gets a numbered alias
+  const { imports, taken, use, ref } = importCollector(RESERVED);
   const targets = encoreAdapterTargets(ir, manifest);
 
   // Typed mode: the wire types every endpoint's input and output reach, named before any class takes a name.

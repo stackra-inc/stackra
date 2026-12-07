@@ -53,10 +53,11 @@
  */
 import type { StackraManifest } from "@stackra/contracts";
 
-import { LIVE_QUERY_LISTENER } from "#core/constants/live-query-listener.constant";
+import { databaseBootLines } from "#core/functions/database-boot-lines.function";
 import { generatedHeader } from "#core/functions/generated-header.function";
 import { hasEncryptedFields } from "#core/functions/has-encrypted-fields.function";
 import { inboxProducersOf } from "#core/functions/inbox-producers-of.function";
+import { liveQueryBootLines } from "#core/functions/live-query-boot-lines.function";
 import { liveQueryRows } from "#core/functions/live-query-rows.function";
 import { seedsAtBoot } from "#core/functions/seeds-at-boot.function";
 import { traitSubscribers } from "#core/functions/trait-subscribers.function";
@@ -127,24 +128,13 @@ export function emitBoot(ir: MemberIR, built?: StackraManifest): string | undefi
     steps.push("  connectExtensions(container);");
   }
   if (database) {
+    const db = databaseBootLines({ outbox, traits, encrypted });
     imports.push(
-      'import { HoldRegistry, SequenceTimeZone } from "@stackra/database/contracts";',
-      // The trait subscribers' names (Tree, ValidateOnFlush) sort after StampSubscriber, so appending keeps the order.
-      `import { ${["AppendOnlySubscriber", "connectHoldRegistry", ...(outbox ? ["connectNativeWriteWatcher"] : []), "connectSequenceTimeZone", "connectVisibilityFilter", "DatabaseConfig", "HoldSubscriber", "StampSubscriber", ...traits].join(", ")} } from "@stackra/database";`,
+      ...db.imports,
       `import { databaseUrl, PostgresDatabaseDriver${seeds ? ", runDevSeeders" : ""} } from "@stackra/database/node";`,
     );
-    if (encrypted)
-      imports.push(
-        'import { FieldCipher, KeyProvider } from "@stackra/contracts";',
-        'import { EncryptedFieldsSubscriber } from "@stackra/model";',
-      );
     steps.push(
-      "  connectHoldRegistry(container.has(HoldRegistry) ? container.get(HoldRegistry) : undefined);",
-      "  connectSequenceTimeZone(",
-      "    container.has(SequenceTimeZone) ? container.get(SequenceTimeZone) : undefined,",
-      "  );",
-      "  connectVisibilityFilter(container);",
-      "  const config = container.has(DatabaseConfig) ? container.get(DatabaseConfig) : undefined;",
+      ...db.steps,
       '  const replicas = (process.env["DATABASE_REPLICA_URLS"] ?? "").split(",").filter((url) => url !== "");',
       "  // The instance's share of the runway poolBudget (ADR 0473), set by the deploy; DatabaseConfig.pool.max otherwise.",
       '  const poolMax = Number(process.env["DATABASE_POOL_MAX"] ?? "");',
@@ -154,7 +144,7 @@ export function emitBoot(ir: MemberIR, built?: StackraManifest): string | undefi
       "    replicas,",
       "    ...(config === undefined ? {} : { timeouts: config.timeouts, replicaProbe: config.replicaReads.probeEvery }),",
       "    pool: { ...config?.pool, ...(Number.isInteger(poolMax) && poolMax > 0 ? { max: poolMax } : {}) },",
-      `    subscribers: [new HoldSubscriber(), new StampSubscriber(), new AppendOnlySubscriber()${traits.map((name) => `, new ${name}()`).join("")}${encrypted ? ", new EncryptedFieldsSubscriber(container.get(FieldCipher), undefined, container.has(KeyProvider) ? container.get(KeyProvider) : undefined)" : ""}${outbox ? ", container.get(OutboxWriterService)" : ""}],`,
+      db.subscribers,
       "  });",
     );
     // A native CrudService write (increment, soft delete, restore, repath, purge) fires no ORM event, so the writer
@@ -181,35 +171,13 @@ export function emitBoot(ir: MemberIR, built?: StackraManifest): string | undefi
     imports.push('import { QueueWorkerService } from "@stackra/queue/node";');
     steps.push("  container.get(QueueWorkerService).connect(container);");
   }
-  if (events) {
-    imports.push(
-      live.length > 0
-        ? 'import { BroadcastAudience, type Event, EVENT_NAMES, EventBus, Listener, type ListenerContext } from "@stackra/events";'
-        : 'import { EventBus } from "@stackra/events";',
-    );
-    steps.push("  const bus = container.get(EventBus);", "  bus.connect(container);");
-  }
-  if (live.length > 0) {
-    imports.push(
-      'import type { RecordedEvent } from "@stackra/events/contracts";',
-      'import { type BroadcastRoute, liveQueryRoutes, RealtimeBroadcaster, RealtimeRelay } from "@stackra/realtime";',
-    );
-    steps.push(
-      "  // With more than one instance the relay fans the refresh out; with the local fanout both deliver the same.",
-      "  const realtime = container.has(RealtimeRelay) ? container.get(RealtimeRelay) : container.get(RealtimeBroadcaster);",
-      "  const send = (record: RecordedEvent, route: BroadcastRoute): Promise<unknown> => realtime.broadcast(record, route);",
-      "  for (const refresh of LIVE_QUERIES)",
-      "    for (const route of liveQueryRoutes({",
-      "      ...refresh,",
-      "      invalidateOn: refresh.invalidateOn.map((eventName) => ({ eventName, prototype: {} })),",
-      "    })) {",
-      "      const type = EVENT_NAMES.byName.get(route.name);",
-      "      if (type === undefined)",
-      "        throw new Error(`the live query event ${route.name} is not registered: run stackra gen`);",
-      "      bus.subscribe(type, new LiveQueryRefreshListener(send, route));",
-      "    }",
-    );
-  }
+  const bus = liveQueryBootLines(
+    events,
+    live,
+    "  // With more than one instance the relay fans the refresh out; with the local fanout both deliver the same.",
+  );
+  imports.push(...bus.imports);
+  steps.push(...bus.steps);
   if (outbox)
     steps.push("  const inbox = container.get(InboxService);", "  inbox.connect(container);");
   if (relayInbox) steps.push("  container.get(RelayInboxService).connect(container);");
@@ -278,20 +246,7 @@ export function emitBoot(ir: MemberIR, built?: StackraManifest): string | undefi
     header,
     // oxlint-disable-next-line unicorn/no-array-sort -- sorts an array built here, which nothing else holds; toSorted is ES2023 and the base lib is ES2022
     ...imports.sort(),
-    ...(live.length > 0
-      ? [
-          "",
-          "/** The live queries: each one's permission, refresh audience and invalidating events (wire names). */",
-          "const LIVE_QUERIES: readonly {",
-          "  readonly permission: string;",
-          "  readonly audience: BroadcastAudience;",
-          "  readonly invalidateOn: readonly string[];",
-          "}[] = [",
-          ...live,
-          "];",
-          ...LIVE_QUERY_LISTENER,
-        ]
-      : []),
+    ...bus.declarations,
     "",
     "/** Connects the legal holds and the database, then the services that resolve classes from the container (the bus and inbox until shutdown), then the relay. */",
     "export async function boot(",

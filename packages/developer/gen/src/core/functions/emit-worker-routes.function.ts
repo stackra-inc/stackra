@@ -19,9 +19,9 @@ import type { StackraManifest } from "@stackra/contracts";
 import { WORKER_FILES } from "#core/constants/worker-files.constant";
 import { encoreAdapterTargets } from "#core/functions/encore-adapter-targets.function";
 import { generatedHeader } from "#core/functions/generated-header.function";
+import { importCollector } from "#core/functions/import-collector.function";
 import { importLines } from "#core/functions/import-lines.function";
 import { shapeOfRef } from "#core/functions/shape-of-ref.function";
-import type { ClassRef } from "#core/types/class-ref.type";
 import type { GeneratedFile } from "#core/types/generated-file.type";
 import type { MemberIR } from "#core/types/member-ir.type";
 
@@ -41,27 +41,8 @@ export function emitWorkerRoutes(
   manifest: StackraManifest,
 ): GeneratedFile | undefined {
   if (ir.workers === undefined || ir.layout !== "service") return undefined;
-  const imports = new Map<string, Map<string, boolean>>();
-  const local = new Map<string, string>();
-  const taken = new Set(RESERVED);
-  const use = (from: string, name: string, typeOnly: boolean): void => {
-    const names = imports.get(from) ?? new Map<string, boolean>();
-    names.set(name, typeOnly && names.get(name) !== false);
-    imports.set(from, names);
-  };
-  /** The local name a class is printed by, importing it once; a clash gets a numbered alias. */
-  const ref = (target: ClassRef): string => {
-    const key = `${target.from}#${target.name}`;
-    let name = local.get(key);
-    if (name === undefined) {
-      name = target.name;
-      for (let index = 2; taken.has(name); index += 1) name = `${target.name}${index}`;
-      taken.add(name);
-      local.set(key, name);
-    }
-    use(target.from, name === target.name ? name : `${target.name} as ${name}`, false);
-    return name;
-  };
+  // each class printed by its local name, imported once; a clash gets a numbered alias
+  const { imports, use, ref } = importCollector(RESERVED);
 
   const targets = encoreAdapterTargets(ir, manifest);
   const rows: string[] = [];

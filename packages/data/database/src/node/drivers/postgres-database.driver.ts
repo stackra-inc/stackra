@@ -38,7 +38,7 @@
  */
 import { AsyncLocalStorage } from "node:async_hooks";
 
-import { RequestContext, TransactionContext } from "@mikro-orm/core";
+import { TransactionContext } from "@mikro-orm/core";
 import { MikroORM } from "@mikro-orm/postgresql";
 import type { EntityManager } from "@mikro-orm/postgresql";
 import { Driver } from "@stackra/container";
@@ -52,13 +52,16 @@ import { POOL_GATE_DEFAULTS } from "#core/constants/pool-gate-defaults.constant"
 import { PRIMARY_POSITION_SQL } from "#core/constants/primary-position-sql.constant";
 import { REGISTERED_ENTITIES } from "#core/constants/registered-entities.constant";
 import { REPLICA_POSITION_SQL } from "#core/constants/replica-position-sql.constant";
+import { closeConnectedOrm } from "#core/functions/close-connected-orm.function";
 import { connectDetachedRuns } from "#core/functions/connect-detached-runs.function";
+import { contextEntityManager } from "#core/functions/context-entity-manager.function";
 import { deleteFilters } from "#core/functions/delete-filters.function";
 import { poolConfig } from "#core/functions/pool-config.function";
 import { readRowSecuritySettings } from "#core/functions/read-row-security-settings.function";
 import { replayRowSecuritySettings } from "#core/functions/replay-row-security-settings.function";
 import { replicaIsFresh } from "#core/functions/replica-is-fresh.function";
 import { replicaPositionOf } from "#core/functions/replica-position-of.function";
+import { runDetachedStep } from "#core/functions/run-detached-step.function";
 import { runInScope } from "#core/functions/run-in-scope.function";
 import { sessionTimeoutsUrl } from "#core/functions/session-timeouts-url.function";
 import { runTransaction } from "#core/functions/run-transaction.function";
@@ -182,15 +185,12 @@ export class PostgresDatabaseDriver extends Driver(Database) {
    */
   override runDetached<T>(step: DetachedStep, work: () => Promise<T>): Promise<T> {
     if (this.connection === undefined) return this.connected().runDetached(step, work);
-    return this.detachedSteps.run(step, () => TransactionContext.create(this.orm.em.fork(), work));
+    return runDetachedStep(this.detachedSteps, this.orm.em, step, work);
   }
 
   /** Implements `Database.em`, documented there. */
   em(): EntityManager {
-    const root = this.orm.em;
-    const context =
-      TransactionContext.getEntityManager(root.name) ?? RequestContext.getEntityManager(root.name);
-    return (context as EntityManager | undefined) ?? root.fork();
+    return contextEntityManager(this.orm.em);
   }
 
   /**
@@ -248,9 +248,7 @@ export class PostgresDatabaseDriver extends Driver(Database) {
   /** Implements `Database.close`, documented there; the container's instance closes the connected database. */
   async close(): Promise<void> {
     if (this.connection === undefined) return this.connected().close();
-    if (ACTIVE_DATABASE.current === this) ACTIVE_DATABASE.current = undefined;
-    CONNECTION_GATES.delete(this.orm.em.getDriver());
-    await this.orm.close(true);
+    await closeConnectedOrm(this, this.orm);
   }
 
   /**
