@@ -501,7 +501,8 @@
         "edi",
         "fraud_scoring",
         "document_store",
-        "ad_platform"
+        "ad_platform",
+        "mcp_server"
       ]
     },
     "integrations.IntegrationCategory": {

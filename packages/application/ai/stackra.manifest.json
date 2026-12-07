@@ -949,6 +949,21 @@
       }
     },
     {
+      "port": "RemoteToolSource",
+      "key": "ai.RemoteToolSource",
+      "candidates": ["memory", "streamable_http"],
+      "classes": {
+        "memory": {
+          "class": "MemoryRemoteToolSourceDriver",
+          "from": "@stackra/ai"
+        },
+        "streamable_http": {
+          "class": "StreamableHttpRemoteToolSourceDriver",
+          "from": "@stackra/ai"
+        }
+      }
+    },
+    {
       "port": "RunStore",
       "key": "ai.RunStore",
       "candidates": ["memory", "postgres"],
@@ -1125,6 +1140,19 @@
         "too_large",
         "timeout",
         "too_many_redirects",
+        "unreachable"
+      ]
+    },
+    "ai.RemoteToolRefusal": {
+      "type": "string",
+      "enum": [
+        "egress_refused",
+        "not_allowed",
+        "http_error",
+        "protocol_error",
+        "server_error",
+        "too_large",
+        "timeout",
         "unreachable"
       ]
     },
