@@ -7,13 +7,18 @@
  *          <dir|tgz>`), asks where staging and production run when the starter has a root runway (`--region`: any
  *          AWS or Google Cloud region id, a key of the starter's `regions`, or a preset me, eu or ksa; the default
  *          is the starter's) and places the root runway there (`placeRegion`, for every answer, the starter's own
- *          too: staging and production must name their `region` for `runway validate`), then asks the description, licence (`--licence`, alias `--license`), author and repository with the starter's own values as
+ *          too: staging and production must name their `region` for `runway validate`; a root runway with nothing to
+ *          place, such as the minimal profile's with staging and production still commented out, is not asked and an
+ *          explicit `--region` is only warned about, STA-3462), then asks the description, licence (`--licence`, alias
+ *          `--license`), author and repository with the starter's own values as
  *          defaults and writes them into the root `package.json` (with `homepage` and `bugs` derived from a GitHub
  *          repository, and the scope as `stackra.scope`, which `stackra new` names new members under), the licence
  *          file and the root `NOTICE` (each question also a flag; `--yes` takes every default; without a terminal
  *          nothing is asked and nothing is required). It runs the doctor for what the profile needs, writes the
  *          profile's files under the chosen names (the `.npmrc` mapping `@stackra` to the registry it fetched from) and renders the launch files (`.claude/launch.json`, the `dev: …`
- *          tasks of `.vscode/tasks.json`) from the app's own runways, as `stackra gen` would (plan item A24). It
+ *          tasks of `.vscode/tasks.json`) from the app's own runways, as `stackra gen` would (plan item A24), and, when
+ *          the starter carries an `.agents/` source, runs `stackra agents sync` once, so the links a tarball cannot
+ *          hold (`.claude/hooks/guard.mjs`) exist and the app passes `stackra agents check` (STA-3462). It
  *          starts the git repository BEFORE the install, so the install's hook step finds `.git` and the app has its
  *          git hooks on day one (when the install left none, it runs the app's own `lefthook install`), refuses to
  *          install while the app's effective package-manager config leaves a Stackra scope (`@stackra`,
@@ -40,6 +45,7 @@
 import { existsSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
 
+import { syncAgents } from "@stackra/agents/node";
 import { Argument, Command, Option, UsageError, type CommandIo } from "@stackra/console";
 import { tarballSpecs } from "@stackra/console/node";
 import { resolveRegion } from "@stackra/runway";
@@ -51,6 +57,7 @@ import { genTree } from "#node/create/functions/gen-tree.function";
 import { gitHooksInstalled } from "#node/create/functions/git-hooks-installed.function";
 import { placeRegion } from "#node/create/functions/place-region.function";
 import { readStarter } from "#node/create/functions/read-starter.function";
+import { regionPlaceable } from "#node/create/functions/region-placeable.function";
 import { repositoryFields } from "#node/create/functions/repository-fields.function";
 import { rootScripts } from "#node/create/functions/root-scripts.function";
 import { starterFiles } from "#node/create/functions/starter-files.function";
@@ -317,12 +324,15 @@ export class CreateCommand extends Command({
         ? {}
         : { tarballs: tarballSpecs(resolve(cwd, this.tarballs)) }),
     });
-    // A starter with no root runway has nothing to place, so the region is only asked when there is one; a
-    // `--region` is still checked.
+    // A starter with no root runway, or one with nothing to place (the minimal profile keeps staging and production
+    // commented out), is not asked: the answer would be dropped. A `--region` is still checked (STA-3462, R6).
     const placed = starterRegion(written);
+    const rootRunway = written.get("runway.yaml");
+    const placeable =
+      rootRunway !== undefined && regionPlaceable(new TextDecoder().decode(rootRunway));
     // The question's default, `--yes` and a run without a terminal all take the same region.
     const regionDefault = placed.name ?? "us-east-1";
-    const region = written.has("runway.yaml")
+    const region = placeable
       ? await ask(this.region, regionDefault, () =>
           io.prompt.text({
             message: `Where do staging and production run? ${REGION_FORMS}`,
@@ -339,11 +349,15 @@ export class CreateCommand extends Command({
       const resolved = resolveRegion(placed, region);
       if (resolved === undefined)
         throw new Error(`--region ${region} is not a region Runway knows: name ${REGION_FORMS}`);
-      const runway = written.get("runway.yaml");
-      if (runway !== undefined)
+      if (placeable && rootRunway !== undefined)
         written.set(
           "runway.yaml",
-          new TextEncoder().encode(placeRegion(new TextDecoder().decode(runway), resolved)),
+          new TextEncoder().encode(placeRegion(new TextDecoder().decode(rootRunway), resolved)),
+        );
+      // Said, not dropped silently: the region lands nowhere until staging or production is written.
+      else
+        io.output.warn(
+          `--region ${region} placed nothing: the starter's root runway has no staging or production yet; set \`region: ${resolved.key}\` on each when you uncomment them`,
         );
     }
 
@@ -438,6 +452,14 @@ export class CreateCommand extends Command({
       // VS Code find the app's servers before the install, and `stackra validate` agrees with them (A24, L25).
       if (files.has("runway.yaml")) writeLaunchFiles(directory, false);
     });
+    // A starter tarball holds no symbolic links, so the agent links `stackra agents sync` makes (the guard under
+    // `.claude/hooks/`) are made here, once; the app then passes `stackra agents check` (STA-3462, R5). Only for a
+    // starter with an `.agents/` source, and a finding is a warning: the app works without the links.
+    if ([...files.keys()].some((path) => path.startsWith(".agents/"))) {
+      const agents = syncAgents(directory);
+      for (const finding of [...agents.conflict, ...agents.broken])
+        io.output.warn(`stackra agents sync: ${finding}`);
+    }
 
     // A failed step ends the run and its task shows the tail of the step's output (the process port's detail).
     const step = (command: string, args: readonly string[]) =>
@@ -571,7 +593,8 @@ export class CreateCommand extends Command({
       scope,
       license,
       edition,
-      ...(region === undefined ? {} : { region }),
+      // Only a region that was placed: a `--region` the starter had nowhere to put is not reported as the app's.
+      ...(region === undefined || !placeable ? {} : { region }),
       profile: this.profile,
       files: files.size,
       generated,
