@@ -97,8 +97,8 @@ after commit. No recipient means no data read; a recipient named twice gets one 
 
 The listener is generated: `stackra gen` writes `OrderReceiptNotificationListener` to `#stackra/notifications`, binds it
 with the `Notifier` and the notification, and subscribes it to `OrderPaid` (STA-3602), so you write none. An older
-hand-written listener that injects the notification keeps working: gen then writes none for it, so nothing is sent
-twice. A notification whose `recipients` parameter is not an event gets no listener: send it with
+hand-written listener, or an action, job or service, that injects the notification keeps working: gen then writes none
+for it, so nothing is sent twice. A notification whose `recipients` parameter is not an event gets no listener: send it with
 `app.get(Notifier).notify(notification, input)`.
 
 ## A mail body
