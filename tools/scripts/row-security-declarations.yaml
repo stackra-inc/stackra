@@ -22,6 +22,7 @@ systemAccess:
   "packages/runtime/workflow/src/node/database/migrations/0012-contract-journal-tenancy.migration.ts#signals": "the tick's claims match held signals to waiting runs and find lapsed ones across tenants"
   "packages/runtime/workflow/src/node/database/migrations/0012-contract-journal-tenancy.migration.ts#steps": "the tick's claim finds the waiting runs whose wait passed or whose signal is held"
   "packages/security/privacy/src/node/database/migrations/0003-contract-privacy-tenancy.migration.ts#legal_holds": "a system run's hold check (retention, partition upkeep) claims live holds across tenants"
+  "packages/security/tenancy/src/node/database/migrations/0006-create-issued-tokens.migration.ts#issued_tokens": "an anonymous link or feed finds its tenant by the token's hash before any tenant is set"
   "packages/state/settings/src/node/database/migrations/0004-contract-settings-tenancy.migration.ts#stored_setting_revisions": "the scheduler claims due settings revisions across tenants"
 systemFunction:
   "packages/data/search/src/node/database/migrations/0010-contract-search-index-tenancy.migration.ts#index_statuses": "search:status lists the index registry of every tenant: states and counts, never row data"
@@ -40,4 +41,5 @@ systemFunction:
   "packages/runtime/workflow/src/node/database/migrations/0012-contract-journal-tenancy.migration.ts#claim_due_runs": "the worker's tick claims the due runs of every tenant, then loads and advances each in its tenant"
   "packages/runtime/workflow/src/node/database/migrations/0012-contract-journal-tenancy.migration.ts#claim_expired_signals": "the tick claims lapsed held signals of every tenant, then removes them per tenant"
   "packages/security/privacy/src/node/database/migrations/0003-contract-privacy-tenancy.migration.ts#claim_live_holds": "a system run claims the live holds of every tenant on its records, then checks and logs each tenant's in it"
+  "packages/security/tenancy/src/node/database/migrations/0006-create-issued-tokens.migration.ts#find_tenant_token": "an anonymous call resolves one presented token to its tenant, then runs in that tenant"
   "packages/state/settings/src/node/database/migrations/0004-contract-settings-tenancy.migration.ts#claim_due_revisions": "the scheduler claims due revisions of every tenant, then applies each in its tenant"
