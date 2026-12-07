@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "b08ded38beab326f",
+    "hash": "82febdf90158899c",
     "propsFiles": [
       "ui/src/react/sidebar/sidebar-content.props.ts",
       "ui/src/react/sidebar/sidebar-footer.props.ts",
@@ -1727,6 +1727,13 @@
           "required": false,
           "source": "stackra",
           "type": "boolean"
+        },
+        {
+          "description": "The keys that run this button when the app binds them itself (`\"Control+K Meta+K\"`), announced to screen\nreaders. A `shortcut` or `action` binding announces its own keys and wins over this (STA-3480).",
+          "name": "aria-keyshortcuts",
+          "required": false,
+          "source": "stackra",
+          "type": "string"
         },
         {
           "description": "True while the action runs: presses are refused, a spinner replaces the start icon, focus stays.",

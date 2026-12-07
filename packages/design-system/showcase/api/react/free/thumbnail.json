@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "844aecc220fcbdfe",
+    "hash": "06fffc2880145e51",
     "propsFiles": ["ui/src/react/thumbnail/thumbnail.props.ts"]
   },
   "importLine": "import { Thumbnail } from \"@stackra/ui/react\";",
@@ -59,6 +59,13 @@
           "required": false,
           "source": "stackra",
           "type": "IconSlot"
+        },
+        {
+          "description": "True for an image that must paint at once, such as a large picture above the fold: on the web it loads eagerly\n(`loading=\"eager\"`, `fetchpriority=\"high\"`) and is fully opaque in the server's markup, so it paints before React\nhydrates and does not delay the page's largest paint; on native it shows as soon as it loads, with no fade.\nOff by default: images load lazily and fade in.",
+          "name": "isPriority",
+          "required": false,
+          "source": "stackra",
+          "type": "boolean"
         },
         {
           "description": "",

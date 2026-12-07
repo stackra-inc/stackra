@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "2b52359366a1c20c",
+    "hash": "47329b33241177be",
     "propsFiles": ["ui/src/react/heatmap-chart/heatmap-chart.props.ts"]
   },
   "importLine": "import { HeatmapChart } from \"@stackra/ui/react\";",
@@ -64,6 +64,20 @@
           "required": false,
           "source": "stackra",
           "type": "boolean"
+        },
+        {
+          "description": "The word at the light end of the scale under the grid. Omitted, the `ui` catalogue's `chart.less` answers in the\nactive locale (\"Less\", \"أقل\"); an app passes its own word when it has one (STA-3457).",
+          "name": "lessLabel",
+          "required": false,
+          "source": "stackra",
+          "type": "string"
+        },
+        {
+          "description": "The word at the dark end of the scale under the grid. Omitted, the `ui` catalogue's `chart.more` answers in the\nactive locale (\"More\", \"أكثر\") (STA-3457).",
+          "name": "moreLabel",
+          "required": false,
+          "source": "stackra",
+          "type": "string"
         },
         {
           "description": "Classes for the figure, such as a width or margin.",

@@ -172,7 +172,7 @@
   "free/button": {
     "native": true,
     "partsCount": 1,
-    "propsCount": 58,
+    "propsCount": 59,
     "react": true
   },
   "free/button-group": {
@@ -195,7 +195,7 @@
   "free/calendar-heatmap": {
     "native": true,
     "partsCount": 1,
-    "propsCount": 9,
+    "propsCount": 11,
     "react": true
   },
   "free/candlestick-chart": {
@@ -394,7 +394,7 @@
   "free/copy-button": {
     "native": true,
     "partsCount": 1,
-    "propsCount": 54,
+    "propsCount": 55,
     "react": true
   },
   "free/countdown": {
@@ -588,7 +588,7 @@
   "free/file-trigger": {
     "native": true,
     "partsCount": 2,
-    "propsCount": 71,
+    "propsCount": 72,
     "react": true
   },
   "free/filter-bar": {
@@ -662,7 +662,7 @@
   "free/funnel-chart": {
     "native": true,
     "partsCount": 1,
-    "propsCount": 7,
+    "propsCount": 8,
     "react": true
   },
   "free/gallery": {
@@ -691,7 +691,7 @@
   "free/heatmap-chart": {
     "native": true,
     "partsCount": 1,
-    "propsCount": 9,
+    "propsCount": 11,
     "react": true
   },
   "free/highlight": {
@@ -727,7 +727,7 @@
   "free/icon-button": {
     "native": true,
     "partsCount": 1,
-    "propsCount": 55,
+    "propsCount": 56,
     "react": true
   },
   "free/illustration": {
@@ -738,7 +738,7 @@
   "free/image": {
     "native": true,
     "partsCount": 1,
-    "propsCount": 9,
+    "propsCount": 10,
     "react": true
   },
   "free/image-cropper": {
@@ -952,7 +952,7 @@
   "free/morph-button": {
     "native": true,
     "partsCount": 1,
-    "propsCount": 57,
+    "propsCount": 58,
     "react": true
   },
   "free/morph-tabs": {
@@ -1141,7 +1141,7 @@
   "free/progress-button": {
     "native": true,
     "partsCount": 1,
-    "propsCount": 59,
+    "propsCount": 60,
     "react": true
   },
   "free/progress-circle": {
@@ -1347,7 +1347,7 @@
   "free/scroll-area": {
     "native": true,
     "partsCount": 1,
-    "propsCount": 6,
+    "propsCount": 8,
     "react": true
   },
   "free/search-field": {
@@ -1445,7 +1445,7 @@
   "free/sidebar": {
     "native": true,
     "partsCount": 14,
-    "propsCount": 277,
+    "propsCount": 278,
     "react": true
   },
   "free/single-column-layout": {
@@ -1529,7 +1529,7 @@
   "free/stacked-meter": {
     "native": true,
     "partsCount": 1,
-    "propsCount": 7,
+    "propsCount": 8,
     "react": true
   },
   "free/stat": {
@@ -1745,7 +1745,7 @@
   "free/thumbnail": {
     "native": true,
     "partsCount": 1,
-    "propsCount": 20,
+    "propsCount": 21,
     "react": true
   },
   "free/time-clock": {
@@ -1904,7 +1904,7 @@
   "free/widget-frame": {
     "native": true,
     "partsCount": 1,
-    "propsCount": 23,
+    "propsCount": 24,
     "react": true
   },
   "free/word-cloud": {

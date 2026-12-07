@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "5788526b069656e9",
+    "hash": "ee94156b789432d4",
     "heroDoc": "vendor/heroui/react/button.json",
     "propsFiles": ["ui/src/react/button/button.props.ts"]
   },
@@ -222,6 +222,13 @@
           "required": false,
           "source": "stackra",
           "type": "HTMLAttributeAnchorTarget"
+        },
+        {
+          "description": "The keys that run this button when the app binds them itself (`\"Control+K Meta+K\"`), announced to screen\nreaders. A `shortcut` or `action` binding announces its own keys and wins over this (STA-3480).",
+          "name": "aria-keyshortcuts",
+          "required": false,
+          "source": "stackra",
+          "type": "string"
         },
         {
           "description": "Overrides the default DOM element with a custom render function.",

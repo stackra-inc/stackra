@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "19ce82766749fc37",
+    "hash": "067bf08cea24ed95",
     "propsFiles": ["ui/src/react/copy-button/copy-button.props.ts"]
   },
   "importLine": "import { CopyButton } from \"@stackra/ui/react\";",
@@ -179,6 +179,13 @@
           "default": "keys:<binding>",
           "description": "A stable id for the binding (`orders.create`), which a person's remap keys on. Defaults to `keys:<binding>`.",
           "name": "shortcutId",
+          "required": false,
+          "source": "stackra",
+          "type": "string"
+        },
+        {
+          "description": "The keys that run this button when the app binds them itself (`\"Control+K Meta+K\"`), announced to screen\nreaders. A `shortcut` or `action` binding announces its own keys and wins over this (STA-3480).",
+          "name": "aria-keyshortcuts",
           "required": false,
           "source": "stackra",
           "type": "string"

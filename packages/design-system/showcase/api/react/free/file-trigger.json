@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "79e941dfd8899a78",
+    "hash": "ef3a3f11972929e3",
     "propsFiles": [
       "ui/src/react/file-trigger/file-trigger.props.ts",
       "ui/src/react/file-trigger/upload-list.props.ts"
@@ -218,6 +218,13 @@
           "default": "keys:<binding>",
           "description": "A stable id for the binding (`orders.create`), which a person's remap keys on. Defaults to `keys:<binding>`.",
           "name": "shortcutId",
+          "required": false,
+          "source": "stackra",
+          "type": "string"
+        },
+        {
+          "description": "The keys that run this button when the app binds them itself (`\"Control+K Meta+K\"`), announced to screen\nreaders. A `shortcut` or `action` binding announces its own keys and wins over this (STA-3480).",
+          "name": "aria-keyshortcuts",
           "required": false,
           "source": "stackra",
           "type": "string"
