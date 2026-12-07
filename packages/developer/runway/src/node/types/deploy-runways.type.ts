@@ -4,7 +4,8 @@
  *          only the keys a deploy plan, a deploy or a promote reads.
  * Boundary: type only; whether a runway file is valid is `pnpm validate`'s check (checkRunwayFiles), not this shape's.
  * Runtime: node
- * Governing contract: ADR 0170 (what deploys where and how a release is promoted); STA-268.
+ * Governing contract: ADR 0170 (what deploys where and how a release is promoted); STA-268; ADR 0542 (decision 2:
+ *                     a service member's own destination).
  */
 import type { RootRunway } from "#core/types/root-runway.type";
 
@@ -71,6 +72,11 @@ export interface DeployRunways {
           | {
               readonly secrets?: readonly string[];
               readonly vars?: Readonly<Record<string, unknown>>;
+              /**
+               * A service's own destination in this environment, over the root's (ADR 0542 decision 2): the secret
+               * sync hands its names to that destination's writer.
+               */
+              readonly destinations?: { readonly services?: string };
             }
           | undefined
         >

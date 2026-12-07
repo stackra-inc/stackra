@@ -1,0 +1,112 @@
+/**
+ * Stackra file contract:
+ * Purpose: unit tests of the member destination checks (ADR 0542 decision 2): `checkServiceDestinations` passes a
+ *          service's own `cloudflare-workers` line when the root's Workers members list it (by key or by path) and an
+ *          own `encore-cloud` or planned `compose` line; it refuses a misspelt or non-service destination and a Workers
+ *          line the root does not ship, each at its path; `plannedServiceDestinations` warns about `compose` only, and
+ *          `ownServiceDestinations` lists only the environments that write a line.
+ * Boundary: test only; plain parsed-runway objects.
+ * Runtime: node (vitest)
+ * Governing contract: ADR 0022 (test placement); ADR 0542 (decision 2); ADR 0352 (decision 1); STA-3559.
+ */
+import { describe, expect, it } from "@stackra/testing";
+
+import { checkServiceDestinations } from "#core/functions/check-service-destinations.function";
+import { ownServiceDestinations } from "#core/functions/own-service-destinations.function";
+import { plannedServiceDestinations } from "#core/functions/planned-service-destinations.function";
+import type { RootRunway } from "#core/types/root-runway.type";
+import type { ServiceRunway } from "#core/types/service-runway.type";
+
+const root = (value: Record<string, unknown>) => value as unknown as RootRunway;
+const service = (value: Record<string, unknown>) => value as unknown as ServiceRunway;
+
+/** The member every case checks. */
+const IDENTITY = { key: "identity", path: "services/identity" };
+
+/** A service runway whose environments name these own destinations. */
+const sending = (destinations: Record<string, string>) =>
+  service({
+    version: 3,
+    environments: Object.fromEntries(
+      Object.entries(destinations).map(([environment, services]) => [
+        environment,
+        { destinations: { services } },
+      ]),
+    ),
+  });
+
+describe("checkServiceDestinations", () => {
+  it("passes a Workers line the root ships, by key or by path, and the other service destinations", () => {
+    const byKey = root({ targets: { "cloudflare-workers": { members: { identity: {} } } } });
+    const byPath = root({
+      targets: { "cloudflare-workers": { members: { id: { path: "services/identity" } } } },
+    });
+    const own = sending({
+      staging: "cloudflare-workers",
+      production: "encore-cloud",
+      preview: "compose",
+    });
+    expect(checkServiceDestinations(byKey, own, IDENTITY)).toEqual([]);
+    expect(checkServiceDestinations(byPath, own, IDENTITY)).toEqual([]);
+    expect(checkServiceDestinations(root({}), service({ version: 3 }), IDENTITY)).toEqual([]);
+  });
+
+  it("refuses a misspelt or non-service destination at its path", () => {
+    const issues = checkServiceDestinations(
+      root({}),
+      sending({ staging: "cloudfare-workers", production: "eas", preview: "helm" }),
+      IDENTITY,
+    );
+    expect(issues.map(({ path }) => path)).toEqual([
+      "environments.staging.destinations.services",
+      "environments.production.destinations.services",
+      "environments.preview.destinations.services",
+    ]);
+    expect(issues[0]?.message).toContain("No driver ships services to cloudfare-workers");
+    expect(issues[0]?.message).toContain("encore-cloud, cloudflare-workers, compose");
+  });
+
+  it("refuses a Workers line the root's Workers members do not ship", () => {
+    const issues = checkServiceDestinations(
+      root({
+        targets: { "cloudflare-workers": { members: { tenancy: { path: "services/tenancy" } } } },
+      }),
+      sending({ staging: "cloudflare-workers" }),
+      IDENTITY,
+    );
+    expect(issues).toHaveLength(1);
+    expect(issues[0]?.path).toBe("environments.staging.destinations.services");
+    expect(issues[0]?.message).toContain("targets.cloudflare-workers.members has no entry for it");
+    expect(
+      checkServiceDestinations(root({}), sending({ production: "cloudflare-workers" }), IDENTITY),
+    ).toHaveLength(1);
+  });
+});
+
+describe("plannedServiceDestinations", () => {
+  it("warns about an own compose line only", () => {
+    const warnings = plannedServiceDestinations(
+      sending({ staging: "compose", production: "cloudflare-workers" }),
+    );
+    expect(warnings.map(({ path }) => path)).toEqual([
+      "environments.staging.destinations.services",
+    ]);
+    expect(warnings[0]?.message).toContain("compose is self-hosting");
+  });
+});
+
+describe("ownServiceDestinations", () => {
+  it("lists only the environments that write their own line", () => {
+    expect(
+      ownServiceDestinations(
+        service({
+          version: 3,
+          environments: {
+            dev: { config: {} },
+            staging: { destinations: { services: "cloudflare-workers" } },
+          },
+        }),
+      ),
+    ).toEqual([["staging", "cloudflare-workers"]]);
+  });
+});
