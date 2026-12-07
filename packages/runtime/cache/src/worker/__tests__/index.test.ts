@@ -18,7 +18,8 @@ vi.mock("#worker/functions/worker-binding.function", () => ({ workerBinding: () 
 
 describe("@stackra/cache/worker", () => {
   it("exports exactly the Workers drivers and the cache object", () => {
-    expect(Object.keys(worker)).toEqual([
+    // sorted: the order a module namespace lists its keys in differs between module loaders
+    expect(Object.keys(worker).sort()).toEqual([
       "CacheObject",
       "DurableObjectCacheDriver",
       "WorkersCacheDriver",
