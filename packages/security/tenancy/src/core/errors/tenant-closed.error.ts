@@ -11,7 +11,7 @@
 import { ErrorKind, Refusal } from "@stackra/errors";
 
 /**
- * Not retryable.
+ * Not retryable: a closed tenant stays closed until its purge.
  *
  * @example
  * throw TenantClosedError.create();
