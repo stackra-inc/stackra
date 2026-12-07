@@ -8,8 +8,13 @@
  *           `undefined` and is never cached, so a new key works at once; a transport failure throws (the verifier fails
  *           closed). The worst case after a revoke whose event has not reached this service is the cache window (30
  *           seconds by default). `lastUsedAt` stays identity's: `recordUse` writes nothing here.
+ *           It lists `worker` in `runtimes` (ADR 0542 decision 5): it imports no Node module and reaches identity only
+ *           through the bound `ClientTransport` (the `http` driver uses `fetch`), so the Workers wiring of a service
+ *           keeps it. On Workers the cache is per isolate, so each isolate asks identity once per window; the revoke
+ *           bound above still holds, because no isolate keeps a record past the window.
  * Runtime: node
- * Governing contract: ADR 0278 (amendments of 2026-11-09: the gateway's API-key path, the cache ceiling); STA-2646.
+ * Governing contract: ADR 0278 (amendments of 2026-11-09: the gateway's API-key path, the cache ceiling); STA-2646;
+ *                     ADR 0542 (decision 5: worker-safe node drivers).
  */
 import type { ClientTransport } from "@stackra/clients/contracts";
 import { Driver } from "@stackra/container";
@@ -27,8 +32,16 @@ interface Cached {
   readonly until: number;
 }
 
-/** Issued keys, read from the identity service. */
-export class ServiceApiKeyStoreDriver extends Driver(ApiKeyStore) {
+/**
+ * Issued keys, read from the identity service, on Node and on Workers alike.
+ *
+ * @example
+ * const store = new ServiceApiKeyStoreDriver(transport, buildConfig(IdentityConfig), clock);
+ * const record = await store.findByHash(await hashApiKey(presented)); // undefined for a key identity does not know
+ */
+export class ServiceApiKeyStoreDriver extends Driver(ApiKeyStore, {
+  runtimes: ["node", "worker"],
+}) {
   /** The identity service's key reads. */
   private readonly identity: IdentityKeysClient;
 
