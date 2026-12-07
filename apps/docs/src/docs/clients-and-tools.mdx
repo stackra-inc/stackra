@@ -76,16 +76,21 @@ declared and who runs the call after the last vote is on [Approvals](/build/appr
 
 ## The developer MCP
 
-Inside a repository, `stackra mcp` serves a local MCP over stdio for an assistant: `manifest` reads the committed
-manifests by member and section, and `new`, `gen`, `validate` and `verify` run the CLI's own commands through its
-gates; every tool of the local runtime's tools server is proxied as `runtime_<name>`. Seven design tools answer from the
-installed `@stackra/ui` and `@stackra/tokens` and the `stackra-ui` skill, headless: `design_components`,
-`design_component` and `design_search` find components and their props, `design_icons` and `design_tokens` name the
-default icons and theme variables, `design_rules` lists the hard rules, and `design_check` checks a board (type check,
-board lint, icon names) without writing anything. It also serves the conventions
-of `@stackra/skills` and the manifests as resources (`stackra://guidelines`, `stackra://manifest`), and the prompts `add-feature`, `fix-gen-drift` and `explain-refusal`, which end with
-`stackra gen --check` and the tests, for an assistant whose client has no skills support. Its configuration is `.mcp.yaml`, rendered to `.mcp.json` by `stackra mcp sync`; a server that needs a secret
-is started with `stackra mcp exec --`, which hands the value to the process without anyone reading it
+Inside a repository, `stackra mcp` serves a local MCP over stdio for an assistant: `app_info`, `manifest`, `routes`
+and `ls` read the repository's facts, committed manifests and HTTP routes, and `new`, `gen`, `validate`, `check`,
+`verify`, `test`, `typecheck` and `lint` run the CLI's own commands through its gates and answer with structured
+results (failing tests, diagnostics by file and line); `explain` explains an error code, and `db_schema`, `db_query`
+and `db_migrations_status` read the local database the way the app does; every tool of the local runtime's tools server
+is proxied as `runtime_<name>`. Seven design tools answer from the installed `@stackra/ui` and `@stackra/tokens` and
+the `stackra-ui` skill, headless: `design_components`, `design_component` and `design_search` find components and their
+props, `design_icons` and `design_tokens` name the default icons and theme variables, `design_rules` lists the hard
+rules, and `design_check` checks a board (type check, board lint, icon names) without writing anything. A tool that
+writes is refused in a deployed environment, and when no environment is set; `stackra mcp` sets `dev` itself. It also
+serves the conventions of `@stackra/skills` and the manifests as resources (`stackra://guidelines`,
+`stackra://manifest`), and the prompts `add-feature`, `fix-gen-drift` and `explain-refusal`, which end with
+`stackra gen --check` and the tests, for an assistant whose client has no skills support. Its configuration is
+`.mcp.yaml`, rendered to `.mcp.json` by `stackra mcp sync`; a server that needs a secret is started with
+`stackra mcp exec --`, which hands the value to the process without anyone reading it
 ([ADR 0282](/adr/0282-developer-experience-skills-cli-mcp-and-vellum-as-the-sdlc)).
 
 ## Read next

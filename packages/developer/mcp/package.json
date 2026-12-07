@@ -78,8 +78,12 @@
     "clean": "rm -rf dist coverage .turbo"
   },
   "dependencies": {
+    "@stackra/console": "workspace:*",
     "@stackra/contracts": "workspace:*",
+    "@stackra/repo-checks": "workspace:*",
+    "@stackra/runway": "workspace:*",
     "@stackra/skills": "workspace:*",
+    "@stackra/validation": "workspace:*",
     "yaml": "catalog:",
     "zod": "catalog:"
   },

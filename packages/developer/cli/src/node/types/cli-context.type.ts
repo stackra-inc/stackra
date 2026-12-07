@@ -32,8 +32,15 @@ export type CliContext = {
    */
   readonly signal?: AbortSignal;
 
-  /** Runs another `stackra` command (its arguments without the program name) and resolves with its exit code. */
-  readonly cli: (args: readonly string[], io: CliIo) => Promise<number>;
+  /**
+   * Runs another `stackra` command (its arguments without the program name) and resolves with its exit code; in
+   * `cwd` (an absolute folder, such as a member) when given, else in this run's directory.
+   */
+  readonly cli: (
+    args: readonly string[],
+    io: CliIo,
+    options?: { readonly cwd?: string },
+  ) => Promise<number>;
 
   /** Hands the run's `--json` data to its command class; a body that reports nothing gets its output as the data. */
   readonly report?: (data: unknown) => void;

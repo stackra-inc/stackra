@@ -24,6 +24,12 @@ shape (ADR 0294, 0305). Entries `.` and `./node` (ADR 0127, 2026-10-24 note).
 - The local resources and prompts (STA-2919) are layer 1 only: they serve `@stackra/skills` documents and the
   committed manifests as written, and recipes that name only tools the server lists. Fix playbooks and other layer-2
   know-how belong to the hosted server (ADR 0282 decisions 6 and 7), never here.
+- A local tool is a console command declared `tool` in `src/node/commands/`, listed in `DEV_TOOL_COMMANDS` and
+  served through `toolsOf`: never a hand-written tool table. A tool describes only kinds, sections and phases that
+  exist: `new`'s kinds come from the host (`newKinds`, never a copy here, STA-3659), the `check` phases mirror the CLI
+  (`CHECK_PHASE_NAMES`), and `@stackra/cli`'s `MCP_COMMAND` test holds both to the CLI. A tool that writes is
+  refused on a deployed target (`deployedTarget`), and an unset `STACKRA_ENVIRONMENT` is one: fail closed; only
+  `stackra mcp` and `stackra dev` declare `dev`.
 - The hosted server core (`toolTable`, `filterTools`, `protectedResourceMetadata`, `wwwAuthenticate`) is pure and
   lives in `.`. It reads committed manifests only, never adds or annotates a tool by hand, and takes every URL,
   permission and entitlement answer from the host; the deployment itself is the OS `ai` service.
