@@ -432,7 +432,8 @@ format with the app's own `format` script, type-check, test and the first commit
 the folder and shows the tail of the step's output; a failed format or commit only warns and is named in the next
 steps. A first commit git refuses because it has no user identity (no `user.name` or `user.email`, as on a fresh
 machine) is named as that, not as the hooks' refusal, and the next steps add `git config --global user.name` and
-`git config --global user.email` before the commit to run again. It writes nothing outside `<directory>`. When the starter carries an `.agents/` source, it runs
+`git config --global user.email` before the commit to run again. It writes nothing outside `<directory>`. When the
+starter carries an `.agents/` source, it runs
 `stackra agents sync` once after writing the files, so the agent links a tarball cannot hold (`.claude/hooks/guard.mjs`)
 exist and the app passes `stackra agents check` as created; a sync finding is a warning.
 

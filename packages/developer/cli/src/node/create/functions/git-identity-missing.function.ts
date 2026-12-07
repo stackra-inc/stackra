@@ -2,9 +2,9 @@
  * Stackra file contract:
  * Purpose: `gitIdentityMissing(output)`: whether a failed `git commit` failed because git has no user identity on this
  *          machine (no `user.name` or `user.email`, and none it could guess); `GIT_IDENTITY_COMMANDS` (its own
- *          constant file) holds the two `git config` commands that give it one. `stackra create` reads its first commit's failure with it, so a
- *          fresh machine (a new build box, a container, a CI runner) is told to set its identity instead of being told
- *          the app's git hooks refused the commit when no hook failed (STA-3462).
+ *          constant file) holds the two `git config` commands that give it one. `stackra create` reads its first
+ *          commit's failure with it, so a fresh machine (a new build box, a container, a CI runner) is told to set
+ *          its identity instead of being told the app's git hooks refused the commit when no hook failed (STA-3462).
  * Boundary: pure; reads one string, writes nothing and runs nothing.
  * Runtime: node
  * Governing contract: STA-1952 spec FR-012 (the first commit); STA-2877 plan item A27; STA-3462.
