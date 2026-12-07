@@ -31,6 +31,8 @@ A tenant is the scope node at the tenant level, and its tenant id is that node's
 | `.`         | `TenantBillingContacts`, `MemoryTenantBillingContactsDriver`                       | who a tenant's billing messages go to                                                                                                                   |
 | `.`         | `TenantPlacement`, `Placement`, `MemoryTenantPlacementDriver`                      | the placement map: a tenant's `region` and `cell`                                                                                                       |
 | `.`         | `RegionGuardDriver`, `RegionMismatchError`, `tenantOf`                             | refuse a call whose tenant lives in another region; a scope's tenant                                                                                    |
+| `.`         | `TenantStanding`, `TenantStandingState`, `MemoryTenantStandingDriver`              | where a tenant stands: `active`, `suspended` or `closed`                                                                                                |
+| `.`         | `TenantStandingCheckDriver`, `TenantStandingConfig`, `StandingBlock`               | refuse what a suspended or closed tenant's standing blocks (`tenant_suspended`, `tenant_closed`)                                                        |
 | `.`         | `TenantPlacementConnectionResolverDriver`                                          | `@stackra/database`'s `ConnectionResolver` from the tenant's cell                                                                                       |
 | `./node`    | `BelongsToTenant`                                                                  | the trait of a tenant-owned model (`tenantId`)                                                                                                          |
 | `./node`    | `BelongsToTenantOrPlatform`                                                        | the nullable form: `tenantId` or `null` for a platform row                                                                                              |
@@ -231,8 +233,33 @@ name, `primary` until cells exist). The OS tenancy service keeps them on the ten
 `RegionGuardDriver` binds the pipeline's `TenancyCheck`, so it runs first for every request and job: it finds the
 call's tenant (`tenantOf`: the scope itself or its nearest tenant ancestor) and refuses `region_mismatch`
 (`RegionMismatchError`, 412, with the tenant's region key) when the placement is not this deployment's
-`DatabaseConfig.region`. Platform calls pass. A tenant with no placement or a deployment with no region key throws:
-the guard never passes what it cannot check. A host that has its own tenant-state check calls the guard from it.
+`DatabaseConfig.region`, after the standing check below. Platform calls pass. A tenant with no placement or a
+deployment with no region key throws: the guard never passes what it cannot check.
+
+## Tenant standing: suspended and closed tenants
+
+A tenant stands `active`, `suspended` (held, for example for an unpaid bill, and reinstated later) or `closed`
+(cancelled, its data kept until its purge). The owner of tenant state answers it through the `TenantStanding` port;
+`MemoryTenantStandingDriver` serves tests and knows every tenant it was not told about as `active`.
+
+The tenancy step checks the standing first, for every request and job (`checkTenantStanding`). It finds the call's
+tenant (from the call's scope, else the scope the actor claims, so a branch answers for its tenant) and refuses what
+`TenantStandingConfig` says that standing blocks:
+
+| Setting       | Default      | Meaning                                                                                    |
+| ------------- | ------------ | ------------------------------------------------------------------------------------------ |
+| `suspended`   | `actions`    | a suspended tenant's actions are refused `tenant_suspended`; its reads and exports still run |
+| `closed`      | `everything` | every call of a closed tenant is refused `tenant_closed`                                   |
+| `exemptAreas` | `platform`   | the API areas left alone, so an operator can still act for a held tenant                   |
+
+Each value is configuration (`nothing`, `actions` or `everything`), so a deployment changes what a standing blocks
+without a code change. Both refusals are `FailedPrecondition` (412) and carry no detail.
+
+Gen binds the `TenancyCheck` where tenancy isolates a service's calls and a real source is bound: `RegionGuardDriver`
+(the standing check, then the region) over a placement map other than the memory one, else `TenantStandingCheckDriver`
+(the standing check alone) over a `TenantStanding` driver other than the memory one, such as the one the owner of tenant
+state ships. Over only the memory drivers no tenancy step is bound: the region guard would fail closed on every unplaced
+tenant, and the memory standing refuses no one.
 
 `TenantPlacementConnectionResolverDriver` answers `@stackra/database`'s `ConnectionResolver` with the tenant's cell, so
 "a later cell is data plus a picker" (ADR 0186): the routing `Database` driver and move-tenant are stackra-322.

@@ -3,9 +3,11 @@
  * Purpose: Stand-in barrel: the `.` entry of @stackra/tenancy (the client's `TenantSwitcher`, sandbox tenants, cross-tenant
  *          shares, tenant tokens for anonymous calls and billing contacts with their ports and memory drivers, the tenant level as scope data, the tenancy step of the resolver chain, the scheduler's per-tenant `CronScopes` driver, the
  *          tenant id check and the refusals, and the placement map (`TenantPlacement`, its memory driver, `tenantOf`,
- *          `RegionGuardDriver`, `RegionMismatchError` and the placement `ConnectionResolver`, stackra-310), and a
- *          scope's custom hostnames (the `CustomHostnames` port with its Cloudflare and memory drivers and configuration,
- *          `customHostnameRequest`, `customHostnameState`, `CustomHostnameState` and the refusals, STA-3549) until
+ *          `RegionGuardDriver`, `RegionMismatchError` and the placement `ConnectionResolver`, stackra-310), a scope's
+ *          custom hostnames (the `CustomHostnames` port with its Cloudflare and memory drivers and configuration,
+ *          `customHostnameRequest`, `customHostnameState`, `CustomHostnameState` and the refusals, STA-3549), and tenant
+ *          standing (`TenantStanding`, its memory driver, `TenantStandingCheckDriver`, `checkTenantStanding`, its
+ *          configuration and the `tenant_suspended` and `tenant_closed` refusals, STA-3545) until
  *          `stackra gen` writes the entry barrels (STA-339).
  * Boundary: names each re-export and declares nothing. Isomorphic: nothing here touches a database, a DOM or a Node
  *           API. `TenantMembership` is declared in this folder but exported from `./react` only (one symbol, one
@@ -14,7 +16,9 @@
  * Governing contract: ADR 0294 (decision 15); ADR 0327 (decisions 7 and 8); the STA-347 stand-in barrel decision.
  */
 export { TenantKeysConfig } from "#config/tenant-keys.config";
+export { TenantStandingConfig } from "#config/tenant-standing.config";
 export { TENANT_KEYS_CONFIG_SCHEMA as TenantKeysConfig$ } from "#core/constants/tenant-keys-config-schema.constant";
+export { TENANT_STANDING_CONFIG_SCHEMA as TenantStandingConfig$ } from "#core/constants/tenant-standing-config-schema.constant";
 export { TENANT_SCOPE_ALIAS } from "#core/constants/tenant-scope-alias.constant";
 export { TENANT_SCOPE_LEVEL } from "#core/constants/tenant-scope-level.constant";
 export { MemorySandboxTenantsDriver } from "#core/drivers/memory-sandbox-tenants.driver";
@@ -23,29 +27,36 @@ export { MemoryTenantDataKeyStoreDriver } from "#core/drivers/memory-tenant-data
 export { MemoryTenantDirectoryDriver } from "#core/drivers/memory-tenant-directory.driver";
 export { MemoryTenantPlacementDriver } from "#core/drivers/memory-tenant-placement.driver";
 export { MemoryTenantSharesDriver } from "#core/drivers/memory-tenant-shares.driver";
+export { MemoryTenantStandingDriver } from "#core/drivers/memory-tenant-standing.driver";
 export { MemoryTenantTokensDriver } from "#core/drivers/memory-tenant-tokens.driver";
 export { RegionGuardDriver } from "#core/drivers/region-guard.driver";
 export { TenantScopeOwnershipDriver } from "#core/drivers/tenant-scope-ownership.driver";
 export { TenancyCronScopesDriver } from "#core/drivers/tenancy-cron-scopes.driver";
 export { TenantPlacementConnectionResolverDriver } from "#core/drivers/tenant-placement-connection-resolver.driver";
 export { TenantScopeResolverDriver } from "#core/drivers/tenant-scope-resolver.driver";
+export { TenantStandingCheckDriver } from "#core/drivers/tenant-standing-check.driver";
 export { RevokedCopy } from "#core/enums/revoked-copy.enum";
 export { ShareStatus } from "#core/enums/share-status.enum";
+export { StandingBlock } from "#core/enums/standing-block.enum";
 export { TenancyScopes } from "#core/enums/tenancy-scopes.enum";
 export { TenantEnvironment } from "#core/enums/tenant-environment.enum";
+export { TenantStandingState } from "#core/enums/tenant-standing-state.enum";
 export { ExternalRoleNotAllowedError } from "#core/errors/external-role-not-allowed.error";
 export { LastOwnerRefusedError } from "#core/errors/last-owner-refused.error";
 export { RegionMismatchError } from "#core/errors/region-mismatch.error";
 export { SandboxNotFoundError } from "#core/errors/sandbox-not-found.error";
 export { ShareTransitionInvalidError } from "#core/errors/share-transition-invalid.error";
+export { TenantClosedError } from "#core/errors/tenant-closed.error";
 export { TenantMembershipMissingError } from "#core/errors/tenant-membership-missing.error";
 export { TenantRequiredError } from "#core/errors/tenant-required.error";
 export { TenantScopeMismatchError } from "#core/errors/tenant-scope-mismatch.error";
 export { TenantScopeUnresolvedError } from "#core/errors/tenant-scope-unresolved.error";
+export { TenantSuspendedError } from "#core/errors/tenant-suspended.error";
 export { TenantSwitchRefusedError } from "#core/errors/tenant-switch-refused.error";
 export { TransferRefusedError } from "#core/errors/transfer-refused.error";
 export { TenantDataKeyMinted } from "#core/events/tenant-data-key-minted.event";
 export { isTenantId } from "#core/functions/is-tenant-id.function";
+export { checkTenantStanding } from "#core/functions/check-tenant-standing.function";
 export { revocationPlan } from "#core/functions/revocation-plan.function";
 export { tenantOf } from "#core/functions/tenant-of.function";
 export { SandboxTenants } from "#core/ports/sandbox-tenants.port";
@@ -53,9 +64,11 @@ export { TenantBillingContacts } from "#core/ports/tenant-billing-contacts.port"
 export { TenantDirectory } from "#core/ports/tenant-directory.port";
 export { TenantPlacement } from "#core/ports/tenant-placement.port";
 export { TenantShares } from "#core/ports/tenant-shares.port";
+export { TenantStanding } from "#core/ports/tenant-standing.port";
 export { TenantTokens } from "#core/ports/tenant-tokens.port";
 export { TransferCheck } from "#core/ports/transfer-check.port";
 export { TenantKeysOptions } from "#core/schemas/tenant-keys-options.schema";
+export { TenantStandingOptions } from "#core/schemas/tenant-standing-options.schema";
 export { SandboxTenantService } from "#core/services/sandbox-tenant.service";
 export { TenantShareService } from "#core/services/tenant-share.service";
 export { TenantSwitcher } from "#core/services/tenant-switcher.service";

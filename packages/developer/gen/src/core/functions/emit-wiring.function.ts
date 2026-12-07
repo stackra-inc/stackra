@@ -17,7 +17,9 @@
  *          `OriginGuard` and `CsrfGuard` request guards with the `app.cors` and `app.csrf` config rows, and the six
  *          `HealthIndicator` drivers `/readyz` runs with their package config rows (STA-1385), and the query cache's
  *          `QueryCacheEvictorListener` with `@stackra/cache` (STA-1445), which `@stackra/actions`' own wiring never binds,
- *          the pipeline's own ports for what a service declares (`pipelinePorts`, STA-2573),
+ *          the pipeline's own ports for what a service declares (`pipelinePorts`, STA-2573), with the tenancy step,
+ *          where one is reached, defaulting to tenancy's `region_guard` over a real placement map and to
+ *          `tenant_standing_check` over a real standing source without one (`hasRealDriver`, STA-3545),
  *          and the `ReplicaReads` driver table when a query reads a replica (`replicaReadsPorts`, STA-1504), and the
  *          cross-app relay (STA-1910): a consumer of a contract-only producer's events gets the inbox route
  *          (`InboundEventsController` over `RelayInboxService`) and its `outbox.relay_inbox` override from
@@ -67,6 +69,7 @@ import { configKeyOf } from "#core/functions/config-key-of.function";
 import { driverName } from "#core/functions/driver-name.function";
 import { generatedHeader } from "#core/functions/generated-header.function";
 import { hasEncryptedFields } from "#core/functions/has-encrypted-fields.function";
+import { hasRealDriver } from "#core/functions/has-real-driver.function";
 import { importLines } from "#core/functions/import-lines.function";
 import { modelKey } from "#core/functions/model-key.function";
 import { packageSpecifier } from "#core/functions/package-specifier.function";
@@ -763,6 +766,7 @@ export function emitWiring(
   // A producer's fan-out and cross-app relay, from its runway `events` blocks (ADR 0511 decision 12).
   const producer = ir.layout === "service" && ir.eventsRelay !== undefined;
   const inbox = inboxProducersOf(ir).length > 0;
+  const placed = hasRealDriver(ir, "TenantPlacement");
   if (producer)
     for (const service of CROSS_APP_PRODUCER)
       used.push({ module: ir.member, dep: { class: service } });
@@ -869,11 +873,17 @@ export function emitWiring(
     // marks `testDefault`. A selected port gets it too: the container takes it ahead of config, so the production value
     // there (`QueueOptions.driver` is `postgres`) does not put the queue's own tests on Postgres (STA-1299).
     const system = systemDefaults.get(port.name);
-    // A producer's deliveries and a consumer's inbox claims are Postgres rows beside the outbox (STA-1910).
+    // A producer's deliveries and a consumer's inbox claims are Postgres rows beside the outbox (STA-1910). A service's
+    // tenancy step, where `pipelinePorts` reaches one, is the region guard over a real placement map, else the standing
+    // check alone over a real standing source (STA-3545).
     const forced =
       (producer && key === "outbox.DeliveryDriver") || (inbox && key === "outbox.InboxDriver")
         ? "postgres"
-        : undefined;
+        : ir.layout === "service" && key === "actions.TenancyCheck"
+          ? placed
+            ? "region_guard"
+            : "tenant_standing_check"
+          : undefined;
     /** The default the wiring prints for `rows`, the same rule for the engine's list and the Worker's. */
     const fallbackOf = (rows: readonly Candidate[]): string | undefined => {
       const testing = rows.filter((candidate) => !isProduction(candidate));

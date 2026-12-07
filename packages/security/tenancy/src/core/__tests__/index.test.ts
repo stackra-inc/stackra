@@ -1,7 +1,8 @@
 /**
  * Stackra file contract:
  * Purpose: pins the exports of the `.` entry of @stackra/tenancy: the switcher, the tenant level and its alias, the
- *          resolver step, the cron scopes driver, the tenant id check and the refusals, the placement map (stackra-310); no `TenantMembership` (it is `./react`'s) and nothing
+ *          resolver step, the cron scopes driver, the tenant id check and the refusals, the placement map (stackra-310),
+ *          tenant standing (STA-3545); no `TenantMembership` (it is `./react`'s) and nothing
  *          server-only.
  * Boundary: test only.
  * Runtime: node (vitest)
@@ -42,6 +43,7 @@ describe("@stackra/tenancy", () => {
       "MemoryTenantDirectoryDriver",
       "MemoryTenantPlacementDriver",
       "MemoryTenantSharesDriver",
+      "MemoryTenantStandingDriver",
       "MemoryTenantTokensDriver",
       "RegionGuardDriver",
       "RegionMismatchError",
@@ -51,11 +53,13 @@ describe("@stackra/tenancy", () => {
       "SandboxTenants",
       "ShareStatus",
       "ShareTransitionInvalidError",
+      "StandingBlock",
       "TENANT_SCOPE_ALIAS",
       "TENANT_SCOPE_LEVEL",
       "TenancyCronScopesDriver",
       "TenancyScopes",
       "TenantBillingContacts",
+      "TenantClosedError",
       "TenantDataKeyMinted",
       "TenantDirectory",
       "TenantEnvironment",
@@ -72,6 +76,13 @@ describe("@stackra/tenancy", () => {
       "TenantScopeUnresolvedError",
       "TenantShareService",
       "TenantShares",
+      "TenantStanding",
+      "TenantStandingCheckDriver",
+      "TenantStandingConfig",
+      "TenantStandingConfig$",
+      "TenantStandingOptions",
+      "TenantStandingState",
+      "TenantSuspendedError",
       "TenantSwitchRefusedError",
       "TenantSwitcher",
       "TenantTokenService",
@@ -79,6 +90,7 @@ describe("@stackra/tenancy", () => {
       "TlsVersion",
       "TransferCheck",
       "TransferRefusedError",
+      "checkTenantStanding",
       "customHostnameRequest",
       "customHostnameState",
       "isTenantId",
