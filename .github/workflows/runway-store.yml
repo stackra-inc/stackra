@@ -11,7 +11,7 @@
 #          production secrets, which live only there (owner decision 2026-10-29). A dry run takes no environment.
 #          The app is the caller's root runway.yaml `mobile.<app>`; its listing is the `assets/store/<app>/` folder it
 #          names. `live: false` (the default) runs every step as a dry run: nothing reaches Apple, Google or Expo.
-# Boundary: the build runs in Runway's checkout of the app's OS template line (`template-dir`, produced by Runway's
+# Boundary: the build runs in Runway's checkout of the app's template line or member (`template-dir`, made by Runway's
 #           mobile job before this workflow is called); captures come from the CI capture job (`captures-dir`). The
 #           store tooling is core's (`tools/scripts/store.mjs`), checked out beside the product at `core-ref`.
 # Runtime: GitHub Actions
@@ -60,7 +60,7 @@ on:
         default: false
       template-dir:
         description: >-
-          Runway's checkout of the app's template line (runMobileJob's templateDir), relative to the workspace; empty
+          Runway's checkout of the app's line or member (runMobileJob's templateDir), relative to the workspace; empty
           means `.stackra/mobile/<app>`.
         type: string
         default: ""

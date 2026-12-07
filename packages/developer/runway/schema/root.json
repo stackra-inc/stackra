@@ -2389,12 +2389,21 @@
     },
     "mobileApp": {
       "type": "object",
-      "description": "One mobile app built from the OS template line.",
+      "description": "One mobile app: built from a template line (`template`) or from an `app:mobile` member of the repository (`member`), never both.",
       "additionalProperties": false,
-      "required": ["template"],
+      "oneOf": [
+        { "required": ["template"] },
+        { "required": ["member"], "not": { "required": ["packages"] } }
+      ],
       "properties": {
         "template": {
           "$ref": "#/$defs/shellLine"
+        },
+        "member": {
+          "type": "string",
+          "pattern": "^apps/[a-z][a-z0-9-]*$",
+          "description": "Optional: the `app:mobile` member this app is built from (`apps/<name>`, made by `stackra new app:mobile`), instead of a template line. Runway packs the member into `.stackra/mobile/<app>` and builds it on EAS; a member imports its packages itself, so `packages` is refused beside it.",
+          "examples": ["apps/field"]
         },
         "packages": {
           "type": "array",

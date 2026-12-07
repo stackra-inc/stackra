@@ -2,8 +2,8 @@
  * Stackra file contract:
  * Purpose: `runBuildProduct(context)`, the run of `stackra build --product [--dry-run] [--surfaces-only] [--os <checkout>]
  *          [--scope <@scope>] [--env <environment>]` at a product root: every web surface's extension bundle and every
- *          mobile app's EAS build (Runway's `buildProduct`, bundled with Vite), and the build manifest
- *          `dist/product/build.json`. `--dry-run` plans the bundles and records the EAS builds instead.
+ *          mobile app's EAS build, an `app:mobile` member's included (Runway's `buildProduct`, bundled with Vite), and
+ *          the build manifest `dist/product/build.json`. `--dry-run` plans the bundles and records the EAS builds instead.
  * Boundary: the CLI reads the root runway, resolves the lines' scope (`@stackra` for an app on Stackra's lines alone)
  *           and delegates to Runway, pinning a Stackra line to this release; the product's CI calls it.
  * Runtime: node
@@ -11,7 +11,7 @@
  */
 import { join } from "node:path";
 
-import { RunwayEnvironment } from "@stackra/runway";
+import { RunwayEnvironment, STACKRA_LINE_OWNER } from "@stackra/runway";
 import { buildProduct, PRODUCT_BUILD_SETTINGS, readRunway } from "@stackra/runway/node";
 
 import { CliUsageError } from "#node/errors/cli-usage.error";
@@ -47,11 +47,18 @@ export async function runBuildProduct(context: CliContext): Promise<number> {
     ...Object.values(root.surfaces ?? {}).flatMap((entry) =>
       entry !== undefined && "shell" in entry ? [entry.shell] : [],
     ),
-    ...Object.values(root.mobile ?? {}).flatMap((app) => (app === undefined ? [] : [app.template])),
+    // A member app (`member: apps/<name>`) is packed from the repository and names no line.
+    ...Object.values(root.mobile ?? {}).flatMap((app) =>
+      app?.template === undefined ? [] : [app.template],
+    ),
   ].map((line) => line.split("/")[0] ?? "");
   const build = await buildProduct({
     repository: cwd,
-    scope: lineScope(text(values, "scope"), productPackages(root), owners),
+    // A runway that names no line (its only mobile apps are members) checks nothing out, so no scope is needed.
+    scope:
+      owners.length === 0
+        ? (text(values, "scope") ?? STACKRA_LINE_OWNER.scope)
+        : lineScope(text(values, "scope"), productPackages(root), owners),
     // A Stackra line the app has not installed is fetched at this core release (lockstep, ADR 0481 amendment).
     stackraVersion: cliVersion(),
     ...(os === undefined ? {} : { os }),
@@ -66,7 +73,7 @@ export async function runBuildProduct(context: CliContext): Promise<number> {
     );
   for (const [app, built] of Object.entries(build.mobile))
     io.out(
-      `mobile ${app}: ${built.template.package}@${built.template.version}, capabilities [${built.capabilities.join(", ")}], ${dryRun ? "EAS build recorded" : `EAS builds ${built.buildIds.join(", ") || "none"}`}\n`,
+      `mobile ${app}: ${built.member === undefined ? "" : `member ${built.member}, `}${built.template.package}@${built.template.version}, capabilities [${built.capabilities.join(", ")}], ${dryRun ? "EAS build recorded" : `EAS builds ${built.buildIds.join(", ") || "none"}`}\n`,
     );
   for (const app of build.skipped.mobile) io.out(`mobile ${app}: skipped (--surfaces-only)\n`);
   io.out(`wrote ${PRODUCT_BUILD_SETTINGS.manifest}${dryRun ? " (dry run)" : ""}\n`);

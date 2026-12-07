@@ -6,12 +6,13 @@
  *          refused until 4.2.6 and 4.3 are recorded as passed; an unknown app, a missing store account, a mode the app
  *          does not offer and a variant of an app without white-label are refused; with `line`, the job checks the
  *          template line out from a local source, commits the written config and builds that commit, all through a
- *          dry-run runner.
+ *          dry-run runner; an app built from an `app:mobile` member is packed from the repository into the checkout,
+ *          its own folder untouched, with no line and no commit asked for (STA-3665).
  * Boundary: test only; runs in a temporary folder with a fake command runner, so nothing reaches git or EAS.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0439 (decisions 2, 3 and 8, and enforcement).
  */
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -311,6 +312,82 @@ describe("runMobileJob", () => {
     calls = [];
     await runMobileJob(request());
     expect(calls.at(-1)).toContain("eas build --profile production");
+  });
+
+  it("packs an app:mobile member into the checkout, writes its config there and builds that commit", async () => {
+    const member = join(repository, "apps", "field");
+    mkdirSync(member, { recursive: true });
+    const memberAppJson = JSON.stringify({ expo: { name: "Field", slug: "field", plugins: [] } });
+    writeFileSync(join(member, "app.json"), memberAppJson);
+    writeFileSync(
+      join(member, "package.json"),
+      JSON.stringify({ name: "@acme/field", version: "1.2.0" }),
+    );
+    writeFileSync(
+      join(repository, "runway.yaml"),
+      JSON.stringify({
+        version: 3,
+        project: "acme",
+        environments: {},
+        mobile: {
+          field: {
+            member: "apps/field",
+            identity: {
+              ios: { bundleId: "com.acme.field" },
+              android: { package: "com.acme.field" },
+            },
+            eas: { channel: "production" },
+          },
+        },
+      }),
+    );
+    const into = join(repository, ".stackra", "mobile-field");
+    const cwds: (string | undefined)[] = [];
+    // pnpm pack leaves a tarball; tar "unpacks" it by copying the member, as the packed package holds its files.
+    const packing: CommandRunner = async (command, args, options) => {
+      cwds.push(options.cwd);
+      if (command === "pnpm" && args[0] === "pack") {
+        writeFileSync(join(String(args[2]), "acme-field-1.2.0.tgz"), "");
+        return "acme-field-1.2.0.tgz\n";
+      }
+      if (command === "tar") {
+        cpSync(member, String(args[3]), { recursive: true });
+        return "";
+      }
+      return run(command, args, options);
+    };
+    const result = await runMobileJob({
+      repository,
+      app: "field",
+      templateDir: into,
+      environment: "production",
+      stores: [],
+      buildOnly: true,
+      run: packing,
+    });
+
+    expect(result.template).toMatchObject({
+      line: "apps/field",
+      package: "@acme/field",
+      version: "1.2.0",
+      from: "member",
+    });
+    const appJson = JSON.parse(readFileSync(join(into, "app.json"), "utf8"));
+    expect(appJson.expo.ios.bundleIdentifier).toBe("com.acme.field");
+    expect(appJson.expo.android.package).toBe("com.acme.field");
+    expect(appJson.expo.runtimeVersion).toEqual({ policy: "appVersion" });
+    // The member's own folder is never written.
+    expect(readFileSync(join(member, "app.json"), "utf8")).toBe(memberAppJson);
+    expect(
+      calls.filter((call) => !call.startsWith("pnpm install")).map((call) => call.split(" ")[0]),
+    ).toEqual([
+      ...Array.from({ length: 4 }, () => "git"), // the member checkout's commit
+      ...Array.from({ length: 3 }, () => "git"), // the written config's commit
+      "git", // the EAS driver reads the commit it builds
+      "eas",
+    ]);
+    expect(cwds[0]).toBe(member);
+    expect(result.record.sha).toBe(SHA);
   });
 
   it("refuses a job with neither a commit nor a line", async () => {

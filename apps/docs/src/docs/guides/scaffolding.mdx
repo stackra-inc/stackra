@@ -112,7 +112,35 @@ After scaffolding:
 2. `pnpm install` to link the new member, then `pnpm verify`.
 3. Add a changeset (`pnpm changeset`).
 
-## Changing a template
+## From `stackra new app:mobile` to a store build
+
+In a product, `stackra new app:mobile field` writes the member `apps/field` and adds its entry to the root
+`runway.yaml` (`--dry-run` says it would):
+
+```yaml
+mobile:
+  field:
+    member: apps/field # built from this member, not from a template line
+    identity:
+      name: { en: Field }
+    eas: { channel: production }
+```
+
+1. Add the app's own ids and its EAS project to the entry: `identity.ios.bundleId`, `identity.android.package`
+   (they override the member's `app.json`) and `eas.project`; `stackra mobile onboard --app field` creates or finds
+   the ones that can be made by API.
+2. Name the store accounts: `stores.apple.account` and `stores.google.account`, or a tenant's own connected accounts
+   for a white-label build.
+3. `stackra build --product --dry-run` packs the member into `.stackra/mobile/field/` (`pnpm pack`, so `workspace:` and
+   `catalog:` versions become exact), writes the Expo config and `eas.json` there from the entry, and records the EAS
+   build without starting it. The member's own folder is never written. The member's workspace dependencies are
+   installed from your registry in that folder, so they must be published there.
+4. `stackra build --product` starts the EAS build, and Runway's store workflow (`runway-store.yml`, `action: build`)
+   builds and submits from the same folder to TestFlight and the Play internal track. A product with no mobile member
+   builds as before.
+
+An entry names exactly one of `template` (a shell line such as `stackra/mobile@0`) and `member`; a member imports its
+packages itself, so `packages` is refused beside it.
 
 Edit the template under `tools/scaffold/templates/` (a service is the CLI's `serviceTemplate`, in `packages/developer/cli/src/node/functions/service-template.function.ts`), then run the scaffold test of @stackra/cli (`pnpm --filter @stackra/cli test`). The test renders every kind into a temporary directory and fails if a token is left in a path or a file, if a rendered `.json` file does not parse, or if the rendered member fails the validator's member, service and exports checks. It asserts the v3 tree of every kind (no authored `main.ts` or barrel in packages and services, exports naming existing files, runway v3, route folders), and covers the optional entries, `--data`, the required `--description` (no TODO in any rendered file), the JSON escaping, the target repo's `LICENSE`, port allocation and `--dry-run`.
 

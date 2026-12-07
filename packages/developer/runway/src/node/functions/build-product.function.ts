@@ -4,8 +4,9 @@
  *          - per web surface: checks its shell line out, generates a bundle entry that loads every product package's
  *            `./<surface>` entry, has the bundler build it against the shell's import map into the folder the publish
  *            step reads, and writes the bundle manifest;
- *          - per mobile app: runs the mobile job (the template line checked out, the app's config and capability flags
- *            written, the product packages built in), with the EAS build;
+ *          - per mobile app: runs the mobile job (the template line checked out, or the app's `app:mobile` member
+ *            packed from the repository, the app's config and capability flags written, the product packages built
+ *            in), with the EAS build;
  *          - writes the build manifest (`dist/product/build.json`).
  *          `surfacesOnly` builds the web surfaces and lists the mobile apps as skipped (dev and preview); `surfaces`
  *          builds only the ones named. A surface on a Stackra line (`stackra/console@0`) is checked out from the app's
@@ -295,11 +296,12 @@ export async function buildProduct(request: ProductBuildRequest): Promise<Produc
     if (issues.length > 0) continue;
     const templateDir = join(repository, PRODUCT_BUILD_SETTINGS.mobileDir(app));
     rmSync(templateDir, { recursive: true, force: true });
+    // A member app is packed from the repository by the job itself; a template line comes from its source.
     const result = await runMobileJob({
       repository,
       app,
       templateDir,
-      line: source(entry.template),
+      ...(entry.template === undefined ? {} : { line: source(entry.template) }),
       environment: request.environment ?? RunwayEnvironment.Production,
       stores: [],
       buildOnly: true,
@@ -308,10 +310,11 @@ export async function buildProduct(request: ProductBuildRequest): Promise<Produc
     });
     mobile[app] = {
       template: {
-        line: entry.template,
+        line: entry.template ?? entry.member ?? "",
         package: result.template?.package ?? "",
         version: result.template?.version ?? "",
       },
+      ...(entry.member === undefined ? {} : { member: entry.member }),
       dir: relative(repository, templateDir),
       capabilities: [...(entry.capabilities ?? [])],
       packages,

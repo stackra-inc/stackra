@@ -22,8 +22,8 @@ export type LineCheckout = {
   readonly package: string;
   /** The exact version, `3.0.2`. */
   readonly version: string;
-  /** `registry` or `local`. */
-  readonly from: "registry" | "local";
+  /** `registry` or `local` for a template line; `member` for an `app:mobile` member packed from the repository. */
+  readonly from: "registry" | "local" | "member";
   /** The folder holding the release. */
   readonly dir: string;
   /** The commit of the folder, for a git checkout. */

@@ -15,9 +15,12 @@
  *          `{{PACKAGE}}` token), a member in a product carries no link to core's repository, the kind's workspace
  *          glob (`apps/*`) is added to `pnpm-workspace.yaml` when no glob there covers the member, oxfmt runs with
  *          the target's own install and config when it has one, and the notes name what the developer still decides
- *          (a console surface the app already has, a mobile or desktop app id).
+ *          (a console surface the app already has, a mobile or desktop app id). In a product with a root runway, an
+ *          `app:mobile` member also gets its `mobile.<name>` entry (`member: apps/<name>`, `addMobileEntry`), which
+ *          `stackra build --product` and the store workflow build from (STA-3665).
  * Boundary: writes the one new destination directory and, when its glob is missing, one item in the target's
- *           `pnpm-workspace.yaml`, then formats the member; with `dryRun` writes nothing and reports the glob.
+ *           `pnpm-workspace.yaml` (and, for a product's `app:mobile`, one entry in its root `runway.yaml`), then
+ *           formats the member; with `dryRun` writes nothing and reports the glob and the entry.
  * Runtime: node
  * Governing contract: ADR 0126 (member shapes and scaffold templates); ADR 0294; ADR 0453 (decision 11); ADR 0515
  *                     (a created app renders from the shipped templates, STA-1954; an app member is added later, by
@@ -54,6 +57,7 @@ import { sorted } from "#node/functions/sorted.function";
 import { workspaceRoot } from "#node/functions/workspace-root.function";
 import { BINARY_RE } from "#node/scaffold/constants/binary-re.constant";
 import { SCAFFOLD_KINDS } from "#node/scaffold/constants/scaffold-kinds.constant";
+import { addMobileEntry } from "#node/scaffold/functions/add-mobile-entry.function";
 import { ensureWorkspaceGlob } from "#node/scaffold/functions/ensure-workspace-glob.function";
 import { parseEntries } from "#node/scaffold/functions/parse-entries.function";
 import { retargetCatalogs } from "#node/scaffold/functions/retarget-catalogs.function";
@@ -179,7 +183,13 @@ const OXFMT_BIN = join("node_modules", ".bin", "oxfmt");
  * app beside a console surface the root runway already turns on (ADR 0515 decision 2, ADR 0436 decision 3), and the
  * app id a mobile or desktop template carries, which is core's until the product sets its own.
  */
-function appNotes(root: string, kind: string, rel: string, product: boolean): string[] {
+function appNotes(
+  root: string,
+  kind: string,
+  rel: string,
+  product: boolean,
+  mobile?: { readonly name: string; readonly added: boolean; readonly dryRun: boolean },
+): string[] {
   const notes: string[] = [];
   const runway = join(root, "runway.yaml");
   if (kind === "app:console" && existsSync(runway)) {
@@ -195,7 +205,16 @@ function appNotes(root: string, kind: string, rel: string, product: boolean): st
           "with no app member. Keep this app for screens that shell cannot hold (ADR 0436 decision 3).",
       );
   }
-  if (product && kind === "app:mobile")
+  if (product && kind === "app:mobile" && mobile !== undefined)
+    notes.push(
+      mobile.added
+        ? `runway.yaml: ${mobile.dryRun ? "would add" : "added"} mobile.${mobile.name} (member: ${rel}); set its ` +
+            "identity.ios.bundleId and identity.android.package to the product's own ids (they override app.json), " +
+            "its eas.project and its stores before the first build; stackra build --product then builds it"
+        : `runway.yaml already has mobile.${mobile.name}: set member: ${rel} there to build this app with ` +
+            "stackra build --product",
+    );
+  else if (product && kind === "app:mobile")
     notes.push(
       `set ios.bundleIdentifier and android.package in ${rel}/app.json to the product's own id before the first build`,
     );
@@ -286,7 +305,21 @@ export function scaffold({
   // product's name in a product. A tooling preset keeps its `@stackra/<name>-config`.
   const naming = memberNaming(root, app ? "app" : "package", name, scope);
   const product = naming.stackraVersion !== "workspace:*";
-  const notes = app ? appNotes(root, kind, rel, product) : [];
+  // A product's phone app is a root runway entry too: the build and the store workflow read it (STA-3665).
+  const runwayFile = join(root, "runway.yaml");
+  const mobileEntry =
+    product && kind === "app:mobile" && existsSync(runwayFile)
+      ? addMobileEntry(readFileSync(runwayFile, "utf8"), name, title ?? titleCase(name))
+      : undefined;
+  const notes = app
+    ? appNotes(
+        root,
+        kind,
+        rel,
+        product,
+        mobileEntry === undefined ? undefined : { name, added: mobileEntry.added, dryRun },
+      )
+    : [];
   const tokens: Record<string, string> = {
     NAME: name,
     PACKAGE: kind === "tooling" ? `@stackra/${name}-config` : naming.packageName,
@@ -389,6 +422,7 @@ export function scaffold({
     );
     if (licenceSource !== undefined) copyFileSync(licenceSource, join(dest, "LICENSE"));
     if (glob?.added !== undefined) writeFileSync(workspace, glob.text);
+    if (mobileEntry?.added === true) writeFileSync(runwayFile, mobileEntry.text);
     if (format) {
       // The target's own oxfmt and config when it has an install (a product rendered into with `--repo` from core
       // formats as the product does), else the workspace's the command runs in.

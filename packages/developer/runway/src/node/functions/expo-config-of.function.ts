@@ -2,7 +2,7 @@
  * Stackra file contract:
  * Purpose: `expoConfigOf(base, input)`, the Expo app config of one product app (or one scope's white-label variant of
  *          it): the template line's base `expo` block with the runway identity (name, ids, scheme, app links, tablet),
- *          the runtime version from the template line, the EAS project and update URL, the config plugins of the
+ *          the runtime version from the template line (a member app's own, else the app-version policy), the EAS project and update URL, the config plugins of the
  *          enabled capabilities and their flags (`extra.capabilities`, which the app reads to wire its drivers),
  *          every disabled capability's plugins, Info.plist keys, entitlements and Android permissions taken out, and
  *          the Sign in with Apple entitlement when the app offers Apple.
@@ -115,8 +115,12 @@ export function expoConfigOf(
     slug: entry.eas?.slug ?? `${input.project}-${input.app}`,
     ...(entry.eas?.owner === undefined ? {} : { owner: entry.eas.owner }),
     ...(identity.scheme === undefined ? {} : { scheme: identity.scheme }),
-    // The template line is the native line: an update only reaches binaries built from the same line.
-    runtimeVersion: entry.template.replaceAll(/[^A-Za-z0-9._+-]+/g, "-"),
+    // The template line is the native line: an update only reaches binaries built from the same line. A member app
+    // has no line: its own runtimeVersion, else Expo's app-version policy (a new version is a new native line).
+    runtimeVersion:
+      entry.template === undefined
+        ? (base["runtimeVersion"] ?? { policy: "appVersion" })
+        : entry.template.replaceAll(/[^A-Za-z0-9._+-]+/g, "-"),
     ...(projectId === undefined
       ? {}
       : { updates: { ...blockOf(base["updates"]), url: `https://u.expo.dev/${projectId}` } }),

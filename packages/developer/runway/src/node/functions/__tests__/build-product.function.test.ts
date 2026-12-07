@@ -2,7 +2,7 @@
  * Stackra file contract:
  * Purpose: the product build and deploy test set (`buildProduct`, `deployProduct`) on two products with no app members:
  *          the template PR's root runway and academy's (three surfaces, a portal preset, one mobile app with three
- *          packages). A dry run plans the bundles, writes each app's config with only its capability flags and its
+ *          packages), and on a product whose mobile app is an `app:mobile` member (packed, never written, STA-3665). A dry run plans the bundles, writes each app's config with only its capability flags and its
  *          packages built in, and records the EAS builds; a real build runs the bundler against the shell's import
  *          map and writes the bundle manifest; a flag the line does not offer is refused; the deploy publishes the
  *          built bundles and host rows, lists the landing seeds and submits the builds, and refuses a production deploy
@@ -11,7 +11,15 @@
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0436; ADR 0439; ADR 0441 (decision 3); ADR 0481.
  */
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import {
+  cpSync,
+  existsSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -23,6 +31,7 @@ import { buildProduct } from "#node/functions/build-product.function";
 import { deployProduct } from "#node/functions/deploy-product.function";
 import { dryRunCommand } from "#node/functions/dry-run-command.function";
 import { runProgram } from "#node/functions/run-program.function";
+import type { CommandRunner } from "#node/types/command-runner.type";
 import type { SurfaceBundler } from "#node/types/surface-bundler.type";
 
 import {
@@ -196,6 +205,64 @@ describe("buildProduct", () => {
       RunwayInvalidError,
     );
     expect(readdirSync(join(product, "dist/bundles/ops"))).toEqual([SHA.slice(0, 12)]);
+  });
+
+  it("dry-runs an app:mobile member: packs it into the checkout, writes its config, records the EAS build", async () => {
+    const runway = `version: 3
+project: acme-platform
+product:
+  key: acme
+mobile:
+  field:
+    member: apps/field
+    identity:
+      name: { en: Acme Field, ar: أكمي الميداني }
+      ios: { bundleId: com.acme.field }
+      android: { package: com.acme.field }
+    eas: { channel: production }
+environments:
+  production:
+    regions: [me-central-1]
+    domains: { zone: acme.example }
+    deploy: { on: promote, approval: github-environment }
+`;
+    writeProduct(product, runway, {});
+    const member = join(product, "apps", "field");
+    put(join(member, "package.json"), { name: "@acme/field", version: "0.3.0" });
+    put(join(member, "app.json"), { expo: { name: "Field", slug: "field", plugins: [] } });
+    const commands: string[] = [];
+    // pnpm pack leaves a tarball and tar "unpacks" the member; git answers the commit. EAS never runs (dry run).
+    const run: CommandRunner = async (command, args) => {
+      commands.push(`${command} ${args[0] ?? ""}`);
+      if (command === "pnpm" && args[0] === "pack") {
+        writeFileSync(join(String(args[2]), "acme-field-0.3.0.tgz"), "");
+        return "";
+      }
+      if (command === "tar") cpSync(member, String(args[3]), { recursive: true });
+      return command === "git" ? `${SHA}\n` : "";
+    };
+    const build = await buildProduct({
+      repository: product,
+      scope: "@acme",
+      sha: SHA,
+      dryRun: true,
+      run,
+    });
+
+    expect(build.mobile["field"]).toMatchObject({
+      template: { line: "apps/field", package: "@acme/field", version: "0.3.0" },
+      member: "apps/field",
+      dir: ".stackra/mobile/field",
+      packages: {},
+      buildIds: [],
+    });
+    const app = read(".stackra/mobile/field/app.json").expo;
+    expect(app.ios.bundleIdentifier).toBe("com.acme.field");
+    expect(app.name).toBe("Acme Field");
+    expect(build.planned.map((step) => [step.command, step.args[0]])).toEqual([["eas", "build"]]);
+    expect(commands).toContain("pnpm pack");
+    expect(commands.some((command) => command.startsWith("eas"))).toBe(false);
+    expect(read("apps/field/app.json").expo.name).toBe("Field");
   });
 
   it("builds the surfaces only for dev and preview, and lists the mobile apps as skipped", async () => {

@@ -79,6 +79,7 @@ export { bundleSurfaces } from "#node/functions/bundle-surfaces.function";
 export { canaryVerdict } from "#node/functions/canary-verdict.function";
 export { capabilityConfig } from "#node/functions/capability-config.function";
 export { checkoutLine } from "#node/functions/checkout-line.function";
+export { checkoutMember } from "#node/functions/checkout-member.function";
 export { checkOpsReview } from "#node/functions/check-ops-review.function";
 export { checkShellCompatibility } from "#node/functions/check-shell-compatibility.function";
 export { cloudflareAccountEnv } from "#node/functions/cloudflare-account-env.function";
@@ -166,6 +167,7 @@ export type { ServicePrincipalsOutcome } from "#node/types/service-principals-ou
 export type { DevServerOptions } from "#node/types/dev-server-options.type";
 export type { LineCheckout } from "#node/types/line-checkout.type";
 export type { LineCheckoutRequest } from "#node/types/line-checkout-request.type";
+export type { MemberCheckoutRequest } from "#node/types/member-checkout-request.type";
 export type { LineSource } from "#node/types/line-source.type";
 export type { ShellManifest } from "#node/types/shell-manifest.type";
 export type { MobileDev } from "#node/types/mobile-dev.type";
