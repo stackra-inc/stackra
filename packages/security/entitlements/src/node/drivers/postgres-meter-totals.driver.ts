@@ -34,6 +34,23 @@ const SUBJECTS = '"entitlements"."meter_subjects"';
 /** The ids of the events already counted. */
 const EVENTS = '"entitlements"."meter_events"';
 
+/**
+ * The day row's upsert, built once at module load from the fixed `MeterKind` values (never from a call's input, so
+ * every value of a call stays a bind parameter). How a second value combines depends on the meter's kind: `max` keeps
+ * the larger, `last` the later, `unique` keeps 0 (its distinct values live in `meter_subjects`), and `count` and `sum`
+ * add.
+ */
+const UPSERT_TOTAL =
+  `insert into ${TOTALS} (scope_id, meter, day, kind, total, last_at) values (?, ?, ?, ?, ?, ?) ` +
+  "on conflict (tenant_id, scope_id, meter, day) do update set " +
+  "total = case excluded.kind " +
+  `when '${MeterKind.Max}' then greatest(meter_totals.total, excluded.total) ` +
+  `when '${MeterKind.Last}' then case when excluded.last_at >= meter_totals.last_at ` +
+  "then excluded.total else meter_totals.total end " +
+  `when '${MeterKind.Unique}' then 0 ` +
+  "else meter_totals.total + excluded.total end, " +
+  "kind = excluded.kind, last_at = greatest(meter_totals.last_at, excluded.last_at)";
+
 /** The call's own rows: its tenant's, or the platform's outside a tenant, as the tables' policies write them. */
 const OWN = "tenant_id is not distinct from nullif(current_setting('app.tenant_id', true), '')";
 
@@ -142,16 +159,8 @@ export class PostgresMeterTotalsDriver extends Driver(MeterTotals) {
     const scope = usage.scopeId ?? null;
     const value = usage.kind === MeterKind.Unique ? 0 : usage.value;
     await sql.execute(
-      // raw-sql: the day row's upsert; how a second value combines depends on the meter's kind
-      `insert into ${TOTALS} (scope_id, meter, day, kind, total, last_at) values (?, ?, ?, ?, ?, ?) ` +
-        "on conflict (tenant_id, scope_id, meter, day) do update set " +
-        "total = case excluded.kind " +
-        `when '${MeterKind.Max}' then greatest(meter_totals.total, excluded.total) ` +
-        `when '${MeterKind.Last}' then case when excluded.last_at >= meter_totals.last_at ` +
-        "then excluded.total else meter_totals.total end " +
-        `when '${MeterKind.Unique}' then 0 ` +
-        "else meter_totals.total + excluded.total end, " +
-        "kind = excluded.kind, last_at = greatest(meter_totals.last_at, excluded.last_at)",
+      // raw-sql: the day row's upsert (UPSERT_TOTAL); how a second value combines depends on the meter's kind
+      UPSERT_TOTAL,
       [scope, usage.meter, day, usage.kind, value, usage.occurredAt],
     );
     if (usage.kind === MeterKind.Unique && usage.subject !== undefined)
