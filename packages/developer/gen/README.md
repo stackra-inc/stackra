@@ -922,7 +922,10 @@ answer that sets a cookie). Whatever `handle` throws, and a run refused because 
 service binds `OriginGuard` and `CsrfGuard` with the `app.cors` and `app.csrf` config rows, and one binding per
 `HealthIndicator` driver of a declared package (`@stackra/database/node`, `@stackra/cache`, `@stackra/queue`,
 `@stackra/realtime`, `@stackra/filesystem`, `@stackra/search`) with its package config row, so `/readyz` checks them
-with no hand wiring (`SERVER_CONTRIBUTIONS`). A package manifest's own config row, or a host override, wins over these
+with no hand wiring (`SERVER_CONTRIBUTIONS`). A service's own `Driver(HealthIndicator)` classes are bound the same
+way, one binding each (`MULTI_BOUND_PORTS`), never a driver table config narrows to one driver, so `/readyz` runs
+them beside the packages' indicators; that is how a service adds a readiness check, since gen owns the probe routes
+(`probe_path_taken`, STA-2877). A package manifest's own config row, or a host override, wins over these
 rows. The search indicator refuses an empty `search.health.table` when it is built, so a service with
 `@stackra/search` names one. `AgentRuntime` is bound with `AiMeter` (over the outbox) and `DiscoveryService`.
 

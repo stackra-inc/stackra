@@ -1,21 +1,23 @@
 /**
  * Stackra file contract:
- * Purpose: `MigrationsCheckService`, a readiness check (`migrations`) beside the bound `HealthIndicators`: `up`
- *          when the migration ledger (`schema_migrations`, golang-migrate's shape, which the migration runner writes
- *          before the service starts) holds one clean version and every table this build's models need exists.
- * Boundary: reads the ledger and the catalogue through the `Database` port only and writes nothing. `down` when the
- *           ledger is missing, empty or dirty (a migration that crashed mid-file), or when a model's table is absent (the
- *           build is newer than the database). A failure reports the error's name, never its message, and never throws.
+ * Purpose: `MigrationsHealthIndicatorDriver`, this service's `migrations` readiness check: `up` when the migration
+ *          ledger (`schema_migrations`, golang-migrate's shape, which the migration runner writes before the service
+ *          starts) holds one clean version and every table this build's models need exists.
+ * Boundary: `Driver(HealthIndicator)`, so gen binds it as a contribution (`MULTI_BOUND_PORTS`) and the `/readyz` gen
+ *           writes runs it beside the packages' indicators (`readinessOf`: timeout, cache, bare body). It reads the
+ *           ledger and the catalogue through the `Database` port only and writes nothing. `down` when the ledger is
+ *           missing, empty or dirty (a migration that crashed mid-file), or when a model's table is absent (the build
+ *           is newer than the database). A failure reports the error's name, never its message, and never throws; the
+ *           detail never reaches the probe's body.
  * Runtime: node
  * Governing contract: ADR 0159 (the compiled migration stream, `schema_migrations`); ADR 0238 (one logical database per
- *                     service); ADR 0190 (health); registry gap R-27.
+ *                     service); ADR 0091 (amendment of 2026-12-07: a service's own readiness checks); ADR 0457
+ *                     (multi-binding); registry gap R-27; STA-2877.
  */
-import { Service } from "@stackra/container";
-import { Duration, HealthStatus } from "@stackra/contracts";
+import { Driver } from "@stackra/container";
+import { Duration, HealthIndicator, HealthStatus } from "@stackra/contracts";
 import type { HealthReport } from "@stackra/contracts";
 import type { Database } from "@stackra/database";
-
-import type { ReadinessCheck } from "#modules/health/types/readiness-check.type";
 
 /** A row of golang-migrate's ledger. */
 interface LedgerRow {
@@ -34,9 +36,9 @@ function qualified(schema: string | undefined, table: string): string {
 }
 
 /** Whether the database is migrated to the schema this build expects. */
-export class MigrationsCheckService extends Service implements ReadinessCheck {
-  /** The dependency this check reports on. */
-  readonly name = "migrations";
+export class MigrationsHealthIndicatorDriver extends Driver(HealthIndicator) {
+  /** The check's name, which a `NotReadyError` reports when it is down (never in `/readyz`'s body). */
+  override readonly name = "migrations";
 
   private readonly database: Database;
 
@@ -49,7 +51,7 @@ export class MigrationsCheckService extends Service implements ReadinessCheck {
   }
 
   /** Reads the ledger, then looks for each model's table. */
-  async check(): Promise<HealthReport> {
+  override async check(): Promise<HealthReport> {
     const started = Date.now();
     try {
       const em = this.database.em();
