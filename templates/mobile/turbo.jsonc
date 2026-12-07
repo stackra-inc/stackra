@@ -1,0 +1,9 @@
+// Turborepo package configuration: extends the root turbo.jsonc and declares this member's tags (tier, then runtimes;
+// a line folder is built and served like an app, so `tier:app`, ADR 0441 amendment of 2026-12-04). Member-only task
+// overrides go here. The line is released as source (Runway checks it out and EAS builds it), never bundled by tsdown.
+// Owner: release-operations · Secrets: forbidden
+{
+  "$schema": "https://turborepo.dev/schema.json",
+  "extends": ["//"],
+  "tags": ["tier:app", "runtime:react-native"],
+}
