@@ -839,9 +839,10 @@ sets it per stack. `@stackra/tenancy`'s `RegionGuardDriver` refuses a call whose
 Two tiers, one API. The unit tier (`.test.ts`) runs on `MemoryDatabaseDriver`: real Postgres compiled to WASM
 ([PGlite](https://pglite.dev)) in the test process, the `memory` driver of the `Database` port (ADR 0266, memory first).
 The integration tier (`.int.test.ts`) runs on a Testcontainers Postgres through `usePostgres()`. Its default image is
-the Stackra test image, built once per test process from PostGIS 3.6 on Postgres 18 plus the PGDG pgvector package, so
-every approved extension (`Extension`, PostGIS included) can be created (gap db19); `usePostgres({ image })` runs
-another image without the build. `pnpm turbo run test:int --filter=@stackra/database` runs the tier (`vitest.int.config.ts`,
+the Stackra test image, built once per test process from the official Postgres 18 image (Debian trixie) plus the PGDG
+PostGIS 3 and pgvector packages, so every approved extension (`Extension`, PostGIS included) can be created (gap db19).
+Both the base and the packages exist for linux/amd64 and linux/arm64, so the build is native on an Apple Silicon Mac
+(STA-3475); `postgres-test-image.yml` builds it on both. `usePostgres({ image })` runs another image without the build. `pnpm turbo run test:int --filter=@stackra/database` runs the tier (`vitest.int.config.ts`,
 Docker needed); the CI Quality Gate runs every member's `test:int` (STA-1570).
 
 The unit tier's tools are optional peers: `@faker-js/faker`, `@electric-sql/pglite`, `@electric-sql/pglite-pgvector`

@@ -1,0 +1,103 @@
+# Stackra file contract:
+# Purpose: proves the integration tier's Postgres image (`POSTGRES_TEST_IMAGE` in @stackra/database, the image
+#          `usePostgres()` builds) on linux/amd64 and linux/arm64 when it changes (STA-3475): `postgis/postgis` had no
+#          arm64 manifest, so `test:int` failed on an Apple Silicon Mac until someone built amd64 by hand. Each
+#          architecture builds natively with docker buildx on its own free GitHub-hosted runner (ubuntu-latest and
+#          ubuntu-24.04-arm; this repository is public), checks the image is that architecture, and creates every
+#          approved extension (`Extension`, ADR 0160 and ADR 0314) in it, with a vector and a geography round-trip.
+#          Nothing is pushed: every host builds the image locally from the same Dockerfile, so no registry holds it.
+#          Advisory, never a required check (ADR 0166 CI2).
+# Secrets: none. The job has no token beyond reading the repository.
+# Owner: release-operations
+
+name: Postgres test image
+
+on:
+  pull_request:
+    paths:
+      - packages/data/database/src/testing/constants/postgres-test-image.constant.ts
+      - packages/data/database/src/testing/functions/build-postgres-test-image.function.ts
+      - packages/data/database/src/core/enums/extension.enum.ts
+      - .github/workflows/postgres-test-image.yml
+  workflow_dispatch:
+
+concurrency:
+  group: postgres-test-image-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions: {}
+
+jobs:
+  image:
+    name: Postgres test image (${{ matrix.arch }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-latest
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    env:
+      ARCH: ${{ matrix.arch }}
+      TAG: stackra-postgres-test:ci
+    steps:
+      - name: Checkout
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+          submodules: false
+
+      - name: Toolchain (mise)
+        uses: jdx/mise-action@9b200bcecbfd6303e69a4a261b2e09e3757440a7 # v5.2.0
+        with:
+          # Pinned: the action otherwise fetches its cached mise, whose release asset GitHub answered 504 for.
+          version: 2026.11.4
+          install_args: node
+
+      # The Dockerfile is the constant itself, read by Node's type stripping (the file imports nothing), so this job
+      # builds exactly what `buildPostgresTestImage` writes, with no copy to drift.
+      - name: Dockerfile from POSTGRES_TEST_IMAGE
+        run: |
+          mkdir -p "$RUNNER_TEMP/context"
+          node --input-type=module -e '
+            const { POSTGRES_TEST_IMAGE } = await import(
+              process.argv[1] + "/packages/data/database/src/testing/constants/postgres-test-image.constant.ts"
+            );
+            process.stdout.write(POSTGRES_TEST_IMAGE.dockerfile);
+          ' "$GITHUB_WORKSPACE" > "$RUNNER_TEMP/context/Dockerfile"
+          cat "$RUNNER_TEMP/context/Dockerfile"
+
+      - name: Build (docker buildx, linux/${{ matrix.arch }})
+        run: docker buildx build --platform "linux/$ARCH" --load --tag "$TAG" "$RUNNER_TEMP/context"
+
+      - name: The image is linux/${{ matrix.arch }}
+        run: |
+          built=$(docker image inspect --format '{{.Os}}/{{.Architecture}}' "$TAG")
+          echo "built $built"
+          [ "$built" = "linux/$ARCH" ]
+
+      # The extension names come from the `Extension` enum, so a new approved extension is checked here too.
+      - name: Every approved extension, a vector and a geography
+        run: |
+          extensions=$(sed -n 's/^  [A-Za-z]*: "\([a-z_]*\)",$/\1/p' \
+            packages/data/database/src/core/enums/extension.enum.ts)
+          [ -n "$extensions" ] || { echo "::error::no extension read from extension.enum.ts"; exit 1; }
+          docker run -d --name pg -e POSTGRES_PASSWORD=ci "$TAG"
+          for _ in $(seq 1 60); do
+            docker exec pg pg_isready -U postgres -h 127.0.0.1 >/dev/null 2>&1 && break
+            sleep 2
+          done
+          sql() { docker exec -i pg psql -v ON_ERROR_STOP=1 -U postgres -h 127.0.0.1 -At "$@"; }
+          for name in $extensions; do
+            sql -c "create extension if not exists $name"
+            echo "created $name"
+          done
+          sql -c "select '[1,2,3]'::vector <-> '[1,2,4]'::vector"
+          sql -c "select ST_AsText('SRID=4326;POINT(31.2 30.0)'::geography)"
+          sql -c "select postgis_full_version()"
+          docker rm -f pg >/dev/null
