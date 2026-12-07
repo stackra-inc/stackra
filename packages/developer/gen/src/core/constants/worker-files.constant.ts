@@ -11,9 +11,14 @@
 
 /** The Workers output paths, relative to the member root. */
 export const WORKER_FILES = {
+  /** The Worker module wrangler bundles (`main`). */
   entry: ".stackra/entry/worker.ts",
+  /** The route table the entry's router matches. */
   routes: ".stackra/worker/routes.ts",
+  /** The build facts Runway renders the wrangler bindings from. */
   facts: ".stackra/worker/stackra-worker.json",
+  /** The container wiring with only the Worker-loadable driver candidates. */
   wiring: ".stackra/gen/wiring.worker.ts",
+  /** The once-per-isolate boot (`boot(container)`). */
   boot: ".stackra/gen/boot.worker.ts",
 } as const;

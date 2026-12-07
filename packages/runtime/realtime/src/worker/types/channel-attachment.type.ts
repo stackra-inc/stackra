@@ -10,6 +10,7 @@
 
 /** A channel subscriber's attachment. */
 export interface ChannelAttachment {
+  /** Marks a channel subscriber, as against a room member. */
   readonly kind: "channel";
   /** The connection's id; its session is stored under `session:<peerId>`. */
   readonly peerId: string;
