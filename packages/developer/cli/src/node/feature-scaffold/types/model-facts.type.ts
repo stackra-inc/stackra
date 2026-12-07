@@ -16,9 +16,12 @@ export type ModelFacts = {
   /** The `HasPublicId` prefix (`orl`). */
   readonly prefix: string;
 
-  /** The fields declared in the class body whose type is a string, number, boolean or Date (nullable or not). */
+  /**
+   * The fields declared in the class body whose type is a string, number, boolean, Date, `Json` or an enum of the
+   * module (nullable or not).
+   */
   readonly fields: readonly FeatureField[];
 
-  /** Decorator name to the module it is imported from (`Str` to `@stackra/validation`). */
+  /** Each imported name to the module it is imported from (`Str` to `@stackra/validation`, an enum to its file). */
   readonly imports: ReadonlyMap<string, string>;
 };

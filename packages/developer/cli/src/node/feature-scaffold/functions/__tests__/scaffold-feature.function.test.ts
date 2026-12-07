@@ -182,8 +182,14 @@ describe(scaffoldFeature, () => {
     );
     const action = read("src/modules/orders/actions/create-order.action.ts");
     expect(action).toContain('  key: "order.create",');
-    expect(action).toContain("  idempotency: Idempotency.Optional,");
+    // A create is not idempotent by itself, so the key is required, as the notes example's create (STA-3474).
+    expect(action).toContain("  idempotency: Idempotency.Required,");
     expect(action).toContain("this.orders.create({");
+    // An explicit field set after `super()`, never a parameter property (STA-3474).
+    expect(action).toContain(
+      "  private readonly orders: OrderService;\n\n  /**\n   * @param orders - writes the rows.\n   */\n  constructor(orders: OrderService) {\n    super();\n    this.orders = orders;\n  }",
+    );
+    expect(action).toContain("add an order.");
     expect(read("src/modules/orders/schemas/create-order-input.schema.ts")).toContain(
       "  @Str({ max: 255 })\n  title!: string;",
     );
@@ -212,8 +218,24 @@ describe(scaffoldFeature, () => {
     expect(action).toContain('  key: "order_line.mark_paid",');
     expect(action).toContain("this.orderLines.findOneOrFail({ id: input.orderLineId })");
     expect(custom.notes).toEqual([
-      "write what mark paid does in src/modules/orders/actions/mark-paid-order-line.action.ts (it loads the order line and answers it)",
+      "write what mark paid does in src/modules/orders/actions/mark-paid-order-line.action.ts (it loads the order line and answers it); for an action on the collection, not one row, use --collection",
     ]);
+    expect(action).toContain("idempotency: Idempotency.Optional,");
+    // The stand-in service records what it was asked and never throws (STA-3474).
+    const test = read("src/modules/orders/actions/__tests__/mark-paid-order-line.action.test.ts");
+    expect(test).not.toMatch(/reject|throw/);
+    expect(test).toContain("expect(asked).toEqual([{ id: orderLineId }]);");
+    const getTest = read("src/modules/orders/queries/__tests__/get-order-line.query.test.ts");
+    expect(getTest).not.toMatch(/reject|throw/);
+    // The page input declares its own bounded `limit` and `cursor`, never `extends CursorInput` (STA-3474).
+    const listInput = read("src/modules/orders/schemas/list-order-lines-input.schema.ts");
+    expect(listInput).toContain("export class ListOrderLinesInput extends Schema {");
+    expect(listInput).toContain("  @Int({ min: 1, max: 100 })\n  limit = 20;");
+    expect(listInput).toContain("  cursor?: string;");
+    expect(listInput).not.toContain("extends CursorInput");
+    expect(read("src/modules/orders/queries/list-order-lines.query.ts")).toContain(
+      "  constructor(orderLines: OrderLineService) {\n    super();\n    this.orderLines = orderLines;\n  }",
+    );
     expect(read("src/modules/orders/schemas/mark-paid-order-line-input.schema.ts")).toContain(
       '  orderLineId!: PublicId<"ord">;',
     );
@@ -230,6 +252,121 @@ describe(scaffoldFeature, () => {
     expect(permissions).toContain("static readonly markPaid = Permission.L2;");
     // The queries read `read`, which the model wrote, so it is not added again.
     expect(permissions.match(/static readonly read/g)).toHaveLength(1);
+  });
+
+  it("makes an action on the collection with --collection: no id, POST, a count (STA-3474)", () => {
+    run({ kind: "module", name: "audits", model: "audit-entry" });
+    const made = run({
+      kind: "action",
+      name: "record-audit-entries",
+      module: "audits",
+      collection: true,
+    });
+
+    const action = read("src/modules/audits/actions/record-audit-entries.action.ts");
+    expect(action).toContain('  key: "audit_entry.record",');
+    expect(action).toContain("const count = await this.auditEntries.count();");
+    expect(action).toContain("async handle(_input: RecordAuditEntriesInput, _ctx: ActionContext)");
+    expect(action).toContain("`POST` on the collection");
+    const input = read("src/modules/audits/schemas/record-audit-entries-input.schema.ts");
+    expect(input).toContain("export class RecordAuditEntriesInput extends Schema {}");
+    expect(input).not.toContain("auditEntryId");
+    expect(read("src/modules/audits/schemas/record-audit-entries-output.schema.ts")).toContain(
+      "  @Int\n  count!: number;",
+    );
+    expect(made.notes).toEqual([
+      "write what record does in src/modules/audits/actions/record-audit-entries.action.ts (it acts on the audit entries and answers how many) and the fields it takes in record-audit-entries-input.schema.ts",
+    ]);
+    // The docs read as sentences: "an audit entry", never "a audit entry".
+    run({ kind: "action", name: "flag-audit-entry", module: "audits" });
+    // The file contract wraps at 120 columns, so the check reads its lines joined.
+    expect(
+      read("src/modules/audits/actions/flag-audit-entry.action.ts").replaceAll(/\n \*\s+/g, " "),
+    ).toContain("flag an audit entry.");
+  });
+
+  it("refuses --collection on create, update, delete and a query (STA-3474)", () => {
+    run({ kind: "module", name: "orders" });
+    expect(() =>
+      run({ kind: "action", name: "create-order", module: "orders", collection: true }),
+    ).toThrow("--collection is for a verb other than create, update or delete");
+    expect(() =>
+      run({ kind: "query", name: "search-orders", module: "orders", collection: true }),
+    ).toThrow("--collection is for an action");
+  });
+
+  it("writes json and enum fields: the enum's Enum.of file, the type imports and the column calls (STA-3474)", () => {
+    const made = run({
+      kind: "module",
+      name: "orders",
+      fields: "title:string,details:json?,status:enum(draft|sent|paid)",
+    });
+
+    expect(made.created).toContain("src/modules/orders/enums/order-status.enum.ts");
+    const enumeration = read("src/modules/orders/enums/order-status.enum.ts");
+    expect(enumeration).toContain("export const OrderStatus = Enum.of({");
+    expect(enumeration).toContain('  /** The draft status. */\n  Draft: "draft",');
+    expect(enumeration).toContain("export type OrderStatus = Enum.Value<typeof OrderStatus>;");
+    const model = read("src/modules/orders/models/order.model.ts");
+    expect(model).toContain('import type { Json } from "@stackra/contracts";');
+    expect(model).toContain(
+      'import type { OrderStatus } from "#modules/orders/enums/order-status.enum";',
+    );
+    expect(model).toContain("  details!: Json | null;");
+    expect(model).toContain("  status!: OrderStatus;");
+    // A decorated field comes before the undecorated ones (`stackra(member-order)`).
+    expect(model.indexOf("title!: string")).toBeLessThan(model.indexOf("details!: Json"));
+    const migration = read(
+      "src/modules/orders/database/migrations/0001-create-orders.migration.ts",
+    );
+    expect(migration).toContain('t.jsonb("details").nullable()');
+    expect(migration).toContain('t.enum("status", ["draft", "sent", "paid"]).notNull()');
+    expect(read("src/modules/orders/schemas/order-view.schema.ts")).toContain(
+      'import type { Json, PublicId } from "@stackra/contracts";',
+    );
+
+    // An action and a query read the json and enum fields back and sample them.
+    run({ kind: "action", name: "create-order", module: "orders" });
+    const input = read("src/modules/orders/schemas/create-order-input.schema.ts");
+    expect(input).toContain('import type { Json } from "@stackra/contracts";');
+    expect(input).toContain(
+      'import type { OrderStatus } from "#modules/orders/enums/order-status.enum";',
+    );
+    expect(input).toContain("  details?: Json | null;");
+    const test = read("src/modules/orders/actions/__tests__/create-order.action.test.ts");
+    expect(test).toContain('status: "draft"');
+    expect(test).toContain('details: { note: "x" }');
+
+    // A migration adds an enum to the model, with its file and its type import.
+    run({
+      kind: "migration",
+      name: "add-stage-to-orders",
+      module: "orders",
+      fields: "stage:enum(new|used)?",
+    });
+    expect(read("src/modules/orders/enums/order-stage.enum.ts")).toContain('Used: "used",');
+    expect(read("src/modules/orders/models/order.model.ts")).toContain(
+      'import type { OrderStage } from "#modules/orders/enums/order-stage.enum";',
+    );
+  });
+
+  it("refuses an enum with no model, a bad code or a code given twice (STA-3474)", () => {
+    run({ kind: "module", name: "orders" });
+    expect(() =>
+      run({
+        kind: "migration",
+        name: "add-stage-to-legacy",
+        module: "orders",
+        table: "legacy_orders",
+        fields: "stage:enum(new|used)?",
+      }),
+    ).toThrow("--fields: stage is an enum, which belongs to a model");
+    expect(() =>
+      run({ kind: "model", name: "invoice", module: "orders", fields: "state:enum(Open|closed)" }),
+    ).toThrow("--fields: state's codes are snake_case words separated by |");
+    expect(() =>
+      run({ kind: "model", name: "invoice", module: "orders", fields: "state:enum(open|open)" }),
+    ).toThrow("--fields: state names a code twice");
   });
 
   it("adds the read permission a query takes to a Permissions class that lacks it", () => {

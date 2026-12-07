@@ -30,7 +30,9 @@
  *           package given `--entries` or `--data` (optional react/native entries, database folders) renders the same
  *           way. The feature kinds (`module`, `model`, `migration`, `action`, `query`) add a piece of a feature inside a
  *           service through `scaffoldFeature` (`--member`, `--module`, `--model`, `--fields`, `--prefix`, `--global`,
- *           `--table`, `--dry-run`): new files only, plus the Permissions class, model and package.json they extend.
+ *           `--table`, `--collection`, `--dry-run`): new files only, plus the Permissions class, model and
+ *           package.json they extend. `--collection` makes an action of a verb other than create, update or delete
+ *           act on the collection, not one row (STA-3474).
  * Runtime: node
  * Governing contract: ADR 0282 (decision 3 and consequences: `new` moves in from `tools/scripts`); ADR 0294 (rule
  *                     R12); ADR 0295; ADR 0082 (API areas); config-model section 6 (seed packs); ADR 0349 (decision 2: product package
@@ -114,7 +116,7 @@ export const NEW_COMMAND: CliCommand = {
   summary:
     "Create a package, service, seed pack, tooling preset or app in the v3 shape (or regenerate one with --over), or add a module, model, migration, action or query to a service",
   usage:
-    "stackra new <package|service|seed-pack|tooling|app:console|app:mobile|app:desktop|app:docs> <name> [--category <c>] [--area <a>] [--description <text>] [--summary <text>] [--scope <product|@npm-scope>] [--over] [--keywords a,b] [--title <t>] [--port <n>] [--repo <path>] [--dry-run] [--entries react,native|none] [--data]  (a service takes --area, --summary, --repo and --data)\n       stackra new <module|model|migration|action|query> <name> [--module <key>] [--model <name>] [--fields name:type[?],...] [--prefix <abc>] [--global] [--table <t>] [--member <path>] [--dry-run]  (inside a service: module <key>, model <name>, migration <add-...> --fields, action <verb>-<model>, query <verb>-<model>)",
+    "stackra new <package|service|seed-pack|tooling|app:console|app:mobile|app:desktop|app:docs> <name> [--category <c>] [--area <a>] [--description <text>] [--summary <text>] [--scope <product|@npm-scope>] [--over] [--keywords a,b] [--title <t>] [--port <n>] [--repo <path>] [--dry-run] [--entries react,native|none] [--data]  (a service takes --area, --summary, --repo and --data)\n       stackra new <module|model|migration|action|query> <name> [--module <key>] [--model <name>] [--fields name:type[?],...] [--prefix <abc>] [--global] [--table <t>] [--collection] [--member <path>] [--dry-run]  (inside a service: module <key>, model <name>, migration <add-...> --fields, action <verb>-<model> [--collection], query <verb>-<model>; a field type is string, text, int, bool, timestamp, uuid, json or enum(<a>|<b>))",
   options: {
     category: { type: "string" },
     area: { type: "string" },
@@ -136,6 +138,7 @@ export const NEW_COMMAND: CliCommand = {
     prefix: { type: "string" },
     global: { type: "boolean" },
     table: { type: "string" },
+    collection: { type: "boolean" },
   },
   positionals: true,
   async run({ cwd, positionals, values, io }) {
@@ -155,6 +158,7 @@ export const NEW_COMMAND: CliCommand = {
         prefix: text(values["prefix"]),
         global: values["global"] === true,
         table: text(values["table"]),
+        collection: values["collection"] === true,
         dryRun,
       });
       const where = relative(workspaceRoot(made.member), made.member) || ".";
