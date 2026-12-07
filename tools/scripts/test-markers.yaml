@@ -16,6 +16,8 @@ gates:
     the OpenCode plugin puts shell and edit calls to the same guard, ask as deny: runs only where the OpenCode guard plugin is installed (.opencode/plugins/agent-guard)
   packages/commerce/fiscal/src/testing/__tests__/certification.int.test.ts:
     fiscal certification against authority sandboxes: runs only where an authority's sandbox credentials are configured
+  packages/data/media/src/node/drivers/__tests__/c2pa-round-trip.test.ts:
+    SUITE: runs only where the @contentauth/c2pa-node binding loads (Linux x64, the one binding the package ships; CI); there, or with C2PA_ROUND_TRIP_REQUIRED=1, a binding that does not load fails the suite instead of skipping it (STA-2791)
   packages/data/search/src/node/__tests__/search-index-isolation.int.test.ts:
     search index registry row security on Postgres: integration tier; runs where TESTBED_POSTGRES_HOST names a Postgres
   packages/data/search/src/node/database/migrations/__tests__/0010-contract-search-index-tenancy.migration.int.test.ts:
