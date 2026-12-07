@@ -3,7 +3,8 @@
  * Purpose: unit tests of `RUNWAY_COMMANDS` on the console, in a temporary repository: plan prints JSON and gives it
  *          as the `--json` data; deploy and promote hand their words to the dispatcher with `--dry-run`; drift exits
  *          1 when a Worker drifted; secrets sync passes its environment and dry run; validate exits 0 on clean files
- *          and 1 with each finding; status reads one deployment record per environment; a missing command or
+ *          and 1 with each finding; status reads one deployment record per environment and refuses a root runway
+ *          with no `providers` in one line (STA-3462, R8); a missing command or
  *          argument is a usage error (exit 2).
  * Boundary: test only; each command's dispatcher, drift reader, sync or GitHub reader is replaced through its field,
  *           so no git, gh, wrangler or sops runs.
@@ -149,5 +150,24 @@ describe("RunwayStatusCommand", () => {
     });
     expect(rows.find((row) => row["environment"] === "staging")?.["state"]).toBe("none");
     expect(asked).toContain("repos/acme/platform/deployments/7/statuses?per_page=1");
+  });
+
+  /** The minimal starter's root runway has no `providers`: a one-line refusal, not a TypeError (R8). */
+  it("refuses a root runway with no providers.github, asking GitHub nothing", async () => {
+    const asked: string[] = [];
+    class Status extends RunwayStatusCommand {
+      override api = (path: string): unknown => {
+        asked.push(path);
+        return [];
+      };
+    }
+    const bare = ROOT.replace("providers:\n  github:\n    org: acme\n    repo: platform\n", "");
+    const result = await run([Status], ["status"], repository(bare));
+    expect(result.exitCode).not.toBe(0);
+    expect(result.stdout + result.stderr).toContain(
+      "runway.yaml names no providers.github repository",
+    );
+    expect(result.stdout + result.stderr).not.toContain("Cannot read properties");
+    expect(asked).toEqual([]);
   });
 });
