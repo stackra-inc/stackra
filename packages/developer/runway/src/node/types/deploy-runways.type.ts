@@ -6,6 +6,7 @@
  * Runtime: node
  * Governing contract: ADR 0170 (what deploys where and how a release is promoted); STA-268.
  */
+import type { RootRunway } from "#core/types/root-runway.type";
 
 /** A caller workflow file of a target, by its name. */
 type Workflows = Readonly<Record<string, string>>;
@@ -32,12 +33,11 @@ export interface DeployRunways {
      * refuses a missing `github` block with one line instead of a TypeError (STA-3462, R8).
      */
     readonly providers?: {
-      readonly github?: {
-        readonly org: string;
-        readonly repo: string;
-        /** The GitHub environments the repository declares beyond the runway's own (with their reviewers). */
-        readonly environments?: Readonly<Record<string, unknown>>;
-      };
+      /**
+       * The repository block, typed as the root runway schema reads it (org, repo and the GitHub environments with
+       * their reviewers), so it passes straight to `proveGithubJob` without a cast.
+       */
+      readonly github?: NonNullable<RootRunway["providers"]>["github"];
     };
     /** The mobile apps, by app member folder name. */
     readonly mobile?: Readonly<Record<string, unknown>>;
