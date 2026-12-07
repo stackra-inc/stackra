@@ -5,13 +5,16 @@
  *          of the cache, of each bucket and queue, the cron switch, the secret names, the `config` values and the
  *          cross-app relay's `events`. A queue's `visibilityTimeoutSeconds` and `dlq` size the Encore Pub/Sub
  *          subscription its jobs ride: gen sets the subscription's ack deadline to the largest timeout any environment
- *          gives the queue, and Encore always dead-letters, so gen warns of `dlq: false` (STA-2050).
+ *          gives the queue, and Encore always dead-letters, so gen warns of `dlq: false` (STA-2050). `destinations`
+ *          sends this service somewhere other than the root's services destination in this environment (ADR 0542
+ *          decision 2: some services of a repository on Cloudflare Workers, the rest where the root sends them).
  * Boundary: internal. Strict at its top: a root key (`deployable`, `isolate`, `group`, `cpu`, `memory`, `instances`)
  *           fails here. The size blocks stay open, as the canonical schema leaves them.
  * Runtime: isomorphic
  * Governing contract: ADR 0296 (decision 1), ADR 0238 (logical databases and pool budgets), ADR 0160 (extensions: the
  *                     approved names, `PostgresExtension`), ADR 0511 (decisions 11 to 15, amendment of 2026-11-02),
- *                     ADR 0148 (decisions 3 and 6: jobs ride Encore Pub/Sub in SaaS).
+ *                     ADR 0148 (decisions 3 and 6: jobs ride Encore Pub/Sub in SaaS), ADR 0542 (decision 2: the
+ *                     destination per service and environment); STA-3559.
  */
 import { Enum } from "@stackra/contracts";
 import { z } from "zod";
@@ -65,4 +68,6 @@ export const SERVICE_ENVIRONMENT_SCHEMA = z.strictObject({
   secrets: SECRET_NAMES_SCHEMA.optional(),
   config: CONFIG_VALUES_SCHEMA.optional(),
   events: SERVICE_EVENTS_SCHEMA.optional(),
+  // ADR 0542 decision 2: this service's own destination in this environment, over the root's services destination.
+  destinations: z.strictObject({ services: z.string().min(1) }).optional(),
 });
