@@ -49,8 +49,9 @@ function driverWith(options: { readonly conflicts?: number; readonly failure?: E
         throw new Error("You cannot call 'EntityManager.findOne()' with empty 'where' parameter");
       return rows.at(-1) ?? null;
     }),
-    find: vi.fn(async (_where: object, query: { readonly limit?: number } = {}) =>
-      rows.toReversed().slice(0, query.limit ?? rows.length),
+    find: vi.fn(
+      async (_where: object, query: { readonly orderBy?: object; readonly limit?: number } = {}) =>
+        rows.toReversed().slice(0, query.limit ?? rows.length),
     ),
     insert: vi.fn(async (data: AccessLink) => {
       if (options.failure !== undefined) throw options.failure;
@@ -115,6 +116,8 @@ describe("PostgresAccessLogSinkDriver", () => {
     const { driver, rows, entries } = driverWith({ conflicts: 1 });
     await driver.write(recordOf("call_1"));
     expect(entries.find).toHaveBeenCalledTimes(2);
+    // the head is the newest row of the chain: a changed sort or a dropped limit would link after a stale row
+    expect(entries.find).toHaveBeenCalledWith({}, { orderBy: { sequence: "desc" }, limit: 1 });
     expect(rows).toHaveLength(1);
   });
 
