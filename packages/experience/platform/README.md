@@ -80,6 +80,26 @@ worker, `skip_waiting` from a page; the outbox's Background Sync tag is `stackra
 payload in IndexedDB (`stackra_platform`, store `share_inbox`) and redirects to `<page>?shared=<id>`, which
 `platform.shareTarget.take(id)` reads once.
 
+## The captcha check
+
+A public form's action injects `CaptchaVerifier` and asks it about the token the form sent. The port has two drivers,
+`memory` (no provider: tests and local runs) and `turnstile` (Cloudflare Turnstile, secret `TURNSTILE_SECRET_KEY`), and
+`DriverName<CaptchaVerifier>` is exactly `"memory" | "turnstile"` (STA-3600). A service picks one with a config field,
+so each environment chooses in its runway values and nothing is hard-coded:
+
+```ts
+import type { DriverName } from "@stackra/container";
+import type { CaptchaVerifier } from "@stackra/platform/contracts";
+import { Schema } from "@stackra/validation";
+
+export class SupportOptions extends Schema {
+  /** The captcha driver; runway sets `memory` in development and `turnstile` in production. */
+  captcha: DriverName<CaptchaVerifier> = "turnstile";
+}
+```
+
+Gen reads the field as the port's selector, so the wiring takes the driver the config names.
+
 ## Kiosk mode and the second screen
 
 ```ts

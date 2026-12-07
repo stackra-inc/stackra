@@ -25,6 +25,7 @@ export type { BadgeCapability } from "#contracts/types/badge-capability.type";
 export type { BarcodeFormat } from "#contracts/types/barcode-format.type";
 export type { CapabilityRefusal } from "#contracts/types/capability-refusal.type";
 export type { CapabilityResult } from "#contracts/types/capability-result.type";
+export type { CaptchaVerifierDriverName } from "#contracts/types/captcha-verifier-driver-name.type";
 export type { DevicePermission } from "#contracts/types/device-permission.type";
 export type { DevicePermissionStatus } from "#contracts/types/device-permission-status.type";
 export type { FileHandlingCapability } from "#contracts/types/file-handling-capability.type";
