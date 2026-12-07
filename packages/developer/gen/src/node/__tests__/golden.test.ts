@@ -185,13 +185,16 @@ function snapshot(workspace: string): Map<string, string> {
   );
 }
 
-/** One refusal or warning as the golden records it: the frozen code and where, never the wording. */
+/**
+ * One refusal, warning or info notice as the golden records it: the frozen code and where, never the wording.
+ * `severity` mirrors `GenError.severity`: absent on a refusal, `"warning"` or `"info"` (STA-2663) otherwise.
+ */
 interface GoldenRefusal {
   readonly member: string;
   readonly code: string;
   readonly file: string;
   readonly subject: string;
-  readonly severity?: "warning";
+  readonly severity?: "warning" | "info";
 }
 
 describe("gen golden snapshots (STA-1320)", () => {
