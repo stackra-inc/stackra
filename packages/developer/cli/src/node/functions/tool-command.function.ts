@@ -5,7 +5,8 @@
  *          fresh generated configs and entries, then starts the tool `resolveTool` picks. At the workspace root it fans
  *          out through `turbo run <task>`, whose member scripts call `stackra <task>` again: the task's `TASKS` entry
  *          (A45), printed before it runs, with the words after `--` added (`test --coverage` runs `turbo run test:coverage`,
- *          `test --tier e2e` runs `turbo run test:e2e`).
+ *          `test --tier e2e` runs `turbo run test:e2e`; `test --tier load` runs `turbo run test:load --concurrency=1`,
+ *          so two members never soak side by side, STA-317).
  *          A docs app (`src/config/docs.config.ts`, STA-1316) always runs gen first, `lint` included, since the
  *          checks read the site gen assembles: `dev` keeps gen watching `src/` while the site's dev server runs. For a
  *          Mintlify site `lint` runs `mint broken-links`, then `mint a11y`; for a Fumadocs site (STA-2026) it builds the
@@ -109,17 +110,35 @@ export function toolCommand(task: ToolTask, summary: string): CliCommand {
       if (existsSync(join(cwd, "pnpm-workspace.yaml"))) {
         if (target !== undefined)
           throw new CliUsageError("--target picks one app's target; run it in the app");
-        if (tier !== undefined && tier !== "unit" && tier !== "contract" && tier !== "e2e") {
-          throw new CliUsageError(`unknown tier: ${tier} (expected unit, contract or e2e)`);
+        if (
+          tier !== undefined &&
+          tier !== "unit" &&
+          tier !== "contract" &&
+          tier !== "load" &&
+          tier !== "e2e"
+        ) {
+          throw new CliUsageError(`unknown tier: ${tier} (expected unit, contract, load or e2e)`);
         }
         if (coverage && tier !== undefined && tier !== "unit") {
           throw new CliUsageError(`--coverage measures the unit tier, not ${tier}`);
         }
+        // turbo starts the members with `stackra <task>` and no flags, so the variable carries --verbose to them.
+        const env = values["verbose"] === true ? { [VERBOSE_VARIABLE]: "1" } : undefined;
+        // The load tier runs one member at a time: two soaks side by side would share the box and halve each
+        // other's numbers (STA-317). The words after `--` still pass on (A45).
+        if (tier === "load")
+          return runProcess(
+            {
+              command: "turbo",
+              args: ["run", "test:load", "--concurrency=1", ...rest],
+              cwd,
+              ...(env === undefined ? {} : { env }),
+            },
+            io,
+          );
         // The unit tier is the task itself, or `test:coverage` with --coverage; another tier is its own task.
         const unitTask = coverage ? "test:coverage" : task;
         const turboTask = tier === undefined || tier === "unit" ? unitTask : `test:${tier}`;
-        // turbo starts the members with `stackra <task>` and no flags, so the variable carries --verbose to them.
-        const env = values["verbose"] === true ? { [VERBOSE_VARIABLE]: "1" } : undefined;
         // A45: at the root the command is the task's `TASKS` entry (or the app's override of it), printed before it
         // runs, with the words after `--` passed on; `start` has no entry and keeps its plain fan-out.
         if (resolveTask(turboTask, cwd) !== undefined)
