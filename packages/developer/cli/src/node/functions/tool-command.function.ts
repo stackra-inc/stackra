@@ -4,9 +4,10 @@
  *          runs gen first (except for `lint`, and for members without `stackra.config.ts`), so the tool always sees
  *          fresh generated configs and entries, then starts the tool `resolveTool` picks. At the workspace root it fans
  *          out through `turbo run <task>`, whose member scripts call `stackra <task>` again: the task's `TASKS` entry
- *          (A45), printed before it runs, with the words after `--` added (`test --coverage` runs `turbo run test:coverage`,
- *          `test --tier e2e` runs `turbo run test:e2e`; `test --tier load` runs `turbo run test:load --concurrency=1`,
- *          so two members never soak side by side, STA-317).
+ *          (A45), printed before it runs, with the words after `--` added (`test --coverage` runs
+ *          `turbo run test:coverage`, `test --tier int` runs `turbo run test:int`, `test --tier e2e` runs
+ *          `turbo run test:e2e`; `test --tier load` runs `turbo run test:load --concurrency=1`, so two members never
+ *          soak side by side, STA-317).
  *          A docs app (`src/config/docs.config.ts`, STA-1316) always runs gen first, `lint` included, since the
  *          checks read the site gen assembles: `dev` keeps gen watching `src/` while the site's dev server runs. For a
  *          Mintlify site `lint` runs `mint broken-links`, then `mint a11y`; for a Fumadocs site (STA-2026) it builds the
@@ -33,7 +34,8 @@
  * Runtime: node
  * Governing contract: ADR 0295 (decision 5: tools read the configs gen writes); the task vocabulary rule (root
  *                     commands run `turbo run <task>`); ADR 0182 (test tiers); amendment 2026-12-04 item A45; plan item
- *                     A48 (2026-12-04 amendment, step C: a way to see the raw output).
+ *                     A48 (2026-12-04 amendment, step C: a way to see the raw output); STA-3462 (`--tier int` at the
+ *                     root).
  */
 import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -72,6 +74,20 @@ const TSDOWN_CONFIGS = [
   "tsdown.config.js",
   "tsdown.config.mjs",
 ];
+
+/**
+ * The tiers `--tier` takes at the workspace root, each a turbo task: `unit` is `test` (or `test:coverage` with
+ * `--coverage`), `load` is `test:load` one member at a time, the others `test:<tier>`. `worker` is left out: it is
+ * one member's Miniflare run, with no turbo task behind it.
+ */
+const ROOT_TIERS: ReadonlySet<string> = new Set([
+  "unit",
+  "int",
+  "contract",
+  "load",
+  "e2e",
+  "wiring",
+]);
 
 /** The variable a root `stackra dev --verbose` hands its member runs through turbo (the starter passes `STACKRA_*`). */
 const VERBOSE_VARIABLE = "STACKRA_VERBOSE";
@@ -172,16 +188,12 @@ export function toolCommand(task: ToolTask, summary: string): CliCommand {
       if (existsSync(join(cwd, "pnpm-workspace.yaml"))) {
         if (target !== undefined)
           throw new CliUsageError("--target picks one app's target; run it in the app");
-        if (
-          tier !== undefined &&
-          tier !== "unit" &&
-          tier !== "contract" &&
-          tier !== "load" &&
-          tier !== "e2e" &&
-          tier !== "wiring"
-        ) {
+        // Every tier a member takes through turbo fans out at the root too: `int` runs the `test:int` task (each
+        // member's `test:int` script), as `stackra test:int` does (F-04 of the 0.34.0 CLI test matrix: it used to be
+        // refused). `worker` stays a member tier: it starts one member's Miniflare run, never a turbo task.
+        if (tier !== undefined && !ROOT_TIERS.has(tier)) {
           throw new CliUsageError(
-            `unknown tier: ${tier} (expected unit, contract, load, e2e or wiring)`,
+            `unknown tier: ${tier} (expected unit, int, contract, load, e2e or wiring)`,
           );
         }
         if (coverage && tier !== undefined && tier !== "unit") {

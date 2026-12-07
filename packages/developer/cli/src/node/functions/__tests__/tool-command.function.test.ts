@@ -3,9 +3,9 @@
  * Purpose: unit tests of `toolCommand`: its usage lists the task's options; in a member it runs gen first (not for
  *          lint, not without `stackra.config.ts`) and stops on a refusal; a package with no entry and no tsdown config
  *          has nothing to build; at the workspace root it fans out through
- *          `turbo run <task>` (`test:e2e` and `test:contract` for those tiers; `test:contract` has no `TASKS` entry, so it
- *          is a plain `turbo run`; `test:load` one member at a time), printing the command and passing the words after
- *          `--` on
+ *          `turbo run <task>` (`test:int`, `test:e2e` and `test:contract` for those tiers; `test:contract` has no `TASKS`
+ *          entry, so it is a plain `turbo run`; `test:load` one member at a time), printing the command and passing the
+ *          words after `--` on
  *          (A45), with turbo from the root's own `node_modules/.bin` and no app override of a member task or of `start`
  *          (review H1, M4), and refuses `--target`; a Fumadocs docs site's `lint` builds
  *          the site and then fails on a broken link, naming the page (STA-2026); a service's `dev` gets the dev compose's
@@ -497,6 +497,12 @@ describe("toolCommand", () => {
       { command: turbo, args: ["run", "test:e2e"], cwd: root, binsUpTo: root },
       expect.anything(),
     );
+    // `int` at the root is the `test:int` task, as `stackra test:int` runs it (F-04).
+    await toolCommand("test", "Test").run(context({ tier: "int" }));
+    expect(spawn).toHaveBeenLastCalledWith(
+      { command: turbo, args: ["run", "test:int"], cwd: root, binsUpTo: root },
+      expect.anything(),
+    );
     await toolCommand("test", "Test").run(context({ tier: "contract" }));
     expect(spawn).toHaveBeenLastCalledWith(
       { command: "turbo", args: ["run", "test:contract"], cwd: root },
@@ -530,6 +536,10 @@ describe("toolCommand", () => {
       expect.anything(),
     );
     await expect(toolCommand("test", "Test").run(context({ tier: "soak" }))).rejects.toThrow(
+      CliUsageError,
+    );
+    // `worker` is one member's Miniflare run with no turbo task behind it, so the root refuses it.
+    await expect(toolCommand("test", "Test").run(context({ tier: "worker" }))).rejects.toThrow(
       CliUsageError,
     );
     expect(gen).not.toHaveBeenCalled();

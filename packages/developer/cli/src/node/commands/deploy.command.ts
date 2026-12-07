@@ -4,7 +4,8 @@
  *          with `--product` a built product's surfaces and mobile builds. The body is `DEPLOY_COMMAND`, unchanged.
  * Boundary: the environment's approval, lock and secret sync are the body's; no secret value passes through an argument.
  * Runtime: node
- * Governing contract: ADR 0482; ADR 0525; ADR 0282 (decision 3); ADR 0506; ADR 0500 (decision 7); STA-2883.
+ * Governing contract: ADR 0482; ADR 0525; ADR 0282 (decision 3); ADR 0506; ADR 0500 (decision 7); STA-2883; ADR 0468
+ *                     (`--approved` proves nothing); STA-3462.
  */
 import { Command, Option, type CommandIo } from "@stackra/console";
 import { Str } from "@stackra/validation";
@@ -72,9 +73,14 @@ export class DeployCommand extends Command({
   @Option({ description: "With --product: the mobile builds only" })
   mobileOnly = false;
 
-  /** The environment's approval was given (checked against the job's OIDC token) */
+  /**
+   * Still parsed so older jobs run; it proves nothing. The job's GitHub OIDC token proves the environment's approval
+   * (ADR 0468, STA-2100), so the description says the flag is ignored, as `stackra promote` does (F-03 of the 0.34.0
+   * CLI test matrix: this one read as if the flag were the approval).
+   */
   @Option({
-    description: "The environment's approval was given (checked against the job's OIDC token)",
+    description:
+      "Ignored: the job's GitHub OIDC token proves the environment's approval (ADR 0468)",
   })
   approved = false;
 

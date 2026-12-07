@@ -26,8 +26,14 @@ export class McpExecCommand extends Command({
   /** The body it runs, unchanged; every option the body reads is a field here. */
   static readonly body: CliCommand = MCP_EXEC_COMMAND;
 
-  /** The secrets the server reads from its environment, comma-separated (the body refuses an empty list). */
-  @Option({ description: "The secrets the server reads from its environment: NAME[,NAME…]" })
+  /**
+   * The secrets the server reads from its environment, comma-separated. Optional: a server that needs no secret runs
+   * without `--env`; the body refuses only an `--env` given with an empty value (F-22 of the 0.34.0 CLI test matrix).
+   */
+  @Option({
+    description:
+      "The secrets the server reads from its environment: NAME[,NAME…] (optional; leave it out for none)",
+  })
   @Str
   env?: string;
 

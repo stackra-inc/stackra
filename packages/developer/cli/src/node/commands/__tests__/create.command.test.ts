@@ -16,7 +16,8 @@
  *          a first commit git refuses for want of a user identity is named as that, with the two `git config`
  *          commands in the next steps, never as the hooks' refusal (STA-3462);
  *          the app's `.npmrc` names the registry it fetched from (STA-2897); and the package README documents the
- *          command and every one of its options.
+ *          command and every one of its options. A `--profile` that is not minimal, internal or full is a usage error
+ *          before the starter is fetched (F-09, STA-3462).
  * Boundary: test only; the starter is a stub, the folder a temporary one and every child process scripted.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0515 (enforcement); STA-1952 spec User Story 1; STA-1966;
@@ -863,5 +864,17 @@ describe("CreateCommand", () => {
     const rows = new Set([...section.matchAll(/^\| `(--[a-z-]+)/gm)].map((match) => match[1]));
     expect(flags.filter((flag) => !rows.has(flag))).toEqual([]);
     expect([...rows].filter((row) => !flags.includes(row ?? ""))).toEqual([]);
+  });
+
+  it("refuses a --profile that is not a starter profile as a usage error, before the starter (F-09)", async () => {
+    const result = await runCommandForTest(
+      [CreateCommand],
+      [...filesOnly, "--yes", "--profile", "tiny"],
+      { cwd: root },
+    );
+    expect(result.exitCode).toBe(2);
+    expect(result.stderr).toContain("minimal, internal, full");
+    // Nothing was fetched or written: the folder was never made.
+    expect(existsSync(join(root, "app"))).toBe(false);
   });
 });

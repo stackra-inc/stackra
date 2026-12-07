@@ -23,7 +23,8 @@
  *           "Changed:". A package gets the workspace LICENSE when it has none yet. The template kinds (`tooling`,
  *           `app:console`, `app:mobile`, `app:desktop`, `app:docs`) render through `scaffold` from the workspace's
  *           `tools/scaffold/templates`, else the copy `@stackra/cli` ships (was `tools/scripts/scaffold.mjs`, `pnpm new`): `--description` and `--summary` required,
- *           `--keywords`, `--title`, `--port`, `--scope`, `--repo <path>` and `--dry-run`, then oxfmt formats the
+ *           `--keywords`, `--title`, `--port` (a TCP port from 1 to 65535, else a usage error: F-20 of the 0.34.0 CLI
+ *           test matrix), `--scope`, `--repo <path>` and `--dry-run`, then oxfmt formats the
  *           member; a dependency no catalog of the workspace holds is named, with the step to add it. An app takes the
  *           product's name, and the kind's glob (`apps/*`) joins `pnpm-workspace.yaml` when no glob there covers the
  *           member, which `--dry-run` reports without writing (a created app lists no `apps/*`, STA-3470); the notes
@@ -38,7 +39,8 @@
  * Governing contract: ADR 0282 (decision 3 and consequences: `new` moves in from `tools/scripts`); ADR 0294 (rule
  *                     R12); ADR 0295; ADR 0082 (API areas); config-model section 6 (seed packs); ADR 0349 (decision 2: product package
  *                     names); STA-1210 (`--scope`, `--over`); STA-2855 (the feature kinds; ADR 0294, 0305, 0159);
- *                     ADR 0515 (a created app is a product repository); STA-3470 (`new app:*` in a created app).
+ *                     ADR 0515 (a created app is a product repository); STA-3470 (`new app:*` in a created app);
+ *                     STA-3462 (`--port` checked as a TCP port).
  */
 import {
   copyFileSync,
@@ -181,6 +183,14 @@ export const NEW_COMMAND: CliCommand = {
         throw new CliUsageError("name the member: stackra new <kind> <name>");
       const repo = text(values["repo"]);
       const port = text(values["port"]);
+      // A TCP port, checked here as a usage error (exit 2) before anything renders: `Number("abc")` would otherwise
+      // render NaN into the app's template (F-20 of the 0.34.0 CLI test matrix). Digits only, so `80.5` and `1e3`
+      // are refused too, and the range is the TCP one.
+      if (
+        port !== undefined &&
+        (!/^\d{1,5}$/.test(port) || Number(port) < 1 || Number(port) > 65_535)
+      )
+        throw new CliUsageError(`--port takes a TCP port from 1 to 65535, got ${port}`);
       const scope = text(values["scope"]);
       if (scope !== undefined && !KEBAB.test(scope.replace(/^@/, "")))
         throw new CliUsageError("--scope takes a product key (velora) or an npm scope (@acme)");

@@ -19,7 +19,7 @@ import type { CliCommand } from "#node/types/cli-command.type";
 export const MCP_EXEC_COMMAND: CliCommand = {
   name: "mcp exec",
   summary:
-    "Start an MCP server with its secrets in its environment (stackra mcp exec --env NAME -- <command>)",
+    "Start an MCP server with its secrets in its environment (stackra mcp exec [--env NAME] -- <command>)",
   usage: "stackra mcp exec [--env NAME[,NAME…]] -- <command> [args…]",
   options: { env: { type: "string" } },
   async run({ cwd, rest, values }) {
