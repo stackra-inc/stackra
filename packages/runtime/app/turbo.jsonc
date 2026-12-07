@@ -13,6 +13,9 @@
     "runtime:worker",
     "runtime:react-native",
   ],
+  // The Workers end-to-end fixture (ADR 0542) imports `stackra-e2e-orm-functions`, a module its test writes and
+  // aliases when wrangler bundles the fixture Worker: not a package, so no manifest can declare it.
+  "boundaries": { "implicitDependencies": ["stackra-e2e-orm-functions"] },
   "tasks": {
     // The worker tier bundles a fixture service that imports this package by name (ADR 0542): it needs this package's
     // own build as well as its dependencies'.
