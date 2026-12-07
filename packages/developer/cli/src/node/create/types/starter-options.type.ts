@@ -1,7 +1,8 @@
 /**
  * Stackra file contract:
  * Purpose: `StarterOptions`, what `starterFiles` turns a starter into an app with: the profile, the names and the
- *          `@stackra/*` version, the registry (and, for a pre-release check, the packed tarballs that override it).
+ *          `@stackra/*` version, the registry (and, for a pre-release check, the packed tarballs that override it), and the paths a chosen surface
+ *          brings beyond the profile (`include`, STA-3662).
  * Boundary: type only.
  * Runtime: node
  * Governing contract: ADR 0515; STA-1952 spec FR-006 and FR-007.
@@ -30,4 +31,11 @@ export type StarterOptions = {
 
   /** Package name to a `file:` tarball spec, written as pnpm overrides. */
   readonly tarballs?: Readonly<Record<string, string>>;
+
+  /**
+   * Starter paths (POSIX globs, as the profile's `include`) the app takes on top of its profile's own, such as the
+   * mobile app's assets and store listing when `stackra create --surfaces` adds a mobile app (STA-3662). The profile's
+   * `exclude` does not apply to them; the never-written files (the manifest, the lock, `starter/`) stay out.
+   */
+  readonly include?: readonly string[];
 };

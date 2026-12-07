@@ -6,7 +6,8 @@
  *          the CLI's exact version (and packed tarballs as pnpm overrides), the Stackra registry line of each Stackra
  *          scope (`ITEM_SCOPES`: `@stackra`, `@stackra-pro`) in `.npmrc` when the starter's own `.npmrc` does not map
  *          it (with `options.registry`, that registry, and every scope line the starter maps to the default host moves
- *          to it), and the app's name, key and scope in its spelling list (`spellingWords`).
+ *          to it), and the app's name, key and scope in its spelling list (`spellingWords`). `options.include` adds
+ *          the starter paths a chosen surface brings beyond the profile (the mobile app's assets, STA-3662).
  *          Each service's tsconfig.json gets the Encore `paths` of its package.json `imports` (`encoreTsconfig`,
  *          STA-2794), so `stackra dev` can start Encore whatever the starter's tsconfig says.
  *          `stackra.starter.yaml`, `starter/` and `pnpm-lock.yaml` are never written: the install resolves fresh.
@@ -183,7 +184,12 @@ export function starterFiles(
 
   const picked = new Map<string, Uint8Array>();
   for (const [path, bytes] of files)
-    if (!NEVER(path) && matches(path, profile.include) && !matches(path, profile.exclude))
+    if (
+      !NEVER(path) &&
+      ((matches(path, profile.include) && !matches(path, profile.exclude)) ||
+        // A chosen surface's own paths (the mobile app's assets, STA-3662) come whatever the profile left out.
+        matches(path, options.include))
+    )
       picked.set(path, bytes);
   // An overlay is written even over an excluded path: it is the profile's own file for that target.
   for (const [target, source] of Object.entries(profile.overlay ?? {})) {

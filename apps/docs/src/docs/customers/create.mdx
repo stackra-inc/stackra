@@ -73,10 +73,18 @@ a secret store to run the app locally.
     | Which npm scope do its members use? | `@<name>`       | `--scope @my-company`      |
     | Which edition?                      | Free            | `--edition free` or `pro`  |
     | Which package manager?              | pnpm            | `--pm pnpm`                |
+    | Which surfaces does the app ship?   | the profile's   | `--surfaces console,mobile` |
 
     The name is lower case, digits and dashes. Pro is offered only when `STACKRA_LICENCE_TOKEN` is set (see
     [The Pro edition](#the-pro-edition)). `--yes` takes every default, and in CI or any run without a terminal
     nothing is asked.
+
+    The surfaces are `console` (the web console on `stackra/console@0`), `admin` (a second console on the same line
+    with the admin preset) and `mobile` (an iOS and Android app on `stackra/mobile@0`, with its icon folder and its
+    store listing per language under `assets/`), or `none`. Each one chosen gets its entry in the root `runway.yaml`
+    (`surfaces.console`, `surfaces.admin`, `mobile.app`), and one the profile had but you did not choose is removed.
+    The `minimal` profile turns on the console. Without a terminal and without `--surfaces`, the profile's surfaces
+    stay and the run prints which; set the mobile app's ids (`mobile.app.identity`) before its first store build.
 
   </Step>
   <Step title="Watch the steps">
@@ -169,6 +177,7 @@ When `services/billing` is yours, delete `services/example`.
 | `--pm pnpm`               | `pnpm`          | the package manager                                                                    |
 | `--region <region>`       | the starter's   | where staging and production run: a region id (`us-east-1`) or a preset (`me`, `eu`)   |
 | `--profile minimal\|full` | `minimal`       | `minimal`: a console and one service; `full`: the whole template, the product shape    |
+| `--surfaces <list>`       | the profile's   | the surfaces it ships, comma-separated: `console`, `admin`, `mobile`, or `none`        |
 | `--yes`                   | off             | ask nothing; take every default                                                        |
 | `--starter <dir\|tgz>`    | the registry    | read the starter from a template checkout or a `.tgz`                                  |
 | `--tarballs <dir>`        | none            | install `@stackra/*` from packed tarballs (pre-release checks)                         |
