@@ -893,9 +893,7 @@ export function emitWiring(
     // testing-entry driver (ADR 0266: the module's tests pass on the memory driver and the fake), else the one driver it
     // marks `testDefault`. A selected port gets it too: the container takes it ahead of config, so the production value
     // there (`QueueOptions.driver` is `postgres`) does not put the queue's own tests on Postgres (STA-1299).
-    // A follow-the-system default yields to a config field that selects the port's driver: the container takes a
-    // default ahead of config, so the default would hide the field (`ServiceTokensConfig.driver`, STA-3567).
-    const system = select === undefined ? systemDefaults.get(port.name) : undefined;
+    const system = systemDefaults.get(port.name);
     // A producer's deliveries and a consumer's inbox claims are Postgres rows beside the outbox (STA-1910). A service's
     // tenancy step, where `pipelinePorts` reaches one, is the region guard over a real placement map, else the standing
     // check alone over a real standing source (STA-3545).
@@ -912,7 +910,11 @@ export function emitWiring(
       const testing = rows.filter((candidate) => !isProduction(candidate));
       return forced !== undefined && rows.some((candidate) => candidate.name === forced)
         ? forced
-        : system !== undefined && rows.some((candidate) => candidate.name === system)
+        : // A follow-the-system default yields to a config field that selects the port's driver: the container
+          // takes a default ahead of config, so it would hide the field (`ServiceTokensConfig.driver`, STA-3567).
+          system !== undefined &&
+            select === undefined &&
+            rows.some((candidate) => candidate.name === system)
           ? system
           : ir.layout !== "package" || rows.length < 2
             ? undefined
