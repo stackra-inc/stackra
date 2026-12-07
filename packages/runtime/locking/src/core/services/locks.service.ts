@@ -19,6 +19,7 @@ import { backoffDelay, Duration } from "@stackra/contracts";
 
 import type { LockDriver, LockLease } from "#contracts/index";
 import { LockUnavailableError } from "#core/errors/lock-unavailable.error";
+import { leaseMilliseconds } from "#core/functions/lease-milliseconds.function";
 
 /** The wait between two tries, unchanged by stackra-223: 10 ms doubling (10, 20, 40, 80), then 160 ms. */
 const RETRY = Object.freeze({ base: Duration.parse("10ms"), max: Duration.parse("160ms") });
@@ -27,17 +28,6 @@ const RETRY = Object.freeze({ base: Duration.parse("10ms"), max: Duration.parse(
 const keysOf = (keys: string | readonly string[]): readonly string[] =>
   // oxlint-disable-next-line unicorn/no-array-sort -- sorts an array built here, which nothing else holds; toSorted is ES2023 and the base lib is ES2022
   [...new Set(typeof keys === "string" ? [keys] : keys)].sort();
-
-/**
- * The milliseconds of `ttl`.
- *
- * @throws RangeError when `ttl` is zero: a lease that lapses at once guards nothing.
- */
-function millisecondsOf(ttl: Duration): number {
-  const milliseconds = Duration.toMilliseconds(ttl);
-  if (!(milliseconds > 0)) throw new RangeError(`A lock's ttl is longer than zero, not ${ttl}`);
-  return milliseconds;
-}
 
 /** Resolves after `milliseconds`. */
 const sleep = (milliseconds: number): Promise<void> =>
@@ -91,7 +81,7 @@ export class Locks extends Service {
     work: (lease: LockLease) => Promise<T>,
   ): Promise<T> {
     const sorted = keysOf(keys);
-    const milliseconds = millisecondsOf(ttl);
+    const milliseconds = leaseMilliseconds(ttl);
     return this.driver.within(async () => {
       const lease = await this.acquire(sorted, ttl, milliseconds);
       return this.holding(lease, ttl, milliseconds, work);
@@ -110,7 +100,7 @@ export class Locks extends Service {
     work: (lease: LockLease) => Promise<void>,
   ): Promise<boolean> {
     const sorted = keysOf(keys);
-    const milliseconds = millisecondsOf(ttl);
+    const milliseconds = leaseMilliseconds(ttl);
     return this.driver.within(async () => {
       const lease = await this.driver.tryAcquire(sorted, this.owner, ttl);
       if (lease === undefined) return false;
