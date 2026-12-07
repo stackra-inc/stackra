@@ -1,0 +1,8 @@
+{
+  "label": "People in this design",
+  "share": "Share",
+  "following": "Following {name}",
+  "following_none": "Press a teammate to follow their cursor.",
+  "cursors_on": "Cursors are shown on the canvas.",
+  "cursors_off": "Cursors are hidden."
+}

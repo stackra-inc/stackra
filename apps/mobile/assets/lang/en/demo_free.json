@@ -5082,5 +5082,27 @@
       "with_logo": "The logo for the scheme on screen",
       "without_logo": "No logo yet: the brand name instead"
     }
+  },
+  "presence_bar": {
+    "studio": {
+      "label": "People in this design",
+      "share": "Share",
+      "cursors_on": "Cursors are shown on the canvas.",
+      "cursors_off": "Cursors are hidden."
+    },
+    "follow": {
+      "label": "People in this design",
+      "following": "Following {name}",
+      "following_none": "Press a teammate to follow their cursor."
+    }
+  },
+  "cursor_layer": {
+    "canvas": {
+      "canvas": "Design canvas",
+      "adding_table": "Adding a table"
+    },
+    "zoom": {
+      "zoom": "Zoomed to {zoom, number}%"
+    }
   }
 }
