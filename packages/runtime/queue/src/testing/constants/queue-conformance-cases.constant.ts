@@ -14,6 +14,7 @@ import type { PublicId } from "@stackra/contracts";
 
 import { JobStatus } from "#contracts/index";
 import type { QueueDriver, QueuedJob } from "#contracts/index";
+import { jsonMismatch } from "#testing/functions/json-mismatch.function";
 import type { QueueConformanceCase } from "#testing/types/queue-conformance-case.type";
 
 /** Noon on 2026-10-24 plus `seconds`. */
@@ -32,13 +33,6 @@ function jobOf(id: PublicId<"job">, fields: Partial<QueuedJob> = {}): QueuedJob 
     lease: Duration.seconds(60),
     ...fields,
   };
-}
-
-/** The mismatch of `got` against `want`; empty when equal. */
-function same(label: string, got: unknown, want: unknown): string[] {
-  return JSON.stringify(got) === JSON.stringify(want)
-    ? []
-    : [`${label}: expected ${JSON.stringify(want)}, got ${JSON.stringify(got)}`];
 }
 
 /** The job `driver` reserves of `queue` at `now`, loaded as the claim names it. */
@@ -61,8 +55,8 @@ export const QUEUE_CONFORMANCE_CASES: readonly QueueConformanceCase[] = [
   {
     id: "queue.unique",
     run: async (driver) => [
-      ...same("first push", await driver.push(jobOf("job_a", { uniqueKey: "u" })), true),
-      ...same("second push", await driver.push(jobOf("job_b", { uniqueKey: "u" })), false),
+      ...jsonMismatch("first push", await driver.push(jobOf("job_a", { uniqueKey: "u" })), true),
+      ...jsonMismatch("second push", await driver.push(jobOf("job_b", { uniqueKey: "u" })), false),
     ],
   },
   {
@@ -74,9 +68,13 @@ export const QUEUE_CONFORMANCE_CASES: readonly QueueConformanceCase[] = [
       const early = await reserved(driver, "conformance", at(10));
       const late = await reserved(driver, "conformance", at(30));
       return [
-        ...same("first attempt", first?.attempts, 1),
-        ...same("before its time", early?.id, undefined),
-        ...same("at its time", [late?.id, late?.attempts, late?.lastError], ["job_a", 2, failure]),
+        ...jsonMismatch("first attempt", first?.attempts, 1),
+        ...jsonMismatch("before its time", early?.id, undefined),
+        ...jsonMismatch(
+          "at its time",
+          [late?.id, late?.attempts, late?.lastError],
+          ["job_a", 2, failure],
+        ),
       ];
     },
   },
@@ -85,7 +83,7 @@ export const QUEUE_CONFORMANCE_CASES: readonly QueueConformanceCase[] = [
     run: async (driver) => {
       await driver.push(jobOf("job_low", { runAt: at(0) }));
       await driver.push(jobOf("job_high", { runAt: at(5), priority: 10 }));
-      return same(
+      return jsonMismatch(
         "highest priority first",
         (await reserved(driver, undefined, at(10)))?.id,
         "job_high",
@@ -102,8 +100,8 @@ export const QUEUE_CONFORMANCE_CASES: readonly QueueConformanceCase[] = [
       const first = await reserved(driver, undefined, at(10));
       const second = await reserved(driver, undefined, at(10));
       return [
-        ...same("oldest first while no scope runs", first?.id, "job_b1"),
-        ...same("then the scope with fewer running jobs", second?.id, "job_q1"),
+        ...jsonMismatch("oldest first while no scope runs", first?.id, "job_b1"),
+        ...jsonMismatch("then the scope with fewer running jobs", second?.id, "job_q1"),
       ];
     },
   },
@@ -118,9 +116,9 @@ export const QUEUE_CONFORMANCE_CASES: readonly QueueConformanceCase[] = [
       await driver.remove("job_c1");
       const freed = await reserved(driver, undefined, at(10));
       return [
-        ...same("first of the scope", first?.id, "job_c1"),
-        ...same("none past the cap", blocked?.id, undefined),
-        ...same("the next once one ends", freed?.id, "job_c2"),
+        ...jsonMismatch("first of the scope", first?.id, "job_c1"),
+        ...jsonMismatch("none past the cap", blocked?.id, undefined),
+        ...jsonMismatch("the next once one ends", freed?.id, "job_c2"),
       ];
     },
   },
@@ -133,8 +131,8 @@ export const QUEUE_CONFORMANCE_CASES: readonly QueueConformanceCase[] = [
       const early = await reserved(driver, undefined, at(10));
       const later = await reserved(driver, undefined, at(20));
       return [
-        ...same("waits until released time", early?.id, undefined),
-        ...same("the attempt was given back", later?.attempts, 1),
+        ...jsonMismatch("waits until released time", early?.id, undefined),
+        ...jsonMismatch("the attempt was given back", later?.attempts, 1),
       ];
     },
   },
@@ -150,18 +148,18 @@ export const QUEUE_CONFORMANCE_CASES: readonly QueueConformanceCase[] = [
       const redriven = await driver.redrive("job_a", at(5));
       const again = await reserved(driver, undefined, at(5));
       return [
-        ...same(
+        ...jsonMismatch(
           "dead letters",
           dead.map((job) => [job.id, job.status]),
           [["job_a", "dead"]],
         ),
-        ...same(
+        ...jsonMismatch(
           "claimed",
           [claimed.map((claim) => claim.id), one.map((claim) => claim.id)],
           [["job_a"], ["job_a"]],
         ),
-        ...same("redrive", redriven, true),
-        ...same("redriven attempt", again?.attempts, 1),
+        ...jsonMismatch("redrive", redriven, true),
+        ...jsonMismatch("redriven attempt", again?.attempts, 1),
       ];
     },
   },
@@ -172,9 +170,14 @@ export const QUEUE_CONFORMANCE_CASES: readonly QueueConformanceCase[] = [
       await driver.settleBatch("jbt_conformance", false);
       const settled = await driver.settleBatch("jbt_conformance", true);
       return [
-        ...same("settled", settled, { id: "jbt_conformance", total: 3, done: 1, failed: 1 }),
-        ...same("read", await driver.batch("jbt_conformance"), settled),
-        ...same("unknown", await driver.batch("jbt_missing"), undefined),
+        ...jsonMismatch("settled", settled, {
+          id: "jbt_conformance",
+          total: 3,
+          done: 1,
+          failed: 1,
+        }),
+        ...jsonMismatch("read", await driver.batch("jbt_conformance"), settled),
+        ...jsonMismatch("unknown", await driver.batch("jbt_missing"), undefined),
       ];
     },
   },

@@ -54,11 +54,10 @@ import { isRefusal } from "@stackra/errors";
 import { BearerConfig } from "#config/bearer.config";
 import { CorsConfig } from "#config/cors.config";
 import { HttpConfig } from "#config/http.config";
-import { EdgeHeader } from "#contracts/enums/edge-header.enum";
 import { bootApp } from "#core/functions/boot-app.function";
-import { RequestGuard } from "#server/bases/request-guard.base";
 import { OVERLOAD_RETRY_AFTER_MS } from "#server/constants/overload-retry-after.constant";
 import { answerProbe } from "#server/functions/answer-probe.function";
+import { checkRequestGuards } from "#server/functions/check-request-guards.function";
 import { corsHeaders } from "#server/functions/cors-headers.function";
 import { readinessOf } from "#server/functions/readiness-of.function";
 import { devIssuerKeys } from "#server/functions/dev-issuer-keys.function";
@@ -180,17 +179,8 @@ export async function createApp(root: ModuleClass, options: ServerAppOptions): P
       void settled.then(() => inFlight.delete(settled));
       return result;
     },
-    async guard(request, scoped) {
-      // Array#sort is stable, so guards of equal order keep wiring order.
-      // oxlint-disable-next-line unicorn/no-array-sort -- sorts an array built here, which nothing else holds; toSorted is ES2023 and the base lib is ES2022
-      const guards = scoped.getAll(RequestGuard).sort((a, b) => a.order - b.order);
-      for (const guard of guards) await guard.check(request);
-      const carrier = carriers.get(scoped);
-      if (carrier === undefined) return;
-      const traceparent = request.headers.get("traceparent");
-      const requestId = request.headers.get(EdgeHeader.RequestId);
-      if (traceparent !== null) carrier.traceparent = traceparent;
-      if (requestId !== null) carrier.requestId = requestId;
+    guard(request, scoped) {
+      return checkRequestGuards(request, scoped, carriers.get(scoped));
     },
     async shed(request, error, correlationId) {
       if (!isRefusal(error, AppOverloadedError) && !isRefusal(error, AppDrainingError)) throw error;

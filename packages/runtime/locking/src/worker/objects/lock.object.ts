@@ -164,28 +164,15 @@ export class LockObject {
    */
   private commit(request: Extract<LockObjectRequest, { op: "commit" }>): Promise<LockObjectReply> {
     const { owner, nonce, token } = request;
-    const keys = unique(request.keys);
-    const now = this.now();
-    return this.state.storage.transaction(async (txn): Promise<LockObjectReply> => {
-      const holds = await Promise.all(keys.map((key) => txn.get<LockHold>(holdKey(key))));
-      const ours = holds.every(
-        (hold) =>
-          hold !== undefined &&
-          hold.owner === owner &&
-          hold.nonce === nonce &&
-          hold.expiresAt > now,
-      );
-      if (!ours) return { ok: false };
-      await Promise.all(
-        keys.map((key, index) => {
-          const hold = holds[index] as LockHold;
-          return txn.put(holdKey(key), { ...hold, token });
-        }),
-      );
-      const counter = (await txn.get<number>(COUNTER)) ?? 0;
-      if (token > counter) await txn.put(COUNTER, token);
-      return { ok: true };
-    });
+    return this.replaceHolds(
+      unique(request.keys),
+      (hold) => hold.owner === owner && hold.nonce === nonce,
+      (hold) => ({ ...hold, token }),
+      async (txn) => {
+        const counter = (await txn.get<number>(COUNTER)) ?? 0;
+        if (token > counter) await txn.put(COUNTER, token);
+      },
+    );
   }
 
   /** Drops the keys the attempt `nonce` of `owner` took, committed or not; other holders' keys stay. */
@@ -213,29 +200,38 @@ export class LockObject {
     request: Extract<LockObjectRequest, { op: "renew" }>,
   ): Promise<LockObjectReply> {
     const { owner, token, ttlMs } = request;
-    const keys = unique(request.keys);
-    const now = this.now();
-    const expiresAt = now + ttlMs;
-    const reply = await this.state.storage.transaction(async (txn): Promise<LockObjectReply> => {
-      const holds = await Promise.all(keys.map((key) => txn.get<LockHold>(holdKey(key))));
-      const held = holds.every(
-        (hold) =>
-          hold !== undefined &&
-          hold.owner === owner &&
-          hold.token === token &&
-          hold.expiresAt > now,
-      );
-      if (!held) return { ok: false };
-      await Promise.all(
-        keys.map((key, index) => {
-          const hold = holds[index] as LockHold;
-          return txn.put(holdKey(key), { ...hold, expiresAt });
-        }),
-      );
-      return { ok: true };
-    });
+    const expiresAt = this.now() + ttlMs;
+    const reply = await this.replaceHolds(
+      unique(request.keys),
+      (hold) => hold.owner === owner && hold.token === token,
+      (hold) => ({ ...hold, expiresAt }),
+    );
     if (reply.ok) await this.wakeBy(expiresAt);
     return reply;
+  }
+
+  /**
+   * In one storage transaction: when every key has a live hold that `ours` accepts, replaces each with `change(hold)`
+   * and runs `alsoInTransaction` in the same transaction; otherwise changes nothing and answers `ok: false`. What
+   * `commit` and `renew` share: both act only on holds the caller still has, all of them or none.
+   */
+  private replaceHolds(
+    keys: readonly string[],
+    ours: (hold: LockHold) => boolean,
+    change: (hold: LockHold) => LockHold,
+    alsoInTransaction?: (txn: DurableObjectStateLike["storage"]) => Promise<void>,
+  ): Promise<LockObjectReply> {
+    const now = this.now();
+    return this.state.storage.transaction(async (txn): Promise<LockObjectReply> => {
+      const holds = await Promise.all(keys.map((key) => txn.get<LockHold>(holdKey(key))));
+      if (!holds.every((hold) => hold !== undefined && hold.expiresAt > now && ours(hold)))
+        return { ok: false };
+      await Promise.all(
+        keys.map((key, index) => txn.put(holdKey(key), change(holds[index] as LockHold))),
+      );
+      if (alsoInTransaction !== undefined) await alsoInTransaction(txn);
+      return { ok: true };
+    });
   }
 
   /** Frees each key `owner` still holds with `token`; a key a newer lease holds (a larger token) stays held. */
