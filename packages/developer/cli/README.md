@@ -29,7 +29,7 @@ and `yaml`.
 | --------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
 | `stackra create <directory>` | a new app in an empty folder from `@stackra/starter`: install, gen, type-check, test, first commit (below) |
 | `stackra new <kind> <name>`                               | a v3 `package` (`--category`), `service` (`--area`) or `seed-pack`; `--scope`, `--over`                                                   |
-| `stackra new <tooling\|app:*> <name>`                     | a template kind, from the templates the CLI ships (`--description`, `--summary`); `--dry-run` writes nothing for any kind                 |
+| `stackra new <tooling\|app:*> <name>`                     | a template kind, from the templates the CLI ships (`--description`, `--summary`; an app's `--targets web,pwa,desktop`, ADR 0249); `--dry-run` writes nothing for any kind |
 | `stackra new <module\|model\|migration\|action\|query> <name>` | a piece of a feature inside a service (`--module`, `--model`, `--fields`, `--prefix`, `--global`, `--table`, `--collection`, `--member`, `--dry-run`) |
 | `stackra create <folder>`                                 | a new app from the starter: nine questions (each a flag; `--yes` or no terminal takes every default), then write, install, gen, check, first commit; `--profile minimal\|internal\|full`, `--starter`, `--tarballs`, `--no-doctor`, `--no-install`, `--no-check`, `--no-git` (ADR 0515) |
 | `stackra gen [--check] [--manifests] [--backend <b>]`     | gen-core on the member or every workspace member: manifests first, then the rest; a warning prints and exits 0, a refusal exits 1         |

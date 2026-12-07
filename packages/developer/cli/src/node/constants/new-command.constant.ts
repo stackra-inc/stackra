@@ -24,7 +24,9 @@
  *           `app:console`, `app:mobile`, `app:desktop`, `app:docs`) render through `scaffold` from the workspace's
  *           `tools/scaffold/templates`, else the copy `@stackra/cli` ships (was `tools/scripts/scaffold.mjs`, `pnpm new`): `--description` and `--summary` required,
  *           `--keywords`, `--title`, `--port` (a TCP port from 1 to 65535, else a usage error: F-20 of the 0.34.0 CLI
- *           test matrix), `--scope`, `--repo <path>` and `--dry-run`, then oxfmt formats the
+ *           test matrix), `--scope`, `--repo <path>`, `--targets` (an app's build targets: `web,pwa,desktop` for
+ *           `app:console` and `app:desktop`, ADR 0249; on any other kind a usage error, STA-3664) and `--dry-run`, then
+ *           oxfmt formats the
  *           member; a dependency no catalog of the workspace holds is named, with the step to add it. An app takes the
  *           product's name, and the kind's glob (`apps/*`) joins `pnpm-workspace.yaml` when no glob there covers the
  *           member, which `--dry-run` reports without writing (a created app lists no `apps/*`, STA-3470); the notes
@@ -40,7 +42,7 @@
  *                     R12); ADR 0295; ADR 0082 (API areas); config-model section 6 (seed packs); ADR 0349 (decision 2: product package
  *                     names); STA-1210 (`--scope`, `--over`); STA-2855 (the feature kinds; ADR 0294, 0305, 0159);
  *                     ADR 0515 (a created app is a product repository); STA-3470 (`new app:*` in a created app);
- *                     STA-3462 (`--port` checked as a TCP port).
+ *                     STA-3462 (`--port` checked as a TCP port); ADR 0249 and STA-3664 (`--targets`).
  */
 import {
   copyFileSync,
@@ -70,6 +72,7 @@ import { sorted } from "#node/functions/sorted.function";
 import { workspaceRoot } from "#node/functions/workspace-root.function";
 import { workspaceTemplate } from "#node/functions/workspace-template.function";
 import { SCAFFOLD_KINDS } from "#node/scaffold/constants/scaffold-kinds.constant";
+import { parseTargets } from "#node/scaffold/functions/parse-targets.function";
 import { scaffold } from "#node/scaffold/functions/scaffold.function";
 import type { CliCommand } from "#node/types/cli-command.type";
 import type { TemplateFile } from "#node/types/template-file.type";
@@ -120,7 +123,7 @@ export const NEW_COMMAND: CliCommand = {
   summary:
     "Create a package, service, seed pack, tooling preset or app in the v3 shape (or regenerate one with --over), or add a module, model, migration, action or query to a service",
   usage:
-    "stackra new <package|service|seed-pack|tooling|app:console|app:mobile|app:desktop|app:docs> <name> [--category <c>] [--area <a>] [--description <text>] [--summary <text>] [--scope <product|@npm-scope>] [--over] [--keywords a,b] [--title <t>] [--port <n>] [--repo <path>] [--dry-run] [--entries react,native|none] [--data]  (a service takes --area, --summary, --repo and --data)\n       stackra new <module|model|migration|action|query> <name> [--module <key>] [--model <name>] [--fields name:type[?],...] [--prefix <abc>] [--global] [--table <t>] [--collection] [--member <path>] [--dry-run]  (inside a service: module <key>, model <name>, migration <add-...> --fields, action <verb>-<model> [--collection], query <verb>-<model>; a field type is string, text, int, bool, timestamp, uuid, json or enum(<a>|<b>))",
+    "stackra new <package|service|seed-pack|tooling|app:console|app:mobile|app:desktop|app:docs> <name> [--category <c>] [--area <a>] [--description <text>] [--summary <text>] [--scope <product|@npm-scope>] [--over] [--keywords a,b] [--title <t>] [--port <n>] [--targets web,pwa,desktop] [--repo <path>] [--dry-run] [--entries react,native|none] [--data]  (a service takes --area, --summary, --repo and --data)\n       stackra new <module|model|migration|action|query> <name> [--module <key>] [--model <name>] [--fields name:type[?],...] [--prefix <abc>] [--global] [--table <t>] [--collection] [--member <path>] [--dry-run]  (inside a service: module <key>, model <name>, migration <add-...> --fields, action <verb>-<model> [--collection], query <verb>-<model>; a field type is string, text, int, bool, timestamp, uuid, json or enum(<a>|<b>))",
   options: {
     category: { type: "string" },
     area: { type: "string" },
@@ -131,6 +134,7 @@ export const NEW_COMMAND: CliCommand = {
     keywords: { type: "string" },
     title: { type: "string" },
     port: { type: "string" },
+    targets: { type: "string" },
     repo: { type: "string" },
     "dry-run": { type: "boolean" },
     entries: { type: "string" },
@@ -147,6 +151,15 @@ export const NEW_COMMAND: CliCommand = {
   positionals: true,
   async run({ cwd, positionals, values, io }) {
     const [kind, name, ...extra] = positionals;
+    // `--targets` is an app's (ADR 0249): checked first, as a usage error (exit 2), so a kind without targets or an
+    // unknown target is refused before anything renders (STA-3664).
+    const targets = text(values["targets"]);
+    if (targets !== undefined)
+      try {
+        parseTargets(kind ?? "", targets);
+      } catch (error) {
+        throw new CliUsageError(error instanceof Error ? error.message : String(error));
+      }
     if (kind !== undefined && FEATURE_KINDS.includes(kind)) {
       if (name === undefined || extra.length > 0)
         throw new CliUsageError(`name the ${kind}: stackra new ${kind} <name>`);
@@ -211,6 +224,7 @@ export const NEW_COMMAND: CliCommand = {
           title: text(values["title"]),
           port: port === undefined ? undefined : Number(port),
           scope,
+          targets,
           dryRun,
         });
         io.out(`${dryRun ? "Would create" : "Created"} ${made.rel}:\n`);

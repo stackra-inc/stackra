@@ -1,10 +1,11 @@
 /**
  * Stackra file contract:
  * Purpose: `ScaffoldOptions`, the input of `scaffold`: the kind and name, the target repo, and the flags of
- *          `stackra new` for the template kinds (`--scope` since STA-3470).
+ *          `stackra new` for the template kinds (`--scope` since STA-3470, `--targets` since STA-3664).
  * Boundary: type only.
  * Runtime: node
- * Governing contract: ADR 0126 (member shapes and scaffold templates); ADR 0294; ADR 0453 (decision 11).
+ * Governing contract: ADR 0126 (member shapes and scaffold templates); ADR 0294; ADR 0453 (decision 11); ADR 0249
+ *                     (decision 1: `--targets`).
  */
 
 /** What `scaffold` renders. */
@@ -50,6 +51,12 @@ export type ScaffoldOptions = {
 
   /** The display title; title case of the name by default. */
   readonly title?: string | undefined;
+
+  /**
+   * `--targets`: an app's build targets, an array or a comma list (`web,pwa,desktop`), written to its
+   * `stackra.config.ts`; the kind's template default when absent. Refused for a kind without targets (STA-3664).
+   */
+  readonly targets?: string | readonly string[] | undefined;
 
   /** The dev port; the next free one of the kind's range by default. */
   readonly port?: number | undefined;

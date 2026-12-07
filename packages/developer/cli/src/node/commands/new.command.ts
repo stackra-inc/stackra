@@ -10,7 +10,8 @@
  * Boundary: writes only inside the one member folder (the body's rules); never installs or runs gen.
  * Runtime: node
  * Governing contract: ADR 0282 (decision 3); ADR 0294 (rule R12); ADR 0295; ADR 0349 (decision 2); ADR 0506; ADR 0500 (decision 7);
- *                     STA-1210; STA-2883; ADR 0282 decision 3 for the feature kinds (f63e5139a).
+ *                     STA-1210; STA-2883; ADR 0282 decision 3 for the feature kinds (f63e5139a); ADR 0249 and STA-3664
+ *                     (`--targets`).
  */
 import { Argument, Command, Option, type CommandIo } from "@stackra/console";
 import { Str } from "@stackra/validation";
@@ -29,6 +30,7 @@ export class NewCommand extends Command({
     "stackra new service billing --area admin",
     "stackra new package loyalty-kit --category commerce",
     'stackra new app:docs handbook --description "A handbook." --summary "Use it for the team docs."',
+    'stackra new app:console shop --targets web,pwa,desktop --description "The shop." --summary "Use it to sell."',
     "stackra new model invoice --module billing --fields title:string,notes:text?",
   ],
 }) {
@@ -106,6 +108,14 @@ export class NewCommand extends Command({
   @Option({ description: "A template app's dev port (default: the first free one)" })
   @Str
   port?: string;
+
+  /** An app's build targets (ADR 0249): web, pwa and desktop, comma-separated; app:console and app:desktop only */
+  @Option({
+    description:
+      "An app's build targets, comma-separated: web, pwa, desktop (app:console and app:desktop; default: the template's)",
+  })
+  @Str
+  targets?: string;
 
   /** Create it in this repository folder instead of this workspace */
   @Option({ description: "Create it in this repository folder instead of this workspace" })
@@ -189,6 +199,7 @@ export class NewCommand extends Command({
         keywords: this.keywords,
         title: this.title,
         port: this.port,
+        targets: this.targets,
         repo: this.repo,
         "dry-run": this.dryRun,
         entries: this.entries,

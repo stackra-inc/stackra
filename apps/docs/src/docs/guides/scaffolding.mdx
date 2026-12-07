@@ -7,12 +7,18 @@ icon: "blocks"
 Never copy an existing member to start a new one. `stackra new` (`pnpm new` is its alias) picks the right directory, package scope, tier tag and script set, copies the target repo's `LICENSE` (packages and tooling only) and formats the result. Members come out in the programming model v3 shape: `stackra.config.ts`, one root module and no authored `main.ts` or entry barrel ([ADR 0294](/adr/0294-programming-model-v3-grammar-folders-identities-and-naming) rule R12, [ADR 0295](/adr/0295-build-and-entry-stackra-config-generated-tool-configs-and-entries)). The kinds are decided in [ADR 0126](/adr/0126-member-shapes-and-scaffold-templates).
 
 ```bash
-stackra new <kind> <name> --description "<one sentence>" [--category <c>] [--entries react,native|none] [--data] [--title "<Title>"] [--port <n>] [--repo <path>] [--dry-run]
+stackra new <kind> <name> --description "<one sentence>" [--category <c>] [--entries react,native|none] [--data] [--title "<Title>"] [--port <n>] [--targets web,pwa,desktop] [--repo <path>] [--dry-run]
 ```
 
 Run it with `--dry-run` first to see what it would write; it writes nothing, for every kind. Then run `pnpm install` and `pnpm verify`.
 
 The templates ship inside `@stackra/cli` (`dist/scaffold-templates`, copied from core's `tools/scaffold/templates` at build), so every kind works in an app made by `stackra create` too; a workspace that keeps its own `tools/scaffold/templates` renders from those instead. A member rendered into a product takes the product's catalogs: each `catalog:` or `workspace:` dependency is pointed at the catalog that holds the package (`catalog:` for React, `catalog:stackra` for the framework), and `stackra new` names any package no catalog holds, to add before `pnpm install` (`catalogMode: strict`). A package or an app takes the product's name, as `stackra new package` gives it, and carries none of core's repository links. A created app's `pnpm-workspace.yaml` lists no `apps/*` (no starter profile has an `apps/` folder), so the first `stackra new app:*` adds `apps/*` to its `packages`, after the last glob and with its comments kept; `--dry-run` says it would. With a console surface already on in the root `runway.yaml`, `app:console` notes that the shell line serves the services' resources with no app member, and in a product `app:mobile` and `app:desktop` note the app id to set before the first build. `--scope` names an app as it names a package.
+
+`--targets` picks an app's build targets, comma-separated, from one source tree ([ADR 0249](/adr/0249-one-app-three-targets-web-pwa-and-electron)): `web` (the website), `pwa` (the installable web app) and `desktop` (the Electron app). `app:console` builds `web` unless told otherwise, and `app:desktop` always builds `desktop` and may add the other two. The list is written to the app's `stackra.config.ts` (`targets`), which gen reads, and a `desktop` target adds `node` to the member's runtimes for its main process. Any other kind refuses the flag, and an unknown target or one the kind cannot build is refused with the targets it takes; both stop before anything is written.
+
+```bash
+stackra new app:console shop --targets web,pwa,desktop --description "The shop." --summary "Use it to sell."
+```
 
 A service is one command with a three-command first run, and no hand edit between them:
 
