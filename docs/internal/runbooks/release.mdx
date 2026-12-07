@@ -10,14 +10,15 @@ icon: "package-check"
   Status: live. `.github/workflows/release.yml` calls Runway's `npm` provider (`runway-npm.yml`),
   which opens the version pull request and, on its merge, publishes to the Stackra registry
   `https://npm.stackra.figentra.com/`
-  ([0453](/adr/0453-the-stackra-registry-one-npm-compatible-store-on-cloudflare-and-our-own-licence-engine)).
+  ([0453](https://docs.stackra.figentra.com/adr/0453-the-stackra-registry-one-npm-compatible-store-on-cloudflare-and-our-own-licence-engine)).
   Every package is `"private": false`. Releases publish under `latest`
-  ([Changelog](/customers/changelog) shows how to read the newest version); prereleases go out under
-  `next`. The release gate of [0177](/adr/0177-package-distribution-npmjs-and-keygen) decision 4
-  runs before every publish (`publint`, `attw`, the pin check and the packed-tarball smoke in Node,
-  Vite and Metro) and the registry check after it (STA-2705). Deprecations and dist-tag moves go
-  through the `registry_maintenance` dispatch (below, STA-2863). npmjs is not a target: the optional
-  mirror of 0453 decision 16 is off and not built.
+  ([Changelog](https://docs.stackra.figentra.com/customers/changelog) shows how to read the newest
+  version); prereleases go out under `next`. The release gate of
+  [0177](https://docs.stackra.figentra.com/adr/0177-package-distribution-npmjs-and-keygen) decision
+  4 runs before every publish (`publint`, `attw`, the pin check and the packed-tarball smoke in
+  Node, Vite and Metro) and the registry check after it (STA-2705). Deprecations and dist-tag moves
+  go through the `registry_maintenance` dispatch (below, STA-2863). npmjs is not a target: the
+  optional mirror of 0453 decision 16 is off and not built.
 </Note>
 
 ## The rules
@@ -25,10 +26,10 @@ icon: "package-check"
 - **Every change to a member ships with a changeset.** `pnpm changeset` records it; `pnpm changeset:check` (in `pnpm verify` and the Quality Gate) fails when a changed published member has no changeset naming it, a catalog bump included (each published member that ships the entry as a dependency, peer or optional dependency). A change that needs no release says why in an empty changeset (`pnpm changeset --empty`); beside a changeset that names packages the empty one waives nothing, so name each remaining member with `"<package>": none`. Editing a pending changeset that already names a member covers it. Only `changeset-release/main` from this repository is skipped.
 - **`CHANGELOG.md` files are generated** by changesets and never hand-edited.
 - **Versions are bumped by the release job on `main`**, not on a feature branch. `guard-bash` denies `changeset version` locally for that reason.
-- **Merging the version pull request is the release decision.** Claude prepares it; the owner merges it ([0119](/adr/0119-merge-policy-and-release-authority) D7) and approves the `release` environment.
+- **Merging the version pull request is the release decision.** Claude prepares it; the owner merges it ([0119](https://docs.stackra.figentra.com/adr/0119-merge-policy-and-release-authority) D7) and approves the `release` environment.
 - **One version for everything.** `@stackra/*` is one changesets `fixed` group, and `@stackra-pro/*` releases at the same version (0453 decision 18).
 - **Published versions are permanent.** The registry refuses a version that exists and refuses unpublishing; roll forward with a new patch.
-- **Only packages are versioned.** Apps and services deploy by commit SHA (`privatePackages: { version: false, tag: false }`, [0025](/adr/0025-packages-publish-to-private-registry) decision 4).
+- **Only packages are versioned.** Apps and services deploy by commit SHA (`privatePackages: { version: false, tag: false }`, [0025](https://docs.stackra.figentra.com/adr/0025-packages-publish-to-private-registry) decision 4).
 - **Only CI publishes.** No person, laptop or long-lived token can publish; a fix is a new run of the workflow.
 
 ## A normal release
@@ -39,8 +40,9 @@ icon: "package-check"
     (patch, minor, major) and write one user-facing line. Commit the generated file under
     `.changeset/`. A change a consumer must act on carries a break mark in its note (`Breaking:`,
     `Upgrade:`, `Bump step`, …) and, in the same pull request, its release line's upgrade note under
-    `apps/docs/src/docs/customers/upgrading/` ([Upgrading](/customers/upgrading)); `pnpm validate`
-    refuses the mark without it.
+    `apps/docs/src/docs/customers/upgrading/`
+    ([Upgrading](https://docs.stackra.figentra.com/customers/upgrading)); `pnpm validate` refuses the mark
+    without it.
   </Step>
   <Step title="Let CI open the version pull request">
     After a push to `main` the release job runs `pnpm changeset:version` (which also refreshes the
@@ -50,7 +52,7 @@ icon: "package-check"
   </Step>
   <Step title="Review it">
     Read the `CHANGELOG.md` diffs and the version bumps. Check the bump matches the change. A major (or,
-    before 1.0, a breaking minor) needs its human release note first ([0013](/adr/0013-versioning-and-release)
+    before 1.0, a breaking minor) needs its human release note first ([0013](https://docs.stackra.figentra.com/adr/0013-versioning-and-release)
     decision 5): the Quality Gate's `pnpm validate` fails the version pull request when a break-marked entry's
     release line has no complete note. Read the note against the diff.
   </Step>
@@ -60,7 +62,7 @@ icon: "package-check"
     owner approves it.
   </Step>
   <Step title="The job publishes">
-    1. Trivy scans the lockfile; a critical vulnerability with a released fix stops the run ([0174](/adr/0174-supply-chain-images-signing-sbom-dependency-policy-and-rotation)).
+    1. Trivy scans the lockfile; a critical vulnerability with a released fix stops the run ([0174](https://docs.stackra.figentra.com/adr/0174-supply-chain-images-signing-sbom-dependency-policy-and-rotation)).
     2. It installs and builds what `build-args` selects, packs every package with `"private"` not true and
        reads each tarball with `tools/scripts/guard-public-content.mjs --pack` (the `pack-check` input): a tarball
        with a personal home folder stops the run before anything is published (STA-2876). Its exemptions are the
@@ -141,7 +143,8 @@ tested. The step summary shows each step; the logs are the `consumer-gate-scaffo
 
 ## The release gate
 
-`tools/scripts/release-gate.mjs` ([0177](/adr/0177-package-distribution-npmjs-and-keygen) decision 4) checks what a
+`tools/scripts/release-gate.mjs`
+([0177](https://docs.stackra.figentra.com/adr/0177-package-distribution-npmjs-and-keygen) decision 4) checks what a
 consumer receives. The `Package checks` job of `release.yml` runs `all` on the publishing run and on a dry run, with
 read-only permissions and no environment; `pnpm release:check` runs the same on a laptop or the verify service.
 
@@ -189,7 +192,7 @@ are already there.
   runbook). Nothing is registered per package: the publisher row covers the whole scope.
 - The `release` GitHub environment exists, is restricted to `main` and has a required reviewer, so a branch that edits
   the workflow cannot obtain a token.
-- Branch protection on `main` requires the `Quality Gate` check ([CI](/runbooks/ci)). The
+- Branch protection on `main` requires the `Quality Gate` check ([CI](ci.mdx)). The
   `Consumer gate (scaffold)` check is advisory until a full run is green at a committed pin (STA-2839, above).
 - A tag ruleset on the version tag pattern blocks deletion and non-fast-forward updates.
 - The `stackra-bot` App secrets above exist.
@@ -237,7 +240,7 @@ so they run as a dispatch of that workflow, never from a laptop.
    token and lists, in its summary, every deprecation and tag move an `apply` would write, what is already in place,
    and any problem (a named version that is not published, a `to` version that is missing). A problem fails the job.
 3. **Apply.** Run workflow with `registry_maintenance: apply`. The same plan runs first; the `Registry maintenance` job
-   then waits for the owner to approve `release` ([0468](/adr/0468-agents-deploy-dev-and-staging-production-waits-on-one-environment-approval)). Read the plan's summary before approving. The job
+   then waits for the owner to approve `release` ([0468](https://docs.stackra.figentra.com/adr/0468-agents-deploy-dev-and-staging-production-waits-on-one-environment-approval)). Read the plan's summary before approving. The job
    exchanges its ID token for one publish token per package, moves the tags, writes the deprecations, then plans again
    and fails unless nothing is left. Every write is an `audit_events` row naming the run.
 4. **Check from a consumer.** `pnpm view @stackra/<name>@<version> deprecated --registry https://npm.stackra.figentra.com/`
@@ -290,5 +293,5 @@ The list in `tools/release/registry-actions.json` (STA-2863). The first `apply` 
 | Uninstallable versions deprecated             | `registry_maintenance: scan`                                    | Live, on dispatch                   |
 | Tag ruleset                                   | owner setting                                                   | Not checked                         |
 
-See also [Get access and install](/customers/install) (the consumer side), [Mobile release](/runbooks/mobile-release),
-[Deploys](/runbooks/deploys) and [Commits and releases](/guides/workflow).
+See also [Get access and install](https://docs.stackra.figentra.com/customers/install) (the consumer side), [Mobile release](mobile-release.mdx),
+[Deploys](deploys.mdx) and [Commits and releases](https://docs.stackra.figentra.com/guides/workflow).

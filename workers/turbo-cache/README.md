@@ -135,7 +135,7 @@ forks). `ci.yml` reads them; this member's deploy job does not change it.
 Workers Logs are on at one request in ten (`observability` in `wrangler.jsonc`). Better Stack probes
 `GET /v8/artifacts/status` without a token and counts 401 as up, since 503 means a missing setting (root `runway.yaml`
 `observability.uptime` entry `turbo-cache`, applied by `apply-observability.yml`;
-[Monitoring runbook](../../apps/docs/src/docs/runbooks/monitoring.mdx), STA-1573).
+[Monitoring runbook](../../docs/internal/runbooks/monitoring.mdx), STA-1573).
 
 ## Not built
 

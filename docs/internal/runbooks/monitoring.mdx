@@ -106,19 +106,19 @@ Agents never run `pulumi up`; the owner's approval of the environment is the yes
 
 ## When a monitor fires
 
-The person on call answers it ([On-call](/runbooks/on-call)); a real outage is run as an incident
-([Incident response](/runbooks/incident-response)).
+The person on call answers it ([On-call](https://docs.stackra.figentra.com/runbooks/on-call)); a real outage is run as an incident
+([Incident response](https://docs.stackra.figentra.com/runbooks/incident-response)).
 
 1. Open the incident in Better Stack and check the Worker's Logs in Cloudflare for the same minutes.
 2. A registry outage: check the last `deploy-registry.yml` run and `GET /-/npm/v1/keys`; roll back by redeploying the
-   last good commit ([Deploys](/runbooks/deploys)).
+   last good commit ([Deploys](deploys.mdx)).
 3. The turbo cache answering 503 means a setting or `TURBO_CACHE_TOKEN` is missing; rerun `deploy-turbo-cache.yml`.
 4. `registry-install-cli` or `latest-installable`: the `latest` dist-tag points at a version whose manifest or tarball
    does not answer. Check the last `release.yml` run; move `latest` back to the last complete release
-   ([Release](/runbooks/release)).
+   ([Release](release.mdx)).
 5. `secrets-decrypt` missed: rerun `heartbeats.yml` by hand (check `secrets-decrypt`) and read the decrypt step; a 403
-   is the Workload Identity grant or the bucket, an empty value is the scope ([Secrets](/runbooks/secrets)).
+   is the Workload Identity grant or the bucket, an empty value is the scope ([Secrets](secrets.mdx)).
 6. `ci-nightly` missed: open the last scheduled `ci.yml` run on `main`; a red Quality Gate on `main` is fixed before
    anything else merges.
 
-See also [Runway](/runbooks/runway), [Deploys](/runbooks/deploys) and [Secrets](/runbooks/secrets).
+See also [Runway](runway.mdx), [Deploys](deploys.mdx) and [Secrets](secrets.mdx).

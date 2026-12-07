@@ -8,7 +8,7 @@ icon: "refresh-cw"
   Status: the config is live in `renovate.json5` at the repository root and validated on every pull
   request that changes it. The Renovate app is not installed yet (a repository admin's step), so
   versions are still bumped by hand in `pnpm-workspace.yaml` catalogs until it is. The policy itself
-  is in [Dependencies](/standards/dependencies).
+  is in [Dependencies](https://docs.stackra.figentra.com/standards/dependencies).
 </Note>
 
 ## What the config decides
@@ -38,15 +38,15 @@ No token, `hostRules` entry or registry credential belongs in the config. Privat
     `.github/workflows/renovate-config.yml` runs `npm exec --package=renovate@<pinned version> -- renovate-config-validator --strict` on a pull request that changes `renovate.json5`. Run the same command at the repository root to check a change locally. The version is pinned in the workflow, not a catalog, so the validator's dependencies stay out of `pnpm-lock.yaml`.
   </Step>
   <Step title="Require the verify check on its pull requests">
-    Renovate pull requests run [CI](/runbooks/ci) like any other. `pnpm validate` rejects a literal version in a member, so a bad update to a member fails loudly.
+    Renovate pull requests run [CI](ci.mdx) like any other. `pnpm validate` rejects a literal version in a member, so a bad update to a member fails loudly.
   </Step>
 </Steps>
 
 ## Reviewing a Renovate pull request
 
 1. Read the changelog link in the body, not only the version number.
-2. Check the licence did not change against the allow-list in [Dependencies](/standards/dependencies).
-3. For toolchain bumps (Node, pnpm, Expo SDK, TypeScript) follow [Upgrade](/runbooks/upgrade) instead of merging blind.
+2. Check the licence did not change against the allow-list in [Dependencies](https://docs.stackra.figentra.com/standards/dependencies).
+3. For toolchain bumps (Node, pnpm, Expo SDK, TypeScript) follow [Upgrade](upgrade.mdx) instead of merging blind.
 4. Merge only on a green `verify`. A security pull request is merged first, then investigated if it fails; the advisory is the cost of waiting.
 
 ## Checks that back this page
@@ -58,4 +58,4 @@ No token, `hostRules` entry or registry credential belongs in the config. Privat
 | Policy (age, no automerge, own scopes only skip the wait) | `tools/scripts/__tests__/supply-chain-policy.test.mjs` in `pnpm validate` | Live  |
 | Actions pinned by SHA                                     | zizmor in the Quality Gate's workflow lint                                | Live  |
 
-See also [Dependencies](/standards/dependencies) and [CI](/runbooks/ci).
+See also [Dependencies](https://docs.stackra.figentra.com/standards/dependencies) and [CI](ci.mdx).

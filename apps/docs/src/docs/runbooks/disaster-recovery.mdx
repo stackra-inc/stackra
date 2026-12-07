@@ -7,7 +7,10 @@ icon: "life-buoy"
 <Note>
   Status: the procedure holds from the first production database. Today the live production pieces
   are the Cloudflare Workers (the registry, static and turbo-cache hosts); no service database runs
-  in production yet ([Deploys](/runbooks/deploys)). The [restore drill](/runbooks/restore-drill)
+  in production yet
+  ([Deploys](https://github.com/stackra-inc/stackra/blob/main/docs/internal/runbooks/deploys.mdx)).
+  The [restore
+  drill](https://github.com/stackra-inc/stackra/blob/main/docs/internal/runbooks/restore-drill.mdx)
   proves this page each quarter. Account ids, hosts and the names of backup vaults belong in the
   environment's private runbook, not here ([ADR
   0185](/adr/0185-incident-response-on-call-status-page-and-support-tiers) decision 4).
@@ -29,7 +32,7 @@ From [ADR 0186](/adr/0186-backups-and-disaster-recovery), read per region:
 | Object storage              | versioned  | S3 versioning and replication to a second account or zone |
 
 The settings are in each environment's `shared.database.backups` of the root `runway.yaml`, and the infra packages
-refuse a value past the ceiling ([Backups and the quarterly restore drill](/runbooks/restore-drill)).
+refuse a value past the ceiling ([Backups and the quarterly restore drill](https://github.com/stackra-inc/stackra/blob/main/docs/internal/runbooks/restore-drill.mdx)).
 
 ## The rules
 
@@ -50,17 +53,17 @@ refuse a value past the ceiling ([Backups and the quarterly restore drill](/runb
 
 ## What was lost, and the first move
 
-| Loss                                                        | First move                                                                                                                                               |
-| ----------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Rows deleted or corrupted by a bug, a migration or a person | Roll back the release if it is still writing bad data, then restore a point-in-time copy from just before the damage and copy the good rows back (below) |
-| A database server or its zone                               | Let the managed failover finish if the database has one; otherwise restore the latest point-in-time copy into a new server and switch to it              |
-| The production account (compromised, closed or locked)      | Restore the newest snapshot from the backup account into a new account and stack of the same jurisdiction, then redeploy the last good release into it   |
-| Files in object storage deleted or overwritten              | Restore the previous object versions (remove the delete markers, or copy the earlier version back); use the replica if the bucket itself is gone         |
-| One tenant's data, while every other tenant is fine         | [Restore one tenant](#restore-one-tenant)                                                                                                                |
-| A whole region                                              | [A whole region](#a-whole-region)                                                                                                                        |
-| An encryption key disabled or scheduled for deletion        | Re-enable it or cancel the deletion at once: AWS KMS waits 7 to 30 days before it deletes a key, and without it every backup the key wraps is unreadable |
-| A Worker (registry, static, turbo cache) deleted or broken  | Redeploy the last good commit through its deploy workflow ([Deploys](/runbooks/deploys), [Monitoring](/runbooks/monitoring))                             |
-| GitHub or CI unavailable                                    | Every clone holds the full history; gate locally while CI is down ([CI: When CI is down](/runbooks/ci#when-ci-is-down))                                  |
+| Loss                                                        | First move                                                                                                                                                                                                                                                       |
+| ----------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Rows deleted or corrupted by a bug, a migration or a person | Roll back the release if it is still writing bad data, then restore a point-in-time copy from just before the damage and copy the good rows back (below)                                                                                                         |
+| A database server or its zone                               | Let the managed failover finish if the database has one; otherwise restore the latest point-in-time copy into a new server and switch to it                                                                                                                      |
+| The production account (compromised, closed or locked)      | Restore the newest snapshot from the backup account into a new account and stack of the same jurisdiction, then redeploy the last good release into it                                                                                                           |
+| Files in object storage deleted or overwritten              | Restore the previous object versions (remove the delete markers, or copy the earlier version back); use the replica if the bucket itself is gone                                                                                                                 |
+| One tenant's data, while every other tenant is fine         | [Restore one tenant](#restore-one-tenant)                                                                                                                                                                                                                        |
+| A whole region                                              | [A whole region](#a-whole-region)                                                                                                                                                                                                                                |
+| An encryption key disabled or scheduled for deletion        | Re-enable it or cancel the deletion at once: AWS KMS waits 7 to 30 days before it deletes a key, and without it every backup the key wraps is unreadable                                                                                                         |
+| A Worker (registry, static, turbo cache) deleted or broken  | Redeploy the last good commit through its deploy workflow ([Deploys](https://github.com/stackra-inc/stackra/blob/main/docs/internal/runbooks/deploys.mdx), [Monitoring](https://github.com/stackra-inc/stackra/blob/main/docs/internal/runbooks/monitoring.mdx)) |
+| GitHub or CI unavailable                                    | Every clone holds the full history; gate locally while CI is down ([CI: When CI is down](https://github.com/stackra-inc/stackra/blob/main/docs/internal/runbooks/ci.mdx#when-ci-is-down))                                                                        |
 
 ## The restore procedure
 
@@ -92,8 +95,10 @@ refuse a value past the ceiling ([Backups and the quarterly restore drill](/runb
   </Step>
   <Step title="Switch over">
     Point the environment's database reference at the new server and redeploy the release that is
-    running ([Deploys](/runbooks/deploys)): the code does not change, only where it connects. For a
-    partial restore, copy the good rows into the live server instead, in one transaction per tenant.
+    running
+    ([Deploys](https://github.com/stackra-inc/stackra/blob/main/docs/internal/runbooks/deploys.mdx)):
+    the code does not change, only where it connects. For a partial restore, copy the good rows into
+    the live server instead, in one transaction per tenant.
   </Step>
   <Step title="Reconcile what left">
     Work out what happened between the restore point and the switch: outbox events already relayed
@@ -131,12 +136,12 @@ service back sooner. Whether a region gets such a standby is open for the owner 
 
 ## Checks that back this page
 
-| Rule                                                             | Check                                                         | State  |
-| ---------------------------------------------------------------- | ------------------------------------------------------------- | ------ |
-| Backup settings within the ceilings                              | `awsBaselineConfig`, `gcpRuntimeConfig`                       | Built  |
-| Backups and replicas stay in the jurisdiction                    | `awsBaselineConfig` (ADR 0402 decision 1)                     | Built  |
-| The objectives are met                                           | The quarterly [restore drill](/runbooks/restore-drill) record | Manual |
-| This page states the objectives and holds no environment details | `apps/docs/scripts/runbooks` tests (STA-27)                   | Live   |
+| Rule                                                             | Check                                                                                                                           | State  |
+| ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- | ------ |
+| Backup settings within the ceilings                              | `awsBaselineConfig`, `gcpRuntimeConfig`                                                                                         | Built  |
+| Backups and replicas stay in the jurisdiction                    | `awsBaselineConfig` (ADR 0402 decision 1)                                                                                       | Built  |
+| The objectives are met                                           | The quarterly [restore drill](https://github.com/stackra-inc/stackra/blob/main/docs/internal/runbooks/restore-drill.mdx) record | Manual |
+| This page states the objectives and holds no environment details | `apps/docs/scripts/runbooks` tests (STA-27)                                                                                     | Live   |
 
-See also [Incident response](/runbooks/incident-response), [Backups and the quarterly restore drill](/runbooks/restore-drill)
-and [Deploys](/runbooks/deploys).
+See also [Incident response](/runbooks/incident-response), [Backups and the quarterly restore drill](https://github.com/stackra-inc/stackra/blob/main/docs/internal/runbooks/restore-drill.mdx)
+and [Deploys](https://github.com/stackra-inc/stackra/blob/main/docs/internal/runbooks/deploys.mdx).

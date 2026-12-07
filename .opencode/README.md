@@ -23,5 +23,5 @@ rules from `AGENTS.md` and the skills from `.agents/skills` directly.
 - `stackra agents check` (in `pnpm validate`) fails on drift between `.agents/` and this folder, and when no plugin
   here runs `.agents/hooks/guard.mjs`.
 
-Docs: [concurrent sessions](../apps/docs/src/docs/agents/concurrent-sessions.mdx),
+Docs: [concurrent sessions](../docs/internal/agents/concurrent-sessions.mdx),
 [ADR 0016](../apps/docs/src/docs/adr/0016-agents-source-of-truth.mdx).

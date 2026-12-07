@@ -6,7 +6,7 @@ icon: "refresh-cw"
 
 A token that was printed is exposed, wherever it was printed: an agent transcript, a CI log, a terminal scrollback,
 a screenshot. Treat it as public. This page is the exposure path; the overlap steps themselves are in
-[Secrets: Rotation](/runbooks/secrets#rotation).
+[Secrets: Rotation](secrets.mdx#rotation).
 
 ## How it happens
 
@@ -49,15 +49,14 @@ and a header value into a `--header-file` placeholder the server fills itself, s
   <Step title="Revoke or roll a human token at the vendor">
     The owner creates the new value and revokes the old one where it is issued (the self-hosted
     Turborepo cache for `TURBO_TOKEN`, Uniwind for `UNIWIND_AUTH_TOKEN`, the GitHub App for a bot
-    key). Where the vendor holds two values, follow the overlap in
-    [Rotation](/runbooks/secrets#rotation); a token printed into a transcript is already public, so
-    keep the overlap short.
+    key). Where the vendor holds two values, follow the overlap in [Rotation](secrets.mdx#rotation);
+    a token printed into a transcript is already public, so keep the overlap short.
   </Step>
   <Step title="Re-put the new value">
     The owner runs `pnpm secrets:put NAME --scope S` for each scope `catalog.yaml` lists for the
     name, or drops the file in the secrets inbox for `pnpm secrets:import`
-    ([ADR-0257](/adr/0257-secret-manager-agent-and-the-secrets-inbox)). A runtime value reaches the
-    runtime on the next deploy, whose `runway secrets sync` writes it.
+    ([ADR-0257](https://docs.stackra.figentra.com/adr/0257-secret-manager-agent-and-the-secrets-inbox)).
+    A runtime value reaches the runtime on the next deploy, whose `runway secrets sync` writes it.
   </Step>
   <Step title="Prove it works">
     One real use of the new value: a CI run that hits the remote cache, a Quality Gate install, a
@@ -80,7 +79,7 @@ and a header value into a `--header-file` placeholder the server fills itself, s
 Rotation without an exposure starts from an issue. Once a day `figentra/secrets`' `reminders.yml` opens one in
 figentra/infra for each generated secret past its catalog `rotateDays` (label `secrets-rotation`, with the
 `pnpm secrets:rotate` command) and each human secret that expires within 30 days (label `secrets-expiry`, with the
-`pnpm secrets:put` command). See [Secrets: Reminders](/runbooks/secrets#reminders).
+`pnpm secrets:put` command). See [Secrets: Reminders](secrets.mdx#reminders).
 
 ## Checks that back this page
 
