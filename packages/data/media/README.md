@@ -103,8 +103,12 @@ service: tusd receives them and writes them to the same `FileSystem` store.
 2. The `tus` uploader `POST`s the creation request to tusd. tusd's `pre-create` hook calls `TusHookController`
    (`POST /media/tus-hooks`), which checks the hook password and calls `MediaLibrary.admitResumableUpload`: the upload
    must be waiting, unexpired, not started yet, and announce exactly the recorded size (no deferred length, no
-   concatenation). It is marked started and tusd is told to store it as `uploads/<id>` with the metadata replaced whole
-   by `{ upload, filetype }` from the record, so a client cannot choose a storage path or a stored type. A refusal
+   concatenation). It is marked started with a fresh key (`<id>.<32 random hex digits>`, recorded), and tusd is told
+   to store it as `uploads/<key>` with the metadata replaced whole by `{ upload, filetype }` from the record, so a
+   client cannot choose a storage path or a stored type. The `started` check is a read then a write, so two creation
+   requests that race can both pass it; each gets its own key and only the key recorded last is ever claimed, so
+   two tus uploads never write the file a claim scans (the other one is never served and expires under `uploads/`).
+   A refusal
    reaches the client as 404 (`upload_incomplete`), 409 (started twice), 410 (`upload_expired`) or 400
    (`upload_rejected`).
 3. The uploader sends `PATCH`es of `media.tus.chunkBytes`. After a failed request it pauses
@@ -119,14 +123,14 @@ service: tusd receives them and writes them to the same `FileSystem` store.
    store grows it in place; its S3 store shows the object only once complete), refuses a larger one, checks the bytes
    against the type, then puts it through the scan gate (below) where it waits under `uploads/`: only a `clean`
    verdict lets it move to the bucket path; `infected` and `failed` delete it with its record and tusd's
-   `uploads/<id>.info`, so the client can neither claim nor resume it; `pending` and an unreachable scanner keep it
+   `uploads/<key>.info`, so the client can neither claim nor resume it; `pending` and an unreachable scanner keep it
    for a later claim. Neither tusd hook places anything, and tusd serves no download (`-disable-download`), so a tus
    upload is never served before it is scanned clean. The type check reads the first 64 bytes from the disk's
    `readStream` and cancels it, and the file is moved with the disk's own move rather than copied through the service:
    on `s3` (S3, R2, MinIO) a move above 5 GiB is a multipart copy (`UploadPartCopy`), on `gcs` the store's rewrite, on
-   `local` a rename. Nothing but tusd writes a tus upload's key (no URL is signed for it) and tusd takes no byte once
-   the upload is finished; the claim also stats the file again after the scan and moves nothing that changed
-   (`ScanPendingError`; the next claim scans it anew), so the file moved is the file scanned. The scanner reads what it
+   `local` a rename. One tusd upload at most writes a tus upload's key (fresh per admission; no URL is signed for it)
+   and tusd takes no byte once the upload is finished; the claim also stats the file again after the scan and moves
+   nothing that changed (`ScanPendingError`; the next claim scans it anew), so the file moved is the file scanned. The scanner reads what it
    needs: `guard_duty` scans in the bucket and reads the object back to pin its verdict to those bytes, and `clamav`
    reads the file whole and calls one above `media.clamav.maxBytes` unscannable, so raise that limit (and clamd's
    `StreamMaxLength`) for buckets that take large tus uploads, or they are refused. The `encore_bucket` disk has no
@@ -170,7 +174,7 @@ serve: allow only `public/*` there, and never `uploads/*`, where files wait for 
 An unscanned file is never served. `claim` (of a signed `PUT` upload and of a tus upload alike) and `store` place a
 file at its bucket path (`public/…`, `private/…`) only after the scanner configured as `media.scanner` called it
 `clean` while it waited under `uploads/`, which nothing serves (tusd included: `-disable-download`). For a tus upload
-"its record" below also means tusd's `uploads/<id>.info`:
+"its record" below also means tusd's `uploads/<key>.info`:
 
 | Verdict             | `claim`                                                               | `store`                                                                                                     |
 | ------------------- | --------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |

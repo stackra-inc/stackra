@@ -10,7 +10,9 @@
  *          upload for a later claim (store's retention included), an unreachable scanner keeps the upload, and
  *          `temporaryUrl` links only a clean record, scanning one without a verdict first. A
  *          tus upload records its media type and size, lives `resumableUploadExpiresIn` (a transfer longer than
- *          `uploadExpiresIn` is still claimed), is admitted to the tus server once with exactly that size, stays
+ *          `uploadExpiresIn` is still claimed), is admitted to the tus server once with exactly that size under a fresh
+ *          key (two racing starts get two keys and only the recorded one is ever claimed; a file at `uploads/<id>` is
+ *          never a tus upload's), stays
  *          claimable `uploadExpiresIn` after the tus server reports it finished (never shortened), is claimed with the
  *          recorded type, kept while still short of its size, refused when larger, and its tus `.info` file is dropped
  *          with the record. The service reads only the first 64 bytes of a tus upload, from its stream. A tus upload
@@ -737,14 +739,24 @@ describe("MediaLibrary scan gate (ADR 0222)", () => {
   });
 });
 
-/** Writes `bytes` (by default a PNG head) and a tus `.info` file for the tus upload `id`, as tusd does on finishing it. */
+/** The key the admission recorded for the tus upload `id`: tusd stores its bytes and `.info` under it. */
+async function tusKeyOf(disk: MemoryFileSystemDriver, id: string): Promise<string> {
+  const record = JSON.parse(new TextDecoder().decode(await disk.read(`uploads/${id}.json`)));
+  return record.key as string;
+}
+
+/**
+ * Writes `bytes` (by default a PNG head) and a tus `.info` file under the key admitted for the tus upload `id`, as tusd
+ * does on finishing it.
+ */
 async function tusWrite(
   disk: MemoryFileSystemDriver,
   id: string,
   bytes = new Uint8Array(HEADS["image/png"] ?? []),
 ): Promise<void> {
-  await disk.write(`uploads/${id}`, bytes, { contentType: "application/octet-stream" });
-  await disk.write(`uploads/${id}.info`, "{}", { contentType: "application/json" });
+  const key = await tusKeyOf(disk, id);
+  await disk.write(`uploads/${key}`, bytes, { contentType: "application/octet-stream" });
+  await disk.write(`uploads/${key}.info`, "{}", { contentType: "application/json" });
 }
 
 describe("MediaLibrary.createResumableUpload", () => {
@@ -770,6 +782,7 @@ describe("MediaLibrary.createResumableUpload", () => {
       mediaType: "image/png",
       size: 8,
       started: false,
+      key: null,
     });
   });
 
@@ -841,20 +854,23 @@ describe("MediaLibrary.createResumableUpload", () => {
 });
 
 describe("MediaLibrary.admitResumableUpload", () => {
-  it("admits the tus upload once, with the id and media type of its record", async () => {
+  it("admits the tus upload once, under a fresh key, with the id and media type of its record", async () => {
     const { disk, media } = setup();
     const { upload } = await media.createResumableUpload(ProductImagesBucket, {
       mediaType: MediaType.Png,
       size: 8,
     });
-    expect(await media.admitResumableUpload(upload.id, 8)).toEqual({
-      id: upload.id,
+    const admitted = await media.admitResumableUpload(upload.id, 8);
+    expect(admitted).toEqual({
+      key: expect.stringMatching(new RegExp(`^${upload.id}\\.[0-9a-f]{32}$`)),
+      upload: upload.id,
       mediaType: MediaType.Png,
     });
     const record = JSON.parse(
       new TextDecoder().decode(await disk.read(`uploads/${upload.id}.json`)),
     );
     expect(record.started).toBe(true);
+    expect(record.key).toBe(admitted.key);
     await expect(media.admitResumableUpload(upload.id, 8)).rejects.toMatchObject({
       code: "upload_rejected",
       bucket: "product_images",
@@ -874,7 +890,7 @@ describe("MediaLibrary.admitResumableUpload", () => {
         code: "upload_rejected",
         reason: "size",
       });
-      expect((await media.admitResumableUpload(upload.id, 8)).id).toBe(upload.id);
+      expect((await media.admitResumableUpload(upload.id, 8)).upload).toBe(upload.id);
     },
   );
 
@@ -1071,11 +1087,12 @@ describe("MediaLibrary.claim of a tus upload", () => {
     const pdf = new Uint8Array(100);
     pdf.set(HEADS["application/pdf"] ?? []);
     await tusWrite(disk, upload.id, pdf);
+    const key = await tusKeyOf(disk, upload.id);
 
     const file = await media.claim(upload, InvoicesBucket);
 
     expect(file).toMatchObject({ mediaType: MediaType.Pdf, size: 100, scan: ScanVerdict.Clean });
-    expect(scanner.paths).toEqual([`uploads/${upload.id}`]);
+    expect(scanner.paths).toEqual([`uploads/${key}`]);
     expect(disk.pulled).toBe(64);
     expect(disk.cancelled).toBe(true);
   });
@@ -1103,6 +1120,7 @@ describe("MediaLibrary.claim of a tus upload", () => {
       mediaType: MediaType.Png,
       size: 8,
     });
+    await media.admitResumableUpload(upload.id, 8);
     await tusWrite(disk, upload.id, new Uint8Array([...(HEADS["image/png"] ?? []), 0]));
     await expect(media.claim(upload, ProductImagesBucket)).rejects.toMatchObject({
       code: "upload_rejected",
@@ -1117,6 +1135,7 @@ describe("MediaLibrary.claim of a tus upload", () => {
       mediaType: MediaType.Png,
       size: 4,
     });
+    await media.admitResumableUpload(upload.id, 4);
     await tusWrite(disk, upload.id, new Uint8Array(HEADS["image/jpeg"] ?? []));
     await expect(media.claim(upload, ProductImagesBucket)).rejects.toMatchObject({
       code: "upload_rejected",
@@ -1134,6 +1153,60 @@ describe("MediaLibrary.claim of a tus upload", () => {
     await expect(media.claim(upload, ProductImagesBucket)).rejects.toBeInstanceOf(
       UploadIncompleteError,
     );
+    await media.admitResumableUpload(upload.id, 8);
+    await expect(media.claim(upload, ProductImagesBucket)).rejects.toBeInstanceOf(
+      UploadIncompleteError,
+    );
+  });
+
+  it("never claims bytes at uploads/<id>: a tus upload is read only under the key its admission recorded", async () => {
+    const { disk, media } = setup();
+    const { upload } = await media.createResumableUpload(ProductImagesBucket, {
+      mediaType: MediaType.Png,
+      size: 8,
+    });
+    const png = new Uint8Array(HEADS["image/png"] ?? []);
+    await disk.write(`uploads/${upload.id}`, png, { contentType: "image/png" });
+    // before any admission, and after it, the file under the upload id is never the tus upload's
+    await expect(media.claim(upload, ProductImagesBucket)).rejects.toBeInstanceOf(
+      UploadIncompleteError,
+    );
+    await media.admitResumableUpload(upload.id, 8);
+    await expect(media.claim(upload, ProductImagesBucket)).rejects.toBeInstanceOf(
+      UploadIncompleteError,
+    );
+    expect(await disk.list("public/")).toEqual([]);
+  });
+
+  it("gives two racing starts two keys and claims only the one recorded last, so their bytes never mix", async () => {
+    const { disk, media } = setup();
+    const size = EICAR_PDF.byteLength;
+    const { upload } = await media.createResumableUpload(InvoicesBucket, {
+      mediaType: MediaType.Pdf,
+      size,
+    });
+    const recordPath = `uploads/${upload.id}.json`;
+    const unstarted = await disk.read(recordPath);
+    const first = await media.admitResumableUpload(upload.id, size);
+    // the second pre-create hook read the record before the first one wrote it: both pass the `started` check
+    await disk.write(recordPath, unstarted, { contentType: "application/json" });
+    const second = await media.admitResumableUpload(upload.id, size);
+    expect(second.key).not.toBe(first.key);
+    expect(await tusKeyOf(disk, upload.id)).toBe(second.key);
+
+    // the first tus upload finishes under its own key: never claimed, so never moved
+    const clean = new Uint8Array(size);
+    clean.set(PDF);
+    await disk.write(`uploads/${first.key}`, clean, { contentType: "application/octet-stream" });
+    await expect(media.claim(upload, InvoicesBucket)).rejects.toBeInstanceOf(UploadIncompleteError);
+
+    // the second, recorded one is the only file a claim reads: an infected one is refused and deleted
+    await disk.write(`uploads/${second.key}`, EICAR_PDF, {
+      contentType: "application/octet-stream",
+    });
+    await expect(media.claim(upload, InvoicesBucket)).rejects.toMatchObject({ reason: "malware" });
+    expect(await disk.list("private/")).toEqual([]);
+    expect(await disk.list("uploads/")).toEqual([`uploads/${first.key}`]);
   });
 });
 
@@ -1153,9 +1226,14 @@ async function tusUploaded(
   return resumable;
 }
 
-/** The three files a finished tus upload leaves under `uploads/`: the bytes, the record and tusd's `.info`. */
-const tusFilesOf = (id: string): string[] =>
-  [`uploads/${id}`, `uploads/${id}.info`, `uploads/${id}.json`].sort();
+/**
+ * The three files a finished tus upload leaves under `uploads/`: the bytes and tusd's `.info` under the admitted key,
+ * and the record under the upload id.
+ */
+async function tusFilesOf(disk: MemoryFileSystemDriver, id: string): Promise<string[]> {
+  const key = await tusKeyOf(disk, id);
+  return [`uploads/${key}`, `uploads/${key}.info`, `uploads/${id}.json`].sort();
+}
 
 describe("MediaLibrary scan gate of a tus upload (ADR 0222)", () => {
   it("places nothing through the tus hooks: admission and finish leave the file under uploads/, unscanned", async () => {
@@ -1166,16 +1244,17 @@ describe("MediaLibrary scan gate of a tus upload (ADR 0222)", () => {
     expect(scanner.calls).toEqual([]);
     expect(await disk.list("private/")).toEqual([]);
     expect(await disk.list("public/")).toEqual([]);
-    expect((await disk.list("uploads/")).sort()).toEqual(tusFilesOf(upload.id));
+    expect((await disk.list("uploads/")).sort()).toEqual(await tusFilesOf(disk, upload.id));
   });
 
   it("scans the finished upload where it waits, with its bytes, before anything reaches a bucket path", async () => {
     const { disk, media, scanner } = scripted();
     const { upload } = await tusUploaded(disk, media);
+    const key = await tusKeyOf(disk, upload.id);
 
     const file = await media.claim(upload, InvoicesBucket);
 
-    expect(scanner.calls).toEqual([{ path: `uploads/${upload.id}`, bytes: PDF, placed: [] }]);
+    expect(scanner.calls).toEqual([{ path: `uploads/${key}`, bytes: PDF, placed: [] }]);
     expect(file).toMatchObject({
       path: `private/invoices/${upload.id}.pdf`,
       size: PDF.byteLength,
@@ -1225,7 +1304,7 @@ describe("MediaLibrary scan gate of a tus upload (ADR 0222)", () => {
     await expect(waiting).rejects.toBeInstanceOf(ScanPendingError);
     await expect(waiting).rejects.toMatchObject({ upload: upload.id, retryable: true });
     expect(await disk.list("private/")).toEqual([]);
-    expect((await disk.list("uploads/")).sort()).toEqual(tusFilesOf(upload.id));
+    expect((await disk.list("uploads/")).sort()).toEqual(await tusFilesOf(disk, upload.id));
 
     scanner.verdict = ScanVerdict.Clean;
     const file = await media.claim(upload, InvoicesBucket);
@@ -1240,7 +1319,7 @@ describe("MediaLibrary scan gate of a tus upload (ADR 0222)", () => {
 
     await expect(media.claim(upload, InvoicesBucket)).rejects.toThrow("ECONNREFUSED");
     expect(await disk.list("private/")).toEqual([]);
-    expect((await disk.list("uploads/")).sort()).toEqual(tusFilesOf(upload.id));
+    expect((await disk.list("uploads/")).sort()).toEqual(await tusFilesOf(disk, upload.id));
 
     scanner.verdict = ScanVerdict.Clean;
     expect((await media.claim(upload, InvoicesBucket)).scan).toBe(ScanVerdict.Clean);
@@ -1254,10 +1333,11 @@ describe("MediaLibrary scan gate of a tus upload (ADR 0222)", () => {
     async (_case, swapped, laterMs) => {
       const { clock, disk, media, scanner } = scripted();
       const { upload } = await tusUploaded(disk, media);
+      const key = await tusKeyOf(disk, upload.id);
       scanner.during = async () => {
         scanner.during = async () => {};
         clock.at = new Date(clock.at.getTime() + laterMs);
-        await disk.write(`uploads/${upload.id}`, swapped, {
+        await disk.write(`uploads/${key}`, swapped, {
           contentType: "application/octet-stream",
         });
       };
