@@ -1330,5 +1330,15 @@
     "ltr": "من اليسار إلى اليمين",
     "rtl": "من اليمين إلى اليسار",
     "reset": "إعادة الضبط"
+  },
+  "presence_bar": {
+    "more": "{count, plural, other {+#}}",
+    "more_label": "{count, plural, zero {لا أحد غيرهم} one {شخص آخر} two {شخصان آخران} few {# أشخاص آخرين} many {# شخصًا آخر} other {# شخص آخر}}",
+    "member": "{name}، {status}",
+    "status_active": "نشط",
+    "status_idle": "خامل",
+    "status_away": "غائب",
+    "show_cursors": "إظهار المؤشرات",
+    "summary": "{label}: {names}"
   }
 }

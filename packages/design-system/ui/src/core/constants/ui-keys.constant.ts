@@ -328,5 +328,16 @@ export const UI_KEYS = keys({
       "resized",
     ],
     form_error_summary: ["title"],
+    // Live collaboration (STA-3422): the PresenceBar's words; the LiveCursor and CursorLayer show only data.
+    presence_bar: [
+      "more",
+      "more_label",
+      "member",
+      "status_active",
+      "status_idle",
+      "status_away",
+      "show_cursors",
+      "summary",
+    ],
   },
 });

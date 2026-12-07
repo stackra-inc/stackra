@@ -694,3 +694,10 @@ export type { TamoStatusLineProps } from "#native/tamo-status-line/tamo-status-l
 export { TamoContext } from "#react/hooks/tamo-context";
 export { useTamo } from "#react/hooks/use-tamo";
 export { useTamoTask } from "#react/hooks/use-tamo-task";
+export { LiveCursor } from "#native/live-cursor/live-cursor";
+export type { LiveCursorProps } from "#native/live-cursor/live-cursor.props";
+export { CursorLayer } from "#native/cursor-layer/cursor-layer";
+export type { CursorLayerProps } from "#native/cursor-layer/cursor-layer.props";
+export { PresenceBar } from "#native/presence-bar/presence-bar";
+export type { PresenceBarProps } from "#native/presence-bar/presence-bar.props";
+export { presenceSlotOf } from "#core/functions/presence-slot-of.function";

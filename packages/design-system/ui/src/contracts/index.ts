@@ -672,3 +672,10 @@ export type { PlaygroundControl } from "#contracts/types/playground-control.type
 export type { DitherSun } from "#contracts/types/dither-sun.type";
 export type { SchematicLink } from "#contracts/types/schematic-link.type";
 export type { SectionDockItem } from "#contracts/types/section-dock-item.type";
+export { PresenceStatus } from "#contracts/enums/presence-status.enum";
+export type { PresenceMember } from "#contracts/types/presence-member.type";
+export type { PresenceBarContractProps } from "#contracts/types/presence-bar-contract-props.type";
+export type { LiveCursorContractProps } from "#contracts/types/live-cursor-contract-props.type";
+export type { CursorLayerItem } from "#contracts/types/cursor-layer-item.type";
+export type { CursorLayerViewport } from "#contracts/types/cursor-layer-viewport.type";
+export type { CursorLayerContractProps } from "#contracts/types/cursor-layer-contract-props.type";

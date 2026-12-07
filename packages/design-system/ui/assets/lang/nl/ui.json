@@ -1330,5 +1330,15 @@
     "ltr": "Links naar rechts",
     "rtl": "Rechts naar links",
     "reset": "Herstellen"
+  },
+  "presence_bar": {
+    "more": "{count, plural, other {+#}}",
+    "more_label": "{count, plural, one {nog # persoon} other {nog # personen}}",
+    "member": "{name}, {status}",
+    "status_active": "Actief",
+    "status_idle": "Inactief",
+    "status_away": "Afwezig",
+    "show_cursors": "Cursors tonen",
+    "summary": "{label}: {names}"
   }
 }

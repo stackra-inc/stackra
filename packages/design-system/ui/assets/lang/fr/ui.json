@@ -1330,5 +1330,15 @@
     "ltr": "De gauche à droite",
     "rtl": "De droite à gauche",
     "reset": "Réinitialiser"
+  },
+  "presence_bar": {
+    "more": "{count, plural, other {+#}}",
+    "more_label": "{count, plural, one {# autre personne} other {# autres personnes}}",
+    "member": "{name}, {status}",
+    "status_active": "Actif",
+    "status_idle": "Inactif",
+    "status_away": "Absent",
+    "show_cursors": "Afficher les curseurs",
+    "summary": "{label} : {names}"
   }
 }
