@@ -7,7 +7,8 @@ Stackra file contract:
 Purpose: the agent notes of @figentra/docs: the docs layout, its checks, the system map and the personal data it holds.
 Boundary: this member only; the project rules are in the root AGENTS.md.
 Runtime: none
-Governing contract: ADR 0002 (2026-10-27 amendment); ADR 0452; root AGENTS.md; stackra-177; STA-1373; STA-1575; STA-2847; STA-2865; STA-3392.
+Governing contract: ADR 0002 (2026-10-27 amendment); ADR 0452; root AGENTS.md; stackra-177; STA-1373; STA-1575; STA-2847; STA-2865; STA-3392;
+                    launch checklist item A29 (the maintainers' pages out of the site).
 -->
 
 Fumadocs documentation site (ADR 0514): gen writes it into `.stackra/site/`, React Router prerenders it, and the
@@ -26,7 +27,7 @@ Fumadocs documentation site (ADR 0514): gen writes it into `.stackra/site/`, Rea
   `customers/packages.mdx` is generated from every published package's `package.json` (`stackra.summary`,
   `exports`, `bin`) by `scripts/package-index/write-package-index.ts`: never edit it; after adding, renaming or
   changing a package run `node apps/docs/scripts/package-index/write-package-index.ts` and commit the page (the docs
-  test fails while it is stale). The customer pages and `runbooks/release.mdx` never name the current version, a
+  test fails while it is stale). The customer pages never name the current version, a
   dated status or the old `github.com/figentra/stackra` path; they say how to read the version from the registry
   (`scripts/customer-pages/check-release-facts.ts`, run by the docs test, names a line that does). `/licensing`
   redirects to `customers/install` (the registry points `npm login` there).
@@ -35,6 +36,11 @@ Fumadocs documentation site (ADR 0514): gen writes it into `.stackra/site/`, Rea
   out (`scripts/free-and-pro/`, one declaration per file). `PRO_PACKAGES` changes only with an ADR that changes the Pro
   line, in the same pull request; run `node apps/docs/scripts/free-and-pro/check-free-and-pro.ts` after renaming a
   package the page names.
+- Only pages a customer or a contributor needs are published. The maintainers' runbooks, the roadmap and the agent
+  setup live in the repository's `docs/internal/` (outside `src/`, so gen never reads them; launch checklist A29). A
+  page that moves there gets a redirect from its old path to its file on GitHub in `redirects`, and published pages
+  link that file, never the old path. `scripts/audience/` checks this, and that no published page outside the ADRs
+  names a private code name.
 - Never write the site, `llms.txt` or the API reference: gen writes them into `.stackra/site/`, which is never edited
   or committed. Moved paths go in `redirects` of `src/config/docs.config.ts`.
 - A new page is an `.mdx` under `src/docs/` plus an entry in a group of `src/config/docs.config.ts`; a new ADR needs no
@@ -80,9 +86,15 @@ Fumadocs documentation site (ADR 0514): gen writes it into `.stackra/site/`, Rea
   (`"private": false`), writes `src/docs/customers/packages.mdx` and, with `--check`, exits 1 when it is stale. Tables
   are padded as oxfmt pads them, so the written page passes `format:check` unchanged.
 - `stale-release-claims.ts` (pure) and `check-release-facts.ts` (node) refuse stale release phrases on the customer
-  pages and the release runbook. One declaration per file (ADR 0305): the records, paths and constants have their
+  pages. One declaration per file (ADR 0305): the records, paths and constants have their
   own files. Tests sit in each folder's `__tests__/`; `turbo.jsonc` adds the packages' `package.json` files to the
   `test` inputs.
+
+## Audience (`scripts/audience/`)
+
+- `audience-findings.ts` (pure) checks the split between the site and `docs/internal/`: no maintainers' page published
+  again, a redirect for each old path, no published link to an old path, and no private code name outside the ADRs (it
+  holds the code names' SHA-256, never the names). Its test reads the real pages and the DocsConfig.
 
 ## Architecture map (`scripts/architecture-map/`)
 

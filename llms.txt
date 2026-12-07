@@ -10,7 +10,7 @@
 - [ADR index](apps/docs/src/docs/adr/index.mdx): every architecture decision
 - [ADR numbers](apps/docs/adr/numbers.yaml): reserved ADR numbers
 - [Constitution](apps/docs/src/docs/constitution/): the laws an ADR may refine but never contradict
-- [Roadmap](apps/docs/src/docs/roadmap.mdx): the plan
+- [Roadmap](docs/internal/roadmap.mdx): the plan
 - [Runbooks](apps/docs/src/docs/runbooks/): release, deploys, secrets, CI, test infrastructure
 
 ## Entry points

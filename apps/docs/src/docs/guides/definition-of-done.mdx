@@ -21,7 +21,7 @@ This is deliberately not a prose checklist. A definition of done is only trustwo
   <Step title="The gate is green, reported as what it checked">
     `pnpm verify` passes: format, lint, typecheck, test, build, `validate`, `boundaries` and `knip`.
     State what you ran. A green gate does not mean a service runs or that CI's runner agrees; see
-    [CI](/runbooks/ci#what-green-does-not-prove).
+    [CI](https://github.com/stackra-inc/stackra/blob/main/docs/internal/runbooks/ci.mdx#what-green-does-not-prove).
   </Step>
   <Step title="Tests exist and prove the change">
     New behaviour has a test in a `__tests__/` folder beside the code ([ADR
@@ -43,7 +43,7 @@ This is deliberately not a prose checklist. A definition of done is only trustwo
     verify`, fails without it (a catalog bump counts for the members that ship the entry). An empty
     changeset with a reason records that no release is needed when it is the change's only
     changeset; otherwise name the member with `none`. See
-    [Release](https://docs.stackra.figentra.com/runbooks/release).
+    [Release](https://github.com/stackra-inc/stackra/blob/main/docs/internal/runbooks/release.mdx).
   </Step>
   <Step title="No secret, no literal version, no new dependency by accident">
     gitleaks stays clean, versions come from catalogs, and a new dependency was added to a catalog
@@ -65,14 +65,14 @@ This is deliberately not a prose checklist. A definition of done is only trustwo
 
 ## When the change adds more
 
-| If the change adds                            | Also required                                                                                                         | State            |
-| --------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- | ---------------- |
-| A member                                      | Scaffold it with `pnpm new` ([Scaffolding](/guides/scaffolding)); every required file; the member's tier tag          | Live             |
-| A package or a new `exports` subpath          | Package steward review ([Packages](/guides/packages))                                                                 | Review           |
-| An application secret                         | `secret("NAME")` declared, the name and purpose in your report, a human sets the value ([Secrets](/runbooks/secrets)) | Review           |
-| A user-visible screen                         | Accessibility and RTL pass                                                                                            | Review           |
-| A deploy-affecting change                     | The deploy notes in [Deploys](/runbooks/deploys)                                                                      | Review           |
-| A tenant-owned table (once a database exists) | Both isolation layers and an isolation test                                                                           | Not in force yet |
+| If the change adds                            | Also required                                                                                                                                                                           | State            |
+| --------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------- |
+| A member                                      | Scaffold it with `pnpm new` ([Scaffolding](/guides/scaffolding)); every required file; the member's tier tag                                                                            | Live             |
+| A package or a new `exports` subpath          | Package steward review ([Packages](/guides/packages))                                                                                                                                   | Review           |
+| An application secret                         | `secret("NAME")` declared, the name and purpose in your report, a human sets the value ([Secrets](https://github.com/stackra-inc/stackra/blob/main/docs/internal/runbooks/secrets.mdx)) | Review           |
+| A user-visible screen                         | Accessibility and RTL pass                                                                                                                                                              | Review           |
+| A deploy-affecting change                     | The deploy notes in [Deploys](https://github.com/stackra-inc/stackra/blob/main/docs/internal/runbooks/deploys.mdx)                                                                      | Review           |
+| A tenant-owned table (once a database exists) | Both isolation layers and an isolation test                                                                                                                                             | Not in force yet |
 
 ## What is deliberately not on this list
 

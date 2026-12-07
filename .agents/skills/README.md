@@ -32,4 +32,4 @@ directly. The spec workflow skills (`flow-*`, `docs-spec-flow`) left with Figent
   `backend-define-family`, because kinds are base classes and configuration is a `Config` class; the
   `define*` family is only the member config functions in `stackra.config.ts`.
 
-Docs: [skills](../../apps/docs/src/docs/agents/skills.mdx).
+Docs: [skills](../../docs/internal/agents/skills.mdx).

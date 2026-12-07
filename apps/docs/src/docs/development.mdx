@@ -40,17 +40,17 @@ You install one thing system-wide, [mise](https://mise.jdx.dev). It provisions t
     ```bash
     pnpm verify
     ```
-    This is the full gate. If it is green locally, CI should be green ([CI](/runbooks/ci)).
+    This is the full gate. If it is green locally, CI should be green ([CI](https://github.com/stackra-inc/stackra/blob/main/docs/internal/runbooks/ci.mdx)).
   </Step>
 </Steps>
 
 ### Mobile
 
-The mobile app needs more only when you run it on a device or simulator: Xcode with an iOS simulator for iOS, Android Studio for Android. `pnpm mobile` starts Expo (Metro on port 8081). Release builds are EAS's job, not your laptop's ([Mobile release](/runbooks/mobile-release)).
+The mobile app needs more only when you run it on a device or simulator: Xcode with an iOS simulator for iOS, Android Studio for Android. `pnpm mobile` starts Expo (Metro on port 8081). Release builds are EAS's job, not your laptop's ([Mobile release](https://github.com/stackra-inc/stackra/blob/main/docs/internal/runbooks/mobile-release.mdx)).
 
 ### Secrets
 
-Day-to-day development needs no secret. The only tokens are for MCP servers (`.mcp.json`), and they come from the sops `agents` scope (`figentra/secrets`, ADR 0525) through `stackra mcp exec`. There is no `.env` file. See [Secrets](/runbooks/secrets).
+Day-to-day development needs no secret. The only tokens are for MCP servers (`.mcp.json`), and they come from the sops `agents` scope (`figentra/secrets`, ADR 0525) through `stackra mcp exec`. There is no `.env` file. See [Secrets](https://github.com/stackra-inc/stackra/blob/main/docs/internal/runbooks/secrets.mdx).
 
 ### Sign in during development
 

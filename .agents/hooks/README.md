@@ -53,4 +53,4 @@ ask into a deny and adds the executor-only denies (`npx`, `eas`, `wrangler secre
   pins the wiring above. Never edit `guard.mjs` here: a change lands in `packages/developer/agents/assets/hooks/` with
   its tests, by the owner's decision, and reaches this copy through `pnpm agents:sync`.
 - What the hooks do not enforce yet is listed under Enforcement in each rule in [`../rules`](../rules); the docs page
-  is [hooks](../../apps/docs/src/docs/agents/hooks.mdx).
+  is [hooks](../../docs/internal/agents/hooks.mdx).

@@ -17,7 +17,7 @@ Prose above a command is documentation. It does not run.
 - "The user will read the warning first" is not a check. Neither is "I said it twice".
 - Never hand over a destructive command and its precondition as two things, one for the machine and one for the human. Ship one thing that enforces both.
 
-`guard-bash` denies the commonest of these. See [Hooks](/agents/hooks).
+`guard-bash` denies the commonest of these. See [Hooks](hooks.mdx).
 
 ## Establish whose change it is before acting on it
 
@@ -71,7 +71,7 @@ Finalise: integration check, docs, changeset, pnpm verify
 - Read only what the current phase needs. Do not read everything upfront "just in case".
 - Compact after reading a large file, or when a unit of work ends.
 - Summarise before compacting, so the summary survives.
-- `session-context` restates the repository invariants after compaction. See [Hooks](/agents/hooks).
+- `session-context` restates the repository invariants after compaction. See [Hooks](hooks.mdx).
 
 ### Handover
 
@@ -83,4 +83,4 @@ When a session ends mid-task, write a handover that the next session can start f
 4. **Where things live.** Names of secrets and where each is stored, never their values.
 5. **Date.** A handover without a date is untrustworthy. Keep the date line current.
 
-Related: [Working with agents](/agents), [Workflow](/guides/workflow), [Delegation](/constitution/delegation).
+Related: [Working with agents](index.mdx), [Workflow](https://docs.stackra.figentra.com/guides/workflow), [Delegation](https://docs.stackra.figentra.com/constitution/delegation).
