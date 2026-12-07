@@ -3,7 +3,9 @@
  * Purpose: unit tests of `GuardDutyFileScannerDriver`: each GuardDuty status mapped to a verdict, with no tag as
  *          `pending`; the tag read pinned to the version the head saw; a clean tag called `clean` only when the object
  *          it sits on is the caller's bytes (by `VersionId`), and `pending` when the object was written again under
- *          the caller (STA-669); an object with no version (an unversioned bucket) is refused before any tag is read;
+ *          the caller (STA-669); a caller that passes the size it stat'ed (a tus upload's claim) gets `clean` for a clean
+ *          tag on an object of that size and `pending` for another size, with neither its read nor a GET, and the other
+ *          statuses as before; an object with no version (an unversioned bucket) is refused before any tag is read;
  *          a config without a bucket is refused.
  * Boundary: test only; `S3Client.prototype.send` is replaced by an in-memory object, so no request leaves the process.
  * Runtime: node (vitest)
@@ -141,6 +143,40 @@ describe("GuardDutyFileScannerDriver", () => {
     const read = reader(new TextEncoder().encode("%PDF-1.7 shorter"));
     expect(await driver.scan("uploads/upl_1", read)).toEqual({ verdict: "pending", threats: [] });
     expect(inputs(GetObjectCommand)).toEqual([]);
+  });
+
+  it("calls an object moved as stored clean by the size the caller stat'ed, reading no bytes", async () => {
+    // a tus upload's claim holds no bytes: a multi-gigabyte file is never pulled into memory to pin the verdict
+    const { driver, inputs } = scanner({ status: "NO_THREATS_FOUND", version: "v2" });
+    const read = reader();
+    expect(await driver.scan("uploads/upl_1.k", read, SCANNED.byteLength)).toEqual({
+      verdict: "clean",
+      threats: [],
+    });
+    expect(read).not.toHaveBeenCalled();
+    expect(inputs(GetObjectCommand)).toEqual([]);
+    expect(inputs(GetObjectTaggingCommand)).toEqual([
+      { Bucket: "acme-files", Key: "uploads/upl_1.k", VersionId: "v2" },
+    ]);
+  });
+
+  it("is pending, never clean, when the tagged object is not the size the caller stat'ed", async () => {
+    const { driver, inputs } = scanner({ status: "NO_THREATS_FOUND", version: "v2" });
+    const read = reader();
+    expect(await driver.scan("uploads/upl_1.k", read, SCANNED.byteLength + 1)).toEqual({
+      verdict: "pending",
+      threats: [],
+    });
+    expect(read).not.toHaveBeenCalled();
+    expect(inputs(GetObjectCommand)).toEqual([]);
+  });
+
+  it("maps a threat for a caller that passes a size as for any other", async () => {
+    const { driver } = scanner({ status: "THREATS_FOUND", version: "v2" });
+    expect(await driver.scan("uploads/upl_1.k", reader(), SCANNED.byteLength)).toEqual({
+      verdict: "infected",
+      threats: ["THREATS_FOUND"],
+    });
   });
 
   it("rethrows a read that fails for another reason", async () => {

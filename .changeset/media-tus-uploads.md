@@ -32,8 +32,11 @@ after a dropped connection, while its bytes still never pass through a service.
   `pending` and an unreachable scanner keep it. The returned `MediaFile` carries `scan: "clean"`.
 - `claim` of a tus upload itself reads only the first 64 bytes for its type check (from `readStream`) and moves the
   file with the disk's own move, so the service does not copy a multi-gigabyte upload through itself on the `s3`,
-  `gcs` and `local` disks; the scanner reads what it needs (`clamav` calls a file above `media.clamav.maxBytes`
-  unscannable, so raise it for buckets that take large tus uploads). A signed `PUT` upload's claim still writes the
-  very bytes it scanned.
+  `gcs` and `local` disks. It hands the scanner the size it stat'ed (`FileScanner.scan` gains an optional `size`), so
+  no scanner reads a large upload whole: `guard_duty` calls a clean tag on an object of that size clean without
+  reading or fetching its bytes, and `clamav` calls a file above `media.clamav.maxBytes` unscannable before reading
+  it (one within the limit is still read whole, so raise it only as far as the service's memory allows). A signed
+  `PUT` upload's claim passes no size and still writes the very bytes it scanned, which `guard_duty` still compares
+  with the tagged object.
 - New dependency: `@stackra/app` (the raw controller kind). New test tier: `test:int` runs a tusd integration test
   (Testcontainers, or the binary `TUSD_BINARY` names).

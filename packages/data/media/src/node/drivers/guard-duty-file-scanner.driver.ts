@@ -17,7 +17,11 @@
  *           `filesystem.s3.bucket`, the one `S3FileSystemDriver` of @stackra/filesystem writes (media stores there
  *           since ADR 0465); credentials are the SDK's chain and need `s3:GetObject`, `s3:GetObjectVersion` and
  *           `s3:GetObjectVersionTagging`. A clean verdict reads the object once more, bounded by the size the caller
- *           already holds.
+ *           already holds. A caller that holds no bytes and moves the object as stored (a tus upload's claim, which may
+ *           be gigabytes) passes its `size` instead: a clean tag on the version the head saw is then `clean` when that
+ *           version is the size the caller stat'ed (else `pending`), with neither `read` nor a GET, so no file is
+ *           pulled into memory; that caller stats the object again after the scan and moves nothing that changed,
+ *           and a tus upload's key has one writer (tusd, once), never a signed URL.
  * Runtime: node
  * Governing contract: ADR 0354 (GuardDuty in region); ADR 0222 (an unscanned file is never served); ADR 0173 (no
  *                     credential in config); OS-142; STA-669.
@@ -82,10 +86,12 @@ export class GuardDutyFileScannerDriver extends Driver(FileScanner) {
    * The verdict GuardDuty tagged the object at `path` with: `clean` only when the tagged object is the bytes `read`
    * gives; `pending` before GuardDuty has tagged it, or when the object changed since the caller read it.
    *
+   * @param size - the size the caller stat'ed, from a caller that holds no bytes and moves the object as stored: a
+   *               clean tag is then `clean` when the tagged version is that size, and nothing is read or fetched.
    * @throws TypeError when the object has no version: the bucket is not versioned.
    * @throws Error when S3 cannot be reached or refuses the request (no object, no permission).
    */
-  async scan(path: string, read: () => Promise<Uint8Array>): Promise<ScanResult> {
+  async scan(path: string, read: () => Promise<Uint8Array>, size?: number): Promise<ScanResult> {
     const head = await this.client.send(new HeadObjectCommand({ Bucket: this.bucket, Key: path }));
     // a versioned bucket names the version; an unversioned one answers no version or the literal "null"
     const version = head.VersionId;
@@ -98,6 +104,10 @@ export class GuardDutyFileScannerDriver extends Driver(FileScanner) {
     if (status === "THREATS_FOUND") return { verdict: ScanVerdict.Infected, threats: [status] };
     if (status !== "NO_THREATS_FOUND")
       return { verdict: ScanVerdict.Failed, threats: [], detail: status };
+    // a caller that moves the object as stored holds no bytes: the clean tag vouches for the version the head saw when
+    // it is the size the caller stat'ed, and that caller checks the object is unchanged before it moves it
+    if (size !== undefined)
+      return head.ContentLength === size ? { verdict: ScanVerdict.Clean, threats: [] } : PENDING;
     return (await this.isTaggedObject(path, head, version, await read()))
       ? { verdict: ScanVerdict.Clean, threats: [] }
       : PENDING;
