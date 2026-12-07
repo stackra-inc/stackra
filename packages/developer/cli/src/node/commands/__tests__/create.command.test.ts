@@ -627,10 +627,11 @@ describe("CreateCommand", () => {
     expect(asked.exitCode).toBe(0);
     expect(asked.asked.some((question) => question.startsWith("Where do staging"))).toBe(false);
 
+    // The warning is a terminal line: `--json` writes nothing but the result, so it is checked without it.
     rmSync(join(root, "app"), { recursive: true });
     const flagged = await runCommandForTest(
       [CreateCommand],
-      [...filesOnly, "--yes", "--region", "us-east-1", "--json"],
+      [...filesOnly, "--yes", "--region", "us-east-1"],
       { cwd: root },
     );
     expect(flagged.exitCode).toBe(0);
@@ -638,7 +639,16 @@ describe("CreateCommand", () => {
     expect(`${flagged.stdout}${flagged.stderr}`).toContain(
       "--region us-east-1 placed nothing: the starter's root runway has no staging or production yet",
     );
-    expect((flagged.json as { data: Record<string, unknown> }).data).not.toHaveProperty("region");
+
+    // Under `--json` the result does not report a region the app never got.
+    rmSync(join(root, "app"), { recursive: true });
+    const json = await runCommandForTest(
+      [CreateCommand],
+      [...filesOnly, "--yes", "--region", "us-east-1", "--json"],
+      { cwd: root },
+    );
+    expect(json.exitCode).toBe(0);
+    expect((json.json as { data: Record<string, unknown> }).data).not.toHaveProperty("region");
 
     // A name that is no region is still refused.
     rmSync(join(root, "app"), { recursive: true });
