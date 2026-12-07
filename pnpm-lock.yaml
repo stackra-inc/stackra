@@ -2661,6 +2661,9 @@ importers:
       '@stackra/csp':
         specifier: workspace:*
         version: link:../../security/csp
+      '@stackra/database':
+        specifier: workspace:*
+        version: link:../../data/database
       '@stackra/errors':
         specifier: workspace:*
         version: link:../../foundation/errors

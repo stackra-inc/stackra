@@ -6,7 +6,8 @@
  *          (`memory`, `meta`) and Meta's signature recipe are here (ADR 0448). The content-free check and the
  *          mandatory-category answer are here (STA-964). The `DeliveryRecorded` integration event is here (stackra-207). The
  *          `memory` `PreferenceStore`, the preference answer, the signed unsubscribe link and the RFC 8058 headers, and
- *          the unsupported-mail-part refusal are here (stackra-218).
+ *          the unsupported-mail-part refusal are here (stackra-218). The `memory` `SuppressionList`, its
+ *          `suppressionKey` and the `RecipientSuppressedError` refusal are here (STA-3543).
  * Boundary: names each re-export and declares nothing. `MailTransport` and `OutboundMail` are not here: they are
  *           exported from `./contracts` only (ADR 0294 decision 15). `MailMessage` is a type here: the Notifier builds
  *           it. The shipped schema is re-exported under its generated name (`NotificationsConfig$`).
@@ -26,12 +27,14 @@ export { ConnectionWhatsAppTransportDriver } from "#core/drivers/connection-what
 export { DevicePushTransportDriver } from "#core/drivers/device-push-transport.driver";
 export { MemoryNotifierDriver } from "#core/drivers/memory-notifier.driver";
 export { MemoryPreferenceStoreDriver } from "#core/drivers/memory-preference-store.driver";
+export { MemorySuppressionListDriver } from "#core/drivers/memory-suppression-list.driver";
 export { MemoryWhatsAppInboundDriver } from "#core/drivers/memory-whatsapp-inbound.driver";
 export { MetaWhatsAppInboundDriver } from "#core/drivers/meta-whatsapp-inbound.driver";
 export { NotificationCategory } from "#core/enums/notification-category.enum";
 export { DeliveryRecorded } from "#core/events/delivery-recorded.event";
 export { MailFeatureUnsupportedError } from "#core/errors/mail-feature-unsupported.error";
 export { NoTemplateError } from "#core/errors/no-template.error";
+export { RecipientSuppressedError } from "#core/errors/recipient-suppressed.error";
 export { RestrictedFieldError } from "#core/errors/restricted-field.error";
 export { assertContentFree } from "#core/functions/assert-content-free.function";
 export { canMute } from "#core/functions/can-mute.function";
@@ -40,6 +43,7 @@ export { listUnsubscribeHeaders } from "#core/functions/list-unsubscribe-headers
 export { preferenceAllows } from "#core/functions/preference-allows.function";
 export { resolveTemplate } from "#core/functions/resolve-template.function";
 export { sendAfter } from "#core/functions/send-after.function";
+export { suppressionKey } from "#core/functions/suppression-key.function";
 export { twiml } from "#core/functions/twiml.function";
 export { unsubscribeLink } from "#core/functions/unsubscribe-link.function";
 export { verifyUnsubscribeToken } from "#core/functions/verify-unsubscribe-token.function";

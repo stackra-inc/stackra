@@ -6,7 +6,7 @@ Purpose: the rules an agent follows when it changes @stackra/notifications.
 Boundary: documentation only; the code and the ADRs win on any difference.
 Runtime: none
 Governing contract: ADR 0086; ADR 0223; ADR 0294; ADR 0305; ADR 0448; STA-964; stackra-207 (STA-1360);
-stackra-218 (STA-1376).
+stackra-218 (STA-1376); STA-3543.
 -->
 
 Messages to people (ADR 0086, 0223 as amended by 0294; R-26). Member at `packages/communication/notifications`
@@ -31,6 +31,8 @@ Messages to people (ADR 0086, 0223 as amended by 0294; R-26). Member at `package
 | A native kit block          | `src/native/<name>/<name>.tsx` + `.props.ts`   |
 | A client port's memory twin | `src/testing/drivers/<name>.driver.ts`         |
 | The service-queueing driver | `src/node/drivers/<name>.driver.ts`            |
+| A Postgres driver           | `src/node/drivers/postgres-<name>.driver.ts`   |
+| A migration (frozen)        | `src/node/database/migrations/<NNNN>-<stem>.migration.ts` |
 | A test helper or double     | `src/testing/`                                 |
 | A test                      | `__tests__/<name>.<kind>.test.ts(x)` beside it |
 
@@ -56,7 +58,11 @@ Messages to people (ADR 0086, 0223 as amended by 0294; R-26). Member at `package
 - Strings are i18n keys (`I18nKey`), never literals or concatenations. No template engine at run time: a body is a
   compiled `.mail.tsx` component rendered with `react-dom/server`.
 - `.` and `./contracts` never import React; only `./node`, `./react` and `./testing` do.
-- No "tenant" vocabulary: a scope recipient keeps the scope's id only (R-59).
+- No "tenant" vocabulary: a scope recipient keeps the scope's id only (R-59). The suppression table is the one
+  tenant-owned table here, in the platform form (`tenant_id` from `app.tenant_id`, ADR 0239).
+- Suppression (STA-3543): never store or log an address; drivers keep `suppressionKey`'s hash. The migration is frozen
+  once on main; gen writes `compiled-migrations/` from it.
+- A mail is rendered in each reader's locale (`IdentityResolver`); read every locale before queueing anything.
 - No parameter properties and no `#private` fields; the source keeps to erasable syntax.
 - Configuration, not code: a provider is chosen by `ProviderResolver` (ADR 0356); quiet hours, mandatory categories,
   channel order, sender ids and escalation steps are data passed in. Never branch on a Market or a country.

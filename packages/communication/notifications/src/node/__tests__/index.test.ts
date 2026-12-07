@@ -24,6 +24,7 @@ describe("@stackra/notifications/node", () => {
       "DELIVERY_NOTIFIER_TARGET",
       "MESSAGES_NOTIFIER_TARGET",
       "NotificationsNotifierDriver",
+      "PostgresSuppressionListDriver",
       "registerNotificationMails",
     ]);
   });
@@ -36,6 +37,7 @@ describe("@stackra/notifications/node", () => {
   it("exports NotifierTarget and NotifierMessage as types", () => {
     expectTypeOf<NotifierTarget>().toHaveProperty("payload");
     expectTypeOf<NotifierMessage>().toHaveProperty("market");
+    expectTypeOf<NotifierMessage>().toHaveProperty("locale");
     expectTypeOf<NotifierTarget>().toHaveProperty("addressPayload");
     expectTypeOf<NotifierAddressMessage>().toHaveProperty("email");
   });

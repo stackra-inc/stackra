@@ -202,8 +202,13 @@ registerNotificationMails({
 });
 ```
 
-Only the mail channel is rendered, only principals are addressed (a scope recipient is refused), and in the member's
-default locale until identity answers a principal's language.
+Only the mail channel is rendered and a scope recipient is refused. Each mail is written in its reader's language
+(STA-3543): when the host binds an `IdentityResolver` (the last constructor argument), the driver reads each principal's
+locale (`principalOf(id).locale`) and matches it to the member's shipped locales (`ar-SA` reads `ar-SA`, else `ar`, else
+the default). An address with no account, an unshipped language, or a host with no resolver gets the default locale.
+The mail is rendered once per locale, and a right-to-left locale renders with `dir="rtl"` (the body's `<Html dir>`
+reads `useMail().dir`). Every language is read before anything is queued, so an identity outage queues nothing and the
+caller's retry sends the right language. `NotifierMessage.locale` names the locale for a host's own target.
 
 An in-app entry carries its product (`InAppMessage.product`), and `InAppStore.list(recipient, { product })` answers one
 product's entries, for a per-product inbox and the ethical wall between products.
@@ -258,6 +263,32 @@ lists the parts it does carry in `supports` (`MailFeature`: `attachments`, `atta
 called, and recorded `failed`. No `supports` means every part is carried. A header name or value that could inject
 another header (a line break, a colon in the name) is refused with a `TypeError`.
 
+### Suppression list (STA-3543)
+
+The `SuppressionList` port (`./contracts`) holds the addresses a channel no longer sends to: a hard bounce (`bounced`),
+a spam report (`complained`), or one suppressed by hand (`manual`). It never stores an address: drivers keep
+`suppressionKey(channel, address)`, the SHA-256 hex of the channel and the trimmed, lower-cased address (ADR 0134).
+
+| Driver                          | Entry   | Keeps                                                                       |
+| ------------------------------- | ------- | --------------------------------------------------------------------------- |
+| `MemorySuppressionListDriver`   | `.`     | a map in the process, for dev and tests                                     |
+| `PostgresSuppressionListDriver` | `./node` | `notifications.suppressions`, per tenant in the platform form (migration 0001) |
+
+A row belongs to the call's tenant, or to the platform outside one (NULL `tenant_id`); every tenant honours a platform
+entry (a bounce on the platform's own sending domain), prefers its own, and never lifts the platform's.
+
+Pass the list as the last argument of `ConnectionMailTransportDriver`. Before choosing a provider it refuses a suppressed
+`to` with `RecipientSuppressedError` (`recipient_suppressed`, recorded `failed` under the provider code `suppression`)
+and drops a suppressed `cc` or `bcc` copy. A retry of a key sent before the suppression still answers its first id.
+
+```ts
+const mail = new OsMailTransportDriver(resolver, log, outbox, clock, suppressions);
+await suppressions.add(NotificationChannel.Mail, "ada@example.com", "bounced");
+```
+
+The provider's delivery callbacks (Resend webhooks in the OS connections) add `bounced` and `complained` entries and
+record the matching `DeliveryRecorded` status.
+
 ### Delivery events (stackra-207)
 
 Each transport records its outcomes as `DeliveryRecorded`, the integration event `notifications.delivery.recorded.v1`
@@ -272,8 +303,11 @@ or content.
 | `failed`    | the provider refused it (`ProviderRefusedError`); an outage records nothing, the job retries |
 | `revoked`   | the push service reported the device gone                                                    |
 | `delivered` | not recorded by this package yet: it comes from provider status callbacks                    |
+| `bounced`   | the provider's callback reported a hard bounce (version 1 since STA-3543, owner ruling Q18)  |
+| `complained` | the provider's callback reported a spam complaint (version 1 since STA-3543)               |
 
-The outbox is an optional trailing constructor argument (`outbox`, then `clock` on the connection transports; `outbox`
+The outbox is an optional trailing constructor argument (`outbox`, then `clock`, then the mail transport's
+`suppressions` on the connection transports; `outbox`
 after the clock on `DevicePushTransportDriver`). Without one, nothing is recorded:
 
 ```ts

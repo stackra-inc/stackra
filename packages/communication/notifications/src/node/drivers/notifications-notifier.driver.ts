@@ -9,19 +9,26 @@
  * Boundary: a recipient is a principal or, when the target has an `addressPayload`, a mail address with no account:
  *           a scope recipient, or an address the target cannot take, is refused before anything is queued, because
  *           the target addresses one person. A message the mapper answers `null` for is skipped. The mail body comes
- *           from `registerNotificationMails`; the subject and body are rendered once per notification, in the default
- *           locale. The market is the bound `MarketContext`'s, read once per notification. A redelivered queued call
+ *           from `registerNotificationMails`; the subject and body are rendered once per locale the recipients read:
+ *           with a bound `IdentityResolver`, each principal's own language (`principalOf(id).locale`, matched to the
+ *           member's shipped locales, so `ar-SA` reads `ar-SA`, else `ar`), and the default locale for an address with
+ *           no account, an unshipped language, or a host that binds no resolver. Every recipient's language is read
+ *           before anything is queued, so an identity outage queues nothing and the caller's retry sends the right
+ *           language. A right-to-left locale renders `dir="rtl"`. The market is the bound `MarketContext`'s, read once
+ *           per notification. A redelivered queued call
  *           is harmless: the target action derives its Idempotency-Key from the input. The constructor takes class
  *           tokens only (ADR 0294 rule 17), so a host target is a member, not an argument.
  * Runtime: node
  * Governing contract: ADR 0223 (as amended by ADR 0294 and ADR 0270); ADR 0260 (decision 4: queued calls); ADR 0266
  *                     (decision 5: config picks the driver); ADR 0134 (no address leaves the producer); ADR 0422
- *                     (decision 1, as amended by STA-1235).
+ *                     (decision 1, as amended by STA-1235); ADR 0414 (decision 1: the principal's locale); STA-3543
+ *                     (lane G: mail in each recipient's language).
  */
 import type { AssetLibrary } from "@stackra/assets";
 import type { ClientTransport } from "@stackra/clients/contracts";
 import { Driver, kindOf } from "@stackra/container";
-import { formatMessage, mergeCatalogues, NumberingSystem } from "@stackra/i18n";
+import type { IdentityResolver } from "@stackra/contracts";
+import { formatMessage, matchDeviceLocale, mergeCatalogues, NumberingSystem } from "@stackra/i18n";
 import type { I18nConfig, I18nKey, Locale } from "@stackra/i18n";
 import type { MarketContext } from "@stackra/integrations/contracts";
 
@@ -30,6 +37,7 @@ import type { Notification } from "#core/bases/notification.base";
 import { prepareNotification } from "#core/functions/prepare-notification.function";
 import { Notifier } from "#core/ports/notifier.port";
 import type { NotificationDelivery } from "#core/types/notification-delivery.type";
+import type { Recipient } from "#core/values/recipient.value";
 import { NotificationsClient } from "#node/clients/notifications.client";
 import { DELIVERY_NOTIFIER_TARGET } from "#node/constants/delivery-notifier-target.constant";
 import { MESSAGES_NOTIFIER_TARGET } from "#node/constants/messages-notifier-target.constant";
@@ -42,6 +50,9 @@ import { renderMailBody } from "#react/mail/render-mail-body.function";
 
 /** The catalogues of one locale, by namespace. */
 type Messages = MailRenderOptions["messages"];
+
+/** One rendered mail: subject, HTML and plain text. */
+type RenderedMail = { readonly subject: string; readonly html: string; readonly text: string };
 
 /** The built-in targets config `notifications.target` names. */
 const TARGETS = { messages: MESSAGES_NOTIFIER_TARGET, delivery: DELIVERY_NOTIFIER_TARGET } as const;
@@ -81,6 +92,9 @@ export class NotificationsNotifierDriver extends Driver(Notifier) {
   /** Resolves the public URL of a module asset a body shows. */
   private readonly assets: AssetLibrary;
 
+  /** Answers each principal's language; none renders every mail in the default locale. */
+  private readonly identity: IdentityResolver | undefined;
+
   /** The merged catalogues by locale, loaded once. */
   private readonly messages = new Map<Locale, Promise<Messages>>();
 
@@ -91,6 +105,8 @@ export class NotificationsNotifierDriver extends Driver(Notifier) {
    * @param market - the running call's Market, passed to the mapper; none when the host binds no `MarketContext`.
    * @param config - the notifications configuration; its `target` names the built-in target (`messages` when
    *                 absent).
+   * @param identity - answers each principal's language, so each mail is rendered in it; none renders every mail in
+   *                   the default locale.
    */
   constructor(
     transport: ClientTransport,
@@ -98,6 +114,7 @@ export class NotificationsNotifierDriver extends Driver(Notifier) {
     assets: AssetLibrary,
     market?: MarketContext,
     config?: NotificationsConfig,
+    identity?: IdentityResolver,
   ) {
     super();
     this.client = new NotificationsClient(transport);
@@ -105,6 +122,7 @@ export class NotificationsNotifierDriver extends Driver(Notifier) {
     this.i18n = i18n;
     this.assets = assets;
     this.market = market;
+    this.identity = identity;
   }
 
   /**
@@ -133,7 +151,19 @@ export class NotificationsNotifierDriver extends Driver(Notifier) {
         );
       return { email: recipient.email };
     });
-    const mail = first.mail === null ? undefined : await this.renderMail(name, notification, first);
+    // Every language is read before anything is queued; a mail is rendered once per locale that reads it.
+    const locales = await Promise.all(deliveries.map(({ recipient }) => this.localeOf(recipient)));
+    const mails = new Map<Locale, Promise<RenderedMail>>();
+    const mailIn = (locale: Locale): Promise<RenderedMail> | undefined => {
+      if (first.mail === null) return undefined;
+      let rendered = mails.get(locale);
+      if (rendered === undefined) {
+        rendered = this.renderMail(name, notification, first, locale);
+        mails.set(locale, rendered);
+      }
+      return rendered;
+    };
+    const rendered = await Promise.all(locales.map((locale) => mailIn(locale)));
     const messageCategory = kindOf(notification.constructor)?.options["messageCategory"] as
       | string
       | undefined;
@@ -143,19 +173,40 @@ export class NotificationsNotifierDriver extends Driver(Notifier) {
       ...(messageCategory === undefined ? {} : { messageCategory }),
       market: this.market?.market(),
       data: first.data,
-      channels: mail === undefined ? {} : { mail },
     };
-    for (const to of recipients) {
+    for (const [index, to] of recipients.entries()) {
+      const mail = rendered[index];
+      const message = {
+        ...base,
+        locale: locales[index] ?? this.i18n.defaultLocale,
+        channels: mail === undefined ? {} : { mail },
+      };
       const input =
         "email" in to
-          ? chosen.addressPayload?.({ ...base, email: to.email } satisfies NotifierAddressMessage)
-          : chosen.payload({ ...base, principalId: to.principalId } satisfies NotifierMessage);
+          ? chosen.addressPayload?.({
+              ...message,
+              email: to.email,
+            } satisfies NotifierAddressMessage)
+          : chosen.payload({ ...message, principalId: to.principalId } satisfies NotifierMessage);
       if (input !== null && input !== undefined) await this.client.send(chosen.action).queue(input);
     }
   }
 
   /**
-   * The subject, HTML and text of `delivery`'s mail, in the default locale.
+   * The locale `recipient`'s mail is written in: a principal's own language matched to the shipped locales, when an
+   * `IdentityResolver` is bound; else, or for an address with no account, the default locale.
+   *
+   * @throws when identity cannot answer for a principal; nothing has been queued yet.
+   */
+  private async localeOf(recipient: Recipient): Promise<Locale> {
+    if (this.identity === undefined || recipient.principalId === null)
+      return this.i18n.defaultLocale;
+    const { locale } = await this.identity.principalOf(recipient.principalId);
+    return matchDeviceLocale([locale], this.i18n.locales) ?? this.i18n.defaultLocale;
+  }
+
+  /**
+   * The subject, HTML and text of `delivery`'s mail, in `locale`.
    *
    * @throws TypeError when the notification has no registered body.
    */
@@ -163,13 +214,11 @@ export class NotificationsNotifierDriver extends Driver(Notifier) {
     name: string,
     notification: Notification,
     delivery: NotificationDelivery,
-  ): Promise<{ readonly subject: string; readonly html: string; readonly text: string }> {
+    locale: Locale,
+  ): Promise<RenderedMail> {
     const body = NOTIFICATION_MAILS.bodies.get(notification.constructor);
     if (body === undefined || delivery.mail === null)
       throw new TypeError(`${name} has no mail body: run stackra gen to register its .mail.tsx`);
-    // shortcut: every recipient gets the default locale; render per recipient once identity answers a principal's
-    // language (the per-recipient language item of the notifications row).
-    const locale = this.i18n.defaultLocale;
     const messages = await this.messagesOf(locale);
     const subject = formatMessage(
       messages,
