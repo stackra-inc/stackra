@@ -193,8 +193,19 @@ generic parts of the OS console (owner decisions D2 to D9 of 2026-12-04, recorde
    a one-time code on the loopback address only, never under `--tunnel`. An environment other than `dev` refuses to
    deploy a console surface until the app names an identity provider.
 
+**The second Stackra line (2026-12-08, STA-3668).** Under decision 1, core ships a second line of its own,
+`stackra/landing@0` (`@stackra/stackra-landing`, MIT, in core's `templates/landing`), so an app built with Stackra
+alone gets a landing site with no Figentra licence and no access to `os/landing@1`, which is unchanged. Decisions 2,
+4, 5 and 6 apply to it as written. Decision 3 applies with one change of source: the landing line draws no resource
+pages, so gen writes its bundle from the surface's `content` documents (one page per file, `index.json` is `/`) and
+its `packages`' `./landing` entries; an edge that holds a published document for the page still wins. Decision 7 does
+not apply: a landing site is public and has no sign-in. `stackra dev` serves it on its own port (3720) beside the
+console.
+
 **Enforcement.**
 
+- active — `@stackra/stackra-landing`'s `src/__tests__/free-components.test.ts` fails on a HeroUI Pro or
+  `@stackra-pro/*` import or dependency, as the console line's does.
 - active — `@stackra/stackra-console`'s own test (`src/__tests__/free-components.test.ts`) fails on a HeroUI Pro or
   `@stackra-pro/*` import or dependency.
 - planned — the root runway schema accepts `delivery: edge | static`, and Runway resolves a `stackra/*` line to the

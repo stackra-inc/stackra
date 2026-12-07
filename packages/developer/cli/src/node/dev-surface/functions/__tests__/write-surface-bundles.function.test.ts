@@ -4,10 +4,12 @@
  *          `stackra/console@0`, gen writes the console bundle from the services' committed manifests into
  *          `.stackra/surfaces/console/`, reports it current on the next run, leaves a surface on a product's line
  *          alone, writes nothing under `--check`, removes the files of what is gone, and returns a refused bundle's
- *          errors.
+ *          errors; a surface on `stackra/landing@0` gets its `content` folder's seed pages and no resources, and a
+ *          content file that is not JSON refuses it (STA-3668).
  * Boundary: test only; writes a small workspace into a temporary folder.
  * Runtime: node (vitest)
- * Governing contract: ADR 0022 (test placement); ADR 0515 (decision 3); ADR 0436 (amendment of 2026-12-04).
+ * Governing contract: ADR 0022 (test placement); ADR 0515 (decision 3); ADR 0436 (amendments of 2026-12-04 and
+ *                     2026-12-08).
  */
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -150,5 +152,37 @@ describe("writeSurfaceBundles", () => {
     expect(writeSurfaceBundles(root, false)).toEqual({ files: [], errors: [] });
     rmSync(join(root, "runway.yaml"));
     expect(writeSurfaceBundles(root, false)).toEqual({ files: [], errors: [] });
+  });
+
+  it("writes a landing bundle from the content folder's seed pages, with no resources", () => {
+    writeFileSync(
+      join(root, "runway.yaml"),
+      `${RUNWAY}  landing:\n    shell: stackra/landing@0\n    content: assets/landing\n`,
+    );
+    mkdirSync(join(root, "assets", "landing"), { recursive: true });
+    writeFileSync(join(root, "assets", "landing", "index.json"), '{ "type": "statement" }\n');
+    writeFileSync(join(root, "assets", "landing", "About.json"), '{ "type": "chapter-title" }\n');
+    const { files, errors } = writeSurfaceBundles(root, false);
+    expect(errors).toEqual([]);
+    expect(files.map(({ file }) => file)).toContain(".stackra/surfaces/landing/bundle-entry.ts");
+    const entry = readFileSync(join(root, ".stackra/surfaces/landing/bundle-entry.ts"), "utf8");
+    expect(entry).toContain('{ path: "/", document: {"type":"statement"} }');
+    expect(entry).toContain('{ path: "/about", document: {"type":"chapter-title"} }');
+    expect(entry).not.toContain("resourceTrees");
+    expect(existsSync(join(root, ".stackra/surfaces/landing/resources.ts"))).toBe(false);
+  });
+
+  it("refuses a landing surface whose content file is not JSON, and writes nothing for it", () => {
+    writeFileSync(
+      join(root, "runway.yaml"),
+      `${RUNWAY}  landing:\n    shell: stackra/landing@0\n    content: assets/landing\n`,
+    );
+    mkdirSync(join(root, "assets", "landing"), { recursive: true });
+    writeFileSync(join(root, "assets", "landing", "index.json"), "not json\n");
+    const { errors } = writeSurfaceBundles(root, false);
+    expect(errors).toEqual([
+      "assets/landing/index.json: not JSON; a landing page is one experience document",
+    ]);
+    expect(existsSync(join(root, ".stackra/surfaces/landing/bundle-entry.ts"))).toBe(false);
   });
 });

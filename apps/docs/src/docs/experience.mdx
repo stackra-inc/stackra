@@ -70,6 +70,26 @@ beside them. Runway imports the seed documents once into the OS experience servi
 that, marketing edits the pages in the builder, and the OS landing shell draws them at the product's host. A seed that
 names an unregistered block is refused at import.
 
+## A Stackra app's landing site
+
+An app built with Stackra alone, with no Figentra OS and no Figentra licence, uses Stackra's own landing line,
+`stackra/landing@0` (`@stackra/stackra-landing`, MIT, in core's `templates/landing`):
+
+```yaml
+surfaces:
+  landing:
+    shell: stackra/landing@0
+    content: assets/landing # index.json is "/", about.json is "/about"
+    delivery: static # or edge
+    packages: ["@acme/acme-ui"] # optional: each package's ./landing entry
+```
+
+`stackra gen` bundles the `content` documents as the site's pages (no experience service is needed: the pages ship
+with the bundle and change with a deploy), and each package's `./landing` entry adds home page sections, header links
+and pages of its own (`stackra new ui-package` scaffolds one). The line draws the pages with these blocks, in English
+and Arabic, light and dark; `stackra dev` serves it on port 3720, and Runway builds and deploys it like the console
+line. An edge with an experience service may still write a page's published document, which then wins over the seed.
+
 ## Read next
 
 - `@stackra/experience`: the package README, with the server renderer for email templates and print documents.
