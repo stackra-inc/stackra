@@ -2,7 +2,7 @@
  * Stackra file contract:
  * Purpose: unit tests of `PostgresMeterTotalsDriver`: `total` refuses a window that is not whole UTC days, answers 0 for
  *          no rows, the sum for count and sum, the largest for max, the latest for last and the distinct count for
- *          unique, and refuses a meter rolled up under two kinds; `record` claims the event id first and counts nothing
+ *          unique, and refuses a meter rolled up under two kinds (across days, or `mixed` on one day); `record` claims the event id first and counts nothing
  *          for a redelivery, upserts the call into its UTC day in its own scope, and stores a unique meter's subject
  *          only as its SHA-256.
  * Boundary: test only; the database is a stand-in whose entity manager records each statement and answers from a
@@ -93,6 +93,11 @@ describe(PostgresMeterTotalsDriver, () => {
       ]);
       await expect(totals.total("m", ACME, FROM, TO)).rejects.toThrow(/both sum and max/);
     });
+
+    it("refuses a meter rolled up under two kinds on one day", async () => {
+      const { totals } = driver(() => [{ kind: "mixed", summed: 1, largest: 1, latest: 1 }]);
+      await expect(totals.total("m", ACME, FROM, TO)).rejects.toThrow(/two kinds on one day/);
+    });
   });
 
   describe("record", () => {
@@ -118,6 +123,8 @@ describe(PostgresMeterTotalsDriver, () => {
         [ACME, "ai.tokens", day, MeterKind.Sum, 900, at],
       ]);
       expect(executed[1]?.[0]).toContain("on conflict (tenant_id, scope_id, meter, day) do update");
+      // a second value of another kind on the same day marks the row mixed instead of re-labelling it
+      expect(executed[1]?.[0]).toContain("else 'mixed' end");
     });
 
     it("counts nothing for an event id counted before", async () => {
