@@ -34,6 +34,7 @@
     "format:check": "oxfmt --check .",
     "test": "vitest run",
     "test:e2e": "playwright test",
+    "error-codes:write": "node scripts/error-codes/write-catalogue.ts",
     "clean": "rm -rf .stackra .turbo .wrangler test-results playwright-report"
   },
   "dependencies": {
