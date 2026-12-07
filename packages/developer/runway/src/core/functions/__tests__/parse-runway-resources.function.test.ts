@@ -195,4 +195,83 @@ describe("root runway resources and workloads", () => {
       parseRunway("service", { version: 3, uses: ["main-db"], environments: {} }).uses,
     ).toEqual(["main-db"]);
   });
+
+  // STA-3586: a calling service's identity is a resource; its fields are its own.
+  describe("service_principal", () => {
+    const DB = { kind: "postgres" };
+    const PAY = {
+      kind: "service_principal",
+      key: "pay.payments",
+      id: "svc_01JA0000000000000000000018",
+      caller: "payments",
+    };
+
+    it("accepts one with its key, id, tenant and caller", () => {
+      const bound = { ...PAY, scopeId: "scp_01JA0000000000000000000001" };
+      expect(
+        parseRunway("root", root({ resources: { "main-db": DB, "pay-payments": bound } }))
+          .resources?.["pay-payments"],
+      ).toEqual(bound);
+    });
+
+    it("needs a key and an id, and takes no engine, version or size", () => {
+      expect(
+        pathsOf(
+          root({
+            resources: {
+              "main-db": DB,
+              bare: { kind: "service_principal" },
+              sized: {
+                ...PAY,
+                key: "pay.checkout",
+                id: "svc_01JA0000000000000000000017",
+                caller: "checkout",
+                size: { production: "large" },
+              },
+            },
+          }),
+        ),
+      ).toEqual(["resources.bare.key", "resources.bare.id", "resources.sized.size"]);
+    });
+
+    it("refuses a malformed key, id or tenant", () => {
+      expect(
+        pathsOf(
+          root({
+            resources: {
+              "main-db": DB,
+              bad: {
+                ...PAY,
+                key: "payments",
+                id: "usr_01JA0000000000000000000018",
+                scopeId: "tenant-a",
+              },
+            },
+          }),
+        ),
+      ).toEqual(["resources.bad.key", "resources.bad.id", "resources.bad.scopeId"]);
+    });
+
+    it("keeps its fields to itself", () => {
+      expect(
+        pathsOf(
+          root({ resources: { "main-db": DB, jobs: { kind: "queue", key: "pay.payments" } } }),
+        ),
+      ).toEqual(["resources.jobs.key"]);
+    });
+
+    it("refuses a key, an id or a caller named by two principals", () => {
+      expect(
+        pathsOf(
+          root({
+            resources: {
+              "main-db": DB,
+              "pay-payments": PAY,
+              again: { ...PAY },
+            },
+          }),
+        ),
+      ).toEqual(["resources.again.key", "resources.again.id", "resources.again.caller"]);
+    });
+  });
 });

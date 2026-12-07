@@ -1,0 +1,94 @@
+---
+title: "runway principals"
+description: "Gives each calling service its ZITADEL service account and key, and tells each receiving service whom it accepts."
+---
+
+{/* Stackra file contract. Purpose: the reference page of `stackra runway principals` (STA-3586): the service_principal resource, what a dry run and an applied run do, the job variables, the rows it writes and its exit codes. Boundary: docs only; the code is @stackra/runway's RunwayPrincipalsCommand and provisionServicePrincipals. Runtime: docs. Governing contract: ADR 0209 (decision 3), ADR 0542 (decision 8), ADR 0173. */}
+
+Gives each calling service its ZITADEL service account and key, and tells each receiving service whom it accepts.
+
+```bash
+stackra runway principals <environment> [--apply] [--rotate] [--key-days N] [--write]
+```
+
+| Argument or option | Kind     | Meaning                                                                         |
+| ------------------ | -------- | ------------------------------------------------------------------------------- |
+| `environment`      | argument | preview, staging or production.                                                 |
+| `--apply`          | option   | Create missing accounts and write new keys. A proved CI job only.               |
+| `--rotate`         | option   | With `--apply`: issue and write a new key for every caller, not only new ones.  |
+| `--key-days`       | option   | With `--apply`: how long an issued key lives, in days (1 to 3650, default 365). |
+| `--write`          | option   | With `--apply`: put each service's accepted callers in its `runway.yaml`.       |
+
+## Declare a service principal
+
+A service principal is a `service_principal` resource in the root `runway.yaml`. Its `key` and `id` are the ones the
+OS access grants name (`service-grants.json`), so a grant and a principal always agree.
+
+```yaml
+resources:
+  pay-payments:
+    kind: service_principal
+    key: pay.payments # the calling service, <product>.<member>
+    id: svc_01JA0000000000000000000018 # its public id
+    caller: payments # the member of this repository that calls with it
+```
+
+- With `caller`, this repository owns the caller: Runway creates its account and writes its key.
+- Without `caller`, another repository owns it, and this one only accepts it.
+- `scopeId` binds a principal to one tenant. Leave it out for a platform principal.
+
+A service member accepts calls from a principal by naming it in its `uses`:
+
+```yaml
+# services/notifications/runway.yaml
+uses: [pay-payments]
+```
+
+## What it does
+
+Without `--apply`, it prints each principal's account (`svc.<product>.<member>.<environment>`), the Worker and secret
+its key goes into, and what each member accepts. It calls nothing.
+
+With `--apply`, it:
+
+1. Finds each principal's account in ZITADEL.
+2. Creates a missing account for a principal this repository calls with. The account signs in with the JWT profile.
+3. Issues a key for a new account (or for every caller with `--rotate`), and writes the key file as the caller's
+   Worker secret, `IDENTITY_SERVICE_ACCOUNT_KEY` unless the caller's `identity.service_tokens.keySecret` renames it.
+   An existing account keeps its key, so running it again changes nothing.
+4. Prints the `identity.service_principals` rows of each receiving member. `--write` puts them in each member's
+   `runway.yaml`, where `ConfigServicePrincipalsDriver` reads them.
+
+A caller must run on Workers in that environment (`destinations.services: cloudflare-workers`) and be listed in
+`targets.cloudflare-workers.members`.
+
+## Job variables
+
+| Name                                | Holds                                                                 |
+| ----------------------------------- | --------------------------------------------------------------------- |
+| `STACKRA_ZITADEL_ISSUER`            | The ZITADEL instance URL. Public.                                     |
+| `STACKRA_ZITADEL_PROVISIONER_TOKEN` | A token of a user that may manage the organisation's users. A secret. |
+| `STACKRA_ZITADEL_ORGANIZATION_ID`   | The organisation the accounts live in. Optional.                      |
+
+Wrangler reads the job's own Cloudflare login. No key file is ever printed.
+
+## Exit codes
+
+| Code | Means                                                                                      |
+| ---- | ------------------------------------------------------------------------------------------ |
+| 0    | Printed the plan, or applied it.                                                           |
+| 1    | A runway is not valid, a call failed, an accepted account does not exist, or not a CI job. |
+| 2    | Usage error.                                                                               |
+
+## Examples
+
+```bash
+stackra runway principals production
+stackra runway principals production --apply --write
+```
+
+## See also
+
+[0209](/adr/0209-iam-enforcement-pipeline-gate-sql-predicate-embedded-pdp-and-service-calls),
+[0542](/adr/0542-cloudflare-workers-as-a-runway-destination-workers-first) and
+[runway secrets sync](/runway/secrets-sync).
