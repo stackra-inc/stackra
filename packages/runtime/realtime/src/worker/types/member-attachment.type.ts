@@ -11,6 +11,7 @@ import type { RoomPeerRef } from "#contracts/types/room-peer-ref.type";
 
 /** A room member's attachment. */
 export interface MemberAttachment {
+  /** Marks a room member, as against a channel subscriber. */
   readonly kind: "room";
   /** The identity the room sees, minted by the server. */
   readonly self: RoomPeerRef;
