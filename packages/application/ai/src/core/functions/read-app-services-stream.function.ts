@@ -157,11 +157,15 @@ export function readAppServicesStream(
     return sent;
   };
 
-  /** Closes the stream, with an error and an `error` finish when the answer never finished. */
+  /**
+   * Closes the stream, with an `error` finish when the answer never finished. The error part is added only when the
+   * answer sent none of its own, so a failed answer that stops after its `error` part reports one error, not two.
+   */
   const close = (controller: ReadableStreamDefaultController<LanguageModelV4StreamPart>): void => {
     ended = true;
     if (!finished) {
-      controller.enqueue({ type: "error", error: "The AI answer ended before it finished" });
+      if (!failed)
+        controller.enqueue({ type: "error", error: "The AI answer ended before it finished" });
       controller.enqueue({
         type: "finish",
         finishReason: { unified: "error", raw: undefined },

@@ -3,8 +3,8 @@
  * Purpose: unit tests of `readAppServicesStream` (STA-3635): the warnings go out first; the message id becomes
  *          response metadata; text and reasoning blocks pass through by id, split across chunk boundaries and CRLF
  *          lines; a part it does not know and a line that is not JSON are skipped; raw events go out only when asked;
- *          an error part makes the finish reason `error`; an answer that ends with no finish part gets an error and
- *          an `error` finish; nothing after `[DONE]` is read.
+ *          an error part makes the finish reason `error`; an answer that ends with no finish part gets an error (none
+ *          added when it sent its own) and an `error` finish; nothing after `[DONE]` is read.
  * Boundary: test only; the answer is a stream the test builds from strings.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0269 (tests import @stackra/testing); STA-3635.
@@ -129,6 +129,17 @@ describe("readAppServicesStream", () => {
       ),
     );
     expect(parts.slice(-2).map((part) => part.type)).toEqual(["error", "finish"]);
+    const finish = parts.at(-1) as Extract<LanguageModelV4StreamPart, { type: "finish" }>;
+    expect(finish.finishReason.unified).toBe("error");
+  });
+  it("reports one error when a failed answer ends with no finish part", async () => {
+    const parts = await all(
+      readAppServicesStream(bytes([sse({ type: "error", errorText: "cut off" })]), {
+        warnings: [],
+        includeRaw: false,
+      }),
+    );
+    expect(parts.map((part) => part.type)).toEqual(["stream-start", "error", "finish"]);
     const finish = parts.at(-1) as Extract<LanguageModelV4StreamPart, { type: "finish" }>;
     expect(finish.finishReason.unified).toBe("error");
   });
