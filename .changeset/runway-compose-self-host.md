@@ -69,7 +69,9 @@ migrations (`CreateJobsMigration`, `AddJobFairnessMigration`, `ContractQueueTena
 A run of a real two-service app on Compose fixed the rest of the path: gen binds the outbox's ports, `SchedulerService`
 and its stores; a consumed event mirror may share its producer's wire name in one process; each member keeps its own
 broker topic under a shared name; the roles SQL makes the packages' system-access role for the migration role; and the
-migrator gives the app role the migration role's rights.
+migrator gives the app role the migration role's rights. `SchedulerService` takes its tick lock from
+`@stackra/locking`, so a service that declares `@stackra/scheduler` now declares `@stackra/locking` too: `stackra gen`
+names it when it is missing (`generated_dependency_missing`), and `stackra new` adds it to a tenancy service.
 
 Each service member now runs in its own process: `compose build` builds one image per member (the engine's
 `--services` selection), and the Compose file runs each as `app-<member>` with `STACKRA_HOSTED_SERVICES` (only that
