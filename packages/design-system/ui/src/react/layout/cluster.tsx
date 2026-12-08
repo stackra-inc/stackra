@@ -2,9 +2,11 @@
  * Stackra file contract:
  * Purpose: the web `Cluster`: items in a row that wraps onto the next line when it runs out of room, with an even gap.
  * Boundary: a plain `div`, no surface; flex rows start on the reading side, so it mirrors in right-to-left. Passes
- *           every `div` prop through.
+ *           every `div` prop through. Each item may shrink below its content (`*:min-w-0`), so an item longer than
+ *           the row takes a line of its own and wraps its text there instead of overflowing at phone width;
+ *           `isSingleLine` keeps one line and `isContentSized` keeps the items' content widths (STA-3690).
  * Runtime: browser
- * Governing contract: ADR 0302 (decision 3); ADR 0060 (right-to-left); STA-1371 (wave C).
+ * Governing contract: ADR 0302 (decision 3); ADR 0060 (right-to-left); STA-1371 (wave C); STA-3690.
  */
 import { cn } from "@heroui/react";
 import type { ReactElement } from "react";
@@ -34,6 +36,8 @@ export function Cluster({
   gap = "sm",
   align = "center",
   justify = "start",
+  isSingleLine = false,
+  isContentSized = false,
   className,
   ...rest
 }: ClusterProps): ReactElement {
@@ -42,7 +46,11 @@ export function Cluster({
       {...rest}
       data-slot="cluster"
       className={cn(
-        "flex min-w-0 flex-wrap",
+        "flex min-w-0",
+        // Wraps by default; one line only when asked (STA-3690).
+        isSingleLine ? "flex-nowrap" : "flex-wrap",
+        // Items shrink to the row, so a long one never pushes it past its container (STA-3690).
+        !isContentSized && "*:min-w-0",
         SPACE_GAP_CLASS[gap],
         ALIGN[align],
         JUSTIFY[justify],

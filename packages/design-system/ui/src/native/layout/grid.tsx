@@ -19,6 +19,9 @@ export function Grid({
   gap = "md",
   columns,
   minItemWidth,
+  // Native cells are already `min-w-0` and Yoga has no automatic minimum size: the web-only opt-out is taken off the
+  // props so it never reaches the View (STA-3690).
+  isContentSized: _isContentSized,
   className,
   onLayout,
   ...rest

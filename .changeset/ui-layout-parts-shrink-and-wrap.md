@@ -1,0 +1,9 @@
+---
+"@stackra/ui": minor
+---
+
+The layout parts default to phone-safe sizing (STA-3690). On the web, the children of `Stack`, `Cluster` and `Grid`
+may now shrink below their content (`min-width: 0`), and a `Stack` block is capped at the column's width, so a long
+chat line or a cost footer wraps inside its part instead of overflowing it at 360 to 390 px. `Cluster` still wraps by
+default. Two opt-outs: `isSingleLine` keeps a `Cluster` on one line (web and native), and `isContentSized` lets the
+children keep their content's minimum width (web only; native layout already shrinks).

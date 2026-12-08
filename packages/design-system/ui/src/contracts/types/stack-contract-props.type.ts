@@ -2,9 +2,10 @@
  * Stackra file contract:
  * Purpose: `StackContractProps`, the props every runtime's `Stack` takes: children in a column with an even gap from
  *          the spacing scale.
- * Boundary: types only; a layout primitive draws no landmark, heading or surface.
+ * Boundary: types only; a layout primitive draws no landmark, heading or surface. Children shrink to the column by
+ *           default (`isContentSized` opts out, STA-3690).
  * Runtime: isomorphic
- * Governing contract: ADR 0302 (decision 3); STA-1371 (owner request 2026-10-29, wave C).
+ * Governing contract: ADR 0302 (decision 3); STA-1371 (owner request 2026-10-29, wave C); STA-3690.
  */
 import type { ReactNode } from "react";
 
@@ -18,4 +19,11 @@ export interface StackContractProps {
   readonly gap?: Space | undefined;
   /** How each block sits across the column: `stretch` (full width, the default), `start`, `center` or `end`. */
   readonly align?: "stretch" | "start" | "center" | "end" | undefined;
+  /**
+   * True to let each child keep its content's minimum width (the CSS default) instead of shrinking to fit. A block is also capped at the column's width (`max-width: 100%`) unless this is on. Off by
+   * default: every child may shrink below its content (`min-width: 0`), so a long line wraps or truncates inside the
+   * part instead of overflowing it at phone width (STA-3690). Turn it on only for a child that must never shrink,
+   * such as a fixed-width chart. Native layout has no automatic minimum size, so React Native ignores it.
+   */
+  readonly isContentSized?: boolean | undefined;
 }
