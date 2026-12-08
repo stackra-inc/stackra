@@ -4,7 +4,9 @@
  *          library case Apple refused Tanel's build for (ITMS-90683) is reported with the key and the module; a string
  *          from `ios.infoPlist` or from a config plugin's option counts, and a plugin option set to `false` removes
  *          it; every locale file the config names must translate each needed key (top level or under `ios`); a key
- *          two modules need is reported once; a module that links no protected API needs nothing. The last test runs
+ *          two modules need is reported once; a module that links no protected API needs nothing; `linkedNativeModules`
+ *          adds the modules a dependency brings (an app on `expo` alone still links `expo-file-system`) and leaves the
+ *          excluded ones out, whoever brought them. The last test runs
  *          the check on this repository's own mobile app (apps/mobile: app.json, package.json and its locale files),
  *          so the template ships a purpose string, in English and Arabic, for every permission its modules link.
  * Boundary: test only; pure, but for the last test, which reads apps/mobile.
@@ -17,6 +19,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "@stackra/testing";
 
 import { checkPurposeStrings } from "#node/functions/check-purpose-strings.function";
+import { linkedNativeModules } from "#node/functions/linked-native-modules.function";
 import { purposeStringsOf } from "#node/functions/purpose-strings-of.function";
 
 describe("purposeStringsOf", () => {
@@ -88,6 +91,18 @@ describe("checkPurposeStrings", () => {
     ]);
   });
 
+  it("names expo-file-system's photo library key for an app that depends on expo alone (the module expo brings)", () => {
+    // The Tanel case: the app never names expo-file-system, but `expo` depends on it and autolinking links it.
+    const findings = checkPurposeStrings({
+      modules: linkedNativeModules(["expo", "expo-haptics"], []),
+      expo: {},
+      locales: {},
+    });
+    expect(findings.map(({ key, module }) => [key, module])).toEqual([
+      ["NSPhotoLibraryUsageDescription", "expo-file-system"],
+    ]);
+  });
+
   it("finds every purpose string the Stackra mobile app's modules link, in English and Arabic", () => {
     const app = join(import.meta.dirname, "../../../../../../../apps/mobile");
     const read = (file: string) =>
@@ -100,9 +115,26 @@ describe("checkPurposeStrings", () => {
       ]),
     );
     expect(Object.keys(locales)).toContain("ar");
-    const modules = Object.keys((read("package.json")["dependencies"] ?? {}) as object);
+    const modules = linkedNativeModules(
+      Object.keys((read("package.json")["dependencies"] ?? {}) as object),
+      [],
+    );
     expect(
       checkPurposeStrings({ modules, expo, locales }).map((finding) => finding.message),
     ).toEqual([]);
+  });
+});
+
+describe("linkedNativeModules", () => {
+  it("adds the modules a dependency brings, once, and leaves an excluded module out whoever brought it", () => {
+    expect(linkedNativeModules(["expo", "expo-file-system", "expo-camera"], [])).toEqual([
+      "expo",
+      "expo-camera",
+      "expo-file-system",
+    ]);
+    // Autolinking's exclude drops the module from the binary even when `expo` depends on it.
+    expect(
+      linkedNativeModules(["expo", "expo-camera"], ["expo-camera", "expo-file-system"]),
+    ).toEqual(["expo"]);
   });
 });
