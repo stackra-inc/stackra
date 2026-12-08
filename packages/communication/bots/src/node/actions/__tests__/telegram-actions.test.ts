@@ -11,7 +11,7 @@
  */
 import { fakeActionContext } from "@stackra/actions/testing";
 import { kindOf } from "@stackra/container";
-import { ActorKind, HttpMethod } from "@stackra/contracts";
+import { ActorKind, ApiArea, HttpMethod } from "@stackra/contracts";
 import type { SettingsReader } from "@stackra/settings";
 import { describe, expect, it } from "@stackra/testing";
 
@@ -125,6 +125,7 @@ describe("RegisterTelegramWebhookAction and TelegramWebhookStatusQuery", () => {
   it("are platform-only, on the platform routes", () => {
     expect(kindOf(RegisterTelegramWebhookAction)?.options).toMatchObject({
       key: "telegram_webhook.register",
+      area: ApiArea.Platform,
       permission: TelegramWebhookPermissions.register,
       endpoint: { method: HttpMethod.Post, path: "/platform/bots/telegram/webhook" },
     });
