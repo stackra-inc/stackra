@@ -1,20 +1,22 @@
 <!--
 Stackra file contract:
-Purpose: the consumer guide of @stackra/sandbox: what it exports, how to run a JavaScript, Python or TypeScript code step, the process pool and the network rules.
+Purpose: the consumer guide of @stackra/sandbox: what it exports, how to run a JavaScript, Python or TypeScript code step, the process pool, the network rules, the tenant container sandboxes (SandboxHost) and the egress gateway.
 Boundary: documentation only; packages/runtime/sandbox.
 Runtime: none (Markdown)
-Governing contract: ADR 0154; ADR 0434; STA-1332.
+Governing contract: ADR 0154; ADR 0434; ADR 0543; STA-1332; STA-3538; STA-3539.
 -->
 
 # @stackra/sandbox
 
 Stackra sandbox: the `Sandbox` service that runs one code step of a tenant's automation in QuickJS-WASM, the only place
 tenant code runs (ADR 0154), the `SandboxPool` that runs steps in child processes (JavaScript, and Python in Pyodide),
-and the `SandboxFetchProxy` port every `fetch` goes through.
+and the `SandboxFetchProxy` port every `fetch` goes through. Since ADR 0543, also the `SandboxHost` port for tenant
+container sandboxes (agent work: commands, files, ports, snapshots) and the egress gateway every outbound call of a
+sandbox or code step passes.
 
-**Tier:** `tier:lib` (`packages/runtime/sandbox`). Entries `.`, `./contracts` and `./node`. Depends on `@stackra/contracts`,
-`@stackra/container`, `@stackra/errors`, `quickjs-emscripten` and `pyodide` (loaded only by a pool process that gets a
-Python step).
+**Tier:** `tier:lib` (`packages/runtime/sandbox`). Entries `.`, `./contracts`, `./node`, `./worker` and `./testing`.
+Depends on `@stackra/contracts`, `@stackra/container`, `@stackra/config`, `@stackra/validation`, `@stackra/errors`,
+`zod`, `quickjs-emscripten` and `pyodide` (loaded only by a pool process that gets a Python step).
 
 ## What is here
 
@@ -30,6 +32,17 @@ Python step).
 | `SandboxPool`, `SandboxPoolOptions`                                | `./node`      | runs in a fixed pool of child processes, fetches relayed to the host's proxy |
 | `serveSandboxChild`                                                | `./node`      | the body of a pool process                                                   |
 | `compileTypeScriptStep`                                            | `./node`      | a TypeScript step's types erased, once, when the step is saved               |
+| `SandboxHost`                                                      | `./contracts` | tenant container sandboxes: create, exec, files, expose, snapshot, destroy   |
+| `EgressPolicySource`, `EgressCredentialSource`, `EgressAuditSink`  | `./contracts` | the egress gateway's allow-list, credentials and audit                       |
+| `SandboxConfig`                                                    | `.`           | which drivers run (`sandbox.host`, …), the providers and the gateway limits  |
+| `EgressGateway`                                                    | `.`           | floor, allow-list, credentials outside the sandbox, one audit entry each     |
+| `NoneSandboxHostDriver`, `MemorySandboxHostDriver`                 | `.`           | `none` (default: refuses) and `memory` (unit tests)                          |
+| `EgressGatewayFetchProxyDriver`                                    | `.`           | `egress_gateway`: a code step's `fetch` through the gateway                  |
+| `egressProxyUrl`, `egressProxyToken`                               | `.`           | the per-task proxy URL a `SandboxSpec.egressProxy` carries                   |
+| `DockerSandboxHostDriver`, `DaytonaSandboxHostDriver`              | `./node`      | `docker` (local runs and CI) and `daytona` (managed fallback)                |
+| `serveEgressProxy`                                                 | `./node`      | the gateway as the HTTP forward proxy sandboxes use                          |
+| `CloudflareContainersSandboxHostDriver`                            | `./worker`    | `cloudflare_containers`: production on the Workers target                    |
+| `runSandboxHostConformance`                                        | `./testing`   | the conformance suite every `SandboxHost` driver passes                      |
 
 ## Running a code step
 
@@ -119,3 +132,54 @@ The URL's origin must be in the run's `allowedOrigins`, else the call rejects at
 `fetch: <origin> is not an allowed origin`. An allowed request goes to the `SandboxFetchProxy` the host binds, with the
 run's `reference` for the audit and an `AbortSignal` that fires when the run ends first. A proxy rejection reaches the
 code as a rejected `fetch`.
+
+## Tenant container sandboxes
+
+ADR 0543 lets an agent acting for a tenant run its work in a container sandbox: clone, install, build, test, serve a
+preview. The `SandboxHost` port does it: `create(spec)` from a pinned image and a size class in the tenant's region,
+`exec` with streamed output, an exit code and a time limit, `readFile`, `writeFile` and `listFiles`, `expose(port)` (an
+upstream address for the platform's proxy, never shown to a user), `snapshot` and `restore`, and `destroy`. One sandbox
+per task; another tenant's sandbox or snapshot is always `sandbox_not_found`.
+
+Which provider runs is Runway configuration, `sandbox.host`:
+
+| Driver                  | Entry      | Where                                                                                         |
+| ----------------------- | ---------- | --------------------------------------------------------------------------------------------- |
+| `none` (default)        | `.`        | refuses every call with `sandbox_host_unavailable`; on-prem and air-gapped installs keep it  |
+| `memory`                | `.`        | unit tests only                                                                               |
+| `docker`                | `./node`   | local runs, the conformance suite and CI; needs an `--internal` network (`sandbox.docker`)   |
+| `daytona`               | `./node`   | the managed fallback; `SANDBOX_DAYTONA_API_KEY` and `sandbox.daytona.egressCidr`; no snapshots |
+| `cloudflare_containers` | `./worker` | production on Workers; the Sandbox SDK's class bound as `SANDBOX`, an R2 bucket for snapshots |
+
+Every driver passes `runSandboxHostConformance` from `./testing` (the Daytona driver documents `host.snapshot` as
+skipped). Size classes, idle stops, the longest life, snapshot retention and how many sandboxes a tenant may run are
+settings rows and plan data, not config (ADR 0543 decision 6); metering and the audit of each call are the caller's.
+
+## Egress gateway
+
+A tenant sandbox has no direct network. `SandboxSpec.egressProxy` is required, and `egressProxyUrl(gateway, task, key)`
+builds it: the gateway's address with the task reference and an HMAC token (`SANDBOX_EGRESS_TOKEN_KEY`) as user info.
+`serveEgressProxy` (`./node`) runs the gateway as the HTTP forward proxy the sandbox's `HTTP_PROXY` and `HTTPS_PROXY`
+point at. For each request, `EgressGateway`:
+
+- refuses the platform floor whatever the policy says: loopback, private, carrier-grade NAT, link-local and cloud
+  metadata addresses, multicast and reserved ranges, IPv4 inside IPv6, `localhost`, `*.local`, `*.internal`, and the
+  deployment's `sandbox.egress.floorHosts` (its control plane); the proxy also refuses a name that resolves there;
+- refuses a host not on the task's `EgressPolicy.allow` (exact names or `*.` subdomain wildcards; deny by default);
+- sets the credential of a host the policy names, from `EgressCredentialSource`, over the sandbox's own headers. A
+  sandbox calls a credentialed host over plain HTTP through the proxy (`git config url."http://github.com/".insteadOf
+  "https://github.com/"`) and the gateway starts TLS, so the secret never enters the sandbox. A `CONNECT` tunnel is
+  checked and audited but carries TLS end to end, so it gets no credential;
+- returns redirects instead of following them, caps the response at `sandbox.egress.maxResponseBytes` and the time at
+  `sandbox.egress.timeoutMs`;
+- writes one `EgressAuditEntry` per request, allowed or denied (tenant, task, sandbox, actor and the human it acts for,
+  host, method, path without the query, status, bytes, duration; never a body, query, header or credential). A failed
+  audit write fails the request.
+
+The same gateway backs the code step: `sandbox.fetchProxy` is `egress_gateway` by default, so a step's `fetch` is checked
+against the policy its run reference names (`EgressPolicySource`; none means denied). The policy, credential and audit
+ports default to `memory` (nothing registered denies everything), `none` (no credential) and `log` (one
+`sandbox_egress` log line per entry).
+
+The gateway cannot see DNS for a `fetch` it sends itself: the deployment runs it in a network with no route to a private
+range, so a public name that resolves to one goes nowhere.

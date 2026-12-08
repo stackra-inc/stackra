@@ -2,10 +2,12 @@
   "name": "@stackra/sandbox",
   "version": "0.36.0",
   "private": false,
-  "description": "Stackra sandbox: the Sandbox service that runs a tenant's automation code step in QuickJS-WASM (a fresh runtime per run, no filesystem, JSON in and out, time, memory and output limits from the caller's plan data, network only through the allow-listed SandboxFetchProxy port) and reports the milliseconds to meter; in ./node, a process-isolated SandboxPool that also runs Python steps in Pyodide, and TypeScript steps compiled by Node's type stripping",
+  "description": "Stackra sandbox: the Sandbox service that runs a tenant's automation code step in QuickJS-WASM (a fresh runtime per run, no filesystem, JSON in and out, time, memory and output limits from the caller's plan data, network only through the allow-listed SandboxFetchProxy port) and reports the milliseconds to meter; in ./node, a process-isolated SandboxPool that also runs Python steps in Pyodide, and TypeScript steps compiled by Node's type stripping; the SandboxHost port for tenant container sandboxes (none, memory, docker, daytona and cloudflare_containers drivers, and a conformance suite in ./testing) and the egress gateway every sandbox's outbound call passes (allow-list on top of a platform floor, credentials added outside the sandbox, one audit entry per request), with its SandboxFetchProxy driver and an HTTP forward proxy",
   "keywords": [
     "automation",
     "code-execution",
+    "containers",
+    "egress",
     "isolation",
     "pyodide",
     "quickjs",
@@ -41,6 +43,11 @@
       "./src/contracts/*.ts",
       "./src/contracts/*/index.ts"
     ],
+    "#config/*": [
+      "./src/config/*",
+      "./src/config/*.ts",
+      "./src/config/*/index.ts"
+    ],
     "#core/*": [
       "./src/core/*",
       "./src/core/*.ts",
@@ -50,6 +57,16 @@
       "./src/node/*",
       "./src/node/*.ts",
       "./src/node/*/index.ts"
+    ],
+    "#testing/*": [
+      "./src/testing/*",
+      "./src/testing/*.ts",
+      "./src/testing/*/index.ts"
+    ],
+    "#worker/*": [
+      "./src/worker/*",
+      "./src/worker/*.ts",
+      "./src/worker/*/index.ts"
     ],
     "#stackra/*": [
       "./.stackra/gen/*",
@@ -73,6 +90,16 @@
       "@stackra/source": "./src/node/index.ts",
       "types": "./dist/node.d.mts",
       "default": "./dist/node.mjs"
+    },
+    "./testing": {
+      "@stackra/source": "./src/testing/index.ts",
+      "types": "./dist/testing.d.mts",
+      "default": "./dist/testing.mjs"
+    },
+    "./worker": {
+      "@stackra/source": "./src/worker/index.ts",
+      "types": "./dist/worker.d.mts",
+      "default": "./dist/worker.mjs"
     }
   },
   "publishConfig": {
@@ -90,11 +117,14 @@
     "clean": "rm -rf dist coverage .turbo"
   },
   "dependencies": {
+    "@stackra/config": "workspace:*",
     "@stackra/container": "workspace:*",
     "@stackra/contracts": "workspace:*",
     "@stackra/errors": "workspace:*",
+    "@stackra/validation": "workspace:*",
     "pyodide": "catalog:",
-    "quickjs-emscripten": "catalog:"
+    "quickjs-emscripten": "catalog:",
+    "zod": "catalog:"
   },
   "devDependencies": {
     "@stackra/testing": "workspace:*",
@@ -118,8 +148,9 @@
     "category": "runtime",
     "runtimes": [
       "isomorphic",
-      "node"
+      "node",
+      "worker"
     ],
-    "summary": "Reach for it whenever tenant-written automation code must run: it is the only place tenant code executes, under time, memory, output and network limits; never evaluate tenant code anywhere else."
+    "summary": "Reach for it whenever tenant-written code or tenant agent work must run: automation code steps run in its QuickJS or Pyodide sandbox, agent work runs in a SandboxHost container sandbox behind its egress gateway; never evaluate tenant code or open a tenant container anywhere else."
   }
 }

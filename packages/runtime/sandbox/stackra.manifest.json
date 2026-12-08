@@ -16,6 +16,13 @@
   "permissions": [],
   "errors": [
     {
+      "code": "egress_denied",
+      "kind": "forbidden",
+      "category": "forbidden",
+      "module": "sandbox",
+      "class": "EgressDeniedError"
+    },
+    {
       "code": "sandbox_code_failed",
       "kind": "failed_precondition",
       "category": "precondition_failed",
@@ -23,15 +30,188 @@
       "class": "SandboxCodeFailedError"
     },
     {
+      "code": "sandbox_host_failed",
+      "kind": "unavailable",
+      "category": "unavailable",
+      "module": "sandbox",
+      "class": "SandboxHostFailedError"
+    },
+    {
+      "code": "sandbox_host_unavailable",
+      "kind": "failed_precondition",
+      "category": "precondition_failed",
+      "module": "sandbox",
+      "class": "SandboxHostUnavailableError"
+    },
+    {
       "code": "sandbox_limit_exceeded",
       "kind": "failed_precondition",
       "category": "precondition_failed",
       "module": "sandbox",
       "class": "SandboxLimitExceededError"
+    },
+    {
+      "code": "sandbox_not_found",
+      "kind": "not_found",
+      "category": "not_found",
+      "module": "sandbox",
+      "class": "SandboxNotFoundError"
     }
   ],
   "models": [],
-  "drivers": [],
+  "drivers": [
+    {
+      "port": "SandboxFetchProxy",
+      "key": "sandbox.SandboxFetchProxy",
+      "candidates": ["egress_gateway_fetch_proxy"],
+      "classes": {
+        "egress_gateway_fetch_proxy": {
+          "class": "EgressGatewayFetchProxyDriver",
+          "from": "@stackra/sandbox",
+          "deps": [
+            {
+              "class": {
+                "name": "EgressGateway",
+                "from": "@stackra/sandbox"
+              }
+            },
+            {
+              "class": {
+                "name": "EgressPolicySource",
+                "from": "@stackra/sandbox/contracts"
+              }
+            }
+          ]
+        }
+      },
+      "selectedBy": "config:sandbox.fetchProxy",
+      "config": {
+        "class": "SandboxConfig",
+        "from": "@stackra/sandbox"
+      }
+    },
+    {
+      "port": "EgressAuditSink",
+      "key": "sandbox.EgressAuditSink",
+      "candidates": ["log", "memory"],
+      "classes": {
+        "log": {
+          "class": "LogEgressAuditSinkDriver",
+          "from": "@stackra/sandbox",
+          "deps": [
+            {
+              "class": {
+                "name": "Logger",
+                "from": "@stackra/contracts"
+              }
+            }
+          ]
+        },
+        "memory": {
+          "class": "MemoryEgressAuditSinkDriver",
+          "from": "@stackra/sandbox"
+        }
+      },
+      "selectedBy": "config:sandbox.audit",
+      "config": {
+        "class": "SandboxConfig",
+        "from": "@stackra/sandbox"
+      }
+    },
+    {
+      "port": "EgressCredentialSource",
+      "key": "sandbox.EgressCredentialSource",
+      "candidates": ["memory", "none"],
+      "classes": {
+        "memory": {
+          "class": "MemoryEgressCredentialSourceDriver",
+          "from": "@stackra/sandbox"
+        },
+        "none": {
+          "class": "NoneEgressCredentialSourceDriver",
+          "from": "@stackra/sandbox"
+        }
+      },
+      "selectedBy": "config:sandbox.credentials",
+      "config": {
+        "class": "SandboxConfig",
+        "from": "@stackra/sandbox"
+      }
+    },
+    {
+      "port": "EgressPolicySource",
+      "key": "sandbox.EgressPolicySource",
+      "candidates": ["memory"],
+      "classes": {
+        "memory": {
+          "class": "MemoryEgressPolicySourceDriver",
+          "from": "@stackra/sandbox"
+        }
+      },
+      "selectedBy": "config:sandbox.policies",
+      "config": {
+        "class": "SandboxConfig",
+        "from": "@stackra/sandbox"
+      }
+    },
+    {
+      "port": "SandboxHost",
+      "key": "sandbox.SandboxHost",
+      "candidates": ["memory", "none", "daytona", "docker", "cloudflare_containers"],
+      "classes": {
+        "memory": {
+          "class": "MemorySandboxHostDriver",
+          "from": "@stackra/sandbox"
+        },
+        "none": {
+          "class": "NoneSandboxHostDriver",
+          "from": "@stackra/sandbox"
+        },
+        "daytona": {
+          "class": "DaytonaSandboxHostDriver",
+          "from": "@stackra/sandbox/node",
+          "deps": [
+            {
+              "class": {
+                "name": "SandboxConfig",
+                "from": "@stackra/sandbox"
+              }
+            }
+          ],
+          "runtimes": ["node", "worker"]
+        },
+        "docker": {
+          "class": "DockerSandboxHostDriver",
+          "from": "@stackra/sandbox/node",
+          "deps": [
+            {
+              "class": {
+                "name": "SandboxConfig",
+                "from": "@stackra/sandbox"
+              }
+            }
+          ]
+        },
+        "cloudflare_containers": {
+          "class": "CloudflareContainersSandboxHostDriver",
+          "from": "@stackra/sandbox/worker",
+          "deps": [
+            {
+              "class": {
+                "name": "SandboxConfig",
+                "from": "@stackra/sandbox"
+              }
+            }
+          ]
+        }
+      },
+      "selectedBy": "config:sandbox.host",
+      "config": {
+        "class": "SandboxConfig",
+        "from": "@stackra/sandbox"
+      }
+    }
+  ],
   "integrations": [],
   "sequences": [],
   "outcomes": [],
@@ -39,7 +219,64 @@
   "passes": [],
   "entitlements": [],
   "roles": [],
+  "config": [
+    {
+      "key": "sandbox",
+      "class": "SandboxConfig",
+      "from": "@stackra/sandbox"
+    }
+  ],
+  "env": [
+    {
+      "name": "SANDBOX_DAYTONA_API_KEY",
+      "kind": "secret",
+      "type": "string",
+      "required": false,
+      "config": "sandbox",
+      "class": "SandboxConfig",
+      "field": "daytonaApiKey"
+    },
+    {
+      "name": "SANDBOX_EGRESS_TOKEN_KEY",
+      "kind": "secret",
+      "type": "string",
+      "required": false,
+      "config": "sandbox",
+      "class": "SandboxConfig",
+      "field": "egressTokenKey"
+    }
+  ],
   "services": [
+    {
+      "class": "EgressGateway",
+      "from": "@stackra/sandbox",
+      "deps": [
+        {
+          "class": {
+            "name": "EgressCredentialSource",
+            "from": "@stackra/sandbox/contracts"
+          }
+        },
+        {
+          "class": {
+            "name": "EgressAuditSink",
+            "from": "@stackra/sandbox/contracts"
+          }
+        },
+        {
+          "class": {
+            "name": "SandboxConfig",
+            "from": "@stackra/sandbox"
+          }
+        },
+        {
+          "class": {
+            "name": "Clock",
+            "from": "@stackra/contracts"
+          }
+        }
+      ]
+    },
     {
       "class": "Sandbox",
       "from": "@stackra/sandbox",

@@ -19,9 +19,14 @@ const generated = existsSync(url) ? (await import(url.href)).default : {};
 
 export default {
   ...generated,
-  ...library({
-    index: "src/core/index.ts",
-    contracts: "src/contracts/index.ts",
-    node: "src/node/index.ts",
-  }),
+  ...library(
+    {
+      index: "src/core/index.ts",
+      contracts: "src/contracts/index.ts",
+      node: "src/node/index.ts",
+      testing: "src/testing/index.ts",
+      worker: "src/worker/index.ts",
+    },
+    { external: ["cloudflare:workers"] },
+  ),
 };

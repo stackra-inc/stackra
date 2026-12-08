@@ -21,9 +21,28 @@ import type {
 describe("@stackra/sandbox", () => {
   it("exports exactly its values", () => {
     expect(Object.keys(sandbox).sort()).toEqual([
+      "EgressDeniedError",
+      "EgressGateway",
+      "EgressGatewayFetchProxyDriver",
+      "LogEgressAuditSinkDriver",
+      "MemoryEgressAuditSinkDriver",
+      "MemoryEgressCredentialSourceDriver",
+      "MemoryEgressPolicySourceDriver",
+      "MemorySandboxHostDriver",
+      "NoneEgressCredentialSourceDriver",
+      "NoneSandboxHostDriver",
       "Sandbox",
       "SandboxCodeFailedError",
+      "SandboxConfig",
+      "SandboxHostFailedError",
+      "SandboxHostUnavailableError",
       "SandboxLimitExceededError",
+      "SandboxNotFoundError",
+      "SandboxOptions",
+      "egressProxyToken",
+      "egressProxyUrl",
+      "isFloorHost",
+      "matchesHost",
     ]);
   });
 
