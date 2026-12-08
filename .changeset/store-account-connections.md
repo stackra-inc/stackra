@@ -1,5 +1,6 @@
 ---
 "@stackra/infra-mobile": patch
+"@stackra/integrations": patch
 "@stackra/runway": patch
 ---
 
@@ -12,3 +13,5 @@ the store API before the connection store keeps it, and `findApp` says whether t
 starts: it builds under the scope's own accounts, falls back to the platform's only when allowed, and refuses an
 own-accounts job without them, or after one is revoked. Runway's white-label event and variant carry the tenant's own
 EAS project (`eas.project`, `slug`, `owner`), which the build's Expo config uses instead of the entry's.
+`@stackra/integrations`'s `ConnectionFields` leaves out read-only members (a getter such as a store-account
+connection's `store`), so `connect` and `makeConnection` ask only for the fields a connect form fills.
