@@ -40,6 +40,10 @@ vi.mock("@stackra/icons/native/lucide-icons", () => {
     ChevronRight: mark,
     CircleAlert: mark,
     CircleCheck: mark,
+    CircleDashed: mark,
+    CircleDot: mark,
+    Hourglass: mark,
+    MessageCircle: mark,
     Copy: mark,
     Download: mark,
     Ellipsis: mark,
@@ -96,6 +100,11 @@ describe("UI_ICONS (native)", () => {
     "table-2",
     "chart-column",
     "maximize-2",
+    // The Requirements Center's status and support marks (STA-3735).
+    "circle-dashed",
+    "circle-dot",
+    "hourglass",
+    "message-circle",
   ])("registers %s", (name) => {
     expect(Object.keys(UI_ICONS)).toContain(name);
   });
