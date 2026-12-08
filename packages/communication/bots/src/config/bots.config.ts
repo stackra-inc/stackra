@@ -1,7 +1,8 @@
 /**
  * Stackra file contract:
- * Purpose: the deploy-time configuration of @stackra/bots, its fields from `BotsOptions`. A field's type is
- *          its rule and its initializer the default; a host overrides it with a `<Host>BotsConfig` subclass that declares `override` members only.
+ * Purpose: the deploy-time configuration of @stackra/bots, its fields from `BotsOptions`. A field's type is its rule
+ *          and its initializer the default; a host overrides it with a `<Host>BotsConfig` subclass that declares
+ *          `override` members only.
  * Boundary: values only; never varies per tenant (that is a setting) and never holds a secret value.
  * Runtime: isomorphic
  * Governing contract: ADR 0294 (decision 19); ADR 0146 (configuration layers).

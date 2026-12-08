@@ -4,9 +4,9 @@
  *          unlinked account gets a one-time link button; `/unlink` removes the link; any other message from an
  *          unlinked account is asked to link; an account the allow-list keeps out gets the one generic reply; a
  *          linked, allowed member's message or tap is handed back to the app as a `member` turn for its own commands.
- * Boundary: isomorphic, over `TelegramLinkService`, the `TelegramBotApi` port and `BotsConfig`. Group and channel
- *           chats are ignored (a link code must never be posted where others can read it). Every text comes from the
- *           words for the chat's language (`TELEGRAM_WORDS` unless the host calls `useWords`). It never reads or keeps a
+ * Boundary: isomorphic, over `TelegramLinkService`, the `TelegramBotApi` port and `BotsConfig`. Group and channel chats
+ *           are ignored (a link code must never be posted where others can read it). Every text comes from the words
+ *           for the chat's language (`TELEGRAM_WORDS` unless the host calls `useWords`). It never reads or keeps a
  *           message body beyond the command it parses.
  * Runtime: isomorphic
  * Governing contract: STA-3700 (linking, the allow-list switch, the Mini App button).
