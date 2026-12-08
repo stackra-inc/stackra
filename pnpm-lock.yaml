@@ -7587,9 +7587,6 @@ importers:
       '@stackra/events':
         specifier: workspace:*
         version: link:../../foundation/events
-      '@stackra/integrations':
-        specifier: workspace:*
-        version: link:../../communication/integrations
       '@stackra/runway':
         specifier: workspace:*
         version: link:../../developer/runway
@@ -7600,6 +7597,9 @@ importers:
         specifier: 'catalog:'
         version: 4.6.7
     devDependencies:
+      '@stackra/integrations':
+        specifier: workspace:*
+        version: link:../../communication/integrations
       '@stackra/testing':
         specifier: workspace:*
         version: link:../../developer/testing
