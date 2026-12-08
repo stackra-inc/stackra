@@ -1677,6 +1677,6 @@
   issue: STA-3538
 "0544":
   slug: figentra-data-self-hosted-managed-postgres-with-runway-provisioning
-  status: proposed
+  status: accepted
   owner: claude
   issue: STA-3615
