@@ -24,7 +24,7 @@ describe("CompleteRequirementAction", () => {
     expect(kindOf(CompleteRequirementAction)?.options).toMatchObject({
       key: "requirement.complete",
       permission: RequirementStatePermissions.attest,
-      actors: [ActorKind.User, ActorKind.Agent],
+      actors: [ActorKind.User],
       endpoint: { method: HttpMethod.Put, path: "/app/requirements/:requirementId/complete" },
     });
   });

@@ -4,7 +4,8 @@
  *          connection probe, the listing source and the pure outcome functions, for every store the requirement
  *          lists, and answers the first failure or a pass.
  * Boundary: read only; writes nothing (the action records the outcome). Fails closed: an unknown checker, an unset
- *           platform team list, an unknown team or listing all fail. The scope id is the call's, never input.
+ *           platform team list or legal-name list, an unknown team or listing, and a legal name or seller that is the
+ *           platform's all fail. The scope id is the call's, never input.
  * Runtime: node
  * Governing contract: ADR 0545 (decision 6); STA-3666; STA-3735 ("verify what can be verified automatically").
  */
@@ -17,6 +18,7 @@ import type { CheckOutcome } from "#contracts/types/check-outcome.type";
 import type { RequirementDefinition } from "#contracts/types/requirement-definition.type";
 import { CHECK_MESSAGES } from "#core/constants/check-messages.constant";
 import { connectionOutcome } from "#core/functions/connection-outcome.function";
+import { sameLegalName } from "#core/functions/same-legal-name.function";
 import { sellerOutcome } from "#core/functions/seller-outcome.function";
 import { teamOutcome } from "#core/functions/team-outcome.function";
 import { RequirementsSettings } from "#node/requirements.settings";
@@ -87,12 +89,27 @@ export class RequirementCheckService extends Service {
         case "listing_names_member": {
           const legalName =
             check.legalNameFrom === null ? null : (answers.get(check.legalNameFrom) ?? null);
-          // The App Store shows a copyright line, so it must name the member too; Google Play has none.
-          last = sellerOutcome(
-            await this.listings.listingOf(scopeId, store),
-            legalName,
-            store === "app_store",
+          const { platformLegalNames } = await this.settings.get(RequirementsSettings);
+          // The legal name is the member's own answer, so it must not be the platform's: fail closed when the
+          // platform's names are not configured, and when the answer or the listing's seller is one of them.
+          if (platformLegalNames.length === 0) {
+            last = failed("platform_names_unset");
+            break;
+          }
+          const listing = await this.listings.listingOf(scopeId, store);
+          const names = [legalName, listing?.seller ?? null].filter(
+            (name): name is string => name !== null,
           );
+          if (
+            names.some((name) =>
+              platformLegalNames.some((own) => sameLegalName(name, own, "equal")),
+            )
+          ) {
+            last = failed("seller_is_platform");
+            break;
+          }
+          // The App Store shows a copyright line, so it must name the member too; Google Play has none.
+          last = sellerOutcome(listing, legalName, store === "app_store");
           break;
         }
         default: {

@@ -36,11 +36,12 @@ const service = (
   probe: StoreConnectionProbeFake,
   listings = new StoreListingSourceFake(),
   platformTeamIds = ["FIGENTRA01"],
+  platformLegalNames = ["Figentra Ltd"],
 ) =>
   new RequirementCheckService(
     probe,
     listings,
-    fakeSettings([[RequirementsSettings, { platformTeamIds }]]),
+    fakeSettings([[RequirementsSettings, { platformTeamIds, platformLegalNames }]]),
   );
 
 describe("RequirementCheckService", () => {
@@ -77,6 +78,20 @@ describe("RequirementCheckService", () => {
       (await check.run(seller, SCOPE, new Map([["apple_org_enrolment", "Acme Ltd"]]))).passed,
     ).toBe(true);
     expect((await check.run(seller, SCOPE, new Map())).code).toBe("legal_name_missing");
+  });
+
+  it("refuses the platform's own legal name and fails closed with none configured", async () => {
+    const seller = automatic("listing_names_member", ["app_store"], "apple_org_enrolment");
+    const own = new StoreListingSourceFake().set(SCOPE, "app_store", {
+      seller: "Figentra Ltd",
+      copyrightHolder: "© 2026 Figentra Ltd",
+    });
+    const answers = new Map([["apple_org_enrolment", "FIGENTRA LTD."]]);
+    expect(
+      (await service(new StoreConnectionProbeFake(), own).run(seller, SCOPE, answers)).code,
+    ).toBe("seller_is_platform");
+    const check = service(new StoreConnectionProbeFake(), own, ["FIGENTRA01"], []);
+    expect((await check.run(seller, SCOPE, answers)).code).toBe("platform_names_unset");
   });
 
   it("fails an unknown checker and an attested requirement", async () => {

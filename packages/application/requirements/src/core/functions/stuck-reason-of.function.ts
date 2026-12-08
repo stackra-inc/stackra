@@ -3,7 +3,7 @@
  * Purpose: `stuckReasonOf(snapshot, definition, now, windows)`, why a scope's requirement belongs in the staff queue,
  *          or null when it does not.
  * Boundary: pure. An open support conversation on a requirement not done always queues it. Otherwise: in progress with
- *           no change for `stuckAfterDays`; waiting on the store for longer than the requirement's typical
+ *           no change for `stuckAfterDays`; waiting on the store for at least the requirement's typical
  *           `maxDays` (or `stuckAfterDays` when it has none). A done or untouched requirement is never stuck.
  * Runtime: isomorphic
  * Governing contract: STA-3735 ("Figentra staff see a queue of members stuck on a requirement").
@@ -39,7 +39,7 @@ export function stuckReasonOf(
       : null;
   }
   const allowedDays = definition?.typicalWait?.maxDays ?? windows.stuckAfterDays;
-  return now.getTime() - snapshot.statusSince.getTime() > allowedDays * DAY
+  return now.getTime() - snapshot.statusSince.getTime() >= allowedDays * DAY
     ? "waiting_on_store"
     : null;
 }
