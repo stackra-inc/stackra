@@ -30,6 +30,8 @@ describe("BffOptions", () => {
       postLogoutUri: "",
       sessionMinutes: 480,
       flowMinutes: 10,
+      nativeCallbackUrl: "",
+      nativeCodeSeconds: 60,
     });
   });
 
