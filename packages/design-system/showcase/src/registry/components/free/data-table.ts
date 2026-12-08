@@ -15,7 +15,7 @@ export const FREE_DATA_TABLE: ComponentEntry = {
   platforms: ["react", "native"],
   packageName: "@stackra/ui",
   exportName: "DataTable",
-  parts: ["DataTable", "ColumnEditor", "SavedViews"],
+  parts: ["DataTable", "CollectionAdaptersProvider", "ColumnEditor", "SavedViews"],
   hero: {},
   examples: [
     { id: "basics", card: true },
@@ -41,6 +41,8 @@ export const FREE_DATA_TABLE: ComponentEntry = {
     { id: "inline-edit", platforms: ["react"] },
     { id: "select-all-pages", platforms: ["react"] },
     { id: "virtual", platforms: ["react"] },
+    { id: "page-size-memory", platforms: ["react"] },
+    { id: "url-state", platforms: ["react"] },
     { id: "tamo", platforms: ["react"] },
   ],
   related: ["free/data-view", "free/collection-engine", "free/data-grid"],
@@ -63,5 +65,9 @@ export const FREE_DATA_TABLE: ComponentEntry = {
     "select all",
     "virtual scrolling",
     "10k rows",
+    "rows per page",
+    "page size",
+    "address bar",
+    "shareable link",
   ],
 };

@@ -251,6 +251,7 @@ export function useCollection<TItem extends CollectionItem = CollectionItem>(
     columns,
     visibleColumns,
     rows,
+    matchedRows: matched,
     groups,
     totalCount,
     pageCount,

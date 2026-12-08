@@ -65,6 +65,17 @@ export { quickFilterIdOf } from "#core/functions/quick-filter-id-of.function";
 export { collectionQueryOf } from "#core/functions/collection-query-of.function";
 export { collectionSelectionOf } from "#core/functions/collection-selection-of.function";
 export { createLocalCollectionStore } from "#core/functions/create-local-collection-store.function";
+// Remembered page size, the address bar and the row order (STA-3146).
+export { PAGE_SIZES } from "#core/constants/page-sizes.constant";
+export { DEFAULT_PAGE_SIZE } from "#core/constants/default-page-size.constant";
+export { VIRTUALIZE_ABOVE } from "#core/constants/virtualize-above.constant";
+export { WINDOW_COLLECTION_ADDRESS } from "#core/constants/window-collection-address.constant";
+export { LOCAL_COLLECTION_MEMORY_STORAGE } from "#core/constants/local-collection-memory-storage.constant";
+export { collectionAddressOf } from "#core/functions/collection-address-of.function";
+export { collectionAddressWith } from "#core/functions/collection-address-with.function";
+export { createMemoryCollectionAddress } from "#core/functions/create-memory-collection-address.function";
+export type { MemoryCollectionAddress } from "#core/types/memory-collection-address.type";
+export { rowOrderOf } from "#core/functions/row-order-of.function";
 export { sortCollectionItems } from "#core/functions/sort-collection-items.function";
 export { fitColumnWidth } from "#core/functions/fit-column-width.function";
 export { dataGridColumnWidth } from "#core/functions/data-grid-column-width.function";

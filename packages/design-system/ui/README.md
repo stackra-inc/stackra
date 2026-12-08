@@ -780,6 +780,26 @@ Wave 7 adds the resource index (ADR 0318), on the web for now; the native forms 
 - `DataTable` is the `Table` with a `filterBar` slot above the rows, a row menu of `rowActions`, the filtered-empty and
   empty states, and a `BulkActionBar` from `bulkActions` while rows are selected. An action is a `ResourceAction`: its
   `onPress` may return a promise, during which it shows busy and refuses a second press.
+- A list remembers and shares how it is set (STA-3146). The app says who is using it and how to reach the address bar
+  once, with `CollectionAdaptersProvider`: `scope` is the person in their organisation as one opaque string (for
+  example `` `${user.id}.${organisation.id}` ``; left out, nothing is remembered), `storage` any synchronous
+  `getItem`/`setItem` store (the browser's local storage by default) and `address` a `CollectionAddress` over the
+  app's router (`read`, `write(query, { replace })`, optional `subscribe`; the browser's own history by default). On
+  `DataTable`:
+  - `pageSizeKey="people"` offers 10, 20, 50 and 100 rows per page (20 to start) and keeps each person's choice for
+    their organisation; the table's own engine then pages its rows.
+  - `hasUrlState` keeps the search, filters, sort and page in the address, as
+    `?q=ada&f.status=paid&sort=name.asc&page=2` (quick filters as `f.<column>`, any other rule tree whole as `filter`),
+    so a filtered list can be shared as a link and Back undoes a filter. Typing replaces the history entry; any other
+    change adds one. The first such table on a page owns the address; others keep their state in memory. The app's
+    own keys are kept.
+  - `onRowOrderChange(ids)` hears the ids of every row shown, across the pages, in the order of the visible sort,
+    filters and grouping (the engine's new `matchedRows`), so a record pager can step through them.
+  - Above 50 drawn rows the table draws only the rows in view (`VIRTUALIZE_ABOVE`); `isVirtualized` forces it on or
+    off.
+  The same behaviour is open to any list on the engine: `usePageSizeMemory`, `useCollectionAddress` and
+  `useRowOrderChange`, with `collectionAddressOf` and `collectionAddressWith` from `@stackra/ui` for the format and
+  `createMemoryCollectionAddress` for tests.
 - `FilterBar` draws the search field, an add-filter menu (one filter per filterable column, the editor from its
   `type`), one removable chip per applied filter, "Advanced" for the whole and/or tree, and clear-all.
 - `EntityPicker` picks one record or several (as tags) from the pages `loadOptions(search, cursor)` answers; it waits

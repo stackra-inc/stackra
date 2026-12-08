@@ -37,6 +37,11 @@ export interface CollectionController<TItem extends CollectionItem = CollectionI
   readonly visibleColumns: readonly ResolvedCollectionColumn[];
   /** The rows to draw: in client mode searched, filtered, sorted and paged; in server mode as the app gave them. */
   readonly rows: readonly TItem[];
+  /**
+   * Every row the query matches, searched, filtered and sorted, before paging (client mode); in server mode the rows
+   * loaded, as the app gave them. A record pager steps through these.
+   */
+  readonly matchedRows: readonly TItem[];
   /** The rows gathered by `state.groupBy`, or `null` when not grouped. */
   readonly groups: readonly CollectionGroup<TItem>[] | null;
   /** How many rows match the query in all. */
