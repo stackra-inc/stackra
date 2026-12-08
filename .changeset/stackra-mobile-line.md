@@ -1,5 +1,6 @@
 ---
 "@stackra/stackra-mobile": patch
+"@stackra/repo-checks": patch
 ---
 
 Add `stackra/mobile@0`, Stackra's own mobile shell line (STA-3661): an MIT Expo and HeroUI Native app that any Stackra
@@ -10,3 +11,4 @@ key file the store workflow writes, and `src/products/product-modules.ts`), so `
 store workflow build and submit it as they do `os/mobile@3`, which is unchanged. Product packages add screens from
 their `./native` entry with `register(shell)` (types from `@stackra/stackra-mobile/shell`); the shell's own words are
 English and Arabic, laid out right to left for Arabic, and it runs in Expo Go.
+`@stackra/repo-checks` keeps a shell line's `capabilities.json` as strict JSON, as it does an app's.
