@@ -20,10 +20,11 @@ export interface StackContractProps {
   /** How each block sits across the column: `stretch` (full width, the default), `start`, `center` or `end`. */
   readonly align?: "stretch" | "start" | "center" | "end" | undefined;
   /**
-   * True to let each child keep its content's minimum width (the CSS default) instead of shrinking to fit. A block is also capped at the column's width (`max-width: 100%`) unless this is on. Off by
-   * default: every child may shrink below its content (`min-width: 0`), so a long line wraps or truncates inside the
-   * part instead of overflowing it at phone width (STA-3690). Turn it on only for a child that must never shrink,
-   * such as a fixed-width chart. Native layout has no automatic minimum size, so React Native ignores it.
+   * True to let each child keep its content's minimum width (the CSS default) instead of shrinking to fit. Off by
+   * default: every child may shrink below its content (`min-width: 0`), and a block that is not stretched (`align`
+   * start, center or end) is capped at the column's width (`max-width: 100%`), so a long line wraps or truncates
+   * inside the part instead of overflowing it at phone width (STA-3690). Turn it on only for a child that must never
+   * shrink, such as a fixed-width chart. Native layout has no automatic minimum size, so React Native ignores it.
    */
   readonly isContentSized?: boolean | undefined;
 }

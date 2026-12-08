@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "11f6f88d1e7be090",
+    "hash": "0a44f5486e2f6550",
     "propsFiles": [
       "ui/src/react/layout/center.props.ts",
       "ui/src/react/layout/cluster.props.ts",
@@ -37,7 +37,7 @@
           "type": "\"center\" | \"start\" | \"end\" | \"stretch\""
         },
         {
-          "description": "True to let each child keep its content's minimum width (the CSS default) instead of shrinking to fit. A block is also capped at the column's width (`max-width: 100%`) unless this is on. Off by\ndefault: every child may shrink below its content (`min-width: 0`), so a long line wraps or truncates inside the\npart instead of overflowing it at phone width (STA-3690). Turn it on only for a child that must never shrink,\nsuch as a fixed-width chart. Native layout has no automatic minimum size, so React Native ignores it.",
+          "description": "True to let each child keep its content's minimum width (the CSS default) instead of shrinking to fit. Off by\ndefault: every child may shrink below its content (`min-width: 0`), and a block that is not stretched (`align`\nstart, center or end) is capped at the column's width (`max-width: 100%`), so a long line wraps or truncates\ninside the part instead of overflowing it at phone width (STA-3690). Turn it on only for a child that must never\nshrink, such as a fixed-width chart. Native layout has no automatic minimum size, so React Native ignores it.",
           "name": "isContentSized",
           "required": false,
           "source": "stackra",
