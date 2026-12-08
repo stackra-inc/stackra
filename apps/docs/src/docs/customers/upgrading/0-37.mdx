@@ -1,19 +1,24 @@
 ---
 title: "Upgrade to 0.37"
-description: "Move an app from 0.36.x to 0.37.0: the tenant stores move to Postgres and a deployed environment refuses a memory store, with what changes, how to find it in your app and the exact edit, then the pins, the steps, the checks and the rollback."
+description: "Move an app from 0.36.x to 0.37.0: the tenant stores move to Postgres and a deployed environment refuses a memory store, and the mobile job's new rules for white-label apps (ADR 0545), with what changes, how to find it in your app and the exact edit, then the pins, the steps, the checks and the rollback."
 icon: "arrow-up-circle"
 ---
 
-{/* Stackra file contract: Purpose: the upgrade note of the 0.37 release line (ADR 0013 decision 5) for every app on 0.36.x, written ahead of the release from the changesets waiting on main: the change of 0.37.0 that asks something of an app (the tenant stores of @stackra/tenancy in Postgres, and boot refusing a memory tenant store in a deployed environment, ADR 0541), with what changes, how to find it and the exact edit, then the pins, the ordered steps, the checks and the rollback. Modelled on the 0.35 note and keeps its five sections so the release-note rule holds it. Boundary: customer-facing documentation only; the per-package CHANGELOG.md files stay the full record, and a later break of the 0.37 line adds its own change here. Runtime: docs. Governing contract: ADR 0013 (decisions 4 and 5); ADR 0025 (decision 5); ADR 0541; ADR 0266 (decision 2); ADR 0353 (decision 1); ADR 0343; ADR 0239; STA-2835. */}
+{/* Stackra file contract: Purpose: the upgrade note of the 0.37 release line (ADR 0013 decision 5) for every app on 0.36.x, written ahead of the release from the changesets waiting on main: the change of 0.37.0 that asks something of an app (the tenant stores of @stackra/tenancy in Postgres, and boot refusing a memory tenant store in a deployed environment, ADR 0541; the mobile job's ADR 0545 checks on white-label builds, STA-3734, and the Requirements Center gate, STA-3735), with what changes, how to find it and the exact edit, then the pins, the ordered steps, the checks and the rollback. Modelled on the 0.35 note and keeps its five sections so the release-note rule holds it. Boundary: customer-facing documentation only; the per-package CHANGELOG.md files stay the full record, and a later break of the 0.37 line adds its own change here. Runtime: docs. Governing contract: ADR 0013 (decisions 4 and 5); ADR 0025 (decision 5); ADR 0541; ADR 0266 (decision 2); ADR 0353 (decision 1); ADR 0343; ADR 0239; ADR 0545 (decisions 4, 6 and 7, and open question 3); ADR 0439 (decision 8); STA-2835; STA-3734; STA-3735. */}
 
 From **0.36.x** to **0.37.0** (pending). An app on 0.34 or earlier upgrades to 0.35 first
 ([Upgrade to 0.35](/customers/upgrading/0-35)); 0.36.0 asks nothing of an app. Every `@stackra/*`
 package moves together, so you move them all at once.
 
-Every package is still `0.x`, so this change ships as a minor release. Only an app that runs
-`@stackra/tenancy` in a service it deploys has work: six runway settings per deployed environment,
-six migrations and the rows its existing tenants need. Do it **before** your first deploy on
-0.37.0: until then, such a service fails to boot in `preview`, `staging` and `production`.
+Every package is still `0.x`, so these changes ship as a minor release. Two kinds of app have work:
+
+- An app that runs `@stackra/tenancy` in a service it deploys: six runway settings per deployed
+  environment, six migrations and the rows its existing tenants need. Do it **before** your first
+  deploy on 0.37.0: until then, such a service fails to boot in `preview`, `staging` and
+  `production`.
+- A product whose root runway has a `mobile.<app>.whiteLabel` block, and whose code starts
+  white-label builds: the platform's store accounts no longer take members' apps, and an
+  own-account build needs two ports and the member's listing record.
 
 ## What changes
 
@@ -21,9 +26,13 @@ Each change below says what changes, how to find it in your app, and the exact e
 `git grep` lines from your repository root; a hit means the change applies to you. A change with no
 hit needs nothing.
 
-| #   | Change                                                  | Who has work                                                   |
-| --- | ------------------------------------------------------- | -------------------------------------------------------------- |
-| 1   | The tenant stores move to Postgres outside dev and test | every app that deploys a service which runs `@stackra/tenancy` |
+| #   | Change                                                                   | Who has work                                                   |
+| --- | ------------------------------------------------------------------------ | -------------------------------------------------------------- |
+| 1   | The tenant stores move to Postgres outside dev and test                  | every app that deploys a service which runs `@stackra/tenancy` |
+| 2   | No white-label build under the platform's App Store account              | products that built members' iOS apps under their own account  |
+| 3   | No white-label build under the platform's Google Play account by default | products that built members' Android apps under their account  |
+| 4   | An own-account build checks the Connection, team, listing and answers    | code that starts a white-label build under a member's accounts |
+| 5   | An own-account build waits on the Requirements Center                    | the same code                                                  |
 
 ### Tenancy
 
@@ -93,6 +102,85 @@ grant execute on function tenancy.find_tenant_token(varchar) to <app role>;
 A web or native app binds its generated client for `TenantMembers` and `TenantProfile`, as before:
 the `postgres` drivers run on the server only.
 
+### Mobile white-label apps
+
+These four changes come from [ADR 0545](/adr/0545-white-label-mobile-apps-and-apple-guidelines-4-2-6-and-4-3).
+
+**Find it.** A hit means changes 2 to 5 apply to you:
+
+```bash
+git grep -n "whiteLabel" -- runway.yaml                      # products with white-label apps
+git grep -nE "runMobileJob|startWhiteLabelJob" -- ':!node_modules'
+git grep -n "apple-guidelines.json" -- assets                # the record that no longer unlocks anything
+```
+
+#### 2. No white-label build under the platform's App Store account
+
+**What changes.** `runMobileJob` refuses a white-label variant whose App Store account is the
+platform's (`owner: "platform"`), always, with a message that names ADR 0545. Apple's guidelines
+4.2.6 and 4.3 reject one branded binary per client under a template provider's account.
+`<store>/apple-guidelines.json` no longer unlocks it, and `buildOnly` does not either.
+
+**Edit.** Move each such member to its own App Store Connect key (change 4), or make it an entry of
+the product's picker app: one product app with no variant, which builds through the ordinary job.
+You can delete `apple-guidelines.json`.
+
+#### 3. No white-label build under the platform's Google Play account by default
+
+**What changes.** The same refusal applies to the platform's Google Play account while the new
+`mobile.<app>.whiteLabel.platform.playMemberBinaries` is off, which is the default.
+
+**Edit.** Move the member to its own Play service account, or to the picker app. Only the product's
+owner may set `playMemberBinaries: true`, after checking Play's repetitive-content policy.
+
+#### 4. An own-account build checks the Connection, team, listing and answers
+
+**What changes.** A variant under the member's own accounts (`owner: "scope"`, not `buildOnly`) is
+refused, with every problem listed:
+
+- without the new `connections` port on `MobileJobRequest`;
+- while a Connection is not in the vault;
+- while the App Store Connection names no Apple team, or a team listed in the new
+  `whiteLabel.platform.appleTeams` or the app's `identity.ios.team`, or no platform team is named;
+- while the variant's `member.legalName` is missing, or `listing.seller` and `listing.copyright`
+  do not name it;
+- while a distinctness question (`whiteLabel.distinctness`, else `name_and_brand`, `own_content`,
+  `features`, `support_url`, `privacy_url`) has no answer in `listing.distinctness`.
+
+**Edit.** Name the platform's Apple teams in the root runway, pass the port, and send the member's
+record with the event (`white_label.build.requested.v1` takes optional `member` and `listing`):
+
+```yaml
+mobile:
+  shopper:
+    whiteLabel:
+      platform:
+        appleTeams: [ABCDE12345] # every Apple team id that is the platform's
+```
+
+```ts
+await startWhiteLabelJob({
+  event, // now with member: { legalName }, listing: { seller, copyright, distinctness }
+  repository: ".",
+  templateDir,
+  sha,
+  environment: "production",
+  stores,
+  connections: async ({ scope, store, connection }) =>
+    vault.storeConnection(scope, store, connection),
+  requirements: async ({ scope, store }) => center.missing(scope, store),
+});
+```
+
+#### 5. An own-account build waits on the Requirements Center
+
+**What changes.** After the checks of change 4, the job asks `requirements` (a
+`MobileRequirementsGate`) which required items of the member are open for each own-account store.
+It refuses while any is open, and refuses without the gate (fail closed). A `buildOnly` build is
+gated too, so no own-account binary is built while items are open.
+
+**Edit.** Pass `requirements`, as in the example of change 4.
+
 ## Pins
 
 Set every entry of the `stackra` catalog in `pnpm-workspace.yaml` to **`0.37.0`**, and
@@ -124,6 +212,18 @@ Run them in order, on a branch of their own.
     up in) and establish its profile (`ProfileService.establish`). A `memory` store kept its rows in
     the process only, so nothing it held carries over: issue the tokens and invitations again.
   </Step>
+  <Step title="Name the platform's Apple teams">
+    For white-label apps, add `whiteLabel.platform.appleTeams` to each one in the root runway
+    (change 4).
+  </Step>
+  <Step title="Move members off the platform's accounts">
+    Move each member built under the platform's App Store or Play account to its own accounts or to
+    the picker app (changes 2 and 3).
+  </Step>
+  <Step title="Pass the ports and the member's record">
+    Pass `connections` and `requirements`, and send `member` and `listing` with the build event
+    (changes 4 and 5).
+  </Step>
 </Steps>
 
 ## Verify
@@ -136,12 +236,15 @@ Run them in order, on a branch of their own.
 - In staging, sign up a new tenant: it is listed by the directory, has its placement and profile,
   and invites a member. An anonymous link or feed of an existing token still opens, which proves the
   `EXECUTE` grant. Restart the service: the tenant, its members and its tokens are still there.
+- In staging, a dry-run white-label build of a member with its own accounts runs, and the same build
+  with a platform App Store account is refused with a message naming ADR 0545.
 
 ## Roll back
 
 Revert the commit that moved the pins and the lockfile, together with your edits and the regenerated
 files, then run `pnpm install --frozen-lockfile`. 0.36 has no `tenancy.tenant_stores` setting, so
-take those runway lines out with the pins.
+take those runway lines out with the pins. The new mobile runway keys (`whiteLabel.platform`,
+`whiteLabel.distinctness`) are refused by 0.36 too, so remove them as well.
 
 The six `tenancy` tables stay in the database. 0.36 neither reads nor drops them, so leave them in
 place: taking 0.37.0 again finds the rows where they were. On 0.36 the stores are in memory again,
