@@ -10,10 +10,11 @@ From **0.36.x** to **0.37.0** (pending). An app on 0.34 or earlier upgrades to 0
 ([Upgrade to 0.35](/customers/upgrading/0-35)); 0.36.0 asks nothing of an app. Every `@stackra/*`
 package moves together, so you move them all at once.
 
-Every package is still `0.x`, so this change ships as a minor release. Only an app that runs
-`@stackra/tenancy` in a service it deploys has work: six runway settings per deployed environment,
-six migrations and the rows its existing tenants need. Do it **before** your first deploy on
-0.37.0: until then, such a service fails to boot in `preview`, `staging` and `production`.
+Every package is still `0.x`, so these changes ship as a minor release. Only an app that runs
+`@stackra/tenancy` or `@stackra/iam` in a service it deploys has work: runway settings per deployed
+environment (six for the tenant stores, one for `@stackra/iam`'s role grants), the new migrations
+and the rows its existing tenants need. Do it **before** your first deploy on 0.37.0: until then,
+such a service fails to boot in `preview`, `staging` and `production`.
 
 ## What changes
 
@@ -21,9 +22,10 @@ Each change below says what changes, how to find it in your app, and the exact e
 `git grep` lines from your repository root; a hit means the change applies to you. A change with no
 hit needs nothing.
 
-| #   | Change                                                  | Who has work                                                   |
-| --- | ------------------------------------------------------- | -------------------------------------------------------------- |
-| 1   | The tenant stores move to Postgres outside dev and test | every app that deploys a service which runs `@stackra/tenancy` |
+| #   | Change                                                       | Who has work                                                   |
+| --- | ------------------------------------------------------------ | -------------------------------------------------------------- |
+| 1   | The tenant stores move to Postgres outside dev and test      | every app that deploys a service which runs `@stackra/tenancy` |
+| 2   | The role grants store moves to Postgres outside dev and test | every app that deploys a service which runs `@stackra/iam`     |
 
 ### Tenancy
 
@@ -93,6 +95,39 @@ grant execute on function tenancy.find_tenant_token(varchar) to <app role>;
 A web or native app binds its generated client for `TenantMembers` and `TenantProfile`, as before:
 the `postgres` drivers run on the server only.
 
+### IAM
+
+#### 2. The role grants store moves to Postgres outside dev and test
+
+**What changes.** `@stackra/iam` ships a `postgres` driver for `RoleGrants`
+([ADR 0541](/adr/0541-production-stores-postgres-drivers-per-port-and-no-memory-outside-dev)): each
+role a principal holds at a scope node is one row of `iam.role_grants`, in the call's tenant, and
+row security keeps every other tenant's grants out of reach. The new `IamStoresConfig` (key
+`iam.iam_stores`) picks the driver in its `grants` field. It defaults to `memory`, allowed in `dev`
+and `test` only: in `preview`, `staging` or `production`, `memory` fails boot with a message that
+names the field. The port is now keyed `iam.RoleGrants`.
+
+**Find it.**
+
+```bash
+git grep -ln '"@stackra/iam"' -- '*/*/package.json'   # members that use iam
+git grep -n "iam.iam_stores" -- '*runway.yaml'         # store already set
+```
+
+**Edit.** In the `runway.yaml` of each such service, for each `preview`, `staging` and
+`production` environment:
+
+```yaml
+environments:
+  production:
+    config:
+      iam.iam_stores:
+        grants: postgres
+```
+
+The new migration (`iam.0002`) creates `iam.role_grants`. A role a `memory` store held lived in the
+process only: grant it again after the upgrade.
+
 ## Pins
 
 Set every entry of the `stackra` catalog in `pnpm-workspace.yaml` to **`0.37.0`**, and
@@ -112,8 +147,8 @@ Run them in order, on a branch of their own.
     `tenancy.0009`, the six stores) and the wiring.
   </Step>
   <Step title="Pick the stores">
-    In runway, set the six `tenancy.tenant_stores` fields of every `preview`, `staging` and
-    `production` environment to `postgres` (change 1).
+    In runway, set the six `tenancy.tenant_stores` fields and `iam.iam_stores.grants` of every
+    `preview`, `staging` and `production` environment to `postgres` (changes 1 and 2).
   </Step>
   <Step title="Migrate and grant">
     Deploy to staging, so the migrations run, then grant the app's database role `EXECUTE` on
@@ -136,6 +171,8 @@ Run them in order, on a branch of their own.
 - In staging, sign up a new tenant: it is listed by the directory, has its placement and profile,
   and invites a member. An anonymous link or feed of an existing token still opens, which proves the
   `EXECUTE` grant. Restart the service: the tenant, its members and its tokens are still there.
+- In staging, each service that runs iam boots, and a role granted there is still held after a
+  restart.
 
 ## Roll back
 

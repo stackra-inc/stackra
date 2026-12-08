@@ -151,6 +151,54 @@
       }
     },
     {
+      "port": "RoleGrants",
+      "key": "iam.RoleGrants",
+      "candidates": ["memory", "postgres"],
+      "classes": {
+        "memory": {
+          "class": "MemoryRoleGrantsDriver",
+          "from": "@stackra/iam",
+          "deps": [
+            {
+              "class": {
+                "name": "Clock",
+                "from": "@stackra/contracts"
+              }
+            }
+          ]
+        },
+        "postgres": {
+          "class": "PostgresRoleGrantsDriver",
+          "from": "@stackra/iam/node",
+          "deps": [
+            {
+              "class": {
+                "name": "Database",
+                "from": "@stackra/database"
+              }
+            },
+            {
+              "class": {
+                "name": "ScopeTree",
+                "from": "@stackra/scope/contracts"
+              }
+            },
+            {
+              "class": {
+                "name": "Clock",
+                "from": "@stackra/contracts"
+              }
+            }
+          ]
+        }
+      },
+      "selectedBy": "config:iam.iam_stores.grants",
+      "config": {
+        "class": "IamStoresConfig",
+        "from": "@stackra/iam"
+      }
+    },
+    {
       "port": "VisibilityFilter",
       "key": "database.VisibilityFilter",
       "candidates": ["iam"],
@@ -189,6 +237,25 @@
   "passes": [],
   "entitlements": [],
   "roles": [],
+  "config": [
+    {
+      "key": "iam.iam_stores",
+      "class": "IamStoresConfig",
+      "from": "@stackra/iam"
+    }
+  ],
+  "env": [
+    {
+      "name": "STACKRA_ENVIRONMENT",
+      "kind": "config",
+      "type": "enum",
+      "values": ["dev", "test", "preview", "staging", "production"],
+      "required": false,
+      "config": "iam.iam_stores",
+      "class": "IamStoresConfig",
+      "field": "environment"
+    }
+  ],
   "services": [
     {
       "class": "PermissionSnapshotService",
