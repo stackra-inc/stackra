@@ -2,7 +2,7 @@
   "name": "@stackra/requirements",
   "version": "0.35.0",
   "private": false,
-  "description": "The Requirements Center: a requirement catalogue kept as data (a base pack, market overlays and dashboard settings), each scope's progress through it with an append-only audit trail, the start, attest, mark-waiting, complete, check and support actions, the scope checklist, history and staff stuck-queue queries, automatic checks behind store connection and listing ports, a support-desk port, the Notify reminder event and the publishing gate the mobile job calls",
+  "description": "The Requirements Center: a requirement catalogue kept as data (a base pack, market overlays and dashboard settings), each scope's progress through it with an append-only audit trail, the start, attest, mark-waiting, complete, check and support actions, the scope checklist, history and staff stuck-queue queries, automatic checks behind store connection and listing ports, a support-desk port, the Notify reminder event, the publishing gate the mobile job calls, and the console page (a ./console entry) that wires @stackra/ui's Requirements Center parts to its endpoints",
   "keywords": [
     "app-store",
     "application",
@@ -37,6 +37,12 @@
   "type": "module",
   "sideEffects": false,
   "imports": {
+    "#console/*": [
+      "./src/console/*",
+      "./src/console/*.ts",
+      "./src/console/*.tsx",
+      "./src/console/*/index.ts"
+    ],
     "#contracts/*": [
       "./src/contracts/*",
       "./src/contracts/*.ts",
@@ -69,6 +75,11 @@
       "@stackra/source": "./src/core/index.ts",
       "types": "./dist/index.d.mts",
       "default": "./dist/index.mjs"
+    },
+    "./console": {
+      "@stackra/source": "./src/console/index.ts",
+      "types": "./dist/console.d.mts",
+      "default": "./dist/console.mjs"
     },
     "./contracts": {
       "@stackra/source": "./src/contracts/index.ts",
@@ -116,6 +127,7 @@
     "@stackra/scheduler": "workspace:*",
     "@stackra/settings": "workspace:*",
     "@stackra/tenancy": "workspace:*",
+    "@stackra/ui": "workspace:*",
     "@stackra/validation": "workspace:*",
     "zod": "catalog:"
   },
@@ -124,19 +136,30 @@
     "@stackra/tsdown-config": "workspace:*",
     "@stackra/typescript-config": "workspace:*",
     "@stackra/vitest-config": "workspace:*",
+    "@testing-library/dom": "catalog:frontend",
+    "@testing-library/react": "catalog:frontend",
     "@types/node": "catalog:",
+    "@types/react": "catalog:frontend",
+    "@types/react-dom": "catalog:frontend",
     "@vitest/coverage-v8": "catalog:quality",
+    "jsdom": "catalog:frontend",
     "oxfmt": "catalog:quality",
     "oxlint": "catalog:quality",
+    "react": "catalog:frontend",
+    "react-dom": "catalog:frontend",
     "tsdown": "catalog:build",
     "typescript": "catalog:build",
     "vitest": "catalog:quality"
   },
   "peerDependencies": {
-    "@stackra/testing": "workspace:*"
+    "@stackra/testing": "workspace:*",
+    "react": "catalog:frontend"
   },
   "peerDependenciesMeta": {
     "@stackra/testing": {
+      "optional": true
+    },
+    "react": {
       "optional": true
     }
   },
@@ -149,7 +172,8 @@
     "category": "application",
     "runtimes": [
       "isomorphic",
-      "node"
+      "node",
+      "browser"
     ],
     "summary": "Use when members must complete a guided, checkable list of requirements before something goes live, such as store enrolment and publishing for a member's own branded mobile app."
   }
