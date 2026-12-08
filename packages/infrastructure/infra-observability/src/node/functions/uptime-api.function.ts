@@ -5,8 +5,9 @@
  *          API's pagination; `create(spec)` and `update(id, spec)` write one. The fallback exists because the Better
  *          Stack MCP tools failed to load at Tanel's launch and blocked the monitors (STA-3706).
  * Boundary: talks to `https://uptime.betterstack.com/api/v2` only, with the token as a bearer header; never logs or
- *           returns the token. A refused call throws `UptimeApiError`. `fetcher` is the global `fetch` by default, so a
- *           test passes a fake.
+ *           returns the token. A `pagination.next` link the API returns is followed only when it stays on that origin:
+ *           any other link throws an `Error` before a request is made, so the token is never sent anywhere else.
+ *           A refused call throws `UptimeApiError`. `fetcher` is the global `fetch` by default, so a test passes a fake.
  * Runtime: node
  * Governing contract: ADR 0185 (decision 1: Better Stack runs on-call); STA-3706.
  */
@@ -32,7 +33,7 @@ type ApiPage = {
  * @param fetcher - the fetch to use; the global one by default.
  * @returns the three calls the fallback needs.
  * @example
- * const monitors = await uptimeApi(process.env.BETTERSTACK_API_TOKEN ?? "").list();
+ * const monitors = await uptimeApi(process.env.BETTERSTACK_UPTIME_API_TOKEN ?? "").list();
  */
 export function uptimeApi(
   token: string,
@@ -79,6 +80,17 @@ export function uptimeApi(
       let next: string | null | undefined = `${BASE}/api/v2/monitors?per_page=250`;
       // Follow `pagination.next` until the API says there is no next page.
       while (typeof next === "string" && next !== "") {
+        // The next link comes from the response; the bearer token goes only to the API's own origin.
+        let origin: string;
+        try {
+          origin = new URL(next).origin;
+        } catch {
+          origin = "";
+        }
+        if (origin !== BASE)
+          throw new Error(
+            `Better Stack's monitor list pointed its next page outside ${BASE}; it was not followed, so the token stayed here`,
+          );
         const page = (await call("GET", next)) as ApiPage;
         monitors.push(...(page.data ?? []));
         next = page.pagination?.next;

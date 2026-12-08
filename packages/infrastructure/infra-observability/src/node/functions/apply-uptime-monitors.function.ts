@@ -26,7 +26,7 @@ import type { UptimeApplyResult } from "#node/types/uptime-apply-result.type";
  * @throws UptimeApiError when the API refuses a call.
  * @example
  * const specs = plan.uptime.map((target) => uptimeMonitorSpec(plan.project, target));
- * await applyUptimeMonitors({ token: process.env.BETTERSTACK_API_TOKEN ?? "", specs });
+ * await applyUptimeMonitors({ token: process.env.BETTERSTACK_UPTIME_API_TOKEN ?? "", specs });
  */
 export async function applyUptimeMonitors(options: {
   readonly token: string;

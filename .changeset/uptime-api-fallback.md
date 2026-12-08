@@ -14,5 +14,5 @@ load, and nothing else could create the monitors.
 - The new `stackra-uptime` binary runs `plan`, `list` and `apply [--dry-run]` from the root runway's
   `observability.uptime`. The token is `BETTERSTACK_UPTIME_API_TOKEN` from the vault, in the environment only. `list`
   exits 1 when a monitor is down. A refused call throws `UptimeApiError` with the method, path and status, never the
-  token.
+  token. The client follows the list's next page only on the Better Stack origin, so the token is never sent elsewhere.
 - The README lists the fallback next to the Pulumi and MCP paths.

@@ -2,8 +2,8 @@
  * Stackra file contract:
  * Purpose: unit tests of the uptime API fallback (STA-3706): `uptimeMonitorSpec` builds the same monitor for each kind
  *          of target; `applyUptimeMonitors` creates a missing monitor, updates a changed one with the whole spec, leaves
- *          a matching one and one the runway does not list alone, follows the list's pagination and writes nothing in
- *          a dry run; a refused call names the method, path and status and never the token; `listUptimeMonitors`
+ *          a matching one and one the runway does not list alone, follows the list's pagination (never off the Better
+ *          Stack origin, so the token goes nowhere else) and writes nothing in a dry run; a refused call names the method, path and status and never the token; `listUptimeMonitors`
  *          reports name and status; and `runUptimeCommand` plans without a token, refuses `list` and `apply` without
  *          one (exit 2), and exits 1 when a monitor is down.
  * Boundary: test only; a fake fetch stands in for the Better Stack Uptime API, so nothing leaves the process.
@@ -153,6 +153,25 @@ describe("applyUptimeMonitors", () => {
       "Better Stack refused GET /api/v2/monitors with HTTP 401: Invalid Team API token",
     );
     await expect(refused).rejects.not.toThrow("s3cret");
+  });
+});
+
+describe("uptime API pagination", () => {
+  it("never follows a next page link off the Better Stack origin, so the token stays there", async () => {
+    const calls: string[] = [];
+    const fetcher = (async (input: string | URL | Request) => {
+      calls.push(String(input));
+      return new Response(
+        JSON.stringify({
+          data: [],
+          pagination: { next: "https://collector.example/api/v2/monitors?cursor=2" },
+        }),
+      );
+    }) as typeof fetch;
+    await expect(listUptimeMonitors({ token: "s3cret", fetch: fetcher })).rejects.toThrow(
+      "it was not followed",
+    );
+    expect(calls).toEqual(["https://uptime.betterstack.com/api/v2/monitors?per_page=250"]);
   });
 });
 
