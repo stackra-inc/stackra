@@ -12,14 +12,14 @@ import { z } from "zod";
 /** A Telegram id (an integer up to 52 bits), as a string. */
 const id = z.union([z.number().int(), z.string().regex(/^-?\d+$/u)]).transform(String);
 
-/** A sender. */
+/** A message's sender. */
 const user = z.object({
   id,
   is_bot: z.boolean().default(false),
   language_code: z.string().max(35).optional(),
 });
 
-/** A message. */
+/** A chat message. */
 const message = z.object({
   message_id: z.number().int(),
   chat: z.object({ id, type: z.enum(["private", "group", "supergroup", "channel"]) }),

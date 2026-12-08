@@ -31,7 +31,7 @@ import type { TelegramReplyWords } from "#core/types/telegram-reply-words.type";
 import type { TelegramWords } from "#core/types/telegram-words.type";
 
 /**
- * Dispatches updates.
+ * Dispatches each accepted update.
  *
  * @example
  * const turn = await bot.dispatch(update, access, now);
@@ -44,7 +44,7 @@ export class TelegramBotService extends Service {
   /** Telegram's Bot API. */
   private readonly api: TelegramBotApi;
 
-  /** The languages. */
+  /** The languages it answers in. */
   private readonly config: BotsConfig;
 
   /** The texts by language; the shipped English and Arabic until `useWords` replaces them. */

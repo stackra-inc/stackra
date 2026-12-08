@@ -9,7 +9,7 @@
 import { registerSchemas, Schema } from "@stackra/validation";
 import { z } from "zod";
 
-/** No fields. */
+/** The unlink action takes no fields. */
 export class UnlinkTelegramInput extends Schema {}
 
 // shortcut: registered here until gen writes the package's #stackra/schemas registration (STA-339).

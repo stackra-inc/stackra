@@ -24,7 +24,7 @@ import type { TelegramWebhookRegistration } from "#contracts/types/telegram-webh
  */
 export abstract class TelegramBotApi extends Port {
   /**
-   * Sends `message`.
+   * Sends `message` to its chat.
    *
    * @returns Telegram's id of the sent message.
    * @throws TelegramApiError when Telegram refuses it.

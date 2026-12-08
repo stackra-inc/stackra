@@ -10,7 +10,7 @@
 import type { TelegramCallbackQuery } from "#contracts/types/telegram-callback-query.type";
 import type { TelegramMessage } from "#contracts/types/telegram-message.type";
 
-/** One update. */
+/** One Telegram update. */
 export interface TelegramUpdate {
   /** Telegram's increasing id of the update, for dedupe. */
   readonly updateId: number;
