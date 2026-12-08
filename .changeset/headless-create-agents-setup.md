@@ -13,6 +13,7 @@
   standard input, so a question there could never be answered.
 - `stackra agents setup --target claude-code|opencode|cursor|codex` (repeatable) makes each tool's folder, writes what
   the tool needs that `agents sync` does not (OpenCode's `opencode.json` and guard plugin, Cursor's `.cursor/mcp.json`),
-  then syncs. Without a terminal a missing `--target` exits 2 naming the flag.
+  then syncs. Without a terminal a missing `--target` exits 2 naming the flag; a conflict, a broken `.mcp.yaml` or
+  drift the sync cannot fix (an OpenCode guard plugin that does not run the guard) exits 1.
 - `@stackra/agents` adds `setupAgents`, `AGENT_SETUP_TARGETS`, `opencodeConfig`, `cursorMcpConfig` and
   `readMcpServers`, and ships the OpenCode guard plugin as `assets/opencode/guard-plugin.mjs`.

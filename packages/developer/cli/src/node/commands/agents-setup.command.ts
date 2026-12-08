@@ -6,8 +6,9 @@
  *          tool's folder, the seed files sync does not render, then `stackra agents sync`). It never asks: in a
  *          terminal with no `--target` it offers the tools as a multi-select, and without a terminal (CI, a sandbox,
  *          `--no-interaction`, `--json`) a missing `--target` is a usage error (exit 2) naming the flag, so an agent
- *          or a script never waits on a question. A conflict or a broken source exits 1; the `--json` data is what
- *          was made, written, kept and synced.
+ *          or a script never waits on a question. A conflict, a broken source, or drift the sync that just ran could
+ *          not fix (no OpenCode plugin runs the guard, `disableAllHooks` in a Claude Code settings file: the tool is
+ *          set up but unguarded, ADR 0293) exits 1; the `--json` data is what was made, written, kept and synced.
  * Boundary: writes only inside the working directory, never a user-level file (the user-level install of ADR 0282
  *           decision 6 is not this command's yet). What it writes per tool is `AGENT_SETUP_TARGETS` (configuration).
  * Runtime: node
@@ -65,6 +66,10 @@ export class AgentsSetupCommand extends Command({
         ...setup.broken.map((text) => `broken: ${text}`),
         ...projection.broken.map((text) => `broken: ${text}`),
         ...projection.conflict.map((text) => `conflict: ${text}`),
+        // Sync has just written everything it can, so any drift left is one it cannot fix: an OpenCode plugin
+        // folder whose own `guard/index.mjs` setup kept does not run the guard, or hooks switched off. The tool would
+        // run unguarded (ADR 0293), so that is a failure here, never a silent success.
+        ...projection.drift.map((text) => `drift: ${text}`),
       ]),
     ].map((text) => ({ dir: "", text }));
     if (io.json) {
