@@ -41,6 +41,11 @@ A tenant is the scope node at the tenant level, and its tenant id is that node's
 | `./node`    | `CallIsolationDriver`                                                              | `CallIsolation` (`@stackra/actions`): scope and tenant settings, one transaction, for every call and background unit                                    |
 | `./node`    | `TenantRequiredSubscriber`                                                         | ORM subscriber: a tenant-owned row written with no tenant is `tenant_required` (412), never a 500                                                       |
 | `./node`    | `seedDevTenant`                                                                    | `stackra dev`'s boot: the dev tenant under the scope root, the scope the dev token acts in                                                              |
+| `.`         | `TenantKeysConfig`, `MemoryTenantDataKeyStoreDriver`                               | the tenant data key settings (`tenancy.tenant_keys`) and the in-process key store                                                                       |
+| `.`         | `importTenantRootKeys`, `wrapTenantDataKey`, `unwrapTenantDataKey`, `wrappedByOf`  | the `secret` driver's Web Crypto key wrapping, for tools and tests                                                                                      |
+| `./contracts` | `TenantDataKeyStore`, `DataKeyWrap`                                              | where each tenant's wrapped data keys and their re-wraps live                                                                                           |
+| `./node`    | `KmsKeyProviderDriver`, `SecretKeyProviderDriver`, `EphemeralKeyProviderDriver`    | `KeyProvider` drivers: AWS KMS (engine), a Secrets Store root key (engine and Cloudflare Workers), in process (dev and tests)                           |
+| `./node`    | `PostgresTenantDataKeyStoreDriver`                                                 | the wrapped keys in `tenancy.tenant_data_keys` and their re-wraps in `tenancy.tenant_data_key_wraps`; runs on Workers too                               |
 | `./react`   | `useTenant`, `useTenantSwitcher`                                                   | the active membership; the memberships and the switch                                                                                                   |
 | `./react`   | `TenantMembership`                                                                 | one membership: tenant id, path, name, roles                                                                                                            |
 | `./testing` | `fakeTenantId`, `tenantActor`, `runAsTenant`, `asTenant`, `tenantIsolationOptions` | a fresh tenant id, a tenant user, a tenant call (and its setup transactions' tenant setting), a tenant call through the real isolation, the tenant options of `assertRowSecurity` |
@@ -281,6 +286,50 @@ In a tenant's call it answers only that tenant's hostnames (another's is `NotFou
 `customHostnameRequest` and `customHostnameState` moved here from @stackra/infra-cloudflare, which keeps the SaaS zone
 and its fallback origin. The hostname registry, the CNAME check (`pending_dns`) and removal (`removed`) stay the
 tenancy service's.
+
+## Tenant data keys
+
+A model with encrypted fields seals them under its tenant's data key, which a `KeyProvider` serves
+(ADR 0188 decision 2 and its amendments of 2026-11-09 and 2026-12-08). One driver instance serves every tenant: it reads the call's tenant (`withTenant`), lists the tenant's
+wrapped keys from `TenantDataKeyStore`, mints `k1` on the first seal and opens older keys by id. `TenantKeysConfig`
+(`tenancy.tenant_keys`) picks the drivers:
+
+| `driver`    | Wraps the data keys with                                                     | Runs on                    |
+| ----------- | ---------------------------------------------------------------------------- | -------------------------- |
+| `ephemeral` | nothing: random keys in process, lost on restart (the default)               | dev and tests              |
+| `kms`       | the region's AWS KMS key (`kmsKeyId`), through the bound `KmsClient`         | the engine                 |
+| `secret`    | a root key read by name from the bound `SecretStore` (`rootKeysSecret`)      | the engine and Workers     |
+
+`store` is `memory` (dev and tests) or `postgres` (production: `tenancy.tenant_data_keys`, append-only, row-level
+security on `tenant_id`).
+
+### The `secret` driver
+
+The root key secret, `STACKRA_TENANT_ROOT_KEYS` by default, lists one or more versions,
+`r<version>:<32 random bytes, base64url>`, separated by commas: `r2:…,r1:…`. The highest version is current. On
+Cloudflare Workers it lives in the Secrets Store (`targets.cloudflare-workers.members.<member>.service.secretsStore`);
+on the engine it is a runtime secret like any other. The driver reads it when it is built, so an unset or malformed
+secret fails the first resolve with an error naming the secret, never a value.
+
+Each data key is wrapped with Web Crypto: AES-256-GCM key wrapping, a fresh 96-bit nonce, and the tenant, the key id
+and the root version as additional data, so a wrapped key copied to another tenant does not unwrap. Nothing an isolate
+needs is kept beyond a bounded cache, so any Worker isolate opens what another sealed.
+
+```ts
+// runway: config.tenancy.tenant_keys: { driver: secret, store: postgres }
+await tenancy.withTenant(actor, () => cipher.seal(card, "billing.card.number")); // k1, minted and wrapped by r1
+```
+
+Rotation:
+
+1. A data key: `rotate()` mints the tenant's next key; older keys keep opening their data.
+2. The root key: add the next version to the secret (`r2:…,r1:…`) and deploy. Then run `rewrap()` once per tenant
+   (inside `withTenant`): each key no `r2` wrapping holds yet is wrapped again by `r2` and appended to
+   `tenancy.tenant_data_key_wraps`; the key rows are never changed. When every tenant answers `0`, remove `r1` from the
+   secret and deploy again.
+
+A product's own `TenantDataKeyStore` driver keeps working: `wrapsOf` and `addWrap` have defaults (no re-wraps), and
+such a store keeps the older root version until it can hold re-wraps.
 
 ## Testing
 

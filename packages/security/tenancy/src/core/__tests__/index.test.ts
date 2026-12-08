@@ -54,6 +54,7 @@ describe("@stackra/tenancy", () => {
       "ShareStatus",
       "ShareTransitionInvalidError",
       "StandingBlock",
+      "TENANT_DATA_KEY_WRAP_FORMAT",
       "TENANT_SCOPE_ALIAS",
       "TENANT_SCOPE_LEVEL",
       "TenancyCronScopesDriver",
@@ -93,9 +94,13 @@ describe("@stackra/tenancy", () => {
       "checkTenantStanding",
       "customHostnameRequest",
       "customHostnameState",
+      "importTenantRootKeys",
       "isTenantId",
       "revocationPlan",
       "tenantOf",
+      "unwrapTenantDataKey",
+      "wrapTenantDataKey",
+      "wrappedByOf",
     ]);
   });
 

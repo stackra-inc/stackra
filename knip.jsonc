@@ -314,6 +314,13 @@
       "project": ["src/**/*.{ts,tsx}"],
       "ignoreDependencies": ["@stackra/outbox", "wrangler"],
     },
+    // wrangler: tenancy's worker tier (ADR 0542, STA-3671) runs `pnpm exec wrangler deploy --dry-run` to bundle its
+    // fixture Worker and loads Miniflare through it, so no source file imports it by name (as in packages/runtime/app).
+    "packages/security/tenancy": {
+      "entry": ["stackra.config.ts", "vitest.config.ts", ".stackra/**/*.{ts,tsx}"],
+      "project": ["src/**/*.{ts,tsx}"],
+      "ignoreDependencies": ["wrangler"],
+    },
     "packages/security/scope": {
       "entry": ["stackra.config.ts", ".stackra/**/*.{ts,tsx}"],
       "project": ["src/**/*.{ts,tsx}"],
