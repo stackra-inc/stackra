@@ -4,7 +4,8 @@
  *          checked; a press on another segment chooses it with a selection haptic and reports it, a press on the
  *          current one does nothing; disabled segments and a disabled control refuse; it can be controlled; sizes
  *          and full width set the classes; the thumb jumps under the chosen segment once it is measured, then
- *          slides to each new choice over the indicator step, and only jumps under reduced motion.
+ *          slides to each new choice over the indicator step, and only jumps under reduced motion; in an RTL row
+ *          the thumb is anchored at the logical start and sits under every chosen option, not its mirror (STA-3708).
  * Boundary: React Native, heroui-native, lucide and Reanimated do not run in vitest, so they and the house Text and
  *           SlotIcon are recording stand-ins that render plain DOM; the thumb's shared values record each set.
  * Runtime: node
@@ -111,6 +112,13 @@ const layout = (name: string, x: number, width: number) =>
     }),
   );
 
+const layoutTrack = (width: number) =>
+  act(() =>
+    (state.root["onLayout"] as ((event: unknown) => void) | undefined)?.({
+      nativeEvent: { layout: { x: 0, width } },
+    }),
+  );
+
 beforeEach(() => {
   state.reduced = false;
   state.sets.length = 0;
@@ -163,11 +171,12 @@ describe("SegmentedControl (native)", () => {
     expect(screen.getByText("Day").getAttribute("data-type")).toBe("body");
   });
 
-  it("jumps the thumb under the chosen segment once measured, then slides to each choice", () => {
+  it("jumps the thumb under the chosen segment once every segment is measured, then slides to each choice", () => {
     draw({ defaultSelectedKey: "week", size: "sm" });
     layout("Day", 0, 60);
-    expect(state.sets).toEqual([]);
     layout("Week", 60, 70);
+    expect(state.sets).toEqual([]);
+    layout("Month", 130, 70);
     expect(state.sets).toEqual([60, 70]);
     fireEvent.click(screen.getByLabelText("Day"));
     expect(state.sets.slice(2)).toEqual([{ slide: 0 }, { slide: 60 }]);
@@ -179,8 +188,72 @@ describe("SegmentedControl (native)", () => {
     draw();
     layout("Day", 0, 60);
     layout("Week", 60, 70);
+    layout("Month", 130, 70);
     fireEvent.click(screen.getByLabelText("Week"));
     expect(state.sets).toEqual([0, 60, 60, 70]);
+  });
+
+  it("anchors the thumb at the logical start edge, not the physical left (STA-3708)", () => {
+    draw();
+    expect(state.thumb["style"]).toContainEqual({
+      position: "absolute",
+      top: 4,
+      bottom: 4,
+      start: 0,
+    });
+  });
+
+  // An RTL row on a 208-wide track with 4 of padding: Day sits at the right (x 144), Month at the left (x 4).
+  // The logical starts are Day 4, Week 64 and Month 134, so the marker anchored at `start` moves left by each.
+  it.each([
+    ["day", -4, 60],
+    ["week", -64, 70],
+    ["month", -134, 70],
+  ])("sits under %s in an RTL row, at every index (STA-3708)", (key, shift, wide) => {
+    draw({ selectedKey: key, items: ITEMS.map((item) => ({ ...item, isDisabled: false })) });
+    layoutTrack(208);
+    layout("Day", 144, 60);
+    layout("Week", 74, 70);
+    layout("Month", 4, 70);
+    expect(state.sets).toEqual([shift, wide]);
+  });
+
+  it.each([
+    ["day", 4, 60],
+    ["week", 64, 70],
+    ["month", 134, 70],
+  ])("sits under %s in an LTR row, at every index", (key, shift, wide) => {
+    draw({ selectedKey: key, items: ITEMS.map((item) => ({ ...item, isDisabled: false })) });
+    layout("Day", 4, 60);
+    layout("Week", 64, 70);
+    layout("Month", 134, 70);
+    expect(state.sets).toEqual([shift, wide]);
+  });
+
+  it("waits for the track's width before placing in an RTL row, and keeps a consumer's onLayout", () => {
+    const onLayout = vi.fn();
+    draw({ defaultSelectedKey: "week", onLayout });
+    layout("Day", 144, 60);
+    layout("Week", 74, 70);
+    layout("Month", 4, 70);
+    expect(state.sets).toEqual([]);
+    layoutTrack(208);
+    expect(state.sets).toEqual([-64, 70]);
+    expect(onLayout).toHaveBeenCalledTimes(1);
+  });
+
+  it("slides to the mirrored place when the row flips to RTL", () => {
+    draw({ defaultSelectedKey: "day" });
+    layoutTrack(208);
+    layout("Day", 4, 60);
+    layout("Week", 64, 70);
+    layout("Month", 134, 70);
+    expect(state.sets).toEqual([4, 60]);
+    // The locale switches to Arabic: every segment lays out again, mirrored; Day keeps its logical start of 4.
+    layout("Month", 4, 70);
+    layout("Week", 74, 70);
+    layout("Day", 144, 60);
+    expect(state.sets.at(-2)).toEqual({ slide: -4 });
   });
 
   it("checks nothing and places no thumb without items", () => {
