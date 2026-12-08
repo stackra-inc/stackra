@@ -48,6 +48,27 @@ const BATCHES = JOB_TABLE.batches;
 /** The columns a job is read from. */
 const COLUMNS = JOB_TABLE.columns;
 
+/**
+ * The dead-letter listing, one whole statement per filter, so no SQL text is ever put together from a value (ADR 0160):
+ * of one named queue, of this driver's namespace (`starts_with`), or, with no namespace, of bare names only (no `:`).
+ * Ids are UUIDv7, so ordering by id is queue order.
+ */
+const DEAD_LETTERS = {
+  ofQueue: `select ${COLUMNS} from ${TABLE} where status = 'dead' and queue = ? order by id limit ?`,
+  inNamespace: `select ${COLUMNS} from ${TABLE} where status = 'dead' and starts_with(queue, ?) order by id limit ?`,
+  bare: `select ${COLUMNS} from ${TABLE} where status = 'dead' and strpos(queue, ':') = 0 order by id limit ?`,
+} as const;
+
+/** The in-place batch increment, one whole statement per counter, so the column is never put into SQL from a value. */
+const SETTLE_BATCH = {
+  done:
+    `update ${BATCHES} set done = done + 1, updated_at = now() where id = ? ` +
+    "returning id, total, done, failed",
+  failed:
+    `update ${BATCHES} set failed = failed + 1, updated_at = now() where id = ? ` +
+    "returning id, total, done, failed",
+} as const;
+
 /** One row of `queue.job_batches`. */
 const BATCH = z.object({
   id: z.string(),
@@ -231,25 +252,20 @@ export class PostgresQueueDriver extends Driver(QueueDriver) {
 
   /** Lists up to `limit` dead-lettered jobs of `queue`, oldest first. */
   async deadLetters(queue: string | undefined, limit: number): Promise<readonly QueuedJob[]> {
-    const filter =
+    const statement =
       queue !== undefined
-        ? " and queue = ?"
+        ? DEAD_LETTERS.ofQueue
         : this.prefix === ""
-          ? " and strpos(queue, ':') = 0"
-          : " and starts_with(queue, ?)";
+          ? DEAD_LETTERS.bare
+          : DEAD_LETTERS.inNamespace;
     const params =
       queue !== undefined
         ? [this.storedQueue(queue), limit]
         : this.prefix === ""
           ? [limit]
           : [this.prefix, limit];
-    // raw-sql: the job table has no model; ids are UUIDv7, so ordering by id is queue order
-    const rows = await this.database
-      .em()
-      .execute(
-        `select ${COLUMNS} from ${TABLE} where status = 'dead'${filter} order by id limit ?`,
-        params,
-      );
+    // raw-sql: the job table has no model; one whole, parameterised statement per filter (DEAD_LETTERS)
+    const rows = await this.database.em().execute(statement, params);
     return ROWS.parse(rows).map((row) => jobOf(row, this.prefix));
   }
 
@@ -305,15 +321,10 @@ export class PostgresQueueDriver extends Driver(QueueDriver) {
 
   /** Counts one job of batch `id` as done or failed, atomically. */
   async settleBatch(id: string, failed: boolean): Promise<JobBatch | undefined> {
-    const column = failed ? "failed" : "done";
-    // raw-sql: an in-place increment, so concurrent workers never lose a count
+    // raw-sql: an in-place increment, so concurrent workers never lose a count (SETTLE_BATCH)
     const rows = await this.database
       .em()
-      .execute(
-        `update ${BATCHES} set ${column} = ${column} + 1, updated_at = now() where id = ? ` +
-          "returning id, total, done, failed",
-        [id],
-      );
+      .execute(failed ? SETTLE_BATCH.failed : SETTLE_BATCH.done, [id]);
     return batchOf(rows);
   }
 
