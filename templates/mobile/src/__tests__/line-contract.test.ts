@@ -7,6 +7,8 @@
  *          - `app.json` has an `expo` block and names no app id, EAS project or owner (the runway entry sets them);
  *          - `eas.json` names the Play key file the store workflow writes (`.stackra/play-service-account.json`);
  *          - every capability flag is lower-case, and every native module and config plugin it names is a dependency;
+ *          - every iOS permission prompt a capability can add has its Arabic wording in `locales/ar.json`, which
+ *            `app.json` names, so an Arabic device never shows an English prompt;
  *          - the product-modules file sits where Runway writes it (`src/products/product-modules.ts`);
  *          - nothing in the line imports Figentra-only or paid code (`@figentra/*`, `@stackra-pro/*`, HeroUI Pro,
  *            `uniwind-pro`), so a customer installs it with no Figentra access.
@@ -59,6 +61,7 @@ describe("the mobile line's package", () => {
       "babel.config.js",
       "capabilities.json",
       "eas.json",
+      "locales",
       "metro.config.js",
       "src",
       "stackra.manifest.json",
@@ -101,6 +104,22 @@ describe("the line's Expo and EAS config", () => {
         ...plugins.map((plugin) => (typeof plugin === "string" ? plugin : plugin[0])),
       ])
         expect(dependencies, `${flag}: ${name}`).toContain(name);
+    }
+  });
+
+  it("words every iOS permission prompt of the catalogue in Arabic", () => {
+    const expo = json("app.json")["expo"] as Block;
+    expect(expo["locales"]).toEqual({ ar: "./locales/ar.json" });
+    const arabic = json("locales/ar.json");
+    for (const [flag, capability] of Object.entries(json("capabilities.json"))) {
+      const keys = ((capability as { ios?: { infoPlist?: string[] } }).ios?.infoPlist ?? []).filter(
+        (key) => key.endsWith("UsageDescription"),
+      );
+      for (const key of keys) {
+        expect(arabic[key], `${flag}: ${key}`).toBeTypeOf("string");
+        // InfoPlist.strings expands no build setting, so a prompt cannot name the app with $(PRODUCT_NAME).
+        expect(String(arabic[key]), `${flag}: ${key}`).not.toMatch(/\$\(/);
+      }
     }
   });
 });
