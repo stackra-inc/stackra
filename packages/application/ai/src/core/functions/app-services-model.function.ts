@@ -144,6 +144,7 @@ export function appServicesModel(config: AiConfig, tier: string): LanguageModelV
       stream: readAppServicesStream(response.body as ReadableStream<Uint8Array>, {
         warnings,
         includeRaw: options.includeRawChunks === true,
+        abortSignal: options.abortSignal,
       }),
       request: { body: { tier } },
       response: { headers: headersOf(response) },

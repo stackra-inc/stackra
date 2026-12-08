@@ -2,9 +2,10 @@
  * Stackra file contract:
  * Purpose: `AiOptions`, the shape of `AiConfig`: where the `app_services` `ModelProviders` driver reaches the hosting
  *          platform's AI route (`appServicesUrl`) and how long it waits for the answer to start (`appServicesTimeoutMs`).
- * Boundary: a shape class with plain initializers and no decorator (this package's source applies none); it registers
- *           this package's own schema (`AI_CONFIG_SCHEMA`) for itself when the module loads, so `buildConfig(AiConfig)`
- *           validates with no generated file. Runway sets the values per environment (`config.ai`); code names no host.
+ * Boundary: a shape class; the time limit carries `@Int` with the shipped schema's range, because gen refuses a
+ *           number field with no `@Int` or `@Num`. It registers this package's own schema (`AI_CONFIG_SCHEMA`) for
+ *           itself when the module loads, so `buildConfig(AiConfig)` validates with no generated file. Runway sets the
+ *           values per environment (`config.ai`); code names no host.
  * Runtime: isomorphic
  * Governing contract: ADR 0294 (decisions 4, 19 and 26); ADR 0266 (config picks the driver); ADR 0156 (decision 2:
  *                     provider drivers); STA-3635 (P5, S13: the app-services model driver).

@@ -9,8 +9,10 @@
  *           it does not know (`start-step`, `finish-step`, a data part) and anything after `[DONE]` are skipped. The
  *           finish reason is `error` when the answer carried an error part and `stop` otherwise (the route sends no
  *           reason); an answer that ends with no `finish` part gets an `error` part and an `error` finish, so a cut
- *           connection is never read as a complete answer. With `includeRaw`, each parsed event also goes out as a
- *           `raw` part. Nothing is logged.
+ *           connection is never read as a complete answer. A read that fails after the caller's `abortSignal`
+ *           aborted errors the stream with that abort instead, so a cancel is never reported as a failed answer
+ *           (`streamText` and `generateText` then see the abort as it is). With `includeRaw`, each parsed event also
+ *           goes out as a `raw` part. Nothing is logged.
  * Runtime: isomorphic
  * Governing contract: ADR 0156 (decision 2: provider drivers); STA-3635 (P5, S13: the app-services model driver).
  */
@@ -68,7 +70,7 @@ function takeEvents(buffer: string): {
  * The v4 stream parts of the route's answer `body`.
  *
  * @param body - the answer's bytes (server-sent events of UI message stream parts).
- * @param options - the warnings to send first and whether raw events go out too.
+ * @param options - the warnings to send first, whether raw events go out too, and the caller's abort signal.
  * @example
  * return { stream: readAppServicesStream(response.body, { warnings, includeRaw: false }) };
  */
@@ -195,7 +197,13 @@ export function readAppServicesStream(
         let chunk: ReadableStreamReadResult<Uint8Array>;
         try {
           chunk = await reader.read();
-        } catch {
+        } catch (error) {
+          // The caller cancelled: hand its abort on as it is, never as an answer that ended early.
+          if (options.abortSignal?.aborted === true) {
+            ended = true;
+            controller.error(error);
+            return;
+          }
           close(controller);
           return;
         }

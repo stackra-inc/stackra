@@ -4,7 +4,8 @@
  *          response metadata; text and reasoning blocks pass through by id, split across chunk boundaries and CRLF
  *          lines; a part it does not know and a line that is not JSON are skipped; raw events go out only when asked;
  *          an error part makes the finish reason `error`; an answer that ends with no finish part gets an error (none
- *          added when it sent its own) and an `error` finish; nothing after `[DONE]` is read.
+ *          added when it sent its own) and an `error` finish; nothing after `[DONE]` is read; a read that fails
+ *          after the caller aborted errors the stream with the abort, not an error part.
  * Boundary: test only; the answer is a stream the test builds from strings.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0269 (tests import @stackra/testing); STA-3635.
@@ -142,5 +143,35 @@ describe("readAppServicesStream", () => {
     expect(parts.map((part) => part.type)).toEqual(["stream-start", "error", "finish"]);
     const finish = parts.at(-1) as Extract<LanguageModelV4StreamPart, { type: "finish" }>;
     expect(finish.finishReason.unified).toBe("error");
+  });
+
+  it("hands the caller's abort on as it is instead of an answer that ended early", async () => {
+    const caller = new AbortController();
+    const cancelled = new DOMException("cancelled", "AbortError");
+    const body = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(new TextEncoder().encode(sse({ type: "text-start", id: "t" })));
+      },
+      pull(controller) {
+        // The caller cancels while the answer is still streaming; the body then fails as fetch fails it.
+        caller.abort(cancelled);
+        controller.error(cancelled);
+      },
+    });
+    const parts: LanguageModelV4StreamPart[] = [];
+    const reader = readAppServicesStream(body, {
+      warnings: [],
+      includeRaw: false,
+      abortSignal: caller.signal,
+    }).getReader();
+    const failure = await (async () => {
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) return undefined;
+        parts.push(value);
+      }
+    })().catch((error: unknown) => error);
+    expect(failure).toBe(cancelled);
+    expect(parts.map((part) => part.type)).toEqual(["stream-start", "text-start"]);
   });
 });
