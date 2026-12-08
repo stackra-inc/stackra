@@ -839,6 +839,20 @@
     "label": "Verification code",
     "digit": "Digit {index} of {total}"
   },
+  "step_up_dialog": {
+    "title": "Confirm it's you",
+    "passkey": "Use your passkey",
+    "send_code": "Email me a code",
+    "code_label": "Code",
+    "code_sent": "We sent you a code.",
+    "code_sent_to": "We sent a code to {destination}.",
+    "resend": "Send a new code",
+    "confirm": "Confirm",
+    "cancel": "Cancel",
+    "passkey_failed": "Your passkey didn't confirm it. Try again, or use a code.",
+    "code_wrong": "That code isn't right. Try again.",
+    "send_failed": "The code couldn't be sent. Try again."
+  },
   "phone_field": {
     "country": "Country code",
     "number": "Phone number",

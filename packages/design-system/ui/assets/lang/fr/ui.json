@@ -839,6 +839,20 @@
     "label": "Code de vérification",
     "digit": "Chiffre {index} sur {total}"
   },
+  "step_up_dialog": {
+    "title": "Confirmez qu’il s’agit bien de vous",
+    "passkey": "Utiliser votre clé d’accès",
+    "send_code": "Recevoir un code par e-mail",
+    "code_label": "Code",
+    "code_sent": "Nous vous avons envoyé un code.",
+    "code_sent_to": "Nous avons envoyé un code à {destination}.",
+    "resend": "Envoyer un nouveau code",
+    "confirm": "Confirmer",
+    "cancel": "Annuler",
+    "passkey_failed": "Votre clé d’accès ne l’a pas confirmé. Réessayez ou utilisez un code.",
+    "code_wrong": "Ce code n’est pas correct. Réessayez.",
+    "send_failed": "Le code n’a pas pu être envoyé. Réessayez."
+  },
   "phone_field": {
     "country": "Indicatif du pays",
     "number": "Numéro de téléphone",

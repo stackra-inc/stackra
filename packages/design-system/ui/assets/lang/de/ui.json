@@ -839,6 +839,20 @@
     "label": "Bestätigungscode",
     "digit": "Ziffer {index} von {total}"
   },
+  "step_up_dialog": {
+    "title": "Bestätigen Sie, dass Sie es sind",
+    "passkey": "Passkey verwenden",
+    "send_code": "Code per E-Mail senden",
+    "code_label": "Code",
+    "code_sent": "Wir haben Ihnen einen Code gesendet.",
+    "code_sent_to": "Wir haben einen Code an {destination} gesendet.",
+    "resend": "Neuen Code senden",
+    "confirm": "Bestätigen",
+    "cancel": "Abbrechen",
+    "passkey_failed": "Der Passkey hat es nicht bestätigt. Versuchen Sie es erneut oder verwenden Sie einen Code.",
+    "code_wrong": "Der Code ist nicht richtig. Versuchen Sie es erneut.",
+    "send_failed": "Der Code konnte nicht gesendet werden. Versuchen Sie es erneut."
+  },
   "phone_field": {
     "country": "Ländervorwahl",
     "number": "Telefonnummer",
