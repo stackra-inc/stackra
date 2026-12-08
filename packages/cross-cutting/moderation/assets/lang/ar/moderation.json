@@ -1,0 +1,97 @@
+{
+  "nav": {
+    "moderation": "الإشراف"
+  },
+  "enums": {
+    "report_reason": {
+      "spam": "رسائل مزعجة أو احتيال",
+      "harassment": "مضايقة أو تنمّر",
+      "hate": "خطاب كراهية",
+      "violence": "عنف أو تهديد",
+      "sexual": "محتوى جنسي",
+      "self_harm": "إيذاء النفس أو الانتحار",
+      "misinformation": "معلومات مضلّلة",
+      "intellectual_property": "عمل يخص شخصًا آخر",
+      "privacy": "معلومات خاصة",
+      "other": "سبب آخر"
+    },
+    "moderation_status": {
+      "open": "مفتوحة",
+      "in_review": "قيد المراجعة",
+      "actioned": "تم اتخاذ إجراء",
+      "dismissed": "مرفوضة"
+    },
+    "moderation_decision": {
+      "dismiss": "رفض البلاغات",
+      "hide": "إخفاء",
+      "remove": "إزالة",
+      "restore": "استعادة"
+    },
+    "content_visibility": {
+      "visible": "ظاهر",
+      "hidden": "مخفي",
+      "removed": "محذوف"
+    }
+  },
+  "actions": {
+    "content_report": {
+      "create": {
+        "confirm": "هل تريد الإبلاغ عن هذا للمشرفين؟",
+        "success": "شكرًا لك. سيراجعه المشرفون."
+      }
+    },
+    "moderation_case": {
+      "claim": {
+        "confirm": "هل تريد تولّي هذه الحالة؟",
+        "success": "تم إسناد الحالة إليك."
+      },
+      "decide": {
+        "confirm": "هل تريد تطبيق هذا القرار؟ سيرى الأعضاء التغيير.",
+        "success": "تم تطبيق القرار."
+      }
+    }
+  },
+  "queries": {
+    "moderation_case": {
+      "list": {
+        "title": "قائمة الإشراف",
+        "empty": "لا يوجد ما يحتاج إلى مراجعة."
+      }
+    }
+  },
+  "permissions": {
+    "content_report": {
+      "create": "الإبلاغ عن محتوى"
+    },
+    "moderation_case": {
+      "read": "عرض قائمة الإشراف",
+      "claim": "تولّي حالة إشراف",
+      "decide": "البتّ في حالة إشراف"
+    }
+  },
+  "settings": {
+    "title": "الإشراف",
+    "auto_hide_threshold": {
+      "label": "عدد البلاغات الذي يُخفي العنصر",
+      "help": "عندما يبلغ عدد البلاغات المفتوحة على عنصر هذا الرقم، يُخفى حتى يبتّ فيه مشرف. القيمة 0 لا تُخفي تلقائيًا أبدًا."
+    },
+    "claim_minutes": {
+      "label": "مدة تولّي الحالة (بالدقائق)",
+      "help": "المدة التي يحتفظ فيها المشرف بالحالة قبل أن يتمكن مشرف آخر من تولّيها."
+    }
+  },
+  "errors": {
+    "content_not_reportable": {
+      "message": "لا يمكن الإبلاغ عن هذا."
+    },
+    "cannot_report_own_content": {
+      "message": "لا يمكنك الإبلاغ عن محتواك."
+    },
+    "moderation_case_not_found": {
+      "message": "لا توجد حالة لهذا العنصر."
+    },
+    "moderation_case_claimed": {
+      "message": "يعمل مشرف آخر على هذه الحالة."
+    }
+  }
+}
