@@ -156,6 +156,19 @@
       "project": ["src/**/*.{ts,tsx}"],
       "ignoreDependencies": ["cloudflare"],
     },
+    // The `cloudflare_containers` SandboxHost driver (ADR 0543) reads its sandbox namespace and snapshot bucket from
+    // `cloudflare:workers`, the workerd built-in module of the ./worker entry, not the npm `cloudflare` SDK.
+    "packages/runtime/sandbox": {
+      "entry": [
+        "stackra.config.ts",
+        "vitest.config.ts",
+        ".stackra/**/*.{ts,tsx}",
+        "src/**/__tests__/*.e2e.page.tsx",
+        "src/**/__tests__/*.e2e.test.ts",
+      ],
+      "project": ["src/**/*.{ts,tsx}"],
+      "ignoreDependencies": ["cloudflare"],
+    },
     "packages/developer/mcp": {
       "entry": ["stackra.config.ts", ".stackra/**/*.{ts,tsx}"],
       "project": ["src/**/*.{ts,tsx}"],
