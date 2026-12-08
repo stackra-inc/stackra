@@ -3,7 +3,7 @@
  * Purpose: `StoreReviewSignInConfig`, the configuration of the store review sign-in (key
  *          `identity.store_review_sign_in`): the one review address App Review and Google Play review sign in with,
  *          the fixed code that address accepts (the `IDENTITY_STORE_REVIEW_CODE` secret), the code's length and the
- *          checks a minute it allows across every network address together.
+ *          checks a minute and a day it allows across every network address together.
  * Boundary: a configuration class over `StoreReviewSignInOptions` with no env map. The address is a setting (runway's
  *           `config.identity.store_review_sign_in`, or the dashboard's config layer); the code is a secret from the
  *           secret store and never a config value or code. Empty address: the feature is off. Address without a

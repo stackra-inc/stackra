@@ -2,8 +2,9 @@
  * Stackra file contract:
  * Purpose: unit tests of `StoreReviewSignInService` (STA-3694): the review address with its code passes; a wrong code,
  *          another address, the feature off and a missing or malformed code all give the same generic refusal (the
- *          path fails closed); the review address's checks are limited across every network address; every check is
- *          audited with no address or code in it; and the address test ignores case and spaces.
+ *          path fails closed); the review address's checks are limited per minute and per day across every network
+ *          address; every check is audited with no address or code in it; and the address test ignores case and
+ *          spaces.
  * Boundary: test only; the code comes from a stub secret store, the memory rate-limit store, a list audit trail.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022; STA-3694.
@@ -161,6 +162,17 @@ describe("StoreReviewSignInService", () => {
     // the right code is refused too while the minute's checks are spent, so guessing cannot race the limit
     await expect(errorOf(review.verify(REVIEW, CODE))).resolves.toBeInstanceOf(RateLimitedError);
     clock.at = new Date(clock.at.getTime() + 60_000);
+    await expect(review.verify(REVIEW, CODE)).resolves.toBeUndefined();
+  });
+
+  it("caps the review address's checks per day, so the fixed code cannot be guessed over months", async () => {
+    const review = serviceWith(REVIEW, CODE, { checksPerMinute: 60, checksPerDay: 3 });
+    for (const guess of ["111111", "222222", "333333"]) await errorOf(review.verify(REVIEW, guess));
+    // a minute later the minute's checks are back, the day's are not
+    clock.at = new Date(clock.at.getTime() + 60_000);
+    await expect(errorOf(review.verify(REVIEW, CODE))).resolves.toBeInstanceOf(RateLimitedError);
+    // a day later they are
+    clock.at = new Date(clock.at.getTime() + 86_400_000);
     await expect(review.verify(REVIEW, CODE)).resolves.toBeUndefined();
   });
 

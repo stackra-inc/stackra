@@ -465,8 +465,9 @@ code instead. **It is for store review only**: never give the address or the cod
   sign the review account in through the ordinary path, so the session has a member's limits and no extra permission.
 - **One refusal.** A wrong code, another address, the feature off and a missing or malformed code all throw the same
   `StoreReviewSignInRefusedError` (`store_review_sign_in_refused`, 401) with no detail.
-- **Limited and audited.** The review address's checks are limited to `checksPerMinute` (default 5) across every
-  network address together, since its code never changes (`RateLimitedError` past it). Every check writes one audit
+- **Limited and audited.** The review address's checks are limited to `checksPerMinute` (default 5) and `checksPerDay`
+  (default 30) across every network address together, since its code never changes (`RateLimitedError` past either):
+  the daily cap keeps a guesser to a few dozen tries a day, where the minute limit alone would allow 7,200. Every check writes one audit
   entry (`identity.store_review_sign_in.check@1`, `ok` or `refused` with the reason code); neither the address nor a
   code is ever in an audit entry, a log line, an error or a counter key. The code is compared in constant time.
 
