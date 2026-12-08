@@ -16,7 +16,8 @@
  *          own row wins; none for a member that is not a service; STA-1385), a package's own default driver (memory,
  *          else its one testing driver, else its one testDefault driver), a selected port's included, no internal driver,
  *          the isolation, unit-of-work drivers of a service that owns tenant rows from the real tenancy and database
- *          manifests (STA-2807), and the names the container really exports.
+ *          manifests (STA-2807), the scheduler service the cron endpoints and the Cron Triggers resolve, in the engine
+ *          and the Workers wiring (STA-3765), and the names the container really exports.
  * Boundary: test only; asserts on the generated source text and on @stackra/container's exports.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0294 (decisions 17 and 26); ADR 0263; ADR 0457; STA-1385.
@@ -363,6 +364,26 @@ describe("emitWiring", () => {
     });
     for (const name of names)
       expect(content).toMatch(new RegExp(`kind: "service", provide: ${name}, deps: \\[\\] \\},`));
+  });
+
+  it("binds the scheduler service the cron endpoints and the Cron Triggers resolve, in both wirings (STA-3765)", () => {
+    const kit = buildManifest(LOYALTY_KIT_IR).manifest;
+    const scheduler = {
+      ...kit,
+      package: "@stackra/scheduler",
+      services: [{ class: "SchedulerService", from: "@stackra/scheduler", deps: [] }],
+    };
+    const declaring = {
+      ...COMMERCE_IR,
+      packages: [...(COMMERCE_IR.packages ?? []), "@stackra/scheduler"],
+      dependencies: [{ package: "@stackra/scheduler", manifest: scheduler }],
+    };
+    for (const variant of ["engine", "worker"] as const)
+      expect(emitWiring(declaring, variant)).toMatch(
+        /kind: "service", provide: SchedulerService, deps: \[\] \},/,
+      );
+    // A service that does not run the scheduler binds none.
+    expect(emitWiring(COMMERCE_IR)).not.toContain("SchedulerService");
   });
 
   it("binds FieldCipher over a declared KeyProvider for a service with encrypted fields (STA-2664 (l))", () => {
