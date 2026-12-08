@@ -4,7 +4,8 @@
 #          or the ref a dispatch names) and runs `tools/scripts/create-smoke.mjs --target workers`: `stackra create
 #          --target workers` on those tarballs (install, gen, type-check, tests), `stackra dev` on local workerd with
 #          PGlite and no Docker, the health probes, a dev sign-in and the signed-in notes calls, then the Workers bundle
-#          (`stackra runway workers:export --env staging` and `stackra build`) and `runway plan staging`. The step
+#          (`stackra runway workers:export` and `stackra build`) and `stackra runway plan` for the app's first deployed
+#          environment. The step
 #          summary gives the time from `create` to a running app.
 #          Runs on the version packages pull request (`changeset-release/main`, the release candidate), on a pull request
 #          labelled `golden-path` that changes the script or this workflow, by dispatch,
