@@ -1,7 +1,7 @@
 /**
  * Stackra file contract:
  * Purpose: the icons the web components of @stackra/ui draw by themselves (the avatar's person mark, the action
- *          menu's ellipsis, the password field's eye and eye-off, the chevrons and check mark of lists, pagination and copy buttons, the quantity stepper's minus, plus and trash, the copy mark and the tone icons of alerts and dialogs, the sidebar's collapse and expand marks, the side panel's expand and collapse marks, the AI mark's sparkles, the attachment card's file marks and the share button's share and link marks, the rich-text editor's toolbar marks), registered here so they show without the app
+ *          menu's ellipsis, the password field's eye and eye-off, the chevrons and check mark of lists, pagination and copy buttons, the quantity stepper's minus, plus and trash, the copy mark and the tone icons of alerts and dialogs, the sidebar's collapse and expand marks, the side panel's expand and collapse marks, the AI mark's sparkles, the attachment card's file marks and the share button's share and link marks, the rich-text editor's toolbar marks), the Requirements Center's status marks (dashed circle, dotted circle, hourglass) and support mark, registered here so they show without the app
  *          registering them.
  * Boundary: a registry of named re-exports, so a bundler keeps only these; an app's own registry wins for the same
  *          name.
@@ -21,6 +21,8 @@ import {
   ChevronsRight,
   CircleAlert,
   CircleCheck,
+  CircleDashed,
+  CircleDot,
   Code,
   Columns3,
   Copy,
@@ -39,6 +41,7 @@ import {
   Heading1,
   Heading2,
   Heading3,
+  Hourglass,
   Image,
   ImageOff,
   Images,
@@ -48,6 +51,7 @@ import {
   Link2,
   List,
   ListOrdered,
+  MessageCircle,
   Maximize2,
   Minimize2,
   Minus,
@@ -87,6 +91,8 @@ export const UI_ICONS = defineIconRegistry({
   "chevrons-right": ChevronsRight,
   "circle-alert": CircleAlert,
   "circle-check": CircleCheck,
+  "circle-dashed": CircleDashed,
+  "circle-dot": CircleDot,
   code: Code,
   "columns-3": Columns3,
   copy: Copy,
@@ -105,6 +111,7 @@ export const UI_ICONS = defineIconRegistry({
   "heading-1": Heading1,
   "heading-2": Heading2,
   "heading-3": Heading3,
+  hourglass: Hourglass,
   image: Image,
   "image-off": ImageOff,
   images: Images,
@@ -114,6 +121,7 @@ export const UI_ICONS = defineIconRegistry({
   "link-2": Link2,
   list: List,
   "list-ordered": ListOrdered,
+  "message-circle": MessageCircle,
   "maximize-2": Maximize2,
   "minimize-2": Minimize2,
   minus: Minus,

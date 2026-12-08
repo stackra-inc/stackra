@@ -29,6 +29,11 @@ describe("UI_ICONS (web)", () => {
     "minus",
     "plus",
     "trash",
+    // The Requirements Center's status and support marks (STA-3735).
+    "circle-dashed",
+    "circle-dot",
+    "hourglass",
+    "message-circle",
   ] as const)("draws %s without the app registering it", (name) => {
     expect(UI_ICONS[name]).toBeDefined();
     const { container } = render(<Icon name={name} />);
