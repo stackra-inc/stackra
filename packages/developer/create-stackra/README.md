@@ -1,8 +1,9 @@
 # create-stackra
 
 The npm initializer for Stackra: it starts `stackra create` (in `@stackra/cli`) with the `@stackra` scope mapped to
-the Stackra registry for one run, so a clean machine needs no `.npmrc` of its own. You need Node.js 24 or later and
-pnpm 12 (the app's workspace uses pnpm catalogs).
+the Stackra registry for one run, so a clean machine needs no `.npmrc` of its own. You need Node.js 24 or later,
+pnpm 12 (the app's workspace uses pnpm catalogs), git and Docker. mise is optional: `stackra dev` only warns without
+it when the Node and pnpm on `PATH` meet the app's versions.
 
 **Tier:** `tier:lib` (`packages/developer/create-stackra`). Unscoped on purpose: an npm initializer is reached by its
 unscoped npm name, the one registry a clean machine knows being npmjs

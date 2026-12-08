@@ -7,7 +7,10 @@
  *          and the effective `.npmrc` mapping of each Stackra scope the workspace installs, `scopeRegistryCheck`;
  *          Pulumi; Xcode and a simulator; the agent tooling, sops, its Google login and the secrets checkout included),
  *          then the members' dev ports. `quick` keeps only what `stackra dev` needs before it starts: mise tools,
- *          Docker and the ports. `fresh` is a workspace not written yet (`stackra create` checks a starter): no install
+ *          Docker and the ports. mise itself is optional (STA-3777): without it, the node and pnpm on PATH are checked
+ *          against the root package.json's `engines` and `packageManager` (`toolchainRows`); when both meet them the
+ *          `mise installed` row is a warning that says what mise adds, and when either is missing or too old it fails
+ *          as before, with a row naming the version that is needed. `fresh` is a workspace not written yet (`stackra create` checks a starter): no install
  *          and no agents:check. The engine is not a tool on PATH: `engineDoctorResults` reports the delivered copy.
  *          A tool counts as installed when `commandOnPath` finds it (no `which`, so Windows
  *          works), and every fix names generic steps, never one organisation's tools, repositories or paths. No row
@@ -16,8 +19,8 @@
  *          (Runway's `ENGINE_BLOCK_REMOVED`, the text gen repeats), quick included, so `stackra dev` stops before it starts (V13); no row is
  *          added without the block, and no value of the block is read. A root runway with Worker members adds the
  *          row `Worker smoke checks` (`workerSmokeCheck`, the 0.34.0 upgrade hint), outside quick, warning only.
- * Boundary: runs read-only status commands (`mise ls`, `docker info`, `gh auth status`, `pnpm view`, `pnpm config get`
- *           of the registry keys only, `xcode-select -p`, `xcrun simctl list`, `aws sts get-caller-identity`), probes
+ * Boundary: runs read-only status commands (`mise ls`, `node --version` and `pnpm --version` when mise is missing,
+ *           `docker info`, `gh auth status`, `pnpm view`, `pnpm config get` of the registry keys only, `xcode-select -p`, `xcrun simctl list`, `aws sts get-caller-identity`), probes
  *           hosts (`deps.probe`, `probeHosts` by default) and tries to bind ports on the wildcard and loopback
  *           addresses (`portFree`, so a listener bound only to 127.0.0.1 or ::1 counts as busy); installs and changes
  *           nothing. Secrets: forbidden: output is parsed, never printed; the registry check reads only the exit status
@@ -27,7 +30,8 @@
  * Governing contract: ADR 0027 (CLI tools pinned in mise); ADR 0121; STA-1952 spec FR-014 to FR-019; ADR 0515;
  *                     STA-2859; plan item A48 (2026-12-04 amendment, step B); plan item V13 (owner ruling 2026-12-04);
  *                     ADR 0453 (decisions 4 and 10: a Stackra scope never resolves from npmjs; STA-2900); STA-2794 (a
- *                     loopback-only listener is busy); STA-2899 (supported systems).
+ *                     loopback-only listener is busy); STA-2899 (supported systems); STA-3777 (mise optional when
+ *                     node and pnpm meet the app's versions).
  */
 import { spawnSync, type SpawnSyncReturns } from "node:child_process";
 import { existsSync, statfsSync } from "node:fs";
@@ -35,6 +39,7 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 
 import { ENGINE_BLOCK_REMOVED, holdsEngineBlock } from "@stackra/runway";
+import crossSpawn from "cross-spawn";
 
 import { DOCTOR_HOSTS } from "#node/doctor/constants/doctor-hosts.constant";
 import { awsIdentityOk } from "#node/doctor/functions/aws-identity-ok.function";
@@ -53,6 +58,7 @@ import { scopeRegistryCheck } from "#node/doctor/functions/scope-registry-check.
 import { stackraScopesUsed } from "#node/doctor/functions/stackra-scopes-used.function";
 import { engineDoctorResults } from "#node/engine/functions/engine-doctor-results.function";
 import { simulatorAvailable } from "#node/doctor/functions/simulator-available.function";
+import { toolchainRows } from "#node/doctor/functions/toolchain-rows.function";
 import { workerSmokeCheck } from "#node/doctor/functions/worker-smoke-check.function";
 import type { DoctorNeed } from "#node/doctor/types/doctor-need.type";
 import type { DoctorResult } from "#node/doctor/types/doctor-result.type";
@@ -101,7 +107,9 @@ const has = (cmd: string): boolean => commandOnPath(cmd);
  * @param options - `quick` keeps the checks `stackra dev` runs before it starts; `fresh` skips what needs the
  *                  workspace on disk (the install, agents:check); `lane` (0 by default) is the dev lane whose ports
  *                  are probed.
- * @param deps - `probe` replaces the network probe (`probeHosts`), in tests.
+ * @param deps - `probe` replaces the network probe (`probeHosts`); `onPath` replaces the PATH lookup of mise, node and
+ *               pnpm (`commandOnPath`); `versionOf` replaces running `node --version` and `pnpm --version`. All three
+ *               are for tests.
  * @example
  * const results = await doctorChecks(root, readDoctorWorkspace(root));
  */
@@ -109,7 +117,11 @@ export async function doctorChecks(
   root: string,
   workspace: DoctorWorkspace,
   options: { readonly quick?: boolean; readonly fresh?: boolean; readonly lane?: number } = {},
-  deps: { readonly probe?: (hosts: readonly string[]) => Promise<HostProbe[]> } = {},
+  deps: {
+    readonly probe?: (hosts: readonly string[]) => Promise<HostProbe[]>;
+    readonly onPath?: (command: string) => boolean;
+    readonly versionOf?: (tool: "node" | "pnpm") => string | undefined;
+  } = {},
 ): Promise<DoctorResult[]> {
   const needs = doctorNeeds(workspace);
   const quick = options.quick === true;
@@ -120,14 +132,44 @@ export async function doctorChecks(
 
   add(platformCheck());
 
-  if (!has("mise"))
-    add({
-      name: "mise installed",
-      status: "fail",
-      detail: "not on PATH",
-      fix: 'install mise (https://mise.jdx.dev), then eval "$(mise activate zsh)"',
-    });
-  else {
+  const onPath = deps.onPath ?? has;
+  if (!onPath("mise")) {
+    // Without mise, the node and pnpm on PATH may already be the versions the app asks for (the announced
+    // prerequisites are Node 24, pnpm 12, git and Docker): then a missing mise only warns, so `stackra dev` starts.
+    const versionOf =
+      deps.versionOf ??
+      ((tool: "node" | "pnpm"): string | undefined => {
+        if (!onPath(tool)) return undefined;
+        // cross-spawn, so a `pnpm.cmd` shim answers on Windows as the bare `pnpm` does elsewhere.
+        const r = crossSpawn.sync(tool, ["--version"], {
+          cwd: root,
+          encoding: "utf8",
+          timeout: 30_000,
+        });
+        return r.error === undefined && r.status === 0 ? String(r.stdout) : undefined;
+      });
+    const toolchain = toolchainRows(workspace.rootManifest, versionOf);
+    const found = (name: string): string =>
+      toolchain.rows.find((row) => row.name === name)?.detail ?? "";
+    add(
+      toolchain.met
+        ? {
+            name: "mise installed",
+            status: "warn",
+            detail: `not on PATH; Node.js ${found("Node.js version")} and pnpm ${found("pnpm version")} meet the app's versions, so dev continues`,
+            fix:
+              "optional: mise installs every tool at the version mise.toml pins, so each machine runs the same ones; " +
+              'install it (https://mise.jdx.dev), eval "$(mise activate zsh)", then mise install',
+          }
+        : {
+            name: "mise installed",
+            status: "fail",
+            detail: "not on PATH",
+            fix: 'install mise (https://mise.jdx.dev), then eval "$(mise activate zsh)", or install the versions the rows below name',
+          },
+    );
+    for (const row of toolchain.rows) add(row);
+  } else {
     const r = sh("mise", ["ls", "--current", "--json"], root);
     let missing = ["(mise could not read mise.toml — run `mise trust`)"];
     try {

@@ -2,10 +2,11 @@
  * Stackra file contract:
  * Purpose: `readDoctorWorkspace(root, within?)`, the `DoctorWorkspace` of the pnpm workspace at `root`: the root and
  *          member package.json files (only the members at or under `within`, when given, so `stackra dev` in one
- *          member checks that member's needs), the root scripts, the root runway and each member's dev port.
+ *          member checks that member's needs), the root scripts, the root runway, each member's dev port and the root
+ *          package.json itself (its engine versions, whichever member `within` names).
  * Boundary: reads files; writes nothing. An unreadable runway is treated as absent.
  * Runtime: node
- * Governing contract: STA-1952 spec FR-015 and FR-019.
+ * Governing contract: STA-1952 spec FR-015 and FR-019; STA-3777 (the root manifest's engine versions).
  */
 import { existsSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
@@ -58,5 +59,7 @@ export function readDoctorWorkspace(root: string, within = root): DoctorWorkspac
     scripts: rootManifest.scripts ?? {},
     runway: readYaml(join(root, "runway.yaml")),
     devPorts,
+    // Always the root's, so `stackra dev` in one member still checks the workspace's node and pnpm versions.
+    ...(existsSync(join(root, "package.json")) ? { rootManifest } : {}),
   };
 }

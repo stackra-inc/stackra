@@ -4,7 +4,7 @@ description: "From an empty folder to a running Stackra app: stackra create, pnp
 icon: "rocket"
 ---
 
-{/* Stackra file contract: Purpose: the customer getting-started: what a machine needs, `stackra create` (the questions, the flags and each step it runs), `pnpm dev` and what it serves, the app's layout, the first change, the Pro edition, the answers a run can give and the state of the path today. Boundary: customer-facing documentation only; the decision is ADR 0515, the command is @stackra/cli's `create` (its README holds the option reference) and registry access is /customers/install. Contributors to Stackra itself start at /quickstart. Runtime: docs. Governing contract: ADR 0515; ADR 0453 (decision 10); ADR 0517; ADR 0083; STA-1952; STA-2794; STA-2863. */}
+{/* Stackra file contract: Purpose: the customer getting-started: what a machine needs, `stackra create` (the questions, the flags and each step it runs), `pnpm dev` and what it serves, the app's layout, the first change, the Pro edition, the answers a run can give and the state of the path today. Boundary: customer-facing documentation only; the decision is ADR 0515, the command is @stackra/cli's `create` (its README holds the option reference) and registry access is /customers/install. Contributors to Stackra itself start at /quickstart. Runtime: docs. Governing contract: ADR 0515; ADR 0453 (decision 10); ADR 0517; ADR 0083; STA-1952; STA-2794; STA-2863; STA-3777 (mise optional: the prerequisites are Node 24, pnpm 12, git and Docker). */}
 
 `stackra create` makes a new Stackra app in an empty folder, the way `laravel new` does: it asks a few questions,
 fetches the starter, installs, runs `stackra gen`, type-checks, tests, runs the app's own `validate` and makes the
@@ -34,14 +34,18 @@ packages were never published, so `npx` stopped with `ETARGET` (`No matching ver
 
 ## What your machine needs
 
-| Tool       | Version                       | Why                                                                                        |
-| ---------- | ----------------------------- | ------------------------------------------------------------------------------------------ |
-| Node.js    | 24 or later                   | every Stackra package is ESM for Node 24                                                   |
-| pnpm       | 12                            | `create` installs with pnpm; the app's workspace uses pnpm catalogs, so no other manager   |
-| git        | any recent                    | the first commit                                                                           |
-| Docker     | running                       | Encore starts the service's local Postgres in Docker                                       |
-| Encore CLI | the version in the app's mise | `pnpm dev` serves the service through Encore, locally, with no Encore account              |
-| mise       | optional, recommended         | the app's `mise.toml` pins Node, pnpm, Encore and the hook tools; `mise install` gets them |
+| Tool    | Version               | Why                                                                                               |
+| ------- | --------------------- | ------------------------------------------------------------------------------------------------- |
+| Node.js | 24 or later           | every Stackra package is ESM for Node 24                                                          |
+| pnpm    | 12                    | `create` installs with pnpm; the app's workspace uses pnpm catalogs, so no other manager          |
+| git     | any recent            | the first commit                                                                                  |
+| Docker  | running               | the service's local Postgres runs in Docker                                                       |
+| mise    | optional, recommended | the app's `mise.toml` pins Node, pnpm and the hook tools, so every machine runs the same versions |
+
+Those four are all `pnpm dev` needs. Without mise, `stackra dev` checks the Node and pnpm on your `PATH` against the
+app's `package.json` (`engines` and `packageManager`): when they meet it, dev prints a warning that mise is not
+installed and starts; when one is missing or too old, dev stops and names the version it needs. You do not install
+the service engine: `stackra dev` downloads the version the app pins the first time a service runs.
 
 Leave about 5 GB of free disk for the install and the Postgres image. The machine must reach
 `npm.stackra.figentra.com` (the Stackra registry) and your usual npm registry.
@@ -114,7 +118,7 @@ a secret store to run the app locally.
 
 ```bash
 cd my-app
-mise install   # optional: the pinned Node, pnpm and Encore
+mise install   # optional: the pinned Node, pnpm and hook tools
 pnpm dev
 ```
 
