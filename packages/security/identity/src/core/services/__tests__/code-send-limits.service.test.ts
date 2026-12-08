@@ -3,7 +3,8 @@
  * Purpose: unit tests of `CodeSendLimitsService` over the memory `RateLimitStore` (STA-3683): each default limit
  *          (per address per ten minutes and per day, per network address, the global brake), the stricter native and
  *          unattested native tiers, the one generic refusal for every cause, a known and an unknown address answered
- *          alike, the once-a-minute brake alert, the refill after the window, and the fail-open store outage.
+ *          alike, an IPv6 caller counted by its /64, the once-a-minute brake alert, the refill after the window, and
+ *          the fail-open store outage.
  * Boundary: test only; a movable clock and a logger that keeps its lines.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022; STA-3683.
@@ -163,6 +164,25 @@ describe("CodeSendLimitsService", () => {
       refusalOf(limits.check({ address: "new@acme.example", network: "203.0.113.7", tier: WEB })),
     ).resolves.toBeInstanceOf(RateLimitedError);
     expect(logger.lines.at(-1)?.fields["reason"]).toBe("per_network");
+  });
+
+  it("counts an IPv6 caller by its /64, so new addresses in one prefix share the limit", async () => {
+    for (let index = 0; index < 20; index += 1)
+      await limits.check({
+        address: `a${index}@acme.example`,
+        network: `2001:db8:1:2::${(index + 1).toString(16)}`,
+        tier: WEB,
+      });
+    await expect(
+      refusalOf(
+        limits.check({ address: "new@acme.example", network: "2001:db8:1:2:ffff::9", tier: WEB }),
+      ),
+    ).resolves.toBeInstanceOf(RateLimitedError);
+    expect(logger.lines.at(-1)?.fields["reason"]).toBe("per_network");
+    // the next /64 is another network
+    await expect(
+      limits.check({ address: "new@acme.example", network: "2001:db8:1:3::1", tier: WEB }),
+    ).resolves.toBeUndefined();
   });
 
   it("gives native clients tighter limits, and unattested native clients the strictest", async () => {
