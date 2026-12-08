@@ -12,12 +12,17 @@
  *          A member with a `service` block (`WORKER_SERVICE_SETTINGS_SCHEMA`, ADR 0542) is a generated Stackra service:
  *          its kind defaults to `services`, it keeps no hand-written `wrangler.jsonc` (its bindings are rendered from
  *          gen's facts) and, with no `smoke` of its own, its smoke checks are the service probes on its Custom Domains.
+ *          A `services` member is private behind the product's API gateway (`gateway`, `WORKER_GATEWAY_SETTINGS_SCHEMA`,
+ *          STA-3827) unless it says `public: true` with a `publicReason`: the escape hatch for a service that must keep
+ *          its own public host. Which settings a private member may not have is `checkWorkersGateway`'s, not this
+ *          schema's, so a runway written before the gateway still parses for `stackra dev` and the Workers export.
  * Boundary: internal; names only. Values (ids, vars, secrets) come from the deploy job's environment, never runway.yaml.
  *           A var or secret named in `WORKER_RESERVED_VARIABLES` (`STACKRA_WORKER_PLATFORM`, `STACKRA_WORKER_DEV_RUN`)
  *           is refused.
  * Runtime: isomorphic
  * Governing contract: ADR 0352 (decision 1), ADR 0284 (Workers members), ADR 0173 (names in git, values never), ADR 0519; STA-1988;
- *                     STA-2786; ADR 0542 (decision 2: a generated service member).
+ *                     STA-2786; ADR 0542 (decision 2: a generated service member; amendment of 2026-12-09: the gateway);
+ *                     STA-3827.
  */
 import { Enum } from "@stackra/contracts";
 import { z } from "zod";
@@ -27,6 +32,7 @@ import { KEY_SCHEMA } from "#core/constants/key-schema.constant";
 import { WORKER_SERVICE_SETTINGS_SCHEMA } from "#core/constants/worker-service-settings-schema.constant";
 import { WORKER_SETTINGS_SCHEMA } from "#core/constants/worker-settings-schema.constant";
 import { SECRET_NAMES_SCHEMA } from "#core/constants/secret-names-schema.constant";
+import { WORKER_GATEWAY_SETTINGS_SCHEMA } from "#core/constants/worker-gateway-settings-schema.constant";
 import { WORKER_RESERVED_VARIABLES } from "#core/constants/worker-reserved-variables.constant";
 import { DeployKind } from "#core/enums/deploy-kind.enum";
 import { WorkerPreset } from "#core/enums/worker-preset.enum";
@@ -87,6 +93,14 @@ const MEMBER_FIELDS_SCHEMA = WORKER_SETTINGS_SCHEMA.extend({
     .default(WorkerVersionProof.Header),
   // A generated Stackra service on Workers (ADR 0542): its bindings come from gen's facts and these settings.
   service: WORKER_SERVICE_SETTINGS_SCHEMA.optional(),
+  // The escape hatch from the product gateway (STA-3827): a `services` member keeps a public host of its own only
+  // with `public: true` and the reason, which reviews read; `checkWorkersGateway` refuses one without the other.
+  public: z.boolean().default(false),
+  publicReason: z
+    .string()
+    .trim()
+    .min(10, "Say why this service needs its own public host")
+    .optional(),
 });
 
 /** One Worker member: a member with a `service` block and no `kind` ships under `services`. */
@@ -106,6 +120,8 @@ const MEMBER_SCHEMA = z.preprocess(
 export const CLOUDFLARE_WORKERS_SETTINGS_SCHEMA = z.looseObject({
   compatibilityDate: COMPATIBILITY_DATE_SCHEMA.optional(),
   defaults: WORKER_SETTINGS_SCHEMA.optional(),
+  // The product's one public API host (STA-3827); on by default, so it parses to its defaults when absent.
+  gateway: WORKER_GATEWAY_SETTINGS_SCHEMA.default(() => WORKER_GATEWAY_SETTINGS_SCHEMA.parse({})),
   members: z
     .record(KEY_SCHEMA, MEMBER_SCHEMA)
     .refine((members) => Object.keys(members).length > 0, "List a member"),

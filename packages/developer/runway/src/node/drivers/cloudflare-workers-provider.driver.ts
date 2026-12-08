@@ -40,6 +40,9 @@
  *          deploy whose classes are all live keeps the staged rollout and only a new class deploys at 100% (a
  *          hand-written member whose live tag cannot be read keeps its old 100% path). The service's queue names carry
  *          the environment (`queueNamePrefixOf`), so staging and production never share a queue or its consumer.
+ *          Before it plans or applies, it refuses a runway that breaks the gateway rule (`checkWorkersGateway`,
+ *          STA-3827: a private service with a public hostname, `public: true` with no reason); a private member is
+ *          rendered with `workers.dev` and Preview URLs off. Rollback, current and verify skip that check.
  * Boundary: runs `pnpm` (turbo and each member's own wrangler) through the given `CommandRunner`; wrangler logs in
  *           with the job's `CLOUDFLARE_API_TOKEN` (decrypted from sops in CI) or the owner's session. Ids, vars and
  *           secrets are read by name from `env`; a secret value goes to wrangler only in a 0600 file in a fresh temporary
@@ -54,7 +57,8 @@
  *                     argument); ADR 0294 R3 and ADR 0305 rule 3 (the `Driver(Port)` base); STA-1921; ADR 0519; STA-1989, STA-1990;
  *                     ADR 0536 (gate 2, the version proof); STA-2786; STA-2860 (the streamed, masked deploy log);
  *                     ADR 0542 (decisions 2, 3 and 4: generated service members, migrations before the upload);
- *                     STA-3722 (the first deploy, and the Custom Domain preflight).
+ *                     STA-3722 (the first deploy, and the Custom Domain preflight); ADR 0542 (amendment of
+ *                     2026-12-09: services private behind the product's API gateway, STA-3827).
  */
 import { existsSync, readFileSync } from "node:fs";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
@@ -76,8 +80,10 @@ import { WorkerVersionProof } from "#core/enums/worker-version-proof.enum";
 import { RunwayDeployFailedError } from "#core/errors/runway-deploy-failed.error";
 import { RunwayInvalidError } from "#core/errors/runway-invalid.error";
 import { RunwayUnresolvedError } from "#core/errors/runway-unresolved.error";
+import { checkWorkersGateway } from "#core/functions/check-workers-gateway.function";
 import { diffWorkerSettings } from "#core/functions/diff-worker-settings.function";
 import { durableObjectMigrationsOf } from "#core/functions/durable-object-migrations-of.function";
+import { isPrivateWorkerMember } from "#core/functions/is-private-worker-member.function";
 import { maskSecrets } from "#core/functions/mask-secrets.function";
 import { renderWorkerBindings } from "#core/functions/render-worker-bindings.function";
 import { renderWorkerServiceConfig } from "#core/functions/render-worker-service-config.function";
@@ -94,6 +100,7 @@ import type { LiveDurableObjects } from "#core/types/live-durable-objects.type";
 import type { WorkerBuildFacts } from "#core/types/worker-build-facts.type";
 import type { WorkerDrift } from "#core/types/worker-drift.type";
 import type { WorkerExporter } from "#core/types/worker-exporter.type";
+import type { WorkerSettings } from "#core/types/worker-settings.type";
 import { readMemberSecrets } from "#node/functions/read-member-secrets.function";
 import { resolveHostRecords } from "#node/functions/resolve-host-records.function";
 import { runProgram } from "#node/functions/run-program.function";
@@ -350,6 +357,7 @@ export class CloudflareWorkersProviderDriver extends Driver(RunwayProvider) {
    * applies its Postgres migrations, uploads with its rendered config and moves its triggers with the version.
    */
   override plan(target: DeployTarget, sha: string): readonly DeployStep[] {
+    this.checkGateway(target);
     return this.membersOf(target).flatMap(([key, member]) => {
       if (member.service !== undefined) return this.planService(target, key, member, sha);
       const cwd = join(this.root, member.path);
@@ -409,6 +417,7 @@ export class CloudflareWorkersProviderDriver extends Driver(RunwayProvider) {
       throw new RunwayUnresolvedError(
         `Workers are built from the checked-out tree: check out ${sha} (now ${head})`,
       );
+    this.checkGateway(target);
     const members = this.membersOf(target);
     // gen's facts of every generated service first: its ids, secrets and smoke are checked against them.
     this.facts.clear();
@@ -506,24 +515,14 @@ export class CloudflareWorkersProviderDriver extends Driver(RunwayProvider) {
         ).pending;
         configPath = join(cwd, WORKER_SERVICE_FILES.deploy);
         rendered = JSON.stringify(
-          renderWorkerServiceConfig(
-            facts,
-            service,
-            workerSettingsOf(
-              CLOUDFLARE_WORKERS_SETTINGS_SCHEMA.parse(target.settings),
-              key,
-              target.environment,
-            ),
-            this.env,
-            {
-              name: worker,
-              member: key,
-              environment: target.environment,
-              // wrangler resolves `main` from the config's folder.
-              main: relative(dirname(configPath), join(cwd, facts.main)),
-              live,
-            },
-          ),
+          renderWorkerServiceConfig(facts, service, this.settingsOf(target, key), this.env, {
+            name: worker,
+            member: key,
+            environment: target.environment,
+            // wrangler resolves `main` from the config's folder.
+            main: relative(dirname(configPath), join(cwd, facts.main)),
+            live,
+          }),
           null,
           2,
         );
@@ -1652,6 +1651,34 @@ export class CloudflareWorkersProviderDriver extends Driver(RunwayProvider) {
     return swapped;
   }
 
+  /**
+   * Refuses, before anything is planned or shipped, a runway that breaks the gateway rule (STA-3827,
+   * `checkWorkersGateway`): a private service with a public hostname, `public: true` with no reason, a bad route.
+   * Rollback, current and verify never call it, so a runway written before the gateway can still be rolled back.
+   */
+  private checkGateway(target: DeployTarget): void {
+    const issues = checkWorkersGateway(target.settings);
+    if (issues.length > 0) throw new RunwayInvalidError("runway.yaml", issues);
+  }
+
+  /**
+   * The operational settings member `key` deploys with in the target's environment (`workerSettingsOf`). A private
+   * member (`isPrivateWorkerMember`, STA-3827) is rendered with `workers.dev` and Preview URLs off whatever the
+   * layers say (`checkWorkersGateway` has refused an explicit `true` already), so it keeps no public hostname: wrangler
+   * turns both on for a Worker whose config leaves them unset.
+   */
+  private settingsOf(
+    target: DeployTarget,
+    key: string,
+    settings = CLOUDFLARE_WORKERS_SETTINGS_SCHEMA.parse(target.settings),
+  ): WorkerSettings {
+    const merged = workerSettingsOf(settings, key, target.environment);
+    const member = settings.members[key];
+    return member !== undefined && isPrivateWorkerMember(member)
+      ? { ...merged, workersDev: false, previewUrls: false }
+      : merged;
+  }
+
   /** `config` with the member's operational settings for the target's environment added (comments are dropped). */
   private render(target: DeployTarget, key: string, config: string): string {
     // shortcut: a trailing comma inside a string next to a closer is read as a trailing comma; none exists in a member config.
@@ -1662,7 +1689,7 @@ export class CloudflareWorkersProviderDriver extends Driver(RunwayProvider) {
     return JSON.stringify(
       renderWranglerConfig(
         JSON.parse(json) as Record<string, unknown>,
-        workerSettingsOf(settings, key, target.environment),
+        this.settingsOf(target, key, settings),
       ),
       null,
       2,

@@ -12,12 +12,14 @@
  *          engine block removed in 0.34.0 fails with `runway_engine_block_removed`. A service's own destination (ADR
  *          0542 decision 2): a misspelt one and a Workers one the root does not ship fail with the file and the path,
  *          and a planned `compose` one is a warning. Per-environment Secrets Store names (STA-3796): a Worker whose
- *          production would bind a `staging` store name fails with the path, and passes with `{environment}`.
+ *          production would bind a `staging` store name fails with the path, and passes with `{environment}`. The gateway
+ *          rule (STA-3827): a service's own Custom Domain fails with the fix in the message, `public: true` with a reason
+ *          passes, and `public: true` without one fails.
  * Boundary: test only; builds repositories in a temporary folder, with an installed package's manifest under the
  *           member's `node_modules`.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0352; ADR 0296 (enforcement, and the amendment of 2026-11-26);
- *                     STA-2844; STA-2798; ADR 0542 (decisions 2 and 8); STA-3559; STA-3796.
+ *                     STA-2844; STA-2798; ADR 0542 (decisions 2 and 8); STA-3559; STA-3796; STA-3827.
  */
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -364,5 +366,62 @@ describe("runway validate (per-environment Secrets Store names, STA-3796)", () =
       repository("version: 3\nenvironments: {}\n", storeRoot("api_{environment}_stripe_key")),
     );
     expect(run.stdout + run.stderr).not.toContain("production would bind");
+
+/** A root that ships the `api` service to Workers, with `member` as its Workers entry (YAML lines under it). */
+const workersRoot = (member: readonly string[]): string =>
+  root(
+    [
+      "targets:",
+      "  cloudflare-workers:",
+      "    members:",
+      "      api:",
+      "        path: services/api",
+      "        service: {}",
+      ...member.map((line) => `        ${line}`),
+    ].join("\n"),
+  );
+
+describe("runway validate (services private behind the API gateway, STA-3827)", () => {
+  it("refuses a service's own Custom Domain and names the fix", async () => {
+    const run = await validate(
+      repository(
+        "version: 3\n",
+        workersRoot(["environments:", "  staging:", "    customDomains: [api.acme.example.com]"]),
+      ),
+    );
+    expect(run.exitCode).toBe(1);
+    expect(run.stderr).toContain(
+      "runway.yaml: targets.cloudflare-workers.members.api.environments.staging.customDomains: api is a private service behind the product's API gateway",
+    );
+    expect(run.stderr).toContain("gateway.environments.<env>.customDomains");
+    expect(run.stderr).toContain("public: true");
+  });
+
+  it("passes the escape hatch: public: true with a reason", async () => {
+    const run = await validate(
+      repository(
+        "version: 3\n",
+        workersRoot([
+          "customDomains: [api.acme.example.com]",
+          "public: true",
+          "publicReason: Stripe posts webhooks to this host and cannot follow a move",
+        ]),
+      ),
+    );
+    expect(run.stderr).not.toContain("private service");
+    expect(run.exitCode).toBe(0);
+  });
+
+  it("refuses public: true with no reason", async () => {
+    const run = await validate(
+      repository(
+        "version: 3\n",
+        workersRoot(["customDomains: [api.acme.example.com]", "public: true"]),
+      ),
+    );
+    expect(run.exitCode).toBe(1);
+    expect(run.stderr).toContain(
+      "runway.yaml: targets.cloudflare-workers.members.api.publicReason: public: true needs a publicReason",
+    );
   });
 });
