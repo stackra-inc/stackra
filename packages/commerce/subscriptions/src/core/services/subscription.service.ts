@@ -129,7 +129,7 @@ export class SubscriptionService extends Service {
       subscription,
       price,
       pages,
-      `${subscription.id}:due:${now.getTime()}`,
+      `${subscription.id}:due:${subscription.currentPeriodEnd.getTime()}:${subscription.failedAttempts}`,
     );
   }
 
