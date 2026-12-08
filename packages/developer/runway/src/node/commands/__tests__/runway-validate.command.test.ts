@@ -366,6 +366,8 @@ describe("runway validate (per-environment Secrets Store names, STA-3796)", () =
       repository("version: 3\nenvironments: {}\n", storeRoot("api_{environment}_stripe_key")),
     );
     expect(run.stdout + run.stderr).not.toContain("production would bind");
+  });
+});
 
 /** A root that ships the `api` service to Workers, with `member` as its Workers entry (YAML lines under it). */
 const workersRoot = (member: readonly string[]): string =>
