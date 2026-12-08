@@ -6,7 +6,9 @@
 #          (`stackra gen`, so each service's .stackra/migrations exists), committed manifests match gen (STA-2036),
 #          HTTP contracts (`stackra contract`, oasdiff, STA-2837), migration lint (Squawk), validate, env names
 #          (`runway env check`), boundaries, knip, secrets scan, agent sync,
-#          plus `Dependency Review` on pull requests. No tests: unit, integration (`test:int`) and e2e run on the box
+#          plus `Dependency Review` on pull requests. On a merge-queue group the gate first runs the merge-queue guard
+#          (STA-3764): a group holding the version packages commit and any other commit fails, so the version PR
+#          merges alone. No tests: unit, integration (`test:int`) and e2e run on the box
 #          (owner decision 2026-11-03, STA-2064; AGENTS.md, "Tests run on the box"). On a pull request or a merge-queue
 #          group, typecheck and build run for the members the change affects (turbo `--affected` against the base
 #          commit the `Change range` step picks: the PR merge's first parent, or the group's `base_sha`).
@@ -123,6 +125,22 @@ jobs:
           install_args: >-
             node pnpm gitleaks shfmt aqua:rhysd/actionlint aqua:zizmorcore/zizmor aqua:google/osv-scanner
             github:oasdiff/oasdiff
+
+      # STA-3764: the changesets version PR merges alone. A merge-queue group may stack up to ten PRs; when it holds
+      # the version commit (`chore(release): version packages`) and any other commit, the other PRs' code would ship
+      # in that release without a line in its notes, so this step fails the Quality Gate and the queue drops the
+      # entry. The step summary says which PR to re-queue and when. Merge-queue groups only, and first, before the
+      # install: it needs only node and git (fetch-depth 0 above holds the group's base_sha). Exit 2 (a range git
+      # cannot read) fails closed too.
+      - name: Merge-queue guard (version PR alone)
+        if: github.event_name == 'merge_group'
+        env:
+          MERGE_GROUP_BASE_SHA: ${{ github.event.merge_group.base_sha }}
+          MERGE_GROUP_HEAD_SHA: ${{ github.event.merge_group.head_sha }}
+          MERGE_GROUP_HEAD_REF: ${{ github.event.merge_group.head_ref }}
+        run: |
+          node tools/scripts/merge-queue-guard.mjs \
+            --base "$MERGE_GROUP_BASE_SHA" --head "$MERGE_GROUP_HEAD_SHA" --queue-ref "$MERGE_GROUP_HEAD_REF"
 
       # ADR 0019, ADR 0168 (Enforcement), STA-311: every workflow parses and type-checks (actionlint, with shellcheck
       # on each `run:`), and passes zizmor's security audits, including the hash pin of every `uses:`
