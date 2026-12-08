@@ -911,6 +911,17 @@
       }
     },
     {
+      "port": "NativeSignInCodes",
+      "key": "identity.NativeSignInCodes",
+      "candidates": ["memory"],
+      "classes": {
+        "memory": {
+          "class": "MemoryNativeSignInCodesDriver",
+          "from": "@stackra/identity"
+        }
+      }
+    },
+    {
       "port": "Passkeys",
       "key": "identity.Passkeys",
       "candidates": ["memory", "expo"],
@@ -1729,6 +1740,60 @@
         {
           "class": {
             "name": "IdpAdmin",
+            "from": "@stackra/identity/contracts"
+          }
+        }
+      ]
+    },
+    {
+      "class": "ConsoleBffService",
+      "from": "@stackra/identity/node",
+      "deps": [
+        {
+          "class": {
+            "name": "IdentityConfig",
+            "from": "@stackra/identity"
+          }
+        },
+        {
+          "class": {
+            "name": "BffConfig",
+            "from": "@stackra/identity/node"
+          }
+        },
+        {
+          "class": {
+            "name": "IdpAdmin",
+            "from": "@stackra/identity/contracts"
+          }
+        }
+      ]
+    },
+    {
+      "class": "NativeBffService",
+      "from": "@stackra/identity/node",
+      "deps": [
+        {
+          "class": {
+            "name": "IdentityConfig",
+            "from": "@stackra/identity"
+          }
+        },
+        {
+          "class": {
+            "name": "BffConfig",
+            "from": "@stackra/identity/node"
+          }
+        },
+        {
+          "class": {
+            "name": "IdpAdmin",
+            "from": "@stackra/identity/contracts"
+          }
+        },
+        {
+          "class": {
+            "name": "NativeSignInCodes",
             "from": "@stackra/identity/contracts"
           }
         }
