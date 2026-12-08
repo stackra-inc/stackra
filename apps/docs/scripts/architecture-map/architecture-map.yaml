@@ -128,7 +128,7 @@ components:
     type: database
     label: commerce
     sublabel: browser, isomorphic, node, react-native
-    tag: 7 packages
+    tag: 8 packages
     row: 3
     col: 1
     size: *a1
@@ -287,7 +287,7 @@ cards:
     title: tier:lib (one box per category)
     items:
       - "application: achievements, actions, ai, clients, registry, rules, segments"
-      - "commerce: fiscal, ledger, loyalty-kit, money, payments, pricing, shipping"
+      - "commerce: fiscal, ledger, loyalty-kit, money, payments, pricing, shipping, subscriptions"
       - "communication: integrations, notifications, versioning, webhooks"
       - "cross-cutting: analytics, seo"
       - "data: assets, content, data-maintenance, data-transfer, database, documents, filesystem, media, model, reports, search, state-machine, storage"
