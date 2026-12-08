@@ -4,7 +4,7 @@ description: "Run a Stackra service on Cloudflare Workers: the opt-in, the runwa
 icon: "cloud"
 ---
 
-{/* Stackra file contract. Purpose: the guide to the Cloudflare Workers service destination (ADR 0542): starting an app on Workers (`stackra create --target workers`), the `targets.cloudflare-workers` member with its `service` block, the drivers chosen by config, `stackra dev` on local workerd with no Docker (STA-3294 Q10), what Runway's deploy does (export, migrations over the direct URL, rendered bindings, staged rollout, probes, triggers), the secrets, the account resources, and the `worker` test tier. Boundary: documentation; the code is the contract (`@stackra/runway`, `@stackra/cli`, `@stackra/vitest-config/worker`, `@stackra/infra-cloudflare/node`). Runtime: docs. Governing contract: ADR 0542; ADR 0519 (amended); ADR 0173; ADR 0182. */}
+{/* Stackra file contract. Purpose: the guide to the Cloudflare Workers service destination (ADR 0542): starting an app on Workers (`stackra create --target workers`), the `targets.cloudflare-workers` member with its `service` block, the drivers chosen by config, encrypted fields on the `secret` KeyProvider (ADR 0188 amendment of 2026-12-08), `stackra dev` on local workerd with no Docker (STA-3294 Q10), what Runway's deploy does (export, migrations over the direct URL, rendered bindings, staged rollout, probes, triggers), the secrets, the account resources, and the `worker` test tier. Boundary: documentation; the code is the contract (`@stackra/runway`, `@stackra/cli`, `@stackra/vitest-config/worker`, `@stackra/infra-cloudflare/node`). Runtime: docs. Governing contract: ADR 0542; ADR 0519 (amended); ADR 0173; ADR 0182. */}
 
 A Stackra service can run on Cloudflare Workers as well as on the self-hosted engine
 ([ADR 0542](/adr/0542-cloudflare-workers-as-a-runway-destination-workers-first)). It is a choice in `runway.yaml`, per
@@ -90,6 +90,8 @@ Cloudflare.
 | `EdgeNonceStore`                 | `cache`                     | `app.edge.nonces`                     | (the `Cache` above)      |
 | `RealtimeDriver`                 | `durable_object`            | `realtime.driver`                     | `REALTIME_ROOMS`         |
 | `FileSystem`                     | `r2`                        | `filesystem.disk`                     | `FILES`                  |
+| `KeyProvider`                    | `secret`                    | `tenancy.tenant_keys.driver`          | (a Secrets Store secret) |
+| `TenantDataKeyStore`             | `postgres`                  | `tenancy.tenant_keys.store`           | (the `Database` above)   |
 
 Schedules run from one minute Cron Trigger by default (`scheduler.workers.mode: tick`); stored schedules stay in
 Postgres, because Cron Triggers cannot be created at run time.
@@ -138,6 +140,45 @@ port, and `wrangler dev` says when one is in use). PGlite is one Postgres proces
 when something needs a full server, point `DATABASE_URL` at one. The Node target keeps today's path: a dev environment
 without the line runs the self-hosted engine and its Docker dev compose.
 
+## Encrypted fields
+
+A model with encrypted fields (`HasEncryptedFields`) needs its tenants' data keys. On Workers they come from the
+`secret` driver of `KeyProvider` (@stackra/tenancy, [ADR 0188](/adr/0188-operator-access-and-the-encryption-key-hierarchy),
+amendment of 2026-12-08): a root key held in the Cloudflare Secrets Store wraps each tenant's data keys with Web Crypto,
+and the wrapped keys live in Postgres beside the tenant's rows. Any isolate opens any key from the root key and the
+rows alone, so data one isolate sealed, every other opens. The `kms` and `ephemeral` drivers do not run on Workers, and
+`KmsClient` is not available there in this release.
+
+Set it in each Workers environment, and move the root key to the Secrets Store:
+
+```yaml
+environments:
+  production:
+    config:
+      tenancy.tenant_keys: { driver: secret, store: postgres }
+targets:
+  cloudflare-workers:
+    members:
+      notes:
+        service:
+          secretsStore:
+            storeId: ACME_SECRETS_STORE_ID
+            secrets: { STACKRA_TENANT_ROOT_KEYS: tenant-root-keys }
+```
+
+The secret's value lists one or more root key versions, `r<version>:<32 random bytes, base64url>`, separated by commas.
+The owner creates it in the Secrets Store, never in a file; for example, generate a version with
+`printf 'r1:%s\n' "$(openssl rand -base64 32 | tr '+/' '-_' | tr -d '=\n')"` and paste the output into the Cloudflare
+dashboard (Secrets Store, Create secret) or `wrangler secrets-store secret create`, never into a file, a chat or a log. The highest version wraps new keys; every listed version opens what it
+wrapped.
+
+To rotate the root key: add the next version (`r2:…,r1:…`) and deploy; run the re-wrap sweep (`rewrap()` of the
+`secret` driver, once per tenant) until it reports nothing left; then remove the old version and deploy again.
+
+Gen refuses a Workers service with encrypted fields when a Workers environment does not select `secret` and the
+`postgres` store (`worker_driver_not_loadable`; a `memory` store would keep keys in one isolate), or when the root key secret is not in its Secrets Store refs
+(`worker_secret_not_in_store`). A Worker whose Secrets Store binding is missing fails its boot, naming the binding.
+
 ## What a deploy does
 
 `stackra deploy --env staging --kind services` (or [`runway plan`](/runway/plan) to see it first) runs, per member:
@@ -163,7 +204,8 @@ goes out at 100% with `wrangler deploy`, then is smoked. Removing a live class i
 
 The service's `@Secret` names become Worker secrets uploaded with each version, read from the deploy job's environment
 (decrypted from its sops scope). A secret listed under `secretsStore` is bound from the Secrets Store instead; the owner
-creates and fills the store, and agents never write it. `runway secrets:sync` lists a Workers service's secrets with
+creates and fills the store, and agents never write it. The `secret` KeyProvider's root key (`STACKRA_TENANT_ROOT_KEYS`)
+is always one of these: gen lists it among the service's secrets when a Workers environment selects that driver. `runway secrets:sync` lists a Workers service's secrets with
 the writer `cloudflare-workers`.
 
 ## Account resources

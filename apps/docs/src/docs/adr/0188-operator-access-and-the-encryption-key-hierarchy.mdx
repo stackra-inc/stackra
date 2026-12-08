@@ -61,3 +61,96 @@ driver that serves every tenant.
    an EU AWS region, and stored in the EU database beside the tenant's rows; they never leave the jurisdiction. This
    is separate from the operational secrets in `figentra/secrets` (ADR 0525), whose Google Cloud key ring sits at
    `global`.
+
+## Amendment 2026-12-08: a Secrets Store root key wraps tenant data keys on Cloudflare Workers (STA-3671)
+
+Accepted by the owner on 2026-12-08 ("approve all recommendations"; "we need full implementation e2e 100% for production
+and enterprise"). It records option (b) of STA-3671 and the `secret` driver of `KeyProvider` (@stackra/tenancy) that
+implements it.
+
+**Context.** A service with encrypted fields needs a `KeyProvider` that serves its tenants' data keys. On Cloudflare
+Workers (ADR 0542) none of the drivers of the 2026-11-09 amendment runs: `kms` unwraps through a KMS client that signs
+with the runtime's cloud role, which a Worker does not have, and `ephemeral` keeps keys in one isolate, so data one
+isolate sealed another could not open. Gen therefore refused such a service on Workers. Three options were put to the
+owner: (a) AWS KMS called with SigV4 over `fetch` and an access key held as a Worker secret, (b) a root key in the
+Secrets Store that wraps each tenant's data keys with Web Crypto, and (c) keeping such services on the engine target.
+
+**Decision.**
+
+1. **The root key.** On Workers, tenant data keys are wrapped by a root key held as a secret, by name, in the Cloudflare
+   Secrets Store: `STACKRA_TENANT_ROOT_KEYS` by default (`TenantKeysConfig.rootKeysSecret` renames it). Its value lists
+   one or more versions, `r<version>:<32 random bytes, base64url>`, separated by commas or white space. The highest
+   version is current; every listed version opens what it wrapped. Each hosting region holds its own root key secret in
+   its own account, as decision 2 of the 2026-11-09 amendment keeps a KMS key per region, so an EU tenant's keys are
+   wrapped only by the EU deployment's root key. Point 5 of that amendment (region) applies unchanged.
+2. **The wrapping.** The `secret` driver wraps each data key with Web Crypto: AES-256-GCM key wrapping (`wrapKey` and
+   `unwrapKey`, the root key imported non-extractable for those two uses only), a fresh random 96-bit nonce per wrap,
+   and as additional data the format, the tenant, the key id and the root version label. A wrapped key copied to
+   another tenant's rows, renamed to another key id or relabelled to another root version does not unwrap, as the KMS
+   encryption context does for `kms` ([0415](/adr/0415-tenant-data-keys-wrapped-by-aws-kms-and-a-key-per-data-subject)
+   decision 2). AES-GCM rather than AES-KW (RFC 3394), because AES-KW takes no additional data and the additional data
+   is what binds a key to its tenant. A root version wraps one key per tenant mint and per re-wrap, far below the 2^32
+   random-nonce wraps NIST SP 800-38D allows per key. The stored form is `sk1.<root version>.<nonce>.<ciphertext>`.
+3. **Where the wrapped keys live.** In the existing `TenantDataKeyStore`, per tenant, exactly as for `kms`: the
+   `postgres` driver's tenant-owned, append-only `tenancy.tenant_data_keys` (row-level security on `tenant_id`, `UPDATE`
+   revoked), with ids `k1`, `k2`, … The tenant is the call's (`withTenant`), never input; a platform call is refused.
+   The store's `postgres` driver runs on Workers too (through Hyperdrive), so a Workers service and an engine service
+   read the same rows. The driver keeps nothing an isolate needs beyond a bounded cache of opened keys
+   (`cacheSeconds`, `cacheTenants`): any isolate opens any key from the root key secret and the store alone.
+4. **Rotation.**
+   - A data key rotation (`rotate()`) mints the tenant's next key under the current root version, as for `kms`.
+   - A root key rotation adds the next version to the secret (`r2:…,r1:…`) and redeploys: new keys are wrapped by
+     `r2`, and every key `r1` wrapped keeps opening, because `r1` is still listed.
+   - The re-wrap sweep (`rewrap()`, run per tenant) opens each key whose wrappings do not yet include the current
+     version and appends it wrapped again by that version, as a `DataKeyWrap`, to the tenant's re-wraps: the `postgres`
+     driver's new tenant-owned, append-only `tenancy.tenant_data_key_wraps` (unique per tenant, key id and root
+     version). The key rows are never changed, so the store stays append-only.
+   - Once the sweep reports nothing left for every tenant, the old version leaves the secret. A key that was not
+     re-wrapped then refuses with a message naming its id and the missing version, never a value.
+5. **Boot and gen.** The driver reads and checks the root key secret when it is built, so an unset or malformed secret
+   fails the first resolve with a `RangeError` naming the secret. On Workers the secret reaches the boot env through
+   the service's Secrets Store refs (`resolveWorkerEnv`), which fail the boot when the binding is missing. Gen refuses
+   a Workers service whose Workers environments do not select `secret` (`tenancy.tenant_keys.driver`) and the
+   `postgres` store (a `memory` store keeps keys in one isolate), or whose Secrets Store refs do not list the root key
+   secret (`worker_secret_not_in_store`), so the gap is a gen-time refusal, never
+   a first-call failure. `KmsClient` stays not available on Workers in this release; gen's refusal says so, why, and
+   points to the `secret` KeyProvider.
+6. **The engine keeps its choice.** `kms` stays the engine's KMS-backed driver. `secret` runs on the engine as well
+   (the root key is then a runtime secret like any other), so a deployment that runs no AWS can use it everywhere.
+
+**Threat model.**
+
+| Threat                                                        | Control                                                                                                                                                                                               |
+| ------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A database dump or a stolen backup                            | Holds wrapped keys only; they open only with the root key, which lives in the Secrets Store, never in the database, a file or a log.                                                                  |
+| A wrapped key copied to another tenant, renamed or relabelled | The AES-GCM additional data binds the tenant, the key id and the root version: unwrapping fails.                                                                                                      |
+| A wrapped key or re-wrap changed in the database              | AES-GCM authenticates the ciphertext: unwrapping fails, with a message naming the key id only. `UPDATE` is revoked on both tables.                                                                    |
+| A leaked root key version                                     | Rotate: add the next version, run the sweep, drop the leaked one. A leak also needs the database rows to matter. Data keys that the leaked version could open are rotated by `rotate()` and resealed. |
+| A Worker isolate or a code path reads the root key            | The value reaches only the bound `SecretStore`; the driver reads it by name, imports it non-extractable and drops the decoded bytes; no error, log or answer carries it.                              |
+| An operator reads data keys                                   | Break-glass only (decision 1): Secrets Store access is an owner credential on Cloudflare, audited there; the database role has no access to the secret.                                               |
+| Deleting a tenant                                             | Deleting its rows in both tables destroys every wrapping of its keys: the crypto-shred of decision 2 holds.                                                                                           |
+
+What this does not give, compared with a KMS: the root key is in the Worker's memory while it runs (a KMS keeps it in
+an HSM), and the Secrets Store keeps no per-call audit of unwraps. Both are accepted for Workers; a deployment that
+needs an HSM boundary keeps `kms` on the engine target.
+
+**Why not AWS KMS on Workers (option a).** Figentra products run no AWS (the owner's direction for Figentra products
+and Figentra Data, 2026-12-08). Option (a) would also put a long-lived AWS access key in every Worker, sign SigV4 by
+hand in each isolate, and add a cross-cloud call to every cache miss of a key. Option (c) stays the refusal for any
+port that still has no Workers driver (`KmsClient`).
+
+**Consequences.**
+
+- A service with encrypted fields runs on Workers: `config.tenancy.tenant_keys.driver: secret` and `store: postgres` in
+  each Workers environment, and `STACKRA_TENANT_ROOT_KEYS` in the Secrets Store refs.
+- The owner creates each environment's root key in the Cloudflare Secrets Store; agents never see or set its value.
+- `TenantDataKeyStore` gains `wrapsOf` and `addWrap` with defaults, so a product's own store driver keeps working; it
+  keeps the old root version until it can hold re-wraps.
+
+**Enforcement.**
+`packages/security/tenancy/src/node/drivers/__tests__/secret-key-provider.driver.test.ts` (round trip, a second
+instance opens the first's data, data key and root rotation with the sweep, a missing secret at boot, a copied key);
+`packages/security/tenancy/src/node/__tests__/secret-key-provider.worker.test.ts` (the same on real workerd, with a
+Secrets Store binding, across isolates); `packages/developer/gen/src/core/functions/__tests__/emit-worker-files.function.test.ts`
+and `worker-only-driver-refusals.function.test.ts` (a Workers service with encrypted fields gens clean on `secret`,
+and is refused otherwise).
