@@ -17,11 +17,12 @@
  *          A service written into an existing workspace adds the `catalog:` entries it names that the workspace's
  *          catalogs lack (the PGlite test peers of `--data`), keeping the file's comments and entries, and names them
  *          under "Changed:" (R2 of the 0.34.0 CLI test matrix, STA-3472). A template kind's `--port` that is no TCP
- *          port is a usage error before anything renders (F-20 of the same matrix, STA-3462).
+ *          port is a usage error before anything renders (F-20 of the same matrix, STA-3462). A `ui-package` is one
+ *          command, all three entries by default or the ones `--entries` names, and `--help` lists it (STA-3669).
  * Boundary: test only; writes a throwaway workspace in the OS temp directory.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0282 (consequences); ADR 0294 (rule R12); ADR 0349; STA-1210;
- *                     STA-2794; STA-3462; STA-3472.
+ *                     STA-2794; STA-3462; STA-3472; STA-3669.
  */
 import {
   existsSync,
@@ -477,6 +478,41 @@ describe("NEW_COMMAND", () => {
     const refused = scaffold({ "dry-run": true });
     expect(await refused.code).toBe(1);
     expect(refused.output()).toMatch(/^--description is required/);
+  });
+
+  // @covers sta-3669
+  it("makes a product UI package in one command, with a choice of entries, and lists the kind in --help", async () => {
+    expect(NEW_COMMAND.usage).toContain("|ui-package|");
+    const core = join(import.meta.dirname, "../../../../../../..");
+    const uiPackage = (values: CliContext["values"]) => {
+      const { io, output } = captureIo();
+      const code = NEW_COMMAND.run({
+        cwd: core,
+        io,
+        values: {
+          description: "Acme's screens.",
+          summary: "Add Acme's console pages, landing sections and phone screens here.",
+          "dry-run": true,
+          ...values,
+        },
+        positionals: ["ui-package", "acme-ui"],
+        rest: [],
+        cli: async () => 0,
+      });
+      return { code, output };
+    };
+    const all = uiPackage({});
+    expect(await all.code).toBe(0);
+    expect(all.output()).toMatch(/^Would create packages\/experience\/acme-ui:\n/);
+    for (const file of ["src/console.tsx", "src/landing.tsx", "src/native.tsx", "tsdown.config.ts"])
+      expect(all.output()).toContain(`  ${file}\n`);
+    const some = uiPackage({ entries: "console,native" });
+    expect(await some.code).toBe(0);
+    expect(some.output()).toContain("  src/native.tsx\n");
+    expect(some.output()).not.toContain("src/landing.tsx");
+    const refused = uiPackage({ entries: "react" });
+    expect(await refused.code).toBe(1);
+    expect(refused.output()).toMatch(/^unknown entry "react"/);
   });
   it("adds a module to the service it runs in, and lists it first on a dry run", async () => {
     const service = join(root, "services/shop");

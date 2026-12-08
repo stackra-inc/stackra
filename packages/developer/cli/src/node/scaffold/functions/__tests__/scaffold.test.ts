@@ -2,7 +2,9 @@
  * Stackra file contract:
  * Purpose: hold `scaffold` (the template kinds of `stackra new`, was `scaffold.mjs`) to its templates' contract: each member kind renders the v3 shape with no token
  *          left, the entries and data flags, and the files copied byte for byte. In an app, a package states the
- *          app's licence and carries a LICENSE only when the app has one (R3 of the 0.34.0 CLI test matrix).
+ *          app's licence and carries a LICENSE only when the app has one (R3 of the 0.34.0 CLI test matrix). A UI
+ *          package (STA-3669) exports one `./<entry>` per picked entry, each naming its file, with its example part,
+ *          its runtime, its aliases and its peers, and its words in English and Arabic.
  * Boundary: renders into temp directories; never writes this checkout.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (tests live in tests folders); ADR 0182 (testing strategy). ADR 0126 (member shapes and
@@ -38,7 +40,8 @@ import { BINARY_RE } from "#node/scaffold/constants/binary-re.constant";
 import { parseEntries } from "#node/scaffold/functions/parse-entries.function";
 import { scaffold } from "#node/scaffold/functions/scaffold.function";
 
-const TOKENS = /\{\{\s*(NAME|PACKAGE|PASCAL|TITLE|DESCRIPTION|PORT|CATEGORY|ENTRIES)\s*\}\}/;
+const TOKENS =
+  /\{\{\s*(NAME|PACKAGE|PASCAL|CAMEL|CONSTANT|TITLE|DESCRIPTION|PORT|CATEGORY|ENTRIES)\s*\}\}/;
 const tmp = () => mkdtempSync(join(tmpdir(), "scaffold-"));
 /** A parsed package.json as the assertions read it. */
 type Pkg = PackageManifest & {
@@ -65,6 +68,8 @@ const cases: [string, string, object][] = [
   ["package", "billing-core", { category: "data" }],
   ["package", "cache", { category: "runtime", entries: OPTIONAL_ENTRY_NAMES, data: true }],
   ["package", "tokens", { category: "design-system", entries: OPTIONAL_ENTRY_NAMES }],
+  ["ui-package", "billing-ui", {}],
+  ["ui-package", "kiosk-ui", { category: "commerce", entries: "native,console" }],
   ["tooling", "sample", {}],
   ["app:console", "admin", {}],
   ["app:mobile", "sample", {}],
@@ -88,7 +93,10 @@ for (const [kind, name, extra] of cases)
     }
     for (const f of ["README.md", "AGENTS.md", "CHANGELOG.md", "package.json"])
       assert.ok(files.includes(f), `${f} missing`);
-    assert.equal(files.includes("LICENSE"), kind === "package" || kind === "tooling");
+    assert.equal(
+      files.includes("LICENSE"),
+      kind === "package" || kind === "tooling" || kind === "ui-package",
+    );
     const pkg = json(dest, "package.json");
     const findings = check({
       dir: rel,
@@ -102,7 +110,8 @@ for (const [kind, name, extra] of cases)
       [],
       "the npm metadata, stackra field and turbo tags pnpm validate requires",
     );
-    if (kind === "package") assert.deepEqual(checkExports(pkg.exports), []);
+    if (kind === "package" || kind === "ui-package")
+      assert.deepEqual(checkExports(pkg.exports), []);
   });
 
 const readText = (dest: string, f: string): string => readFileSync(join(dest, f), "utf8");
@@ -280,6 +289,123 @@ test("--entries adds react and native folders and aliases; --data adds the modul
   const pkg = json(dest, "package.json");
   assert.deepEqual(Object.keys(pkg.exports as object), [".", "./node", "./assets/*"]);
   assert.ok("#react/*" in (pkg.imports ?? {}) && "#native/*" in (pkg.imports ?? {}));
+});
+
+// @covers sta-3669
+test("a UI package has the console, landing and native entries, each with its part, test and export", () => {
+  const { dest, rel, files } = render("ui-package", "billing-ui");
+  // `experience` without --category; no root module, config class or authored barrel: the entries are the package.
+  assert.equal(rel, "packages/experience/billing-ui");
+  assertV3Root(files);
+  for (const f of [
+    "README.md",
+    "AGENTS.md",
+    "tsdown.config.ts",
+    "vitest.config.ts",
+    "src/console.tsx",
+    "src/landing.tsx",
+    "src/native.tsx",
+    "src/__tests__/console.test.tsx",
+    "src/__tests__/landing.test.tsx",
+    "src/__tests__/native.test.ts",
+    "src/core/constants/billing-ui-messages.constant.ts",
+    "src/core/functions/billing-ui-messages-for.function.ts",
+    "src/core/functions/__tests__/billing-ui-messages-for.function.test.ts",
+    "src/core/types/billing-ui-messages.type.ts",
+    "src/core/types/console-shell.type.ts",
+    "src/core/types/landing-site.type.ts",
+    "src/core/types/mobile-app.type.ts",
+    "src/react/billing-ui-console-page/billing-ui-console-page.tsx",
+    "src/react/billing-ui-console-page/__tests__/billing-ui-console-page.test.tsx",
+    "src/react/billing-ui-landing-section/billing-ui-landing-section.tsx",
+    "src/react/billing-ui-landing-section/__tests__/billing-ui-landing-section.test.tsx",
+    "src/native/billing-ui-screen/billing-ui-screen.tsx",
+  ])
+    assert.ok(files.includes(f), `${f} missing`);
+  for (const absent of ["src/node/", "src/config/", "src/contracts/", "src/testing/"])
+    assert.ok(!files.some((f) => f.startsWith(absent)), `${absent} written`);
+
+  const pkg = json(dest, "package.json");
+  // One export per entry, each naming its one file (ADR 0025 shape), which a line's build reads (`./<surface>`).
+  assert.deepEqual(pkg.exports, {
+    "./console": {
+      "@stackra/source": "./src/console.tsx",
+      types: "./dist/console.d.mts",
+      default: "./dist/console.mjs",
+    },
+    "./landing": {
+      "@stackra/source": "./src/landing.tsx",
+      types: "./dist/landing.d.mts",
+      default: "./dist/landing.mjs",
+    },
+    "./native": {
+      "@stackra/source": "./src/native.tsx",
+      types: "./dist/native.d.mts",
+      default: "./dist/native.mjs",
+    },
+    "./assets/*": "./assets/*",
+  });
+  assert.deepEqual(Object.keys(pkg.imports ?? {}), [
+    "#core/*",
+    "#react/*",
+    "#native/*",
+    "#stackra/*",
+  ]);
+  assert.deepEqual(pkg.stackra?.runtimes, ["isomorphic", "browser", "react-native"]);
+  assert.equal(pkg.stackra?.category, "experience");
+  assert.equal(pkg.dependencies?.["@stackra/ui"], "workspace:*");
+  assert.equal(pkg.peerDependencies?.["react-router"], "catalog:frontend");
+  assert.equal(pkg.peerDependencies?.["react-native"], "catalog:mobile");
+  // The tsdown entries are the exports, through {{ENTRIES}}.
+  assert.match(
+    readText(dest, "tsdown.config.ts"),
+    /library\(\{ "console": "src\/console\.tsx", "landing": "src\/landing\.tsx", "native": "src\/native\.tsx" \}\)/,
+  );
+  // Every word in English and Arabic, named from the package (camelCase function, CONSTANT_CASE constant).
+  const messages = readText(dest, "src/core/constants/billing-ui-messages.constant.ts");
+  assert.match(messages, /export const BILLING_UI_MESSAGES/);
+  assert.match(messages, /\bar: \{/);
+  assert.match(
+    readText(dest, "src/console.tsx"),
+    /billingUiMessagesFor\(shell\.record\.locales\.default\)/,
+  );
+  // The native screen name is one the mobile line accepts: lower-case letters, digits and hyphens.
+  assert.match(readText(dest, "src/native.tsx"), /name: "billing-ui"/);
+  // Free components only, from the runtime's own entry of @stackra/ui.
+  for (const f of files.filter((file) => /\.tsx?$/.test(file))) {
+    const text = readText(dest, f);
+    assert.ok(!/@heroui-pro|@stackra-pro\//.test(text), `${f}: a Pro import`);
+    if (f.startsWith("src/native/")) assert.ok(!text.includes("@stackra/ui/react"), f);
+    if (f.startsWith("src/react/")) assert.ok(!text.includes("@stackra/ui/native"), f);
+  }
+});
+
+// @covers sta-3669
+test("a UI package made with some entries has only those: no landing part, alias or peer it did not ask for", () => {
+  const { dest, files } = render("ui-package", "kiosk-ui", { entries: "console" });
+  assert.ok(files.includes("src/console.tsx"));
+  for (const absent of [
+    "src/landing.tsx",
+    "src/native.tsx",
+    "src/native/",
+    "src/react/kiosk-ui-landing",
+  ])
+    assert.ok(!files.some((f) => f.startsWith(absent)), `${absent} written`);
+  const pkg = json(dest, "package.json");
+  assert.deepEqual(Object.keys(pkg.exports as object), ["./console", "./assets/*"]);
+  assert.deepEqual(Object.keys(pkg.imports ?? {}), ["#core/*", "#react/*", "#stackra/*"]);
+  assert.deepEqual(pkg.stackra?.runtimes, ["isomorphic", "browser"]);
+  assert.ok(!("react-native" in (pkg.peerDependencies ?? {})), "react-native peer without native");
+
+  const native = render("ui-package", "till-ui", { entries: ["native"] });
+  const nativePkg = json(native.dest, "package.json");
+  assert.deepEqual(Object.keys(nativePkg.exports as object), ["./native", "./assets/*"]);
+  assert.deepEqual(Object.keys(nativePkg.imports ?? {}), ["#core/*", "#native/*", "#stackra/*"]);
+  assert.deepEqual(nativePkg.stackra?.runtimes, ["isomorphic", "react-native"]);
+  assert.ok(
+    !("react-router" in (nativePkg.peerDependencies ?? {})),
+    "react-router peer without console",
+  );
 });
 
 // @covers sta-347:FR-004 sta-347:P-003
@@ -512,6 +638,14 @@ test("rejections", () => {
   bad({ kind: "package", name: "ok", category: "nope" }, /--category/);
   bad({ kind: "package", name: "ok", category: "data", entries: "web" }, /unknown entry/);
   bad({ kind: "app:console", name: "ok", data: true }, /--data applies to package only/);
+  // A UI package picks from its own entries, at least one, and owns no database folders.
+  bad(
+    { kind: "ui-package", name: "ok", entries: "react" },
+    /unknown entry "react" — one of: console/,
+  );
+  bad({ kind: "ui-package", name: "ok", entries: "none" }, /at least one entry/);
+  bad({ kind: "ui-package", name: "ok", data: true }, /--data applies to package only/);
+  bad({ kind: "ui-package", name: "ok", category: "nope" }, /--category/);
   bad({ kind: "nope", name: "ok" }, /unknown kind/);
   bad({ kind: "app-next", name: "ok" }, /unknown kind/);
   bad({ kind: "app:mobile", name: "my-app" }, /hyphens/);

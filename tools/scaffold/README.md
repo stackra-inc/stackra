@@ -9,6 +9,7 @@ site is `src/config/docs.config.ts`, ADR 0002 amendment of 2026-10-27), and the 
 | Kind          | Template                             | Lands in                     |
 | ------------- | ------------------------------------ | ---------------------------- |
 | `package`     | `packages/package` + entries, `data` | `packages/<category>/<name>` |
+| `ui-package`  | `packages/ui-package` + `ui-entries` | `packages/<category>/<name>` |
 | `tooling`     | `packages/tooling`                   | `packages/tooling/<name>`    |
 | `app:console` | `apps/console`                       | `apps/<name>`                |
 | `app:mobile`  | `apps/mobile`                        | `apps/<name>`                |
@@ -16,13 +17,15 @@ site is `src/config/docs.config.ts`, ADR 0002 amendment of 2026-10-27), and the 
 | `app:docs`    | `apps/docs`                          | `apps/<name>`                |
 
 `packages/entries/<entry>/` holds the folder of one optional package entry (`react`, `native`, with `--entries`), and
-`packages/data/` the module's `src/node/database/` folders (with `--data`). The generator writes the package's
+`packages/data/` the module's `src/node/database/` folders (with `--data`). `packages/ui-entries/<entry>/` holds one
+entry of a product UI package (`console`, `landing`, `native`; all three by default, `--entries` picks some), which
+`UI_PACKAGE_ENTRIES` in `@stackra/cli` lists with the file each export names and the dependencies each adds. The generator writes the package's
 `exports`, one per entry that has a file, each naming that file until gen writes the entry barrels (STA-339), and its
 `imports` aliases.
 
 Tokens, replaced in file contents and path names: `{{NAME}}`, `{{PACKAGE}}` (the npm name: `@figentra/<name>` for an
 app in core, the product's name in a product, as `memberNaming` gives it), `{{PASCAL}}`, `{{TITLE}}`, `{{DESCRIPTION}}`,
-`{{PORT}}`, `{{CATEGORY}}`, and `{{ENTRIES}}` (the package's tsdown entry map, one public file per export). Other `{{ … }}` text (JSX) is
+`{{PORT}}`, `{{CATEGORY}}`, `{{CAMEL}}` (camelCase), `{{CONSTANT}}` (CONSTANT_CASE), and `{{ENTRIES}}` (the package's tsdown entry map, one public file per export). Other `{{ … }}` text (JSX) is
 left alone. `DESCRIPTION` and `TITLE` are JSON-escaped in `.json`/`.jsonc` files. The target repo's `LICENSE` is
 copied into new packages and tooling only (apps and services are UNLICENSED, ADR 0195), and the result is formatted with oxfmt
 (the target's own install when it has one). Each kind names the `pnpm-workspace.yaml` glob that covers it

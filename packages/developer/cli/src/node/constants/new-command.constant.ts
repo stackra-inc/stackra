@@ -20,8 +20,8 @@
  *           writes nothing under `src/`, so `src/modules/`, an authored root module and its tests are never touched. A
  *           service written into an existing workspace also adds the `catalog:` entries it names that the workspace's
  *           catalogs lack to its `pnpm-workspace.yaml` (`ensureWorkspaceCatalogs`, STA-3472), and says so under
- *           "Changed:". A package gets the workspace LICENSE when it has none yet. The template kinds (`tooling`,
- *           `app:console`, `app:mobile`, `app:desktop`, `app:docs`) render through `scaffold` from the workspace's
+ *           "Changed:". A package gets the workspace LICENSE when it has none yet. The template kinds (`ui-package`,
+ *           `tooling`, `app:console`, `app:mobile`, `app:desktop`, `app:docs`) render through `scaffold` from the workspace's
  *           `tools/scaffold/templates`, else the copy `@stackra/cli` ships (was `tools/scripts/scaffold.mjs`, `pnpm new`): `--description` and `--summary` required,
  *           `--keywords`, `--title`, `--port` (a TCP port from 1 to 65535, else a usage error: F-20 of the 0.34.0 CLI
  *           test matrix), `--scope`, `--repo <path>`, `--targets` (an app's build targets: `web,pwa,desktop` for
@@ -32,7 +32,8 @@
  *           member, which `--dry-run` reports without writing (a created app lists no `apps/*`, STA-3470); the notes
  *           name what the developer still decides (a console surface already on, a mobile or desktop app id). A
  *           package given `--entries` or `--data` (optional react/native entries, database folders) renders the same
- *           way. The feature kinds (`module`, `model`, `migration`, `action`, `query`) add a piece of a feature inside a
+ *           way. A `ui-package` is a product UI package (STA-3669): `--entries console,landing,native` (all three by
+ *           default) picks the `./<surface>` entries the shell lines load, and `--category` defaults to `experience`. The feature kinds (`module`, `model`, `migration`, `action`, `query`) add a piece of a feature inside a
  *           service through `scaffoldFeature` (`--member`, `--module`, `--model`, `--fields`, `--prefix`, `--global`,
  *           `--table`, `--collection`, `--dry-run`): new files only, plus the Permissions class, model and
  *           package.json they extend. `--collection` makes an action of a verb other than create, update or delete
@@ -42,7 +43,8 @@
  *                     R12); ADR 0295; ADR 0082 (API areas); config-model section 6 (seed packs); ADR 0349 (decision 2: product package
  *                     names); STA-1210 (`--scope`, `--over`); STA-2855 (the feature kinds; ADR 0294, 0305, 0159);
  *                     ADR 0515 (a created app is a product repository); STA-3470 (`new app:*` in a created app);
- *                     STA-3462 (`--port` checked as a TCP port); ADR 0249 and STA-3664 (`--targets`).
+ *                     STA-3462 (`--port` checked as a TCP port); ADR 0249 and STA-3664 (`--targets`); ADR 0436
+ *                     (decision 2) and STA-3669 (`ui-package`).
  */
 import {
   copyFileSync,
@@ -121,9 +123,9 @@ function dryRunPaths(
 export const NEW_COMMAND: CliCommand = {
   name: "new",
   summary:
-    "Create a package, service, seed pack, tooling preset or app in the v3 shape (or regenerate one with --over), or add a module, model, migration, action or query to a service",
+    "Create a package, UI package, service, seed pack, tooling preset or app in the v3 shape (or regenerate one with --over), or add a module, model, migration, action or query to a service",
   usage:
-    "stackra new <package|service|seed-pack|tooling|app:console|app:mobile|app:desktop|app:docs> <name> [--category <c>] [--area <a>] [--description <text>] [--summary <text>] [--scope <product|@npm-scope>] [--over] [--keywords a,b] [--title <t>] [--port <n>] [--targets web,pwa,desktop] [--repo <path>] [--dry-run] [--entries react,native|none] [--data]  (a service takes --area, --summary, --repo and --data)\n       stackra new <module|model|migration|action|query> <name> [--module <key>] [--model <name>] [--fields name:type[?],...] [--prefix <abc>] [--global] [--table <t>] [--collection] [--member <path>] [--dry-run]  (inside a service: module <key>, model <name>, migration <add-...> --fields, action <verb>-<model> [--collection], query <verb>-<model>; a field type is string, text, int, bool, timestamp, uuid, json or enum(<a>|<b>))",
+    "stackra new <package|ui-package|service|seed-pack|tooling|app:console|app:mobile|app:desktop|app:docs> <name> [--category <c>] [--area <a>] [--description <text>] [--summary <text>] [--scope <product|@npm-scope>] [--over] [--keywords a,b] [--title <t>] [--port <n>] [--targets web,pwa,desktop] [--repo <path>] [--dry-run] [--entries react,native|none] [--data]  (a service takes --area, --summary, --repo and --data; a ui-package takes --entries console,landing,native, all three by default, and --category experience by default)\n       stackra new <module|model|migration|action|query> <name> [--module <key>] [--model <name>] [--fields name:type[?],...] [--prefix <abc>] [--global] [--table <t>] [--collection] [--member <path>] [--dry-run]  (inside a service: module <key>, model <name>, migration <add-...> --fields, action <verb>-<model> [--collection], query <verb>-<model>; a field type is string, text, int, bool, timestamp, uuid, json or enum(<a>|<b>))",
   options: {
     category: { type: "string" },
     area: { type: "string" },
