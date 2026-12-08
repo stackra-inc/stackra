@@ -39,7 +39,8 @@ export function gatewayPlanOf(
         mount,
         binding: gatewayBindingOf(member),
         probes: facts.probes,
-        routes: facts.routes,
+        // Facts written before routes were part of them carry none: re-export the service to route it.
+        routes: facts.routes ?? [],
       };
     }),
   };
