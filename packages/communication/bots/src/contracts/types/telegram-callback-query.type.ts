@@ -14,7 +14,7 @@ export interface TelegramCallbackQuery {
   /** Telegram's id of the query, to answer it. */
   readonly id: string;
 
-  /** Who tapped. */
+  /** Who tapped the button. */
   readonly from: TelegramSender;
 
   /** The button's callback data. */
