@@ -142,8 +142,8 @@ for (const scheme of SCHEMES)
       await openInvoice(page, locale);
       const drawer = frameOf(page);
       await expect(drawer).toHaveAttribute("data-placement", locale === "ar" ? "left" : "right");
-      // The standard size, floating 8 px clear of the edge it opens from (once its entry has settled).
-      await expect.poll(async () => Math.round((await boxOf(drawer)).width)).toBe(760);
+      // The standard width (640), floating 8 px clear of the edge it opens from (once its entry has settled).
+      await expect.poll(async () => Math.round((await boxOf(drawer)).width)).toBe(640);
       await expect
         .poll(async () => {
           const box = await boxOf(drawer);

@@ -77,7 +77,7 @@ export default function Route() {
       {url.get("invoice") === null ? null : (
         <RouteDrawer
           kind="playground-invoice-steps"
-          size="standard"
+          width="standard"
           isForm
           onClose={() => url.replace({ invoice: null, step: null, layer: null })}
         >
