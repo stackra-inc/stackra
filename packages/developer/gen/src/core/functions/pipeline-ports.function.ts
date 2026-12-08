@@ -18,8 +18,12 @@
  *            `CallIsolationDriver`): without it the forced row-level policy refuses every write and hides every row;
  *          - `TenancyCheck` (tenancy's `RegionGuardDriver`) only where `CallIsolation` is reached and a placement map
  *            other than the empty `memory` one is declared (an own `TenantPlacement` driver, or a hosted package's
- *            non-`memory` candidate): the guard fails closed on a tenant with no placement, so binding it over the
- *            empty map would refuse every tenant call. It is off until a real placement map exists.
+ *            non-`memory` candidate that no config picks): the guard fails closed on a tenant with no placement, so
+ *            binding it over the empty map would refuse every tenant call. A driver table with `selectedBy` (such as
+ *            tenancy's own, `config:tenancy.tenant_stores.placement`, ADR 0541) does not count: its default and its
+ *            dev and test store is `memory`, and gen cannot see which candidate the runtime config picks, so binding
+ *            the guard for it would refuse every tenant call in `stackra dev`, every test and every app that has not
+ *            placed its tenants yet. It is off until a real placement map exists.
  *          - `AuditConfig` (a config row, `actions.audit`, from `STACKRA_ENVIRONMENT`) when an own or hosted action
  *            runs, so outside `dev` and `test` an action with no `AuditTrail` bound fails closed (STA-1571).
  * Boundary: pure; reads the IR only. A service only, like `replicaReadsPorts`: a package's own wiring is registered by
@@ -33,7 +37,8 @@
  * Runtime: isomorphic
  * Governing contract: ADR 0263 (gen writes the wiring); ADR 0138 (as amended: the pipeline's steps); ADR 0239
  *                     (decision 1); ADR 0495 (decisions 1 to 3); ADR 0353 (decision 1); STA-2573, STA-2807; ADR 0212
- *                     (decisions 1 and 4: no action unaudited outside dev and test), STA-1571.
+ *                     (decisions 1 and 4: no action unaudited outside dev and test), STA-1571; ADR 0541 (a
+ *                     config-picked placement table binds no guard).
  */
 import { ownsScopedRows } from "#core/functions/owns-scoped-rows.function";
 import type { MemberIR } from "#core/types/member-ir.type";
@@ -104,6 +109,8 @@ export function pipelinePorts(ir: MemberIR): TokenRef[] {
       (manifest.drivers ?? []).some(
         (driver) =>
           driver.port === "TenantPlacement" &&
+          // A config-selected table runs `memory` (empty) until the runtime config picks another candidate.
+          driver["selectedBy"] === undefined &&
           Object.keys((driver["classes"] ?? {}) as Record<string, unknown>).some(
             (name) => name !== "memory",
           ),

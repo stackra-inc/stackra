@@ -371,6 +371,634 @@
       }
     },
     {
+      "key": "tenancy.invitation",
+      "class": "Invitation",
+      "file": "src/node/models/invitation.model.ts",
+      "table": "tenancy.invitations",
+      "publicId": "inv",
+      "traits": [
+        "HasPublicId",
+        "BelongsToTenant",
+        "Timestamps",
+        "UserStamps",
+        "HasEncryptedFields"
+      ],
+      "entity": {
+        "module": "tenancy",
+        "fields": [
+          {
+            "name": "email",
+            "optional": false,
+            "nullable": false,
+            "type": {
+              "kind": "string"
+            }
+          },
+          {
+            "name": "role",
+            "optional": false,
+            "nullable": false,
+            "type": {
+              "kind": "string"
+            }
+          },
+          {
+            "name": "kind",
+            "optional": false,
+            "nullable": false,
+            "type": {
+              "kind": "enum",
+              "name": "MemberKind",
+              "values": ["internal", "external"],
+              "module": "tenancy"
+            }
+          },
+          {
+            "name": "status",
+            "optional": false,
+            "nullable": false,
+            "type": {
+              "kind": "enum",
+              "name": "InvitationStatus",
+              "values": ["pending", "accepted", "revoked"],
+              "module": "tenancy"
+            },
+            "default": "pending"
+          },
+          {
+            "name": "expiresAt",
+            "optional": false,
+            "nullable": false,
+            "type": {
+              "kind": "date"
+            }
+          },
+          {
+            "name": "tenantId",
+            "optional": false,
+            "nullable": false,
+            "type": {
+              "kind": "public_id",
+              "prefix": "scp"
+            }
+          },
+          {
+            "name": "id",
+            "optional": false,
+            "nullable": false,
+            "type": {
+              "kind": "public_id",
+              "prefix": "inv"
+            }
+          },
+          {
+            "name": "createdAt",
+            "optional": false,
+            "nullable": false,
+            "type": {
+              "kind": "date"
+            }
+          },
+          {
+            "name": "updatedAt",
+            "optional": false,
+            "nullable": false,
+            "type": {
+              "kind": "date"
+            }
+          },
+          {
+            "name": "createdBy",
+            "optional": false,
+            "nullable": true,
+            "type": {
+              "kind": "public_id",
+              "prefix": ""
+            }
+          },
+          {
+            "name": "updatedBy",
+            "optional": false,
+            "nullable": true,
+            "type": {
+              "kind": "public_id",
+              "prefix": ""
+            }
+          }
+        ],
+        "relations": [],
+        "optional": [
+          "createdAt",
+          "createdBy",
+          "id",
+          "status",
+          "tenantId",
+          "updatedAt",
+          "updatedBy"
+        ],
+        "computed": []
+      }
+    },
+    {
+      "key": "tenancy.issued_token",
+      "class": "IssuedToken",
+      "file": "src/node/models/issued-token.model.ts",
+      "table": "tenancy.issued_tokens",
+      "publicId": "ttn",
+      "traits": ["HasPublicId", "BelongsToTenant", "Timestamps"],
+      "entity": {
+        "module": "tenancy",
+        "fields": [
+          {
+            "name": "tokenHash",
+            "optional": false,
+            "nullable": false,
+            "type": {
+              "kind": "string"
+            }
+          },
+          {
+            "name": "purpose",
+            "optional": false,
+            "nullable": false,
+            "type": {
+              "kind": "string"
+            }
+          },
+          {
+            "name": "id",
+            "optional": false,
+            "nullable": false,
+            "type": {
+              "kind": "public_id",
+              "prefix": "ttn"
+            }
+          },
+          {
+            "name": "createdAt",
+            "optional": false,
+            "nullable": false,
+            "type": {
+              "kind": "date"
+            }
+          },
+          {
+            "name": "updatedAt",
+            "optional": false,
+            "nullable": false,
+            "type": {
+              "kind": "date"
+            }
+          },
+          {
+            "name": "tenantId",
+            "optional": false,
+            "nullable": false,
+            "type": {
+              "kind": "public_id",
+              "prefix": "scp"
+            }
+          }
+        ],
+        "relations": [],
+        "optional": ["createdAt", "id", "tenantId", "updatedAt"],
+        "computed": []
+      }
+    },
+    {
+      "key": "tenancy.membership",
+      "class": "Membership",
+      "file": "src/node/models/membership.model.ts",
+      "table": "tenancy.memberships",
+      "publicId": "mbr",
+      "traits": ["HasPublicId", "BelongsToTenant", "Timestamps"],
+      "entity": {
+        "module": "tenancy",
+        "fields": [
+          {
+            "name": "userId",
+            "optional": false,
+            "nullable": false,
+            "type": {
+              "kind": "public_id",
+              "prefix": "usr"
+            }
+          },
+          {
+            "name": "role",
+            "optional": false,
+            "nullable": false,
+            "type": {
+              "kind": "string"
+            }
+          },
+          {
+            "name": "kind",
+            "optional": false,
+            "nullable": false,
+            "type": {
+              "kind": "enum",
+              "name": "MemberKind",
+              "values": ["internal", "external"],
+              "module": "tenancy"
+            }
+          },
+          {
+            "name": "id",
+            "optional": false,
+            "nullable": false,
+            "type": {
+              "kind": "public_id",
+              "prefix": "mbr"
+            }
+          },
+          {
+            "name": "tenantId",
+            "optional": false,
+            "nullable": false,
+            "type": {
+              "kind": "public_id",
+              "prefix": "scp"
+            }
+          },
+          {
+            "name": "createdAt",
+            "optional": false,
+            "nullable": false,
+            "type": {
+              "kind": "date"
+            }
+          },
+          {
+            "name": "updatedAt",
+            "optional": false,
+            "nullable": false,
+            "type": {
+              "kind": "date"
+            }
+          }
+        ],
+        "relations": [],
+        "optional": ["createdAt", "id", "tenantId", "updatedAt"],
+        "computed": []
+      }
+    },
+    {
+      "key": "tenancy.placed_tenant",
+      "class": "PlacedTenant",
+      "file": "src/node/models/placed-tenant.model.ts",
+      "table": "tenancy.placed_tenants",
+      "publicId": "tpm",
+      "traits": ["HasPublicId", "Timestamps", "MovesWithScope"],
+      "global": true,
+      "entity": {
+        "module": "tenancy",
+        "fields": [
+          {
+            "name": "scopeId",
+            "optional": false,
+            "nullable": false,
+            "type": {
+              "kind": "public_id",
+              "prefix": "scp"
+            }
+          },
+          {
+            "name": "scopePath",
+            "optional": false,
+            "nullable": false,
+            "type": {
+              "kind": "string"
+            }
+          },
+          {
+            "name": "region",
+            "optional": false,
+            "nullable": false,
+            "type": {
+              "kind": "string"
+            }
+          },
+          {
+            "name": "cell",
+            "optional": false,
+            "nullable": false,
+            "type": {
+              "kind": "string"
+            }
+          },
+          {
+            "name": "id",
+            "optional": false,
+            "nullable": false,
+            "type": {
+              "kind": "public_id",
+              "prefix": "tpm"
+            }
+          },
+          {
+            "name": "createdAt",
+            "optional": false,
+            "nullable": false,
+            "type": {
+              "kind": "date"
+            }
+          },
+          {
+            "name": "updatedAt",
+            "optional": false,
+            "nullable": false,
+            "type": {
+              "kind": "date"
+            }
+          }
+        ],
+        "relations": [],
+        "optional": ["createdAt", "id", "updatedAt"],
+        "computed": []
+      }
+    },
+    {
+      "key": "tenancy.profile",
+      "class": "Profile",
+      "file": "src/node/models/profile.model.ts",
+      "table": "tenancy.profiles",
+      "publicId": "tpf",
+      "traits": ["HasPublicId", "BelongsToTenant", "Timestamps"],
+      "entity": {
+        "module": "tenancy",
+        "fields": [
+          {
+            "name": "handle",
+            "optional": false,
+            "nullable": false,
+            "type": {
+              "kind": "string"
+            }
+          },
+          {
+            "name": "name",
+            "optional": false,
+            "nullable": false,
+            "type": {
+              "kind": "string"
+            }
+          },
+          {
+            "name": "legalName",
+            "optional": false,
+            "nullable": true,
+            "type": {
+              "kind": "string"
+            }
+          },
+          {
+            "name": "logoLight",
+            "optional": false,
+            "nullable": true,
+            "type": {
+              "kind": "string"
+            }
+          },
+          {
+            "name": "logoDark",
+            "optional": false,
+            "nullable": true,
+            "type": {
+              "kind": "string"
+            }
+          },
+          {
+            "name": "market",
+            "optional": false,
+            "nullable": false,
+            "type": {
+              "kind": "string"
+            }
+          },
+          {
+            "name": "defaultLocale",
+            "optional": false,
+            "nullable": false,
+            "type": {
+              "kind": "string"
+            }
+          },
+          {
+            "name": "timeZone",
+            "optional": false,
+            "nullable": false,
+            "type": {
+              "kind": "string"
+            }
+          },
+          {
+            "name": "id",
+            "optional": false,
+            "nullable": false,
+            "type": {
+              "kind": "public_id",
+              "prefix": "tpf"
+            }
+          },
+          {
+            "name": "tenantId",
+            "optional": false,
+            "nullable": false,
+            "type": {
+              "kind": "public_id",
+              "prefix": "scp"
+            }
+          },
+          {
+            "name": "createdAt",
+            "optional": false,
+            "nullable": false,
+            "type": {
+              "kind": "date"
+            }
+          },
+          {
+            "name": "updatedAt",
+            "optional": false,
+            "nullable": false,
+            "type": {
+              "kind": "date"
+            }
+          }
+        ],
+        "relations": [],
+        "optional": [
+          "createdAt",
+          "id",
+          "legalName",
+          "logoDark",
+          "logoLight",
+          "tenantId",
+          "updatedAt"
+        ],
+        "computed": []
+      }
+    },
+    {
+      "key": "tenancy.share_party",
+      "class": "ShareParty",
+      "file": "src/node/models/share-party.model.ts",
+      "table": "tenancy.share_parties",
+      "publicId": "tsr",
+      "traits": ["HasPublicId", "BelongsToTenant", "Timestamps"],
+      "entity": {
+        "module": "tenancy",
+        "fields": [
+          {
+            "name": "source",
+            "optional": false,
+            "nullable": false,
+            "type": {
+              "kind": "hatch",
+              "source": "SHARED_RECORD_REF_SCHEMA",
+              "imports": [
+                ["SHARED_RECORD_REF_SCHEMA", "#core/constants/shared-record-ref-schema.constant"]
+              ]
+            }
+          },
+          {
+            "name": "target",
+            "optional": false,
+            "nullable": true,
+            "type": {
+              "kind": "hatch",
+              "source": "SHARED_RECORD_REF_SCHEMA.nullable()",
+              "imports": [
+                ["SHARED_RECORD_REF_SCHEMA", "#core/constants/shared-record-ref-schema.constant"]
+              ]
+            }
+          },
+          {
+            "name": "items",
+            "optional": false,
+            "nullable": false,
+            "type": {
+              "kind": "hatch",
+              "source": "z.record(z.string(), SHARE_ITEM_TERMS_SCHEMA)",
+              "imports": [
+                ["z", "zod"],
+                ["SHARE_ITEM_TERMS_SCHEMA", "#core/constants/share-item-terms-schema.constant"]
+              ]
+            }
+          },
+          {
+            "name": "shareId",
+            "optional": false,
+            "nullable": false,
+            "type": {
+              "kind": "public_id",
+              "prefix": "shr"
+            }
+          },
+          {
+            "name": "proposer",
+            "optional": false,
+            "nullable": false,
+            "type": {
+              "kind": "public_id",
+              "prefix": "scp"
+            }
+          },
+          {
+            "name": "receiver",
+            "optional": false,
+            "nullable": false,
+            "type": {
+              "kind": "public_id",
+              "prefix": "scp"
+            }
+          },
+          {
+            "name": "crossRegion",
+            "optional": false,
+            "nullable": false,
+            "type": {
+              "kind": "boolean"
+            }
+          },
+          {
+            "name": "status",
+            "optional": false,
+            "nullable": false,
+            "type": {
+              "kind": "enum",
+              "name": "ShareStatus",
+              "values": ["proposed", "active", "declined", "revoked"],
+              "module": "tenancy"
+            }
+          },
+          {
+            "name": "proposedAt",
+            "optional": false,
+            "nullable": false,
+            "type": {
+              "kind": "date"
+            }
+          },
+          {
+            "name": "changedAt",
+            "optional": false,
+            "nullable": false,
+            "type": {
+              "kind": "date"
+            }
+          },
+          {
+            "name": "revokedBy",
+            "optional": false,
+            "nullable": true,
+            "type": {
+              "kind": "public_id",
+              "prefix": "scp"
+            }
+          },
+          {
+            "name": "id",
+            "optional": false,
+            "nullable": false,
+            "type": {
+              "kind": "public_id",
+              "prefix": "tsr"
+            }
+          },
+          {
+            "name": "createdAt",
+            "optional": false,
+            "nullable": false,
+            "type": {
+              "kind": "date"
+            }
+          },
+          {
+            "name": "updatedAt",
+            "optional": false,
+            "nullable": false,
+            "type": {
+              "kind": "date"
+            }
+          },
+          {
+            "name": "tenantId",
+            "optional": false,
+            "nullable": false,
+            "type": {
+              "kind": "public_id",
+              "prefix": "scp"
+            }
+          }
+        ],
+        "relations": [],
+        "optional": ["createdAt", "id", "revokedBy", "target", "tenantId", "updatedAt"],
+        "computed": []
+      }
+    },
+    {
       "key": "tenancy.tenant_data_key",
       "class": "TenantDataKey",
       "file": "src/node/models/tenant-data-key.model.ts",
@@ -426,6 +1054,90 @@
         ],
         "relations": [],
         "optional": ["id", "tenantId"],
+        "computed": []
+      }
+    },
+    {
+      "key": "tenancy.tenant",
+      "class": "Tenant",
+      "file": "src/node/models/tenant.model.ts",
+      "table": "tenancy.tenants",
+      "publicId": "tnt",
+      "traits": ["HasPublicId", "Timestamps", "MovesWithScope"],
+      "global": true,
+      "entity": {
+        "module": "tenancy",
+        "fields": [
+          {
+            "name": "scopeId",
+            "optional": false,
+            "nullable": false,
+            "type": {
+              "kind": "public_id",
+              "prefix": "scp"
+            }
+          },
+          {
+            "name": "scopePath",
+            "optional": false,
+            "nullable": false,
+            "type": {
+              "kind": "string"
+            }
+          },
+          {
+            "name": "name",
+            "optional": false,
+            "nullable": false,
+            "type": {
+              "kind": "string"
+            }
+          },
+          {
+            "name": "isOperations",
+            "optional": false,
+            "nullable": false,
+            "type": {
+              "kind": "boolean"
+            },
+            "default": false
+          },
+          {
+            "name": "createdBy",
+            "optional": false,
+            "nullable": false,
+            "type": {
+              "kind": "string"
+            }
+          },
+          {
+            "name": "id",
+            "optional": false,
+            "nullable": false,
+            "type": {
+              "kind": "public_id",
+              "prefix": "tnt"
+            }
+          },
+          {
+            "name": "createdAt",
+            "optional": false,
+            "nullable": false,
+            "type": {
+              "kind": "date"
+            }
+          },
+          {
+            "name": "updatedAt",
+            "optional": false,
+            "nullable": false,
+            "type": {
+              "kind": "date"
+            }
+          }
+        ],
+        "relations": [],
+        "optional": ["createdAt", "id", "isOperations", "updatedAt"],
         "computed": []
       }
     }
@@ -512,45 +1224,119 @@
     {
       "port": "TenantDirectory",
       "key": "tenancy.TenantDirectory",
-      "candidates": ["memory"],
+      "candidates": ["memory", "postgres"],
       "classes": {
         "memory": {
           "class": "MemoryTenantDirectoryDriver",
           "from": "@stackra/tenancy"
+        },
+        "postgres": {
+          "class": "PostgresTenantDirectoryDriver",
+          "from": "@stackra/tenancy/node",
+          "deps": [
+            {
+              "class": {
+                "name": "TenantRegistryService",
+                "from": "@stackra/tenancy/node"
+              }
+            }
+          ]
         }
+      },
+      "selectedBy": "config:tenancy.tenant_stores.directory",
+      "config": {
+        "class": "TenantStoresConfig",
+        "from": "@stackra/tenancy"
       }
     },
     {
       "port": "TenantPlacement",
       "key": "tenancy.TenantPlacement",
-      "candidates": ["memory"],
+      "candidates": ["memory", "postgres"],
       "classes": {
         "memory": {
           "class": "MemoryTenantPlacementDriver",
           "from": "@stackra/tenancy"
+        },
+        "postgres": {
+          "class": "PostgresTenantPlacementDriver",
+          "from": "@stackra/tenancy/node",
+          "deps": [
+            {
+              "class": {
+                "name": "PlacedTenantService",
+                "from": "@stackra/tenancy/node"
+              }
+            }
+          ]
         }
+      },
+      "selectedBy": "config:tenancy.tenant_stores.placement",
+      "config": {
+        "class": "TenantStoresConfig",
+        "from": "@stackra/tenancy"
       }
     },
     {
       "port": "TenantShares",
       "key": "tenancy.TenantShares",
-      "candidates": ["memory"],
+      "candidates": ["memory", "postgres"],
       "classes": {
         "memory": {
           "class": "MemoryTenantSharesDriver",
           "from": "@stackra/tenancy"
+        },
+        "postgres": {
+          "class": "PostgresTenantSharesDriver",
+          "from": "@stackra/tenancy/node",
+          "deps": [
+            {
+              "class": {
+                "name": "SharePartyService",
+                "from": "@stackra/tenancy/node"
+              }
+            },
+            {
+              "class": {
+                "name": "TenantIsolationService",
+                "from": "@stackra/tenancy/node"
+              }
+            }
+          ]
         }
+      },
+      "selectedBy": "config:tenancy.tenant_stores.shares",
+      "config": {
+        "class": "TenantStoresConfig",
+        "from": "@stackra/tenancy"
       }
     },
     {
       "port": "TenantTokens",
       "key": "tenancy.TenantTokens",
-      "candidates": ["memory"],
+      "candidates": ["memory", "postgres"],
       "classes": {
         "memory": {
           "class": "MemoryTenantTokensDriver",
           "from": "@stackra/tenancy"
+        },
+        "postgres": {
+          "class": "PostgresTenantTokensDriver",
+          "from": "@stackra/tenancy/node",
+          "deps": [
+            {
+              "class": {
+                "name": "IssuedTokenService",
+                "from": "@stackra/tenancy/node"
+              }
+            }
+          ]
         }
+      },
+      "selectedBy": "config:tenancy.tenant_stores.tokens",
+      "config": {
+        "class": "TenantStoresConfig",
+        "from": "@stackra/tenancy"
       }
     },
     {
@@ -772,23 +1558,75 @@
     {
       "port": "TenantMembers",
       "key": "tenancy.TenantMembers",
-      "candidates": ["memory"],
+      "candidates": ["postgres", "memory"],
       "classes": {
+        "postgres": {
+          "class": "PostgresTenantMembersDriver",
+          "from": "@stackra/tenancy/node",
+          "deps": [
+            {
+              "class": {
+                "name": "MembershipService",
+                "from": "@stackra/tenancy/node"
+              }
+            },
+            {
+              "class": {
+                "name": "InvitationService",
+                "from": "@stackra/tenancy/node"
+              }
+            },
+            {
+              "class": {
+                "name": "TenantMembersConfig",
+                "from": "@stackra/tenancy"
+              }
+            },
+            {
+              "class": {
+                "name": "Clock",
+                "from": "@stackra/contracts"
+              }
+            }
+          ]
+        },
         "memory": {
           "class": "MemoryTenantMembersDriver",
           "from": "@stackra/tenancy/testing"
         }
+      },
+      "selectedBy": "config:tenancy.tenant_stores.members",
+      "config": {
+        "class": "TenantStoresConfig",
+        "from": "@stackra/tenancy"
       }
     },
     {
       "port": "TenantProfile",
       "key": "tenancy.TenantProfile",
-      "candidates": ["memory"],
+      "candidates": ["postgres", "memory"],
       "classes": {
+        "postgres": {
+          "class": "PostgresTenantProfileDriver",
+          "from": "@stackra/tenancy/node",
+          "deps": [
+            {
+              "class": {
+                "name": "ProfileService",
+                "from": "@stackra/tenancy/node"
+              }
+            }
+          ]
+        },
         "memory": {
           "class": "MemoryTenantProfileDriver",
           "from": "@stackra/tenancy/testing"
         }
+      },
+      "selectedBy": "config:tenancy.tenant_stores.profile",
+      "config": {
+        "class": "TenantStoresConfig",
+        "from": "@stackra/tenancy"
       }
     }
   ],
@@ -809,9 +1647,29 @@
       "key": "tenancy.tenant_keys",
       "class": "TenantKeysConfig",
       "from": "@stackra/tenancy"
+    },
+    {
+      "key": "tenancy.tenant_members",
+      "class": "TenantMembersConfig",
+      "from": "@stackra/tenancy"
+    },
+    {
+      "key": "tenancy.tenant_stores",
+      "class": "TenantStoresConfig",
+      "from": "@stackra/tenancy"
     }
   ],
   "env": [
+    {
+      "name": "STACKRA_ENVIRONMENT",
+      "kind": "config",
+      "type": "enum",
+      "values": ["dev", "test", "preview", "staging", "production"],
+      "required": false,
+      "config": "tenancy.tenant_stores",
+      "class": "TenantStoresConfig",
+      "field": "environment"
+    },
     {
       "name": "TENANCY_CLOUDFLARE_API_TOKEN",
       "kind": "secret",
@@ -914,6 +1772,62 @@
       ]
     },
     {
+      "class": "InvitationService",
+      "from": "@stackra/tenancy/node",
+      "partner": {
+        "name": "Invitation",
+        "from": "@stackra/tenancy/node"
+      }
+    },
+    {
+      "class": "IssuedTokenService",
+      "from": "@stackra/tenancy/node",
+      "partner": {
+        "name": "IssuedToken",
+        "from": "@stackra/tenancy/node"
+      }
+    },
+    {
+      "class": "MembershipService",
+      "from": "@stackra/tenancy/node",
+      "partner": {
+        "name": "Membership",
+        "from": "@stackra/tenancy/node"
+      }
+    },
+    {
+      "class": "PlacedTenantService",
+      "from": "@stackra/tenancy/node",
+      "deps": [
+        {
+          "class": {
+            "name": "ScopeNodeService",
+            "from": "@stackra/scope/node"
+          }
+        }
+      ],
+      "partner": {
+        "name": "PlacedTenant",
+        "from": "@stackra/tenancy/node"
+      }
+    },
+    {
+      "class": "ProfileService",
+      "from": "@stackra/tenancy/node",
+      "partner": {
+        "name": "Profile",
+        "from": "@stackra/tenancy/node"
+      }
+    },
+    {
+      "class": "SharePartyService",
+      "from": "@stackra/tenancy/node",
+      "partner": {
+        "name": "ShareParty",
+        "from": "@stackra/tenancy/node"
+      }
+    },
+    {
       "class": "TenantDataKeyService",
       "from": "@stackra/tenancy/node",
       "partner": {
@@ -932,6 +1846,28 @@
           }
         }
       ]
+    },
+    {
+      "class": "TenantRegistryService",
+      "from": "@stackra/tenancy/node",
+      "deps": [
+        {
+          "class": {
+            "name": "ScopeNodeService",
+            "from": "@stackra/scope/node"
+          }
+        },
+        {
+          "class": {
+            "name": "ScopeConfig",
+            "from": "@stackra/scope"
+          }
+        }
+      ],
+      "partner": {
+        "name": "Tenant",
+        "from": "@stackra/tenancy/node"
+      }
     }
   ],
   "commands": [
@@ -971,6 +1907,14 @@
     "tenancy.DnsTxtRecordPurpose": {
       "type": "string",
       "enum": ["ownership", "certificate"]
+    },
+    "tenancy.InvitationStatus": {
+      "type": "string",
+      "enum": ["pending", "accepted", "revoked"]
+    },
+    "tenancy.MemberKind": {
+      "type": "string",
+      "enum": ["internal", "external"]
     },
     "tenancy.RevokedCopy": {
       "type": "string",
@@ -1093,6 +2037,298 @@
         }
       }
     },
+    "tenancy.Invitation": {
+      "type": "object",
+      "required": [
+        "email",
+        "role",
+        "kind",
+        "expiresAt",
+        "tenantId",
+        "id",
+        "createdAt",
+        "updatedAt",
+        "createdBy",
+        "updatedBy"
+      ],
+      "properties": {
+        "email": {
+          "type": "string"
+        },
+        "role": {
+          "type": "string"
+        },
+        "kind": {
+          "$ref": "#/schemas/tenancy.MemberKind"
+        },
+        "status": {
+          "$ref": "#/schemas/tenancy.InvitationStatus",
+          "default": "pending"
+        },
+        "expiresAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "tenantId": {
+          "type": "string",
+          "pattern": "^scp_[0-9A-Za-z]{26}$"
+        },
+        "id": {
+          "type": "string",
+          "pattern": "^inv_[0-9A-Za-z]{26}$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "createdBy": {
+          "type": ["string", "null"],
+          "pattern": "^[a-z]{2,6}_[0-9A-Za-z]{26}$"
+        },
+        "updatedBy": {
+          "type": ["string", "null"],
+          "pattern": "^[a-z]{2,6}_[0-9A-Za-z]{26}$"
+        }
+      }
+    },
+    "tenancy.IssuedToken": {
+      "type": "object",
+      "required": ["tokenHash", "purpose", "id", "createdAt", "updatedAt", "tenantId"],
+      "properties": {
+        "tokenHash": {
+          "type": "string"
+        },
+        "purpose": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string",
+          "pattern": "^ttn_[0-9A-Za-z]{26}$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "tenantId": {
+          "type": "string",
+          "pattern": "^scp_[0-9A-Za-z]{26}$"
+        }
+      }
+    },
+    "tenancy.Membership": {
+      "type": "object",
+      "required": ["userId", "role", "kind", "id", "tenantId", "createdAt", "updatedAt"],
+      "properties": {
+        "userId": {
+          "type": "string",
+          "pattern": "^usr_[0-9A-Za-z]{26}$"
+        },
+        "role": {
+          "type": "string"
+        },
+        "kind": {
+          "$ref": "#/schemas/tenancy.MemberKind"
+        },
+        "id": {
+          "type": "string",
+          "pattern": "^mbr_[0-9A-Za-z]{26}$"
+        },
+        "tenantId": {
+          "type": "string",
+          "pattern": "^scp_[0-9A-Za-z]{26}$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      }
+    },
+    "tenancy.PlacedTenant": {
+      "type": "object",
+      "required": ["scopeId", "scopePath", "region", "cell", "id", "createdAt", "updatedAt"],
+      "properties": {
+        "scopeId": {
+          "type": "string",
+          "pattern": "^scp_[0-9A-Za-z]{26}$"
+        },
+        "scopePath": {
+          "type": "string"
+        },
+        "region": {
+          "type": "string"
+        },
+        "cell": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string",
+          "pattern": "^tpm_[0-9A-Za-z]{26}$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      }
+    },
+    "tenancy.Profile": {
+      "type": "object",
+      "required": [
+        "handle",
+        "name",
+        "market",
+        "defaultLocale",
+        "timeZone",
+        "id",
+        "tenantId",
+        "createdAt",
+        "updatedAt"
+      ],
+      "properties": {
+        "handle": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "legalName": {
+          "type": ["string", "null"],
+          "default": null
+        },
+        "logoLight": {
+          "type": ["string", "null"],
+          "default": null
+        },
+        "logoDark": {
+          "type": ["string", "null"],
+          "default": null
+        },
+        "market": {
+          "type": "string"
+        },
+        "defaultLocale": {
+          "type": "string"
+        },
+        "timeZone": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string",
+          "pattern": "^tpf_[0-9A-Za-z]{26}$"
+        },
+        "tenantId": {
+          "type": "string",
+          "pattern": "^scp_[0-9A-Za-z]{26}$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      }
+    },
+    "tenancy.ShareParty": {
+      "type": "object",
+      "required": [
+        "source",
+        "items",
+        "shareId",
+        "proposer",
+        "receiver",
+        "crossRegion",
+        "status",
+        "proposedAt",
+        "changedAt",
+        "id",
+        "createdAt",
+        "updatedAt",
+        "tenantId"
+      ],
+      "properties": {
+        "source": {
+          "description": "@Field(zod): described by its zod schema"
+        },
+        "target": {
+          "anyOf": [
+            {
+              "description": "@Field(zod): described by its zod schema"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "items": {
+          "description": "@Field(zod): described by its zod schema"
+        },
+        "shareId": {
+          "type": "string",
+          "pattern": "^shr_[0-9A-Za-z]{26}$"
+        },
+        "proposer": {
+          "type": "string",
+          "pattern": "^scp_[0-9A-Za-z]{26}$"
+        },
+        "receiver": {
+          "type": "string",
+          "pattern": "^scp_[0-9A-Za-z]{26}$"
+        },
+        "crossRegion": {
+          "type": "boolean"
+        },
+        "status": {
+          "$ref": "#/schemas/tenancy.ShareStatus"
+        },
+        "proposedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "changedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "revokedBy": {
+          "type": ["string", "null"],
+          "pattern": "^scp_[0-9A-Za-z]{26}$",
+          "default": null
+        },
+        "id": {
+          "type": "string",
+          "pattern": "^tsr_[0-9A-Za-z]{26}$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "tenantId": {
+          "type": "string",
+          "pattern": "^scp_[0-9A-Za-z]{26}$"
+        }
+      }
+    },
     "tenancy.TenantDataKey": {
       "type": "object",
       "required": ["version", "keyId", "wrapped", "id", "tenantId"],
@@ -1114,6 +2350,41 @@
         "tenantId": {
           "type": "string",
           "pattern": "^scp_[0-9A-Za-z]{26}$"
+        }
+      }
+    },
+    "tenancy.Tenant": {
+      "type": "object",
+      "required": ["scopeId", "scopePath", "name", "createdBy", "id", "createdAt", "updatedAt"],
+      "properties": {
+        "scopeId": {
+          "type": "string",
+          "pattern": "^scp_[0-9A-Za-z]{26}$"
+        },
+        "scopePath": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "isOperations": {
+          "type": "boolean",
+          "default": false
+        },
+        "createdBy": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string",
+          "pattern": "^tnt_[0-9A-Za-z]{26}$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
         }
       }
     },

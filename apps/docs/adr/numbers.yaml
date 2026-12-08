@@ -1665,6 +1665,11 @@
   status: proposed
   owner: claude
   issue: STA-1421
+"0541":
+  slug: production-stores-postgres-drivers-per-port-and-no-memory-outside-dev
+  status: accepted
+  owner: claude
+  issue: STA-2796
 "0542":
   slug: cloudflare-workers-as-a-runway-destination-workers-first
   status: accepted

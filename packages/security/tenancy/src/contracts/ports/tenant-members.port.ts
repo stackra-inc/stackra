@@ -6,10 +6,11 @@
  *           `membership.change_role`, `membership.remove`, `invitation.create`, `invitation.list`,
  *           `invitation.revoke`, STA-1967); the OS backend implements the service side. Every call acts on the active
  *           tenant (`X-Scope-Path`), so none takes a tenant id. A refusal rejects with an error whose `code` is the
- *           refusal's (`last_owner_refused`, `external_role_not_allowed`). `MemoryTenantMembersDriver` in `./testing`.
+ *           refusal's (`last_owner_refused`, `external_role_not_allowed`). `MemoryTenantMembersDriver` in `./testing`;
+ *           on the server, `PostgresTenantMembersDriver` in `./node`, picked by `TenantStoresConfig.members`.
  * Runtime: isomorphic
  * Governing contract: ADR 0260 (client ports); ADR 0263 (ports and drivers); ADR 0208 (memberships); ADR 0140
- *                     (refusal codes).
+ *                     (refusal codes); ADR 0541 (decision 3).
  */
 import { Port, type PublicId } from "@stackra/contracts";
 
@@ -24,6 +25,9 @@ import type { TenantMember } from "#contracts/types/tenant-member.type";
  * const { items, nextCursor } = await members.list({ limit: 20 });
  */
 export abstract class TenantMembers extends Port {
+  /** Type-only port key, so `DriverName<TenantMembers>` narrows to this port's drivers. */
+  declare readonly "~key": "tenancy.TenantMembers";
+
   /**
    * A page of the members. The server filters `search` by role only, since tenancy holds no handle; names are
    * filtered on the client over the loaded page.
