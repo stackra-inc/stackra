@@ -27,7 +27,7 @@ export class MemoryAppAttestKeysDriver extends Driver(AppAttestKeys) {
     return this.keys.get(keyId);
   }
 
-  /** Keeps `key`. */
+  /** Stores the attested `key` under its key id, replacing any key already kept for that id. */
   async put(key: AppAttestKey): Promise<void> {
     this.keys.set(key.keyId, key);
   }
