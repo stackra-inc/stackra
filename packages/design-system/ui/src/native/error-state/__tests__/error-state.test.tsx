@@ -3,8 +3,9 @@
  * Purpose: proves the native ErrorState hands its root view the assertive alert live region and the caller cannot
  *          change it, titles itself with a level-1 heading by default, draws the icon of its kind, wraps the message
  *          and, outside production only, the stack in `Text`, offers a retry button that runs what it was given with
- *          further actions after it, passes unknown props through, and that the type requires a title and refuses
- *          `role` and `variant`.
+ *          further actions after it, passes unknown props through; given an error and no title, it reads the one error
+ *          list (the kind's catalogue words and next step, handed to `onStep`, and the reference with a copy button);
+ *          and that the type refuses `role` and `variant`.
  * Boundary: React Native does not render in vitest, so react-native, the typography, the icon and the button are
  *           replaced by recording stand-ins that render plain DOM; what reaches them is checked, not their rendering
  *           on a device. `NODE_ENV` is stubbed for the production case.
@@ -83,6 +84,13 @@ vi.mock("#native/button/button", async () => {
     },
   };
 });
+
+vi.mock("#native/copy-button/copy-button", () => ({
+  CopyButton: (props: Record<string, unknown>) => {
+    received.props["copy"] = props;
+    return null;
+  },
+}));
 
 vi.mock("#native/state-layout/state-icons.constant", () => ({ STATE_ICONS: {} }));
 
@@ -192,10 +200,35 @@ describe("ErrorState (native)", () => {
     expect(String(received.views[0]?.["className"])).toContain("extra");
   });
 
-  it("types: extends the contract, requires a title, refuses `role` and `variant`", () => {
+  it("reads the error list without a title, and draws the next step the app says it does", () => {
+    const onStep = vi.fn();
+    render(<ErrorState error={{ code: "conflict", category: "conflict" }} onStep={onStep} />);
+    expect(
+      screen.getByRole("heading", { name: "This changed while you were working" }),
+    ).toBeTruthy();
+    expect(screen.getByText("Reload to see the latest version, then try again.")).toBeTruthy();
+    expect(propsOf("button")).toMatchObject({ children: "Reload", variant: "secondary" });
+    screen.getByRole("button", { name: "Reload" }).click();
+    expect(onStep).toHaveBeenCalledExactlyOnceWith("reload");
+  });
+
+  it("shows the error's reference with a copy button, and keeps the caller's own words", () => {
+    render(
+      <ErrorState
+        title="Payment failed"
+        error={{ code: "internal", correlationId: "req_8Fq2" }}
+        isMessageShown={false}
+      />,
+    );
+    expect(screen.getByRole("heading", { name: "Payment failed" })).toBeTruthy();
+    expect(screen.getByText(/req_8Fq2/).textContent).toContain("Reference:");
+    expect(propsOf("copy")).toMatchObject({ value: "req_8Fq2", label: "Copy reference" });
+  });
+
+  it("types: extends the contract, takes an error alone, refuses `role` and `variant`", () => {
     expectTypeOf<ErrorStateProps>().toExtend<ErrorStateContractProps>();
-    // @ts-expect-error the title is the heading a screen reader jumps to
-    void (<ErrorState />);
+    // The title may come from the error list.
+    void (<ErrorState error={new Error("x")} />);
     // @ts-expect-error the screen is a live region of its own, never the caller's
     void (<ErrorState title="Failed" role="status" />);
     // @ts-expect-error `variant` means emphasis, and an error state has one look

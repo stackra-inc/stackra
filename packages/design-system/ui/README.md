@@ -626,7 +626,8 @@ A `Table` never sorts the rows it is given: the server does.
 - `CursorPagination` is `onNext` and `onPrevious` buttons, or one load-more button; it never says a total. `Breadcrumbs`
   are HeroUI's on web and a text trail on native.
 - `EmptyState`, `ErrorState` and `PageSkeleton` are adapted forms on free parts and carry no copy: `title` and
-  `loadingLabel` are required. `ErrorState` is a live region, with an optional `retry`.
+  `loadingLabel` are required. `ErrorState` is a live region, with an optional `retry`; given an `error` and no `title`
+  it reads the one error list (below) instead.
 
 Wave 6 adds the shell (ADR 0317), router-free: links go through the nearest `RouterProvider`, and the router UI
 (`RouteOverlay`, `RouteLeaveConfirmation`) lives in `@stackra/navigation`.
@@ -705,6 +706,47 @@ its reason, what happens `next`, `links` to the new records, then the step's own
 there is an `onFinish`, it closes the step after `closeAfterSeconds` (10 by default; 0 keeps it open). The countdown is
 text beside a Keep open button, heard once through a polite live region, held while the tab or app is hidden, and stopped
 for good by any press or key in the step. A step with a failure never closes itself.
+
+## One error list
+
+A failure reads the same wherever it shows. One classifier, `failureOf(error, { codes })`, sorts any caught value into
+a `FailureKind` with its one `FailureStep`, and the catalogue words each kind once (`ui::failure.*`, in all seven
+languages), so no screen words its own errors. It reads a refusal or an ADR 0140 envelope (`code`, then `category`), an
+HTTP error (`status`), a transport or `fetch` network failure, and anything else as `server`; it never reads a message
+to decide. The app's own codes (`codes: { order_not_payable: "conflict" }`) win over the built-in table.
+
+| Kind (`FailureKind`) | Says                                    | Next step (`FailureStep`) | From                                              |
+| -------------------- | --------------------------------------- | ------------------------- | ------------------------------------------------- |
+| `validation`         | Check what you entered                  | none                      | `validation`, `precondition_failed`; 400, 412, 422 |
+| `permission`         | You do not have access                  | none                      | `forbidden`; 403                                  |
+| `entitlement`        | Not included in your plan               | `settings`                | `entitlement_required`; 402                       |
+| `expired`            | Your session has ended                  | `sign-in`                 | `unauthenticated`; 401                            |
+| `not-found`          | This could not be found                 | none                      | `not_found`; 404, 410                             |
+| `conflict`           | This changed while you were working     | `reload`                  | `conflict`; 409                                   |
+| `rate-limited`       | Too many tries                          | `retry`                   | `rate_limited`; 429                               |
+| `network`            | Cannot reach the server                 | `retry`                   | a `fetch` that got no answer, a transport timeout |
+| `unavailable`        | Not available right now                 | `retry`                   | `unavailable`; 502, 503, 504                      |
+| `integration`        | A connected service failed              | `settings`                | `integration_failed`; 424                         |
+| `server`             | Something went wrong on our side        | `retry`                   | `internal`, an unknown code, anything else        |
+
+Three places read it, with the same words and the same next step. The step is drawn only when the app says what it
+does (`onStep`), since only the app knows its sign-in and its settings; a kind with nothing to do shows no step.
+
+```tsx
+import type { FailureStep } from "@stackra/ui/contracts";
+import { ErrorState, InlineError, toast } from "@stackra/ui/react"; // or "@stackra/ui/native"
+
+const onStep = (step: FailureStep) => (step === "sign-in" ? signIn() : refetch());
+
+toast.failure(error, { onStep }); // a toast in the danger tone
+<InlineError error={error} onStep={onStep} />; // inline, over a form or a section
+<ErrorState error={error} onStep={onStep} />; // the page or screen
+```
+
+`ErrorState` also shows the reference support finds the failure by, under the message with a copy button: the
+envelope's `correlationId` (or a request or trace id) by default, or the app's own `reference` (STA-3360). A caller's
+own `title` and `description` still win over the catalogue's. `useFailure(error)` hands any other part the failure
+and its words in the reader's language, and `failureOf` keeps the field errors of a refusal for a form's fields.
 
 ## Schema forms
 

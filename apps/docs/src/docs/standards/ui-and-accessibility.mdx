@@ -23,6 +23,16 @@ Colour, spacing, radius, shadow, typography and motion come from the token set t
 - Dark and light themes are the same tokens with different values. A colour picked for one theme is tested in the other.
 - Logical direction is part of the token discipline: physical spacing and placement break right-to-left. The rules and the `rtl-physical:` escape hatch are in [Internationalisation and RTL](/standards/i18n-rtl).
 
+## Saying what failed
+
+A failure reads the same in a toast, inline and on an error page, so no screen words its own errors. `@stackra/ui` sorts
+every failure into one small set of kinds (`failureOf`): validation, permission, entitlement, an ended session, not
+found, a conflict, too many tries, the network, a service that is down, a connected service, and anything else as a
+server failure. Each kind has one message, saying what happened and what to do, and one next step: try again, reload,
+sign in again or open the settings, or none when there is nothing the person can do. The words live in the library's
+catalogue, in every language it ships; `toast.failure`, `InlineError` and `ErrorState` read them. An app maps its own
+error codes to the kinds, never to new words, and an error page shows the reference support finds the failure by.
+
 ## Accessibility baseline
 
 WCAG 2.2 level AA is the floor for every user-facing screen, in every theme and both directions. The recurring requirements:
