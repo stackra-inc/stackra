@@ -15,7 +15,7 @@ import type { VaultWriter } from "#core/ports/vault-writer.port";
 import type { DataPorts } from "#core/types/data-ports.type";
 import type { DataSpecs } from "#core/types/data-specs.type";
 import type { LoginRotation } from "#core/types/login-rotation.type";
-import type { RoleRef } from "#core/types/role-ref.type";
+import type { DataRoleRef } from "#core/types/data-role-ref.type";
 
 /**
  * Rotates `login` of `specs`.
@@ -28,7 +28,7 @@ import type { RoleRef } from "#core/types/role-ref.type";
  */
 export async function rotateDataLogin(
   specs: DataSpecs,
-  login: RoleRef,
+  login: DataRoleRef,
   ports: Pick<DataPorts, "provisioner" | "vault" | "hyperdrive">,
 ): Promise<LoginRotation> {
   const feedsHyperdrive = login.kind === DataRoleKind.Hd && specs.hyperdrive !== undefined;

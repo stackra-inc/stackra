@@ -11,7 +11,7 @@
  * Governing contract: ADR 0544 (decisions 3, 7; proposed, STA-3616); ADR 0473 (decision 3: a direct URL for session
  *                     tools).
  */
-import type { RoleRef } from "#core/types/role-ref.type";
+import type { DataRoleRef } from "#core/types/data-role-ref.type";
 
 /**
  * The URL of `user` with `password` on `login`'s endpoint.
@@ -21,7 +21,7 @@ import type { RoleRef } from "#core/types/role-ref.type";
  * // postgresql://pay_production_app_a:…@10.0.0.11:5433,10.0.0.12:5433/pay_production?sslmode=require
  */
 export function dataRoleUrl(
-  login: Pick<RoleRef, "database" | "endpoint">,
+  login: Pick<DataRoleRef, "database" | "endpoint">,
   user: string,
   password: string,
 ): string {

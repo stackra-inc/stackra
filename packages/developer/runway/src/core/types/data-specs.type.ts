@@ -10,7 +10,7 @@ import type { DatabaseSpec } from "#core/types/database-spec.type";
 import type { ExtensionSpec } from "#core/types/extension-spec.type";
 import type { GrantSpec } from "#core/types/grant-spec.type";
 import type { HyperdriveSpec } from "#core/types/hyperdrive-spec.type";
-import type { RoleRef } from "#core/types/role-ref.type";
+import type { DataRoleRef } from "#core/types/data-role-ref.type";
 import type { RoleSpec } from "#core/types/role-spec.type";
 import type { SchemaSpec } from "#core/types/schema-spec.type";
 import type { VaultTarget } from "#core/types/vault-target.type";
@@ -22,7 +22,7 @@ export interface DataSpecs {
   readonly extensions: readonly ExtensionSpec[];
   readonly roles: readonly RoleSpec[];
   /** Each login role group's reference, for rotation, with the endpoint its URL names. */
-  readonly logins: readonly RoleRef[];
+  readonly logins: readonly DataRoleRef[];
   readonly grant: GrantSpec;
   /** The vault root; each role writes under `<path>/<kind>`. */
   readonly vault: VaultTarget;

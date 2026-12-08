@@ -27,7 +27,7 @@ import type { DataCluster } from "#core/types/data-cluster.type";
 import type { DataDatabase } from "#core/types/data-database.type";
 import type { DataSpecs } from "#core/types/data-specs.type";
 import type { DatabaseRef } from "#core/types/database-ref.type";
-import type { RoleRef } from "#core/types/role-ref.type";
+import type { DataRoleRef } from "#core/types/data-role-ref.type";
 import type { RoleSpec } from "#core/types/role-spec.type";
 
 /** The login kinds, in creation order (owner first is added separately). */
@@ -93,7 +93,7 @@ export function dataSpecsOf(
       settings: {},
     },
   ];
-  const logins: RoleRef[] = [];
+  const logins: DataRoleRef[] = [];
   for (const kind of LOGIN_KINDS) {
     const profile = dataRoleProfile(database, kind);
     const role = dataRoleName(name, kind);

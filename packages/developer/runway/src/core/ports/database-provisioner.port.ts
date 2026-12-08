@@ -25,7 +25,7 @@ import type { DeletionConfirmation } from "#core/types/deletion-confirmation.typ
 import type { EnsureOutcome } from "#core/types/ensure-outcome.type";
 import type { ExtensionSpec } from "#core/types/extension-spec.type";
 import type { GrantSpec } from "#core/types/grant-spec.type";
-import type { RoleRef } from "#core/types/role-ref.type";
+import type { DataRoleRef } from "#core/types/data-role-ref.type";
 import type { RoleSpec } from "#core/types/role-spec.type";
 import type { RotationRecord } from "#core/types/rotation-record.type";
 import type { SchemaSpec } from "#core/types/schema-spec.type";
@@ -56,13 +56,13 @@ export abstract class DatabaseProvisioner extends Port {
 
   /** Sets a SCRAM verifier on the inactive alternate, writes the password through `vault`, answers names only. */
   abstract rotateCredentials(
-    role: RoleRef,
+    role: DataRoleRef,
     target: VaultTarget,
     vault: VaultWriter,
   ): Promise<RotationRecord>;
 
   /** `NOLOGIN` on the alternate a rotation replaced, after its grace period. */
-  abstract retireCredentials(role: RoleRef, alternate: "a" | "b"): Promise<EnsureOutcome>;
+  abstract retireCredentials(role: DataRoleRef, alternate: "a" | "b"): Promise<EnsureOutcome>;
 
   /** Live state of one database for plan and drift. */
   abstract describe(database: DatabaseRef): Promise<DatabaseState>;

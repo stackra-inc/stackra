@@ -45,7 +45,7 @@ import type { DeletionConfirmation } from "#core/types/deletion-confirmation.typ
 import type { EnsureOutcome } from "#core/types/ensure-outcome.type";
 import type { ExtensionSpec } from "#core/types/extension-spec.type";
 import type { GrantSpec } from "#core/types/grant-spec.type";
-import type { RoleRef } from "#core/types/role-ref.type";
+import type { DataRoleRef } from "#core/types/data-role-ref.type";
 import type { RoleSpec } from "#core/types/role-spec.type";
 import type { RotationRecord } from "#core/types/rotation-record.type";
 import type { SchemaSpec } from "#core/types/schema-spec.type";
@@ -398,7 +398,7 @@ export class PostgresDatabaseProvisionerDriver extends Driver(DatabaseProvisione
 
   /** Sets a new password's verifier on the inactive alternate, enables it, writes the password to the vault. */
   override async rotateCredentials(
-    role: RoleRef,
+    role: DataRoleRef,
     target: VaultTarget,
     vault: VaultWriter,
   ): Promise<RotationRecord> {
@@ -440,7 +440,10 @@ export class PostgresDatabaseProvisionerDriver extends Driver(DatabaseProvisione
   }
 
   /** `NOLOGIN` on the alternate a rotation replaced. */
-  override async retireCredentials(role: RoleRef, alternate: "a" | "b"): Promise<EnsureOutcome> {
+  override async retireCredentials(
+    role: DataRoleRef,
+    alternate: "a" | "b",
+  ): Promise<EnsureOutcome> {
     const user = `${role.role}_${alternate}`;
     const [row] = await (
       await this.session(MAINTENANCE)

@@ -22,7 +22,7 @@ import type { ClusterState } from "#core/types/cluster-state.type";
 import type { DataCluster } from "#core/types/data-cluster.type";
 import type { DataDatabase } from "#core/types/data-database.type";
 import type { EnsureOutcome } from "#core/types/ensure-outcome.type";
-import type { HealthReport } from "#core/types/health-report.type";
+import type { DataClusterHealth } from "#core/types/data-cluster-health.type";
 import type { MaintenanceWindow } from "#core/types/maintenance-window.type";
 import type { NodeRef } from "#core/types/node-ref.type";
 import type { SettingChange } from "#core/types/setting-change.type";
@@ -135,9 +135,9 @@ export class MemoryDatabaseClusterDriver extends Driver(DatabaseCluster) {
   }
 
   /** Up when there is a leader and every replica is within the lag threshold. */
-  override async health(cluster: DataCluster): Promise<HealthReport> {
+  override async health(cluster: DataCluster): Promise<DataClusterHealth> {
     const leader = this.leaderOf(cluster);
-    const checks: HealthReport["checks"][number][] = [
+    const checks: DataClusterHealth["checks"][number][] = [
       leader === undefined
         ? { name: "leader", status: "down", detail: "no leader" }
         : { name: "leader", status: "up", detail: leader },

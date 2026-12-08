@@ -19,7 +19,7 @@ import type { ClusterState } from "#core/types/cluster-state.type";
 import type { DataCluster } from "#core/types/data-cluster.type";
 import type { DataDatabase } from "#core/types/data-database.type";
 import type { EnsureOutcome } from "#core/types/ensure-outcome.type";
-import type { HealthReport } from "#core/types/health-report.type";
+import type { DataClusterHealth } from "#core/types/data-cluster-health.type";
 import type { MaintenanceWindow } from "#core/types/maintenance-window.type";
 import type { NodeRef } from "#core/types/node-ref.type";
 import type { SettingChange } from "#core/types/setting-change.type";
@@ -53,5 +53,5 @@ export abstract class DatabaseCluster extends Port {
   abstract switchover(cluster: DataCluster, target: NodeRef): Promise<SwitchoverRecord>;
 
   /** Health; a failing check reports `down`, it does not throw. */
-  abstract health(cluster: DataCluster): Promise<HealthReport>;
+  abstract health(cluster: DataCluster): Promise<DataClusterHealth>;
 }
