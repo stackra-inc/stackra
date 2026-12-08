@@ -38,10 +38,11 @@ Requirements are data. The engine names no store policy and no country.
 
 1. The base pack, `assets/data/requirements/stores.json`, ships 17 store requirements in English and Arabic.
 2. A market overlay patches, adds or removes requirements by id; the `requirements.market` setting picks it.
-3. The `requirements` settings group adjusts the result from the dashboard:
-   - At the platform and product levels: `disabled` (switched off for every member), `optional` (shown, but the gate
-     does not wait on it) and `platformTeamIds` (the platform's own Apple team and Google developer account ids).
-   - Down to each member's scope: `remindAfterDays` and `stuckAfterDays`.
+3. The `requirements` settings group adjusts the result from the dashboard, at the platform and product levels only:
+   - `disabled` (switched off for every member) and `optional` (shown, but the gate does not wait on it);
+   - `platformTeamIds` and `platformLegalNames` (the platform's own Apple teams, Google developer accounts and legal
+     names; the team and seller checks fail closed until they are set, and refuse a member that names them);
+   - `remindAfterDays` and `stuckAfterDays` (the reminder and staff-queue windows).
 
 The resolved catalogue is checked as a whole: English and Arabic texts, known dependencies and no cycle. A broken pack
 fails loudly instead of showing a member half a checklist.
