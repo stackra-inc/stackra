@@ -411,6 +411,60 @@
       "description": "Controleer de netwerkverbinding en probeer het opnieuw."
     }
   },
+  "failure": {
+    "reference": "Referentie: {reference}",
+    "copy_reference": "Referentie kopiëren",
+    "validation": {
+      "title": "Controleer wat je hebt ingevuld",
+      "description": "Sommige gegevens zijn niet geldig. Pas ze aan en probeer het opnieuw."
+    },
+    "permission": {
+      "title": "Je hebt geen toegang",
+      "description": "Je rol staat dit niet toe. Vraag het een beheerder als je het nodig hebt."
+    },
+    "entitlement": {
+      "title": "Niet inbegrepen in je abonnement",
+      "description": "Je abonnement bevat dit niet. Open de instellingen om het te wijzigen."
+    },
+    "expired": {
+      "title": "Je sessie is verlopen",
+      "description": "Meld je opnieuw aan om verder te gaan."
+    },
+    "not_found": {
+      "title": "Niet gevonden",
+      "description": "Het is misschien verplaatst of verwijderd."
+    },
+    "conflict": {
+      "title": "Dit is gewijzigd terwijl je bezig was",
+      "description": "Laad opnieuw om de nieuwste versie te zien en probeer het dan opnieuw."
+    },
+    "rate_limited": {
+      "title": "Te veel pogingen",
+      "description": "Wacht even en probeer het dan opnieuw."
+    },
+    "network": {
+      "title": "Kan de server niet bereiken",
+      "description": "Controleer de netwerkverbinding en probeer het opnieuw."
+    },
+    "unavailable": {
+      "title": "Nu niet beschikbaar",
+      "description": "De dienst is even onbereikbaar. Probeer het zo opnieuw."
+    },
+    "integration": {
+      "title": "Een gekoppelde dienst gaf een fout",
+      "description": "Controleer de instellingen ervan en probeer het opnieuw."
+    },
+    "server": {
+      "title": "Er ging iets mis aan onze kant",
+      "description": "Het ligt niet aan jou. Probeer het zo opnieuw."
+    },
+    "step": {
+      "retry": "Opnieuw proberen",
+      "reload": "Opnieuw laden",
+      "sign_in": "Opnieuw aanmelden",
+      "settings": "Instellingen openen"
+    }
+  },
   "fullscreen_bar": {
     "exit": "Volledig scherm sluiten",
     "reveal": "Balk van volledig scherm tonen",

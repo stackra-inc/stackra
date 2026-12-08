@@ -411,6 +411,60 @@
       "description": "Check the network connection, then try again."
     }
   },
+  "failure": {
+    "reference": "Reference: {reference}",
+    "copy_reference": "Copy reference",
+    "validation": {
+      "title": "Check what you entered",
+      "description": "Some of the details are not valid. Fix them, then try again."
+    },
+    "permission": {
+      "title": "You do not have access",
+      "description": "Your role does not allow this. Ask an administrator if you need it."
+    },
+    "entitlement": {
+      "title": "Not included in your plan",
+      "description": "Your plan does not include this. Open the settings to change it."
+    },
+    "expired": {
+      "title": "Your session has ended",
+      "description": "Sign in again to carry on."
+    },
+    "not_found": {
+      "title": "This could not be found",
+      "description": "It may have been moved or deleted."
+    },
+    "conflict": {
+      "title": "This changed while you were working",
+      "description": "Reload to see the latest version, then try again."
+    },
+    "rate_limited": {
+      "title": "Too many tries",
+      "description": "Wait a moment, then try again."
+    },
+    "network": {
+      "title": "Cannot reach the server",
+      "description": "Check the network connection, then try again."
+    },
+    "unavailable": {
+      "title": "Not available right now",
+      "description": "The service is briefly down. Try again in a moment."
+    },
+    "integration": {
+      "title": "A connected service failed",
+      "description": "Check its settings, then try again."
+    },
+    "server": {
+      "title": "Something went wrong on our side",
+      "description": "It is not your fault. Try again in a moment."
+    },
+    "step": {
+      "retry": "Try again",
+      "reload": "Reload",
+      "sign_in": "Sign in again",
+      "settings": "Open settings"
+    }
+  },
   "fullscreen_bar": {
     "exit": "Exit full screen",
     "reveal": "Show the full-screen bar",

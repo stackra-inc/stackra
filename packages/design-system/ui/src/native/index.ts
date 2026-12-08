@@ -120,6 +120,10 @@ export { EnvironmentBanner } from "#native/environment-banner/environment-banner
 export type { EnvironmentBannerProps } from "#native/environment-banner/environment-banner.props";
 export { ErrorState } from "#native/error-state/error-state";
 export type { ErrorStateProps } from "#native/error-state/error-state.props";
+export { InlineError } from "#native/inline-error/inline-error";
+export type { InlineErrorProps } from "#native/inline-error/inline-error.props";
+export { useFailure } from "#react/hooks/use-failure";
+export { failureOf } from "#core/functions/failure-of.function";
 export { FieldError } from "#native/field-error/field-error";
 export type { FieldErrorProps } from "#native/field-error/field-error.props";
 export { Field } from "#native/field/field";

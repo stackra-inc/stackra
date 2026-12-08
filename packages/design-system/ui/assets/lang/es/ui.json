@@ -411,6 +411,60 @@
       "description": "Comprueba la conexión de red y vuelve a intentarlo."
     }
   },
+  "failure": {
+    "reference": "Referencia: {reference}",
+    "copy_reference": "Copiar referencia",
+    "validation": {
+      "title": "Revisa lo que has introducido",
+      "description": "Algunos datos no son válidos. Corrígelos y vuelve a intentarlo."
+    },
+    "permission": {
+      "title": "No tienes acceso",
+      "description": "Tu rol no lo permite. Pídeselo a un administrador si lo necesitas."
+    },
+    "entitlement": {
+      "title": "No incluido en tu plan",
+      "description": "Tu plan no incluye esta función. Abre la configuración para cambiarlo."
+    },
+    "expired": {
+      "title": "Tu sesión ha terminado",
+      "description": "Vuelve a iniciar sesión para continuar."
+    },
+    "not_found": {
+      "title": "No se encontró",
+      "description": "Puede que se haya movido o eliminado."
+    },
+    "conflict": {
+      "title": "Esto cambió mientras trabajabas",
+      "description": "Vuelve a cargar para ver la última versión y vuelve a intentarlo."
+    },
+    "rate_limited": {
+      "title": "Demasiados intentos",
+      "description": "Espera un momento y vuelve a intentarlo."
+    },
+    "network": {
+      "title": "No se puede conectar con el servidor",
+      "description": "Comprueba la conexión de red y vuelve a intentarlo."
+    },
+    "unavailable": {
+      "title": "No disponible ahora mismo",
+      "description": "El servicio no está disponible por un momento. Vuelve a intentarlo en breve."
+    },
+    "integration": {
+      "title": "Falló un servicio conectado",
+      "description": "Revisa su configuración y vuelve a intentarlo."
+    },
+    "server": {
+      "title": "Algo salió mal por nuestra parte",
+      "description": "No es culpa tuya. Vuelve a intentarlo en un momento."
+    },
+    "step": {
+      "retry": "Reintentar",
+      "reload": "Volver a cargar",
+      "sign_in": "Volver a iniciar sesión",
+      "settings": "Abrir configuración"
+    }
+  },
   "fullscreen_bar": {
     "exit": "Salir de pantalla completa",
     "reveal": "Mostrar la barra de pantalla completa",

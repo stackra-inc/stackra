@@ -17,14 +17,19 @@
  *           `toast.update`.
  * Runtime: react-native
  * Governing contract: ADR 0302 (decision 3); ADR 0303 (decision 7); ADR 0312 (decisions 1 to 3); WCAG 2.2 SC 4.1.3 and
- *          2.2.1; STA-1371 (promise and undo toasts, owner request 2026-10-29).
+ *          2.2.1; STA-1371 (promise and undo toasts, owner request 2026-10-29); STA-3746 (`toast.failure`, one error
+ *          list: the catalogue's words for the error's kind, in the danger tone, with its next step as the action).
  */
+import type { FailureToastOptions } from "#contracts/types/failure-toast-options.type";
 import type { ToastContractProps } from "#contracts/types/toast-contract-props.type";
 import type { ToastPromiseMessages } from "#contracts/types/toast-promise-messages.type";
 import type { ToastUndoOptions } from "#contracts/types/toast-undo-options.type";
 import { TOAST_ACTION_TIMEOUT } from "#core/constants/toast-action-timeout.constant";
 import { TOAST_TIMEOUT } from "#core/constants/toast-timeout.constant";
+import { failureOf } from "#core/functions/failure-of.function";
+import { failureWordsOf } from "#core/functions/failure-words-of.function";
 import { omitUndefined } from "#core/functions/omit-undefined.function";
+import { FailureToastItem } from "#native/toast/failure-toast-item";
 import { toastBridge } from "#native/toast/toast-bridge";
 import { ToastItem } from "#native/toast/toast-item";
 
@@ -170,6 +175,39 @@ export const toast = Object.assign(show, {
       onClose: () => {
         if (!isUndone) onCommit?.();
       },
+    });
+    return id;
+  },
+  /**
+   * Shows a failure in the error list's words: its kind's title and description in the danger tone, and its next step
+   * as the action when `onStep` says what the step does.
+   * @returns the toast's id
+   */
+  failure: (error: unknown, options: FailureToastOptions = {}): string => {
+    const { codes, onStep, onClose } = options;
+    const failure = failureOf(error, { codes });
+    const words = failureWordsOf(failure);
+    const hasStep = words.step !== undefined && onStep !== undefined;
+    // A step needs time to be reached, so it lengthens the default, as any action does; the caller's own timeout wins.
+    const timeout = options.timeout ?? (hasStep ? TOAST_ACTION_TIMEOUT : undefined);
+    const id = nextId();
+    toastBridge.show({
+      id,
+      // Read when the toast renders, which is after a provider has connected, so the words are the reader's.
+      component: (props) => (
+        <FailureToastItem
+          toast={props}
+          words={words}
+          step={failure.step}
+          onStep={onStep}
+          dismissLabel={toastBridge.dismissLabel()}
+          variant={toastBridge.variant()}
+        />
+      ),
+      ...omitUndefined({
+        duration: timeout === 0 ? ("persistent" as const) : timeout,
+        onHide: onClose,
+      }),
     });
     return id;
   },
