@@ -104,7 +104,7 @@ describe("lintBoard", () => {
       'const r = require("fs");',
       'import { ok } from "react";',
       'import type{T}from"@stackra/ui/react";',
-      'import { rel } from "./model.ts";',
+      'import { rel } from "./model";',
       '// import { c } from "in-a-comment";',
       'export const note = "import { d } from \\"in-a-string\\"";',
     ].join("\n");
