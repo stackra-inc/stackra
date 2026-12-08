@@ -38,9 +38,13 @@ rule ("VIP customers cannot cancel") is a `@stackra/rules` condition that the op
 | `.`           | `permissionKey`                                                                                                     | the locked key of a `Permission` static                                       |
 | `./contracts` | `PolicySource`                                                                                                      | the port snapshots come from                                                  |
 | `./contracts` | `RoleGrants`                                                                                                        | the operator bootstrap's grant write, once (the IAM service binds it)         |
+| `./contracts` | `HeldGrant`                                                                                                         | a stored grant with its holder, as the grant store's reads answer it          |
+| `.`           | `MemoryRoleGrantsDriver`                                                                                            | the `memory` `RoleGrants` store (dev, tests): grant, held, list, revoke       |
+| `.`           | `IamStoresConfig`, `IamStoresConfig$`, `IamStoresOptions`                                                           | the IAM store drivers (`iam.iam_stores`); `memory` refused outside dev, test  |
 | `./contracts` | `RolesAtNode`                                                                                                       | the roles a principal holds at a scope node (approval role checks)            |
 | `./node`      | `IamVisibilityFilterDriver`                                                                                         | `@stackra/database`'s `VisibilityFilter`: visibility rules in reads           |
 | `./node`      | `PostgresPolicySnapshotStoreDriver`                                                                                 | the durable `PolicySnapshotStore`: one row per tenant and principal           |
+| `./node`      | `PostgresRoleGrantsDriver`                                                                                          | the `postgres` `RoleGrants` store: `iam.role_grants`, in the call's tenant    |
 | `.`           | `PolicySnapshotIntakeService`, `PolicySnapshotEvent`                                                                | the body of the listener that stores the IAM service's snapshot events        |
 | `./node`      | `registerVisibility`, `VisibilityRegistration`                                                                      | what gen's entry tells the query filter about each declaring model            |
 | `./node`      | `ExistenceQueryService`                                                                                             | the existence-only query: which records match, as id-and-model hits only      |
@@ -200,6 +204,42 @@ const hits = await existence.matching(
   `record.channel_id`); any other row is refused at boot.
 - `Capability.Exists` lets an audience learn only that a record exists; `existenceHit` shapes the search result.
 
+## Production stores
+
+The grant store keeps each role a principal holds at a scope node (ADR 0541). `IamStoresConfig` (`iam.iam_stores`)
+picks its driver:
+
+| Field    | Port         | `postgres` table  |
+| -------- | ------------ | ----------------- |
+| `grants` | `RoleGrants` | `iam.role_grants` |
+
+`memory` is the default for dev and tests. When `STACKRA_ENVIRONMENT` is `preview`, `staging` or `production`, a
+`memory` field fails boot with a message that names the field. Set the driver in runway:
+
+```yaml
+config:
+  iam.iam_stores:
+    grants: postgres
+```
+
+`iam.role_grants` is tenant-owned. Its `tenant_id` is the call's tenant, never input, and its one permissive policy
+shows a tenant session only its own rows. A call with no tenant (a platform call) sees only the platform's operator
+grants, never a tenant's. A restrictive policy on `scope_path` narrows a session to its granted paths, so a session
+granted at a branch sees only the grants at or below that branch.
+
+`PostgresRoleGrantsDriver` runs in the caller's transaction. Before it writes or revokes, it refuses with
+`not_found`:
+
+- a tenant call that runs in no granted scope;
+- a node outside every granted path;
+- a node the scope tree does not show at the path the reference carries.
+
+Besides the port's `grant`, both drivers answer `held(principal)` (live grants, path then role order),
+`list({ cursor, limit })` (a page of 1 to 100 grants) and `revoke(principal, role, scope)`. They authorise nothing:
+the IAM service's action checks the grantor's rank and step-up first (ADR 0208).
+
+`PolicySnapshotStore` has a `postgres` driver too, but is not in `IamStoresConfig` yet.
+
 ## Wiring
 
 Gen's entry calls `registerPermissions`, `registerRoles` (after the permissions), `registerPolicies` and, on the
@@ -215,12 +255,14 @@ held keys on `PermissionSnapshotService`; `usePermission` reads them.
 connected, and a memory policy source opened to "everyone is owner at the root", so a module's tests exercise its
 policies and handlers. Replace it with `app.get(PolicySource).load({...})` for exact grants.
 
-The Postgres policy snapshot store has an integration test (`.int.test.ts`, Testcontainers): `pnpm turbo run test:int
---filter=@stackra/iam` runs it through `vitest.int.config.ts` and needs Docker.
+The Postgres policy snapshot store and the Postgres grant store have integration tests (`.int.test.ts`,
+Testcontainers); `role-grants-isolation.int.test.ts` is the grant store's tenant and subtree isolation test.
+`pnpm turbo run test:int --filter=@stackra/iam` runs them through `vitest.int.config.ts` and needs Docker.
 
 ## Not here
 
-- The IAM service: grant writes, the admin API, the explain query, snapshot events and the server `PolicySource`.
+- The IAM service: the grant screens and actions (rank bound, step-up, audit), the admin API, the explain query,
+  snapshot events and the server `PolicySource`. The grant store itself is here.
 - The `list` and `use` capabilities in reads: the query filter applies `see`, since the `VisibilityFilter` port does not
   say whether a read is a list; `use` is `visibility` on one record, in the action that buys or uses it.
 - A rule shown as existence only (a masked placeholder, ADR 0333's amendment) and the break-glass read log: the read

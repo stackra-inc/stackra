@@ -1,4 +1,4 @@
-<!-- Purpose: the agent rules of @stackra/iam: where code goes, entries and barrels, the package's fail-closed rules and PII handling. Boundary: documentation of packages/security/iam only. Runtime: none (Markdown). Governing contract: ADR 0208, 0132, 0333 (as amended by 0462); STA-933. -->
+<!-- Purpose: the agent rules of @stackra/iam: where code goes, entries and barrels, the package's fail-closed rules, its stores and PII handling. Boundary: documentation of packages/security/iam only. Runtime: none (Markdown). Governing contract: ADR 0208, 0132, 0333 (as amended by 0462), 0541; STA-933. -->
 
 # AGENTS — @stackra/iam
 
@@ -11,12 +11,14 @@ Permissions, policies, roles and the embedded policy decision point (ADR 0208, 0
 | You are writing…                              | It goes in…                                 |
 | --------------------------------------------- | ------------------------------------------- |
 | A port or a policy-as-data type               | `src/contracts/{ports,types,enums}/`        |
+| A configuration class (`IamStoresConfig`)     | `src/config/`                               |
 | A kind base (`Permissions`, `Policy`, `Role`) | `src/core/bases/`                           |
 | An enum, a value, a registration function     | `src/core/{enums,values,functions}/`        |
 | A driver (pipeline, scope, memory source)     | `src/core/drivers/`                         |
 | The decision point or the client snapshot     | `src/core/services/`                        |
 | An internal registry                          | `src/core/constants/`                       |
 | The record-visibility query filter (server)   | `src/node/{drivers,functions,types}/`       |
+| A Postgres store driver and its migration     | `src/node/{drivers,database/migrations}/`   |
 | A server query service (existence-only query) | `src/node/services/`                        |
 | A hook                                        | `src/react/permission/`                     |
 | A test helper or the testing plugin           | `src/testing/constants/`                    |
@@ -59,8 +61,16 @@ Permissions, policies, roles and the embedded policy decision point (ADR 0208, 0
 - **Roles at a node.** A consumer that checks a role rather than a permission (an approver, an escalation role)
   injects `RolesAtNode`; `IamRolesAtNodeDriver` answers it from the snapshot with the decision point's grant rule
   (held at or above the node, unexpired). Never list grants in the consumer.
-- **Writing a grant.** `RoleGrants` (`./contracts`) is the one write port, for the operator bootstrap only; the IAM
-  service binds it and publishes the snapshot. This package ships no grant store and no driver of it.
+- **Writing a grant.** `RoleGrants` (`./contracts`) is the one write port, for the operator bootstrap; the IAM service
+  binds it and publishes the snapshot. Its drivers are `MemoryRoleGrantsDriver` (`.`, dev and tests) and
+  `PostgresRoleGrantsDriver` (`./node`, `iam.role_grants`), picked by `IamStoresConfig.grants` (ADR 0541). The store
+  authorises nothing: rank bound, step-up and audit are the IAM service's action's.
+- **Stores (ADR 0541).** A store port joins `IamStoresConfig` when its `postgres` driver and migration land; `memory`
+  is refused at boot in `preview`, `staging` and `production`. A tenant-owned table uses the database package's
+  `rowLevelSecurity` on `tenant_id` (iam does not depend on tenancy at runtime), and every Postgres store ships a
+  `*-isolation.int.test.ts` (skill `security-tenancy-isolation-test`). A Postgres driver writes no `app.*` setting:
+  it reads the call's tenant and granted paths from the running transaction (ADR 0495). `@stackra/tenancy` is a
+  dev dependency for those isolation tests only.
 - No tenant vocabulary (R-59): scopes are the contracts `ScopeRef`. The access-control driver reads the call's
   `scope`; never read the descriptor's `scopeId` (it is going away).
 - No parameter properties and no `#private` fields: apps typecheck this source under `erasableSyntaxOnly`.
@@ -86,5 +96,6 @@ Permissions, policies, roles and the embedded policy decision point (ADR 0208, 0
 | Data         | Where                                  | Handling                                                       |
 | ------------ | -------------------------------------- | -------------------------------------------------------------- |
 | Principal id | `Actor`, `AccessExplanation.principal` | A public id; passed to the source and the audit, never logged. |
+| Grant holder | `iam.role_grants.principal`, `HeldGrant` | A public id, kept per tenant under row security; never logged. |
 | Record facts | `RecordFacts.facts`                    | Read for one evaluation and dropped; never stored or logged.   |
 | Rule values  | the filter `whereOf` builds            | Bound as query parameters; never written into SQL or logged.   |
