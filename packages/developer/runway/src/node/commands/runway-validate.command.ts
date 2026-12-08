@@ -9,7 +9,9 @@
  *          action stores in every deployed
  *          environment (`checkActionStores` against its generated manifest, STA-2798) and, in every file, the `config`
  *          blocks against the fields only the runtime may set (`checkRuntimeOnlyConfig` over `runtimeOnlyFieldsOf`, the
- *          `env` rows of the manifests the files configure, STA-2844). Each finding is one line,
+ *          `env` rows of the manifests the files configure, STA-2844) and the Workers target block against the
+ *          gateway rule (`checkWorkersGateway`, STA-3827: a private service with a public hostname, `public: true` with
+ *          no `publicReason`, a bad gateway route). Each finding is one line,
  *          `<file>: <path>: <message>`; it exits 1 on any, the engine block removed in 0.34.0 among them
  *          (`runway_engine_block_removed`, from `parseRunway`). Deprecated keys, unused cloud opt-ins and destinations whose driver is planned but not released (`plannedDestinations`:
  *          the self-hosted `compose` default, plan A42) are warnings, not findings. `stackra validate --repository`
@@ -17,7 +19,8 @@
  * Boundary: reads the runway files and the `stackra.manifest.json` files they configure; changes nothing.
  * Runtime: node
  * Governing contract: ADR 0352; ADR 0296 (enforcement, and the amendment of 2026-11-26); ADR 0506 (decision 8);
- *                     ADR 0542 (decisions 2 and 8); STA-2100; STA-2844; STA-2798; STA-3559; STA-3796.
+ *                     ADR 0542 (decisions 2 and 8; amendment of 2026-12-09); STA-2100; STA-2844; STA-2798; STA-3559;
+ *                     STA-3796; STA-3827.
  */
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -34,6 +37,7 @@ import { checkRequires } from "#core/functions/check-requires.function";
 import { checkRuntimeOnlyConfig } from "#core/functions/check-runtime-only-config.function";
 import { checkSecretsStoreEnvironments } from "#core/functions/check-secrets-store-environments.function";
 import { checkServiceDestinations } from "#core/functions/check-service-destinations.function";
+import { checkWorkersGateway } from "#core/functions/check-workers-gateway.function";
 import { deprecatedFields } from "#core/functions/deprecated-fields.function";
 import { plannedDestinations } from "#core/functions/planned-destinations.function";
 import { plannedServiceDestinations } from "#core/functions/planned-service-destinations.function";
@@ -114,6 +118,8 @@ export class RunwayValidateCommand extends Command({
         ...checkEnvironmentRegion(parsedRoot),
         // STA-3796: production never binds a Secrets Store name that carries another environment's marker.
         ...checkSecretsStoreEnvironments(parsedRoot),
+        // STA-3827: services are private behind the product's API gateway; a public host needs `public: true`.
+        ...checkWorkersGateway(parsedRoot.targets?.["cloudflare-workers"]),
       ])
         findings.push(`runway.yaml: ${path}: ${message}`);
       for (const { path, message } of [

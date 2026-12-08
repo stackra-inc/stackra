@@ -223,7 +223,8 @@ export function workersTarget(files: ReadonlyMap<string, Uint8Array>): Map<strin
   const members = document.getIn(["targets", "cloudflare-workers", "members"], true);
   if (isMap(members))
     members.commentBefore =
-      " Generated services on Cloudflare Workers (ADR 0542): add `customDomains` for the smoke checks.";
+      " Generated services on Cloudflare Workers (ADR 0542), private behind the product's API gateway (STA-3827):\n" +
+      " give the gateway the API host (`gateway.environments.<env>.customDomains`), never a service.";
   out.set("runway.yaml", encoder.encode(document.toString()));
 
   // The local runtime `stackra dev` starts for each service (its bins in the service, its versions in the catalogs)

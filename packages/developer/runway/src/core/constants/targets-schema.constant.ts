@@ -9,7 +9,8 @@
  *           (`CLOUDFLARE_WORKERS_SETTINGS_SCHEMA` for Workers members), so this schema never adds defaults. A key typed
  *           here is not proof that something reads it: the Runway inventory of 2026-11-02 lists which are read.
  * Runtime: isomorphic
- * Governing contract: ADR 0296; ADR 0289; ADR 0517; the Runway inventory of 2026-11-02 (static/ finding 1); STA-1975.
+ * Governing contract: ADR 0296; ADR 0289; ADR 0517; the Runway inventory of 2026-11-02 (static/ finding 1); STA-1975;
+ *                     STA-3827 (the Workers `gateway` block).
  */
 import { z } from "zod";
 
@@ -57,6 +58,8 @@ export const TARGETS_SCHEMA = z
           .optional(),
         observability: z.strictObject({ headSamplingRate: z.number().min(0).max(1) }).optional(),
         defaults: WORKER_SETTINGS_SCHEMA.optional(),
+        // The product's API gateway (STA-3827); the provider and `checkWorkersGateway` check its shape.
+        gateway: OPEN_OBJECT_SCHEMA.optional(),
         members: z.record(z.string(), OPEN_OBJECT_SCHEMA).optional(),
         workflows: WORKFLOWS_SCHEMA.optional(),
       })
