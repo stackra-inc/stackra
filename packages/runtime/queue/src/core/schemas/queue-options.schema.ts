@@ -62,6 +62,13 @@ export class QueueOptions extends Schema {
    * rows in the database and delivers through Cloudflare Queues (the Workers target).
    */
   driver: DriverName<QueueDriver> = "postgres";
+
+  /**
+   * The member whose jobs this service stores and reserves (`STACKRA_QUEUE_NAMESPACE`, which Runway's Compose target
+   * sets to the member key): the `postgres` driver prefixes each queue name and unique key with it, so members whose
+   * processes share one database never take each other's jobs. Empty (the default) keeps the names as they are.
+   */
+  namespace = "";
 }
 
 registerSchemas([[QueueOptions, QUEUE_CONFIG_SCHEMA]]);

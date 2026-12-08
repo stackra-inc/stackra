@@ -27,10 +27,9 @@
  *                     item A3 (the service's own timer).
  */
 import type { StackraManifest } from "@stackra/contracts";
-import { camelCase } from "@stackra/support";
+import { camelCase, cronJobId } from "@stackra/support";
 
 import { ENCORE_APP_IMPORT } from "#core/constants/encore-app-import.constant";
-import { cronJobId } from "#core/functions/cron-job-id.function";
 import { cronJobsOf } from "#core/functions/cron-jobs-of.function";
 import { encoreNameOf } from "#core/functions/encore-name-of.function";
 import { encoreSetupImports } from "#core/functions/encore-setup-imports.function";
@@ -90,16 +89,18 @@ export function emitEncoreCronJobs(
     "// so the service's own timer ticks this member's cron actions and its stored schedules once a minute. Every",
     "// replica runs it; SchedulerService.tick lets one runner through and records each fire, so a run is pushed once.",
     "// It names this member's cron keys: other members in the same process tick their own, in their own store.",
-    "startInProcessScheduler({",
-    "  tick: () =>",
-    "    app.handlers.run(",
-    "      async (container) => {",
-    `        await container.get(SchedulerService).tick(undefined, { crons: ${JSON.stringify(keys)} });`,
-    "      },",
-    "      // Never shed, as the CronJobs above: a minute's tick turned away would be a run lost (STA-1467).",
-    "      { shed: false },",
-    "    ),",
-    "});",
+    "// A process that does not host this member (STACKRA_HOSTED_SERVICES) starts no timer for it.",
+    "if (app.hosted !== false)",
+    "  startInProcessScheduler({",
+    "    tick: () =>",
+    "      app.handlers.run(",
+    "        async (container) => {",
+    `          await container.get(SchedulerService).tick(undefined, { crons: ${JSON.stringify(keys)} });`,
+    "        },",
+    "        // Never shed, as the CronJobs above: a minute's tick turned away would be a run lost (STA-1467).",
+    "        { shed: false },",
+    "      ),",
+    "  });",
     "",
   ];
   const header = generatedHeader({

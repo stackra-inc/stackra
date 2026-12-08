@@ -97,10 +97,15 @@ const WIRING: Readonly<Record<string, readonly string[]>> = {
   query: ["@stackra/events", "@stackra/queue"],
 };
 
-/** What gen's wiring imports for a service that runs `@stackra/tenancy` (its actions, events, queues and crons). */
+/**
+ * What gen's wiring imports for a service that runs `@stackra/tenancy` (its actions, events, queues and crons). Gen
+ * binds `SchedulerService` for the crons, whose tick lock is `@stackra/locking`'s `Locks`, so the wiring imports that
+ * package too (STA-3273).
+ */
 const TENANCY_WIRING: readonly string[] = [
   "@stackra/actions",
   "@stackra/events",
+  "@stackra/locking",
   "@stackra/queue",
   "@stackra/scheduler",
 ];

@@ -66,6 +66,16 @@ const channels = member("services/channels", {
     'import { Subscription } from "encore.dev/pubsub";\nexport const s = new Subscription(itemPublished, "channels-item-published", {});\n',
 });
 
+/** A member's server entry, passing its bundle to `createApp` or not (an older gen's). */
+const serverEntry = (bundle: boolean) =>
+  `export const app = await createApp(M, { wiring${bundle ? ', bundle: ["catalogue","channels"]' : ""} });\n`;
+
+/** `base` with its server entry, passing its bundle or not. */
+const withEntry = (base: RuntimeMember, bundle: boolean): RuntimeMember => ({
+  ...base,
+  files: new Map([...base.files, [".stackra/entry/server.ts", serverEntry(bundle)]]),
+});
+
 /** The text of `path` in a plan. */
 function body(plan: ReturnType<typeof planBuildFolder>, path: string): string {
   const file = plan.files.find((entry) => entry.path === path);
@@ -105,6 +115,10 @@ describe("planBuildFolder", () => {
       engine: "1.58.10",
       packageManager: "pnpm@12.16.1",
       services: ["catalogue", "channels"],
+      members: [
+        { member: "catalogue", service: "catalogue" },
+        { member: "channels", service: "channels" },
+      ],
       databases: [
         { name: "channels", service: "channels", migrations: "services/channels/migrations" },
       ],
@@ -117,6 +131,11 @@ describe("planBuildFolder", () => {
     expect(JSON.parse(body(plan, "stackra-build.json"))).toEqual(expected);
     expect(body(plan, "stackra-migrate.mjs")).toContain("schema_migrations_history");
     expect(body(plan, "stackra-migrate.mjs")).toContain("stackra:timeout=");
+    // the app role gets the migration role's rights, the system functions' EXECUTE through the system-access role
+    expect(body(plan, "stackra-migrate.mjs")).toContain("async function mirrorRights(client)");
+    expect(body(plan, "stackra-migrate.mjs")).toContain(
+      "has_table_privilege(current_user, r.t, p)",
+    );
     expect(body(plan, "services/channels/migrations/1_items.up.sql")).toContain(
       "CREATE TABLE items",
     );
@@ -146,6 +165,19 @@ describe("planBuildFolder", () => {
     });
     expect(planBuildFolder([wired], OPTIONS).facts.scheduler).toBe("in-process");
     expect(plan.facts.scheduler).toBeUndefined();
+  });
+
+  it("records that every member's server entry passes its bundle, and not when an older gen's does not (round 7)", () => {
+    const both = planBuildFolder([withEntry(catalogue, true), withEntry(channels, true)], OPTIONS);
+    expect(
+      both.files.some((file) => /^src\/[^/]+\/_stackra\/entry\/server\.ts$/.test(file.path)),
+    ).toBe(true);
+    expect(both.facts.bundled).toBe(true);
+    expect(
+      planBuildFolder([withEntry(catalogue, true), withEntry(channels, false)], OPTIONS).facts
+        .bundled,
+    ).toBeUndefined();
+    expect(plan.facts.bundled).toBeUndefined();
   });
 
   it("refuses a bad group, a bad package manager, no lockfile and the engine locked at another version", () => {
@@ -238,6 +270,31 @@ describe("scanBuildFacts", () => {
 
   it("refuses two services that declare one route, as the engine would at start", () => {
     const { errors } = scanBuildFacts([api("billing"), api("digest")], "app", "1.58.10");
+    expect(
+      scanBuildFacts(
+        [
+          {
+            path: "services/digest/api.ts",
+            content: '{ method: "GET", path: "/readyz", expose: true }',
+          },
+        ],
+        "app",
+        "1.58.10",
+      ).facts.probes,
+    ).toBe("digest");
+    // An adopted engine name: the member key stays the folder's (R4-H1).
+    expect(
+      scanBuildFacts(
+        [
+          {
+            path: "services/shop/encore.service.ts",
+            content: 'export default new Service("orders");',
+          },
+        ],
+        "app",
+        "1.58.10",
+      ).facts.members,
+    ).toEqual([{ member: "shop", service: "orders" }]);
     expect(errors.map((error) => [error.code, error.subject])).toEqual([
       ["build_route_taken", "GET /healthz"],
       ["build_route_taken", "PUT /app/holds/:digestId/release"],

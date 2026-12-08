@@ -5,6 +5,7 @@
  *           no other service reads it.
  * Runtime: node
  */
+import { isHostedService } from "@stackra/app/server";
 import { provideDatabaseUrl } from "@stackra/database/node";
 import { SQLDatabase } from "encore.dev/storage/sqldb";
 
@@ -14,4 +15,5 @@ export const database = new SQLDatabase("channels", {
 });
 
 // `#stackra/boot` reads it at connect; every generated Encore file imports this one first.
-provideDatabaseUrl(database.connectionString);
+// A process that hosts another member of the image (STACKRA_HOSTED_SERVICES) leaves it alone.
+if (isHostedService("channels")) provideDatabaseUrl(database.connectionString);

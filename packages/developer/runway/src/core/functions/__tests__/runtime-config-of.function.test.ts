@@ -34,6 +34,11 @@ describe("runtimeConfigOf", () => {
         base_url: BASE,
       },
       log_config: "info",
+      // One process per member: each finds the others at their Compose service.
+      service_discovery: {
+        catalogue: { base_url: "http://app-catalogue:8080" },
+        channels: { base_url: "http://app-channels:8080" },
+      },
       graceful_shutdown: { total: 30 },
       sql_servers: [
         {
@@ -73,9 +78,29 @@ describe("runtimeConfigOf", () => {
       project: "acme",
       environment: "staging",
       baseUrl: BASE,
-      facts: { ...COMPOSE_FACTS, databases: [], topics: [], secrets: [] },
+      facts: { ...COMPOSE_FACTS, services: ["catalogue"], databases: [], topics: [], secrets: [] },
     });
     expect(Object.keys(config)).toEqual(["$schema", "metadata", "log_config", "graceful_shutdown"]);
     expect(config["metadata"]).toMatchObject({ env_name: "staging", env_type: "development" });
+  });
+
+  it("finds an adopted engine service at its member's Compose service (R4-H1)", () => {
+    const config = runtimeConfigOf({
+      project: "compose-proof",
+      environment: "production",
+      baseUrl: "http://127.0.0.1:18080",
+      facts: {
+        ...COMPOSE_FACTS,
+        services: ["catalogue", "orders"],
+        members: [
+          { member: "catalogue", service: "catalogue" },
+          { member: "shop", service: "orders" },
+        ],
+      },
+    });
+    expect(config["service_discovery"]).toEqual({
+      catalogue: { base_url: "http://app-catalogue:8080" },
+      orders: { base_url: "http://app-shop:8080" },
+    });
   });
 });

@@ -15,10 +15,7 @@
  * Governing contract: ADR 0294 (decision 20: one formula per identity); ADR 0148 (decisions 3, 4 and 6); ADR 0238
  *                     (decision 1: one database per service); STA-2932; STA-2933; STA-2935.
  */
-import { kebabCase, snakeCase } from "@stackra/support";
-
-import { memberCronJobId } from "#core/functions/member-cron-job-id.function";
-import { schedulesCronJobId } from "#core/functions/schedules-cron-job-id.function";
+import { kebabCase, memberCronJobId, schedulesCronJobId, snakeCase } from "@stackra/support";
 
 /** The prefix of a relay subscription's subject: `relay orders.order.paid.v1`. */
 const RELAY = "relay ";

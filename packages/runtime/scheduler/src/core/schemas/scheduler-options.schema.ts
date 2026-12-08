@@ -1,7 +1,8 @@
 /**
  * Stackra file contract:
  * Purpose: `SchedulerOptions`, the shape of `SchedulerConfig`: which schedule driver runs, the catch-up window of a
- *          tick, the default missed-run policy, and how Cron Triggers drive the scheduler on the Workers target.
+ *          tick, the default missed-run policy, how Cron Triggers drive the scheduler on the Workers target, and the
+ *          member namespace.
  * Boundary: a shape class; it registers this package's own schema (`SCHEDULER_CONFIG_SCHEMA`) for itself when the
  *           module loads, so `buildConfig(SchedulerConfig)` validates with no generated file. Deploy-time values only.
  * Runtime: isomorphic
@@ -55,6 +56,14 @@ export class SchedulerOptions extends Schema {
 
   /** The missed-run policy of every cron of an action, and of a stored schedule that names none. */
   misfire: Misfire = Misfire.CatchUp;
+
+  /**
+   * The member whose ticks this service runs (`STACKRA_SCHEDULER_NAMESPACE`, which Runway's Compose target sets to the
+   * member key, STA-3273): the tick lock is `scheduler:tick:<namespace>`, so members whose lock stores share one database
+   * each tick every minute, and a stored schedule whose action this process does not bind is another member's and is
+   * left to it, not reported as skipped. Empty (the default) keeps one platform-wide tick lock.
+   */
+  namespace = "";
 }
 
 registerSchemas([[SchedulerOptions, SCHEDULER_CONFIG_SCHEMA]]);

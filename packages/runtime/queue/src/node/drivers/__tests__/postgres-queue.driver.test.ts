@@ -5,7 +5,8 @@
  *          through their system functions answering ids and owners (none for a platform job), a unique conflict read
  *          as `false`, a load reading the row back into a job (scope, origin, keys and failure), redrive guarded by the
  *          unique key read through `queue.unique_key_holders`, the fairness columns written and read back, a throttle
- *          release that gives the attempt back, and batches counted in place. The fair pick's SQL is the migration's
+ *          release that gives the attempt back, batches counted in place, and a namespaced member's queue names and
+ *          unique keys stored as `<namespace>:<name>` and read back bare (STA-3273). The fair pick's SQL is the migration's
  *          (`queue.reserve_job`), tested there and in the integration tier.
  * Boundary: test only; a stand-in entity manager records each statement and answers fixed rows, so no database runs.
  *           The SQL itself runs in the integration tier.
@@ -16,6 +17,7 @@ import { Duration } from "@stackra/contracts";
 import type { Database } from "@stackra/database";
 import { describe, expect, it } from "@stackra/testing";
 
+import type { QueueConfig } from "#config/queue.config";
 import { JobStatus, QueueDriver } from "#contracts/index";
 import type { QueuedJob } from "#contracts/index";
 import { PostgresQueueDriver } from "#node/drivers/postgres-queue.driver";
@@ -125,6 +127,60 @@ describe(PostgresQueueDriver, () => {
     expectBound(statements);
   });
 
+  it("keeps a namespaced member's queue names and unique keys apart, and reads them back bare", async () => {
+    const config = { namespace: "digest" } as QueueConfig;
+    const pushed = databaseWith([{ id: "job_a" }]);
+    await new PostgresQueueDriver(pushed.database, config).push(job);
+    expect(pushed.statements[0]?.params[1]).toBe("digest:delivery");
+    expect(pushed.statements[0]?.params[8]).toBe("digest:messages.message.deliver@1:scp_1");
+    const reserved = databaseWith([]);
+    const driver = new PostgresQueueDriver(reserved.database, config);
+    await driver.reserve("delivery", NOON);
+    await driver.reserve(undefined, NOON);
+    // a named queue in its namespace; with none named, any queue of the namespace (round 6)
+    expect(reserved.statements.map((statement) => statement.params[0])).toEqual([
+      "digest:delivery",
+      "digest:",
+    ]);
+    expect(reserved.statements[1]?.sql).toBe(
+      "select id, tenant_id from queue.reserve_job_in(?::varchar, ?::timestamptz)",
+    );
+    const loaded = databaseWith([
+      { ...ROW, queue: "digest:delivery", unique_key: "digest:messages.message.deliver@1:scp_1" },
+    ]);
+    const read = await new PostgresQueueDriver(loaded.database, config).load("job_a");
+    expect(read?.queue).toBe("delivery");
+    expect(read?.uniqueKey).toBe("messages.message.deliver@1:scp_1");
+    const listed = databaseWith([]);
+    await new PostgresQueueDriver(listed.database, config).deadLetters(undefined, 5);
+    expect(listed.statements[0]?.sql).toContain("starts_with(queue, ?)");
+    expect(listed.statements[0]?.params).toEqual(["digest:", 5]);
+    // without a namespace, a dead-letter list of no queue keeps to bare names
+    const bare = databaseWith([]);
+    await new PostgresQueueDriver(bare.database).deadLetters(undefined, 5);
+    expect(bare.statements[0]?.sql).toContain("strpos(queue, ':') = 0");
+    // and a push keeps the name as it is
+    const plain = databaseWith([{ id: "job_a" }]);
+    await new PostgresQueueDriver(plain.database).push(job);
+    expect(plain.statements[0]?.params[1]).toBe("delivery");
+  });
+
+  it("refuses a queue name that holds the namespace separator (round 7)", async () => {
+    const { database, statements } = databaseWith([]);
+    const driver = new PostgresQueueDriver(database, { namespace: "digest" } as QueueConfig);
+    await expect(driver.push({ ...job, queue: "example:delivery" })).rejects.toThrow(
+      /holds no ":"/,
+    );
+    await expect(driver.reserve("a:b", NOON)).rejects.toThrow(TypeError);
+    await expect(driver.deadLetters("a:b", 5)).rejects.toThrow(TypeError);
+    await expect(driver.claimDead({ queue: "a:b", limit: 1 })).rejects.toThrow(TypeError);
+    expect(statements).toEqual([]);
+    // a unique key may hold one
+    const pushed = databaseWith([{ id: "job_a" }]);
+    await new PostgresQueueDriver(pushed.database).push({ ...job, uniqueKey: "touch.run:minute" });
+    expect(pushed.statements[0]?.params[8]).toBe("touch.run:minute");
+  });
+
   it("writes and reads back the fairness columns", async () => {
     const { database, statements } = databaseWith([
       {
@@ -199,7 +255,11 @@ describe(PostgresQueueDriver, () => {
       "select id, tenant_id from queue.reserve_job(?::varchar, ?::timestamptz)",
     );
     expect(named?.params).toEqual(["delivery", NOON]);
-    expect(any?.params).toEqual([null, NOON]);
+    // no queue named: only bare names, never a namespaced member's jobs (round 6)
+    expect(any?.sql).toBe(
+      "select id, tenant_id from queue.reserve_job_in(?::varchar, ?::timestamptz)",
+    );
+    expect(any?.params).toEqual(["", NOON]);
     expectBound(statements);
   });
 
@@ -246,9 +306,13 @@ describe(PostgresQueueDriver, () => {
     expect(statements[0]?.sql).toBe(
       "select id, tenant_id from queue.claim_dead_jobs(?::varchar, ?::varchar, ?::integer)",
     );
+    // no queue named: the dead letters of bare names only (round 6)
+    expect(statements[1]?.sql).toBe(
+      "select id, tenant_id from queue.claim_dead_jobs_in(?::varchar, ?::varchar, ?::integer)",
+    );
     expect(statements.map((statement) => statement.params)).toEqual([
       [null, "delivery", 10],
-      ["job_a", null, 1],
+      ["job_a", "", 1],
     ]);
     expectBound(statements);
   });

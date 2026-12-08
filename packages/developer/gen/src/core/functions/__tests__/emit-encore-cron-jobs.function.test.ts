@@ -61,22 +61,22 @@ describe("emitEncoreCronJobs", () => {
       'import { SchedulerService, startInProcessScheduler } from "@stackra/scheduler";',
     );
     expect(
-      content
-        .trimEnd()
-        .endsWith(
-          [
-            "startInProcessScheduler({",
-            "  tick: () =>",
-            "    app.handlers.run(",
-            "      async (container) => {",
-            '        await container.get(SchedulerService).tick(undefined, { crons: ["billing.invoice.send_reminders@1"] });',
-            "      },",
-            "      // Never shed, as the CronJobs above: a minute's tick turned away would be a run lost (STA-1467).",
-            "      { shed: false },",
-            "    ),",
-            "});",
-          ].join("\n"),
-        ),
+      content.trimEnd().endsWith(
+        [
+          // A process that does not host this member (STACKRA_HOSTED_SERVICES) starts no timer for it.
+          "if (app.hosted !== false)",
+          "  startInProcessScheduler({",
+          "    tick: () =>",
+          "      app.handlers.run(",
+          "        async (container) => {",
+          '          await container.get(SchedulerService).tick(undefined, { crons: ["billing.invoice.send_reminders@1"] });',
+          "        },",
+          "        // Never shed, as the CronJobs above: a minute's tick turned away would be a run lost (STA-1467).",
+          "        { shed: false },",
+          "      ),",
+          "  });",
+        ].join("\n"),
+      ),
     ).toBe(true);
   });
 

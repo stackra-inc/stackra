@@ -20,6 +20,15 @@
  *          One that declares `@stackra/iam` and `@stackra/scope` also binds scope's `GrantedScopes` to IAM's `iam`
  *          driver and `ScopeResolver` to the `chain`, which the generated endpoints ask for a signed-in caller's scope
  *          (`servedCallOptions`, STA-3274).
+ *          One that declares `@stackra/outbox` and `@stackra/database` binds `ChangeFeed` and `InboxDriver` to
+ *          `postgres`, and with `@stackra/queue` binds `EventPublisher` to `broker` (the relay publishes each envelope to
+ *          its topic through the queue's `BrokerPublisher`): a service that listens to another's events declares the
+ *          outbox for its inbox, and with no driver bound these ports stopped its production image at start (the
+ *          Compose proof, STA-3273). One that declares `@stackra/scheduler` and `@stackra/database` binds
+ *          `ScheduleDriver` to `postgres`, the store of the stored schedules and the fire records that let one replica
+ *          tick a minute (STA-3273); with `@stackra/tenancy` and `@stackra/scope` too, `CronScopes` takes `tenancy`, so a
+ *          per-scope cron runs once for each tenant the scope tree shows (with SchedulerService bound, the port had two
+ *          candidates and no default, and the image stopped at start).
  * Boundary: pure. A package's own wiring is left to its test default; a host that does not declare the port's package
  *           gets none. One wiring serves every runtime of an app, so an app with both a browser and a native target
  *           takes `memory` in its wiring and asks for the `native` rows again for its native entry's `nativeWiring`.
@@ -143,6 +152,41 @@ const SYSTEM_PORTS: readonly SystemPort[] = [
     requires: ["@stackra/database"],
     port: { name: "PolicySnapshotStore", from: "@stackra/iam/contracts" },
     server: "postgres",
+  },
+  // The outbox's change feed: the service's own `outbox` tables, which the outbox migrations make (STA-3273).
+  {
+    package: "@stackra/outbox",
+    requires: ["@stackra/database"],
+    port: { name: "ChangeFeed", from: "@stackra/outbox/contracts" },
+    server: "postgres",
+  },
+  // The inbox's store: the service's own `outbox.inbox` table (STA-3273).
+  {
+    package: "@stackra/outbox",
+    requires: ["@stackra/database"],
+    port: { name: "InboxDriver", from: "@stackra/outbox/contracts" },
+    server: "postgres",
+  },
+  // The relay's publisher: each envelope to its event topic, through the queue's broker publisher (STA-3273).
+  {
+    package: "@stackra/outbox",
+    requires: ["@stackra/queue"],
+    port: { name: "EventPublisher", from: "@stackra/outbox/contracts" },
+    server: "broker",
+  },
+  // The scheduler's schedules and fire records: the service's own `scheduler` tables (STA-3273).
+  {
+    package: "@stackra/scheduler",
+    requires: ["@stackra/database"],
+    port: { name: "ScheduleDriver", from: "@stackra/scheduler/contracts" },
+    server: "postgres",
+  },
+  // The scopes a per-scope cron runs for: each tenant node of the scope tree (STA-3273).
+  {
+    package: "@stackra/tenancy",
+    requires: ["@stackra/scheduler", "@stackra/scope"],
+    port: { name: "CronScopes", from: "@stackra/scheduler/contracts" },
+    server: "tenancy",
   },
   // The scope tree the access driver and the scope resolvers read a node from: the service's own table (STA-2810).
   {

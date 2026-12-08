@@ -8,7 +8,8 @@
  *          one, so the bus, inbox and relay connect at service start, and its `#stackra/runway-config` when gen writes
  *          one, so runway's `config` values of the running environment reach the configuration (STA-2798), and its
  *          wiring through `withTracing` of `#stackra/tracing` when gen writes one, so the `Tracer` port is bound to the
- *          OTLP driver the app's configuration asks for (A8); the seed entry hands `bootApp` the same runway values. The native entry of an app with web and native
+ *          OTLP driver the app's configuration asks for (A8), and the member keys its image bundles (`ir.bundle`) as
+ *          `bundle`, so `createApp` refuses a `STACKRA_HOSTED_SERVICES` that names anything else (STA-3273); the seed entry hands `bootApp` the same runway values. The native entry of an app with web and native
  *          targets takes `nativeWiring`, whose follow-the-system ports default to the native drivers. A service with
  *          seeders and a boot also gets `seed`, which `stackra db seed` runs: it boots the container, connects the
  *          database over `directDatabaseUrl()` without the relay loop, hands `runSeedEntry` its seeders (key, module,
@@ -72,12 +73,17 @@ export function emitRuntimeEntries(
       // The OTLP tracer the app's configuration asks for, bound over the generated wiring (A8).
       const tracing = runtime === "server" && generated.includes(".stackra/gen/tracing.ts");
       const wired = tracing ? "wiring: withTracing(wiring)" : "wiring";
+      // The members the engine bundles into the image, checked against STACKRA_HOSTED_SERVICES before boot (STA-3273).
+      const bundle =
+        runtime === "server" && ir.bundle !== undefined && ir.bundle.length > 0
+          ? `, bundle: ${JSON.stringify(ir.bundle)}`
+          : "";
       const call =
         runtime === "browser"
           ? "await createApp(wiring)"
           : runtime === "native"
             ? `createApp(${root.name}, { wiring })`
-            : `await createApp(${root.name}, { ${wired}${boots ? ", boot" : ""}${runway ? ", runway: runwayConfig" : ""} })`;
+            : `await createApp(${root.name}, { ${wired}${boots ? ", boot" : ""}${runway ? ", runway: runwayConfig" : ""}${bundle} })`;
       const header = generatedHeader({
         from: `stackra.config.ts, the root module and #stackra/wiring`,
         purpose: `the ${runtime} runtime entry of ${ir.package}: builds the app from the root module and the generated wiring.`,

@@ -23,6 +23,10 @@ import { QUEUE_DRIVERS } from "#core/constants/queue-drivers.constant";
 /** The shipped `QueueConfig$`. */
 export const QUEUE_CONFIG_SCHEMA = z.object({
   driver: z.enum(QUEUE_DRIVERS).default("postgres"),
+  namespace: z
+    .string()
+    .regex(/^(?:[a-z][a-z0-9-]*)?$/)
+    .default(""),
   health: HEALTH_CHECK_SCHEMA,
   cloudflareQueues: z
     .object({

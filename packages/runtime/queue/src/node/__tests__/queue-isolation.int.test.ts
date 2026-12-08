@@ -8,7 +8,10 @@
  *          its no-owner session in a transaction of its own for the job's owner; an owned job with no isolation bound,
  *          or a claim that does not load, fails the drain and is never skipped. The operator's commands claim dead
  *          letters across owners and load or redrive each in its owner, and a redrive is refused while a live job of
- *          another owner holds the same unique key.
+ *          another owner holds the same unique key. Two members' namespaced drivers over one database reserve only
+ *          their own jobs, and read the queue and unique key back bare (STA-3273); in a database mixing bare and
+ *          namespaced jobs, a reservation or dead-letter claim with no queue named keeps to its own namespace, and the
+ *          driver with no namespace never takes a member's job (round 6).
  * Boundary: integration tier (`.int`): runs only where `TESTBED_POSTGRES_HOST` names a Postgres and is skipped elsewhere.
  *           One fresh database for the file (`ownerPostgres`); the superuser seeds and checks, everything under test
  *           runs as the service role (`asService`, `OwnerIsolation`). Tests share the database and run in order, each
@@ -27,6 +30,7 @@ import { Database } from "@stackra/database";
 import { ErrorKind, Refusal } from "@stackra/errors";
 import { afterAll, beforeAll, describe, expect, it } from "@stackra/testing";
 
+import type { QueueConfig } from "#config/queue.config";
 import { QueueDriver } from "#contracts/index";
 import { JobOutcome } from "#core/enums/job-outcome.enum";
 import { JobClaimNotLoadedError } from "#core/errors/job-claim-not-loaded.error";
@@ -387,5 +391,78 @@ describe.skipIf(HOST === undefined)("queue row security on Postgres", () => {
 
   it("is a QueueDriver", () => {
     expect(driver).toBeInstanceOf(QueueDriver);
+  });
+
+  it("keeps two members' queues apart in one database by their namespaces (STA-3273)", async () => {
+    const example = new PostgresQueueDriver(postgres.database, {
+      namespace: "example",
+    } as QueueConfig);
+    const digest = new PostgresQueueDriver(postgres.database, {
+      namespace: "digest",
+    } as QueueConfig);
+    // Each member's job of the same queue and unique key, as two members that host one package push them.
+    await seed("job_ns_example", null, "example:shared", { uniqueKey: "example:touch.run:minute" });
+    await seed("job_ns_digest", null, "digest:shared", { uniqueKey: "digest:touch.run:minute" });
+    const now = new Date(Date.now() + 1000);
+    const [first, second] = [
+      await digest.reserve("shared", now),
+      await digest.reserve("shared", now),
+    ];
+    expect(first?.id).toBe("job_ns_digest");
+    expect(second).toBeUndefined();
+    expect((await example.reserve("shared", now))?.id).toBe("job_ns_example");
+    // The un-namespaced driver sees neither under the bare name.
+    expect(await driver.reserve("shared", now)).toBeUndefined();
+    // Read back, the queue and the unique key carry no namespace.
+    const loaded = await digest.load("job_ns_digest" as never);
+    expect(loaded?.queue).toBe("shared");
+    expect(loaded?.uniqueKey).toBe("touch.run:minute");
+  });
+  it("keeps a reservation with no queue named inside its namespace in a mixed database (round 6)", async () => {
+    const example = new PostgresQueueDriver(postgres.database, {
+      namespace: "example",
+    } as QueueConfig);
+    const digest = new PostgresQueueDriver(postgres.database, {
+      namespace: "digest",
+    } as QueueConfig);
+    // A bare job, as a process with no namespace stores it, beside two members' jobs on queues of their own.
+    await seed("job_mixed_bare", null, "mixed");
+    await seed("job_mixed_digest", null, "digest:emails");
+    await seed("job_mixed_example", null, "example:reports");
+    await seed("job_mixed_dead_bare", null, "mixed", { status: "dead" });
+    await seed("job_mixed_dead_digest", null, "digest:emails", { status: "dead" });
+    const now = new Date(Date.now() + 1000);
+    // A member with no queue named takes any queue of its own namespace, and nothing else.
+    expect((await digest.reserve(undefined, now))?.id).toBe("job_mixed_digest");
+    expect(await digest.reserve(undefined, now)).toBeUndefined();
+    expect((await example.reserve(undefined, now))?.id).toBe("job_mixed_example");
+    // The driver with no namespace drains bare names only: never a member's job.
+    const taken: string[] = [];
+    for (let claim = await driver.reserve(undefined, now); claim !== undefined;) {
+      taken.push(claim.id);
+      // oxlint-disable-next-line no-await-in-loop -- drains the bare jobs one reservation at a time
+      claim = await driver.reserve(undefined, now);
+    }
+    expect(taken).toContain("job_mixed_bare");
+    expect(
+      taken.some(
+        (id) =>
+          id.startsWith("job_ns_") || id.startsWith("job_mixed_d") || id.startsWith("job_mixed_e"),
+      ),
+    ).toBe(false);
+    // Dead letters claimed with no queue named keep to the namespace too.
+    const bareDead = await driver.claimDead({ limit: 50 });
+    expect(bareDead.map((claim) => claim.id)).toContain("job_mixed_dead_bare");
+    expect(bareDead.map((claim) => claim.id)).not.toContain("job_mixed_dead_digest");
+    expect((await digest.claimDead({ limit: 50 })).map((claim) => claim.id)).toEqual([
+      "job_mixed_dead_digest",
+    ]);
+    // and so does a dead-letter list with no queue named (round 7)
+    const listed = (await driver.deadLetters(undefined, 50)).map((job) => job.id);
+    expect(listed).toContain("job_mixed_dead_bare");
+    expect(listed).not.toContain("job_mixed_dead_digest");
+    expect((await digest.deadLetters(undefined, 50)).map((job) => job.id)).toEqual([
+      "job_mixed_dead_digest",
+    ]);
   });
 });

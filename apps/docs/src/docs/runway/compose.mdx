@@ -9,10 +9,10 @@ default for a created app.
 
 ```bash
 stackra runway compose build   [--env <env>] [--json]
-stackra runway compose render  [--env <env>] [--image <reference>] [--json]
+stackra runway compose render  [--env <env>] [--image <images>] [--json]
 stackra runway compose secrets [--env <env>] [--json]
-stackra runway compose smoke   [--env <env>] [--image <reference>] [--json]
-stackra runway compose up      [--env <env>] [--image <reference>] [--json]
+stackra runway compose smoke   [--env <env>] [--image <images>] [--json]
+stackra runway compose up      [--env <env>] [--image <images> | --rollback previous|<at>] [--json]
 stackra runway compose down    [--env <env>] [--volumes] [--images]
 ```
 
@@ -55,6 +55,31 @@ Members built into one image share one path space. Put them in one host app (an 
 `services/`), so one member serves `/healthz` and `/readyz` and a package with routes has one host. The export refuses
 two services that declare one route, since the image would stop at start.
 
+## One process per member
+
+The runtime's database connection is process-wide, so members sharing a process would share a database. With several
+service members, `build` runs the engine once per member (`encore build docker --services <engine service> --gateways
+api-gateway`, the engine's build-time selection) and records each image by member key. The engine trims each image's
+runtime config to its member's database and gateway, but still bundles every member's code, so each image bakes in
+`STACKRA_HOSTED_SERVICES=<member key>` and `STACKRA_HOSTING=compose`, `render` sets both again on each app service, and
+the process boots only that member (`createApp` and gen's generated files skip the others). Each member is its own
+Compose service, `app-<member key>`, with `infra.app.replicas` containers and ports following the previous member's.
+The member that serves `/readyz` is health-checked there, the others on the engine's `/__encore/healthz`.
+
+Everything Runway sets per member uses the member key: the service name, the hosted list, the queue and scheduler
+namespaces (`STACKRA_QUEUE_NAMESPACE`, `STACKRA_SCHEDULER_NAMESPACE`) and the image map. A member that adopts an engine
+service name (`defineService({ encore: { service: "orders" } })` for member `shop`) is still `app-shop`; only the
+engine's build and its service discovery use `orders`.
+
+The hosted list fails closed. Gen writes the member keys each image bundles into its server entry, and the process
+refuses to start, naming the bundle's members, when the list names anything else (a typo, or an engine service name), or
+when it is unset on a self-hosted image of several members. A container that would host nothing never comes up, so the
+smoke and `up --wait` fail. `render` refuses an app of several members whose server entries an older gen wrote with no
+member list (`compose_bundle_missing`): generate the services again, then export.
+
+An app of several members always runs one image per member. `--image` then names each one,
+`<member>=<image>,<member>=<image>`; one image for such an app is refused.
+
 ## What each command does
 
 - **`build`** builds the app image in four steps:
@@ -66,9 +91,11 @@ two services that declare one route, since the image would stop at start.
        runs as your own user, so on Linux the files it writes stay yours. The package store stays in the container's
        `/tmp`, so it never reaches the image;
      - the engine's image build: the build folder is mounted read-only and copied inside the container. This run has
-       no Docker socket either: it pushes the engine image to a throwaway registry on the loopback interface. The
-       host pulls the image from there, then removes the registry. No container ever holds the host's Docker
-       socket.
+       no Docker socket either: it pushes the engine image to a throwaway registry that publishes no port on the
+       host. The host then pulls the image from a read-only twin of that registry (the same storage, mounted
+       read-only, on a random loopback port, which refuses every push) by the digest the push left, read in the same
+       container straight after the push, and checks the image carries it. Both registries are then removed. No
+       container ever holds the host's Docker socket.
 
      Both runs set `DISABLE_ENCORE_TELEMETRY=1`.
 
@@ -80,18 +107,20 @@ two services that declare one route, since the image would stop at start.
   The engine runs only inside the builder container, never on the host.
 
 - **`render`** writes two files into the environment's folder:
-  - `compose.yaml`, with every image pinned. The app image is the `--image` you pass, else the one pinned earlier,
-    else the last build's. Postgres and the queue are pinned by digest.
+  - `compose.yaml`, with every image pinned. The app images are the `--image` you pass, else the ones pinned earlier,
+    else the last build's, one per member. Postgres and the queue are pinned by digest.
   - `roles.sql`, which makes the database roles.
 
-  An `--image` given to `render` or `up` is recorded in `pin.json`, and later commands keep it until the next pin or
-  build. `render` then prints the secret names the secrets file must hold. Neither file holds a secret value:
+  An `--image` given to `render` or `up` is recorded in `pin.json` (every member's image), and later commands keep it
+  until the next pin or build. `render` then prints the secret names the secrets file must hold. Neither file holds a secret value:
   each one is a `${NAME}` placeholder.
 
 - **`secrets`** writes the environment's `secrets.env` with mode 0600. It takes the values from the command's own
   environment, one value for each name:
-  - Runway's three database passwords: `STACKRA_DB_ADMIN_PASSWORD`, `STACKRA_DB_APP_PASSWORD` and
-    `STACKRA_DB_MIGRATOR_PASSWORD`. Each needs at least 16 characters, from `A-Z`, `a-z`, `0-9` and `. _ ~ + = -`.
+  - Runway's two database passwords: `STACKRA_DB_ADMIN_PASSWORD` and `STACKRA_DB_APP_PASSWORD`. Each needs at least
+    16 characters, from `A-Z`, `a-z`, `0-9` and `. _ ~ + = -`. The migration role's password is not in the file: each
+    `up` makes a new one, hands it only to the `roles` and `migrate` one-offs through Compose's environment, and
+    removes those containers once the up is done, so no copy stays on the host.
   - Every name that a service member's `runway.yaml` lists under `secrets`. A name Runway or the runtime uses itself
     (`STACKRA_DB_*`, `NODE_*`, `PG*` and others) is refused.
 
@@ -109,8 +138,10 @@ two services that declare one route, since the image would stop at start.
 
 - **`up`** does these steps in order:
   1. It checks that the secrets file exists, has mode 0600 and holds every name.
-  2. It checks the Postgres major version and refuses three cases:
+  2. It checks the Postgres major version and refuses four cases:
      - an image whose tag names no major (use a tag such as `17-alpine`);
+     - a major below 16: the migration role acts as the packages' system-access role through `SET` membership, which
+       older servers lack;
      - a change of major on data an earlier `up` wrote;
      - a data volume with no record of what wrote it.
 
@@ -118,8 +149,8 @@ two services that declare one route, since the image would stop at start.
 
   3. It renders again and runs the smoke.
   4. It starts the project, then waits until every service is healthy.
-  5. It records the run: one line in `deploys.jsonl` (when, which image, which Postgres image) and the Postgres image in
-     `state.json`.
+  5. It records the run: one line in `deploys.jsonl` (when, every member's image by member key, which Postgres image)
+     and the Postgres image in `state.json`.
 
   The services start in this order:
   1. `postgres`, with its data on a named volume and no published port;
@@ -134,11 +165,17 @@ two services that declare one route, since the image would stop at start.
   `--volumes` also deletes that environment's database and queue data. `--images` also removes the app image and the
   builder image. It never prunes anything else.
 
-To roll back, run `up --image <image>` with an earlier image from `deploys.jsonl`. That image must still exist on the
-host. It runs against the schema as the migrations left it: migrations only go forward (ADR 0159), so an older image
-must still work with the newer tables.
+To roll back, run `up --rollback previous`, or `up --rollback <at>` with an `at` time from `deploys.jsonl`. Each
+`previous` steps one deploy further back: a rollback's record names the deploy it went back to, so a second
+`previous` never returns to the deploy just rolled away from. Every member goes back together to that record's images,
+each on its own image, hosted list and queue namespace; the images are pinned as if given with `--image`. They must
+still exist on the host. They run against the schema as the migrations left it: migrations only go forward (ADR 0159),
+so an older image must still work with the newer tables, which holds only when the newer migrations were expand-only.
+Each record holds every database's applied version after its `up`, and a rollback to code older than the database's
+schema prints a warning naming both versions. A record written before each member's image was recorded names one
+image, and is refused for an app of several members.
 
-The roles file needs psql 15 or later (`\getenv`). A Postgres 14 image fails at the `roles` step.
+The roles file needs Postgres 16 or later; it refuses an older server first.
 
 ## Database roles
 
@@ -181,18 +218,42 @@ With a database, the Compose file also sets `STACKRA_QUEUE_WORKER=in-process`. G
 `@stackra/queue`'s `startInProcessQueueWorker`, which works each of the member's queues in every replica. The Postgres
 driver hands each job to one replica (`FOR UPDATE SKIP LOCKED`). Without the variable it does nothing.
 
+As a second line of defence, each member's app service also gets `STACKRA_QUEUE_NAMESPACE=<member>`: the Postgres
+driver stores and reserves its queue names and unique keys as `<member>:<name>`, so members whose processes share one
+database never take each other's jobs.
+
 ## What is proven
 
 - A Postgres integration test runs `SchedulerService` with the Postgres schedule and lock drivers, the Postgres queue
   store built from the queue package's own migrations, and the queue worker: two members, two replicas each, each cron
   once a minute, each job run once.
 - The Docker proof of 5 December 2026 ran a hand-written app with a stand-in scheduler.
-- A real app made by `stackra create --tarballs`, with two services, an event between them, a cron and bearer auth,
-  was exported and built: the frozen install passed, the engine built the image, and the image refused to start
-  without its variables.
+- A real app made by `stackra create --tarballs`, with two services in one host app, an event between them, a cron
+  and bearer auth, ran on Compose with one process per member and two replicas each: each member's image smoked clean,
+  the migrate one-off applied all 89 package and app migrations, both replicas of the notes service answered 401
+  without a token and 200 with one, an event crossed from one service's outbox to the other's listener once, and the
+  cron fired once per minute through the scheduler into the member's own Postgres queue, where its own worker ran the
+  job, which wrote one row per minute.
 
-The signed-in call, the event and the cron of that real app on Compose are not proven yet: the last build stopped when
-the host ran out of disk. The image is about 1.4 GB, because `@stackra/scheduler` brings gen into it at run time.
+Not proven yet: a tenant user's call. A served call gets no scope from the token, so IAM refuses it.
+
+The roles file makes the packages' system-access role itself (`NOLOGIN`, no password, no RLS bypass), and the migration
+role may only act as it (`SET`, with no `ADMIN` and no inheritance), which the package migrations need to hand it their
+cross-tenant functions. The migration role has no `CREATEROLE`, so it can never make a role or a login, nor give the
+system-access role to one; each `up` refuses when any other role holds it. After the migrations, the migrator gives the
+app role the rights the migration role holds on what it made. An integration test runs the roles file and the migrator
+on Postgres and checks every one of these rights.
+
+The migrator refuses a migration numbered at or below the applied version that never ran. A database another runner
+migrated (no history) is adopted on its own when its applied version is one of the build's files, since the same files
+ran in the same order up to it; with a version the build does not know it refuses, naming the remedy
+(`STACKRA_MIGRATE_ADOPT=1` on the migrate one-off, once, only if every older file did run). After the files, it moves
+queued jobs that carry no member namespace into their member's namespace, or refuses while any is left when members
+share a database. It checks first, without a table lock, and takes the lock only when such a job exists. A queue name
+may not hold a `:`, which separates the member namespace from the queue.
+
+The migration role owns every migrated table, so its password is owner-level access to the data. `up` therefore never
+keeps it: see `secrets` above.
 
 ## Exit codes
 
