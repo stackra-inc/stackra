@@ -16,6 +16,7 @@ const state = vi.hoisted(() => ({
   pressables: [] as Record<string, unknown>[],
   buttons: [] as Record<string, unknown>[],
   bars: [] as Record<string, unknown>[],
+  spinners: 0,
 }));
 
 vi.mock("react-native", async () => {
@@ -50,6 +51,12 @@ vi.mock("#native/progress-bar/progress-bar", () => ({
     return null;
   },
 }));
+vi.mock("#native/spinner/spinner", () => ({
+  Spinner: () => {
+    state.spinners += 1;
+    return null;
+  },
+}));
 vi.mock("#native/design-system-provider/use-design-system", () => ({
   useDesignSystem: () => ({ locale: "en" }),
 }));
@@ -59,6 +66,7 @@ describe("AttachmentCard (native)", () => {
     state.pressables = [];
     state.buttons = [];
     state.bars = [];
+    state.spinners = 0;
   });
 
   it("reads the name, type and size as one button and names its actions", () => {
@@ -95,5 +103,42 @@ describe("AttachmentCard (native)", () => {
     render(<AttachmentCard name="stock.csv" error="" onRetry={() => undefined} />);
     expect(state.pressables[0]?.["accessibilityLabel"]).toBe("stock.csv, Upload failed");
     expect(state.buttons.map((each) => each["label"])).toEqual(["Retry stock.csv"]);
+  });
+
+  it("says the file is being checked, with a spinner, and holds back open and download", () => {
+    render(
+      <AttachmentCard
+        name="contract.pdf"
+        scan="scanning"
+        onOpen={() => undefined}
+        onDownload={() => undefined}
+        onRemove={() => undefined}
+      />,
+    );
+    expect(state.pressables[0]).toMatchObject({
+      accessibilityLabel: "contract.pdf, Checking for viruses",
+    });
+    expect(state.pressables[0]?.["accessibilityRole"]).toBeUndefined();
+    expect(state.spinners).toBeGreaterThan(0);
+    expect(state.buttons.map((each) => each["label"])).toEqual(["Remove contract.pdf"]);
+  });
+
+  it("says a blocked file failed the check, and keeps only remove", () => {
+    render(
+      <AttachmentCard
+        name="setup.exe"
+        scan="blocked"
+        previewSrc="https://example.com/preview.png"
+        onOpen={() => undefined}
+        onDownload={() => undefined}
+        onRemove={() => undefined}
+      />,
+    );
+    expect(state.pressables[0]).toMatchObject({
+      accessibilityLabel: "setup.exe, Blocked: it failed the virus check",
+    });
+    expect(state.pressables[0]?.["accessibilityRole"]).toBeUndefined();
+    expect(state.spinners).toBe(0);
+    expect(state.buttons.map((each) => each["label"])).toEqual(["Remove setup.exe"]);
   });
 });

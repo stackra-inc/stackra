@@ -107,6 +107,8 @@ describe("UI_ICONS (native)", () => {
     "circle-dot",
     "hourglass",
     "message-circle",
+    // The AttachmentCard's mark for a file the virus check blocked (STA-3799).
+    "shield-alert",
   ])("registers %s", (name) => {
     expect(Object.keys(UI_ICONS)).toContain(name);
   });

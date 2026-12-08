@@ -45,4 +45,47 @@ describe("AttachmentCard (web)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Retry stock.csv" }));
     expect(onRetry).toHaveBeenCalledOnce();
   });
+
+  it("says the file is being checked and holds back open and download", () => {
+    const { container } = render(
+      <AttachmentCard
+        name="contract.pdf"
+        scan="scanning"
+        onOpen={() => undefined}
+        onDownload={() => undefined}
+        onRemove={() => undefined}
+      />,
+    );
+    expect(screen.getByRole("status").textContent).toBe("Checking for viruses");
+    expect(container.querySelector('[data-status="scanning"]')).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "contract.pdf" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Download/u })).toBeNull();
+    expect(screen.getByRole("button", { name: "Remove contract.pdf" })).toBeTruthy();
+  });
+
+  it("says a blocked file failed the check, shows no preview and keeps only remove", () => {
+    const { container } = render(
+      <AttachmentCard
+        name="setup.exe"
+        scan="blocked"
+        previewSrc="https://example.com/preview.png"
+        onOpen={() => undefined}
+        onDownload={() => undefined}
+        onRemove={() => undefined}
+      />,
+    );
+    expect(screen.getByRole("alert").textContent).toBe("Blocked: it failed the virus check");
+    const card = container.querySelector('[data-slot="attachment-card"]');
+    expect(card?.getAttribute("data-status")).toBe("blocked");
+    expect(card?.className).toContain("border-danger");
+    expect(container.querySelector("img")).toBeNull();
+    expect(screen.queryByRole("button", { name: "setup.exe" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Download/u })).toBeNull();
+    expect(screen.getByRole("button", { name: "Remove setup.exe" })).toBeTruthy();
+  });
+
+  it("shows a failed upload before the virus check", () => {
+    render(<AttachmentCard name="stock.csv" error="" scan="blocked" />);
+    expect(screen.getByRole("alert").textContent).toBe("Upload failed");
+  });
 });

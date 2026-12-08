@@ -872,7 +872,9 @@
     "open": "{name} openen",
     "uploading": "Bezig met uploaden",
     "failed": "Uploaden mislukt",
-    "retry": "{name} opnieuw proberen"
+    "retry": "{name} opnieuw proberen",
+    "scanning": "Wordt op virussen gecontroleerd",
+    "blocked": "Geblokkeerd: de viruscontrole is mislukt"
   },
   "pdf_preview": {
     "title": "Voorbeeld van {name}",

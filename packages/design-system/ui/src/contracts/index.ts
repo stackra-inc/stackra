@@ -364,6 +364,7 @@ export type { DateRangePickerContractProps } from "#contracts/types/date-range-p
 export type { DateTimePickerContractProps } from "#contracts/types/date-time-picker-contract-props.type";
 export type { DropZoneContractProps } from "#contracts/types/drop-zone-contract-props.type";
 export type { AttachmentCardContractProps } from "#contracts/types/attachment-card-contract-props.type";
+export { AttachmentScan } from "#contracts/enums/attachment-scan.enum";
 export type { ShareButtonContractProps } from "#contracts/types/share-button-contract-props.type";
 export type { EmojiPickerContractProps } from "#contracts/types/emoji-picker-contract-props.type";
 export type { InlineSelectContractProps } from "#contracts/types/inline-select-contract-props.type";
