@@ -17,5 +17,8 @@ import type { LandingMessages } from "#src/types/landing-messages.type";
  */
 export function messagesFor(locale: string): LandingMessages {
   const base = locale.toLowerCase().split(/[-_]/)[0] ?? "en";
-  return LANDING_MESSAGES[base] ?? (LANDING_MESSAGES["en"] as LandingMessages);
+  // An own key only: a tag such as `constructor` must not read an inherited member of the object.
+  return Object.hasOwn(LANDING_MESSAGES, base)
+    ? (LANDING_MESSAGES[base] as LandingMessages)
+    : (LANDING_MESSAGES["en"] as LandingMessages);
 }
