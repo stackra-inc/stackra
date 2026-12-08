@@ -15,6 +15,6 @@ export type DesignCheckReport = {
   readonly ok: boolean;
   /** The files it checked. */
   readonly files: readonly string[];
-  /** Every finding. */
+  /** Every finding the checker reported, errors and warnings alike, in the order it found them. */
   readonly findings: readonly DesignCheckFinding[];
 };
