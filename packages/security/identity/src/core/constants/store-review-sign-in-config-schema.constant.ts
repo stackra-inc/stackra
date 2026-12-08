@@ -2,7 +2,7 @@
  * Stackra file contract:
  * Purpose: `STORE_REVIEW_SIGN_IN_CONFIG_SCHEMA`, the zod schema this package ships for `StoreReviewSignInConfig`
  *          (exported as `StoreReviewSignInConfig$`): the review address, the review code (a secret), the code's length
- *          and the checks a minute.
+ *          and the checks a minute and a day.
  * Boundary: the stand-in for what gen writes for this package. Every field has a default, so `.parse({})` gives the
  *           full defaults, which equal `StoreReviewSignInOptions`' initializers (tested): no address and no code, so
  *           the feature ships off. The address is an email or empty; the code is any string here, and the service
@@ -24,4 +24,5 @@ export const STORE_REVIEW_SIGN_IN_CONFIG_SCHEMA = z.object({
   code: z.string().default(""),
   codeLength: z.number().int().min(6).max(12).default(6),
   checksPerMinute: z.number().int().min(1).max(60).default(5),
+  checksPerDay: z.number().int().min(1).max(1000).default(30),
 });

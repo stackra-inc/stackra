@@ -5,7 +5,8 @@
  *          configured review address signs in with a fixed code from the secret store instead. `isReviewAddress`
  *          tells the host's send handler to skip the bot check and the mail for that address only; `verify` checks a
  *          typed code: the feature must be on with a well-formed code (it fails closed), the review address's checks
- *          are limited across every network address together, and the code is compared in constant time.
+ *          are limited per minute and per day across every network address together (the code never changes, so the
+ *          daily cap is what keeps a guesser from finding it), and the code is compared in constant time.
  * Boundary: over `StoreReviewSignInConfig` (address setting, code secret), `@stackra/actions`' `RateLimitStore` and
  *           `AuditTrail` ports, the contracts' `Logger` and `Clock`. Every check writes one audit entry (`ok` or
  *           `refused` with its reason code); a refused check throws the one `StoreReviewSignInRefusedError`, whatever
@@ -30,8 +31,14 @@ import { STORE_REVIEW_SIGN_IN_REFUSED } from "#core/constants/store-review-sign-
 import { StoreReviewSignInRefusedError } from "#core/errors/store-review-sign-in-refused.error";
 import { randomToken } from "#core/functions/random-token.function";
 
-/** The counter key of the review address's checks; a fixed key, never the address. */
+/** The counter key of the review address's checks per minute; a fixed key, never the address. */
 const CHECKS_KEY = "identity.store_review_sign_in:checks";
+
+/** The counter key of the review address's checks per day; a fixed key, never the address. */
+const CHECKS_DAY_KEY = "identity.store_review_sign_in:checks_day";
+
+/** Seconds in the day `checksPerDay` refills over. */
+const DAY_SECONDS = 86_400;
 
 /** Why a check was refused; written to the audit entry and the log, never answered. */
 type Reason = "feature_off" | "code_not_ready" | "other_address" | "wrong_code" | "rate_limited";
@@ -122,7 +129,7 @@ export class StoreReviewSignInService extends Service {
    * @param address - the address the reviewer typed.
    * @param typed - the code the reviewer typed.
    * @throws StoreReviewSignInRefusedError - every refused check, whatever the cause.
-   * @throws RateLimitedError - the review address's checks for this minute are spent.
+   * @throws RateLimitedError - the review address's checks for this minute or this day are spent.
    */
   async verify(address: unknown, typed: unknown): Promise<void> {
     const at = this.clock.now();
@@ -145,13 +152,18 @@ export class StoreReviewSignInService extends Service {
       });
       return "code_not_ready";
     }
-    const checks = this.config.checksPerMinute;
-    const decision = await this.store.take(
-      CHECKS_KEY,
-      { capacity: checks, tokensPerSecond: checks / 60 },
-      at,
-    );
-    if (!decision.allowed) return "rate_limited";
+    const perMinute = this.config.checksPerMinute;
+    const perDay = this.config.checksPerDay;
+    // Both buckets are spent on every check, so a refused one still counts against the day.
+    const decisions = await Promise.all([
+      this.store.take(CHECKS_KEY, { capacity: perMinute, tokensPerSecond: perMinute / 60 }, at),
+      this.store.take(
+        CHECKS_DAY_KEY,
+        { capacity: perDay, tokensPerSecond: perDay / DAY_SECONDS },
+        at,
+      ),
+    ]);
+    if (decisions.some((decision) => !decision.allowed)) return "rate_limited";
     const matches = typeof typed === "string" && (await sameCode(code, typed.trim()));
     return matches ? null : "wrong_code";
   }

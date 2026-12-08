@@ -1,8 +1,9 @@
 /**
  * Stackra file contract:
  * Purpose: `StoreReviewSignInOptions`, the shape of `StoreReviewSignInConfig`: the review address, the review code from
- *          the `IDENTITY_STORE_REVIEW_CODE` secret, the code's length and the review address's checks a minute across
- *          every network address together (STA-3694, lifted from tanel-hq/agentic's create-auth review path).
+ *          the `IDENTITY_STORE_REVIEW_CODE` secret, the code's length and the review address's checks a minute and a
+ *          day across every network address together (STA-3694, lifted from tanel-hq/agentic's create-auth review
+ *          path).
  * Boundary: a shape class; it registers this package's own schema (`STORE_REVIEW_SIGN_IN_CONFIG_SCHEMA`) when the module
  *           loads. The code is never logged, returned or stored by this package; only `StoreReviewSignInService`
  *           compares it, in constant time. Server only: never part of a browser or app build.
@@ -43,6 +44,17 @@ export class StoreReviewSignInOptions extends Schema {
     max: 60,
   })
   checksPerMinute = 5;
+
+  /**
+   * Code checks for the review address per day, from every network address together. The per-minute limit alone still
+   * allows 7,200 guesses a day, enough to find a six-digit code that never changes within months; this cap keeps a
+   * guesser to a few dozen a day while a reviewer needs a handful.
+   */
+  @Int({
+    min: 1,
+    max: 1000,
+  })
+  checksPerDay = 30;
 
   /**
    * The one review address, trimmed and lower case; empty turns the feature off. Use an address you control and use
