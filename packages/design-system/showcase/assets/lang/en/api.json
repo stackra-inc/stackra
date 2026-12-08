@@ -3046,6 +3046,7 @@
         "fit": "`cover` crops to fill the box, `contain` letterboxes the whole image. Defaults to `cover`.",
         "isPriority": "True for an image that must paint at once, such as a large picture above the fold: on the web it loads eagerly\n(`loading=\"eager\"`, `fetchpriority=\"high\"`) and is fully opaque in the server's markup, so it paints before React\nhydrates and does not delay the page's largest paint; on native it shows as soon as it loads, with no fade.\nOff by default: images load lazily and fade in.",
         "isZoomable": "True to open the picture full size in the Lightbox on a press; needs `src` and `alt`.",
+        "loading": "When the web browser loads the image: `\"lazy\"` waits until it nears the viewport, `\"eager\"` loads it at once,\nsuch as the first picture of a hero above the fold. Defaults to `\"lazy\"`, or `\"eager\"` with `isPriority`, so\nnothing changes for an existing screen. Unlike `isPriority` it does not raise the fetch priority or skip the\nfade-in. Native images have no lazy loading, so React Native ignores it.",
         "placeholderSrc": "A tiny image (a few pixels wide) drawn blurred until `src` loads, then faded out.",
         "src": "The image URL; the fallback icon shows while it is missing or after it fails to load."
       }
@@ -7025,6 +7026,7 @@
         "fit": "`cover` crops to fill the box, `contain` letterboxes the whole image. Defaults to `cover`.",
         "id": "Used to reference react managed views from native code.",
         "isPriority": "True for an image that must paint at once, such as a large picture above the fold: on the web it loads eagerly\n(`loading=\"eager\"`, `fetchpriority=\"high\"`) and is fully opaque in the server's markup, so it paints before React\nhydrates and does not delay the page's largest paint; on native it shows as soon as it loads, with no fade.\nOff by default: images load lazily and fade in.",
+        "loading": "When the web browser loads the image: `\"lazy\"` waits until it nears the viewport, `\"eager\"` loads it at once,\nsuch as the first picture of a hero above the fold. Defaults to `\"lazy\"`, or `\"eager\"` with `isPriority`, so\nnothing changes for an existing screen. Unlike `isPriority` it does not raise the fetch priority or skip the\nfade-in. Native images have no lazy loading, so React Native ignores it.",
         "placeholderSrc": "A tiny image (a few pixels wide) drawn blurred until `src` loads, then faded out.",
         "ref": "Allows getting a ref to the component instance.\nOnce the component unmounts, React will set `ref.current` to `null`\n(or call the ref with `null` if you passed a callback ref).",
         "size": "The width: `sm` 40, `md` 64, `lg` 96 points. Defaults to `md`.",

@@ -1,8 +1,9 @@
 /**
  * Stackra file contract:
  * Purpose: the props every runtime's `Thumbnail` takes: the image, a blurred low-resolution placeholder, the
- *          accessible name, the size, the aspect ratio, how the image fits, the fallback icon, and whether it is a
- *          first-paint image shown at once (`isPriority`, STA-3453).
+ *          accessible name, the size, the aspect ratio, how the image fits, the fallback icon, whether it is a
+ *          first-paint image shown at once (`isPriority`, STA-3453), and when the browser loads it (`loading`,
+ *          STA-3686).
  * Boundary: types only.
  * Runtime: isomorphic
  * Governing contract: ADR 0302 (decision 3: one API on web and native); design-system gap inventory row 12; WCAG 2.2
@@ -34,4 +35,11 @@ export interface ThumbnailContractProps {
    * Off by default: images load lazily and fade in.
    */
   readonly isPriority?: boolean | undefined;
+  /**
+   * When the web browser loads the image: `"lazy"` waits until it nears the viewport, `"eager"` loads it at once,
+   * such as the first picture of a hero above the fold. Defaults to `"lazy"`, or `"eager"` with `isPriority`, so
+   * nothing changes for an existing screen. Unlike `isPriority` it does not raise the fetch priority or skip the
+   * fade-in. Native images have no lazy loading, so React Native ignores it.
+   */
+  readonly loading?: "eager" | "lazy" | undefined;
 }

@@ -744,7 +744,7 @@
   "free/image": {
     "native": true,
     "partsCount": 1,
-    "propsCount": 10,
+    "propsCount": 11,
     "react": true
   },
   "free/image-cropper": {
@@ -1763,7 +1763,7 @@
   "free/thumbnail": {
     "native": true,
     "partsCount": 1,
-    "propsCount": 21,
+    "propsCount": 22,
     "react": true
   },
   "free/time-clock": {

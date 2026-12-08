@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "06fffc2880145e51",
+    "hash": "6d6b1dd703447d20",
     "propsFiles": ["ui/src/react/thumbnail/thumbnail.props.ts"]
   },
   "importLine": "import { Thumbnail } from \"@stackra/ui/react\";",
@@ -66,6 +66,14 @@
           "required": false,
           "source": "stackra",
           "type": "boolean"
+        },
+        {
+          "default": "\"lazy\"",
+          "description": "When the web browser loads the image: `\"lazy\"` waits until it nears the viewport, `\"eager\"` loads it at once,\nsuch as the first picture of a hero above the fold. Defaults to `\"lazy\"`, or `\"eager\"` with `isPriority`, so\nnothing changes for an existing screen. Unlike `isPriority` it does not raise the fetch priority or skip the\nfade-in. Native images have no lazy loading, so React Native ignores it.",
+          "name": "loading",
+          "required": false,
+          "source": "stackra",
+          "type": "\"eager\" | \"lazy\""
         },
         {
           "description": "",

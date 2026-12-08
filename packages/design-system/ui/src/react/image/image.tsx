@@ -5,7 +5,8 @@
  *          blurs up from `placeholderSrc`, fades in and falls back to an icon the same way. `isZoomable` makes it a
  *          button ("Open <alt>") that opens it full size in the Lightbox.
  * Boundary: no loading logic of its own (Thumbnail's): `isPriority` passes through for a first-paint image above the
- *           fold, eager and opaque before hydration (STA-3453). Decorative unless `alt` names it; a zoomable image
+ *           fold, eager and opaque before hydration (STA-3453), and `loading` (`"eager"` or `"lazy"`, lazy by default)
+ *           passes through so a hero's first picture can load at once (STA-3686). Decorative unless `alt` names it; a zoomable image
  *           needs `alt`, which then names its button. The caption is a `figcaption`.
  * Runtime: browser
  * Governing contract: ADR 0302 (decision 3); WCAG 2.2 SC 1.1.1, 2.1.1 and 4.1.2; STA-1371 (gap build, owner approval
@@ -35,6 +36,7 @@ export function Image({
   caption,
   isZoomable,
   isPriority,
+  loading,
   className,
 }: ImageProps): ReactElement {
   const t = useUiText();
@@ -42,7 +44,7 @@ export function Image({
   const zoomed = isZoomable && src && alt ? { src, alt } : undefined;
   const picture = (
     <Thumbnail
-      {...omitUndefined({ src, placeholderSrc, fit, fallback, isPriority })}
+      {...omitUndefined({ src, placeholderSrc, fit, fallback, isPriority, loading })}
       {...(zoomed ? {} : omitUndefined({ alt }))}
       aspectRatio={aspectRatio}
       className={cn("flex", RADIUS)}
