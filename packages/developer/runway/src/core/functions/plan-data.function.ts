@@ -19,6 +19,7 @@ import { DataChangeKind } from "#core/enums/data-change-kind.enum";
 import { RunwayInvalidError } from "#core/errors/runway-invalid.error";
 import { dataGrantTokens } from "#core/functions/data-grant-tokens.function";
 import { dataSpecsOf } from "#core/functions/data-specs-of.function";
+import { isDataRoleOf } from "#core/functions/is-data-role-of.function";
 import type { DataDeclaration } from "#core/types/data-declaration.type";
 import type { DataLive } from "#core/types/data-live.type";
 import type { DataPlan } from "#core/types/data-plan.type";
@@ -263,11 +264,11 @@ function planDatabase(specs: DataSpecs, live: DataLive, add: (line: DataPlanLine
     }
   }
 
-  // Grants: database and schema level, against the database's own roles only.
+  // Grants: database and schema level, against the database's own roles only (never another database's roles
+  // whose live name merely starts with this one's: `isDataRoleOf`).
   const wanted = new Set(dataGrantTokens(specs.grant));
-  const prefix = `${name}_`;
   const held = new Set(
-    (state?.grants ?? []).filter((token) => token.split(":")[1]?.startsWith(prefix) === true),
+    (state?.grants ?? []).filter((token) => isDataRoleOf(name, token.split(":")[1] ?? "")),
   );
   for (const token of wanted)
     if (!held.has(token))

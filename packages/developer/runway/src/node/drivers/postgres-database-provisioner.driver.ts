@@ -12,8 +12,9 @@
  *           `quoteIdent`, values through `quoteLiteral`. The password is generated here, set only as its verifier, and
  *           handed to the `VaultWriter` blind: it is never returned, logged or put in an error. It never touches an
  *           object without Runway's `managed-by` comment, except to adopt a login alternate Pigsty created without one;
- *           a database or group with someone else's comment is refused. Revokes reach only the database's own roles
- *           (`<db>_…`), never an object's owner. Archive and drop refuse under deletion protection, without the
+ *           a database or group with someone else's comment is refused. Revokes, archive and drop reach only the
+ *           database's own roles (`isDataRoleOf`: `<db>_owner`, `<db>_<kind>`, `<db>_<kind>_a|b`, never another
+ *           database whose name merely starts with `<db>_`), never an object's owner. Archive and drop refuse under deletion protection, without the
  *           confirmation of the live name, and (drop) without a final backup taken within the hour. No statement
  *           grants `SUPERUSER`, `CREATEROLE`, `CREATEDB`, `REPLICATION` or `BYPASSRLS`, or Pigsty's `dbrole_*`.
  * Runtime: node
@@ -29,6 +30,7 @@ import { assertExtensionAllowed } from "#core/functions/assert-extension-allowed
 import { dataGrantTokens } from "#core/functions/data-grant-tokens.function";
 import { dataManagedComment } from "#core/functions/data-managed-comment.function";
 import { isDataManaged } from "#core/functions/is-data-managed.function";
+import { isDataRoleOf } from "#core/functions/is-data-role-of.function";
 import { dataRoleUrl } from "#core/functions/data-role-url.function";
 import { dataSecretNames } from "#core/functions/data-secret-names.function";
 import { quoteIdent as id } from "#core/functions/quote-ident.function";
@@ -129,46 +131,26 @@ function storedSetting(name: string, value: string): string {
  * Figentra Data's provisioner over SQL.
  *
  * @example
- * const provisioner = new PostgresDatabaseProvisionerDriver({ connect: psqlConnector(adminUrl) });
+ * const provisioner = Object.assign(new PostgresDatabaseProvisionerDriver(), { connect: psqlConnector(adminUrl) });
  * await provisioner.ensureDatabase(specs.database);
  */
 export class PostgresDatabaseProvisionerDriver extends Driver(DatabaseProvisioner) {
   /** The driver's name. */
   readonly driver: string = "postgres";
 
-  /** Opens an admin session on one database. */
-  readonly connect: SqlConnector;
+  /** Opens an admin session on one database (`psqlConnector(adminUrl)`); set before any call, a fake in tests. */
+  connect: SqlConnector = () => {
+    throw new RunwayUnresolvedError("the postgres provisioner has no admin connection");
+  };
 
   /** The clock; a test fixes it. */
-  readonly now: () => Date;
+  now: () => Date = () => new Date();
 
-  /** A new password; a test fixes it. */
-  readonly newPassword: () => string;
+  /** A new password (`newDataPassword`); a test fixes it. */
+  newPassword: () => string = newDataPassword;
 
   /** Open sessions by database. */
   private readonly sessions = new Map<string, Promise<SqlSession>>();
-
-  /**
-   * @param options.connect - the admin connector (`psqlConnector(adminUrl)`); required for any call.
-   * @param options.now - the clock.
-   * @param options.newPassword - the password generator (`newDataPassword` by default).
-   */
-  constructor(
-    options: {
-      readonly connect?: SqlConnector;
-      readonly now?: () => Date;
-      readonly newPassword?: () => string;
-    } = {},
-  ) {
-    super();
-    this.connect =
-      options.connect ??
-      (() => {
-        throw new RunwayUnresolvedError("the postgres provisioner has no admin connection");
-      });
-    this.now = options.now ?? (() => new Date());
-    this.newPassword = options.newPassword ?? newDataPassword;
-  }
 
   /** Creates the database, or aligns its owner, connection limit, comment and lock-down. */
   override async ensureDatabase(spec: DatabaseSpec): Promise<EnsureOutcome> {
@@ -359,7 +341,6 @@ export class PostgresDatabaseProvisionerDriver extends Driver(DatabaseProvisione
         for (const type of ["r", "S", "f"] as const)
           if (privileges[type] !== "") desired.set(`${role}:${schema}:${type}`, privileges[type]);
     }
-    const prefix = `${db}_`;
     for (const [key, privileges] of desired) {
       if (current.get(key) === privileges) continue;
       const [role = "", schema = "", type = "r"] = key.split(":");
@@ -373,7 +354,7 @@ export class PostgresDatabaseProvisionerDriver extends Driver(DatabaseProvisione
     }
     for (const key of current.keys()) {
       const [role = "", schema = "", type = "r"] = key.split(":");
-      if (desired.has(key) || !role.startsWith(prefix)) continue;
+      if (desired.has(key) || !isDataRoleOf(db, role)) continue;
       inside.push(
         `ALTER DEFAULT PRIVILEGES FOR ROLE ${id(spec.owner)} IN SCHEMA ${id(schema)} REVOKE ALL ON ${OBJECTS[type as keyof typeof OBJECTS]} FROM ${id(role)}`,
       );
@@ -612,7 +593,10 @@ export class PostgresDatabaseProvisionerDriver extends Driver(DatabaseProvisione
     return row;
   }
 
-  /** The live roles whose names start with `<db>_`, with this database's settings. */
+  /**
+   * The live roles of `database` (`isDataRoleOf`), with this database's settings. SQL narrows by the `<db>_` prefix;
+   * the exact shape check then drops another database's roles whose live name starts with this one's.
+   */
   private async liveRoles(database: string): Promise<LiveRole[]> {
     const prefix = `${database}_`;
     const rows = await (
@@ -629,29 +613,32 @@ export class PostgresDatabaseProvisionerDriver extends Driver(DatabaseProvisione
         WHERE left(r.rolname, ${prefix.length}) = ${lit(prefix)}
         ORDER BY r.rolname`,
     );
-    return rows.map((row) => {
-      const comment = text(row["comment"]);
-      const settings: Record<string, string> = {};
-      for (const entry of Array.isArray(row["config"]) ? (row["config"] as unknown[]) : []) {
-        const [name, ...value] = String(entry).split("=");
-        if (name !== undefined && name !== "") settings[name] = value.join("=");
-      }
-      const rotatedAt = comment?.includes(ROTATED) === true ? comment.split(ROTATED)[1] : undefined;
-      return {
-        name: String(row["name"]),
-        login: row["login"] === true,
-        connectionLimit: Number(row["connlimit"]),
-        settings,
-        memberOf: Array.isArray(row["member_of"])
-          ? (row["member_of"] as unknown[]).map(String)
-          : [],
-        managed: isDataManaged(comment),
-        hasPassword: row["has_password"] === true,
-        ...(rotatedAt === undefined ? {} : { rotatedAt }),
-        ...(row["elevated"] === true ? { elevated: true } : {}),
-        ...(comment === undefined ? {} : { comment }),
-      } as LiveRole;
-    });
+    return rows
+      .filter((row) => isDataRoleOf(database, String(row["name"])))
+      .map((row) => {
+        const comment = text(row["comment"]);
+        const settings: Record<string, string> = {};
+        for (const entry of Array.isArray(row["config"]) ? (row["config"] as unknown[]) : []) {
+          const [name, ...value] = String(entry).split("=");
+          if (name !== undefined && name !== "") settings[name] = value.join("=");
+        }
+        const rotatedAt =
+          comment?.includes(ROTATED) === true ? comment.split(ROTATED)[1] : undefined;
+        return {
+          name: String(row["name"]),
+          login: row["login"] === true,
+          connectionLimit: Number(row["connlimit"]),
+          settings,
+          memberOf: Array.isArray(row["member_of"])
+            ? (row["member_of"] as unknown[]).map(String)
+            : [],
+          managed: isDataManaged(comment),
+          hasPassword: row["has_password"] === true,
+          ...(rotatedAt === undefined ? {} : { rotatedAt }),
+          ...(row["elevated"] === true ? { elevated: true } : {}),
+          ...(comment === undefined ? {} : { comment }),
+        } as LiveRole;
+      });
   }
 
   /**
@@ -661,7 +648,7 @@ export class PostgresDatabaseProvisionerDriver extends Driver(DatabaseProvisione
    */
   private async liveTokens(database: string, exists: boolean): Promise<string[]> {
     const prefix = `${database}_`;
-    const own = (role: string): boolean => role.startsWith(prefix);
+    const own = (role: string): boolean => isDataRoleOf(database, role);
     const tokens: string[] = [];
     const admin = await this.session(MAINTENANCE);
     for (const row of await admin.query(
@@ -676,7 +663,7 @@ export class PostgresDatabaseProvisionerDriver extends Driver(DatabaseProvisione
     )) {
       const role = String(row["role"]);
       const group = String(row["grp"]);
-      if (own(role) && role !== `${group}_a` && role !== `${group}_b`)
+      if (own(role) && own(group) && role !== `${group}_a` && role !== `${group}_b`)
         tokens.push(`member:${role}:${group}`);
     }
     if (exists)

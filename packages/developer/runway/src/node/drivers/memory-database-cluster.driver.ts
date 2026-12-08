@@ -33,18 +33,12 @@ import type { SwitchoverRecord } from "#core/types/switchover-record.type";
  * A cluster layer in memory.
  *
  * @example
- * const cluster = new MemoryDatabaseClusterDriver({ settings: { max_connections: "400" } });
+ * const cluster = Object.assign(new MemoryDatabaseClusterDriver(), { settings: { max_connections: "400" } });
  * await cluster.applySettings(euMain, [{ name: "work_mem", to: "16MB", context: "reload" }]);
  */
 export class MemoryDatabaseClusterDriver extends Driver(DatabaseCluster) {
   /** The driver's name. */
   readonly driver: string = "memory";
-
-  /** Dynamic settings by parameter name. */
-  readonly settings: Record<string, string>;
-
-  /** Replication lag by node name, in bytes. */
-  readonly lag: Record<string, number>;
 
   /** Node names waiting for a restart. */
   readonly pending = new Set<string>();
@@ -52,32 +46,17 @@ export class MemoryDatabaseClusterDriver extends Driver(DatabaseCluster) {
   /** Every write, in order (`settings work_mem`, `restart data-fsn1-1 at …`, `switchover a -> b`). */
   readonly calls: string[] = [];
 
+  /** Dynamic settings by parameter name; a test sets the ones the cluster starts with. */
+  settings: Record<string, string> = {};
+
+  /** Replication lag by node name, in bytes; a test sets it. */
+  lag: Record<string, number> = {};
+
   /** The clock; a test fixes it. */
-  readonly now: () => Date;
+  now: () => Date = () => new Date();
 
   /** The leader's node name; the first primary of the cluster file when not set. */
   leader: string | undefined;
-
-  /**
-   * @param options.settings - the dynamic settings the cluster starts with.
-   * @param options.leader - the leader's node name.
-   * @param options.lag - replication lag by node name.
-   * @param options.now - the clock.
-   */
-  constructor(
-    options: {
-      readonly settings?: Readonly<Record<string, string>>;
-      readonly leader?: string;
-      readonly lag?: Readonly<Record<string, number>>;
-      readonly now?: () => Date;
-    } = {},
-  ) {
-    super();
-    this.settings = { ...options.settings };
-    this.leader = options.leader;
-    this.lag = { ...options.lag };
-    this.now = options.now ?? (() => new Date());
-  }
 
   /** The inventory and OpenTofu inputs; pure. */
   override render(cluster: DataCluster, databases: readonly DataDatabase[]): ClusterRender {

@@ -41,7 +41,7 @@ export function dataPortsOf(
     connector ??= psqlConnector(secretOf(env, cluster.admin.secrets.adminUrl));
     return connector(database);
   };
-  const sql = new PostgresDatabaseProvisionerDriver({ connect });
+  const sql = Object.assign(new PostgresDatabaseProvisionerDriver(), { connect });
   const vault = new InfisicalVaultWriterDriver();
   vault.env = env;
   const hyperdrive =
@@ -52,7 +52,7 @@ export function dataPortsOf(
   const layer = new PigstyDatabaseClusterDriver();
   layer.env = env;
   return {
-    provisioner: new PigstyDatabaseProvisionerDriver({ sql }),
+    provisioner: Object.assign(new PigstyDatabaseProvisionerDriver(), { sql }),
     vault,
     cluster: layer,
     backups: new PgbackrestDatabaseBackupsDriver(),

@@ -24,7 +24,7 @@ import type { RestoreRequest } from "#core/types/restore-request.type";
  * Backups in memory.
  *
  * @example
- * const backups = new MemoryDatabaseBackupsDriver({ databases: ["pay_main_production"] });
+ * const backups = Object.assign(new MemoryDatabaseBackupsDriver(), { databases: ["pay_main_production"] });
  * (await backups.drill(euMain, { scratchNode: "data-hel1-1", sampleRows: 100 })).passed; // true
  */
 export class MemoryDatabaseBackupsDriver extends Driver(DatabaseBackups) {
@@ -37,32 +37,14 @@ export class MemoryDatabaseBackupsDriver extends Driver(DatabaseBackups) {
   /** The status each cluster reports. */
   readonly statuses = new Map<string, BackupStatus>();
 
-  /** The databases a drill checks. */
-  readonly databases: readonly string[];
+  /** The databases a drill checks; a test sets them. */
+  databases: readonly string[] = [];
 
-  /** Databases a drill reports failing. */
-  readonly failing: ReadonlySet<string>;
+  /** Databases a drill reports failing; a test sets them. */
+  failing: ReadonlySet<string> = new Set<string>();
 
   /** The clock; a test fixes it. */
-  readonly now: () => Date;
-
-  /**
-   * @param options.databases - the databases a drill checks.
-   * @param options.failing - the ones it reports failing.
-   * @param options.now - the clock.
-   */
-  constructor(
-    options: {
-      readonly databases?: readonly string[];
-      readonly failing?: readonly string[];
-      readonly now?: () => Date;
-    } = {},
-  ) {
-    super();
-    this.databases = options.databases ?? [];
-    this.failing = new Set(options.failing ?? []);
-    this.now = options.now ?? (() => new Date());
-  }
+  now: () => Date = () => new Date();
 
   /** Creates the stanza once. */
   override async ensureStanza(cluster: DataCluster): Promise<EnsureOutcome> {

@@ -41,7 +41,7 @@ stackra runway data <action> --cluster <key> --env <environment> [options]
 | `--kinds`                             | Login kinds to rotate, comma separated: `migrator`, `app`, `hd`, `ro`, `analytics`. |
 | `--retire`                            | With `rotate`: disable each replaced login whose grace period (24 hours) is over.   |
 | `--confirm`                           | With `archive` or `drop`: the live database name, typed again.                      |
-| `--final-backup`, `--final-backup-at` | With `drop`: a backup taken within the hour, and when it finished.                  |
+| `--final-backup`, `--final-backup-at` | With `drop`: a backup taken within the hour, and when it finished (see below).      |
 | `--to`                                | With `switchover`: the node to promote.                                             |
 | `--inventory`                         | With `import` or `drift`: a deployed Pigsty inventory file.                         |
 | `--out`                               | With `render`: the folder written to.                                               |
@@ -134,7 +134,22 @@ show names and paths, never values.
 | `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN` and the two names in `hyperdrive` | Hyperdrive.                             |
 | `<RESOURCE>_MIGRATOR_URL`                                                         | `migrate` and `seed`.                   |
 
-`render` and `import` need none of them.
+`render` and `import` need none of them. `migrate` and `seed` run migration code, so their child process gets only
+the migrator's URL: the admin URL, the Patroni password, the vault identity, the Cloudflare token and the Access
+token names above are blanked in its environment.
+
+## Drop and the final backup
+
+`drop` needs `--final-backup` naming a backup taken within the hour. On a cluster with a backups driver (Pigsty and
+pgBackRest), Runway reads the repository and checks the end time of its newest full or differential backup; the
+time you type in `--final-backup-at` is ignored there. Take the backup first (`pgbackrest --stanza=<key>
+--type=diff backup` on the primary), then run `drop` within the hour.
+
+## Role names
+
+Every role of a database is named after it: `<db>_owner`, the groups `<db>_<kind>` and the logins `<db>_<kind>_a` and
+`<db>_<kind>_b`. Runway's revokes, `archive` and `drop` touch only roles of exactly that shape, so a database whose
+live name starts with another's (`pay_production` and `pay_production_eu`) never loses the other's roles.
 
 ## Exit codes
 

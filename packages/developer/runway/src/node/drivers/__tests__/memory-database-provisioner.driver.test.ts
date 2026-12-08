@@ -56,9 +56,9 @@ describe("MemoryDatabaseProvisionerDriver", () => {
 describe("applyData on memory drivers", () => {
   it("creates everything, writes names to the vault, sets Hyperdrive caching off, and re-applies as a no-op", async () => {
     const time = clock("2026-12-08T10:00:00Z");
-    const provisioner = new MemoryDatabaseProvisionerDriver({ now: time.now });
+    const provisioner = Object.assign(new MemoryDatabaseProvisionerDriver(), { now: time.now });
     const hyperdrive = new MemoryHyperdriveConfigsDriver();
-    const cluster = new MemoryDatabaseClusterDriver({
+    const cluster = Object.assign(new MemoryDatabaseClusterDriver(), {
       settings: { max_connections: "400", work_mem: "16MB" },
       now: time.now,
     });
@@ -104,7 +104,7 @@ describe("applyData on memory drivers", () => {
       provisioner,
       vault: vault(),
       hyperdrive,
-      cluster: new MemoryDatabaseClusterDriver({
+      cluster: Object.assign(new MemoryDatabaseClusterDriver(), {
         settings: { max_connections: "400", work_mem: "16MB" },
       }),
     };
@@ -122,7 +122,7 @@ describe("applyData on memory drivers", () => {
 
   it("schedules a restart-only setting in the maintenance window", async () => {
     const time = clock("2026-12-08T10:00:00Z");
-    const cluster = new MemoryDatabaseClusterDriver({
+    const cluster = Object.assign(new MemoryDatabaseClusterDriver(), {
       settings: { max_connections: "400", work_mem: "16MB" },
       now: time.now,
     });
@@ -146,12 +146,12 @@ describe("applyData on memory drivers", () => {
 describe("rotateData and retireData", () => {
   it("alternates the login and retires the replaced one only after the grace period", async () => {
     const time = clock("2026-12-08T10:00:00Z");
-    const provisioner = new MemoryDatabaseProvisionerDriver({ now: time.now });
+    const provisioner = Object.assign(new MemoryDatabaseProvisionerDriver(), { now: time.now });
     const ports = {
       provisioner,
       vault: vault(),
       hyperdrive: new MemoryHyperdriveConfigsDriver(),
-      cluster: new MemoryDatabaseClusterDriver({
+      cluster: Object.assign(new MemoryDatabaseClusterDriver(), {
         settings: { max_connections: "400", work_mem: "16MB" },
       }),
     };

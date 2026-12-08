@@ -62,7 +62,7 @@ function memoryPorts(): { portsOf: () => DataRunPorts; values: string[] } {
     provisioner: new MemoryDatabaseProvisionerDriver(),
     vault,
     hyperdrive: new MemoryHyperdriveConfigsDriver(),
-    cluster: new MemoryDatabaseClusterDriver({
+    cluster: Object.assign(new MemoryDatabaseClusterDriver(), {
       settings: { max_connections: "400", work_mem: "16MB" },
     }),
     backups: new MemoryDatabaseBackupsDriver(),
@@ -133,6 +133,9 @@ describe("runData", () => {
       calls.push(
         `${command} ${args.join(" ")} ${options.env?.["DATABASE_DIRECT_URL"] === undefined ? "" : "with DATABASE_DIRECT_URL"}`,
       );
+      // Migration code runs in the child: the data job's own credentials are blanked there.
+      expect(options.env?.["DATA_EU_MAIN_ADMIN_URL"]).toBe("");
+      expect(options.env?.["INFISICAL_CLIENT_SECRET"]).toBe("");
       return "";
     };
     const pooled = { MAIN_DB_MIGRATOR_URL: "postgresql://u:p@10.20.0.11:5433/pay_production" };
@@ -161,6 +164,26 @@ describe("runData", () => {
         finalBackupAt: new Date().toISOString(),
       }),
     ).rejects.toThrow(/deletionProtection is on/);
+  });
+
+  it("checks a drop's final backup against the repository, not the typed time", async () => {
+    const root = repository({ ...PAY_MAIN_BLOCK, deletionProtection: false });
+    const { portsOf } = memoryPorts();
+    await run(root, "apply", portsOf);
+    const ports = portsOf();
+    // The repository's newest backup ended two days ago; the typed time claims a fresh one.
+    (ports.backups as MemoryDatabaseBackupsDriver).statuses.set("eu-main", {
+      archiveOk: true,
+      lastFull: new Date(Date.now() - 2 * 86_400_000).toISOString(),
+    });
+    await expect(
+      run(root, "drop", portsOf, {
+        resource: "main-db",
+        confirm: "pay_production",
+        finalBackup: "b1",
+        finalBackupAt: new Date().toISOString(),
+      }),
+    ).rejects.toThrow(/within the hour/);
   });
 
   it("fails on an invalid data block, naming its path", async () => {

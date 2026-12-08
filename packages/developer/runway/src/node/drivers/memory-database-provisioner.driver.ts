@@ -22,6 +22,7 @@ import { DATA_DEFAULTS } from "#core/constants/data-defaults.constant";
 import { RunwayUnresolvedError } from "#core/errors/runway-unresolved.error";
 import { assertExtensionAllowed } from "#core/functions/assert-extension-allowed.function";
 import { dataGrantTokens } from "#core/functions/data-grant-tokens.function";
+import { isDataRoleOf } from "#core/functions/is-data-role-of.function";
 import { isDataManaged } from "#core/functions/is-data-managed.function";
 import { dataRoleUrl } from "#core/functions/data-role-url.function";
 import { dataSecretNames } from "#core/functions/data-secret-names.function";
@@ -84,7 +85,7 @@ function outcome(steps: readonly string[], created = false): EnsureOutcome {
  * A Figentra Data cluster in memory.
  *
  * @example
- * const provisioner = new MemoryDatabaseProvisionerDriver({ now: () => new Date("2026-12-08T00:00:00Z") });
+ * const provisioner = Object.assign(new MemoryDatabaseProvisionerDriver(), { now: () => new Date("2026-12-08T00:00:00Z") });
  * await applyData(declared, await readDataLive(declared, { provisioner }), { provisioner, vault });
  * provisioner.statements; // ["CREATE DATABASE pay_main_production", …]
  */
@@ -102,20 +103,10 @@ export class MemoryDatabaseProvisionerDriver extends Driver(DatabaseProvisioner)
   readonly statements: string[] = [];
 
   /** The clock; a test fixes it. */
-  readonly now: () => Date;
+  now: () => Date = () => new Date();
 
-  /** A new password; a test may fix it (the value is only ever handed to the vault). */
-  readonly newPassword: () => string;
-
-  /**
-   * @param options.now - the clock.
-   * @param options.newPassword - the password generator (32 random bytes, base64url, by default).
-   */
-  constructor(options: { readonly now?: () => Date; readonly newPassword?: () => string } = {}) {
-    super();
-    this.now = options.now ?? (() => new Date());
-    this.newPassword = options.newPassword ?? (() => randomBytes(32).toString("base64url"));
-  }
+  /** A new password (32 random bytes, base64url); a test may fix it (the value is only ever handed to the vault). */
+  newPassword: () => string = () => randomBytes(32).toString("base64url");
 
   /** Creates the database, or aligns its owner, connection limit and lock-down. */
   override async ensureDatabase(spec: DatabaseSpec): Promise<EnsureOutcome> {
@@ -229,10 +220,9 @@ export class MemoryDatabaseProvisionerDriver extends Driver(DatabaseProvisioner)
   override async grant(spec: GrantSpec): Promise<EnsureOutcome> {
     const database = this.held(spec.database, "grant");
     const wanted = new Set(dataGrantTokens(spec));
-    const prefix = `${spec.database}_`;
     const steps: string[] = [];
     for (const token of database.grants)
-      if (token.split(":")[1]?.startsWith(prefix) === true && !wanted.has(token)) {
+      if (isDataRoleOf(spec.database, token.split(":")[1] ?? "") && !wanted.has(token)) {
         database.grants.delete(token);
         steps.push(`REVOKE ${token}`);
       }
@@ -321,9 +311,8 @@ export class MemoryDatabaseProvisionerDriver extends Driver(DatabaseProvisioner)
     const found = this.databases.get(database.database);
     if (found === undefined)
       return { exists: false, schemas: [], roles: [], extensions: [], grants: [] };
-    const prefix = `${database.database}_`;
     const roles: LiveRole[] = [...this.roles.entries()]
-      .filter(([name]) => name.startsWith(prefix))
+      .filter(([name]) => isDataRoleOf(database.database, name))
       .map(([name, role]) => ({
         name,
         login: role.login,
@@ -368,7 +357,7 @@ export class MemoryDatabaseProvisionerDriver extends Driver(DatabaseProvisioner)
         steps.push(`REVOKE ${token}`);
       }
     for (const [name, role] of this.roles)
-      if (name.startsWith(`${database.database}_`) && role.login && role.managed) {
+      if (isDataRoleOf(database.database, name) && role.login && role.managed) {
         role.login = false;
         steps.push(`ALTER ROLE ${name} NOLOGIN`);
       }
@@ -386,7 +375,7 @@ export class MemoryDatabaseProvisionerDriver extends Driver(DatabaseProvisioner)
     if (this.databases.delete(database.database)) steps.push(`DROP DATABASE ${database.database}`);
     // oxlint-disable-next-line unicorn/no-array-sort -- sorts an array built here, which nothing else holds; toSorted is ES2023 and the base lib is ES2022
     for (const name of [...this.roles.keys()].sort())
-      if (name.startsWith(`${database.database}_`) && this.roles.get(name)?.managed === true) {
+      if (isDataRoleOf(database.database, name) && this.roles.get(name)?.managed === true) {
         this.roles.delete(name);
         steps.push(`DROP ROLE ${name}`);
       }

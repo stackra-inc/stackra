@@ -59,16 +59,8 @@ export class PgbackrestDatabaseBackupsDriver extends Driver(DatabaseBackups) {
   /** The driver's name. */
   readonly driver: string = "pgbackrest";
 
-  /** Runs one command; a test passes a fake. */
-  readonly runner: CommandRunner;
-
-  /**
-   * @param options.runner - the command runner (`runProgram` by default).
-   */
-  constructor(options: { readonly runner?: CommandRunner } = {}) {
-    super();
-    this.runner = options.runner ?? runProgram;
-  }
+  /** Runs one command (`runProgram`); a test passes a fake. */
+  runner: CommandRunner = runProgram;
 
   /** Creates the stanza when the repository does not hold it. */
   override async ensureStanza(cluster: DataCluster): Promise<EnsureOutcome> {

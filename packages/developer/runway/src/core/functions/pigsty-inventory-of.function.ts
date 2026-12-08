@@ -2,7 +2,8 @@
  * Stackra file contract:
  * Purpose: `pigstyInventoryOf`, the Pigsty inventory of a cluster and its databases as a plain object: cluster vars,
  *          hosts, etcd and infra groups, `pg_databases` with `revokeconn`, `pg_users` without any password, HBA rules
- *          and the pgBackRest repository (ADR 0544 decisions 1 to 7).
+ *          (per database, its own login groups only: `hostssl` + SCRAM from the private network, and SCRAM on the
+ *          local socket PgBouncer uses) and the pgBackRest repository (ADR 0544 decisions 1 to 7).
  * Boundary: pure; no password is ever written: app logins get theirs over SQL as SCRAM verifiers.
  * Runtime: isomorphic
  * Governing contract: ADR 0544 (decisions 1, 2, 3, 5, 6, 7, 9, 10, 12; Contract; proposed, STA-3616); Pigsty v4.6.
@@ -80,13 +81,27 @@ export function pigstyInventoryOf(
         if (on) members.push(`+${group}`);
       }
     }
-    hba.push({
-      title: `${name}: its own roles, over TLS with SCRAM`,
-      db: name,
-      user: [...new Set(members)].join(","),
-      addr: "intra",
-      auth: "ssl",
-    });
+    const users = [...new Set(members)].join(",");
+    // No enabled login kind: no rule, rather than a rule with an empty user list Pigsty would render as invalid.
+    if (users !== "")
+      hba.push(
+        {
+          title: `${name}: its own roles from the private network (HAProxy, tunnels), over TLS with SCRAM`,
+          db: name,
+          user: users,
+          addr: "intra",
+          auth: "ssl",
+        },
+        {
+          // PgBouncer reaches Postgres over the node's Unix socket, which `intra` (a host rule) does not cover and
+          // which cannot carry TLS: SCRAM only, the database's own roles only (ADR 0544 decision 9, "local PgBouncer").
+          title: `${name}: its own roles through the local PgBouncer socket, with SCRAM`,
+          db: name,
+          user: users,
+          addr: "local",
+          auth: "pwd",
+        },
+      );
   }
 
   const packages = [

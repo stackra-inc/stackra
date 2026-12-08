@@ -1,8 +1,7 @@
 /**
  * Stackra file contract:
  * Purpose: `runData(options, portsOf?)`, the body of `runway data <action>` (ADR 0544 decision 8), Figentra Data's
- *          whole
- *          lifecycle as configuration:
+ *          whole lifecycle as configuration:
  *          - `plan`: live state through the ports, diffed with the declaration (`planData`); writes nothing;
  *          - `apply`: the plan's changes in order, idempotent (`applyData`);
  *          - `drift`: exits 1 when live differs from the declaration, or `--inventory` differs from the rendered one;
@@ -16,7 +15,11 @@
  *           migrator URL by its NAME from the job and refuse one that points at the pooled port (migrations never run
  *           through PgBouncer or Hyperdrive). `seed` is refused in production without `--production-safe`. `archive`
  *           and `drop` need `--resource` and `--confirm` repeating the live name, and the drivers refuse them under
- *           deletion protection; `drop` also needs `--final-backup` and `--final-backup-at` within the hour.
+ *           deletion protection; `drop` also needs `--final-backup` within the hour. When the cluster has a backups
+ *           driver, the time checked is the repository's newest backup (`DatabaseBackups.status`), never the typed
+ *           `--final-backup-at`, so a mistyped time cannot drop a database whose last backup is old. The child of
+ *           `migrate` and `seed` runs migration code, so it gets the migrator URL and none of the data job's own
+ *           credentials (the admin URL, Patroni password, vault identity and Cloudflare token are blanked).
  * Runtime: node
  * Governing contract: ADR 0544 (decisions 4, 7, 8, 9, 11, 12; proposed, STA-3616); ADR 0473 (decision 3); ADR 0542
  *                     (decision 3); ADR 0173.
@@ -78,6 +81,22 @@ function onlySpecs(
       },
     ]);
   return found;
+}
+
+/** The data job's own credentials by name, blanked in a migration child: it needs the migrator URL only. */
+function jobSecretNames(cluster: DataCluster): string[] {
+  return [
+    cluster.admin.secrets.adminUrl,
+    ...(cluster.admin.secrets.patroniPassword === undefined
+      ? []
+      : [cluster.admin.secrets.patroniPassword]),
+    ...(cluster.hyperdrive === undefined
+      ? []
+      : [cluster.hyperdrive.accessClientId, cluster.hyperdrive.accessClientSecret]),
+    "INFISICAL_CLIENT_ID",
+    "INFISICAL_CLIENT_SECRET",
+    "CLOUDFLARE_API_TOKEN",
+  ];
 }
 
 /** The port a URL names, or undefined. */
@@ -235,10 +254,27 @@ export async function runData(
     case "archive":
     case "drop": {
       const target = onlySpecs(specs, options.resource, options.action);
+      // With a backups driver, the final backup's time is the repository's, not the typed one.
+      let finalBackupAt = options.finalBackupAt;
+      if (options.action === "drop" && ports.backups !== undefined) {
+        const backups = await ports.backups.status(cluster);
+        // The later of the last full and differential backups (a restore point is not a backup: WAL moves on).
+        const ends = [backups.lastFull, backups.lastDiff].filter(
+          (end): end is string => end !== undefined && !Number.isNaN(Date.parse(end)),
+        );
+        finalBackupAt = ends.reduce<string | undefined>(
+          (latest, end) =>
+            latest === undefined || Date.parse(end) > Date.parse(latest) ? end : latest,
+          undefined,
+        );
+        log(
+          `final backup check: newest backup in the repository ended ${finalBackupAt ?? "(none)"}`,
+        );
+      }
       const confirm = {
         name: options.confirm ?? "",
         ...(options.finalBackup === undefined ? {} : { finalBackupId: options.finalBackup }),
-        ...(options.finalBackupAt === undefined ? {} : { finalBackupAt: options.finalBackupAt }),
+        ...(finalBackupAt === undefined ? {} : { finalBackupAt }),
       };
       const database = {
         ...target.database,
@@ -288,9 +324,11 @@ export async function runData(
       log(
         `stackra db ${options.action} --env ${options.environment} (DATABASE_DIRECT_URL from ${name})`,
       );
+      // Migration code runs in the child: it gets the migrator URL, and the job's own credentials are blanked.
+      const blank = Object.fromEntries(jobSecretNames(cluster).map((secret) => [secret, ""]));
       await runner("stackra", ["db", options.action, "--env", options.environment], {
         cwd: options.root,
-        env: { DATABASE_DIRECT_URL: url },
+        env: { ...blank, DATABASE_DIRECT_URL: url },
       });
       return 0;
     }

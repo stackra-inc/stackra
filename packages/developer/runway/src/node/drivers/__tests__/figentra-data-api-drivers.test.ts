@@ -279,6 +279,13 @@ describe("PigstyDatabaseClusterDriver", () => {
   });
 });
 
+/** A playbook runner that fails the way `runProgram` does, with a vault value in the playbook's stderr. */
+const failingPlaybook: CommandRunner = async () => {
+  throw new Error("bin/pgsql-db failed: fatal: pg_admin_password=leaked-value", {
+    cause: { code: 2, stderr: "fatal: pg_admin_password=leaked-value" },
+  });
+};
+
 describe("PigstyDatabaseProvisionerDriver", () => {
   it("runs Pigsty's playbooks only for missing objects", async () => {
     const calls: string[] = [];
@@ -286,7 +293,7 @@ describe("PigstyDatabaseProvisionerDriver", () => {
       calls.push(`${command} ${args.join(" ")}`);
       return "";
     };
-    const provisioner = new PigstyDatabaseProvisionerDriver({
+    const provisioner = Object.assign(new PigstyDatabaseProvisionerDriver(), {
       sql: new MemoryDatabaseProvisionerDriver(),
       runner,
     });
@@ -294,11 +301,30 @@ describe("PigstyDatabaseProvisionerDriver", () => {
     const ports = { provisioner, vault, hyperdrive: new MemoryHyperdriveConfigsDriver() };
     const declared = payDeclaration("staging", { cluster: { settings: { overrides: {} } } });
     await applyData(declared, await readDataLive(declared, ports), ports);
-    expect(calls).toContain("bin/pgsql-db eu-main pay_staging");
+    // The owner exists before Pigsty's database playbook creates the database OWNER it.
+    expect(calls.indexOf("bin/pgsql-user eu-main pay_staging_owner")).toBeGreaterThanOrEqual(0);
+    expect(calls.indexOf("bin/pgsql-user eu-main pay_staging_owner")).toBeLessThan(
+      calls.indexOf("bin/pgsql-db eu-main pay_staging"),
+    );
     expect(calls).toContain("bin/pgsql-user eu-main pay_staging_app_a");
     const before = calls.length;
     await applyData(declared, await readDataLive(declared, ports), ports);
     expect(calls.length).toBe(before);
+  });
+
+  it("reports a failed playbook without its output", async () => {
+    const provisioner = Object.assign(new PigstyDatabaseProvisionerDriver(), {
+      sql: new MemoryDatabaseProvisionerDriver(),
+      runner: failingPlaybook,
+    });
+    const vault = { write: async () => undefined } as unknown as VaultWriter;
+    const ports = { provisioner, vault, hyperdrive: new MemoryHyperdriveConfigsDriver() };
+    const declared = payDeclaration("staging", { cluster: { settings: { overrides: {} } } });
+    const failure = await applyData(declared, await readDataLive(declared, ports), ports).catch(
+      (error: unknown) => (error instanceof Error ? error.message : String(error)),
+    );
+    expect(failure).toMatch(/bin\/pgsql-user eu-main pay_staging_owner failed \(exit 2\)/);
+    expect(String(failure)).not.toContain("leaked-value");
   });
 });
 
@@ -317,7 +343,9 @@ describe("PgbackrestDatabaseBackupsDriver", () => {
     ];
     const runner: CommandRunner = async (command) =>
       command === "cat" ? "2026-12-07T04:00:00.000Z\n" : JSON.stringify(info);
-    const status = await new PgbackrestDatabaseBackupsDriver({ runner }).status(euMain());
+    const status = await Object.assign(new PgbackrestDatabaseBackupsDriver(), { runner }).status(
+      euMain(),
+    );
     expect(status).toEqual({
       lastFull: new Date(1_765_000_600_000).toISOString(),
       lastDiff: new Date(1_765_086_500_000).toISOString(),
