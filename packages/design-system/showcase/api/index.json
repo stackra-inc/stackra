@@ -378,6 +378,12 @@
     "propsCount": 1,
     "react": true
   },
+  "free/contact-support-button": {
+    "native": true,
+    "partsCount": 1,
+    "propsCount": 18,
+    "react": true
+  },
   "free/context-menu": {
     "native": true,
     "partsCount": 1,
@@ -1283,6 +1289,36 @@
     "native": true,
     "partsCount": 1,
     "propsCount": 8,
+    "react": true
+  },
+  "free/requirement-attest-form": {
+    "native": true,
+    "partsCount": 1,
+    "propsCount": 20,
+    "react": true
+  },
+  "free/requirement-status-chip": {
+    "native": true,
+    "partsCount": 1,
+    "propsCount": 22,
+    "react": true
+  },
+  "free/requirement-steps-drawer": {
+    "native": true,
+    "partsCount": 1,
+    "propsCount": 13,
+    "react": true
+  },
+  "free/requirements-center": {
+    "native": true,
+    "partsCount": 6,
+    "propsCount": 29,
+    "react": true
+  },
+  "free/requirements-checklist": {
+    "native": true,
+    "partsCount": 1,
+    "propsCount": 24,
     "react": true
   },
   "free/result": {

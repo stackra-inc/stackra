@@ -1387,6 +1387,17 @@
         "children": "The app the provider wraps; any component below it can call `useConfirmation()`."
       }
     },
+    "contact_support_button": {
+      "ContactSupportButton": {
+        "className": "Uniwind's class names on the wrapping View.",
+        "conversationId": "The support conversation already open about this subject, or null.",
+        "id": "Used to reference react managed views from native code.",
+        "isDisabled": "True to refuse the press.",
+        "onSend": "Called with the message. It resolves with the support conversation's id when the host has it; the dialog then\nsays the conversation is open. A rejection keeps the dialog open with the failure in the catalogue's words.",
+        "testID": "Used to locate this view in end-to-end tests.",
+        "variant": "The button's look. Defaults to `secondary`: support is never the screen's main action."
+      }
+    },
     "context_menu": {
       "ContextMenu": {
         "children": "The area that answers a right-click or a long press: a row, a card, a canvas.",
@@ -5029,6 +5040,94 @@
         "onChange": "Called with the new `RRULE` text on every change.",
         "startDate": "The first day (the event's `DTSTART`): it picks the default weekday, day of month and month. Defaults to today.",
         "value": "The rule, for example `FREQ=WEEKLY;BYDAY=SU,WE`, for a controlled editor; pair it with `onChange`."
+      }
+    },
+    "requirement_attest_form": {
+      "RequirementAttestForm": {
+        "answer": "The answer recorded before, shown as the starting value, or null.",
+        "attestation": "The question and the kind of answer.",
+        "className": "Uniwind's class names on the wrapping View.",
+        "id": "Used to reference react managed views from native code.",
+        "isDisabled": "True to refuse input and the submit.",
+        "isMainAction": "True when the submit is the screen's or overlay's one main action (`core`); false draws it as `primary`. Defaults to true.",
+        "locale": "The locale the question is picked in. Defaults to the `DesignSystemProvider`'s locale, falling back to `en`.",
+        "onSubmit": "Called with the answer (`\"yes\"` for a confirmation); the submit spins until it settles.",
+        "testID": "Used to locate this view in end-to-end tests."
+      }
+    },
+    "requirement_status_chip": {
+      "RequirementStatusChip": {
+        "animation": "Animation configuration for chip\n- `\"disable-all\"`: Disable all animations including children\n- `undefined`: Use default animations",
+        "background": "Background layer rendered behind the chip surface.\n- `undefined` (default): renders `Chip.Background` for the combinations\n  whose background uses the default color (secondary variant, or\n  primary / soft variants with `color=\"default\"`) when the active\n  library theme registers default background content (e.g. `glass`);\n  otherwise no layer\n- custom node: replaces the default layer entirely (wrap content in\n  `Chip.Background` to keep the absolute-fill and clipping)\n- `null`: removes the background layer",
+        "className": "Custom class name for the chip",
+        "id": "Used to reference react managed views from native code.",
+        "label": "The state's word in place of the catalogue's `ui::requirements.status_<status>`.",
+        "ref": "Allows getting a ref to the component instance.\nOnce the component unmounts, React will set `ref.current` to `null`\n(or call the ref with `null` if you passed a callback ref).",
+        "render": "Overrides the default DOM element with a custom render function.\nThis allows rendering existing components with built-in styles and behaviors\nsuch as router links, animation libraries, and pre-styled components.\n\nRequirements:\n\n* You must render the expected element type (e.g. if `<button>` is expected, you cannot render an `<a>`).\n* Only a single root DOM element can be rendered (no fragments).\n* You must pass through props and ref to the underlying DOM element, merging with your own prop as appropriate.",
+        "size": "The chip's size. Defaults to `sm`.",
+        "status": "The requirement's state.",
+        "style": "Either view styles or a function that receives a boolean reflecting whether\nthe component is currently pressed and returns view styles.",
+        "testID": "Used to locate this view in end-to-end tests.",
+        "variant": "The emphasis of the chip: filled, neutral, transparent or tinted. Defaults to `secondary`."
+      }
+    },
+    "requirement_steps_drawer": {
+      "RequirementStepsDrawer": {
+        "backdrop": "The backdrop's look: `opaque` (the default), `blur` or `transparent`.",
+        "inset": "True, the default, to float the drawer clear of the screen's edges with rounded corners; false to sit it flush\nagainst its edge.",
+        "item": "The requirement to guide through; the drawer is open while it is set and closed when it is null.",
+        "items": "The store's other requirements, so \"blocked by\" names them by title. Defaults to none: the ids show.",
+        "locale": "The locale the requirement's own texts are picked in. Defaults to the `DesignSystemProvider`'s locale, falling\nback to `en`.",
+        "onAttest": "Records the member's attested answer.",
+        "onClose": "Called when the drawer is dismissed or closed.",
+        "onComplete": "Marks the requirement done.",
+        "onContactSupport": "Sends a message to support about the requirement. It resolves with the support conversation's id when the host\nhas it, so the button can say the conversation is open.",
+        "onMarkWaiting": "Marks the requirement as waiting on the store, with an optional note.",
+        "onRunCheck": "Runs the requirement's automatic check.",
+        "onStart": "Starts a requirement that is not started.",
+        "placement": "The side of the trigger it opens on, by reading direction. The runtime flips it when there is no room.",
+        "size": "The width of a side drawer: `sm` 400, `md` 560 (the default), `lg` 720 or `full`, always capped to the screen less\nthe insets. A top or bottom drawer is the full width.",
+        "snapPoints": "The partial sizes it rests at, smallest first: pixels (points on native) or a share as `\"50%\"`. It opens at the\nfirst, a swipe moves through them (several in one swipe) and the full size is always the last stop, so it is not\nlisted."
+      }
+    },
+    "requirements_center": {
+      "RequirementsCenter": {
+        "checklists": "The checklists, one per store, in the order the stores show.",
+        "className": "Uniwind's class names on the wrapping View.",
+        "defaultStore": "The store chosen at the start, for an uncontrolled switch. Defaults to the first checklist's.",
+        "headingLevel": "The level of the store headings and the state headings, under the page's `h1`. Defaults to 2.",
+        "id": "Used to reference react managed views from native code.",
+        "isError": "True when the checklists could not load: the error state shows, with `onRetry` as its button.",
+        "isLoading": "True while the checklists load.",
+        "locale": "The locale the requirements' own texts are picked in. Defaults to the provider's locale, falling back to `en`.",
+        "onAttest": "Records the member's attested answer.",
+        "onComplete": "Marks the requirement done.",
+        "onContactSupport": "Sends a message to support about the requirement. It resolves with the support conversation's id when the host\nhas it, so the button can say the conversation is open.",
+        "onMarkWaiting": "Marks the requirement as waiting on the store, with an optional note.",
+        "onRetry": "Called by the error state's retry button.",
+        "onRunCheck": "Runs the requirement's automatic check.",
+        "onStart": "Starts a requirement that is not started.",
+        "onStoreChange": "Called with the store each time the choice changes.",
+        "store": "The chosen store, for a controlled switch; pair it with `onStoreChange`.",
+        "testID": "Used to locate this view in end-to-end tests."
+      }
+    },
+    "requirements_checklist": {
+      "RequirementsChecklist": {
+        "animation": "Animation configuration for surface\n- `\"disable-all\"`: Disable all animations including children\n- `undefined`: Use default animations",
+        "asChild": "When `true`, merges surface styling onto the single child element (Slot pattern).\nThe child must be one React element. Uses `Slot.View` internally.",
+        "background": "Background layer rendered behind the surface content.\n- `undefined` (default): renders `Surface.Background` for non-transparent\n  variants when the active library theme registers default background\n  content (e.g. `glass`); otherwise no layer\n- custom node: replaces the default layer entirely (wrap content in\n  `Surface.Background` to keep the absolute-fill and clipping)\n- `null`: removes the background layer\n\nNot injected when `asChild` is `true` — the Slot pattern requires a\nsingle child; render `Surface.Background` inside your child instead.",
+        "checklist": "The store's checklist; left out while it loads.",
+        "className": "Additional CSS classes",
+        "headingLevel": "The level of the store's heading, so the page keeps one outline. Defaults to 2.",
+        "id": "Used to reference react managed views from native code.",
+        "isLoading": "True while the checklist loads: placeholder rows show in place of the items.",
+        "locale": "The locale the requirements' own texts are picked in. Defaults to the `DesignSystemProvider`'s locale, falling back\nto `en`.",
+        "onSelect": "Called with a requirement's id when its row is pressed, usually to open its steps drawer.",
+        "ref": "Allows getting a ref to the component instance.\nOnce the component unmounts, React will set `ref.current` to `null`\n(or call the ref with `null` if you passed a callback ref).",
+        "render": "Overrides the default DOM element with a custom render function.\nThis allows rendering existing components with built-in styles and behaviors\nsuch as router links, animation libraries, and pre-styled components.\n\nRequirements:\n\n* You must render the expected element type (e.g. if `<button>` is expected, you cannot render an `<a>`).\n* Only a single root DOM element can be rendered (no fragments).\n* You must pass through props and ref to the underlying DOM element, merging with your own prop as appropriate.",
+        "testID": "Used to locate this view in end-to-end tests.",
+        "variant": "The surface level of the card; `transparent` drops the background and shadow. Defaults to `default`."
       }
     },
     "result": {

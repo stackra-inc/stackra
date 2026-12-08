@@ -4026,6 +4026,11 @@
       "file": "src/routes/recurrence-editor/recurrence-editor.route.ts"
     },
     {
+      "key": "requirements_center",
+      "class": "RequirementsCenterRoute",
+      "file": "src/routes/requirements-center/requirements-center.route.ts"
+    },
+    {
       "key": "result",
       "class": "ResultRoute",
       "file": "src/routes/result/result.route.ts"

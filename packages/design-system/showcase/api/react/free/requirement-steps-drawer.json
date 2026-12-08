@@ -1,0 +1,109 @@
+{
+  "generatedFrom": {
+    "hash": "6065e227967ff305",
+    "propsFiles": ["ui/src/react/requirement-steps-drawer/requirement-steps-drawer.props.ts"]
+  },
+  "importLine": "import { RequirementStepsDrawer } from \"@stackra/ui/react\";",
+  "key": "free/requirement-steps-drawer",
+  "parts": [
+    {
+      "events": [
+        {
+          "description": "Called when the drawer is dismissed or closed.",
+          "name": "onClose",
+          "required": true,
+          "source": "stackra",
+          "type": "() => void"
+        },
+        {
+          "description": "Starts a requirement that is not started.",
+          "name": "onStart",
+          "required": false,
+          "source": "stackra",
+          "type": "(id: string) => Promise<unknown>"
+        },
+        {
+          "description": "Records the member's attested answer.",
+          "name": "onAttest",
+          "required": false,
+          "source": "stackra",
+          "type": "(id: string, answer: string) => Promise<unknown>"
+        },
+        {
+          "description": "Marks the requirement as waiting on the store, with an optional note.",
+          "name": "onMarkWaiting",
+          "required": false,
+          "source": "stackra",
+          "type": "(id: string, note?: string | undefined) => Promise<unknown>"
+        },
+        {
+          "description": "Marks the requirement done.",
+          "name": "onComplete",
+          "required": false,
+          "source": "stackra",
+          "type": "(id: string) => Promise<unknown>"
+        },
+        {
+          "description": "Runs the requirement's automatic check.",
+          "name": "onRunCheck",
+          "required": false,
+          "source": "stackra",
+          "type": "(id: string) => Promise<unknown>"
+        },
+        {
+          "description": "Sends a message to support about the requirement. It resolves with the support conversation's id when the host\nhas it, so the button can say the conversation is open.",
+          "name": "onContactSupport",
+          "required": false,
+          "source": "stackra",
+          "type": "(id: string, message: string) => Promise<string | void | undefined>"
+        }
+      ],
+      "name": "RequirementStepsDrawer",
+      "props": [
+        {
+          "description": "The requirement to guide through; the drawer is open while it is set and closed when it is null.",
+          "name": "item",
+          "required": true,
+          "source": "stackra",
+          "type": "RequirementItem | null"
+        },
+        {
+          "description": "The store's other requirements, so \"blocked by\" names them by title. Defaults to none: the ids show.",
+          "name": "items",
+          "required": false,
+          "source": "stackra",
+          "type": "readonly RequirementItem[]"
+        },
+        {
+          "description": "The locale the requirement's own texts are picked in. Defaults to the `DesignSystemProvider`'s locale, falling\nback to `en`.",
+          "name": "locale",
+          "required": false,
+          "source": "stackra",
+          "type": "string"
+        },
+        {
+          "description": "The side of the trigger it opens on, by reading direction. The runtime flips it when there is no room.",
+          "name": "placement",
+          "required": false,
+          "source": "stackra",
+          "type": "\"top\" | \"bottom\" | \"start\" | \"end\""
+        },
+        {
+          "description": "The width of a side drawer: `sm` 400, `md` 560 (the default), `lg` 720 or `full`, always capped to the screen less\nthe insets. A top or bottom drawer is the full width.",
+          "name": "size",
+          "required": false,
+          "source": "stackra",
+          "type": "\"sm\" | \"md\" | \"lg\" | \"full\""
+        },
+        {
+          "description": "True, the default, to float the drawer clear of the screen's edges with rounded corners; false to sit it flush\nagainst its edge.",
+          "name": "inset",
+          "required": false,
+          "source": "stackra",
+          "type": "boolean"
+        }
+      ]
+    }
+  ],
+  "platform": "react"
+}
