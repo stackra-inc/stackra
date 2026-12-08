@@ -427,6 +427,16 @@
       "entry": "node"
     },
     {
+      "name": "secrets:store-check",
+      "aliases": [],
+      "hidden": false,
+      "audit": false,
+      "bin": true,
+      "class": "RunwaySecretsStoreCheckCommand",
+      "file": "src/node/commands/runway-secrets-store-check.command.ts",
+      "entry": "node"
+    },
+    {
       "name": "secrets:sync",
       "aliases": ["env:sync"],
       "hidden": false,
