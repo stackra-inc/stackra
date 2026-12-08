@@ -2,12 +2,13 @@
  * Stackra file contract:
  * Purpose: the web `SidePanel.Launcher`: while the panel is closed, a floating bar at the bottom centre of the row with
  *          a button that opens the panel (its `title` and `icon`), an optional slot (an input) and `actions`.
- * Boundary: generic: it knows nothing of what the panel holds. It is gone while the panel is open or expanded, and focus
- *           comes back to its button when the panel closes and there is no other opener to return to. Centred with
- *           logical insets, so it stays centred in right-to-left.
+ * Boundary: generic: it knows nothing of what the panel holds. It is gone while the panel is open or expanded, and while
+ *           it is folded to its strip in the page (on a small screen, where no strip is drawn, it stands in for it);
+ *           focus comes back to its button when the panel closes and there is no other opener to return to. Centred
+ *           with logical insets, so it stays centred in right-to-left.
  * Runtime: browser
  * Governing contract: ADR 0305; ADR 0060; WCAG 2.2 SC 2.4.3 and 2.5.8; owner request 2026-10-29 (STA-1371, side
- *          panel).
+ *          panel); STA-3811.
  */
 import { cn } from "@heroui/react";
 import type { ReactElement } from "react";
@@ -26,8 +27,8 @@ export function SidePanelLauncher({
   className,
   ...rest
 }: SidePanelLauncherProps): ReactElement | null {
-  const { state, setState, panelId } = useSidePanel();
-  if (state !== "closed") return null;
+  const { state, setState, panelId, isDrawer } = useSidePanel();
+  if (state !== "closed" && !(state === "strip" && isDrawer)) return null;
   return (
     <div
       {...rest}

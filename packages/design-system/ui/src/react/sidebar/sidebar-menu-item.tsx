@@ -1,7 +1,9 @@
 /**
  * Stackra file contract:
- * Purpose: the web `Sidebar.MenuItem`: one place in a sidebar menu. The row holds the icon, the label, a badge or a
- *          shortcut, and an optional action that shows on hover and focus. The active place is a soft accent fill with
+ * Purpose: the web `Sidebar.MenuItem`: one place in a sidebar menu. The row holds the icon, an optional short code in a
+ *          mono chip, the label, an optional status (the tone's shape and a spoken word) and quiet meta text, a badge or
+ *          a shortcut, and an optional action that shows on hover and focus. Its height follows the sidebar's
+ *          `density` (30 px rows when compact). The active place is a soft accent fill with
  *          the accent's own text colour (`accent-soft-foreground`, which keeps its contrast on every brand), medium
  *          weight and a bar at its start edge, so it never rests on colour alone; it is announced with
  *          `aria-current="page"`. Nested entries (children) form a sub-menu under an indent guide, folded by a chevron
@@ -16,17 +18,20 @@
  *           Each row carries `data-navigation-item` (AppShell's drawer closes on it) and `data-sidebar-focus` (the arrow
  *           keys of `Sidebar.Content`). The bar of the lit place is marked `data-slot="sidebar-menu-marker"` and the
  *           icon wrapper (the monogram in the rail included) `data-slot="sidebar-menu-icon"`, for a theme to select.
- *           The monogram's letters are CSS generated content from `data-initials`, never DOM text (STA-3480).
+ *           The monogram's letters are CSS generated content from `data-initials`, never DOM text (STA-3480). The code is
+ *           a left-to-right `bdi` and the meta a `bdi` of its own direction, marked `sidebar-menu-code` and
+ *           `sidebar-menu-meta`; the status is the house StatusIndicator.
  * Runtime: browser
  * Governing contract: ADR 0305; ADR 0303 (decisions 1 and 7); ADR 0317 (decision 3); WCAG 2.2 SC 1.3.1, 1.4.1, 1.4.3,
  *          1.4.11, 2.4.7, 2.5.8 and 4.1.2; owner request 2026-10-29 (STA-1371); ADR 0537 (the hooks the line look
- *          selects); STA-3193.
+ *          selects); STA-3193; STA-3811 (the side panel's rows).
  */
 import { cn } from "@heroui/react";
 import { useShortcutActions } from "@stackra/shortcuts/react";
 import { use, useId, useLayoutEffect, useRef, useState, type ReactElement } from "react";
 import { Button as AriaButton, Link as AriaLink } from "react-aria-components";
 
+import type { CollectionDensity } from "#contracts/enums/collection-density.enum";
 import { UI_KEYS } from "#core/constants/ui-keys.constant";
 import { initialsOf } from "#core/functions/initials-of.function";
 import { omitUndefined } from "#core/functions/omit-undefined.function";
@@ -38,6 +43,7 @@ import { SidebarMenuDepthContext } from "#react/sidebar/sidebar-menu-depth-conte
 import type { SidebarMenuItemProps } from "#react/sidebar/sidebar-menu-item.props";
 import { ShortcutHint } from "#react/shortcut-hint/shortcut-hint";
 import { SlotIcon } from "#react/slot-icon/slot-icon";
+import { StatusIndicator } from "#react/status-indicator/status-indicator";
 import { Tooltip } from "#react/tooltip/tooltip";
 
 /** The row's look; `data-active` is the place the user is on, `data-ancestor` an entry that holds it. */
@@ -55,6 +61,13 @@ const ROW = [
 const hasBadge = (badge: SidebarMenuItemProps["badge"]): badge is string | number =>
   badge !== undefined && badge !== 0 && badge !== "";
 
+/** The row's height by density, top-level then nested, with the end slot and the sub-menu's chevron to match. */
+const HEIGHT = Object.freeze({
+  compact: ["min-h-7.5 gap-2", "min-h-7.5 gap-2", "h-7.5", "h-7.5", "top-0.75"],
+  normal: ["min-h-9", "min-h-8", "h-9", "h-8", "top-1.5"],
+  roomy: ["min-h-10", "min-h-9", "h-10", "h-9", "top-2"],
+} as const satisfies Record<CollectionDensity, readonly [string, string, string, string, string]>);
+
 /** One place of a sidebar menu. */
 export function SidebarMenuItem({
   label,
@@ -64,6 +77,9 @@ export function SidebarMenuItem({
   isActive = false,
   isDisabled = false,
   badge,
+  code,
+  meta,
+  status,
   shortcut,
   action,
   isOpen,
@@ -76,6 +92,8 @@ export function SidebarMenuItem({
   const t = useUiText();
   const sidebar = use(SidebarContext);
   const isRail = sidebar?.isRail ?? false;
+  const [rowHeight, nestedHeight, endHeight, nestedEndHeight, chevronTop] =
+    HEIGHT[sidebar?.density ?? "normal"];
   const depth = use(SidebarMenuDepthContext);
   const subId = useId();
   const subRef = useRef<HTMLUListElement>(null);
@@ -118,8 +136,8 @@ export function SidebarMenuItem({
   const showBadge = hasBadge(badge);
   const rowClass = cn(
     ROW,
-    isNested ? "min-h-8" : "min-h-9",
-    isRail ? "justify-center gap-0 px-0" : "",
+    isNested ? nestedHeight : rowHeight,
+    isRail ? "min-h-10 justify-center gap-0 px-0" : "",
     // Room for the action and the sub-menu's chevron, which sit over the row's end.
     isRail
       ? ""
@@ -142,10 +160,14 @@ export function SidebarMenuItem({
     <>
       {isLit ? (
         // An element, not a ::before: axe cannot measure the contrast of text whose ancestor draws a pseudo-element.
+        // In the folded strip the bar sits on the strip's own start edge, where the NavigationRail draws it.
         <span
           aria-hidden="true"
           data-slot="sidebar-menu-marker"
-          className="absolute inset-y-1.5 start-0 w-0.75 rounded-[var(--radius-pill)] bg-current"
+          className={cn(
+            "absolute w-0.75 rounded-[var(--radius-pill)] bg-current",
+            isRail ? "inset-y-2.5 -start-1.5" : "inset-y-1.5 start-0",
+          )}
         />
       ) : null}
       {icon === undefined && (isNested || !isRail) ? null : (
@@ -169,7 +191,32 @@ export function SidebarMenuItem({
           ) : null}
         </span>
       )}
+      {code === undefined || isRail ? null : (
+        <bdi
+          dir="ltr"
+          data-slot="sidebar-menu-code"
+          className="shrink-0 rounded-[var(--radius-control-inner)] bg-surface-secondary px-1 font-mono text-xs text-muted"
+        >
+          {code}
+        </bdi>
+      )}
       <span className={isRail ? "sr-only" : "min-w-0 flex-1 truncate"}>{label}</span>
+      {status === undefined || isRail ? null : (
+        // The shape tells the tone apart without colour; the word is heard after the label.
+        <StatusIndicator
+          tone={status.tone}
+          isAttention={status.isAttention ?? false}
+          size="sm"
+          className="shrink-0 gap-0"
+        >
+          <span className="sr-only">{` ${status.label}`}</span>
+        </StatusIndicator>
+      )}
+      {meta === undefined || isRail ? null : (
+        <bdi data-slot="sidebar-menu-meta" className="shrink-0 text-xs text-muted">
+          {meta}
+        </bdi>
+      )}
       {showBadge ? (
         isRail ? (
           <span className="sr-only">{` (${badge})`}</span>
@@ -242,7 +289,7 @@ export function SidebarMenuItem({
         <span
           className={cn(
             "absolute end-1 top-0 flex items-center",
-            isNested ? "h-8" : "h-9",
+            isNested ? nestedEndHeight : endHeight,
             // Shown on hover and focus where a pointer can hover; always on a touch screen.
             "opacity-0 transition-opacity group-focus-within/menu-item:opacity-100 group-hover/menu-item:opacity-100 motion-reduce:transition-none [@media(hover:none)]:opacity-100",
           )}
@@ -258,8 +305,9 @@ export function SidebarMenuItem({
           aria-label={t(UI_KEYS.ui.sidebar.sub_toggle, { label })}
           onClick={() => setOpen(!open)}
           className={cn(
-            "absolute end-1 top-1.5 grid size-6 place-items-center rounded-[var(--radius-control)] text-muted outline-none",
+            "absolute end-1 grid size-6 place-items-center rounded-[var(--radius-control)] text-muted outline-none",
             "hover:bg-default hover:text-foreground focus-visible:[outline-style:var(--focus-ring-style)] focus-visible:outline-(length:--focus-ring-width) focus-visible:outline-focus",
+            chevronTop,
             action === undefined ? "" : "end-8",
           )}
         >

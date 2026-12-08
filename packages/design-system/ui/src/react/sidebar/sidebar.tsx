@@ -1,22 +1,28 @@
 /**
  * Stackra file contract:
  * Purpose: the web `Sidebar`: the console's side column of navigation. Drawn from `items` it stacks `startContent` (a
- *          brand or workspace switcher) beside its collapse toggle, an optional filter box, the places as groups and
- *          entries (the one `nav` landmark, scrolling when long) or loading rows, and `endContent` (the user menu);
- *          composed, it draws its parts: `Sidebar.Header`, `Sidebar.Content` with `Sidebar.Group`, `Sidebar.Menu` and
- *          `Sidebar.MenuItem`, `Sidebar.Footer` and `Sidebar.Rail`. It has three looks (`variant`: flush, floating,
- *          inset) and three collapse modes (`collapsible`: an icon rail with tooltips, sliding off the page, or none),
- *          optional expand-on-hover, a resizable width, the Cmd/Ctrl+B shortcut and a stored state. Below the mobile
- *          breakpoint it becomes a Drawer from the start edge.
+ *          brand or workspace switcher, and a new action) beside its collapse toggle, an optional filter box, the places
+ *          as groups and entries (the one `nav` landmark, scrolling when long) or loading rows, and `endContent` (the
+ *          user menu); composed, it draws its parts: `Sidebar.Header`, `Sidebar.Content` with `Sidebar.Group`,
+ *          `Sidebar.Menu` and `Sidebar.MenuItem`, `Sidebar.Footer` and `Sidebar.Rail`. From `items` it has three
+ *          layouts (`layout`): `grouped` (the places under their headings, the open place's pages under it),
+ *          `two-level` (a NavigationRail of the places beside a column of the open place's pages, the user menu at the
+ *          rail's foot) and `workspace` (grouped, with the `todayCard` on top). It has three looks (`variant`: flush,
+ *          floating, inset) and folds by fold state (`state`: open, folded to the 52 px strip of the places in every
+ *          layout, or hidden, peeking from its edge on hover) or by the older `collapsible` modes; it has
+ *          expand-on-hover, a resizable width, the rows' `density`, the Cmd/Ctrl+B shortcut, the person's pin and a
+ *          stored state. Below the mobile breakpoint it becomes a Drawer from the start edge, with its rail beside it.
  * Boundary: HeroUI has no sidebar; this is built on React Aria links and buttons, the house Drawer, Tooltip, Chip,
- *           SearchField and Skeleton. The state is a `SidebarProvider`'s when one is around it (so a trigger in the page
- *           header drives it), else its own. The width moves with `motion` full only, so `html[data-motion]` and the
- *           system's reduced motion stop it. Inside a Drawer (AppShell's) it is never a drawer of its own. It sits on
- *           the logical start edge and every side, edge and icon follows right-to-left.
+ *           SearchField, Skeleton and NavigationRail. The state is a `SidebarProvider`'s when one is around it (so a
+ *           trigger in the page header drives it), else its own. The width moves with `motion` full only, so
+ *           `html[data-motion]` and the system's reduced motion stop it. Inside a Drawer (AppShell's) it is never a
+ *           drawer of its own. It sits on the logical start edge and every side, edge and icon follows right-to-left.
+ *           It never folds itself to make room: that is the app's layout, which reads the pin (`data-pinned` marks it).
+ *           A composed sidebar takes its strip from `rail` and draws its own Today card.
  * Runtime: browser
  * Governing contract: ADR 0302 (decision 3); ADR 0303 (decision 7); ADR 0317 (decisions 1, 4 and 5); ADR 0060
  *          (right-to-left); ADR 0469 (clean-room); WCAG 2.2 SC 1.3.1, 2.1.1, 2.4.3, 2.5.8 and 4.1.2; owner request
- *          2026-10-29 (STA-1371, robust sidebar).
+ *          2026-10-29 (STA-1371, robust sidebar); STA-3811 (the owner's rail decision, 2026-12-09).
  */
 import { cn } from "@heroui/react";
 import {
@@ -29,10 +35,12 @@ import {
 } from "react";
 
 import { filterNavigationItems } from "#core/functions/filter-navigation-items.function";
+import { openPlaceOf } from "#core/functions/open-place-of.function";
 import { UI_KEYS } from "#core/constants/ui-keys.constant";
 import { useMotion } from "#react/design-system-provider/use-motion";
 import { Drawer } from "#react/drawer/drawer";
 import { useUiText } from "#react/hooks/use-ui-text";
+import { NavigationRail } from "#react/navigation-rail/navigation-rail";
 import { SidebarContent } from "#react/sidebar/sidebar-content";
 import { SidebarContext } from "#react/sidebar/sidebar-context";
 import { SidebarFooter } from "#react/sidebar/sidebar-footer";
@@ -51,8 +59,14 @@ import { SidebarTrigger } from "#react/sidebar/sidebar-trigger";
 import type { SidebarProps } from "#react/sidebar/sidebar.props";
 import { useSidebarState } from "#react/sidebar/use-sidebar-state";
 
-/** The icon rail's width in pixels: 4 rem, plus the 0.5 rem frame on each side of a floating or inset sidebar. */
-const RAIL = { sidebar: 64, floating: 80, inset: 80 } as const;
+/**
+ * The folded width in pixels: the 52 px strip of the places (a 40 px button and 6 px either side), plus the 0.5 rem
+ * frame on each side of a floating or inset sidebar.
+ */
+const RAIL = { sidebar: 52, floating: 68, inset: 68 } as const;
+
+/** The width of a NavigationRail beside the column, in pixels. */
+const STRIP = 52;
 
 /** The card each look draws the sidebar's content in. */
 const CARD = {
@@ -78,11 +92,15 @@ function SidebarRoot({
   isSearchable = false,
   isLoading = false,
   isCollapsible,
+  layout,
   variant,
   collapsible,
   isCollapsed,
   defaultCollapsed,
   onCollapsedChange,
+  state: foldState,
+  defaultState,
+  onStateChange,
   isMobileOpen,
   defaultMobileOpen,
   onMobileOpenChange,
@@ -96,6 +114,12 @@ function SidebarRoot({
   maxWidth,
   onWidthChange,
   storageKey,
+  density,
+  isPinned,
+  defaultPinned,
+  onPinnedChange,
+  rail,
+  todayCard,
   children,
   className,
   style,
@@ -107,11 +131,15 @@ function SidebarRoot({
   // Always called (hooks keep their order); a provider's state wins, and then this one binds no shortcut.
   const own = useSidebarState(
     {
+      layout,
       variant,
       collapsible: isCollapsible === false ? "none" : collapsible,
       isCollapsed,
       defaultCollapsed,
       onCollapsedChange,
+      state: foldState,
+      defaultState,
+      onStateChange,
       isMobileOpen,
       defaultMobileOpen,
       onMobileOpenChange,
@@ -125,6 +153,10 @@ function SidebarRoot({
       maxWidth,
       onWidthChange,
       storageKey,
+      density,
+      isPinned,
+      defaultPinned,
+      onPinnedChange,
     },
     false,
   );
@@ -132,13 +164,35 @@ function SidebarRoot({
   const peek = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const look = state.variant;
   const isOffcanvas = state.collapsible === "offcanvas";
-  const isAway = isOffcanvas && state.isCollapsed && !state.isMobile;
+  const isAway = isOffcanvas && state.isCollapsed && !state.isMobile && !state.isPeeking;
+  // In two levels the rail lists the places, the user menu at its foot, and the column the open place's pages.
+  const twoLevelItems = state.layout === "two-level" ? items : undefined;
+  const isTwoLevel = twoLevelItems !== undefined;
+  const place = twoLevelItems === undefined ? undefined : openPlaceOf(twoLevelItems);
+  const hasToggle = state.collapsible !== "none" && !state.isMobile;
+  const strip =
+    rail ??
+    (twoLevelItems === undefined ? undefined : (
+      <NavigationRail
+        items={twoLevelItems}
+        label={label}
+        // The toggle leads the strip, which stays when the column folds, so focus stays on it both ways.
+        startContent={hasToggle ? <SidebarTrigger /> : undefined}
+        endContent={endContent}
+      />
+    ));
+  // A `rail` of null or false draws nothing, so it is no strip.
+  const hasStrip = strip !== undefined && strip !== null && strip !== false;
 
   let body: ReactNode = children;
   if (items !== undefined) {
-    const shown = filterNavigationItems(items, state.query);
-    const hasToggle = state.collapsible !== "none" && !state.isMobile;
-    const hasHeader = startContent !== undefined || hasToggle || isSearchable;
+    const listed = isTwoLevel ? (place?.children ?? []) : items;
+    const shown = filterNavigationItems(listed, state.query);
+    const listLabel = isTwoLevel ? place?.label : label;
+    // In two levels the toggle is the strip's.
+    const hasHeaderToggle = hasToggle && !isTwoLevel;
+    const hasHeader = startContent !== undefined || hasHeaderToggle || isSearchable;
+    const hasToday = state.layout === "workspace" && todayCard !== undefined && !state.isRail;
     body = (
       <>
         {hasHeader ? (
@@ -147,12 +201,19 @@ function SidebarRoot({
               {startContent === undefined ? null : (
                 <div className={cn("min-w-0", state.isRail ? "" : "flex-1")}>{startContent}</div>
               )}
-              {hasToggle ? <SidebarTrigger className={state.isRail ? "" : "ms-auto"} /> : null}
+              {hasHeaderToggle ? (
+                <SidebarTrigger className={state.isRail ? "" : "ms-auto"} />
+              ) : null}
             </div>
             {isSearchable ? <SidebarSearch /> : null}
           </SidebarHeader>
         ) : null}
-        <SidebarContent {...(label === undefined ? {} : { label })}>
+        {hasToday ? (
+          <div data-slot="sidebar-today" className="shrink-0 px-2 pb-1">
+            {todayCard}
+          </div>
+        ) : null}
+        <SidebarContent {...(listLabel === undefined ? {} : { label: listLabel })}>
           {isLoading ? (
             <SidebarGroup>
               <span role="status" className="sr-only">
@@ -172,7 +233,9 @@ function SidebarRoot({
             <SidebarItems items={shown} isFiltered={state.query !== ""} />
           )}
         </SidebarContent>
-        {endContent === undefined ? null : <SidebarFooter>{endContent}</SidebarFooter>}
+        {endContent === undefined || isTwoLevel ? null : (
+          <SidebarFooter>{endContent}</SidebarFooter>
+        )}
         {state.isResizable ? <SidebarRail /> : null}
       </>
     );
@@ -195,13 +258,15 @@ function SidebarRoot({
           size="sm"
           label={label ?? t(UI_KEYS.ui.app_shell.navigation)}
         >
-          <Drawer.Body className="flex min-h-0 flex-col p-0">
+          <Drawer.Body className={cn("flex min-h-0 p-0", hasStrip ? "flex-row" : "flex-col")}>
+            {/* The strip beside the panel: choosing a place there shows its pages and keeps the drawer open. */}
+            {strip}
             {/* The capture phase, because React Aria's press handling stops an entry's click from bubbling. */}
             {/* oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- delegation only */}
             <div
               id={state.panelId}
               data-slot="sidebar-panel"
-              className="flex min-h-0 flex-1 flex-col"
+              className="flex min-h-0 min-w-0 flex-1 flex-col"
               onClickCapture={closeOnEntry}
             >
               {body}
@@ -212,9 +277,8 @@ function SidebarRoot({
     );
   }
 
-  const canPeek = state.isExpandOnHover && state.isCollapsed && state.collapsible === "icon";
   const startPeek = () => {
-    if (!canPeek) return;
+    if (!state.isPeekable) return;
     clearTimeout(peek.current);
     peek.current = setTimeout(() => state.setPeeking(true), PEEK_DELAY);
   };
@@ -222,7 +286,9 @@ function SidebarRoot({
     clearTimeout(peek.current);
     if (state.isPeeking) state.setPeeking(false);
   };
-  const outerWidth = state.isCollapsed ? (isOffcanvas ? 0 : RAIL[look]) : state.width;
+  // Open beside a rail, the column is the rail and the panel; folded, the rail alone (the panel's card is hidden).
+  const stripWidth = hasStrip ? STRIP : 0;
+  const outerWidth = state.isCollapsed ? (isOffcanvas ? 0 : RAIL[look]) : state.width + stripWidth;
   const moves = motion === "full";
 
   return (
@@ -233,7 +299,10 @@ function SidebarRoot({
         data-state={state.isCollapsed ? "collapsed" : "expanded"}
         data-collapsed={state.isCollapsed ? "true" : undefined}
         data-collapsible={state.collapsible}
+        data-fold={state.foldState}
+        data-layout={state.layout}
         data-variant={look}
+        data-pinned={state.isPinned ? "true" : undefined}
         onPointerEnter={(event) => {
           if (event.pointerType === "mouse") startPeek();
         }}
@@ -242,7 +311,7 @@ function SidebarRoot({
           {
             ...style,
             width: outerWidth,
-            "--sidebar-width": `${state.width}px`,
+            "--sidebar-width": `${state.width + stripWidth}px`,
           } as CSSProperties
         }
         className={cn(
@@ -253,6 +322,14 @@ function SidebarRoot({
           className,
         )}
       >
+        {/* Hidden, the sidebar has no width: this edge is what the pointer rests on to make it peek. */}
+        {isOffcanvas && state.isPeekable && !state.isPeeking ? (
+          <div
+            aria-hidden="true"
+            data-slot="sidebar-peek-edge"
+            className="absolute inset-y-0 start-0 z-(--z-sticky) w-2"
+          />
+        ) : null}
         <div
           id={state.panelId}
           data-slot="sidebar-panel"
@@ -268,10 +345,13 @@ function SidebarRoot({
               : "",
           )}
         >
+          {strip}
           <div
             data-slot="sidebar-inner"
+            hidden={hasStrip && state.isRail}
             className={cn(
-              "flex min-h-0 w-full flex-col overflow-hidden",
+              "flex min-h-0 flex-col overflow-hidden",
+              hasStrip ? "min-w-0 flex-1" : "w-full",
               CARD[look],
               state.isPeeking ? "shadow-overlay" : "",
               state.isPeeking && look === "inset"
@@ -309,7 +389,7 @@ interface SidebarParts {
   readonly Footer: typeof SidebarFooter;
   /** The filter box. */
   readonly Search: typeof SidebarSearch;
-  /** The strip on the inner edge: click to collapse, drag or arrow keys to resize. */
+  /** The strip on the inner edge: click to collapse, drag or arrow keys to resize, double click to reset. */
   readonly Rail: typeof SidebarRail;
   /** The toggle button, usable anywhere inside the provider. */
   readonly Trigger: typeof SidebarTrigger;
@@ -320,7 +400,8 @@ interface SidebarParts {
 /**
  * A side column of navigation. Draw it from `items`, or compose its parts as children; put it in a `SidebarProvider`
  * with a `Sidebar.Inset` to drive it from a `Sidebar.Trigger` in the page header and to have it become a drawer on a
- * phone. Collapse it with `isCollapsed` and `onCollapsedChange`, or leave it to `defaultCollapsed`.
+ * phone. Fold it with `state` and `onStateChange` (open, folded, hidden), or collapse it with `isCollapsed` and
+ * `onCollapsedChange`; arrange it with `layout`.
  */
 export const Sidebar: typeof SidebarRoot & SidebarParts = Object.assign(SidebarRoot, {
   Provider: SidebarProvider,
