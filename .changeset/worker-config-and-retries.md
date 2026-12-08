@@ -13,3 +13,5 @@ Worker deploys pass every declared non-secret config value and retry transient p
   failed", 5xx answers, internal errors, rate limiting, dropped connections) up to twice with backoff (`retryDelaysMs`,
   5 and 15 seconds), logging each retry with its reason; other failures are not retried and keep wrangler's message.
 - New exports: `transientReasonOf`, `TRANSIENT_PLATFORM_ERRORS` and the type `TransientPlatformError`.
+- A member runway var whose value is the bare `from-port` (the member's own dev origin) is refused outside dev, as a
+  build refuses it, instead of being uploaded as the literal text `from-port`.

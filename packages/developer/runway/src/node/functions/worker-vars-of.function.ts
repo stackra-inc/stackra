@@ -4,7 +4,8 @@
  *          the app declares (STA-3696):
  *          1. the member runway's `environments.<env>.vars` (`workers/<name>/runway.yaml`): a literal as written; a
  *             `ref:` or `${…}` value from the deploy job's environment under the var's own name, where runway put the
- *             resolved value; a dev origin (`from-port`, `from-member`) has no value outside dev and is refused;
+ *             resolved value; a dev origin (the bare string `from-port`, or a `from-port` / `from-member`
+ *             reference) has no value outside dev and is refused, as `resolveVar` refuses it for a build;
  *          2. the target entry's `vars` (`targets.cloudflare-workers.members.<key>.vars`), each read from the job's
  *             environment, unset or empty refused, naming the variable;
  *          3. the target entry's `optionalVars`, read the same way, where empty is a real value and is passed as such
@@ -67,7 +68,14 @@ export function workerVarsOf(input: {
   const declared = member?.runway.environments?.[environment]?.vars ?? {};
   for (const [name, value] of Object.entries(declared)) {
     const at = `${path}/runway.yaml environments.${environment}.vars.${name}`;
+    // The bare string `from-port` is this member's own dev origin, not a literal (VAR_VALUE_SCHEMA, `resolveVar`).
+    const devOrigin = value === "from-port" || (typeof value === "object" && value !== null);
     if (typeof value === "number" || typeof value === "boolean") values.set(name, String(value));
+    else if (devOrigin)
+      issues.push({
+        path: at,
+        message: `${name} names a dev origin, which has no value in ${environment}: give it a literal or a ref: value`,
+      });
     else if (typeof value === "string" && !value.startsWith("ref:") && !value.includes("${"))
       values.set(name, value);
     else if (typeof value === "string") {
@@ -79,9 +87,10 @@ export function workerVarsOf(input: {
         });
       else values.set(name, resolved);
     } else
+      // Anything else (an empty value in YAML, a list) is no value at all: refused, never dropped silently.
       issues.push({
         path: at,
-        message: `${name} names a dev origin, which has no value in ${environment}: give it a literal or a ref: value`,
+        message: `${name} has no usable value in ${environment}: give it a literal or a ref: value`,
       });
   }
 

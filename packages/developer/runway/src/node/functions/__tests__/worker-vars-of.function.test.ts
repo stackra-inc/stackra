@@ -39,6 +39,7 @@ const RUNWAYS: DeployRunways = {
               PLATFORM_RETRIES: 3,
               PLATFORM_RELEASE: "ref:releases/current",
               PLATFORM_DEV_ORIGIN: { "from-port": "gateway" },
+              PLATFORM_OWN_ORIGIN: "from-port",
             },
           },
         },
@@ -71,10 +72,14 @@ describe(workerVarsOf, () => {
       ["PLATFORM_RELEASE", "2026.12.8"],
       ["PLATFORM_RETRIES", "3"],
     ]);
-    // A dev origin has no value in production.
+    // A dev origin has no value in production: a reference, and the bare `from-port` string, never passed as a literal.
     expect(result.issues).toEqual([
       {
         path: "workers/platform/runway.yaml environments.production.vars.PLATFORM_DEV_ORIGIN",
+        message: expect.stringContaining("names a dev origin, which has no value in production"),
+      },
+      {
+        path: "workers/platform/runway.yaml environments.production.vars.PLATFORM_OWN_ORIGIN",
         message: expect.stringContaining("names a dev origin, which has no value in production"),
       },
     ]);
