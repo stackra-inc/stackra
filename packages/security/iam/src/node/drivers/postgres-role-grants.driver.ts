@@ -41,6 +41,15 @@ const GRANTS = '"iam"."role_grants"';
 const COLUMNS =
   "id, principal, role, scope_id, scope_path::text as scope_path, expires_at, granted_by";
 
+/**
+ * The keyset page, one whole statement for the first page and one after a cursor, so no SQL text is put together from a
+ * value at the call (ADR 0160). Ids are compared byte-wise (`collate "C"`), the order the cursor walks.
+ */
+const LIST = {
+  first: `select ${COLUMNS} from ${GRANTS} order by id collate "C" limit ?`,
+  after: `select ${COLUMNS} from ${GRANTS} where id collate "C" > ? order by id collate "C" limit ?`,
+} as const;
+
 /** The raw-SQL surface of the entity manager this driver uses. */
 interface Sql {
   execute: (statement: string, params?: readonly unknown[]) => Promise<unknown>;
@@ -168,9 +177,8 @@ export class PostgresRoleGrantsDriver extends Driver(RoleGrants) {
     const after = input.cursor;
     return this.run(async (sql) => {
       const rows = (await sql.execute(
-        // raw-sql: a keyset page; row security keeps it to the call's tenant and granted subtree
-        `select ${COLUMNS} from ${GRANTS} ${after === undefined ? "" : 'where id collate "C" > ? '}` +
-          'order by id collate "C" limit ?',
+        // raw-sql: a keyset page (LIST); row security keeps it to the call's tenant and granted subtree
+        after === undefined ? LIST.first : LIST.after,
         after === undefined ? [limit + 1] : [after, limit + 1],
       )) as readonly GrantRow[];
       const page = rows.slice(0, limit);
