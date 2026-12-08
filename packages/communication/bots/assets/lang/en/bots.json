@@ -1,0 +1,105 @@
+{
+  "nav": {
+    "bots": "Bots"
+  },
+  "enums": {
+    "telegram_webhook_health": {
+      "registered": "Registered",
+      "missing": "Not registered",
+      "wrong_url": "Registered at another address",
+      "failing": "Delivery errors"
+    }
+  },
+  "actions": {
+    "telegram_link": {
+      "confirm": {
+        "confirm": "Link this Telegram account to you?",
+        "success": "Telegram account linked."
+      },
+      "unlink": {
+        "confirm": "Unlink your Telegram account? The bot will stop answering you until you link it again.",
+        "success": "Telegram account unlinked."
+      }
+    },
+    "telegram_webhook": {
+      "register": {
+        "confirm": "Register the Telegram bot's webhook at this host's address?",
+        "success": "Telegram webhook registered."
+      }
+    }
+  },
+  "queries": {
+    "telegram_webhook": {
+      "status": {
+        "title": "Telegram webhook"
+      }
+    }
+  },
+  "permissions": {
+    "telegram_link": {
+      "confirm": "Link a Telegram account",
+      "unlink": "Unlink a Telegram account"
+    },
+    "telegram_webhook": {
+      "read": "See the Telegram webhook",
+      "register": "Register the Telegram webhook"
+    }
+  },
+  "settings": {
+    "title": "Bots",
+    "telegram_allow_list_on": {
+      "label": "Only listed accounts may use the Telegram bot",
+      "help": "When on, an account that is not on the list gets one generic reply and nothing else."
+    },
+    "telegram_allow_list": {
+      "label": "Allowed accounts",
+      "help": "Member user ids or Telegram user ids, one per entry; * allows everyone. Empty allows nobody while the switch is on."
+    },
+    "telegram_link_code_minutes": {
+      "label": "Link code lifetime (minutes)",
+      "help": "How long the link the bot sends stays valid."
+    },
+    "telegram_link_code_single_use": {
+      "label": "Link code works once",
+      "help": "When on, a link code is spent the first time it is used."
+    }
+  },
+  "errors": {
+    "telegram_link_code_invalid": {
+      "message": "This link has expired or was already used. Send /start to the bot for a new one."
+    },
+    "telegram_already_linked": {
+      "message": "This Telegram account is linked to another member. Unlink it there first."
+    },
+    "telegram_not_allowed": {
+      "message": "The Telegram bot is not available to you yet."
+    },
+    "telegram_off": {
+      "message": "The Telegram bot is switched off."
+    },
+    "telegram_secret_token_invalid": {
+      "message": "The webhook's secret token is missing or wrong."
+    },
+    "telegram_api": {
+      "message": "Telegram did not accept the request. Try again shortly."
+    },
+    "telegram_button_invalid": {
+      "message": "A button's address must start with https."
+    }
+  },
+  "telegram": {
+    "replies": {
+      "link_prompt": "To use this bot, link it to your account: open the link below while you are signed in. It works once and expires after {minutes} minutes.",
+      "link_button": "Link my account",
+      "link_unavailable": "Linking is not set up yet. Please try again later.",
+      "linked": "Your Telegram account is now linked.",
+      "unlinked": "Your Telegram account is no longer linked. Send /start to link it again.",
+      "not_linked": "Link your account first: send /start.",
+      "not_allowed": "This bot is not available to you yet."
+    },
+    "commands": {
+      "start": "Link this chat to your account",
+      "unlink": "Unlink this chat from your account"
+    }
+  }
+}
