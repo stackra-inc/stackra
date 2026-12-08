@@ -9,7 +9,13 @@
  *           reported once and answered with the static crash page: 500, `text/html`, `no-store`. Nothing a request
  *           sends can crash the isolate. A failed boot is retried by the next request, not cached. The router runs in
  *           production mode, so an error's stack never reaches a response. The session belongs to the request
- *           container, so the member's context factory must hand that container to the routes.
+ *           container, so the member's context factory must hand that container to the routes. React Router (an
+ *           optional peer) is loaded by the first request (`await import` inside the `try`), never at module load:
+ *           `@stackra/app/worker` is also the import of every Workers service's generated entry
+ *           (`createWorkerService`), and a service declares no React Router. A static import made wrangler's bundler
+ *           refuse every such service ("Could not resolve react-router", STA-3765); an import inside a `try` is one
+ *           the bundler leaves external when it cannot resolve it. A web app that calls `createApp` has React Router
+ *           installed, so its bundler resolves and bundles it as before.
  * Runtime: worker
  * Governing contract: ADR 0295 (decisions 7 and 8); ADR 0297 (web runtime on Workers); ADR 0232 (decision 8);
  *                     ADR 0457 (session on RouteServices).
@@ -17,7 +23,7 @@
 import type { Wiring } from "@stackra/container";
 import type { ErrorReporter } from "@stackra/errors/contracts";
 import { contributeRouteContext } from "@stackra/navigation";
-import { createRequestHandler } from "react-router";
+import type * as ReactRouter from "react-router";
 
 import { ConsoleErrorReporterDriver } from "#core/drivers/console-error-reporter.driver";
 import { bootApp } from "#core/functions/boot-app.function";
@@ -43,7 +49,8 @@ export function createApp<E>(
   wiring: Wiring & AppSections,
   options: WorkerAppOptions<E>,
 ): Promise<WorkerApp> {
-  const handle = createRequestHandler(options.build);
+  // Made by the first request that reaches the router (see Boundary): one handler per isolate, like the boot.
+  let handle: ReturnType<typeof ReactRouter.createRequestHandler> | undefined;
   contributeRouteContext(routeSessionPart);
   const fallback: ErrorReporter = new ConsoleErrorReporterDriver();
   let booting: Promise<BootedApp> | undefined;
@@ -65,6 +72,10 @@ export function createApp<E>(
         const container = booted.container.forRequest();
         await loadRouteSession(container);
         const context = options.context({ request, env, ctx, container, reporter });
+        // Directly awaited inside the `try`, so a Workers bundler that cannot resolve it leaves it external instead of
+        // refusing the bundle; the runtime caches the module, so later requests pay nothing.
+        const router = await import("react-router");
+        handle ??= router.createRequestHandler(options.build);
         return await handle(request, context);
       } catch (error) {
         reporter.report(error);
