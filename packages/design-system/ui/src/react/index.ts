@@ -24,6 +24,8 @@ export { AppShell } from "#react/app-shell/app-shell";
 export type { AppShellProps } from "#react/app-shell/app-shell.props";
 export { AvatarGroup } from "#react/avatar-group/avatar-group";
 export type { AvatarGroupProps } from "#react/avatar-group/avatar-group.props";
+export { ViewerStack } from "#react/viewer-stack/viewer-stack";
+export type { ViewerStackProps } from "#react/viewer-stack/viewer-stack.props";
 export { Avatar } from "#react/avatar/avatar";
 export type { AvatarProps } from "#react/avatar/avatar.props";
 export { Badge } from "#react/badge/badge";

@@ -319,6 +319,13 @@ for anything else that draws initials (an Arabic-script name gives one letter, b
 
 While an image loads, web shows the fallback and native shows only the background (HeroUI's own behaviour).
 
+`ViewerStack` shows who else is on a record now (STA-3799), for a record's header or drawer. It draws small avatars
+(three by default, `max`), then a "+N" count that a screen reader hears as "N more people", then the counts as text:
+"5 viewing · 1 editing". It draws nothing while `viewers` is empty. Each `RecordViewer` is an `AvatarGroupItem` with
+`isEditing`. The app keeps the list from its presence service and leaves out the person who is looking. It is the
+house `AvatarGroup`, so it fans out on hover (web) or press (native), and it mirrors in right-to-left. A design surface
+with live cursors uses `PresenceBar` instead.
+
 ## Spinner
 
 `Spinner` is an indeterminate wait at 16, 24 or 32 px on both runtimes (HeroUI web's `xl` is left out). Render it

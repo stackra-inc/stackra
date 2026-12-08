@@ -24,6 +24,8 @@ export { AppShell } from "#native/app-shell/app-shell";
 export type { AppShellProps } from "#native/app-shell/app-shell.props";
 export { AvatarGroup } from "#native/avatar-group/avatar-group";
 export type { AvatarGroupProps } from "#native/avatar-group/avatar-group.props";
+export { ViewerStack } from "#native/viewer-stack/viewer-stack";
+export type { ViewerStackProps } from "#native/viewer-stack/viewer-stack.props";
 export { Avatar } from "#native/avatar/avatar";
 export type { AvatarProps } from "#native/avatar/avatar.props";
 export { Badge } from "#native/badge/badge";

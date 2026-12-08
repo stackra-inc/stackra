@@ -203,6 +203,11 @@
     "more_label": "{count, plural, one {# autre personne} other {# autres personnes}}",
     "summary": "{label} : {names}"
   },
+  "viewer_stack": {
+    "label": "Consultent aussi",
+    "viewing": "{count, plural, one {# consulte} other {# consultent}}",
+    "editing": "{count, plural, one {# modifie} other {# modifient}}"
+  },
   "save_bar": {
     "label": "Modifications non enregistrées",
     "message": "Modifications non enregistrées",
