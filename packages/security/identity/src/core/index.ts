@@ -11,7 +11,8 @@
  *          matching and QR, sign-in and step-up) with its memory driver and events, the login directory writer with its
  *          configuration and memory driver, the passkeys memory driver with the client halves of a passkey sign-in and
  *          registration (`signInWithPasskey`, `registerPasskey`), account deletion's memory driver and events, and the
- *          refusals) until `stackra gen` writes the
+ *          store review sign-in (`StoreReviewSignInService`, its configuration, audit key and log events, STA-3694), and
+ *          the refusals) until `stackra gen` writes the
  *          entry barrels (STA-339).
  * Boundary: names each re-export and declares nothing. `SessionStore`, `SignInBrowser` and `SessionUser` are exported
  *           from `./contracts` only (ADR 0294 decision 15). The shipped schema is re-exported under its generated name
@@ -23,10 +24,15 @@
 export { IdentityConfig } from "#config/identity.config";
 export { IdpAdminConfig } from "#config/idp-admin.config";
 export { LoginDirectoryConfig } from "#config/login-directory.config";
+export { StoreReviewSignInConfig } from "#config/store-review-sign-in.config";
 export { IDENTITY_CLAIMS } from "#core/constants/identity-claims.constant";
 export { IDENTITY_CONFIG_SCHEMA as IdentityConfig$ } from "#core/constants/identity-config-schema.constant";
 export { IDP_ADMIN_CONFIG_SCHEMA as IdpAdminConfig$ } from "#core/constants/idp-admin-config-schema.constant";
 export { LOGIN_DIRECTORY_CONFIG_SCHEMA as LoginDirectoryConfig$ } from "#core/constants/login-directory-config-schema.constant";
+export { STORE_REVIEW_SIGN_IN_CONFIG_SCHEMA as StoreReviewSignInConfig$ } from "#core/constants/store-review-sign-in-config-schema.constant";
+export { STORE_REVIEW_SIGN_IN_AUDIT_KEY } from "#core/constants/store-review-sign-in-audit-key.constant";
+export { STORE_REVIEW_SIGN_IN_CODE_NOT_READY } from "#core/constants/store-review-sign-in-code-not-ready.constant";
+export { STORE_REVIEW_SIGN_IN_REFUSED } from "#core/constants/store-review-sign-in-refused.constant";
 export { BffSessionStoreDriver } from "#core/drivers/bff-session-store.driver";
 export { MemoryAccountDeletionsDriver } from "#core/drivers/memory-account-deletions.driver";
 export { MemoryApiKeyStoreDriver } from "#core/drivers/memory-api-key-store.driver";
@@ -67,6 +73,7 @@ export { SignInCancelledError } from "#core/errors/sign-in-cancelled.error";
 export { StaffPinLockedError } from "#core/errors/staff-pin-locked.error";
 export { StaffPinRejectedError } from "#core/errors/staff-pin-rejected.error";
 export { StepUpRequiredError } from "#core/errors/step-up-required.error";
+export { StoreReviewSignInRefusedError } from "#core/errors/store-review-sign-in-refused.error";
 export { VerificationUnavailableError } from "#core/errors/verification-unavailable.error";
 export { AccountDeletionCancelled } from "#core/events/account-deletion-cancelled.event";
 export { AccountDeletionScheduled } from "#core/events/account-deletion-scheduled.event";
@@ -95,12 +102,14 @@ export { stepUpSignIn } from "#core/functions/step-up-sign-in.function";
 export { IdentityOptions } from "#core/schemas/identity-options.schema";
 export { IdpAdminOptions } from "#core/schemas/idp-admin-options.schema";
 export { LoginDirectoryOptions } from "#core/schemas/login-directory-options.schema";
+export { StoreReviewSignInOptions } from "#core/schemas/store-review-sign-in-options.schema";
 export { ApiKeyVerifierService } from "#core/services/api-key-verifier.service";
 export { AppApprovalService } from "#core/services/app-approval.service";
 export { GuardianActingService } from "#core/services/guardian-acting.service";
 export { LoginDirectoryWriterService } from "#core/services/login-directory-writer.service";
 export { SessionService } from "#core/services/session.service";
 export { StaffPinService } from "#core/services/staff-pin.service";
+export { StoreReviewSignInService } from "#core/services/store-review-sign-in.service";
 export { VerificationService } from "#core/services/verification.service";
 export type { ActForOptions } from "#core/types/act-for-options.type";
 export type { AppApprovalGrant } from "#core/types/app-approval-grant.type";

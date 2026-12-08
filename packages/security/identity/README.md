@@ -442,6 +442,38 @@ service account of that environment whose token the gateway verifies into a `ser
 `stackra ops bootstrap-operator --env <env> --email <email>` (the CLI README and the deploys runbook say where the
 token comes from).
 
+## Store review sign-in (STA-3694)
+
+App Review and Google Play review cannot receive a mailed code or pass a bot check, so an app whose only sign-in is an
+emailed code is rejected without a review path. `StoreReviewSignInService` gives one configured review address a fixed
+code instead. **It is for store review only**: never give the address or the code to anyone else.
+
+- **Off by default.** `StoreReviewSignInConfig` (key `identity.store_review_sign_in`) ships with no `address`; the
+  feature is off and every check is refused.
+- **The code is a secret.** It comes from the `IDENTITY_STORE_REVIEW_CODE` secret only, never from config or code. With
+  the address set but the secret missing or not `codeLength` digits (default 6), the review address is refused and
+  `identity_store_review_sign_in_code_not_ready` is logged at error level: the path fails closed and never falls back
+  to a mailed code.
+- **Host wiring.** In the send handler, `isReviewAddress(email)` true means skip the bot check and send no mail. In the
+  verify handler, a review address goes to `verify(email, code)` (never to the normal code check); when it resolves,
+  sign the review account in through the ordinary path, so the session has a member's limits and no extra permission.
+- **One refusal.** A wrong code, another address, the feature off and a missing or malformed code all throw the same
+  `StoreReviewSignInRefusedError` (`store_review_sign_in_refused`, 401) with no detail.
+- **Limited and audited.** The review address's checks are limited to `checksPerMinute` (default 5) across every
+  network address together, since its code never changes (`RateLimitedError` past it). Every check writes one audit
+  entry (`identity.store_review_sign_in.check@1`, `ok` or `refused` with the reason code); neither the address nor a
+  code is ever in an audit entry, a log line, an error or a counter key. The code is compared in constant time.
+
+**Set it up (owner).** Choose an address you control and use for nothing else, and six random digits. Put the digits
+in the vault as `IDENTITY_STORE_REVIEW_CODE` for the production environment, set the address in runway
+(`config.identity.store_review_sign_in.address`) or the dashboard's config layer, deploy, and type both into App Store
+Connect (App Review Information, sign-in required) and Play Console (App content, App access) with the note "Enter the
+email, tap Send code, then type the code given here. No email is sent to this address." Seed a demo organisation for
+the review account so the reviewer sees real content.
+
+**Rotate the code.** Put new digits in the vault, wait for the secret to reach the environment, then update both store
+consoles. **Turn it off.** Empty the address and deploy; delete the secret afterwards.
+
 ## The login directory (ADR 0451)
 
 Sign-in finds a person's region through a global directory that holds keyed hashes only (ADR 0353 decision 4).
