@@ -18,7 +18,7 @@ conversation, staff see a queue of members who are stuck, and Notify reminds a m
 job refuses a member's own-account build until the store's required items are done.
 
 **Tier:** `tier:lib` (`packages/application/requirements`), programming model v3.1 (ADR 0294, 0305). Entries `.`,
-`./contracts`, `./node`, `./testing` and `./assets/*`.
+`./contracts`, `./node`, `./console`, `./testing` and `./assets/*`.
 
 ## What is here
 
@@ -27,6 +27,7 @@ job refuses a member's own-account build until the store's required items are do
 | `./contracts` | enums `RequirementStatus`, `RequirementStore`, `RequirementCheckKind`, `RequirementChecker`, `AttestationAnswerKind`, `RequirementAuditKind`, `StuckReason`; catalogue types; ports `RequirementCatalogueSource`, `StoreConnectionProbe`, `StoreListingSource`, `SupportDesk` |
 | `.`           | `resolveCatalogue`, `checklistOf`, `missingFor`, `canMoveTo`, `checkAnswer`, `stuckReasonOf`, the check outcomes, the catalogue schemas, the refusals, `RequirementsOverview` |
 | `./node`      | `RequirementsModule`, `RequirementsSettings`, the models (`RequirementState`, `RequirementAuditEntry`, `RequirementCase`) and migrations, the actions, the queries, the events, the services, the shipped drivers, `requirementsGateOf` |
+| `./console`   | `register` (the console page and its link), `RequirementsCenterPage`, `requirementsApiOf`, `REQUIREMENTS_NAV_LABELS` |
 | `./testing`   | `StoreConnectionProbeFake`, `StoreListingSourceFake`, `SupportDeskFake`                                        |
 
 ## Statuses
@@ -97,6 +98,22 @@ await runMobileJob({ ...request, requirements: requirementsGateOf(gate) });
 `PublishingGateService.missing(scopeId, store)` opens an isolation call in the member's scope and answers the required
 items of that store not done yet. `requirementsGateOf` adapts it to runway's `MobileRequirementsGate`, so neither
 package depends on the other.
+
+## The console page
+
+List the package in the product's root runway, and gen's console bundle calls its `./console` entry:
+
+```yaml
+surfaces:
+  console:
+    shell: stackra/console@0
+    packages: ["@stackra/requirements"]
+```
+
+`register(shell)` adds `/requirements` and its navigation link, labelled in the page's language. The page loads the
+member's checklists and renders `@stackra/ui`'s `RequirementsCenter`. It wires each action to its endpoint (`PUT`,
+with the session's bearer token) and reloads after every change. A native host renders `@stackra/ui/native`'s
+`RequirementsCenter` with the same callbacks.
 
 ## Staff queue and reminders
 
