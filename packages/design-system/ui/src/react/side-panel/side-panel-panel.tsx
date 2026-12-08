@@ -1,10 +1,11 @@
 /**
  * Stackra file contract:
  * Purpose: the web `SidePanel.Panel`: the panel column at the end edge of the row, a `complementary` landmark named by
- *          the SidePanel's `label`. Closed it takes no width and is inert; open it is `width` pixels wide; expanded it
- *          takes the whole row. Its content keeps the open width while it closes, so nothing reflows on the way out.
- *          Escape inside it closes it. Below the drawer breakpoint the same parts are drawn in the house Drawer on the
- *          end edge (full width while expanded).
+ *          the SidePanel's `label`. Closed, or folded to its strip, it takes no width and is inert (the strip is
+ *          `SidePanel.Strip`, beside it); open it is `width` pixels wide; expanded it takes the whole row. Its content
+ *          keeps the open width while it closes, so nothing reflows on the way out. Escape inside it closes it. Below the
+ *          drawer breakpoint the same parts are drawn in the house Drawer on the end edge (full width while expanded),
+ *          which a strip leaves shut.
  * Boundary: the width eases (the theme's `slow` step on the `enter` curve) at the `full` motion level, so the page beside it visibly
  *           shrinks and grows; at `reduced` the content fades instead and at `none` it snaps. Never during a drag
  *           (`data-resizing`), where the width follows the pointer. With the `split` look the panel is its own rounded
@@ -40,7 +41,7 @@ export function SidePanelPanel({
   if (isDrawer)
     return (
       <Drawer
-        isOpen={state !== "closed" && !isInitial}
+        isOpen={(state === "open" || state === "expanded") && !isInitial}
         onOpenChange={(isOpen) => setState(isOpen ? "open" : "closed")}
         placement="end"
         size={state === "expanded" ? "full" : "sm"}
@@ -57,7 +58,7 @@ export function SidePanelPanel({
       </Drawer>
     );
 
-  const isClosed = state === "closed";
+  const isClosed = state === "closed" || state === "strip";
   const isSplit = variant === "split";
   // The split look's gap sits inside the column, so a closed panel leaves no gap behind.
   const openWidth = isSplit ? `calc(${width}px + 0.5rem)` : width;

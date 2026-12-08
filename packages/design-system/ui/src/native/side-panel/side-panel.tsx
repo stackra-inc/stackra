@@ -5,11 +5,12 @@
  *          drawer's own width and `expanded` its full width; closing the drawer (a drag, the close button, the back
  *          gesture) moves the state to `closed`. The state is controlled (`state`, `onStateChange`) or not
  *          (`defaultState`). Its parts are the Drawer's.
- * Boundary: no width, resize, storage or launcher on native: the app opens it from its own button. Focus and the back
- *           gesture are the Drawer's.
+ * Boundary: no width, resize, storage, strip or launcher on native: the app opens it from its own button, and `strip`
+ *           (the web's folded strip of tabs) is closed here, as a screen has no room for one. Focus and the back gesture
+ *           are the Drawer's.
  * Runtime: react-native
  * Governing contract: ADR 0302 (decision 3, adapted forms); ADR 0312; ADR 0317; owner request 2026-10-29 (STA-1371,
- *          side panel).
+ *          side panel); STA-3811.
  */
 import { useState, type ReactElement } from "react";
 
@@ -30,7 +31,7 @@ function SidePanelRoot({
   const current = state ?? ownState;
   return (
     <Drawer
-      isOpen={current !== "closed"}
+      isOpen={current === "open" || current === "expanded"}
       onOpenChange={(isOpen) => {
         const next = isOpen ? "open" : "closed";
         setOwnState(next);

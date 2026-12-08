@@ -9,6 +9,7 @@
 export { UiConfig } from "#config/ui.config";
 export { ICON_SIZES } from "#core/constants/icon-sizes.constant";
 export { failureOf } from "#core/functions/failure-of.function";
+export { adaptiveAsidesOf } from "#core/functions/adaptive-asides-of.function";
 export { directionOf } from "#core/functions/direction-of.function";
 export { resolveMotion } from "#core/functions/resolve-motion.function";
 export { viewStackKeyframes } from "#core/functions/view-stack-keyframes.function";

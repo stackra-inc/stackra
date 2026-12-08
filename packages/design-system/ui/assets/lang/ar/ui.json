@@ -36,6 +36,9 @@
   "navigation_list": {
     "label": "التنقل"
   },
+  "navigation_rail": {
+    "label": "التنقل الرئيسي"
+  },
   "navigation_header": {
     "back": "رجوع"
   },
@@ -123,6 +126,10 @@
     "expand": "توسيع اللوحة",
     "close": "إغلاق اللوحة",
     "resize": "تغيير عرض اللوحة"
+  },
+  "fold_note": {
+    "folded": "طُويت اللوحة لإفساح المجال",
+    "keep_open": "أبقِها مفتوحة"
   },
   "split_view": {
     "resize": "تغيير عرض الجزأين"

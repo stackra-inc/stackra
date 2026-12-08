@@ -2,8 +2,9 @@
  * Stackra file contract:
  * Purpose: `useResizeHandle`, the pointer and keyboard handlers of a resize strip (a window splitter), shared by
  *          `Sidebar.Rail`, `SidePanel.Handle` and `BottomDock`: a press-and-drag with a small slop moves the width with
- *          the pointer, a press without a drag is a press, Left and Right (Up and Down on the block axis) move the edge
- *          16 px (or `step`) in that screen direction, Home and End jump to the narrowest and widest.
+ *          the pointer, a press without a drag is a press, a double click resets (when the caller says how), Left and
+ *          Right (Up and Down on the block axis) move the edge 16 px (or `step`) in that screen direction, Home and End
+ *          jump to the narrowest and widest.
  * Boundary: handlers only; the caller draws the strip and its ARIA (`role="separator"`, the values). An inline strip's
  *           edge is logical, so right-to-left mirrors the drag and the arrows; a block strip runs up and down and never
  *           mirrors. While a drag runs, the `resizing` element takes `data-resizing`, so its width follows the pointer
@@ -12,7 +13,7 @@
  * Governing contract: ADR 0305; WAI-ARIA window splitter pattern; WCAG 2.2 SC 2.1.1 and 2.5.7; owner request 2026-10-29
  *          (STA-1371); STA-3811 (the block axis, for the bottom dock).
  */
-import { useRef, type KeyboardEvent, type PointerEvent } from "react";
+import { useRef, type KeyboardEvent, type MouseEvent, type PointerEvent } from "react";
 
 import { RESIZE_SLOP } from "#core/constants/resize-slop.constant";
 import type { ResizeHandleOptions } from "#react/hooks/resize-handle-options.type";
@@ -33,6 +34,7 @@ interface ResizeHandlers {
   readonly onPointerUp: (event: PointerEvent<HTMLElement>) => void;
   readonly onPointerCancel: (event: PointerEvent<HTMLElement>) => void;
   readonly onKeyDown: (event: KeyboardEvent<HTMLElement>) => void;
+  readonly onDoubleClick?: ((event: MouseEvent<HTMLElement>) => void) | undefined;
 }
 
 /**
@@ -60,6 +62,7 @@ export function useResizeHandle({
   onResize,
   onDrag,
   onPress,
+  onReset,
   keys,
 }: ResizeHandleOptions): ResizeHandlers {
   const drag = useRef<{ at: number; width: number; moved: boolean } | null>(null);
@@ -101,5 +104,6 @@ export function useResizeHandle({
       event.preventDefault();
       move();
     },
+    ...(onReset === undefined ? {} : { onDoubleClick: () => onReset() }),
   };
 }

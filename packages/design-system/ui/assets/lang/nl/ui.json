@@ -36,6 +36,9 @@
   "navigation_list": {
     "label": "Navigatie"
   },
+  "navigation_rail": {
+    "label": "Hoofdnavigatie"
+  },
   "navigation_header": {
     "back": "Terug"
   },
@@ -123,6 +126,10 @@
     "expand": "Paneel vergroten",
     "close": "Paneel sluiten",
     "resize": "Breedte van het paneel wijzigen"
+  },
+  "fold_note": {
+    "folded": "Ingeklapt om ruimte te maken",
+    "keep_open": "Open houden"
   },
   "split_view": {
     "resize": "Breedte van de deelvensters wijzigen"

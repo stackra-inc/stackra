@@ -36,6 +36,9 @@
   "navigation_list": {
     "label": "Navigation"
   },
+  "navigation_rail": {
+    "label": "Hauptnavigation"
+  },
   "navigation_header": {
     "back": "Zurück"
   },
@@ -123,6 +126,10 @@
     "expand": "Bereich vergrößern",
     "close": "Bereich schließen",
     "resize": "Breite des Bereichs ändern"
+  },
+  "fold_note": {
+    "folded": "Eingeklappt, um Platz zu schaffen",
+    "keep_open": "Offen lassen"
   },
   "split_view": {
     "resize": "Breite der Bereiche ändern"

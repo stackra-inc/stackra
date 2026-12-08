@@ -36,6 +36,9 @@
   "navigation_list": {
     "label": "Navigation"
   },
+  "navigation_rail": {
+    "label": "Main navigation"
+  },
   "navigation_header": {
     "back": "Back"
   },
@@ -123,6 +126,10 @@
     "expand": "Expand panel",
     "close": "Close panel",
     "resize": "Resize panel"
+  },
+  "fold_note": {
+    "folded": "Folded to make room",
+    "keep_open": "Keep open"
   },
   "split_view": {
     "resize": "Resize panes"

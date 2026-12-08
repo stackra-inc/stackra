@@ -758,6 +758,57 @@ Wave 7 adds the resource index (ADR 0318), on the web for now; the native forms 
 - `NumberField` holds `number | null` and formats with `formatOptions`; `DateField` and `DatePicker` hold an
   `@internationalized/date` `CalendarDate | null`, which is now a required peer.
 
+## Rail, side panel and adaptive asides
+
+The Sidebar has three layouts and three fold states, and the side panel at the end edge folds to a strip (STA-3811). The
+app keeps the person's choices and passes them in; neither part folds itself to make room.
+
+- `layout` arranges a Sidebar drawn from `items` (`SidebarLayout`): `grouped`, the default, is one column with the places
+  under their headings and the open place's pages under it; `two-level` is a `NavigationRail` of the places beside a
+  column of the open place's pages, with the user menu at the rail's foot; `workspace` is grouped with `todayCard` on top.
+  `variant` stays the look (flush, floating, inset).
+- `state` with `onStateChange`, or `defaultState`, folds it (`SidebarFoldState`): `open`; `folded`, the same 52 px strip of
+  the places, in the same order, in every layout; or `hidden`, out of the page, peeking over it while the pointer rests on
+  its edge. Cmd/Ctrl+B and `Sidebar.Trigger` fold an open sidebar to the state it last folded to. Without `state`,
+  `isCollapsed` and `collapsible` work as before; the folded rail is now 52 px wide.
+- `density="compact"` draws 30 px rows, and `Sidebar.MenuItem` takes a `code` (a mono chip that reads left to right), a
+  `status` (the tone's shape, never colour alone, and a spoken word) and `meta` (quiet text at the end). `isPinned`,
+  `defaultPinned` and `onPinnedChange` keep the person's pin (`useSidebar().setPinned`, `data-pinned`).
+- A double click on a resizable `Sidebar.Rail` goes back to `defaultWidth`, so a press alone no longer folds an open
+  resizable sidebar. The side panel's sizes are `defaultWidth={280} minWidth={200} maxWidth={480}`.
+- `NavigationRail` is the strip on its own: a 52 px `nav` of 40 px icon links, each with its count, a tooltip with its
+  keys, and a bar on the start edge with `aria-current` for the current place; a logo tile in `startContent` and the
+  avatar button in `endContent`. A composed Sidebar takes one as `rail`.
+- `SidePanel` folds to a 40 px strip of its tabs with `state="strip"`: put a `SidePanel.Strip` with a
+  `SidePanel.StripItem` per tab after `SidePanel.Panel`; a press opens the panel at that tab.
+- `adaptiveAsidesOf` (from `.`) is the layout policy: the top drawer first, then the main area (720 px at least), then the
+  right panel (to its strip), then the side panel. Any drawer folds the side panel under 1680 px and a wide or full one
+  folds both; a pinned aside never folds. It names what it folded, so the app shows the `FoldNote` ("Folded to make
+  room", with Keep open) for four seconds.
+- Web only: on a phone there is no rail and nothing folds. The places are the native `TabBar`, the sections the native
+  `Sidebar` in AppShell's sheet, and the side panel the native `SidePanel` drawer, where `strip` is closed.
+
+```tsx
+const room = adaptiveAsidesOf({ windowWidth, drawer, isSidePanelOpen: fold === "open", isSidePanelPinned: pinned });
+
+<SidebarProvider
+  layout={layoutChoice}
+  state={fold === "open" && room.sidePanel === "folded" ? "folded" : fold}
+  onStateChange={setFold}
+  isPinned={pinned}
+  onPinnedChange={setPinned}
+  isResizable
+  defaultWidth={280}
+  minWidth={200}
+  maxWidth={480}
+  density="compact"
+>
+  <Sidebar items={places} startContent={<Switcher />} endContent={<AccountMenu />} todayCard={<TodayCard />} />
+  <Sidebar.Inset>{page}</Sidebar.Inset>
+</SidebarProvider>;
+<FoldNote isShown={room.foldedToMakeRoom.includes("side-panel")} onKeepOpen={() => setPinned(true)} />;
+```
+
 ## Record pager and the last step
 
 `RecordPager` (web and native, STA-3747) lets a person move through a list without going back to it. A list publishes

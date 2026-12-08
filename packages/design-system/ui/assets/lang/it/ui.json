@@ -36,6 +36,9 @@
   "navigation_list": {
     "label": "Navigazione"
   },
+  "navigation_rail": {
+    "label": "Navigazione principale"
+  },
   "navigation_header": {
     "back": "Indietro"
   },
@@ -123,6 +126,10 @@
     "expand": "Espandi il pannello",
     "close": "Chiudi il pannello",
     "resize": "Ridimensiona il pannello"
+  },
+  "fold_note": {
+    "folded": "Ripiegato per fare spazio",
+    "keep_open": "Tieni aperto"
   },
   "split_view": {
     "resize": "Ridimensiona i riquadri"

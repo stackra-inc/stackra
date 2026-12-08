@@ -83,6 +83,8 @@ export { LayoutBreakpoint } from "#contracts/enums/layout-breakpoint.enum";
 export { SidePanelState } from "#contracts/enums/side-panel-state.enum";
 export { SidePanelVariant } from "#contracts/enums/side-panel-variant.enum";
 export { SidebarCollapsible } from "#contracts/enums/sidebar-collapsible.enum";
+export { SidebarFoldState } from "#contracts/enums/sidebar-fold-state.enum";
+export { SidebarLayout } from "#contracts/enums/sidebar-layout.enum";
 export { SidebarVariant } from "#contracts/enums/sidebar-variant.enum";
 export { TabBarVariant } from "#contracts/enums/tab-bar-variant.enum";
 export { LinkUnderline } from "#contracts/enums/link-underline.enum";
@@ -126,6 +128,8 @@ export type { AllMatchingSelectionContractProps } from "#contracts/types/all-mat
 export type { AppHeaderContractProps } from "#contracts/types/app-header-contract-props.type";
 export type { AppShellContractProps } from "#contracts/types/app-shell-contract-props.type";
 export type { AppShellSidebarState } from "#contracts/types/app-shell-sidebar-state.type";
+export type { AdaptiveAsides } from "#contracts/types/adaptive-asides.type";
+export type { AdaptiveAsidesInput } from "#contracts/types/adaptive-asides-input.type";
 export type { AvatarContractProps } from "#contracts/types/avatar-contract-props.type";
 export type { BadgeAnchorContractProps } from "#contracts/types/badge-anchor-contract-props.type";
 export type { BadgeContractProps } from "#contracts/types/badge-contract-props.type";
@@ -232,6 +236,7 @@ export type { KioskSurfaceContractProps } from "#contracts/types/kiosk-surface-c
 export type { NavigationHeaderContractProps } from "#contracts/types/navigation-header-contract-props.type";
 export type { NavigationItem } from "#contracts/types/navigation-item.type";
 export type { NavigationListContractProps } from "#contracts/types/navigation-list-contract-props.type";
+export type { NavigationRailContractProps } from "#contracts/types/navigation-rail-contract-props.type";
 export type { NumberFieldContractProps } from "#contracts/types/number-field-contract-props.type";
 export type { NumberRangeValue } from "#contracts/types/number-range-value.type";
 export type { OpenStateContractProps } from "#contracts/types/open-state-contract-props.type";
@@ -259,6 +264,7 @@ export type { SeparatorContractProps } from "#contracts/types/separator-contract
 export type { ShellSlotsContractProps } from "#contracts/types/shell-slots-contract-props.type";
 export type { SidePanelContractProps } from "#contracts/types/side-panel-contract-props.type";
 export type { SidebarContractProps } from "#contracts/types/sidebar-contract-props.type";
+export type { FoldNoteContractProps } from "#contracts/types/fold-note-contract-props.type";
 export type { SingleColumnLayoutContractProps } from "#contracts/types/single-column-layout-contract-props.type";
 export type { SkeletonContractProps } from "#contracts/types/skeleton-contract-props.type";
 export type { SkeletonGroupContractProps } from "#contracts/types/skeleton-group-contract-props.type";
