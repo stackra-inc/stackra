@@ -3,7 +3,8 @@
  * Purpose: `ChangeSubscriptionPlanAction`, `subscriptions.subscription.change_plan@1`: the caller switches their
  *          subscription to another price from the next renewal.
  * Boundary: the caller's own subscription only (another customer's answers not found). No proration: the current period
- *           stays as paid.
+ *           stays as paid. Refused while the first or a past-due payment is owed, so an open hosted page always
+ *           activates the price it charged.
  * Runtime: node
  * Governing contract: ADR 0294 (decisions 2, 3, 16 and 21); ADR 0136 (decision 5); STA-3541.
  */

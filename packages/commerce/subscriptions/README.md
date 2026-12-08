@@ -53,7 +53,7 @@ Plans are prices in the catalogue (`SubscriptionPlans`, data a dashboard edits):
 
 The portal is the app's own billing page over these calls, so it looks like the app and speaks its languages:
 `subscriptions.subscription.list` (the customer's subscriptions with whether each grants access now), `start`,
-`change_plan`, `cancel` (at the period's end by default), `resume`, `pay_due` (a past-due period on a hosted page,
+`change_plan` (from the next renewal, and refused while the first or a past-due payment is owed), `cancel` (at the period's end by default), `resume`, `pay_due` (a past-due period on a hosted page,
 with a new card if the customer likes), `subscriptions.credit.purchase` and `subscriptions.credit.balance`. Every
 action is the caller's own: another customer's subscription answers not found. The saved token is never returned.
 
