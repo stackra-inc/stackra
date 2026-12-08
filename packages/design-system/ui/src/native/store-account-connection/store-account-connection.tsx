@@ -8,7 +8,8 @@
  *          it lists the apps and when and by whom it was added. The actions follow the state (Start, "I've sent the
  *          invite", Check connection, Disconnect, Connect again), each shown only with its handler; while the next
  *          step is the platform's, a "waiting for us" line shows and Check is not the main action. A state change is
- *          announced on iOS and Android, and turning verified plays the success haptic.
+ *          announced (the live region on Android, an announcement on iOS), and turning verified plays the success
+ *          haptic.
  * Boundary: builds on `#native/card/card`, `#native/status-badge/status-badge`, `#native/button/button`,
  *           `#native/copy-button/copy-button`, `#native/code/code`, `#native/icon/icon` and `#native/text/text`; the
  *           invite itself is the app's (`@stackra/infra-mobile`). Every default word comes from the `ui` catalogue in
@@ -19,7 +20,7 @@
  *          stackra-inc/stackra#1602); STA-3666.
  */
 import { useEffect, useRef } from "react";
-import { AccessibilityInfo, View } from "react-native";
+import { AccessibilityInfo, Platform, View } from "react-native";
 import type { ReactElement } from "react";
 
 import { STORE_ACCOUNT_CONNECTION_KEYS } from "#core/constants/store-account-connection-keys.constant";
@@ -87,7 +88,8 @@ export function StoreAccountConnection({
     if (status === "verified" && !wasVerified.current) haptics.play("success");
     wasVerified.current = status === "verified";
     // `accessibilityLiveRegion` is Android's; iOS hears a change only through an announcement.
-    if (lastStatus.current !== status) AccessibilityInfo.announceForAccessibility(label);
+    if (Platform.OS === "ios" && lastStatus.current !== status)
+      AccessibilityInfo.announceForAccessibility(label);
     lastStatus.current = status;
   }, [status, label]);
 

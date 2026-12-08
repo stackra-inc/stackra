@@ -48,7 +48,10 @@ export function recordAppStoreKey(
     throw new StoreInviteRefusedError("wrong_store", invite.store);
   if (invite.status === StoreAccountStatus.Revoked)
     throw new StoreInviteRefusedError("revoked", invite.store);
-  if (invite.key !== undefined && invite.key.keyId !== key.keyId)
+  if (
+    invite.key !== undefined &&
+    (invite.key.keyId !== key.keyId || invite.key.vaultName !== key.vaultName)
+  )
     throw new StoreInviteRefusedError("key_recorded", invite.store);
   const issues: RunwayIssue[] = [];
   if (!KEY_ID.test(key.keyId))

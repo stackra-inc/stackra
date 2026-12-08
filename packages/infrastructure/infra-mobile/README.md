@@ -173,7 +173,10 @@ tracks and to production), send. Nothing secret is exchanged. `checkStoreInvite`
 scope's account key, whether it can release each package (a validated, never committed track update). One account per
 scope is what proves isolation: Play package names are public, and with one account shared by every scope, scope B
 could name scope A's package and pass on A's grant. `StoreAppClaims` is a second guard: each releasable app is claimed
-for one scope at once, atomically. A refused platform key raises `StoreInviteRefusedError` (`publisher_key_refused`),
+for one scope at once, atomically, and released when the scope's invite is revoked. Google Cloud allows 100 service
+accounts per project by default; ask for a quota increase (IAM, Quotas) or spread scopes over several projects before
+that. The scope's service-account key is the platform's, sealed per scope; on revoke the operator deletes it and the
+account. A refused platform key raises `StoreInviteRefusedError` (`publisher_key_refused`),
 an operator fault.
 
 **App Store.** The member, in App Store Connect: Users and Access, add the product's publishing Apple Account as **App
@@ -201,7 +204,7 @@ import { MobileStore } from "@stackra/integrations/contracts";
 const invite = storeInviteOf({
   store: MobileStore.GooglePlay,
   scopeId,
-  inviteEmail: playServiceAccountEmail({ accountId: "publisher", projectId: "acme-publish" }),
+  inviteEmail: playServiceAccountEmail({ accountId: "pub-scp-acme", projectId: "acme-publish" }),
   apps: ["com.acme.field"],
   addedBy: memberId,
   at: new Date(),

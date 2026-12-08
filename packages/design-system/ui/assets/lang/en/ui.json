@@ -1541,7 +1541,7 @@
     "steps_label": "Steps",
     "next_verified": "Your builds publish under this account.",
     "next_revoked": "Access was removed. Connect again to publish under this account.",
-    "waiting": "Waiting for us. We will let you know when it is done.",
+    "waiting": "We're on it. We'll let you know when it's done.",
     "platform_step": "We do this step",
     "done": "Done",
     "copy_email": "Copy e-mail address",

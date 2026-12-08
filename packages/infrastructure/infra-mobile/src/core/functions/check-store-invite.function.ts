@@ -32,7 +32,7 @@ import type { StoreInvite } from "#core/types/store-invite.type";
  *         store refuses the platform's Play publishing key.
  * @example
  * const checked = await checkStoreInvite(invite, { scopeId: "scp_acme", probe, claims, at: new Date() });
- * if (checked.status === "revoked") await vault.delete(checked.key?.vaultName); // the caller's clean-up
+ * if (checked.status === "revoked") await cleanUp(checked); // delete the sealed key and release the scope's claims
  */
 export async function checkStoreInvite(
   invite: StoreInvite,

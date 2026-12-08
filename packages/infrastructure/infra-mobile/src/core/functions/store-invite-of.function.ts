@@ -39,7 +39,7 @@ const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
  * storeInviteOf({
  *   store: MobileStore.GooglePlay,
  *   scopeId: "scp_acme",
- *   inviteEmail: playServiceAccountEmail({ accountId: "publisher", projectId: "acme-publish" }),
+ *   inviteEmail: playServiceAccountEmail({ accountId: "pub-scp-acme", projectId: "acme-publish" }),
  *   apps: ["com.acme.field"],
  *   addedBy: "usr_sara",
  *   at: new Date(),
