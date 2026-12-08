@@ -36,6 +36,7 @@ describe("@stackra/identity/contracts", () => {
       "LoginDirectoryStore",
       "LoginIdentifierKind",
       "LoginPolicyRejection",
+      "NativeSignInCodes",
       "OperatorBootstrapOutcome",
       "PasskeyRefusal",
       "Passkeys",

@@ -8,7 +8,8 @@
  *          `AppleSignInRefusal`, the `LoginDirectoryStore` port
  *          with `loginDirectoryPrefix` (the login directory's key format, shared with the edge Worker), and the types
  *          and enums their signatures name, `IdpAuthEvent`, the auth events the audit chain keeps, and
- *          `OperatorBootstrapOutcome`, the operator bootstrap's outcome codes, and `PasswordPolicy`)
+ *          `OperatorBootstrapOutcome`, the operator bootstrap's outcome codes, the `NativeSignInCodes` port with
+ *          `NativeSignInCode` (STA-3684), and `PasswordPolicy`)
  *          until `stackra gen` writes the entry barrels (STA-339).
  * Boundary: names each re-export and declares nothing. The leaf entry: it imports no other entry of this package. Each
  *           symbol here is exported from this entry only (ADR 0294 decision 15).
@@ -40,6 +41,7 @@ export { Guardianship } from "#contracts/ports/guardianship.port";
 export { IdpAdmin } from "#contracts/ports/idp-admin.port";
 export { IdpOrganizations } from "#contracts/ports/idp-organizations.port";
 export { LoginDirectoryStore } from "#contracts/ports/login-directory-store.port";
+export { NativeSignInCodes } from "#contracts/ports/native-sign-in-codes.port";
 export { Passkeys } from "#contracts/ports/passkeys.port";
 export { SessionStore } from "#contracts/ports/session-store.port";
 export { ServicePrincipals } from "#contracts/ports/service-principals.port";
@@ -71,6 +73,7 @@ export type { IdpUserInput } from "#contracts/types/idp-user-input.type";
 export type { LoginDirectoryKey } from "#contracts/types/login-directory-key.type";
 export type { LoginIdentifier } from "#contracts/types/login-identifier.type";
 export type { LoginPolicy } from "#contracts/types/login-policy.type";
+export type { NativeSignInCode } from "#contracts/types/native-sign-in-code.type";
 export type { PasskeyCreationOptions } from "#contracts/types/passkey-creation-options.type";
 export type { PasskeyCredential } from "#contracts/types/passkey-credential.type";
 export type { PasskeyRegistrationChallenge } from "#contracts/types/passkey-registration-challenge.type";

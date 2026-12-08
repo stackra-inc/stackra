@@ -11,6 +11,7 @@
  *          matching and QR, sign-in and step-up) with its memory driver and events, the login directory writer with its
  *          configuration and memory driver, the passkeys memory driver with the client halves of a passkey sign-in and
  *          registration (`signInWithPasskey`, `registerPasskey`), account deletion's memory driver and events, and the
+ *          native sign-in handoff's memory code store and the console's sign-in methods (STA-3684, STA-3699), and the
  *          refusals) until `stackra gen` writes the
  *          entry barrels (STA-339).
  * Boundary: names each re-export and declares nothing. `SessionStore`, `SignInBrowser` and `SessionUser` are exported
@@ -23,6 +24,7 @@
 export { IdentityConfig } from "#config/identity.config";
 export { IdpAdminConfig } from "#config/idp-admin.config";
 export { LoginDirectoryConfig } from "#config/login-directory.config";
+export { CONSOLE_SIGN_IN_METHODS } from "#core/constants/console-sign-in-methods.constant";
 export { IDENTITY_CLAIMS } from "#core/constants/identity-claims.constant";
 export { IDENTITY_CONFIG_SCHEMA as IdentityConfig$ } from "#core/constants/identity-config-schema.constant";
 export { IDP_ADMIN_CONFIG_SCHEMA as IdpAdminConfig$ } from "#core/constants/idp-admin-config-schema.constant";
@@ -37,6 +39,7 @@ export { MemoryIdpAdminDriver } from "#core/drivers/memory-idp-admin.driver";
 export { MemoryIdpOrganizationsDriver } from "#core/drivers/memory-idp-organizations.driver";
 export { MemoryIdentityResolverDriver } from "#core/drivers/memory-identity-resolver.driver";
 export { MemoryLoginDirectoryStoreDriver } from "#core/drivers/memory-login-directory-store.driver";
+export { MemoryNativeSignInCodesDriver } from "#core/drivers/memory-native-sign-in-codes.driver";
 export { MemoryPasskeysDriver } from "#core/drivers/memory-passkeys.driver";
 export { MemorySessionStoreDriver } from "#core/drivers/memory-session-store.driver";
 export { MemoryServicePrincipalsDriver } from "#core/drivers/memory-service-principals.driver";
