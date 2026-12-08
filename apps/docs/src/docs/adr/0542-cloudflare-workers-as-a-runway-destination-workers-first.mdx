@@ -179,6 +179,35 @@ under `nodejs_compat` and reaches storage only through a port. The eight web-sta
 entries still never load. Proposed by the completeness review on 2026-12-07 under the owner's standing order for
 STA-3397; it changes only which candidates the Workers wiring lists, and the engine wiring is unchanged.
 
+## Amendment 2026-12-09: one API host per product, services private (STA-3827)
+
+**Context.** Decision 2 gave each generated service member its own Custom Domains, so every service of a product had a
+public host of its own and could be called directly. On 9 Dec 2026 the owner ruled: "API gateway handles all, no
+direct service call. This is the right call."
+
+**Decision.**
+
+1. Every product on Workers has one public API host. A gateway Worker owns it: `api.<product>.<zone>`, declared under
+   `targets.cloudflare-workers.gateway`. gen writes the gateway (`emitGatewayWorker`) from each service's routes, which
+   the Workers facts now carry. Runway renders its config per environment, with one service binding per routed service.
+2. A `services` member is private by default. It has no Custom Domain, `workers.dev` off, Preview URLs off and no route.
+   `public: true` with a `publicReason` is the one escape hatch. `checkWorkersGateway` enforces this in `runway
+validate` and before every plan and apply, never before a rollback.
+3. The gateway routes by mount (`/<key>` by default; the Workers for Platforms bundle-mode rule, so both ways of
+   shipping give one address scheme), then by method and path. An unknown path is a 404 and a wrong method a 405, both
+   in the Stackra error envelope. It aggregates `/healthz` and `/readyz` and serves `/-/version`.
+4. The gateway passes the caller's credentials untouched and never adds one. Authentication stays in the service
+   (`serveGuardedCall`, decision 6) until a later step of STA-3827 moves it to the gateway with a signed context.
+5. A deploy ships the gateway first and smokes each private service through it under its mount. A new service ships
+   before the gateway, because its binding needs the Worker.
+6. Workers for Platforms bundle mode already routes in process. Its mounts follow the same rule, so a bundle is the
+   gateway of a platform-hosted app and needs no separate gateway Worker.
+
+**Consequences.** Moving to the gateway is an owner DNS step: attach the API host, then detach the old per-service hosts.
+Callers move from `https://<service>.<product>.<zone>` to `https://api.<product>.<zone>/<service>`. Per-endpoint
+metrics, gateway spans, request logs, CORS, rate limits and body limits at the gateway are the next steps of the same
+issue.
+
 ## Supersedes and sources
 
 `Supersedes: none`. Amends 0124, 0091 and 0519 decision 1.

@@ -212,6 +212,29 @@ documented list is `TRANSIENT_PLATFORM_ERRORS`: "listing containers failed", a 5
 unavailable, gateway timeout), an internal error, rate limiting, and a dropped connection. Any other failure is not
 retried, and the last failure keeps wrangler's own message.
 
+### The API gateway on Workers
+
+The services of a product on Workers are private behind one [API gateway](/runway/api-gateway) (STA-3827). To move a
+product with per-service hosts:
+
+1. In the root `runway.yaml`, add `targets.cloudflare-workers.gateway` with a product-first `name`
+   (`<product>-gateway-{environment}`) and `environments.<env>.customDomains: [api.<product>.<zone>]`.
+2. Remove each service's `customDomains`. `runway validate` names any that are left, and how to fix each one.
+3. Point every caller at `https://api.<product>.<zone>/<service>/…`. That includes another product's relay or
+   webhook origin.
+4. Deploy. The gateway ships first and attaches its API host. Each service is smoked through it at
+   `/<service>/healthz` and `/<service>/readyz`.
+5. **Owner step:** detach the old per-service Custom Domains in Cloudflare and delete their DNS records. Runway never
+   deletes a domain.
+
+When a smoke fails through the gateway:
+
+- Read `https://api.<product>.<zone>/healthz`. It names each service's status.
+- A 404 `not_found` means the path is not in the gateway's route table. Re-export the service; its facts carry its
+  routes.
+- A 503 `upstream_unavailable` means the service binding is missing or the service failed. Check the service Worker's
+  name in the gateway's rendered config.
+
 ### Secrets Store sync preflight
 
 A Worker that binds Cloudflare Secrets Store secrets (`service.secretsStore.secrets`) reads values the vault's own
