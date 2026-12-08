@@ -9,7 +9,10 @@
 
 /** An installed package's folder. */
 export type PackageLocation = {
+  /** The absolute folder the package is installed in. */
   readonly dir: string;
+  /** The version in the package's manifest, or null when it has none. */
   readonly version: string | null;
+  /** The child folder of the working directory the package was found under, or null when found above it. */
   readonly workspaceChild: string | null;
 };

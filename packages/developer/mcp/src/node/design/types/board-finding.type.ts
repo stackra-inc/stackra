@@ -9,9 +9,14 @@
 
 /** A board check finding. */
 export type BoardFinding = {
+  /** The board file the finding is in, relative to the root. */
   readonly file: string;
+  /** The 1-based line the finding points at. */
   readonly line: number;
+  /** The id of the rule that produced the finding. */
   readonly rule: string;
+  /** Whether the finding fails the check (error) or only reports (warning). */
   readonly severity: "error" | "warning";
+  /** What is wrong and how to fix it, in one sentence. */
   readonly message: string;
 };

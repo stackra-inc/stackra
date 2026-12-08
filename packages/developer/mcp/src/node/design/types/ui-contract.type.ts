@@ -12,11 +12,14 @@ import type { UiUnregisteredPart } from "#node/design/types/ui-unregistered-part
 
 /** The components contract. */
 export type UiContract = {
+  /** The contract's metadata: the version it was built against and the categories. */
   readonly meta: {
     /** The `@stackra/ui` version the contract was built against. */
     readonly installedVersion?: string;
     readonly categories: readonly { readonly id: string; readonly title: string }[];
   };
+  /** Every registered component. */
   readonly components: readonly UiComponent[];
+  /** Parts with an API doc and no registry entry. */
   readonly unregistered?: readonly UiUnregisteredPart[];
 };

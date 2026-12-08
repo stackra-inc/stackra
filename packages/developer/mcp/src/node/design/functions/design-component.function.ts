@@ -28,7 +28,8 @@ const propOf = (prop: UiProp) => ({
 });
 
 /**
- * One component.
+ * Answers the `design_component` tool for one component: its purpose, import lines, platforms, status, parts and
+ * props, or the nearest names when it is unknown.
  *
  * @param input - the component name; case and spacing do not matter.
  * @param sources - the design sources.

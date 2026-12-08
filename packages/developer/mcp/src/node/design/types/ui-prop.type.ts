@@ -11,11 +11,18 @@
 export type UiProp = {
   /** The part it belongs to (the component itself, or a part such as `Card.Header`). */
   readonly part: string;
+  /** The prop name as written in the API doc. */
   readonly name: string;
+  /** The prop's TypeScript type, as written in the API doc. */
   readonly type: string;
+  /** True when the prop must be passed. */
   readonly required: boolean;
+  /** The default value as written, or null when there is none. */
   readonly default: string | null;
+  /** Whether it is a plain prop (`prop`) or an event handler (`event`). */
   readonly kind: string;
+  /** Which library declares the prop, such as `stackra`, `react-aria` or `heroui`. */
   readonly source: string;
+  /** What the prop does, when the API doc says. */
   readonly description?: string;
 };

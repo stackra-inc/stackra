@@ -9,8 +9,12 @@
 
 /** A JSX attribute. */
 export type JsxAttribute = {
+  /** The attribute name as written, such as `className`. */
   readonly name: string;
+  /** The index in the source where the attribute name starts. */
   readonly at: number;
+  /** The attribute value as written, quotes or braces included. */
   readonly value: string;
+  /** The index in the source where the value starts. */
   readonly valueAt: number;
 };

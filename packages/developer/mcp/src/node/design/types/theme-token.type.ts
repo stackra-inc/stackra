@@ -9,6 +9,8 @@
 
 /** A theme variable. */
 export type ThemeToken = {
+  /** The CSS variable name, with its leading dashes. */
   readonly name: string;
+  /** The variable's value in each scope that declares it, keyed by scope. */
   readonly values: Readonly<Record<string, string>>;
 };

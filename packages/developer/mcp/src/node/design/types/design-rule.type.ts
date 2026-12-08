@@ -9,6 +9,7 @@
 
 /** A hard rule. */
 export type DesignRule = {
+  /** The rule's number in the rules list, starting at 1. */
   readonly number: number;
   /** The rule as written, without its number. */
   readonly text: string;
