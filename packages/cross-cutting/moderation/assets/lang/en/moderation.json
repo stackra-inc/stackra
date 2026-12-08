@@ -1,0 +1,97 @@
+{
+  "nav": {
+    "moderation": "Moderation"
+  },
+  "enums": {
+    "report_reason": {
+      "spam": "Spam or a scam",
+      "harassment": "Harassment or bullying",
+      "hate": "Hate",
+      "violence": "Violence or threats",
+      "sexual": "Sexual content",
+      "self_harm": "Self-harm or suicide",
+      "misinformation": "False information",
+      "intellectual_property": "Someone else's work",
+      "privacy": "Private information",
+      "other": "Something else"
+    },
+    "moderation_status": {
+      "open": "Open",
+      "in_review": "In review",
+      "actioned": "Actioned",
+      "dismissed": "Dismissed"
+    },
+    "moderation_decision": {
+      "dismiss": "Dismiss the reports",
+      "hide": "Hide",
+      "remove": "Remove",
+      "restore": "Restore"
+    },
+    "content_visibility": {
+      "visible": "Visible",
+      "hidden": "Hidden",
+      "removed": "Removed"
+    }
+  },
+  "actions": {
+    "content_report": {
+      "create": {
+        "confirm": "Report this to the moderators?",
+        "success": "Thank you. The moderators will look at it."
+      }
+    },
+    "moderation_case": {
+      "claim": {
+        "confirm": "Take this case?",
+        "success": "The case is yours."
+      },
+      "decide": {
+        "confirm": "Apply this decision? Members will see the change.",
+        "success": "Decision applied."
+      }
+    }
+  },
+  "queries": {
+    "moderation_case": {
+      "list": {
+        "title": "Moderation queue",
+        "empty": "Nothing to review."
+      }
+    }
+  },
+  "permissions": {
+    "content_report": {
+      "create": "Report content"
+    },
+    "moderation_case": {
+      "read": "See the moderation queue",
+      "claim": "Take a moderation case",
+      "decide": "Decide a moderation case"
+    }
+  },
+  "settings": {
+    "title": "Moderation",
+    "auto_hide_threshold": {
+      "label": "Reports that hide an item",
+      "help": "When an item reaches this many open reports, it is hidden until a moderator decides. 0 never hides automatically."
+    },
+    "claim_minutes": {
+      "label": "Case claim length (minutes)",
+      "help": "How long a moderator holds a case before another may take it."
+    }
+  },
+  "errors": {
+    "content_not_reportable": {
+      "message": "This can't be reported."
+    },
+    "cannot_report_own_content": {
+      "message": "You can't report your own content."
+    },
+    "moderation_case_not_found": {
+      "message": "There is no case for this item."
+    },
+    "moderation_case_claimed": {
+      "message": "Another moderator is working on this case."
+    }
+  }
+}
