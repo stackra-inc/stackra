@@ -51,11 +51,11 @@
       "class": "SandboxLimitExceededError"
     },
     {
-      "code": "sandbox_not_found",
+      "code": "sandbox_host_not_found",
       "kind": "not_found",
       "category": "not_found",
       "module": "sandbox",
-      "class": "SandboxNotFoundError"
+      "class": "SandboxHostNotFoundError"
     }
   ],
   "models": [],

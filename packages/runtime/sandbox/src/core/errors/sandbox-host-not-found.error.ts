@@ -1,7 +1,7 @@
 /**
  * Stackra file contract:
- * Purpose: `SandboxNotFoundError`, the refusal of a `SandboxHost` call for a sandbox, file, folder or snapshot that
- *          does not exist, was destroyed, or belongs to another tenant (`sandbox_not_found`).
+ * Purpose: `SandboxHostNotFoundError`, the refusal of a `SandboxHost` call for a sandbox, file, folder or snapshot that
+ *          does not exist, was destroyed, or belongs to another tenant (`sandbox_host_not_found`).
  * Boundary: kind `NotFound` (HTTP 404), not retryable. Another tenant's sandbox or snapshot is "not found", never
  *           "forbidden", so its existence does not leak. Its details name what was missing, never file contents.
  * Runtime: isomorphic
@@ -13,9 +13,9 @@ import { ErrorKind, Refusal } from "@stackra/errors";
  * Not retryable: the thing asked for is not there.
  *
  * @example
- * throw SandboxNotFoundError.create({ what: "sandbox", id: "sbx_1f2e" });
+ * throw SandboxHostNotFoundError.create({ what: "sandbox", id: "sbx_1f2e" });
  */
-export class SandboxNotFoundError extends Refusal({
+export class SandboxHostNotFoundError extends Refusal({
   kind: ErrorKind.NotFound,
   retryable: false,
 }) {

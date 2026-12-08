@@ -34,7 +34,7 @@ import type {
 import type { SandboxConfig } from "#config/sandbox.config";
 import { LIST_FOLDER_SCRIPT } from "#core/constants/list-folder-script.constant";
 import { SandboxHostFailedError } from "#core/errors/sandbox-host-failed.error";
-import { SandboxNotFoundError } from "#core/errors/sandbox-not-found.error";
+import { SandboxHostNotFoundError } from "#core/errors/sandbox-host-not-found.error";
 import { base64Bytes } from "#core/functions/base64-bytes.function";
 import { bytesBase64 } from "#core/functions/bytes-base64.function";
 import { parseFolderListing } from "#core/functions/parse-folder-listing.function";
@@ -130,7 +130,7 @@ export class CloudflareContainersSandboxHostDriver extends Driver(SandboxHost) {
     const result = await this.run(stub, "readFile", shellQuote(["base64", "--", path]), {
       timeout: FILE_MS,
     });
-    if (result.exitCode !== 0) throw SandboxNotFoundError.create({ what: "file", id: path });
+    if (result.exitCode !== 0) throw SandboxHostNotFoundError.create({ what: "file", id: path });
     return base64Bytes(result.stdout);
   }
 
@@ -162,7 +162,7 @@ export class CloudflareContainersSandboxHostDriver extends Driver(SandboxHost) {
     const stub = await this.owned(ref);
     const line = shellQuote(["sh", "-c", LIST_FOLDER_SCRIPT, "sh", path]);
     const result = await this.run(stub, "listFiles", line, { timeout: FILE_MS });
-    if (result.exitCode === 2) throw SandboxNotFoundError.create({ what: "file", id: path });
+    if (result.exitCode === 2) throw SandboxHostNotFoundError.create({ what: "file", id: path });
     if (result.exitCode !== 0) throw this.failed("listFiles", result.stderr);
     return parseFolderListing(result.stdout);
   }
@@ -216,7 +216,7 @@ export class CloudflareContainersSandboxHostDriver extends Driver(SandboxHost) {
   async restore(snapshot: SandboxSnapshotRef, spec: SandboxSpec): Promise<SandboxRef> {
     const object = await this.bucket.get(snapshot.id);
     if (object === null || object.customMetadata?.["scopeId"] !== spec.scopeId)
-      throw SandboxNotFoundError.create({ what: "snapshot", id: snapshot.id });
+      throw SandboxHostNotFoundError.create({ what: "snapshot", id: snapshot.id });
     const tarball = new Uint8Array(await object.arrayBuffer());
     const ref = await this.open(spec);
     const stub = this.stubOf(ref);
@@ -302,7 +302,7 @@ export class CloudflareContainersSandboxHostDriver extends Driver(SandboxHost) {
   /**
    * The stub of `ref` once its owner marker says it is the ref's tenant's.
    *
-   * @throws SandboxNotFoundError when it is not (a destroyed or never created sandbox has no marker).
+   * @throws SandboxHostNotFoundError when it is not (a destroyed or never created sandbox has no marker).
    */
   private async owned(ref: SandboxRef): Promise<CloudflareSandboxStubLike> {
     const stub = this.stubOf(ref);
@@ -317,7 +317,7 @@ export class CloudflareContainersSandboxHostDriver extends Driver(SandboxHost) {
       // The object name holds the tenant, so an object with no marker was never created or was destroyed: asking it
       // started a container, which is stopped again here.
       await stub.destroy().catch(() => undefined);
-      throw SandboxNotFoundError.create({ what: "sandbox", id: ref.id });
+      throw SandboxHostNotFoundError.create({ what: "sandbox", id: ref.id });
     }
     return stub;
   }

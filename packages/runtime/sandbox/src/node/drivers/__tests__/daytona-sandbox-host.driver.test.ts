@@ -141,7 +141,7 @@ describe(DaytonaSandboxHostDriver, () => {
     await expect(
       driver.exec({ ...ref, scopeId: "ten_2" }, { command: ["true"], timeoutMs: 1000 }),
     ).rejects.toMatchObject({
-      code: "sandbox_not_found",
+      code: "sandbox_host_not_found",
     });
     await expect(driver.snapshot()).rejects.toMatchObject({ code: "sandbox_host_failed" });
     await expect(driver.restore()).rejects.toMatchObject({ code: "sandbox_host_failed" });

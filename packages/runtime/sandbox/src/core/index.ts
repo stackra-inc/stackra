@@ -31,8 +31,8 @@ export { NoneEgressCredentialSourceDriver } from "#core/drivers/none-egress-cred
 export { NoneSandboxHostDriver } from "#core/drivers/none-sandbox-host.driver";
 export { EgressDeniedError } from "#core/errors/egress-denied.error";
 export { SandboxHostFailedError } from "#core/errors/sandbox-host-failed.error";
+export { SandboxHostNotFoundError } from "#core/errors/sandbox-host-not-found.error";
 export { SandboxHostUnavailableError } from "#core/errors/sandbox-host-unavailable.error";
-export { SandboxNotFoundError } from "#core/errors/sandbox-not-found.error";
 export { egressProxyToken } from "#core/functions/egress-proxy-token.function";
 export { egressProxyUrl } from "#core/functions/egress-proxy-url.function";
 export { isFloorHost } from "#core/functions/is-floor-host.function";
