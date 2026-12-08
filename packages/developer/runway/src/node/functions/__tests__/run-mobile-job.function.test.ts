@@ -9,7 +9,8 @@
  *          dry-run runner; a merge-started iOS build without the Apple team type is refused before eas runs, and
  *          with it eas runs with the Apple team variables (STA-3701). A template whose linked native modules lack an
  *          iOS purpose string, in the base config or a locale file, is refused before anything is written or built,
- *          including a module only `expo` brings in (`expo-file-system`, STA-3692).
+ *          including a module only `expo` brings in (`expo-file-system`, STA-3692); an Android-only app is not asked
+ *          for an iOS purpose string.
  * Boundary: test only; runs in a temporary folder with a fake command runner, so nothing reaches git or EAS.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0439 (decisions 2, 3 and 8, and enforcement).
@@ -375,6 +376,16 @@ describe("runMobileJob purpose strings", () => {
     dependOn("expo");
     expect(await issuePaths(runMobileJob(request()))).toEqual(["expo.ios.infoPlist"]);
     expect(calls).toEqual([]);
+  });
+
+  it("does not ask an Android-only app for an iOS purpose string it will not ship", async () => {
+    // No identity.ios: nothing goes to Apple, so expo-file-system's photo library key is not needed.
+    writeRoot({ ...APP, identity: { name: APP.identity.name, android: APP.identity.android } });
+    dependOn("expo");
+    const result = await runMobileJob(
+      request({ stores: MANAGED.filter((account) => account.store === "google_play") }),
+    );
+    expect(result.record.reference).toBe("build-ios,build-android");
   });
 
   it("refuses a build whose locale file lacks a translation the module needs", async () => {
