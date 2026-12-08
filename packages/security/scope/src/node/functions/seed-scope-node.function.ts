@@ -8,14 +8,15 @@
  *          tenant level, and a service without tenancy at the default level).
  * Boundary: idempotent: it reads the node by its id and adds it only when missing, both in one session over the
  *           parent's path (`Database.withScope`), whose row security on `scope.scope_nodes` shows the parent's subtree
- *           and accepts a row inside it. The id is the caller's (the workspace's dev scope, made once by `stackra dev`
+ *           and accepts a row inside it. The id is the caller's (the workspace's dev scope, derived by `stackra dev`
  *           and named in the dev issuer's key set), so the node keeps it across restarts and database resets. When
- *           another node already holds the label's path (a dev database kept after the workspace's dev sign-in was
- *           made again), the label takes the id's last eight characters as a suffix instead of failing on the unique
- *           path index. A level named by the caller is not checked against `ScopeNodeService.add`'s declared-level
- *           rule: the caller that names one adds a level another package contributes (tenancy's tenant level, ADR
- *           0327 decision 8), which a deployment's `ScopeConfig.levels` may not list. Its callers are the generated
- *           boot, and only once `devSignInUser` of
+ *           another node already holds the label's path (a dev database kept after the workspace's dev sign-in was made
+ *           again), the label takes the id's last eight characters as a suffix instead of failing on the unique path
+ *           index. A held node at another level than the one the caller names (a dev database seeded before the service
+ *           ran tenancy) is moved to that level, its id and path kept. A level named by the caller is not checked
+ *           against `ScopeNodeService.add`'s declared-level rule: the caller that names one adds a level another
+ *           package contributes (tenancy's tenant level, ADR 0327 decision 8), which a deployment's
+ *           `ScopeConfig.levels` may not list. Its callers are the generated boot, and only once `devSignInUser` of
  *           `@stackra/app/server` answers the seeded dev user, which it does only under `stackra dev`: a deployed
  *           environment never adds a node here. `undefined` when there is no parent or no id (the dev set names no dev
  *           scope), the container binds no `ScopeNodeService` or `Database` (a service without the Postgres tree), or
@@ -71,6 +72,10 @@ export async function seedScopeNode(
   const levels = container.has(ScopeConfig) ? container.get(ScopeConfig).levels : [];
   return container.get(Database).withScope(parent, async () => {
     const held = await nodes.findOne({ id });
+    // a held node at another level than the one named (a dev database seeded before the service ran tenancy) takes
+    // the named level, or the caller's check of that level (the tenant's) would refuse every call
+    if (held !== null && node.level !== undefined && held.level !== node.level)
+      await nodes.update({ id }, { level: node.level });
     if (held !== null) return { id: held.id, path: held.scopePath };
     // the named level, else the first the declared levels allow under the parent's
     const above = node.level === undefined ? await nodes.findOne({ id: parent.id }) : null;

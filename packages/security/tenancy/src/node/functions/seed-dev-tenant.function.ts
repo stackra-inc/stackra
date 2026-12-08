@@ -1,8 +1,8 @@
 /**
  * Stackra file contract:
  * Purpose: `seedDevTenant(container, root, id)`, the dev tenant of `stackra dev` (STA-2829): the scope node with the
- *          workspace's dev scope id (`devSignInScope` of `@stackra/app/server`, made once by `stackra dev` and kept in
- *          `.stackra/dev-issuer.json`), at the tenant level directly under the scope root, so the dev token
+ *          workspace's dev scope id (`devSignInScope` of `@stackra/app/server`, derived by `stackra dev` from the
+ *          workspace's seeded dev user), at the tenant level directly under the scope root, so the dev token
  *          `stackra dev token` prints by default acts in a tenant and a `BelongsToTenant` row it writes has a tenant to
  *          own it. Without it the dev token was a platform caller, and a tenant-owned insert had no tenant.
  * Boundary: dev only: its one caller is the generated boot, and only once `devSignInUser` answers the seeded dev user,
