@@ -95,7 +95,9 @@ Secrets Store that wraps each tenant's data keys with Web Crypto, and (c) keepin
    `postgres` driver's tenant-owned, append-only `tenancy.tenant_data_keys` (row-level security on `tenant_id`, `UPDATE`
    revoked), with ids `k1`, `k2`, … The tenant is the call's (`withTenant`), never input; a platform call is refused.
    The store's `postgres` driver runs on Workers too (through Hyperdrive), so a Workers service and an engine service
-   read the same rows. The driver keeps nothing an isolate needs beyond a bounded cache of opened keys
+   that both select `secret` read the same rows. The `secret` driver reads only `sk1` wrappings and `kms` only KMS
+   ones: every target that shares a database selects the same driver, and moving a tenant from `kms` to `secret`
+   needs its keys re-wrapped into `sk1` forms first (open work). The driver keeps nothing an isolate needs beyond a bounded cache of opened keys
    (`cacheSeconds`, `cacheTenants`): any isolate opens any key from the root key secret and the store alone.
 4. **Rotation.**
    - A data key rotation (`rotate()`) mints the tenant's next key under the current root version, as for `kms`.
@@ -105,10 +107,20 @@ Secrets Store that wraps each tenant's data keys with Web Crypto, and (c) keepin
      version and appends it wrapped again by that version, as a `DataKeyWrap`, to the tenant's re-wraps: the `postgres`
      driver's new tenant-owned, append-only `tenancy.tenant_data_key_wraps` (unique per tenant, key id and root
      version). The key rows are never changed, so the store stays append-only.
-   - Once the sweep reports nothing left for every tenant, the old version leaves the secret. A key that was not
-     re-wrapped then refuses with a message naming its id and the missing version, never a value.
-5. **Boot and gen.** The driver reads and checks the root key secret when it is built, so an unset or malformed secret
-   fails the first resolve with a `RangeError` naming the secret. On Workers the secret reaches the boot env through
+   - The sweep runs only after the new secret value has reached every isolate (a staged rollout and long-lived
+     isolates keep the old value until they restart), and runs again just before the old version is removed, so keys
+     minted mid-rollout are caught. `pending()` counts, per tenant, the keys that do not open under the current
+     version alone; the old version leaves the secret only when every tenant answers 0. A key that was not re-wrapped
+     then refuses with a message naming its id and the missing version, never a value. A platform job that runs the
+     sweep and the check across every tenant is open work (STA-3671 follow-up); until it lands, the operator runs
+     them per tenant through `withTenant`.
+   - Root rotation retires a version; it does not revoke one. The original wrapping of every key stays in the
+     append-only `tenancy.tenant_data_keys` (and in every backup), so a leaked version still opens the keys it
+     wrapped for anyone who also holds those rows. A leak is answered by `rotate()` for every tenant, a reseal of
+     every sealed field under the new data keys (`EncryptedFieldsResealService`), and then the root rotation; backups
+     taken before stay exposed until they age out (decision 3).
+5. **Boot and gen.** The driver reads and checks the whole root key secret when it is built, so an unset or malformed
+   secret fails the first resolve with a `RangeError` naming the secret. On Workers the secret reaches the boot env through
    the service's Secrets Store refs (`resolveWorkerEnv`), which fail the boot when the binding is missing. Gen refuses
    a Workers service whose Workers environments do not select `secret` (`tenancy.tenant_keys.driver`) and the
    `postgres` store (a `memory` store keeps keys in one isolate), or whose Secrets Store refs do not list the root key
@@ -120,15 +132,15 @@ Secrets Store that wraps each tenant's data keys with Web Crypto, and (c) keepin
 
 **Threat model.**
 
-| Threat                                                        | Control                                                                                                                                                                                               |
-| ------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| A database dump or a stolen backup                            | Holds wrapped keys only; they open only with the root key, which lives in the Secrets Store, never in the database, a file or a log.                                                                  |
-| A wrapped key copied to another tenant, renamed or relabelled | The AES-GCM additional data binds the tenant, the key id and the root version: unwrapping fails.                                                                                                      |
-| A wrapped key or re-wrap changed in the database              | AES-GCM authenticates the ciphertext: unwrapping fails, with a message naming the key id only. `UPDATE` is revoked on both tables.                                                                    |
-| A leaked root key version                                     | Rotate: add the next version, run the sweep, drop the leaked one. A leak also needs the database rows to matter. Data keys that the leaked version could open are rotated by `rotate()` and resealed. |
-| A Worker isolate or a code path reads the root key            | The value reaches only the bound `SecretStore`; the driver reads it by name, imports it non-extractable and drops the decoded bytes; no error, log or answer carries it.                              |
-| An operator reads data keys                                   | Break-glass only (decision 1): Secrets Store access is an owner credential on Cloudflare, audited there; the database role has no access to the secret.                                               |
-| Deleting a tenant                                             | Deleting its rows in both tables destroys every wrapping of its keys: the crypto-shred of decision 2 holds.                                                                                           |
+| Threat                                                        | Control                                                                                                                                                                                                                           |
+| ------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A database dump or a stolen backup                            | Holds wrapped keys only; they open only with the root key, which lives in the Secrets Store, never in the database, a file or a log.                                                                                              |
+| A wrapped key copied to another tenant, renamed or relabelled | The AES-GCM additional data binds the tenant, the key id and the root version: unwrapping fails.                                                                                                                                  |
+| A wrapped key or re-wrap changed in the database              | AES-GCM authenticates the ciphertext: unwrapping fails, with a message naming the key id only. `UPDATE` is revoked on both tables.                                                                                                |
+| A leaked root key version                                     | Not revoked by a root rotation alone (the original wrappings stay in the append-only table and backups): `rotate()` every tenant, reseal every sealed field, then rotate the root. A leak also needs the database rows to matter. |
+| A Worker isolate or a code path reads the root key            | The value reaches only the bound `SecretStore`; the driver keeps only its SHA-256 and non-extractable `CryptoKey`s, in private fields, and drops the decoded bytes; no error, log, serialisation or answer carries it.            |
+| An operator reads data keys                                   | Break-glass only (decision 1): Secrets Store access is an owner credential on Cloudflare, audited there; the database role has no access to the secret.                                                                           |
+| Deleting a tenant                                             | Deleting its rows in both tables destroys every wrapping of its keys: the crypto-shred of decision 2 holds.                                                                                                                       |
 
 What this does not give, compared with a KMS: the root key is in the Worker's memory while it runs (a KMS keeps it in
 an HSM), and the Secrets Store keeps no per-call audit of unwraps. Both are accepted for Workers; a deployment that

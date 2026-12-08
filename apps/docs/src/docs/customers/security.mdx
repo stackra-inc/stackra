@@ -136,7 +136,8 @@ The checks of [0437](/adr/0437-the-edge-worker-its-kv-copy-and-the-server-checks
   amendment of 2026-12-08): AES-256-GCM key wrapping with Web Crypto, with the tenant, the key id and the root version
   bound as additional data, so a wrapped key copied to another tenant does not unwrap either. The root key is versioned:
   a rotation adds a version, a sweep re-wraps every tenant's keys under it, and only then is the old version removed.
-  The root key never reaches the database, a file or a log.
+  A rotation retires a version rather than revoking it; a suspected leak is answered by rotating every tenant's data
+  key and resealing. The root key never reaches the database, a file or a log.
 - A per-subject key is derived from the tenant key and a per-subject salt: destroying the salt makes that one person's
   sealed fields unreadable. Deleting a tenant's wrapped keys crypto-shreds the tenant
   ([0188](/adr/0188-operator-access-and-the-encryption-key-hierarchy)).

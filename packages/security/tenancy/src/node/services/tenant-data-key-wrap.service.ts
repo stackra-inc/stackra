@@ -14,6 +14,7 @@ import type { PublicId } from "@stackra/contracts";
 import { CrudService, UniqueViolation } from "@stackra/database";
 
 import type { DataKeyWrap } from "#contracts/types/data-key-wrap.type";
+import { wrappedByOf } from "#core/functions/wrapped-by-of.function";
 import { TenantDataKeyWrap } from "#node/models/tenant-data-key-wrap.model";
 
 /** A key id (`k<version>`) and a root label (`r<version>`), as the key rows and the wrapped forms write them. */
@@ -41,13 +42,19 @@ export class TenantDataKeyWrapService extends CrudService<TenantDataKeyWrap> {
    * Appends the re-wrap `wrap`.
    *
    * @returns `false` when the tenant already has a wrapping of that key by that root version.
-   * @throws RangeError when the key id is not `k<version>` or the root label not `r<version>`.
+   * @throws RangeError when the key id is not `k<version>`, the root label not `r<version>`, or the wrapped form not an
+   *         `sk1` form of that label.
    */
   async append(wrap: DataKeyWrap): Promise<boolean> {
     if (!KEY_ID.test(wrap.id))
       throw new RangeError(`A tenant data key id is k<version>, got ${wrap.id}`);
     if (!ROOT_LABEL.test(wrap.wrappedBy))
       throw new RangeError(`A root key label is r<version>, got ${wrap.wrappedBy}`);
+    // the label column is what the unique index keys on, and the label inside the form is what opens it: they agree
+    if (wrappedByOf(wrap.wrapped) !== wrap.wrappedBy)
+      throw new RangeError(
+        `A re-wrap of ${wrap.id} by ${wrap.wrappedBy} must be an sk1 form wrapped by ${wrap.wrappedBy}`,
+      );
     try {
       await this.em().transactional(async (em) => {
         em.create(TenantDataKeyWrap, {

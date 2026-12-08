@@ -145,7 +145,9 @@ describe(SecretKeyProviderDriver, () => {
     const k3 = await as(TENANT_A, () => rotated.rotate());
     expect(wrappedByOf((await store.list(TENANT_A)).at(-1)?.wrapped ?? "")).toBe("r2");
     // the sweep re-wraps k1 and k2 (k3 is already under r2), and a second sweep finds nothing left
+    expect(await as(TENANT_A, () => rotated.pending())).toBe(2);
     expect(await as(TENANT_A, () => rotated.rewrap())).toBe(2);
+    expect(await as(TENANT_A, () => rotated.pending())).toBe(0);
     expect(await as(TENANT_A, () => rotated.rewrap())).toBe(0);
     expect((await store.wrapsOf(TENANT_A)).map((wrap) => [wrap.id, wrap.wrappedBy])).toEqual([
       ["k1", "r2"],
@@ -197,19 +199,77 @@ describe(SecretKeyProviderDriver, () => {
     );
   });
 
-  it("fails when built with an unset, blank or malformed root key secret, naming the secret and never a value", async () => {
+  it("fails when built with an unset, blank or malformed root key secret, naming the secret and never a value", () => {
     expect(() => setup(null).keys).toThrow(
       `The tenant root key secret ${NAME} is not set: the secret KeyProvider driver has no root key to wrap tenant data keys with`,
     );
     expect(() => setup(" , ").keys).toThrow(/is not set/);
     const short = `r1:${encodeBase64url(new Uint8Array(16).fill(7))}`;
-    const { keys } = setup(short);
-    const refused = await as(TENANT_A, () => keys.current()).catch((error: unknown) => error);
-    expect(refused).toBeInstanceOf(RangeError);
-    expect((refused as Error).message).toBe(
+    // the whole value is checked when the driver is built, not at the first seal
+    expect(() => setup(short).keys).toThrow(
       `Root key r1 of the tenant root key secret ${NAME} is not 32 bytes of base64url`,
     );
-    expect((refused as Error).message).not.toContain(short.slice(3));
+    let message = "";
+    try {
+      setup(short);
+    } catch (error) {
+      message = (error as Error).message;
+    }
+    expect(message).not.toContain(short.slice(3));
+    expect(
+      () =>
+        setup(`r1:${encodeBase64url(new Uint8Array(32))},r1:${encodeBase64url(new Uint8Array(32))}`)
+          .keys,
+    ).toThrow(`The tenant root key secret ${NAME} lists r1 twice`);
+  });
+
+  it("keeps no copy of the root key value: a serialisation of the driver shows none", async () => {
+    const r1 = version("r1");
+    const { keys } = setup(r1);
+    await as(TENANT_A, () => keys.current());
+    // the test's secret store holds its values in a Map, which serialises empty: what shows is the driver's own state
+    expect(JSON.stringify(keys)).not.toContain(r1.slice(3));
+    expect(JSON.stringify(keys)).toContain('"digest"');
+  });
+
+  it("opens a key a newer isolate minted, reloading the tenant once", async () => {
+    const { keys, driver } = setup();
+    await as(TENANT_A, () => keys.current());
+    const k2 = await as(TENANT_A, () => driver().rotate());
+    // this instance's cache holds k1 only: byId("k2") reloads once and opens it
+    expect(await as(TENANT_A, () => keys.byId("k2"))).toEqual(k2);
+    await expect(as(TENANT_A, () => keys.byId("k9"))).rejects.toThrow("No data key has the id k9");
+  });
+
+  it("falls back to an older wrapping when a newer one does not open, and keeps the key pending", async () => {
+    const r1 = version("r1");
+    const { keys, driver, secrets, store } = setup(r1);
+    const k1 = await as(TENANT_A, () => keys.current());
+    secrets.values.set(NAME, `${r1},${version("r2")}`);
+    // a planted r2 re-wrap that does not open (a restore mix-up, a bug, a hostile insert)
+    await store.addWrap(TENANT_A, {
+      id: "k1",
+      wrappedBy: "r2",
+      wrapped: "sk1.r2.AAAAAAAAAAAAAAAA.AAAA",
+    });
+    expect(await as(TENANT_A, () => driver().byId("k1"))).toEqual(k1);
+    expect(await as(TENANT_A, () => driver().pending())).toBe(1);
+    // the sweep cannot add a second r2 wrapping of k1, so the key stays pending: r1 must not be removed
+    expect(await as(TENANT_A, () => driver().rewrap())).toBe(0);
+    expect(await as(TENANT_A, () => driver().pending())).toBe(1);
+  });
+
+  it("re-wraps every key it can and then names the keys no version opens", async () => {
+    const r1 = version("r1");
+    const { keys, driver, secrets, store } = setup(r1);
+    await as(TENANT_A, () => keys.current());
+    await store.add(TENANT_A, { id: "k2", wrapped: "sk1.r1.AAAAAAAAAAAAAAAA.AAAA" });
+    secrets.values.set(NAME, `${r1},${version("r2")}`);
+    expect(await as(TENANT_A, () => driver().pending())).toBe(2);
+    await expect(as(TENANT_A, () => driver().rewrap())).rejects.toThrow(
+      `Data keys k2 open under no root key version of ${NAME}; 1 other key(s) were re-wrapped`,
+    );
+    expect(await as(TENANT_A, () => driver().pending())).toBe(1);
   });
 
   it("reads the root key secret the config names", async () => {
