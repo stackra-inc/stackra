@@ -35,7 +35,8 @@ function at(minutes: number): Date {
 
 /** The service over fresh fakes. */
 function harness() {
-  const targets = new FakeModerationTargets({
+  const targets = new FakeModerationTargets();
+  targets.know({
     "photo:pho_1": "usr_author",
     "post:pst_1": "usr_author",
   });

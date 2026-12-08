@@ -3,14 +3,14 @@
  * Purpose: `DecideModerationCaseAction`, `moderation.moderation_case.decide@1`: a staff member decides a case
  *          (dismiss, hide, remove or restore), which sets the item's visibility through the host and closes its
  *          reports.
- * Boundary: L3, so the panel asks for confirmation and an agent needs approval. Refused while another staff member's
- *           claim is live. The pipeline writes the audit entry; this action adds the item and the decision (the note
- *           stays on the case).
+ * Boundary: L3 with a step-up (a recent second factor), so the panel asks for confirmation and an agent needs approval.
+ *           Refused while another staff member's claim is live. The pipeline writes the audit entry; this action adds
+ *           the item and the decision (the note stays on the case).
  * Runtime: node
  * Governing contract: ADR 0294 (decisions 2, 3, 16 and 21); ADR 0136 (decision 5); STA-3547.
  */
 import { Action, type ActionContext, Idempotency } from "@stackra/actions";
-import { ActorKind, ApiArea, HttpMethod } from "@stackra/contracts";
+import { ActorKind, ApiArea, AssuranceLevel, HttpMethod } from "@stackra/contracts";
 import type { SettingsReader } from "@stackra/settings";
 
 import { moderationRulesOf } from "#core/functions/moderation-rules-of.function";
@@ -32,6 +32,7 @@ export class DecideModerationCaseAction extends Action({
   area: ApiArea.Admin,
   actors: [ActorKind.User],
   idempotency: Idempotency.Optional,
+  stepUp: AssuranceLevel.Aal2,
   endpoint: { method: HttpMethod.Post, path: "/admin/moderation/cases/:kind/:id/decision" },
 }) {
   /** Works the queue. */

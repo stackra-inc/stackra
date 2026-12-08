@@ -47,7 +47,10 @@ export class ModerationQueueQuery extends Query({
       ...(input.cursor === undefined ? {} : { cursor: input.cursor }),
     });
     return ModerationQueueView.create({
-      cases: [...page.cases],
+      cases: page.cases.map((each) => ({
+        ...each,
+        reasons: { ...each.reasons } as Record<string, number>,
+      })),
       ...(page.next === undefined ? {} : { next: page.next }),
     });
   }

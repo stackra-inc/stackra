@@ -8,7 +8,6 @@
 import { Field, registerSchemas, Schema } from "@stackra/validation";
 import { z } from "zod";
 
-import type { ModerationCase } from "#contracts/types/moderation-case.type";
 import { MODERATION_CASE_SHAPE } from "#node/constants/moderation-case-shape.constant";
 
 /**
@@ -21,7 +20,7 @@ export class ModerationQueueView extends Schema {
   /** The cases, in queue order. */
   // reason: a case is a package interface with no `X$`; its zod shape already holds its rules
   @Field(z.array(MODERATION_CASE_SHAPE))
-  cases!: ModerationCase[];
+  cases!: z.output<typeof MODERATION_CASE_SHAPE>[];
 
   /** The next page's cursor. */
   next?: string;
