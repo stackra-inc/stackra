@@ -484,7 +484,22 @@
       // encore.dev: only the generated stackra-encore/ files import it, and they exist only after `stackra gen`, so a
       // checkout where gen has not run (a fresh clone, knip before the build) sees no import. The generated service
       // needs it at run time; it is never unused.
-      "ignoreDependencies": ["encore.dev"],
+      "ignoreDependencies": [
+        "encore.dev",
+        // The test peers the service template declares for a member with data (STA-2877): `usePostgres` and the
+        // factories of `@stackra/database/testing` load them by name with `requireTestPeer("…")`, a string knip does
+        // not trace, and fall back to the member's own node_modules, so the member declares them (as apps/docs does).
+        "@electric-sql/pglite",
+        "@electric-sql/pglite-pgvector",
+        "@faker-js/faker",
+        "@mikro-orm/pglite",
+        "@testcontainers/postgresql",
+        "testcontainers",
+        // `stackra lint` and `stackra build` run these from the member's folder (cli resolve-tool); a v3 member's
+        // scripts name only `stackra`, so no authored file names them.
+        "oxlint",
+        "tsdown",
+      ],
     },
     "apps/docs": {
       // Pages are MDX; gen reads stackra.config.ts and src/config/docs.config.ts; scripts/ holds the system-map writer
