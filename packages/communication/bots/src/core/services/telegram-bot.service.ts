@@ -1,13 +1,15 @@
 /**
  * Stackra file contract:
  * Purpose: `TelegramBotService`, the module's share of each accepted update: in a private chat, `/start` from an
- *          unlinked account gets a one-time link button; `/unlink` removes the link; any other message from an
- *          unlinked account is asked to link; an account the allow-list keeps out gets the one generic reply; a
- *          linked, allowed member's message or tap is handed back to the app as a `member` turn for its own commands.
+ *          unlinked account gets a one-time link button; `/unlink` sends a button to the app's Telegram page, where
+ *          the member unlinks through the audited action; any other message from an unlinked account is asked to
+ *          link; an account the allow-list keeps out gets the one generic reply; a linked, allowed member's message
+ *          or tap is handed back to the app as a `member` turn for its own commands.
  * Boundary: isomorphic, over `TelegramLinkService`, the `TelegramBotApi` port and `BotsConfig`. Group and channel chats
  *           are ignored (a link code must never be posted where others can read it). Every text comes from the words
  *           for the chat's language (`TELEGRAM_WORDS` unless the host calls `useWords`). It never reads or keeps a
- *           message body beyond the command it parses.
+ *           message body beyond the command it parses. It never removes a link itself: every unlink runs as
+ *           `bots.telegram_link.unlink`, so the action pipeline audits it (STA-3700: link and unlink are audited).
  * Runtime: isomorphic
  * Governing contract: STA-3700 (linking, the allow-list switch, the Mini App button).
  */
@@ -89,8 +91,16 @@ export class TelegramBotService extends Service {
       return { kind: "handled" };
     }
     if (command?.command === "unlink") {
-      await this.links.unlink(link.userId);
-      await this.say(chat.id, words.unlinked);
+      // The chat cannot write an audit entry, so it points the member at the app's Telegram page (the same page that
+      // confirms link codes), where `bots.telegram_link.unlink` removes the link and the pipeline audits it.
+      const page = this.config.telegramLinkUrl;
+      if (page === "") await this.say(chat.id, words.link_unavailable);
+      else
+        await this.api.sendMessage({
+          chatId: chat.id,
+          text: words.unlink_prompt,
+          buttons: [[urlButton(words.unlink_button, page)]],
+        });
       return { kind: "handled" };
     }
     return { kind: "member", link, update, language: link.language };
