@@ -3,7 +3,7 @@
  * Purpose: `HyperdriveDatabaseOptions`, what `HyperdriveDatabaseDriver.connect` takes once per isolate: the Hyperdrive
  *          binding name, the per-transaction timeouts, the connections one invocation may open and how deep a chain
  *          of them nests, the entities and subscribers, an optional prebuilt metadata cache, MikroORM's pre-compiled
- *          entity functions, the query observers and debug.
+ *          entity functions, the query observers and debug, and whether the database serves one session only.
  * Boundary: a type only. No pool across invocations: Hyperdrive pools, and a Worker may not reuse a socket another
  *           invocation opened, so each invocation opens its own connections (at most `connections`) and closes them.
  *           No replicas yet. Timeouts are applied with a local `set_config` when each top-level transaction starts,
@@ -12,9 +12,10 @@
  *           discovers the registered `EntitySchema`s in memory, which needs no file access either (ADR 0097 decision
  *           5.4: gen emits `EntitySchema`, no runtime scan). `compiledFunctions` is MikroORM's own option of that name:
  *           the entity functions `compileOrmFunctions` (`@stackra/database/node`) generated ahead of time, because a
- *           Worker may not generate code (`new Function`) at runtime.
+ *           Worker may not generate code (`new Function`) at runtime. `singleSession` is for the local `stackra dev` run
+ *           on PGlite only (the generated boot sets it from `workerDevRun`, STA-3793); a deployed Worker never sets it.
  * Runtime: worker
- * Governing contract: ADR 0542 (decision 3); ADR 0327; ADR 0473 (decision 2: the connection gate).
+ * Governing contract: ADR 0542 (decision 3); ADR 0327; ADR 0473 (decision 2: the connection gate); STA-3793.
  */
 import type { CompiledFunctions, EntitySchema, EventSubscriber } from "@mikro-orm/core";
 import type { Duration } from "@stackra/contracts";
@@ -66,4 +67,11 @@ export interface HyperdriveDatabaseOptions {
 
   /** Logs every statement (never its bound values). */
   readonly debug?: boolean;
+  /**
+   * The database serves one Postgres session (PGlite through `pglite-server`, the default dev database of a local
+   * `stackra dev` run; STA-3793): each invocation opens one connection (`connections` and `nesting` become 1) and a
+   * `requiresNew` transaction inside a running one runs as a savepoint of it (`SHARED_SESSIONS`), because a second
+   * session would wait on the first one's transaction forever. Never set for a deployed Worker.
+   */
+  readonly singleSession?: boolean;
 }

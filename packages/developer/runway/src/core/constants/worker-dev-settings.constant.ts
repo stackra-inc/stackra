@@ -7,13 +7,17 @@
  *          config needs (wrangler never sends it anywhere: the local connection string replaces it), the variable
  *          prefix `wrangler dev` reads that connection string from (`CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_`
  *          and the binding), the consumer limits of every local queue (a message is delivered within a second), and
- *          the route `wrangler dev --test-scheduled` fires a Cron Trigger on (`/__scheduled?cron=<expression>`).
- * Boundary: data only; every value is a name or a limit, never a secret or an address. The platform variable is the one
- *           `WORKER_RESERVED_VARIABLES` keeps out of every deployed Worker, and only this local run sets it; the name is
- *           repeated here, not imported, because Runway does not depend on the runtime package.
+ *          the route `wrangler dev --test-scheduled` fires a Cron Trigger on (`/__scheduled?cron=<expression>`), and the
+ *          marker of the local dev run (`devRun`, STA-3793): the variable `stackra dev` writes into `.dev.vars` naming
+ *          the run's dev database (`pglite`, `postgres` or `none`), which `@stackra/app/worker`'s `workerDevRun` reads
+ *          so the generated boot seeds the dev owner and keeps PGlite to one session.
+ * Boundary: data only; every value is a name or a limit, never a secret or an address. The platform variable and the
+ *           dev run marker are the ones `WORKER_RESERVED_VARIABLES` keeps out of every deployed Worker, and only this
+ *           local run sets them; the names are repeated here, not imported, because Runway does not depend on the
+ *           runtime package (`WORKER_PLATFORM` and `WORKER_DEV_RUN` of `@stackra/app/worker` hold the same strings).
  * Runtime: isomorphic
  * Governing contract: ADR 0542 (decisions 1, 3 and 4); ADR 0296 (amendment 2026-11-26: the environment comes from the
- *                     runtime only); STA-3294 (Q10: `stackra dev` on Workers, no Docker).
+ *                     runtime only); STA-3294 (Q10: `stackra dev` on Workers, no Docker); STA-3793 (the dev run marker).
  */
 
 /** The settings of a local Workers dev run. */
@@ -30,4 +34,12 @@ export const WORKER_DEV_SETTINGS = Object.freeze({
   consumer: Object.freeze({ maxBatchSize: 10, maxBatchTimeout: 1, maxRetries: 3 }),
   /** The route `wrangler dev --test-scheduled` runs the `scheduled` handler on, with `?cron=<expression>`. */
   scheduledPath: "/__scheduled",
+  /**
+   * The marker of the local dev run (STA-3793), written by `stackra dev` into `.dev.vars` (never a deployed config):
+   * its value names the run's dev database, so the boot seeds in dev and keeps PGlite, one session, to one connection.
+   */
+  devRun: Object.freeze({
+    variable: "STACKRA_WORKER_DEV_RUN",
+    values: Object.freeze({ pglite: "pglite", postgres: "postgres", none: "none" }),
+  }),
 } as const);
