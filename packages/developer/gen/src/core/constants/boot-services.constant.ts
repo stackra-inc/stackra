@@ -9,7 +9,8 @@
  *           Workers wiring, which binds it with its dependencies from the package's manifest. It must name what
  *           `emitBoot`, the cron endpoints and the Workers entry resolve; a test checks every golden service's boot
  *           against its wiring. Without the scheduler row every minute tick failed with "Nothing binds
- *           SchedulerService" (found by the golden path, STA-3765).
+ *           SchedulerService" (found by the golden path, STA-3765); that row binds only where the service declares
+ *           every package the scheduler service's tokens come from (`whenDeclared`).
  * Runtime: isomorphic
  * Governing contract: ADR 0511 (the outbox and inbox); ADR 0148 (decisions 4 and 6: the scheduler's tick, the queue
  *                     worker); ADR 0542 (decision 4: Cron Triggers); STA-2664 (n); STA-3765.
@@ -20,6 +21,13 @@ import type { ClassRef } from "#core/types/class-ref.type";
 export const BOOT_SERVICES: readonly {
   readonly packages: readonly string[];
   readonly services: readonly ClassRef[];
+  /**
+   * Bound only when the service declares every package the service's constructor tokens come from (in its package's
+   * manifest `services`). The scheduler's service takes `Locks` and `QueueService`: a Workers service declares both
+   * (`stackra create --target workers` adds them), an engine starter may not, and binding it there would refuse gen
+   * with `generated_dependency_missing`. Left out, such a service keeps its cron endpoints as they were.
+   */
+  readonly whenDeclared?: true;
 }[] = [
   {
     packages: ["@stackra/outbox"],
@@ -50,5 +58,6 @@ export const BOOT_SERVICES: readonly {
   {
     packages: ["@stackra/scheduler"],
     services: [{ name: "SchedulerService", from: "@stackra/scheduler" }],
+    whenDeclared: true,
   },
 ];
