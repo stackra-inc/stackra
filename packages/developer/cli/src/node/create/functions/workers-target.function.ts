@@ -18,7 +18,10 @@
  *          `@electric-sql/pglite-socket` with its `@electric-sql/pglite` peer for `pglite-server`), the root
  *          `pnpm-workspace.yaml` gets the catalog entries they name when the starter lacks them
  *          (`WORKERS_DEV_CATALOGS`, so `catalogMode: strict` resolves them), and its `allowBuilds` lets `workerd`
- *          run the postinstall that fetches the runtime binary `wrangler dev` starts.
+ *          run the postinstall that fetches the runtime binary `wrangler dev` starts. Each service's `dependencies`
+ *          also get the packages of the Durable Object classes the preset selects (`workersRuntimeDependencies`:
+ *          `@stackra/cache` and `@stackra/locking`, `catalog:stackra`), so the Workers entry gen writes, which
+ *          re-exports `LockObject` and `CacheObject` from their `./worker` modules, resolves (STA-3765).
  * Boundary: pure: edits the YAML document in memory, keeping its comments, and returns new files. Writes names only
  *           (env var names, driver names), never an id or a value. A value the starter already sets is overwritten
  *           field by field, never the rest of its config. The preset is Runway's, so this file holds no driver name of
@@ -34,6 +37,7 @@ import { isMap, isScalar, parseDocument } from "yaml";
 
 import { WORKERS_DEV_CATALOGS } from "#node/create/constants/workers-dev-catalogs.constant";
 import { WORKERS_DEV_DEPENDENCIES } from "#node/create/constants/workers-dev-dependencies.constant";
+import { workersRuntimeDependencies } from "#node/create/functions/workers-runtime-dependencies.function";
 import { addCatalogEntries } from "#node/functions/add-catalog-entries.function";
 
 /** The environment the developer runs on: no preset reaches it, so its Workers destination is written. */
@@ -71,32 +75,51 @@ const encoder = new TextEncoder();
 const WORKERD = "workerd";
 
 /**
+ * `fields` sorted by name, for a `package.json` dependency map.
+ *
+ * @param fields - dependency name to specifier.
+ * @returns a new object with the same entries in name order.
+ */
+function sortedByName(fields: Readonly<Record<string, string>>): Record<string, string> {
+  return Object.fromEntries(Object.entries(fields).toSorted(([a], [b]) => a.localeCompare(b)));
+}
+
+/**
  * A service's `package.json` with every `WORKERS_DEV_DEPENDENCIES` entry it does not already declare (in
- * `dependencies` or `devDependencies`) added to its devDependencies, which stay sorted by name. The text is
- * re-serialised with two-space indents; `create` formats the app after the install.
+ * `dependencies` or `devDependencies`) added to its devDependencies, and every `workersRuntimeDependencies()` entry it
+ * does not declare added to its dependencies; each map stays sorted by name. The text is re-serialised with two-space
+ * indents; `create` formats the app after the install.
  *
  * @param bytes - the service's `package.json`.
  * @returns the new file, or `bytes` itself when nothing was missing.
  * @throws SyntaxError when the file is not JSON.
  */
-function withDevDependencies(bytes: Uint8Array): Uint8Array {
+function withWorkersDependencies(bytes: Uint8Array): Uint8Array {
   const manifest = JSON.parse(decoder.decode(bytes)) as Record<string, unknown>;
   const declared = (field: string): Record<string, string> => {
     const value = manifest[field];
-    return typeof value === "object" && value !== null ? (value as Record<string, string>) : {};
+    return typeof value === "object" && value !== null
+      ? { ...(value as Record<string, string>) }
+      : {};
   };
   const dependencies = declared("dependencies");
-  const devDependencies = { ...declared("devDependencies") };
-  let changed = false;
+  const devDependencies = declared("devDependencies");
+  const missing = (name: string): boolean => !(name in dependencies || name in devDependencies);
+  let changedDev = false;
+  let changedRuntime = false;
   for (const [name, specifier] of Object.entries(WORKERS_DEV_DEPENDENCIES)) {
-    if (name in dependencies || name in devDependencies) continue;
+    if (!missing(name)) continue;
     devDependencies[name] = specifier;
-    changed = true;
+    changedDev = true;
   }
-  if (!changed) return bytes;
-  manifest["devDependencies"] = Object.fromEntries(
-    Object.entries(devDependencies).toSorted(([a], [b]) => a.localeCompare(b)),
-  );
+  for (const [name, specifier] of Object.entries(workersRuntimeDependencies())) {
+    if (!missing(name)) continue;
+    dependencies[name] = specifier;
+    changedRuntime = true;
+  }
+  if (!changedDev && !changedRuntime) return bytes;
+  if (changedRuntime) manifest["dependencies"] = sortedByName(dependencies);
+  if (changedDev) manifest["devDependencies"] = sortedByName(devDependencies);
   return encoder.encode(`${JSON.stringify(manifest, null, 2)}\n`);
 }
 
@@ -203,11 +226,12 @@ export function workersTarget(files: ReadonlyMap<string, Uint8Array>): Map<strin
       " Generated services on Cloudflare Workers (ADR 0542): add `customDomains` for the smoke checks.";
   out.set("runway.yaml", encoder.encode(document.toString()));
 
-  // The local runtime `stackra dev` starts for each service: its bins in the service, its versions in the catalogs.
+  // The local runtime `stackra dev` starts for each service (its bins in the service, its versions in the catalogs)
+  // and the packages of the Durable Object classes the preset binds.
   for (const service of services) {
     const path = `services/${service}/package.json`;
     const manifest = files.get(path);
-    if (manifest !== undefined) out.set(path, withDevDependencies(manifest));
+    if (manifest !== undefined) out.set(path, withWorkersDependencies(manifest));
   }
   const workspace = files.get("pnpm-workspace.yaml");
   if (workspace !== undefined && services.length > 0)

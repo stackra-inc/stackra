@@ -8,7 +8,8 @@
  *          becomes a generated service member with its Hyperdrive id named by an env var, comments are kept, and a
  *          starter with no root runway is returned unchanged. Each service also gets the local runtime's
  *          devDependencies (wrangler, pglite-socket and its PGlite peer) and the workspace the catalog entries and the
- *          workerd build they need, without touching what the starter already declares (STA-3707).
+ *          workerd build they need, without touching what the starter already declares (STA-3707), and the packages of
+ *          the Durable Object classes the preset binds as dependencies (STA-3765).
  * Boundary: test only; pure, in-memory files.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0542 (decisions 2, 4 and 9); ADR 0515; STA-3294 (Q10).
@@ -18,6 +19,7 @@ import { parse } from "yaml";
 
 import { WORKERS_DEV_CATALOGS } from "#node/create/constants/workers-dev-catalogs.constant";
 import { WORKERS_DEV_DEPENDENCIES } from "#node/create/constants/workers-dev-dependencies.constant";
+import { workersRuntimeDependencies } from "#node/create/functions/workers-runtime-dependencies.function";
 import { workersTarget } from "#node/create/functions/workers-target.function";
 
 const encoder = new TextEncoder();
@@ -145,13 +147,27 @@ describe("workersTarget", () => {
     expect(decoder.decode(files.get("apps/web/package.json"))).toBe("{}");
   });
 
+  it("gives each service the packages of the Durable Object classes the preset binds (STA-3765)", () => {
+    const files = workersTarget(STARTER);
+    const example = JSON.parse(decoder.decode(files.get("services/example/package.json"))) as {
+      dependencies: Record<string, string>;
+    };
+    // The Workers entry gen writes re-exports LockObject and CacheObject from these packages' ./worker modules.
+    expect(example.dependencies).toEqual(workersRuntimeDependencies());
+    expect(Object.keys(example.dependencies)).toEqual(["@stackra/cache", "@stackra/locking"]);
+  });
+
   it("keeps a dependency a service already declares, in either field", () => {
     const declared = new Map(STARTER);
     declared.set(
       "services/example/package.json",
       encoder.encode(
         JSON.stringify({
-          dependencies: { "@electric-sql/pglite": "catalog:" },
+          dependencies: {
+            "@electric-sql/pglite": "catalog:",
+            "@stackra/cache": "catalog:stackra",
+            "@stackra/locking": "workspace:*",
+          },
           devDependencies: {
             "@electric-sql/pglite-socket": "catalog:",
             wrangler: "catalog:deploy",
