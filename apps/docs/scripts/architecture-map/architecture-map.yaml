@@ -136,7 +136,7 @@ components:
     type: database
     label: communication
     sublabel: isomorphic, node, react-native
-    tag: 4 packages
+    tag: 5 packages
     row: 3
     col: 2
     size: *a1
@@ -288,7 +288,7 @@ cards:
     items:
       - "application: achievements, actions, ai, clients, registry, requirements, rules, segments"
       - "commerce: fiscal, ledger, loyalty-kit, money, payments, pricing, shipping"
-      - "communication: integrations, notifications, versioning, webhooks"
+      - "communication: bots, integrations, notifications, versioning, webhooks"
       - "cross-cutting: analytics, moderation, seo"
       - "data: assets, content, data-maintenance, data-transfer, database, documents, filesystem, media, model, reports, search, state-machine, storage"
       - "design-system: branding, icons, showcase, tokens, ui"
