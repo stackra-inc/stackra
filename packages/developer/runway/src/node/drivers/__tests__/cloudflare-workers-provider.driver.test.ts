@@ -69,7 +69,7 @@ const WEB: DeployTarget = {
         path: "workers/registry",
         ids: { REGISTRY_D1_DATABASE_ID: D1 },
         d1: ["stackra-registry"],
-        vars: ["REGISTRY_READ_ONLY"],
+        optionalVars: ["REGISTRY_READ_ONLY"],
         secrets: ["REGISTRY_SIGNING_KEY"],
         smoke: [{ url: "https://npm.stackra.figentra.com/-/ping" }],
       },
@@ -723,7 +723,7 @@ describe("CloudflareWorkersProviderDriver version proof (STA-2786)", () => {
           preset: "api",
           ids: { REGISTRY_D1_DATABASE_ID: D1 },
           d1: ["stackra-registry"],
-          vars: ["REGISTRY_READ_ONLY"],
+          optionalVars: ["REGISTRY_READ_ONLY"],
           secrets: ["REGISTRY_SIGNING_KEY"],
           smoke: [
             { url: "https://npm.stackra.figentra.com/-/ping" },
@@ -1092,7 +1092,7 @@ describe("CloudflareWorkersProviderDriver deploy log (STA-2860)", () => {
           preset: "api",
           ids: { REGISTRY_D1_DATABASE_ID: D1 },
           d1: ["stackra-registry"],
-          vars: ["REGISTRY_READ_ONLY"],
+          optionalVars: ["REGISTRY_READ_ONLY"],
           secrets: ["REGISTRY_SIGNING_KEY"],
           smoke: [{ url: "https://npm.stackra.figentra.com/-/ping" }],
         },
@@ -1815,5 +1815,93 @@ describe("CloudflareWorkersProviderDriver first deploy and Custom Domains (STA-3
       "https://static.other.example.com/x is on none of the member's Custom Domains (static.example.com, static.stackra.example.com): smoke a host the Worker declares",
     );
     expect(calls).toEqual([".$ git rev-parse HEAD"]);
+  });
+});
+
+describe("CloudflareWorkersProviderDriver config and retries (STA-3696)", () => {
+  /** The `WEB` target with the registry's REGISTRY_READ_ONLY required instead of optional. */
+  const required: DeployTarget = {
+    ...WEB,
+    settings: {
+      ...WEB.settings,
+      members: {
+        registry: {
+          path: "workers/registry",
+          ids: { REGISTRY_D1_DATABASE_ID: D1 },
+          d1: ["stackra-registry"],
+          vars: ["REGISTRY_REVIEW_EMAIL"],
+          secrets: ["REGISTRY_SIGNING_KEY"],
+          smoke: [{ url: "https://npm.stackra.figentra.com/-/ping" }],
+        },
+      },
+    },
+  };
+
+  /** The Tanel fault: a config value the Worker reads was never passed. The deploy stops, naming it. */
+  it("refuses a required var that the deploy job does not hold, before anything ships", async () => {
+    const root = repository();
+    const { run, calls } = fakeRunner(root);
+    const refusal = await workers(root, run)
+      .apply(required, SHA)
+      .catch((error: unknown) => error);
+
+    expect(refusal).toBeInstanceOf(RunwayInvalidError);
+    expect((refusal as RunwayInvalidError).issues).toContainEqual({
+      path: "targets.cloudflare-workers.members.registry.vars",
+      message: expect.stringContaining("Set REGISTRY_REVIEW_EMAIL in the deploy job's environment"),
+    });
+    expect(calls.some((call) => call.includes("versions upload"))).toBe(false);
+  });
+
+  /** Set, the same var rides the upload as a `--var`. */
+  it("passes a required var once the deploy job holds it", async () => {
+    const root = repository();
+    const { run, calls } = fakeRunner(root);
+    await workers(root, run, {
+      env: { ...ENV, REGISTRY_REVIEW_EMAIL: "review@example.test" },
+    }).apply(required, SHA);
+
+    expect(
+      calls.some((call) => call.includes("--var REGISTRY_REVIEW_EMAIL:review@example.test")),
+    ).toBe(true);
+  });
+
+  /** A transient platform answer is retried with a logged reason, and the deploy completes. */
+  it("retries a wrangler command that failed with a transient platform error", async () => {
+    const root = repository();
+    const { run, calls } = fakeRunner(root);
+    let failures = 1;
+    const flaky: CommandRunner = async (command, args, options) => {
+      if (args[2] === "versions" && args[3] === "upload" && failures > 0) {
+        failures -= 1;
+        throw new Error("✘ [ERROR] listing containers failed: 503 Service Unavailable");
+      }
+      return run(command, args, options);
+    };
+    const lines: string[] = [];
+    const driver = Object.assign(workers(root, flaky), {
+      retryDelaysMs: [0, 0],
+      log: (line: string) => lines.push(line),
+    });
+
+    await expect(driver.apply(WEB, SHA)).resolves.toMatchObject({ target: "production/web" });
+    expect(lines).toContain(
+      "runway: retry 1 of 2 of wrangler versions upload in 0s: listing containers failed",
+    );
+    expect(calls.filter((call) => call.includes("versions upload"))).toHaveLength(2);
+  });
+
+  /** Any other failure is not retried: the platform's own message surfaces at once. */
+  it("does not retry a failure that is not transient", async () => {
+    const root = repository();
+    const { run } = fakeRunner(root, { deploy: "throw" });
+    const lines: string[] = [];
+    const driver = Object.assign(workers(root, run), {
+      retryDelaysMs: [0, 0],
+      log: (line: string) => lines.push(line),
+    });
+
+    await expect(driver.apply(WEB, SHA)).rejects.toThrow("deploy failed");
+    expect(lines.some((line) => line.includes("retry"))).toBe(false);
   });
 });
