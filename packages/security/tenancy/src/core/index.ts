@@ -16,9 +16,13 @@
  * Governing contract: ADR 0294 (decision 15); ADR 0327 (decisions 7 and 8); the STA-347 stand-in barrel decision.
  */
 export { TenantKeysConfig } from "#config/tenant-keys.config";
+export { TenantMembersConfig } from "#config/tenant-members.config";
 export { TenantStandingConfig } from "#config/tenant-standing.config";
+export { TenantStoresConfig } from "#config/tenant-stores.config";
 export { TENANT_KEYS_CONFIG_SCHEMA as TenantKeysConfig$ } from "#core/constants/tenant-keys-config-schema.constant";
+export { TENANT_MEMBERS_CONFIG_SCHEMA as TenantMembersConfig$ } from "#core/constants/tenant-members-config-schema.constant";
 export { TENANT_STANDING_CONFIG_SCHEMA as TenantStandingConfig$ } from "#core/constants/tenant-standing-config-schema.constant";
+export { TENANT_STORES_CONFIG_SCHEMA as TenantStoresConfig$ } from "#core/constants/tenant-stores-config-schema.constant";
 export { TENANT_SCOPE_ALIAS } from "#core/constants/tenant-scope-alias.constant";
 export { TENANT_SCOPE_LEVEL } from "#core/constants/tenant-scope-level.constant";
 export { MemorySandboxTenantsDriver } from "#core/drivers/memory-sandbox-tenants.driver";
@@ -70,7 +74,9 @@ export { TenantStanding } from "#core/ports/tenant-standing.port";
 export { TenantTokens } from "#core/ports/tenant-tokens.port";
 export { TransferCheck } from "#core/ports/transfer-check.port";
 export { TenantKeysOptions } from "#core/schemas/tenant-keys-options.schema";
+export { TenantMembersOptions } from "#core/schemas/tenant-members-options.schema";
 export { TenantStandingOptions } from "#core/schemas/tenant-standing-options.schema";
+export { TenantStoresOptions } from "#core/schemas/tenant-stores-options.schema";
 export { SandboxTenantService } from "#core/services/sandbox-tenant.service";
 export { TenantShareService } from "#core/services/tenant-share.service";
 export { TenantSwitcher } from "#core/services/tenant-switcher.service";

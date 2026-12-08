@@ -2,10 +2,11 @@
  * Stackra file contract:
  * Purpose: unit tests of `hasRealDriver`: a service with no driver of the port, or only the shipped `memory` one, has
  *          none; one with its own driver of the port, or a hosted package's non-`memory` candidate, has one; an abstract
- *          driver counts for nothing; and a driver of another port never answers for this one.
+ *          driver counts for nothing; a hosted table a config picks (`selectedBy`) counts for nothing, whatever its
+ *          candidates (ADR 0541); and a driver of another port never answers for this one.
  * Boundary: test only; runs on the commerce IR fixture.
  * Runtime: node (vitest)
- * Governing contract: ADR 0022 (test placement); ADR 0263; ADR 0353 (decision 1); STA-2807; STA-3545.
+ * Governing contract: ADR 0022 (test placement); ADR 0263; ADR 0353 (decision 1); STA-2807; STA-3545; ADR 0541.
  */
 import { describe, expect, it } from "@stackra/testing";
 
@@ -73,6 +74,27 @@ describe(hasRealDriver, () => {
           port,
         ),
       ).toBe(true);
+    },
+  );
+
+  it.each(["TenantPlacement", "TenantStanding"])(
+    "finds no %s driver in a hosted table a config picks, even with a postgres candidate (ADR 0541)",
+    (port) => {
+      const hosted = hostedWith(port, "postgres");
+      const [table] = (hosted.manifest.drivers ?? []) as readonly Record<string, unknown>[];
+      const picked: MemberIR = {
+        ...COMMERCE_IR,
+        dependencies: [
+          {
+            ...hosted,
+            manifest: {
+              ...hosted.manifest,
+              drivers: [{ ...table, selectedBy: `config:tenancy.tenant_stores.${port}` }],
+            } as unknown as MemberIR["dependencies"][number]["manifest"],
+          },
+        ],
+      };
+      expect(hasRealDriver(picked, port)).toBe(false);
     },
   );
 
