@@ -246,6 +246,10 @@
     "saved": "Alle wijzigingen opgeslagen",
     "failed": "Opslaan mislukt"
   },
+  "status_bar": {
+    "label": "Status",
+    "tone": "{tone}:"
+  },
   "setup_guide": {
     "progress": "{done} van {total} taken klaar",
     "complete": "Helemaal klaar",
