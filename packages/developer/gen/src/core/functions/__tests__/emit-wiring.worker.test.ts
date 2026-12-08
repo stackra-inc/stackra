@@ -9,9 +9,9 @@
  *          `zitadel` would fall back to `memory`), a port the engine binds and the Worker cannot (`JsonWebKeys` on the
  *          `oidc` server driver without `runtimes`), a driver Runway's config of a Workers environment selects
  *          (`locking.driver: valkey`), and an open choice the filter narrows to `memory`; none for a worker-safe
- *          setup, and none on the engine variant. A port of `WORKER_PORT_GAPS` (`KeyProvider`) is refused as not
- *          available on Workers, with the reason, the tracking issue and the table's fix; any other keeps the
- *          generic fix.
+ *          setup, and none on the engine variant. A port of `WORKER_PORT_GAPS` says so with the reason, the tracking
+ *          issue and the table's fix: `KeyProvider` runs on Workers on its `secret` driver only, `KmsClient` is not
+ *          available there in this release; any other port keeps the generic fix.
  * Boundary: test only; the billing IR fixture with a hand-written locking manifest.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0542 (decision 5); ADR 0294 (decision 26).
@@ -209,7 +209,8 @@ describe("emitWiring (worker variant) refusals", () => {
     expect(refusals[0]?.message).toContain("leave the port unbound");
   });
 
-  it("says a port of WORKER_PORT_GAPS is not available on Workers, why, and what to do instead", () => {
+  it("says KeyProvider runs on Workers on its secret driver only, why, and what to do instead (STA-3671)", () => {
+    // a tenancy manifest from before the secret driver: no KeyProvider driver a Worker loads
     const keys = dependency("@stackra/tenancy", "tenancy", {
       port: "KeyProvider",
       key: "contracts.KeyProvider",
@@ -228,14 +229,33 @@ describe("emitWiring (worker variant) refusals", () => {
     ]);
     expect(refusals[0]?.message).toContain("leave the port unbound");
     expect(refusals[0]?.message).toContain(
-      "KeyProvider is not available on Cloudflare Workers in this release: its `kms` driver",
+      "On Cloudflare Workers KeyProvider runs on its `secret` driver only: its `kms` driver",
     );
     expect(refusals[0]?.message).toContain("(STA-3671)");
     expect(refusals[0]?.fix).toBe(WORKER_PORT_GAPS["KeyProvider"]?.fix);
+    expect(refusals[0]?.fix).toContain("`config.tenancy.tenant_keys.driver: secret`");
     // a port with no named gap keeps the generic advice
     const generic = refusalsOf({ ...IR, dependencies: [...IR.dependencies, app()] });
     expect(generic[0]?.message).not.toContain("not available on Cloudflare Workers");
     expect(generic[0]?.fix).toContain("a web-standard driver declares");
+  });
+
+  it("says KmsClient is not available on Workers in this release and points to the secret KeyProvider", () => {
+    const kms = dependency("@stackra/config", "config", {
+      port: "KmsClient",
+      key: "config.KmsClient",
+      candidates: ["aws_sdk"],
+      classes: { aws_sdk: { class: "AwsSdkKmsClientDriver", from: "@stackra/config/node" } },
+    });
+    const refusals = refusalsOf({ ...IR, dependencies: [...IR.dependencies, kms] });
+    expect(refusals).toEqual([
+      expect.objectContaining({ code: "worker_driver_not_loadable", subject: "config.KmsClient" }),
+    ]);
+    expect(refusals[0]?.message).toContain(
+      "KmsClient is not available on Cloudflare Workers in this release: its `aws_sdk` driver signs every call with the runtime's cloud role",
+    );
+    expect(refusals[0]?.fix).toBe(WORKER_PORT_GAPS["KmsClient"]?.fix);
+    expect(refusals[0]?.fix).toContain("the `secret` KeyProvider");
   });
 
   it("refuses nothing when every production driver is worker-safe", () => {
