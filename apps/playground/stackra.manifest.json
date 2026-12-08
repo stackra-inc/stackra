@@ -4256,6 +4256,11 @@
       "file": "src/routes/stepper/stepper.route.ts"
     },
     {
+      "key": "store_account_connection",
+      "class": "StoreAccountConnectionRoute",
+      "file": "src/routes/store-account-connection/store-account-connection.route.ts"
+    },
+    {
       "key": "success_state",
       "class": "SuccessStateRoute",
       "file": "src/routes/success-state/success-state.route.ts"
