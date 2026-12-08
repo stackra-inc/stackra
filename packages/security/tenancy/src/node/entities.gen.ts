@@ -136,9 +136,9 @@ export const MembershipSchema = new EntitySchema<Membership>({
     role: { type: "string" },
     kind: { enum: true, items: ["internal","external"] },
     id: { type: "string", primary: true },
-    tenantId: { type: "string" },
     createdAt: { type: "datetime" },
     updatedAt: { type: "datetime", onUpdate: () => new Date() },
+    tenantId: { type: "string" },
   },
 });
 
