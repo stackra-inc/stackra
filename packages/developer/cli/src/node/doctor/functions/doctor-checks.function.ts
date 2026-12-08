@@ -20,7 +20,9 @@
  *          block 0.34.0 removed adds the failing row `root runway current` with gen's own refusal
  *          (Runway's `ENGINE_BLOCK_REMOVED`, the text gen repeats), quick included, so `stackra dev` stops before it starts (V13); no row is
  *          added without the block, and no value of the block is read. A root runway with Worker members adds the
- *          row `Worker smoke checks` (`workerSmokeCheck`, the 0.34.0 upgrade hint), outside quick, warning only.
+ *          row `Worker smoke checks` (`workerSmokeCheck`, the 0.34.0 upgrade hint), outside quick, warning only. A
+ *          missing mise is a warning, never a failure (mise is optional for an app, STA-3765); a mise whose pinned
+ *          tools are missing is a failure.
  * Boundary: runs read-only status commands (`mise ls`, `docker info`, `gh auth status`, `pnpm view`, `pnpm config get`
  *           of the registry keys only, `xcode-select -p`, `xcrun simctl list`, `aws sts get-caller-identity`), probes
  *           hosts (`deps.probe`, `probeHosts` by default) and tries to bind ports on the wildcard and loopback
@@ -131,12 +133,16 @@ export async function doctorChecks(
 
   add(platformCheck());
 
+  // mise is optional for an app (the customer docs: "optional, recommended"): without it the machine's own Node and
+  // pnpm run the app and `stackra dev` fetches the engine itself, so a missing mise warns and never stops
+  // `stackra dev` (STA-3765: a clean machine following the docs was refused here). With mise on PATH, the tools its
+  // mise.toml pins must be installed (`mise tools` below).
   if (!has("mise"))
     add({
       name: "mise installed",
-      status: "fail",
-      detail: "not on PATH",
-      fix: 'install mise (https://mise.jdx.dev), then eval "$(mise activate zsh)"',
+      status: "warn",
+      detail: "not on PATH: the app's mise.toml pins are not checked",
+      fix: 'install mise (https://mise.jdx.dev), then eval "$(mise activate zsh)" and mise install',
     });
   else {
     const r = sh("mise", ["ls", "--current", "--json"], root);

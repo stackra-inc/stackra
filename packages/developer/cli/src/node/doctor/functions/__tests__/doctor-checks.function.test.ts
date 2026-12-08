@@ -65,14 +65,15 @@ afterEach(() => {
 });
 
 describe("doctorChecks", () => {
-  it("reports mise as not installed when it is not on PATH, without needing which", async () => {
+  it("warns that mise is not installed when it is not on PATH, without needing which", async () => {
     const workspace: DoctorWorkspace = { manifests: [], scripts: {}, devPorts: [] };
     const results = await doctorChecks(root, workspace, { quick: true });
-    // The supported-system line opens the checklist (STA-2899); mise comes right after it.
+    // The supported-system line opens the checklist (STA-2899); mise comes right after it. mise is optional, so a
+    // clean machine without it is warned, never stopped (STA-3765).
     expect(results[1]).toMatchObject({
       name: "mise installed",
-      status: "fail",
-      detail: "not on PATH",
+      status: "warn",
+      detail: "not on PATH: the app's mise.toml pins are not checked",
     });
   });
 
