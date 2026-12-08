@@ -78,6 +78,7 @@ describe("@stackra/runway", () => {
       "TIER_SIZES",
       "TopologyMode",
       "VaultWriter",
+      "WHITE_LABEL_PUBLISHING_WORDS",
       "WORKERS_SERVICE_CONFIG",
       "WORKER_BUILD_FACTS_SCHEMA",
       "WORKER_SERVICE_FILES",
