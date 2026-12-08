@@ -117,8 +117,8 @@ export const MUST_STAY_JSON: readonly (readonly [RegExp, string])[] = [
     "fixtures of the lines tool's JSON output, compared byte for byte with what it writes (STA-1794)",
   ],
   [
-    /^apps\/[\w-]+\/capabilities\.json$/,
-    "Runway's capabilityConfig reads an app's capabilities.json by this fixed name as strict JSON (STA-1794)",
+    /^(apps|templates)\/[\w-]+\/capabilities\.json$/,
+    "Runway's capabilityConfig reads an app's or a shell line's capabilities.json by this fixed name as strict JSON (STA-1794, STA-3661)",
   ],
   [
     /^workers\/[\w-]+\/edge\.json$/,
