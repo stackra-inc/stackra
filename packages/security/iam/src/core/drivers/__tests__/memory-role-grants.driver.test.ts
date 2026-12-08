@@ -95,8 +95,10 @@ describe(MemoryRoleGrantsDriver, () => {
       [ADA, "owner"],
       [BOB, "manager"],
     ]);
-    expect(first.nextCursor).not.toBeNull();
-    const second = await grants.list({ limit: 2, cursor: first.nextCursor ?? undefined });
+    // The first page names the next; narrowed here, since the port's cursor is optional and never `undefined`.
+    const cursor = first.nextCursor;
+    if (cursor === null) throw new Error("the first page of three grants names no next page");
+    const second = await grants.list({ limit: 2, cursor });
     expect(second.items.map((held) => held.role)).toEqual(["clerk"]);
     expect(second.nextCursor).toBeNull();
     expect((await grants.list()).items).toHaveLength(3);
