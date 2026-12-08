@@ -1,8 +1,8 @@
 /**
  * Stackra file contract:
  * Purpose: unit tests of `securityTxtResponse`: the 200 at the well-known path with RFC 9116's content type, the
- *          rolling expiry at midnight UTC, the https-only canonical line, the 301 from the legacy path, and `null`
- *          for another path or a site with no contact.
+ *          rolling expiry rounded up to midnight UTC (never inside the cache's day), the https-only canonical line,
+ *          the 301 from the legacy path, and `null` for another path or a site with no contact.
  * Boundary: test only.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022; RFC 9116 (section 3).
@@ -30,10 +30,21 @@ describe("securityTxtResponse", () => {
     expect(answer?.headers.get("Content-Type")).toBe("text/plain; charset=utf-8");
     expect(await answer?.text()).toBe(
       "Contact: mailto:security@acme.test\n" +
-        "Expires: 2027-06-06T00:00:00Z\n" +
+        "Expires: 2027-06-07T00:00:00Z\n" +
         "Preferred-Languages: en, ar\n" +
         "Canonical: https://acme.test/.well-known/security.txt\n",
     );
+  });
+
+  it("keeps a one-day expiry beyond the one day a cache may keep the file", async () => {
+    const answer = securityTxtResponse(
+      `https://acme.test${SECURITY_TXT_PATH}`,
+      { ...options, expiresInDays: 1 },
+      now,
+    );
+    // 15:30 on the 8th plus a day is 15:30 on the 9th; the expiry rounds up to midnight of the 10th, which is more
+    // than the 86 400 seconds of `Cache-Control` after any moment of the 8th.
+    expect(await answer?.text()).toContain("Expires: 2026-12-10T00:00:00Z\n");
   });
 
   it("writes no canonical line on a plain http host", async () => {

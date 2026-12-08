@@ -1,9 +1,9 @@
 /**
  * Stackra file contract:
  * Purpose: `SeoConfig`, the SEO configuration a web member overrides in its own `src/config/seo.config.ts`: the title
- *          template, robots groups, the security.txt contacts, sitemap paging, noindex parameters, the Open Graph image route, hreflang and
- *          JSON-LD. Gen reads it for the robots, sitemap and OG route modules; the runtime reads it through the
- *          container (`ctx.config(SeoConfig)`) or by constructor type.
+ *          template, robots groups, the security.txt contacts, sitemap paging, noindex parameters, the Open Graph
+ *          image route, hreflang and JSON-LD. Gen reads it for the robots, sitemap and OG route modules; the runtime
+ *          reads it through the container (`ctx.config(SeoConfig)`) or by constructor type.
  * Boundary: a configuration class: the options are `SeoOptions`, the key is derived (`seo`), and no field reads the
  *           environment. A member's override keeps the name, imports this class as `BaseSeoConfig` and sets
  *           `override` field defaults only, restating a nested object's type (`BaseSeoConfig["og"]`). Loading this

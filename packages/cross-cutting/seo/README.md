@@ -89,8 +89,9 @@ const answer = securityTxtResponse(request.url, ctx.config(SeoConfig).securityTx
 if (answer) return answer;
 ```
 
-- `Expires` is the request day plus `expiresInDays` (1 to 365, default 180), at midnight UTC, so the file never goes
-  stale while the site is up and every request of one day gets the same bytes (cached for a day).
+- `Expires` is the request time plus `expiresInDays` (1 to 365, default 180), rounded up to midnight UTC, so the file
+  never goes stale while the site is up, every request of one day gets the same bytes, and a copy cached for the day
+  never outlives its own date.
 - `Canonical` is the site's own well-known URL on an `https` origin; a local `http` host writes none.
 - `/security.txt` answers `301` to the well-known path; every other path answers `null`, so the caller falls through.
 - Contacts are `mailto:`, `https://` or `tel:`; every other URL is `https://`. A value with a line break is refused at
