@@ -357,6 +357,26 @@
         "@stackra/tokens",
       ],
     },
+    "templates/mobile": {
+      // The mobile shell line stackra/mobile@0 (STA-3661). No line source imports these on purpose:
+      // expo-camera, expo-local-authentication, expo-location, expo-media-library, expo-notifications: the native
+      // modules of its capability catalogue (capabilities.json), declared so Expo autolinks them; the product packages
+      // that use a capability import them, and Runway's mobile job strips the plugins of a capability an app leaves out.
+      // expo-build-properties, expo-linking: native config and linking modules an app's config or a product package
+      // may need, declared here for the same autolinking reason.
+      // @babel/plugin-transform-flow-strip-types: babel.config.js resolves it through babel-preset-expo on purpose, so
+      // the override runs the preset's own copy, as apps/mobile does.
+      "ignoreDependencies": [
+        "@babel/plugin-transform-flow-strip-types",
+        "expo-build-properties",
+        "expo-camera",
+        "expo-linking",
+        "expo-local-authentication",
+        "expo-location",
+        "expo-media-library",
+        "expo-notifications",
+      ],
+    },
     "apps/mobile": {
       // The design-system review area is reached through `__DEV__ ? require(...)` in the tab navigator, which knip
       // does not trace; these are its entry files.
