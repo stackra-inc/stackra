@@ -1,11 +1,12 @@
 /**
  * Stackra file contract:
  * Purpose: proves the state-page contracts: the three tuples hold the values of ADR 0313, EmptyState and ErrorState
- *          extend the shared state props with `reason` or `kind`, the title is the one required prop of either, a retry
- *          is a label with its handler, PageSkeleton requires its loading label, and none of them takes `variant`.
+ *          extend the shared state props with `reason` or `kind`, the title is EmptyState's one required prop, while
+ *          ErrorState takes a title or an `error` the one error list words (STA-3746), a retry is a label with its
+ *          handler, PageSkeleton requires its loading label, and none of them takes `variant`.
  * Boundary: type assertions plus the frozen tuples; the type checks run in the typechecker and pass at run time.
  * Runtime: node
- * Governing contract: ADR 0313 (decision 6); ADR 0022 (test placement).
+ * Governing contract: ADR 0313 (decision 6); ADR 0022 (test placement); STA-3746 (one error list).
  */
 // @covers sta-350:FR-147
 import type { ReactNode } from "react";
@@ -29,7 +30,8 @@ describe("state page contracts", () => {
 
   it("extends the shared state props with the word that says why", () => {
     expectTypeOf<EmptyStateContractProps>().toExtend<StateContractProps>();
-    expectTypeOf<ErrorStateContractProps>().toExtend<StateContractProps>();
+    // The error list words an ErrorState from its `error`, so its title is the one shared prop it may leave out.
+    expectTypeOf<ErrorStateContractProps>().toExtend<Omit<StateContractProps, "title">>();
     expectTypeOf<EmptyStateContractProps["reason"]>().toEqualTypeOf<EmptyReason | undefined>();
     expectTypeOf<ErrorStateContractProps["kind"]>().toEqualTypeOf<ErrorStateKind | undefined>();
   });
@@ -39,6 +41,11 @@ describe("state page contracts", () => {
     expectTypeOf<{ title: string }>().toExtend<EmptyStateContractProps>();
     expectTypeOf<{ title: string }>().toExtend<ErrorStateContractProps>();
     expectTypeOf<Record<never, never>>().not.toExtend<EmptyStateContractProps>();
+  });
+
+  it("takes an error in place of the title, for the one error list to word", () => {
+    expectTypeOf<{ error: Error }>().toExtend<ErrorStateContractProps>();
+    expectTypeOf<ErrorStateContractProps["title"]>().toEqualTypeOf<ReactNode>();
   });
 
   it("takes a retry as a label with what it runs", () => {
