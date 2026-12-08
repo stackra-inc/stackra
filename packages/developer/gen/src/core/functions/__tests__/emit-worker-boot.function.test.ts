@@ -2,7 +2,8 @@
  * Stackra file contract:
  * Purpose: unit tests of `emitWorkerBoot`: the notes Workers service's `.stackra/gen/boot.worker.ts` connects the legal
  *          holds, the sequence time zone and the visibility resolver, then `HyperdriveDatabaseDriver.connect` with the
- *          config's Hyperdrive binding (the selected binding as the fallback), its timeouts and the engine's
+ *          config's Hyperdrive binding (the selected binding as the fallback), its timeouts, the pre-compiled entity
+ *          functions when the Workers export wrote them (STA-3765) and the engine's
  *          subscribers (the outbox writer last; `TenantRequiredSubscriber` with `@stackra/tenancy`, STA-2829), then the
  *          native-write watcher, the bus and the inbox; it never connects `PostgresDatabaseDriver`, reads
  *          `process.env`, starts a relay loop, seeds or takes a shutdown signal; a service with nothing to connect, or
@@ -25,6 +26,11 @@ describe(emitWorkerBoot, () => {
     );
     expect(content).toContain("  await HyperdriveDatabaseDriver.connect({");
     expect(content).toContain('    binding: config?.hyperdrive.binding ?? "HYPERDRIVE",');
+    // MikroORM's entity functions, compiled in Node by the CLI's Workers export (STA-3765)
+    expect(content).toContain('import compiledFunctions from "./orm-functions.worker.mjs";');
+    expect(content).toContain(
+      "    ...(compiledFunctions === undefined ? {} : { compiledFunctions }),",
+    );
     expect(content).toContain(
       "    ...(config === undefined ? {} : { timeouts: config.timeouts }),",
     );
