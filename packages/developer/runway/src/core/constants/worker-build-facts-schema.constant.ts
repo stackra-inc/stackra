@@ -3,7 +3,8 @@
  * Purpose: `WORKER_BUILD_FACTS_SCHEMA`, Runway's check of `.stackra/worker/stackra-worker.json`, the facts gen writes
  *          for a Workers service (gen's `WorkerBuildFacts`): the entry module, compatibility flags, queues, Cron
  *          Triggers, Durable Object classes, the Hyperdrive database and its migrations, R2 buckets, KV namespaces,
- *          secret names, probe paths and version proof names.
+ *          secret names, the HTTP routes (method, path, endpoint, anonymous; the API gateway's table, STA-3827), probe
+ *          paths and version proof names.
  * Boundary: validation only, strict: an unknown key or another `version` is refused, so gen and Runway never drift
  *           silently (Runway never imports gen; the two shapes are held equal by a fixture both test). Names only: no
  *           id, no value.
@@ -44,6 +45,20 @@ export const WORKER_BUILD_FACTS_SCHEMA = z.strictObject({
   buckets: z.array(z.strictObject({ binding: BINDING })),
   kv: z.array(z.strictObject({ binding: BINDING })),
   secrets: z.array(z.string().regex(/^[A-Z][A-Z0-9_]*$/)),
+  // The HTTP routes of the Worker's route table, which the product's API gateway routes by (STA-3827); facts written
+  // before them read as none.
+  routes: z
+    .array(
+      z.strictObject({
+        method: z.string().regex(/^(?:[A-Z]+|\*)$/, "Expected an upper-case HTTP method or *"),
+        path: z
+          .string()
+          .regex(/^\/[A-Za-z0-9/_.:*~-]*$/, "Expected a route path such as /app/notes/:id"),
+        endpoint: z.string().min(1),
+        anonymous: z.boolean(),
+      }),
+    )
+    .default(() => []),
   probes: z.strictObject({ health: PATH, ready: PATH }),
   versionProof: z.strictObject({ binding: BINDING, header: z.string().min(1), route: PATH }),
 });

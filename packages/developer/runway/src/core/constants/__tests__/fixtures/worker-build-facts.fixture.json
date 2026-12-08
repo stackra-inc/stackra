@@ -14,6 +14,27 @@
   "kv": [{ "binding": "CACHE" }],
   "main": ".stackra/entry/worker.ts",
   "member": "example",
+  "routes": [
+    {
+      "method": "POST",
+      "path": "/app/notes",
+      "endpoint": "example.note.create@1",
+      "anonymous": false
+    },
+    {
+      "method": "GET",
+      "path": "/app/notes/:noteId",
+      "endpoint": "example.note.show@1",
+      "anonymous": false
+    },
+    {
+      "method": "GET",
+      "path": "/public/status",
+      "endpoint": "example.status.show@1",
+      "anonymous": true
+    },
+    { "method": "*", "path": "/realtime/room/*", "endpoint": "RoomController", "anonymous": true }
+  ],
   "probes": { "health": "/healthz", "ready": "/readyz" },
   "queues": [
     { "binding": "QUEUE_DEFAULT", "carries": "jobs", "consume": true, "name": "default" },
