@@ -54,6 +54,7 @@ import { isRefusal } from "@stackra/errors";
 import { BearerConfig } from "#config/bearer.config";
 import { CorsConfig } from "#config/cors.config";
 import { HttpConfig } from "#config/http.config";
+import { ConsoleErrorReporterDriver } from "#core/drivers/console-error-reporter.driver";
 import { bootApp } from "#core/functions/boot-app.function";
 import { OVERLOAD_RETRY_AFTER_MS } from "#server/constants/overload-retry-after.constant";
 import { answerProbe } from "#server/functions/answer-probe.function";
@@ -271,7 +272,8 @@ export async function createApp(root: ModuleClass, options: ServerAppOptions): P
  * The placeholder app of a member this process does not host: never ready, no probe, nothing to drain or close, and
  * every call refused, since the engine routes the member's calls to the process that hosts it. Its `shed` turns
  * nothing away itself: it hands the given error back, as `ServerHandlers.shed` does for any error that is not a shed,
- * so a refused call's `ServiceNotHostedError` is answered by the adapter's usual error path.
+ * so a refused call's `ServiceNotHostedError` is answered by the adapter's usual error path. With no container there is
+ * no bound `ErrorReporter`, so its `reporter` is the console fallback `bootApp` picks when a wiring binds none.
  */
 function unhostedApp(member: string): ServerApp {
   return {
@@ -289,5 +291,6 @@ function unhostedApp(member: string): ServerApp {
         throw error;
       },
     },
+    reporter: new ConsoleErrorReporterDriver(),
   };
 }
