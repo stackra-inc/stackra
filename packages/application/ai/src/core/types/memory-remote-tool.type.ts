@@ -19,7 +19,7 @@ export interface MemoryRemoteTool {
   /** The display title. */
   readonly title?: string;
 
-  /** The description. */
+  /** The description the listing shows. */
   readonly description?: string;
 
   /** The input's JSON Schema; `{ type: "object" }` when left out. */
