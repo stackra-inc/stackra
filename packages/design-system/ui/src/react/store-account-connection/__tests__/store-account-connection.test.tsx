@@ -121,7 +121,7 @@ describe("StoreAccountConnection (web)", () => {
     expect(screen.getAllByText("We do this step")).toHaveLength(2);
     expect(screen.getAllByText("We accept the invite.")).toHaveLength(2); // the next step and the list
     expect(screen.queryByRole("button", { name: "I've sent the invite" })).toBeNull();
-    expect(screen.getByText("Waiting for us. We will let you know when it is done.")).toBeTruthy();
+    expect(screen.getByText("We're on it. We'll let you know when it's done.")).toBeTruthy();
     const check = screen.getByRole("button", { name: "Check connection" });
     expect(check.classList.contains("button--secondary")).toBe(true);
   });

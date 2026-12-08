@@ -1354,7 +1354,7 @@
     "steps_label": "Passaggi",
     "next_verified": "Le tue build vengono pubblicate con questo account.",
     "next_revoked": "L'accesso è stato rimosso. Ricollega l'account per pubblicare con esso.",
-    "waiting": "Tocca a noi. Ti avviseremo quando sarà fatto.",
+    "waiting": "Ce ne occupiamo noi e ti avviseremo quando sarà fatto.",
     "platform_step": "Questo passaggio lo facciamo noi",
     "done": "Fatto",
     "copy_email": "Copia indirizzo e-mail",
