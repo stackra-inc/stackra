@@ -510,6 +510,8 @@ await limits.check({ address: body.email, network: request.headers.get("cf-conne
 - **The tier is proven, not claimed.** `CodeSendTier.Web` is a browser whose bot check passed. A native app is
   `native`; with device attestation enforced, a native request with no verified proof is `native_unattested` and gets
   the strict limits. It counts on the native counters, so proving the device later adds no quota.
+- **An IPv6 caller counts by its `/64`.** One home or cloud machine holds a whole `/64` and could send each request from
+  a new address in it, so the per-network limit counts the prefix; an IPv4-mapped address counts as its IPv4 address.
 - **Store.** Each limit is a token bucket in `@stackra/actions`' `RateLimitStore` (the window form of STA-3604's
   `rateLimit`: it holds the limit and refills it over the window). Bind the Valkey or Postgres driver when the API runs
   on more than one instance. If the store fails, the send goes ahead and `identity_code_send_limits_unavailable` is
