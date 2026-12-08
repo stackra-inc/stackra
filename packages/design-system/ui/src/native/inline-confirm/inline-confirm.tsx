@@ -12,7 +12,6 @@
  * Governing contract: ADR 0302 (decision 3); STA-3049 (a confirm inside the drawer, owner approval 2026-12-08);
  *          WAI-ARIA `alertdialog`; WCAG 2.2 SC 2.1.2 and 3.3.4.
  */
-import { cn } from "heroui-native";
 import { useEffect, useRef, useState, type ReactElement } from "react";
 import { AccessibilityInfo, BackHandler, View } from "react-native";
 
@@ -80,10 +79,12 @@ function InlineConfirmPanel({
       <View
         role="alertdialog"
         accessibilityViewIsModal
-        className={cn(
+        className={[
           "w-full max-w-sm gap-3 rounded-[var(--radius-container)] border border-separator bg-overlay p-4 shadow-overlay",
           className,
-        )}
+        ]
+          .filter(Boolean)
+          .join(" ")}
       >
         <Heading level={2} type="h5">
           {title}
