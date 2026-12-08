@@ -3402,6 +3402,8 @@ export const DEMOS: Readonly<Record<string, ComponentDemos>> = {
         code: FreeStoreAccountConnectionVerifiedCode,
       },
     },
+    // oxlint-disable-next-line typescript/no-require-imports -- a lazy require, one JSON per opened screen
+    api: () => require("@stackra/showcase/api/native/free/store-account-connection.json") as ApiDoc,
   },
   "free/sunburst-chart": {
     examples: {

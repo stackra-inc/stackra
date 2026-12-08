@@ -1,7 +1,7 @@
 /**
  * Stackra file contract:
  * Purpose: fixtures of the invite-flow tests: a Play and an App Store invite for scope `scp_acme`, a recording store
- *          probe that answers from a table, and an in-memory app-claims index.
+ *          probe that answers from a table, and an in-memory app-claims index whose first claim wins.
  * Boundary: test only; no store is called. The e-mails are the platform's publishing identities, not people.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0439 (decision 8); STA-3666.
@@ -19,7 +19,7 @@ export const SCOPE = "scp_acme";
 /** The fixed time of the tests. */
 export const AT = new Date("2026-12-08T09:00:00.000Z");
 
-/** The platform's Play publishing service account. */
+/** The scope's Play publishing service account. */
 export const PUBLISHER = "publisher@acme-publish.iam.gserviceaccount.com";
 
 /** The platform's publishing Apple Account. */
@@ -59,7 +59,17 @@ export function probeOf(
   };
 }
 
-/** An app-claims index over `held` (`<store>:<app>` to scope id). */
-export function claimsOf(held: Readonly<Record<string, string>> = {}): StoreAppClaims {
-  return { holderOf: async (store, appId) => held[`${store}:${appId}`] ?? null };
+/** An in-memory app-claims index seeded with `held` (`<store>:<app>` to scope id); first claim wins. */
+export function claimsOf(
+  held: Readonly<Record<string, string>> = {},
+): StoreAppClaims & { readonly held: Record<string, string> } {
+  const index: Record<string, string> = { ...held };
+  return {
+    held: index,
+    claim: async (store, appId, scopeId) => {
+      const key = `${store}:${appId}`;
+      index[key] ??= scopeId;
+      return index[key] === scopeId;
+    },
+  };
 }

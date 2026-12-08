@@ -5,7 +5,9 @@
  *          Also the package's `HealthIndicator` driver (`MobileHealthIndicatorDriver`), the store-account resolver of
  *          the mobile job (`storeAccountsOf`, ADR 0439), a scope's own store accounts: the App Store Connect and
  *          Google Play Connection kinds with their Integrations, and `storeConnectionsOf` (STA-3666), and the
- *          invite-first store-account flows (`storeInviteOf`, `checkStoreInvite`, `storeInviteSteps` and their steps).
+ *          invite-first store-account flows (`storeInviteOf`, `checkStoreInvite`, `storeInviteSteps` and their steps)
+ *          with the status query and port other modules read them through (`storeAccountStatusOf`,
+ *          `StoreAccountStatusReader`, STA-3735).
  * Boundary: names each re-export and declares nothing. Isomorphic: no Pulumi and no Node import, so `stackra infra
  *           gen` can build the plan anywhere; the stack config is `./node`'s. `configKeyOf` stays internal.
  * Runtime: isomorphic
@@ -30,6 +32,7 @@ export { mobileInfraPlan } from "#core/functions/mobile-infra-plan.function";
 export { playServiceAccountEmail } from "#core/functions/play-service-account-email.function";
 export { recordAppStoreKey } from "#core/functions/record-app-store-key.function";
 export { revokeStoreInvite } from "#core/functions/revoke-store-invite.function";
+export { storeAccountStatusOf } from "#core/functions/store-account-status-of.function";
 export { storeAccountsOf } from "#core/functions/store-accounts-of.function";
 export { storeConnectionsOf } from "#core/functions/store-connections-of.function";
 export { storeInviteOf } from "#core/functions/store-invite-of.function";
@@ -40,6 +43,8 @@ export type { MobileInfraPlan } from "#core/types/mobile-infra-plan.type";
 export type { MobileOwnerTask } from "#core/types/mobile-owner-task.type";
 export type { MobileReleaseEnvironment } from "#core/types/mobile-release-environment.type";
 export type { StoreAccessProbe } from "#core/types/store-access-probe.type";
+export type { StoreAccountStatusReader } from "#core/types/store-account-status-reader.type";
+export type { StoreAccountStatusView } from "#core/types/store-account-status-view.type";
 export type { StoreAppClaims } from "#core/types/store-app-claims.type";
 export type { StoreConnection } from "#core/types/store-connection.type";
 export type { StoreInvite } from "#core/types/store-invite.type";

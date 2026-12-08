@@ -5,8 +5,9 @@
  *          `StatusBadge` for the state (not connected, invited, verified, revoked) in a live region, the next step,
  *          and while invited the numbered steps, each e-mail to invite as left-to-right `Code` with a `CopyButton`,
  *          the platform's own steps marked, and the apps still missing or held elsewhere. Once verified it lists the
- *          apps and when and by whom it was added. The actions follow the state: Start, "I've sent the invite",
- *          Check connection, Disconnect, Connect again.
+ *          apps and when and by whom it was added. The actions follow the state (Start, "I've sent the invite",
+ *          Check connection, Disconnect, Connect again), each shown only with its handler; while the next step is the
+ *          platform's, a "waiting for us" line shows and Check is not the main action.
  * Boundary: builds on `#react/card/card`, `#react/status-badge/status-badge`, `#react/button/button`,
  *           `#react/copy-button/copy-button`, `#react/code/code`, `#react/icon/icon` and `#react/text/text`; the invite
  *           itself is the app's (`@stackra/infra-mobile`). Every default word comes from the `ui` catalogue in seven
@@ -19,6 +20,7 @@ import type { ReactElement } from "react";
 
 import { STORE_ACCOUNT_CONNECTION_KEYS } from "#core/constants/store-account-connection-keys.constant";
 import { STORE_ACCOUNT_TONE } from "#core/constants/store-account-tone.constant";
+import { isolateText } from "#core/functions/isolate-text.function";
 import { omitUndefined } from "#core/functions/omit-undefined.function";
 import { Button } from "#react/button/button";
 import { Card } from "#react/card/card";
@@ -32,9 +34,12 @@ import type { StoreAccountConnectionProps } from "#react/store-account-connectio
 
 const K = STORE_ACCOUNT_CONNECTION_KEYS.ui.store_account_connection;
 
-/** A list of app ids for one line of text. */
+/** The platform's own steps: while one is next, the member waits and Check is not the main action. */
+const PLATFORM_STEPS: ReadonlySet<string> = new Set(["asc_accept_invite", "asc_create_key"]);
+
+/** A list of app ids for one line of text, each isolated left to right inside any sentence. */
 function list(items: readonly string[]): string {
-  return items.join(", ");
+  return items.map((item) => isolateText(item, "ltr")).join(", ");
 }
 
 /** A member's own store account, its state, the next step and the actions that move it. */
@@ -60,6 +65,7 @@ export function StoreAccountConnection({
 }: StoreAccountConnectionProps): ReactElement {
   const t = useUiText();
   const loading = omitUndefined({ isLoading });
+  const isPlatformTurn = status === "invited" && nextStep != null && PLATFORM_STEPS.has(nextStep);
   const next =
     status === "verified"
       ? t(K.next_verified)
@@ -92,6 +98,11 @@ export function StoreAccountConnection({
             {t(K.next_label)}
           </Text>
           <Text type="small">{next}</Text>
+          {isPlatformTurn ? (
+            <Text type="caption" tone="muted">
+              {t(K.waiting)}
+            </Text>
+          ) : null}
         </div>
       )}
 
@@ -156,8 +167,8 @@ export function StoreAccountConnection({
       ) : null}
 
       <div className="mt-4 flex flex-wrap gap-2" data-slot="store-account-actions">
-        {status === "not_connected" || status === "revoked" ? (
-          <Button variant="primary" {...loading} {...omitUndefined({ onPress: onStart })}>
+        {(status === "not_connected" || status === "revoked") && onStart !== undefined ? (
+          <Button variant="primary" {...loading} onPress={onStart}>
             {t(status === "revoked" ? K.start_again : K.start)}
           </Button>
         ) : null}
@@ -166,17 +177,17 @@ export function StoreAccountConnection({
             {t(K.mark_sent)}
           </Button>
         ) : null}
-        {status === "invited" || status === "verified" ? (
+        {(status === "invited" || status === "verified") && onCheck !== undefined ? (
           <Button
-            variant={status === "invited" ? "primary" : "secondary"}
+            variant={status === "invited" && !isPlatformTurn ? "primary" : "secondary"}
             {...loading}
-            {...omitUndefined({ onPress: onCheck })}
+            onPress={onCheck}
           >
             {t(K.check)}
           </Button>
         ) : null}
-        {status === "invited" || status === "verified" ? (
-          <Button variant="ghost" {...loading} {...omitUndefined({ onPress: onDisconnect })}>
+        {(status === "invited" || status === "verified") && onDisconnect !== undefined ? (
+          <Button variant="danger-soft" {...loading} onPress={onDisconnect}>
             {t(K.disconnect)}
           </Button>
         ) : null}

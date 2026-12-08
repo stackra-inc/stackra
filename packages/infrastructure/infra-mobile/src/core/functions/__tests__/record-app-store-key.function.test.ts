@@ -1,8 +1,8 @@
 /**
  * Stackra file contract:
  * Purpose: unit tests of `recordAppStoreKey`: the platform's individual key is recorded by id and vault name only and
- *          the invite stays invited; a Play invite, another scope's invite, a revoked invite and a malformed key id or
- *          vault name are refused.
+ *          the invite stays invited; a second different key, a Play invite, another scope's invite, a revoked invite
+ *          and a malformed key id or vault name are refused.
  * Boundary: test only; pure.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0439 (decision 8); ADR 0173; STA-3666.
@@ -23,6 +23,14 @@ describe("recordAppStoreKey", () => {
     expect(keyed.key).toEqual(KEY);
     expect(keyed.status).toBe("invited");
     expect(JSON.stringify(keyed)).not.toContain("BEGIN PRIVATE KEY");
+  });
+
+  it("refuses a second, different key so no sealed key is orphaned", () => {
+    const keyed = recordAppStoreKey(APP_STORE_INVITE, KEY, { scopeId: SCOPE });
+    expect(recordAppStoreKey(keyed, KEY, { scopeId: SCOPE }).key).toEqual(KEY);
+    expect(() =>
+      recordAppStoreKey(keyed, { ...KEY, keyId: "ZZZZZZZZZZ" }, { scopeId: SCOPE }),
+    ).toThrow(expect.objectContaining({ reason: "key_recorded" }));
   });
 
   it("refuses a Play invite, another scope's invite and a revoked one", () => {

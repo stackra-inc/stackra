@@ -39,6 +39,12 @@ const EMAIL_STEPS: ReadonlySet<StoreInviteStep> = new Set([
   StoreInviteStep.AscAddAppManager,
 ]);
 
+/** The steps where the member grants the apps. */
+const GRANT_STEPS: ReadonlySet<StoreInviteStep> = new Set([
+  StoreInviteStep.PlayGrantApps,
+  StoreInviteStep.AscGrantAccess,
+]);
+
 /**
  * The invite's steps and the next one.
  *
@@ -58,11 +64,14 @@ export function storeInviteSteps(
   const isSent = invite?.sentAt !== undefined || isVerified;
   const hasKey = invite?.key !== undefined || isVerified;
 
+  // A check that still misses apps sends the member back to the grant step, so it is not done.
+  const isGrantOpen =
+    !isVerified && invite?.checkedAt !== undefined && invite.missingApps.length > 0;
   const steps: StoreInviteStepItem[] = MEMBER_STEPS[store].map((step) => ({
     step,
     actor: "member",
     ...(EMAIL_STEPS.has(step) && invite !== undefined ? { copy: invite.inviteEmail } : {}),
-    isDone: isSent,
+    isDone: GRANT_STEPS.has(step) ? isSent && !isGrantOpen : isSent,
   }));
   if (!isPlay)
     steps.push(

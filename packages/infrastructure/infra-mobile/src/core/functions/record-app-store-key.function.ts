@@ -31,7 +31,8 @@ const VAULT_NAME = /^[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)*$/;
  * @param invite - the scope's App Store invite.
  * @param key - the key id and the vault name its `.p8` text is sealed under.
  * @param context - the running call's scope.
- * @throws StoreInviteRefusedError (`scope_mismatch`, `revoked`, or `wrong_store` for a Play invite).
+ * @throws StoreInviteRefusedError (`scope_mismatch`, `revoked`, `wrong_store` for a Play invite, or `key_recorded`
+ *         when the invite already names another key: revoke it first, so no sealed key is orphaned).
  * @throws MobileInfraInvalidError naming `keyId` or `vaultName` when either has the wrong shape.
  * @example
  * recordAppStoreKey(invite, { keyId: "2X9R4HXF34", vaultName: "ASC_INDIVIDUAL_KEY" }, { scopeId: "scp_acme" });
@@ -47,6 +48,8 @@ export function recordAppStoreKey(
     throw new StoreInviteRefusedError("wrong_store", invite.store);
   if (invite.status === StoreAccountStatus.Revoked)
     throw new StoreInviteRefusedError("revoked", invite.store);
+  if (invite.key !== undefined && invite.key.keyId !== key.keyId)
+    throw new StoreInviteRefusedError("key_recorded", invite.store);
   const issues: RunwayIssue[] = [];
   if (!KEY_ID.test(key.keyId))
     issues.push({ path: "keyId", message: "ten upper-case letters and digits" });

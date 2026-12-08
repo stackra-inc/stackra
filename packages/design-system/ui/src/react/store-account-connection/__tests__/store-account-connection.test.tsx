@@ -41,6 +41,9 @@ vi.mock("@stackra/i18n/react", async () => {
 
 const EMAIL = "publisher@acme-publish.iam.gserviceaccount.com";
 
+/** `id` between left-to-right isolate marks, as the app lists show it. */
+const iso = (id: string) => `\u2066${id}\u2069`;
+
 const PLAY_STEPS: readonly StoreAccountStep[] = [
   { step: "play_open_users", actor: "member", isDone: true },
   { step: "play_invite_email", actor: "member", copy: EMAIL, isDone: true },
@@ -87,8 +90,12 @@ describe("StoreAccountConnection (web)", () => {
     expect(within(second).getByText(EMAIL)).toBeTruthy();
     expect(within(second).getByRole("button", { name: "Copy e-mail address" })).toBeTruthy();
     expect(within(first).getByLabelText("Done")).toBeTruthy();
-    expect(screen.getByText("Not reachable yet: com.acme.shop")).toBeTruthy();
-    expect(screen.getByText("Already connected to another account: com.other.app")).toBeTruthy();
+    expect(screen.getByText(`Not reachable yet: ${iso("com.acme.shop")}`)).toBeTruthy();
+    expect(
+      screen.getByText(
+        `Connected by another workspace here, so not used: ${iso("com.other.app")}. Contact support if they are yours.`,
+      ),
+    ).toBeTruthy();
     press(screen.getByRole("button", { name: "I've sent the invite" }));
     press(screen.getByRole("button", { name: "Check connection" }));
     press(screen.getByRole("button", { name: "Disconnect" }));
@@ -97,11 +104,12 @@ describe("StoreAccountConnection (web)", () => {
     expect(onDisconnect).toHaveBeenCalledOnce();
   });
 
-  it("marks the platform's App Store steps", () => {
+  it("marks the platform's App Store steps and makes Check secondary while it is their turn", () => {
     render(
       <StoreAccountConnection
         store="app_store"
         status="invited"
+        onCheck={() => undefined}
         nextStep="asc_accept_invite"
         steps={[
           { step: "asc_accept_invite", actor: "platform", isDone: false },
@@ -113,6 +121,14 @@ describe("StoreAccountConnection (web)", () => {
     expect(screen.getAllByText("We do this step")).toHaveLength(2);
     expect(screen.getAllByText("We accept the invite.")).toHaveLength(2); // the next step and the list
     expect(screen.queryByRole("button", { name: "I've sent the invite" })).toBeNull();
+    expect(screen.getByText("Waiting for us. We will let you know when it is done.")).toBeTruthy();
+    const check = screen.getByRole("button", { name: "Check connection" });
+    expect(check.classList.contains("button--secondary")).toBe(true);
+  });
+
+  it("draws no button whose handler is missing", () => {
+    render(<StoreAccountConnection store="google_play" status="verified" />);
+    expect(screen.queryAllByRole("button")).toHaveLength(0);
   });
 
   it("shows the covered apps and who added it once verified", () => {
@@ -124,11 +140,15 @@ describe("StoreAccountConnection (web)", () => {
         addedAt="8 Dec 2026"
         addedBy="Sara"
         steps={PLAY_STEPS}
+        onCheck={() => undefined}
+        onDisconnect={() => undefined}
       />,
     );
     expect(screen.getByRole("status").textContent).toContain("Verified");
     expect(screen.getByText("Your builds publish under this account.")).toBeTruthy();
-    expect(screen.getByText("Apps: com.acme.field, com.acme.shop")).toBeTruthy();
+    expect(
+      screen.getByText(`Apps: ${iso("com.acme.field")}, ${iso("com.acme.shop")}`),
+    ).toBeTruthy();
     expect(screen.getByText("Added on 8 Dec 2026 by Sara")).toBeTruthy();
     expect(screen.queryByRole("list")).toBeNull();
     expect(screen.getByRole("button", { name: "Check connection" })).toBeTruthy();
@@ -155,6 +175,7 @@ describe("StoreAccountConnection (web)", () => {
             status="invited"
             steps={PLAY_STEPS}
             nextStep="play_grant_apps"
+            onCheck={() => undefined}
           />
         </I18nProvider>,
       );

@@ -1,15 +1,16 @@
 /**
  * Stackra file contract:
  * Purpose: `checkStoreInvite(invite, { scopeId, probe, claims, at })`, the invite flows' `check()`: asks the store
- *          whether the invited account can release every app the scope named, and moves the invite. Every app
- *          reachable and held by no other scope: `verified`. A previously verified invite that now reaches none:
- *          `revoked` (the member removed the access). An App Store key the store refuses: `revoked`. Otherwise it
- *          stays `invited`, listing the apps still missing and those another scope holds.
- * Boundary: the probe is the only store call and is the caller's (this package calls no store); the probe for an App
- *           Store invite signs with this scope's own key. Play shares one publishing service account across scopes,
- *           so an app another scope already verified (`claims`) is never verified here, which stops one scope from
- *           naming another's package. The caller saves the result and, on `verified`, records the scope's claims.
- *           A refused Play key is the platform's own key failing: the invite is left as it was and the error raised.
+ *          whether the invited account can release every app the scope named, claims each app it can for this scope,
+ *          and moves the invite. Every app releasable and claimed by this scope: `verified`. An invite that was
+ *          verified before and now reaches none: `revoked` (the member removed the access). An App Store key the store
+ *          refuses on two checks in a row: `revoked` (one refusal only marks it, so a passing fault does not end the
+ *          setup). Otherwise it stays `invited`, listing the apps still missing and those another scope holds.
+ * Boundary: the probe is the only store call and is the caller's (this package calls no store); it signs with this
+ *           scope's own publishing key. Each releasable app is claimed at once through the atomic `claims` port, so
+ *           two scopes never both verify one app, concurrent checks included. A revoked record keeps its key reference
+ *           so the caller can delete the sealed key. A refused Play key is the platform's own key failing: the invite
+ *           is left as it was and the error raised.
  * Runtime: isomorphic
  * Governing contract: ADR 0439 (decision 8); ADR 0308 (a connection's check before use); tenancy rule; STA-3666.
  */
@@ -31,7 +32,7 @@ import type { StoreInvite } from "#core/types/store-invite.type";
  *         store refuses the platform's Play publishing key.
  * @example
  * const checked = await checkStoreInvite(invite, { scopeId: "scp_acme", probe, claims, at: new Date() });
- * if (checked.status === "verified") await claims.record(checked); // the caller's index
+ * if (checked.status === "revoked") await vault.delete(checked.key?.vaultName); // the caller's clean-up
  */
 export async function checkStoreInvite(
   invite: StoreInvite,
@@ -45,10 +46,10 @@ export async function checkStoreInvite(
   if (invite.scopeId !== context.scopeId)
     throw new StoreInviteRefusedError("scope_mismatch", invite.store);
   if (invite.status === StoreAccountStatus.Revoked) return invite;
+  // An App Store invite has nothing to check until the platform has created the scope's key; the record is unchanged,
+  // so the next step stays the platform's.
+  if (invite.store === MobileStore.AppStore && invite.key === undefined) return invite;
   const checkedAt = context.at.toISOString();
-  // An App Store invite has nothing to check until the platform has created the scope's key.
-  if (invite.store === MobileStore.AppStore && invite.key === undefined)
-    return { ...invite, checkedAt, missingApps: Object.freeze([...invite.apps]) };
 
   const verified: string[] = [];
   const missing: string[] = [];
@@ -58,20 +59,19 @@ export async function checkStoreInvite(
     if (access === "refused") {
       if (invite.store === MobileStore.GooglePlay)
         throw new StoreInviteRefusedError("publisher_key_refused", invite.store);
-      return revoked(invite, checkedAt);
+      return invite.keyRefusedAt === undefined
+        ? { ...invite, status: StoreAccountStatus.Invited, checkedAt, keyRefusedAt: checkedAt }
+        : revoked(invite, checkedAt);
     }
-    if (access === "missing") {
-      missing.push(app);
-      continue;
-    }
-    const holder = await context.claims.holderOf(invite.store, app);
-    if (holder === null || holder === invite.scopeId) verified.push(app);
+    if (access === "missing") missing.push(app);
+    else if (await context.claims.claim(invite.store, app, invite.scopeId)) verified.push(app);
     else claimed.push(app);
   }
 
+  const { keyRefusedAt: _refused, ...rest } = invite;
   if (verified.length === invite.apps.length)
     return {
-      ...invite,
+      ...rest,
       status: StoreAccountStatus.Verified,
       verifiedApps: Object.freeze(verified),
       missingApps: Object.freeze([]),
@@ -79,10 +79,9 @@ export async function checkStoreInvite(
       checkedAt,
       verifiedAt: invite.verifiedAt ?? checkedAt,
     };
-  if (invite.status === StoreAccountStatus.Verified && verified.length === 0)
-    return revoked(invite, checkedAt);
+  if (invite.verifiedAt !== undefined && verified.length === 0) return revoked(rest, checkedAt);
   return {
-    ...invite,
+    ...rest,
     status: StoreAccountStatus.Invited,
     verifiedApps: Object.freeze(verified),
     missingApps: Object.freeze(missing),
@@ -91,11 +90,10 @@ export async function checkStoreInvite(
   };
 }
 
-/** The invite turned revoked by a check: nothing verified, the key reference dropped. */
+/** The invite turned revoked by a check: nothing verified; the key reference stays for the caller's clean-up. */
 function revoked(invite: StoreInvite, at: string): StoreInvite {
-  const { key: _key, ...rest } = invite;
   return {
-    ...rest,
+    ...invite,
     status: StoreAccountStatus.Revoked,
     verifiedApps: Object.freeze([]),
     missingApps: Object.freeze([...invite.apps]),
