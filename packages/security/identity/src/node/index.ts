@@ -5,7 +5,8 @@
  *          permissions and schemas, the account deletion actions, query, job, permissions and schemas with its
  *          Postgres store and migration, the session list and sign-out-everywhere actions with their permissions
  *          and schemas, the tenant login policy read and set (MFA enforcement) with their permissions and schemas, the listener that ends an erased subject's provider sessions, and the BFF's login, callback,
- *          session and logout routes (`BffService`) with their configuration, the receiver of ZITADEL's auth
+ *          session and logout routes (`BffService`) with their configuration and hook types, the native sign-in handoff
+ *          (`NativeBffService`, STA-3684), the email-code-only console BFF (`ConsoleBffService`, STA-3699), the receiver of ZITADEL's auth
  *          events into the audit chain (`ZitadelAuthEventsService`), and this service's own tokens from its ZITADEL
  *          service account (`ZitadelServiceTokensDriver`) with their configuration until `stackra gen` writes the entry barrels
  *          (STA-339).
@@ -43,6 +44,8 @@ export { ServiceApiKeyStoreDriver } from "#node/drivers/service-api-key-store.dr
 export { ZitadelServiceTokensDriver } from "#node/drivers/zitadel-service-tokens.driver";
 export { EndErasedSubjectSessionsListener } from "#node/listeners/end-erased-subject-sessions.listener";
 export { BffService } from "#node/services/bff.service";
+export { ConsoleBffService } from "#node/services/console-bff.service";
+export { NativeBffService } from "#node/services/native-bff.service";
 export { ZitadelAuthEventsService } from "#node/services/zitadel-auth-events.service";
 export { ListMySessionsQuery } from "#node/queries/list-my-sessions.query";
 export { ShowAccountDeletionQuery } from "#node/queries/show-account-deletion.query";
@@ -69,3 +72,6 @@ export { SessionsInput } from "#node/schemas/sessions-input.schema";
 export { SessionsOutput } from "#node/schemas/sessions-output.schema";
 export { VerifyPasskeyInput } from "#node/schemas/verify-passkey-input.schema";
 export { VerifyPasskeyOutput } from "#node/schemas/verify-passkey-output.schema";
+export type { BffFlow } from "#node/types/bff-flow.type";
+export type { BffLoginAdmission } from "#node/types/bff-login-admission.type";
+export type { BffSession } from "#node/types/bff-session.type";
