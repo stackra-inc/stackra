@@ -1,0 +1,158 @@
+{
+  "generatedFrom": {
+    "hash": "c88aea891d293c4c",
+    "propsFiles": ["ui/src/native/requirement-attest-form/requirement-attest-form.props.ts"]
+  },
+  "importLine": "import { RequirementAttestForm } from \"@stackra/ui/native\";",
+  "key": "free/requirement-attest-form",
+  "parts": [
+    {
+      "events": [
+        {
+          "description": "Called with the answer (`\"yes\"` for a confirmation); the submit spins until it settles.",
+          "name": "onSubmit",
+          "required": true,
+          "source": "stackra",
+          "type": "(answer: string) => Promise<unknown>"
+        }
+      ],
+      "name": "RequirementAttestForm",
+      "props": [
+        {
+          "description": "The question and the kind of answer.",
+          "name": "attestation",
+          "required": true,
+          "source": "stackra",
+          "type": "RequirementAttestation"
+        },
+        {
+          "description": "The answer recorded before, shown as the starting value, or null.",
+          "name": "answer",
+          "required": false,
+          "source": "stackra",
+          "type": "string | null"
+        },
+        {
+          "description": "The locale the question is picked in. Defaults to the `DesignSystemProvider`'s locale, falling back to `en`.",
+          "name": "locale",
+          "required": false,
+          "source": "stackra",
+          "type": "string"
+        },
+        {
+          "description": "True when the submit is the screen's or overlay's one main action (`core`); false draws it as `primary`. Defaults to true.",
+          "name": "isMainAction",
+          "required": false,
+          "source": "stackra",
+          "type": "boolean"
+        },
+        {
+          "description": "True to refuse input and the submit.",
+          "name": "isDisabled",
+          "required": false,
+          "source": "stackra",
+          "type": "boolean"
+        },
+        {
+          "description": "Uniwind's class names on the wrapping View.",
+          "name": "className",
+          "required": false,
+          "source": "stackra",
+          "type": "string"
+        },
+        {
+          "description": "Used to reference react managed views from native code.",
+          "name": "id",
+          "required": false,
+          "source": "heroui",
+          "type": "string"
+        },
+        {
+          "description": "",
+          "name": "style",
+          "required": false,
+          "source": "heroui",
+          "type": "StyleProp<ViewStyle>"
+        },
+        {
+          "description": "Used to locate this view in end-to-end tests.",
+          "name": "testID",
+          "required": false,
+          "source": "heroui",
+          "type": "string"
+        },
+        {
+          "description": "",
+          "name": "...AccessibilityProps",
+          "required": false,
+          "source": "heroui",
+          "type": "AccessibilityProps"
+        },
+        {
+          "description": "",
+          "name": "...AccessibilityPropsAndroid",
+          "required": false,
+          "source": "heroui",
+          "type": "AccessibilityPropsAndroid"
+        },
+        {
+          "description": "",
+          "name": "...AccessibilityPropsIOS",
+          "required": false,
+          "source": "heroui",
+          "type": "AccessibilityPropsIOS"
+        },
+        {
+          "description": "",
+          "name": "...GestureResponderHandlers",
+          "required": false,
+          "source": "heroui",
+          "type": "GestureResponderHandlers"
+        },
+        {
+          "description": "",
+          "name": "...PointerEvents",
+          "required": false,
+          "source": "heroui",
+          "type": "PointerEvents"
+        },
+        {
+          "description": "",
+          "name": "...Touchable",
+          "required": false,
+          "source": "heroui",
+          "type": "Touchable"
+        },
+        {
+          "description": "",
+          "name": "...TVViewPropsIOS",
+          "required": false,
+          "source": "heroui",
+          "type": "TVViewPropsIOS"
+        },
+        {
+          "description": "",
+          "name": "...ViewProps",
+          "required": false,
+          "source": "heroui",
+          "type": "ViewProps"
+        },
+        {
+          "description": "",
+          "name": "...ViewPropsAndroid",
+          "required": false,
+          "source": "heroui",
+          "type": "ViewPropsAndroid"
+        },
+        {
+          "description": "",
+          "name": "...ViewPropsIOS",
+          "required": false,
+          "source": "heroui",
+          "type": "ViewPropsIOS"
+        }
+      ]
+    }
+  ],
+  "platform": "native"
+}

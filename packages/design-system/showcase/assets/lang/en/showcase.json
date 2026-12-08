@@ -2008,6 +2008,11 @@
         "title": "Live cursors",
         "description": "Teammates' pointers with name tags, drawn over a canvas or board without blocking it.",
         "keywords": "live cursors, cursor, pointer, multiplayer, collaboration, realtime"
+      },
+      "requirements_center": {
+        "title": "Requirements Center",
+        "description": "What a member must finish before its own app can be published to the App Store and Google Play, with the next step for each.",
+        "keywords": "requirements, checklist, app store, google play, publishing, white label, attestation, support"
       }
     }
   },
@@ -5959,6 +5964,14 @@
         },
         "zoom": {
           "title": "Zoomed and panned"
+        }
+      },
+      "requirements_center": {
+        "publish": {
+          "title": "Publish your app"
+        },
+        "statuses": {
+          "title": "Requirement states"
         }
       }
     }
@@ -10059,6 +10072,14 @@
           "what": "A see-through layer of teammates' pointers and name tags over a surface.",
           "when": "Use it on surfaces edited together in real time, such as a design canvas or a whiteboard.",
           "rtl": "Cursor positions are canvas coordinates, so they stay where the teammate pointed; names keep their own direction."
+        },
+        "requirements_center": {
+          "headline": "Every store requirement, one place.",
+          "intro": "A checklist per store with each requirement's state and next step; press one for its guided steps, the answer it needs, its automatic check and a line to support.",
+          "tags": "Checklist · Steps · Support",
+          "what": "The store requirements a member completes to publish its own branded app, with guided steps and support.",
+          "when": "Use it on the publishing page of a white-label app, wherever a member prepares its App Store and Google Play listings.",
+          "rtl": "The rows, chips and drawer mirror; store names and web addresses keep their own direction."
         }
       }
     }

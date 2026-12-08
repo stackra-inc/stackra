@@ -975,6 +975,10 @@ import FreeRecurrenceEditorMonthly from "#src/demos/free/recurrence-editor/month
 import FreeRecurrenceEditorMonthlyCode from "#src/demos/free/recurrence-editor/monthly.code";
 import FreeRecurrenceEditorHijri from "#src/demos/free/recurrence-editor/hijri";
 import FreeRecurrenceEditorHijriCode from "#src/demos/free/recurrence-editor/hijri.code";
+import FreeRequirementsCenterPublish from "#src/demos/free/requirements-center/publish";
+import FreeRequirementsCenterPublishCode from "#src/demos/free/requirements-center/publish.code";
+import FreeRequirementsCenterStatuses from "#src/demos/free/requirements-center/statuses";
+import FreeRequirementsCenterStatusesCode from "#src/demos/free/requirements-center/statuses.code";
 import FreeResourceFormPageBasics from "#src/demos/free/resource-form-page/basics";
 import FreeResourceFormPageBasicsCode from "#src/demos/free/resource-form-page/basics.code";
 import FreeResourceListPageBasics from "#src/demos/free/resource-list-page/basics";
@@ -3022,6 +3026,12 @@ export const DEMOS: Readonly<Record<string, ComponentDemos>> = {
     },
     // oxlint-disable-next-line typescript/no-require-imports -- a lazy require, one JSON per opened screen
     api: () => require("@stackra/showcase/api/native/free/recurrence-editor.json") as ApiDoc,
+  },
+  "free/requirements-center": {
+    examples: {
+      publish: { Demo: FreeRequirementsCenterPublish, code: FreeRequirementsCenterPublishCode },
+      statuses: { Demo: FreeRequirementsCenterStatuses, code: FreeRequirementsCenterStatusesCode },
+    },
   },
   "free/resource-form-page": {
     examples: {
