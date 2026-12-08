@@ -1,0 +1,7 @@
+{
+  "NSCameraUsageDescription": "يستخدم التطبيق الكاميرا لمسح الرموز والتقاط الصور.",
+  "NSLocationWhenInUseUsageDescription": "يستخدم التطبيق موقعك أثناء استخدامك له فقط.",
+  "NSFaceIDUsageDescription": "يستخدم التطبيق بصمة الوجه لفتح قفله.",
+  "NSPhotoLibraryUsageDescription": "يتيح لك التطبيق اختيار صور من مكتبة صورك.",
+  "NSPhotoLibraryAddUsageDescription": "يحفظ التطبيق الصور في مكتبة صورك."
+}

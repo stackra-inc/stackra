@@ -62,6 +62,8 @@ the store sees only what the app uses. A new capability is a change to this line
 
 The shell's own words are English and Arabic (`src/shell/constants/shell-messages.constant.ts`); it picks the first of
 the device's languages it ships and lays out right to left for Arabic. A product's screens bring their own text.
+The iOS permission prompts of every capability are worded in Arabic too (`locales/ar.json`, which `app.json` names), so
+an Arabic device never shows an English prompt; a new capability with a prompt adds its Arabic line there.
 
 ## Running it
 

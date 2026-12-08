@@ -28,6 +28,7 @@
     "babel.config.js",
     "capabilities.json",
     "eas.json",
+    "locales",
     "metro.config.js",
     "src",
     "stackra.manifest.json",
