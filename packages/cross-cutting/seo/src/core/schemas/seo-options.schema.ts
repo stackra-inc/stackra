@@ -3,7 +3,7 @@
  * Purpose: `SeoOptions`, the options shape of `SeoConfig`: how a site is found: the title template (the app defaults,
  *          first link of every page's SEO chain), robots groups per crawler, the URLs per sitemap page, the search
  *          parameters that make a page `noindex`, whether consumed manifests' sitemap sources are written, the Open
- *          Graph image route, and whether heads carry hreflang alternates and JSON-LD.
+ *          Graph image route, the `security.txt` fields, and whether heads carry hreflang alternates and JSON-LD.
  * Boundary: a shape class: fields, types, defaults and field rules only; `SeoConfig$` mirrors it and is the schema
  *           `buildConfig` validates with. Nested objects are replaced whole by an override. The site URL is env, not
  *           a field here.
@@ -50,6 +50,31 @@ export class SeoOptions extends Schema {
     width: 1200,
     height: 630,
     cacheSeconds: 86_400,
+  };
+
+  /**
+   * `/.well-known/security.txt` (RFC 9116): where to report a vulnerability. With no contact the site serves no file
+   * (a 404), because RFC 9116 requires one. The expiry is `expiresInDays` after each request (at most a year, as the
+   * RFC recommends), so the file never goes stale while the site is up. Every URL other than a contact is `https://`.
+   */
+  // reason: an inline object an override assigns whole; the shipped schema checks each URI and the day bounds
+  @Field(SeoConfig$.shape.securityTxt)
+  securityTxt: {
+    contact: string[];
+    expiresInDays: number;
+    encryption: string[];
+    acknowledgments: string[];
+    policy: string[];
+    hiring: string[];
+    preferredLanguages: string[];
+  } = {
+    contact: [],
+    expiresInDays: 180,
+    encryption: [],
+    acknowledgments: [],
+    policy: [],
+    hiring: [],
+    preferredLanguages: [],
   };
 
   /** Search parameters that turn a page into `noindex`. */

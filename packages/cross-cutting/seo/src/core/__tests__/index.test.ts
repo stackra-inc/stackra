@@ -18,6 +18,7 @@ describe("@stackra/seo", () => {
     expect(Object.keys(core).sort()).toEqual([
       "Changefreq",
       "OgKind",
+      "SECURITY_TXT_PATH",
       "SeoConfig",
       "SeoConfig$",
       "alternates",
@@ -25,6 +26,8 @@ describe("@stackra/seo", () => {
       "localePath",
       "resolveSeo",
       "robotsTxt",
+      "securityTxt",
+      "securityTxtResponse",
       "serializeJsonLd",
       "sitemapFiles",
       "sitemapPage",
