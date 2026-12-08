@@ -1,0 +1,177 @@
+---
+title: "runway data"
+description: "Provisions a service's Postgres database on a Figentra Data cluster from configuration: plan, apply, rotate, drift and the rest of its lifecycle."
+---
+
+{/* Stackra file contract. Purpose: the reference page of `stackra runway data` (ADR 0544, STA-3616): the cluster file and the `figentra-data` resource it reads, every action, what is created per database, how credentials reach the vault, Hyperdrive with caching off, the job variables, the drivers and the exit codes. Boundary: docs only; the code is @stackra/runway's RunwayDataCommand, runData and the Figentra Data ports and drivers. Runtime: docs. Governing contract: ADR 0544 (proposed), ADR 0542 (decision 3), ADR 0473, ADR 0173. */}
+
+Provisions a service's Postgres database on a Figentra Data cluster, a self-hosted Postgres run by
+[Pigsty](https://pigsty.io), from configuration. You declare the cluster once and each database once; Runway
+creates and aligns the rest. It creates the database, schemas, roles, grants and extensions, writes credentials to
+the vault, and sets up Hyperdrive for Workers.
+
+```bash
+stackra runway data <action> --cluster <key> --env <environment> [options]
+```
+
+| Action          | What it does                                                                                           |
+| --------------- | ------------------------------------------------------------------------------------------------------ |
+| `plan`          | Reads the live cluster and compares it with the declaration. Prints each change. Writes nothing.       |
+| `apply`         | Makes the planned changes in order. Running it again on an unchanged declaration changes nothing.      |
+| `drift`         | Like `plan`, but exits 1 when anything differs. With `--inventory`, also compares Pigsty's inventory.  |
+| `status`        | Prints node roles and lag from Patroni, the backups, and each database's connections.                  |
+| `render`        | Writes the Pigsty inventory and the OpenTofu inputs for the cluster.                                   |
+| `import`        | Reads a deployed Pigsty inventory back into a cluster file and lists each field Runway cannot express. |
+| `rotate`        | Gives login roles a new password and writes it to the vault. `--retire` disables the replaced logins.  |
+| `archive`       | Revokes `CONNECT` and disables the database's logins.                                                  |
+| `drop`          | Removes the database, its roles and its Hyperdrive configuration.                                      |
+| `migrate`       | Runs `stackra db migrate` with the migrator role's direct URL.                                         |
+| `seed`          | Runs `stackra db seed` the same way. Refused in production without `--production-safe`.                |
+| `switchover`    | A planned Patroni switchover to `--to <node>`.                                                         |
+| `failover-plan` | Prints the cluster's health and the replicas that could take over without losing data.                 |
+| `drill`         | Runs the restore drill onto `--scratch-node`.                                                          |
+| `restore-plan`  | Prints the steps to restore one database to a new name at `--target` time. Runs nothing.               |
+
+| Option                                | Meaning                                                                             |
+| ------------------------------------- | ----------------------------------------------------------------------------------- |
+| `--cluster`                           | The cluster key. Its file is `<clusters>/<key>.yaml`.                               |
+| `--env`                               | The environment (`staging`, `production`).                                          |
+| `--clusters`                          | The folder of cluster files, relative to the repository root. Default `data`.       |
+| `--resource`                          | One `figentra-data` resource of the root runway.                                    |
+| `--kinds`                             | Login kinds to rotate, comma separated: `migrator`, `app`, `hd`, `ro`, `analytics`. |
+| `--retire`                            | With `rotate`: disable each replaced login whose grace period (24 hours) is over.   |
+| `--confirm`                           | With `archive` or `drop`: the live database name, typed again.                      |
+| `--final-backup`, `--final-backup-at` | With `drop`: a backup taken within the hour, and when it finished (see below).      |
+| `--to`                                | With `switchover`: the node to promote.                                             |
+| `--inventory`                         | With `import` or `drift`: a deployed Pigsty inventory file.                         |
+| `--out`                               | With `render`: the folder written to.                                               |
+| `--target`, `--scratch-node`          | With `restore-plan` or `drill`: the point in time and the scratch node.             |
+
+## The cluster file
+
+One YAML file per cluster, next to the OpenTofu stack that builds its servers. A field you leave out takes its
+default from `DATA_DEFAULTS`. Credentials appear only as the names of job variables.
+
+```yaml
+# data/eu-main.yaml
+key: eu-main
+region: eu
+jurisdiction: eu
+nodes:
+  - { name: data-fsn1-1, role: primary, location: fsn1, class: ccx33, privateIp: 10.20.0.11 }
+  - { name: data-hel1-1, role: replica, location: hel1, class: ccx33, privateIp: 10.20.0.12 }
+admin:
+  node: { name: data-nbg1-admin, location: nbg1, class: cx22, privateIp: 10.20.0.10 }
+  vault: { project: figentra-data, environment: prod, path: /clusters/eu-main }
+  secrets: { adminUrl: DATA_EU_MAIN_ADMIN_URL, patroniPassword: DATA_EU_MAIN_PATRONI_PASSWORD }
+etcd: { members: [data-fsn1-1, data-hel1-1, data-nbg1-admin] }
+settings:
+  profile: oltp
+  overrides: { max_connections: 400, work_mem: 16MB }
+extensions:
+  allowlist: [pgcrypto, citext, pg_trgm, btree_gist, ltree, vector, postgis, pg_stat_statements]
+hyperdrive:
+  originHost: db-eu-main.tunnel.example.com
+  accessClientId: DATA_EU_MAIN_ACCESS_CLIENT_ID
+  accessClientSecret: DATA_EU_MAIN_ACCESS_CLIENT_SECRET
+backup: { bucket: figentra-data-eu-main, endpoint: https://<account>.r2.cloudflarestorage.com }
+```
+
+The file refuses a server parameter outside Runway's allowlist (`DATA_SERVER_PARAMETERS`), an extension outside the
+approved list, a VIP across locations, and a replica with fewer than three etcd members.
+
+## The database
+
+Each database is a resource of the root runway with `engine: figentra-data`:
+
+```yaml
+resources:
+  main-db:
+    kind: postgres
+    engine: figentra-data
+    data:
+      database: pay
+      cluster: { staging: eu-staging, production: eu-main }
+      region: eu
+      schemas: [app]
+      extensions: [citext, pgcrypto]
+      hyperdrive: { enabled: true }
+      vault: { project: pay-prod, path: /runtime/data/main-db }
+```
+
+The live name is `<database>_<environment>` (`pay_production`). Runway creates:
+
+- The database, with `CONNECT` revoked from `PUBLIC`, so one service's roles cannot enter another service's database.
+- The schemas, owned by `<db>_owner`, which cannot log in. Extensions go in the `extensions` schema.
+- One group role per kind, each with two login roles, `_a` and `_b`, so a rotation never cuts a running connection.
+  - `migrator`: can act as the owner, so migrations create owner-owned objects.
+  - `app`: the runtime role. It can read and write tables, use sequences and run functions.
+  - `hd`: the Hyperdrive role, only when Hyperdrive is on.
+  - `ro`: read only.
+  - `analytics`: read only with a longer timeout. Off by default.
+- Per-role timeouts and `search_path`, set for the database (`ALTER ROLE … IN DATABASE … SET`).
+- No role gets `SUPERUSER`, `CREATEROLE`, `CREATEDB`, `REPLICATION` or `BYPASSRLS`, so row-level security applies to
+  every app role.
+
+Hyperdrive caching cannot be turned on: the schema refuses `caching: true`, and Runway always sends caching
+disabled. A configuration found with caching on is drift, and `apply` repairs it.
+
+## Credentials
+
+Runway generates each password inside the job. It sends Postgres only the SCRAM verifier, so the password never
+reaches the server's logs or `pg_stat_statements`. It writes the password straight to the vault at
+`<project>/<environment>:<path>/<kind>` under `<RESOURCE>_<KIND>_USER`, `_PASSWORD` and `_URL`. The app role's URL
+is also written as `DATABASE_URL` (pooled), and the migrator's as `DATABASE_DIRECT_URL` (direct). Plans and outputs
+show names and paths, never values.
+
+## Job variables
+
+| Variable                                                                          | Read by                                 |
+| --------------------------------------------------------------------------------- | --------------------------------------- |
+| The name in `admin.secrets.adminUrl`                                              | Every action that reads or writes SQL.  |
+| The name in `admin.secrets.patroniPassword`                                       | Setting changes, restarts, switchovers. |
+| `INFISICAL_API_URL`, `INFISICAL_CLIENT_ID`, `INFISICAL_CLIENT_SECRET`             | Credential writes to the vault.         |
+| `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN` and the two names in `hyperdrive` | Hyperdrive.                             |
+| `<RESOURCE>_MIGRATOR_URL`                                                         | `migrate` and `seed`.                   |
+
+`render` and `import` need none of them. `migrate` and `seed` run migration code, so their child process gets only
+the migrator's URL: the admin URL, the Patroni password, the vault identity, the Cloudflare token and the Access
+token names above are blanked in its environment.
+
+## Drop and the final backup
+
+`drop` needs `--final-backup` naming a backup taken within the hour. On a cluster with a backups driver (Pigsty and
+pgBackRest), Runway reads the repository and checks the end time of its newest full or differential backup; the
+time you type in `--final-backup-at` is ignored there. Take the backup first (`pgbackrest --stanza=<key>
+--type=diff backup` on the primary), then run `drop` within the hour.
+
+## Role names
+
+Every role of a database is named after it: `<db>_owner`, the groups `<db>_<kind>` and the logins `<db>_<kind>_a` and
+`<db>_<kind>_b`. Runway's revokes, `archive` and `drop` touch only roles of exactly that shape, so a database whose
+live name starts with another's (`pay_production` and `pay_production_eu`) never loses the other's roles.
+
+## Exit codes
+
+| Code | Means                                                                                                     |
+| ---- | --------------------------------------------------------------------------------------------------------- |
+| 0    | Done; for `plan`, a plan that can be applied; for `drift`, no drift.                                      |
+| 1    | A refused plan, drift found, a failed drill, an unhealthy cluster, or an import with fields left to move. |
+| 2    | Usage error.                                                                                              |
+
+## Where it runs
+
+On the cluster's admin node, or in a deploy job that reaches the admin endpoint through its tunnel. Never from a
+laptop against production. `archive`, `drop` and `switchover` in production also wait for the owner's environment
+approval.
+
+## Examples
+
+```bash
+stackra runway data plan --cluster eu-main --env production
+stackra runway data apply --cluster eu-main --env staging
+stackra runway data rotate --cluster eu-main --env production --kinds app,hd
+stackra runway data rotate --cluster eu-main --env production --retire
+stackra runway data render --cluster eu-main --env production --out infra/data
+stackra runway data import --cluster eu-main --env production --inventory pigsty.yml
+```

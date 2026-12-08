@@ -2595,8 +2595,8 @@
           ]
         },
         "engine": {
-          "enum": ["rds", "aurora"],
-          "description": "Postgres only; RDS by default (ADR 0238)."
+          "enum": ["rds", "aurora", "figentra-data"],
+          "description": "Postgres only; RDS by default (ADR 0238); figentra-data for a database on a Figentra Data cluster (ADR 0544)."
         },
         "version": {
           "type": "string",
@@ -2613,6 +2613,14 @@
           "additionalProperties": {
             "enum": ["small", "medium", "large"]
           }
+        },
+        "data": {
+          "type": "object",
+          "description": "figentra-data only: the database's data block (database, cluster per environment, region, roles, extensions, pool, hyperdrive, vault, rotation; ADR 0544 decision 6). runway data checks its fields.",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
         },
         "key": {
           "type": "string",
