@@ -11,7 +11,7 @@
  */
 import { keys } from "@stackra/i18n";
 
-/** SuccessState's keys. */
+/** The keys of SuccessState's own words. */
 export const SUCCESS_STATE_KEYS = keys({
   ui: {
     success_state: [

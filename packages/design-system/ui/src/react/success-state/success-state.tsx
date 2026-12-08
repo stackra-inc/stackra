@@ -33,7 +33,7 @@ import { Link } from "#react/link/link";
 import { Stat } from "#react/stat/stat";
 import type { SuccessStateProps } from "#react/success-state/success-state.props";
 
-/** SuccessState's keys. */
+/** The keys of SuccessState's own words. */
 const K = SUCCESS_STATE_KEYS.ui.success_state;
 
 /** The spoken word of each outcome. */

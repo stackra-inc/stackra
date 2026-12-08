@@ -34,7 +34,7 @@ import { Stat } from "#native/stat/stat";
 import type { SuccessStateProps } from "#native/success-state/success-state.props";
 import { Text } from "#native/text/text";
 
-/** SuccessState's keys. */
+/** The keys of SuccessState's own words. */
 const K = SUCCESS_STATE_KEYS.ui.success_state;
 
 /** The spoken word of each outcome. */
