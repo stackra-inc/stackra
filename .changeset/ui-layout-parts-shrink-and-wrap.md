@@ -7,3 +7,5 @@ may now shrink below their content (`min-width: 0`), and a `Stack` block is capp
 chat line or a cost footer wraps inside its part instead of overflowing it at 360 to 390 px. `Cluster` still wraps by
 default. Two opt-outs: `isSingleLine` keeps a `Cluster` on one line (web and native), and `isContentSized` lets the
 children keep their content's minimum width (web only; native layout already shrinks).
+These defaults have no specificity, so a child's own width class still wins: a `max-w-md` card in a `Stack` keeps
+its width, and a `min-w-48` field in a `Cluster` keeps its minimum.

@@ -16,6 +16,14 @@ import { Cluster } from "#react/layout/cluster";
 import { Grid } from "#react/layout/grid";
 import { Stack } from "#react/layout/stack";
 
+/**
+ * The zero-specificity child classes (STA-3690): `:where()` keeps a child's own `min-w-*` or `max-w-*` winning, where
+ * Tailwind's `*:` variant would outrank and undo it.
+ */
+const SHRINK = "[:where(&>*)]:min-w-0";
+/** The zero-specificity cap of a Stack block at the column's width. */
+const CAP = "[:where(&>*)]:max-w-full";
+
 /** The classes of the element with the test id `id`, one by one. */
 const classes = (id: string) => screen.getByTestId(id).className.split(" ");
 
@@ -69,10 +77,10 @@ describe("layout primitives (web)", () => {
       </>,
     );
     for (const id of ["stack", "cluster", "grid"]) {
-      expect(screen.getByTestId(id).className.split(" ")).toContain("*:min-w-0");
+      expect(screen.getByTestId(id).className.split(" ")).toContain(SHRINK);
     }
     // A Stack block is also capped at the column, whatever its alignment.
-    expect(screen.getByTestId("stack").className.split(" ")).toContain("*:max-w-full");
+    expect(screen.getByTestId("stack").className.split(" ")).toContain(CAP);
     // A Cluster wraps by default.
     expect(screen.getByTestId("cluster").className.split(" ")).toContain("flex-wrap");
   });
@@ -89,10 +97,10 @@ describe("layout primitives (web)", () => {
     expect(classes("line")).toContain("flex-nowrap");
     expect(classes("line")).not.toContain("flex-wrap");
     // One line, but its items still shrink, so a long one truncates instead of pushing the row out.
-    expect(classes("line")).toContain("*:min-w-0");
+    expect(classes("line")).toContain(SHRINK);
     for (const id of ["stack", "sized", "grid"]) {
-      expect(classes(id)).not.toContain("*:min-w-0");
-      expect(classes(id)).not.toContain("*:max-w-full");
+      expect(classes(id)).not.toContain(SHRINK);
+      expect(classes(id)).not.toContain(CAP);
       // The opt-out never reaches the DOM as an attribute.
       expect(screen.getByTestId(id).hasAttribute("isContentSized")).toBe(false);
     }

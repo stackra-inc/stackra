@@ -4,8 +4,8 @@
  * Boundary: a CSS grid `div`; with `minItemWidth` the columns come from `auto-fill`, and a cell never overflows a
  *           container narrower than the minimum (`min(…, 100%)`). Cells fill in reading order, so it mirrors in
  *           right-to-left. Passes every `div` prop through; a caller's `style` merges over the columns. Each cell
- *           may shrink below its content (`*:min-w-0`), so a long line wraps inside its cell instead of overflowing
- *           it; `isContentSized` turns that off (STA-3690).
+ *           may shrink below its content (`min-w-0`, at zero specificity, so a cell's own `min-w-*` still wins), so
+ *           a long line wraps inside its cell instead of overflowing it; `isContentSized` turns that off (STA-3690).
  * Runtime: browser
  * Governing contract: ADR 0302 (decision 3); ADR 0060 (right-to-left); STA-1371 (wave C); STA-3690.
  */
@@ -37,8 +37,9 @@ export function Grid({
       className={cn(
         "grid min-w-0",
         SPACE_GAP_CLASS[gap],
-        // Cells shrink to their tracks, so content wraps inside a cell instead of overflowing it (STA-3690).
-        !isContentSized && "*:min-w-0",
+        // Cells shrink to their tracks, so content wraps inside a cell instead of overflowing it (STA-3690). Zero
+        // specificity (`:where()`), so a cell's own `min-w-*` still wins over this default, which `*:` would undo.
+        !isContentSized && "[:where(&>*)]:min-w-0",
         className,
       )}
       style={{ gridTemplateColumns: template, ...style }}
