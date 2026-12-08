@@ -51,12 +51,17 @@
       "port": "RunwayProvider",
       "key": "runway.RunwayProvider",
       "candidates": [
+        "cloudflare_wfp_provider",
         "cloudflare_workers_provider",
         "eas_provider",
         "encore_cloud_provider",
         "mintlify_provider"
       ],
       "classes": {
+        "cloudflare_wfp_provider": {
+          "class": "CloudflareWfpProviderDriver",
+          "from": "@stackra/runway/node"
+        },
         "cloudflare_workers_provider": {
           "class": "CloudflareWorkersProviderDriver",
           "from": "@stackra/runway/node"
@@ -96,6 +101,21 @@
               }
             }
           ]
+        }
+      }
+    },
+    {
+      "port": "WorkersForPlatforms",
+      "key": "runway.WorkersForPlatforms",
+      "candidates": ["cloudflare", "memory"],
+      "classes": {
+        "cloudflare": {
+          "class": "CloudflareWorkersForPlatformsDriver",
+          "from": "@stackra/runway/node"
+        },
+        "memory": {
+          "class": "MemoryWorkersForPlatformsDriver",
+          "from": "@stackra/runway/node"
         }
       }
     },
