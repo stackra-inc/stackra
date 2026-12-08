@@ -6,8 +6,9 @@
  *          whoever is on call (ADR 0185 decision 1). A target naming a `package` becomes a scripted check that installs
  *          the package's `latest` from the registry at its URL (`installPathScript`). The guard against a Worker or
  *          host that is down, or up but unable to serve, while nothing inside it can report.
- * Boundary: declares Pulumi resources only. Every URL and interval is the runway's; nothing is typed here. The
- *           provider's API token (`better-uptime:apiToken`) is the owner's stack config.
+ * Boundary: declares Pulumi resources only, each from `uptimeMonitorSpec`, the definition the API fallback
+ *           (`stackra-uptime`, STA-3706) and the MCP path apply too. Every URL and interval is the runway's; nothing is
+ *           typed here. The provider's API token (`better-uptime:apiToken`) is the owner's stack config.
  * Runtime: node
  * Governing contract: ADR 0185 (decision 1: Better Stack runs on-call), ADR 0184, ADR 0453 (the registry every buyer
  *                     installs from). STA-1573, STA-2955. STA-1220 (the return type is written out, so the declaration emit
@@ -15,24 +16,29 @@
  */
 import * as betterstack from "pulumi-better-uptime";
 
-import { installPathScript } from "#core/functions/install-path-script.function";
+import { uptimeMonitorSpec } from "#core/functions/uptime-monitor-spec.function";
 import type { ObservabilityPlan } from "#core/types/observability-plan.type";
+import type { UptimeMonitorSpec } from "#core/types/uptime-monitor-spec.type";
 
-type Target = ObservabilityPlan["uptime"][number];
-
-/** How Better Stack checks `target`: one of a plain status, expected codes, a keyword or the install scenario. */
-function checkOf(project: string, target: Target): betterstack.MonitorArgs {
-  const { environment, name, url, expectedStatusCodes, keyword } = target;
-  if (target.package !== null)
-    return {
-      monitorType: "playwright",
-      scenarioName: `${project} ${environment} ${name}`,
-      playwrightScript: installPathScript(url, target.package),
-    };
-  if (keyword !== null) return { monitorType: "keyword", requiredKeyword: keyword };
-  if (expectedStatusCodes !== null)
-    return { monitorType: "expected_status_code", expectedStatusCodes: [...expectedStatusCodes] };
-  return { monitorType: "status" };
+/**
+ * The provider's arguments for `spec`: the same fields, in the provider's camelCase. The spec is the one definition
+ * the API fallback (`applyUptimeMonitors`) and the MCP path apply too (STA-3706).
+ */
+function argsOf(spec: UptimeMonitorSpec): betterstack.MonitorArgs {
+  return {
+    pronounceableName: spec.pronounceable_name,
+    url: spec.url,
+    checkFrequency: spec.check_frequency,
+    monitorType: spec.monitor_type,
+    ...(spec.expected_status_codes === undefined
+      ? {}
+      : { expectedStatusCodes: [...spec.expected_status_codes] }),
+    ...(spec.required_keyword === undefined ? {} : { requiredKeyword: spec.required_keyword }),
+    ...(spec.scenario_name === undefined ? {} : { scenarioName: spec.scenario_name }),
+    ...(spec.playwright_script === undefined ? {} : { playwrightScript: spec.playwright_script }),
+    email: spec.email,
+    push: spec.push,
+  };
 }
 
 /**
@@ -49,14 +55,10 @@ export function uptimeMonitors(args: {
   const monitors = args.uptime.map(
     (target) =>
       // Dots never occur in an environment or an uptime name, so the resource name is unique.
-      new betterstack.Monitor(`uptime-${target.environment}.${target.name}`, {
-        pronounceableName: `${args.project} ${target.environment} ${target.name}`,
-        url: target.url,
-        checkFrequency: target.checkFrequencySeconds,
-        ...checkOf(args.project, target),
-        email: true,
-        push: true,
-      }),
+      new betterstack.Monitor(
+        `uptime-${target.environment}.${target.name}`,
+        argsOf(uptimeMonitorSpec(args.project, target)),
+      ),
   );
   return { monitors };
 }

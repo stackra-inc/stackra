@@ -22,5 +22,7 @@ export default {
   ...library({
     index: "src/core/index.ts",
     node: "src/node/index.ts",
+    // The `stackra-uptime` binary (package.json `bin`): the API fallback for the uptime monitors (STA-3706).
+    uptime: "src/node/uptime.ts",
   }),
 };

@@ -13,9 +13,12 @@ import * as observability from "#node/index";
 describe("@stackra/infra-observability/node", () => {
   it("exports exactly its programs", () => {
     expect(Object.keys(observability).sort()).toEqual([
+      "applyUptimeMonitors",
       "heartbeatMonitors",
+      "listUptimeMonitors",
       "logPipeline",
       "observabilityStack",
+      "runUptimeCommand",
       "sentryProjects",
       "statusPage",
       "uptimeMonitors",
