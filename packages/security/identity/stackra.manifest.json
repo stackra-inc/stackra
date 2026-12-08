@@ -683,6 +683,13 @@
       "class": "StepUpRequiredError"
     },
     {
+      "code": "store_review_sign_in_refused",
+      "kind": "unauthenticated",
+      "category": "unauthenticated",
+      "module": "identity",
+      "class": "StoreReviewSignInRefusedError"
+    },
+    {
       "code": "verification_unavailable",
       "kind": "unavailable",
       "category": "unavailable",
@@ -1154,6 +1161,11 @@
       "key": "identity.service_tokens",
       "class": "ServiceTokensConfig",
       "from": "@stackra/identity/node"
+    },
+    {
+      "key": "identity.store_review_sign_in",
+      "class": "StoreReviewSignInConfig",
+      "from": "@stackra/identity"
     }
   ],
   "env": [
@@ -1201,6 +1213,15 @@
       "config": "identity.login_directory",
       "class": "LoginDirectoryConfig",
       "field": "secret"
+    },
+    {
+      "name": "IDENTITY_STORE_REVIEW_CODE",
+      "kind": "secret",
+      "type": "string",
+      "required": false,
+      "config": "identity.store_review_sign_in",
+      "class": "StoreReviewSignInConfig",
+      "field": "code"
     }
   ],
   "services": [
@@ -1344,6 +1365,42 @@
           "class": {
             "name": "PolicyDecisionPointService",
             "from": "@stackra/iam"
+          }
+        },
+        {
+          "class": {
+            "name": "Clock",
+            "from": "@stackra/contracts"
+          }
+        }
+      ]
+    },
+    {
+      "class": "StoreReviewSignInService",
+      "from": "@stackra/identity",
+      "deps": [
+        {
+          "class": {
+            "name": "StoreReviewSignInConfig",
+            "from": "@stackra/identity"
+          }
+        },
+        {
+          "class": {
+            "name": "RateLimitStore",
+            "from": "@stackra/actions/contracts"
+          }
+        },
+        {
+          "class": {
+            "name": "AuditTrail",
+            "from": "@stackra/actions/contracts"
+          }
+        },
+        {
+          "class": {
+            "name": "Logger",
+            "from": "@stackra/contracts"
           }
         },
         {
