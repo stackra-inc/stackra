@@ -37,6 +37,7 @@ walk-through, every option and what works today are in [Create your first app](/
 | `stackra lint`                            | `oxlint .` on the member, with no gen first (a docs site runs gen, then checks its links)                                                  |
 | `stackra validate`                        | the config, structure, docs and catalogues phases of the quality gate                                                                      |
 | `stackra verify`                          | the whole gate, tests included                                                                                                             |
+| `stackra gates [--verify]`                | validate, no-bypass imports, `gen --check` and the design check, written to `.stackra/gates.json`; `--verify` checks it is green and fresh |
 | `stackra db rollback`                     | revert the last migration batch; dev, preview and test databases only                                                                      |
 | `stackra ls [section]`                    | the identities a committed manifest locks: actions, events, permissions, …                                                                 |
 | `stackra explain <code>`                  | what a printed code means: its cause, its fix and its section of the error-code reference                                                  |
@@ -48,6 +49,14 @@ services first.
 A refusal names its code, its position and the fix; nothing is written when gen refuses. Every code gen, the checks
 and Runway print is on [Error codes](/customers/error-codes) with its cause and fix. `stackra validate` is what CI
 runs on every pull request; `verify` is what runs on the box before a merge counts.
+
+`stackra gates` is the bar an agent's run of a Stackra app must clear before it says it is done, and what publish
+checks. It runs `validate`'s phases, `bypass` (app code under `apps/` and `services/` imports no module Stackra wraps:
+no Hono, Express, Drizzle, Better Auth, raw HeroUI or vendor SDK; a reviewed exception carries
+`// stackra-allow-bypass: <reason>` on the line above), `gen --check` and `design` (the design kit's board checker over
+every `boards/` and `screens/` folder, zero findings; set `STACKRA_DESIGN_CHECK` when the kit is not installed in the
+workspace). It writes `.stackra/gates.json`: `green`, `red`, or `gap` when a gate could not run. `stackra gates
+--verify` exits 0 only when that report is green and was made on the tree as it is now.
 
 ## More commands
 
