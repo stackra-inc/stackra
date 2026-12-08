@@ -29,7 +29,10 @@ describe("RequirementCenterService", () => {
   let h: ReturnType<typeof requirementsHarness>;
 
   beforeEach(() => {
-    h = requirementsHarness({ platformTeamIds: ["FIGENTRA01"] });
+    h = requirementsHarness({
+      platformTeamIds: ["FIGENTRA01"],
+      platformLegalNames: ["Figentra Ltd"],
+    });
   });
 
   /** The scope's row for `id`. */
@@ -137,6 +140,38 @@ describe("RequirementCenterService", () => {
         .map((entry) => entry.kind)
         .slice(-2),
     ).toEqual(["check_failed", "reopened"]);
+  });
+
+  it("reopens a done requirement and the seller check that read it when the answer changes", async () => {
+    await h.center.attest("duns_number", "123456789", h.call());
+    await h.center.complete("duns_number", h.call());
+    await h.center.attest("apple_org_enrolment", "Acme Ltd", h.call());
+    await h.center.complete("apple_org_enrolment", h.call());
+    h.probe.set(SCOPE_A, "app_store", {
+      connected: true,
+      working: true,
+      teamId: "ACME000001",
+      accountName: "Acme",
+    });
+    await h.center.runCheck("app_store_connection", h.call());
+    await h.center.attest("app_identity", "yes", h.call());
+    await h.center.complete("app_identity", h.call());
+    await h.center.attest("store_listing", "yes", h.call());
+    await h.center.complete("store_listing", h.call());
+    h.listings.set(SCOPE_A, "app_store", {
+      seller: "Acme Ltd",
+      copyrightHolder: "© 2026 Acme Ltd",
+    });
+    expect((await h.center.runCheck("listing_seller_apple", h.call())).status).toBe("done");
+
+    const changed = await h.center.attest("apple_org_enrolment", "Other Name Ltd", h.call());
+    expect(changed).toMatchObject({ status: "in_progress", answer: "Other Name Ltd" });
+    expect(row("listing_seller_apple")?.status).toBe("in_progress");
+    // the same answer again changes nothing
+    await h.center.complete("apple_org_enrolment", h.call());
+    expect((await h.center.attest("apple_org_enrolment", "Other Name Ltd", h.call())).status).toBe(
+      "done",
+    );
   });
 
   it("opens one support conversation per requirement, records the event and queues the case for staff", async () => {

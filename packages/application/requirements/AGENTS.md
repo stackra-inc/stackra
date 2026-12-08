@@ -35,7 +35,7 @@ to its barrel and to that entry's `__tests__/index.test.ts`.
   market overlay or a setting). The engine names no market.
 - Every text in a pack has `en` and `ar`; `resolveCatalogue` refuses a pack without them.
 - `RequirementStateService` is the only writer of `RequirementState`; every change writes one audit entry, and every
-  status move records `requirement.status_changed`. The audit table is append-only (migration 0002).
+  status move records `requirement.status_changed`. The audit table is append-only: migration 0002 revokes `UPDATE`, the `AppendOnly` trait refuses updates and deletes, and no code here deletes an entry.
 - The scope is the call's. No input, path or body names a scope; the queue's `scopeId` is the state row's `tenantId`.
 - The staff queue (`RequirementCase`) is written only inside a platform isolation call (`RequirementCaseService.sync`)
   and holds ids, statuses and dates only.
@@ -51,4 +51,4 @@ to its barrel and to that entry's `__tests__/index.test.ts`.
 | ------------------- | ------------------------------------------------------- | ------------------------------------------------------------ |
 | Attested answers    | `requirement_states.answer`, `requirement_audit_entries.detail` | Business data the member typed (a D-U-N-S number, a legal name, a URL); no personal data expected |
 | Actor ids           | `requirement_audit_entries.actor_id`                    | Public ids, pseudonymous                                     |
-| Support messages    | the `requirement.support_requested` event only          | The member's own words to support; never stored in a table here |
+| Support messages    | the `requirement.support_requested` event (outbox) only | The member's own words to support; no model here stores them; the outbox keeps the event until delivery |

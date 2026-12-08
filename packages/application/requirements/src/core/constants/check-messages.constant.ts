@@ -31,6 +31,14 @@ export const CHECK_MESSAGES: Readonly<Record<string, LocalizedText>> = Object.fr
     en: "This check is not set up yet on our side. Contact support and we will finish it.",
     ar: "لم يُضبط هذا الفحص لدينا بعد. تواصل مع الدعم وسنكمله.",
   },
+  platform_names_unset: {
+    en: "This check is not set up yet on our side. Contact support and we will finish it.",
+    ar: "لم يُضبط هذا الفحص لدينا بعد. تواصل مع الدعم وسنكمله.",
+  },
+  seller_is_platform: {
+    en: "The listing or your recorded legal name is the platform's, not your organisation's. Use your organisation's legal name.",
+    ar: "صفحة التطبيق أو الاسم القانوني المسجّل يخص المنصة لا مؤسستك. استخدم الاسم القانوني لمؤسستك.",
+  },
   legal_name_missing: {
     en: "Record your organisation's legal name on the enrolment item first.",
     ar: "سجّل الاسم القانوني لمؤسستك في بند التسجيل أولًا.",

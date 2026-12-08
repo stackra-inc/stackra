@@ -34,6 +34,7 @@
         "RequirementsSettings.disabled",
         "RequirementsSettings.optional",
         "RequirementsSettings.platformTeamIds",
+        "RequirementsSettings.platformLegalNames",
         "RequirementsSettings.remindAfterDays",
         "RequirementsSettings.stuckAfterDays"
       ]
@@ -48,7 +49,7 @@
       "file": "src/node/actions/attest-requirement.action.ts",
       "permission": "requirements.requirement_state.attest",
       "risk": "L2",
-      "actors": ["user", "agent"],
+      "actors": ["user"],
       "idempotency": "optional",
       "area": "app",
       "endpoint": {
@@ -81,7 +82,7 @@
       "file": "src/node/actions/complete-requirement.action.ts",
       "permission": "requirements.requirement_state.attest",
       "risk": "L2",
-      "actors": ["user", "agent"],
+      "actors": ["user"],
       "idempotency": "optional",
       "area": "app",
       "endpoint": {
@@ -1213,6 +1214,10 @@
           "type": "list"
         },
         {
+          "path": "platformLegalNames",
+          "type": "list"
+        },
+        {
           "path": "remindAfterDays",
           "type": "integer"
         },
@@ -1553,6 +1558,13 @@
           "default": []
         },
         "platformTeamIds": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": []
+        },
+        "platformLegalNames": {
           "type": "array",
           "items": {
             "type": "string"
