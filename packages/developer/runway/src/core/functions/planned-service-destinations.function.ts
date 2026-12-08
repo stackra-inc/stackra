@@ -1,12 +1,13 @@
 /**
  * Stackra file contract:
  * Purpose: `plannedServiceDestinations(service)`, the environments of a parsed service runway whose own services
- *          destination (ADR 0542 decision 2) has a driver planned but not built (`PLANNED_DESTINATIONS`: `compose`),
- *          the member half of `plannedDestinations`. `runway validate` prints each as a warning.
+ *          destination (ADR 0542 decision 2) has a driver planned but not built (`PLANNED_DESTINATIONS`, empty since
+ *          `compose` was driven, STA-3273), the member half of `plannedDestinations`. `runway validate` prints each as
+ *          a warning.
  * Boundary: pure; warnings only. `checkServiceDestinations` refuses every other undriven name, and `providerFor`
  *           refuses a planned one at deploy time, so no guard is loosened.
  * Runtime: isomorphic
- * Governing contract: ADR 0352 (decision 1); ADR 0542 (decision 2); plan A42, loop 1 step 10; STA-3559.
+ * Governing contract: ADR 0352 (decision 1); ADR 0542 (decision 2); plan A42, loop 1 step 10; STA-3559; STA-3273.
  */
 import { PLANNED_DESTINATIONS } from "#core/constants/planned-destinations.constant";
 import { ownServiceDestinations } from "#core/functions/own-service-destinations.function";
@@ -18,8 +19,7 @@ import type { ServiceRunway } from "#core/types/service-runway.type";
  *
  * @param service - the parsed service runway.
  * @example
- * plannedServiceDestinations(service);
- * // [{ path: "environments.staging.destinations.services", message: "compose is self-hosting on one Docker host; …" }]
+ * plannedServiceDestinations(service); // [] while no destination is planned
  */
 export function plannedServiceDestinations(service: ServiceRunway): RunwayIssue[] {
   const planned = new Set(PLANNED_DESTINATIONS);
@@ -27,6 +27,6 @@ export function plannedServiceDestinations(service: ServiceRunway): RunwayIssue[
     .filter(([, destination]) => planned.has(destination))
     .map(([environment, destination]) => ({
       path: `environments.${environment}.destinations.services`,
-      message: `${destination} is self-hosting on one Docker host; its driver is not released yet, so \`runway deploy\` refuses this environment until it is`,
+      message: `${destination} has no released driver yet, so a deploy of this environment is refused until it has one`,
     }));
 }

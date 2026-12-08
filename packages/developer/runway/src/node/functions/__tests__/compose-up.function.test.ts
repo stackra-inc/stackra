@@ -3,7 +3,8 @@
  * Purpose: unit tests of `composeUp` and `composeDown` (STA-3273), with a fake `docker`: `up` refuses before anything
  *          runs when the secrets file is missing, otherwise renders, smokes the image with no network first and then
  *          runs `docker compose up --detach --wait` with the secrets file, returning each service's state; a failed
- *          `up` carries the services' last log lines; a good `up` is recorded (`deploys.jsonl`, `state.json`) and a
+ *          `up` carries the services' last log lines; a good `up` is recorded (`deploys.jsonl`, `state.json`, with the
+ *          commit as `sha` when a provider passes one, STA-3273) and a
  *          Postgres major change on the same data is refused, as is Postgres below 16; the images pinned with `render
  *          --image` (one per member) are the ones `up` smokes and runs, each member as itself; one image for an app of
  *          two members is refused; each `up` records every member's image, and `--rollback previous|<at>` brings all
@@ -139,6 +140,31 @@ describe("composeUp records and pins", () => {
       composeUp(readComposeContext(root, "production"), { run: docker.run, log: () => undefined }),
     ).rejects.toThrow(/written by Postgres 15 .* would start Postgres 16/);
     expect(docker.calls).toEqual([]);
+  });
+
+  it("records the commit a provider ships as sha, and no sha for a bare up (STA-3273)", async () => {
+    const root = ready();
+    const sha = "a".repeat(40);
+    await composeUp(readComposeContext(root, "production"), {
+      run: healthy().run,
+      log: () => undefined,
+      sha,
+      now: () => new Date("2026-12-06T04:00:00.000Z"),
+    });
+    await composeUp(readComposeContext(root, "production"), {
+      run: healthy().run,
+      log: () => undefined,
+      now: () => new Date("2026-12-06T05:00:00.000Z"),
+    });
+    const [shipped, bare] = readFileSync(
+      join(folderOf(root, "production"), "deploys.jsonl"),
+      "utf8",
+    )
+      .trim()
+      .split("\n")
+      .map((line) => JSON.parse(line) as Record<string, unknown>);
+    expect(shipped).toMatchObject({ at: "2026-12-06T04:00:00.000Z", sha });
+    expect(bare?.["sha"]).toBeUndefined();
   });
 
   it("refuses a Postgres image whose tag names no major, and data with no record of what wrote it", async () => {
