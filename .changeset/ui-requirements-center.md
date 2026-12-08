@@ -12,7 +12,7 @@ state allows (Start, I am waiting on the store, Run check, Mark as done), one of
 `ContactSupportButton` that sends a message and names the conversation it opened. `RequirementStatusChip` shows a
 state with an icon and a word. Every action is a promise the host passes; the parts show it pending and a failure in
 the catalogue's words, never the server's text. The four states (loading, empty, error with a retry, ready) are drawn.
-New contract types (`RequirementItem`, `RequirementsStoreChecklist`, `LocalizedText`, `RequirementActions` and the
+New contract types (`RequirementItem`, `RequirementsStoreChecklist`, `RequirementActions` and the
 props contracts, with the `RequirementStore`, `RequirementStatus`, `RequirementCheckKind`, `RequirementAnswerKind` and
 `RequirementActionKind` values), the core helpers `localizedTextOf`, `requirementActionsOf` and `isRequirementUrl`,
 four newly registered icons (`circle-dashed`, `circle-dot`, `hourglass`, `message-circle`) and new words under
