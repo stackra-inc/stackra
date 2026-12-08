@@ -58,12 +58,15 @@ export class AgentsSetupCommand extends Command({
 
     const setup = setupAgents(io.cwd, targets);
     const { projection } = setup;
+    // Setup and sync each read `.mcp.yaml`, so a broken one is reported by both: the same line is listed once.
     const findings = [
-      ...setup.conflict.map((text) => ({ dir: "", text: `conflict: ${text}` })),
-      ...setup.broken.map((text) => ({ dir: "", text: `broken: ${text}` })),
-      ...projection.broken.map((text) => ({ dir: "", text: `broken: ${text}` })),
-      ...projection.conflict.map((text) => ({ dir: "", text: `conflict: ${text}` })),
-    ];
+      ...new Set([
+        ...setup.conflict.map((text) => `conflict: ${text}`),
+        ...setup.broken.map((text) => `broken: ${text}`),
+        ...projection.broken.map((text) => `broken: ${text}`),
+        ...projection.conflict.map((text) => `conflict: ${text}`),
+      ]),
+    ].map((text) => ({ dir: "", text }));
     if (io.json) {
       io.output.json({
         targets: setup.targets,

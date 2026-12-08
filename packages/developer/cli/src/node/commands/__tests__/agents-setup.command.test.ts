@@ -4,7 +4,8 @@
  *          `setupAgents` in the working directory with the named tools (repeatable), lists what it made and wrote and
  *          returns it as the `--json` data; without a terminal a missing `--target` exits 2 naming the flag instead of
  *          asking; in a terminal it offers the tools as a multi-select; an unknown tool exits 2 before anything is
- *          written; a conflict or a broken source exits 1; and the package README documents the command.
+ *          written; a conflict or a broken source exits 1, and a broken `.mcp.yaml` that setup and sync both report
+ *          is listed once; and the package README documents the command.
  * Boundary: test only; `setupAgents` is replaced by a fake, so no file is written.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0282 (decisions 9 and 10, as amended by STA-2941); STA-1730
@@ -128,6 +129,24 @@ describe("AgentsSetupCommand", () => {
     expect(result.exitCode).toBe(1);
     expect(result.stdout).toContain("conflict: .cursor");
     expect(result.stdout).toContain("broken: .mcp.yaml");
+  });
+
+  it("lists a broken .mcp.yaml once when setup and sync both report it", async () => {
+    const broken = ".mcp.yaml: mcpServers must be a map of servers";
+    vi.mocked(setupAgents).mockReturnValue({
+      ...done,
+      targets: ["cursor"],
+      broken: [broken],
+      projection: { ...projection, broken: [broken] },
+    });
+    const result = await runCommandForTest(
+      [AgentsSetupCommand],
+      ["agents", "setup", "--target", "cursor", "--json"],
+    );
+    expect(result.exitCode).toBe(1);
+    expect((result.json as { findings: unknown[] }).findings).toEqual([
+      { dir: "", text: `broken: ${broken}` },
+    ]);
   });
 
   it("is documented in the package README", () => {
