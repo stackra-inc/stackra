@@ -713,3 +713,16 @@ export { ContactSupportButton } from "#native/contact-support-button/contact-sup
 export type { ContactSupportButtonProps } from "#native/contact-support-button/contact-support-button.props";
 export { RequirementsCenter } from "#native/requirements-center/requirements-center";
 export type { RequirementsCenterProps } from "#native/requirements-center/requirements-center.props";
+// Record pager and success state (STA-3747).
+export { RecordPager } from "#native/record-pager/record-pager";
+export type { RecordPagerProps } from "#native/record-pager/record-pager.props";
+export { RecordSaveActions } from "#native/record-pager/record-save-actions";
+export type { RecordSaveActionsProps } from "#native/record-pager/record-save-actions.props";
+export { SuccessState } from "#native/success-state/success-state";
+export type { SuccessStateProps } from "#native/success-state/success-state.props";
+export { useListOrder } from "#react/hooks/use-list-order";
+export { useListOrderPublisher } from "#react/hooks/use-list-order-publisher";
+export { usePublishListOrder } from "#react/hooks/use-publish-list-order";
+export { useRecordPager } from "#react/hooks/use-record-pager";
+export type { RecordPagerOptions } from "#react/hooks/record-pager-options.type";
+export type { RecordPagerState } from "#react/hooks/record-pager-state.type";

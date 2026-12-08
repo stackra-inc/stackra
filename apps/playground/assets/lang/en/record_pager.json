@@ -1,0 +1,19 @@
+{
+  "view": {
+    "list": "Orders",
+    "by_items": "Most items first",
+    "open_only": "Open orders only",
+    "open": "Open",
+    "paid": "Paid",
+    "items": "{count, plural, one {# item} other {# items}}",
+    "close": "Close"
+  },
+  "edit": {
+    "list": "Contacts",
+    "note": "Note",
+    "close": "Close"
+  },
+  "arabic": {
+    "title": "الطلب {id}"
+  }
+}

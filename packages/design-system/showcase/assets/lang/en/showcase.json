@@ -2013,6 +2013,16 @@
         "title": "Requirements Center",
         "description": "What a member must finish before its own app can be published to the App Store and Google Play, with the next step for each.",
         "keywords": "requirements, checklist, app store, google play, publishing, white label, attestation, support"
+      },
+      "record_pager": {
+        "title": "RecordPager",
+        "description": "“5 of 7” with previous and next for a record drawer, stepping through its list as it is filtered and sorted now, with J and K.",
+        "keywords": "record pager, previous, next, J and K, save and next, drawer"
+      },
+      "success_state": {
+        "title": "SuccessState",
+        "description": "The last step of a drawer or a wizard: what was done, the counts, each failure with its reason, and what happens next.",
+        "keywords": "success, done, last step, wizard, import result, counts, countdown"
       }
     }
   },
@@ -5978,6 +5988,28 @@
         },
         "statuses": {
           "title": "Requirement states"
+        }
+      },
+      "record_pager": {
+        "view": {
+          "title": "Step through a list"
+        },
+        "edit": {
+          "title": "Save and next"
+        },
+        "arabic": {
+          "title": "Right to left"
+        }
+      },
+      "success_state": {
+        "import": {
+          "title": "Import finished"
+        },
+        "failures": {
+          "title": "Some rows failed"
+        },
+        "arabic": {
+          "title": "Right to left"
         }
       }
     }
@@ -10086,6 +10118,40 @@
           "what": "The store requirements a member completes to publish its own branded app, with guided steps and support.",
           "when": "Use it on the publishing page of a white-label app, wherever a member prepares its App Store and Google Play listings.",
           "rtl": "The rows, chips and drawer mirror; store names and web addresses keep their own direction."
+        },
+        "record_pager": {
+          "headline": "The next record, one key away.",
+          "intro": "People work through a list without going back to it: the drawer shows where they are, and J and K move on in the order the list shows now.",
+          "tags": "Previous · Next · J and K",
+          "what": "“5 of 7” with previous and next buttons, for a record drawer's header.",
+          "when": "Use it in a view or edit drawer opened from a filtered or sorted list.",
+          "rtl": "The place reads from the right; the up and down chevrons keep their meaning.",
+          "when_not": "For pages of results; use pagination.",
+          "do_1": "Publish the order the list shows now, across every page.",
+          "do_2": "Offer Save and next in an edit drawer that has a next record.",
+          "dont_1": "Do not drop unsaved edits without asking.",
+          "dont_2": "Do not show the pager for a record the list no longer shows.",
+          "alternative": {
+            "pagination": "For pages of a list.",
+            "cursor_pagination": "For long lists loaded page by page."
+          }
+        },
+        "success_state": {
+          "headline": "Every flow ends the same way.",
+          "intro": "People see what was done, what failed and why, and what happens next. When nothing failed, the step closes itself after a countdown they can stop.",
+          "tags": "Counts · Failures · Countdown",
+          "what": "The completion step of a drawer or a wizard.",
+          "when": "Use it after an import, a bulk change or a stepped create.",
+          "rtl": "The icon, counts and links follow the reading direction; digits keep their order.",
+          "when_not": "For a single save; use a toast.",
+          "do_1": "Say what was done in the heading, with the number.",
+          "do_2": "Give each failure a reason people can act on.",
+          "dont_1": "Do not close a step that has failures.",
+          "dont_2": "Do not announce the countdown every second.",
+          "alternative": {
+            "result": "For the outcome of one action.",
+            "empty_state": "For a list with nothing in it yet."
+          }
         }
       }
     }

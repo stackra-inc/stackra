@@ -699,3 +699,10 @@ export type { RequirementStepsDrawerContractProps } from "#contracts/types/requi
 export type { RequirementAttestFormContractProps } from "#contracts/types/requirement-attest-form-contract-props.type";
 export type { ContactSupportButtonContractProps } from "#contracts/types/contact-support-button-contract-props.type";
 export type { RequirementsCenterContractProps } from "#contracts/types/requirements-center-contract-props.type";
+// Record pager and success state (STA-3747).
+export type { RecordPagerContractProps } from "#contracts/types/record-pager-contract-props.type";
+export type { RecordSaveActionsContractProps } from "#contracts/types/record-save-actions-contract-props.type";
+export type { SuccessStateContractProps } from "#contracts/types/success-state-contract-props.type";
+export type { SuccessCounts } from "#contracts/types/success-counts.type";
+export type { SuccessFailure } from "#contracts/types/success-failure.type";
+export type { SuccessLink } from "#contracts/types/success-link.type";

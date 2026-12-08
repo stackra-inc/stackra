@@ -1398,5 +1398,33 @@
     "failed_complete": "Dit kon niet als klaar worden gemarkeerd. Probeer het opnieuw.",
     "failed_check": "De controle kon niet worden uitgevoerd. Probeer het opnieuw.",
     "failed_support": "Je bericht kon niet worden verstuurd. Probeer het opnieuw."
+  },
+  "record_pager": {
+    "label": "Records in deze lijst",
+    "position": "{index} van {total}",
+    "previous": "Vorige record",
+    "next": "Volgende record",
+    "discard_title": "Niet-opgeslagen wijzigingen verwerpen?",
+    "discard_description": "Je hebt wijzigingen die niet zijn opgeslagen. Als je naar een andere record gaat, gaan ze verloren.",
+    "discard": "Wijzigingen verwerpen",
+    "keep_editing": "Verder bewerken",
+    "save": "Opslaan",
+    "save_and_next": "Opslaan en volgende"
+  },
+  "success_state": {
+    "done": "Klaar",
+    "partial": "Deels klaar",
+    "failed_outcome": "Niet gelukt",
+    "counts": "Resultaten",
+    "created": "Aangemaakt",
+    "updated": "Bijgewerkt",
+    "skipped": "Overgeslagen",
+    "failed": "Mislukt",
+    "failures": "Wat is mislukt",
+    "next": "Wat er nu gebeurt",
+    "links": "Nieuwe records",
+    "closing_in": "Sluit over {seconds} s",
+    "closing_announce": "{count, plural, one {Dit sluit vanzelf over # seconde. Kies Openhouden om te blijven.} other {Dit sluit vanzelf over # seconden. Kies Openhouden om te blijven.}}",
+    "keep_open": "Openhouden"
   }
 }
