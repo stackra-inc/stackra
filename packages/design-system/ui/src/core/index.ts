@@ -97,6 +97,8 @@ export { isRequirementUrl } from "#core/functions/is-requirement-url.function";
 export { pagerPositionOf } from "#core/functions/pager-position-of.function";
 export type { PagerPosition } from "#core/types/pager-position.type";
 export { swapPathId } from "#core/functions/swap-path-id.function";
+export { selectionAfterClose } from "#core/functions/selection-after-close.function";
+export { moveTab } from "#core/functions/move-tab.function";
 export { successOutcomeOf } from "#core/functions/success-outcome-of.function";
 export type { SuccessOutcome } from "#core/types/success-outcome.type";
 export { confirmationOf } from "#core/functions/confirmation-of.function";

@@ -47,6 +47,19 @@
     "more_label": "Altre schede",
     "close": "Chiudi {tab}"
   },
+  "editor_tabs": {
+    "label": "Schede aperte",
+    "add": "Nuova scheda",
+    "all": "Tutte le schede",
+    "unsaved": "{tab}, modifiche non salvate",
+    "close_hint": "Canc chiude la scheda.",
+    "move_hint": "Alt o Opzione con una freccia la sposta.",
+    "moved": "{tab} spostata in posizione {position} di {count}",
+    "menu": "Azioni per {tab}",
+    "move_left": "Sposta a sinistra",
+    "move_right": "Sposta a destra",
+    "move_to": "Sposta in {host}"
+  },
   "navigation_menu": {
     "label": "Navigazione principale"
   },

@@ -47,6 +47,19 @@
     "more_label": "Autres onglets",
     "close": "Fermer {tab}"
   },
+  "editor_tabs": {
+    "label": "Onglets ouverts",
+    "add": "Nouvel onglet",
+    "all": "Tous les onglets",
+    "unsaved": "{tab}, modifications non enregistrées",
+    "close_hint": "Suppr ferme l’onglet.",
+    "move_hint": "Alt ou Option avec une flèche le déplace.",
+    "moved": "{tab} déplacé en position {position} sur {count}",
+    "menu": "Actions pour {tab}",
+    "move_left": "Déplacer à gauche",
+    "move_right": "Déplacer à droite",
+    "move_to": "Déplacer vers {host}"
+  },
   "navigation_menu": {
     "label": "Navigation principale"
   },

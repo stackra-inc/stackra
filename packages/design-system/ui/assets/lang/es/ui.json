@@ -47,6 +47,19 @@
     "more_label": "Más pestañas",
     "close": "Cerrar {tab}"
   },
+  "editor_tabs": {
+    "label": "Pestañas abiertas",
+    "add": "Nueva pestaña",
+    "all": "Todas las pestañas",
+    "unsaved": "{tab}, cambios sin guardar",
+    "close_hint": "Supr cierra la pestaña.",
+    "move_hint": "Alt u Opción con una flecha la mueve.",
+    "moved": "{tab} se movió a la posición {position} de {count}",
+    "menu": "Acciones de {tab}",
+    "move_left": "Mover a la izquierda",
+    "move_right": "Mover a la derecha",
+    "move_to": "Mover a {host}"
+  },
   "navigation_menu": {
     "label": "Navegación principal"
   },

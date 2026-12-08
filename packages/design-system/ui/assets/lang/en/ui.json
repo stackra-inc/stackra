@@ -47,6 +47,19 @@
     "more_label": "More tabs",
     "close": "Close {tab}"
   },
+  "editor_tabs": {
+    "label": "Open tabs",
+    "add": "New tab",
+    "all": "All tabs",
+    "unsaved": "{tab}, unsaved changes",
+    "close_hint": "Delete closes the tab.",
+    "move_hint": "Alt or Option with an arrow key moves it.",
+    "moved": "{tab} moved to position {position} of {count}",
+    "menu": "Actions for {tab}",
+    "move_left": "Move left",
+    "move_right": "Move right",
+    "move_to": "Move to {host}"
+  },
   "navigation_menu": {
     "label": "Main navigation"
   },

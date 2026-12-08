@@ -47,6 +47,19 @@
     "more_label": "Meer tabbladen",
     "close": "{tab} sluiten"
   },
+  "editor_tabs": {
+    "label": "Open tabbladen",
+    "add": "Nieuw tabblad",
+    "all": "Alle tabbladen",
+    "unsaved": "{tab}, niet-opgeslagen wijzigingen",
+    "close_hint": "Delete sluit het tabblad.",
+    "move_hint": "Alt of Option met een pijltoets verplaatst het.",
+    "moved": "{tab} verplaatst naar positie {position} van {count}",
+    "menu": "Acties voor {tab}",
+    "move_left": "Naar links verplaatsen",
+    "move_right": "Naar rechts verplaatsen",
+    "move_to": "Verplaatsen naar {host}"
+  },
   "navigation_menu": {
     "label": "Hoofdnavigatie"
   },

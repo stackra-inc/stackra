@@ -47,6 +47,19 @@
     "more_label": "Weitere Tabs",
     "close": "{tab} schließen"
   },
+  "editor_tabs": {
+    "label": "Geöffnete Tabs",
+    "add": "Neuer Tab",
+    "all": "Alle Tabs",
+    "unsaved": "{tab}, ungespeicherte Änderungen",
+    "close_hint": "Entf schließt den Tab.",
+    "move_hint": "Alt oder Wahltaste mit einer Pfeiltaste verschiebt ihn.",
+    "moved": "{tab} an Position {position} von {count} verschoben",
+    "menu": "Aktionen für {tab}",
+    "move_left": "Nach links verschieben",
+    "move_right": "Nach rechts verschieben",
+    "move_to": "Verschieben nach: {host}"
+  },
   "navigation_menu": {
     "label": "Hauptnavigation"
   },
