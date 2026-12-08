@@ -270,7 +270,13 @@ signing certificate. Without them every call refuses `unsupported`. `ExpoPasskey
   (web, desktop, and the phone's system authentication session) to Apple through ZITADEL. A phone app that wants
   Apple's native sheet uses the `AppleSignIn` port: `ExpoAppleSignInDriver` needs `expo-apple-authentication` in the
   app (an optional peer, `catalog:mobile`; without it every call throws an error naming it), the app renders that
-  library's `AppleAuthenticationButton`, and the server checks the token's nonce and exchanges it (not built here).
+  library's `AppleAuthenticationButton`, and the server checks the token and exchanges it (not built here). The
+  checks, in order: the server makes a random nonce per attempt and keeps it with the attempt; the app passes it to
+  `AppleSignIn.signIn`, which hands Apple its SHA-256; the server verifies the identity token's signature against
+  Apple's published keys (`https://appleid.apple.com/auth/keys`), `iss` `https://appleid.apple.com`, `aud` the app's
+  bundle id, `exp`, and that `nonce` is the SHA-256 of the nonce it kept (then forgets the nonce, so a token is used
+  once). The browser route (`externalSignIn(SocialProvider.Apple, …)`) and the native OAuth handoff
+  (`NativeBffService`, STA-3684) need none of this: the identity provider runs Apple's code flow itself.
   An iOS app that offers any social provider must offer Apple too; runway's `mobile.<app>.signIn.social` refuses one
   that does not and adds the `com.apple.developer.applesignin` entitlement. The labels are
   `identity::enums.social_provider.apple` and `identity::ui.sign_in.continue_with_apple`.
