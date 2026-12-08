@@ -2,10 +2,11 @@
  * Stackra file contract:
  * Purpose: `expoConfigOf(base, input)`, the Expo app config of one product app (or one scope's white-label variant of
  *          it): the template line's base `expo` block with the runway identity (name, ids, scheme, app links, tablet),
- *          the runtime version from the template line (a member app's own, else the app-version policy), the EAS project and update URL, the config plugins of the
- *          enabled capabilities and their flags (`extra.capabilities`, which the app reads to wire its drivers),
- *          every disabled capability's plugins, Info.plist keys, entitlements and Android permissions taken out, and
- *          the Sign in with Apple entitlement when the app offers Apple.
+ *          the runtime version from the template line (a member app's own, else the app-version policy), the EAS
+ *          project and update URL, the config plugins of the enabled capabilities and their flags
+ *          (`extra.capabilities`, which the app reads to wire its drivers), every disabled capability's plugins,
+ *          Info.plist keys, entitlements and Android permissions taken out, and the Sign in with Apple entitlement
+ *          when the app offers Apple.
  * Boundary: pure: data in, the `expo` block out; the job writes it. The slug is the app's `eas.slug`, else
  *           `<project>-<app>`: the slug of the app's EAS project, which EAS checks against the project id. The first entry of `identity.name` is the store name; per-locale names are not written.
  * Runtime: node

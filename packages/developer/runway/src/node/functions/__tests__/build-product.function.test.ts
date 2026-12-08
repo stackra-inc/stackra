@@ -2,8 +2,9 @@
  * Stackra file contract:
  * Purpose: the product build and deploy test set (`buildProduct`, `deployProduct`) on two products with no app members:
  *          the template PR's root runway and academy's (three surfaces, a portal preset, one mobile app with three
- *          packages), and on a product whose mobile app is an `app:mobile` member (packed, never written, STA-3665). A dry run plans the bundles, writes each app's config with only its capability flags and its
- *          packages built in, and records the EAS builds; a real build runs the bundler against the shell's import
+ *          packages), and on a product whose mobile app is an `app:mobile` member (packed, never written, STA-3665).
+ *          A dry run plans the bundles, writes each app's config with only its capability flags and its packages
+ *          built in, and records the EAS builds; a real build runs the bundler against the shell's import
  *          map and writes the bundle manifest; a flag the line does not offer is refused; the deploy publishes the
  *          built bundles and host rows, lists the landing seeds and submits the builds, and refuses a production deploy
  *          without its approval or an app without store accounts.
