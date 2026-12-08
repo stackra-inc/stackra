@@ -23,8 +23,10 @@
  *          `--target workers` is the golden path (STA-3765): `stackra create --target workers`, so `stackra dev` serves
  *          the service on local workerd with PGlite and no Docker (`wrangler dev` prints `Ready on <url>`), the same
  *          probes and signed-in calls, then two more steps before `stop`: `bundle` (`stackra runway workers:export
- *          --env staging` and `stackra build` in the service: the Workers bundle a deploy uploads) and `plan`
- *          (`runway plan staging --json` at the app root: names only, no account). The summary also gives the time
+ *          --env <env>` and `stackra build` in the service: the Workers bundle a deploy uploads) and `plan`
+ *          (`stackra runway plan <env> --json` at the app root: names only, no account), where `<env>` is the app's
+ *          first deployed environment (`deployEnvironmentOf`: the first one in its root `runway.yaml` other than `dev`;
+ *          the 0.36 starter has `dev` and `preview`, no `staging`). The summary also gives the time
  *          from `create` to a running app (the `create` and `start` steps). The default target, `engine`, is the run
  *          above on the self-hosted engine. `--lane` sets `STACKRA_LANE` (the dev facts' lane);
  *          the API is the address `stackra dev` prints, so one run per host at a time. It writes `create-smoke.json` and
@@ -55,6 +57,8 @@ import {
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
+
+import { parse as parseYaml } from "yaml";
 
 /** The steps, in the order they run. */
 export const STEPS = Object.freeze([
@@ -136,6 +140,24 @@ export function timeToRunning(steps) {
   const rows = ["create", "start"].map((name) => steps.find((row) => row.name === name));
   if (rows.some((row) => row?.status !== "passed")) return undefined;
   return Math.ceil(rows.reduce((total, row) => total + row.ms, 0) / 1000);
+}
+
+/**
+ * The environment the `bundle` and `plan` steps use: the first environment of the app's root `runway.yaml` that is not
+ * `dev` (the one a first deploy goes to), else `staging` when the file is missing or names none.
+ * @param text - the root `runway.yaml`, or undefined when the app has none.
+ * @returns an environment name.
+ */
+export function deployEnvironmentOf(text) {
+  let environments;
+  try {
+    environments = text === undefined ? undefined : parseYaml(text)?.environments;
+  } catch {
+    environments = undefined;
+  }
+  const names =
+    typeof environments === "object" && environments !== null ? Object.keys(environments) : [];
+  return names.find((name) => name !== "dev") ?? "staging";
 }
 
 /** The token `stackra dev token` printed (its last non-empty line), or undefined when that is not a JWS. */
@@ -344,6 +366,11 @@ export async function runCreateSmoke(options, deps) {
   const state = { api: undefined, dev: undefined, token: undefined, note: undefined };
   const workers = options.target === "workers";
   const service = join(app, options.service);
+  /** The app's first deployed environment, read when the bundle step runs (the app exists by then). */
+  const deployEnvironment = () => {
+    const file = join(app, "runway.yaml");
+    return deployEnvironmentOf(existsSync(file) ? readFileSync(file, "utf8") : undefined);
+  };
 
   /** Runs one step: a reason it returns, or an error it throws, fails it; "skipped" skips it. */
   const step = async (name, body) => {
@@ -531,13 +558,19 @@ export async function runCreateSmoke(options, deps) {
               (await must(
                 "bundle",
                 "pnpm",
-                ["exec", "stackra", "runway", "workers:export", "--env", "staging"],
+                ["exec", "stackra", "runway", "workers:export", "--env", deployEnvironment()],
                 service,
               )) ?? must("bundle", "pnpm", ["exec", "stackra", "build"], service),
           ],
           [
             "plan",
-            () => must("plan", "pnpm", ["exec", "runway", "plan", "staging", "--json"], app),
+            () =>
+              must(
+                "plan",
+                "pnpm",
+                ["exec", "stackra", "runway", "plan", deployEnvironment(), "--json"],
+                app,
+              ),
           ],
         ]
       : []),

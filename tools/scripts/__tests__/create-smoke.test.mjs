@@ -22,6 +22,7 @@ import { fileURLToPath } from "node:url";
 
 import {
   apiOrigin,
+  deployEnvironmentOf,
   judgeReadyz,
   listPackages,
   readOptions,
@@ -491,7 +492,7 @@ test("--target workers: the golden path passes every step in order, bundle and p
   const plan = calls.run.find((run) => run.args.includes("plan"));
   assert.deepEqual(
     [plan.args, plan.cwd],
-    [["exec", "runway", "plan", "staging", "--json"], "/out/app"],
+    [["exec", "stackra", "runway", "plan", "staging", "--json"], "/out/app"],
   );
   assert.match(renderSummary(summary), /^## Golden path \(Workers\): passed/);
   assert.match(renderSummary(summary), /Time from `create` to a running app: \d+ s\./);
@@ -533,6 +534,14 @@ test("reads the Ready on line of wrangler dev as the API", () => {
 function stepRow(name, status, ms) {
   return { name, status, ms };
 }
+
+test("bundles and plans the first deployed environment of the app's runway", () => {
+  const runway = ["environments:", "  dev: {}", "  preview:", "    region: eu", ""].join("\n");
+  assert.equal(deployEnvironmentOf(runway), "preview");
+  assert.equal(deployEnvironmentOf("environments:\n  dev: {}\n"), "staging");
+  assert.equal(deployEnvironmentOf(undefined), "staging");
+  assert.equal(deployEnvironmentOf("environments: [\n"), "staging");
+});
 
 test("times create to a running app only when both passed", () => {
   assert.equal(
