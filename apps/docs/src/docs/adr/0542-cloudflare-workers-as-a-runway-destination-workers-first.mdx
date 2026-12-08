@@ -179,6 +179,48 @@ under `nodejs_compat` and reaches storage only through a port. The eight web-sta
 entries still never load. Proposed by the completeness review on 2026-12-07 under the owner's standing order for
 STA-3397; it changes only which candidates the Workers wiring lists, and the engine wiring is unchanged.
 
+## Amendment 2026-12-08: one Worker per app, and a Workers for Platforms destination
+
+**Context.** A platform that hosts apps for its own customers puts each app into a Cloudflare Workers for Platforms
+dispatch namespace as one user Worker (Tanel: namespace `agentic-apps` behind `workers/apps-router`, owner priority P5,
+STA-3622). Decisions 1 and 2 give each service its own Worker, uploaded with `wrangler versions upload`. A user Worker
+is uploaded through the dispatch namespace API instead, has no gradual deployments, and its Cron Triggers and queue
+consumers are the platform's to attach. N service scripts per app would also multiply the platform's routing, tags and
+limits by N.
+
+**Decision.**
+
+1. **Bundle mode.** Runway can bundle every service of an app into one Worker script. Gen still writes each service's
+   own Workers entry, unchanged; Runway merges their facts (`mergeWorkerBuildFacts`: a binding name is one resource
+   per app, conflicts are refused together), writes `.stackra/bundle/worker.ts` under a host service, and wrangler
+   bundles it with no upload. `createWorkerBundle` (`@stackra/app/worker`) is the app router: probes and version for
+   the bundle, mounts by longest path prefix, queues by consumer, crons by expression, and a fallback for the front
+   end. Per-service Workers stay the default of `cloudflare-workers`.
+2. **In-process service calls.** A service calls a sibling through its client as before; in bundle mode its config
+   points `clients.producers.<module>` at `https://<member>.<internalDomain>` (`stackra.internal` by default) and the
+   bundle answers that host with the member's own `fetch`, in the calling invocation's context (an
+   `AsyncLocalStorage` under `nodejs_compat`). The call keeps its guards, service token and error envelope and leaves
+   no network hop. Filling those producer URLs by default for a bundled app is a follow-up; today the config says so.
+3. **The `cloudflare-wfp` destination.** A new driver of the provider port uploads the bundle through the Workers for
+   Platforms API (a `WorkersForPlatforms` port with a `cloudflare` driver and a `memory` driver for tests and dry
+   runs). Its settings, `targets.cloudflare-wfp`, are configuration: namespace, account and token by env var name,
+   app and tenant ids, the script name template, extra tags, members and mounts, the generated service bindings plus
+   D1 and plain-text vars, the outbound hook to the platform's app gateway, the tick route, and whether Runway runs
+   the migrations. Nothing in them is a Tanel constant.
+4. **Tags and idempotency.** Each script is tagged `tenant-<id>`, `app-<id>`, `env-<environment>`, `sha-<commit>` and
+   `bundle-<hash>`; the hash covers the modules and the metadata, never a secret. A deploy whose hash is live uploads
+   nothing and rewrites only the secrets and tags. Verify and current read the `sha-` tag; rollback re-applies the
+   earlier commit; `stackra runway wfp:remove` deletes the script and nothing else.
+5. **Crons and consumers.** No Cron Trigger and no queue consumer is uploaded with a user Worker. The bundle's crons run
+   from a tick route the platform's scheduler POSTs to with a secret bearer (off while the secret is unset). A bundle
+   that consumes a queue is refused unless the settings say the platform attaches consumers.
+6. **No account needed to build.** `stackra runway wfp:bundle` builds the bundle and stops, for a platform that uploads
+   with its own publish path. Plans name every API call; a dry run checks every id, secret and binding and builds,
+   but uploads nothing. Agents and tests never apply against a real account (ADR 0352 decision 6).
+
+The outbound Worker itself, the namespace and the dispatcher's routing stay the platform's (Tanel's STA-3243). Proposed
+under the owner's P5 order of 2026-12-08 for STA-3622; decisions 1 to 11 are unchanged for per-service Workers.
+
 ## Supersedes and sources
 
 `Supersedes: none`. Amends 0124, 0091 and 0519 decision 1.

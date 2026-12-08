@@ -13,7 +13,13 @@
  *          step (STA-265), the Worker version proof (`WORKER_VERSION`, `WorkerVersionProof`, `servedVersionProblem`,
  *          STA-2786), the generated Workers service target (ADR 0542: `WORKER_BUILD_FACTS_SCHEMA`,
  *          `WORKER_SERVICE_SETTINGS_SCHEMA`, `renderWorkerBindings`, `renderWorkerServiceConfig`,
- *          `renderWorkerBuildConfig`, `workerServiceSteps`, `WORKERS_SERVICE_CONFIG`, `workerNameOf`, `queueNamePrefixOf`, `durableObjectMigrationsOf`), the non-interactive EAS sequence check (`easPreflight`, `EAS_SEQUENCE`, `EasSequenceStep`, `appleTeamEnvOf`, `APPLE_TEAM_TYPES`, STA-3701), Runway's layers (`resolveRootRunway`, `resolveMemberRunway`, `renderResolvedRunway`,
+ *          `renderWorkerBuildConfig`, `workerServiceSteps`, `WORKERS_SERVICE_CONFIG`, `workerNameOf`, `queueNamePrefixOf`, `durableObjectMigrationsOf`), the
+ *          one-Worker app bundle and its Workers for Platforms destination (ADR 0542 amendment of 2026-12-08, STA-3622:
+ *          `mergeWorkerBuildFacts`, `WORKER_BUNDLE_FACTS_SCHEMA`, `WORKER_BUNDLE_FILES`, `renderWorkerBundleEntry`,
+ *          `CLOUDFLARE_WFP_SETTINGS_SCHEMA`, `renderWfpMetadata`, `wfpScriptIdsOf`, `wfpOwnerIssuesOf`, `wfpSecretNamesOf`,
+ *          `WFP_TAGS` and the
+ *          `WorkersForPlatforms` port), the non-interactive EAS sequence check (`easPreflight`, `EAS_SEQUENCE`,
+ *          `EasSequenceStep`, `appleTeamEnvOf`, `APPLE_TEAM_TYPES`, STA-3701), Runway's layers (`resolveRootRunway`, `resolveMemberRunway`, `renderResolvedRunway`,
  *          `HostingPreset`, `RunwayValueSource`, plan item A42: the effective configuration `stackra runway show
  *          --resolved` prints and a self-hosted driver reads), the root defaults table and its comparison
  *          (`RUNWAY_DEFAULTS`, `RunwayKeyLevel`, `compareWithDefaults`, the owner's direction of 2026-12-04), the
@@ -54,6 +60,29 @@ export { WORKER_BUILD_FACTS_SCHEMA } from "#core/constants/worker-build-facts-sc
 export { WORKER_SERVICE_SETTINGS_SCHEMA } from "#core/constants/worker-service-settings-schema.constant";
 export { WORKER_SERVICE_FILES } from "#core/constants/worker-service-files.constant";
 export { WORKER_SERVICE_PROBES } from "#core/constants/worker-service-probes.constant";
+export { CLOUDFLARE_WFP_SETTINGS_SCHEMA } from "#core/constants/cloudflare-wfp-settings-schema.constant";
+export { WFP_TAGS } from "#core/constants/wfp-tags.constant";
+export { WORKER_BUNDLE_FACTS_SCHEMA } from "#core/constants/worker-bundle-facts-schema.constant";
+export { WORKER_BUNDLE_FILES } from "#core/constants/worker-bundle-files.constant";
+export { mergeWorkerBuildFacts } from "#core/functions/merge-worker-build-facts.function";
+export { renderWfpMetadata } from "#core/functions/render-wfp-metadata.function";
+export { renderWorkerBundleEntry } from "#core/functions/render-worker-bundle-entry.function";
+export { wfpOwnerIssuesOf } from "#core/functions/wfp-owner-issues-of.function";
+export { wfpScriptIdsOf } from "#core/functions/wfp-script-ids-of.function";
+export { wfpSecretNamesOf } from "#core/functions/wfp-secret-names-of.function";
+export { WorkersForPlatforms } from "#core/ports/workers-for-platforms.port";
+export type { CloudflareWfpSettings } from "#core/types/cloudflare-wfp-settings.type";
+export type { RenderWfpMetadataOptions } from "#core/types/render-wfp-metadata-options.type";
+export type { RenderWorkerBundleEntryOptions } from "#core/types/render-worker-bundle-entry-options.type";
+export type { WfpBinding } from "#core/types/wfp-binding.type";
+export type { WfpBundleSummary } from "#core/types/wfp-bundle-summary.type";
+export type { WfpModule } from "#core/types/wfp-module.type";
+export type { WfpScript } from "#core/types/wfp-script.type";
+export type { WfpScriptIds } from "#core/types/wfp-script-ids.type";
+export type { WfpScriptMetadata } from "#core/types/wfp-script-metadata.type";
+export type { WfpScriptUpload } from "#core/types/wfp-script-upload.type";
+export type { WorkerBundleFacts } from "#core/types/worker-bundle-facts.type";
+export type { WorkerBundleInput } from "#core/types/worker-bundle-input.type";
 export { DIRECT_DATABASE_URL_VARIABLE } from "#core/constants/direct-database-url-variable.constant";
 export { durableObjectMigrationsOf } from "#core/functions/durable-object-migrations-of.function";
 export { durableObjectTag } from "#core/functions/durable-object-tag.function";

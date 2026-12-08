@@ -1,7 +1,8 @@
 /**
  * Stackra file contract:
  * Purpose: `SERVICE_TARGETS`, the destinations that run a repository's services (`encore-cloud`, `aws-ecs`, `compose`,
- *          `helm`, and `cloudflare-workers` for its generated service members, ADR 0542), so a deploy to one ships the
+ *          `helm`, `cloudflare-workers` for its generated service members, ADR 0542, and `cloudflare-wfp`, an app's
+ *          services bundled into one Workers for Platforms user Worker, ADR 0542 amendment of 2026-12-08), so a deploy to one ships the
  *          services' Postgres migrations; `deployEvidence` and `runway evidence` judge `destructive` for them from gen's
  *          migration classes, and `runway migrations:record` records what such a deploy applied.
  * Boundary: a frozen set of target names. `cloudflare-workers` also ships hand-written Workers that run no Postgres
@@ -18,4 +19,5 @@ export const SERVICE_TARGETS: ReadonlySet<string> = new Set([
   "compose",
   "helm",
   "cloudflare-workers",
+  "cloudflare-wfp",
 ]);

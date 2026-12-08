@@ -3,7 +3,7 @@ title: "runway workers:export"
 description: "Exports the Cloudflare Workers build of each generated service: gen's entry, routes and facts, and the id-free build config."
 ---
 
-{/* Stackra file contract. Purpose: the page of `stackra runway workers:export` (ADR 0542): what it writes, what it prints, its exit codes and where it runs. Boundary: documentation of the CLI command `RunwayWorkersExportCommand` and Runway's `exportWorkerBuilds`; the code is the contract. Runtime: docs. Governing contract: ADR 0542 (decisions 1, 2 and 11). */}
+{/* Stackra file contract. Purpose: the page of `stackra runway workers:export` (ADR 0542): what it writes, what it prints, its exit codes and where it runs. Boundary: documentation of the CLI command `RunwayWorkersExportCommand` and Runway's `exportWorkerBuilds`; the code is the contract. Runtime: docs. Governing contract: ADR 0542 (decisions 1, 2 and 11, amendment of 2026-12-08). */}
 
 Exports the Cloudflare Workers build of each generated service: gen's entry, routes and facts, and the id-free build
 config.
@@ -33,6 +33,10 @@ environment's Hyperdrive, KV, R2 and Secrets Store ids, is rendered by the Worke
 the upload.
 
 It is the first step of a Workers service deploy: [`runway plan`](/runway/plan) lists it before the migrations.
+
+To ship a whole app as **one** Worker into a Workers for Platforms dispatch namespace instead, see
+[Workers for Platforms](/runway/workers-for-platforms): each service is exported the same way, then Runway bundles
+them behind one app router.
 
 ## What it prints
 
