@@ -12,6 +12,7 @@
  */
 import { buildConfig } from "@stackra/config";
 import { SecretStore } from "@stackra/config/contracts";
+import type { Url } from "@stackra/contracts";
 import { afterEach, describe, expect, it } from "@stackra/testing";
 import { vi } from "vitest";
 
@@ -89,7 +90,7 @@ const SECRETS = new (class extends SecretStore {
 const LINK = "https://app.acme.example/auth/callback";
 
 /** A native service, its provider admin and codes for the issuer, client, origins and link above. */
-function setup(link: string = LINK) {
+function setup(link: Url | "" = LINK) {
   const idp = new MemoryIdpAdminDriver();
   const identity = buildConfig(IdentityConfig, {
     values: { issuer: ISSUER, clientId: CLIENT_ID },
