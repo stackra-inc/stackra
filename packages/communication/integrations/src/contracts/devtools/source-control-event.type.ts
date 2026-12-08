@@ -12,7 +12,7 @@ import type { SourceControlEventKind } from "#contracts/devtools/source-control-
 
 /** A normalised source-control event. */
 export interface SourceControlEvent {
-  /** What happened. */
+  /** What happened: the event's kind. */
   readonly kind: SourceControlEventKind;
 
   /** The host's id of this delivery, for dedupe. */

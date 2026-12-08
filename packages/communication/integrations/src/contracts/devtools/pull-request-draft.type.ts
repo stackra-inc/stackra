@@ -9,7 +9,7 @@
 
 /** A pull request to open. */
 export interface PullRequestDraft {
-  /** The title. */
+  /** The pull request's title. */
   readonly title: string;
 
   /** The description, in the host's Markdown. */

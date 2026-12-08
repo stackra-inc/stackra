@@ -41,7 +41,7 @@ export interface SourceControlConnector {
   listRepositories: (cursor?: string) => Promise<SourceRepositoryPage>;
 
   /**
-   * Repository `fullName`.
+   * The repository named `fullName`.
    *
    * @returns null when it does not exist or the account may not see it.
    */

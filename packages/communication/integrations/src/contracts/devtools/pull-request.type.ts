@@ -14,7 +14,7 @@ export interface PullRequest {
   /** The per-repository number. */
   readonly number: number;
 
-  /** The title. */
+  /** The pull request's title. */
   readonly title: string;
 
   /** The description, in the host's Markdown. */

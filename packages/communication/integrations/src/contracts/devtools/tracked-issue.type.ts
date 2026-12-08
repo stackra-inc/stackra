@@ -22,7 +22,7 @@ export interface TrackedIssue {
   /** The project (team) key it belongs to. */
   readonly project: string;
 
-  /** The title. */
+  /** The issue's title. */
   readonly title: string;
 
   /** The description, in the tracker's Markdown. */

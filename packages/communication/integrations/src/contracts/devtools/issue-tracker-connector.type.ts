@@ -35,7 +35,7 @@ export interface IssueTrackerConnector {
   listIssues: (query: TrackedIssueQuery) => Promise<TrackedIssuePage>;
 
   /**
-   * Issue `key`.
+   * The issue with key `key`.
    *
    * @returns null when it does not exist or the account may not see it.
    */

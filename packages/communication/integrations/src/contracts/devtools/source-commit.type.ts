@@ -8,7 +8,7 @@
  */
 import type { DevToolUser } from "#contracts/devtools/dev-tool-user.type";
 
-/** A commit. */
+/** A commit on the host. */
 export interface SourceCommit {
   /** The full commit sha. */
   readonly sha: string;

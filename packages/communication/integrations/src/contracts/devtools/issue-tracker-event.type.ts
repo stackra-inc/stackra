@@ -12,7 +12,7 @@ import type { IssueTrackerEventKind } from "#contracts/devtools/issue-tracker-ev
 
 /** A normalised issue-tracker event. */
 export interface IssueTrackerEvent {
-  /** What happened. */
+  /** What happened: the event's kind. */
   readonly kind: IssueTrackerEventKind;
 
   /** The tracker's id of this delivery, for dedupe. */

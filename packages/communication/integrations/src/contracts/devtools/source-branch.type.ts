@@ -6,7 +6,7 @@
  * Governing contract: STA-3551; ADR 0355 (decisions 1 and 6); ADR 0447 (connectors by capability).
  */
 
-/** A branch. */
+/** A branch of a repository. */
 export interface SourceBranch {
   /** The branch name, without `refs/heads/`. */
   readonly name: string;

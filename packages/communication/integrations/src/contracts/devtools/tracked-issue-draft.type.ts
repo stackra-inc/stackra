@@ -11,7 +11,7 @@ import type { TrackedIssueState } from "#contracts/devtools/tracked-issue-state.
 
 /** An issue to create. */
 export interface TrackedIssueDraft {
-  /** The title. */
+  /** The issue's title. */
   readonly title: string;
 
   /** The description, in Markdown. */
