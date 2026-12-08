@@ -10,7 +10,7 @@
 export interface RotationRecord {
   /** The role group rotated. */
   readonly role: string;
-  /** `<project>/<environment>:<path>`. */
+  /** Where the new secrets were written, as `<project>/<environment>:<path>`. */
   readonly vaultPath: string;
   /** The secret names written there. */
   readonly names: readonly string[];

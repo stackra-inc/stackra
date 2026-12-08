@@ -38,7 +38,7 @@ export class RunwayDataCommand extends Command({
     "runway data render --cluster eu-main --env production --out infra/data",
   ],
 }) {
-  /** The action. */
+  /** The action the command runs, one of the data actions. */
   @Argument({ description: `The action (${DATA_ACTIONS.join(", ")})` })
   action!: string;
 
@@ -46,7 +46,7 @@ export class RunwayDataCommand extends Command({
   @Option({ description: "The cluster key (its file is <clusters>/<key>.yaml)" })
   cluster = "";
 
-  /** The environment. */
+  /** The environment the command runs for, such as staging or production. */
   @Option({ description: "The environment (staging, production, …)" })
   env = "";
 
@@ -56,7 +56,7 @@ export class RunwayDataCommand extends Command({
   })
   clusters = "";
 
-  /** One resource. */
+  /** The one figentra-data resource a per-database action acts on. */
   @Option({
     description: "One figentra-data resource (rotate, archive, drop, migrate, seed, restore-plan)",
   })

@@ -5,8 +5,10 @@
  * Runtime: isomorphic
  * Governing contract: ADR 0544 (Contract section; proposed, STA-3616).
  */
-/** One node. */
+/** A reference to one node of a cluster. */
 export interface NodeRef {
+  /** The key of the cluster the node belongs to. */
   readonly cluster: string;
+  /** The node's name in the cluster. */
   readonly name: string;
 }

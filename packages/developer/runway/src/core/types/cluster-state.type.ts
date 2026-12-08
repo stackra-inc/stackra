@@ -8,8 +8,11 @@
  */
 /** One live cluster. */
 export interface ClusterState {
+  /** The Postgres major version the cluster runs, when known. */
   readonly postgresVersion?: string;
+  /** The name of the node that is the current leader, when there is one. */
   readonly leader?: string;
+  /** Each node of the cluster with its role, state, replication lag and pending restart. */
   readonly nodes: readonly {
     readonly name: string;
     readonly role: "leader" | "replica" | "standby_leader" | "unknown";

@@ -7,7 +7,9 @@
  */
 /** A cluster's health; a failing check reports `down`, it does not throw. */
 export interface DataClusterHealth {
+  /** The cluster's overall status: down when any check is down. */
   readonly status: "up" | "down";
+  /** Each health check with its own status and an optional detail line. */
   readonly checks: readonly {
     readonly name: string;
     readonly status: "up" | "down";

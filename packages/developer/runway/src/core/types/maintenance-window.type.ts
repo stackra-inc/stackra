@@ -7,9 +7,12 @@
  */
 /** A weekly window. */
 export interface MaintenanceWindow {
+  /** The weekday the window opens on. */
   readonly day: "monday" | "tuesday" | "wednesday" | "thursday" | "friday" | "saturday" | "sunday";
   /** `HH:MM`, in `timeZone`. */
   readonly start: string;
+  /** How many minutes the window stays open. */
   readonly minutes: number;
+  /** The IANA time zone `start` is read in. */
   readonly timeZone: string;
 }

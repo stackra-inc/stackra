@@ -8,8 +8,11 @@
  */
 /** One live role. */
 export interface LiveRole {
+  /** The role's name on the cluster. */
   readonly name: string;
+  /** True when the role can log in. */
   readonly login: boolean;
+  /** The role's connection limit; -1 for none. */
   readonly connectionLimit: number;
   /** `ALTER ROLE ... IN DATABASE` settings of this database. */
   readonly settings: Readonly<Record<string, string>>;

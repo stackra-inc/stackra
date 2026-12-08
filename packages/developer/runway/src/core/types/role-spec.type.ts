@@ -12,7 +12,7 @@ import type { DatabaseRef } from "#core/types/database-ref.type";
 export interface RoleSpec extends DatabaseRef {
   /** The group role (`<db>_<kind>`); it holds every grant and never logs in. */
   readonly role: string;
-  /** Its kind. */
+  /** The role kind: owner, migrator, app, hd, ro or analytics. */
   readonly kind: DataRoleKind;
   /** The two login alternates (`<role>_a`, `<role>_b`); empty for the owner, which has no login. */
   readonly alternates: readonly string[];

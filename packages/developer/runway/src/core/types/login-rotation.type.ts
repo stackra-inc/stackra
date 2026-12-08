@@ -11,6 +11,7 @@ import type { RotationRecord } from "#core/types/rotation-record.type";
 
 /** One login's rotation. */
 export interface LoginRotation {
+  /** The rotation record: names and times only. */
   readonly rotation: RotationRecord;
   /** The Hyperdrive configuration updated with the new `hd` credentials, when there is one. */
   readonly hyperdrive?: HyperdriveRef;

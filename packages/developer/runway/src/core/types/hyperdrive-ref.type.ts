@@ -7,6 +7,8 @@
  */
 /** A Hyperdrive configuration. */
 export interface HyperdriveRef {
+  /** The Cloudflare id of the Hyperdrive configuration. */
   readonly id: string;
+  /** The name of the Hyperdrive configuration. */
   readonly name: string;
 }

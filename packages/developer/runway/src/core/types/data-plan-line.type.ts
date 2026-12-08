@@ -11,7 +11,9 @@ import type { DataStep } from "#core/types/data-step.type";
 
 /** One planned change. */
 export interface DataPlanLine {
+  /** What the change does to its target: create, alter, revoke, restart-required or replace-refused. */
   readonly kind: DataChangeKind;
+  /** The step of the apply order this change belongs to. */
   readonly step: DataStep;
   /** What it acts on (`role pay_main_production_app`). */
   readonly target: string;

@@ -8,7 +8,10 @@
  */
 /** One case's result. */
 export interface ConformanceResult {
+  /** The name of the conformance case that ran. */
   readonly case: string;
+  /** True when the driver met the case. */
   readonly passed: boolean;
+  /** Why the case failed, when it did. */
   readonly detail?: string;
 }

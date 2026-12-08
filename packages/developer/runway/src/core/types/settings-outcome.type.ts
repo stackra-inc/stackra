@@ -9,6 +9,8 @@
  */
 /** The answer of a settings change. */
 export interface SettingsOutcome {
+  /** The parameters that took effect now. */
   readonly applied: readonly string[];
+  /** The parameters that take effect at the next scheduled restart. */
   readonly pendingRestart: readonly string[];
 }

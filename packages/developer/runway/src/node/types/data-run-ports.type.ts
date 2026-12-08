@@ -10,5 +10,6 @@ import type { DataPorts } from "#core/types/data-ports.type";
 
 /** The ports of one run, with the cluster's backups. */
 export interface DataRunPorts extends DataPorts {
+  /** The driver for the cluster's backups, needed by drill and restore-plan. */
   readonly backups?: DatabaseBackups;
 }

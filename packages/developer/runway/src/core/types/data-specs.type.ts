@@ -17,12 +17,17 @@ import type { VaultTarget } from "#core/types/vault-target.type";
 
 /** One database's derived specs. */
 export interface DataSpecs {
+  /** The database to create, with its owner, collation and connection limit. */
   readonly database: DatabaseSpec;
+  /** The schemas to create in the database. */
   readonly schemas: readonly SchemaSpec[];
+  /** The approved extensions to create, each in its schema. */
   readonly extensions: readonly ExtensionSpec[];
+  /** Every role group of the database, with its logins and settings. */
   readonly roles: readonly RoleSpec[];
   /** Each login role group's reference, for rotation, with the endpoint its URL names. */
   readonly logins: readonly DataRoleRef[];
+  /** The grants that give each role group its privileges. */
   readonly grant: GrantSpec;
   /** The vault root; each role writes under `<path>/<kind>`. */
   readonly vault: VaultTarget;

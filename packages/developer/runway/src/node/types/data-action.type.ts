@@ -8,5 +8,5 @@
  */
 import type { DATA_ACTIONS } from "#node/constants/data-actions.constant";
 
-/** One action. */
+/** One of the actions `runway data` runs, from the DATA_ACTIONS list. */
 export type DataAction = (typeof DATA_ACTIONS)[number];

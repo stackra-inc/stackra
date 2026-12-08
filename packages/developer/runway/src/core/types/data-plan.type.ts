@@ -7,8 +7,9 @@
  */
 import type { DataPlanLine } from "#core/types/data-plan-line.type";
 
-/** One plan. */
+/** The set of changes one `runway data plan` found between the declaration and the live cluster. */
 export interface DataPlan {
+  /** Each planned change in apply order. */
   readonly lines: readonly DataPlanLine[];
   /** True when a line is `replace-refused` or the declaration breaks a cluster rule: apply writes nothing. */
   readonly refused: boolean;

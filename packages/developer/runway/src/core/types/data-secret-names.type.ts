@@ -8,11 +8,11 @@
  */
 /** The secret names of one role. */
 export interface DataSecretNames {
-  /** `<RESOURCE>_<ROLE>_USER`. */
+  /** The secret name that holds the login user, `<RESOURCE>_<ROLE>_USER`. */
   readonly user: string;
-  /** `<RESOURCE>_<ROLE>_PASSWORD`. */
+  /** The secret name that holds the login password, `<RESOURCE>_<ROLE>_PASSWORD`. */
   readonly password: string;
-  /** `<RESOURCE>_<ROLE>_URL`. */
+  /** The secret name that holds the connection URL, `<RESOURCE>_<ROLE>_URL`. */
   readonly url: string;
   /** Extra names the URL is also written under: `DATABASE_URL` for app, `DATABASE_DIRECT_URL` for migrator. */
   readonly aliases: readonly string[];

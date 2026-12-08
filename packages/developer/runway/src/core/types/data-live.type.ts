@@ -14,7 +14,9 @@ import type { HyperdriveState } from "#core/types/hyperdrive-state.type";
 export interface DataLive {
   /** Absent when the cluster could not be read: settings are then planned as changes from unknown. */
   readonly cluster?: ClusterState;
+  /** Each live database by resource name; a missing key means it does not exist. */
   readonly databases: Readonly<Record<string, DatabaseState>>;
+  /** Each live Hyperdrive configuration by name, or null when it does not exist. */
   readonly hyperdrive: Readonly<Record<string, HyperdriveState | null>>;
   /** `pg_settings.context` folded to reload or restart; wins over `DATA_SERVER_PARAMETERS`. */
   readonly settingContexts?: Readonly<Record<string, "reload" | "restart">>;

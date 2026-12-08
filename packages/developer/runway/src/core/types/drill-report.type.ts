@@ -7,10 +7,15 @@
  */
 /** One restore drill's result. */
 export interface DrillReport {
+  /** True when every restored database passed its checks. */
   readonly passed: boolean;
+  /** ISO time the drill started. */
   readonly startedAt: string;
+  /** ISO time the drill finished. */
   readonly finishedAt: string;
+  /** The point in time the drill restored to, when one was named. */
   readonly restoredTo?: string;
+  /** Each restored database with its result and an optional detail line. */
   readonly databases: readonly {
     readonly database: string;
     readonly passed: boolean;

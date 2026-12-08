@@ -5,10 +5,13 @@
  * Runtime: isomorphic
  * Governing contract: ADR 0544 (Contract section; proposed, STA-3616).
  */
-/** One switchover. */
+/** The record of one planned switchover from one node to another. */
 export interface SwitchoverRecord {
+  /** The key of the cluster that switched over. */
   readonly cluster: string;
+  /** The leader node before the switchover. */
   readonly from: string;
+  /** The node that became the leader. */
   readonly to: string;
   /** ISO time it was requested. */
   readonly at: string;

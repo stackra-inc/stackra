@@ -12,7 +12,7 @@ import type { EnsureOutcome } from "#core/types/ensure-outcome.type";
 import type { HyperdriveRef } from "#core/types/hyperdrive-ref.type";
 import type { RotationRecord } from "#core/types/rotation-record.type";
 
-/** One apply. */
+/** The result of one `runway data apply`: the plan it checked, whether it wrote, and what it did. */
 export interface DataApplyReport {
   /** The plan the apply checked first. */
   readonly plan: DataPlan;
@@ -20,7 +20,9 @@ export interface DataApplyReport {
   readonly applied: boolean;
   /** Each step in apply order, with what it acted on. */
   readonly outcomes: readonly (EnsureOutcome & { readonly target: string })[];
+  /** Each credential rotation the apply performed, as names and times only. */
   readonly rotations: readonly RotationRecord[];
+  /** Each Hyperdrive configuration the apply created or updated. */
   readonly hyperdrive: readonly HyperdriveRef[];
   /** Server settings that take effect at the next scheduled restart. */
   readonly pendingRestart: readonly string[];

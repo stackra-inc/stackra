@@ -14,7 +14,9 @@ import type { VaultWriter } from "#core/ports/vault-writer.port";
 
 /** The drivers of one run. */
 export interface DataPorts {
+  /** The driver that creates and changes databases, roles and grants. */
   readonly provisioner: DatabaseProvisioner;
+  /** The driver that writes generated secrets to the vault, blind. */
   readonly vault: VaultWriter;
   /** Needed when the plan changes a server setting. */
   readonly cluster?: DatabaseCluster;

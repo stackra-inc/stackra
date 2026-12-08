@@ -15,7 +15,7 @@ import type { HyperdriveRef } from "#core/types/hyperdrive-ref.type";
 import type { HyperdriveSpec } from "#core/types/hyperdrive-spec.type";
 import type { HyperdriveState } from "#core/types/hyperdrive-state.type";
 
-/** Hyperdrive configurations. */
+/** The port that creates, reads and removes Cloudflare Hyperdrive configurations for a database. */
 export abstract class HyperdriveConfigs extends Port {
   /** The driver's name (`cloudflare-api`, `memory`). */
   abstract readonly driver: string;

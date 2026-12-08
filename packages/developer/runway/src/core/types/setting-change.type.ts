@@ -7,9 +7,12 @@
  */
 /** One server parameter change. */
 export interface SettingChange {
+  /** The Postgres parameter name. */
   readonly name: string;
   /** The live value, when known. */
   readonly from?: string;
+  /** The value the parameter is set to. */
   readonly to: string;
+  /** Whether the change takes effect on a reload or needs a restart. */
   readonly context: "reload" | "restart";
 }
