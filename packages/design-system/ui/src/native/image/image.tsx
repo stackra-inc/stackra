@@ -4,7 +4,8 @@
  *          container radius and an optional caption. It is the Thumbnail stretched to the width, so it blurs up from
  *          `placeholderSrc`, fades in and falls back to an icon the same way. `isZoomable` makes it a button
  *          ("Open <alt>") that opens it full size in the Lightbox.
- * Boundary: no loading logic of its own (Thumbnail's; `isPriority` passes through, STA-3453). Decorative unless
+ * Boundary: no loading logic of its own (Thumbnail's; `isPriority` and `loading` pass through, STA-3453 and
+ *           STA-3686; React Native has no lazy loading, so the native Thumbnail ignores `loading`). Decorative unless
  *           `alt` names it; a zoomable image needs `alt`, which then names its button.
  * Runtime: react-native
  * Governing contract: ADR 0302 (decision 3); WCAG 2.2 SC 1.1.1 and 4.1.2; STA-1371 (gap build, owner approval
@@ -35,6 +36,7 @@ export function Image({
   caption,
   isZoomable,
   isPriority,
+  loading,
   className,
 }: ImageProps): ReactElement {
   const t = useUiText();
@@ -42,7 +44,7 @@ export function Image({
   const zoomed = isZoomable && src && alt ? { src, alt } : undefined;
   const picture = (
     <Thumbnail
-      {...omitUndefined({ src, placeholderSrc, fit, fallback, isPriority })}
+      {...omitUndefined({ src, placeholderSrc, fit, fallback, isPriority, loading })}
       {...(zoomed ? {} : omitUndefined({ alt }))}
       aspectRatio={aspectRatio}
       className={RADIUS}

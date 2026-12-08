@@ -2,7 +2,8 @@
  * Stackra file contract:
  * Purpose: proves the native Thumbnail is hidden without `alt` and one named image with it, sizes itself, blurs the
  *          placeholder, fades the image in on load (at once under reduced motion) and falls back to an icon with no
- *          image or a broken one.
+ *          image or a broken one; and that the web-only `loading` is taken off the props, never handed to the View
+ *          or the images (STA-3686).
  * Boundary: React Native and Reanimated are recording stand-ins that render plain DOM.
  * Runtime: node
  * Governing contract: ADR 0302 (decision 3); ADR 0022 (test placement); design-system gap inventory row 12.
@@ -75,6 +76,12 @@ describe("Thumbnail (native)", () => {
     expect(root["accessibilityRole"]).toBe("image");
     expect(root["accessibilityLabel"]).toBe("Iced latte");
     expect((root["style"] as unknown[])[0]).toEqual({ width: 40, aspectRatio: 2 });
+  });
+
+  it("drops the web-only loading prop instead of passing it to the View or the image (STA-3686)", () => {
+    render(<Thumbnail src="file:///hero.jpg" alt="Hero" loading="eager" />);
+    expect(state.views.every((props) => !("loading" in props))).toBe(true);
+    expect([...state.images, ...state.animated].every((props) => !("loading" in props))).toBe(true);
   });
 
   it("blurs the placeholder and fades the image in on load", () => {

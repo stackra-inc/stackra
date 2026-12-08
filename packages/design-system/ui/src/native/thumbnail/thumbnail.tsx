@@ -5,7 +5,8 @@
  *          shows while `src` loads, then the image fades in over it with Reanimated; with no image, or a broken one,
  *          an image icon shows on the default fill.
  * Boundary: reduced motion, or `isPriority` (a first-paint image, STA-3453), shows the image at once with no fade.
- *           Decorative unless `alt` names it as one image. Uses React Native's
+ *           `loading` is the web's lazy or eager loading; React Native has no lazy loading, so it is taken off the
+ *           props and ignored here (STA-3686). Decorative unless `alt` names it as one image. Uses React Native's
  *           Image, so no new dependency; colours and radius are tokens.
  * Runtime: react-native
  * Governing contract: ADR 0302 (decision 3); ADR 0312; design-system gap inventory row 12; WCAG 2.2 SC 1.1.1.
@@ -49,6 +50,8 @@ export function Thumbnail({
   fit = "cover",
   fallback,
   isPriority = false,
+  // Web only: React Native loads an image when it mounts, so the prop is dropped rather than passed to the View.
+  loading: _loading,
   className,
   style,
   ...rest

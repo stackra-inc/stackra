@@ -11323,6 +11323,7 @@
       "fit",
       "isPriority",
       "isZoomable",
+      "loading",
       "placeholderSrc",
       "src"
     ],
@@ -11346,6 +11347,7 @@
       "fit",
       "isPriority",
       "isZoomable",
+      "loading",
       "placeholderSrc",
       "src"
     ],
@@ -12396,6 +12398,7 @@
       "fit",
       "id",
       "isPriority",
+      "loading",
       "placeholderSrc",
       "ref",
       "size",
@@ -12422,6 +12425,7 @@
       "fit",
       "id",
       "isPriority",
+      "loading",
       "placeholderSrc",
       "ref",
       "size",

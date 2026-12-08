@@ -5,7 +5,9 @@
  *          image fades in over it; with no image, or a broken one, an image icon shows on the default fill. The image
  *          loads lazily, when it nears the viewport, unless `isPriority` marks it a first-paint image: then it loads
  *          eagerly at high fetch priority and is opaque in the server's markup, so it paints before hydration and does
- *          not hold back the page's largest paint (STA-3453).
+ *          not hold back the page's largest paint (STA-3453). `loading` sets the browser's loading on its own:
+ *          `"eager"` for an image above the fold that may still fade in, `"lazy"` (the default) for any other
+ *          (STA-3686).
  * Boundary: the fade is a CSS opacity transition of the theme's `base` step; reduced motion shows the image at once.
  *           Decorative unless `alt` names it as one image. Colours and radius are tokens.
  * Runtime: browser
@@ -34,6 +36,7 @@ export function Thumbnail({
   fit = "cover",
   fallback,
   isPriority = false,
+  loading,
   className,
   style,
   ...rest
@@ -79,8 +82,9 @@ export function Thumbnail({
           <img
             src={src}
             alt=""
-            // A first-paint image loads at once and first; any other waits until it nears the viewport.
-            loading={isPriority ? "eager" : "lazy"}
+            // A first-paint image loads at once and first; any other waits until it nears the viewport, unless the
+            // caller sets `loading` itself (STA-3686), such as `"eager"` for a hero's first picture.
+            loading={loading ?? (isPriority ? "eager" : "lazy")}
             {...(isPriority ? { fetchPriority: "high" as const } : {})}
             decoding="async"
             data-slot="thumbnail-image"
