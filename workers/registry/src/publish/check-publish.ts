@@ -35,8 +35,9 @@ function licenceReasons(candidate: PublishCandidate): string[] {
   const licence = contents.packageJson.license;
   const files = contents.files;
   if (scope.licence_rule === "commercial") {
-    // Sources stay out of what customers read (licensed scopes); an internal scope such as @figentra may ship them,
-    // because a template line is its sources (ADR 0453 amendment of 2026-11-01).
+    // Sources stay out of what anyone outside reads (licensed scopes, and open proprietary ones such as @tanel); an
+    // internal scope such as @figentra may ship them, because a template line is its sources (ADR 0453 amendment of
+    // 2026-11-01).
     const sourcesBanned = scope.read_rule !== "internal";
     return [
       ...(licence === scope.commercial_licence

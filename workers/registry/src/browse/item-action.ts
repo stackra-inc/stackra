@@ -1,0 +1,65 @@
+/**
+ * Stackra file contract:
+ * Purpose: `itemAction`: what an item's card offers on its namespace page, by kind: a "use" link when the namespace
+ *          configures one for the kind (for example "Use in Tanel" for a template or a teammate), an MCP config
+ *          snippet for an `mcp` server, else a copy-able install command (the kind's configured template, or
+ *          `pnpm add <name>`).
+ * Boundary: pure HTML; every value is escaped, and a "use" URL is an https URL checked by `scopeBrandOf` with the
+ *           item's name URL-encoded into it.
+ * Runtime: worker
+ * Governing contract: ADR 0453 (decision 11: kinds, `stackra.mcp`); STA-3774.
+ */
+import { copyBlock } from "#src/browse/copy-block";
+import { escapeHtml } from "#src/browse/escape-html";
+import { BROWSE_MESSAGES } from "#src/constants/browse-messages.constant";
+import { SUFFIX_KINDS } from "#src/constants/suffix-kinds.constant";
+import { splitName } from "#src/http/split-name";
+import type { BrowseLocale } from "#src/interfaces/browse-locale.type";
+import type { CatalogueItem } from "#src/interfaces/catalogue-item.interface";
+import type { ScopeBrand } from "#src/interfaces/scope-brand.interface";
+
+/** The bare name without its kind's `<kind>-` prefix or `-<kind>` suffix, as `stackra add <kind> <short>` takes it. */
+const shortOf = (bare: string, kind: string): string => {
+  if (kind === "package") return bare;
+  if (SUFFIX_KINDS.includes(kind))
+    return bare.endsWith(`-${kind}`) ? bare.slice(0, -kind.length - 1) : bare;
+  return bare.startsWith(`${kind}-`) ? bare.slice(kind.length + 1) : bare;
+};
+
+/** A template with `{name}`, `{bare}` and `{short}` filled. */
+const fill = (template: string, name: string, bare: string, short: string): string =>
+  template.replaceAll("{name}", name).replaceAll("{bare}", bare).replaceAll("{short}", short);
+
+/**
+ * The action of one item's card.
+ *
+ * @example
+ * itemAction(coreItem, stackra, "en"); // copy-able "pnpm add @stackra/core"
+ */
+export function itemAction(item: CatalogueItem, brand: ScopeBrand, locale: BrowseLocale): string {
+  const kind = item.kind as string;
+  const config = brand.kinds[kind];
+  const { bare } = splitName(item.name);
+  const short = shortOf(bare, kind);
+  if (config?.use) {
+    const url = fill(
+      config.use.url,
+      encodeURIComponent(item.name),
+      encodeURIComponent(bare),
+      encodeURIComponent(short),
+    );
+    const label = config.use.label?.[locale] ?? BROWSE_MESSAGES[locale].use;
+    return `<div class="action"><a class="use" href="${escapeHtml(url)}">${escapeHtml(label)}</a></div>`;
+  }
+  if (config?.install)
+    return `<div class="action">${copyBlock(fill(config.install, item.name, bare, short), locale)}</div>`;
+  if (kind === "mcp") {
+    const snippet = JSON.stringify(
+      { mcpServers: { [short]: { command: "npx", args: ["-y", item.name] } } },
+      null,
+      2,
+    );
+    return `<div class="action">${copyBlock(snippet, locale)}</div>`;
+  }
+  return `<div class="action">${copyBlock(`pnpm add ${item.name}`, locale)}</div>`;
+}

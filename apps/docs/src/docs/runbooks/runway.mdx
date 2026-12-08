@@ -192,6 +192,36 @@ and `--dry-run` prints the sync's names with the plan.
 5. **Vars.** A member's per-environment `vars` are public values. A `ref:<path>` value resolves from the stacks repository's Pulumi config at deploy time ([0171](/adr/0171-infrastructure-as-code-pulumi-typescript-owned-by-stackra)); a `${pr}` value from the build environment.
 6. **Drift.** A name in the runtime that no runway declares is reported, never deleted, until a prune rule is decided.
 
+### Worker config and transient errors
+
+A Worker deploy passes every non-secret config value the app declares, and stops when one has no value (STA-3696):
+
+- The member runway's `environments.<env>.vars` (`workers/<name>/runway.yaml`): a literal as written, a `ref:` or
+  `${…}` value from the deploy job's environment under the var's own name. A dev origin has no value outside dev and
+  is refused.
+- The target entry's `vars` (`targets.cloudflare-workers.members.<key>.vars`), each read from the job's environment and
+  passed with `--var` at upload. An unset or empty one stops the deploy, naming it. A var where empty is a real value
+  (`REGISTRY_READ_ONLY`: empty is writable) goes under `optionalVars` instead, and is passed empty.
+- The deploy then compares the keys the code reads with the keys it passed: each required `config` name of the
+  member's `stackra.manifest.json` that no var, secret or Secrets Store binding passes is printed as a warning, since a
+  runway `config` block may bake it into the build.
+
+Every wrangler command retries a transient platform failure up to twice, 5 and 15 seconds apart, and logs one line per
+retry with its reason (`runway: retry 1 of 2 of wrangler versions upload in 5s: listing containers failed`). The
+documented list is `TRANSIENT_PLATFORM_ERRORS`: "listing containers failed", a 5xx answer (bad gateway, service
+unavailable, gateway timeout), an internal error, rate limiting, and a dropped connection. Any other failure is not
+retried, and the last failure keeps wrangler's own message.
+
+### Secrets Store sync preflight
+
+A Worker that binds Cloudflare Secrets Store secrets (`service.secretsStore.secrets`) reads values the vault's own
+one-way sync puts into the store. That sync broke at the Tanel launch twice: a name with a trailing dot, and a required
+secret missing from the vault, and it named neither. Run `pnpm runway secrets store-check --names <file>` first, with the
+vault folder's names one per line (names only). It checks every name against `^[a-z0-9_]+$` and that every store secret
+a Worker binds is in the vault, prints one line per offending name, and exits 1 on any finding. Start the sync only when
+it passes, so nothing reaches the store while a name is wrong. `runway validate` applies the same name rule to
+`runway.yaml`. See [secrets store-check](/runway/secrets-store-check).
+
 ## Resources and workloads
 
 One root runway declares the runtime a product needs beside its services (ADR 0493). A managed resource first; a

@@ -1,17 +1,18 @@
 /**
  * Stackra file contract:
  * Purpose: `RUNWAY_COMMANDS`, the `runway` binary's commands on @stackra/console (ADR 0506 decision 8): plan, deploy,
- *          promote, rollback, status, validate, drift, `eas preflight` (STA-3701), `secrets sync`, `env check` and `env orphans`
+ *          promote, rollback, status, validate, drift, `eas preflight` (STA-3701), `secrets sync`, `secrets store-check` (STA-3698), `env check` and `env orphans`
  *          (STA-2104), `evidence` (ADR 0533), `migrations:record` (STA-2866), `principals` (STA-3586), `show` (the resolved
  *          configuration, plan item A42) and the image step `image:publish` / `image:verify` (STA-609,
- *          ADR 0174). No passthrough command is left.
+ *          ADR 0174), and `data` (Figentra Data's lifecycle, ADR 0544). No passthrough command is left.
  * Boundary: a frozen list of classes; the binary (`runway.ts`) runs it.
  * Runtime: node
- * Governing contract: ADR 0506 (decision 8); ADR 0352; STA-2100; ADR 0174 (STA-609); STA-3586.
+ * Governing contract: ADR 0506 (decision 8); ADR 0352; STA-2100; ADR 0174 (STA-609); STA-3586; ADR 0544 (STA-3616).
  */
 import type { CommandClass } from "@stackra/console";
 
 import { RunwayEasPreflightCommand } from "#node/commands/runway-eas-preflight.command";
+import { RunwayDataCommand } from "#node/commands/runway-data.command";
 import { RunwayDeployCommand } from "#node/commands/runway-deploy.command";
 import { RunwayDriftCommand } from "#node/commands/runway-drift.command";
 import { RunwayEnvCheckCommand } from "#node/commands/runway-env-check.command";
@@ -25,6 +26,7 @@ import { RunwayPrincipalsCommand } from "#node/commands/runway-principals.comman
 import { RunwayPromoteCommand } from "#node/commands/runway-promote.command";
 import { RunwayRollbackCommand } from "#node/commands/runway-rollback.command";
 import { RunwaySecretsDecryptCommand } from "#node/commands/runway-secrets-decrypt.command";
+import { RunwaySecretsStoreCheckCommand } from "#node/commands/runway-secrets-store-check.command";
 import { RunwaySecretsSyncCommand } from "#node/commands/runway-secrets-sync.command";
 import { RunwayShowCommand } from "#node/commands/runway-show.command";
 import { RunwayStatusCommand } from "#node/commands/runway-status.command";
@@ -42,6 +44,7 @@ export const RUNWAY_COMMANDS: readonly CommandClass[] = Object.freeze([
   RunwayDriftCommand,
   RunwayEasPreflightCommand,
   RunwaySecretsSyncCommand,
+  RunwaySecretsStoreCheckCommand,
   RunwaySecretsDecryptCommand,
   RunwayEnvCheckCommand,
   RunwayEnvOrphansCommand,
@@ -50,4 +53,5 @@ export const RUNWAY_COMMANDS: readonly CommandClass[] = Object.freeze([
   RunwayPrincipalsCommand,
   RunwayImagePublishCommand,
   RunwayImageVerifyCommand,
+  RunwayDataCommand,
 ]);

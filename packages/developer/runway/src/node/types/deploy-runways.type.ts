@@ -63,6 +63,8 @@ export interface DeployRunways {
       readonly name: string;
       readonly kind?: string;
       readonly environments?: readonly string[];
+      /** Whether the code needs a value (no default): a required `config` name a deploy passes nowhere is named. */
+      readonly required?: boolean;
     }[];
     readonly runway: {
       readonly secrets?: readonly string[];

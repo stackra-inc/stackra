@@ -52,10 +52,15 @@ describe("readSettings", () => {
   it("answers on the main host and its alias hosts, each a default OIDC audience (STA-2892)", () => {
     const settings = readSettings(env(VARS));
     expect(settings.host).toBe("npm.figentra.com");
-    expect(settings.hosts).toEqual(["npm.figentra.com", "npm.stackra.figentra.com"]);
+    expect(settings.hosts).toEqual([
+      "npm.figentra.com",
+      "npm.stackra.figentra.com",
+      "registry.figentra.com",
+    ]);
     expect(settings.oidcAudiences).toEqual([
       "npm:npm.figentra.com",
       "npm:npm.stackra.figentra.com",
+      "npm:registry.figentra.com",
     ]);
     for (const none of [undefined, ""]) {
       const single = readSettings(env({ ...VARS, REGISTRY_ALIAS_HOSTS: none }));

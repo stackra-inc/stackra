@@ -8,15 +8,22 @@
  *           public metadata; an `internal` name (scope or `name_rules` row) is 404 unless the token may read it. It
  *           never links a packument or tarball, never renders a token, and caches only open pages publicly.
  * Runtime: worker
- * Governing contract: ADR 0453 (decisions 9, 10 and 13); ADR 0461 (decision 3); STA-1608 spec FR-001, FR-003.
+ *           Dependencies are linked when their scope is one of the registry's public namespaces (`scopes` rows),
+ *           never a list in code; the breadcrumb and the docs link come from the package's namespace (STA-3774).
+ * Governing contract: ADR 0453 (decisions 9, 10 and 13); ADR 0461 (decision 3); STA-1608 spec FR-001, FR-003;
+ *                     STA-3774.
  */
 import { resolveAccess } from "#src/access/resolve-access";
 import { browseNotFound } from "#src/browse/browse-not-found";
 import { browsePage } from "#src/browse/browse-page";
+import { dateOf } from "#src/browse/date-of";
 import { escapeHtml } from "#src/browse/escape-html";
+import { homeHrefOf } from "#src/browse/home-href";
 import { localePath } from "#src/browse/locale-path";
+import { npmrcOf } from "#src/browse/npmrc-of";
 import { provenanceOf } from "#src/browse/provenance-of";
 import { readmeHtml } from "#src/browse/readme-html";
+import { scopeBrandsOf } from "#src/browse/scope-brands";
 import { itemOf } from "#src/catalogue/item-of";
 import { publicCache } from "#src/catalogue/public-cache";
 import { BROWSE_MESSAGES } from "#src/constants/browse-messages.constant";
@@ -36,12 +43,6 @@ const webUrl = (value: string | null): string | null => {
   const url = value?.replace(/^git\+/, "").replace(/\.git$/, "") ?? null;
   return url !== null && /^https?:\/\//.test(url) ? url : null;
 };
-
-/** A date in a locale (Latin digits in Arabic, as the brand's numerals). */
-const dateOf = (iso: string, locale: BrowseLocale): string =>
-  new Intl.DateTimeFormat(locale === "ar" ? "ar-u-nu-latn" : "en", { dateStyle: "medium" }).format(
-    new Date(iso),
-  );
 
 /** A dependency map as a list, linking names this registry serves. */
 const dependencyList = (
@@ -106,14 +107,19 @@ export async function handleBrowsePackage(
 ): Promise<Response> {
   const text = BROWSE_MESSAGES[locale];
   const path = `/package/${name}`;
-  const [pkg, resolved] = await Promise.all([
+  const [pkg, resolved, brands] = await Promise.all([
     deps.store.package(name),
     resolveAccess(deps, request, name),
+    scopeBrandsOf(deps),
   ]);
-  if (pkg === null || resolved === null) return browseNotFound(locale, path, deps.settings.host);
+  const home = homeHrefOf(deps.settings, brands, new URL(request.url).hostname, locale);
+  if (pkg === null || resolved === null)
+    return browseNotFound(locale, path, deps.settings.host, { home });
   const { scope, access } = resolved;
   if (scope.read_rule === "internal" && !access.allowed)
-    return browseNotFound(locale, path, deps.settings.host);
+    return browseNotFound(locale, path, deps.settings.host, { home });
+  // An internal name shown to a licence that may read it has no public namespace: no breadcrumb link, no docs.
+  const brand = brands.find((candidate) => candidate.scope === pkg.scope) ?? null;
   const full = access.allowed;
 
   const [versions, distTags] = await Promise.all([
@@ -135,9 +141,12 @@ export async function handleBrowsePackage(
     },
     distTags,
   );
-  const pro = scope.licence_rule === "commercial";
+  // A commercial licence rule is Stackra Pro only behind a licence; in an `open` scope (such as `@tanel`) anyone may
+  // install, and the package is proprietary (all rights reserved), never shown as open source.
+  const pro = scope.licence_rule === "commercial" && scope.read_rule !== "open";
+  const proprietary = scope.licence_rule === "commercial" && scope.read_rule === "open";
   const host = deps.settings.host;
-  const scopes = ["@stackra", "@stackra-pro"];
+  const scopes = brands.map((candidate) => candidate.scope);
 
   const [readme, provenance] =
     full && latest !== null
@@ -154,10 +163,7 @@ export async function handleBrowsePackage(
       : (["", null] as const);
   const manifest = (latest === null ? {} : JSON.parse(latest.manifest)) as Record<string, unknown>;
 
-  const npmrc = [
-    `${pkg.scope}:registry=https://${host}/`,
-    ...(scope.read_rule === "open" ? [] : [`//${host}/:_authToken=\${STACKRA_LICENCE_TOKEN}`]),
-  ].join("\n");
+  const npmrc = npmrcOf(pkg.scope, scope.read_rule === "open" ? "open" : "licensed", host);
   const install = `<section aria-labelledby="install"><h2 id="install">${escapeHtml(text.install)}</h2>
 <p class="small">${escapeHtml(text.installOpen)}</p>
 ${scope.read_rule === "open" ? "" : `<p class="small">${escapeHtml(text.installPro)}</p>`}
@@ -168,7 +174,7 @@ ${escapeHtml(npmrc)}</code></pre>
   const repository = webUrl(item.repository);
   const homepage = webUrl(item.homepage);
   const about = `<section aria-labelledby="about"><h2 id="about">${escapeHtml(text.licence)}</h2>
-<p class="small">${pro ? `${escapeHtml(text.licencePro)} <a href="${escapeHtml(deps.settings.licenceDocsUrl)}">${escapeHtml(text.licenceLink)}</a>` : `<span dir="ltr">${escapeHtml(item.licence ?? text.none)}</span>`}</p>
+<p class="small">${pro ? `${escapeHtml(text.licencePro)} <a href="${escapeHtml(deps.settings.licenceDocsUrl)}">${escapeHtml(text.licenceLink)}</a>` : proprietary ? escapeHtml(text.licenceProprietary) : `<span dir="ltr">${escapeHtml(item.licence ?? text.none)}</span>`}</p>
 <dl>
 ${item.latest === null ? "" : `<dt>${escapeHtml(text.latest)}</dt><dd dir="ltr">${escapeHtml(item.latest)}</dd>`}
 ${latest === null ? "" : `<dt>${escapeHtml(text.published)}</dt><dd>${escapeHtml(dateOf(latest.published_at, locale))}</dd>`}
@@ -202,12 +208,19 @@ ${manifest.peerDependencies === undefined ? "" : `<h2>${escapeHtml(text.peerDepe
 
   const badges = [
     pro ? `<span class="badge pro">${escapeHtml(text.pro)}</span>` : "",
+    proprietary ? `<span class="badge">${escapeHtml(text.proprietary)}</span>` : "",
     item.deprecated === null
       ? ""
       : `<span class="badge warn">${escapeHtml(text.deprecated)}</span>`,
     item.latest === null ? "" : `<span class="badge" dir="ltr">v${escapeHtml(item.latest)}</span>`,
   ].join(" ");
-  const body = `<p class="small"><a href="${localePath(locale, "/")}">${escapeHtml(text.allPackages)}</a></p>
+  const crumbs = [
+    `<a href="${escapeHtml(home)}">${escapeHtml(text.title)}</a>`,
+    brand === null
+      ? `<bdi dir="ltr">${escapeHtml(pkg.scope)}</bdi>`
+      : `<a href="${escapeHtml(localePath(locale, `/${brand.scope}`))}"><bdi>${escapeHtml(brand.title[locale])}</bdi></a>`,
+  ].join(' <span aria-hidden="true">/</span> ');
+  const body = `<p class="small crumbs">${crumbs}</p>
 <h1 tabindex="-1"><bdi>${escapeHtml(name)}</bdi></h1>
 <p>${badges}</p>
 ${item.description === null ? "" : `<p class="lead" lang="en" dir="auto">${escapeHtml(item.description)}</p>`}
@@ -233,5 +246,7 @@ ${releases}
     status: 200,
     headers: scope.read_rule === "open" ? publicCache(deps) : PRIVATE,
     host: deps.settings.host,
+    home,
+    docsUrl: brand?.docsUrl ?? null,
   });
 }

@@ -15,7 +15,7 @@
  *          `WORKER_SERVICE_SETTINGS_SCHEMA`, `renderWorkerBindings`, `renderWorkerServiceConfig`,
  *          `renderWorkerBuildConfig`, `workerServiceSteps`, `WORKERS_SERVICE_CONFIG`, `workerNameOf`, `queueNamePrefixOf`, `durableObjectMigrationsOf`; its
  *          local dev run, STA-3294 Q10: `DevServiceRuntime`, `devServiceRuntimeOf`, `WORKER_DEV_SETTINGS`,
- *          `renderWorkerDevConfig`), the non-interactive EAS sequence check (`easPreflight`, `EAS_SEQUENCE`, `EasSequenceStep`, `appleTeamEnvOf`, `APPLE_TEAM_TYPES`, STA-3701), Runway's layers (`resolveRootRunway`, `resolveMemberRunway`, `renderResolvedRunway`,
+ *          `renderWorkerDevConfig`), the non-interactive EAS sequence check (`easPreflight`, `EAS_SEQUENCE`, `EasSequenceStep`, `appleTeamEnvOf`, `APPLE_TEAM_TYPES`, STA-3701), the transient platform failures a deploy retries (`transientReasonOf`, `TRANSIENT_PLATFORM_ERRORS`, STA-3696), the vault to Secrets Store sync preflight (`checkSecretsStoreSync`, `secretsStoreSyncLines`, `secretsStoreRequirementsOf`, `SECRETS_STORE_NAME_PATTERN`, STA-3698), Runway's layers (`resolveRootRunway`, `resolveMemberRunway`, `renderResolvedRunway`,
  *          `HostingPreset`, `RunwayValueSource`, plan item A42: the effective configuration `stackra runway show
  *          --resolved` prints and a self-hosted driver reads), the root defaults table and its comparison
  *          (`RUNWAY_DEFAULTS`, `RunwayKeyLevel`, `compareWithDefaults`, the owner's direction of 2026-12-04), the
@@ -25,8 +25,11 @@
  *          member's own destination check (`checkServiceDestinations`, `plannedServiceDestinations`, ADR 0542
  *          decision 2), the service principals of `runway principals` (STA-3586: the `ServiceAccounts` port,
  *          `SERVICE_PRINCIPAL_SETTINGS`, `serviceAccountNameOf`, `servicePrincipalPlan`, `servicePrincipalRowsOf`),
- *          the production watch (STA-3695: `prodWatchPlan`, `prodWatchUnits`, `PROD_WATCH_DEFAULTS`), their enums,
- *          errors and types.
+ *          the production watch (STA-3695: `prodWatchPlan`, `prodWatchUnits`, `PROD_WATCH_DEFAULTS`), Figentra Data
+ *          (ADR 0544, STA-3616: the `DatabaseCluster`, `DatabaseProvisioner`, `HyperdriveConfigs` and
+ *          `DatabaseBackups` ports, the cluster and database schemas and defaults, `planData`, `applyData`,
+ *          `readDataLive`, rotation, the Pigsty inventory render and import, the restore plan), their enums, errors
+ *          and types.
  * Boundary: names each re-export and declares nothing. The zod schemas, the facts reader and the dev facts path stay
  *           internal; Vite-facing helpers are `./node`'s.
  * Runtime: isomorphic
@@ -72,6 +75,16 @@ export { EasSequenceStep } from "#core/enums/eas-sequence-step.enum";
 export { appleTeamEnvOf } from "#core/functions/apple-team-env-of.function";
 export { easPreflight } from "#core/functions/eas-preflight.function";
 export type { EasPreflightFinding } from "#core/types/eas-preflight-finding.type";
+export { TRANSIENT_PLATFORM_ERRORS } from "#core/constants/transient-platform-errors.constant";
+export { transientReasonOf } from "#core/functions/transient-reason-of.function";
+export type { TransientPlatformError } from "#core/types/transient-platform-error.type";
+export { checkSecretsStoreSync } from "#core/functions/check-secrets-store-sync.function";
+export { secretsStoreSyncLines } from "#core/functions/secrets-store-sync-lines.function";
+export { secretsStoreRequirementsOf } from "#core/functions/secrets-store-requirements-of.function";
+export { SECRETS_STORE_NAME_PATTERN } from "#core/constants/secrets-store-name-pattern.constant";
+export { SECRETS_STORE_NAME_RULE } from "#core/constants/secrets-store-name-rule.constant";
+export type { SecretsStoreRequirement } from "#core/types/secrets-store-requirement.type";
+export type { SecretsStoreSyncReport } from "#core/types/secrets-store-sync-report.type";
 export { renderWorkerBuildConfig } from "#core/functions/render-worker-build-config.function";
 export { renderWorkerDevConfig } from "#core/functions/render-worker-dev-config.function";
 export { renderWorkerServiceConfig } from "#core/functions/render-worker-service-config.function";
@@ -219,3 +232,72 @@ export type { RunwayRegion } from "#core/types/runway-region.type";
 export type { SmokeResult } from "#core/types/smoke-result.type";
 export type { SmokeSubject } from "#core/types/smoke-subject.type";
 export type { ServiceRunway } from "#core/types/service-runway.type";
+
+// Figentra Data: self-hosted Postgres provisioned by Runway (ADR 0544, STA-3616).
+export { DATA_CLUSTER_SCHEMA } from "#core/constants/data-cluster-schema.constant";
+export { DATA_DATABASE_SCHEMA } from "#core/constants/data-database-schema.constant";
+export { DATA_DEFAULTS } from "#core/constants/data-defaults.constant";
+export { DATA_SERVER_PARAMETERS } from "#core/constants/data-server-parameters.constant";
+export { DataChangeKind } from "#core/enums/data-change-kind.enum";
+export { DataRoleKind } from "#core/enums/data-role-kind.enum";
+export { PigstyRtoProfile } from "#core/enums/pigsty-rto-profile.enum";
+export { PoolMode } from "#core/enums/pool-mode.enum";
+export { applyData } from "#core/functions/apply-data.function";
+export { assertExtensionAllowed } from "#core/functions/assert-extension-allowed.function";
+export { dataDatabaseName } from "#core/functions/data-database-name.function";
+export { dataRestorePlan } from "#core/functions/data-restore-plan.function";
+export { dataSecretNames } from "#core/functions/data-secret-names.function";
+export { dataSpecsOf } from "#core/functions/data-specs-of.function";
+export { nextWindowStart } from "#core/functions/next-window-start.function";
+export { parseDataCluster } from "#core/functions/parse-data-cluster.function";
+export { parseDataDatabase } from "#core/functions/parse-data-database.function";
+export { parsePigstyInventory } from "#core/functions/parse-pigsty-inventory.function";
+export { planData } from "#core/functions/plan-data.function";
+export { readDataLive } from "#core/functions/read-data-live.function";
+export { renderDataCluster } from "#core/functions/render-data-cluster.function";
+export { renderPigstyInventory } from "#core/functions/render-pigsty-inventory.function";
+export { rotateData } from "#core/functions/rotate-data.function";
+export { retireData } from "#core/functions/retire-data.function";
+export { rotateDataLogin } from "#core/functions/rotate-data-login.function";
+export { DatabaseBackups } from "#core/ports/database-backups.port";
+export { DatabaseCluster } from "#core/ports/database-cluster.port";
+export { DatabaseProvisioner } from "#core/ports/database-provisioner.port";
+export { HyperdriveConfigs } from "#core/ports/hyperdrive-configs.port";
+export type { BackupStatus } from "#core/types/backup-status.type";
+export type { ClusterImport } from "#core/types/cluster-import.type";
+export type { ClusterRender } from "#core/types/cluster-render.type";
+export type { ClusterState } from "#core/types/cluster-state.type";
+export type { DataApplyReport } from "#core/types/data-apply-report.type";
+export type { DataCluster } from "#core/types/data-cluster.type";
+export type { DataDatabase } from "#core/types/data-database.type";
+export type { DataDeclaration } from "#core/types/data-declaration.type";
+export type { DataLive } from "#core/types/data-live.type";
+export type { DataPlan } from "#core/types/data-plan.type";
+export type { DataPlanLine } from "#core/types/data-plan-line.type";
+export type { DataPorts } from "#core/types/data-ports.type";
+export type { DataSecretNames } from "#core/types/data-secret-names.type";
+export type { DataSpecs } from "#core/types/data-specs.type";
+export type { DatabaseRef } from "#core/types/database-ref.type";
+export type { DatabaseSpec } from "#core/types/database-spec.type";
+export type { DatabaseState } from "#core/types/database-state.type";
+export type { DeletionConfirmation } from "#core/types/deletion-confirmation.type";
+export type { DrillReport } from "#core/types/drill-report.type";
+export type { DrillRequest } from "#core/types/drill-request.type";
+export type { EnsureOutcome } from "#core/types/ensure-outcome.type";
+export type { ExtensionSpec } from "#core/types/extension-spec.type";
+export type { GrantSpec } from "#core/types/grant-spec.type";
+export type { DataClusterHealth } from "#core/types/data-cluster-health.type";
+export type { HyperdriveRef } from "#core/types/hyperdrive-ref.type";
+export type { HyperdriveSpec } from "#core/types/hyperdrive-spec.type";
+export type { HyperdriveState } from "#core/types/hyperdrive-state.type";
+export type { MaintenanceWindow } from "#core/types/maintenance-window.type";
+export type { NodeRef } from "#core/types/node-ref.type";
+export type { RestoreRequest } from "#core/types/restore-request.type";
+export type { DataRoleRef } from "#core/types/data-role-ref.type";
+export type { RoleSpec } from "#core/types/role-spec.type";
+export type { RotationRecord } from "#core/types/rotation-record.type";
+export type { SchemaSpec } from "#core/types/schema-spec.type";
+export type { SettingChange } from "#core/types/setting-change.type";
+export type { SettingsOutcome } from "#core/types/settings-outcome.type";
+export type { SwitchoverRecord } from "#core/types/switchover-record.type";
+export type { VaultTarget } from "#core/types/vault-target.type";

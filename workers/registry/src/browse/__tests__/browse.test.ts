@@ -1,9 +1,10 @@
 /**
  * Stackra file contract:
- * Purpose: end-to-end tests of the registry browser (STA-1608) over the registry fakes: the list (categories, search,
- *          hidden `internal` scopes and names), the package page (README, dependencies, provenance, install, licence),
- *          the Pro and internal gating through the licence port, English and Arabic, the CSP and cache headers, HTML
- *          escaping, and that the npm routes answer as before.
+ * Purpose: end-to-end tests of the registry browser (STA-1608, STA-3774) over the registry fakes: the home's search
+ *          (every namespace, hidden `internal` scopes and names), a namespace's items by category, the package page
+ *          (README, dependencies, provenance, install, licence, its namespace's breadcrumb and docs link), the Pro and
+ *          internal gating through the licence port, English and Arabic, the CSP and cache headers, HTML escaping,
+ *          and that the npm routes answer as before. The namespace pages themselves are namespaces.test.ts.
  * Boundary: test only; D1 is node:sqlite with the real migrations, everything else in memory.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0453 (decisions 4, 10 and 13); ADR 0461 (decision 3).
@@ -85,13 +86,19 @@ const insertKit = (registry: Registry): void => {
     .run();
 };
 
-/** One HTML request, with an optional licence token. */
+/** A browser's Accept header: only it gets the HTML of `/` and `/@scope` (STA-3774). */
+const BROWSER = "text/html,application/xhtml+xml,*/*;q=0.8";
+
+/** One browser request, with an optional licence token. */
 const page = async (
   registry: Registry,
   path: string,
   token?: string,
 ): Promise<{ status: number; html: string; headers: Headers }> => {
-  const response = await registry.request(path, token === undefined ? {} : { token });
+  const response = await registry.request(path, {
+    accept: BROWSER,
+    ...(token === undefined ? {} : { token }),
+  });
   return { status: response.status, html: await response.text(), headers: response.headers };
 };
 
@@ -124,28 +131,33 @@ describe("registry browser", () => {
     );
   });
 
-  describe("package list", () => {
-    it("lists packages grouped by category, marks Pro, and is public", async () => {
-      const { status, html, headers } = await page(registry, "/");
-      expect(status).toBe(200);
-      expect(html).toContain('<html lang="en" dir="ltr">');
-      expect(html).toContain(">Foundation <span>2</span></h2>");
-      expect(html).toContain(">Runtime <span>1</span></h2>");
-      expect(html).toContain(">Data <span>1</span></h2>");
-      expect(html).toContain('href="/package/@stackra/core"');
-      expect(html).toContain('href="/package/@stackra-pro/sync"');
-      expect(html).toContain('<span class="badge pro">Pro</span>');
-      expect(html).toContain("4 packages");
-      expect(headers.get("cache-control")).toBe("public, max-age=60");
-      expect(headers.get("vary")).toBeNull();
+  describe("home search and namespace lists", () => {
+    it("lists a namespace's items grouped by category, marks Pro, and is public", async () => {
+      const open = await page(registry, "/@stackra");
+      expect(open.status).toBe(200);
+      expect(open.html).toContain('<html lang="en" dir="ltr">');
+      expect(open.html).toContain(">Foundation <span>2</span></h2>");
+      expect(open.html).toContain(">Runtime <span>1</span></h2>");
+      expect(open.html).toContain('href="/package/@stackra/core"');
+      expect(open.html).not.toContain('href="/package/@stackra-pro/sync"');
+      expect(open.headers.get("cache-control")).toBe("public, max-age=60");
+      expect(open.headers.get("vary")).toBe("accept");
+      const pro = await page(registry, "/@stackra-pro");
+      expect(pro.html).toContain(">Data <span>1</span></h2>");
+      expect(pro.html).toContain('href="/package/@stackra-pro/sync"');
+      expect(pro.html).toContain('<span class="badge pro">Pro</span>');
+      const home = await page(registry, "/");
+      expect(home.html).toContain("4 items");
+      expect(home.headers.get("vary")).toBe("accept");
     });
 
     it("never lists an internal scope or an internal name", async () => {
-      for (const token of [undefined, "stkl_internal"]) {
-        const { html } = await page(registry, "/", token);
-        expect(html).not.toContain("@figentra/brand-tamo");
-        expect(html).not.toContain("@stackra-pro/ui");
-      }
+      for (const path of ["/", "/?q=brand", "/@stackra-pro", "/?q=ui"])
+        for (const token of [undefined, "stkl_internal"]) {
+          const { html } = await page(registry, path, token);
+          expect(html).not.toContain("@figentra/brand-tamo");
+          expect(html).not.toContain("@stackra-pro/ui");
+        }
     });
 
     it("searches names and descriptions", async () => {
@@ -156,7 +168,7 @@ describe("registry browser", () => {
       const byName = await page(registry, "/?q=queue");
       expect(byName.html).toContain('href="/package/@stackra/queue"');
       const none = await page(registry, "/?q=%3Cscript%3E");
-      expect(none.html).toContain("No package matches “&lt;script&gt;”.");
+      expect(none.html).toContain("No item matches “&lt;script&gt;”.");
       expect(none.html).not.toContain("<script>alert");
       expect((await page(registry, "/?q=brand-tamo")).html).not.toContain("brand-tamo</bdi>");
     });
@@ -165,11 +177,14 @@ describe("registry browser", () => {
       const { status, html } = await page(registry, "/ar/");
       expect(status).toBe(200);
       expect(html).toContain('<html lang="ar" dir="rtl">');
-      expect(html).toContain("سجل Stackra");
-      expect(html).toContain(">الأساس <span>2</span></h2>");
-      expect(html).toContain('href="/ar/package/@stackra/core"');
+      expect(html).toContain("سجل Figentra");
+      expect(html).toContain('href="/ar/@stackra"');
       expect(html).toContain('href="/" hreflang="en"');
       expect((await page(registry, "/ar")).status).toBe(200);
+      const scope = await page(registry, "/ar/@stackra");
+      expect(scope.html).toContain(">الأساس <span>2</span></h2>");
+      expect(scope.html).toContain('href="/ar/package/@stackra/core"');
+      expect(scope.html).toContain('href="/@stackra" hreflang="en"');
     });
 
     it("locks the page down with its CSP: no external request, the one script by hash", async () => {
@@ -181,6 +196,14 @@ describe("registry browser", () => {
       expect(csp).toMatch(/form-action 'self'/);
       expect(html).not.toMatch(/<(script|link|img)[^>]+(src|href)="https?:/);
       expect(html.match(/<script>/g)).toHaveLength(1);
+      for (const path of ["/@stackra", "/@tanel", "/package/@stackra/core"]) {
+        const other = await page(registry, path);
+        expect(other.headers.get("content-security-policy")).toBe(csp);
+        expect(other.html).not.toMatch(
+          /<(script|link|img|image|use)[^>]+(src|href)="(https?:)?\/\//,
+        );
+        expect(other.html.match(/<script>/g)).toHaveLength(1);
+      }
     });
   });
 
@@ -219,8 +242,12 @@ describe("registry browser", () => {
       );
       // Versions and tags.
       expect(html).toContain("<span>latest</span>");
+      // Its namespace: the breadcrumb and the namespace's docs link, from the scope's display configuration.
+      expect(html).toContain('<a href="/@stackra"><bdi>Stackra</bdi></a>');
+      expect(html).toContain('<a href="https://docs.stackra.figentra.com">Documentation</a>');
       // The page never links a packument or a tarball.
-      expect(html).not.toMatch(/\.tgz|href="\/@stackra/);
+      // (The namespace link, `/@stackra`, is a page; a packument would be `/@stackra/core` or `/@stackra%2fcore`.)
+      expect(html).not.toMatch(/\.tgz|href="\/@stackra(-pro)?(\/|%2f)/i);
     });
 
     it("keeps the README in KV after the first read", async () => {

@@ -49,11 +49,14 @@ describe("handleRequest", () => {
   });
 
   describe("fixed routes", () => {
-    it("serves the registry browser at / for GET only", async () => {
-      const response = await registry.request("/");
+    it("serves the registry browser at / to a browser, for GET only, and JSON to any other client", async () => {
+      const response = await registry.request("/", { accept: "text/html" });
       expect(response.status).toBe(200);
       expect(response.headers.get("content-type")).toBe("text/html; charset=utf-8");
-      expect(await response.text()).toContain("<title>Stackra registry</title>");
+      expect(await response.text()).toContain("<title>Figentra Registry</title>");
+      const client = await registry.request("/");
+      expect(client.status).toBe(200);
+      expect(client.headers.get("content-type")).toBe("application/json");
       expect((await registry.request("/", { method: "POST", body: {} })).status).toBe(405);
     });
 

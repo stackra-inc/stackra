@@ -2,7 +2,8 @@
  * Stackra file contract:
  * Purpose: `readRunways(root)`, the root runway and every member runway under `apps/`, `services/` and `workers/` of a
  *          repository, parsed as plain YAML for the `runway` binary, with the environment names each member's committed
- *          `stackra.manifest.json` declares (`env`, ADR 0173 amendment 2026-11-04).
+ *          `stackra.manifest.json` declares (`env`, ADR 0173 amendment 2026-11-04), with each row's kind, environments and
+ *          whether it is required (STA-3696).
  *          The root takes Runway's layers (`resolveRootRunway`, plan item A42), as `readRunway` gives it, so the deploy
  *          plan and the dev facts see the defaults and the hosting preset a short root leaves out.
  * Boundary: reads files only; never validates (that is `pnpm validate`'s checkRunwayFiles) and never reads a secret.
@@ -28,24 +29,26 @@ const MEMBER_ROOTS = ["apps", "services", "workers"];
 
 /** The names a member's committed manifest declares (gen's `env` rows), when it has any (STA-2104). */
 function envOf(file: string): {
-  env?: { name: string; kind?: string; environments?: readonly string[] }[];
+  env?: { name: string; kind?: string; environments?: readonly string[]; required?: boolean }[];
 } {
   if (!existsSync(file)) return {};
   const rows = (JSON.parse(readFileSync(file, "utf8")) as { env?: unknown }).env;
   if (!Array.isArray(rows)) return {};
   return {
-    env: rows.flatMap((row: { name?: unknown; kind?: unknown; environments?: unknown }) =>
-      typeof row.name === "string"
-        ? [
-            {
-              name: row.name,
-              ...(typeof row.kind === "string" ? { kind: row.kind } : {}),
-              ...(Array.isArray(row.environments)
-                ? { environments: row.environments.filter((item) => typeof item === "string") }
-                : {}),
-            },
-          ]
-        : [],
+    env: rows.flatMap(
+      (row: { name?: unknown; kind?: unknown; environments?: unknown; required?: unknown }) =>
+        typeof row.name === "string"
+          ? [
+              {
+                name: row.name,
+                ...(typeof row.kind === "string" ? { kind: row.kind } : {}),
+                ...(Array.isArray(row.environments)
+                  ? { environments: row.environments.filter((item) => typeof item === "string") }
+                  : {}),
+                ...(typeof row.required === "boolean" ? { required: row.required } : {}),
+              },
+            ]
+          : [],
     ),
   };
 }

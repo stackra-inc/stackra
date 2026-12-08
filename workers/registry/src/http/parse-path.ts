@@ -10,6 +10,9 @@ import type { RegistryRoute } from "#src/interfaces/registry-route.type";
 /** A scoped name: `@scope/name`, lower case, npm's URL-safe characters. */
 const NAME = /^@[a-z0-9][a-z0-9-._~]*\/[a-z0-9][a-z0-9-._~]*$/;
 
+/** A bare scope path, `/@scope` (a trailing slash allowed): a namespace page of the browser (STA-3774). */
+const SCOPE_PATH = /^\/(@[a-z0-9][a-z0-9-._~]*)\/?$/;
+
 const UNKNOWN: RegistryRoute = { kind: "unknown" };
 
 /** A valid scoped name, or null. */
@@ -62,24 +65,31 @@ function parseDash(path: string): RegistryRoute {
   return UNKNOWN;
 }
 
-/** The browser routes: `/` and `/package/@scope/name`, unprefixed (English) or under `/ar` (Arabic); else null. */
+/**
+ * The browser routes: `/`, `/@scope` and `/package/@scope/name`, unprefixed (English) or under `/ar` (Arabic); else
+ * null. npm never asks for a bare `/@scope` (its names are `@scope/name` or `@scope%2fname`, which decode to a path
+ * with a name), so the namespace page takes no npm path.
+ */
 function parseBrowse(path: string): RegistryRoute | null {
   const arabic = path === "/ar" || path.startsWith("/ar/");
   const rest = arabic ? path.slice("/ar".length) || "/" : path;
   const locale = arabic ? "ar" : "en";
   if (rest === "/") return { kind: "browseList", locale };
+  const scope = SCOPE_PATH.exec(rest)?.[1];
+  if (scope !== undefined) return { kind: "browseScope", locale, scope };
   if (!rest.startsWith("/package/")) return arabic ? UNKNOWN : null;
   const name = scoped(rest.slice("/package/".length));
   return name === null ? UNKNOWN : { kind: "browsePackage", locale, name };
 }
 
 /**
- * The route of a request path. The browser takes only `/`, `/ar…` and `/package/…`: npm never asks for them (its
- * paths are `/-/…` and scoped `/@scope/…`), so every npm route parses as before.
+ * The route of a request path. The browser takes only `/`, `/ar…`, a bare `/@scope` and `/package/…`: npm never asks
+ * for them (its paths are `/-/…` and scoped `/@scope/name…`), so every npm route parses as before.
  *
  * @example
  * parsePath("/"); // { kind: "browseList", locale: "en" }
  * parsePath("/ar/package/@stackra/core"); // { kind: "browsePackage", locale: "ar", name: "@stackra/core" }
+ * parsePath("/@stackra"); // { kind: "browseScope", locale: "en", scope: "@stackra" }
  * parsePath("/@stackra%2fcore"); // { kind: "package", name: "@stackra/core" }
  * parsePath("/@stackra/core/-/core-1.0.0.tgz"); // { kind: "tarball", name: "@stackra/core", file: "core-1.0.0.tgz" }
  */
