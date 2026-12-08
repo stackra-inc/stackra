@@ -56,7 +56,7 @@ is an optional peer of `./react`.
 | `.`           | `consentSnapshotHeaders`, `ConsentSnapshotHeadersOptions`                                           | the client half: fetches a snapshot and answers the `Stackra-Consent` header for a session's `headers()`     |
 | `./node`      | `IssueConsentSnapshotAction`, `IssueConsentSnapshotInput`, `IssueConsentSnapshotOutput`             | the consent endpoint, `POST /public/consent/snapshots` (`consent.consent_snapshot.issue@1`, public, L2)             |
 | `./node`      | `ConsentSnapshotPermissions`                                                                        | its permission, `consent.consent_snapshot.issue` (L2, open to every visitor)                                 |
-| `./ui`        | `ConsentBanner`, `ConsentPreferences`                                                               | the cookie banner (accept all, reject all, manage) and the category switches                                 |
+| `./ui`        | `ConsentBanner`, `ConsentPreferences`                                                               | the cookie banner (reject all first, accept all, same weight; manage) and the category switches              |
 | `./ui`        | `LegalPage`, `TermsPrompt`                                                                          | one legal text (plain paragraphs); versioned terms acceptance                                                |
 
 ## Terms, proofs and consent for another
