@@ -2,11 +2,15 @@
  * Stackra file contract:
  * Purpose: unit tests of `SandboxConfig`: its defaults equal the shipped schema's (`none` host, `egress_gateway` fetch
  *          proxy, `memory` policies, `none` credentials, `log` audit), values override them, the secrets come from
- *          their variables, and the schema refuses an unknown driver, a non-HTTPS Daytona API and a bad binding name.
+ *          their variables, the schema refuses an unknown driver, a non-HTTPS Daytona API and a bad binding name, and
+ *          every driver field's choices are exactly the candidates the manifest lists for the port it selects (the
+ *          container resolves a selected port only by a candidate's name).
  * Boundary: test only.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022; ADR 0294 (decision 26); ADR 0543.
  */
+import { readFileSync } from "node:fs";
+
 import { buildConfig } from "@stackra/config";
 import { SecretStore } from "@stackra/config/contracts";
 import { describe, expect, it } from "@stackra/testing";
@@ -61,5 +65,35 @@ describe(SandboxConfig, () => {
     expect(SANDBOX_CONFIG_SCHEMA.safeParse({ cloudflare: { binding: "sandbox" } }).success).toBe(
       false,
     );
+  });
+
+  it("offers exactly the driver names the manifest lists for each port it selects", () => {
+    const manifest = JSON.parse(
+      readFileSync(new URL("../../../stackra.manifest.json", import.meta.url), "utf8"),
+    ) as { drivers: { port: string; candidates: string[]; selectedBy?: string }[] };
+    const selected = manifest.drivers.filter((row) =>
+      row.selectedBy?.startsWith("config:sandbox."),
+    );
+    expect(new Set(selected.map((row) => row.port))).toEqual(
+      new Set([
+        "EgressAuditSink",
+        "EgressCredentialSource",
+        "EgressPolicySource",
+        "SandboxFetchProxy",
+        "SandboxHost",
+      ]),
+    );
+    for (const row of selected) {
+      const field = (row.selectedBy ?? "").slice("config:sandbox.".length);
+      // Through `unknown`: the shape also holds the nested `daytona` and `egress` objects, which have no `unwrap`.
+      const shape = SANDBOX_CONFIG_SCHEMA.shape as unknown as Record<
+        string,
+        { unwrap: () => { options: readonly string[] } } | undefined
+      >;
+      // A config value that is not a candidate's name leaves the port unresolved when the app boots.
+      expect(new Set(shape[field]?.unwrap().options ?? []), row.port).toEqual(
+        new Set(row.candidates),
+      );
+    }
   });
 });

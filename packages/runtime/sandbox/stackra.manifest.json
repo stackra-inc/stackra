@@ -63,9 +63,9 @@
     {
       "port": "SandboxFetchProxy",
       "key": "sandbox.SandboxFetchProxy",
-      "candidates": ["egress_gateway_fetch_proxy"],
+      "candidates": ["egress_gateway"],
       "classes": {
-        "egress_gateway_fetch_proxy": {
+        "egress_gateway": {
           "class": "EgressGatewayFetchProxyDriver",
           "from": "@stackra/sandbox",
           "deps": [

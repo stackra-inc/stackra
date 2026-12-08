@@ -1,7 +1,8 @@
 /**
  * Stackra file contract:
  * Purpose: `EgressProxyOptions`, what `serveEgressProxy` runs with: the gateway, the policy source, the token key,
- *          the floor (for the DNS check) and the largest request body it reads.
+ *          the floor (for the DNS check), the largest request body it reads, and where an error it cannot
+ *          answer goes.
  * Boundary: a type only; the host builds it from the container (`EgressGateway`, `EgressPolicySource`) and
  *           `SandboxConfig` (`egressTokenKey`, `egress.floorHosts`, `egress.maxResponseBytes`).
  * Runtime: node
@@ -26,4 +27,11 @@ export interface EgressProxyOptions {
 
   /** The largest request body read from a sandbox, in bytes. */
   readonly maxRequestBytes: number;
+
+  /**
+   * Called with an error the proxy cannot answer: a policy source that failed, or the audit write when a tunnel closes
+   * (the tunnel is over, so the write cannot refuse it). The host logs it and alerts on it; the default drops it. The
+   * proxy keeps serving either way.
+   */
+  readonly onError?: (error: unknown) => void;
 }
