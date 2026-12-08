@@ -644,6 +644,15 @@
             }
           },
           {
+            "name": "tenantId",
+            "optional": false,
+            "nullable": false,
+            "type": {
+              "kind": "public_id",
+              "prefix": "scp"
+            }
+          },
+          {
             "name": "id",
             "optional": false,
             "nullable": false,
@@ -682,15 +691,6 @@
             "nullable": false,
             "type": {
               "kind": "number"
-            }
-          },
-          {
-            "name": "tenantId",
-            "optional": false,
-            "nullable": false,
-            "type": {
-              "kind": "public_id",
-              "prefix": "scp"
             }
           }
         ],
@@ -1530,7 +1530,7 @@
     },
     "loyalty_kit.LoyaltyAccount": {
       "type": "object",
-      "required": ["memberId", "id", "deletedAt", "createdAt", "updatedAt", "version", "tenantId"],
+      "required": ["memberId", "tenantId", "id", "deletedAt", "createdAt", "updatedAt", "version"],
       "properties": {
         "memberId": {
           "type": "string",
@@ -1553,6 +1553,10 @@
           "$ref": "#/schemas/loyalty_kit.AccountNotes",
           "default": {}
         },
+        "tenantId": {
+          "type": "string",
+          "pattern": "^scp_[0-9A-Za-z]{26}$"
+        },
         "id": {
           "type": "string",
           "pattern": "^lac_[0-9A-Za-z]{26}$"
@@ -1571,10 +1575,6 @@
         },
         "version": {
           "type": "number"
-        },
-        "tenantId": {
-          "type": "string",
-          "pattern": "^scp_[0-9A-Za-z]{26}$"
         }
       }
     },

@@ -39,12 +39,12 @@ export const LoyaltyAccountSchema = new EntitySchema<LoyaltyAccount>({
     isFrozen: { type: "boolean", default: false },
     frozenAt: { type: "datetime", nullable: true },
     notes: { type: "json" },
+    tenantId: { type: "string" },
     id: { type: "string", primary: true },
     deletedAt: { type: "datetime", nullable: true },
     createdAt: { type: "datetime" },
     updatedAt: { type: "datetime", onUpdate: () => new Date() },
     version: { type: "integer", version: true },
-    tenantId: { type: "string" },
     canTransact: { type: "json", persist: false },
   },
 });

@@ -36,8 +36,8 @@ export const ConsentProofEntrySchema = new EntitySchema<ConsentProofEntry>({
     verificationReference: { type: "string", nullable: true },
     previousHash: { type: "string" },
     hash: { type: "string" },
-    id: { type: "string", primary: true },
     tenantId: { type: "string" },
+    id: { type: "string", primary: true },
   },
 });
 

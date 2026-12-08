@@ -23,9 +23,9 @@ export const SegmentMembershipSchema = new EntitySchema<SegmentMembership>({
     subjectModel: { type: "string" },
     subjectId: { type: "string" },
     id: { type: "string", primary: true },
-    tenantId: { type: "string" },
     createdAt: { type: "datetime" },
     updatedAt: { type: "datetime", onUpdate: () => new Date() },
+    tenantId: { type: "string" },
   },
 });
 
