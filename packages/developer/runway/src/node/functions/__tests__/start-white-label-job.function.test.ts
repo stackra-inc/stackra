@@ -1,11 +1,13 @@
 /**
  * Stackra file contract:
  * Purpose: unit tests of `whiteLabelVariantOf` and `startWhiteLabelJob`: the event's scope, entitlements and set
- *          identity parts become the variant, null, empty and blank parts are dropped so the runway entry's stay, and
+ *          identity parts become the variant, null, empty and blank parts are dropped so the runway entry's stay, the
+ *          member's legal entity and listing record (ADR 0545) travel into the variant with blank parts dropped, and
  *          the starter runs the job for the event's app and refuses an event with no scope or app before it.
  * Boundary: test only; the mobile job is a stand-in that records its request.
  * Runtime: node (vitest)
- * Governing contract: ADR 0022 (test placement); ADR 0439 (decision 8); STA-2074 (os#244).
+ * Governing contract: ADR 0022 (test placement); ADR 0439 (decision 8); STA-2074 (os#244); ADR 0545 (decision 6);
+ *                     STA-3734.
  */
 import { describe, expect, it } from "@stackra/testing";
 
@@ -89,6 +91,39 @@ describe("whiteLabelVariantOf", () => {
     ).toEqual({ project: "eas-acme", owner: "acme" });
     expect(whiteLabelVariantOf({ ...EVENT, eas: null }).eas).toBeUndefined();
     expect(whiteLabelVariantOf({ ...EVENT, eas: { project: " " } })).not.toHaveProperty("eas");
+  });
+
+  it("carries the member's legal entity and listing record for ADR 0545", () => {
+    const variant = whiteLabelVariantOf({
+      ...EVENT,
+      member: { legalName: "Acme Trading LLC" },
+      listing: {
+        seller: "Acme Trading LLC",
+        copyright: "© 2026 Acme Trading LLC",
+        distinctness: { name_and_brand: "Acme's own brand", own_content: "" },
+      },
+    });
+    expect(variant.member).toEqual({ legalName: "Acme Trading LLC" });
+    // The blank answer is dropped, so the mobile job reports the question as unanswered.
+    expect(variant.listing).toEqual({
+      seller: "Acme Trading LLC",
+      copyright: "© 2026 Acme Trading LLC",
+      distinctness: { name_and_brand: "Acme's own brand" },
+    });
+  });
+
+  it("leaves member and listing out when the event records none of them", () => {
+    expect(whiteLabelVariantOf(EVENT)).not.toHaveProperty("member");
+    const empty = whiteLabelVariantOf({
+      ...EVENT,
+      member: { legalName: " " },
+      listing: { seller: null, copyright: " ", distinctness: {} },
+    });
+    expect(empty).not.toHaveProperty("member");
+    expect(empty).not.toHaveProperty("listing");
+    expect(whiteLabelVariantOf({ ...EVENT, member: null, listing: null })).not.toHaveProperty(
+      "listing",
+    );
   });
 });
 

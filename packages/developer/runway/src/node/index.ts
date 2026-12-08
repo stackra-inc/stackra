@@ -10,7 +10,9 @@
  *          STA-3622),
  *          the `neon` driver of the `PreviewDatabaseBrancher` port (ADR 0238 decision 1), the Workers export of a
  *          generated service (`exportWorkerBuilds`, behind `stackra runway workers:export`, ADR 0542),
- *          and the mobile job (`runMobileJob`, `capabilityConfig`, ADR 0439; `startWhiteLabelJob` for the OS event) with its types, the brand step
+ *          and the mobile job (`runMobileJob`, `capabilityConfig`, ADR 0439; `startWhiteLabelJob` for the OS event; the ADR 0545
+ *          checks with their store-connection port `MobileConnectionLookup` and `WHITE_LABEL_DISTINCTNESS_DEFAULTS`,
+ *          STA-3734) with its types, the brand step
  *          (`runBrandStep`, `committedBrandOutputs`) and the store mock API the screenshots are captured against (`startStoreMockApi`, STA-3702), the store-screenshot capture job (`screenshotCaptureJob`,
  *          `runScreenshotCapture`, ADR 0441 as amended: D17, D19), the smoke step after a preview deploy (`smokePreview`, with the
  *          `PlaywrightSmokeDriver`, `MaestroSmokeDriver` and placeholder `ElectronSmokeDriver`) and the mobile launch
@@ -87,6 +89,7 @@ export { LAUNCH_CHECK_DEFAULTS } from "#node/constants/launch-check-defaults.con
 export { LINE_CHECKOUT_SETTINGS } from "#node/constants/line-checkout-settings.constant";
 export { MOBILE_DEV_SETTINGS } from "#node/constants/mobile-dev-settings.constant";
 export { MOBILE_ONBOARD_SETTINGS } from "#node/constants/mobile-onboard-settings.constant";
+export { WHITE_LABEL_DISTINCTNESS_DEFAULTS } from "#node/constants/white-label-distinctness-defaults.constant";
 export { PRODUCT_BUILD_SETTINGS } from "#node/constants/product-build-settings.constant";
 export { PREVIEW_SERVE_SETTINGS } from "#node/constants/preview-serve-settings.constant";
 export { buildProduct } from "#node/functions/build-product.function";
@@ -203,6 +206,8 @@ export type { ExpoPluginEntry } from "#node/types/expo-plugin-entry.type";
 export type { MobileCapability } from "#node/types/mobile-capability.type";
 export type { MobileCapabilityConfig } from "#node/types/mobile-capability-config.type";
 export type { MobileJobRequest } from "#node/types/mobile-job-request.type";
+export type { MobileConnectionFacts } from "#node/types/mobile-connection-facts.type";
+export type { MobileConnectionLookup } from "#node/types/mobile-connection-lookup.type";
 export type { MobileJobResult } from "#node/types/mobile-job-result.type";
 export type { MobileMissingRequirement } from "#node/types/mobile-missing-requirement.type";
 export type { MobileRequirementsGate } from "#node/types/mobile-requirements-gate.type";

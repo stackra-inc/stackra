@@ -2,9 +2,13 @@
  * Stackra file contract:
  * Purpose: `runMobileJob(request)`, the mobile job: started by a merge (no variant) or by an OS event for a scope (a
  *          white-label variant), it reads the app from the root runway's `mobile`, checks the white-label mode and the
- *          store accounts, refuses a white-label build under the platform's Apple account until the 4.2.6 and 4.3
- *          checks are recorded as passed, refuses a white-label build under a scope's own store account (fail closed)
- *          until the Requirements Center gate (`requirements`) reports no required item open for that store, writes the template checkout's Expo config with the capability flags applied
+ *          store accounts, enforces ADR 0545 on a white-label build (`whiteLabelAccountProblems`: never under the
+ *          platform's Apple account, nor under its Google Play account while the product's `playMemberBinaries` is
+ *          off; under a scope's own account only when its Connection is in the vault, its Apple team is not the
+ *          platform's, the listing names the member as seller and copyright holder and the distinctness answers are
+ *          recorded), refuses a white-label build under a scope's own store account (fail closed) until the
+ *          Requirements Center gate (`requirements`) reports no required item open for that store, writes the
+ *          template checkout's Expo config with the capability flags applied
  *          (unused plugins, native modules, permission strings and entitlements left out, the Firebase config files
  *          copied in), writes its `eas.json` profiles with the product's exact toolchain pins (the build profile and
  *          channel are the environment's `mobile.channel`, else the app's `eas.channel`), installs the
@@ -16,19 +20,24 @@
  *          so EAS builds exactly that commit. An app built from an `app:mobile` member (`member: apps/<name>`) is
  *          packed from the repository into `templateDir` instead (`checkoutMember`), with no `line` and no `sha`, its
  *          `capabilities.json` optional, and goes on as a template checkout does.
- * Boundary: reads the root runway, the record file, `mise.toml`, the app's Firebase config files and the template's
+ * Boundary: reads the root runway, `mise.toml`, the app's Firebase config files and the template's
  *           `app.json`, `capabilities.json`, `eas.json` and `package.json`; writes only `app.json`, `eas.json`, the
  *           Firebase config files, `package.json`, a copy of the product's `.npmrc`, the install and, with
  *           `packages`, the product module in the template checkout (and, with `line`, the checkout itself); runs
  *           `npm`, `tar`, `pnpm`, `git` and `eas` through the
  *           command runner, so `dryRunCommand` makes the whole job a dry run that still writes the generated config.
- *           Calls the Requirements Center gate (a `MobileRequirementsGate` the caller passes; runway does not depend on
- *           `@stackra/requirements`) before any checkout or write, only for a variant with `owner: "scope"` accounts, `buildOnly` or not.
- *           Store submission and the scope theme's icon and splash (stackra-13) are not this job's; `buildOnly` skips
- *           the store account check for a build that submits later, but not the Requirements Center gate. Store accounts arrive resolved (`storeAccountsOf`).
+ *           Calls the store-connection port (a `MobileConnectionLookup`) and the Requirements Center gate (a
+ *           `MobileRequirementsGate`), both passed by the caller (runway depends on neither `@stackra/infra-mobile` nor
+ *           `@stackra/requirements`), before any checkout or write, only for a variant with `owner: "scope"` accounts.
+ *           A build without a variant (a product app, including the product's picker app) meets none of the ADR 0545
+ *           checks. Store submission and the scope theme's icon and splash (stackra-13) are not this job's;
+ *           `buildOnly` skips the store account check and the own-account checks for a build that submits later, but
+ *           not the Requirements Center gate, and never lets a variant through under a platform account. Store
+ *           accounts arrive resolved (`storeAccountsOf`).
  * Runtime: node
- * Governing contract: ADR 0439 (decisions 2, 3, 7 and 8, and enforcement); ADR 0352 (decision 3); ADR 0482; ADR 0180 and ADR
- *                     0344 (EAS builds); app-shells D3, D13, D14.
+ * Governing contract: ADR 0439 (decisions 2, 3, 7 and 8, and enforcement); ADR 0545 (decision 6 and enforcement, open
+ *                     question 3); ADR 0352 (decision 3); ADR 0482; ADR 0180 and ADR 0344 (EAS builds); app-shells D3,
+ *                     D13, D14; STA-3734; STA-3735.
  */
 import { copyFileSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -41,8 +50,6 @@ import { RunwayInvalidError } from "#core/errors/runway-invalid.error";
 import { RunwayUnresolvedError } from "#core/errors/runway-unresolved.error";
 import type { DeployTarget } from "#core/types/deploy-target.type";
 import type { RunwayIssue } from "#core/types/runway-issue.type";
-import { APPLE_GUIDELINE_CHECKS } from "#node/constants/apple-guideline-checks.constant";
-import { APPLE_GUIDELINE_RECORD } from "#node/constants/apple-guideline-record.constant";
 import { LINE_CHECKOUT_SETTINGS } from "#node/constants/line-checkout-settings.constant";
 import { MOBILE_DEV_SETTINGS } from "#node/constants/mobile-dev-settings.constant";
 import { MOBILE_ONBOARD_SETTINGS } from "#node/constants/mobile-onboard-settings.constant";
@@ -59,6 +66,8 @@ import { requirementsGateMissingOf } from "#node/functions/requirements-gate-mis
 import { requirementsRefusalOf } from "#node/functions/requirements-refusal-of.function";
 import { runProgram } from "#node/functions/run-program.function";
 import { toolVersionOf } from "#node/functions/tool-version-of.function";
+import { whiteLabelAccountProblems } from "#node/functions/white-label-account-problems.function";
+import { whiteLabelRefusalOf } from "#node/functions/white-label-refusal-of.function";
 import type { LineCheckout } from "#node/types/line-checkout.type";
 import type { MobileCapability } from "#node/types/mobile-capability.type";
 import type { MobileJobRequest } from "#node/types/mobile-job-request.type";
@@ -102,10 +111,12 @@ function blockOf(block: Block, key: string): Block {
  *         white-label entitlement the variant's scope does not hold, offers no mode a store account needs, lacks a
  *         store account for a platform it targets, has no EAS channel, or lists a capability the template line does
  *         not offer.
- * @throws RunwayUnresolvedError when a white-label build would publish under the platform's Apple account before the
- *         4.2.6 and 4.3 checks are recorded as passed, a white-label build under a scope's own store account has no
- *         Requirements Center gate (`requirements`) or the gate lists a required item not done, or a template file
- *         cannot be read.
+ * @throws RunwayUnresolvedError when ADR 0545 refuses a white-label build (a platform App Store account; a platform
+ *         Google Play account while `whiteLabel.platform.playMemberBinaries` is off; under a scope's own account, no
+ *         `connections` port, a Connection missing from the vault, an unknown or platform Apple team, a listing that
+ *         does not name the member as seller and copyright holder, or an unanswered distinctness question), a
+ *         white-label build under a scope's own store account has no Requirements Center gate (`requirements`) or the
+ *         gate lists a required item not done, or a template file cannot be read.
  * @example
  * await runMobileJob({
  *   repository: ".", app: "staff", templateDir: ".stackra/mobile/staff", sha, environment: "production",
@@ -173,22 +184,20 @@ export async function runMobileJob(request: MobileJobRequest): Promise<MobileJob
   }
   if (issues.length > 0) throw new RunwayInvalidError("runway.yaml", issues);
 
-  const managedApple = stores.some(
-    (account) => account.store === "app_store" && account.owner === "platform",
-  );
-  if (variant !== undefined && managedApple) {
-    const record =
-      entry.store === undefined
-        ? {}
-        : readJson(join(repository, entry.store, APPLE_GUIDELINE_RECORD), {});
-    const open = APPLE_GUIDELINE_CHECKS.filter(
-      (guideline) => blockOf(record, guideline)["result"] !== "pass",
-    );
-    if (open.length > 0) {
-      throw new RunwayUnresolvedError(
-        `A white-label build under the platform's Apple account waits on Apple guideline ${open.join(" and ")}: record each check as passed in ${entry.store ?? `${at}.store`}/${APPLE_GUIDELINE_RECORD}`,
-      );
-    }
+  // ADR 0545 decision 6: a member's branded binary never publishes under the platform's App Store account (nor its
+  // Google Play account while the product's setting is off), and publishes under the member's own accounts only once
+  // its Connection, Apple team, listing and distinctness answers check out. A recorded `apple-guidelines.json` no
+  // longer unlocks anything. A build without a variant (a product app, the picker app among them) is not asked.
+  if (variant !== undefined) {
+    const problems = await whiteLabelAccountProblems({
+      entry,
+      at,
+      variant,
+      stores,
+      buildOnly: request.buildOnly === true,
+      connections: request.connections,
+    });
+    if (problems.length > 0) throw new RunwayUnresolvedError(whiteLabelRefusalOf(problems));
   }
 
   // The Requirements Center gate (ADR 0545 open question 3): a member publishing its own branded app finishes the
