@@ -10642,6 +10642,9 @@ importers:
       '@types/node':
         specifier: 'catalog:'
         version: 26.6.4
+      '@vitest/coverage-v8':
+        specifier: catalog:quality
+        version: 5.0.5(vitest@5.0.5)
       oxfmt:
         specifier: catalog:quality
         version: 0.71.0
