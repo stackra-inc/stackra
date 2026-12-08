@@ -3,7 +3,8 @@
  * Purpose: `devReady(cwd, io, lane?)`, the quick doctor `stackra dev` runs before it starts anything: the mise tools,
  *          and for the members at or under `cwd` a running Docker engine (services) and free dev ports, those of the
  *          dev lane (`STACKRA_LANE`) the run will use, so lane 1 starts while lane 0 runs. `docker: false` leaves the
- *          Docker engine out, for services that run on local workerd (STA-3294 Q10). Resolves false and
+ *          Docker engine and the self-hosted runtime's shared gateway port out, for services that run on local workerd
+ *          (STA-3294 Q10), each on its own port. Resolves false and
  *          prints the failures with their fixes when one fails, so dev stops early with a clear message.
  * Boundary: read-only checks (see `doctorChecks`); prints only failures.
  * Runtime: node
@@ -21,7 +22,8 @@ import type { CliIo } from "#node/types/cli-io.type";
  * @param cwd - where `stackra dev` runs.
  * @param io - where the failures are printed.
  * @param lane - the dev lane whose ports are probed; 0 by default.
- * @param options - `docker: false` when the services run on local workerd, which needs no Docker engine.
+ * @param options - `docker: false` when the services run on local workerd, which needs no Docker engine and has no
+ *                  shared gateway port.
  * @example
  * if (!(await devReady(cwd, io))) return 1;
  */
