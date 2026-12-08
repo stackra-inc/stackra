@@ -39,6 +39,50 @@ export const ERROR_CODES: readonly ErrorCodeEntry[] = [
     fix: "Move it to a file with its own kind's suffix in its kind's folder, or extend the base of the suffix's kind.",
   },
   {
+    code: "deprecation_not_constant",
+    tool: "gen",
+    group: "Files, classes and kinds",
+    anchor: "files-classes-and-kinds",
+    cause:
+      "`@Deprecated` (or a trait's `deprecated` option) is not written with literals, so gen cannot read it without running it.",
+    fix: "Write literals: `@Deprecated({ since, sunset, replacement })`.",
+  },
+  {
+    code: "deprecation_invalid",
+    tool: "gen",
+    group: "Files, classes and kinds",
+    anchor: "files-classes-and-kinds",
+    cause:
+      "A deprecation is not `{ since, sunset, replacement? }`: an unknown key, a `since` or `sunset` that is neither a release version nor a date, the two in different forms, or an empty `replacement`.",
+    fix: "Write both as release versions or both as dates, and leave `replacement` out when nothing replaces it.",
+  },
+  {
+    code: "deprecation_window_short",
+    tool: "gen",
+    group: "Files, classes and kinds",
+    anchor: "files-classes-and-kinds",
+    cause:
+      "A deprecation's `sunset` is inside the window: one minor before 1.0 and one major after for a release, the dated window for a public API.",
+    fix: "Move the sunset to the release or date the message names, or later.",
+  },
+  {
+    code: "deprecated_use",
+    tool: "gen",
+    group: "Files, classes and kinds",
+    anchor: "files-classes-and-kinds",
+    cause:
+      "A warning: a class uses something deprecated in another member, and is not deprecated itself.",
+    fix: "Move to the replacement the message names before its sunset.",
+  },
+  {
+    code: "deprecation_past_sunset",
+    tool: "gen",
+    group: "Files, classes and kinds",
+    anchor: "files-classes-and-kinds",
+    cause: "A warning: the member's version has reached the sunset of one of its own deprecations.",
+    fix: "Remove the deprecated class or field, and say so in the release note.",
+  },
+  {
     code: "kind_unregistered_base",
     tool: "gen",
     group: "Files, classes and kinds",
@@ -150,6 +194,24 @@ export const ERROR_CODES: readonly ErrorCodeEntry[] = [
     anchor: "files-classes-and-kinds",
     cause: "A class injects a port that no driver binds in this member.",
     fix: "Write a driver for the port, or add to `package.json` a package that ships one.",
+  },
+  {
+    code: "worker_driver_not_loadable",
+    tool: "gen",
+    group: "Files, classes and kinds",
+    anchor: "files-classes-and-kinds",
+    cause:
+      "A service sent to Cloudflare Workers has a port whose production driver (its default, its only driver, or the one Runway's config selects for a Workers environment) a Worker cannot load, so the Worker would fall back to another driver or leave the port unbound; or a port that runs on Workers on one driver only (`KeyProvider` on `secret`) whose selecting config a Workers environment leaves unset.",
+    fix: 'Use a driver that runs on workerd: a web-standard driver declares `Driver(Port, { runtimes: ["node", "worker"] })`, or the package adds a `./worker` driver; until then keep the service off `cloudflare-workers`. A port named in the message as not available on Workers (`KmsClient`), or as running there on one driver only (`KeyProvider`: select `secret` in each Workers environment), comes with its reason and its own fix.',
+  },
+  {
+    code: "worker_secret_not_in_store",
+    tool: "gen",
+    group: "Files, classes and kinds",
+    anchor: "files-classes-and-kinds",
+    cause:
+      "A Workers environment selects a driver that reads a secret by name (the `secret` KeyProvider reads its root key, `STACKRA_TENANT_ROOT_KEYS` by default), and the service's Secrets Store refs in runway.yaml do not list that secret, so the Worker would boot without it.",
+    fix: "Add the secret to `targets.cloudflare-workers.members.<member>.service.secretsStore.secrets` in runway.yaml and create it in the Cloudflare Secrets Store; never put its value in a file.",
   },
   {
     code: "app_definition_not_static",
@@ -441,7 +503,7 @@ export const ERROR_CODES: readonly ErrorCodeEntry[] = [
     tool: "gen",
     group: "Actions, queries and approvals",
     anchor: "actions-queries-and-approvals",
-    cause: "Staged. An action uses a permission below L2, but an action writes.",
+    cause: "An action uses a permission below L2, but an action writes.",
     fix: "Raise the permission to `Permission.L2` (L3 for money, L4 for access, deletion or customer sends).",
   },
   {
@@ -449,7 +511,7 @@ export const ERROR_CODES: readonly ErrorCodeEntry[] = [
     tool: "gen",
     group: "Actions, queries and approvals",
     anchor: "actions-queries-and-approvals",
-    cause: "Staged. A query's permission is above L1, but a query only reads.",
+    cause: "A query's permission is above L1, but a query only reads.",
     fix: "Give it an L0 or L1 permission, make it an action, or write a `// reason:` on its `permission` for a deliberate floor.",
   },
   {
@@ -457,8 +519,7 @@ export const ERROR_CODES: readonly ErrorCodeEntry[] = [
     tool: "gen",
     group: "Actions, queries and approvals",
     anchor: "actions-queries-and-approvals",
-    cause:
-      "Staged. A client can call the action (an endpoint or a tool) but it declares no `idempotency`.",
+    cause: "A client can call the action (an endpoint or a tool) but it declares no `idempotency`.",
     fix: "Write `idempotency: Idempotency.Optional`, `Required`, `Derived` or `Never`.",
   },
   {
@@ -466,7 +527,7 @@ export const ERROR_CODES: readonly ErrorCodeEntry[] = [
     tool: "gen",
     group: "Actions, queries and approvals",
     anchor: "actions-queries-and-approvals",
-    cause: "Staged. A high-risk action a user can call declares no `stepUp`.",
+    cause: "A high-risk action a user can call declares no `stepUp`.",
     fix: "Add `stepUp: AssuranceLevel.Aal2`.",
   },
   {
@@ -691,6 +752,24 @@ export const ERROR_CODES: readonly ErrorCodeEntry[] = [
     fix: "Give one of them another written key.",
   },
   {
+    code: "worker_cron_triggers_capped",
+    tool: "gen",
+    group: "Endpoints, jobs and webhooks",
+    anchor: "endpoints-jobs-and-webhooks",
+    cause:
+      "A warning: a service sent to Cloudflare Workers needs more Cron Triggers in `triggers` mode than `scheduler.workers.maxTriggers`, so it runs one `tick` trigger that ticks every cron action and schedule.",
+    fix: "Raise `config.scheduler.workers.maxTriggers` (Cloudflare counts triggers per account: 5 on Free, 250 on Paid), or set `config.scheduler.workers.mode` to `tick`.",
+  },
+  {
+    code: "worker_cron_settings_invalid",
+    tool: "gen",
+    group: "Endpoints, jobs and webhooks",
+    anchor: "endpoints-jobs-and-webhooks",
+    cause:
+      "A warning: the Workers environments set `scheduler.workers` fields to different or invalid values, so gen plans the Cron Triggers with the defaults.",
+    fix: "Set `config.scheduler.workers` to one valid value for every environment that sends the service to Workers.",
+  },
+  {
     code: "queue_unprovisioned",
     tool: "gen",
     group: "Endpoints, jobs and webhooks",
@@ -732,6 +811,83 @@ export const ERROR_CODES: readonly ErrorCodeEntry[] = [
     fix: "Keep one class for the type.",
   },
   {
+    code: "probe_path_taken",
+    tool: "gen",
+    group: "Endpoints, jobs and webhooks",
+    anchor: "endpoints-jobs-and-webhooks",
+    cause: "A route sits on `/healthz` or `/readyz`, the health probes gen writes into the app.",
+    fix: "Move the route to another path.",
+  },
+  {
+    code: "queue_dlq_unsupported",
+    tool: "gen",
+    group: "Endpoints, jobs and webhooks",
+    anchor: "endpoints-jobs-and-webhooks",
+    cause:
+      "A warning: `environments.<env>.queues.<queue>.dlq` is false, but the service runtime's queue always dead-letters a message once its retries run out.",
+    fix: "Remove `dlq: false` from the root `runway.yaml`; the job's own dead letters stay in `queue.jobs` either way.",
+  },
+  {
+    code: "service_endpoints_invalid",
+    tool: "gen",
+    group: "Endpoints, jobs and webhooks",
+    anchor: "endpoints-jobs-and-webhooks",
+    cause:
+      "The `encore.endpoints` section of `defineService` is malformed: set outside a service, an unknown `mode`, an `actor` in raw mode, or an `actor` that is not `{ from, name }` with its key fields.",
+    fix: "Fix the key the message names; only `defineService` takes the section.",
+  },
+  {
+    code: "endpoint_actor_unresolved",
+    tool: "gen",
+    group: "Endpoints, jobs and webhooks",
+    anchor: "endpoints-jobs-and-webhooks",
+    cause: "`encore.endpoints.actor` names a function no file of the member exports.",
+    fix: "Export the function from the file `from` names, or fix `actor`.",
+  },
+  {
+    code: "typed_endpoint_shape",
+    tool: "gen",
+    group: "Endpoints, jobs and webhooks",
+    anchor: "endpoints-jobs-and-webhooks",
+    cause:
+      "A typed endpoint's input or output has no wire type (it is in no manifest) or is not an object.",
+    fix: "Declare it as an object Schema class of the member, or of the hosted package whose manifest lists it.",
+  },
+  {
+    code: "typed_endpoint_query_shape",
+    tool: "gen",
+    group: "Endpoints, jobs and webhooks",
+    anchor: "endpoints-jobs-and-webhooks",
+    cause: "A typed GET or DELETE reads an object, or a list of objects, from the query string.",
+    fix: "Flatten the field into scalar fields, or make the call an action on POST.",
+  },
+  {
+    code: "typed_endpoint_reserved_field",
+    tool: "gen",
+    group: "Endpoints, jobs and webhooks",
+    anchor: "endpoints-jobs-and-webhooks",
+    cause:
+      "A typed endpoint's output has a field named after the header a typed answer sends as `Cache-Control`.",
+    fix: "Rename the output field, or keep the service in raw mode.",
+  },
+  {
+    code: "typed_endpoint_stream",
+    tool: "gen",
+    group: "Endpoints, jobs and webhooks",
+    anchor: "endpoints-jobs-and-webhooks",
+    cause: "A typed endpoint declares `stream: true`, which a typed endpoint cannot answer.",
+    fix: "Keep the service in raw mode, or move the streaming call to a raw-mode service.",
+  },
+  {
+    code: "typed_endpoint_tsconfig_path",
+    tool: "gen",
+    group: "Endpoints, jobs and webhooks",
+    anchor: "endpoints-jobs-and-webhooks",
+    cause:
+      "A typed service's `tsconfig.json` lacks the `~encore/*` path its generated HTTP file imports through.",
+    fix: 'Add `"~encore/*": ["./encore.gen/*"]` to `compilerOptions.paths` (`stackra encore:prepare` keeps it).',
+  },
+  {
     code: "model_tenancy_missing",
     tool: "gen",
     group: "Data, migrations and search",
@@ -745,8 +901,7 @@ export const ERROR_CODES: readonly ErrorCodeEntry[] = [
     tool: "gen",
     group: "Data, migrations and search",
     anchor: "data-migrations-and-search",
-    cause:
-      "Staged. A tenant-owned model's table has no migration that calls `t.belongsToTenant()`.",
+    cause: "A tenant-owned model's table has no migration that calls `t.belongsToTenant()`.",
     fix: "Add a migration with `t.belongsToTenant()` and a backfill of `tenant_id`.",
   },
   {
@@ -919,6 +1074,15 @@ export const ERROR_CODES: readonly ErrorCodeEntry[] = [
     fix: "Drop the field from the facet's text, or drop `semantic: true`.",
   },
   {
+    code: "searchable_field_encrypted",
+    tool: "gen",
+    group: "Data, migrations and search",
+    anchor: "data-migrations-and-search",
+    cause:
+      "A `@Searchable` path ends at an encrypted field, so its plain text would rest in the index.",
+    fix: "Drop the path from the facet; find a row by an encrypted value with `HasEncryptedFields({ lookup })` and `whereEncrypted`.",
+  },
+  {
     code: "sort_not_indexed",
     tool: "gen",
     group: "Data, migrations and search",
@@ -973,6 +1137,267 @@ export const ERROR_CODES: readonly ErrorCodeEntry[] = [
     anchor: "data-migrations-and-search",
     cause: "Two additions nest fields on one base model under the same key.",
     fix: "Keep one addition per base model in a module.",
+  },
+  {
+    code: "call_isolation_missing",
+    tool: "gen",
+    group: "Data, migrations and search",
+    anchor: "data-migrations-and-search",
+    cause:
+      "Staged. A service owns tenant rows, but no package it declares ships a `CallIsolation` driver, so its calls run outside the tenant transaction and row-level security refuses every write.",
+    fix: "Add `@stackra/tenancy` (with `@stackra/database` and `@stackra/scope`) to the service's dependencies.",
+  },
+  {
+    code: "migration_banned",
+    tool: "gen",
+    group: "Data, migrations and search",
+    anchor: "data-migrations-and-search",
+    cause:
+      "A new migration holds a statement ADR 0159 bans (a backfill, a blocking index, a lock or a table rewrite).",
+    fix: "Ship the schema change alone: a backfill is a queue job, an index is built `concurrently()` in its own step, and a rewrite is an expand and contract.",
+  },
+  {
+    code: "migration_banned_adopted",
+    tool: "gen",
+    group: "Data, migrations and search",
+    anchor: "data-migrations-and-search",
+    cause:
+      "A warning: an adopted migration (`--adopt-existing-migrations`) holds a banned statement, so it is locked as grandfathered.",
+    fix: "Commit `stackra.manifest.json` only when a database already applied it under 0.33; otherwise rewrite it to meet the ban.",
+  },
+  {
+    code: "migration_rule_frozen",
+    tool: "gen",
+    group: "Data, migrations and search",
+    anchor: "data-migrations-and-search",
+    cause:
+      "A warning: a locked or adopted migration breaks a rule added since its lock, and compiles as it was locked.",
+    fix: "Leave it as it is (a locked migration is frozen); make the change in a new migration.",
+  },
+  {
+    code: "migration_locked_changed",
+    tool: "gen",
+    group: "Data, migrations and search",
+    anchor: "data-migrations-and-search",
+    cause: "A migration locked in `stackra.manifest.json` compiles to other SQL now.",
+    fix: "Restore it as it was locked and make the change in a new migration.",
+  },
+  {
+    code: "migration_locked_missing",
+    tool: "gen",
+    group: "Data, migrations and search",
+    anchor: "data-migrations-and-search",
+    cause:
+      "A migration locked in `stackra.manifest.json` no longer exists (deleted, renamed or its package removed), and a database may have applied it.",
+    fix: "Restore the file (or the package), and undo what it did in a new migration.",
+  },
+  {
+    code: "migration_lock_gap",
+    tool: "gen",
+    group: "Data, migrations and search",
+    anchor: "data-migrations-and-search",
+    cause:
+      "A locked migration runs after one that is not locked, so that one would run after a migration a database may have applied.",
+    fix: "Restore the unlocked migration as it was locked, or unlock both when no environment has applied either.",
+  },
+  {
+    code: "migration_lock_malformed",
+    tool: "gen",
+    group: "Data, migrations and search",
+    anchor: "data-migrations-and-search",
+    cause: "The `migrations` section of `stackra.manifest.json` is not one gen can read.",
+    fix: "Restore the section from the last commit: gen writes it.",
+  },
+  {
+    code: "migration_package_drift",
+    tool: "gen",
+    group: "Data, migrations and search",
+    anchor: "data-migrations-and-search",
+    cause: "A package's migrations compile here to SQL other than the SQL it ships.",
+    fix: "Install a version of the package whose committed migrations match its sources, with the same versions of the packages its migrations call.",
+  },
+  {
+    code: "migration_adopt_uncommitted",
+    tool: "gen",
+    group: "Data, migrations and search",
+    anchor: "data-migrations-and-search",
+    cause:
+      "`--adopt-existing-migrations` met a migration that is new or changed since the last commit, so no database applied it as 0.33 shipped it.",
+    fix: "Restore it (or move a new one aside), adopt again and commit the manifest, then bring the new migration back.",
+  },
+  {
+    code: "migration_adopted_late",
+    tool: "gen",
+    group: "Data, migrations and search",
+    anchor: "data-migrations-and-search",
+    cause:
+      "A file added to `database/applied` numbers at or below the locked adopted history, or after compiled migrations were locked, so a database would skip it.",
+    fix: "Remove it from `database/applied` and make the change in a new migration.",
+  },
+  {
+    code: "migration_adopted_layout",
+    tool: "gen",
+    group: "Data, migrations and search",
+    anchor: "data-migrations-and-search",
+    cause: "A member that is not a service adopts an applied migration history.",
+    fix: "Move the history to the service that owns the database, under `src/modules/<key>/database/applied`.",
+  },
+  {
+    code: "migration_adopted_name",
+    tool: "gen",
+    group: "Data, migrations and search",
+    anchor: "data-migrations-and-search",
+    cause:
+      "A file in `database/applied` is not `<version>_<name>.up.sql` or `<version>_<name>.down.sql`.",
+    fix: "Keep the names the existing runner applied, and move anything else out.",
+  },
+  {
+    code: "migration_adopted_twice",
+    tool: "gen",
+    group: "Data, migrations and search",
+    anchor: "data-migrations-and-search",
+    cause:
+      "Two modules each adopt an applied history, but a member has one database and one version sequence.",
+    fix: "Keep the whole applied history in one module's `database/applied`.",
+  },
+  {
+    code: "migration_adopted_version_twice",
+    tool: "gen",
+    group: "Data, migrations and search",
+    anchor: "data-migrations-and-search",
+    cause: "Two adopted files share a version, and a database records one file per version.",
+    fix: "Keep the one file the database applied at that version.",
+  },
+  {
+    code: "migration_adopted_down_orphan",
+    tool: "gen",
+    group: "Data, migrations and search",
+    anchor: "data-migrations-and-search",
+    cause: "An adopted `.down.sql` has no `.up.sql` beside it.",
+    fix: "Restore the `.up.sql`, or delete the `.down.sql`.",
+  },
+  {
+    code: "migration_adopted_encoding",
+    tool: "gen",
+    group: "Data, migrations and search",
+    anchor: "data-migrations-and-search",
+    cause: "An adopted file is not UTF-8, so gen cannot write it back byte for byte.",
+    fix: "Convert it to UTF-8 only if its runner's checksum allows it; otherwise keep the history outside Stackra.",
+  },
+  {
+    code: "hatch_column_unmapped",
+    tool: "gen",
+    group: "Data, migrations and search",
+    anchor: "data-migrations-and-search",
+    cause:
+      "A `@Field(zod)` hatch's column is added with a column type no hatch value fits, so every write of it fails.",
+    fix: "Add the column with `t.jsonb`, `t.string`, `t.enum`, `t.integer`, `t.boolean` or `t.timestamp`, or type the field with a decorator.",
+  },
+  {
+    code: "hatch_column_type",
+    tool: "gen",
+    group: "Data, migrations and search",
+    anchor: "data-migrations-and-search",
+    cause:
+      "Information: a hatch field is stored as the column type the message names, not as JSON.",
+    fix: "None needed; add the column with `t.jsonb` to store it as JSON instead.",
+  },
+  {
+    code: "classified_field_not_encrypted",
+    tool: "gen",
+    group: "Data, migrations and search",
+    anchor: "data-migrations-and-search",
+    cause:
+      "A field whose data class rests encrypted is not in `HasEncryptedFields`, so it would rest in clear.",
+    fix: "Add the field to `HasEncryptedFields` (with `subject` when its class is subject-sealed).",
+  },
+  {
+    code: "classified_field_not_subject_sealed",
+    tool: "gen",
+    group: "Data, migrations and search",
+    anchor: "data-migrations-and-search",
+    cause:
+      "A field whose data class rests subject-sealed is encrypted, but `HasEncryptedFields` names no subject, so erasing the subject cannot shred it.",
+    fix: "Give `HasEncryptedFields` the `subject` option.",
+  },
+  {
+    code: "classified_model_without_retention",
+    tool: "gen",
+    group: "Data, migrations and search",
+    anchor: "data-migrations-and-search",
+    cause:
+      "A model holds a field whose data class needs a bounded retention, but declares no `Retention`.",
+    fix: "Add `Retention({ keep, basis, policy })` to the model's `Model.with(...)`.",
+  },
+  {
+    code: "data_class_effects_missing",
+    tool: "gen",
+    group: "Data, migrations and search",
+    anchor: "data-migrations-and-search",
+    cause:
+      "A `DataClass({ ... })` sets no valid value for an effect, so the readers of that effect cannot apply it.",
+    fix: "Give the data class every effect the message lists.",
+  },
+  {
+    code: "data_class_looser_than_classified",
+    tool: "gen",
+    group: "Data, migrations and search",
+    anchor: "data-migrations-and-search",
+    cause: "A field's `@Classify` class is looser on an effect than its `@Classified` level.",
+    fix: "Tighten the class to at least that level, or classify the field with one decorator.",
+  },
+  {
+    code: "personal_data_field_unknown",
+    tool: "gen",
+    group: "Data, migrations and search",
+    anchor: "data-migrations-and-search",
+    cause: "A `PersonalData` declaration erases a field its model does not declare.",
+    fix: "Declare the field on the model, or remove it from the declaration's fields.",
+  },
+  {
+    code: "personal_data_credential_field",
+    tool: "gen",
+    group: "Data, migrations and search",
+    anchor: "data-migrations-and-search",
+    cause:
+      "A `PersonalData` declaration names a credential field, which goes with its owning record and is never exported or erased with a subject.",
+    fix: "Remove the field from the declaration's fields.",
+  },
+  {
+    code: "personal_data_looser_than_class",
+    tool: "gen",
+    group: "Data, migrations and search",
+    anchor: "data-migrations-and-search",
+    cause:
+      "A `PersonalData` declaration erases a field with a method weaker than its data class allows.",
+    fix: "Use the class's method or a stronger one, or leave fields out so the class gives it.",
+  },
+  {
+    code: "personal_data_shred_unsealed",
+    tool: "gen",
+    group: "Data, migrations and search",
+    anchor: "data-migrations-and-search",
+    cause:
+      "A `PersonalData` declaration shreds a field that is not sealed under the subject's key, so the erasure receipt would be false.",
+    fix: "Name the field in `HasEncryptedFields({ subject })`, or erase it another way.",
+  },
+  {
+    code: "personal_data_anonymise_not_nullable",
+    tool: "gen",
+    group: "Data, migrations and search",
+    anchor: "data-migrations-and-search",
+    cause:
+      "A `PersonalData` declaration anonymises a field whose type does not allow `null`, so the column would refuse erasure's null.",
+    fix: "Let the field's type allow `null`, or erase it with delete or shred.",
+  },
+  {
+    code: "personal_data_no_fields",
+    tool: "gen",
+    group: "Data, migrations and search",
+    anchor: "data-migrations-and-search",
+    cause:
+      "A `PersonalData` declaration erases nothing: no fields listed and none classified with an erasing class, or an empty list.",
+    fix: "List the personal fields with their erasure methods, or classify them with a class whose erasure is not keep.",
   },
   {
     code: "client_service_unknown",
@@ -1272,22 +1697,6 @@ export const ERROR_CODES: readonly ErrorCodeEntry[] = [
     fix: "Declare only one, or rename the namespace.",
   },
   {
-    code: "encore_app_missing",
-    tool: "gen",
-    group: "Apps: Expo and Encore",
-    anchor: "apps-expo-and-encore",
-    cause: "The root `runway.yaml` names no Encore app id, so gen cannot write `encore.app`.",
-    fix: "Set the app id at the key the message names in the root `runway.yaml`.",
-  },
-  {
-    code: "encore_app_stray",
-    tool: "gen",
-    group: "Apps: Expo and Encore",
-    anchor: "apps-expo-and-encore",
-    cause: "An `encore.app` sits outside a service member; gen writes the only one.",
-    fix: "Delete it and set the app id in the root `runway.yaml`.",
-  },
-  {
     code: "expo_identity_missing",
     tool: "gen",
     group: "Apps: Expo and Encore",
@@ -1318,6 +1727,135 @@ export const ERROR_CODES: readonly ErrorCodeEntry[] = [
     anchor: "apps-expo-and-encore",
     cause: "`AppIconConfig.icons` and `assets/app-icons` disagree.",
     fix: "Make the list match the icon sets on disk.",
+  },
+  {
+    code: "service_app_stray",
+    tool: "gen",
+    group: "Apps: Expo and Encore",
+    anchor: "apps-expo-and-encore",
+    cause:
+      "An app file sits outside the service member; gen writes the service runtime's only app file, at the member's root.",
+    fix: "Delete it: gen writes the app file itself.",
+  },
+  {
+    code: "service_app_nested",
+    tool: "gen",
+    group: "Apps: Expo and Encore",
+    anchor: "apps-expo-and-encore",
+    cause:
+      "An authored app file sits at a member's root inside an existing app, so the service runtime would see two apps.",
+    fix: "Move its settings into the app's own file and delete this one.",
+  },
+  {
+    code: "runway_engine_block_removed",
+    tool: "gen",
+    group: "Apps: Expo and Encore",
+    anchor: "apps-expo-and-encore",
+    cause: "The root `runway.yaml` still carries the `providers.encore` block, removed in 0.34.0.",
+    fix: "Delete the block from `runway.yaml`.",
+  },
+  {
+    code: "probe_service_unknown",
+    tool: "gen",
+    group: "Apps: Expo and Encore",
+    anchor: "apps-expo-and-encore",
+    cause: "`probes.service` in the root `runway.yaml` names no member of a host app.",
+    fix: "Set it to a host-app member, or delete it so each host app's first member serves `/healthz` and `/readyz`.",
+  },
+  {
+    code: "probe_service_ambiguous",
+    tool: "gen",
+    group: "Apps: Expo and Encore",
+    anchor: "apps-expo-and-encore",
+    cause: "`probes.service` names a member key that members of two host apps share.",
+    fix: "Rename one of the member folders, or delete the key.",
+  },
+  {
+    code: "host_app_dependency_missing",
+    tool: "gen",
+    group: "Apps: Expo and Encore",
+    anchor: "apps-expo-and-encore",
+    cause:
+      "The existing app's `package.json` lacks a runtime dependency of the member, so the service would fail to start.",
+    fix: "Add the dependencies the message lists to that `package.json`, then install.",
+  },
+  {
+    code: "host_app_tsconfig",
+    tool: "gen",
+    group: "Apps: Expo and Encore",
+    anchor: "apps-expo-and-encore",
+    cause:
+      "The existing app has no `tsconfig.json`, no `compilerOptions`, or a `baseUrl` other than its folder, so its members' `#` imports cannot be resolved.",
+    fix: "Fix the `tsconfig.json` the message names; gen writes its `paths` block.",
+  },
+  {
+    code: "runtime_output_ignored",
+    tool: "gen",
+    group: "Apps: Expo and Encore",
+    anchor: "apps-expo-and-encore",
+    cause:
+      "git ignores generated files of an app member, so the hosted build, which builds from git and runs no gen, cannot build it.",
+    fix: "Stop ignoring the folders the message names and commit them.",
+  },
+  {
+    code: "runtime_name_collision",
+    tool: "gen",
+    group: "Apps: Expo and Encore",
+    anchor: "apps-expo-and-encore",
+    cause: "Two resources of the service share one runtime name.",
+    fix: "Adopt a distinct name for one of them in `defineService({ encore })`.",
+  },
+  {
+    code: "runtime_name_invalid",
+    tool: "gen",
+    group: "Apps: Expo and Encore",
+    anchor: "apps-expo-and-encore",
+    cause:
+      "An adopted runtime name, path prefix or keyspace in `defineService({ encore })` is not one the service runtime accepts.",
+    fix: "Write the name or pattern the message names.",
+  },
+  {
+    code: "runtime_name_unknown",
+    tool: "gen",
+    group: "Apps: Expo and Encore",
+    anchor: "apps-expo-and-encore",
+    cause:
+      "`defineService({ encore })` names a resource the service does not have, or a cache cluster runway never selects.",
+    fix: "Key it by a subject the service has, or remove the row.",
+  },
+  {
+    code: "service_side_effects_dropped",
+    tool: "gen",
+    group: "Apps: Expo and Encore",
+    anchor: "apps-expo-and-encore",
+    cause:
+      "A service's `package.json` declares `\"sideEffects\": false`, so the bundler drops the generated files' side-effect imports and the service boots without its database.",
+    fix: "Delete `sideEffects` from `package.json`.",
+  },
+  {
+    code: "app_version_floor",
+    tool: "gen",
+    group: "Apps: Expo and Encore",
+    anchor: "apps-expo-and-encore",
+    cause: "A service runs `@stackra/app` older than the version its generated environment needs.",
+    fix: "Upgrade `@stackra/app`, with the rest of `@stackra/*`, to the version the message names.",
+  },
+  {
+    code: "authored_main_environment",
+    tool: "gen",
+    group: "Apps: Expo and Encore",
+    anchor: "apps-expo-and-encore",
+    cause:
+      "A service runs `@stackra/app` from an authored `src/main.ts`, which gets no generated environment, so a deployment would boot as dev.",
+    fix: "Delete `src/main.ts` so gen writes the server entry, or remove `@stackra/app` from the service.",
+  },
+  {
+    code: "generated_folder_authored_file",
+    tool: "gen",
+    group: "Apps: Expo and Encore",
+    anchor: "apps-expo-and-encore",
+    cause: "A warning: a file gen did not write sits in a folder gen writes, so gen keeps it.",
+    fix: "Move it out of gen's folder, or delete it if it is a leftover.",
   },
   {
     code: "docs_config_invalid",
@@ -1524,6 +2062,15 @@ export const ERROR_CODES: readonly ErrorCodeEntry[] = [
     fix: "Run `stackra constitution` and commit it.",
   },
   {
+    code: "worker-imports",
+    tool: "check",
+    group: "Repository rules",
+    anchor: "repository-rules",
+    cause:
+      "A package's `src/worker/` file (its `./worker` entry) imports a `node:` module that `nodejs_compat` does not provide, or a `./node` entry (another package's `@scope/pkg/node` or its own `#node/...`), so a Worker bundle could not run it (ADR 0542).",
+    fix: "Import only `.`, `./contracts` and `./worker` entries and the Node built-ins `nodejs_compat` provides from `src/worker/`; move the Node-only code behind a port the Worker binds to a worker-safe driver.",
+  },
+  {
     code: "agent-sources",
     tool: "check",
     group: "Repository rules",
@@ -1546,6 +2093,24 @@ export const ERROR_CODES: readonly ErrorCodeEntry[] = [
     anchor: "repository-rules",
     cause: "An ADR's number is missing from the register, has another slug, or is used twice.",
     fix: "Register the number with the file's slug, or renumber.",
+  },
+  {
+    code: "adr-index",
+    tool: "check",
+    group: "Repository rules",
+    anchor: "repository-rules",
+    cause:
+      "An ADR page has no row, or more than one, in the ADR index; a row names a number with no page or another status than the page; a page's description opens with no status; or the number register states another status.",
+    fix: "Give each ADR one index row with the page's status, and keep the page and the register in step.",
+  },
+  {
+    code: "customer-adr-links",
+    tool: "check",
+    group: "Repository rules",
+    anchor: "repository-rules",
+    cause:
+      "A customer page links an ADR page that does not exist, or one that is superseded or rejected; a customer page cites only decisions in force.",
+    fix: "Link the ADR that is in force (the one that superseded it), or drop the link.",
   },
   {
     code: "tool-pins",
@@ -1768,21 +2333,57 @@ export const ERROR_CODES: readonly ErrorCodeEntry[] = [
     fix: "Make the catalogue match `en`.",
   },
   {
-    code: "spec-gate",
+    code: "vitest-pair",
     tool: "check",
     group: "Repository rules",
     anchor: "repository-rules",
     cause:
-      "A spec folder is not complete for its stage, or a change has no spec when its lane needs one.",
-    fix: "Fill the section the message names.",
+      "The catalogs pin `vitest` and `@vitest/coverage-v8` at different versions, so installs carry two copies of vitest.",
+    fix: "Pin both at the same version in `pnpm-workspace.yaml`.",
   },
   {
-    code: "spec-trace",
+    code: "approval-concurrency",
     tool: "check",
     group: "Repository rules",
     anchor: "repository-rules",
-    cause: "A spec's tasks and the code drift apart, or a requirement has no `@covers` test.",
-    fix: "Update the spec, or add the test.",
+    cause:
+      "A workflow with a `production` job holds a workflow-level concurrency group that does not cancel, so a run waiting for approval blocks every later deploy.",
+    fix: "Give the approval job its own group with `cancel-in-progress: true`, and each job after it its own with `cancel-in-progress: false`.",
+  },
+  {
+    code: "threat-model",
+    tool: "check",
+    group: "Repository rules",
+    anchor: "repository-rules",
+    cause:
+      "A member's `docs/threat-model.md` is missing (where the member needs one) or lacks the ASVS level, review date, assets, trust boundaries or threats and controls.",
+    fix: "Add the file or the section the message names; a threat with no control today names the issue that tracks it.",
+  },
+  {
+    code: "threat-model-index",
+    tool: "check",
+    group: "Repository rules",
+    anchor: "repository-rules",
+    cause: "The platform threat model page does not link a member's threat model.",
+    fix: "Link `<member>/docs/threat-model.md` from the page the message names.",
+  },
+  {
+    code: "release-notes",
+    tool: "check",
+    group: "Repository rules",
+    anchor: "repository-rules",
+    cause:
+      "A breaking `@stackra/*` release, in a changelog or a pending changeset, has no complete upgrade note.",
+    fix: "Write the upgrade note the message names.",
+  },
+  {
+    code: "runway-engine-block",
+    tool: "check",
+    group: "Repository rules",
+    anchor: "repository-rules",
+    cause:
+      "The root `runway.yaml` still carries the engine block that 0.34.0 removed (`runway_engine_block_removed`).",
+    fix: "Delete the block from `runway.yaml`.",
   },
   {
     code: "format",
@@ -1847,6 +2448,24 @@ export const ERROR_CODES: readonly ErrorCodeEntry[] = [
     anchor: "phase-findings",
     cause: "A phase threw before it could report.",
     fix: "Read the message; it is usually a missing install or build.",
+  },
+  {
+    code: "not-run",
+    tool: "check",
+    group: "Phase findings",
+    anchor: "phase-findings",
+    cause:
+      "In CI, a phase's tool is not installed, so the phase checked nothing; CI runs every phase.",
+    fix: "Install the app's tools (`pnpm install`, and `mise install` for the ones `mise.toml` pins), or pass `--allow-skip <phase>`.",
+  },
+  {
+    code: "allowed-skip",
+    tool: "check",
+    group: "Phase findings",
+    anchor: "phase-findings",
+    cause:
+      "A warning: in CI, a phase's tool is not installed and `--allow-skip` let the run pass without that phase.",
+    fix: "Install the tool so the phase runs, then drop `--allow-skip`.",
   },
   {
     code: "member_unplaced",
@@ -1945,6 +2564,72 @@ export const ERROR_CODES: readonly ErrorCodeEntry[] = [
     fix: "Set `owner: true` in exactly one.",
   },
   {
+    code: "infra_kind_unknown",
+    tool: "runway",
+    group: "Runway issue codes",
+    anchor: "runway-issue-codes",
+    cause:
+      "A dev infra block (`environments.dev.infra`) names no known kind and spells no `containerPorts`.",
+    fix: "Set `kind` to a known one, or spell `containerPorts`.",
+  },
+  {
+    code: "infra_image_missing",
+    tool: "runway",
+    group: "Runway issue codes",
+    anchor: "runway-issue-codes",
+    cause: "A dev infra block has no `image`.",
+    fix: "Set `image`, pinned by digest (`<repository>:<tag>@sha256:<digest>`).",
+  },
+  {
+    code: "infra_port_missing",
+    tool: "runway",
+    group: "Runway issue codes",
+    anchor: "runway-issue-codes",
+    cause: "A dev infra block does not write the host port of a port its kind listens on.",
+    fix: "Set the host port the message names.",
+  },
+  {
+    code: "infra_port_invalid",
+    tool: "runway",
+    group: "Runway issue codes",
+    anchor: "runway-issue-codes",
+    cause: "A dev infra port is not a port from 1 to 65535, or a lane moves it above 65535.",
+    fix: "Use a valid port, or lower it or the `portStep`.",
+  },
+  {
+    code: "infra_when_invalid",
+    tool: "runway",
+    group: "Runway issue codes",
+    anchor: "runway-issue-codes",
+    cause: "A dev infra block's `when` is neither `always` nor `opt-in`.",
+    fix: "Set `when: always` or `when: opt-in`.",
+  },
+  {
+    code: "infra_bucket_invalid",
+    tool: "runway",
+    group: "Runway issue codes",
+    anchor: "runway-issue-codes",
+    cause:
+      "A dev infra block lists buckets its kind does not take, or a bucket name is not a valid S3 name.",
+    fix: "Remove the buckets, or use names of 3 to 63 of a-z, 0-9, `.` and `-`.",
+  },
+  {
+    code: "infra_env_conflict",
+    tool: "runway",
+    group: "Runway issue codes",
+    anchor: "runway-issue-codes",
+    cause: "Two dev infra blocks give a member the same variable.",
+    fix: "Keep one of them, or move one to another lane.",
+  },
+  {
+    code: "infra_opt_in_unknown",
+    tool: "runway",
+    group: "Runway issue codes",
+    anchor: "runway-issue-codes",
+    cause: "`--opt-in` names a block that is not declared with `when: opt-in`.",
+    fix: "Name a declared opt-in block, or add `when: opt-in` to it.",
+  },
+  {
     code: "RunwayInvalidError",
     tool: "runway",
     group: "Runway errors",
@@ -1985,5 +2670,14 @@ export const ERROR_CODES: readonly ErrorCodeEntry[] = [
     anchor: "runway-errors",
     cause: "The smoke step failed or had no driver for a subject, so promotion is blocked.",
     fix: "Fix the failing subjects the message names, then promote again.",
+  },
+  {
+    code: "RunwayImageRejectedError",
+    tool: "runway",
+    group: "Runway errors",
+    anchor: "runway-errors",
+    cause:
+      "A deploy image failed a step of the image supply chain: the build, the Trivy gate (a critical vulnerability with a released fix), the push, the SBOM, the signature, the attestation or the cosign verify.",
+    fix: "Fix what the message names for that step (upgrade the vulnerable package, sign and attest the image), then deploy again.",
   },
 ];
