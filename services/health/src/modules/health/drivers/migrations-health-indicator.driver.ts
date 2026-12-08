@@ -7,8 +7,9 @@
  *           writes runs it beside the packages' indicators (`readinessOf`: timeout, cache, bare body). It reads the
  *           ledger and the catalogue through the `Database` port only and writes nothing. `down` when the ledger is
  *           missing, empty or dirty (a migration that crashed mid-file), or when a model's table is absent (the build
- *           is newer than the database). A failure reports the error's name, never its message, and never throws; the
- *           detail never reaches the probe's body.
+ *           is newer than the database). An embeddable or virtual entity has no table of its own and is not looked
+ *           up, as MikroORM's schema generator skips both. A failure reports the error's name, never its message, and
+ *           never throws; the detail never reaches the probe's body.
  * Runtime: node
  * Governing contract: ADR 0159 (the compiled migration stream, `schema_migrations`); ADR 0238 (one logical database per
  *                     service); ADR 0091 (amendment of 2026-12-07: a service's own readiness checks); ADR 0457
@@ -69,6 +70,10 @@ export class MigrationsHealthIndicatorDriver extends Driver(HealthIndicator) {
         return { status: HealthStatus.Down, detail: `version ${row.version} is dirty` };
       const missing: string[] = [];
       for (const [, meta] of em.getMetadata().getAll()) {
+        // MikroORM names a table for every discovered entity, an embeddable (`MoneySchema`) and a virtual one
+        // included, but its schema generator makes none for either; looking them up would report a table that no
+        // migration ever creates, and keep `/readyz` at 503 for any service with a money field.
+        if (meta.embeddable === true || meta.virtual === true) continue;
         const table = meta.tableName;
         if (!table) continue;
         const name = qualified(meta.schema, table);

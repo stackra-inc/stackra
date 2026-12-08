@@ -1,8 +1,9 @@
 /**
  * Stackra file contract:
  * Purpose: unit tests of `MigrationsHealthIndicatorDriver`: up on one clean ledger version with every model table
- *          present; down on a missing, empty, multi-row or dirty ledger, on a missing model table and on a database
- *          error; its report names an error's class, never its message.
+ *          present, never looking up an embeddable's or a virtual entity's table; down on a missing, empty, multi-row
+ *          or dirty ledger, on a missing model table and on a database error; its report names an error's class, never
+ *          its message.
  * Boundary: test only; a stand-in `Database` answers the ledger and catalogue queries from a script. The real ledger
  *           and tables are the integration test's.
  * Runtime: node (vitest)
@@ -17,7 +18,12 @@ import { MigrationsHealthIndicatorDriver } from "#modules/health/drivers/migrati
 /** What the stand-in database holds. */
 interface Script {
   readonly ledger?: readonly { version: number | string; dirty: boolean }[];
-  readonly tables?: readonly { schema?: string; tableName?: string }[];
+  readonly tables?: readonly {
+    schema?: string;
+    tableName?: string;
+    embeddable?: boolean;
+    virtual?: boolean;
+  }[];
   readonly missing?: readonly string[];
   readonly failure?: Error;
 }
@@ -60,13 +66,33 @@ describe(MigrationsHealthIndicatorDriver, () => {
     expect(lookups).toEqual(['"notes"."notes"', '"public"."plain"']);
   });
 
-  /** A model with no table (an abstract or embedded one) is not looked up. */
+  /** A model with no table name is not looked up. */
   it("skips a model without a table", async () => {
     const { database, lookups } = databaseOf({ ledger: clean, tables: [{ schema: "x" }] });
     expect((await new MigrationsHealthIndicatorDriver(database).check()).status).toBe(
       HealthStatus.Up,
     );
     expect(lookups).toEqual([]);
+  });
+
+  /**
+   * MikroORM gives an embeddable (`MoneySchema`) and a virtual entity a table name too, but no migration makes a table
+   * for either, so the check never looks them up: a service with a money field stays ready.
+   */
+  it("skips an embeddable and a virtual entity, though MikroORM names a table for each", async () => {
+    const { database, lookups } = databaseOf({
+      ledger: clean,
+      tables: [
+        { tableName: "money", embeddable: true },
+        { tableName: "note_totals", virtual: true },
+        ...notes,
+      ],
+      missing: ['"public"."money"', '"public"."note_totals"'],
+    });
+    expect((await new MigrationsHealthIndicatorDriver(database).check()).status).toBe(
+      HealthStatus.Up,
+    );
+    expect(lookups).toEqual(['"notes"."notes"', '"public"."plain"']);
   });
 
   /** No version row: nothing was applied. */
