@@ -21,6 +21,11 @@
 #          `release` may start; after every run in `release` (even one whose release job failed or was cancelled),
 #          `registry-check` proves every package is on the registry at the new version, every workspace pin resolves
 #          and `latest` moved, so a partial publish (0.33.1) turns the run red and names what is missing.
+#          The golden path (STA-3765, golden-path.yml): on the same runs as `package-checks`, `golden-path` makes a
+#          Workers app from the packed release candidate on a clean runner (`stackra create --target workers`, install,
+#          gen, type-check, tests, `stackra dev` on local workerd with no Docker, the probes and signed-in calls, the
+#          Workers bundle and `runway plan`); `release` starts only when it passed, so a release that breaks the path a
+#          newcomer takes is not published.
 #          A third path, workflow_dispatch with `registry_maintenance` (STA-2863): applies the reviewed list in
 #          tools/release/registry-actions.json (deprecate a known-bad version, move a dist-tag back off it) through
 #          tools/scripts/registry-maintain.mjs. `plan` and `scan` are read-only and need no approval; `apply` plans in
@@ -171,15 +176,26 @@ jobs:
           node tools/scripts/release-gate.mjs all --out "$RUNNER_TEMP/release-gate/packs"
           --work "$RUNNER_TEMP/release-gate/consumer" --registry "$REGISTRY"
 
+  # STA-3765: the golden path on a clean machine, before a publish. The same runs as package-checks (the version PR's
+  # merge and a dry run); golden-path.yml is read-only, has no secret and no environment, and never deploys.
+  golden-path:
+    name: Golden path
+    needs: gate
+    if: ${{ !inputs.prerelease && (needs.gate.outputs.environment == 'release' || inputs.dry_run == true) }}
+    permissions:
+      contents: read # checkout of core and the public starter template
+    uses: ./.github/workflows/golden-path.yml # zizmor: ignore[self-repository]
+
   release:
     name: Release
-    needs: [gate, package-checks]
+    needs: [gate, package-checks, golden-path]
     # A prerelease or registry maintenance dispatch runs a job below instead; a push has no inputs, so this is true
-    # for every push. The package checks must pass, or be skipped on a run that publishes nothing.
+    # for every push. The package checks and the golden path must pass, or be skipped on a run that publishes nothing.
     if: >-
       ${{ !inputs.prerelease && (inputs.registry_maintenance == '' || inputs.registry_maintenance == 'none') &&
       !cancelled() && needs.gate.result == 'success' &&
-      (needs.package-checks.result == 'success' || needs.package-checks.result == 'skipped') }}
+      (needs.package-checks.result == 'success' || needs.package-checks.result == 'skipped') &&
+      (needs.golden-path.result == 'success' || needs.golden-path.result == 'skipped') }}
     permissions:
       contents: write
       pull-requests: write

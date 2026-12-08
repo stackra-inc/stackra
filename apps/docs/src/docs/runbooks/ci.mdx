@@ -155,6 +155,17 @@ Use this only when the host cannot run workflows at all (billing lock, outage, s
 
 To run it on the box (never on a workstation), build core, then: `node tools/scripts/create-smoke.mjs --core . --template <template checkout> --out <empty folder> [--lane <n>]`. `--lane <n>` sets `STACKRA_LANE` for the app's dev facts; the service's API is wherever `encore run` reports it (Encore's own port, 4000), so run one smoke test per host at a time. `--tarballs <dir>` reuses a packed set, and `--keep-running` leaves the dev run up after the summary for a look at a failure.
 
+## Golden path (clean machine)
+
+`golden-path.yml` runs the same script with `--target workers` (STA-3765): on a fresh runner with nothing cached, `stackra create --target workers` on the packed release candidate, `stackra dev` on local workerd with PGlite and no Docker, the probes and signed-in calls above, then two more steps before `stop`. It runs on the version packages pull request, on a pull request labelled `golden-path`, by dispatch, and from `release.yml` before a publish. The step summary also gives the time from `create` to a running app.
+
+| Step     | Fails when                                                                                                         |
+| -------- | ------------------------------------------------------------------------------------------------------------------ |
+| `bundle` | `stackra runway workers:export --env staging` or `stackra build` fails in the service: no Workers bundle to upload |
+| `plan`   | `runway plan staging --json` fails at the app root: the deploy plan (names only, no account) cannot be made        |
+
+On the box: `node tools/scripts/create-smoke.mjs --target workers --core . --template <template checkout> --out <empty folder>`. `wrangler dev` prints `Ready on <url>`, which the script reads as the API.
+
 ## Enforcement status
 
 | Rule                                       | Check                                                                      | State                                                               |
@@ -165,6 +176,7 @@ To run it on the box (never on a workstation), build core, then: `node tools/scr
 | Conventional commits                       | commitlint in `commit-msg`; CI range check                                 | Live                                                                |
 | Secrets scan                               | gitleaks in `pre-commit`, `pnpm secrets:scan`                              | Live                                                                |
 | A created app signs in and serves a call   | `create-smoke.yml` (`tools/scripts/create-smoke.mjs`), core and template   | Built; advisory, not required                                       |
+| The Workers golden path on a clean machine | `golden-path.yml` (`create-smoke.mjs --target workers`), version PR        | Live; `release.yml` publishes only after it passes                  |
 | Actions pinned by SHA, least privilege     | Done by hand in every workflow; workflow lint (zizmor) and a pin test      | Pins live, lint not built                                           |
 | Code and running-app security scans        | CodeQL default setup; `security-scan.yml` (Semgrep, nightly ZAP)           | Live, not required ([Security testing](/runbooks/security-testing)) |
 | Accessibility (axe) on the UI kit and docs | `a11y-playground.yml`, `a11y-docs.yml`                                     | Advisory, first run pending ([check](#accessibility-check))         |
