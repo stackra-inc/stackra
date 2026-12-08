@@ -200,6 +200,47 @@ Set it up once per product:
 **Store review sign-in.** A code-only sign-in needs the review path (`StoreReviewSignInService`, STA-3694) set up before
 submission: the review address and code go only into App Review Information and Play Console's App access.
 
+## White-label member apps (ADR 0545)
+
+**Figentra never submits a member's branded app under its own store accounts.** Apple's guidelines 4.2.6 and 4.3
+reject one branded binary per client under a template provider's account, and a rejection would land on the account
+that also carries Figentra's own apps (ADR 0545, "White-label apps: one picker app under Figentra's Apple account,
+branded apps under the member's own"). A member has three ways into the stores:
+
+| The member has                         | It gets                                                            | Built by                                                 |
+| -------------------------------------- | ------------------------------------------------------------------ | -------------------------------------------------------- |
+| Its own Apple and Google accounts      | Its own app, name and icon; it is the seller of record             | The white-label job, a variant under its own Connections |
+| No store accounts, wants a store app   | An entry inside the product's picker app, under Figentra's account | The ordinary mobile job: the picker app has no variant   |
+| No store accounts, no store app wanted | The installable web app from its own host                          | No store build; no review                                |
+
+`runMobileJob` enforces it before any checkout or write and refuses once, naming the ADR and every problem:
+
+- A variant under the platform's App Store account is always refused; `apple-guidelines.json` no longer unlocks it.
+- A variant under the platform's Google Play account is refused while the product's
+  `mobile.<app>.whiteLabel.platform.playMemberBinaries` is off, the default. Only the owner turns it on, per product,
+  after Play's repetitive-content policy is checked for that case.
+- A variant under the member's own accounts runs only when its Connections are in the vault, the App Store Connection's
+  Apple team is not one of `whiteLabel.platform.appleTeams` (or the app's own `identity.ios.team`), the listing names
+  the member's legal entity as seller and copyright holder, every distinctness question (`whiteLabel.distinctness`,
+  else the defaults) has a recorded answer, and the Requirements Center reports no required item open.
+
+When a member's build is refused, the refusal says which check failed. Send the member to the console's
+**Requirements Center** (`/requirements`) for its own-account steps, or offer the picker app. Never work around a
+refusal by switching the build to Figentra's accounts. Before the first member's own-account build, name every
+Figentra Apple team id in the root runway:
+
+```yaml
+mobile:
+  shopper:
+    whiteLabel:
+      modes: [bring-your-own]
+      platform:
+        appleTeams: [ABCDE12345] # every Apple team id that is Figentra's
+```
+
+The console's mobile settings show the member the same choice in English and Arabic (`WHITE_LABEL_PUBLISHING_WORDS`
+in `@stackra/runway`).
+
 ## Launch check (STA-265)
 
 No promotion of a mobile app without a launch on a simulator and an emulator: a launch crash once reached `main`
@@ -283,5 +324,6 @@ Validate with `eas workflow:validate .eas/workflows/<file>.yml`; run by hand wit
 | Workflows validate                    | `eas workflow:validate`                                                                    | Not built |
 | The app launches before promotion     | `runway-smoke.yml` (`stackra smoke`, Maestro) on CI (STA-265)                              | Built     |
 | Local build from a clean deployed sha | `pnpm eas:preflight check` (`stackra eas-preflight`, + test)                               | Manual    |
+| No member app under Figentra's stores | `runMobileJob`'s ADR 0545 checks, one test each in `run-mobile-job.function.test.ts`       | Built     |
 
 See also [Secrets](secrets.mdx), [CI](ci.mdx) and [Upgrade](upgrade.mdx).

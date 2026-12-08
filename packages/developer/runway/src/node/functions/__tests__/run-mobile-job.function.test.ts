@@ -2,20 +2,28 @@
  * Stackra file contract:
  * Purpose: unit tests of `runMobileJob`: a merge-started build writes the template checkout's Expo config and
  *          autolinking excludes from the runway app and the capability catalogue and starts `eas build` on the app's
- *          channel; a scope-started white-label build takes the variant identity; a managed white-label iOS build is
- *          refused until 4.2.6 and 4.3 are recorded as passed; an unknown app, a missing store account, a mode the app
- *          does not offer and a variant of an app without white-label are refused; with `line`, the job checks the
- *          template line out from a local source, commits the written config and builds that commit, all through a
- *          dry-run runner; a merge-started iOS build without the Apple team type is refused before eas runs, and
- *          with it eas runs with the Apple team variables (STA-3701); an app built from an `app:mobile` member is
- *          packed from the repository into the checkout, its own folder untouched, with no line and no commit asked
- *          for (STA-3665); the Requirements Center gate (ADR 0545 open question 3): a variant under a scope's own
- *          store account is refused without the gate or while it lists required items open (every store in one
- *          refusal), runs when it lists none, a `buildOnly` run is gated too, and the gate is never asked for a
- *          build without a variant or a platform-owned account.
- * Boundary: test only; runs in a temporary folder with a fake command runner, so nothing reaches git or EAS.
+ *          channel; a scope-started white-label build takes the variant identity; an unknown app, a missing store
+ *          account, a mode the app does not offer and a variant of an app without white-label are refused; with
+ *          `line`, the job checks the template line out from a local source, commits the written config and builds that
+ *          commit, all through a dry-run runner; a merge-started iOS build without the Apple team type is refused
+ *          before eas runs, and with it eas runs with the Apple team variables (STA-3701); an app built from an
+ *          `app:mobile` member is packed from the repository into the checkout, its own folder untouched, with no line
+ *          and no commit asked for (STA-3665). ADR 0545 decision 6, one test per check: a variant under the
+ *          platform's App Store account is always refused (a recorded `apple-guidelines.json` and `buildOnly` change
+ *          nothing); under its Google Play account while `playMemberBinaries` is off; under a scope's own account
+ *          without the connection port or while a Connection is missing from the vault; while the App Store
+ *          Connection's team is unknown, is the platform's or no platform team is named; while the listing does not
+ *          name the member as seller and copyright holder, or no legal entity is recorded; while a distinctness
+ *          question (the defaults, or the product's own) has no answer; every problem in one refusal; and the picker
+ *          app, a product app without a variant, goes through the ordinary job. The Requirements Center gate (ADR 0545
+ *          open question 3): a variant under a scope's own store account is refused without the gate or while it lists
+ *          required items open (every store in one refusal), runs when it lists none, a `buildOnly` run is gated too,
+ *          and the gate is never asked for a build without a variant or a platform-owned account.
+ * Boundary: test only; runs in a temporary folder with a fake command runner and an in-memory connection lookup, so
+ *           nothing reaches git, EAS or a vault.
  * Runtime: node (vitest)
- * Governing contract: ADR 0022 (test placement); ADR 0439 (decisions 2, 3 and 8, and enforcement); ADR 0545 (open question 3); STA-3735.
+ * Governing contract: ADR 0022 (test placement); ADR 0439 (decisions 2, 3 and 8, and enforcement); ADR 0545 (decision 6
+ *                     and enforcement, open question 3); STA-3734; STA-3735.
  */
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -28,6 +36,7 @@ import { RunwayUnresolvedError } from "#core/errors/runway-unresolved.error";
 import { dryRunCommand } from "#node/functions/dry-run-command.function";
 import { runMobileJob } from "#node/functions/run-mobile-job.function";
 import type { CommandRunner } from "#node/types/command-runner.type";
+import type { MobileConnectionLookup } from "#node/types/mobile-connection-lookup.type";
 import type { MobileJobRequest } from "#node/types/mobile-job-request.type";
 import type { MobileRequirementsGate } from "#node/types/mobile-requirements-gate.type";
 import type { MobileStoreAccount } from "#node/types/mobile-store-account.type";
@@ -60,8 +69,12 @@ const APP = {
     channel: "production",
     appleTeamType: "COMPANY_OR_ORGANIZATION",
   },
-  whiteLabel: { modes: ["managed", "bring-your-own"] },
+  // Figentra's Apple team is FGNTRA1234; a member's own App Store Connection may never belong to it.
+  whiteLabel: { modes: ["managed", "bring-your-own"], platform: { appleTeams: ["FGNTRA1234"] } },
 };
+
+/** The member's own Apple team, which is not the platform's. */
+const MEMBER_TEAM = "ACME000001";
 
 let repository: string;
 let templateDir: string;
@@ -90,8 +103,52 @@ function openGate(queries: unknown[] = []): MobileRequirementsGate {
   };
 }
 
-/** A white-label variant for one member scope (a scope public id, as the gate expects). */
-const VARIANT = { scope: "scp_01jab3k4m5n6p7q8r9s0t1v2a1", identity: { name: { en: "Acme" } } };
+/**
+ * A connection lookup that finds the scope's two Connections (the App Store one in `team`, or in no team when `team`
+ * is null), and records each query. `missing` lists the Connection ids the vault does not hold.
+ */
+function connected(
+  options: { team?: string | null; missing?: readonly string[]; queries?: unknown[] } = {},
+): MobileConnectionLookup {
+  const { team = MEMBER_TEAM, missing = [], queries = [] } = options;
+  return async (query) => {
+    queries.push(query);
+    if (missing.includes(query.connection)) return null;
+    return query.store === "app_store" && team !== null ? { team } : {};
+  };
+}
+
+/** Every default distinctness question, answered. */
+const ANSWERS = {
+  name_and_brand: "Acme's own name and logo",
+  own_content: "Acme's catalogue and pages",
+  features: "Loyalty and gift cards on, bookings off",
+  support_url: "https://acme.example/support",
+  privacy_url: "https://acme.example/privacy",
+};
+
+/**
+ * A white-label variant for one member scope (a scope public id, as the gate expects), whose member and listing pass
+ * every ADR 0545 check.
+ */
+const VARIANT = {
+  scope: "scp_01jab3k4m5n6p7q8r9s0t1v2a1",
+  identity: { name: { en: "Acme" } },
+  member: { legalName: "Acme Trading LLC" },
+  listing: {
+    seller: "Acme Trading LLC",
+    copyright: "© 2026 Acme Trading LLC",
+    distinctness: ANSWERS,
+  },
+};
+
+/** The message of the error `promise` rejects with ("" when it resolves). */
+async function refusalOf(promise: Promise<unknown>): Promise<string> {
+  return promise.then(
+    () => "",
+    (error: Error) => error.message,
+  );
+}
 
 /** A request for the shopper app with `overrides`. */
 function request(overrides: Partial<MobileJobRequest> = {}): MobileJobRequest {
@@ -102,6 +159,7 @@ function request(overrides: Partial<MobileJobRequest> = {}): MobileJobRequest {
     sha: SHA,
     environment: "production",
     stores: MANAGED,
+    connections: connected(),
     run,
     ...overrides,
   };
@@ -116,6 +174,29 @@ async function issuePaths(promise: Promise<unknown>): Promise<string[]> {
     throw error;
   }
   throw new Error("expected a RunwayInvalidError");
+}
+
+/** An own-account request that passes every ADR 0545 check, with `overrides`. */
+function own(overrides: Partial<MobileJobRequest> = {}): MobileJobRequest {
+  return request({ stores: OWN, variant: VARIANT, requirements: openGate(), ...overrides });
+}
+
+/** Writes the root runway with the product's `playMemberBinaries` setting. */
+function withPlay(playMemberBinaries: boolean): void {
+  writeRoot({
+    ...APP,
+    whiteLabel: { ...APP.whiteLabel, platform: { appleTeams: ["FGNTRA1234"], playMemberBinaries } },
+  });
+}
+
+/** An own-account request whose listing has `patch` applied. */
+function listing(patch: Partial<typeof VARIANT.listing>): MobileJobRequest {
+  return own({ variant: { ...VARIANT, listing: { ...VARIANT.listing, ...patch } } });
+}
+
+/** An own-account request whose listing records `distinctness`. */
+function answers(distinctness: Record<string, string>): MobileJobRequest {
+  return own({ variant: { ...VARIANT, listing: { ...VARIANT.listing, distinctness } } });
 }
 
 beforeEach(() => {
@@ -190,7 +271,7 @@ describe("runMobileJob", () => {
         stores: OWN,
         requirements: openGate(),
         variant: {
-          scope: "scp_01jab3k4m5n6p7q8r9s0t1v2a1",
+          ...VARIANT,
           identity: {
             name: { en: "Acme" },
             ios: { bundleId: "com.acme.shop" },
@@ -204,26 +285,6 @@ describe("runMobileJob", () => {
       "production/mobile/shopper/scope:scp_01jab3k4m5n6p7q8r9s0t1v2a1",
     );
     expect(result.config["name"]).toBe("Acme");
-  });
-
-  it("refuses a managed white-label iOS build until 4.2.6 and 4.3 are recorded as passed", async () => {
-    const variant = { scope: "scp_01jab3k4m5n6p7q8r9s0t1v2a1", identity: { name: { en: "Acme" } } };
-    await expect(runMobileJob(request({ variant }))).rejects.toThrow(RunwayUnresolvedError);
-    expect(calls).toEqual([]);
-
-    mkdirSync(join(repository, "assets/store/shopper"), { recursive: true });
-    const record = join(repository, "assets/store/shopper/apple-guidelines.json");
-    writeFileSync(
-      record,
-      JSON.stringify({ "4.2.6": { result: "pass" }, "4.3": { result: "open" } }),
-    );
-    await expect(runMobileJob(request({ variant }))).rejects.toThrow(/4\.3/);
-
-    writeFileSync(
-      record,
-      JSON.stringify({ "4.2.6": { result: "pass" }, "4.3": { result: "pass" } }),
-    );
-    expect((await runMobileJob(request({ variant }))).scope).toBe("scp_01jab3k4m5n6p7q8r9s0t1v2a1");
   });
 
   it("refuses an unknown app, a missing store account, an offered-mode gap and a variant without white-label", async () => {
@@ -255,7 +316,7 @@ describe("runMobileJob", () => {
     expect(await issuePaths(runMobileJob(request({ stores: OWN, variant })))).toEqual([
       "mobile.shopper.whiteLabel.entitlement",
     ]);
-    const held = { ...variant, entitlements: ["storefront.white_label"] };
+    const held = { ...VARIANT, entitlements: ["storefront.white_label"] };
     expect(
       (await runMobileJob(request({ stores: OWN, variant: held, requirements: openGate() }))).scope,
     ).toBe("scp_01jab3k4m5n6p7q8r9s0t1v2a1");
@@ -535,49 +596,192 @@ describe("runMobileJob", () => {
       expect(queries).toEqual([]);
     });
 
-    it("never calls the gate for a platform-owned account, whose Apple records still apply", async () => {
-      mkdirSync(join(repository, "assets/store/shopper"), { recursive: true });
-      writeFileSync(
-        join(repository, "assets/store/shopper/apple-guidelines.json"),
-        JSON.stringify({ "4.2.6": { result: "pass" }, "4.3": { result: "pass" } }),
-      );
+    it("never calls the gate for a platform-owned account, which ADR 0545 refuses first", async () => {
       const queries: unknown[] = [];
       const requirements: MobileRequirementsGate = async (query) => {
         queries.push(query);
         return [APPLE];
       };
-      const result = await runMobileJob(
-        request({ stores: MANAGED, variant: VARIANT, requirements }),
-      );
-      expect(queries).toEqual([]);
-      expect(result.scope).toBe("scp_01jab3k4m5n6p7q8r9s0t1v2a1");
-
-      // The managed-Apple refusal is unchanged: the open 4.3 check still stops the build.
-      writeFileSync(
-        join(repository, "assets/store/shopper/apple-guidelines.json"),
-        JSON.stringify({ "4.2.6": { result: "pass" }, "4.3": { result: "open" } }),
-      );
       await expect(
         runMobileJob(request({ stores: MANAGED, variant: VARIANT, requirements })),
-      ).rejects.toThrow(/4\.3/);
+      ).rejects.toThrow(/ADR 0545/);
       expect(queries).toEqual([]);
     });
 
     it("asks only about the stores held under the scope's own account in a mixed setup", async () => {
+      // The product lets members' Android binaries publish under the platform's Play account.
+      writeRoot({
+        ...APP,
+        whiteLabel: {
+          ...APP.whiteLabel,
+          platform: { appleTeams: ["FGNTRA1234"], playMemberBinaries: true },
+        },
+      });
+      const queries: unknown[] = [];
+      await runMobileJob(
+        request({
+          stores: [OWN[0] as MobileStoreAccount, MANAGED[1] as MobileStoreAccount],
+          variant: VARIANT,
+          requirements: openGate(queries),
+        }),
+      );
+      expect(queries).toEqual([{ scope: "scp_01jab3k4m5n6p7q8r9s0t1v2a1", store: "app_store" }]);
+    });
+  });
+  describe("ADR 0545 store accounts", () => {
+    it("always refuses a variant under the platform's App Store account, pointing at ADR 0545", async () => {
+      // A recorded apple-guidelines.json no longer unlocks it.
       mkdirSync(join(repository, "assets/store/shopper"), { recursive: true });
       writeFileSync(
         join(repository, "assets/store/shopper/apple-guidelines.json"),
         JSON.stringify({ "4.2.6": { result: "pass" }, "4.3": { result: "pass" } }),
       );
-      const queries: unknown[] = [];
-      await runMobileJob(
-        request({
-          stores: [MANAGED[0] as MobileStoreAccount, OWN[1] as MobileStoreAccount],
-          variant: VARIANT,
-          requirements: openGate(queries),
-        }),
+      const stores = [MANAGED[0] as MobileStoreAccount];
+      writeRoot({ ...APP, identity: { ...APP.identity, android: undefined } });
+      const message = await refusalOf(runMobileJob(request({ stores, variant: VARIANT })));
+      expect(message).toMatch(
+        /^ADR 0545 \(\/adr\/0545-white-label-mobile-apps-and-apple-guidelines-4-2-6-and-4-3\)/,
       );
-      expect(queries).toEqual([{ scope: "scp_01jab3k4m5n6p7q8r9s0t1v2a1", store: "google_play" }]);
+      expect(message).toContain(`platform's App Store account "figentra"`);
+      expect(message).toContain("picker app");
+      // A build-only run is refused too: the binary would still be made for the platform's account.
+      await expect(
+        runMobileJob(request({ stores, variant: VARIANT, buildOnly: true })),
+      ).rejects.toThrow(RunwayUnresolvedError);
+      expect(calls).toEqual([]);
+    });
+
+    it("refuses a variant under the platform's Google Play account while playMemberBinaries is off", async () => {
+      const stores = [OWN[0] as MobileStoreAccount, MANAGED[1] as MobileStoreAccount];
+      // Off by default.
+      expect(await refusalOf(runMobileJob(own({ stores })))).toContain(
+        "mobile.shopper.whiteLabel.platform.playMemberBinaries is off",
+      );
+      withPlay(false);
+      await expect(runMobileJob(own({ stores }))).rejects.toThrow(/google_play/);
+      expect(calls).toEqual([]);
+      // The owner's per-product setting lets it through.
+      withPlay(true);
+      expect((await runMobileJob(own({ stores }))).scope).toBe("scp_01jab3k4m5n6p7q8r9s0t1v2a1");
+    });
+
+    it("refuses an own-account build while a Connection is not in the vault, or with no lookup at all", async () => {
+      const queries: unknown[] = [];
+      const message = await refusalOf(
+        runMobileJob(own({ connections: connected({ missing: ["conn_play"], queries }) })),
+      );
+      expect(message).toContain(
+        `google_play: the scope's Connection "conn_play" is not in the vault`,
+      );
+      expect(message).not.toContain("conn_asc");
+      expect(queries).toEqual([
+        { scope: "scp_01jab3k4m5n6p7q8r9s0t1v2a1", store: "app_store", connection: "conn_asc" },
+        { scope: "scp_01jab3k4m5n6p7q8r9s0t1v2a1", store: "google_play", connection: "conn_play" },
+      ]);
+      // Fail closed: without the port the job cannot know the Connections exist.
+      const { connections: _, ...rest } = own();
+      expect(await refusalOf(runMobileJob(rest))).toContain(
+        "needs the store connection lookup (pass `connections`)",
+      );
+      expect(calls).toEqual([]);
+    });
+
+    it("refuses an App Store Connection whose team is the platform's, unknown, or cannot be told apart", async () => {
+      // One of the product's listed platform teams (case and spaces do not hide it).
+      expect(
+        await refusalOf(runMobileJob(own({ connections: connected({ team: " fgntra1234 " }) }))),
+      ).toContain("belongs to the platform's Apple team FGNTRA1234");
+      // The team the product's own app is signed with counts as the platform's too.
+      writeRoot({
+        ...APP,
+        identity: { ...APP.identity, ios: { ...APP.identity.ios, team: "FGNTRA9999" } },
+      });
+      expect(
+        await refusalOf(runMobileJob(own({ connections: connected({ team: "FGNTRA9999" }) }))),
+      ).toContain("platform's Apple team FGNTRA9999");
+      // A Connection that names no team cannot be checked.
+      expect(
+        await refusalOf(runMobileJob(own({ connections: connected({ team: null }) }))),
+      ).toContain("names no Apple team");
+      // With no platform team named anywhere, no team can be told apart: refused, pointing at the setting.
+      writeRoot({ ...APP, whiteLabel: { modes: ["bring-your-own"] } });
+      expect(await refusalOf(runMobileJob(own()))).toContain(
+        "name the platform's Apple team ids in mobile.shopper.whiteLabel.platform.appleTeams",
+      );
+      expect(calls).toEqual([]);
+    });
+
+    it("refuses an own-account build whose listing does not name the member as seller and copyright holder", async () => {
+      expect(await refusalOf(runMobileJob(listing({ seller: "Figentra Ltd" })))).toContain(
+        `the store listing must name the member "Acme Trading LLC" as the seller`,
+      );
+      expect(await refusalOf(runMobileJob(listing({ copyright: "© 2026 Figentra" })))).toContain(
+        `the listing's copyright must name the member "Acme Trading LLC"`,
+      );
+      // Case and spacing differences are not a different seller.
+      expect(
+        (
+          await runMobileJob(
+            listing({ seller: " acme  trading llc ", copyright: "© 2026 ACME Trading LLC" }),
+          )
+        ).scope,
+      ).toBe("scp_01jab3k4m5n6p7q8r9s0t1v2a1");
+      // Without the member's legal entity there is nothing to compare the listing with.
+      const { member: _, ...anonymous } = VARIANT;
+      expect(await refusalOf(runMobileJob(own({ variant: anonymous })))).toContain(
+        "record the member's legal entity",
+      );
+    });
+
+    it("refuses an own-account build until every distinctness question has a recorded answer", async () => {
+      const { own_content: _, features: __, ...partial } = ANSWERS;
+      expect(await refusalOf(runMobileJob(answers({ ...partial, support_url: " " })))).toContain(
+        "record the member's answers to own_content, features, support_url",
+      );
+      // A product's own questions replace the defaults.
+      writeRoot({ ...APP, whiteLabel: { ...APP.whiteLabel, distinctness: ["class_schedule"] } });
+      expect(await refusalOf(runMobileJob(answers(ANSWERS)))).toContain(
+        "record the member's answers to class_schedule",
+      );
+      expect((await runMobileJob(answers({ class_schedule: "Acme's own timetable" }))).scope).toBe(
+        "scp_01jab3k4m5n6p7q8r9s0t1v2a1",
+      );
+    });
+
+    it("lists every problem in one refusal, before the Requirements Center is asked", async () => {
+      const queries: unknown[] = [];
+      const message = await refusalOf(
+        runMobileJob(
+          own({
+            connections: connected({ team: "FGNTRA1234", missing: ["conn_play"] }),
+            variant: { ...VARIANT, listing: { seller: "Figentra Ltd" } },
+            requirements: openGate(queries),
+          }),
+        ),
+      );
+      for (const part of [
+        "platform's Apple team",
+        `"conn_play" is not in the vault`,
+        "as the seller",
+        "copyright",
+        "distinctness",
+      ])
+        expect(message).toContain(part);
+      expect(message).toContain("Requirements Center, /requirements");
+      expect(queries).toEqual([]);
+    });
+
+    it("builds the product's picker app, a product app without a variant, through the ordinary job", async () => {
+      const queries: unknown[] = [];
+      const result = await runMobileJob(
+        request({ stores: MANAGED, connections: connected({ queries }) }),
+      );
+      expect(queries).toEqual([]);
+      expect(result.scope).toBeUndefined();
+      expect(result.record.target).toBe("production/mobile/shopper");
+      expect(calls.at(-1)).toBe(
+        "eas build --profile production --platform all --non-interactive --no-wait --json",
+      );
     });
   });
 });

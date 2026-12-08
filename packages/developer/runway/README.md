@@ -7,7 +7,8 @@ Purpose: the package's reader guide: runway format version 3, the topology place
 Boundary: documentation only; the event topics and subscriptions are gen's output, not this package's.
 Runtime: none
 Governing contract: ADR 0296; ADR 0352; ADR 0400; ADR 0444 (the tools stack block); ADR 0148 (decisions 3 and 6);
-                    ADR 0260 (decision 4); ADR 0441 (decision 3: surfaces, mobile); ADR 0439 (the mobile job); ADR 0436;
+                    ADR 0260 (decision 4); ADR 0441 (decision 3: surfaces, mobile); ADR 0439 (the mobile job); ADR 0545
+                    (white-label store accounts, STA-3734); ADR 0436;
                     ADR 0441 as amended (D17 the brand step, D19 the capture job); STA-863 (lanes); ADR 0453
                     (decision 6: `providers.npm.registry`); ADR 0437 and app-shells 4.2, 5.3, 15 and 16 (the publish
                     step, stackra-07).
@@ -47,7 +48,7 @@ tool configs call so no port, origin or feed URL is typed outside a `runway.yaml
 | `.`         | `RunwayConfig`, `RunwayConfig$`                                                                                                                             | what the providers need beyond the runway: the engine's working tree, the mobile and docs folders (key `runway`)                                                        |
 | `./node`    | `EncoreCloudProviderDriver`, `EasProviderDriver`, `MintlifyProviderDriver`                                                                                  | the `encore-cloud`, `eas` and `mintlify` providers                                                                                                                     |
 | `./node`    | `runProgram`, `CommandRunner`                                                                                                                               | how a provider runs its CLI, with no shell                                                                                                                             |
-| `./node`    | `runMobileJob(request)`, `startWhiteLabelJob(request)` (the `white_label.build.requested.v1` starter), `whiteLabelVariantOf(event)`, `MobileJobRequest`, `MobileJobResult`                                                                                              | the mobile job: Expo config from `mobile`, capability stripping, EAS build                                                                                             |
+| `./node`    | `runMobileJob(request)`, `startWhiteLabelJob(request)` (the `white_label.build.requested.v1` starter), `whiteLabelVariantOf(event)`, `MobileJobRequest`, `MobileJobResult`, `MobileConnectionLookup`, `MobileRequirementsGate`, `WHITE_LABEL_DISTINCTNESS_DEFAULTS`                                                                                              | the mobile job: Expo config from `mobile`, capability stripping, EAS build                                                                                             |
 | `./node`    | `onboardMobile(request)`, `MobileOnboardRequest`, `MobileOnboard`, `OnboardStep`, `easJsonOf`, `toolVersionOf`                                              | mobile onboarding (ADR 0482): ids, EAS, Apple, Google, Firebase, Sentry, signing, push, stores; see below                                                              |
 | `./node`    | `Asc…`, `GooglePlay…`, `ExpoGraphql…`, `GoogleCloud…`, `FirebaseManagement…`, `SentryApi…` drivers, and a `Memory…` driver of each (`MemoryVaultWriter…` only for `VaultWriter`) | the real and memory drivers of the onboarding ports (`.`: `AppleDeveloper`, `PlayConsole`, `ExpoProjects`, `GoogleCloud`, `Firebase`, `SentryProjects`, `VaultWriter`) |
 | `./node`    | `checkoutLine(request)`, `shellReleaseOf`, `LINE_CHECKOUT_SETTINGS`, `LineSource`, `LineCheckout`, `ShellManifest`                                          | the template line step: a line's highest release from the registry (or a local checkout) into a folder (ADR 0481)                                                      |
@@ -237,8 +238,39 @@ Connect key or Google Play service account, else the platform account in `mobile
 1. Checks the app exists, every platform it targets has a store account, a variant's app has `whiteLabel` and offers
    the mode each account needs (`managed` for a platform account, `bring-your-own` for a scope's), and the app names
    `eas.channel`.
-2. A white-label build under the platform's Apple account waits on Apple guidelines 4.2.6 and 4.3: the job refuses it
-   until `<store>/apple-guidelines.json` records each as `{ "result": "pass", "checkedAt", "by", "note" }`.
+2. Enforces ADR 0545 (Apple guidelines 4.2.6 and 4.3 for white-label apps, decision 6) on a white-label build, before
+   any checkout or write, and refuses once with every problem, naming the ADR and the ways forward
+   (`RunwayUnresolvedError`):
+   - under the platform's App Store account (`owner: "platform"`): always refused. `apple-guidelines.json` no longer
+     unlocks it, and `buildOnly` does not either. The member connects its own App Store Connect key, or joins the
+     product's picker app;
+   - under the platform's Google Play account: refused while `mobile.<app>.whiteLabel.platform.playMemberBinaries` is
+     off (absent or `false`, the default; only the owner turns it on, per product);
+   - under the scope's own accounts (`owner: "scope"`), unless `buildOnly`: the caller passes `connections`, a
+     `MobileConnectionLookup` (`./node` port type; `@stackra/infra-mobile` implements it over the scope's connection
+     store). The job refuses without it (fail closed); while a Connection is not in the vault; while the App Store
+     Connection names no Apple team, or a team in `whiteLabel.platform.appleTeams` or the app's own
+     `identity.ios.team`, or no platform team is named at all; while the variant names no `member.legalName`, or its
+     `listing.seller` is not that legal entity or its `listing.copyright` does not name it; and while a distinctness
+     question has no recorded answer in `listing.distinctness`. The questions are `whiteLabel.distinctness`, else
+     `WHITE_LABEL_DISTINCTNESS_DEFAULTS` (`name_and_brand`, `own_content`, `features`, `support_url`,
+     `privacy_url`).
+
+   The product's picker app (ADR 0545 decision 2) is a product app with no variant, so it builds through the ordinary
+   job under the platform's accounts and meets none of these checks. `WHITE_LABEL_PUBLISHING_WORDS` (`.`) is the
+   console's mobile settings text on the choice, in English and Arabic.
+
+   ```yaml
+   mobile:
+     shopper:
+       whiteLabel:
+         modes: [bring-your-own]
+         platform:
+           appleTeams: [ABCDE12345] # every Apple team id that is Figentra's
+           playMemberBinaries: false # ADR 0545 decision 4; the owner's to turn on
+         distinctness: [name_and_brand, own_content, features, support_url, privacy_url]
+   ```
+
 3. A white-label build under a scope's own store account (`owner: "scope"`) waits on the Requirements Center (ADR 0545
    open question 3, STA-3735): the caller passes `requirements`, a `MobileRequirementsGate` (`./node` type) that
    answers which required items of the scope are not done for a store (`@stackra/requirements` provides one
@@ -279,7 +311,17 @@ await runMobileJob({
   variant: {
     scope: "scope_42",
     identity: { name: { en: "Acme" }, ios: { bundleId: "com.acme.shop" } },
+    member: { legalName: "Acme Trading LLC" },
+    listing: {
+      seller: "Acme Trading LLC",
+      copyright: "© 2026 Acme Trading LLC",
+      distinctness: { name_and_brand: "…", own_content: "…", features: "…", support_url: "…", privacy_url: "…" },
+    },
   },
+  // ADR 0545: the scope's Connections and their Apple team, from the vault (ids and team ids only, never a key).
+  connections: async ({ scope, store, connection }) => vault.storeConnection(scope, store, connection),
+  // STA-3735: the scope's open required items per store, from the Requirements Center.
+  requirements: async ({ scope, store }) => center.missing(scope, store),
 });
 ```
 

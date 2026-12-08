@@ -37,8 +37,9 @@
  *          `readDataLive`, rotation, the Pigsty inventory render and import, the restore plan; and, for the data step of
  *          a deploy, STA-3842: its targets, `dataTargetsOf`, and the words it needs before it writes data,
  *          `deployConfirmation`), the Cloudflare account resources of `runway resources` (STA-3856: the
- *          `CloudflareResources` port, `CloudflareResourceKind`, `cloudflareResourcePlanOf` and its types), their enums,
- *          errors and types.
+ *          `CloudflareResources` port, `CloudflareResourceKind`, `cloudflareResourcePlanOf` and its types), the console's mobile settings text
+ *          on how a member's app reaches the stores (`WHITE_LABEL_PUBLISHING_WORDS`, ADR 0545 decision 7, STA-3734),
+ *          their enums, errors and types.
  * Boundary: names each re-export and declares nothing. The zod schemas, the facts reader and the dev facts path stay
  *           internal; Vite-facing helpers are `./node`'s.
  * Runtime: isomorphic
@@ -50,6 +51,7 @@ export { REGION_PRESETS } from "#core/constants/region-presets.constant";
 export { RunwayConfig$ } from "#core/constants/runway-config-schema.constant";
 export { DEV_INFRA_KINDS } from "#core/constants/dev-infra-kinds.constant";
 export { ENGINE_BLOCK_REMOVED } from "#core/constants/engine-block-removed.constant";
+export { WHITE_LABEL_PUBLISHING_WORDS } from "#core/constants/white-label-publishing-words.constant";
 export { holdsEngineBlock } from "#core/functions/holds-engine-block.function";
 export { PLANNED_DESTINATIONS } from "#core/constants/planned-destinations.constant";
 export { STACKRA_LINE_OWNER } from "#core/constants/stackra-line-owner.constant";

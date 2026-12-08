@@ -106,6 +106,7 @@ describe("@stackra/runway", () => {
       "TopologyMode",
       "VaultWriter",
       "WFP_TAGS",
+      "WHITE_LABEL_PUBLISHING_WORDS",
       "WORKERS_PACKAGE_PRESETS",
       "WORKERS_SERVICE_CONFIG",
       "WORKER_BUILD_FACTS_SCHEMA",
