@@ -166,20 +166,30 @@ store; the functions here move it and never call a store (the `StoreAccessProbe`
 | `verified`      | the last `checkStoreInvite` saw every app, and no other scope holds any of them           |
 | `revoked`       | the member disconnected (`revokeStoreInvite`), or a check found the access or key removed |
 
-**Google Play.** The product owns one publishing service account; `playServiceAccountEmail({ accountId, projectId })`
-gives its e-mail. The member, in Play Console: Users and
-permissions, Invite new users with that e-mail, App permissions for each app (release to testing tracks and to
-production), send. Nothing secret is exchanged. `checkStoreInvite` asks the probe whether the platform's key can open an
-edit on each package. Because every scope invites the same account, an app another scope already verified is never
-verified again (`StoreAppClaims`): scope B cannot borrow scope A's grant by naming A's package. A refused platform key
-raises `StoreInviteRefusedError` (`publisher_key_refused`), an operator fault.
+**Google Play.** The product owns the publishing service accounts, **one per scope**, in its own Google Cloud project;
+`playServiceAccountEmail({ accountId, projectId })` gives the e-mail of the scope's account. The member, in Play
+Console: Users and permissions, Invite new users with that e-mail, App permissions for each app (release to testing
+tracks and to production), send. Nothing secret is exchanged. `checkStoreInvite` asks the probe, signed with that
+scope's account key, whether it can release each package (a validated, never committed track update). One account per
+scope is what proves isolation: Play package names are public, and with one account shared by every scope, scope B
+could name scope A's package and pass on A's grant. `StoreAppClaims` is a second guard: each releasable app is claimed
+for one scope at once, atomically. A refused platform key raises `StoreInviteRefusedError` (`publisher_key_refused`),
+an operator fault.
 
 **App Store.** The member, in App Store Connect: Users and Access, add the product's publishing Apple Account as **App
 Manager** with Access to Certificates, Identifiers & Profiles and Generate Individual API Keys, pick the apps, send,
 then `markStoreInviteSent`. The platform accepts the invite, creates an individual API key in that team, seals the
 `.p8` text in the scope's secret store and records only its id and vault name (`recordAppStoreKey`). The key lives in
 the member's team, so it reaches only that member's apps. An individual key signs its JWT with `sub: "user"` and no
-issuer. A key the store refuses turns the invite `revoked`.
+issuer. A key the store refuses on two checks in a row turns the invite `revoked`; one refusal only marks it, so a
+passing fault does not end the setup. App Store Connect invitations expire: if the platform has not accepted in time,
+the member sends a new one. A revoked invite (Disconnect or a check) still names its key, so the caller deletes the
+sealed key from the vault and revokes it in App Store Connect.
+
+Other modules read the state through the `StoreAccountStatusReader` port, bound to the running scope:
+`storeAccountStatusOf(store, invite?)` turns a saved invite into a `StoreAccountStatusView` (state, `isUsable`, the next
+step and who takes it, the apps and the times), with no e-mail and no key reference in it. The requirements checklist
+(STA-3735) reads it this way; refreshing the state is `checkStoreInvite`'s, never a reader's.
 
 `storeInviteSteps(store, invite)` lists the steps (codes, who takes each, the e-mail to copy, done or not) and the next
 one; `StoreAccountConnection` in `@stackra/ui` renders them in seven languages, right to left in Arabic.

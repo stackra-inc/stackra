@@ -1,8 +1,8 @@
 /**
  * Stackra file contract:
  * Purpose: `StoreInviteRefusedError`, thrown when a store-account invite cannot take the asked change: the invite
- *          belongs to another scope, it was revoked, the change is for the other store, or the platform's own
- *          publishing key was refused by the store (an operator fault, never the member's).
+ *          belongs to another scope, it was revoked, the change is for the other store, it already names another key,
+ *          or the platform's own publishing key was refused by the store (an operator fault, never the member's).
  * Boundary: a plain `Error` with a snake_case `reason` and the store; it never carries a key, an e-mail or an app id,
  *           so it is safe to log and to show. Input that fails a format check is a `MobileInfraInvalidError` instead.
  * Runtime: isomorphic
@@ -22,8 +22,16 @@ import type { MobileStore } from "@stackra/integrations/contracts";
  * }
  */
 export class StoreInviteRefusedError extends Error {
-  /** Why: another scope's invite, a revoked invite, the wrong store, or the platform's publishing key refused. */
-  readonly reason: "scope_mismatch" | "revoked" | "wrong_store" | "publisher_key_refused";
+  /**
+   * Why: another scope's invite, a revoked invite, the wrong store, a second key on an invite that names one, or the
+   * platform's publishing key refused.
+   */
+  readonly reason:
+    | "scope_mismatch"
+    | "revoked"
+    | "wrong_store"
+    | "key_recorded"
+    | "publisher_key_refused";
 
   /** The store the invite is for. */
   readonly store: MobileStore;

@@ -70,6 +70,14 @@ describe("storeInviteSteps", () => {
   it("walks the App Store flow: console, the platform's turn, the check, done", async () => {
     const sent = markStoreInviteSent(APP_STORE_INVITE, { scopeId: SCOPE, at: AT });
     expect(storeInviteSteps(MobileStore.AppStore, sent).next).toBe("asc_accept_invite");
+    // A check pressed before the key exists changes nothing, so the next step stays the platform's.
+    const early = await checkStoreInvite(sent, {
+      scopeId: SCOPE,
+      probe: probeOf({}),
+      claims: claimsOf(),
+      at: AT,
+    });
+    expect(storeInviteSteps(MobileStore.AppStore, early).next).toBe("asc_accept_invite");
     const keyed = recordAppStoreKey(
       sent,
       { keyId: "2X9R4HXF34", vaultName: "ASC_INDIVIDUAL_KEY" },
@@ -112,6 +120,8 @@ describe("storeInviteSteps", () => {
       claims: claimsOf(),
       at: AT,
     });
-    expect(storeInviteSteps(MobileStore.GooglePlay, partial).next).toBe("play_grant_apps");
+    const view = storeInviteSteps(MobileStore.GooglePlay, partial);
+    expect(view.next).toBe("play_grant_apps");
+    expect(view.steps.find((item) => item.step === "play_grant_apps")?.isDone).toBe(false);
   });
 });

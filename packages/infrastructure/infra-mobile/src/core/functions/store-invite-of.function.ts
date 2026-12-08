@@ -2,7 +2,7 @@
  * Stackra file contract:
  * Purpose: `storeInviteOf(request)`, starts a scope's invite-first store account: checks the publishing identity the
  *          member will invite and the apps the scope names, and returns the `invited` record the caller keeps. For
- *          Play the identity is the platform's publishing service account (`playServiceAccountEmail`); for the App
+ *          Play the identity is the scope's own publishing service account (`playServiceAccountEmail`); for the App
  *          Store it is the platform's publishing Apple Account, which the member adds as App Manager.
  * Boundary: pure; ids and the platform's own e-mails only. It calls no store and stores nothing: the caller keeps the
  *           record in the running scope's own store. Starting again after a revoke is a new record.

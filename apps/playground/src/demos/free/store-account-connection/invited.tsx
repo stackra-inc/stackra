@@ -34,6 +34,7 @@ export default function Invited() {
       ]}
       {...(isSent ? { missingApps: ["com.acme.shop"] } : {})}
       onMarkSent={() => setSent(true)}
+      onCheck={() => setSent(true)}
     />
   );
 }

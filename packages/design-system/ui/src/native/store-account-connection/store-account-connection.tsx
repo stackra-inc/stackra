@@ -5,8 +5,10 @@
  *          `StatusBadge` for the state (not connected, invited, verified, revoked) in a polite live region, the next
  *          step, and while invited the numbered steps, each e-mail to invite as left-to-right `Code` with a
  *          `CopyButton`, the platform's own steps marked, and the apps still missing or held elsewhere. Once verified
- *          it lists the apps and when and by whom it was added. The actions follow the state: Start, "I've sent the
- *          invite", Check connection, Disconnect, Connect again. Turning verified plays the success haptic.
+ *          it lists the apps and when and by whom it was added. The actions follow the state (Start, "I've sent the
+ *          invite", Check connection, Disconnect, Connect again), each shown only with its handler; while the next
+ *          step is the platform's, a "waiting for us" line shows and Check is not the main action. A state change is
+ *          announced on iOS and Android, and turning verified plays the success haptic.
  * Boundary: builds on `#native/card/card`, `#native/status-badge/status-badge`, `#native/button/button`,
  *           `#native/copy-button/copy-button`, `#native/code/code`, `#native/icon/icon` and `#native/text/text`; the
  *           invite itself is the app's (`@stackra/infra-mobile`). Every default word comes from the `ui` catalogue in
@@ -17,7 +19,7 @@
  *          stackra-inc/stackra#1602); STA-3666.
  */
 import { useEffect, useRef } from "react";
-import { View } from "react-native";
+import { AccessibilityInfo, View } from "react-native";
 import type { ReactElement } from "react";
 
 import { STORE_ACCOUNT_CONNECTION_KEYS } from "#core/constants/store-account-connection-keys.constant";
@@ -37,9 +39,12 @@ import { useUiText } from "#react/hooks/use-ui-text";
 
 const K = STORE_ACCOUNT_CONNECTION_KEYS.ui.store_account_connection;
 
-/** A list of app ids for one line of text. */
+/** The platform's own steps: while one is next, the member waits and Check is not the main action. */
+const PLATFORM_STEPS: ReadonlySet<string> = new Set(["asc_accept_invite", "asc_create_key"]);
+
+/** A list of app ids for one line of text, each isolated left to right inside any sentence. */
 function list(items: readonly string[]): string {
-  return items.join(", ");
+  return items.map((item) => isolateText(item, "ltr")).join(", ");
 }
 
 /** A member's own store account, its state, the next step and the actions that move it. */
@@ -65,6 +70,7 @@ export function StoreAccountConnection({
 }: StoreAccountConnectionProps): ReactElement {
   const t = useUiText();
   const loading = omitUndefined({ isLoading });
+  const isPlatformTurn = status === "invited" && nextStep != null && PLATFORM_STEPS.has(nextStep);
   const next =
     status === "verified"
       ? t(K.next_verified)
@@ -74,11 +80,16 @@ export function StoreAccountConnection({
           ? t(K.steps[nextStep])
           : undefined;
 
+  const label = t(K[status]);
   const wasVerified = useRef(status === "verified");
+  const lastStatus = useRef(status);
   useEffect(() => {
     if (status === "verified" && !wasVerified.current) haptics.play("success");
     wasVerified.current = status === "verified";
-  }, [status]);
+    // `accessibilityLiveRegion` is Android's; iOS hears a change only through an announcement.
+    if (lastStatus.current !== status) AccessibilityInfo.announceForAccessibility(label);
+    lastStatus.current = status;
+  }, [status, label]);
 
   return (
     <Card {...rest}>
@@ -107,6 +118,11 @@ export function StoreAccountConnection({
             {t(K.next_label)}
           </Text>
           <Text type="small">{next}</Text>
+          {isPlatformTurn ? (
+            <Text type="caption" tone="muted">
+              {t(K.waiting)}
+            </Text>
+          ) : null}
         </View>
       )}
 
@@ -126,7 +142,7 @@ export function StoreAccountConnection({
       ) : null}
 
       {status === "invited" && steps && steps.length > 0 ? (
-        <View className="mt-4 gap-3" accessibilityLabel={t(K.steps_label)}>
+        <View className="mt-4 gap-3">
           {steps.map((item, index) => (
             <View key={item.step} className="flex-row gap-2">
               <Text type="small" tone="muted">
@@ -171,8 +187,8 @@ export function StoreAccountConnection({
       ) : null}
 
       <View className="mt-4 flex-row flex-wrap gap-2">
-        {status === "not_connected" || status === "revoked" ? (
-          <Button variant="primary" {...loading} {...omitUndefined({ onPress: onStart })}>
+        {(status === "not_connected" || status === "revoked") && onStart !== undefined ? (
+          <Button variant="primary" {...loading} onPress={onStart}>
             {t(status === "revoked" ? K.start_again : K.start)}
           </Button>
         ) : null}
@@ -181,17 +197,17 @@ export function StoreAccountConnection({
             {t(K.mark_sent)}
           </Button>
         ) : null}
-        {status === "invited" || status === "verified" ? (
+        {(status === "invited" || status === "verified") && onCheck !== undefined ? (
           <Button
-            variant={status === "invited" ? "primary" : "secondary"}
+            variant={status === "invited" && !isPlatformTurn ? "primary" : "secondary"}
             {...loading}
-            {...omitUndefined({ onPress: onCheck })}
+            onPress={onCheck}
           >
             {t(K.check)}
           </Button>
         ) : null}
-        {status === "invited" || status === "verified" ? (
-          <Button variant="ghost" {...loading} {...omitUndefined({ onPress: onDisconnect })}>
+        {(status === "invited" || status === "verified") && onDisconnect !== undefined ? (
+          <Button variant="danger-soft" {...loading} onPress={onDisconnect}>
             {t(K.disconnect)}
           </Button>
         ) : null}
