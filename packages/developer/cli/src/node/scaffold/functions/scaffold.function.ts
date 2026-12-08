@@ -11,6 +11,7 @@
  *          workspace's catalog that holds it (`retargetCatalogs`; the ones none holds come back as `missing`), then
  *          formats the result with oxfmt. Members come out in the
  *          programming model v3 shape (ADR 0294 rule R12, ADR 0295) (moved from `tools/scripts/scaffold.mjs`).
+ *          A manifest the shipped copy holds as `package.json.tmpl` (STA-3711) is written as `package.json`.
  *          In an app made by `stackra create` (STA-3470): an app takes the product's name (`memberNaming`, the
  *          `{{PACKAGE}}` token), a member in a product carries no link to core's repository, the kind's workspace
  *          glob (`apps/*`) is added to `pnpm-workspace.yaml` when no glob there covers the member, oxfmt runs with
@@ -33,7 +34,7 @@ import {
   statSync,
   writeFileSync,
 } from "node:fs";
-import { dirname, join, relative } from "node:path";
+import { basename, dirname, join, relative } from "node:path";
 
 import { parse } from "yaml";
 
@@ -54,6 +55,7 @@ import { sorted } from "#node/functions/sorted.function";
 import { workspaceRoot } from "#node/functions/workspace-root.function";
 import { BINARY_RE } from "#node/scaffold/constants/binary-re.constant";
 import { SCAFFOLD_KINDS } from "#node/scaffold/constants/scaffold-kinds.constant";
+import { SCAFFOLD_TEMPLATE_PATHS } from "#node/scaffold/constants/scaffold-template-paths.constant";
 import { ensureWorkspaceGlob } from "#node/scaffold/functions/ensure-workspace-glob.function";
 import { parseEntries } from "#node/scaffold/functions/parse-entries.function";
 import { retargetCatalogs } from "#node/scaffold/functions/retarget-catalogs.function";
@@ -110,6 +112,14 @@ const pascal = (n: string): string =>
   n.replaceAll(/(^|-)([a-z0-9])/g, (_, __: string, c: string) => c.toUpperCase());
 const titleCase = (n: string): string =>
   n.replaceAll(/(^|-)([a-z0-9])/g, (_, s: string, c: string) => (s ? " " : "") + c.toUpperCase());
+
+/**
+ * The path a template file renders to, from its template folder: a manifest shipped as `package.json.tmpl`
+ * (`SCAFFOLD_TEMPLATE_PATHS.manifest`, STA-3711) becomes the member's `package.json`; any other path is unchanged.
+ * Authored templates name it `package.json` already, so both sources render the same member.
+ */
+const renderedPath = (path: string): string =>
+  basename(path) === SCAFFOLD_TEMPLATE_PATHS.manifest ? join(dirname(path), "package.json") : path;
 
 function* walk(dir: string): Generator<string> {
   for (const e of readdirSync(dir, { withFileTypes: true })) {
@@ -314,7 +324,7 @@ export function scaffold({
   const files: string[] = [];
   for (const tplDir of sources)
     for (const src of walk(tplDir)) {
-      const out = fill(relative(tplDir, src), false);
+      const out = fill(renderedPath(relative(tplDir, src)), false);
       files.push(out);
       if (dryRun) continue;
       const target = join(dest, out);
