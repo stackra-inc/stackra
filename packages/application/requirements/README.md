@@ -67,9 +67,10 @@ The catalogue is data, never code:
 2. **A market overlay** (a market pack for the Requirements Center), named by the `market` setting: patches merged
    over the base by id, new requirements, or removals. Bundled overlays live in `assets/data/requirements/markets/`;
    a host may serve its own through `RequirementCatalogueSource`.
-3. **Dashboard settings** (`RequirementsSettings`, key `requirements`): `market`, `disabled`, `optional` and
-   `platformTeamIds` at the platform and product levels only (a member can never switch a requirement off for itself),
-   `remindAfterDays` and `stuckAfterDays` down to the member's scope.
+3. **Dashboard settings** (`RequirementsSettings`, key `requirements`): `market`, `disabled`, `optional`,
+   `platformTeamIds`, `platformLegalNames`, `remindAfterDays` and `stuckAfterDays`, all at the platform and product
+   levels only, so a member can never switch a requirement off for itself or keep itself off the staff queue. The team
+   and legal-name checks fail closed until the platform's ids and names are set.
 
 `resolveCatalogue` validates the result whole: every text in English and Arabic, known dependencies, no cycle. A bad
 pack fails loudly (`CatalogueInvalidError`) rather than show a half catalogue.
