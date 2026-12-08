@@ -37,6 +37,7 @@ describe("@stackra/identity/native", () => {
       "ExpoPasskeysDriver",
       "ExpoSignInBrowserDriver",
       "SignIn",
+      "proveDevice",
       "useAccountDeletionSheet",
       "useAppApprovalSheet",
     ]);

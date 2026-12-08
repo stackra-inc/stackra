@@ -11,7 +11,8 @@
  *          matching and QR, sign-in and step-up) with its memory driver and events, the login directory writer with its
  *          configuration and memory driver, the passkeys memory driver with the client halves of a passkey sign-in and
  *          registration (`signInWithPasskey`, `registerPasskey`), account deletion's memory driver and events, and the
- *          refusals) until `stackra gen` writes the
+ *          native device attestation (`DeviceAttestationService`, its configuration, memory challenge store, proof
+ *          header and payload, the Apple App Attest verifier with its configuration and memory key store, STA-3682), and the refusals) until `stackra gen` writes the
  *          entry barrels (STA-339).
  * Boundary: names each re-export and declares nothing. `SessionStore`, `SignInBrowser` and `SessionUser` are exported
  *           from `./contracts` only (ADR 0294 decision 15). The shipped schema is re-exported under its generated name
@@ -20,18 +21,27 @@
  * Runtime: isomorphic
  * Governing contract: ADR 0294 (decision 15); the STA-347 stand-in barrel decision; ADR 0127 2026-10-24 note.
  */
+export { AppleAppAttestConfig } from "#config/apple-app-attest.config";
+export { DeviceAttestationConfig } from "#config/device-attestation.config";
 export { IdentityConfig } from "#config/identity.config";
 export { IdpAdminConfig } from "#config/idp-admin.config";
 export { LoginDirectoryConfig } from "#config/login-directory.config";
+export { APPLE_APP_ATTEST_CONFIG_SCHEMA as AppleAppAttestConfig$ } from "#core/constants/apple-app-attest-config-schema.constant";
+export { DEVICE_ATTESTATION_CONFIG_SCHEMA as DeviceAttestationConfig$ } from "#core/constants/device-attestation-config-schema.constant";
+export { DEVICE_PROOF_CHECKED } from "#core/constants/device-proof-checked.constant";
+export { DEVICE_PROOF_HEADER } from "#core/constants/device-proof-header.constant";
 export { IDENTITY_CLAIMS } from "#core/constants/identity-claims.constant";
 export { IDENTITY_CONFIG_SCHEMA as IdentityConfig$ } from "#core/constants/identity-config-schema.constant";
 export { IDP_ADMIN_CONFIG_SCHEMA as IdpAdminConfig$ } from "#core/constants/idp-admin-config-schema.constant";
 export { LOGIN_DIRECTORY_CONFIG_SCHEMA as LoginDirectoryConfig$ } from "#core/constants/login-directory-config-schema.constant";
+export { AppleAppAttestVerifierDriver } from "#core/drivers/apple-app-attest-verifier.driver";
 export { BffSessionStoreDriver } from "#core/drivers/bff-session-store.driver";
 export { MemoryAccountDeletionsDriver } from "#core/drivers/memory-account-deletions.driver";
 export { MemoryApiKeyStoreDriver } from "#core/drivers/memory-api-key-store.driver";
+export { MemoryAppAttestKeysDriver } from "#core/drivers/memory-app-attest-keys.driver";
 export { MemoryAppApprovalChallengesDriver } from "#core/drivers/memory-app-approval-challenges.driver";
 export { MemoryAutomationPrincipalsDriver } from "#core/drivers/memory-automation-principals.driver";
+export { MemoryDeviceChallengesDriver } from "#core/drivers/memory-device-challenges.driver";
 export { MemoryGuardianshipDriver } from "#core/drivers/memory-guardianship.driver";
 export { MemoryIdpAdminDriver } from "#core/drivers/memory-idp-admin.driver";
 export { MemoryIdpOrganizationsDriver } from "#core/drivers/memory-idp-organizations.driver";
@@ -56,6 +66,7 @@ export { SocialProvider } from "#core/enums/social-provider.enum";
 export { ApiKeyRejectedError } from "#core/errors/api-key-rejected.error";
 export { AppApprovalRateLimitedError } from "#core/errors/app-approval-rate-limited.error";
 export { AppApprovalRejectedError } from "#core/errors/app-approval-rejected.error";
+export { DeviceAttestationRefusedError } from "#core/errors/device-attestation-refused.error";
 export { GuardianshipMissingError } from "#core/errors/guardianship-missing.error";
 export { IdpAdminUnavailableError } from "#core/errors/idp-admin-unavailable.error";
 export { IdpUserExistsError } from "#core/errors/idp-user-exists.error";
@@ -76,6 +87,7 @@ export { AppApprovalDenied } from "#core/events/app-approval-denied.event";
 export { AppApprovalRequested } from "#core/events/app-approval-requested.event";
 export { actorOf } from "#core/functions/actor-of.function";
 export { claimsActionResponse } from "#core/functions/claims-action-response.function";
+export { deviceProofPayload } from "#core/functions/device-proof-payload.function";
 export { loginPolicyRejectionOf } from "#core/functions/login-policy-rejection-of.function";
 export { verifyZitadelSignature } from "#core/functions/verify-zitadel-signature.function";
 export { assuranceOf } from "#core/functions/assurance-of.function";
@@ -92,11 +104,14 @@ export { signInMethodsOf } from "#core/functions/sign-in-methods-of.function";
 export { signInProvidersOf } from "#core/functions/sign-in-providers-of.function";
 export { signInWithPasskey } from "#core/functions/sign-in-with-passkey.function";
 export { stepUpSignIn } from "#core/functions/step-up-sign-in.function";
+export { AppleAppAttestOptions } from "#core/schemas/apple-app-attest-options.schema";
+export { DeviceAttestationOptions } from "#core/schemas/device-attestation-options.schema";
 export { IdentityOptions } from "#core/schemas/identity-options.schema";
 export { IdpAdminOptions } from "#core/schemas/idp-admin-options.schema";
 export { LoginDirectoryOptions } from "#core/schemas/login-directory-options.schema";
 export { ApiKeyVerifierService } from "#core/services/api-key-verifier.service";
 export { AppApprovalService } from "#core/services/app-approval.service";
+export { DeviceAttestationService } from "#core/services/device-attestation.service";
 export { GuardianActingService } from "#core/services/guardian-acting.service";
 export { LoginDirectoryWriterService } from "#core/services/login-directory-writer.service";
 export { SessionService } from "#core/services/session.service";
