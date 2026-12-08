@@ -9,10 +9,13 @@
  *          dry-run runner; a merge-started iOS build without the Apple team type is refused before eas runs, and
  *          with it eas runs with the Apple team variables (STA-3701); an app built from an `app:mobile` member is
  *          packed from the repository into the checkout, its own folder untouched, with no line and no commit asked
- *          for (STA-3665).
+ *          for (STA-3665); the Requirements Center gate (ADR 0545 open question 3): a variant under a scope's own
+ *          store account is refused without the gate or while it lists required items open (every store in one
+ *          refusal), runs when it lists none, and the gate is never asked for `buildOnly`, a build without a variant
+ *          or a platform-owned account.
  * Boundary: test only; runs in a temporary folder with a fake command runner, so nothing reaches git or EAS.
  * Runtime: node (vitest)
- * Governing contract: ADR 0022 (test placement); ADR 0439 (decisions 2, 3 and 8, and enforcement).
+ * Governing contract: ADR 0022 (test placement); ADR 0439 (decisions 2, 3 and 8, and enforcement); ADR 0545 (open question 3); STA-3735.
  */
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -26,6 +29,7 @@ import { dryRunCommand } from "#node/functions/dry-run-command.function";
 import { runMobileJob } from "#node/functions/run-mobile-job.function";
 import type { CommandRunner } from "#node/types/command-runner.type";
 import type { MobileJobRequest } from "#node/types/mobile-job-request.type";
+import type { MobileRequirementsGate } from "#node/types/mobile-requirements-gate.type";
 import type { MobileStoreAccount } from "#node/types/mobile-store-account.type";
 
 const SHA = "b".repeat(40);
@@ -77,6 +81,17 @@ function writeRoot(app: unknown): void {
     JSON.stringify({ version: 3, project: "commerce", environments: {}, mobile: { shopper: app } }),
   );
 }
+
+/** A gate that finds nothing open, and records each query it was asked. */
+function openGate(queries: unknown[] = []): MobileRequirementsGate {
+  return async (query) => {
+    queries.push(query);
+    return [];
+  };
+}
+
+/** A white-label variant for `scope_42`. */
+const VARIANT = { scope: "scope_42", identity: { name: { en: "Acme" } } };
 
 /** A request for the shopper app with `overrides`. */
 function request(overrides: Partial<MobileJobRequest> = {}): MobileJobRequest {
@@ -173,6 +188,7 @@ describe("runMobileJob", () => {
     const result = await runMobileJob(
       request({
         stores: OWN,
+        requirements: openGate(),
         variant: {
           scope: "scope_42",
           identity: {
@@ -238,7 +254,9 @@ describe("runMobileJob", () => {
       "mobile.shopper.whiteLabel.entitlement",
     ]);
     const held = { ...variant, entitlements: ["storefront.white_label"] };
-    expect((await runMobileJob(request({ stores: OWN, variant: held }))).scope).toBe("scope_42");
+    expect(
+      (await runMobileJob(request({ stores: OWN, variant: held, requirements: openGate() }))).scope,
+    ).toBe("scope_42");
   });
 
   it("checks the template line out, commits the written config and builds that commit", async () => {
@@ -423,5 +441,140 @@ describe("runMobileJob", () => {
   it("refuses a job with neither a commit nor a line", async () => {
     const { sha: _, ...job } = request();
     expect(await issuePaths(runMobileJob(job))).toEqual(["sha"]);
+  });
+  describe("the Requirements Center gate", () => {
+    const APPLE = { id: "apple_org_enrolment", title: "Enrol the organisation with Apple" };
+    const PLAY = { id: "play_developer_account", title: "Open a Google Play developer account" };
+    /** A gate with a different open item for each store. */
+    const splitGate: MobileRequirementsGate = async (query) =>
+      query.store === "app_store" ? [APPLE] : [PLAY];
+
+    it("refuses a variant under a scope's own account when no gate is passed, before any command", async () => {
+      await expect(runMobileJob(request({ stores: OWN, variant: VARIANT }))).rejects.toThrow(
+        RunwayUnresolvedError,
+      );
+      await expect(runMobileJob(request({ stores: OWN, variant: VARIANT }))).rejects.toThrow(
+        /Requirements Center gate/,
+      );
+      expect(calls).toEqual([]);
+    });
+
+    it("refuses while the gate lists open items for app_store, naming each as title (id)", async () => {
+      const queries: unknown[] = [];
+      const requirements: MobileRequirementsGate = async (query) => {
+        queries.push(query);
+        return query.store === "app_store" ? [APPLE] : [];
+      };
+      const refusal = runMobileJob(request({ stores: OWN, variant: VARIANT, requirements }));
+      await expect(refusal).rejects.toThrow(RunwayUnresolvedError);
+      await expect(
+        runMobileJob(request({ stores: OWN, variant: VARIANT, requirements })),
+      ).rejects.toThrow(
+        /app_store: Enrol the organisation with Apple \(apple_org_enrolment\).*\/requirements.*run the job again/,
+      );
+      expect(queries.slice(0, 2)).toEqual([
+        { scope: "scope_42", store: "app_store" },
+        { scope: "scope_42", store: "google_play" },
+      ]);
+      expect(calls).toEqual([]);
+    });
+
+    it("lists both stores in one refusal when both have open items", async () => {
+      const requirements = splitGate;
+      const message = await runMobileJob(
+        request({ stores: OWN, variant: VARIANT, requirements }),
+      ).then(
+        () => "",
+        (error: Error) => error.message,
+      );
+      expect(message).toContain(
+        "app_store: Enrol the organisation with Apple (apple_org_enrolment)",
+      );
+      expect(message).toContain(
+        "google_play: Open a Google Play developer account (play_developer_account)",
+      );
+    });
+
+    it("lets the job run when the gate lists nothing", async () => {
+      const queries: unknown[] = [];
+      const result = await runMobileJob(
+        request({ stores: OWN, variant: VARIANT, requirements: openGate(queries) }),
+      );
+      expect(queries).toEqual([
+        { scope: "scope_42", store: "app_store" },
+        { scope: "scope_42", store: "google_play" },
+      ]);
+      expect(result.scope).toBe("scope_42");
+      expect(result.stores).toEqual(OWN);
+      expect(calls.at(-1)).toBe(
+        "eas build --profile production --platform all --non-interactive --no-wait --json",
+      );
+    });
+
+    it("skips the gate for a build-only run", async () => {
+      const queries: unknown[] = [];
+      const requirements: MobileRequirementsGate = async (query) => {
+        queries.push(query);
+        return [APPLE];
+      };
+      const result = await runMobileJob(
+        request({ stores: OWN, variant: VARIANT, requirements, buildOnly: true }),
+      );
+      expect(queries).toEqual([]);
+      expect(result.scope).toBe("scope_42");
+      // Without a gate at all, a build-only run is not refused either.
+      await runMobileJob(request({ stores: OWN, variant: VARIANT, buildOnly: true }));
+    });
+
+    it("never calls the gate for a build without a variant", async () => {
+      const queries: unknown[] = [];
+      await runMobileJob(request({ stores: OWN, requirements: openGate(queries) }));
+      expect(queries).toEqual([]);
+    });
+
+    it("never calls the gate for a platform-owned account, whose Apple records still apply", async () => {
+      mkdirSync(join(repository, "assets/store/shopper"), { recursive: true });
+      writeFileSync(
+        join(repository, "assets/store/shopper/apple-guidelines.json"),
+        JSON.stringify({ "4.2.6": { result: "pass" }, "4.3": { result: "pass" } }),
+      );
+      const queries: unknown[] = [];
+      const requirements: MobileRequirementsGate = async (query) => {
+        queries.push(query);
+        return [APPLE];
+      };
+      const result = await runMobileJob(
+        request({ stores: MANAGED, variant: VARIANT, requirements }),
+      );
+      expect(queries).toEqual([]);
+      expect(result.scope).toBe("scope_42");
+
+      // The managed-Apple refusal is unchanged: the open 4.3 check still stops the build.
+      writeFileSync(
+        join(repository, "assets/store/shopper/apple-guidelines.json"),
+        JSON.stringify({ "4.2.6": { result: "pass" }, "4.3": { result: "open" } }),
+      );
+      await expect(
+        runMobileJob(request({ stores: MANAGED, variant: VARIANT, requirements })),
+      ).rejects.toThrow(/4\.3/);
+      expect(queries).toEqual([]);
+    });
+
+    it("asks only about the stores held under the scope's own account in a mixed setup", async () => {
+      mkdirSync(join(repository, "assets/store/shopper"), { recursive: true });
+      writeFileSync(
+        join(repository, "assets/store/shopper/apple-guidelines.json"),
+        JSON.stringify({ "4.2.6": { result: "pass" }, "4.3": { result: "pass" } }),
+      );
+      const queries: unknown[] = [];
+      await runMobileJob(
+        request({
+          stores: [MANAGED[0] as MobileStoreAccount, OWN[1] as MobileStoreAccount],
+          variant: VARIANT,
+          requirements: openGate(queries),
+        }),
+      );
+      expect(queries).toEqual([{ scope: "scope_42", store: "google_play" }]);
+    });
   });
 });
