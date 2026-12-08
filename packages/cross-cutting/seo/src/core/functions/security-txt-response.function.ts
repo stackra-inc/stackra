@@ -4,7 +4,8 @@
  *          `security.txt` at `/.well-known/security.txt`, a `301` from the legacy `/security.txt` to it, and `null`
  *          for every other path (or when the site names no contact), so the caller falls through to its next route.
  * Boundary: depends on the request URL, the configuration and the clock only, never on the visitor. The expiry is
- *           `now` plus the configured days, so the served file never expires while the site is up; `Canonical` is
+ *           `now` plus the configured days, rounded up to midnight UTC, so the served file (and a copy cached for a
+ *           day) never expires while the site is up; `Canonical` is
  *           the request origin's well-known URL when that origin is https (a local http host writes none). A site with
  *           no contact gets `null` (a 404), because RFC 9116 makes `Contact` required and an empty file would be
  *           invalid. It builds a `Response`, which Node 24 and Workers both provide.
@@ -50,9 +51,11 @@ export function securityTxtResponse(
   if (url.pathname !== SECURITY_TXT_PATH) return null;
   const body = securityTxt({
     contact: options.contact,
-    // Midnight UTC of the expiry day, so every request of one day serves the same bytes and caches well.
+    // The first midnight UTC at or after `now` plus the days, so every request of one day serves the same bytes and
+    // caches well. Rounding up (never down) keeps the expiry at least `expiresInDays` away, so a copy cached for the
+    // one day of `Cache-Control` never outlives its own date, even with `expiresInDays: 1`.
     expires: new Date(
-      Math.floor((now.getTime() + options.expiresInDays * DAY_MS) / DAY_MS) * DAY_MS,
+      Math.ceil((now.getTime() + options.expiresInDays * DAY_MS) / DAY_MS) * DAY_MS,
     ),
     encryption: options.encryption,
     acknowledgments: options.acknowledgments,
