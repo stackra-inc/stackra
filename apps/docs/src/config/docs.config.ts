@@ -232,6 +232,7 @@ export class StackraDocsConfig extends DocsConfig {
             "runway/evidence",
             "runway/migrations-record",
             "runway/workers-export",
+            "runway/workers-for-platforms",
           ],
         },
       ],
