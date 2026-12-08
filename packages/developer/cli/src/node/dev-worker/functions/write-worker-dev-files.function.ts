@@ -7,14 +7,15 @@
  *          the dev secret values and the dev sign-in variables the self-hosted runtime would get from its environment.
  *          Answers the path of the variables file, for the run to remove when it stops.
  * Boundary: writes under the member's gitignored `.stackra/worker/` only. The variables file is written with mode 0600
- *           and only when there is a value; no value is printed. Each value is a double-quoted dotenv string
+ *           and only when there is a value; no value is printed. A file left by an earlier run (a run killed before it
+ *           cleaned up) is set back to 0600 too, since `writeFileSync`'s mode applies only to a file it creates. Each value is a double-quoted dotenv string
  *           (`JSON.stringify`), so a newline or quote in a key survives. Throws when the build config is missing,
  *           naming the export to run.
  * Runtime: node
  * Governing contract: ADR 0542 (decisions 1 and 11); ADR 0525 (amendment of 2026-11-10: dev secrets); STA-2795 (dev
  *                     sign-in); STA-3294 (Q10).
  */
-import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { renderWorkerDevConfig, WORKER_SERVICE_FILES } from "@stackra/runway";
@@ -71,5 +72,7 @@ export function writeWorkerDevFiles(
     `${entries.map(([name, value]) => `${name}=${JSON.stringify(value)}`).join("\n")}\n`,
     { mode: 0o600 },
   );
+  // The mode above applies only when the file is created; an existing file keeps its own until it is set here.
+  chmodSync(file, 0o600);
   return file;
 }
