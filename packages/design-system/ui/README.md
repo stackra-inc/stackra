@@ -543,6 +543,44 @@ Wave 7 adds the resource index (ADR 0318), on the web for now; the native forms 
 - `NumberField` holds `number | null` and formats with `formatOptions`; `DateField` and `DatePicker` hold an
   `@internationalized/date` `CalendarDate | null`, which is now a required peer.
 
+## Record pager and the last step
+
+`RecordPager` (web and native, STA-3747) lets a person move through a list without going back to it. A list publishes
+the order it shows right now, every page of it after search, filters and sort, under a key; a record drawer opened from
+it reads that order back.
+
+- A list publishes with `usePublishListOrder(key, ids)` while it is on screen. A component that reports its order
+  through a callback (a table's `onRowOrderChange`) takes `useListOrderPublisher(key)`, a stable function. The order is
+  withdrawn when the list leaves the screen.
+- `<RecordPager list={key} recordId={id} onMove={show} />` goes in `Drawer.Header`, which places it at the row's end.
+  It shows "5 of 7" with previous and next buttons, and K and J do the same on the web (the standard `record.previous`
+  and `record.next` bindings of `@stackra/shortcuts`, named in the buttons' tooltips). It draws nothing while the list's
+  current view does not hold the record.
+- The router is the app's: `onMove` gets the next id, and `swapPathId(pathname, from, to)` (from `.`) builds the same
+  route for it. Moving with `isDirty` asks first: the caller's `confirmLeave`, else the nearest `ConfirmationProvider`;
+  with neither, a dirty record does not move.
+- In an edit drawer, `<RecordSaveActions list recordId onMove onSave />` in `Drawer.Footer` makes "Save and next" the
+  primary action while there is a next record, and keeps Save beside it. An `onSave` that answers `false` stays.
+- `useRecordPager(options)` gives the same state (place, neighbours, `move`, `saveAndNext`) for a custom layout.
+
+```tsx
+const ids = useMemo(() => visible.map((row) => row.id), [visible]);
+usePublishListOrder("people", ids);
+
+<Drawer.Header>
+  <Drawer.Title>{person.name}</Drawer.Title>
+  <RecordPager list="people" recordId={person.id} onMove={(next) => navigate(swapPathId(path, person.id, next))} />
+  <Drawer.Close label="Close" />
+</Drawer.Header>;
+```
+
+`SuccessState` (web and native) is the last step of every drawer and wizard: an outcome icon with its word and a heading
+that says what was done, the `counts` (created, updated, skipped, failed) as a `KpiGroup`, each of the `failures` with
+its reason, what happens `next`, `links` to the new records, then the step's own follow-ups. When nothing failed and
+there is an `onFinish`, it closes the step after `closeAfterSeconds` (10 by default; 0 keeps it open). The countdown is
+text beside a Keep open button, heard once through a polite live region, held while the tab or app is hidden, and stopped
+for good by any press or key in the step. A step with a failure never closes itself.
+
 ## Schema forms
 
 `./form` is the form engine both renderers build on (ADR 0055, ADR 0165 decision 2): react-hook-form validated by the

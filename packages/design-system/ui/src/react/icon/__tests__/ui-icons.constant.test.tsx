@@ -21,6 +21,8 @@ describe("UI_ICONS (web)", () => {
     "chevron-left",
     "chevron-right",
     "chevron-down",
+    // The record pager's previous button (STA-3747).
+    "chevron-up",
     "panel-left-open",
     "panel-left-close",
     "eye",

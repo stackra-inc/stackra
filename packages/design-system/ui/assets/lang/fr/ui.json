@@ -1410,5 +1410,33 @@
     "failed_complete": "Impossible de la marquer comme terminée. Réessayez.",
     "failed_check": "La vérification n'a pas pu s'exécuter. Réessayez.",
     "failed_support": "Votre message n'a pas pu être envoyé. Réessayez."
+  },
+  "record_pager": {
+    "label": "Enregistrements de cette liste",
+    "position": "{index} sur {total}",
+    "previous": "Enregistrement précédent",
+    "next": "Enregistrement suivant",
+    "discard_title": "Abandonner les modifications non enregistrées ?",
+    "discard_description": "Certaines modifications ne sont pas enregistrées. Elles seront perdues si vous passez à un autre enregistrement.",
+    "discard": "Abandonner les modifications",
+    "keep_editing": "Continuer la modification",
+    "save": "Enregistrer",
+    "save_and_next": "Enregistrer et suivant"
+  },
+  "success_state": {
+    "done": "Terminé",
+    "partial": "Terminé en partie",
+    "failed_outcome": "Non terminé",
+    "counts": "Résultats",
+    "created": "Créés",
+    "updated": "Mis à jour",
+    "skipped": "Ignorés",
+    "failed": "En échec",
+    "failures": "Ce qui a échoué",
+    "next": "La suite",
+    "links": "Nouveaux enregistrements",
+    "closing_in": "Fermeture dans {seconds} s",
+    "closing_announce": "{count, plural, one {Cette étape se ferme d’elle-même dans # seconde. Appuyez sur Garder ouvert pour rester.} other {Cette étape se ferme d’elle-même dans # secondes. Appuyez sur Garder ouvert pour rester.}}",
+    "keep_open": "Garder ouvert"
   }
 }

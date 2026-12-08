@@ -1410,5 +1410,33 @@
     "failed_complete": "This could not be marked as done. Try again.",
     "failed_check": "The check could not run. Try again.",
     "failed_support": "Your message could not be sent. Try again."
+  },
+  "record_pager": {
+    "label": "Records in this list",
+    "position": "{index} of {total}",
+    "previous": "Previous record",
+    "next": "Next record",
+    "discard_title": "Discard unsaved changes?",
+    "discard_description": "You have changes that are not saved. Moving to another record drops them.",
+    "discard": "Discard changes",
+    "keep_editing": "Keep editing",
+    "save": "Save",
+    "save_and_next": "Save and next"
+  },
+  "success_state": {
+    "done": "Done",
+    "partial": "Partly done",
+    "failed_outcome": "Not done",
+    "counts": "Results",
+    "created": "Created",
+    "updated": "Updated",
+    "skipped": "Skipped",
+    "failed": "Failed",
+    "failures": "What failed",
+    "next": "What happens next",
+    "links": "New records",
+    "closing_in": "Closes in {seconds} s",
+    "closing_announce": "{count, plural, one {This closes on its own in # second. Press Keep open to stay.} other {This closes on its own in # seconds. Press Keep open to stay.}}",
+    "keep_open": "Keep open"
   }
 }

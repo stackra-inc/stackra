@@ -1410,5 +1410,33 @@
     "failed_complete": "Impossibile segnarlo come completato. Riprova.",
     "failed_check": "Impossibile eseguire il controllo. Riprova.",
     "failed_support": "Impossibile inviare il messaggio. Riprova."
+  },
+  "record_pager": {
+    "label": "Record in questo elenco",
+    "position": "{index} di {total}",
+    "previous": "Record precedente",
+    "next": "Record successivo",
+    "discard_title": "Eliminare le modifiche non salvate?",
+    "discard_description": "Ci sono modifiche non salvate. Passando a un altro record andranno perse.",
+    "discard": "Elimina modifiche",
+    "keep_editing": "Continua a modificare",
+    "save": "Salva",
+    "save_and_next": "Salva e vai al successivo"
+  },
+  "success_state": {
+    "done": "Fatto",
+    "partial": "Fatto in parte",
+    "failed_outcome": "Non fatto",
+    "counts": "Risultati",
+    "created": "Creati",
+    "updated": "Aggiornati",
+    "skipped": "Saltati",
+    "failed": "Non riusciti",
+    "failures": "Cosa non è riuscito",
+    "next": "Cosa succede ora",
+    "links": "Nuovi record",
+    "closing_in": "Si chiude tra {seconds} s",
+    "closing_announce": "{count, plural, one {Si chiuderà da solo tra # secondo. Premi Tieni aperto per restare.} other {Si chiuderà da solo tra # secondi. Premi Tieni aperto per restare.}}",
+    "keep_open": "Tieni aperto"
   }
 }

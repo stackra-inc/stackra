@@ -554,6 +554,21 @@ export const COMPONENT_DOCS: Readonly<Record<string, ComponentDoc>> = {
     alternatives: ["free/date-label", "free/progress-bar"],
     rules: TWO,
   },
+  "free/record-pager": {
+    keyboard: [
+      { keys: ["J"], action: "move_next" },
+      { keys: ["K"], action: "move_previous" },
+    ],
+    anatomy: ["label", "actions"],
+    alternatives: ["free/pagination", "free/cursor-pagination"],
+    rules: TWO,
+  },
+  "free/success-state": {
+    keyboard: ACTIVATE,
+    anatomy: ["icon", "title", "value", "description", "actions"],
+    alternatives: ["free/result", "free/empty-state"],
+    rules: TWO,
+  },
   "free/qr-code": {
     anatomy: ["image", "label"],
     alternatives: ["free/copy-button", "free/link"],

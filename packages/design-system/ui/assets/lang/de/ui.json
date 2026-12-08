@@ -1410,5 +1410,33 @@
     "failed_complete": "Das konnte nicht als erledigt markiert werden. Versuche es erneut.",
     "failed_check": "Die Prüfung konnte nicht laufen. Versuche es erneut.",
     "failed_support": "Deine Nachricht konnte nicht gesendet werden. Versuche es erneut."
+  },
+  "record_pager": {
+    "label": "Datensätze in dieser Liste",
+    "position": "{index} von {total}",
+    "previous": "Vorheriger Datensatz",
+    "next": "Nächster Datensatz",
+    "discard_title": "Ungespeicherte Änderungen verwerfen?",
+    "discard_description": "Sie haben Änderungen, die nicht gespeichert sind. Wenn Sie zu einem anderen Datensatz wechseln, gehen sie verloren.",
+    "discard": "Änderungen verwerfen",
+    "keep_editing": "Weiter bearbeiten",
+    "save": "Speichern",
+    "save_and_next": "Speichern und weiter"
+  },
+  "success_state": {
+    "done": "Erledigt",
+    "partial": "Teilweise erledigt",
+    "failed_outcome": "Nicht erledigt",
+    "counts": "Ergebnisse",
+    "created": "Erstellt",
+    "updated": "Aktualisiert",
+    "skipped": "Übersprungen",
+    "failed": "Fehlgeschlagen",
+    "failures": "Was fehlgeschlagen ist",
+    "next": "Wie es weitergeht",
+    "links": "Neue Datensätze",
+    "closing_in": "Schließt in {seconds} s",
+    "closing_announce": "{count, plural, one {Dies schließt sich in # Sekunde von selbst. Wählen Sie „Geöffnet lassen“, um zu bleiben.} other {Dies schließt sich in # Sekunden von selbst. Wählen Sie „Geöffnet lassen“, um zu bleiben.}}",
+    "keep_open": "Geöffnet lassen"
   }
 }
