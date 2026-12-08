@@ -1,6 +1,6 @@
 /**
  * Stackra file contract:
- * Purpose: pins the exports of the `./node` entry of @stackra/tenancy: the trait and its nullable form, their macro, the isolation service and driver, the approval binding model with its Postgres store driver and the prune job, the tenant-required ORM subscriber and the dev tenant seed (STA-2829);
+ * Purpose: pins the exports of the `./node` entry of @stackra/tenancy: the trait and its nullable form, their macro, the isolation service and driver, the approval binding model with its Postgres store driver, the Postgres tenant directory, members, profile, tokens, placement and shares drivers with their models and services (ADR 0541), the prune job, the tenant-required ORM subscriber and the dev tenant seed (STA-2829);
  *          no setting name and no tenant storage.
  * Boundary: test only.
  * Runtime: node (vitest)
@@ -27,15 +27,34 @@ describe("@stackra/tenancy/node", () => {
       "CustomHostnamePermissions",
       "DnsTxtRecordLine",
       "EphemeralKeyProviderDriver",
+      "Invitation",
+      "InvitationService",
+      "IssuedToken",
+      "IssuedTokenService",
       "KmsKeyProviderDriver",
+      "Membership",
+      "MembershipService",
+      "PlacedTenant",
+      "PlacedTenantService",
       "PollCustomHostnameInput",
       "PollCustomHostnameOutput",
       "PollCustomHostnameQuery",
       "PostgresApprovalBindingStoreDriver",
       "PostgresTenantDataKeyStoreDriver",
+      "PostgresTenantDirectoryDriver",
+      "PostgresTenantMembersDriver",
+      "PostgresTenantPlacementDriver",
+      "PostgresTenantProfileDriver",
+      "PostgresTenantSharesDriver",
+      "PostgresTenantTokensDriver",
+      "Profile",
+      "ProfileService",
       "PruneApprovalBindingsAction",
       "SecretKeyProviderDriver",
+      "ShareParty",
+      "SharePartyService",
       "TENANCY_ENTITIES",
+      "Tenant",
       "TenantCreateCommand",
       "TenantDataKey",
       "TenantDataKeyService",
@@ -43,6 +62,7 @@ describe("@stackra/tenancy/node", () => {
       "TenantDataKeyWrapService",
       "TenantIsolationService",
       "TenantListCommand",
+      "TenantRegistryService",
       "TenantRequiredSubscriber",
       "importTenantRootKeys",
       "seedDevTenant",

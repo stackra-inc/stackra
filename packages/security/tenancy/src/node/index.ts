@@ -1,7 +1,7 @@
 /**
  * Stackra file contract:
  * Purpose: Stand-in barrel: the `./node` entry of @stackra/tenancy (the `BelongsToTenant` trait and its nullable `BelongsToTenantOrPlatform`, its
- *          `t.belongsToTenant()` macro, `TenantIsolationService` and `CallIsolationDriver`, the `ApprovalBinding` model with its Postgres store driver, the prune job and the `tenant:list` and `tenant:create` commands, STA-1731, and the custom-hostname poll query with its
+ *          `t.belongsToTenant()` macro, `TenantIsolationService` and `CallIsolationDriver`, the `ApprovalBinding` model with its Postgres store driver, the Postgres tenant directory, members, profile, tokens, placement and shares drivers with their models and services (ADR 0541), the prune job and the `tenant:list` and `tenant:create` commands, STA-1731, and the custom-hostname poll query with its
  *          permission and schemas, STA-3549, `TenantRequiredSubscriber`, the 412 refusal of a tenant-owned row written
  *          with no tenant, and `seedDevTenant`, the dev tenant the generated boot adds under `stackra dev`, STA-2829) until `stackra gen` writes the entry barrels
  *          (STA-339).
@@ -22,6 +22,12 @@ export { EphemeralKeyProviderDriver } from "#node/drivers/ephemeral-key-provider
 export { KmsKeyProviderDriver } from "#node/drivers/kms-key-provider.driver";
 export { PostgresApprovalBindingStoreDriver } from "#node/drivers/postgres-approval-binding-store.driver";
 export { PostgresTenantDataKeyStoreDriver } from "#node/drivers/postgres-tenant-data-key-store.driver";
+export { PostgresTenantDirectoryDriver } from "#node/drivers/postgres-tenant-directory.driver";
+export { PostgresTenantMembersDriver } from "#node/drivers/postgres-tenant-members.driver";
+export { PostgresTenantPlacementDriver } from "#node/drivers/postgres-tenant-placement.driver";
+export { PostgresTenantProfileDriver } from "#node/drivers/postgres-tenant-profile.driver";
+export { PostgresTenantSharesDriver } from "#node/drivers/postgres-tenant-shares.driver";
+export { PostgresTenantTokensDriver } from "#node/drivers/postgres-tenant-tokens.driver";
 export { SecretKeyProviderDriver } from "#node/drivers/secret-key-provider.driver";
 // the secret driver's key handling, server side only (never in a client bundle): for tools and tests
 export { importTenantRootKeys } from "#core/functions/import-tenant-root-keys.function";
@@ -29,11 +35,25 @@ export { unwrapTenantDataKey } from "#core/functions/unwrap-tenant-data-key.func
 export { wrapTenantDataKey } from "#core/functions/wrap-tenant-data-key.function";
 export { TENANCY_ENTITIES } from "#node/entities.gen";
 export { ApprovalBinding } from "#node/models/approval-binding.model";
+export { Invitation } from "#node/models/invitation.model";
+export { IssuedToken } from "#node/models/issued-token.model";
+export { Membership } from "#node/models/membership.model";
+export { PlacedTenant } from "#node/models/placed-tenant.model";
+export { Profile } from "#node/models/profile.model";
+export { ShareParty } from "#node/models/share-party.model";
 export { TenantDataKey } from "#node/models/tenant-data-key.model";
 export { TenantDataKeyWrap } from "#node/models/tenant-data-key-wrap.model";
+export { Tenant } from "#node/models/tenant.model";
+export { InvitationService } from "#node/services/invitation.service";
+export { IssuedTokenService } from "#node/services/issued-token.service";
+export { MembershipService } from "#node/services/membership.service";
+export { PlacedTenantService } from "#node/services/placed-tenant.service";
+export { ProfileService } from "#node/services/profile.service";
+export { SharePartyService } from "#node/services/share-party.service";
 export { TenantDataKeyService } from "#node/services/tenant-data-key.service";
 export { TenantDataKeyWrapService } from "#node/services/tenant-data-key-wrap.service";
 export { TenantIsolationService } from "#node/services/tenant-isolation.service";
+export { TenantRegistryService } from "#node/services/tenant-registry.service";
 export { TenantRequiredSubscriber } from "#node/orm/tenant-required.subscriber";
 export { BelongsToTenantOrPlatform } from "#node/traits/belongs-to-tenant-or-platform.trait";
 export { BelongsToTenant } from "#node/traits/belongs-to-tenant.trait";
