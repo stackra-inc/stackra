@@ -234,7 +234,11 @@ Connect key or Google Play service account, else the platform account in `mobile
    Services merges in on its own) is always blocked; to keep it, add an ads or attribution flag whose
    `android.permissions` lists it to the template line's `capabilities.json` and enable it in the app's
    `capabilities`.
-4. Writes the template checkout's `app.json`: the runway identity (name, bundle id, package, scheme, `applinks:` and
+4. Refuses the build when a linked native module (the template's dependencies, less the modules the disabled flags
+   leave out of autolinking) lacks an iOS purpose string, in the base config or in a locale file `expo.locales`
+   names (`checkPurposeStrings`, with `LINKED_PURPOSE_STRINGS` and `PLUGIN_PURPOSE_OPTIONS`). Apple would refuse
+   the upload with ITMS-90683 only after the build; the error names each key, the module and the locale.
+5. Writes the template checkout's `app.json`: the runway identity (name, bundle id, package, scheme, `applinks:` and
    verified intent filters for `links`, tablet), slug `<project>-<app>`, runtime version from the template line, the
    EAS project and update URL, the enabled flags' plugins, and the disabled flags' plugins, Info.plist keys and
    entitlements removed and Android permissions blocked; with `apple` in `mobile.<app>.signIn.social`, `usesAppleSignIn`

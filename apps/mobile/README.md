@@ -25,8 +25,30 @@ HeroUI Native + Uniwind for UI, and iOS 26 Liquid Glass from native components.
   linked to an EAS project: `eas init` then `eas update:configure` add the project id and the update URL.
 - `ios.privacyManifests`: no tracking, no collected data (matches `store/data-collection.yaml`), and the
   required-reason APIs React Native and the Expo modules call. The app reads the App Tracking Transparency answer but
-  never asks, so it ships no tracking prompt.
-- `android.blockedPermissions`: the microphone (the camera never records audio) and the advertising id.
+  never asks; it still carries the tracking purpose string, because `expo-tracking-transparency` links the API.
+- `android.blockedPermissions`: the microphone (the camera never records audio on Android) and the advertising id.
+
+## Purpose strings
+
+Apple refuses an upload whose binary links a protected API without its purpose string (ITMS-90683), even when the
+app never asks for the permission: `expo-file-system` links the photo library, for example. So `app.json` carries a
+purpose string for every permission a module in `package.json` links, in English (`ios.infoPlist` or the module's
+config plugin options) and in Arabic (`locales/ar.json`, named by `expo.locales`).
+
+Runway's `checkPurposeStrings` checks this. It runs in core's tests against this app
+(`check-purpose-strings.function.test.ts`) and in Runway's mobile job before a build starts, so a missing string
+fails before the upload, with the key and the module that needs it.
+
+To add a native module:
+
+1. Add it to `package.json`.
+2. If it links a protected API, add its Info.plist key to Runway's `LINKED_PURPOSE_STRINGS`
+   (`packages/developer/runway/src/node/constants/linked-purpose-strings.constant.ts`). Apple's refusal names the key.
+3. Write the English string, in the module's config plugin options when it has them (Runway's
+   `PLUGIN_PURPOSE_OPTIONS` lists them), else in `ios.infoPlist`. Never set an option to `false` for a key the module
+   needs: the plugin then removes the key.
+4. Add the Arabic string under the same key in `locales/ar.json`.
+5. Say only what the app does: when it uses the permission, and that the person can say no.
 
 ## Structure
 

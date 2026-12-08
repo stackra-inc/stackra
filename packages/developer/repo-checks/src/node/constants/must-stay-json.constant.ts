@@ -121,6 +121,10 @@ export const MUST_STAY_JSON: readonly (readonly [RegExp, string])[] = [
     "Runway's capabilityConfig reads an app's capabilities.json by this fixed name as strict JSON (STA-1794)",
   ],
   [
+    /^apps\/[\w-]+\/locales\/[\w-]+\.json$/,
+    "Expo reads a mobile app's translated Info.plist strings (expo.locales) as strict JSON, and Runway's purpose string check reads them too (STA-3692)",
+  ],
+  [
     /^workers\/[\w-]+\/edge\.json$/,
     "the edge worker's scripts JSON.parse its edge.json (STA-1794)",
   ],

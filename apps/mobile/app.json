@@ -91,8 +91,8 @@
       [
         "expo-camera",
         {
-          "cameraPermission": "Stackra uses the camera to scan barcodes and QR codes.",
-          "microphonePermission": false,
+          "cameraPermission": "Stackra uses the camera to scan barcodes and QR codes, or when you choose to take a picture to attach.",
+          "microphonePermission": "Stackra uses the microphone only when you record a video with sound.",
           "recordAudioAndroid": false
         }
       ],
@@ -125,8 +125,25 @@
           "faceIDPermission": "Stackra uses Face ID to unlock the app when the app lock is on."
         }
       ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Stackra reads only the photos you choose to attach.",
+          "cameraPermission": "Stackra uses the camera to scan barcodes and QR codes, or when you choose to take a picture to attach.",
+          "microphonePermission": "Stackra uses the microphone only when you record a video with sound."
+        }
+      ],
+      [
+        "expo-tracking-transparency",
+        {
+          "userTrackingPermission": "Stackra does not track you across other companies' apps and websites unless you allow it here."
+        }
+      ],
       "@stackra/native-share",
       "@stackra/native-customer-display"
-    ]
+    ],
+    "locales": {
+      "ar": "./locales/ar.json"
+    }
   }
 }
