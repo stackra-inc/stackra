@@ -3,10 +3,11 @@
  * Purpose: unit tests of `NOTIFICATIONS_CONFIG_SCHEMA`: `.parse({})` gives the memory driver, a known driver passes and
  *          an unknown one is refused; the pack's mandatory categories default to none (STA-964); the unsubscribe endpoint is
  *          https or empty and the key empty by default (stackra-218); the language source defaults to `identity`, takes
- *          `default_locale` and refuses another (STA-3601).
+ *          `default_locale` and refuses another (STA-3601); the app-services mail driver's base address is http, https
+ *          or empty, its kind snake_case and its time limit 1 to 60 seconds (STA-3635).
  * Boundary: test only.
  * Runtime: node (vitest)
- * Governing contract: ADR 0022 (test placement); ADR 0294 (decision 26); ADR 0266 (decision 5); STA-3601.
+ * Governing contract: ADR 0022 (test placement); ADR 0294 (decision 26); ADR 0266 (decision 5); STA-3601; STA-3635.
  */
 import { describe, expect, it } from "@stackra/testing";
 
@@ -22,6 +23,9 @@ describe("NOTIFICATIONS_CONFIG_SCHEMA", () => {
       unsubscribeUrl: "",
       unsubscribeKey: "",
       webPushVapidSubject: "",
+      appServicesUrl: "",
+      appServicesMailKind: "notification",
+      appServicesTimeoutMs: 10_000,
     });
   });
 
@@ -34,6 +38,9 @@ describe("NOTIFICATIONS_CONFIG_SCHEMA", () => {
       unsubscribeUrl: "",
       unsubscribeKey: "",
       webPushVapidSubject: "",
+      appServicesUrl: "",
+      appServicesMailKind: "notification",
+      appServicesTimeoutMs: 10_000,
     });
   });
 
@@ -79,6 +86,26 @@ describe("NOTIFICATIONS_CONFIG_SCHEMA", () => {
       NOTIFICATIONS_CONFIG_SCHEMA.safeParse({ webPushVapidSubject: "http://acme.example/push" })
         .success,
     ).toBe(false);
+  });
+
+  it("takes an http or https app-services address, a snake_case kind and a bounded time limit", () => {
+    for (const url of ["https://apps.acme.example", "http://localhost:8787", ""])
+      expect(NOTIFICATIONS_CONFIG_SCHEMA.parse({ appServicesUrl: url }).appServicesUrl).toBe(url);
+    expect(
+      NOTIFICATIONS_CONFIG_SCHEMA.safeParse({ appServicesUrl: "ftp://acme.example" }).success,
+    ).toBe(false);
+    expect(
+      NOTIFICATIONS_CONFIG_SCHEMA.parse({ appServicesMailKind: "receipt" }).appServicesMailKind,
+    ).toBe("receipt");
+    expect(NOTIFICATIONS_CONFIG_SCHEMA.safeParse({ appServicesMailKind: "Receipt" }).success).toBe(
+      false,
+    );
+    expect(NOTIFICATIONS_CONFIG_SCHEMA.safeParse({ appServicesTimeoutMs: 999 }).success).toBe(
+      false,
+    );
+    expect(NOTIFICATIONS_CONFIG_SCHEMA.safeParse({ appServicesTimeoutMs: 60_001 }).success).toBe(
+      false,
+    );
   });
 
   it("refuses a driver this package does not ship", () => {
