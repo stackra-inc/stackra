@@ -5,7 +5,7 @@
  * Boundary: a plain `View`; React Native lays a row from the start side, so it mirrors in right-to-left. Passes every
  *           `View` prop through.
  * Runtime: react-native
- * Governing contract: ADR 0302 (decision 3); ADR 0060 (right-to-left); STA-1371 (wave C).
+ * Governing contract: ADR 0302 (decision 3); ADR 0060 (right-to-left); STA-1371 (wave C); STA-3690 (`isSingleLine`).
  */
 import type { ReactElement } from "react";
 import { View } from "react-native";
@@ -35,6 +35,10 @@ export function Cluster({
   gap = "sm",
   align = "center",
   justify = "start",
+  isSingleLine = false,
+  // Yoga has no automatic minimum size (an item may already shrink below its content), so there is nothing to opt
+  // out of on native; taken off the props so it never reaches the View (STA-3690).
+  isContentSized: _isContentSized,
   className,
   ...rest
 }: ClusterProps): ReactElement {
@@ -42,7 +46,8 @@ export function Cluster({
     <View
       {...rest}
       className={[
-        "flex-row flex-wrap",
+        // Wraps by default; one line only when asked (STA-3690).
+        isSingleLine ? "flex-row flex-nowrap" : "flex-row flex-wrap",
         SPACE_GAP_CLASS[gap],
         ALIGN[align],
         JUSTIFY[justify],

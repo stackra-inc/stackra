@@ -5,7 +5,7 @@
  * Boundary: React Native does not render in vitest: react-native's View is replaced by a stand-in
  *           that renders plain DOM, so the classes reaching View are checked, not their rendering.
  * Runtime: node
- * Governing contract: ADR 0302 (decision 3); ADR 0022 (test placement); STA-1371.
+ * Governing contract: ADR 0302 (decision 3); ADR 0022 (test placement); STA-1371; STA-3690.
  */
 // @vitest-environment jsdom
 import { render, screen } from "@testing-library/react";
@@ -61,5 +61,19 @@ describe("layout primitives (native)", () => {
   it("centres a capped column", () => {
     render(<Center testID="center" maxWidth="md" />);
     expect(screen.getByTestId("center").className).toContain("self-center px-4 max-w-lg");
+  });
+
+  it("wraps a cluster by default and keeps one line only with isSingleLine (STA-3690)", () => {
+    render(
+      <>
+        <Cluster testID="wraps" />
+        <Cluster testID="line" isSingleLine isContentSized />
+        <Stack testID="stack" isContentSized />
+      </>,
+    );
+    expect(screen.getByTestId("wraps").className).toContain("flex-row flex-wrap");
+    expect(screen.getByTestId("line").className).toContain("flex-row flex-nowrap");
+    // `isContentSized` is web-only: native layout has no automatic minimum size, so nothing changes.
+    expect(screen.getByTestId("stack").className).toBe("flex-col gap-4 items-stretch");
   });
 });

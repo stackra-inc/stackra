@@ -24,6 +24,9 @@ export function Stack({
   children,
   gap = "md",
   align = "stretch",
+  // Yoga has no automatic minimum size, so a child already shrinks below its content on native: the web-only opt-out
+  // is taken off the props so it never reaches the View (STA-3690).
+  isContentSized: _isContentSized,
   className,
   ...rest
 }: StackProps): ReactElement {

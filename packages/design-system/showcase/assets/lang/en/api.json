@@ -3305,6 +3305,8 @@
         "children": "The items, in reading order.",
         "gap": "The space between items, across and down. Defaults to `sm` (8px).",
         "id": "Used to reference react managed views from native code.",
+        "isContentSized": "True to let each child keep its content's minimum width (the CSS default) instead of shrinking to fit. Off by\ndefault: every child may shrink below its content (`min-width: 0`), so a long line wraps or truncates inside the\npart instead of overflowing it at phone width (STA-3690). Turn it on only for a child that must never shrink,\nsuch as a fixed-width chart. Native layout has no automatic minimum size, so React Native ignores it.",
+        "isSingleLine": "True to keep every item on one line instead of wrapping. The items still shrink (unless `isContentSized`), so a\nlong one truncates or wraps its own text rather than pushing the row past its container. Off by default: the row\nwraps (STA-3690).",
         "justify": "Where each line's items sit: `start` (the default), `center`, `end` or `between` (spread to both ends).",
         "ref": "Allows getting a ref to the component instance.\nOnce the component unmounts, React will set `ref.current` to `null`\n(or call the ref with `null` if you passed a callback ref).",
         "testID": "Used to locate this view in end-to-end tests."
@@ -3314,6 +3316,7 @@
         "columns": "A fixed number of columns. Left out, `minItemWidth` decides; with neither, two columns.",
         "gap": "The space between cells. Defaults to `md` (16px).",
         "id": "Used to reference react managed views from native code.",
+        "isContentSized": "True to let each child keep its content's minimum width (the CSS default) instead of shrinking to its cell. Off by\ndefault: every child may shrink below its content (`min-width: 0`), so a long line wraps or truncates inside its\ncell instead of overflowing it at phone width (STA-3690). Turn it on only for a child that must never shrink,\nsuch as a fixed-width chart. Native layout has no automatic minimum size, so React Native ignores it.",
         "minItemWidth": "The narrowest a cell may be, in pixels: the grid fits as many columns as this allows, at least one.",
         "ref": "Allows getting a ref to the component instance.\nOnce the component unmounts, React will set `ref.current` to `null`\n(or call the ref with `null` if you passed a callback ref).",
         "testID": "Used to locate this view in end-to-end tests."
@@ -3323,6 +3326,7 @@
         "children": "The blocks, from top to bottom.",
         "gap": "The space between blocks. Defaults to `md` (16px).",
         "id": "Used to reference react managed views from native code.",
+        "isContentSized": "True to let each child keep its content's minimum width (the CSS default) instead of shrinking to fit. A block is also capped at the column's width (`max-width: 100%`) unless this is on. Off by\ndefault: every child may shrink below its content (`min-width: 0`), so a long line wraps or truncates inside the\npart instead of overflowing it at phone width (STA-3690). Turn it on only for a child that must never shrink,\nsuch as a fixed-width chart. Native layout has no automatic minimum size, so React Native ignores it.",
         "ref": "Allows getting a ref to the component instance.\nOnce the component unmounts, React will set `ref.current` to `null`\n(or call the ref with `null` if you passed a callback ref).",
         "testID": "Used to locate this view in end-to-end tests."
       }

@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "3a843c492e5b8eef",
+    "hash": "a07e07eb3d57a054",
     "propsFiles": [
       "ui/src/native/layout/center.props.ts",
       "ui/src/native/layout/cluster.props.ts",
@@ -35,6 +35,13 @@
           "required": false,
           "source": "stackra",
           "type": "\"center\" | \"start\" | \"end\" | \"stretch\""
+        },
+        {
+          "description": "True to let each child keep its content's minimum width (the CSS default) instead of shrinking to fit. A block is also capped at the column's width (`max-width: 100%`) unless this is on. Off by\ndefault: every child may shrink below its content (`min-width: 0`), so a long line wraps or truncates inside the\npart instead of overflowing it at phone width (STA-3690). Turn it on only for a child that must never shrink,\nsuch as a fixed-width chart. Native layout has no automatic minimum size, so React Native ignores it.",
+          "name": "isContentSized",
+          "required": false,
+          "source": "stackra",
+          "type": "boolean"
         },
         {
           "description": "Used to reference react managed views from native code.",
@@ -162,6 +169,20 @@
           "type": "\"center\" | \"start\" | \"end\" | \"between\""
         },
         {
+          "description": "True to keep every item on one line instead of wrapping. The items still shrink (unless `isContentSized`), so a\nlong one truncates or wraps its own text rather than pushing the row past its container. Off by default: the row\nwraps (STA-3690).",
+          "name": "isSingleLine",
+          "required": false,
+          "source": "stackra",
+          "type": "boolean"
+        },
+        {
+          "description": "True to let each child keep its content's minimum width (the CSS default) instead of shrinking to fit. Off by\ndefault: every child may shrink below its content (`min-width: 0`), so a long line wraps or truncates inside the\npart instead of overflowing it at phone width (STA-3690). Turn it on only for a child that must never shrink,\nsuch as a fixed-width chart. Native layout has no automatic minimum size, so React Native ignores it.",
+          "name": "isContentSized",
+          "required": false,
+          "source": "stackra",
+          "type": "boolean"
+        },
+        {
           "description": "Used to reference react managed views from native code.",
           "name": "id",
           "required": false,
@@ -285,6 +306,13 @@
           "required": false,
           "source": "stackra",
           "type": "number"
+        },
+        {
+          "description": "True to let each child keep its content's minimum width (the CSS default) instead of shrinking to its cell. Off by\ndefault: every child may shrink below its content (`min-width: 0`), so a long line wraps or truncates inside its\ncell instead of overflowing it at phone width (STA-3690). Turn it on only for a child that must never shrink,\nsuch as a fixed-width chart. Native layout has no automatic minimum size, so React Native ignores it.",
+          "name": "isContentSized",
+          "required": false,
+          "source": "stackra",
+          "type": "boolean"
         },
         {
           "description": "Used to reference react managed views from native code.",

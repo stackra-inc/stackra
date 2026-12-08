@@ -833,7 +833,7 @@
   "free/layout": {
     "native": true,
     "partsCount": 4,
-    "propsCount": 50,
+    "propsCount": 54,
     "react": true
   },
   "free/leave-confirmation": {
