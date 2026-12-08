@@ -1,0 +1,54 @@
+{
+  "nav": {
+    "requirements": "Requirements Center"
+  },
+  "permissions": {
+    "requirement_state": {
+      "read": "See the Requirements Center",
+      "work": "Work on requirements",
+      "attest": "Answer and complete requirements",
+      "remind": "Send requirement reminders"
+    },
+    "requirement_case": {
+      "read": "See members stuck on requirements"
+    }
+  },
+  "enums": {
+    "requirement_status": {
+      "not_started": "Not started",
+      "in_progress": "In progress",
+      "waiting_on_store": "Waiting on store",
+      "done": "Done"
+    },
+    "requirement_store": {
+      "app_store": "App Store",
+      "google_play": "Google Play"
+    },
+    "stuck_reason": {
+      "waiting_on_member": "Waiting on the member",
+      "waiting_on_store": "Store wait too long",
+      "support_requested": "Asked for help"
+    }
+  },
+  "settings": {
+    "title": "Requirements Center",
+    "market": {
+      "label": "Market overlay"
+    },
+    "disabled": {
+      "label": "Requirements switched off"
+    },
+    "optional": {
+      "label": "Optional requirements"
+    },
+    "platform_team_ids": {
+      "label": "Platform store team ids"
+    },
+    "remind_after_days": {
+      "label": "Remind after (days)"
+    },
+    "stuck_after_days": {
+      "label": "Staff queue after (days)"
+    }
+  }
+}

@@ -1,0 +1,54 @@
+{
+  "nav": {
+    "requirements": "Vereistencentrum"
+  },
+  "permissions": {
+    "requirement_state": {
+      "read": "Vereistencentrum bekijken",
+      "work": "Aan vereisten werken",
+      "attest": "Vereisten beantwoorden en afronden",
+      "remind": "Herinneringen over vereisten sturen"
+    },
+    "requirement_case": {
+      "read": "Leden zien die vastzitten op vereisten"
+    }
+  },
+  "enums": {
+    "requirement_status": {
+      "not_started": "Niet begonnen",
+      "in_progress": "Bezig",
+      "waiting_on_store": "Wacht op store",
+      "done": "Klaar"
+    },
+    "requirement_store": {
+      "app_store": "App Store",
+      "google_play": "Google Play"
+    },
+    "stuck_reason": {
+      "waiting_on_member": "Wacht op het lid",
+      "waiting_on_store": "Wachttijd store te lang",
+      "support_requested": "Vroeg om hulp"
+    }
+  },
+  "settings": {
+    "title": "Vereistencentrum",
+    "market": {
+      "label": "Marktpakket"
+    },
+    "disabled": {
+      "label": "Uitgeschakelde vereisten"
+    },
+    "optional": {
+      "label": "Optionele vereisten"
+    },
+    "platform_team_ids": {
+      "label": "Store-team-ID's van het platform"
+    },
+    "remind_after_days": {
+      "label": "Herinneren na (dagen)"
+    },
+    "stuck_after_days": {
+      "label": "Teamwachtrij na (dagen)"
+    }
+  }
+}
