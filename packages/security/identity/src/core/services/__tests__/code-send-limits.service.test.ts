@@ -3,8 +3,9 @@
  * Purpose: unit tests of `CodeSendLimitsService` over the memory `RateLimitStore` (STA-3683): each default limit
  *          (per address per ten minutes and per day, per network address, the global brake), the stricter native and
  *          unattested native tiers, the one generic refusal for every cause, a known and an unknown address answered
- *          alike, an IPv6 caller counted by its /64, the once-a-minute brake alert, the refill after the window, and
- *          the fail-open store outage.
+ *          alike, an IPv6 caller counted by its /64, the once-a-minute brake alert, a refused send that spends nothing
+ *          wider (no brake tripped by one caller, no daily quota lost), the refill after the window, and the fail-open
+ *          store outage.
  * Boundary: test only; a movable clock and a logger that keeps its lines.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022; STA-3683.
@@ -241,8 +242,44 @@ describe("CodeSendLimitsService", () => {
     expect(logger.lines.at(-1)?.fields["reason"]).toBe("global_brake");
   });
 
+  it("spends nothing wider on a refused send, so one caller cannot trip the brake", async () => {
+    const tight = serviceWith({
+      globalPerMinute: 5,
+      webPerNetwork: 2,
+      webPerAddress: 100,
+      perAddressPerDay: 100,
+    });
+    // one caller hammers the endpoint: two sends pass, every later one is refused per network
+    for (let index = 0; index < 50; index += 1)
+      await refusalOf(
+        tight.check({ address: `x${index}@acme.example`, network: "203.0.113.7", tier: WEB }),
+      );
+    expect(logger.lines.filter((line) => line.event === CODE_SEND_BRAKE)).toEqual([]);
+    // members elsewhere still get the three sends the brake has left
+    for (let index = 0; index < 3; index += 1)
+      await expect(
+        tight.check({
+          address: `m${index}@acme.example`,
+          network: `198.51.100.${index}`,
+          tier: WEB,
+        }),
+      ).resolves.toBeUndefined();
+  });
+
+  it("keeps the daily quota of an address its short window refused", async () => {
+    const tight = serviceWith({ webPerAddress: 1, perAddressPerDay: 2 });
+    await tight.check({ address: "rana@acme.example", network: null, tier: WEB });
+    for (let index = 0; index < 5; index += 1)
+      await refusalOf(tight.check({ address: "rana@acme.example", network: null, tier: WEB }));
+    wait(600);
+    // the refused sends spent nothing of the day: the second daily send still passes after the window
+    await expect(
+      tight.check({ address: "rana@acme.example", network: null, tier: WEB }),
+    ).resolves.toBeUndefined();
+  });
+
   it("answers every refusal alike, with no bucket numbers, and a known and an unknown address alike", async () => {
-    const tight = serviceWith({ globalPerMinute: 4, webPerAddress: 1, webPerNetwork: 2 });
+    const tight = serviceWith({ globalPerMinute: 3, webPerAddress: 1, webPerNetwork: 1 });
     const refusals = [];
     // per address: a "known" member's address, sent twice
     await tight.check({ address: "member@acme.example", network: null, tier: WEB });
@@ -254,13 +291,20 @@ describe("CodeSendLimitsService", () => {
     refusals.push(
       await refusalOf(tight.check({ address: "nobody@acme.example", network: null, tier: WEB })),
     );
-    // per network, then the global brake
-    refusals.push(
-      await refusalOf(tight.check({ address: "c@acme.example", network: "192.0.2.9", tier: WEB })),
-    );
+    // per network: the second send from one network address
+    await tight.check({ address: "c@acme.example", network: "192.0.2.9", tier: WEB });
     refusals.push(
       await refusalOf(tight.check({ address: "d@acme.example", network: "192.0.2.9", tier: WEB })),
     );
+    // the global brake: three sends went through this minute
+    refusals.push(
+      await refusalOf(tight.check({ address: "e@acme.example", network: null, tier: WEB })),
+    );
+    expect(
+      logger.lines
+        .filter((line) => line.event === CODE_SEND_LIMITED)
+        .map((line) => line.fields["reason"]),
+    ).toEqual(["per_address", "per_address", "per_network", "global_brake"]);
     const answers = refusals.map((refusal) => ({
       type: (refusal as RateLimitedError).constructor,
       code: (refusal as RateLimitedError).code,

@@ -10,15 +10,17 @@
  *           `Clock`, under `CodeSendLimitsConfig`. The host calls `check` before it looks the address up or sends
  *           anything, and after its bot check (Turnstile on the web, device attestation on native), so a bot cannot
  *           spend a victim's quota and a known and an unknown address take the same path. The address reaches a
- *           counter key only as a SHA-256 and is never logged; an IPv6 network address counts as its `/64`
- *           prefix (`networkKeyOf`), since one caller holds the whole prefix. When the store fails the send goes
- *           ahead and the failure is logged (`identity_code_send_limits_unavailable`): the identity provider's own
- *           limit still holds, and a limit outage must not lock every member out.
+ *           counter key only as a SHA-256 and is never logged; an IPv6 network address counts as its `/64` prefix
+ *           (`networkKeyOf`), since one caller holds the whole prefix. The buckets are taken in turn, per network
+ *           first and the global brake last, and a refusal stops there, so a refused send spends nothing wider: one
+ *           caller cannot trip the brake for every member with sends that were refused anyway. When the store fails
+ *           the send goes ahead and the failure is logged (`identity_code_send_limits_unavailable`): the identity
+ *           provider's own limit still holds, and a limit outage must not lock every member out.
  * Runtime: isomorphic
  * Governing contract: STA-3683; STA-3682 (the `native_unattested` tier); ADR 0217 (decision 2: token buckets);
  *                     ADR 0140 (one refusal envelope); ADR 0231 (log event codes).
  */
-import type { RateLimitStore } from "@stackra/actions/contracts";
+import type { RateLimitBucket, RateLimitStore } from "@stackra/actions/contracts";
 import { Service } from "@stackra/container";
 import type { Clock, Logger } from "@stackra/contracts";
 import { RateLimitedError } from "@stackra/errors";
@@ -104,52 +106,55 @@ export class CodeSendLimitsService extends Service {
           : config.nativeUnattestedPerNetwork;
     // The strict tier counts on the native counters with lower limits, so proving the device later adds no quota.
     const group = request.tier === CodeSendTier.Web ? "web" : "native";
-    let allowed: readonly boolean[];
+    // The buckets are taken one at a time, the narrowest first, and the first refusal stops the walk: a refused send
+    // spends nothing in the wider buckets after it. Taken all at once, one network address hammering the endpoint
+    // would drain the global brake with sends that were refused anyway (one caller signing every member out), and a
+    // victim's daily quota with sends its short window had already refused.
+    let reason: Reason | null = null;
     try {
       const address = await addressKey(request.address);
-      const decisions = await Promise.all([
-        this.store.take(
-          `${KEY}:all`,
-          { capacity: config.globalPerMinute, tokensPerSecond: config.globalPerMinute / 60 },
-          now,
-        ),
-        this.store.take(
+      const buckets: readonly (readonly [Reason, string, RateLimitBucket])[] = [
+        ...(request.network === null
+          ? []
+          : [
+              [
+                "per_network",
+                `${KEY}:${group}:network:${networkKeyOf(request.network)}`,
+                { capacity: perNetwork, tokensPerSecond: perNetwork / config.windowSeconds },
+              ] as const,
+            ]),
+        [
+          "per_address",
           `${KEY}:${group}:address:${address}`,
           { capacity: perAddress, tokensPerSecond: perAddress / config.windowSeconds },
-          now,
-        ),
-        this.store.take(
+        ],
+        [
+          "per_address_day",
           `${KEY}:address_day:${address}`,
           {
             capacity: config.perAddressPerDay,
             tokensPerSecond: config.perAddressPerDay / config.dayWindowSeconds,
           },
-          now,
-        ),
-        request.network === null
-          ? Promise.resolve({ allowed: true, remaining: 0, retryAfterMs: 0 })
-          : this.store.take(
-              `${KEY}:${group}:network:${networkKeyOf(request.network)}`,
-              { capacity: perNetwork, tokensPerSecond: perNetwork / config.windowSeconds },
-              now,
-            ),
-      ]);
-      allowed = decisions.map((decision) => decision.allowed);
+        ],
+        [
+          "global_brake",
+          `${KEY}:all`,
+          { capacity: config.globalPerMinute, tokensPerSecond: config.globalPerMinute / 60 },
+        ],
+      ];
+      for (const [cause, key, rule] of buckets) {
+        // oxlint-disable-next-line no-await-in-loop -- reason: the next bucket is taken only after this one allowed
+        const decision = await this.store.take(key, rule, now);
+        if (!decision.allowed) {
+          reason = cause;
+          break;
+        }
+      }
     } catch (error) {
       this.logger.error(CODE_SEND_LIMITS_UNAVAILABLE, { tier: request.tier, cause: error });
       return;
     }
-    const [brake = true, address = true, day = true, network = true] = allowed;
-    if (!brake) await this.alertBrake(request.tier, now);
-    const reason: Reason | null = !brake
-      ? "global_brake"
-      : !address
-        ? "per_address"
-        : !day
-          ? "per_address_day"
-          : !network
-            ? "per_network"
-            : null;
+    if (reason === "global_brake") await this.alertBrake(request.tier, now);
     if (reason === null) return;
     this.logger.warn(CODE_SEND_LIMITED, { reason, tier: request.tier });
     // No `limit` or `remaining`: the bucket numbers would tell which limit refused.
