@@ -63,7 +63,7 @@ voice meter writes to) and `@stackra/market-packs` (`valueOf`); `./node` adds `@
 | `./testing`: `MemoryAccountingConnector`, `replayIntegrationApi`, `runAccountingCase`, `AccountingCase`                 | the memory accounting driver, and the recorded-case runner every accounting driver passes            |
 | `./contracts`: `SalesChannelConnector`, `ProductFeedConnector`, `FulfilmentProviderConnector`                           | what a commerce connector's Connection implements (carriers: `@stackra/shipping`)                    |
 | `connectionsOf`                                                                                                         | the registered connection classes of a connector kind or category, by provider code (ADR 0447)       |
-| `ConnectorGateway`, `ConnectorQuery`                                                                                    | the Connection of a connector kind (3PL, channel, feed, EDI, fraud, documents), by provider or pick  |
+| `ConnectorGateway`, `ConnectorQuery`                                                                                    | the Connection of a connector kind (3PL, channel, feed, EDI, fraud, documents, dev tools)            |
 | `./contracts`: `ChannelMenu`, `ChannelModifierGroup`, `ChannelListing`, `ChannelReturn`, `ChannelPaymentMethod`         | the delivery-app and marketplace extensions of `SalesChannelConnector` and `ChannelOrder`            |
 | `./contracts`: `EdiConnector`, `EdiDocument`, `EdiDocumentType`                                                         | canonical EDI documents through a managed or own EDI network (R3-SO-07)                              |
 | `./contracts`: `FraudScoringConnector`, `FraudScore`, `FraudDecision`                                                   | a fraud score, shaped as the `fraud` facts a rule tests                                              |
@@ -72,6 +72,7 @@ voice meter writes to) and `@stackra/market-packs` (`valueOf`); `./node` adds `@
 | `./contracts`: `AdPlatformConnector`, `ConversionEvent`, `MatchKeys`, `AdBatchResult`; `matchKeysOf`                    | server-side conversions and audience sync of an ad platform, people hashed first (see Marketplaces)  |
 | `./testing`: `runConnectorCase`, `ConnectorCase`, `runFulfilmentCase`, `FulfilmentCase`, `MemoryAdPlatform`             | the recorded-case runners every connector driver passes, and the memory ad platform                  |
 | `./contracts`: `PayrollConnector`, `PayInput`, `PayInputKind`; `assertPayInputs`; `./testing`: `MemoryPayrollConnector` | pay inputs (hours, sessions, tips, commission) pushed to the tenant's payroll provider               |
+| `./contracts`: `SourceControlConnector`, `IssueTrackerConnector`, `TrackedIssueState`, `PullRequestState`               | repositories, commits, pull requests, issues and their webhooks (STA-3551)                           |
 | `MarketPackProviderDefaultsDriver`, `ProviderPackSource`, `./contracts`: `ProviderMode`; `ProviderCandidate`            | the market-pack `ProviderDefaults` for every capability, and the failover list's own-or-managed mode |
 | `./contracts`: `VoiceGateway`, `CallInstruction`, `CallStatus`, `RecordingConsent`; `recordingPlan`                     | the telephony port per Market; recording from the pack's consent rule                                |
 | `./contracts`: `Speech`, `AudioDevice`; `SpeechService`, `VoicePack`, `VoiceMeter`                                      | streaming STT and TTS per data region, device audio, voice meters (see Voice channel)                |
@@ -389,6 +390,42 @@ module registers the `fraud` fact source and the tenant's rules hold or cancel.
 The shelves `food_delivery`, `courier`, `edi`, `fraud`, `document_management`, `esl`, `scales` and `court` list the
 OS connectors built on these contracts; a court-system connector is a Connection class on the `court` shelf, never a
 framework of its own.
+
+## Source control and issue trackers (STA-3551)
+
+A module that syncs a repository or a board (a GitHub sync, a two-way issue board) reaches the host through a contract,
+so a team can move from GitHub to GitLab, or from Linear to Jira, without new code. Both kinds sit on the
+`developer_tools` shelf; one Integration may declare both (GitHub serves repositories and issues).
+
+- A source-control host implements `SourceControlConnector` (`ConnectorKind.SourceControl`, `gateway.sourceControl()`):
+  list repositories, branches, commits and pull requests; `commit(repository, request)` writes one commit through the
+  host's API with no clone, refused (status 409) when `expectedHeadSha` is set and the branch moved, so a concurrent
+  push is never overwritten; `openPullRequest` and `comment` take an idempotency key.
+- An issue tracker implements `IssueTrackerConnector` (`ConnectorKind.IssueTracker`, `gateway.issueTracker()`): list
+  projects and issues (`updatedSince` for an incremental sync), read, create, update and comment. `state` is one of the
+  six `TrackedIssueState` categories; the tracker's own state name stays in `stateName`, and which named state a
+  category moves an issue to is the Connection's setting, never code.
+- `parseWebhook(call)` takes the raw headers and body (`DevToolWebhook`), verifies the signature with the
+  Connection's webhook secret first (`InvalidSignatureError` when it does not match) and answers a normalised
+  `SourceControlEvent` or `IssueTrackerEvent` carrying the host's delivery id for dedupe, or `null` for a kind the
+  contract does not cover.
+
+```ts
+const scm = await gateway.sourceControl({ provider: "github" });
+const head = await scm.getBranch("acme/site", "main");
+await scm.commit("acme/site", {
+  branch: "main",
+  message: "docs: update the changelog",
+  files: [{ path: "CHANGELOG.md", content: changelog }],
+  expectedHeadSha: head?.headSha,
+});
+
+const tracker = await gateway.issueTracker();
+const { issues } = await tracker.listIssues({ project: "STA", updatedSince: lastSync });
+```
+
+The vendor Connections (GitHub, GitLab, Bitbucket, Linear, Jira) are OS integrations connectors, like every other
+connector here.
 
 ## Accounting (STA-794)
 

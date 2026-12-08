@@ -8,7 +8,9 @@
  *          and the accounting folder (`AccountMap`, `AccountMapped`: the account mapping a Connection holds), and the
  *          ads folder (`AdPlatformConnector`, `ConversionEvent`, `MatchKeys`, `AdBatchResult`: conversions API and
  *          audience sync, STA-793), and the edi folder (the `EdiMailbox` transport port, `EdiSyntax` and the
- *          interchange types, stackra-46),
+ *          interchange types, stackra-46), and the devtools folder (`SourceControlConnector` and
+ *          `IssueTrackerConnector` with their repository, commit, pull request, issue and webhook event types, and the
+ *          `PullRequestState`, `SourceControlEventKind`, `TrackedIssueState` and `IssueTrackerEventKind` words, STA-3551),
  *          until `stackra gen` writes the entry barrels (STA-339).
  * Boundary: names each re-export and declares nothing. The leaf: it imports no other entry of this package (only
  *           `@stackra/contracts`, and the `Money` and `Address` types of `@stackra/money` and `@stackra/validation`).
@@ -23,6 +25,33 @@ export type { AdBatchResult } from "#contracts/ads/ad-batch-result.type";
 export type { AdPlatformConnector } from "#contracts/ads/ad-platform-connector.type";
 export type { ConversionEvent } from "#contracts/ads/conversion-event.type";
 export type { MatchKeys } from "#contracts/ads/match-keys.type";
+export type { DevToolUser } from "#contracts/devtools/dev-tool-user.type";
+export type { DevToolWebhook } from "#contracts/devtools/dev-tool-webhook.type";
+export type { IssueTrackerConnector } from "#contracts/devtools/issue-tracker-connector.type";
+export { IssueTrackerEventKind } from "#contracts/devtools/issue-tracker-event-kind.enum";
+export type { IssueTrackerEvent } from "#contracts/devtools/issue-tracker-event.type";
+export type { PullRequestDraft } from "#contracts/devtools/pull-request-draft.type";
+export type { PullRequestPage } from "#contracts/devtools/pull-request-page.type";
+export { PullRequestState } from "#contracts/devtools/pull-request-state.enum";
+export type { PullRequest } from "#contracts/devtools/pull-request.type";
+export type { SourceBranch } from "#contracts/devtools/source-branch.type";
+export type { SourceCommitPage } from "#contracts/devtools/source-commit-page.type";
+export type { SourceCommitRequest } from "#contracts/devtools/source-commit-request.type";
+export type { SourceCommit } from "#contracts/devtools/source-commit.type";
+export type { SourceControlConnector } from "#contracts/devtools/source-control-connector.type";
+export { SourceControlEventKind } from "#contracts/devtools/source-control-event-kind.enum";
+export type { SourceControlEvent } from "#contracts/devtools/source-control-event.type";
+export type { SourceFileChange } from "#contracts/devtools/source-file-change.type";
+export type { SourceRepositoryPage } from "#contracts/devtools/source-repository-page.type";
+export type { SourceRepository } from "#contracts/devtools/source-repository.type";
+export type { TrackedIssueDraft } from "#contracts/devtools/tracked-issue-draft.type";
+export type { TrackedIssuePage } from "#contracts/devtools/tracked-issue-page.type";
+export type { TrackedIssuePatch } from "#contracts/devtools/tracked-issue-patch.type";
+export type { TrackedIssueQuery } from "#contracts/devtools/tracked-issue-query.type";
+export { TrackedIssueState } from "#contracts/devtools/tracked-issue-state.enum";
+export type { TrackedIssue } from "#contracts/devtools/tracked-issue.type";
+export type { TrackerProjectPage } from "#contracts/devtools/tracker-project-page.type";
+export type { TrackerProject } from "#contracts/devtools/tracker-project.type";
 export { EdiMailbox } from "#contracts/edi/edi-mailbox.port";
 export type { EdiElement } from "#contracts/edi/edi-element.type";
 export type { EdiInterchange } from "#contracts/edi/edi-interchange.type";

@@ -30,6 +30,8 @@ describe("IntegrationRole and ConnectorKind", () => {
       "fraud_scoring",
       "document_store",
       "ad_platform",
+      "source_control",
+      "issue_tracker",
     ]);
   });
 });

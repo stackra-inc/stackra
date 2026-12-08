@@ -5,7 +5,8 @@
  *          the resolver runs, and the filter and the Market pass through.
  * Boundary: test only; the resolver is a stand-in that records its calls.
  * Runtime: node (vitest)
- * Governing contract: ADR 0022; ADR 0447 (decisions 2 and 3); ADR 0356 (decision 2); STA-793 (`ads`).
+ * Governing contract: ADR 0022; ADR 0447 (decisions 2 and 3); ADR 0356 (decision 2); STA-793 (`ads`); STA-3551
+ *                     (`sourceControl`, `issueTracker`).
  */
 import { describe, expect, it } from "@stackra/testing";
 
@@ -64,10 +65,23 @@ class AdNetConnection extends Connection<AdNetIntegration> {
   }
 }
 
+class GitHostIntegration extends Integration({
+  ...BASE,
+  provider: "githost",
+  category: IntegrationCategory.DeveloperTools,
+  connectors: [ConnectorKind.SourceControl, ConnectorKind.IssueTracker],
+}) {}
+class GitHostConnection extends Connection<GitHostIntegration> {
+  async check(): Promise<ConnectedAccount> {
+    return ConnectedAccount.create({ id: "githost" });
+  }
+}
+
 registerConnections([
   { connection: ShipBobConnection, integration: ShipBobIntegration, key: "fulfilment.shipbob" },
   { connection: NoonConnection, integration: NoonIntegration, key: "channels.noon" },
   { connection: AdNetConnection, integration: AdNetIntegration, key: "ads.adnet" },
+  { connection: GitHostConnection, integration: GitHostIntegration, key: "devtools.githost" },
 ]);
 
 /** A filter the gateway passes through untouched. */
@@ -105,6 +119,16 @@ describe(ConnectorGateway, () => {
     ]);
     await new ConnectorGateway(resolver).ads({ provider: "adnet" });
     expect(calls[2]?.slice(0, 2)).toEqual(["ad_platform", { adnet: AdNetConnection }]);
+  });
+
+  it("resolves the dev-tool kinds of STA-3551 from one Integration that declares both", async () => {
+    const { resolver, calls } = recordingResolver();
+    await new ConnectorGateway(resolver).sourceControl();
+    await new ConnectorGateway(resolver).issueTracker({ provider: "githost" });
+    expect(calls.map((call) => call.slice(0, 2))).toEqual([
+      ["source_control", { githost: GitHostConnection }],
+      ["issue_tracker", { githost: GitHostConnection }],
+    ]);
   });
 
   it("refuses a provider with no registered Connection of the kind", async () => {
