@@ -13,7 +13,8 @@
  *           app's `identity.links` hosts, so no other app can claim it; a custom scheme is refused by the schema). A
  *           wrong verifier, a replayed code or an expired code is the one `native_sign_in_refused` answer, and the
  *           session it named is ended at the provider. The host limits starts and exchanges at its edge (20 and 10 a
- *           minute per network address, as Tanel runs) and serves `exchange` with the CSRF header the app sends.
+ *           minute per network address, as Tanel runs). `exchange` refuses a request without the CSRF header
+ *           (`IdentityConfig.csrfHeader`, 403, as `logout` does), so a cross-site form cannot plant a session.
  *           Codes and verifiers are never logged.
  * Runtime: node
  * Governing contract: STA-3684; RFC 7636 (S256); ADR 0206 (decision 8); ADR 0439 (app links).
@@ -93,10 +94,15 @@ export class NativeBffService extends BffService {
   }
 
   /**
-   * Takes a one-time code and its PKCE verifier once and answers the session cookie and `{ user }`; every failure is
-   * the one 400 `native_sign_in_refused`, and a code that was found ends its session at the provider.
+   * Takes a one-time code and its PKCE verifier once and answers the session cookie and `{ user }`; a request without
+   * the CSRF header is a 403, every other failure is the one 400 `native_sign_in_refused`, and a code that was found
+   * ends its session at the provider.
    */
   async exchange(request: Request): Promise<Response> {
+    // The CSRF header first, as `logout` requires it: a page on another site can POST a JSON-shaped `text/plain` form
+    // here without a preflight, which would sign the victim's browser in to the attacker's account (login CSRF). A
+    // cross-site form cannot set a custom header, and the native helper always sends it.
+    if ((request.headers.get(this.identity.csrfHeader) ?? "") === "") return this.status(403);
     const body = EXCHANGE.safeParse(await request.json().catch(() => undefined));
     if (!body.success) return refused();
     const now = new Date();
