@@ -8,7 +8,9 @@
  *          copied in), writes its `eas.json` profiles with the product's exact toolchain pins (the build profile and
  *          channel are the environment's `mobile.channel`, else the app's `eas.channel`), installs the
  *          checkout's dependencies when it has none (EAS loads the config plugins from them), and starts the build
- *          through the `eas` provider on the app's EAS channel. With `line`, it first checks the app's template line
+ *          through the `eas` provider on the app's EAS channel; a merge-started build first checks the non-interactive
+ *          EAS sequence (`easPreflight`) and runs eas with the app's Apple team variables (`appleTeamEnvOf`, STA-3701).
+ *          With `line`, it first checks the app's template line
  *          out into `templateDir` (`checkoutLine`, a git checkout of the release) and commits the written config there,
  *          so EAS builds exactly that commit.
  * Boundary: reads the root runway, the record file, `mise.toml`, the app's Firebase config files and the template's
@@ -39,6 +41,8 @@ import { APPLE_GUIDELINE_RECORD } from "#node/constants/apple-guideline-record.c
 import { LINE_CHECKOUT_SETTINGS } from "#node/constants/line-checkout-settings.constant";
 import { MOBILE_DEV_SETTINGS } from "#node/constants/mobile-dev-settings.constant";
 import { MOBILE_ONBOARD_SETTINGS } from "#node/constants/mobile-onboard-settings.constant";
+import { appleTeamEnvOf } from "#core/functions/apple-team-env-of.function";
+import { easPreflight } from "#core/functions/eas-preflight.function";
 import { EasProviderDriver } from "#node/drivers/eas-provider.driver";
 import { capabilityConfig } from "#node/functions/capability-config.function";
 import { checkoutLine } from "#node/functions/checkout-line.function";
@@ -312,9 +316,26 @@ export async function runMobileJob(request: MobileJobRequest): Promise<MobileJob
     scope: { mobile: { profile: channel } },
   };
   // The template checkout is any folder, which the config schema (folders inside the repository) refuses.
+  // A merge-started build checks the non-interactive EAS sequence first and passes the app's Apple team variables
+  // (STA-3701). A scope's variant signs under the scope's own store accounts, so the root app's team is never passed
+  // to it and its sequence is the scope connection's (STA-3666).
   const eas = Object.assign(new EasProviderDriver(buildConfig(RunwayConfig)), {
     projectDir: templateDir,
     run,
+    ...(variant === undefined
+      ? {
+          env: appleTeamEnvOf(entry),
+          preflight: (action: "build" | "submit", platform: "ios" | "android" | "all") =>
+            easPreflight({
+              app,
+              config: entry,
+              platform,
+              action,
+              profile: channel as string,
+              easJson: readJson(join(templateDir, "eas.json"), {}),
+            }),
+        }
+      : {}),
   });
   const record = await eas.apply(target, sha);
 

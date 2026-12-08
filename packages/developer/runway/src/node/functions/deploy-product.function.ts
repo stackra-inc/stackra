@@ -8,7 +8,12 @@
  *          `surfacesOnly` publishes the web surfaces only, with no store check and no submission (dev and preview);
  *          `mobileOnly` submits the mobile builds only (`stackra deploy --product --mobile-only`). Submission goes
  *          through the `eas` driver to TestFlight and the Play internal track, and holds an Android build back while
- *          Play has no release yet (the first upload is by hand).
+ *          Play has no release yet (the first upload is by hand). Each iOS submission first checks the steps of the
+ *          non-interactive EAS sequence that live in the root runway (`easPreflight`: the App Store Connect API key
+ *          linked on Expo, the Apple team variables, which eas then runs with; STA-3701) and stops before eas runs when
+ *          one is missing. Android's first upload is checked here by Play itself (the hold above), not by the runway
+ *          record; the App Store Connect app id sits in the `eas.json` the template line writes, which the product
+ *          does not own yet, so it is left to eas here (a runway key for it is a follow-up of STA-3701).
  *          A dry run records every upload, KV write and submission instead of making it.
  * Boundary: reads `dist/product/build.json` (from `buildProduct`), so a deploy ships exactly what was built. Writes
  *           through the KV writer and runs `wrangler` and `eas` only. Importing the landing seeds into experience is
@@ -25,7 +30,10 @@ import { buildConfig } from "@stackra/config";
 
 import { RunwayConfig } from "#config/runway.config";
 import { RunwayInvalidError } from "#core/errors/runway-invalid.error";
+import { EasSequenceStep } from "#core/enums/eas-sequence-step.enum";
 import { RunwayUnresolvedError } from "#core/errors/runway-unresolved.error";
+import { appleTeamEnvOf } from "#core/functions/apple-team-env-of.function";
+import { easPreflight } from "#core/functions/eas-preflight.function";
 import type { DeployStep } from "#core/types/deploy-step.type";
 import type { RunwayIssue } from "#core/types/runway-issue.type";
 import { PRODUCT_BUILD_SETTINGS } from "#node/constants/product-build-settings.constant";
@@ -113,9 +121,26 @@ export async function deployProduct(request: ProductDeployRequest): Promise<Prod
   const submitted: Record<string, string[]> = {};
   const held: Record<string, string> = {};
   for (const [app, built] of Object.entries(build.mobile).filter(([key]) => apps.includes(key))) {
+    const entry = root.mobile?.[app];
     const eas = Object.assign(new EasProviderDriver(buildConfig(RunwayConfig)), {
       projectDir: join(repository, built.dir),
       run,
+      // The runway's steps of the non-interactive EAS sequence before each iOS submission, and the Apple team
+      // variables eas runs with (STA-3701). Android is held by Play's own answer below, so its runway record is not
+      // asked for here; the App Store Connect app id lives in the template line's generated eas.json, so it is not
+      // asked for either until the product can set it.
+      env: appleTeamEnvOf(entry),
+      preflight: (action: "build" | "submit", platform: "ios" | "android" | "all") =>
+        platform === "android"
+          ? []
+          : easPreflight({
+              app,
+              config: entry,
+              platform: "ios",
+              action,
+              profile: "production",
+              easJson: {},
+            }).filter((finding) => finding.step !== EasSequenceStep.AscAppId),
     });
     // Play takes the first bundle only by hand (ADR 0482 decision 8): hold Android until that upload exists.
     const packageName = root.mobile?.[app]?.identity?.android?.package;

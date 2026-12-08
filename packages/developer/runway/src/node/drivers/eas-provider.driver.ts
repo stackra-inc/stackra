@@ -84,10 +84,14 @@ export class EasProviderDriver extends Driver(RunwayProvider) {
 
   /**
    * The non-interactive EAS sequence check (`easPreflight` over the app's config and `eas.json`), run before a store
-   * build and before a submit; an `error` finding stops the job before eas runs, a `note` is only returned. Unset, no
-   * check runs (STA-3701).
+   * build and before a submit with the job's platform (`all`, `ios` or `android`: a submit passes its build's own);
+   * an `error` finding stops the job before eas runs, a `note` is only returned. Unset, no check runs (STA-3701). The
+   * mobile job (`runMobileJob`) and the product deploy's submit (`deployProduct`) set it.
    */
-  preflight?: (action: "build" | "submit") => readonly EasPreflightFinding[];
+  preflight?: (
+    action: "build" | "submit",
+    platform: "ios" | "android" | "all",
+  ) => readonly EasPreflightFinding[];
 
   /**
    * @param config - holds the mobile app's folder (`easProjectDir`), relative to the repository root.
@@ -123,8 +127,9 @@ export class EasProviderDriver extends Driver(RunwayProvider) {
         `EAS ships the checked-out tree: check out ${sha} (now ${head})`,
       );
     const [step] = this.plan(target, sha);
-    const store = !this.optionsOf(target).update;
-    if (store) this.checkPreflight("build");
+    const options = this.optionsOf(target);
+    const store = !options.update;
+    if (store) this.checkPreflight("build", options.platform);
     const out =
       step === undefined
         ? "[]"
@@ -132,7 +137,7 @@ export class EasProviderDriver extends Driver(RunwayProvider) {
             cwd: step.cwd,
             ...(store && Object.keys(this.env).length > 0 ? { env: this.env } : {}),
           });
-    const key = this.optionsOf(target).update ? "group" : "id";
+    const key = options.update ? "group" : "id";
     const reference = [...new Set(itemsOf(out).map((item) => String(item[key])))].join(",");
     return { target: target.id, sha, reference };
   }
@@ -195,8 +200,9 @@ export class EasProviderDriver extends Driver(RunwayProvider) {
    * track the profile names, `internal` by default) and answers the build's platform.
    */
   async submit(build: string, profile = "production", known?: string): Promise<string> {
-    this.checkPreflight("submit");
     const platform = known ?? (await this.platformOf(build));
+    // The build's own platform: an Android build never waits on an iOS step, nor an iOS build on the Play upload.
+    this.checkPreflight("submit", platform);
     await this.run(
       "eas",
       [
@@ -227,14 +233,17 @@ export class EasProviderDriver extends Driver(RunwayProvider) {
     return typeof hash === "string" ? hash : null;
   }
 
-  /** The profile, the release mode and the platform of `target`. */
   /**
-   * Runs `preflight` for `action` and stops on an error finding, naming each step, what is missing and its fix.
+   * Runs `preflight` for `action` on `platform` and stops on an error finding, naming each step, what is missing and
+   * its fix. A platform eas does not name (`build:view` answered nothing) is checked as `all`.
    *
    * @throws RunwayInvalidError when a step of the non-interactive EAS sequence is not in place.
    */
-  private checkPreflight(action: "build" | "submit"): void {
-    const errors = (this.preflight?.(action) ?? []).filter((finding) => finding.level === "error");
+  private checkPreflight(action: "build" | "submit", platform: string): void {
+    const known = platform === "ios" || platform === "android" ? platform : "all";
+    const errors = (this.preflight?.(action, known) ?? []).filter(
+      (finding) => finding.level === "error",
+    );
     if (errors.length > 0)
       throw new RunwayInvalidError(
         `eas ${action} preflight`,
@@ -245,6 +254,7 @@ export class EasProviderDriver extends Driver(RunwayProvider) {
       );
   }
 
+  /** The profile, the release mode and the platform of `target`. */
   private optionsOf(target: DeployTarget): { profile: string; update: boolean; platform: string } {
     const mobile = target.scope["mobile"];
     const profile = fieldOf(mobile, "profile") ?? fieldOf(mobile, "channel");

@@ -31,7 +31,10 @@ Checks, for the platform and action:
 4. An Android submit: `mobile.<app>.stores.google.firstUpload: done`, after the first `.aab` was uploaded by hand.
 5. An iOS build: a note when the app's `capabilities` changed since `--since`, to refresh the provisioning profile.
 
-The `eas` provider runs the same check before each store build and submit, and stops before eas runs.
+The mobile job runs the same check before each store build of an app (not a scope's white-label variant, which signs
+under the scope's own accounts), and the product deploy before each iOS submission, and both stop before eas runs.
+The product deploy checks the linked API key and the Apple team; Play's own answer holds an Android build until the
+first upload, and the App Store Connect app id stays in the template line's `eas.json` there.
 
 ## What it prints
 
