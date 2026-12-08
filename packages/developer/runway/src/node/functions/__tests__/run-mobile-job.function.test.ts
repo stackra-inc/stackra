@@ -7,8 +7,9 @@
  *          does not offer and a variant of an app without white-label are refused; with `line`, the job checks the
  *          template line out from a local source, commits the written config and builds that commit, all through a
  *          dry-run runner; a merge-started iOS build without the Apple team type is refused before eas runs, and
- *          with it eas runs with the Apple team variables (STA-3701); an app built from an `app:mobile` member is packed from the
- *          repository into the checkout, its own folder untouched, with no line and no commit asked for (STA-3665).
+ *          with it eas runs with the Apple team variables (STA-3701); an app built from an `app:mobile` member is
+ *          packed from the repository into the checkout, its own folder untouched, with no line and no commit asked
+ *          for (STA-3665).
  * Boundary: test only; runs in a temporary folder with a fake command runner, so nothing reaches git or EAS.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0439 (decisions 2, 3 and 8, and enforcement).
