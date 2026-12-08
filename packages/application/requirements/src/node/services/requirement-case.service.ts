@@ -2,7 +2,8 @@
  * Stackra file contract:
  * Purpose: `RequirementCaseService`, the staff queue: keeps one platform row per member scope stuck on a requirement
  *          (`sync`) and lists the queue (`queue`).
- * Boundary: `sync` runs inside a platform isolation call (`TenantIsolationService.withTenant` with the requirements job
+ * Boundary: `sync` first flushes the caller's pending changes in the caller's own tenant, then runs inside a platform
+ *           isolation call (`TenantIsolationService.withTenant` with the requirements job
  *           actor, a savepoint of the caller's transaction), so its rows are platform rows (`tenantId` null) whatever
  *           scope the caller acts in, and a member's own call can never read them. It writes ids, statuses and dates
  *           only. `queue` reads in the caller's call: a platform staff call sees the rows, a member call sees none
@@ -54,6 +55,9 @@ export class RequirementCaseService extends CrudService<RequirementCase> {
   ): Promise<void> {
     const reason = stuckReasonOf(snapshot, definition, now, { stuckAfterDays });
     const where = { scopeId, requirementId: snapshot.requirementId };
+    // Write the caller's pending changes (the member's state, its audit entries and events) under the caller's own
+    // tenant first: the platform call below must flush only the queue row, never the member's rows.
+    await this.em().flush();
     await this.tenancy.withTenant(REQUIREMENTS_JOB_ACTOR, async () => {
       if (reason === null) {
         await this.deleteWhere(where);

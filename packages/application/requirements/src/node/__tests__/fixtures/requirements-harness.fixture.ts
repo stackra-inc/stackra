@@ -44,7 +44,9 @@ const matches = (row: object, where: object): boolean =>
  * const h = requirementsHarness();
  * await h.center.start("duns_number", h.call());
  */
-export function requirementsHarness(settings: Partial<RequirementsSettings> = {}) {
+export function requirementsHarness(
+  settings: Partial<RequirementsSettings> = { platformLegalNames: ["Figentra"] },
+) {
   /** The scope the running call is in; undefined is a platform call. */
   let active: string | undefined = SCOPE_A;
   const states = new Map<string, RequirementState[]>();
@@ -96,6 +98,8 @@ export function requirementsHarness(settings: Partial<RequirementsSettings> = {}
   /** The queue rows a call sees: all of them in a platform call, none in a member call (row-level security). */
   const visibleCases = () => (active === undefined ? cases : []);
   Object.assign(caseService, {
+    // The caller's unit of work flush the sync makes first; the harness keeps every row in memory already.
+    em: () => ({ flush: async () => undefined }),
     deleteWhere: async (where: object) => {
       const before = cases.length;
       for (const row of visibleCases().filter((entry) => matches(entry, where))) {

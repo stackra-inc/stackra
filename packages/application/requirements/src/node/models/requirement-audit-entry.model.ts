@@ -3,8 +3,8 @@
  * Purpose: `RequirementAuditEntry`, one entry of a requirement's audit trail: what changed, from which status to which,
  *          the detail (the answer, the check code, the conversation id, the member's note), who did it and when.
  * Boundary: data. Key `requirements.requirement_audit_entry`, table `requirements.requirement_audit_entries`, public ids
- *           `rqa_…`. Owned through `BelongsToTenant` and `AppendOnly`: migration 0002 revokes `UPDATE` and `DELETE`, so
- *           the trail is never rewritten. Written only by `RequirementStateService`. The actor is a public id
+ *           `rqa_…`. Owned through `BelongsToTenant` and `AppendOnly`: migration 0002 revokes `UPDATE` and the trait refuses
+ *           updates and deletes in the ORM, so the trail is never rewritten. Written only by `RequirementStateService`. The actor is a public id
  *           (pseudonymous).
  * Runtime: node
  * Governing contract: ADR 0294 (decisions 4, 11 and 20); ADR 0134 (classification); STA-3735 ("with an audit trail").

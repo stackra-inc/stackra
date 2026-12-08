@@ -24,7 +24,7 @@ describe("AttestRequirementAction", () => {
     expect(kindOf(AttestRequirementAction)?.options).toMatchObject({
       key: "requirement.attest",
       permission: RequirementStatePermissions.attest,
-      actors: [ActorKind.User, ActorKind.Agent],
+      actors: [ActorKind.User],
       endpoint: { method: HttpMethod.Put, path: "/app/requirements/:requirementId/attest" },
     });
   });

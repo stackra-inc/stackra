@@ -145,6 +145,20 @@ export class RequirementCenterService extends Service {
         work.statuses,
       );
     }
+    // A changed answer on a done requirement reopens it, and every done check that reads this answer (the seller check
+    // reads the legal name), so the gate never trusts a result computed from an answer that is gone.
+    if (work.state.status === "done" && work.state.answer !== result.answer) {
+      await this.states.transition(
+        work.state,
+        work.definition,
+        "in_progress",
+        "reopened",
+        "answer_changed",
+        work.change,
+        work.statuses,
+      );
+      await this.reopenReaders(requirementId, work.change, work.statuses);
+    }
     this.states.attest(work.state, result.answer, work.change);
     return this.finish(work);
   }
@@ -309,7 +323,11 @@ export class RequirementCenterService extends Service {
     const window = remindAfterDays * DAY;
     let reminded = 0;
     let queued = 0;
-    for (const state of (await this.states.find({})).slice(0, limit)) {
+    // The quietest first, so a scope with more rows than `limit` still reminds the ones waiting longest.
+    const states = (await this.states.find({})).toSorted(
+      (a, b) => a.activityAt.getTime() - b.activityAt.getTime(),
+    );
+    for (const state of states.slice(0, limit)) {
       const definition = byId.get(state.requirementId);
       const idle = call.at.getTime() - state.activityAt.getTime();
       const quietSinceReminder =
@@ -337,6 +355,30 @@ export class RequirementCenterService extends Service {
       await this.cases.sync(state.tenantId, snapshot, definition, call.at, stuckAfterDays);
     }
     return { reminded, queued };
+  }
+
+  /** Reopens every done automatic requirement whose check reads `requirementId`'s answer. */
+  private async reopenReaders(
+    requirementId: string,
+    change: ChangeContext,
+    statuses: ReadonlyMap<string, RequirementStatus>,
+  ): Promise<void> {
+    const catalogue = await this.catalogue.current();
+    for (const reader of catalogue.requirements) {
+      if (reader.check.kind !== "automatic" || reader.check.legalNameFrom !== requirementId)
+        continue;
+      const state = await this.states.findOne({ requirementId: reader.id });
+      if (state?.status !== "done") continue;
+      await this.states.transition(
+        state,
+        reader,
+        "in_progress",
+        "reopened",
+        `answer_changed:${requirementId}`,
+        change,
+        statuses,
+      );
+    }
   }
 
   /** Resolves the requirement, the change context, the scope's statuses and the state row. */
