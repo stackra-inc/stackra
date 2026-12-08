@@ -33,6 +33,10 @@ export const COMPOSE_FACTS: ComposeBuildFacts = BUILD_FACTS_SCHEMA.parse({
   secrets: ["STACKRA_AUTH_SIGNING_KEY"],
   migrate: ["node", "stackra-migrate.mjs"],
   scheduler: "in-process",
+  // The probe routes' owner: the host app's first member (STA-3274).
+  probes: "catalogue",
+  // Every member's server entry passes its bundle (round 7).
+  bundled: true,
 });
 
 /**

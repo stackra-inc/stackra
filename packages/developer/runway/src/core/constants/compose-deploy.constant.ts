@@ -59,17 +59,38 @@ export const COMPOSE_DEPLOY = Object.freeze({
   >,
   /** How many app containers run when `infra.app.replicas` names none. */
   replicas: 1,
+  /** The engine's gateway each member's process serves its own routes through. */
+  gateway: "api-gateway",
+  /** The engine's own health route, which a member that serves no probe routes is checked on. */
+  engineHealthPath: "/__encore/healthz",
   /** The database role the services connect as: rows only, no schema change. */
   appRole: "stackra_app",
   /** The database role the migrations run as: owns each database's tables. */
   migratorRole: "stackra_migrator",
+  /**
+   * The packages' system-access role (`SYSTEM_ACCESS_ROLE` of @stackra/database): `NOLOGIN`, `NOBYPASSRLS`, the owner
+   * of the system functions that claim due rows across tenants. The roles SQL makes it, since the migration role can
+   * make no role.
+   */
+  systemAccessRole: "stackra_system_access",
+  /**
+   * The oldest Postgres major the Compose target runs on: from 16, a role can be granted `SET` without `ADMIN` or
+   * inheritance, which the system-access grant relies on (R3b-L1). `up` refuses an older image tag, and the roles SQL
+   * refuses an older server (`server_version_num` below `postgresMinimumVersionNum`).
+   */
+  postgresMinimumMajor: 16,
+  /** `postgresMinimumMajor` as `server_version_num` writes it. */
+  postgresMinimumVersionNum: 160_000,
   /** The secret names Runway needs for the database, beside the ones the members declare. */
   databaseSecrets: Object.freeze({
     /** The Postgres superuser's password: only the `postgres` and `roles` services see it. */
     admin: "STACKRA_DB_ADMIN_PASSWORD",
     /** The app role's password: the services see it, through the runtime config. */
     app: "STACKRA_DB_APP_PASSWORD",
-    /** The migration role's password: only the `roles` and `migrate` services see it. */
+    /**
+     * The migration role's password: only the `roles` and `migrate` services see it. `up` makes a new one for each run
+     * and hands it to Compose in its environment, never in the secrets file (round 7).
+     */
     migrator: "STACKRA_DB_MIGRATOR_PASSWORD",
   }),
 });

@@ -54,6 +54,7 @@ import { isRefusal } from "@stackra/errors";
 import { BearerConfig } from "#config/bearer.config";
 import { CorsConfig } from "#config/cors.config";
 import { HttpConfig } from "#config/http.config";
+import { ConsoleErrorReporterDriver } from "#core/drivers/console-error-reporter.driver";
 import { bootApp } from "#core/functions/boot-app.function";
 import { OVERLOAD_RETRY_AFTER_MS } from "#server/constants/overload-retry-after.constant";
 import { answerProbe } from "#server/functions/answer-probe.function";
@@ -67,6 +68,9 @@ import { AppOverloadedError } from "#server/errors/app-overloaded.error";
 import { DrainTimeoutError } from "#server/errors/drain-timeout.error";
 import { NotReadyError } from "#server/errors/not-ready.error";
 import type { ServerApp } from "#server/types/server-app.type";
+import { ServiceNotHostedError } from "#server/errors/service-not-hosted.error";
+import { checkHostedServices } from "#server/functions/check-hosted-services.function";
+import { isHostedService } from "#server/functions/is-hosted-service.function";
 import type { ServerAppOptions } from "#server/types/server-app-options.type";
 import type { ServerHandlers } from "#server/types/server-handlers.type";
 
@@ -80,11 +84,17 @@ const DEADLINE = Symbol("drain deadline");
  * Boots `root` and returns its server app.
  *
  * @throws ConfigInvalidError or UnresolvedPortError (as a rejection) when boot fails, ConfigInvalidError too when the
- *         running environment cannot be read (a typo, `dev` on a deployed platform).
+ *         running environment cannot be read (a typo, `dev` on a deployed platform) or `STACKRA_HOSTED_SERVICES` cannot
+ *         stand (`checkHostedServices`).
  * @example
  * export const app = await createApp(CommerceModule, { wiring, boot });
  */
 export async function createApp(root: ModuleClass, options: ServerAppOptions): Promise<ServerApp> {
+  // A process that does not host this member (`STACKRA_HOSTED_SERVICES`, a self-hosted target's one process per member)
+  // boots nothing for it: no container, no database connection, no scheduler, no queue worker (STA-3273). A list this
+  // image cannot honour (a name it does not bundle; unset on a self-hosted image of several members) refuses to start.
+  checkHostedServices(options.wiring.member, options.bundle);
+  if (!isHostedService(options.wiring.member)) return unhostedApp(options.wiring.member);
   const environment = runningEnvironment();
   const { container, reporter, wiring } = await bootApp(options.wiring, {
     roots: [root],
@@ -248,11 +258,39 @@ export async function createApp(root: ModuleClass, options: ServerAppOptions): P
 
   return {
     key: wiring.member,
+    hosted: true,
     ready,
     probe: (method, path) => answerProbe(method, path, { alive: ready, readiness }),
     drain,
     close,
     handlers,
     reporter,
+  };
+}
+
+/**
+ * The placeholder app of a member this process does not host: never ready, no probe, nothing to drain or close, and
+ * every call refused, since the engine routes the member's calls to the process that hosts it. Its `shed` turns
+ * nothing away itself: it hands the given error back, as `ServerHandlers.shed` does for any error that is not a shed,
+ * so a refused call's `ServiceNotHostedError` is answered by the adapter's usual error path. With no container there is
+ * no bound `ErrorReporter`, so its `reporter` is the console fallback `bootApp` picks when a wiring binds none.
+ */
+function unhostedApp(member: string): ServerApp {
+  return {
+    key: member,
+    hosted: false,
+    ready: () => false,
+    probe: async () => undefined,
+    drain: async () => undefined,
+    close: async () => undefined,
+    handlers: {
+      byKind: new Map(),
+      run: () => Promise.reject(ServiceNotHostedError.create()),
+      guard: () => Promise.reject(ServiceNotHostedError.create()),
+      async shed(_request, error) {
+        throw error;
+      },
+    },
+    reporter: new ConsoleErrorReporterDriver(),
   };
 }

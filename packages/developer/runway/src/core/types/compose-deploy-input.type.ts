@@ -19,6 +19,12 @@ export type ComposeDeployInput = {
   readonly environment: string;
   /** The app image: `<repository>@sha256:<digest>` or a local image id `sha256:<id>`. */
   readonly image: string;
+  /**
+   * One image per service member, by member key: each member then runs as its own app service, `app-<member>`, and
+   * `image` is the one the migrate one-off runs. Without it `image` may run only an app of one member
+   * (`compose_image_single` otherwise, R4-H2).
+   */
+  readonly serviceImages?: Readonly<Record<string, string>>;
   /** The Postgres image, pinned by digest. */
   readonly postgresImage: string;
   /** The queue image, pinned by digest. */

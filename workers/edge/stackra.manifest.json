@@ -62,6 +62,14 @@
       "module": "app",
       "class": "OriginNotAllowedError",
       "from": "@stackra/app"
+    },
+    {
+      "code": "service_not_hosted",
+      "kind": "unavailable",
+      "category": "unavailable",
+      "module": "app",
+      "class": "ServiceNotHostedError",
+      "from": "@stackra/app"
     }
   ],
   "models": [],

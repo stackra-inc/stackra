@@ -10,7 +10,9 @@
  *          only runners.
  * Boundary: a loop only; that each job runs once is the driver's guarantee (the Postgres driver reserves a job for one
  *           worker with `for update skip locked`), so every replica may run these loops. When a queue's work rejects
- *           (the store is down), the error is reported and the loop starts the work again after five seconds. The wait
+ *           (the store is down), the error is reported and the loop starts the work again after five seconds; when it
+ *           returns with no error before the stop, the loop waits one second before it starts it again, so it never
+ *           spins a CPU. The wait
  *           does not hold the process open (`unref`), so a service still stops when the engine stops.
  * Runtime: isomorphic
  * Governing contract: ADR 0148 (decision 6: the worker runs each job through the pipeline); the 2026-12-04 loop 1
@@ -74,6 +76,10 @@ export function startInProcessQueueWorker(
       try {
         // oxlint-disable-next-line no-await-in-loop -- the work runs until the signal aborts; it starts again only after it ends
         await options.work(queue, controller.signal);
+        // Work that ends with no error before the stop (a missing queue) starts again only after a pause, never at once.
+        // oxlint-disable-next-line no-await-in-loop -- one pause between two runs of the work
+        if (!controller.signal.aborted)
+          await wait(IN_PROCESS_QUEUE_WORKER.idleMs, controller.signal);
       } catch (error) {
         onError(error);
         // oxlint-disable-next-line no-await-in-loop -- one pause after a failure, before the next run

@@ -2,9 +2,10 @@
  * Stackra file contract:
  * Purpose: `SCHEDULER_CONFIG_SCHEMA`, the zod schema this package ships for `SchedulerConfig` (exported as
  *          `SchedulerConfig$`): which driver stores the schedules, how far back a tick catches up missed runs (one
- *          minute to one day), the missed-run policy a schedule takes when it names none, and how Cron Triggers drive
- *          the scheduler on the Workers target (`workers`: the mode, the minute trigger's expression, which must be
- *          five valid cron fields, and the most triggers one Worker may take, 1 to 250).
+ *          minute to one day), the missed-run policy a schedule takes when it names none, how Cron Triggers drive the
+ *          scheduler on the Workers target (`workers`: the mode, the minute trigger's expression, which must be five
+ *          valid cron fields, and the most triggers one Worker may take, 1 to 250), and the member namespace
+ *          (`STACKRA_SCHEDULER_NAMESPACE`, a lower-case key or empty).
  * Boundary: the stand-in for what gen writes for this package. Every field has a default, so `.parse({})` gives the
  *           full defaults and a host's generated `SchedulerConfig$` can `.extend` it. The defaults equal
  *           `SchedulerOptions`' initializers (tested). No credential: the Postgres driver uses the service's own
@@ -70,4 +71,8 @@ export const SCHEDULER_CONFIG_SCHEMA = z.object({
       maxTriggers: z.number().int().min(1).max(MAX_ACCOUNT_TRIGGERS).default(5),
     })
     .default(() => ({ mode: "tick" as const, tickCron: "* * * * *", maxTriggers: 5 })),
+  namespace: z
+    .string()
+    .regex(/^(?:[a-z][a-z0-9-]*)?$/)
+    .default(""),
 });

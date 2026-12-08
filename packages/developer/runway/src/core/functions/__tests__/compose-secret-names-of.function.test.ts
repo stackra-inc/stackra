@@ -19,7 +19,6 @@ describe("composeSecretNamesOf", () => {
     ).toEqual([
       "STACKRA_DB_ADMIN_PASSWORD",
       "STACKRA_DB_APP_PASSWORD",
-      "STACKRA_DB_MIGRATOR_PASSWORD",
       "STACKRA_AUTH_SIGNING_KEY",
       "ZETA_KEY",
     ]);
@@ -27,6 +26,8 @@ describe("composeSecretNamesOf", () => {
 
   it("lists only the declared names without a database, and never one of Runway's twice", () => {
     expect(composeSecretNamesOf({ databases: [] }, ["B_KEY", "A_KEY"])).toEqual(["A_KEY", "B_KEY"]);
-    expect(composeSecretNamesOf(COMPOSE_FACTS, ["STACKRA_DB_APP_PASSWORD"])).toHaveLength(3);
+    expect(composeSecretNamesOf(COMPOSE_FACTS, ["STACKRA_DB_APP_PASSWORD"])).toHaveLength(2);
+    // the migration role's password is made for each up, never kept in the file (round 7)
+    expect(composeSecretNamesOf(COMPOSE_FACTS, [])).not.toContain("STACKRA_DB_MIGRATOR_PASSWORD");
   });
 });

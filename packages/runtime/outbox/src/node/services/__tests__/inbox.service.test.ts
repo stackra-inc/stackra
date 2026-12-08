@@ -10,7 +10,9 @@
  *          its change's `up` and runs the listener once with the current version, and a newer version than this
  *          process reads is left unclaimed (stackra-403). Listeners and relays see as `ctx.producer` only the producer
  *          the caller's transport verified, never the envelope's own or one its metadata claims (STA-1792); on a
- *          topic, the owner only when the publishing relay's stamp names it too.
+ *          topic, the owner only when the publishing relay's stamp names it too. In one process that hosts the
+ *          producer and a consumer, the consumer's mirror class shares the wire name and its listener hears the event
+ *          too (STA-3273).
  * Boundary: test only; the memory inbox, the real bus with a fixed clock, and a stand-in database that records the
  *           scopes it opens.
  * Runtime: node (vitest)
@@ -139,6 +141,32 @@ describe(InboxService, () => {
     await inbox.receiveFromTopic(envelope({ id: "evt_B", producer: "channels" }), "orders");
     await inbox.receiveFromTopic(envelope({ id: "evt_C" }), "orders");
     expect(listener.seen.map(({ ctx }) => ctx.producer)).toEqual(["orders", undefined, undefined]);
+  });
+
+  it("delivers a consumed mirror that shares the wire name, in a process that hosts the producer too", async () => {
+    // The consumer's class over `eventRef` (statics `eventName` and `payload`), registered after the producer's own.
+    class PaidMirror extends IntegrationEvent({ name: "order.paid" }) {
+      static readonly eventName = "orders.order.paid.v1";
+
+      static readonly payload = z.object({ orderId: z.string() });
+
+      orderId!: string;
+    }
+    registerSchemas([[PaidMirror, z.object({ orderId: z.string() })]]);
+    registerEventNames([{ type: PaidMirror, name: "orders.order.paid.v1" }]);
+    const bus = new EventBus(clock);
+    const own = new RecordingListener();
+    const consumer = new RecordingListener();
+    bus.subscribe(OrderPaid, own);
+    bus.subscribe(PaidMirror, consumer);
+    const database = {
+      withScope: async <T>(_scope: unknown, work: () => Promise<T>) => work(),
+    } as unknown as Database;
+    const inbox = new InboxService(new MemoryInboxDriver(), bus, database, clock);
+    await expect(inbox.receive(envelope({ id: "evt_M" }))).resolves.toBe(true);
+    expect(own.seen.map(({ event }) => event.orderId)).toEqual(["ord_1"]);
+    expect(consumer.seen.map(({ event }) => event.orderId)).toEqual(["ord_1"]);
+    expect(consumer.seen[0]?.event).toBeInstanceOf(PaidMirror);
   });
 
   it("runs each receipt in the event's scope, or in none", async () => {

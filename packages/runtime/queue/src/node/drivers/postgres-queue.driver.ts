@@ -14,7 +14,13 @@
  *           under the caller's row-level security, so a job is read or changed only in its owner's isolation (a
  *           platform job in the platform's). A redrive's check for a live job holding the same unique key reads every
  *           owner through `queue.unique_key_holders`. `tenant_id` is never written here: its default takes the call's
- *           `app.tenant_id`. Input, origin and last error are `jsonb`.
+ *           `app.tenant_id`. Input, origin and last error are `jsonb`. With a namespace (`QueueConfig.namespace`, the
+ *           member key a Compose target sets), every queue name and unique key it stores, reserves or lists is
+ *           `<namespace>:<name>`, and read back without it, so members whose processes share one database keep their
+ *           jobs apart. A reserve, a dead-letter claim or list with no queue named keeps to the driver's namespace
+ *           (`queue.reserve_job_in`, `queue.claim_dead_jobs_in`): a namespaced driver takes any queue of its own, and a
+ *           driver with no namespace takes only bare names, never a member's `<namespace>:` jobs (STA-3273, round 6). A
+ *           queue name holding a `:` is refused (round 7): it would read as another member's queue.
  * Runtime: node
  * Governing contract: ADR 0148 (decisions 1, 2 and 3: fair queues, Postgres with SKIP LOCKED); ADR 0239 (2026-11-07
  *                     amendment, gaps A and C); ADR 0160 (raw SQL is parameterised and typed with zod); ADR 0142
@@ -26,6 +32,7 @@ import type { PublicId } from "@stackra/contracts";
 import type { Database } from "@stackra/database";
 import { z } from "zod";
 
+import type { QueueConfig } from "#config/queue.config";
 import { QueueDriver } from "#contracts/index";
 import type { JobBatch, JobClaim, JobError, QueuedJob } from "#contracts/index";
 import { JOB_ROW_SCHEMA } from "#core/constants/job-row-schema.constant";
@@ -40,6 +47,27 @@ const BATCHES = JOB_TABLE.batches;
 
 /** The columns a job is read from. */
 const COLUMNS = JOB_TABLE.columns;
+
+/**
+ * The dead-letter listing, one whole statement per filter, so no SQL text is ever put together from a value (ADR 0160):
+ * of one named queue, of this driver's namespace (`starts_with`), or, with no namespace, of bare names only (no `:`).
+ * Ids are UUIDv7, so ordering by id is queue order.
+ */
+const DEAD_LETTERS = {
+  ofQueue: `select ${COLUMNS} from ${TABLE} where status = 'dead' and queue = ? order by id limit ?`,
+  inNamespace: `select ${COLUMNS} from ${TABLE} where status = 'dead' and starts_with(queue, ?) order by id limit ?`,
+  bare: `select ${COLUMNS} from ${TABLE} where status = 'dead' and strpos(queue, ':') = 0 order by id limit ?`,
+} as const;
+
+/** The in-place batch increment, one whole statement per counter, so the column is never put into SQL from a value. */
+const SETTLE_BATCH = {
+  done:
+    `update ${BATCHES} set done = done + 1, updated_at = now() where id = ? ` +
+    "returning id, total, done, failed",
+  failed:
+    `update ${BATCHES} set failed = failed + 1, updated_at = now() where id = ? ` +
+    "returning id, total, done, failed",
+} as const;
 
 /** One row of `queue.job_batches`. */
 const BATCH = z.object({
@@ -73,8 +101,18 @@ function claimsOf(rows: unknown): readonly JobClaim[] {
   );
 }
 
-/** The job of one row. */
-const jobOf = jobOfRow;
+/** The job of one row, its queue name and unique key read back without `prefix`. */
+function jobOf(row: z.infer<typeof JOB_ROW_SCHEMA>, prefix = ""): QueuedJob {
+  const job = jobOfRow(row);
+  if (prefix === "") return job;
+  const bare = (value: string): string =>
+    value.startsWith(prefix) ? value.slice(prefix.length) : value;
+  return Object.freeze({
+    ...job,
+    queue: bare(job.queue),
+    ...(job.uniqueKey === undefined ? {} : { uniqueKey: bare(job.uniqueKey) }),
+  });
+}
 
 /** The first batch of `rows`, if any. */
 function batchOf(rows: unknown): JobBatch | undefined {
@@ -92,12 +130,17 @@ export class PostgresQueueDriver extends Driver(QueueDriver) {
   /** The connected database. */
   private readonly database: Database;
 
+  /** `<namespace>:` when the configuration names a namespace, else empty. */
+  private readonly prefix: string;
+
   /**
    * @param database - the connected database whose running transaction each statement joins.
+   * @param config - the queue configuration; its `namespace` keeps this member's jobs apart in a shared database.
    */
-  constructor(database: Database) {
+  constructor(database: Database, config?: QueueConfig) {
     super();
     this.database = database;
+    this.prefix = config?.namespace ? `${config.namespace}:` : "";
   }
 
   /** Stores `job` as waiting; `false` when a live job holds its `uniqueKey`. */
@@ -112,14 +155,14 @@ export class PostgresQueueDriver extends Driver(QueueDriver) {
           "on conflict (unique_key) where status in ('waiting', 'running') do nothing returning id",
         [
           job.id,
-          job.queue,
+          this.storedQueue(job.queue),
           job.key,
           JSON.stringify(job.input ?? null),
           job.origin === undefined ? null : JSON.stringify(job.origin),
           job.scope?.id ?? null,
           job.scope?.path ?? null,
           job.idempotencyKey ?? null,
-          job.uniqueKey ?? null,
+          job.uniqueKey === undefined ? null : this.stored(job.uniqueKey),
           job.causedBy ?? null,
           job.status,
           job.attempts,
@@ -145,12 +188,13 @@ export class PostgresQueueDriver extends Driver(QueueDriver) {
     // raw-sql: the system function leases across owners with FOR UPDATE SKIP LOCKED (ADR 0148 d3), which no owner's
     // session may read; it hands back the id and owner only
     const [claim] = claimsOf(
-      await this.database
-        .em()
-        .execute("select id, tenant_id from queue.reserve_job(?::varchar, ?::timestamptz)", [
-          queue ?? null,
-          now,
-        ]),
+      await this.database.em().execute(
+        queue === undefined
+          ? // No queue named: any queue of this driver's namespace, or, with none, any bare name (STA-3273).
+            "select id, tenant_id from queue.reserve_job_in(?::varchar, ?::timestamptz)"
+          : "select id, tenant_id from queue.reserve_job(?::varchar, ?::timestamptz)",
+        [queue === undefined ? this.prefix : this.storedQueue(queue), now],
+      ),
     );
     return claim;
   }
@@ -161,7 +205,7 @@ export class PostgresQueueDriver extends Driver(QueueDriver) {
     const [row] = ROWS.parse(
       await this.database.em().execute(`select ${COLUMNS} from ${TABLE} where id = ?`, [id]),
     );
-    return row === undefined ? undefined : jobOf(row);
+    return row === undefined ? undefined : jobOf(row, this.prefix);
   }
 
   /** Makes job `id` wait again until `runAt`, keeping `error`. */
@@ -208,16 +252,21 @@ export class PostgresQueueDriver extends Driver(QueueDriver) {
 
   /** Lists up to `limit` dead-lettered jobs of `queue`, oldest first. */
   async deadLetters(queue: string | undefined, limit: number): Promise<readonly QueuedJob[]> {
-    const filter = queue === undefined ? "" : " and queue = ?";
-    const params = queue === undefined ? [limit] : [queue, limit];
-    // raw-sql: the job table has no model; ids are UUIDv7, so ordering by id is queue order
-    const rows = await this.database
-      .em()
-      .execute(
-        `select ${COLUMNS} from ${TABLE} where status = 'dead'${filter} order by id limit ?`,
-        params,
-      );
-    return ROWS.parse(rows).map(jobOf);
+    const statement =
+      queue !== undefined
+        ? DEAD_LETTERS.ofQueue
+        : this.prefix === ""
+          ? DEAD_LETTERS.bare
+          : DEAD_LETTERS.inNamespace;
+    const params =
+      queue !== undefined
+        ? [this.storedQueue(queue), limit]
+        : this.prefix === ""
+          ? [limit]
+          : [this.prefix, limit];
+    // raw-sql: the job table has no model; one whole, parameterised statement per filter (DEAD_LETTERS)
+    const rows = await this.database.em().execute(statement, params);
+    return ROWS.parse(rows).map((row) => jobOf(row, this.prefix));
   }
 
   /** Claims dead-lettered jobs across owners (see `QueueDriver.claimDead`). */
@@ -228,12 +277,17 @@ export class PostgresQueueDriver extends Driver(QueueDriver) {
   }): Promise<readonly JobClaim[]> {
     // raw-sql: the system function claims dead letters across owners (ids and owners); each loads in its owner
     return claimsOf(
-      await this.database
-        .em()
-        .execute(
-          "select id, tenant_id from queue.claim_dead_jobs(?::varchar, ?::varchar, ?::integer)",
-          [options.id ?? null, options.queue ?? null, options.limit],
-        ),
+      await this.database.em().execute(
+        options.queue === undefined
+          ? // No queue named: dead letters of this driver's namespace only, or of bare names with none.
+            "select id, tenant_id from queue.claim_dead_jobs_in(?::varchar, ?::varchar, ?::integer)"
+          : "select id, tenant_id from queue.claim_dead_jobs(?::varchar, ?::varchar, ?::integer)",
+        [
+          options.id ?? null,
+          options.queue === undefined ? this.prefix : this.storedQueue(options.queue),
+          options.limit,
+        ],
+      ),
     );
   }
 
@@ -267,15 +321,10 @@ export class PostgresQueueDriver extends Driver(QueueDriver) {
 
   /** Counts one job of batch `id` as done or failed, atomically. */
   async settleBatch(id: string, failed: boolean): Promise<JobBatch | undefined> {
-    const column = failed ? "failed" : "done";
-    // raw-sql: an in-place increment, so concurrent workers never lose a count
+    // raw-sql: an in-place increment, so concurrent workers never lose a count (SETTLE_BATCH)
     const rows = await this.database
       .em()
-      .execute(
-        `update ${BATCHES} set ${column} = ${column} + 1, updated_at = now() where id = ? ` +
-          "returning id, total, done, failed",
-        [id],
-      );
+      .execute(failed ? SETTLE_BATCH.failed : SETTLE_BATCH.done, [id]);
     return batchOf(rows);
   }
 
@@ -286,5 +335,24 @@ export class PostgresQueueDriver extends Driver(QueueDriver) {
       .em()
       .execute(`select id, total, done, failed from ${BATCHES} where id = ?`, [id]);
     return batchOf(rows);
+  }
+
+  /** A queue name or unique key as stored: with this driver's namespace. */
+  private stored(name: string): string {
+    return this.prefix + name;
+  }
+
+  /**
+   * A queue name as stored. `:` separates a member's namespace from its queue names, so a name holding one would be read
+   * as another member's queue (and never reserved by any driver): it is refused, as `queues()` refuses it.
+   *
+   * @throws TypeError when `name` holds a `:`.
+   */
+  private storedQueue(name: string): string {
+    if (name.includes(":"))
+      throw new TypeError(
+        `A queue name holds no ":" (it separates the member namespace from the queue), got ${JSON.stringify(name)}`,
+      );
+    return this.stored(name);
   }
 }

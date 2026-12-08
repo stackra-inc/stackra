@@ -34,6 +34,9 @@ export function emitEncoreDatabase(
   manifest?: StackraManifest,
 ): GeneratedFile | undefined {
   if (!usesDatabase(ir)) return undefined;
+  // The engine bundles every member of a host app into each image, so a process that hosts another member must leave
+  // this database alone (STA-3273); a member without @stackra/app always provides it.
+  const guarded = (ir.packages ?? []).includes("@stackra/app");
   const header = generatedHeader({
     from: "package.json and the models under src/",
     purpose: `the logical database of ${ir.package}, provisioned by Encore with the compiled migrations.`,
@@ -46,6 +49,7 @@ export function emitEncoreDatabase(
     path: `${encoreServiceFolder(ir.member)}/database.ts`,
     content: [
       header,
+      ...(guarded ? ['import { isHostedService } from "@stackra/app/server";'] : []),
       'import { provideDatabaseUrl } from "@stackra/database/node";',
       'import { SQLDatabase } from "encore.dev/storage/sqldb";',
       "",
@@ -56,7 +60,12 @@ export function emitEncoreDatabase(
       "});",
       "",
       "// `#stackra/boot` reads it at connect; every generated Encore file imports this one first.",
-      "provideDatabaseUrl(database.connectionString);",
+      ...(guarded
+        ? [
+            "// A process that hosts another member of the image (STACKRA_HOSTED_SERVICES) leaves it alone.",
+            `if (isHostedService(${JSON.stringify(ir.member)})) provideDatabaseUrl(database.connectionString);`,
+          ]
+        : ["provideDatabaseUrl(database.connectionString);"]),
       "",
     ].join("\n"),
   };

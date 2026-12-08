@@ -101,6 +101,7 @@ export function emitEncoreEvents(ir: MemberIR, manifest: StackraManifest): Gener
       path: `${encoreServiceFolder(ir.member)}/events.ts`,
       content: [
         header,
+        'import { isHostedService } from "@stackra/app/server";',
         'import { registerBrokerTopics } from "@stackra/queue";',
         'import { Publisher, Topic } from "encore.dev/pubsub";',
         "",
@@ -114,12 +115,15 @@ export function emitEncoreEvents(ir: MemberIR, manifest: StackraManifest): Gener
           "",
         ]),
         // Encore refuses a bare topic handed around as a value ("invalid topic usage"); a publisher ref is how it may go.
-        "registerBrokerTopics([",
+        // Only a process that hosts this member registers them (STA-3273): a member's process never fans an event
+        // out to another bundled member's topic of the same name.
+        `if (isHostedService(${JSON.stringify(ir.member)}))`,
+        "  registerBrokerTopics([",
         ...own.map(
           (wire) =>
-            `  { name: ${JSON.stringify(wire)}, topic: ${topicConst(wire)}.ref<Publisher<BrokerMessage>>() },`,
+            `    { name: ${JSON.stringify(wire)}, topic: ${topicConst(wire)}.ref<Publisher<BrokerMessage>>() },`,
         ),
-        "]);",
+        "  ]);",
         "",
       ].join("\n"),
     });

@@ -33,10 +33,10 @@
  *          `DatabaseBackups` ports, the cluster and database schemas and defaults, `planData`, `applyData`,
  *          `readDataLive`, rotation, the Pigsty inventory render and import, the restore plan; and, for the data step of
  *          a deploy, STA-3842: its targets, `dataTargetsOf`, and the words it needs before it writes data,
- *          `deployConfirmation`), the Compose target's pure planners (`composeDeployOf`, `databaseRolesSqlOf`,
- *          `runtimeConfigOf`, `secretsFileOf`, `composeSecretNamesOf`, `builderDockerfileOf`, `imageDockerfileOf`,
- *          `COMPOSE_DEPLOY`, `COMPOSE_IMAGES`, `ENGINE_RELEASES`, `BUILD_FACTS_SCHEMA`, loop 1 step 10, STA-3273), their
- *          enums, errors and types.
+ *          `deployConfirmation`), the Compose target's pure planners (`composeDeployOf`, `composeMembersOf`,
+ *          `databaseRolesSqlOf`, `runtimeConfigOf`, `secretsFileOf`, `composeSecretNamesOf`, `builderDockerfileOf`,
+ *          `imageDockerfileOf`, `COMPOSE_DEPLOY`, `COMPOSE_IMAGES`, `ENGINE_RELEASES`, `BUILD_FACTS_SCHEMA`, loop 1 step
+ *          10, STA-3273), their enums, errors and types.
  * Boundary: names each re-export and declares nothing. The zod schemas, the facts reader and the dev facts path stay
  *           internal; Vite-facing helpers are `./node`'s.
  * Runtime: isomorphic
@@ -186,6 +186,7 @@ export { deployTargets } from "#core/functions/deploy-targets.function";
 export { devComposeOf } from "#core/functions/dev-compose-of.function";
 export { builderDockerfileOf } from "#core/functions/builder-dockerfile-of.function";
 export { composeDeployOf } from "#core/functions/compose-deploy-of.function";
+export { composeMembersOf } from "#core/functions/compose-members-of.function";
 export { composeSecretNamesOf } from "#core/functions/compose-secret-names-of.function";
 export { databaseRolesSqlOf } from "#core/functions/database-roles-sql-of.function";
 export { imageDockerfileOf } from "#core/functions/image-dockerfile-of.function";
@@ -242,6 +243,7 @@ export type { EnvironmentSizes } from "#core/types/environment-sizes.type";
 export type { WorkerDrift } from "#core/types/worker-drift.type";
 export type { ComposeDocument } from "#core/types/compose-document.type";
 export type { ComposeBuildFacts } from "#core/types/compose-build-facts.type";
+export type { ComposeMember } from "#core/types/compose-member.type";
 export type { ComposeDeployDocument } from "#core/types/compose-deploy-document.type";
 export type { ComposeDeployInput } from "#core/types/compose-deploy-input.type";
 export type { ComposeDeployPlan } from "#core/types/compose-deploy-plan.type";
