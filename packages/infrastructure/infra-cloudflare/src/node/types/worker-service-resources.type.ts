@@ -1,10 +1,11 @@
 /**
  * Stackra file contract:
  * Purpose: `WorkerServiceResources`, what `workerServiceResources` declares for one generated Workers service: its
- *          queues, its dead letter queues, its Hyperdrive configuration and the Secrets Store names the owner fills.
+ *          queues, its dead letter queues, its Hyperdrive configuration and the Secrets Store names the owner fills
+ *          in that environment (resolved by Runway's `secretsStoreNamesOf`, STA-3796).
  * Boundary: a type only.
  * Runtime: node
- * Governing contract: ADR 0542 (decisions 3, 4 and 8).
+ * Governing contract: ADR 0542 (decisions 3, 4 and 8); STA-3796.
  */
 import type * as cloudflare from "@pulumi/cloudflare";
 
@@ -16,6 +17,6 @@ export interface WorkerServiceResources {
   readonly deadLetterQueues: Readonly<Record<string, cloudflare.Queue>>;
   /** The Hyperdrive configuration of the service database, when it has one. */
   readonly hyperdrive: cloudflare.HyperdriveConfig | undefined;
-  /** The Secrets Store secret names the owner fills (binding to store secret name). */
+  /** The Secrets Store secret names the owner fills in this environment (binding to store secret name). */
   readonly storeSecrets: Readonly<Record<string, string>>;
 }
