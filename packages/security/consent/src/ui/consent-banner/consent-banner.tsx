@@ -1,15 +1,16 @@
 /**
  * Stackra file contract:
  * Purpose: `ConsentBanner`, the cookie and storage banner every web surface shows until the visitor has decided on
- *          each optional category the configuration lists: accept all, refuse all (equal weight), manage, and a link
- *          to the cookie policy.
+ *          each optional category the configuration lists: refuse all first, as the privacy-preserving choice, then
+ *          accept all with the same weight, manage, and a link to the cookie policy. Until a choice is made nothing
+ *          optional runs, so leaving the banner alone keeps the privacy-preserving default.
  * Boundary: reads and writes through `useConsent`; it decides nothing itself. It renders nothing in a server render or
  *           before the client has read the stored decision, and nothing once every optional category is decided or
  *           when none is configured. Under Global Privacy Control the ledger already refuses, so nothing is undecided
  *           to ask about. Texts are `consent::ui.banner.*`; the look is `@stackra/ui`'s.
  * Runtime: browser
  * Governing contract: owner round 3 #29 (cookie banner UI in @stackra/consent); ADR 0298 (decisions 1 to 4 and 6);
- *                     release must-haves (cookie banner).
+ *                     release must-haves (cookie banner); STA-3799 (the privacy-preserving choice first).
  */
 import { useContainer } from "@stackra/container/react";
 import type { I18nKey } from "@stackra/i18n";
@@ -50,11 +51,12 @@ export function ConsentBanner({ policyHref, onManage }: ConsentBannerProps): Rea
           )}
         </Card.Content>
         <Card.Footer>
-          <Button variant="primary" onPress={() => decideAll(true)}>
-            {t("consent::ui.banner.accept_all" as I18nKey)}
-          </Button>
+          {/* The privacy-preserving choice comes first, with the same weight as accepting: never a lesser button. */}
           <Button variant="primary" onPress={() => decideAll(false)}>
             {t("consent::ui.banner.reject_all" as I18nKey)}
+          </Button>
+          <Button variant="primary" onPress={() => decideAll(true)}>
+            {t("consent::ui.banner.accept_all" as I18nKey)}
           </Button>
           {onManage === undefined ? null : (
             <Button variant="tertiary" onPress={onManage}>

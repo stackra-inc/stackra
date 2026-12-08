@@ -1,12 +1,12 @@
 /**
  * Stackra file contract:
  * Purpose: proves `ConsentBanner` shows while an optional category is undecided, accepts or refuses every optional
- *          category with equal weight, shows "Manage" and the policy link only when given, and hides once decided or
- *          when only required categories are configured.
+ *          category with equal weight, puts the refusal first as the privacy-preserving choice, shows "Manage" and the
+ *          policy link only when given, and hides once decided or when only required categories are configured.
  * Boundary: unit tier, jsdom. `@stackra/ui/react` is replaced by DOM stand-ins, the translation returns the key, and
  *           the container hands out a real ledger (`fakeConsent`) and configuration.
  * Runtime: node (vitest)
- * Governing contract: ADR 0022; ADR 0269; ADR 0298; owner round 3 #29.
+ * Governing contract: ADR 0022; ADR 0269; ADR 0298; owner round 3 #29; STA-3799.
  */
 // @vitest-environment jsdom
 import { buildConfig } from "@stackra/config";
@@ -94,6 +94,16 @@ describe("ConsentBanner", () => {
       fireEvent.click(screen.getByText("consent::ui.banner.accept_all"));
     });
     expect(ledger.isGranted(ConsentCategory.Analytics)).toBe(true);
+  });
+
+  it("puts the privacy-preserving choice first, then accepting, then manage", () => {
+    setUp();
+    render(<ConsentBanner onManage={() => undefined} />);
+    expect(screen.getAllByRole("button").map((button) => button.textContent)).toEqual([
+      "consent::ui.banner.reject_all",
+      "consent::ui.banner.accept_all",
+      "consent::ui.banner.manage",
+    ]);
   });
 
   it("shows nothing when only required categories are configured", () => {
