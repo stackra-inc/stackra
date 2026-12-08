@@ -5,9 +5,10 @@
  *          for every other path (or when the site names no contact), so the caller falls through to its next route.
  * Boundary: depends on the request URL, the configuration and the clock only, never on the visitor. The expiry is
  *           `now` plus the configured days, so the served file never expires while the site is up; `Canonical` is
- *           the request origin's well-known URL when that origin is https (a local http host writes none). A site with no contact gets `null` (a 404), because RFC 9116 makes
- *           `Contact` required and an empty file would be invalid.
- * Runtime: isomorphic (a `Response`, available in Node 24 and Workers)
+ *           the request origin's well-known URL when that origin is https (a local http host writes none). A site with
+ *           no contact gets `null` (a 404), because RFC 9116 makes `Contact` required and an empty file would be
+ *           invalid. It builds a `Response`, which Node 24 and Workers both provide.
+ * Runtime: isomorphic
  * Governing contract: RFC 9116 (sections 3 and 2.5.5); ADR 0301; ADR 0297 (decision 4: answers depend on the URL).
  */
 import type { SeoOptions } from "#core/schemas/seo-options.schema";
