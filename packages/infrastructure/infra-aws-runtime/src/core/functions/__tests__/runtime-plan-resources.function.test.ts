@@ -148,6 +148,68 @@ describe("runtimePlan resources and workloads", () => {
     expect([plan.databases, plan.caches, plan.buckets]).toEqual([[], [], []]);
   });
 
+  // STA-3616 (ADR 0544): a `figentra-data` database is Runway's `runway data` to provision, never an RDS or Aurora server.
+  it("plans nothing for a figentra-data Postgres resource, even one a member and a workload use", () => {
+    const root = rootWith({
+      resources: {
+        jobs: { kind: "queue" },
+        "pay-db": { kind: "postgres", engine: "figentra-data", data: { cluster: "eu-main" } },
+      },
+      workloads: {
+        zitadel: {
+          image: DIGEST,
+          port: 8080,
+          expose: "internal",
+          uses: ["pay-db"],
+          reason: "Residency: KSA in-country",
+        },
+      },
+    });
+    const receiver = parseRunway("service", { version: 3, uses: ["pay-db"], environments: {} });
+    const plan = runtimePlan(root, { identity: receiver }, "production");
+
+    expect(plan.databases).toEqual([]);
+    expect(plan.queues.map((queue) => queue.key)).toEqual(["resources.jobs"]);
+    expect(plan.cost.items.map((item) => item.key)).not.toContain("resources.pay-db");
+  });
+
+  it("still plans an rds or aurora Postgres resource beside a figentra-data one", () => {
+    const root = rootWith({
+      resources: {
+        "pay-db": { kind: "postgres", engine: "figentra-data", data: { cluster: "eu-main" } },
+        "main-db": { kind: "postgres", engine: "aurora" },
+      },
+      workloads: {},
+    });
+    const plan = runtimePlan(root, {}, "dev");
+
+    expect(plan.databases.map((database) => [database.resource, database.engine])).toEqual([
+      ["main-db", "aurora"],
+    ]);
+  });
+
+  it("refuses an alias of a variable a figentra-data database publishes", () => {
+    const root = rootWith({
+      resources: {
+        "pay-db": { kind: "postgres", engine: "figentra-data", data: { cluster: "eu-main" } },
+      },
+      workloads: {
+        zitadel: {
+          image: DIGEST,
+          port: 8080,
+          expose: "internal",
+          uses: ["pay-db"],
+          aliases: { PAY_DATABASE_URL: "PAY_DB_URL" },
+          reason: "Residency: KSA in-country",
+        },
+      },
+    });
+
+    expect(() => runtimePlan(root, {}, "dev")).toThrow(
+      /PAY_DB_URL is not a variable of a Postgres/,
+    );
+  });
+
   // @covers sta-1640:FR-009
   it("plans a workload's task size, count and exposure", () => {
     const [dev] = runtimePlan(rootWith(), {}, "dev").workloads;
