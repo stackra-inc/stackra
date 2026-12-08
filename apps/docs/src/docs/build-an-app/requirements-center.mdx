@@ -1,0 +1,84 @@
+---
+title: "Requirements Center"
+description: "Guide each member through store enrolment and publishing with a configurable checklist, automatic checks, attestations, support and a publishing gate."
+icon: "list-checks"
+---
+
+{/* Stackra file contract: Purpose: the developer guide to @stackra/requirements, the Requirements Center: what a member sees, how the catalogue is configured (base pack, market overlay, dashboard settings), the ports a host binds, the endpoints, the publishing gate the mobile job calls, the staff queue and the reminders. Boundary: documentation only; the package README and ADR 0545 win on any difference. Runtime: docs. Governing contract: ADR 0545 (owner answer 3); STA-3735; STA-3734; STA-3666. */}
+
+A member that publishes its own branded mobile app goes through Apple's and Google's enrolment and publishing steps
+under its own accounts ([ADR 0545](/adr/0545-white-label-mobile-apps-and-apple-guidelines-4-2-6-and-4-3) decision 3).
+The **Requirements Center** (`@stackra/requirements`) walks the member through every step. For each store it lists
+every requirement, with its status, its next step, guided steps with links, the documents needed and the typical wait.
+It runs the checks the platform can verify itself and records the member's answers for the rest. The member can open a
+support conversation from any requirement. The mobile job refuses an own-account build until the store's required
+items are done.
+
+## What a member sees
+
+For each store (App Store, Google Play), a checklist of requirements, each in one of four statuses:
+
+| Status             | Meaning                                                                  |
+| ------------------ | ------------------------------------------------------------------------ |
+| `not_started`      | Nobody touched it; the next step is its first guided step.               |
+| `in_progress`      | The member is working on it; a reminder goes out after a quiet spell.    |
+| `waiting_on_store` | Submitted to Apple, Google or Dun & Bradstreet, waiting on their answer. |
+| `done`             | Attested with a recorded answer, or an automatic check passed.           |
+
+A requirement is proven in one of two ways:
+
+- **Automatic.** The platform checks that the store connection works, that the connected Apple team is not the
+  platform's own, and that the store listing names the member as seller.
+- **Attested.** The member answers the requirement's question: a confirmation, a text (such as a D-U-N-S number or a
+  legal name) or an `https:` URL. The answer is recorded on the requirement and in its audit trail.
+
+## Configure the catalogue
+
+Requirements are data. The engine names no store policy and no country.
+
+1. The base pack, `assets/data/requirements/stores.json`, ships 17 store requirements in English and Arabic.
+2. A market overlay patches, adds or removes requirements by id; the `requirements.market` setting picks it.
+3. The `requirements` settings group adjusts the result from the dashboard:
+   - At the platform and product levels: `disabled` (switched off for every member), `optional` (shown, but the gate
+     does not wait on it) and `platformTeamIds` (the platform's own Apple team and Google developer account ids).
+   - Down to each member's scope: `remindAfterDays` and `stuckAfterDays`.
+
+The resolved catalogue is checked as a whole: English and Arabic texts, known dependencies and no cycle. A broken pack
+fails loudly instead of showing a member half a checklist.
+
+## Bind the ports
+
+| Port                         | Ships with                                  | A host binds                                           |
+| ---------------------------- | ------------------------------------------- | ------------------------------------------------------ |
+| `StoreConnectionProbe`       | always "not connected" (fails closed)       | a driver over the store-account connections (STA-3666) |
+| `StoreListingSource`         | no listing known (fails closed)             | a driver over the listing data or the store APIs       |
+| `SupportDesk`                | an id; the outbox event carries the request | the host's support desk                                |
+| `RequirementCatalogueSource` | the bundled packs                           | a dashboard-edited catalogue store                     |
+
+Until the probe and listing drivers are bound, the automatic checks never pass, so the publishing gate stays shut.
+
+## The publishing gate
+
+The OS service that starts a member's mobile job passes the gate to runway:
+
+```ts
+import { requirementsGateOf } from "@stackra/requirements/node";
+
+await runMobileJob({ ...request, requirements: requirementsGateOf(gate) });
+```
+
+For a white-label build under the member's own account, the job asks the gate for the store's missing required items.
+It refuses with their titles and a link to the console's Requirements Center (`/requirements`) while any are missing.
+
+## Support, the staff queue and reminders
+
+- **Support.** `POST /app/requirements/:requirementId/support` opens (or continues) one conversation per requirement
+  through the bound `SupportDesk`, and records `requirements.requirement.support_requested.v1`.
+- **Staff queue.** `GET /app/requirements/stuck` lists the members stuck on a requirement: they asked support, they
+  have been quiet past `stuckAfterDays`, or a store wait has run past its typical length. The rows are platform rows,
+  so only platform staff see them.
+- **Reminders.** A daily job per scope records `requirements.requirement.reminder_due.v1` for a member quiet past
+  `remindAfterDays`, at most once per window. Notify sends it.
+
+Every change writes an append-only audit entry: who did it, when, from which status to which, and what they answered.
+`GET /app/requirements/:requirementId/history` reads the trail.

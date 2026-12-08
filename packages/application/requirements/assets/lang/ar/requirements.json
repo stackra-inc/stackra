@@ -1,0 +1,54 @@
+{
+  "nav": {
+    "requirements": "مركز المتطلبات"
+  },
+  "permissions": {
+    "requirement_state": {
+      "read": "عرض مركز المتطلبات",
+      "work": "العمل على المتطلبات",
+      "attest": "الإجابة عن المتطلبات وإكمالها",
+      "remind": "إرسال تذكيرات المتطلبات"
+    },
+    "requirement_case": {
+      "read": "عرض الأعضاء المتعثرين في المتطلبات"
+    }
+  },
+  "enums": {
+    "requirement_status": {
+      "not_started": "لم يبدأ",
+      "in_progress": "قيد التنفيذ",
+      "waiting_on_store": "بانتظار المتجر",
+      "done": "مكتمل"
+    },
+    "requirement_store": {
+      "app_store": "App Store",
+      "google_play": "Google Play"
+    },
+    "stuck_reason": {
+      "waiting_on_member": "بانتظار العضو",
+      "waiting_on_store": "انتظار المتجر طويل",
+      "support_requested": "طلب المساعدة"
+    }
+  },
+  "settings": {
+    "title": "مركز المتطلبات",
+    "market": {
+      "label": "حزمة السوق"
+    },
+    "disabled": {
+      "label": "المتطلبات المعطّلة"
+    },
+    "optional": {
+      "label": "المتطلبات الاختيارية"
+    },
+    "platform_team_ids": {
+      "label": "معرّفات فرق المتجر التابعة للمنصة"
+    },
+    "remind_after_days": {
+      "label": "التذكير بعد (أيام)"
+    },
+    "stuck_after_days": {
+      "label": "قائمة الفريق بعد (أيام)"
+    }
+  }
+}

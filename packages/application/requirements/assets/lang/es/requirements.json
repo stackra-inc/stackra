@@ -1,0 +1,54 @@
+{
+  "nav": {
+    "requirements": "Centro de requisitos"
+  },
+  "permissions": {
+    "requirement_state": {
+      "read": "Ver el centro de requisitos",
+      "work": "Trabajar en requisitos",
+      "attest": "Responder y completar requisitos",
+      "remind": "Enviar recordatorios de requisitos"
+    },
+    "requirement_case": {
+      "read": "Ver miembros atascados en requisitos"
+    }
+  },
+  "enums": {
+    "requirement_status": {
+      "not_started": "Sin empezar",
+      "in_progress": "En curso",
+      "waiting_on_store": "Esperando a la tienda",
+      "done": "Hecho"
+    },
+    "requirement_store": {
+      "app_store": "App Store",
+      "google_play": "Google Play"
+    },
+    "stuck_reason": {
+      "waiting_on_member": "Esperando al miembro",
+      "waiting_on_store": "Espera de la tienda demasiado larga",
+      "support_requested": "Pidió ayuda"
+    }
+  },
+  "settings": {
+    "title": "Centro de requisitos",
+    "market": {
+      "label": "Paquete de mercado"
+    },
+    "disabled": {
+      "label": "Requisitos desactivados"
+    },
+    "optional": {
+      "label": "Requisitos opcionales"
+    },
+    "platform_team_ids": {
+      "label": "ID de equipos de tienda de la plataforma"
+    },
+    "remind_after_days": {
+      "label": "Recordar tras (días)"
+    },
+    "stuck_after_days": {
+      "label": "Cola del equipo tras (días)"
+    }
+  }
+}

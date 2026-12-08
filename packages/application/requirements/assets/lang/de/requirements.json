@@ -1,0 +1,54 @@
+{
+  "nav": {
+    "requirements": "Anforderungszentrum"
+  },
+  "permissions": {
+    "requirement_state": {
+      "read": "Anforderungszentrum ansehen",
+      "work": "An Anforderungen arbeiten",
+      "attest": "Anforderungen beantworten und abschließen",
+      "remind": "Erinnerungen zu Anforderungen senden"
+    },
+    "requirement_case": {
+      "read": "Mitglieder mit offenen Anforderungen sehen"
+    }
+  },
+  "enums": {
+    "requirement_status": {
+      "not_started": "Nicht begonnen",
+      "in_progress": "In Arbeit",
+      "waiting_on_store": "Wartet auf Store",
+      "done": "Erledigt"
+    },
+    "requirement_store": {
+      "app_store": "App Store",
+      "google_play": "Google Play"
+    },
+    "stuck_reason": {
+      "waiting_on_member": "Wartet auf das Mitglied",
+      "waiting_on_store": "Store-Wartezeit zu lang",
+      "support_requested": "Hilfe angefragt"
+    }
+  },
+  "settings": {
+    "title": "Anforderungszentrum",
+    "market": {
+      "label": "Markt-Overlay"
+    },
+    "disabled": {
+      "label": "Abgeschaltete Anforderungen"
+    },
+    "optional": {
+      "label": "Optionale Anforderungen"
+    },
+    "platform_team_ids": {
+      "label": "Store-Team-IDs der Plattform"
+    },
+    "remind_after_days": {
+      "label": "Erinnern nach (Tagen)"
+    },
+    "stuck_after_days": {
+      "label": "Team-Warteschlange nach (Tagen)"
+    }
+  }
+}

@@ -232,6 +232,13 @@
       "project": ["src/**/*.{ts,tsx}"],
       "ignoreDependencies": ["@stackra/outbox"],
     },
+    // The Requirements Center (STA-3735): gen wires the reminder job's queue and cron and the events' outbox from the
+    // module's declarations, so these three are runtime dependencies the source never imports by name.
+    "packages/application/requirements": {
+      "entry": ["stackra.config.ts", ".stackra/**/*.{ts,tsx}"],
+      "project": ["src/**/*.{ts,tsx}"],
+      "ignoreDependencies": ["@stackra/outbox", "@stackra/queue", "@stackra/scheduler"],
+    },
     "packages/application/segments": {
       "entry": ["stackra.config.ts", ".stackra/**/*.{ts,tsx}"],
       "project": ["src/**/*.{ts,tsx}"],

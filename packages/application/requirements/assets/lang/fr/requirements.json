@@ -1,0 +1,54 @@
+{
+  "nav": {
+    "requirements": "Centre des exigences"
+  },
+  "permissions": {
+    "requirement_state": {
+      "read": "Voir le centre des exigences",
+      "work": "Travailler sur les exigences",
+      "attest": "Répondre aux exigences et les terminer",
+      "remind": "Envoyer les rappels d'exigences"
+    },
+    "requirement_case": {
+      "read": "Voir les membres bloqués sur des exigences"
+    }
+  },
+  "enums": {
+    "requirement_status": {
+      "not_started": "Pas commencé",
+      "in_progress": "En cours",
+      "waiting_on_store": "En attente du store",
+      "done": "Terminé"
+    },
+    "requirement_store": {
+      "app_store": "App Store",
+      "google_play": "Google Play"
+    },
+    "stuck_reason": {
+      "waiting_on_member": "En attente du membre",
+      "waiting_on_store": "Attente du store trop longue",
+      "support_requested": "A demandé de l'aide"
+    }
+  },
+  "settings": {
+    "title": "Centre des exigences",
+    "market": {
+      "label": "Pack de marché"
+    },
+    "disabled": {
+      "label": "Exigences désactivées"
+    },
+    "optional": {
+      "label": "Exigences facultatives"
+    },
+    "platform_team_ids": {
+      "label": "ID des équipes store de la plateforme"
+    },
+    "remind_after_days": {
+      "label": "Rappeler après (jours)"
+    },
+    "stuck_after_days": {
+      "label": "File de l'équipe après (jours)"
+    }
+  }
+}

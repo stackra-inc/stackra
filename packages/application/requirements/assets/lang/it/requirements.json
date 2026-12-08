@@ -1,0 +1,54 @@
+{
+  "nav": {
+    "requirements": "Centro requisiti"
+  },
+  "permissions": {
+    "requirement_state": {
+      "read": "Vedere il centro requisiti",
+      "work": "Lavorare sui requisiti",
+      "attest": "Rispondere e completare i requisiti",
+      "remind": "Inviare promemoria sui requisiti"
+    },
+    "requirement_case": {
+      "read": "Vedere i membri bloccati sui requisiti"
+    }
+  },
+  "enums": {
+    "requirement_status": {
+      "not_started": "Non iniziato",
+      "in_progress": "In corso",
+      "waiting_on_store": "In attesa dello store",
+      "done": "Fatto"
+    },
+    "requirement_store": {
+      "app_store": "App Store",
+      "google_play": "Google Play"
+    },
+    "stuck_reason": {
+      "waiting_on_member": "In attesa del membro",
+      "waiting_on_store": "Attesa dello store troppo lunga",
+      "support_requested": "Ha chiesto aiuto"
+    }
+  },
+  "settings": {
+    "title": "Centro requisiti",
+    "market": {
+      "label": "Pacchetto di mercato"
+    },
+    "disabled": {
+      "label": "Requisiti disattivati"
+    },
+    "optional": {
+      "label": "Requisiti facoltativi"
+    },
+    "platform_team_ids": {
+      "label": "ID dei team store della piattaforma"
+    },
+    "remind_after_days": {
+      "label": "Ricorda dopo (giorni)"
+    },
+    "stuck_after_days": {
+      "label": "Coda del team dopo (giorni)"
+    }
+  }
+}

@@ -136,6 +136,10 @@ export const MUST_STAY_JSON: readonly (readonly [RegExp, string])[] = [
     "market packs: readPackAssets loads them with AssetLibrary.json and the pack hash is over the JSON document",
   ],
   [
+    /^packages\/application\/requirements\/assets\/data\/requirements\/(?:markets\/)?[\w-]+\.json$/,
+    'Requirements Center catalogue packs: REQUIREMENT_PACK_LOADERS imports them as JSON modules (`with { type: "json" }`), which take no YAML and no comments (STA-3735)',
+  ],
+  [
     /(^|\/)assets\/lang\/(?:[\w-]+\/)?[\w-]+\.json$/,
     "lang catalogues are assets/lang/<locale>/<namespace>.json by ADR 0305 (rule 1), or one assets/lang/<locale>.json per locale in a product repo; @stackra/i18n reads JSON",
   ],

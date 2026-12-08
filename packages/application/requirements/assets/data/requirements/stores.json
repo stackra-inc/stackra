@@ -1,0 +1,689 @@
+{
+  "version": "2026-12-08",
+  "requirements": [
+    {
+      "id": "duns_number",
+      "stores": ["app_store", "google_play"],
+      "order": 10,
+      "required": true,
+      "title": { "en": "D-U-N-S number", "ar": "رقم D-U-N-S" },
+      "description": {
+        "en": "Apple and Google identify an organisation by its D-U-N-S number from Dun & Bradstreet. You need one before you can enrol as an organisation. It is free.",
+        "ar": "تتعرّف Apple وGoogle على المؤسسة من خلال رقم D-U-N-S الصادر عن Dun & Bradstreet. تحتاج إليه قبل التسجيل كمؤسسة، وهو مجاني."
+      },
+      "steps": [
+        {
+          "title": { "en": "Look up your organisation", "ar": "ابحث عن مؤسستك" },
+          "body": {
+            "en": "Search for your legal entity in Apple's D-U-N-S lookup. If it is listed, copy the nine-digit number.",
+            "ar": "ابحث عن كيانك القانوني في أداة البحث عن رقم D-U-N-S لدى Apple. إذا ظهر، انسخ الرقم المكوّن من تسعة أرقام."
+          },
+          "link": {
+            "label": { "en": "Open the D-U-N-S lookup", "ar": "افتح أداة البحث عن D-U-N-S" },
+            "url": "https://developer.apple.com/enroll/duns-lookup/"
+          }
+        },
+        {
+          "title": { "en": "Request a number if you have none", "ar": "اطلب رقمًا إن لم يكن لديك" },
+          "body": {
+            "en": "If your organisation is not listed, submit the request form from the same page with your legal name, address and contact. Dun & Bradstreet emails you the number.",
+            "ar": "إذا لم تظهر مؤسستك، أرسل نموذج الطلب من الصفحة نفسها باسمك القانوني وعنوانك وبيانات التواصل. سترسل لك Dun & Bradstreet الرقم بالبريد الإلكتروني."
+          },
+          "link": null
+        },
+        {
+          "title": { "en": "Record the number here", "ar": "سجّل الرقم هنا" },
+          "body": {
+            "en": "Enter the nine-digit number below. Apple can take a few more days to see a new number after you receive it.",
+            "ar": "أدخل الرقم المكوّن من تسعة أرقام أدناه. قد تحتاج Apple إلى بضعة أيام إضافية لرؤية الرقم الجديد بعد استلامه."
+          },
+          "link": null
+        }
+      ],
+      "documents": [
+        {
+          "en": "Your organisation's legal name and registered address",
+          "ar": "الاسم القانوني لمؤسستك وعنوانها المسجّل"
+        },
+        {
+          "en": "Your commercial registration or company number",
+          "ar": "السجل التجاري أو رقم الشركة"
+        }
+      ],
+      "typicalWait": { "minDays": 1, "maxDays": 14 },
+      "check": {
+        "kind": "attested",
+        "question": {
+          "en": "Your organisation's D-U-N-S number",
+          "ar": "رقم D-U-N-S الخاص بمؤسستك"
+        },
+        "answerKind": "text"
+      },
+      "dependsOn": []
+    },
+    {
+      "id": "apple_org_enrolment",
+      "stores": ["app_store"],
+      "order": 20,
+      "required": true,
+      "title": {
+        "en": "Apple Developer Program, as an organisation",
+        "ar": "برنامج Apple للمطوّرين كمؤسسة"
+      },
+      "description": {
+        "en": "Your branded app is published under your own Apple account, with your organisation as the seller. Enrol in the Apple Developer Program as an organisation, not as an individual.",
+        "ar": "يُنشر تطبيقك بعلامتك التجارية عبر حسابك الخاص لدى Apple، وتكون مؤسستك هي البائع. سجّل في برنامج Apple للمطوّرين كمؤسسة، لا كفرد."
+      },
+      "steps": [
+        {
+          "title": { "en": "Start the enrolment", "ar": "ابدأ التسجيل" },
+          "body": {
+            "en": "Sign in with an Apple Account that belongs to your organisation and choose to enrol as an organisation.",
+            "ar": "سجّل الدخول بحساب Apple تابع لمؤسستك واختر التسجيل كمؤسسة."
+          },
+          "link": {
+            "label": { "en": "Open Apple's enrolment", "ar": "افتح صفحة التسجيل لدى Apple" },
+            "url": "https://developer.apple.com/programs/enroll/"
+          }
+        },
+        {
+          "title": {
+            "en": "Give your D-U-N-S number and legal name",
+            "ar": "أدخل رقم D-U-N-S والاسم القانوني"
+          },
+          "body": {
+            "en": "Use exactly the legal name Dun & Bradstreet holds. Apple may call to confirm that you can sign for the organisation.",
+            "ar": "استخدم الاسم القانوني نفسه المسجّل لدى Dun & Bradstreet. قد تتصل بك Apple للتأكد من أنك مخوّل بالتوقيع عن المؤسسة."
+          },
+          "link": null
+        },
+        {
+          "title": { "en": "Pay the annual fee", "ar": "ادفع الرسوم السنوية" },
+          "body": {
+            "en": "Apple charges the membership fee once it has verified your organisation. The membership renews every year.",
+            "ar": "تحصّل Apple رسوم العضوية بعد التحقق من مؤسستك، وتتجدد العضوية كل عام."
+          },
+          "link": null
+        }
+      ],
+      "documents": [
+        { "en": "Your D-U-N-S number", "ar": "رقم D-U-N-S" },
+        {
+          "en": "A website on your organisation's own domain",
+          "ar": "موقع إلكتروني على نطاق مؤسستك"
+        },
+        { "en": "An email address on that domain", "ar": "بريد إلكتروني على ذلك النطاق" }
+      ],
+      "typicalWait": { "minDays": 2, "maxDays": 14 },
+      "check": {
+        "kind": "attested",
+        "question": {
+          "en": "Your organisation's legal name exactly as Apple shows it",
+          "ar": "الاسم القانوني لمؤسستك كما يظهر لدى Apple تمامًا"
+        },
+        "answerKind": "text"
+      },
+      "dependsOn": ["duns_number"]
+    },
+    {
+      "id": "google_org_verification",
+      "stores": ["google_play"],
+      "order": 20,
+      "required": true,
+      "title": { "en": "Google Play organisation account", "ar": "حساب مؤسسة على Google Play" },
+      "description": {
+        "en": "Your branded Android app is published under your own Play Console developer account. Create it as an organisation account and complete Google's identity verification.",
+        "ar": "يُنشر تطبيق Android بعلامتك التجارية عبر حساب المطوّر الخاص بك في Play Console. أنشئه كحساب مؤسسة وأكمل التحقق من الهوية لدى Google."
+      },
+      "steps": [
+        {
+          "title": { "en": "Create the developer account", "ar": "أنشئ حساب المطوّر" },
+          "body": {
+            "en": "Sign up in the Play Console with a Google Account your organisation controls and choose an organisation account.",
+            "ar": "سجّل في Play Console بحساب Google تملكه مؤسستك واختر حساب مؤسسة."
+          },
+          "link": {
+            "label": { "en": "Open the Play Console", "ar": "افتح Play Console" },
+            "url": "https://play.google.com/console/signup"
+          }
+        },
+        {
+          "title": { "en": "Verify your organisation", "ar": "تحقّق من مؤسستك" },
+          "body": {
+            "en": "Give your D-U-N-S number and the details Google asks for, then confirm the contact email and phone number.",
+            "ar": "أدخل رقم D-U-N-S والبيانات التي تطلبها Google، ثم أكّد البريد الإلكتروني ورقم الهاتف للتواصل."
+          },
+          "link": {
+            "label": {
+              "en": "Read Google's account requirements",
+              "ar": "اقرأ متطلبات الحساب لدى Google"
+            },
+            "url": "https://support.google.com/googleplay/android-developer/"
+          }
+        }
+      ],
+      "documents": [
+        { "en": "Your D-U-N-S number", "ar": "رقم D-U-N-S" },
+        {
+          "en": "Your organisation's website and contact details",
+          "ar": "موقع مؤسستك الإلكتروني وبيانات التواصل"
+        }
+      ],
+      "typicalWait": { "minDays": 2, "maxDays": 7 },
+      "check": {
+        "kind": "attested",
+        "question": {
+          "en": "Your organisation's legal name exactly as the Play Console shows it",
+          "ar": "الاسم القانوني لمؤسستك كما يظهر في Play Console تمامًا"
+        },
+        "answerKind": "text"
+      },
+      "dependsOn": ["duns_number"]
+    },
+    {
+      "id": "app_store_connection",
+      "stores": ["app_store"],
+      "order": 30,
+      "required": true,
+      "title": { "en": "App Store Connect access", "ar": "الوصول إلى App Store Connect" },
+      "description": {
+        "en": "We publish your app from your own App Store Connect team. Invite our publishing Apple ID as App Manager, or connect a team API key; we check that the connection works.",
+        "ar": "ننشر تطبيقك من فريقك الخاص في App Store Connect. ادعُ معرّف Apple الخاص بالنشر لدينا بدور App Manager، أو اربط مفتاح API للفريق، وسنتحقق من أن الاتصال يعمل."
+      },
+      "steps": [
+        {
+          "title": {
+            "en": "Invite our publishing Apple ID",
+            "ar": "ادعُ معرّف Apple الخاص بالنشر لدينا"
+          },
+          "body": {
+            "en": "In App Store Connect, open Users and Access and invite the publishing address shown in your mobile settings with the App Manager role.",
+            "ar": "في App Store Connect افتح Users and Access وادعُ عنوان النشر الظاهر في إعدادات التطبيق لديك بدور App Manager."
+          },
+          "link": {
+            "label": { "en": "Open Users and Access", "ar": "افتح Users and Access" },
+            "url": "https://appstoreconnect.apple.com/access/users"
+          }
+        },
+        {
+          "title": { "en": "Or connect a team API key", "ar": "أو اربط مفتاح API للفريق" },
+          "body": {
+            "en": "Create a team key with the App Manager role and add its Key ID, Issuer ID and .p8 file in your mobile settings. We store it sealed and never show it again.",
+            "ar": "أنشئ مفتاح فريق بدور App Manager وأضف Key ID وIssuer ID وملف ‎.p8 في إعدادات التطبيق. نحفظه مشفّرًا ولا نعرضه مرة أخرى."
+          },
+          "link": {
+            "label": { "en": "Open the API keys page", "ar": "افتح صفحة مفاتيح API" },
+            "url": "https://appstoreconnect.apple.com/access/integrations/api"
+          }
+        },
+        {
+          "title": { "en": "Run the check", "ar": "شغّل الفحص" },
+          "body": {
+            "en": "Press Run check. It passes when we can reach your team through the connection.",
+            "ar": "اضغط تشغيل الفحص. ينجح الفحص عندما نتمكن من الوصول إلى فريقك عبر الاتصال."
+          },
+          "link": null
+        }
+      ],
+      "documents": [],
+      "typicalWait": null,
+      "check": { "kind": "automatic", "checker": "store_connection", "legalNameFrom": null },
+      "dependsOn": ["apple_org_enrolment"]
+    },
+    {
+      "id": "apple_team_is_yours",
+      "stores": ["app_store"],
+      "order": 32,
+      "required": true,
+      "title": { "en": "Your own Apple team", "ar": "فريق Apple الخاص بك" },
+      "description": {
+        "en": "A branded app is never published under the platform's Apple team. We check that the connected team is yours.",
+        "ar": "لا يُنشر أي تطبيق بعلامة تجارية عبر فريق Apple التابع للمنصة. نتحقق من أن الفريق المتصل هو فريقك."
+      },
+      "steps": [
+        {
+          "title": { "en": "Run the check", "ar": "شغّل الفحص" },
+          "body": {
+            "en": "Press Run check after App Store Connect access passes. If it fails, connect your own team instead.",
+            "ar": "اضغط تشغيل الفحص بعد نجاح فحص الوصول إلى App Store Connect. إذا فشل، اربط فريقك الخاص بدلًا منه."
+          },
+          "link": null
+        }
+      ],
+      "documents": [],
+      "typicalWait": null,
+      "check": { "kind": "automatic", "checker": "team_not_platform", "legalNameFrom": null },
+      "dependsOn": ["app_store_connection"]
+    },
+    {
+      "id": "google_play_connection",
+      "stores": ["google_play"],
+      "order": 30,
+      "required": true,
+      "title": { "en": "Play Console access", "ar": "الوصول إلى Play Console" },
+      "description": {
+        "en": "We publish your app from your own Play Console account. Invite our publishing service account with release rights for your app; nothing secret is exchanged.",
+        "ar": "ننشر تطبيقك من حسابك الخاص في Play Console. ادعُ حساب الخدمة الخاص بالنشر لدينا مع صلاحيات الإصدار لتطبيقك، دون تبادل أي بيانات سرّية."
+      },
+      "steps": [
+        {
+          "title": { "en": "Invite our service account", "ar": "ادعُ حساب الخدمة لدينا" },
+          "body": {
+            "en": "In the Play Console, open Users and permissions and invite the publishing email shown in your mobile settings, with release rights for your app.",
+            "ar": "في Play Console افتح Users and permissions وادعُ بريد النشر الظاهر في إعدادات التطبيق لديك، مع صلاحيات الإصدار لتطبيقك."
+          },
+          "link": {
+            "label": { "en": "Open the Play Console", "ar": "افتح Play Console" },
+            "url": "https://play.google.com/console/"
+          }
+        },
+        {
+          "title": { "en": "Run the check", "ar": "شغّل الفحص" },
+          "body": {
+            "en": "Press Run check. It passes when the service account can see your app.",
+            "ar": "اضغط تشغيل الفحص. ينجح الفحص عندما يتمكن حساب الخدمة من رؤية تطبيقك."
+          },
+          "link": null
+        }
+      ],
+      "documents": [],
+      "typicalWait": null,
+      "check": { "kind": "automatic", "checker": "store_connection", "legalNameFrom": null },
+      "dependsOn": ["google_org_verification"]
+    },
+    {
+      "id": "app_identity",
+      "stores": ["app_store", "google_play"],
+      "order": 40,
+      "required": true,
+      "title": { "en": "App identity", "ar": "هوية التطبيق" },
+      "description": {
+        "en": "Your app's name, icon, iOS bundle id and Android package name. They are yours and stay the same for the life of the app.",
+        "ar": "اسم تطبيقك وأيقونته ومعرّف الحزمة في iOS واسم الحزمة في Android. هي ملكك وتبقى ثابتة طوال عمر التطبيق."
+      },
+      "steps": [
+        {
+          "title": { "en": "Set the name and icon", "ar": "حدّد الاسم والأيقونة" },
+          "body": {
+            "en": "In your mobile settings, enter the app's name in English and Arabic and upload a square icon.",
+            "ar": "في إعدادات التطبيق، أدخل اسم التطبيق بالعربية والإنجليزية وارفع أيقونة مربّعة."
+          },
+          "link": null
+        },
+        {
+          "title": { "en": "Confirm the ids", "ar": "أكّد المعرّفات" },
+          "body": {
+            "en": "Check the bundle id and package name. The stores never let you change them after the first upload.",
+            "ar": "راجع معرّف الحزمة واسم الحزمة. لا تسمح المتاجر بتغييرهما بعد أول رفع."
+          },
+          "link": null
+        }
+      ],
+      "documents": [
+        {
+          "en": "Your logo as a square image of at least 1024 by 1024 pixels",
+          "ar": "شعارك كصورة مربّعة لا تقل عن 1024 × 1024 بكسل"
+        }
+      ],
+      "typicalWait": null,
+      "check": {
+        "kind": "attested",
+        "question": {
+          "en": "I confirm the app's name, icon, bundle id and package name are ours to use",
+          "ar": "أؤكد أن اسم التطبيق وأيقونته ومعرّف الحزمة واسم الحزمة ملك لنا"
+        },
+        "answerKind": "confirm"
+      },
+      "dependsOn": []
+    },
+    {
+      "id": "store_listing",
+      "stores": ["app_store", "google_play"],
+      "order": 50,
+      "required": true,
+      "title": { "en": "Store listing and screenshots", "ar": "صفحة المتجر ولقطات الشاشة" },
+      "description": {
+        "en": "The text and screenshots people see in the store, in English and Arabic. The listing tools capture screenshots from sample data, so no live account is needed.",
+        "ar": "النصوص ولقطات الشاشة التي يراها الناس في المتجر، بالعربية والإنجليزية. تلتقط أدوات صفحة المتجر الصور من بيانات تجريبية، فلا حاجة إلى حساب فعلي."
+      },
+      "steps": [
+        {
+          "title": { "en": "Write the listing", "ar": "اكتب نص الصفحة" },
+          "body": {
+            "en": "Write the subtitle, description and keywords in both languages. Describe what your organisation offers, not the platform.",
+            "ar": "اكتب العنوان الفرعي والوصف والكلمات المفتاحية باللغتين. صِف ما تقدّمه مؤسستك، لا المنصة."
+          },
+          "link": null
+        },
+        {
+          "title": { "en": "Capture the screenshots", "ar": "التقط لقطات الشاشة" },
+          "body": {
+            "en": "Run the screenshot capture for every size the stores ask for, in English and Arabic, light and dark.",
+            "ar": "شغّل التقاط الصور لكل المقاسات التي تطلبها المتاجر، بالعربية والإنجليزية، في الوضعين الفاتح والداكن."
+          },
+          "link": null
+        }
+      ],
+      "documents": [],
+      "typicalWait": null,
+      "check": {
+        "kind": "attested",
+        "question": {
+          "en": "I confirm the listing text and screenshots are ready in English and Arabic",
+          "ar": "أؤكد أن نص الصفحة ولقطات الشاشة جاهزة بالعربية والإنجليزية"
+        },
+        "answerKind": "confirm"
+      },
+      "dependsOn": ["app_identity"]
+    },
+    {
+      "id": "listing_seller_apple",
+      "stores": ["app_store"],
+      "order": 52,
+      "required": true,
+      "title": { "en": "You are the seller on the App Store", "ar": "أنت البائع في App Store" },
+      "description": {
+        "en": "The App Store listing must name your organisation as the seller and copyright holder. We compare it with the legal name you gave for your Apple enrolment.",
+        "ar": "يجب أن تذكر صفحة App Store مؤسستك بصفتها البائع وصاحبة حقوق النشر. نقارنها بالاسم القانوني الذي أدخلته عند التسجيل لدى Apple."
+      },
+      "steps": [
+        {
+          "title": { "en": "Set the copyright line", "ar": "حدّد سطر حقوق النشر" },
+          "body": {
+            "en": "In App Store Connect, set the copyright to your organisation's legal name, then press Run check.",
+            "ar": "في App Store Connect اجعل حقوق النشر باسم مؤسستك القانوني، ثم اضغط تشغيل الفحص."
+          },
+          "link": {
+            "label": { "en": "Open App Store Connect", "ar": "افتح App Store Connect" },
+            "url": "https://appstoreconnect.apple.com/apps"
+          }
+        }
+      ],
+      "documents": [],
+      "typicalWait": null,
+      "check": {
+        "kind": "automatic",
+        "checker": "listing_names_member",
+        "legalNameFrom": "apple_org_enrolment"
+      },
+      "dependsOn": ["store_listing", "app_store_connection"]
+    },
+    {
+      "id": "listing_seller_google",
+      "stores": ["google_play"],
+      "order": 52,
+      "required": true,
+      "title": { "en": "You are the developer on Google Play", "ar": "أنت المطوّر في Google Play" },
+      "description": {
+        "en": "The Google Play listing must name your organisation as the developer. We compare it with the legal name you gave for your Play Console account.",
+        "ar": "يجب أن تذكر صفحة Google Play مؤسستك بصفتها المطوّر. نقارنها بالاسم القانوني الذي أدخلته لحساب Play Console."
+      },
+      "steps": [
+        {
+          "title": { "en": "Check the developer name", "ar": "راجع اسم المطوّر" },
+          "body": {
+            "en": "Make sure the developer name on your Play Console account is your organisation's legal name, then press Run check.",
+            "ar": "تأكد من أن اسم المطوّر في حساب Play Console هو الاسم القانوني لمؤسستك، ثم اضغط تشغيل الفحص."
+          },
+          "link": null
+        }
+      ],
+      "documents": [],
+      "typicalWait": null,
+      "check": {
+        "kind": "automatic",
+        "checker": "listing_names_member",
+        "legalNameFrom": "google_org_verification"
+      },
+      "dependsOn": ["store_listing", "google_play_connection"]
+    },
+    {
+      "id": "privacy_answers",
+      "stores": ["app_store", "google_play"],
+      "order": 60,
+      "required": true,
+      "title": { "en": "Privacy and data-safety answers", "ar": "إجابات الخصوصية وأمان البيانات" },
+      "description": {
+        "en": "Apple's App Privacy details and Google's Data safety form. The privacy answers generator fills both from what your app declares.",
+        "ar": "تفاصيل الخصوصية في Apple ونموذج أمان البيانات في Google. يملأ مولّد إجابات الخصوصية كليهما مما يعلنه تطبيقك."
+      },
+      "steps": [
+        {
+          "title": { "en": "Generate the answers", "ar": "أنشئ الإجابات" },
+          "body": {
+            "en": "Run the privacy answers generator and read the result: it lists the data your app collects and why.",
+            "ar": "شغّل مولّد إجابات الخصوصية واقرأ النتيجة: فهي تسرد البيانات التي يجمعها تطبيقك وسبب جمعها."
+          },
+          "link": null
+        },
+        {
+          "title": { "en": "Enter them in both stores", "ar": "أدخلها في المتجرين" },
+          "body": {
+            "en": "Copy the answers into App Store Connect's App Privacy page and the Play Console's Data safety form.",
+            "ar": "انسخ الإجابات إلى صفحة App Privacy في App Store Connect ونموذج Data safety في Play Console."
+          },
+          "link": null
+        }
+      ],
+      "documents": [],
+      "typicalWait": null,
+      "check": {
+        "kind": "attested",
+        "question": {
+          "en": "I confirm the privacy and data-safety answers are entered and true",
+          "ar": "أؤكد أن إجابات الخصوصية وأمان البيانات مُدخلة وصحيحة"
+        },
+        "answerKind": "confirm"
+      },
+      "dependsOn": []
+    },
+    {
+      "id": "age_rating",
+      "stores": ["app_store", "google_play"],
+      "order": 62,
+      "required": true,
+      "title": { "en": "Age rating", "ar": "التصنيف العمري" },
+      "description": {
+        "en": "Answer each store's age-rating questions for your app's content.",
+        "ar": "أجب عن أسئلة التصنيف العمري في كل متجر بحسب محتوى تطبيقك."
+      },
+      "steps": [
+        {
+          "title": { "en": "Answer the questionnaire", "ar": "أجب عن الاستبيان" },
+          "body": {
+            "en": "Fill in the age-rating questionnaire in App Store Connect and the content rating in the Play Console.",
+            "ar": "املأ استبيان التصنيف العمري في App Store Connect وتصنيف المحتوى في Play Console."
+          },
+          "link": null
+        }
+      ],
+      "documents": [],
+      "typicalWait": null,
+      "check": {
+        "kind": "attested",
+        "question": {
+          "en": "I confirm the age rating is set in both stores",
+          "ar": "أؤكد أن التصنيف العمري محدّد في المتجرين"
+        },
+        "answerKind": "confirm"
+      },
+      "dependsOn": []
+    },
+    {
+      "id": "privacy_policy_url",
+      "stores": ["app_store", "google_play"],
+      "order": 64,
+      "required": true,
+      "title": { "en": "Privacy policy URL", "ar": "رابط سياسة الخصوصية" },
+      "description": {
+        "en": "A public page with your organisation's privacy policy. Both stores link to it from your listing.",
+        "ar": "صفحة عامة بسياسة الخصوصية لمؤسستك. يربطها المتجران من صفحة تطبيقك."
+      },
+      "steps": [
+        {
+          "title": { "en": "Publish the page", "ar": "انشر الصفحة" },
+          "body": {
+            "en": "Publish your privacy policy on your own site and enter its address below.",
+            "ar": "انشر سياسة الخصوصية على موقعك وأدخل رابطها أدناه."
+          },
+          "link": null
+        }
+      ],
+      "documents": [],
+      "typicalWait": null,
+      "check": {
+        "kind": "attested",
+        "question": {
+          "en": "The address of your privacy policy",
+          "ar": "رابط سياسة الخصوصية لديك"
+        },
+        "answerKind": "url"
+      },
+      "dependsOn": []
+    },
+    {
+      "id": "support_url",
+      "stores": ["app_store", "google_play"],
+      "order": 65,
+      "required": true,
+      "title": { "en": "Support URL", "ar": "رابط الدعم" },
+      "description": {
+        "en": "A public page where your app's users reach your organisation for help.",
+        "ar": "صفحة عامة يتواصل منها مستخدمو تطبيقك مع مؤسستك للحصول على المساعدة."
+      },
+      "steps": [
+        {
+          "title": { "en": "Publish the page", "ar": "انشر الصفحة" },
+          "body": {
+            "en": "Publish a support or contact page on your own site and enter its address below.",
+            "ar": "انشر صفحة دعم أو تواصل على موقعك وأدخل رابطها أدناه."
+          },
+          "link": null
+        }
+      ],
+      "documents": [],
+      "typicalWait": null,
+      "check": {
+        "kind": "attested",
+        "question": { "en": "The address of your support page", "ar": "رابط صفحة الدعم لديك" },
+        "answerKind": "url"
+      },
+      "dependsOn": []
+    },
+    {
+      "id": "distinctness_answers",
+      "stores": ["app_store", "google_play"],
+      "order": 70,
+      "required": true,
+      "title": { "en": "What makes your app your own", "ar": "ما يميّز تطبيقك" },
+      "description": {
+        "en": "Apple asks apps built from a template to offer a unique experience (guidelines 4.2.6 and 4.3), and Google refuses repetitive apps. Describe your brand, your own content and the features you switch on.",
+        "ar": "تطلب Apple من التطبيقات المبنية على قالب أن تقدّم تجربة فريدة (الإرشادان 4.2.6 و4.3)، وترفض Google التطبيقات المكرّرة. صِف علامتك التجارية ومحتواك الخاص والميزات التي تفعّلها."
+      },
+      "steps": [
+        {
+          "title": { "en": "Describe your app", "ar": "صِف تطبيقك" },
+          "body": {
+            "en": "In a few sentences: your organisation's name and brand, the content only you provide, the features you turn on, and your support and privacy pages.",
+            "ar": "في بضع جمل: اسم مؤسستك وعلامتها التجارية، والمحتوى الذي تقدّمه أنت وحدك، والميزات التي تفعّلها، وصفحتا الدعم والخصوصية."
+          },
+          "link": {
+            "label": { "en": "Read Apple's guidelines", "ar": "اقرأ إرشادات Apple" },
+            "url": "https://developer.apple.com/app-store/review/guidelines/"
+          }
+        }
+      ],
+      "documents": [],
+      "typicalWait": null,
+      "check": {
+        "kind": "attested",
+        "question": {
+          "en": "What makes your app distinct: your brand, your content and the features you switch on",
+          "ar": "ما يميّز تطبيقك: علامتك التجارية ومحتواك والميزات التي تفعّلها"
+        },
+        "answerKind": "text"
+      },
+      "dependsOn": []
+    },
+    {
+      "id": "review_sign_in",
+      "stores": ["app_store", "google_play"],
+      "order": 80,
+      "required": true,
+      "title": { "en": "Sign-in for store reviewers", "ar": "تسجيل الدخول لمراجعي المتجر" },
+      "description": {
+        "en": "Store reviewers must be able to sign in. Your app has a review sign-in with one configured address and a fixed code; give both to each store in the review notes.",
+        "ar": "يجب أن يتمكن مراجعو المتجر من تسجيل الدخول. يتضمن تطبيقك تسجيل دخول للمراجعة بعنوان واحد محدّد ورمز ثابت؛ أرسلهما إلى كل متجر في ملاحظات المراجعة."
+      },
+      "steps": [
+        {
+          "title": { "en": "Turn on review sign-in", "ar": "فعّل تسجيل الدخول للمراجعة" },
+          "body": {
+            "en": "In your mobile settings, turn on the review sign-in and note the address and code.",
+            "ar": "في إعدادات التطبيق فعّل تسجيل الدخول للمراجعة ودوّن العنوان والرمز."
+          },
+          "link": null
+        },
+        {
+          "title": { "en": "Add them to the review notes", "ar": "أضفهما إلى ملاحظات المراجعة" },
+          "body": {
+            "en": "Enter the address and code in App Store Connect's App Review Information and the Play Console's App access section.",
+            "ar": "أدخل العنوان والرمز في قسم App Review Information في App Store Connect وقسم App access في Play Console."
+          },
+          "link": null
+        }
+      ],
+      "documents": [],
+      "typicalWait": null,
+      "check": {
+        "kind": "attested",
+        "question": {
+          "en": "I confirm the review sign-in works and is in both stores' review notes",
+          "ar": "أؤكد أن تسجيل الدخول للمراجعة يعمل وأنه مذكور في ملاحظات المراجعة في المتجرين"
+        },
+        "answerKind": "confirm"
+      },
+      "dependsOn": []
+    },
+    {
+      "id": "first_submission",
+      "stores": ["app_store", "google_play"],
+      "order": 90,
+      "required": false,
+      "title": { "en": "First build and submission", "ar": "أول إصدار وإرسال" },
+      "description": {
+        "en": "Once every required item is done, we build your app and submit it from your own accounts. Store review usually takes one to a few days.",
+        "ar": "بعد إكمال كل البنود المطلوبة، نبني تطبيقك ونرسله من حساباتك الخاصة. تستغرق مراجعة المتجر عادةً من يوم إلى بضعة أيام."
+      },
+      "steps": [
+        {
+          "title": { "en": "Start the first build", "ar": "ابدأ أول إصدار" },
+          "body": {
+            "en": "Start the build from your mobile settings. It refuses to run while a required item is open and tells you which.",
+            "ar": "ابدأ الإصدار من إعدادات التطبيق. يرفض العمل ما دام هناك بند مطلوب غير مكتمل ويخبرك به."
+          },
+          "link": null
+        },
+        {
+          "title": { "en": "Wait for review", "ar": "انتظر المراجعة" },
+          "body": {
+            "en": "Mark this item as waiting on the store while Apple and Google review, and done when your app is live.",
+            "ar": "اجعل هذا البند بانتظار المتجر أثناء مراجعة Apple وGoogle، ومكتملًا عندما يصبح تطبيقك متاحًا."
+          },
+          "link": null
+        }
+      ],
+      "documents": [],
+      "typicalWait": { "minDays": 1, "maxDays": 7 },
+      "check": {
+        "kind": "attested",
+        "question": {
+          "en": "I confirm the app is live in the store",
+          "ar": "أؤكد أن التطبيق متاح في المتجر"
+        },
+        "answerKind": "confirm"
+      },
+      "dependsOn": ["store_listing", "privacy_answers", "review_sign_in"]
+    }
+  ]
+}
