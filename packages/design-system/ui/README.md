@@ -356,6 +356,8 @@ and `isKeyboardDismissDisabled` govern how it closes; `placement` is a reading-d
 - `AlertDialog` asks one decision, with focus on cancel and no press-outside dismissal by default. Mount one
   `ConfirmationProvider` inside the `DesignSystemProvider` and call `const confirm = useConfirmation()`;
   `await confirm({ ... })` resolves a boolean. `LeaveConfirmation` is router-free: the app asks it through its `ref`.
+  While the confirmed work runs the confirm button is busy and nothing closes the dialog: pass `isLoading`, or return a
+  promise from `onConfirm` (it closes when the promise resolves and stays open when it rejects); `false` keeps it open.
 - `Menu` takes its trigger as the one child and `sections` of actions; `ActionMenu` is the "more actions" button. The
   default `ellipsis` icon of `ActionMenu` is one of the icons the kit registers itself.
 - `Popover` and `Tooltip`: on native the Tooltip is the adapted form that sets the accessibility hint.
@@ -364,6 +366,117 @@ and `isKeyboardDismissDisabled` govern how it closes; `placement` is a reading-d
   needs them.
 - `ProgressBar` and `ProgressCircle` take a required `label`; no `value` means indeterminate. Native draws both itself with
   `react-native-reanimated` and, for the ring, `react-native-svg`.
+
+## Confirm by cost
+
+Ask by what a mistake would cost, not by how the button looks. An action declares its cost once and the cost picks
+how the person confirms it, the same on web and native; a screen never picks a confirmation by hand. `CostButton`
+applies the rule to a button; `confirmationOf(cost, { place })` is the rule itself, for a menu item, a command or a
+key that hosts an action.
+
+| Cost (`ActionCost`) | Pick it when                                                                | The person confirms with                                                         |
+| ------------------- | --------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| `free`              | nothing is lost: copy a link, open, filter, export a copy                   | nothing: it runs at once                                                         |
+| `reversible`        | it can be put back: archive, mark as read, move, hide                       | nothing first; a toast offers Undo once it has run (`undo`)                      |
+| `unsaved`           | only the person's own unsaved work is lost, quick to redo: discard edits    | `PressAgainButton`, a second press within 4 s; inside an overlay, `InlineConfirm` |
+| `people`            | it reaches other people: send, invite, publish, notify                      | `AlertDialog` whose words name who is reached (`confirm`)                        |
+| `money`             | it moves money: charge, refund, pay out, change a price                     | `AlertDialog` whose words name the amount and to whom (`confirm`)                |
+| `irreversible`      | it cannot be undone: delete for good, purge, revoke with no way back        | `HoldConfirmDialog`: type the name (`confirm.name`), then press and hold         |
+
+If you cannot say what a mistake costs, it is not cheap: pick the dearer cost. Where the action runs from only changes
+`unsaved` (`ConfirmationPlace`): a menu item or a command has no button left to press again, so it asks in a dialog, and an
+overlay's own dismissal (Escape, the backdrop, back) asks inside the overlay. Every confirmation shows its busy state
+while the work runs: `onAction` may return a promise, and the button, or the dialog that asked, stays busy until it
+settles; a rejection leaves a dialog open, and is the app's to report.
+
+```tsx
+import { CostButton } from "@stackra/ui/react"; // or "@stackra/ui/native": the same props
+
+<CostButton cost="free" onAction={copyLink}>Copy link</CostButton>
+
+<CostButton
+  cost="reversible"
+  onAction={() => archive(order.id)}
+  undo={{ message: "Order archived", onUndo: () => restore(order.id) }}
+>
+  Archive
+</CostButton>
+
+<CostButton cost="unsaved" armedLabel="Press again to discard" onAction={form.reset}>
+  Discard
+</CostButton>
+
+<CostButton
+  cost="people"
+  confirm={{ title: "Send the invoice to 12 people?", description: "Each of them gets an email now." }}
+  onAction={sendInvoice}
+>
+  Send invoice
+</CostButton>
+
+<CostButton
+  cost="money"
+  confirm={{ title: "Refund SAR 420?", description: "The money goes back to the customer's card." }}
+  onAction={refund}
+>
+  Refund
+</CostButton>
+
+<CostButton
+  cost="irreversible"
+  confirm={{ title: "Delete the project Acme?", description: "Its orders are deleted for good.", name: "Acme" }}
+  onAction={deleteProject}
+>
+  Delete project
+</CostButton>
+```
+
+The type asks for what a cost needs and refuses what it would ignore: `undo` for `reversible`, the dialog's words for
+`people`, `money` and `irreversible`, and the name for `irreversible`.
+
+- **A reason for the audit log.** A change others will audit asks why first: add `reason` (a `ReasonRule`: the label,
+  the hint, `isRequired`, which is true by default, and `minLength`) and the reason reaches `onAction`, trimmed, for the
+  app to record with the change. A required reason cannot be empty. The question is a `ReasonDialog` (inside the hold
+  dialog for `irreversible`); its title defaults to the verb as a question. `ReasonDialog` is also its own component,
+  with `name` to ask for the name as well (STA-3360):
+
+  ```tsx
+  <ReasonDialog
+    isOpen={isOpen}
+    onOpenChange={setOpen}
+    title="Suspend this member?"
+    description="They cannot sign in until the suspension is lifted."
+    confirmLabel="Suspend member"
+    onConfirm={(reason) => suspend(member.id, { reason })}
+  />
+  ```
+
+- **Unsaved work in an overlay.** `useUnsavedGuard` is the overlay's `onOpenChange`: a clean overlay closes, a dirty
+  one asks inside itself through `InlineConfirm`, rendered as the overlay's last child.
+
+  ```tsx
+  const guard = useUnsavedGuard({ isDirty, onOpenChange: setOpen, onDiscard: form.reset });
+
+  <Drawer isOpen={isOpen} onOpenChange={guard.onOpenChange}>
+    …
+    <InlineConfirm {...guard.inlineConfirm} title="Discard your changes?" confirmLabel="Discard" />
+  </Drawer>;
+  ```
+
+- **Step-up.** `isStepUpRequired` asks the person to prove who they are again, once they have confirmed and before the
+  work runs, through the product's own sign-in handed to one `StepUpProvider` (`onStepUp` resolves true when they did).
+  Stackra supplies the hook point only. Without a provider the button throws, so the action never runs unasked.
+
+  ```tsx
+  <StepUpProvider onStepUp={() => auth.reauthenticate()}>…</StepUpProvider>
+  ```
+
+- **Keyboard and screen reader.** A press-again button says what the second press does, in its label and a polite
+  status, and Escape or leaving it disarms it. The hold is held with a pointer, Space or Enter on web, and a screen
+  reader's double-tap and hold on native; a line under the name field says what to do next. An inline confirm keeps
+  Tab on its buttons and Escape (or the Android back button) on itself. The words are the catalogue's
+  (`ui::confirm.*`, `ui::press_again_button.*`, `ui::hold_confirm_dialog.*`, `ui::reason_dialog.*`) in all seven
+  languages, unless the caller passes its own.
 
 ## Charts
 

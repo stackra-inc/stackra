@@ -713,3 +713,18 @@ export { ContactSupportButton } from "#native/contact-support-button/contact-sup
 export type { ContactSupportButtonProps } from "#native/contact-support-button/contact-support-button.props";
 export { RequirementsCenter } from "#native/requirements-center/requirements-center";
 export type { RequirementsCenterProps } from "#native/requirements-center/requirements-center.props";
+export { CostButton } from "#native/cost-button/cost-button";
+export type { CostButtonProps } from "#native/cost-button/cost-button.props";
+export { PressAgainButton } from "#native/press-again-button/press-again-button";
+export type { PressAgainButtonProps } from "#native/press-again-button/press-again-button.props";
+export { InlineConfirm } from "#native/inline-confirm/inline-confirm";
+export type { InlineConfirmProps } from "#native/inline-confirm/inline-confirm.props";
+export { HoldConfirmDialog } from "#native/hold-confirm-dialog/hold-confirm-dialog";
+export type { HoldConfirmDialogProps } from "#native/hold-confirm-dialog/hold-confirm-dialog.props";
+export { ReasonDialog } from "#native/reason-dialog/reason-dialog";
+export type { ReasonDialogProps } from "#native/reason-dialog/reason-dialog.props";
+export { StepUpProvider } from "#react/hooks/step-up-provider";
+export type { StepUpProviderProps } from "#react/hooks/step-up-provider.props";
+export { useStepUp } from "#react/hooks/use-step-up";
+export { useUnsavedGuard } from "#react/hooks/use-unsaved-guard";
+export { confirmationOf } from "#core/functions/confirmation-of.function";

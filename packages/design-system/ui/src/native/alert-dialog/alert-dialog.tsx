@@ -16,10 +16,12 @@
  *           question (`unstable_accessibilityContainerViewIsModal`, which HeroUI Native marks unstable), as Modal and
  *           Drawer do. The confirm button is `danger` for the `danger` tone and `primary` otherwise. The
  *           tone's icon is drawn by name; the kit registers the four tone icons itself, and an app's own icon of the
- *           same name wins.
+ *           same name wins. While the confirmed work runs (`isLoading`, or a promise `onConfirm` returned) the confirm
+ *           button is busy and nothing closes the dialog; a resolved promise closes it, a rejected one leaves it open,
+ *           and `false` keeps it open, as on web.
  * Runtime: react-native
  * Governing contract: ADR 0302 (decision 3, adapted forms); ADR 0303 (decision 7); ADR 0312; ADR 0165 (HeroUI Native
- *          on native); WAI-ARIA `alertdialog`; WCAG 2.2 SC 1.4.1 and 4.1.2.
+ *          on native); STA-3049 (busy state); WAI-ARIA `alertdialog`; WCAG 2.2 SC 1.4.1 and 4.1.2.
  */
 import type { Tone } from "@stackra/contracts";
 import { Dialog, useThemeColor, type ThemeColor } from "heroui-native";
@@ -28,6 +30,7 @@ import { useState, type ReactElement } from "react";
 import { View } from "react-native";
 
 import { FEEDBACK_BY_TONE } from "#core/constants/feedback-by-tone.constant";
+import { isThenable } from "#core/functions/is-thenable.function";
 import { ICON_SIZES } from "#core/constants/icon-sizes.constant";
 import { Button } from "#native/button/button";
 import { SlotIcon } from "#native/slot-icon/slot-icon";
@@ -46,9 +49,10 @@ const ICON_COLOURS: Readonly<
 });
 
 /**
- * A modal that interrupts the user to confirm or refuse one decision. Confirming calls `onConfirm` and closes it;
- * every other way out (cancel, the Android back button, a press outside when `isDismissable`) calls `onCancel` and
- * closes it. It must sit inside HeroUI Native's provider, which hosts the portal the dialog draws in.
+ * A modal that interrupts the user to confirm or refuse one decision. Confirming calls `onConfirm` and closes it, at
+ * once or once the promise it returned resolves; every other way out (cancel, the Android back button, a press outside
+ * when `isDismissable`) calls `onCancel` and closes it, unless the confirmed work is still running. It must sit inside
+ * HeroUI Native's provider, which hosts the portal the dialog draws in.
  */
 export function AlertDialog({
   title,
@@ -64,12 +68,15 @@ export function AlertDialog({
   isDismissable = false,
   isKeyboardDismissDisabled = false,
   isConfirmDisabled = false,
+  isLoading = false,
   onConfirm,
   onCancel,
   ...rest
 }: AlertDialogProps): ReactElement {
   const [ownIsOpen, setOwnIsOpen] = useState(defaultOpen);
+  const [isRunning, setRunning] = useState(false);
   const isShown = isOpen ?? ownIsOpen;
+  const isBusy = isLoading || isRunning;
   const colours = ICON_COLOURS[tone];
   const background = useThemeColor(colours.background);
   const foreground = useThemeColor(colours.foreground);
@@ -78,13 +85,28 @@ export function AlertDialog({
     if (isOpen === undefined) setOwnIsOpen(next);
     onOpenChange?.(next);
   };
+  // While the confirmed work runs, no way out closes the dialog: the work's answer does.
   const cancel = () => {
+    if (isBusy) return;
     onCancel?.();
     setIsShown(false);
   };
   const confirm = () => {
-    onConfirm?.();
-    setIsShown(false);
+    const result = onConfirm?.();
+    if (result === false) return;
+    if (!isThenable(result)) {
+      setIsShown(false);
+      return;
+    }
+    setRunning(true);
+    result.then(
+      () => {
+        setRunning(false);
+        setIsShown(false);
+      },
+      // A refused confirm stays open, so the user can try again or cancel.
+      () => setRunning(false),
+    );
   };
 
   const drawn = icon === false ? undefined : (icon ?? FEEDBACK_BY_TONE[tone].icon);
@@ -125,12 +147,13 @@ export function AlertDialog({
             children
           )}
           <View className="flex-row justify-end gap-3">
-            <Button variant="secondary" onPress={cancel}>
+            <Button variant="secondary" isDisabled={isBusy} onPress={cancel}>
               {cancelLabel}
             </Button>
             <Button
               variant={tone === "danger" ? "danger" : "primary"}
               isDisabled={isConfirmDisabled}
+              isLoading={isBusy}
               onPress={confirm}
             >
               {confirmLabel}

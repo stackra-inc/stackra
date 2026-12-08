@@ -1398,5 +1398,24 @@
     "failed_complete": "No se pudo marcar como hecho. Inténtalo de nuevo.",
     "failed_check": "No se pudo ejecutar la comprobación. Inténtalo de nuevo.",
     "failed_support": "No se pudo enviar tu mensaje. Inténtalo de nuevo."
+  },
+  "confirm": {
+    "cancel": "Cancelar",
+    "question": "¿{action}?"
+  },
+  "press_again_button": {
+    "armed": "Pulse de nuevo para confirmar"
+  },
+  "hold_confirm_dialog": {
+    "name_label": "Escriba «{name}» para confirmar",
+    "locked": "Escriba el nombre para activar el botón.",
+    "unlocked": "Ahora mantenga pulsado el botón hasta que se llene.",
+    "hint": "Mantenga pulsado hasta que el botón se llene."
+  },
+  "reason_dialog": {
+    "label": "Motivo",
+    "description": "Su motivo se guarda con este cambio.",
+    "required": "Indique un motivo.",
+    "too_short": "{min, plural, one {Indique un motivo de al menos # carácter.} other {Indique un motivo de al menos # caracteres.}}"
   }
 }

@@ -5,7 +5,8 @@
  *          `isDismissable` alone, lets the back button refuse the question unless `isKeyboardDismissDisabled` is set,
  *          allows the swipe only when both may dismiss, confirms and refuses through its buttons, colours the confirm
  *          button by tone, refuses a confirming press while disabled, wraps a string child in Text, follows a
- *          controlled state, and passes content props through.
+ *          controlled state, stays open and busy while a confirm's promise runs (closing when it resolves, staying when
+ *          it rejects or the confirm returns false, and while `isLoading`), and passes content props through.
  * Boundary: React Native does not render in vitest, so react-native, heroui-native, the Button, the icon slot and the
  *           Text are replaced by recording stand-ins that render plain DOM; what reaches them is checked, not how they
  *           draw.
@@ -21,6 +22,20 @@ import type { ReactNode } from "react";
 import type { AlertDialogContractProps } from "#contracts/types/alert-dialog-contract-props.type";
 import { AlertDialog } from "#native/alert-dialog/alert-dialog";
 import type { AlertDialogProps } from "#native/alert-dialog/alert-dialog.props";
+
+/** A promise the test settles by hand. */
+function deferred(): {
+  readonly promise: Promise<void>;
+  readonly resolve: () => void;
+  readonly reject: () => void;
+} {
+  const handles: { resolve?: () => void; reject?: () => void } = {};
+  const promise = new Promise<void>((resolve, reject) => {
+    handles.resolve = resolve;
+    handles.reject = () => reject(new Error("refused"));
+  });
+  return { promise, resolve: () => handles.resolve?.(), reject: () => handles.reject?.() };
+}
 
 /** The props the stand-ins were last handed, by part. */
 const received = vi.hoisted(() => ({
@@ -291,6 +306,44 @@ describe("AlertDialog (native)", () => {
     render(ui({ children: <b data-testid="mine">Type the name.</b> }));
     expect(screen.queryByTestId("text")).toBeNull();
     expect(screen.getByTestId("mine")).toBeTruthy();
+  });
+
+  it("stays open and busy while a confirm's promise runs, and closes once it resolves", async () => {
+    const work = deferred();
+    const onConfirm = vi.fn(() => work.promise);
+    const onCancel = vi.fn();
+    render(ui({ onConfirm, onCancel }));
+    fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+    expect(onConfirm).toHaveBeenCalledOnce();
+    expect(lastButton("Delete")).toMatchObject({ isLoading: true });
+    expect(lastButton("Keep")).toMatchObject({ isDisabled: true });
+    act(() => (received.root["onOpenChange"] as (next: boolean) => void)(false));
+    expect(onCancel).not.toHaveBeenCalled();
+    expect(screen.getByTestId("content")).toBeTruthy();
+    await act(async () => work.resolve());
+    expect(screen.queryByTestId("content")).toBeNull();
+  });
+
+  it("stays open, no longer busy, when a confirm's promise rejects or the confirm returns false", async () => {
+    const work = deferred();
+    const onConfirm = () => work.promise;
+    const { unmount } = render(ui({ onConfirm }));
+    fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+    await act(async () => work.reject());
+    expect(screen.getByTestId("content")).toBeTruthy();
+    expect(lastButton("Delete")).toMatchObject({ isLoading: false });
+    unmount();
+    const onOpenChange = vi.fn();
+    render(ui({ onConfirm: () => false, onOpenChange }));
+    fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+    expect(screen.getByTestId("content")).toBeTruthy();
+    expect(onOpenChange).not.toHaveBeenCalled();
+  });
+
+  it("shows the busy state the caller sets with isLoading", () => {
+    render(ui({ isLoading: true }));
+    expect(lastButton("Delete")).toMatchObject({ isLoading: true });
+    expect(lastButton("Keep")).toMatchObject({ isDisabled: true });
   });
 
   it("passes content props through and refuses HeroUI's names and a missing label", () => {

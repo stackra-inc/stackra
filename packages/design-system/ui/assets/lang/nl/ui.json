@@ -1398,5 +1398,24 @@
     "failed_complete": "Dit kon niet als klaar worden gemarkeerd. Probeer het opnieuw.",
     "failed_check": "De controle kon niet worden uitgevoerd. Probeer het opnieuw.",
     "failed_support": "Je bericht kon niet worden verstuurd. Probeer het opnieuw."
+  },
+  "confirm": {
+    "cancel": "Annuleren",
+    "question": "{action}?"
+  },
+  "press_again_button": {
+    "armed": "Druk nogmaals om te bevestigen"
+  },
+  "hold_confirm_dialog": {
+    "name_label": "Typ ‘{name}’ om te bevestigen",
+    "locked": "Typ de naam om de knop te ontgrendelen.",
+    "unlocked": "Houd de knop nu ingedrukt tot hij vol is.",
+    "hint": "Ingedrukt houden tot de knop vol is."
+  },
+  "reason_dialog": {
+    "label": "Reden",
+    "description": "Je reden wordt bij deze wijziging opgeslagen.",
+    "required": "Geef een reden op.",
+    "too_short": "{min, plural, one {Geef een reden van minstens # teken op.} other {Geef een reden van minstens # tekens op.}}"
   }
 }

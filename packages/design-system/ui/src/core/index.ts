@@ -93,3 +93,8 @@ export { presenceSlotOf } from "#core/functions/presence-slot-of.function";
 export { localizedTextOf } from "#core/functions/localized-text-of.function";
 export { requirementActionsOf } from "#core/functions/requirement-actions-of.function";
 export { isRequirementUrl } from "#core/functions/is-requirement-url.function";
+export { confirmationOf } from "#core/functions/confirmation-of.function";
+export { typedNameMatches } from "#core/functions/typed-name-matches.function";
+export { reasonProblemOf } from "#core/functions/reason-problem-of.function";
+export { PRESS_AGAIN_TIMEOUT } from "#core/constants/press-again-timeout.constant";
+export { HOLD_TO_CONFIRM_DURATION } from "#core/constants/hold-to-confirm-duration.constant";
