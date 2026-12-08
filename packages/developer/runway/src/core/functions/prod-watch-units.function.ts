@@ -20,7 +20,7 @@ import type { ProdWatchPlan } from "#core/types/prod-watch-plan.type";
  *                  secrets (`/ops` by default).
  * @returns the unit name (without its suffix) and the two files' texts.
  * @example
- * const units = prodWatchUnits(plan, { project: "tanel", workingDirectory: "/home/build/tanel" });
+ * const units = prodWatchUnits(plan, { project: "tanel", workingDirectory: "/srv/acme" });
  * // units.name === "tanel-prod-watch-production"; write units.service and units.timer under ~/.config/systemd/user/
  */
 export function prodWatchUnits(

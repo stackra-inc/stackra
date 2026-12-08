@@ -29,7 +29,7 @@ export class ProdWatchCommand extends Command({
   bin: true,
   examples: [
     "stackra prod-watch run --env production",
-    "stackra prod-watch units --env production --dir /home/build/tanel",
+    "stackra prod-watch units --env production --dir /srv/acme",
   ],
 }) {
   /** What to do. */
