@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "4b0fc93cd2c0ed3c",
+    "hash": "ccfba795db999140",
     "heroDoc": "vendor/heroui/react/text-area.json",
     "propsFiles": ["ui/src/react/text-area/text-area.props.ts"]
   },
@@ -169,6 +169,13 @@
           "type": "string"
         },
         {
+          "description": "False to leave Tamo out of this field. Tamo's actions show (on hover or focus) only on a plain `text` field, with\nthe AI module installed and Tamo on for the screen and the field (ADR 0507); never on a password, phone or email.",
+          "name": "ai",
+          "required": false,
+          "source": "stackra",
+          "type": "boolean"
+        },
+        {
           "description": "Hint text drawn inside the empty input. It never replaces the label: it is gone once the user types.",
           "name": "placeholder",
           "required": false,
@@ -217,13 +224,6 @@
           "required": false,
           "source": "stackra",
           "type": "string"
-        },
-        {
-          "description": "False to leave Tamo out of this field. Tamo's actions show (on hover or focus) only on a plain `text` field, with\nthe AI module installed and Tamo on for the screen and the field (ADR 0507); never on a password, phone or email.",
-          "name": "ai",
-          "required": false,
-          "source": "stackra",
-          "type": "boolean"
         },
         {
           "description": "Autocomplete hint for the browser.",

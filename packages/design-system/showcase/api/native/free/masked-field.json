@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "9e3157659dc3b979",
+    "hash": "b72dbd9c1de435a1",
     "propsFiles": ["ui/src/native/masked-field/masked-field.props.ts"]
   },
   "importLine": "import { MaskedField } from \"@stackra/ui/native\";",
@@ -69,6 +69,13 @@
           "type": "string"
         },
         {
+          "description": "False to leave Tamo out of this field. Tamo's actions show (on hover or focus) only on a plain `text` field, with\nthe AI module installed and Tamo on for the screen and the field (ADR 0507); never on a password, phone or email.",
+          "name": "ai",
+          "required": false,
+          "source": "stackra",
+          "type": "boolean"
+        },
+        {
           "description": "Hint text drawn inside the empty input. It never replaces the label: it is gone once the user types.",
           "name": "placeholder",
           "required": false,
@@ -116,13 +123,6 @@
           "required": false,
           "source": "stackra",
           "type": "string"
-        },
-        {
-          "description": "False to leave Tamo out of this field. Tamo's actions show (on hover or focus) only on a plain `text` field, with\nthe AI module installed and Tamo on for the screen and the field (ADR 0507); never on a password, phone or email.",
-          "name": "ai",
-          "required": false,
-          "source": "stackra",
-          "type": "boolean"
         },
         {
           "description": "Styles the root.",

@@ -177,7 +177,16 @@
   {
     "category": "foundations",
     "description": "Colours, contrast, radius and motion tokens of the system.",
-    "headings": ["Colour roles", "Typography", "Spacing", "Radius", "Shadows", "Motion"],
+    "headings": [
+      "Colour roles",
+      "Typography",
+      "Spacing",
+      "Radius",
+      "Shadows",
+      "Motion",
+      "Surface ladder",
+      "Feedback family"
+    ],
     "key": "free/foundations",
     "keywords": ["tokens", "colours", "theme", "contrast"],
     "lang": "en",
@@ -189,7 +198,16 @@
   {
     "category": "foundations",
     "description": "ألوان النظام وتباينه وأنصاف أقطاره ورموز حركته.",
-    "headings": ["أدوار الألوان", "الطباعة", "التباعد", "نصف القطر", "الظلال", "الحركة"],
+    "headings": [
+      "أدوار الألوان",
+      "الطباعة",
+      "التباعد",
+      "نصف القطر",
+      "الظلال",
+      "الحركة",
+      "سلّم الأسطح",
+      "عائلة الإشعارات"
+    ],
     "key": "free/foundations",
     "keywords": ["رموز التصميم", "ألوان", "سمة"],
     "lang": "ar",
@@ -13845,6 +13863,7 @@
       "children",
       "className",
       "id",
+      "indicator",
       "ref",
       "render",
       "size",
@@ -13869,6 +13888,7 @@
       "children",
       "className",
       "id",
+      "indicator",
       "ref",
       "render",
       "size",
@@ -15252,7 +15272,8 @@
       "With an error",
       "Compact",
       "Inside a drawer",
-      "Right to left"
+      "Right to left",
+      "At phone width"
     ],
     "key": "free/stepper",
     "keywords": ["stepper", "steps", "wizard", "progress", "checkout", "onboarding", "multi-step"],
@@ -15275,7 +15296,15 @@
   {
     "category": "navigation",
     "description": "خطوات المهمة الطويلة: أين وصل المستخدم وما تبقّى، أفقيًا أعلى الشاشة أو عموديًا على جانبها.",
-    "headings": ["أفقي", "عمودي", "مع خطأ", "مختصر", "داخل درج", "من اليمين إلى اليسار"],
+    "headings": [
+      "أفقي",
+      "عمودي",
+      "مع خطأ",
+      "مختصر",
+      "داخل درج",
+      "من اليمين إلى اليسار",
+      "بعرض الهاتف"
+    ],
     "key": "free/stepper",
     "keywords": ["مراحل", "خطوات", "معالج", "إتمام الطلب", "بدء الاستخدام"],
     "lang": "ar",

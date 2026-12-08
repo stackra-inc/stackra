@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "64dc319962819193",
+    "hash": "6d5bd22e65d002eb",
     "propsFiles": ["ui/src/native/image/image.props.ts"]
   },
   "importLine": "import { Image } from \"@stackra/ui/native\";",
@@ -31,6 +31,14 @@
           "type": "boolean"
         },
         {
+          "default": "\"lazy\"",
+          "description": "When the web browser loads the image: `\"lazy\"` waits until it nears the viewport, `\"eager\"` loads it at once,\nsuch as the first picture of a hero above the fold. Defaults to `\"lazy\"`, or `\"eager\"` with `isPriority`, so\nnothing changes for an existing screen. Unlike `isPriority` it does not raise the fetch priority or skip the\nfade-in. Native images have no lazy loading, so React Native ignores it.",
+          "name": "loading",
+          "required": false,
+          "source": "stackra",
+          "type": "\"eager\" | \"lazy\""
+        },
+        {
           "description": "The image URL; the fallback icon shows while it is missing or after it fails to load.",
           "name": "src",
           "required": false,
@@ -50,14 +58,6 @@
           "required": false,
           "source": "stackra",
           "type": "string"
-        },
-        {
-          "default": "\"lazy\"",
-          "description": "When the web browser loads the image: `\"lazy\"` waits until it nears the viewport, `\"eager\"` loads it at once,\nsuch as the first picture of a hero above the fold. Defaults to `\"lazy\"`, or `\"eager\"` with `isPriority`, so\nnothing changes for an existing screen. Unlike `isPriority` it does not raise the fetch priority or skip the\nfade-in. Native images have no lazy loading, so React Native ignores it.",
-          "name": "loading",
-          "required": false,
-          "source": "stackra",
-          "type": "\"eager\" | \"lazy\""
         },
         {
           "description": "A tiny image (a few pixels wide) drawn blurred until `src` loads, then faded out.",

@@ -3032,6 +3032,8 @@ export const DEMOS: Readonly<Record<string, ComponentDemos>> = {
       publish: { Demo: FreeRequirementsCenterPublish, code: FreeRequirementsCenterPublishCode },
       statuses: { Demo: FreeRequirementsCenterStatuses, code: FreeRequirementsCenterStatusesCode },
     },
+    // oxlint-disable-next-line typescript/no-require-imports -- a lazy require, one JSON per opened screen
+    api: () => require("@stackra/showcase/api/native/free/requirements-center.json") as ApiDoc,
   },
   "free/resource-form-page": {
     examples: {

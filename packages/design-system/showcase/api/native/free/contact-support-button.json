@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "acb4de890b22dd41",
+    "hash": "8bf453cab2773fa8",
     "propsFiles": ["ui/src/native/contact-support-button/contact-support-button.props.ts"]
   },
   "importLine": "import { ContactSupportButton } from \"@stackra/ui/native\";",
@@ -9,11 +9,11 @@
     {
       "events": [
         {
-          "description": "Called with the message. It resolves with the support conversation's id when the host has it; the dialog then\nsays the conversation is open. A rejection keeps the dialog open with the failure in the catalogue's words.",
+          "description": "Called with the message. It resolves with the support conversation's id (a string) when the host has it; the\ndialog then says the conversation is open, and any other value is ignored. A rejection keeps the dialog open with\nthe failure in the catalogue's words.",
           "name": "onSend",
           "required": true,
           "source": "stackra",
-          "type": "(message: string) => Promise<string | void | undefined>"
+          "type": "(message: string) => Promise<unknown>"
         }
       ],
       "name": "ContactSupportButton",

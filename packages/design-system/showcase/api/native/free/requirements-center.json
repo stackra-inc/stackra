@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "7dab0421b67c2e11",
+    "hash": "5a959654205b0c7e",
     "propsFiles": ["ui/src/native/requirements-center/requirements-center.props.ts"]
   },
   "importLine": "import { RequirementsCenter } from \"@stackra/ui/native\";",
@@ -58,11 +58,11 @@
           "type": "(id: string) => Promise<unknown>"
         },
         {
-          "description": "Sends a message to support about the requirement. It resolves with the support conversation's id when the host\nhas it, so the button can say the conversation is open.",
+          "description": "Sends a message to support about the requirement. It resolves with the support conversation's id (a string)\nwhen the host has it, so the button can say the conversation is open; any other value is ignored.",
           "name": "onContactSupport",
           "required": false,
           "source": "stackra",
-          "type": "(id: string, message: string) => Promise<string | void | undefined>"
+          "type": "(id: string, message: string) => Promise<unknown>"
         }
       ],
       "name": "RequirementsCenter",

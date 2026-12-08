@@ -583,7 +583,7 @@
   "free/feedback-icon": {
     "native": true,
     "partsCount": 1,
-    "propsCount": 2,
+    "propsCount": 3,
     "react": true
   },
   "free/field": {
@@ -1606,7 +1606,7 @@
   "free/status-badge": {
     "native": true,
     "partsCount": 1,
-    "propsCount": 21,
+    "propsCount": 22,
     "react": true
   },
   "free/status-indicator": {
