@@ -262,8 +262,9 @@ targets:
       docs:
         path: apps/docs
         preset: public-site
-        # The custom domain is the only public URL. The hostname's old CNAME to Mintlify must be removed before the
-        # first deploy, or Cloudflare refuses to attach it. Logs keep one request in ten.
+        # The custom domain is the only public URL. The hostname's old CNAME to Mintlify must be removed (by the owner:
+        # DNS) before the first deploy; Runway refuses to deploy while it is there, since wrangler would replace it
+        # without asking (STA-3722). Logs keep one request in ten.
         customDomains: [docs.stackra.figentra.com]
         workersDev: false
         previewUrls: false
@@ -296,8 +297,8 @@ secrets:
   ci:
     # Core's own deploy token (ADR 0519 decision 8): an account token scoped to Editor on the `stackra-static`,
     # `stackra-registry`, `stackra-turbo-cache` and `stackra-docs` Workers, plus Workers Routes Write on figentra.com.
-    # The name stays; the owner replaces the broad token's value in `/ci` with it (STA-1991). A first deploy of a new
-    # Worker is the owner's.
+    # The name stays; the owner replaces the broad token's value in `/ci` with it (STA-1991). Runway's first deploy of a
+    # Worker that does not exist yet is `wrangler deploy` (STA-3722), so the token must be allowed to create it.
     - CLOUDFLARE_API_TOKEN
     - CLOUDFLARE_API_TOKEN_READ
     - UNIWIND_AUTH_TOKEN
