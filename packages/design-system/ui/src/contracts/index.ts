@@ -684,7 +684,6 @@ export { RequirementAnswerKind } from "#contracts/enums/requirement-answer-kind.
 export { RequirementCheckKind } from "#contracts/enums/requirement-check-kind.enum";
 export { RequirementStatus } from "#contracts/enums/requirement-status.enum";
 export { RequirementStore } from "#contracts/enums/requirement-store.enum";
-export type { LocalizedText } from "#contracts/types/localized-text.type";
 export type { RequirementActions } from "#contracts/types/requirement-actions.type";
 export type { RequirementAllowedActions } from "#contracts/types/requirement-allowed-actions.type";
 export type { RequirementAttestation } from "#contracts/types/requirement-attestation.type";

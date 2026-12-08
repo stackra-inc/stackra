@@ -5,7 +5,7 @@
  * Runtime: isomorphic
  * Governing contract: ADR 0305 (rules 10 and 12); STA-3735.
  */
-import type { LocalizedText } from "#contracts/types/localized-text.type";
+import type { LocalizedText } from "@stackra/contracts";
 import type { RequirementStepLink } from "#contracts/types/requirement-step-link.type";
 
 /** One guided step of a requirement. */

@@ -6,7 +6,7 @@
  * Runtime: isomorphic
  * Governing contract: ADR 0403 (seven languages, English the fallback); ADR 0302 (decision 3); STA-3735.
  */
-import type { LocalizedText } from "#contracts/types/localized-text.type";
+import type { LocalizedText } from "@stackra/contracts";
 
 /**
  * A localized text in the given locale.
