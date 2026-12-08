@@ -1,8 +1,8 @@
 /**
  * Stackra file contract:
- * Purpose: `ScopeBrand`: one public namespace as the browser shows it: its scope row's access, its parsed display
- *          configuration (title, description, logo, colours, links, owner team, hosts, order, kinds) and its item
- *          counts per kind.
+ * Purpose: `ScopeBrand`: one public namespace as the browser shows it: its scope row's access and licence rule, its
+ *          parsed display configuration (title, description, logo, colours, links, owner team, hosts, order, kinds)
+ *          and its item counts per kind.
  * Boundary: type only; built by `scopeBrandsOf` from D1 rows, every value already checked (URLs are https, colours
  *           are #hex or oklch(), the logo SVG is inline and script-free).
  * Runtime: worker
@@ -17,6 +17,12 @@ export interface ScopeBrand {
   readonly scope: string;
   /** Who may read it: anyone, or licence holders. Internal scopes never become a `ScopeBrand`. */
   readonly access: "open" | "licensed";
+  /**
+   * The scope row's licence rule: `open-source`, or `commercial` for a scope that is not open source (Stackra Pro,
+   * or a proprietary, all-rights-reserved scope such as `@tanel`, migration 0020). An `open` scope with the
+   * `commercial` rule is labelled "Proprietary", never "Open".
+   */
+  readonly licence: "open-source" | "commercial";
   /** The namespace's name; the scope when the configuration has none. */
   readonly title: LocalisedText;
   /** One line about the namespace, or null. */

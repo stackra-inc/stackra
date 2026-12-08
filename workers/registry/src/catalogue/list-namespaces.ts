@@ -1,8 +1,9 @@
 /**
  * Stackra file contract:
  * Purpose: `listNamespaces`: `GET /` for a client that is not a browser (npm, pnpm, Yarn, curl, an agent): the
- *          registry's public namespaces as JSON, each with its access, title, description, item counts per kind and
- *          links, so a request to the registry root never gets an HTML page it cannot read (STA-3774).
+ *          registry's public namespaces as JSON, each with its access, licence rule (`open-source` or `commercial`),
+ *          title, description, item counts per kind and links, so a request to the registry root never gets an HTML
+ *          page it cannot read (STA-3774).
  * Boundary: metadata only, to anyone, for the `open` and `licensed` scopes (an `internal` scope is never listed), the
  *           same counts as the browser's home page; publicly cached with `Vary: accept`, because a browser gets the
  *           HTML home on the same URL.
@@ -30,6 +31,7 @@ export async function listNamespaces(deps: RegistryDeps): Promise<Response> {
       namespaces: brands.map((brand) => ({
         scope: brand.scope,
         access: brand.access,
+        licence: brand.licence,
         title: brand.title.en,
         description: brand.description?.en ?? null,
         items: brand.items,

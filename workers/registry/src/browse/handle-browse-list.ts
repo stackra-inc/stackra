@@ -1,9 +1,9 @@
 /**
  * Stackra file contract:
  * Purpose: `handleBrowseList`: `GET /` and `GET /ar/` for a browser: the Figentra Registry home. Without a filter it
- *          shows one card per public namespace (logo, one line, item counts per kind, open or licensed, "coming soon"
- *          when it has no item yet) and the kind chips; with `?q=` or `?kind=` it shows the matching items of every
- *          namespace, grouped by namespace. On a host whose `/` opens a namespace (`display.hosts`, such as
+ *          shows one card per public namespace (logo, one line, item counts per kind, open, proprietary or licensed,
+ *          "coming soon" when it has no item yet) and the kind chips; with `?q=` or `?kind=` it shows the matching
+ *          items of every namespace, grouped by namespace. On a host whose `/` opens a namespace (`display.hosts`, such as
  *          npm.stackra.figentra.com for `@stackra`) it answers that namespace's page instead, in place (no redirect).
  * Boundary: reads the public scopes and the catalogue only, so it shows exactly what `/-/stackra/v1/catalogue` lists:
  *           no `internal` scope and no `name_rules` name. The namespace list is data (`scopes` rows), never code.
@@ -12,6 +12,7 @@
  * Governing contract: ADR 0453 (decisions 10 to 13); ADR 0461 (decision 3); ADR 0527 (namespaces as data); STA-1608
  *                     spec FR-001, FR-002, FR-007; STA-3774.
  */
+import { accessBadge } from "#src/browse/access-badge";
 import { browsePage } from "#src/browse/browse-page";
 import { catalogueRows } from "#src/browse/catalogue-rows";
 import { countText } from "#src/browse/count-text";
@@ -46,10 +47,7 @@ const scopeCard = (brand: ScopeBrand, locale: BrowseLocale): string => {
         `<li>${escapeHtml(kindLabel(kind, locale, brand))} <span class="count" dir="ltr">${brand.counts[kind] ?? 0}</span></li>`,
     )
     .join("");
-  const access =
-    brand.access === "open"
-      ? `<span class="badge">${escapeHtml(text.open)}</span>`
-      : `<span class="badge pro">${escapeHtml(text.licensed)}</span>`;
+  const access = accessBadge(brand, locale);
   return `<li class="card scope-card"${style === "" ? "" : ` style="${escapeHtml(style)}"`}>
 ${scopeLogo(brand, locale)}
 <a class="name" href="${escapeHtml(localePath(locale, `/${brand.scope}`))}"><bdi>${escapeHtml(brand.title[locale])}</bdi></a>

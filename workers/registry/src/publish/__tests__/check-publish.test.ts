@@ -1,8 +1,8 @@
 /**
  * Stackra file contract:
  * Purpose: unit tests of `checkPublish`: the kinds and their naming, both licence rules (commercial, with sources
- *          allowed only in an internal scope; open-source with NOTICE), version and name mismatches, semver, and the
- *          client digests.
+ *          allowed only in an internal scope, in a licensed or an open proprietary scope such as `@tanel`; open-source
+ *          with NOTICE), version and name mismatches, semver, and the client digests.
  * Boundary: pure.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0453 (decisions 7 and 11).
@@ -123,6 +123,32 @@ describe("checkPublish", () => {
       reasons: ["src/ must not be published", "source maps must not be published"],
     });
     expect(pro(["package.json"])).toEqual({ ok: false, reasons: ["LICENSE file is missing"] });
+  });
+
+  it("applies the commercial rule to an open, proprietary scope (@tanel, migration 0020)", () => {
+    const TANEL: ScopeRow = { ...OPEN, scope: "@tanel", licence_rule: "commercial" };
+    const pkg = { name: "@tanel/cli", version: "1.0.0", license: "SEE LICENSE IN LICENSE" };
+    const tanel = (files: string[], packageJson: Record<string, unknown> = pkg) =>
+      checkPublish(
+        candidate(packageJson, {
+          name: "@tanel/cli",
+          scope: TANEL,
+          contents: { files, packageJson },
+        }),
+      );
+    expect(tanel(["package.json", "LICENSE", "dist/index.mjs"])).toEqual({
+      ok: true,
+      kind: "package",
+    });
+    // An open-source licence is refused: the scope is all rights reserved until the owner opens it.
+    expect(tanel(["package.json", "LICENSE"], { ...pkg, license: "MIT" })).toEqual({
+      ok: false,
+      reasons: ['@tanel packages must name the licence "SEE LICENSE IN LICENSE"'],
+    });
+    expect(tanel(["package.json", "LICENSE", "src/index.ts", "dist/index.mjs.map"])).toEqual({
+      ok: false,
+      reasons: ["src/ must not be published", "source maps must not be published"],
+    });
   });
 
   it("lets an internal commercial scope ship sources and maps, and nothing else", () => {

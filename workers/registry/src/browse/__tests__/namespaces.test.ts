@@ -5,12 +5,16 @@
  *          "coming soon", the Figentra wordmark, kind chips), a namespace page (branding from its display
  *          configuration, health line, `.npmrc`, kind tabs and filters, each kind's action), the host whose `/`
  *          opens `@stackra` (in place, never a redirect) and the hosts that show the home, JSON for every client that
- *          is not a browser, a namespace added by configuration alone, internal scopes never shown, and Arabic.
- * Boundary: test only; D1 is node:sqlite with the real migrations (0019 seeds the display rows), everything else in
- *           memory.
+ *          is not a browser, a namespace added by configuration alone, internal scopes never shown, and Arabic. Also
+ *          Tanel's confirmed settings (migration 0020): proprietary (never "Open"), its colours, gallery link,
+ *          "Workflow templates" tab and "Use in Tanel" links, and the migration applied twice leaving the same row.
+ * Boundary: test only; D1 is node:sqlite with the real migrations (0019 seeds the display rows, 0020 sets Tanel's),
+ *           everything else in memory.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0453 (decisions 4, 10 to 13); ADR 0527; STA-3774.
  */
+import { readFileSync } from "node:fs";
+
 import { activeLicence } from "#src/__tests__/fixtures/memory-bindings.fixture";
 import {
   ALIAS_HOST,
@@ -65,22 +69,17 @@ const get = async (
   return { status: response.status, html: await response.text(), headers: response.headers };
 };
 
-/** A scope and one item of it written straight into D1: what an owner's migration and a publish would leave. */
-const insertScope = (
-  registry: Registry,
-  scope: string,
-  readRule: string,
-  display: unknown,
-  item?: { readonly name: string; readonly kind: string; readonly description: string },
-): void => {
+/** One item of a scope as a publish would leave it. */
+interface TestItem {
+  readonly name: string;
+  readonly kind: string;
+  readonly description: string;
+  readonly license?: string;
+}
+
+/** One item written straight into D1 under an existing scope: what a publish would leave (no tarball). */
+const insertItem = (registry: Registry, scope: string, item: TestItem): void => {
   const at = "2026-12-08T10:00:00.000Z";
-  registry.sqlite
-    .prepare(
-      `INSERT INTO scopes (scope, read_rule, licence_rule, commercial_licence, created_at, display)
-       VALUES (?, ?, 'open-source', 'SEE LICENSE IN LICENSE', ?, ?)`,
-    )
-    .run(scope, readRule, at, typeof display === "string" ? display : JSON.stringify(display));
-  if (item === undefined) return;
   registry.sqlite
     .prepare(
       "INSERT INTO packages (name, scope, kind, created_at, modified_at) VALUES (?, ?, ?, ?, ?)",
@@ -97,6 +96,7 @@ const insertScope = (
       JSON.stringify({
         name: item.name,
         description: item.description,
+        ...(item.license === undefined ? {} : { license: item.license }),
         stackra: { kind: item.kind },
       }),
       at,
@@ -104,6 +104,28 @@ const insertScope = (
   registry.sqlite
     .prepare("INSERT INTO dist_tags (name, tag, version) VALUES (?, 'latest', '1.0.0')")
     .run(item.name);
+};
+
+/** A scope and one item of it written straight into D1: what an owner's migration and a publish would leave. */
+const insertScope = (
+  registry: Registry,
+  scope: string,
+  readRule: string,
+  display: unknown,
+  item?: TestItem,
+): void => {
+  registry.sqlite
+    .prepare(
+      `INSERT INTO scopes (scope, read_rule, licence_rule, commercial_licence, created_at, display)
+       VALUES (?, ?, 'open-source', 'SEE LICENSE IN LICENSE', ?, ?)`,
+    )
+    .run(
+      scope,
+      readRule,
+      "2026-12-08T10:00:00.000Z",
+      typeof display === "string" ? display : JSON.stringify(display),
+    );
+  if (item !== undefined) insertItem(registry, scope, item);
 };
 
 describe("the Figentra Registry's namespaces (STA-3774)", () => {
@@ -175,8 +197,11 @@ describe("the Figentra Registry's namespaces (STA-3774)", () => {
       expect(tanel).toContain("0 items");
       expect(tanel).toContain('<span class="badge soon">Coming soon</span>');
       expect(tanel).toContain(
-        "--scope-accent: #FF5F1F; --scope-ink: #0A0A0A; --scope-paper: #FFFFFF",
+        "--scope-accent: #FF5F1F; --scope-ink: #070707; --scope-paper: #FAFAFA",
       );
+      // Tanel is proprietary (migration 0020): anyone may install, but it never reads as open source.
+      expect(tanel).toContain('<span class="badge">Proprietary</span>');
+      expect(tanel).not.toContain('<span class="badge">Open</span>');
       // A public scope without display configuration still shows, under its scope name and a text logo.
       const oss = card("@figentra-oss");
       expect(oss).toContain(
@@ -264,16 +289,126 @@ describe("the Figentra Registry's namespaces (STA-3774)", () => {
       expect(searched.html).not.toContain('href="/package/@stackra/core"');
     });
 
-    it("shows Tanel as coming soon, ink on paper, with its configured tabs", async () => {
+    it("shows Tanel as coming soon, ink on paper, proprietary, with its gallery and configured tabs", async () => {
       const { status, html } = await get(registry, "/@tanel");
       expect(status).toBe(200);
       expect(html).toContain('<section class="scope-hero branded">');
-      expect(html).toContain("--scope-ink: #0A0A0A; --scope-paper: #FFFFFF");
+      expect(html).toContain(
+        "--scope-accent: #FF5F1F; --scope-ink: #070707; --scope-paper: #FAFAFA",
+      );
+      expect(html).toContain(
+        '<span class="scope-id" dir="ltr">@tanel</span> <span class="badge">Proprietary</span>',
+      );
+      expect(html).not.toContain('<span class="badge">Open</span>');
+      expect(html).toContain('<a href="https://app.tanel.figentra.com/gallery">Gallery</a>');
+      // The approved Shared-stem wordmark from 0019 is kept.
+      expect(html).toMatch(
+        /<span class="scope-logo" aria-hidden="true"><svg[^>]+aria-label="Tanel"/,
+      );
       expect(html).toContain('<span class="badge soon">Coming soon</span>');
       expect(html).toContain("Nothing is published in this namespace yet.");
-      for (const tab of ["Packages", "Templates", "Teammates", "Skills", "MCP servers"])
+      const tabs = [
+        "Packages",
+        "Templates",
+        "Workflow templates",
+        "Teammates",
+        "Skills",
+        "MCP servers",
+      ];
+      for (const tab of tabs)
         expect(html).toContain(`>${tab} <span class="count" dir="ltr">0</span></a>`);
-      expect(html.indexOf(">Templates <")).toBeLessThan(html.indexOf(">Teammates <"));
+      // Tabs in BROWSE_KINDS order: templates, then workflow templates, then teammates.
+      const at = tabs.map((tab) => html.indexOf(`>${tab} <span class="count"`));
+      expect(at.every((index, position) => position === 0 || index > (at[position - 1] ?? 0))).toBe(
+        true,
+      );
+    });
+
+    it("links Tanel's templates, workflow templates and teammates to Tanel", async () => {
+      insertItem(registry, "@tanel", {
+        name: "@tanel/template-crm",
+        kind: "template",
+        description: "A CRM app",
+      });
+      insertItem(registry, "@tanel", {
+        name: "@tanel/workflow-invoice-chase",
+        kind: "workflow",
+        description: "Chases unpaid invoices",
+      });
+      insertItem(registry, "@tanel", {
+        name: "@tanel/agent-sara",
+        kind: "agent",
+        description: "A sales teammate",
+      });
+      const { html } = await get(registry, "/@tanel");
+      expect(html).toContain(
+        '<a class="use" href="https://app.tanel.figentra.com/workflows/new?template=invoice-chase">Use in Tanel</a>',
+      );
+      // App templates and teammates open the gallery until Tanel sends deep links.
+      expect(
+        html.split('<a class="use" href="https://app.tanel.figentra.com/gallery">Use in Tanel</a>'),
+      ).toHaveLength(3);
+      expect(html).not.toContain("pnpm add @tanel/");
+      const arabic = await get(registry, "/ar/@tanel");
+      expect(arabic.html).toContain(">استخدمه في Tanel</a>");
+      expect(arabic.html).toContain(">قوالب سير العمل <span");
+      expect(arabic.html).toContain('<span class="badge">ملكية خاصة</span>');
+    });
+
+    it("shows a Tanel package as proprietary, all rights reserved, never Pro or open source", async () => {
+      insertItem(registry, "@tanel", {
+        name: "@tanel/cli",
+        kind: "package",
+        description: "The Tanel CLI",
+        license: "SEE LICENSE IN LICENSE",
+      });
+      const { status, html } = await get(registry, "/package/@tanel/cli");
+      expect(status).toBe(200);
+      expect(html).toContain('<span class="badge">Proprietary</span>');
+      expect(html).toContain(
+        "Proprietary, all rights reserved. The terms are in the package’s LICENSE file.",
+      );
+      expect(html).not.toContain('<span class="badge pro">');
+      expect(html).not.toContain("Stackra Pro");
+      // Anyone may install: no licence token line in its .npmrc.
+      expect(html).not.toContain("STACKRA_LICENCE_TOKEN");
+      const arabic = await get(registry, "/ar/package/@tanel/cli");
+      expect(arabic.html).toContain("ملكية خاصة، وجميع الحقوق محفوظة.");
+    });
+
+    it("leaves Tanel's row unchanged when migration 0020 runs again", () => {
+      const read = (): unknown =>
+        registry.sqlite
+          .prepare(
+            "SELECT read_rule, licence_rule, commercial_licence, display FROM scopes WHERE scope = '@tanel'",
+          )
+          .get();
+      const before = read() as { licence_rule: string; display: string };
+      expect(before.licence_rule).toBe("commercial");
+      const display = JSON.parse(before.display) as {
+        colors: unknown;
+        links: unknown;
+        logo: { svg: string };
+        kinds: Record<string, unknown>;
+      };
+      expect(display.colors).toEqual({ accent: "#FF5F1F", ink: "#070707", paper: "#FAFAFA" });
+      expect(display.links).toEqual({ gallery: "https://app.tanel.figentra.com/gallery" });
+      expect(display.logo.svg).toContain('aria-label="Tanel"');
+      expect(Object.keys(display.kinds)).toEqual([
+        "package",
+        "template",
+        "agent",
+        "skill",
+        "mcp",
+        "workflow",
+      ]);
+      registry.sqlite.exec(
+        readFileSync(
+          new URL("../../../migrations/0020_tanel_namespace_config.sql", import.meta.url),
+          "utf8",
+        ),
+      );
+      expect(read()).toEqual(before);
     });
 
     it("asks for the licence token in a licensed namespace's .npmrc", async () => {
@@ -384,6 +519,7 @@ describe("the Figentra Registry's namespaces (STA-3774)", () => {
             namespaces: {
               scope: string;
               access: string;
+              licence: string;
               items: number;
               kinds: Record<string, number>;
             }[];
@@ -398,9 +534,14 @@ describe("the Figentra Registry's namespaces (STA-3774)", () => {
           expect(body.namespaces[0]).toEqual(
             expect.objectContaining({
               access: "open",
+              licence: "open-source",
               items: 4,
               kinds: { agent: 1, mcp: 1, package: 2 },
             }),
+          );
+          // Tanel: anyone may install, and its licence rule says it is not open source.
+          expect(body.namespaces[2]).toEqual(
+            expect.objectContaining({ scope: "@tanel", access: "open", licence: "commercial" }),
           );
         }
       },

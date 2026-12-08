@@ -37,9 +37,12 @@ any other licence 403. Its licence rule is `commercial`, and the catalogue never
 first Figentra Flow: reads need no token, as `@stackra`, and its licence rule is `open-source` (MIT, or another open
 licence with a NOTICE).
 
-`@tanel` (migration `0019`, owner and Tanel CTO, 2026-12-08) is an `open` scope with the `open-source` licence rule and
-no item or trusted publisher yet; it will carry the Tanel CLI and SDK, its MCP server, teammate skill packs and
-templates. Its publisher row comes with the first Tanel release workflow that publishes to it.
+`@tanel` (migration `0019`, owner and Tanel CTO, 2026-12-08) is an `open` scope with no item or trusted publisher yet;
+it will carry the Tanel CLI and SDK, its MCP server, teammate skill packs and templates. Its publisher row comes with
+the first Tanel release workflow that publishes to it. Migration `0020` makes it proprietary, all rights reserved: the
+`commercial` licence rule, so anyone may install with no token, but a publish must name `SEE LICENSE IN LICENSE`, ship
+a LICENSE file and no `src/` or source map, and the browser labels it "Proprietary", never "Open". Opening it is the
+owner's call (a new migration setting `open-source`).
 
 ## Routes
 
@@ -80,7 +83,8 @@ browser); npm, pnpm, Yarn, curl and agents get JSON there (`/`: the public names
 `/@scope`: npm's 404), with `Vary: accept`. Packument, tarball and attestation paths never redirect and never change.
 
 - **Home** (`/`): "Figentra Registry" under the Figentra wordmark, one card per public namespace (every `open` and
-  `licensed` scope row; never an `internal` one) with its logo, one line, item counts per kind, open or licensed, and
+  `licensed` scope row; never an `internal` one) with its logo, one line, item counts per kind, its access badge
+  ("Open" for an open-source `open` scope, "Proprietary" for a `commercial` one, "Licensed" for `licensed`), and
   "coming soon" while it holds no item; kind chips with counts. `?q=` and `?kind=` search every namespace at once,
   results grouped by namespace. Public cache.
 - **Namespace** (`/@scope`): the namespace in its own branding (logo, accent, ink and paper, docs, GitHub and gallery
@@ -94,8 +98,9 @@ browser); npm, pnpm, Yarn, curl and agents get JSON there (`/`: the public names
   never as a redirect: `npm.stackra.figentra.com/` is the `@stackra` page, and its "Figentra Registry" link goes to the
   main host. `npm.figentra.com` and `registry.figentra.com` show the home.
 - **Package** (`/package/@scope/name`): description, the install command (the `.npmrc` scope line, plus the
-  `_authToken` line for a licensed scope, and `pnpm add`), licence (the `license` field, or "Stackra Pro: a licence is
-  needed"), versions and dist-tags. The README (from the latest tarball, rendered once and kept in KV), dependencies
+  `_authToken` line for a licensed scope, and `pnpm add`), licence (the `license` field; "Stackra Pro: a licence is
+  needed" in a licensed scope; "Proprietary, all rights reserved" in an `open` scope with the `commercial` rule),
+  versions and dist-tags. The README (from the latest tarball, rendered once and kept in KV), dependencies
   and provenance (repository, source commit, workflow and run from the stored SLSA statement) show only when
   `readAccess` lets the request read the name: always for `open`, with a licence token that may read it for
   `licensed` (otherwise metadata only), and an `internal` name is a 404 unless the token may read it. Gated pages are
@@ -128,7 +133,7 @@ value falls back (the title to the scope, the logo to text):
 | `hosts`       | served hosts (REGISTRY_HOST or REGISTRY_ALIAS_HOSTS) whose `/` opens this namespace                           |
 | `order`       | its place on the home page, lower first (default 1000, then by scope)                                         |
 | `kinds`       | `{ "<kind>": { "label", "install", "use": { "url", "label" } } }`: tabs shown even when empty, tab labels,    |
-|               | the install template (`{name}`, `{bare}`, `{short}`) and a "use" link template (`{name}`, URL-encoded)        |
+|               | the install template and a "use" link template (`{name}`, `{bare}`, `{short}`; URL-encoded in a link)         |
 
 Inline SVG must be one `<svg>` with no script, event handler, foreign object, style block, image, `url(…)` or
 `href`/`src` outside itself; anything else falls back to the text logo. Example (`@stackra`, migration 0019):
@@ -201,7 +206,7 @@ repository and owner ids too). A publisher covers its whole scope, not single na
 `REGISTRY_PUBLISH_TOKEN_SECONDS`. A publish is refused when the version exists, the tarball is over the size limit,
 package.json's name or version differs from the request, `stackra.kind` is unknown or a non-package item is not named
 `@<scope>/<kind>-<name>` (a `contract` or `docs` item: `@<scope>/<name>-<kind>`), the scope's licence rule fails (commercial: the scope's licence string, a LICENSE file, and
-in a `licensed` scope no `src/` and no `.map`, which an `internal` scope such as `@figentra` may ship; open-source: MIT,
+in an `open` or `licensed` scope no `src/` and no `.map`, which an `internal` scope such as `@figentra` may ship; open-source: MIT,
 or another open licence with a NOTICE), the client's integrity or shasum differs,
 or the Sigstore bundle is missing, is for another digest or was signed by another workflow. A brand kit (`@figentra`, commercial)
 therefore names `"license": "SEE LICENSE IN LICENSE"` and ships a LICENSE file beside its assets. Each version is signed
