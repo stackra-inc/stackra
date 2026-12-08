@@ -353,7 +353,7 @@ export class CloudflareWorkersProviderDriver extends Driver(RunwayProvider) {
         })),
         {
           command: "pnpm",
-          args: this.uploadArgs(member, sha, this.planVars(target, key, member), {
+          args: this.uploadArgs(sha, this.planVars(target, key, member), {
             migrating,
             secrets: Object.keys(member.secrets).length > 0,
           }),
@@ -573,7 +573,7 @@ export class CloudflareWorkersProviderDriver extends Driver(RunwayProvider) {
           );
           output = await this.exec(
             "pnpm",
-            this.uploadArgs(member, sha, this.varsOf(target, key, member).values, {
+            this.uploadArgs(sha, this.varsOf(target, key, member).values, {
               migrating,
               file,
               config: place.config,
@@ -793,7 +793,7 @@ export class CloudflareWorkersProviderDriver extends Driver(RunwayProvider) {
       })),
       {
         command: "pnpm",
-        args: this.uploadArgs(member, sha, this.planVars(target, key, member), {
+        args: this.uploadArgs(sha, this.planVars(target, key, member), {
           config: place.config,
           secrets:
             facts === undefined || Object.keys(this.secretsOf(key, member, facts)).length > 0,
@@ -875,7 +875,6 @@ export class CloudflareWorkersProviderDriver extends Driver(RunwayProvider) {
    * from `file`.
    */
   private uploadArgs(
-    member: Member,
     sha: string,
     vars: WorkerVars["values"],
     options: {
