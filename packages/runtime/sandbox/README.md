@@ -37,7 +37,7 @@ Depends on `@stackra/contracts`, `@stackra/container`, `@stackra/config`, `@stac
 | `SandboxConfig`                                                    | `.`           | which drivers run (`sandbox.host`, …), the providers and the gateway limits  |
 | `EgressGateway`                                                    | `.`           | floor, allow-list, credentials outside the sandbox, one audit entry each     |
 | `NoneSandboxHostDriver`, `MemorySandboxHostDriver`                 | `.`           | `none` (default: refuses) and `memory` (unit tests)                          |
-| `EgressGatewayFetchProxyDriver`                                    | `.`           | `egress_gateway`: a code step's `fetch` through the gateway                  |
+| `EgressGatewaySandboxFetchProxyDriver`                                    | `.`           | `egress_gateway`: a code step's `fetch` through the gateway                  |
 | `egressProxyUrl`, `egressProxyToken`                               | `.`           | the per-task proxy URL a `SandboxSpec.egressProxy` carries                   |
 | `DockerSandboxHostDriver`, `DaytonaSandboxHostDriver`              | `./node`      | `docker` (local runs and CI) and `daytona` (managed fallback)                |
 | `serveEgressProxy`                                                 | `./node`      | the gateway as the HTTP forward proxy sandboxes use                          |
