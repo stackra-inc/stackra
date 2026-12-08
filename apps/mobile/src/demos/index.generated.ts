@@ -1189,6 +1189,10 @@ import FreeStepperCompact from "#src/demos/free/stepper/compact";
 import FreeStepperCompactCode from "#src/demos/free/stepper/compact.code";
 import FreeSuccessStateImport from "#src/demos/free/success-state/import";
 import FreeSuccessStateImportCode from "#src/demos/free/success-state/import.code";
+import FreeStoreAccountConnectionInvited from "#src/demos/free/store-account-connection/invited";
+import FreeStoreAccountConnectionInvitedCode from "#src/demos/free/store-account-connection/invited.code";
+import FreeStoreAccountConnectionVerified from "#src/demos/free/store-account-connection/verified";
+import FreeStoreAccountConnectionVerifiedCode from "#src/demos/free/store-account-connection/verified.code";
 import FreeSunburstChartCategories from "#src/demos/free/sunburst-chart/categories";
 import FreeSunburstChartCategoriesCode from "#src/demos/free/sunburst-chart/categories.code";
 import FreeSurfaceLevels from "#src/demos/free/surface/levels";
@@ -3385,6 +3389,18 @@ export const DEMOS: Readonly<Record<string, ComponentDemos>> = {
   "free/success-state": {
     examples: {
       import: { Demo: FreeSuccessStateImport, code: FreeSuccessStateImportCode },
+    },
+  },
+  "free/store-account-connection": {
+    examples: {
+      invited: {
+        Demo: FreeStoreAccountConnectionInvited,
+        code: FreeStoreAccountConnectionInvitedCode,
+      },
+      verified: {
+        Demo: FreeStoreAccountConnectionVerified,
+        code: FreeStoreAccountConnectionVerifiedCode,
+      },
     },
   },
   "free/sunburst-chart": {

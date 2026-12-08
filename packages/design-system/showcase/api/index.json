@@ -1989,5 +1989,11 @@
     "partsCount": 1,
     "propsCount": 9,
     "react": true
+  },
+  "free/store-account-connection": {
+    "native": true,
+    "partsCount": 1,
+    "propsCount": 36,
+    "react": true
   }
 }

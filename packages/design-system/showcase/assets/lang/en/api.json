@@ -7711,6 +7711,36 @@
         "onChange": "Called with the year chosen.",
         "value": "The chosen Gregorian year, for a controlled picker."
       }
+    },
+    "store_account_connection": {
+      "StoreAccountConnection": {
+        "addedAt": "When it was added, already formatted for the reader (for example with `DateLabel`'s formatter).",
+        "addedBy": "Who added it, a display name.",
+        "animation": "Animation configuration for surface\n- `\"disable-all\"`: Disable all animations including children\n- `undefined`: Use default animations",
+        "apps": "The apps the account covers (package names or bundle ids); shown once verified.",
+        "asChild": "When `true`, merges surface styling onto the single child element (Slot pattern).\nThe child must be one React element. Uses `Slot.View` internally.",
+        "background": "Background layer rendered behind the surface content.\n- `undefined` (default): renders `Surface.Background` for non-transparent\n  variants when the active library theme registers default background\n  content (e.g. `glass`); otherwise no layer\n- custom node: replaces the default layer entirely (wrap content in\n  `Surface.Background` to keep the absolute-fill and clipping)\n- `null`: removes the background layer\n\nNot injected when `asChild` is `true` — the Slot pattern requires a\nsingle child; render `Surface.Background` inside your child instead.",
+        "claimedApps": "The apps another account already holds; shown while invited.",
+        "className": "Additional CSS classes",
+        "description": "What connecting does, under the name; defaults to the catalogue's.",
+        "id": "Used to reference react managed views from native code.",
+        "isLoading": "True while an action runs: the buttons show a spinner and refuse presses.",
+        "logo": "The store's logo, usually a square `Avatar`. Decorative: the name beside it is read.",
+        "missingApps": "The apps the last check could not reach yet; shown while invited.",
+        "nextStep": "The step to take next (`storeInviteSteps(...).next`); null or absent when nothing is left.",
+        "onCheck": "Check the connection now.",
+        "onDisconnect": "Disconnect: later builds stop using the account.",
+        "onMarkSent": "The member says the store invite was sent; the button shows only with this handler, while invited.",
+        "onStart": "Start the invite (not connected) or start again (revoked).",
+        "ref": "Allows getting a ref to the component instance.\nOnce the component unmounts, React will set `ref.current` to `null`\n(or call the ref with `null` if you passed a callback ref).",
+        "render": "Overrides the default DOM element with a custom render function.\nThis allows rendering existing components with built-in styles and behaviors\nsuch as router links, animation libraries, and pre-styled components.\n\nRequirements:\n\n* You must render the expected element type (e.g. if `<button>` is expected, you cannot render an `<a>`).\n* Only a single root DOM element can be rendered (no fragments).\n* You must pass through props and ref to the underlying DOM element, merging with your own prop as appropriate.",
+        "status": "Where the account stands.",
+        "steps": "The invite's steps in order (`storeInviteSteps(...).steps`); listed while `invited`.",
+        "store": "The store.",
+        "testID": "Used to locate this view in end-to-end tests.",
+        "title": "The store's name; defaults to the catalogue's (\"Apple App Store\", \"Google Play\").",
+        "variant": "The surface level of the card; `transparent` drops the background and shadow. Defaults to `default`."
+      }
     }
   }
 }
