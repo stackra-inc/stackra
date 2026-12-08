@@ -3,11 +3,11 @@
  * Purpose: test config of @stackra/tenancy: the decorators vitest preset (for the legacy decorators of @stackra/model
  *          and @stackra/database) plus the shared coverage gate. The hook tests opt into jsdom per file. `test` runs
  *          the unit tier (`<subject>.test.ts(x)` in `__tests__/`); the infixed tiers (`.int`, `.contract`, `.e2e`,
- *          `.load`) run under their own tasks.
+ *          `.load`, `.worker`) run under their own tasks.
  * Boundary: test configuration only; merges gen's `./.stackra/vitest.config` (the decorators preset, the coverage
  *           gate, the unit tier, the generated setup) under this package's own include and coverage, so gen keeps
  *           this file and writes no root shim (ADR 0295 decision 5; STA-1296, STA-1299).
- *           The Postgres half (the two `postgres-*` store drivers, `TenantDataKeyService` and the migrations) is left
+ *           The Postgres half (the two `postgres-*` store drivers, the two data key services and the migrations) is left
  *           out of the unit coverage: it runs only against a real Postgres, in the int tier
  *           (`postgres-*-store.driver.int.test.ts`, `.stackra/tests/migrations.int.test.ts`), which `test:coverage`
  *           does not measure; the rest of the package meets the strict floor of ADR 0182 (90/90/80, STA-229).
@@ -30,7 +30,7 @@ export default mergeConfig(
       {
         test: {
           include: ["src/**/__tests__/**/*.test.{ts,tsx}"],
-          exclude: ["**/*.{int,contract,e2e,load}.test.{ts,tsx}"],
+          exclude: ["**/*.{int,contract,e2e,load,worker}.test.{ts,tsx}"],
         },
       },
       {
@@ -38,6 +38,7 @@ export default mergeConfig(
         exclude: [
           "src/node/drivers/postgres-*.driver.ts",
           "src/node/services/tenant-data-key.service.ts",
+          "src/node/services/tenant-data-key-wrap.service.ts",
           "src/node/database/migrations/**",
         ],
       },

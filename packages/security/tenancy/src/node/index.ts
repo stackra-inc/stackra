@@ -22,10 +22,13 @@ export { EphemeralKeyProviderDriver } from "#node/drivers/ephemeral-key-provider
 export { KmsKeyProviderDriver } from "#node/drivers/kms-key-provider.driver";
 export { PostgresApprovalBindingStoreDriver } from "#node/drivers/postgres-approval-binding-store.driver";
 export { PostgresTenantDataKeyStoreDriver } from "#node/drivers/postgres-tenant-data-key-store.driver";
+export { SecretKeyProviderDriver } from "#node/drivers/secret-key-provider.driver";
 export { TENANCY_ENTITIES } from "#node/entities.gen";
 export { ApprovalBinding } from "#node/models/approval-binding.model";
 export { TenantDataKey } from "#node/models/tenant-data-key.model";
+export { TenantDataKeyWrap } from "#node/models/tenant-data-key-wrap.model";
 export { TenantDataKeyService } from "#node/services/tenant-data-key.service";
+export { TenantDataKeyWrapService } from "#node/services/tenant-data-key-wrap.service";
 export { TenantIsolationService } from "#node/services/tenant-isolation.service";
 export { TenantRequiredSubscriber } from "#node/orm/tenant-required.subscriber";
 export { BelongsToTenantOrPlatform } from "#node/traits/belongs-to-tenant-or-platform.trait";

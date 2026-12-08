@@ -371,6 +371,64 @@
       }
     },
     {
+      "key": "tenancy.tenant_data_key_wrap",
+      "class": "TenantDataKeyWrap",
+      "file": "src/node/models/tenant-data-key-wrap.model.ts",
+      "table": "tenancy.tenant_data_key_wraps",
+      "publicId": "tdw",
+      "traits": ["HasPublicId", "BelongsToTenant", "AppendOnly"],
+      "entity": {
+        "module": "tenancy",
+        "fields": [
+          {
+            "name": "keyId",
+            "optional": false,
+            "nullable": false,
+            "type": {
+              "kind": "string"
+            }
+          },
+          {
+            "name": "wrappedBy",
+            "optional": false,
+            "nullable": false,
+            "type": {
+              "kind": "string"
+            }
+          },
+          {
+            "name": "wrapped",
+            "optional": false,
+            "nullable": false,
+            "type": {
+              "kind": "string"
+            }
+          },
+          {
+            "name": "id",
+            "optional": false,
+            "nullable": false,
+            "type": {
+              "kind": "public_id",
+              "prefix": "tdw"
+            }
+          },
+          {
+            "name": "tenantId",
+            "optional": false,
+            "nullable": false,
+            "type": {
+              "kind": "public_id",
+              "prefix": "scp"
+            }
+          }
+        ],
+        "relations": [],
+        "optional": ["id", "tenantId"],
+        "computed": []
+      }
+    },
+    {
       "key": "tenancy.tenant_data_key",
       "class": "TenantDataKey",
       "file": "src/node/models/tenant-data-key.model.ts",
@@ -499,8 +557,15 @@
                 "name": "TenantDataKeyService",
                 "from": "@stackra/tenancy/node"
               }
+            },
+            {
+              "class": {
+                "name": "TenantDataKeyWrapService",
+                "from": "@stackra/tenancy/node"
+              }
             }
-          ]
+          ],
+          "runtimes": ["node", "worker"]
         }
       },
       "selectedBy": "config:tenancy.tenant_keys.store",
@@ -713,7 +778,7 @@
     {
       "port": "KeyProvider",
       "key": "contracts.KeyProvider",
-      "candidates": ["ephemeral", "kms"],
+      "candidates": ["ephemeral", "kms", "secret"],
       "classes": {
         "ephemeral": {
           "class": "EphemeralKeyProviderDriver",
@@ -742,6 +807,31 @@
               }
             }
           ]
+        },
+        "secret": {
+          "class": "SecretKeyProviderDriver",
+          "from": "@stackra/tenancy/node",
+          "deps": [
+            {
+              "class": {
+                "name": "TenantKeysConfig",
+                "from": "@stackra/tenancy"
+              }
+            },
+            {
+              "class": {
+                "name": "SecretStore",
+                "from": "@stackra/config/contracts"
+              }
+            },
+            {
+              "class": {
+                "name": "TenantDataKeyStore",
+                "from": "@stackra/tenancy/contracts"
+              }
+            }
+          ],
+          "runtimes": ["node", "worker"]
         }
       },
       "selectedBy": "config:tenancy.tenant_keys.driver",
@@ -912,6 +1002,14 @@
           }
         }
       ]
+    },
+    {
+      "class": "TenantDataKeyWrapService",
+      "from": "@stackra/tenancy/node",
+      "partner": {
+        "name": "TenantDataKeyWrap",
+        "from": "@stackra/tenancy/node"
+      }
     },
     {
       "class": "TenantDataKeyService",
@@ -1086,6 +1184,29 @@
         "id": {
           "type": "string",
           "pattern": "^apr_[0-9A-Za-z]{26}$"
+        },
+        "tenantId": {
+          "type": "string",
+          "pattern": "^scp_[0-9A-Za-z]{26}$"
+        }
+      }
+    },
+    "tenancy.TenantDataKeyWrap": {
+      "type": "object",
+      "required": ["keyId", "wrappedBy", "wrapped", "id", "tenantId"],
+      "properties": {
+        "keyId": {
+          "type": "string"
+        },
+        "wrappedBy": {
+          "type": "string"
+        },
+        "wrapped": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string",
+          "pattern": "^tdw_[0-9A-Za-z]{26}$"
         },
         "tenantId": {
           "type": "string",

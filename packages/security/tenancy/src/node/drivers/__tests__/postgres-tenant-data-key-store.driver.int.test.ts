@@ -5,7 +5,10 @@
  *          A's key rows, by the store or by SQL; the store refuses another tenant's id and the policy refuses a row
  *          written for another tenant; a second mint of a version keeps the first; no session updates a key; and the
  *          `kms` driver over this store gives each tenant its own key, so B never unwraps A's; each mint records
- *          `TenantDataKeyMinted` on its row.
+ *          `TenantDataKeyMinted` on its row. The re-wraps (ADR 0188, amendment of 2026-12-08): tenant B never reads
+ *          tenant A's, a second re-wrap of a key by the same root version keeps the first, no session updates one; and
+ *          the `secret` driver over this store seals, opens from a fresh instance, and survives a root rotation and
+ *          its sweep on real Postgres.
  * Boundary: integration tier (`.int`): needs Docker for Testcontainers. The container's user is a superuser, which row
  *           security never restricts, so each call starts with `set local role stackra_probe`, created once with the
  *           rights an app session has (no UPDATE). KMS is a stand-in that binds a wrapped key to its encryption
@@ -15,7 +18,10 @@
  *                     ADR 0182 (integration tier); ADR 0022; ADR 0269.
  */
 import { buildConfig } from "@stackra/config";
+import { SecretStore } from "@stackra/config/contracts";
 import type { KmsClient } from "@stackra/config/contracts";
+import { Driver } from "@stackra/container";
+import { AesGcmFieldCipherDriver } from "@stackra/contracts";
 import type { PublicId } from "@stackra/contracts";
 import { compileMigration, registerModelPartners } from "@stackra/database";
 import { usePostgres } from "@stackra/database/testing";
@@ -27,16 +33,23 @@ import { TenantKeysConfig } from "#config/tenant-keys.config";
 import { TenantDataKeyMinted } from "#core/events/tenant-data-key-minted.event";
 import { BelongsToTenantMacro } from "#node/database/macros/belongs-to-tenant.macro";
 import { CreateTenantDataKeysMigration } from "#node/database/migrations/0002-create-tenant-data-keys.migration";
+import { CreateTenantDataKeyWrapsMigration } from "#node/database/migrations/0003-create-tenant-data-key-wraps.migration";
 import { CallIsolationDriver } from "#node/drivers/call-isolation.driver";
 import { KmsKeyProviderDriver } from "#node/drivers/kms-key-provider.driver";
 import { PostgresTenantDataKeyStoreDriver } from "#node/drivers/postgres-tenant-data-key-store.driver";
+import { SecretKeyProviderDriver } from "#node/drivers/secret-key-provider.driver";
 import { TENANCY_ENTITIES } from "#node/entities.gen";
+import { TenantDataKeyWrap } from "#node/models/tenant-data-key-wrap.model";
 import { TenantDataKey } from "#node/models/tenant-data-key.model";
+import { TenantDataKeyWrapService } from "#node/services/tenant-data-key-wrap.service";
 import { TenantDataKeyService } from "#node/services/tenant-data-key.service";
 import { TenantIsolationService } from "#node/services/tenant-isolation.service";
 import { tenantActor } from "#testing/functions/tenant-actor.function";
 
-registerModelPartners([[TenantDataKeyService, TenantDataKey]]);
+registerModelPartners([
+  [TenantDataKeyService, TenantDataKey],
+  [TenantDataKeyWrapService, TenantDataKeyWrap],
+]);
 
 const postgres = usePostgres({
   entities: [...TENANCY_ENTITIES],
@@ -44,6 +57,10 @@ const postgres = usePostgres({
     compileMigration(CreateTenantDataKeysMigration, {
       schema: "tenancy",
       createsSchema: true,
+      macros: [BelongsToTenantMacro],
+    }),
+    compileMigration(CreateTenantDataKeyWrapsMigration, {
+      schema: "tenancy",
       macros: [BelongsToTenantMacro],
     }),
   ],
@@ -79,7 +96,23 @@ const within = <T>(tenant: PublicId<"scp">, work: () => Promise<T>): Promise<T> 
   );
 
 /** The store over the real table. */
-const store = () => new PostgresTenantDataKeyStoreDriver(new TenantDataKeyService());
+const store = () =>
+  new PostgresTenantDataKeyStoreDriver(new TenantDataKeyService(), new TenantDataKeyWrapService());
+
+/** One random root key version entry. */
+const rootVersion = (label: string): string =>
+  `${label}:${Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString("base64url")}`;
+
+/** The root key secret, as the bound secret store holds it. */
+class RootKeys extends Driver(SecretStore) {
+  /** The secret's value. */
+  value = "";
+
+  /** The root key secret by its default name. */
+  get(name: string): string | undefined {
+    return name === "STACKRA_TENANT_ROOT_KEYS" ? this.value : undefined;
+  }
+}
 
 /** A stand-in KMS that opens a wrapped key only under the context it was minted with. */
 function fakeKms(): KmsClient {
@@ -188,5 +221,57 @@ describe("tenant data keys on Postgres", { timeout: 60_000 }, () => {
     } finally {
       recorded.mockRestore();
     }
+  });
+
+  it("keeps each tenant's re-wraps apart, one per key and root version, and lets no session update one", async () => {
+    const tenantF = "scp_01j9z3k4m5n6p7q8r9s0t1v2f1" as PublicId<"scp">;
+    const wrap = { id: "k1", wrappedBy: "r2", wrapped: "sk1.r2.AAAA.BBBB" };
+    expect(await within(tenantF, () => store().addWrap(tenantF, wrap))).toBe(true);
+    expect(
+      await within(tenantF, () =>
+        store().addWrap(tenantF, { ...wrap, wrapped: "sk1.r2.CCCC.DDDD" }),
+      ),
+    ).toBe(false);
+    expect(await within(tenantF, () => store().wrapsOf(tenantF))).toEqual([wrap]);
+    expect(await within(TENANT_B, () => store().wrapsOf(TENANT_B))).toEqual([]);
+    await expect(within(TENANT_B, () => store().wrapsOf(tenantF))).rejects.toThrow(
+      /only inside that tenant's call/,
+    );
+    await expect(
+      within(tenantF, () =>
+        postgres.database
+          .em()
+          .execute('update "tenancy"."tenant_data_key_wraps" set wrapped = ? where key_id = ?', [
+            "eA",
+            "k1",
+          ]),
+      ),
+    ).rejects.toThrow(/permission denied/i);
+  });
+
+  it("seals, opens from a fresh instance and survives a root rotation and its sweep through the secret driver", async () => {
+    const tenantG = "scp_01j9z3k4m5n6p7q8r9s0t1v2g1" as PublicId<"scp">;
+    const config = buildConfig(TenantKeysConfig, {
+      values: { driver: "secret", store: "postgres" } as never,
+    });
+    const secrets = new RootKeys();
+    const r1 = rootVersion("r1");
+    secrets.value = r1;
+    const cipher = () =>
+      new AesGcmFieldCipherDriver(new SecretKeyProviderDriver(config, secrets, store()));
+    const sealed = await within(tenantG, () => cipher().seal("on postgres", "notes.note.body"));
+    expect(await within(tenantG, () => cipher().open(sealed, "notes.note.body"))).toBe(
+      "on postgres",
+    );
+    // r2 joins, the sweep re-wraps k1 into tenant_data_key_wraps, and r1 can leave
+    const r2 = rootVersion("r2");
+    secrets.value = `${r2},${r1}`;
+    expect(
+      await within(tenantG, () => new SecretKeyProviderDriver(config, secrets, store()).rewrap()),
+    ).toBe(1);
+    secrets.value = r2;
+    expect(await within(tenantG, () => cipher().open(sealed, "notes.note.body"))).toBe(
+      "on postgres",
+    );
   });
 });
