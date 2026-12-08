@@ -9,7 +9,7 @@
  * Governing contract: ADR 0294 (decisions 4, 19 and 26); ADR 0266 (config picks the driver); ADR 0156 (decision 2:
  *                     provider drivers); STA-3635 (P5, S13: the app-services model driver).
  */
-import { registerSchemas, Schema } from "@stackra/validation";
+import { Int, registerSchemas, Schema } from "@stackra/validation";
 
 import { AI_CONFIG_SCHEMA } from "#core/constants/ai-config-schema.constant";
 
@@ -23,18 +23,22 @@ import { AI_CONFIG_SCHEMA } from "#core/constants/ai-config-schema.constant";
  */
 export class AiOptions extends Schema {
   /**
+   * How long the `app_services` model driver waits for the platform to start answering, in ms (1 second to 5
+   * minutes). Only the wait for the answer's headers is bounded: a streamed answer may take longer.
+   */
+  @Int({
+    min: 1000,
+    max: 300_000,
+  })
+  appServicesTimeoutMs = 60_000;
+
+  /**
    * The hosting platform's base address the `app_services` model driver calls (the route is
    * `/api/app-services/ai/generate` under it): an `https://` URL, or `http://` for a local preview. Not a secret: the
    * platform adds the app's identity outside the app and holds the model keys. Empty until runway sets it
    * (`config.ai`), and the driver refuses to call while it is empty.
    */
   appServicesUrl = "";
-
-  /**
-   * How long the `app_services` model driver waits for the platform to start answering, in ms (1 second to 5
-   * minutes). Only the wait for the answer's headers is bounded: a streamed answer may take longer.
-   */
-  appServicesTimeoutMs = 60_000;
 }
 
 registerSchemas([[AiOptions, AI_CONFIG_SCHEMA]]);
