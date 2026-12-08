@@ -3,7 +3,8 @@
  * Purpose: unit tests of the Telegram services: linking by one-time code (single use, expiry, allow-list, one account
  *          per member, the bot switch), the webhook (switch, secret token, unreadable and oversized bodies, dedupe,
  *          registration and status) and the dispatch of updates (group chats, `/start`, unlinked text, the generic
- *          not-allowed reply, `/unlink`, member turns, button taps).
+ *          not-allowed reply, `/unlink` answered with the app's page (never unlinked unaudited), member turns, button
+ *          taps), and an allow-list that names the Telegram account rather than the member.
  * Boundary: test only; the memory drivers and `FakeTelegramBotApi` stand in for storage and Telegram.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); STA-3700 (acceptance criteria 1, 2, 3 and 5).
@@ -141,10 +142,30 @@ describe("TelegramLinkService", () => {
         t0,
       ),
     ).rejects.toThrow(TelegramNotAllowedError);
-    await links.confirm({ code, userId: "usr_1" }, open, t0);
+    // The refused confirmation read the code to learn its Telegram account, so the memory driver spent it (a durable
+    // driver rolls the spend back with the action); the member asks the bot for a new one.
+    await expect(links.confirm({ code, userId: "usr_1" }, open, t0)).rejects.toThrow(
+      TelegramLinkCodeInvalidError,
+    );
+    const fresh = await links.issueCode({ telegramUserId: "42", chatId: "42" }, open, t0);
+    await links.confirm({ code: fresh.code, userId: "usr_1" }, open, t0);
     const second = await links.issueCode({ telegramUserId: "42", chatId: "42" }, open, t0);
     await expect(links.confirm({ code: second.code, userId: "usr_2" }, open, t0)).rejects.toThrow(
       TelegramAlreadyLinkedError,
+    );
+  });
+
+  it("lets a member link a Telegram account the allow-list names by its Telegram id", async () => {
+    const { links } = harness();
+    const listed = { ...open, allowListOn: true, allowList: ["42"] };
+    const { code } = await links.issueCode({ telegramUserId: "42", chatId: "42" }, listed, t0);
+    expect(await links.confirm({ code, userId: "usr_1" }, listed, t0)).toMatchObject({
+      userId: "usr_1",
+      telegramUserId: "42",
+    });
+    const other = await links.issueCode({ telegramUserId: "43", chatId: "43" }, listed, t0);
+    await expect(links.confirm({ code: other.code, userId: "usr_2" }, listed, t0)).rejects.toThrow(
+      TelegramNotAllowedError,
     );
   });
 
@@ -280,15 +301,38 @@ describe("TelegramBotService", () => {
     expect(api.sent).toEqual([{ chatId: "42", text: TELEGRAM_WORDS["en"]?.not_allowed }]);
   });
 
-  it("hands a linked member's message to the app and unlinks on /unlink", async () => {
+  it("hands a linked member's message to the app and answers /unlink with the app's page", async () => {
     const { bot, api, links } = harness();
     const { code } = await links.issueCode({ telegramUserId: "42", chatId: "42" }, open, t0);
     await links.confirm({ code, userId: "usr_1" }, open, t0);
     const turn = await bot.dispatch(text("/projects", 2), open, t0);
     expect(turn).toMatchObject({ kind: "member", language: "en", link: { userId: "usr_1" } });
+    expect(await bot.dispatch(text("/unlink", 3), open, t0)).toEqual({ kind: "handled" });
+    expect(api.sent.at(-1)).toMatchObject({
+      chatId: "42",
+      text: TELEGRAM_WORDS["en"]?.unlink_prompt,
+      buttons: [
+        [{ text: TELEGRAM_WORDS["en"]?.unlink_button, url: "https://app.acme.test/telegram/link" }],
+      ],
+    });
+    // The chat never unlinks by itself: only the audited `bots.telegram_link.unlink` action does.
+    expect((await links.linkOf("42"))?.userId).toBe("usr_1");
+  });
+
+  it("says unlinking is not set up when the host has no Telegram page", async () => {
+    class NoLinkPage extends OnConfig {
+      override telegramLinkUrl = "";
+    }
+    const { bot, api, store } = harness(new NoLinkPage());
+    await store.link({
+      userId: "usr_1",
+      telegramUserId: "42",
+      chatId: "42",
+      language: "en",
+      linkedAt: t0,
+    });
     await bot.dispatch(text("/unlink", 3), open, t0);
-    expect(api.sent.at(-1)?.text).toBe(TELEGRAM_WORDS["en"]?.unlinked);
-    expect(await links.linkOf("42")).toBeNull();
+    expect(api.sent.at(-1)).toEqual({ chatId: "42", text: TELEGRAM_WORDS["en"]?.link_unavailable });
   });
 
   it("answers a button tap and ignores group chats and bots", async () => {

@@ -6,7 +6,8 @@
  *           `TelegramAccess`. A code is 32 random bytes kept only as its SHA-256, valid for
  *           `access.linkCodeMinutes` and, when `access.linkCodeSingleUse`, once: a reused, expired or unknown code is
  *           one `TelegramLinkCodeInvalidError`. One Telegram account links to one member (`TelegramAlreadyLinkedError`
- *           otherwise); a member's new link replaces their earlier one. The allow-list is checked at confirmation.
+ *           otherwise); a member's new link replaces their earlier one. The allow-list is checked at confirmation
+ *           against both the member's user id and the code's Telegram user id, since the setting may list either.
  *           The audit entries come from the confirm and unlink actions (the pipeline audits every action); this
  *           service never logs a code or a Telegram id.
  * Runtime: isomorphic
@@ -102,12 +103,14 @@ export class TelegramLinkService extends Service {
     now: Date,
   ): Promise<TelegramLink> {
     this.assertOn();
-    if (!isTelegramAllowed(access, { userId: input.userId }))
-      throw TelegramNotAllowedError.create();
     const code = await this.links.takeCode(await hashLinkCode(input.code), now, {
       singleUse: access.linkCodeSingleUse,
     });
     if (code === null) throw TelegramLinkCodeInvalidError.create();
+    // Checked after the code is read, because the allow-list may name the Telegram account rather than the member.
+    // A refused code stays spent (the refusal rolls back with the action's transaction on a durable driver).
+    if (!isTelegramAllowed(access, { userId: input.userId, telegramUserId: code.telegramUserId }))
+      throw TelegramNotAllowedError.create();
     const taken = await this.links.findByTelegramUser(code.telegramUserId);
     if (taken !== null && taken.userId !== input.userId) throw TelegramAlreadyLinkedError.create();
     const link: TelegramLink = {

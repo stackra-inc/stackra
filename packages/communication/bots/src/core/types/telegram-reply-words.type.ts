@@ -26,6 +26,12 @@ export interface TelegramReplyWords {
   /** Said once the account is unlinked. */
   readonly unlinked: string;
 
+  /** Answers `/unlink` in the chat, above the button to the app's Telegram page. */
+  readonly unlink_prompt: string;
+
+  /** The label of the button to the app's Telegram page. */
+  readonly unlink_button: string;
+
   /** Said to an unlinked account that sends anything but `/start`. */
   readonly not_linked: string;
 
