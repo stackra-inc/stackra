@@ -24,6 +24,8 @@ export const FREE_STEPPER: ComponentEntry = {
     { id: "compact" },
     { id: "drawer", platforms: ["react"] },
     { id: "rtl", platforms: ["react"] },
+    // Six steps in a 360px frame: the labels wrap inside their own steps, never touching (STA-3709).
+    { id: "phone", platforms: ["react"] },
   ],
   related: ["free/drawer", "free/progress-bar", "free/tabs"],
   tokens: ["color.accent", "color.danger", "color.separator"],

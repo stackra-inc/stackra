@@ -43,5 +43,6 @@ export const STEPPER_KEYS = keys({
       "close",
     ],
     rtl: ["label", "cart", "shipping", "payment", "review"],
+    phone: ["label", "define", "specify", "plan", "build", "review", "ship"],
   },
 });
