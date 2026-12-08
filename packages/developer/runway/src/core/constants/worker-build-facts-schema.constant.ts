@@ -45,8 +45,8 @@ export const WORKER_BUILD_FACTS_SCHEMA = z.strictObject({
   buckets: z.array(z.strictObject({ binding: BINDING })),
   kv: z.array(z.strictObject({ binding: BINDING })),
   secrets: z.array(z.string().regex(/^[A-Z][A-Z0-9_]*$/)),
-  // The HTTP routes of the Worker's route table, which the product's API gateway routes by (STA-3827); facts written
-  // before them read as none.
+  // The HTTP routes of the Worker's route table, which the product's API gateway routes by (STA-3827); optional, so
+  // facts written before them still parse (`gatewayPlanOf` reads none as no route).
   routes: z
     .array(
       z.strictObject({
@@ -58,7 +58,7 @@ export const WORKER_BUILD_FACTS_SCHEMA = z.strictObject({
         anonymous: z.boolean(),
       }),
     )
-    .default(() => []),
+    .optional(),
   probes: z.strictObject({ health: PATH, ready: PATH }),
   versionProof: z.strictObject({ binding: BINDING, header: z.string().min(1), route: PATH }),
 });

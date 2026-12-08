@@ -21,6 +21,6 @@ export type GatewayPlan = {
     /** Its liveness and readiness paths. */
     readonly probes: WorkerBuildFacts["probes"];
     /** Its HTTP routes, as its own route table matches them. */
-    readonly routes: WorkerBuildFacts["routes"];
+    readonly routes: NonNullable<WorkerBuildFacts["routes"]>;
   }[];
 };

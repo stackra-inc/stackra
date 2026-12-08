@@ -15,12 +15,7 @@ import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 
 import { GATEWAY_FILES } from "@stackra/gen";
-import {
-  CLOUDFLARE_WORKERS_SETTINGS_SCHEMA,
-  WORKER_GATEWAY,
-  gatewayPlanOf,
-  renderGatewayConfig,
-} from "@stackra/runway";
+import { WORKER_GATEWAY, gatewayPlanOf, renderGatewayConfig } from "@stackra/runway";
 import type { WorkerBuildFacts } from "@stackra/runway";
 import { describe, expect, it } from "@stackra/testing";
 
@@ -40,13 +35,18 @@ describe("gen's gateway module and Runway's gateway", () => {
   });
 
   it("agree on bindings, mounts and routes", async () => {
-    const settings = CLOUDFLARE_WORKERS_SETTINGS_SCHEMA.parse({
+    // The parsed target block, as the provider's schema leaves it after its defaults.
+    const settings = {
       members: {
         billing: { path: "services/billing", service: { name: "billing-{member}-{environment}" } },
-        usage: { path: "services/usage", service: {} },
+        usage: { path: "services/usage", service: { name: "{member}-{environment}" } },
       },
-      gateway: { name: "billing-gateway-{environment}", routes: { usage: { mount: "/metering" } } },
-    });
+      gateway: {
+        enabled: true,
+        name: "billing-gateway-{environment}",
+        routes: { usage: { mount: "/metering" } },
+      },
+    } as unknown as Parameters<typeof gatewayPlanOf>[0];
     const plan = gatewayPlanOf(settings, (member) =>
       facts(member, member === "billing" ? "/app/memberships" : "/app/quotas"),
     );
