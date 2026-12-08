@@ -552,6 +552,44 @@ in code, so no stray configuration value can turn a provider on. Also:
   (`SetLoginPolicyAction`), so the provider's page shows no provider;
 - put Cloudflare Access in front of the console's host, so only the staff's identity reaches the sign-in at all;
 - the email-code send limits (STA-3683) apply as everywhere.
+## Native device attestation (STA-3682)
+
+A native app cannot draw the Turnstile widget without a web view, and a web view bot check is fragile. Native apps
+prove the device instead: Apple App Attest on iOS, Google Play Integrity on Android, each bound to a single-use server
+challenge and to the request's subject (the address a code goes to).
+
+- **Server.** `DeviceAttestationService` issues challenges (`challenge`, five minutes, only the hash is kept in
+  `DeviceChallenges`), registers an iOS key once (`registerAppAttestKey`), and turns a request's `x-device-proof`
+  header (`DEVICE_PROOF_HEADER`) into a `DeviceProofJudgement`: `verified`, `absent`, `invalid` or `unverifiable`, and
+  whether the strict limits apply. It never throws and logs `identity_device_proof_checked` with the platform, the
+  outcome and the mode only.
+- **Ports.** `AppAttestVerifier` (the attestation chain to Apple's App Attest root, the App ID, the nonce, then each
+  assertion's signature and counter) and `PlayIntegrityVerifier` (the token's request hash, package, app and device
+  verdicts and age). `AppleAppAttestVerifierDriver` is the App Attest one: set `AppleAppAttestConfig.appId`
+  (`<team id>.<bundle id>`, key `identity.app_attest`) and bind an `AppAttestKeys` store (memory here; a shared one on
+  several instances). `GooglePlayIntegrityVerifierDriver` is the Play Integrity one: set
+  `GooglePlayIntegrityConfig.packageName` (key `identity.play_integrity`) and the `IDENTITY_PLAY_INTEGRITY_SERVICE_ACCOUNT`
+  secret (the service account's JSON key). It asks Play to decode each standard token (Google alone can, for standard
+  requests) and passes it only for this request hash and package, an app Play recognises (`requirePlayRecognized`), a
+  device meeting device integrity and a verdict at most `maxAgeSeconds` old. Without the package or the key, or while
+  Google does not answer, every Android proof is `unverifiable`, so a deploy still works in monitor mode.
+- **App.** `proveDevice({ integrity, server, subject })` (`./native`) makes the header from `@expo/app-integrity`'s calls
+  and a key store the app passes in, so this package takes no dependency on it. It answers `null` on a simulator,
+  without a Cloud project, on failure and after 6 seconds; the request then goes without a proof.
+- **Monitor, then enforce.** `DeviceAttestationConfig.mode` (key `identity.device_attestation`) is `monitor` by
+  default: every outcome is recorded and nothing changes. Watch the outcome counts, then set `enforce`: a native request
+  without a verified proof is `strict` (give it `CodeSendTier.NativeUnattested` for the email-code limits) and
+  `assertVerified` refuses it with the one `DeviceAttestationRefusedError` where the host hard-blocks. `off` checks
+  nothing.
+- **Store setup (owner).** iOS: the App Attest capability on the App ID (the entitlement's `production` environment
+  for store and TestFlight builds), and the team id and bundle id in the app's runway identity. Android: link the app to
+  a Google Cloud project in Play Console (App integrity), enable the Play Integrity API there, and create a service
+  account whose key the Play Integrity driver reads from the secret store; the Cloud project number goes to the app
+  with each challenge.
+- **No web view bot check in native apps.** The native default is attestation. An app that still draws Turnstile in a
+  React Native web view must allow `about:srcdoc` in `originWhitelist` (react-native-webview checks every frame against
+  it before `onShouldStartLoadWithRequest`), allow non-top frames and give the wrapper a minimum height, or the
+  challenge never completes (Turnstile error 300031).
 
 ## The login directory (ADR 0451)
 

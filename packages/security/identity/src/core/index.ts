@@ -14,7 +14,10 @@
  *          store review sign-in (`StoreReviewSignInService`, its configuration, audit key and log events, STA-3694),
  *          the emailed sign-in code send limits (`CodeSendLimitsService`, its configuration and log events,
  *          STA-3683), the native sign-in handoff's memory code store and the console's sign-in methods
- *          (STA-3684, STA-3699), and the refusals) until `stackra gen` writes the
+ *          (STA-3684, STA-3699), the native device attestation (`DeviceAttestationService`, its configuration, memory
+ *          challenge store, proof header and payload, the Apple App Attest verifier with its configuration and memory
+ *          key store, the Google Play Integrity verifier with its configuration, STA-3682), and the refusals) until
+ *          `stackra gen` writes the
  *          entry barrels (STA-339).
  * Boundary: names each re-export and declares nothing. `SessionStore`, `SignInBrowser` and `SessionUser` are exported
  *           from `./contracts` only (ADR 0294 decision 15). The shipped schema is re-exported under its generated name
@@ -33,6 +36,14 @@ export { CODE_SEND_LIMITED } from "#core/constants/code-send-limited.constant";
 export { CODE_SEND_LIMITS_UNAVAILABLE } from "#core/constants/code-send-limits-unavailable.constant";
 export { CODE_SEND_LIMITS_CONFIG_SCHEMA as CodeSendLimitsConfig$ } from "#core/constants/code-send-limits-config-schema.constant";
 export { CONSOLE_SIGN_IN_METHODS } from "#core/constants/console-sign-in-methods.constant";
+export { AppleAppAttestConfig } from "#config/apple-app-attest.config";
+export { DeviceAttestationConfig } from "#config/device-attestation.config";
+export { GooglePlayIntegrityConfig } from "#config/google-play-integrity.config";
+export { APPLE_APP_ATTEST_CONFIG_SCHEMA as AppleAppAttestConfig$ } from "#core/constants/apple-app-attest-config-schema.constant";
+export { DEVICE_ATTESTATION_CONFIG_SCHEMA as DeviceAttestationConfig$ } from "#core/constants/device-attestation-config-schema.constant";
+export { DEVICE_PROOF_CHECKED } from "#core/constants/device-proof-checked.constant";
+export { DEVICE_PROOF_HEADER } from "#core/constants/device-proof-header.constant";
+export { GOOGLE_PLAY_INTEGRITY_CONFIG_SCHEMA as GooglePlayIntegrityConfig$ } from "#core/constants/google-play-integrity-config-schema.constant";
 export { IDENTITY_CLAIMS } from "#core/constants/identity-claims.constant";
 export { IDENTITY_CONFIG_SCHEMA as IdentityConfig$ } from "#core/constants/identity-config-schema.constant";
 export { IDP_ADMIN_CONFIG_SCHEMA as IdpAdminConfig$ } from "#core/constants/idp-admin-config-schema.constant";
@@ -41,11 +52,15 @@ export { STORE_REVIEW_SIGN_IN_CONFIG_SCHEMA as StoreReviewSignInConfig$ } from "
 export { STORE_REVIEW_SIGN_IN_AUDIT_KEY } from "#core/constants/store-review-sign-in-audit-key.constant";
 export { STORE_REVIEW_SIGN_IN_CODE_NOT_READY } from "#core/constants/store-review-sign-in-code-not-ready.constant";
 export { STORE_REVIEW_SIGN_IN_REFUSED } from "#core/constants/store-review-sign-in-refused.constant";
+export { AppleAppAttestVerifierDriver } from "#core/drivers/apple-app-attest-verifier.driver";
 export { BffSessionStoreDriver } from "#core/drivers/bff-session-store.driver";
+export { GooglePlayIntegrityVerifierDriver } from "#core/drivers/google-play-integrity-verifier.driver";
 export { MemoryAccountDeletionsDriver } from "#core/drivers/memory-account-deletions.driver";
 export { MemoryApiKeyStoreDriver } from "#core/drivers/memory-api-key-store.driver";
+export { MemoryAppAttestKeysDriver } from "#core/drivers/memory-app-attest-keys.driver";
 export { MemoryAppApprovalChallengesDriver } from "#core/drivers/memory-app-approval-challenges.driver";
 export { MemoryAutomationPrincipalsDriver } from "#core/drivers/memory-automation-principals.driver";
+export { MemoryDeviceChallengesDriver } from "#core/drivers/memory-device-challenges.driver";
 export { MemoryGuardianshipDriver } from "#core/drivers/memory-guardianship.driver";
 export { MemoryIdpAdminDriver } from "#core/drivers/memory-idp-admin.driver";
 export { MemoryIdpOrganizationsDriver } from "#core/drivers/memory-idp-organizations.driver";
@@ -71,6 +86,7 @@ export { SocialProvider } from "#core/enums/social-provider.enum";
 export { ApiKeyRejectedError } from "#core/errors/api-key-rejected.error";
 export { AppApprovalRateLimitedError } from "#core/errors/app-approval-rate-limited.error";
 export { AppApprovalRejectedError } from "#core/errors/app-approval-rejected.error";
+export { DeviceAttestationRefusedError } from "#core/errors/device-attestation-refused.error";
 export { GuardianshipMissingError } from "#core/errors/guardianship-missing.error";
 export { IdpAdminUnavailableError } from "#core/errors/idp-admin-unavailable.error";
 export { IdpUserExistsError } from "#core/errors/idp-user-exists.error";
@@ -92,6 +108,7 @@ export { AppApprovalDenied } from "#core/events/app-approval-denied.event";
 export { AppApprovalRequested } from "#core/events/app-approval-requested.event";
 export { actorOf } from "#core/functions/actor-of.function";
 export { claimsActionResponse } from "#core/functions/claims-action-response.function";
+export { deviceProofPayload } from "#core/functions/device-proof-payload.function";
 export { loginPolicyRejectionOf } from "#core/functions/login-policy-rejection-of.function";
 export { verifyZitadelSignature } from "#core/functions/verify-zitadel-signature.function";
 export { assuranceOf } from "#core/functions/assurance-of.function";
@@ -109,6 +126,9 @@ export { signInProvidersOf } from "#core/functions/sign-in-providers-of.function
 export { signInWithPasskey } from "#core/functions/sign-in-with-passkey.function";
 export { stepUpSignIn } from "#core/functions/step-up-sign-in.function";
 export { CodeSendLimitsOptions } from "#core/schemas/code-send-limits-options.schema";
+export { AppleAppAttestOptions } from "#core/schemas/apple-app-attest-options.schema";
+export { DeviceAttestationOptions } from "#core/schemas/device-attestation-options.schema";
+export { GooglePlayIntegrityOptions } from "#core/schemas/google-play-integrity-options.schema";
 export { IdentityOptions } from "#core/schemas/identity-options.schema";
 export { IdpAdminOptions } from "#core/schemas/idp-admin-options.schema";
 export { LoginDirectoryOptions } from "#core/schemas/login-directory-options.schema";
@@ -116,6 +136,7 @@ export { StoreReviewSignInOptions } from "#core/schemas/store-review-sign-in-opt
 export { ApiKeyVerifierService } from "#core/services/api-key-verifier.service";
 export { AppApprovalService } from "#core/services/app-approval.service";
 export { CodeSendLimitsService } from "#core/services/code-send-limits.service";
+export { DeviceAttestationService } from "#core/services/device-attestation.service";
 export { GuardianActingService } from "#core/services/guardian-acting.service";
 export { LoginDirectoryWriterService } from "#core/services/login-directory-writer.service";
 export { SessionService } from "#core/services/session.service";
