@@ -7,9 +7,14 @@
  *           `CrudService` with no dependencies, so it is built here per call. `remove` goes through `purge`, which
  *           consults the `HoldRegistry` once more; `anonymise` changes each row with `update`, written when the
  *           caller's unit of work commits. Row-level security keeps every read inside the running scope. Rows are keyed
- *           by `id`, the house primary key.
+ *           by `id`, the house primary key. It lists `worker` in `runtimes` (ADR 0542 decision 5, STA-3765): it imports
+ *           no Node module and reaches the database only through `repositoryOf`, so a service sent to
+ *           `cloudflare-workers` keeps the default store in its Workers wiring. Without it the Workers wiring held only
+ *           `memory`, and every request of a new Workers app failed at boot with "No driver is bound to
+ *           PersonalDataStore: config:privacy.store is "repository"".
  * Runtime: node
- * Governing contract: ADR 0189 (decisions 1, 2 and 4); ADR 0134 (legal holds); ADR 0294 (decision 16); STA-1375.
+ * Governing contract: ADR 0189 (decisions 1, 2 and 4); ADR 0134 (legal holds); ADR 0294 (decision 16); ADR 0542
+ *                     (decision 5); STA-1375; STA-3765.
  */
 import type { AnyClass } from "@stackra/container";
 import { Driver } from "@stackra/container";
@@ -35,7 +40,10 @@ function rowsOf(model: AnyClass): CrudService<Row> {
  * @example
  * // config/privacy.ts: store: "repository" (the default)
  */
-export class RepositoryPersonalDataStoreDriver extends Driver(PersonalDataStore) {
+export class RepositoryPersonalDataStoreDriver extends Driver(PersonalDataStore, {
+  // Database access through `repositoryOf` only, so the Workers wiring may load it as well as the engine (ADR 0542).
+  runtimes: ["node", "worker"],
+}) {
   /** The subject's rows of `model`, with only `fields` copied. */
   async find(
     model: AnyClass,

@@ -233,7 +233,8 @@
         },
         "repository": {
           "class": "RepositoryPersonalDataStoreDriver",
-          "from": "@stackra/privacy/node"
+          "from": "@stackra/privacy/node",
+          "runtimes": ["node", "worker"]
         }
       },
       "selectedBy": "config:privacy.store",
