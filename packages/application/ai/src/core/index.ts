@@ -9,21 +9,26 @@
  *          egress-bounded HTTP) with `checkEgress` and `parsePage`, the remote tool drivers of outside MCP servers
  *          (memory, streamable HTTP) with `remoteToolAllowed`, and the client tool vocabulary of ADR 0490:
  *          `offerClientTools`, the page context (`PageContext`, `resolvePageContext`), `ClientResultInput` with
- *          `CLIENT_RESULT_ACTION`, and `ClientToolNotPendingError`.
+ *          `CLIENT_RESULT_ACTION`, and `ClientToolNotPendingError`; and `AiConfig` (with its shipped schema as
+ *          `AiConfig$` and its shape `AiOptions`) with the `app_services` `ModelProviders` driver, which calls models
+ *          through a hosting platform's AI route with no key (STA-3635).
  * Boundary: names each re-export and declares nothing. The one entry serves the module's `ai/` group, the generated
  *           tool table and the service that calls a model.
  * Runtime: isomorphic
  * Governing contract: ADR 0294 (decision 15); ADR 0127 2026-10-24 note; the STA-347 stand-in barrel decision; ADR 0360;
  *                     ADR 0450; ADR 0490.
  */
+export { AiConfig } from "#config/ai.config";
 export { Agent } from "#core/bases/agent.base";
 export { Facts } from "#core/bases/facts.base";
 export { Prompt } from "#core/bases/prompt.base";
 export { Promptable } from "#core/bases/promptable.base";
 export { Skill } from "#core/bases/skill.base";
+export { AI_CONFIG_SCHEMA as AiConfig$ } from "#core/constants/ai-config-schema.constant";
 export { AI_METERS } from "#core/constants/ai-meters.constant";
 export { CLIENT_RESULT_ACTION } from "#core/constants/client-result-action.constant";
 export { CLIENT_TOOL_TIMEOUT_MS } from "#core/constants/client-tool-timeout.constant";
+export { AppServicesModelProvidersDriver } from "#core/drivers/app-services-model-providers.driver";
 export { ClassifierGuardrailDriver } from "#core/drivers/classifier-guardrail.driver";
 export { HttpPageReaderDriver } from "#core/drivers/http-page-reader.driver";
 export { InjectionGuardrailDriver } from "#core/drivers/injection-guardrail.driver";
@@ -63,6 +68,7 @@ export { runEvals } from "#core/functions/run-evals.function";
 export { runGuardrails } from "#core/functions/run-guardrails.function";
 export { GuardrailLayer } from "#core/ports/guardrail-layer.port";
 export { ModelProviders } from "#core/ports/model-providers.port";
+export { AiOptions } from "#core/schemas/ai-options.schema";
 export { ClientResultInput } from "#core/schemas/client-result-input.schema";
 export { ClientToolResult } from "#core/schemas/client-tool-result.schema";
 export { PageContext } from "#core/schemas/page-context.schema";

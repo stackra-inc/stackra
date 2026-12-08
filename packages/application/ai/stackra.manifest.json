@@ -791,6 +791,25 @@
   ],
   "drivers": [
     {
+      "port": "ModelProviders",
+      "key": "ai.ModelProviders",
+      "candidates": ["app_services"],
+      "classes": {
+        "app_services": {
+          "class": "AppServicesModelProvidersDriver",
+          "from": "@stackra/ai",
+          "deps": [
+            {
+              "class": {
+                "name": "AiConfig",
+                "from": "@stackra/ai"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
       "port": "GuardrailLayer",
       "key": "ai.GuardrailLayer",
       "candidates": [
@@ -1028,6 +1047,13 @@
   "passes": [],
   "entitlements": [],
   "roles": [],
+  "config": [
+    {
+      "key": "ai",
+      "class": "AiConfig",
+      "from": "@stackra/ai"
+    }
+  ],
   "services": [
     {
       "class": "AgentRuntime",
