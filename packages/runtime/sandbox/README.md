@@ -139,7 +139,7 @@ ADR 0543 lets an agent acting for a tenant run its work in a container sandbox: 
 preview. The `SandboxHost` port does it: `create(spec)` from a pinned image and a size class in the tenant's region,
 `exec` with streamed output, an exit code and a time limit, `readFile`, `writeFile` and `listFiles`, `expose(port)` (an
 upstream address for the platform's proxy, never shown to a user), `snapshot` and `restore`, and `destroy`. One sandbox
-per task; another tenant's sandbox or snapshot is always `sandbox_not_found`.
+per task; another tenant's sandbox or snapshot is always `sandbox_host_not_found`.
 
 Which provider runs is Runway configuration, `sandbox.host`:
 

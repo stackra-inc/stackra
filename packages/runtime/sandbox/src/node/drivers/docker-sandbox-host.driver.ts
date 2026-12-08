@@ -30,7 +30,7 @@ import type {
 import type { SandboxConfig } from "#config/sandbox.config";
 import { LIST_FOLDER_SCRIPT } from "#core/constants/list-folder-script.constant";
 import { SandboxHostFailedError } from "#core/errors/sandbox-host-failed.error";
-import { SandboxNotFoundError } from "#core/errors/sandbox-not-found.error";
+import { SandboxHostNotFoundError } from "#core/errors/sandbox-host-not-found.error";
 import { parseFolderListing } from "#core/functions/parse-folder-listing.function";
 import { requireEgressProxy } from "#core/functions/require-egress-proxy.function";
 import { runDocker } from "#node/functions/run-docker.function";
@@ -113,7 +113,7 @@ export class DockerSandboxHostDriver extends Driver(SandboxHost) {
   async readFile(ref: SandboxRef, path: string): Promise<Uint8Array> {
     await this.owned(ref);
     const result = await this.docker(["exec", ref.id, "cat", "--", path]);
-    if (result.code !== 0) throw SandboxNotFoundError.create({ what: "file", id: path });
+    if (result.code !== 0) throw SandboxHostNotFoundError.create({ what: "file", id: path });
     return new Uint8Array(result.stdout);
   }
 
@@ -131,7 +131,7 @@ export class DockerSandboxHostDriver extends Driver(SandboxHost) {
   async listFiles(ref: SandboxRef, path: string): Promise<SandboxFileEntry[]> {
     await this.owned(ref);
     const result = await this.docker(["exec", ref.id, "sh", "-c", LIST_FOLDER_SCRIPT, "sh", path]);
-    if (result.code === 2) throw SandboxNotFoundError.create({ what: "file", id: path });
+    if (result.code === 2) throw SandboxHostNotFoundError.create({ what: "file", id: path });
     if (result.code !== 0) throw this.failed("listFiles", result.stderr);
     return parseFolderListing(result.stdout.toString("utf8"));
   }
@@ -168,7 +168,7 @@ export class DockerSandboxHostDriver extends Driver(SandboxHost) {
       snapshot.id,
     ]);
     if (label.code !== 0 || label.stdout.toString("utf8").trim() !== spec.scopeId)
-      throw SandboxNotFoundError.create({ what: "snapshot", id: snapshot.id });
+      throw SandboxHostNotFoundError.create({ what: "snapshot", id: snapshot.id });
     return this.start(spec, snapshot.id, "restore");
   }
 
@@ -234,11 +234,11 @@ export class DockerSandboxHostDriver extends Driver(SandboxHost) {
   /**
    * Checks that `ref` is a live container of its tenant.
    *
-   * @throws SandboxNotFoundError when it is not.
+   * @throws SandboxHostNotFoundError when it is not.
    */
   private async owned(ref: SandboxRef): Promise<void> {
     if ((await this.scopeOf(ref.id)) !== ref.scopeId)
-      throw SandboxNotFoundError.create({ what: "sandbox", id: ref.id });
+      throw SandboxHostNotFoundError.create({ what: "sandbox", id: ref.id });
   }
 
   /** One docker call that is not a sandbox command. */

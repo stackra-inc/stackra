@@ -118,7 +118,9 @@ export async function runSandboxHostConformance(
         await host.readFile(ref, `${workdir}/no-such-file-${run}`);
         return ["a missing file was read"];
       } catch (error) {
-        return refusedWith(error, "sandbox_not_found") ? [] : [`refused with ${String(error)}`];
+        return refusedWith(error, "sandbox_host_not_found")
+          ? []
+          : [`refused with ${String(error)}`];
       }
     },
     "host.isolation": async (open) => {
@@ -137,7 +139,7 @@ export async function runSandboxHostConformance(
         await host.readFile({ ...first, scopeId: stranger.scopeId }, `${workdir}/secret.txt`);
         mismatches.push("another tenant read a sandbox by its id");
       } catch (error) {
-        if (!refusedWith(error, "sandbox_not_found"))
+        if (!refusedWith(error, "sandbox_host_not_found"))
           mismatches.push(`refused with ${String(error)}`);
       }
       return mismatches;
@@ -167,7 +169,7 @@ export async function runSandboxHostConformance(
         await host.destroy(stolen);
         mismatches.push("another tenant restored the snapshot");
       } catch (error) {
-        if (!refusedWith(error, "sandbox_not_found"))
+        if (!refusedWith(error, "sandbox_host_not_found"))
           mismatches.push(`refused with ${String(error)}`);
       }
       return mismatches;
@@ -190,7 +192,7 @@ export async function runSandboxHostConformance(
         await host.exec(ref, { command: ["true"], timeoutMs: COMMAND_MS });
         mismatches.push("a destroyed sandbox ran a command");
       } catch (error) {
-        if (!refusedWith(error, "sandbox_not_found"))
+        if (!refusedWith(error, "sandbox_host_not_found"))
           mismatches.push(`refused with ${String(error)}`);
       }
       try {

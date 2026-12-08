@@ -11,7 +11,7 @@
  *           driver passes the shared conformance suite (`runSandboxHostConformance`, `./testing`). A sandbox has no
  *           direct network: its traffic leaves through `spec.egressProxy`, and a driver that cannot force that refuses
  *           to create. Paths are absolute inside the sandbox. A command that fails is a result, not a rejection; a
- *           rejection is `SandboxNotFoundError` (an unknown or destroyed sandbox or snapshot), `SandboxHostFailedError`
+ *           rejection is `SandboxHostNotFoundError` (an unknown or destroyed sandbox or snapshot), `SandboxHostFailedError`
  *           (the provider failed; retryable) or `SandboxHostUnavailableError` (no provider is bound). Audit and
  *           metering of each call belong to the caller (ADR 0543 decisions 6 and 8), which knows the principal. A
  *           leaf file: it imports nothing outside `src/contracts` but the `Port` base.
@@ -55,14 +55,14 @@ export abstract class SandboxHost extends Port {
   /**
    * Runs `request.command` in the sandbox and resolves when it ends or its time limit kills it.
    *
-   * @throws SandboxNotFoundError when the sandbox is unknown or destroyed.
+   * @throws SandboxHostNotFoundError when the sandbox is unknown or destroyed.
    */
   abstract exec(ref: SandboxRef, request: SandboxExecRequest): Promise<SandboxExecResult>;
 
   /**
    * The contents of the file at `path`.
    *
-   * @throws SandboxNotFoundError when the sandbox or the file does not exist.
+   * @throws SandboxHostNotFoundError when the sandbox or the file does not exist.
    */
   abstract readFile(ref: SandboxRef, path: string): Promise<Uint8Array>;
 
@@ -72,7 +72,7 @@ export abstract class SandboxHost extends Port {
   /**
    * The entries of the folder at `path`, one level deep, sorted by path.
    *
-   * @throws SandboxNotFoundError when the sandbox or the folder does not exist.
+   * @throws SandboxHostNotFoundError when the sandbox or the folder does not exist.
    */
   abstract listFiles(ref: SandboxRef, path: string): Promise<SandboxFileEntry[]>;
 
@@ -85,7 +85,7 @@ export abstract class SandboxHost extends Port {
   /**
    * Creates a sandbox for `spec` holding the filesystem of `snapshot`.
    *
-   * @throws SandboxNotFoundError when the snapshot is unknown or belongs to another tenant.
+   * @throws SandboxHostNotFoundError when the snapshot is unknown or belongs to another tenant.
    */
   abstract restore(snapshot: SandboxSnapshotRef, spec: SandboxSpec): Promise<SandboxRef>;
 

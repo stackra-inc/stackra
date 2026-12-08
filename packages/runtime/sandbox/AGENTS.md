@@ -66,7 +66,7 @@ pool, the TypeScript step compiler, the `docker` and `daytona` drivers and the e
 - A driver refuses to create a sandbox it cannot fence: `requireEgressProxy` first, then its own network fence
   (Docker: an `--internal` network; Daytona: `networkAllowList` = the gateway's range; Cloudflare: a container class
   with no internet). Never add a direct-network option.
-- Another tenant's sandbox or snapshot is `SandboxNotFoundError`, never a different refusal; each driver checks the
+- Another tenant's sandbox or snapshot is `SandboxHostNotFoundError`, never a different refusal; each driver checks the
   owner (a label, a marker, a key prefix) on every call.
 - No default provider: `none` is the default and stays the default. Which provider runs is Runway config; size
   classes, limits and plan caps are settings rows and plan data, never constants here.
