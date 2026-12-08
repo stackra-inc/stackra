@@ -7,7 +7,7 @@
  * Governing contract: ADR 0294 (decisions 2 and 21); STA-3700.
  */
 import { Enum } from "@stackra/contracts";
-import { registerSchemas, Schema } from "@stackra/validation";
+import { Int, registerSchemas, Schema } from "@stackra/validation";
 import { z } from "zod";
 
 import { TelegramWebhookHealth } from "#contracts/enums/telegram-webhook-health.enum";
@@ -19,6 +19,10 @@ import { TelegramWebhookHealth } from "#contracts/enums/telegram-webhook-health.
  * return TelegramWebhookStatusView.create(await this.webhook.status(ctx.now()));
  */
 export class TelegramWebhookStatusView extends Schema {
+  /** Updates Telegram holds, not yet delivered. */
+  @Int({ min: 0 })
+  pendingUpdateCount!: number;
+
   /** The console's word for it. */
   health!: TelegramWebhookHealth;
 
@@ -27,9 +31,6 @@ export class TelegramWebhookStatusView extends Schema {
 
   /** The URL this host expects. */
   expectedUrl!: string;
-
-  /** Updates Telegram holds, not yet delivered. */
-  pendingUpdateCount!: number;
 
   /** Telegram's text of the last delivery error. */
   lastErrorMessage?: string;

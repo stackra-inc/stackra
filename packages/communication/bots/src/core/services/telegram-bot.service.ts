@@ -6,7 +6,7 @@
  *          linked, allowed member's message or tap is handed back to the app as a `member` turn for its own commands.
  * Boundary: isomorphic, over `TelegramLinkService`, the `TelegramBotApi` port and `BotsConfig`. Group and channel
  *           chats are ignored (a link code must never be posted where others can read it). Every text comes from the
- *           words for the chat's language (`TELEGRAM_WORDS` unless the host passes its own). It never reads or keeps a
+ *           words for the chat's language (`TELEGRAM_WORDS` unless the host calls `useWords`). It never reads or keeps a
  *           message body beyond the command it parses.
  * Runtime: isomorphic
  * Governing contract: STA-3700 (linking, the allow-list switch, the Mini App button).
@@ -47,25 +47,23 @@ export class TelegramBotService extends Service {
   /** The languages. */
   private readonly config: BotsConfig;
 
-  /** The texts by language. */
-  private readonly words: TelegramWords;
+  /** The texts by language; the shipped English and Arabic until `useWords` replaces them. */
+  private words: TelegramWords = TELEGRAM_WORDS;
 
   /**
    * @param links - codes and links.
    * @param api - Telegram's Bot API.
    * @param config - the bots configuration.
-   * @param words - the texts by language; the shipped English and Arabic when absent.
    */
-  constructor(
-    links: TelegramLinkService,
-    api: TelegramBotApi,
-    config: BotsConfig,
-    words: TelegramWords = TELEGRAM_WORDS,
-  ) {
+  constructor(links: TelegramLinkService, api: TelegramBotApi, config: BotsConfig) {
     super();
     this.links = links;
     this.api = api;
     this.config = config;
+  }
+
+  /** Replaces the texts the module sends (a host's own wording, or more languages). */
+  useWords(words: TelegramWords): void {
     this.words = words;
   }
 

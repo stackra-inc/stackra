@@ -9,7 +9,7 @@
  *                     status).
  */
 import { Query, type QueryContext } from "@stackra/actions";
-import { ActorKind, HttpMethod } from "@stackra/contracts";
+import { ActorKind, ApiArea, HttpMethod } from "@stackra/contracts";
 
 import type { TelegramWebhookService } from "#core/services/telegram-webhook.service";
 import { TelegramWebhookPermissions } from "#node/access/telegram-webhook.permissions";
@@ -25,6 +25,7 @@ import { TelegramWebhookStatusView } from "#node/schemas/telegram-webhook-status
 export class TelegramWebhookStatusQuery extends Query({
   key: "telegram_webhook.status",
   permission: TelegramWebhookPermissions.read,
+  area: ApiArea.Platform,
   actors: [ActorKind.User],
   endpoint: { method: HttpMethod.Get, path: "/platform/bots/telegram/webhook" },
 }) {
