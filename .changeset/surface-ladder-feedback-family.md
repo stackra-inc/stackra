@@ -11,7 +11,7 @@ success, warning, danger, ai and loading) in each scheme, registered as Tailwind
 theme already paints, so no existing colour changes: the stackra stylesheets, with the new lines taken out, still hash to
 the release they are pinned to. A theme overrides either set with the new optional `surfaces` and `feedback` fields
 (`ThemeSurfaces`, `ThemeFeedback`, `ThemeColourRef`, `FeedbackStatus`), which `defineTheme` checks. New
-`checkSurfaces(theme)` holds text at 4.5:1 and marks and the focus ring at 3:1 on the ground, the surfaces, the row tints
+`checkSurfaceContrast(theme)` holds text at 4.5:1 and marks and the focus ring at 3:1 on the ground, the surfaces, the row tints
 and each status's fill, light and dark; `surfaceFigures` and `stackedRatio` measure the decorative edges, which the tests
 pin. `@stackra/ui`: Alert, `toast`, Chip, Badge and StatusBadge take the feedback family's `ai` and `loading` tones
 (`FeedbackTone`; the shared `Tone` is unchanged), drawn neutral with their own icon (the AI icon, the spinner or

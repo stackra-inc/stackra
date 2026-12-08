@@ -69,7 +69,7 @@ export { themeNameOf } from "#core/functions/theme-name-of.function";
 export { FEEDBACK_FAMILY } from "#core/constants/feedback-family.constant";
 export { SURFACE_LADDER } from "#core/constants/surface-ladder.constant";
 export { SURFACE_VARIABLE_NAMES } from "#core/constants/surface-variable-names.constant";
-export { checkSurfaces } from "#core/functions/check-surfaces.function";
+export { checkSurfaceContrast } from "#core/functions/check-surface-contrast.function";
 export { stackedRatio } from "#core/functions/stacked-ratio.function";
 export { surfaceFigures } from "#core/functions/surface-figures.function";
 export { surfaceVariables } from "#core/functions/surface-variables.function";

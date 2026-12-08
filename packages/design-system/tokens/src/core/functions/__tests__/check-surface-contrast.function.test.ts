@@ -1,7 +1,7 @@
 /**
  * Stackra file contract:
  * Purpose: the contrast tests of the surface ladder and the feedback family (STA-3748), on the theme defaults in light
- *          and dark: the stackra and Strata themes hold every pair `checkSurfaces` measures (text 4.5:1 on the ground, a
+ *          and dark: the stackra and Strata themes hold every pair `checkSurfaceContrast` measures (text 4.5:1 on the ground, a
  *          surface and each row tint; the focus ring 3:1; each feedback status's text 4.5:1 and mark 3:1 on a surface,
  *          its fill and the overlay), a theme whose muted text drops under 4.5:1 or whose ladder names a colour nothing
  *          paints is reported, and the ladder's decorative steps are pinned to their measured figures, so a palette
@@ -15,7 +15,7 @@ import type { Theme } from "#contracts/types/theme.type";
 import { STACKRA_THEME } from "#core/constants/stackra-theme.constant";
 import { STRATA_THEME } from "#core/constants/strata-theme.constant";
 import { SURFACE_LADDER } from "#core/constants/surface-ladder.constant";
-import { checkSurfaces } from "#core/functions/check-surfaces.function";
+import { checkSurfaceContrast } from "#core/functions/check-surface-contrast.function";
 import { oklchColour } from "#core/functions/oklch-colour.function";
 import { stackedRatio } from "#core/functions/stacked-ratio.function";
 import { surfaceFigures } from "#core/functions/surface-figures.function";
@@ -47,11 +47,11 @@ const KEYS = [
 ] as const;
 
 // Traces to STA-3748 (contrast tests on the theme defaults, light and dark).
-describe("checkSurfaces", () => {
+describe("checkSurfaceContrast", () => {
   it.each([STACKRA_THEME, STRATA_THEME])(
     "holds every pair of the $name theme in light and dark",
     (theme) => {
-      expect(checkSurfaces(theme)).toEqual([]);
+      expect(checkSurfaceContrast(theme)).toEqual([]);
     },
   );
 
@@ -78,7 +78,7 @@ describe("checkSurfaces", () => {
       },
       surfaces: { ...SURFACE_LADDER, rowPressed: "no-such-colour" },
     };
-    const findings = checkSurfaces(theme);
+    const findings = checkSurfaceContrast(theme);
     expect(findings).toContainEqual(
       expect.objectContaining({ code: "contrast_too_low", path: "muted", mode: "light" }),
     );
