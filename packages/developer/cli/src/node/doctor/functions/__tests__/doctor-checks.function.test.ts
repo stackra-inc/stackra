@@ -5,7 +5,9 @@
  *          repositories, scripts, secret paths or VPN product; a services workspace no longer needs the engine on
  *          `PATH` or in mise: doctor reports the delivered engine instead (V6, loop 1 step 8); the quick checks probe
  *          the lane's own ports (the gateway and the members' dev ports moved by lane × portStep), so lane 1 passes
- *          while lane 0 holds its ports; each Stackra scope the workspace installs from a registry gets its
+ *          while lane 0 holds its ports; a Workers dev run (`docker: false`, STA-3294 Q10) gets no Docker row and no
+ *          probe of the shared gateway port, so a second service starts beside one serving there, while the members'
+ *          own dev ports are still probed; each Stackra scope the workspace installs from a registry gets its
  *          `<scope> scope mapped` row (a warning when the package manager cannot be asked), and a fresh workspace,
  *          which has no `.npmrc` yet, gets none (ADR 0453); a member's dev port held on 127.0.0.1 only reads as in
  *          use (STA-2794); the checklist opens with the supported-system line, a warning naming WSL 2 on native
@@ -13,10 +15,10 @@
  *          all name it before anything else runs.
  * Boundary: test only; `PATH` points at an empty temporary folder for the test's length, so every status command
  *           fails to start and nothing is installed or changed; the network probe is injected, so no host is
- *           contacted; only the service case checks Docker and the runtime's ports (busy or free, by number only); the
- *           lane case holds two high local ports itself for the test's length and frees them after, and the loopback
- *           case holds one random port on 127.0.0.1 the same way; the Windows case sets the platform for one test and
- *           puts it back.
+ *           contacted; only the service cases check Docker and the runtime's ports (busy or free, by number only);
+ *           the lane and Workers cases each hold two high local ports for the test's length and free them after, and
+ *           the loopback case holds one random port on 127.0.0.1 the same way; the Windows case sets the platform for
+ *           one test and puts it back.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); STA-1952 spec FR-014 to FR-017; STA-2859; plan item A48;
  *                     ADR 0453 (decisions 4 and 10; STA-2900); STA-2794; STA-2899 (supported systems).
@@ -149,6 +151,42 @@ describe("doctorChecks", () => {
         );
       expect(await row(0)).toMatchObject({ status: "fail", detail: "in use: 47110, 47130" });
       expect(await row(1)).toMatchObject({ status: "ok" });
+    } finally {
+      for (const server of held)
+        await new Promise<void>((resolve) => {
+          server.close(() => resolve());
+        });
+    }
+  });
+
+  it("leaves Docker and the shared gateway port out of a Workers dev run, keeping the members' ports (STA-3294)", async () => {
+    // A first Workers service serves on the gateway port 47_150; the member's own dev port 47_160 is held too.
+    const workspace: DoctorWorkspace = {
+      manifests: [{ stackra: { tier: "service" } }],
+      scripts: {},
+      devPorts: [47_160],
+      runway: { environments: { dev: { infra: { gateway: { port: 47_150 } } } } },
+    };
+    const held: Server[] = [];
+    for (const port of [47_150, 47_160]) {
+      const server = createServer();
+      await new Promise<void>((resolve) => {
+        server.listen(port, resolve);
+      });
+      held.push(server);
+    }
+    try {
+      const results = await doctorChecks(root, workspace, { quick: true, docker: false });
+      expect(results.some((result) => result.name === "Docker engine running")).toBe(false);
+      expect(results.find((result) => result.name === "dev ports free")).toMatchObject({
+        status: "fail",
+        detail: "in use: 47160",
+      });
+      // The engine run still probes both.
+      const engine = await doctorChecks(root, workspace, { quick: true });
+      expect(engine.find((result) => result.name === "dev ports free")).toMatchObject({
+        detail: "in use: 47150, 47160",
+      });
     } finally {
       for (const server of held)
         await new Promise<void>((resolve) => {
