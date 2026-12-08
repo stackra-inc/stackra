@@ -8,7 +8,9 @@
  * Boundary: runs `git` and `eas` only, through the given `CommandRunner`, in the app's folder; the EAS login is the
  *           job's `EXPO_TOKEN`, never an argument. The profile is `mobile.profile`, else `mobile.channel`, of the
  *           environment (the update channel is the profile name). A store build cannot be rolled back: rollback
- *           refuses it, and the release skill ships a fix forward or an update instead.
+ *           refuses it, and the release skill ships a fix forward or an update instead. With `preflight` set, a store
+ *           build and a submit first check the non-interactive EAS sequence (`easPreflight`, STA-3701) and stop on an
+ *           error finding before eas runs; `env` (the Apple team variables, `appleTeamEnvOf`) is added to both.
  * Runtime: node
  * Governing contract: ADR 0352 (decision 3), ADR 0180 and ADR 0344 (EAS builds and updates), ADR 0170 (rollback),
  *                     ADR 0482 (submit).
@@ -21,6 +23,7 @@ import type { RunwayConfig } from "#config/runway.config";
 import { RunwayInvalidError } from "#core/errors/runway-invalid.error";
 import { RunwayUnresolvedError } from "#core/errors/runway-unresolved.error";
 import { RunwayProvider } from "#core/ports/runway-provider.port";
+import type { EasPreflightFinding } from "#core/types/eas-preflight-finding.type";
 import type { DeployRecord } from "#core/types/deploy-record.type";
 import type { DeployStep } from "#core/types/deploy-step.type";
 import type { DeployTarget } from "#core/types/deploy-target.type";
@@ -74,6 +77,19 @@ export class EasProviderDriver extends Driver(RunwayProvider) {
   projectDir: string;
 
   /**
+   * Variables added to `eas build` and `eas submit`: the app's `EXPO_APPLE_TEAM_ID` and `EXPO_APPLE_TEAM_TYPE`
+   * (`appleTeamEnvOf`, non-secret config), so EAS never signs with a stale profile (STA-3701). Empty adds none.
+   */
+  env: Readonly<Record<string, string>> = {};
+
+  /**
+   * The non-interactive EAS sequence check (`easPreflight` over the app's config and `eas.json`), run before a store
+   * build and before a submit; an `error` finding stops the job before eas runs, a `note` is only returned. Unset, no
+   * check runs (STA-3701).
+   */
+  preflight?: (action: "build" | "submit") => readonly EasPreflightFinding[];
+
+  /**
    * @param config - holds the mobile app's folder (`easProjectDir`), relative to the repository root.
    */
   constructor(config: RunwayConfig) {
@@ -107,8 +123,15 @@ export class EasProviderDriver extends Driver(RunwayProvider) {
         `EAS ships the checked-out tree: check out ${sha} (now ${head})`,
       );
     const [step] = this.plan(target, sha);
+    const store = !this.optionsOf(target).update;
+    if (store) this.checkPreflight("build");
     const out =
-      step === undefined ? "[]" : await this.run(step.command, step.args, { cwd: step.cwd });
+      step === undefined
+        ? "[]"
+        : await this.run(step.command, step.args, {
+            cwd: step.cwd,
+            ...(store && Object.keys(this.env).length > 0 ? { env: this.env } : {}),
+          });
     const key = this.optionsOf(target).update ? "group" : "id";
     const reference = [...new Set(itemsOf(out).map((item) => String(item[key])))].join(",");
     return { target: target.id, sha, reference };
@@ -172,6 +195,7 @@ export class EasProviderDriver extends Driver(RunwayProvider) {
    * track the profile names, `internal` by default) and answers the build's platform.
    */
   async submit(build: string, profile = "production", known?: string): Promise<string> {
+    this.checkPreflight("submit");
     const platform = known ?? (await this.platformOf(build));
     await this.run(
       "eas",
@@ -186,7 +210,7 @@ export class EasProviderDriver extends Driver(RunwayProvider) {
         "--non-interactive",
         "--json",
       ],
-      { cwd: this.projectDir },
+      { cwd: this.projectDir, ...(Object.keys(this.env).length > 0 ? { env: this.env } : {}) },
     );
     return platform;
   }
@@ -204,6 +228,23 @@ export class EasProviderDriver extends Driver(RunwayProvider) {
   }
 
   /** The profile, the release mode and the platform of `target`. */
+  /**
+   * Runs `preflight` for `action` and stops on an error finding, naming each step, what is missing and its fix.
+   *
+   * @throws RunwayInvalidError when a step of the non-interactive EAS sequence is not in place.
+   */
+  private checkPreflight(action: "build" | "submit"): void {
+    const errors = (this.preflight?.(action) ?? []).filter((finding) => finding.level === "error");
+    if (errors.length > 0)
+      throw new RunwayInvalidError(
+        `eas ${action} preflight`,
+        errors.map((finding) => ({
+          path: finding.step,
+          message: `${finding.message}; fix: ${finding.fix}`,
+        })),
+      );
+  }
+
   private optionsOf(target: DeployTarget): { profile: string; update: boolean; platform: string } {
     const mobile = target.scope["mobile"];
     const profile = fieldOf(mobile, "profile") ?? fieldOf(mobile, "channel");

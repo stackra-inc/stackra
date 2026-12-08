@@ -56,7 +56,8 @@ No API can do these steps. A human does them; an agent never does, and no value 
   </Step>
   <Step title="Google Play: create the app and the first upload">
     Create the app in Play Console and upload the first `.aab` manually to an internal track. Google
-    requires this before any API upload.
+    requires this before any API upload. Then record it as `mobile.<app>.stores.google.firstUpload: done`
+    (step 4 of [the non-interactive EAS sequence](#the-non-interactive-eas-sequence)).
   </Step>
   <Step title="Google Play: service account">
     In Google Cloud create a service account with Play Console release-manager access and download
@@ -75,6 +76,35 @@ No API can do these steps. A human does them; an agent never does, and no value 
     stores.
   </Step>
 </Steps>
+
+## The non-interactive EAS sequence
+
+`eas build` and `eas submit --non-interactive` run with no prompt only when every step below is in place, in this
+order. Without one, the job stops on a prompt it cannot answer, or signs with a stale profile. Runway checks the whole
+sequence before each build and submit, and names each missing step with its fix:
+
+```bash
+pnpm runway eas preflight <app> --action submit --platform ios
+```
+
+1. **App Store Connect app id in `eas.json`.** Create the app in App Store Connect, then set
+   `submit.<profile>.ios.ascAppId` to its Apple ID (the number under App Information).
+2. **An App Store Connect API key linked on Expo.** Create the key (App Manager role) and link it on expo.dev (the
+   project, Credentials, iOS, App Store Connect API Key). Then record it in `runway.yaml` as
+   `mobile.<app>.eas.ascApiKey: expo`. A key named in the submit profile (`ascApiKeyPath`, `ascApiKeyIssuerId`,
+   `ascApiKeyId`) also passes.
+3. **`EXPO_APPLE_TEAM_ID` and `EXPO_APPLE_TEAM_TYPE`.** Set `mobile.<app>.identity.ios.team` to the Apple team id and
+   `mobile.<app>.eas.appleTeamType` to `COMPANY_OR_ORGANIZATION`, `INDIVIDUAL` or `IN_HOUSE`. These are non-secret
+   config. Runway passes them to every `eas build` and `eas submit`. Without them, EAS signs with a stale profile after
+   a capability change such as Sign in with Apple.
+4. **The first Android `.aab`, uploaded by hand.** Play accepts API submissions only after one upload in Play Console
+   (the app, Testing, Internal testing, Create new release). Then set `mobile.<app>.stores.google.firstUpload: done`.
+   Until then, the preflight stops an Android submit and says this step is still needed.
+5. **After a capability change, refresh the profile.** When an app's `capabilities` changed since the last release
+   (`--since`, default `HEAD~1`), the preflight prints a note: keep the team variables set, so EAS syncs the
+   capabilities, or remove the old provisioning profile on expo.dev before the build.
+
+See [eas preflight](/runway/eas-preflight).
 
 ## Configuration to add before the first store build
 
