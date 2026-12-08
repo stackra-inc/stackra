@@ -1,8 +1,8 @@
 /**
  * Stackra file contract:
  * Purpose: `BffOptions`, the shape of `BffConfig`: the BFF's confidential-client secret and cookie key, the session
- *          cookie's name, the callback URL, the return origins, the post-logout URL and the session and sign-in
- *          lifetimes.
+ *          cookie's name, the callback URL, the return origins, the post-logout URL, the session and sign-in
+ *          lifetimes, and the native app's verified link and one-time code lifetime (STA-3684).
  * Boundary: a shape class; it registers this package's own schema (`BFF_CONFIG_SCHEMA`) when the module loads. The
  *           issuer, client id and scopes are `IdentityConfig`'s; this holds what only the server knows. The secret
  *           and the key are the `IDENTITY_BFF_CLIENT_SECRET` and `IDENTITY_BFF_COOKIE_KEY` secrets, read from the
@@ -62,6 +62,23 @@ export class BffOptions extends Schema {
     max: 60,
   })
   flowMinutes = 10;
+
+  /**
+   * The native app's verified link a native sign-in hands its one-time code to (STA-3684): an `https` Universal Link
+   * (iOS) and App Link (Android) on a host the app's runway `identity.links` lists, so the edge serves
+   * `apple-app-site-association` and `assetlinks.json` for it and no other app can claim the redirect. Empty turns the
+   * native handoff off (`NativeBffService` refuses a native start). Never a custom scheme.
+   */
+  // reason: an https URL or the empty string, a union beyond `T | null`
+  @Field(BFF_CONFIG_SCHEMA.shape.nativeCallbackUrl)
+  nativeCallbackUrl: Url | "" = "";
+
+  /** Seconds a native sign-in's one-time code lives before the app must have exchanged it. */
+  @Int({
+    min: 10,
+    max: 300,
+  })
+  nativeCodeSeconds = 60;
 
   /** The session cookie's name; the sign-in attempt's cookie is this name plus `_flow`. */
   cookieName = "__Host-stackra_session";

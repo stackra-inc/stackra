@@ -480,6 +480,42 @@ the review account so the reviewer sees real content.
 **Rotate the code.** Put new digits in the vault, wait for the secret to reach the environment, then update both store
 consoles. **Turn it off.** Empty the address and deploy; delete the secret afterwards.
 
+## Native sign-in with Google, GitHub and other providers (STA-3684)
+
+An Expo app signs in with any provider the identity provider offers through the web OAuth clients it already has, with
+no new client, and the session never travels in a URL:
+
+1. The app calls `signInWithProviderNatively({ bff, callbackUrl, scope })` (`./native`). It makes a PKCE verifier and
+   opens `<bff>/login?client=native&challenge=<S256>` in an auth session (`openAuthSessionAsync`).
+2. The host serves `NativeBffService` (`./node`) instead of `BffService`. The provider's callback is unchanged; for a
+   native attempt the service mints a one-time code (only its SHA-256 is kept, bound to the challenge, 60 seconds,
+   `BffConfig.nativeCodeSeconds`) in `NativeSignInCodes` and redirects only to `BffConfig.nativeCallbackUrl`.
+3. The app posts `{ code, verifier }` to `<bff>/exchange` and gets the session cookie and the user. A replayed code, a
+   wrong verifier and an expired code are the one `native_sign_in_refused` (400) and end the session at the provider.
+
+**Verified links, never a custom scheme.** `nativeCallbackUrl` must be an `https` link on a host the app's runway entry
+lists under `mobile.<app>.identity.links`: Runway then writes `applinks:<host>` into the app and serves
+`apple-app-site-association` and `assetlinks.json` for that host from the declared bundle id, Apple team and package
+id (`platformRows`), so no other app can register the redirect and catch the code. The schema refuses a custom scheme.
+Add the provider's redirect to the web OAuth client at the identity provider as for the web (nothing native-specific),
+bind a shared `NativeSignInCodes` driver when the API runs on more than one instance (the memory driver is per
+process), and limit `login` and `exchange` at the edge (Tanel runs 20 starts and 10 exchanges a minute per network
+address).
+
+## Operator and staff console sign-in (STA-3699)
+
+An operator or staff console is not a customer app: its sign-in is the emailed code only. Serve `ConsoleBffService`
+(`./node`) as the console's BFF. It refuses a start that selects an external provider (an
+`IdentityConfig.externalProviderScope` scope or `idp_hint`) or a native handoff, and a callback whose ID token's `amr`
+has none of `CONSOLE_SIGN_IN_METHODS` (`otp`, the emailed code) gets no session, so a Google or GitHub sign-in is refused
+on the server even if the provider's page showed one. Nothing about it is a setting: the console host chooses the class
+in code, so no stray configuration value can turn a provider on. Also:
+
+- give the console's organisation a login policy with `allowExternalIdp: false` and `externalProviderIds: []`
+  (`SetLoginPolicyAction`), so the provider's page shows no provider;
+- put Cloudflare Access in front of the console's host, so only the staff's identity reaches the sign-in at all;
+- the email-code send limits (STA-3683) apply as everywhere.
+
 ## The login directory (ADR 0451)
 
 Sign-in finds a person's region through a global directory that holds keyed hashes only (ADR 0353 decision 4).
