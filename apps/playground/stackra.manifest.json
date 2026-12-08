@@ -279,6 +279,32 @@
       "from": "@stackra/identity"
     },
     {
+      "key": "identity.login_policy.set@1",
+      "kind": "action",
+      "module": "identity",
+      "class": "SetLoginPolicyAction",
+      "file": "src/node/actions/set-login-policy.action.ts",
+      "permission": "identity.login_policy.set",
+      "risk": "L3",
+      "actors": ["user", "service"],
+      "idempotency": "optional",
+      "area": "app",
+      "endpoint": {
+        "method": "POST",
+        "path": "/app/login-policies/set",
+        "derived": true
+      },
+      "toolOff": "how a whole tenant signs in is an administrator's decision, never an agent's",
+      "input": {
+        "$ref": "@stackra/identity#/schemas/identity.SetLoginPolicyInput"
+      },
+      "output": {
+        "$ref": "@stackra/identity#/schemas/identity.LoginPolicyOutput"
+      },
+      "refusals": ["not_found", "login_policy_rejected"],
+      "from": "@stackra/identity"
+    },
+    {
       "key": "identity.passkey.verify@1",
       "kind": "action",
       "module": "identity",
@@ -354,6 +380,31 @@
       "output": {
         "$ref": "@stackra/identity#/schemas/identity.AccountDeletionOutput"
       },
+      "from": "@stackra/identity"
+    },
+    {
+      "key": "identity.login_policy.read@1",
+      "kind": "query",
+      "module": "identity",
+      "class": "ShowLoginPolicyQuery",
+      "file": "src/node/queries/show-login-policy.query.ts",
+      "permission": "identity.login_policy.read",
+      "risk": "L1",
+      "actors": ["user", "service"],
+      "area": "app",
+      "endpoint": {
+        "method": "GET",
+        "path": "/app/login-policies/read",
+        "derived": true
+      },
+      "toolOff": "a tenant's sign-in rules are an administrator's security settings, never an agent's",
+      "input": {
+        "$ref": "@stackra/identity#/schemas/identity.ShowLoginPolicyInput"
+      },
+      "output": {
+        "$ref": "@stackra/identity#/schemas/identity.LoginPolicyOutput"
+      },
+      "refusals": ["not_found"],
       "from": "@stackra/identity"
     }
   ],
@@ -503,6 +554,24 @@
       "member": "erase",
       "file": "src/node/access/account-deletion.permissions.ts",
       "system": true,
+      "from": "@stackra/identity"
+    },
+    {
+      "key": "identity.login_policy.read",
+      "risk": "L1",
+      "class": "LoginPolicyPermissions",
+      "module": "identity",
+      "member": "read",
+      "file": "src/node/access/login-policy.permissions.ts",
+      "from": "@stackra/identity"
+    },
+    {
+      "key": "identity.login_policy.set",
+      "risk": "L3",
+      "class": "LoginPolicyPermissions",
+      "module": "identity",
+      "member": "set",
+      "file": "src/node/access/login-policy.permissions.ts",
       "from": "@stackra/identity"
     },
     {
@@ -715,6 +784,14 @@
       "category": "conflict",
       "module": "identity",
       "class": "IdpUserExistsError",
+      "from": "@stackra/identity"
+    },
+    {
+      "code": "login_policy_rejected",
+      "kind": "validation",
+      "category": "validation",
+      "module": "identity",
+      "class": "LoginPolicyRejectedError",
       "from": "@stackra/identity"
     },
     {
@@ -2379,6 +2456,18 @@
               }
             }
           ]
+        }
+      },
+      "from": "@stackra/identity"
+    },
+    {
+      "port": "IdpOrganizations",
+      "key": "identity.IdpOrganizations",
+      "candidates": ["memory"],
+      "classes": {
+        "memory": {
+          "class": "MemoryIdpOrganizationsDriver",
+          "from": "@stackra/identity"
         }
       },
       "from": "@stackra/identity"
