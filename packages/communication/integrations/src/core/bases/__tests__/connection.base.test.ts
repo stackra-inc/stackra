@@ -2,7 +2,7 @@
  * Stackra file contract:
  * Purpose: unit tests of `Connection`: a subclass is of kind `connection` and may carry `@Secret` fields, `id` and
  *          `api` are what its store attached and explain themselves when no store loaded it, its secret fields never
- *          enumerate, and `ConnectionFields` keeps only the declared fields.
+ *          enumerate, and `ConnectionFields` keeps only the declared fields (no getter, STA-3666).
  * Boundary: test only; the connection is loaded with the internal `hydrateConnection`, as a store does.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0308 (rules 2, 3 and 13).
@@ -39,6 +39,13 @@ class MailConnection extends Connection<MailIntegration> {
 
   async check(): Promise<ConnectedAccount> {
     return ConnectedAccount.create({ id: this.fromAddress });
+  }
+}
+
+/** A connection with a read-only getter, as a store-account connection answers its `store`. */
+class RegionalMailConnection extends MailConnection {
+  get region(): "eu" {
+    return "eu";
   }
 }
 
@@ -99,6 +106,11 @@ describe("Connection", () => {
 
   it("types its fields and its partner", () => {
     expectTypeOf<ConnectionFields<MailConnection>>().toEqualTypeOf<{
+      apiKey: string;
+      fromAddress: Email;
+    }>();
+    // A getter is the class's own answer, not a field the connect form or `makeConnection` takes.
+    expectTypeOf<ConnectionFields<RegionalMailConnection>>().toEqualTypeOf<{
       apiKey: string;
       fromAddress: Email;
     }>();
