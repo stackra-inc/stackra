@@ -4,8 +4,8 @@
  *          dimmed layer, with the question as its heading and its line; VoiceOver and TalkBack are told the question;
  *          confirm and cancel call their handlers; the back button cancels the question and is reported handled, and
  *          lets go once it closes; a confirm's promise keeps it busy and refuses to cancel until it settles.
- * Boundary: React Native does not render in vitest, so react-native, heroui-native's `cn`, the Button, the Heading and
- *           the Text are recording stand-ins that render plain DOM; what reaches them is checked.
+ * Boundary: React Native does not render in vitest, so react-native, the Button, the Heading and the Text are
+ *           recording stand-ins that render plain DOM; what reaches them is checked.
  * Runtime: node
  * Governing contract: ADR 0302 (decision 3); ADR 0022 (test placement); STA-3049 (a confirm inside the drawer).
  */
@@ -52,9 +52,6 @@ vi.mock("react-native", async () => {
     },
   };
 });
-vi.mock("heroui-native", () => ({
-  cn: (...names: unknown[]) => names.filter(Boolean).join(" "),
-}));
 vi.mock("#native/button/button", async () => {
   const { createElement } = await import("react");
   return {
