@@ -2,7 +2,7 @@
  * Stackra file contract:
  * Purpose: `retryAfterStepUp(send, confirm, options)`, confirm then retry: it sends a request with an idempotency key;
  *          when the server refuses it for a step-up, it asks the person to confirm it is them (`confirm`, usually a
- *          StepUpDialog through `useStepUpPrompt`) and, once they have, sends it again with the same key, so the server
+ *          IdentityCheckDialog through `useStepUpPrompt`) and, once they have, sends it again with the same key, so the server
  *          runs the action once. Any other refusal, or a person who gives up, rejects with the original refusal.
  * Boundary: pure orchestration: the request, the key's header and the dialog are the caller's. It retries once.
  * Runtime: isomorphic

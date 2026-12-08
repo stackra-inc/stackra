@@ -379,11 +379,13 @@ and `isKeyboardDismissDisabled` govern how it closes; `placement` is a reading-d
 
 ## Confirm it's you
 
-`StepUpDialog` (STA-3799) asks the person to prove it is them before a sensitive action. It offers their passkey first
+`IdentityCheckDialog` (STA-3799) asks the person to prove it is them before a sensitive action. It offers their passkey first
 when the app gives `onPasskey`, and a code sent to their email when it gives `onSendCode` and `onVerifyCode`, typed into
 an `OtpInput` that checks itself once it is full. A failed passkey, a code that could not be sent and a wrong code each
 say so (an alert on web, announced on native). It closes once they are confirmed (`onConfirmed`), or when they give up
-(`onCancel`). The ceremony and the code are the app's; the dialog says only what happens.
+(`onCancel`). The ceremony and the code are the app's; the dialog says only what happens. It confirms in place, so
+the page and the refused request stay; for a re-authentication through the provider's hosted sign-in, use
+`@stackra/identity`'s `StepUpDialog` instead.
 
 Confirm, then retry: `retryAfterStepUp(send, confirm)` (from `.`) sends with an idempotency key. When the server refuses
 for a step-up (`step_up_required`, `isStepUpRefusal`), it asks `confirm` and sends again with the same key, so the
@@ -394,7 +396,7 @@ const stepUp = useStepUpPrompt();
 const refund = () =>
   retryAfterStepUp((idempotencyKey) => api.refund(order.id, { idempotencyKey }), stepUp.prompt);
 
-<StepUpDialog
+<IdentityCheckDialog
   {...stepUp.dialog}
   description="Refund SAR 420 to the card ending 4242."
   onPasskey={signInWithPasskey}

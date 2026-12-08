@@ -1,6 +1,6 @@
 /**
  * Stackra file contract:
- * Purpose: `useStepUpPrompt()`, a StepUpDialog driven by a promise: `prompt()` opens it and resolves true once the
+ * Purpose: `useStepUpPrompt()`, a IdentityCheckDialog driven by a promise: `prompt()` opens it and resolves true once the
  *          person is confirmed, false when they give up, so `retryAfterStepUp(send, stepUp.prompt)` can confirm and
  *          then retry with the same idempotency key.
  * Boundary: in the shared React layer, exported from `./react` and `./native`. It keeps the open state and the
@@ -13,11 +13,11 @@ import { useRef, useState } from "react";
 import type { StepUpPrompt } from "#react/hooks/step-up-prompt.type";
 
 /**
- * A StepUpDialog driven by a promise.
+ * A IdentityCheckDialog driven by a promise.
  * @example
  * const stepUp = useStepUpPrompt();
  * const refund = () => retryAfterStepUp((key) => api.refund(id, { idempotencyKey: key }), stepUp.prompt);
- * <StepUpDialog {...stepUp.dialog} onPasskey={passkey} onSendCode={sendCode} onVerifyCode={verifyCode} />;
+ * <IdentityCheckDialog {...stepUp.dialog} onPasskey={passkey} onSendCode={sendCode} onVerifyCode={verifyCode} />;
  */
 export function useStepUpPrompt(): StepUpPrompt {
   const [isOpen, setOpen] = useState(false);

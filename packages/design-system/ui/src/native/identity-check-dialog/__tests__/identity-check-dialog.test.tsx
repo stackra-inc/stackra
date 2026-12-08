@@ -1,16 +1,16 @@
 /**
  * Stackra file contract:
- * Purpose: proves the native StepUpDialog: the passkey first, confirming once it proves the person; a failed passkey
+ * Purpose: proves the native IdentityCheckDialog: the passkey first, confirming once it proves the person; a failed passkey
  *          said on screen and told to VoiceOver and TalkBack; and the code step with its field after the code is sent.
  * Boundary: React Native does not render in vitest, so the Modal, Button, OtpInput and Text are DOM stand-ins.
  * Runtime: node
- * Governing contract: ADR 0302 (decision 3); ADR 0022 (test placement); STA-3799 (StepUpDialog).
+ * Governing contract: ADR 0302 (decision 3); ADR 0022 (test placement); STA-3799 (IdentityCheckDialog).
  */
 // @vitest-environment jsdom
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import type { ReactNode } from "react";
 
-import { StepUpDialog } from "#native/step-up-dialog/step-up-dialog";
+import { IdentityCheckDialog } from "#native/identity-check-dialog/identity-check-dialog";
 
 const state = vi.hoisted(() => ({
   announced: [] as string[],
@@ -68,7 +68,7 @@ vi.mock("#native/text/text", async () => {
   };
 });
 
-describe("StepUpDialog (native)", () => {
+describe("IdentityCheckDialog (native)", () => {
   beforeEach(() => {
     state.announced = [];
     state.fields = [];
@@ -76,7 +76,7 @@ describe("StepUpDialog (native)", () => {
 
   it("confirms once the passkey proves the person", async () => {
     const onConfirmed = vi.fn();
-    render(<StepUpDialog isOpen onPasskey={async () => true} onConfirmed={onConfirmed} />);
+    render(<IdentityCheckDialog isOpen onPasskey={async () => true} onConfirmed={onConfirmed} />);
     expect(screen.getByText("Confirm it's you")).toBeTruthy();
     await act(async () => {
       fireEvent.click(screen.getByText("Use your passkey"));
@@ -85,7 +85,7 @@ describe("StepUpDialog (native)", () => {
   });
 
   it("says a failed passkey on screen and to the screen reader", async () => {
-    render(<StepUpDialog isOpen onPasskey={async () => false} />);
+    render(<IdentityCheckDialog isOpen onPasskey={async () => false} />);
     await act(async () => {
       fireEvent.click(screen.getByText("Use your passkey"));
     });
@@ -96,7 +96,7 @@ describe("StepUpDialog (native)", () => {
 
   it("asks for the code once it is sent, in a field of the code's length", async () => {
     render(
-      <StepUpDialog
+      <IdentityCheckDialog
         isOpen
         codeLength={8}
         onSendCode={async () => undefined}

@@ -3,12 +3,12 @@
  * Purpose: `StepUpFlow`, what `useStepUpFlow` returns: whether the dialog shows, its step (choose a way, or type the
  *          code), what is running, the code typed so far, which ways are offered, the problem and the words, and the
  *          handlers each runtime wires to its buttons and fields.
- * Boundary: types only; internal to the shared React layer, which the web and native StepUpDialog use.
+ * Boundary: types only; internal to the shared React layer, which the web and native IdentityCheckDialog use.
  * Runtime: isomorphic
  * Governing contract: ADR 0305 (rules 10 and 12: one declaration per file); ADR 0004 §1; STA-3799.
  */
 
-/** A StepUpDialog's state and handlers, ready to draw. */
+/** A IdentityCheckDialog's state and handlers, ready to draw. */
 export interface StepUpFlow {
   /** Whether the dialog shows now. */
   readonly isShown: boolean;

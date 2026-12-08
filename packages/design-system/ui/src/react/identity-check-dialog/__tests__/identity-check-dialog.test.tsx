@@ -1,23 +1,23 @@
 /**
  * Stackra file contract:
- * Purpose: proves the web StepUpDialog: a dialog named "Confirm it's you" with the caller's description; the passkey
+ * Purpose: proves the web IdentityCheckDialog: a dialog named "Confirm it's you" with the caller's description; the passkey
  *          first, confirming and closing once it proves the person; the emailed code, then the step that asks for it
  *          with where it went, a new code and a confirm that waits for a full code; and cancel giving up.
  * Boundary: jsdom with real HeroUI and React Aria; English words from the catalogue.
  * Runtime: browser
- * Governing contract: ADR 0302 (decision 3); ADR 0022 (test placement); STA-3799 (StepUpDialog).
+ * Governing contract: ADR 0302 (decision 3); ADR 0022 (test placement); STA-3799 (IdentityCheckDialog).
  */
 // @vitest-environment jsdom
 import { act, fireEvent, render, screen } from "@testing-library/react";
 
-import { StepUpDialog } from "#react/step-up-dialog/step-up-dialog";
+import { IdentityCheckDialog } from "#react/identity-check-dialog/identity-check-dialog";
 
-describe("StepUpDialog (web)", () => {
+describe("IdentityCheckDialog (web)", () => {
   it("asks first for the passkey and confirms once it proves the person", async () => {
     const onConfirmed = vi.fn();
     const onOpenChange = vi.fn();
     render(
-      <StepUpDialog
+      <IdentityCheckDialog
         isOpen
         onOpenChange={onOpenChange}
         description="Refund SAR 420 to the card ending 4242."
@@ -41,7 +41,7 @@ describe("StepUpDialog (web)", () => {
   it("sends a code, then asks for it and says where it went", async () => {
     const onConfirmed = vi.fn();
     render(
-      <StepUpDialog
+      <IdentityCheckDialog
         isOpen
         codeLength={4}
         codeDestination="s•••@example.com"
@@ -62,7 +62,7 @@ describe("StepUpDialog (web)", () => {
 
   it("gives up from the cancel button", () => {
     const onCancel = vi.fn();
-    render(<StepUpDialog isOpen onPasskey={() => true} onCancel={onCancel} />);
+    render(<IdentityCheckDialog isOpen onPasskey={() => true} onCancel={onCancel} />);
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
     expect(onCancel).toHaveBeenCalledOnce();
   });

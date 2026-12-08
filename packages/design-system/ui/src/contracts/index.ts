@@ -372,7 +372,7 @@ export type { ItemCardGroupContractProps } from "#contracts/types/item-card-grou
 export type { LocaleSwitcherContractProps } from "#contracts/types/locale-switcher-contract-props.type";
 export type { NativeSelectContractProps } from "#contracts/types/native-select-contract-props.type";
 export type { OtpInputContractProps } from "#contracts/types/otp-input-contract-props.type";
-export type { StepUpDialogContractProps } from "#contracts/types/step-up-dialog-contract-props.type";
+export type { IdentityCheckDialogContractProps } from "#contracts/types/identity-check-dialog-contract-props.type";
 export type { StepUpRetryOptions } from "#contracts/types/step-up-retry-options.type";
 export type { PhoneFieldContractProps } from "#contracts/types/phone-field-contract-props.type";
 export type { PhoneValue } from "#contracts/types/phone-value.type";

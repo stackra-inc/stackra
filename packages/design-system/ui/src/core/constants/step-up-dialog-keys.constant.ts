@@ -1,6 +1,6 @@
 /**
  * Stackra file contract:
- * Purpose: `STEP_UP_DIALOG_KEYS`, the typed keys of the StepUpDialog's own words in `assets/lang/<locale>/ui.json`
+ * Purpose: `STEP_UP_DIALOG_KEYS`, the typed keys of the IdentityCheckDialog's own words in `assets/lang/<locale>/ui.json`
  *          (`ui::step_up_dialog.*`): the title, the two ways to confirm, the code's field and lines, the buttons and
  *          the three problems.
  * Boundary: internal: the shared hook imports it by path.
@@ -10,7 +10,7 @@
  */
 import { keys } from "@stackra/i18n";
 
-/** The StepUpDialog's keys. */
+/** The IdentityCheckDialog's keys. */
 export const STEP_UP_DIALOG_KEYS = keys({
   ui: {
     step_up_dialog: [

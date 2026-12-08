@@ -1,14 +1,14 @@
 /**
  * Stackra file contract:
- * Purpose: `useStepUpFlow(options)`, the StepUpDialog's flow the same on web and native: each opening starts on the
+ * Purpose: `useStepUpFlow(options)`, the IdentityCheckDialog's flow the same on web and native: each opening starts on the
  *          choice; the passkey runs and closes the dialog once it proves the person; the code is sent, then checked,
  *          and a wrong one is cleared with "That code is not right"; a passkey that fails or a code that cannot be sent
  *          says so; giving up calls `onCancel`. Only one step runs at a time.
- * Boundary: internal, in the shared React layer: the web and native StepUpDialog import it by path. State only; each
+ * Boundary: internal, in the shared React layer: the web and native IdentityCheckDialog import it by path. State only; each
  *           runtime draws it. A step whose answer comes back after the person gave up, or after a newer step, is
  *           dropped, so a late passkey never confirms a dialog the person closed.
  * Runtime: isomorphic
- * Governing contract: ADR 0004 §1 (the shared React layer); ADR 0302 (decision 3); STA-3799 (StepUpDialog).
+ * Governing contract: ADR 0004 §1 (the shared React layer); ADR 0302 (decision 3); STA-3799 (IdentityCheckDialog).
  */
 import { useRef, useState } from "react";
 
@@ -25,7 +25,7 @@ const K = STEP_UP_DIALOG_KEYS.ui.step_up_dialog;
 type Problem = "passkey_failed" | "code_wrong" | "send_failed";
 
 /**
- * Keeps a StepUpDialog's flow.
+ * Keeps a IdentityCheckDialog's flow.
  * @example
  * const flow = useStepUpFlow({ isOpen, onOpenChange, onPasskey, onSendCode, onVerifyCode });
  */
