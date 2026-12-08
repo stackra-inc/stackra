@@ -137,7 +137,8 @@ export default {
   /** Routes one test request. */
   async fetch(request: Request): Promise<Response> {
     const { pathname } = new URL(request.url);
-    const body = request.method === "POST" ? ((await request.json()) as never) : undefined;
+    // a POST body, read once; each route narrows it to its own shape
+    const body: unknown = request.method === "POST" ? await request.json() : undefined;
     switch (`${request.method} ${pathname}`) {
       case "POST /step-up":
         return checkStepUp(body as never);
