@@ -23,11 +23,11 @@
  *          (busy state); WAI-ARIA `alertdialog`; WCAG 2.2 SC 1.4.1, 2.1.2 and 4.1.2.
  */
 import { AlertDialog as HeroAlertDialog } from "@heroui/react";
-import { useId, useState, type ReactElement } from "react";
+import { useId, type ReactElement } from "react";
 
 import { FEEDBACK_BY_TONE } from "#core/constants/feedback-by-tone.constant";
-import { isThenable } from "#core/functions/is-thenable.function";
 import { Button } from "#react/button/button";
+import { useConfirmDialog } from "#react/hooks/use-confirm-dialog";
 import { SlotIcon } from "#react/slot-icon/slot-icon";
 import type { AlertDialogProps } from "#react/alert-dialog/alert-dialog.props";
 
@@ -46,56 +46,28 @@ export function AlertDialog({
   tone = "default",
   icon,
   isOpen,
-  defaultOpen = false,
+  defaultOpen,
   onOpenChange,
   isDismissable = false,
   isKeyboardDismissDisabled = false,
   isConfirmDisabled = false,
-  isLoading = false,
+  isLoading,
   onConfirm,
   onCancel,
   ...rest
 }: AlertDialogProps): ReactElement {
   const descriptionId = useId();
-  const [ownIsOpen, setOwnIsOpen] = useState(defaultOpen);
-  const [isRunning, setRunning] = useState(false);
-  const isShown = isOpen ?? ownIsOpen;
-  const isBusy = isLoading || isRunning;
-
-  // The state is always handed to React Aria as controlled, so one rule closes it whoever asked: the buttons here, or
-  // React Aria's own Escape and backdrop handling, which arrive through `onOpenChange` below.
-  const setIsShown = (next: boolean) => {
-    if (isOpen === undefined) setOwnIsOpen(next);
-    onOpenChange?.(next);
-  };
-  // While the confirmed work runs, no way out closes the dialog: the work's answer does.
-  const cancel = () => {
-    if (isBusy) return;
-    onCancel?.();
-    setIsShown(false);
-  };
-  const confirm = () => {
-    const result = onConfirm?.();
-    if (result === false) return;
-    if (!isThenable(result)) {
-      setIsShown(false);
-      return;
-    }
-    setRunning(true);
-    result.then(
-      () => {
-        setRunning(false);
-        setIsShown(false);
-      },
-      // A refused confirm stays open, so the user can try again or cancel.
-      () => setRunning(false),
-    );
-  };
+  const dialog = useConfirmDialog({ isOpen, defaultOpen, onOpenChange, isLoading, onCancel });
 
   const drawn = icon === false ? undefined : (icon ?? FEEDBACK_BY_TONE[tone].icon);
 
   return (
-    <HeroAlertDialog isOpen={isShown} onOpenChange={(next) => (next ? setIsShown(true) : cancel())}>
+    // The state is always handed to React Aria as controlled, so one rule closes it whoever asked: the buttons here, or
+    // React Aria's own Escape and backdrop handling, which arrive through `onOpenChange`.
+    <HeroAlertDialog
+      isOpen={dialog.isShown}
+      onOpenChange={(next) => (next ? dialog.setIsShown(true) : dialog.cancel())}
+    >
       <HeroAlertDialog.Backdrop
         isDismissable={isDismissable}
         isKeyboardDismissDisabled={isKeyboardDismissDisabled}
@@ -122,16 +94,16 @@ export function AlertDialog({
                 variant="secondary"
                 // oxlint-disable-next-line jsx-a11y/no-autofocus -- reason: an alert dialog focuses its least destructive action (WAI-ARIA alertdialog)
                 autoFocus
-                isDisabled={isBusy}
-                onPress={cancel}
+                isDisabled={dialog.isBusy}
+                onPress={dialog.cancel}
               >
                 {cancelLabel}
               </Button>
               <Button
                 variant={tone === "danger" ? "danger" : "primary"}
                 isDisabled={isConfirmDisabled}
-                isLoading={isBusy}
-                onPress={confirm}
+                isLoading={dialog.isBusy}
+                onPress={() => dialog.settle(onConfirm?.())}
               >
                 {confirmLabel}
               </Button>

@@ -26,12 +26,12 @@
 import type { Tone } from "@stackra/contracts";
 import { Dialog, useThemeColor, type ThemeColor } from "heroui-native";
 import { LucideProvider } from "lucide-react-native";
-import { useState, type ReactElement } from "react";
+import type { ReactElement } from "react";
 import { View } from "react-native";
 
 import { FEEDBACK_BY_TONE } from "#core/constants/feedback-by-tone.constant";
-import { isThenable } from "#core/functions/is-thenable.function";
 import { ICON_SIZES } from "#core/constants/icon-sizes.constant";
+import { useConfirmDialog } from "#react/hooks/use-confirm-dialog";
 import { Button } from "#native/button/button";
 import { SlotIcon } from "#native/slot-icon/slot-icon";
 import { Text } from "#native/text/text";
@@ -63,51 +63,20 @@ export function AlertDialog({
   tone = "default",
   icon,
   isOpen,
-  defaultOpen = false,
+  defaultOpen,
   onOpenChange,
   isDismissable = false,
   isKeyboardDismissDisabled = false,
   isConfirmDisabled = false,
-  isLoading = false,
+  isLoading,
   onConfirm,
   onCancel,
   ...rest
 }: AlertDialogProps): ReactElement {
-  const [ownIsOpen, setOwnIsOpen] = useState(defaultOpen);
-  const [isRunning, setRunning] = useState(false);
-  const isShown = isOpen ?? ownIsOpen;
-  const isBusy = isLoading || isRunning;
+  const dialog = useConfirmDialog({ isOpen, defaultOpen, onOpenChange, isLoading, onCancel });
   const colours = ICON_COLOURS[tone];
   const background = useThemeColor(colours.background);
   const foreground = useThemeColor(colours.foreground);
-
-  const setIsShown = (next: boolean) => {
-    if (isOpen === undefined) setOwnIsOpen(next);
-    onOpenChange?.(next);
-  };
-  // While the confirmed work runs, no way out closes the dialog: the work's answer does.
-  const cancel = () => {
-    if (isBusy) return;
-    onCancel?.();
-    setIsShown(false);
-  };
-  const confirm = () => {
-    const result = onConfirm?.();
-    if (result === false) return;
-    if (!isThenable(result)) {
-      setIsShown(false);
-      return;
-    }
-    setRunning(true);
-    result.then(
-      () => {
-        setRunning(false);
-        setIsShown(false);
-      },
-      // A refused confirm stays open, so the user can try again or cancel.
-      () => setRunning(false),
-    );
-  };
 
   const drawn = icon === false ? undefined : (icon ?? FEEDBACK_BY_TONE[tone].icon);
 
@@ -115,13 +84,16 @@ export function AlertDialog({
     // HeroUI's dialog calls `onOpenChange` from the back button only here: its own backdrop press is switched off
     // below and the swipe is off unless the back button may dismiss too, so this is the back button's rule.
     <Dialog
-      isOpen={isShown}
+      isOpen={dialog.isShown}
       onOpenChange={(next) => {
-        if (!next && !isKeyboardDismissDisabled) cancel();
+        if (!next && !isKeyboardDismissDisabled) dialog.cancel();
       }}
     >
       <Dialog.Portal unstable_accessibilityContainerViewIsModal>
-        <Dialog.Overlay isCloseOnPress={false} {...(isDismissable ? { onPress: cancel } : {})} />
+        <Dialog.Overlay
+          isCloseOnPress={false}
+          {...(isDismissable ? { onPress: dialog.cancel } : {})}
+        />
         <Dialog.Content
           role="alertdialog"
           isSwipeable={isDismissable && !isKeyboardDismissDisabled}
@@ -147,14 +119,14 @@ export function AlertDialog({
             children
           )}
           <View className="flex-row justify-end gap-3">
-            <Button variant="secondary" isDisabled={isBusy} onPress={cancel}>
+            <Button variant="secondary" isDisabled={dialog.isBusy} onPress={dialog.cancel}>
               {cancelLabel}
             </Button>
             <Button
               variant={tone === "danger" ? "danger" : "primary"}
               isDisabled={isConfirmDisabled}
-              isLoading={isBusy}
-              onPress={confirm}
+              isLoading={dialog.isBusy}
+              onPress={() => dialog.settle(onConfirm?.())}
             >
               {confirmLabel}
             </Button>
