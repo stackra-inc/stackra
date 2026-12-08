@@ -1,7 +1,7 @@
 /**
  * Stackra file contract:
  * Purpose: `emitWorkerOrmFunctionFiles`, the two files behind the Workers boot's `import compiledFunctions from
- *          "./orm-functions.worker.mjs"`: the module itself as a stand-in (`export default undefined`) and its type
+ *          "./orm-functions.worker"`: the module itself as a stand-in (`export default undefined`) and its type
  *          (`HyperdriveDatabaseOptions["compiledFunctions"]` of `@stackra/database/worker`), so the service type-checks
  *          and bundles right after gen. MikroORM builds each entity's hydrators, comparators and key getters with
  *          `new Function`, which Workers forbid; `compileOrmFunctions` (`@stackra/database/node`) makes them ahead of
@@ -25,7 +25,7 @@ import type { MemberIR } from "#core/types/member-ir.type";
  * @param ir - the member read by discovery, a service with a Workers target on the Hyperdrive database.
  * @example
  * emitWorkerOrmFunctionFiles(ir).map((file) => file.path);
- * // [".stackra/gen/orm-functions.worker.mjs", ".stackra/gen/orm-functions.worker.d.mts"]
+ * // [".stackra/gen/orm-functions.worker.js", ".stackra/gen/orm-functions.worker.d.ts"]
  */
 export function emitWorkerOrmFunctionFiles(ir: MemberIR): GeneratedFile[] {
   const header = generatedHeader({

@@ -5,7 +5,7 @@
  *          container in the engine boot's order (`emitBoot`): the record policies, the extension slots, the bound
  *          `HoldRegistry` and `SequenceTimeZone`, the visibility resolver, `HyperdriveDatabaseDriver.connect` with the
  *          bound `DatabaseConfig`'s Hyperdrive binding and session timeouts, MikroORM's pre-compiled entity functions
- *          (`./orm-functions.worker.mjs`, `WORKER_FILES.ormFunctions`: Workers forbid the `new Function` MikroORM
+ *          (`./orm-functions.worker`, `WORKER_FILES.ormFunctions`: Workers forbid the `new Function` MikroORM
  *          builds them with, STA-3765) when that module has them, and the same subscribers (the legal-hold
  *          one, the `StampSubscriber`, the `AppendOnlySubscriber`, the trait subscribers, `TenantRequiredSubscriber`
  *          with `@stackra/tenancy` (STA-2829), the `EncryptedFieldsSubscriber` and the outbox writer) followed by the
@@ -92,7 +92,8 @@ export function emitWorkerBoot(ir: MemberIR, built?: StackraManifest): string | 
       ...db.imports,
       'import { HyperdriveDatabaseDriver } from "@stackra/database/worker";',
       // gen writes a stand-in; the CLI's Workers export overwrites it with compileOrmFunctions' module (STA-3765)
-      'import compiledFunctions from "./orm-functions.worker.mjs";',
+      // extensionless (bundler resolution, ADR 0233): TypeScript finds its `.d.ts`, esbuild its `.js`
+      'import compiledFunctions from "./orm-functions.worker";',
     );
     steps.push(
       ...db.steps,
