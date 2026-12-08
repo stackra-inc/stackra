@@ -8,7 +8,10 @@
  *          configuration of its database (caching always disabled, so a cached read never crosses tenants; origin host,
  *          port, database and user from runway values, the password read
  *          by `ref:` from the stack config as a Pulumi secret, never a literal), and the names of the Secrets Store
- *          secrets the settings move there, for the owner to fill. Its outputs are what the deploy job's variables
+ *          secrets the settings move there, for the owner to fill, each resolved for the environment by Runway's
+ *          `secretsStoreNamesOf` (an `environments.<env>` override, then `{environment}` replaced, STA-3796), so the
+ *          names listed are the names the deploy binds and a placeholder never reaches the owner unresolved.
+ *          Its outputs are what the deploy job's variables
  *          hold: the Hyperdrive id goes into the env var `service.hyperdrive.id` names.
  * Boundary: declares Pulumi resources only; the owner runs `pulumi up` in the infra repository and agents never apply
  *           (ADR 0171). The Worker itself, its bindings, its Durable Object namespaces (created by wrangler's
@@ -17,11 +20,11 @@
  *           them, and only their names leave here.
  * Runtime: node
  * Governing contract: ADR 0542 (decisions 3, 4 and 8); ADR 0171 (decisions 6 and 7: names in git, values by ref); ADR
- *                     0173.
+ *                     0173; STA-3796.
  */
 import * as cloudflare from "@pulumi/cloudflare";
 import * as pulumi from "@pulumi/pulumi";
-import { queueNamePrefixOf } from "@stackra/runway";
+import { queueNamePrefixOf, secretsStoreNamesOf } from "@stackra/runway";
 import type { WorkerBuildFacts, WorkerServiceSettings } from "@stackra/runway";
 
 import { resolveRef } from "#node/functions/resolve-ref.function";
@@ -35,6 +38,7 @@ import type { WorkerServiceResources } from "#node/types/worker-service-resource
  *               the runway member key when it differs from the facts' member and, for a service with a database, its
  *               origin.
  * @throws Error when the service has a database and no origin, or the origin's password is not a `ref:`.
+ * @throws RunwayInvalidError when a Secrets Store name does not resolve for `environment` (`secretsStoreNamesOf`).
  * @example
  * workerServiceResources({ accountId: "ref:cloudflare.accountId", environment: "staging", facts, service,
  *   origin: { host: "db.acme.internal", database: "acme", user: "stackra_app", password: "ref:database.staging.password" } });
@@ -101,10 +105,16 @@ export function workerServiceResources(args: {
     });
   }
 
+  // This environment's store names, as the deploy binds them (STA-3796): never a `{environment}` template.
+  const stored =
+    service.secretsStore === undefined
+      ? []
+      : secretsStoreNamesOf(service.secretsStore, environment, args.member ?? facts.member);
+
   return {
     queues,
     deadLetterQueues,
     hyperdrive,
-    storeSecrets: { ...service.secretsStore?.secrets },
+    storeSecrets: Object.fromEntries(stored.map(({ binding, name }) => [binding, name])),
   };
 }

@@ -1,13 +1,15 @@
 /**
  * Stackra file contract:
  * Purpose: unit tests of `workerServiceResources`: a queue per produced queue and a dead letter queue per consumed one,
- *          with the settings' prefix (each environment's own by default) and suffix; the Hyperdrive configuration from the origin with its password read
- *          by `ref:` as a secret; the Secrets Store names passed through; and a database with no origin or a literal
- *          password refused.
+ *          with the settings' prefix (each environment's own by default) and suffix; the Hyperdrive configuration
+ *          from the origin with its password read by `ref:` as a secret (the whole origin recorded under Pulumi's
+ *          secret signature); the Secrets Store names resolved for each environment (STA-3796: `{environment}`
+ *          replaced, an override applied); and a database with no origin or a literal password refused.
  * Boundary: test only; Pulumi under mocks, so no provider or cloud call.
  * Runtime: node (vitest)
- * Governing contract: ADR 0022 (test placement); ADR 0542 (decisions 3, 4 and 8); ADR 0171.
+ * Governing contract: ADR 0022 (test placement); ADR 0542 (decisions 3, 4 and 8); ADR 0171; STA-3796.
  */
+import * as pulumi from "@pulumi/pulumi";
 import { WORKER_SERVICE_SETTINGS_SCHEMA } from "@stackra/runway";
 import type { WorkerBuildFacts } from "@stackra/runway";
 import { beforeEach, describe, expect, it } from "@stackra/testing";
@@ -47,7 +49,12 @@ const FACTS = {
 const SERVICE = WORKER_SERVICE_SETTINGS_SCHEMA.parse({
   hyperdrive: { id: "EXAMPLE_HYPERDRIVE_ID" },
   queues: { namePrefix: "acme-staging-" },
-  secretsStore: { storeId: "ACME_STORE_ID", secrets: { NOTES_API_KEY: "notes-api-key" } },
+  // A name valid under the store's rule (^[a-z0-9_]+$), per environment.
+  secretsStore: {
+    storeId: "ACME_STORE_ID",
+    secrets: { NOTES_API_KEY: "notes_{environment}_api_key" },
+    environments: { production: { secrets: { NOTES_API_KEY: "notes_live_api_key" } } },
+  },
 });
 
 const ORIGIN = {
@@ -92,17 +99,22 @@ describe("workerServiceResources", () => {
     expect(hyperdrive).toMatchObject({
       accountId: "acc-1",
       name: "example-staging",
-      origin: {
-        scheme: "postgres",
-        host: "db.acme.internal",
-        port: 5432,
-        database: "acme",
-        user: "stackra_app",
-      },
       // caching off: a cached read keyed by query text could answer another tenant's rows
       caching: { disabled: true },
     });
-    expect(resources.storeSecrets).toEqual({ NOTES_API_KEY: "notes-api-key" });
+    // The origin holds the password, a Pulumi secret, so Pulumi records the whole origin as one: wrapped under its
+    // secret signature, never in clear state. The wrapped value is the origin from the runway values and the ref.
+    const origin = hyperdrive?.["origin"] as Record<string, unknown> | undefined;
+    expect(origin?.[pulumi.runtime.specialSigKey]).toBe(pulumi.runtime.specialSecretSig);
+    expect(origin?.["value"]).toEqual({
+      scheme: "postgres",
+      host: "db.acme.internal",
+      port: 5432,
+      database: "acme",
+      user: "stackra_app",
+      password: "canary-db-password",
+    });
+    expect(resources.storeSecrets).toEqual({ NOTES_API_KEY: "notes_staging_api_key" });
   });
 
   it("names each environment's queues by default, as the deploy binds them", async () => {
@@ -121,6 +133,19 @@ describe("workerServiceResources", () => {
       "production-billing-events",
     ]);
     expect(Object.keys(resources.deadLetterQueues)).toEqual(["production-default-dlq"]);
+  });
+
+  /** STA-3796: production lists its override, never staging's name or an unresolved template. */
+  it("lists each environment's own Secrets Store names", async () => {
+    const resources = workerServiceResources({
+      accountId: "acc-1",
+      environment: "production",
+      facts: FACTS,
+      service: SERVICE,
+      origin: ORIGIN,
+    });
+    await settled(resources);
+    expect(resources.storeSecrets).toEqual({ NOTES_API_KEY: "notes_live_api_key" });
   });
 
   it("refuses a database with no origin and a literal password", () => {
