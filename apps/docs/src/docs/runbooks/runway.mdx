@@ -212,6 +212,16 @@ documented list is `TRANSIENT_PLATFORM_ERRORS`: "listing containers failed", a 5
 unavailable, gateway timeout), an internal error, rate limiting, and a dropped connection. Any other failure is not
 retried, and the last failure keeps wrangler's own message.
 
+### Secrets Store sync preflight
+
+A Worker that binds Cloudflare Secrets Store secrets (`service.secretsStore.secrets`) reads values the vault's own
+one-way sync puts into the store. That sync broke at the Tanel launch twice: a name with a trailing dot, and a required
+secret missing from the vault, and it named neither. Run `pnpm runway secrets store-check --names <file>` first, with the
+vault folder's names one per line (names only). It checks every name against `^[a-z0-9_]+$` and that every store secret
+a Worker binds is in the vault, prints one line per offending name, and exits 1 on any finding. Start the sync only when
+it passes, so nothing reaches the store while a name is wrong. `runway validate` applies the same name rule to
+`runway.yaml`. See [secrets store-check](/runway/secrets-store-check).
+
 ## Resources and workloads
 
 One root runway declares the runtime a product needs beside its services (ADR 0493). A managed resource first; a
