@@ -21,7 +21,7 @@ export type { SandboxLimits } from "#core/types/sandbox-limits.type";
 export type { SandboxRequest } from "#core/types/sandbox-request.type";
 export type { SandboxResult } from "#core/types/sandbox-result.type";
 export { SandboxConfig } from "#config/sandbox.config";
-export { EgressGatewayFetchProxyDriver } from "#core/drivers/egress-gateway-sandbox-fetch-proxy.driver";
+export { EgressGatewaySandboxFetchProxyDriver } from "#core/drivers/egress-gateway-sandbox-fetch-proxy.driver";
 export { LogEgressAuditSinkDriver } from "#core/drivers/log-egress-audit-sink.driver";
 export { MemoryEgressAuditSinkDriver } from "#core/drivers/memory-egress-audit-sink.driver";
 export { MemoryEgressCredentialSourceDriver } from "#core/drivers/memory-egress-credential-source.driver";

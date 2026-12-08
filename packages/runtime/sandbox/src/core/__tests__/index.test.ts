@@ -23,7 +23,7 @@ describe("@stackra/sandbox", () => {
     expect(Object.keys(sandbox).sort()).toEqual([
       "EgressDeniedError",
       "EgressGateway",
-      "EgressGatewayFetchProxyDriver",
+      "EgressGatewaySandboxFetchProxyDriver",
       "LogEgressAuditSinkDriver",
       "MemoryEgressAuditSinkDriver",
       "MemoryEgressCredentialSourceDriver",

@@ -1,6 +1,6 @@
 /**
  * Stackra file contract:
- * Purpose: unit tests of `EgressGatewayFetchProxyDriver`: a code step's fetch goes through the gateway under the policy
+ * Purpose: unit tests of `EgressGatewaySandboxFetchProxyDriver`: a code step's fetch goes through the gateway under the policy
  *          its run reference names and comes back as text; a reference with no policy is audited and refused.
  * Boundary: test only; the global `fetch` is replaced.
  * Runtime: node (vitest)
@@ -9,7 +9,7 @@
 import { afterEach, describe, expect, it } from "@stackra/testing";
 import { vi } from "vitest";
 
-import { EgressGatewayFetchProxyDriver } from "#core/drivers/egress-gateway-sandbox-fetch-proxy.driver";
+import { EgressGatewaySandboxFetchProxyDriver } from "#core/drivers/egress-gateway-sandbox-fetch-proxy.driver";
 import { MemoryEgressPolicySourceDriver } from "#core/drivers/memory-egress-policy-source.driver";
 import { POLICY, egressGateway, stubFetch } from "#core/__tests__/fixtures/egress.fixture";
 
@@ -17,12 +17,12 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe(EgressGatewayFetchProxyDriver, () => {
+describe(EgressGatewaySandboxFetchProxyDriver, () => {
   it("sends a run's fetch under its policy and answers text", async () => {
     stubFetch([() => new Response("ünï", { status: 201, headers: { "x-a": "1" } })]);
     const { gateway, audit } = egressGateway();
     const policies = new MemoryEgressPolicySourceDriver().register("run_1", POLICY);
-    const proxy = new EgressGatewayFetchProxyDriver(gateway, policies);
+    const proxy = new EgressGatewaySandboxFetchProxyDriver(gateway, policies);
     const response = await proxy.fetch(
       { url: "https://registry.npmjs.org/a", method: "GET", headers: {} },
       "run_1",
@@ -39,7 +39,10 @@ describe(EgressGatewayFetchProxyDriver, () => {
   it("refuses and audits a run with no policy", async () => {
     stubFetch([]);
     const { gateway, audit } = egressGateway();
-    const proxy = new EgressGatewayFetchProxyDriver(gateway, new MemoryEgressPolicySourceDriver());
+    const proxy = new EgressGatewaySandboxFetchProxyDriver(
+      gateway,
+      new MemoryEgressPolicySourceDriver(),
+    );
     await expect(
       proxy.fetch(
         { url: "https://registry.npmjs.org/a", method: "GET", headers: {} },
