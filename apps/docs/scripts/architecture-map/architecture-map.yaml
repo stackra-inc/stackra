@@ -144,7 +144,7 @@ components:
     type: database
     label: cross-cutting
     sublabel: isomorphic, node, react-native, worker
-    tag: 2 packages
+    tag: 3 packages
     row: 3
     col: 3
     size: *a1
@@ -289,7 +289,7 @@ cards:
       - "application: achievements, actions, ai, clients, registry, requirements, rules, segments"
       - "commerce: fiscal, ledger, loyalty-kit, money, payments, pricing, shipping"
       - "communication: integrations, notifications, versioning, webhooks"
-      - "cross-cutting: analytics, seo"
+      - "cross-cutting: analytics, moderation, seo"
       - "data: assets, content, data-maintenance, data-transfer, database, documents, filesystem, media, model, reports, search, state-machine, storage"
       - "design-system: branding, icons, showcase, tokens, ui"
       - "developer: agents, brand-kit, cli, coding-standard, console, create-stackra, devtools-kit, gen, mcp, renderers, repo-checks, runway, skills, testing, vite-plugin"
