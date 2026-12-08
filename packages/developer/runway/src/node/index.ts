@@ -27,6 +27,10 @@
  *          The service principals of `runway principals` (`provisionServicePrincipals`, `writeServicePrincipalRows`,
  *          the ZITADEL and memory drivers of the `ServiceAccounts` port and the wrangler Worker-secret driver of the
  *          `VaultWriter` port, STA-3586).
+ *          Figentra Data (ADR 0544, STA-3616): the `postgres`, `pigsty` and `memory` provisioners, the `pigsty` and
+ *          `memory` cluster layers, the `pgbackrest` and `memory` backups, the `cloudflare-api` and `memory` Hyperdrive
+ *          drivers, the `infisical` vault writer, `runData` (the `runway data` body), its readers and the provisioner
+ *          conformance suite (`runDatabaseProvisionerConformance`).
  * Boundary: names each re-export and declares nothing. Node only: it reads files. Imports `.` internals one way
  *           (ADR 0294 decision 15); exports none of `.`'s symbols.
  * Runtime: node
@@ -195,3 +199,29 @@ export type { LaunchCheckRequest } from "#node/types/launch-check-request.type";
 export type { SmokePreviewRequest } from "#node/types/smoke-preview-request.type";
 export type { ScreenshotCaptureJob } from "#node/types/screenshot-capture-job.type";
 export type { ScreenshotCaptureRequest } from "#node/types/screenshot-capture-request.type";
+
+// Figentra Data drivers, the `runway data` body and its readers (ADR 0544, STA-3616).
+export { CloudflareHyperdriveConfigsDriver } from "#node/drivers/cloudflare-hyperdrive-configs.driver";
+export { InfisicalVaultWriterDriver } from "#node/drivers/infisical-vault-writer.driver";
+export { MemoryDatabaseBackupsDriver } from "#node/drivers/memory-database-backups.driver";
+export { MemoryDatabaseClusterDriver } from "#node/drivers/memory-database-cluster.driver";
+export { MemoryDatabaseProvisionerDriver } from "#node/drivers/memory-database-provisioner.driver";
+export { MemoryHyperdriveConfigsDriver } from "#node/drivers/memory-hyperdrive-configs.driver";
+export { PgbackrestDatabaseBackupsDriver } from "#node/drivers/pgbackrest-database-backups.driver";
+export { PigstyDatabaseClusterDriver } from "#node/drivers/pigsty-database-cluster.driver";
+export { PigstyDatabaseProvisionerDriver } from "#node/drivers/pigsty-database-provisioner.driver";
+export { PostgresDatabaseProvisionerDriver } from "#node/drivers/postgres-database-provisioner.driver";
+export { dataPortsOf } from "#node/functions/data-ports-of.function";
+export { psqlConnector } from "#node/functions/psql-connector.function";
+export { readDataDeclaration } from "#node/functions/read-data-declaration.function";
+export { runData } from "#node/functions/run-data.function";
+export { DATA_ACTIONS } from "#node/constants/data-actions.constant";
+export { runDatabaseProvisionerConformance } from "#node/functions/run-database-provisioner-conformance.function";
+export { scramVerifier } from "#node/functions/scram-verifier.function";
+export { newDataPassword } from "#node/functions/new-data-password.function";
+export type { ConformanceResult } from "#node/types/conformance-result.type";
+export type { DataRunPorts } from "#node/types/data-run-ports.type";
+export type { DataAction } from "#node/types/data-action.type";
+export type { DataRunOptions } from "#node/types/data-run-options.type";
+export type { SqlSession } from "#node/types/sql-session.type";
+export type { SqlConnector } from "#node/types/sql-connector.type";

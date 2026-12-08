@@ -222,6 +222,7 @@ export class StackraDocsConfig extends DocsConfig {
             "runway/secrets-sync",
             "runway/secrets-decrypt",
             "runway/principals",
+            "runway/data",
             "runway/env-check",
             "runway/env-orphans",
             "runway/evidence",

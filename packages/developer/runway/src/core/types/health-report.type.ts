@@ -1,0 +1,16 @@
+/**
+ * Stackra file contract:
+ * Purpose: `HealthReport`, a cluster's health: up or down, with each check.
+ * Boundary: type only; no value in it is a secret.
+ * Runtime: isomorphic
+ * Governing contract: ADR 0544 (Contract section; proposed, STA-3616).
+ */
+/** A cluster's health; a failing check reports `down`, it does not throw. */
+export interface HealthReport {
+  readonly status: "up" | "down";
+  readonly checks: readonly {
+    readonly name: string;
+    readonly status: "up" | "down";
+    readonly detail?: string;
+  }[];
+}
