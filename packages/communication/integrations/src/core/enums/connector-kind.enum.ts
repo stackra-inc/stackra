@@ -2,17 +2,18 @@
  * Stackra file contract:
  * Purpose: `ConnectorKind`, the connector kinds an Integration with the connector role may declare: a carrier, a
  *          fulfilment provider, a sales channel (a marketplace, a delivery app or another shop), a product feed, an EDI
- *          network, a fraud scorer, a document store, an ad platform and an outside MCP server.
+ *          network, a fraud scorer, a document store, an ad platform, an outside MCP server, a source-control host and
+ *          an issue tracker.
  * Boundary: an `Enum.of` value plus the type of the same name. Each kind names the interface its Connection implements:
  *           `CarrierGateway` of `@stackra/shipping`, and `FulfilmentProviderConnector`, `SalesChannelConnector`,
  *           `ProductFeedConnector`, `EdiConnector`, `FraudScoringConnector`, `DocumentStoreConnector`,
- *           `AdPlatformConnector` and `McpServerConnector` of
+ *           `AdPlatformConnector`, `McpServerConnector`, `SourceControlConnector` and `IssueTrackerConnector` of
  *           `./contracts`. A kind is a capability `connectionsOf` looks up; it is not a sixth `IntegrationRole`.
  *           Which connectors a Market lists is data (`connector-catalogue`).
  * Runtime: isomorphic
  * Governing contract: ADR 0355 (decisions 1 and 6); ADR 0218 (decision 3); ADR 0447 (decisions 2 to 5); COM-147,
  *                     COM-301; COM-296; R3-SO-07; STA-793 (ad platform);
- *                     STA-3540 (MCP server).
+ *                     STA-3540 (MCP server); STA-3551 (source control, issue tracker).
  */
 import { Enum } from "@stackra/contracts";
 
@@ -41,6 +42,10 @@ export const ConnectorKind = Enum.of({
   AdPlatform: "ad_platform",
   /** An outside MCP server whose granted tools an agent may use (`McpServerConnector`, ADR 0492; STA-3540). */
   McpServer: "mcp_server",
+  /** Repositories, commits, pull requests and their webhooks on a source-control host (`SourceControlConnector`). */
+  SourceControl: "source_control",
+  /** Projects and issues on an issue tracker, synced both ways (`IssueTrackerConnector`). */
+  IssueTracker: "issue_tracker",
 });
 
 /** One of the codes above. */

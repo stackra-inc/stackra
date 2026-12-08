@@ -32,6 +32,8 @@ describe("IntegrationRole and ConnectorKind", () => {
       "document_store",
       "ad_platform",
       "mcp_server",
+      "source_control",
+      "issue_tracker",
     ]);
   });
 });
