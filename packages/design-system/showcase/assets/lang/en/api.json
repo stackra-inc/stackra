@@ -1393,7 +1393,7 @@
         "conversationId": "The support conversation already open about this subject, or null.",
         "id": "Used to reference react managed views from native code.",
         "isDisabled": "True to refuse the press.",
-        "onSend": "Called with the message. It resolves with the support conversation's id when the host has it; the dialog then\nsays the conversation is open. A rejection keeps the dialog open with the failure in the catalogue's words.",
+        "onSend": "Called with the message. It resolves with the support conversation's id (a string) when the host has it; the\ndialog then says the conversation is open, and any other value is ignored. A rejection keeps the dialog open with\nthe failure in the catalogue's words.",
         "testID": "Used to locate this view in end-to-end tests.",
         "variant": "The button's look. Defaults to `secondary`: support is never the screen's main action."
       }
@@ -5035,6 +5035,28 @@
         "summary": "The trigger's words, such as \"Thought for 4s\". Defaults to \"Thinking…\" while streaming, else \"Reasoning\"."
       }
     },
+    "record_pager": {
+      "RecordPager": {
+        "className": "Styles the group (a floating header puts it on a chip).",
+        "confirmLeave": "Asks whether unsaved edits may be dropped, resolving true to move on: a drawer's own inline question, or a\n`LeaveConfirmation`'s `confirmLeave`. Left out, the nearest `ConfirmationProvider` asks; with neither, a dirty\nrecord does not move, so edits are never dropped without a yes.",
+        "isDirty": "True while the record shown has unsaved edits: moving asks first. Defaults to false.",
+        "label": "The group's accessible name. Defaults to the `ui` catalogue's \"Records in this list\".",
+        "list": "The key the list published its order under: a list's `usePublishListOrder(key, ids)`, or a table's\n`onRowOrderChange` wired to `useListOrderPublisher(key)`.",
+        "onMove": "Shows another record of the list: replace the route's record id (`swapPathId` helps) or set the open id. Called\nonly after the unsaved-changes question, if there was one, was answered yes.",
+        "recordId": "The id of the record shown now; the pager hides while the list's current view does not hold it."
+      },
+      "RecordSaveActions": {
+        "className": "Styles the row of buttons.",
+        "isDisabled": "True to refuse presses on both buttons (nothing to save, or the form is invalid).",
+        "isSaving": "True while a save started elsewhere runs: both buttons refuse presses.",
+        "list": "The key the list published its order under: a list's `usePublishListOrder(key, ids)`, or a table's\n`onRowOrderChange` wired to `useListOrderPublisher(key)`.",
+        "onMove": "Shows another record of the list: replace the route's record id (`swapPathId` helps) or set the open id. Called\nonly after the unsaved-changes question, if there was one, was answered yes.",
+        "onSave": "Saves the record. Resolve (or return) `false` when the save failed: \"Save and next\" then stays on this record.\nAnything else counts as saved.",
+        "recordId": "The id of the record shown now; the pager hides while the list's current view does not hold it.",
+        "saveAndNextLabel": "The \"Save and next\" button's words. Defaults to the `ui` catalogue's \"Save and next\".",
+        "saveLabel": "The Save button's words. Defaults to the `ui` catalogue's \"Save\"."
+      }
+    },
     "recurrence_editor": {
       "RecurrenceEditor": {
         "calendar": "The calendar months count in: `islamic-umalqura` makes \"every month on the 1st\" the Hijri 1st (RFC 7529 `RSCALE`)\nand writes month names and the end date in Hijri. Defaults to `gregory`; a rule that names its own wins.",
@@ -5086,7 +5108,7 @@
         "onAttest": "Records the member's attested answer.",
         "onClose": "Called when the drawer is dismissed or closed.",
         "onComplete": "Marks the requirement done.",
-        "onContactSupport": "Sends a message to support about the requirement. It resolves with the support conversation's id when the host\nhas it, so the button can say the conversation is open.",
+        "onContactSupport": "Sends a message to support about the requirement. It resolves with the support conversation's id (a string)\nwhen the host has it, so the button can say the conversation is open; any other value is ignored.",
         "onMarkWaiting": "Marks the requirement as waiting on the store, with an optional note.",
         "onRunCheck": "Runs the requirement's automatic check.",
         "onStart": "Starts a requirement that is not started.",
@@ -5107,7 +5129,7 @@
         "locale": "The locale the requirements' own texts are picked in. Defaults to the provider's locale, falling back to `en`.",
         "onAttest": "Records the member's attested answer.",
         "onComplete": "Marks the requirement done.",
-        "onContactSupport": "Sends a message to support about the requirement. It resolves with the support conversation's id when the host\nhas it, so the button can say the conversation is open.",
+        "onContactSupport": "Sends a message to support about the requirement. It resolves with the support conversation's id (a string)\nwhen the host has it, so the button can say the conversation is open; any other value is ignored.",
         "onMarkWaiting": "Marks the requirement as waiting on the store, with an optional note.",
         "onRetry": "Called by the error state's retry button.",
         "onRunCheck": "Runs the requirement's automatic check.",
@@ -6428,6 +6450,21 @@
         "orientation": "`horizontal` (a row with connectors between) or `vertical` (a column). Defaults to `horizontal`.",
         "steps": "The steps, in order.",
         "variant": "`default`, or `compact`: \"Step 2 of 4\", the current step's name and a dot per step."
+      }
+    },
+    "success_state": {
+      "SuccessState": {
+        "children": "The step's own follow-ups below the rest, such as a \"Send the invitations now\" button.",
+        "className": "Styles the root.",
+        "closeAfterSeconds": "How long the step waits before it closes itself when nothing failed, in seconds. Defaults to 10; 0 keeps it open\n(the step has something left to read). A press or a key anywhere in the step, or Keep open, stops it for good.",
+        "countLabels": "Other words for the counts, such as \"Invited\" for `created`.",
+        "counts": "What the step counted: created, updated, skipped and failed, shown in that order (only the ones given).",
+        "failures": "Each failure with its reason; they stay on screen, and any failure keeps the step open.",
+        "headingLevel": "The heading level of `title`. Defaults to 3, under a drawer's or a page's level-2 title.",
+        "links": "Links to the records the step made; keep it to a handful.",
+        "next": "What happens next, in one or two plain sentences.",
+        "onFinish": "Closes the step (the drawer's or wizard's Finish). Without it there is no countdown.",
+        "title": "What was done, as a sentence: \"12 contacts imported\"."
       }
     },
     "sunburst_chart": {

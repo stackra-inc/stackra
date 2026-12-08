@@ -969,6 +969,8 @@ import FreeReasoningTrace from "#src/demos/free/reasoning/trace";
 import FreeReasoningTraceCode from "#src/demos/free/reasoning/trace.code";
 import FreeReasoningStreaming from "#src/demos/free/reasoning/streaming";
 import FreeReasoningStreamingCode from "#src/demos/free/reasoning/streaming.code";
+import FreeRecordPagerView from "#src/demos/free/record-pager/view";
+import FreeRecordPagerViewCode from "#src/demos/free/record-pager/view.code";
 import FreeRecurrenceEditorWeekly from "#src/demos/free/recurrence-editor/weekly";
 import FreeRecurrenceEditorWeeklyCode from "#src/demos/free/recurrence-editor/weekly.code";
 import FreeRecurrenceEditorMonthly from "#src/demos/free/recurrence-editor/monthly";
@@ -1185,6 +1187,8 @@ import FreeStepperWithError from "#src/demos/free/stepper/with-error";
 import FreeStepperWithErrorCode from "#src/demos/free/stepper/with-error.code";
 import FreeStepperCompact from "#src/demos/free/stepper/compact";
 import FreeStepperCompactCode from "#src/demos/free/stepper/compact.code";
+import FreeSuccessStateImport from "#src/demos/free/success-state/import";
+import FreeSuccessStateImportCode from "#src/demos/free/success-state/import.code";
 import FreeSunburstChartCategories from "#src/demos/free/sunburst-chart/categories";
 import FreeSunburstChartCategoriesCode from "#src/demos/free/sunburst-chart/categories.code";
 import FreeSurfaceLevels from "#src/demos/free/surface/levels";
@@ -3018,6 +3022,11 @@ export const DEMOS: Readonly<Record<string, ComponentDemos>> = {
     // oxlint-disable-next-line typescript/no-require-imports -- a lazy require, one JSON per opened screen
     api: () => require("@stackra/showcase/api/native/free/reasoning.json") as ApiDoc,
   },
+  "free/record-pager": {
+    examples: {
+      view: { Demo: FreeRecordPagerView, code: FreeRecordPagerViewCode },
+    },
+  },
   "free/recurrence-editor": {
     examples: {
       weekly: { Demo: FreeRecurrenceEditorWeekly, code: FreeRecurrenceEditorWeeklyCode },
@@ -3032,6 +3041,8 @@ export const DEMOS: Readonly<Record<string, ComponentDemos>> = {
       publish: { Demo: FreeRequirementsCenterPublish, code: FreeRequirementsCenterPublishCode },
       statuses: { Demo: FreeRequirementsCenterStatuses, code: FreeRequirementsCenterStatusesCode },
     },
+    // oxlint-disable-next-line typescript/no-require-imports -- a lazy require, one JSON per opened screen
+    api: () => require("@stackra/showcase/api/native/free/requirements-center.json") as ApiDoc,
   },
   "free/resource-form-page": {
     examples: {
@@ -3370,6 +3381,11 @@ export const DEMOS: Readonly<Record<string, ComponentDemos>> = {
     },
     // oxlint-disable-next-line typescript/no-require-imports -- a lazy require, one JSON per opened screen
     api: () => require("@stackra/showcase/api/native/free/stepper.json") as ApiDoc,
+  },
+  "free/success-state": {
+    examples: {
+      import: { Demo: FreeSuccessStateImport, code: FreeSuccessStateImportCode },
+    },
   },
   "free/sunburst-chart": {
     examples: {

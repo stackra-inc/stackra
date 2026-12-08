@@ -1,0 +1,95 @@
+{
+  "generatedFrom": {
+    "hash": "1d02d26c4881a311",
+    "propsFiles": ["ui/src/react/success-state/success-state.props.ts"]
+  },
+  "importLine": "import { SuccessState } from \"@stackra/ui/react\";",
+  "key": "free/success-state",
+  "parts": [
+    {
+      "events": [
+        {
+          "description": "Closes the step (the drawer's or wizard's Finish). Without it there is no countdown.",
+          "name": "onFinish",
+          "required": false,
+          "source": "stackra",
+          "type": "() => void"
+        }
+      ],
+      "name": "SuccessState",
+      "props": [
+        {
+          "description": "What was done, as a sentence: \"12 contacts imported\".",
+          "name": "title",
+          "required": true,
+          "source": "stackra",
+          "type": "ReactNode"
+        },
+        {
+          "description": "The heading level of `title`. Defaults to 3, under a drawer's or a page's level-2 title.",
+          "name": "headingLevel",
+          "required": false,
+          "source": "stackra",
+          "type": "1 | 2 | 4 | 3 | 5 | 6"
+        },
+        {
+          "description": "What the step counted: created, updated, skipped and failed, shown in that order (only the ones given).",
+          "name": "counts",
+          "required": false,
+          "source": "stackra",
+          "type": "SuccessCounts"
+        },
+        {
+          "description": "Other words for the counts, such as \"Invited\" for `created`.",
+          "name": "countLabels",
+          "required": false,
+          "source": "stackra",
+          "type": "Partial<Record<keyof SuccessCounts, string>>"
+        },
+        {
+          "description": "Each failure with its reason; they stay on screen, and any failure keeps the step open.",
+          "name": "failures",
+          "required": false,
+          "source": "stackra",
+          "type": "readonly SuccessFailure[]"
+        },
+        {
+          "description": "What happens next, in one or two plain sentences.",
+          "name": "next",
+          "required": false,
+          "source": "stackra",
+          "type": "ReactNode"
+        },
+        {
+          "description": "Links to the records the step made; keep it to a handful.",
+          "name": "links",
+          "required": false,
+          "source": "stackra",
+          "type": "readonly SuccessLink[]"
+        },
+        {
+          "description": "The step's own follow-ups below the rest, such as a \"Send the invitations now\" button.",
+          "name": "children",
+          "required": false,
+          "source": "stackra",
+          "type": "ReactNode"
+        },
+        {
+          "description": "How long the step waits before it closes itself when nothing failed, in seconds. Defaults to 10; 0 keeps it open\n(the step has something left to read). A press or a key anywhere in the step, or Keep open, stops it for good.",
+          "name": "closeAfterSeconds",
+          "required": false,
+          "source": "stackra",
+          "type": "number"
+        },
+        {
+          "description": "Styles the root.",
+          "name": "className",
+          "required": false,
+          "source": "stackra",
+          "type": "string"
+        }
+      ]
+    }
+  ],
+  "platform": "react"
+}

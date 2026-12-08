@@ -13925,6 +13925,54 @@
   },
   {
     "category": "feedback_and_status",
+    "description": "The last step of a drawer or a wizard: what was done, the counts, each failure with its reason, and what happens next.",
+    "headings": ["Import finished", "Some rows failed", "Right to left"],
+    "key": "free/success-state",
+    "keywords": ["success", "done", "last step", "wizard", "import result", "counts", "countdown"],
+    "lang": "en",
+    "platforms": ["react", "native"],
+    "propNames": [
+      "children",
+      "className",
+      "closeAfterSeconds",
+      "countLabels",
+      "counts",
+      "failures",
+      "headingLevel",
+      "links",
+      "next",
+      "onFinish",
+      "title"
+    ],
+    "tier": "free",
+    "title": "SuccessState"
+  },
+  {
+    "category": "feedback_and_status",
+    "description": "الخطوة الأخيرة في درج أو معالج: ما الذي تمّ، والأعداد، وكل إخفاق مع سببه، وما الذي يحدث بعد ذلك.",
+    "headings": ["اكتمل الاستيراد", "تعذّرت بعض الصفوف", "من اليمين إلى اليسار"],
+    "key": "free/success-state",
+    "keywords": ["نجاح", "تمّ", "الخطوة الأخيرة", "معالج", "نتيجة الاستيراد", "أعداد", "عدّ تنازلي"],
+    "lang": "ar",
+    "platforms": ["react", "native"],
+    "propNames": [
+      "children",
+      "className",
+      "closeAfterSeconds",
+      "countLabels",
+      "counts",
+      "failures",
+      "headingLevel",
+      "links",
+      "next",
+      "onFinish",
+      "title"
+    ],
+    "tier": "free",
+    "title": "خطوة الإنجاز"
+  },
+  {
+    "category": "feedback_and_status",
     "description": "An app-wide message, such as an outage or a trial ending, that people can dismiss.",
     "headings": ["Tones", "Dismiss", "With actions"],
     "key": "free/system-banner",
@@ -14861,6 +14909,64 @@
   },
   {
     "category": "navigation",
+    "description": "“5 of 7” with previous and next for a record drawer, stepping through its list as it is filtered and sorted now, with J and K.",
+    "headings": ["Step through a list", "Save and next", "Right to left"],
+    "key": "free/record-pager",
+    "keywords": [
+      "record pager",
+      "previous",
+      "next",
+      "j and k",
+      "save and next",
+      "drawer",
+      "J and K"
+    ],
+    "lang": "en",
+    "platforms": ["react", "native"],
+    "propNames": [
+      "className",
+      "confirmLeave",
+      "isDirty",
+      "isDisabled",
+      "isSaving",
+      "label",
+      "list",
+      "onMove",
+      "onSave",
+      "recordId",
+      "saveAndNextLabel",
+      "saveLabel"
+    ],
+    "tier": "free",
+    "title": "RecordPager"
+  },
+  {
+    "category": "navigation",
+    "description": "«5 من 7» مع السابق والتالي لدرج السجل، يتنقّل في قائمته كما هي مصفّاة ومرتّبة الآن، بمفتاحَي J وK.",
+    "headings": ["التنقّل في قائمة", "حفظ والانتقال للتالي", "من اليمين إلى اليسار"],
+    "key": "free/record-pager",
+    "keywords": ["متصفح السجلات", "السابق", "التالي", "J وK", "حفظ والانتقال للتالي", "درج"],
+    "lang": "ar",
+    "platforms": ["react", "native"],
+    "propNames": [
+      "className",
+      "confirmLeave",
+      "isDirty",
+      "isDisabled",
+      "isSaving",
+      "label",
+      "list",
+      "onMove",
+      "onSave",
+      "recordId",
+      "saveAndNextLabel",
+      "saveLabel"
+    ],
+    "tier": "free",
+    "title": "متصفح السجلات"
+  },
+  {
+    "category": "navigation",
     "description": "A panel that is part of the page and pushes it aside.",
     "headings": [
       "Assistant with a launcher",
@@ -15252,7 +15358,8 @@
       "With an error",
       "Compact",
       "Inside a drawer",
-      "Right to left"
+      "Right to left",
+      "At phone width"
     ],
     "key": "free/stepper",
     "keywords": ["stepper", "steps", "wizard", "progress", "checkout", "onboarding", "multi-step"],
@@ -15275,7 +15382,15 @@
   {
     "category": "navigation",
     "description": "خطوات المهمة الطويلة: أين وصل المستخدم وما تبقّى، أفقيًا أعلى الشاشة أو عموديًا على جانبها.",
-    "headings": ["أفقي", "عمودي", "مع خطأ", "مختصر", "داخل درج", "من اليمين إلى اليسار"],
+    "headings": [
+      "أفقي",
+      "عمودي",
+      "مع خطأ",
+      "مختصر",
+      "داخل درج",
+      "من اليمين إلى اليسار",
+      "بعرض الهاتف"
+    ],
     "key": "free/stepper",
     "keywords": ["مراحل", "خطوات", "معالج", "إتمام الطلب", "بدء الاستخدام"],
     "lang": "ar",
