@@ -1,6 +1,6 @@
 /**
  * Stackra file contract:
- * Purpose: `checkSurfaces`, the contrast check of a theme's surface ladder and feedback family (STA-3748), light and
+ * Purpose: `checkSurfaceContrast`, the contrast check of a theme's surface ladder and feedback family (STA-3748), light and
  *          dark: text and muted text hold 4.5:1 on the ground, on a surface and on a hovered, chosen and pressed row;
  *          the focus ring holds 3:1 on the ground, a surface and a chosen row; each feedback status's text holds 4.5:1
  *          and its mark 3:1 on a surface, on its own fill and on the overlay a toast floats on. Each colour is measured
@@ -32,9 +32,9 @@ const nameOf = (ref: ThemeColourRef) =>
  * @param theme - the theme to check
  * @returns the findings; empty when every pair holds in light and dark
  * @example
- * checkSurfaces(STACKRA_THEME); // []
+ * checkSurfaceContrast(STACKRA_THEME); // []
  */
-export function checkSurfaces(theme: Theme): ThemeFinding[] {
+export function checkSurfaceContrast(theme: Theme): ThemeFinding[] {
   const ladder = theme.surfaces ?? SURFACE_LADDER;
   const family = theme.feedback ?? FEEDBACK_FAMILY;
   const ground = [ladder.ground];

@@ -14,31 +14,25 @@ import { compositeColour } from "#core/functions/composite-colour.function";
 import { contrastRatio } from "#core/functions/contrast-ratio.function";
 import { refPaintedColour } from "#core/functions/ref-painted-colour.function";
 
-/** An opaque `#RRGGBB` as a painted colour. */
-const opaque = (hex: string): PaintedColour => ({
-  rgb: [1, 3, 5].map((at) => Number.parseInt(hex.slice(at, at + 2), 16)) as [
-    number,
-    number,
-    number,
-  ],
-  alpha: 1,
-});
-
-/** Opaque black, under the bottom layer, which the caller has checked is opaque itself. */
+/** Opaque black, under the finished colour, which is opaque itself: `compositeColour` then only writes its hex. */
 const BLACK: PaintedColour = { rgb: [0, 0, 0], alpha: 1 };
 
 /** `layers` (top first) painted over each other, as an opaque hex, or undefined. */
 function painted(theme: Theme, layers: readonly ThemeColourRef[], mode: "light" | "dark") {
-  let hex: string | undefined;
-  // Bottom up: the last layer is the page ground, each one before it is painted over what is already there.
-  for (let at = layers.length - 1; at >= 0; at -= 1) {
-    const ref = layers[at];
-    const colour = ref === undefined ? undefined : refPaintedColour(theme, ref, mode);
+  // Front to back: each layer shows in the share the layers above it leave, so the opaque bottom takes the rest.
+  const rgb: [number, number, number] = [0, 0, 0];
+  let left = 1;
+  for (const ref of layers) {
+    const colour = refPaintedColour(theme, ref, mode);
     if (!colour) return undefined;
-    hex = compositeColour(colour, hex === undefined ? BLACK : opaque(hex));
-    if (hex === undefined) return undefined;
+    const share = left * colour.alpha;
+    const [red, green, blue] = colour.rgb;
+    rgb[0] += share * red;
+    rgb[1] += share * green;
+    rgb[2] += share * blue;
+    left *= 1 - colour.alpha;
   }
-  return hex;
+  return compositeColour({ rgb, alpha: 1 }, BLACK);
 }
 
 /**
