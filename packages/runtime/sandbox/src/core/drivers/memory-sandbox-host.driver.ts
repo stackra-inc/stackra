@@ -25,7 +25,7 @@ import type {
   SandboxSnapshotRef,
   SandboxSpec,
 } from "#contracts/index";
-import { SandboxNotFoundError } from "#core/errors/sandbox-not-found.error";
+import { SandboxHostNotFoundError } from "#core/errors/sandbox-host-not-found.error";
 import { requireEgressProxy } from "#core/functions/require-egress-proxy.function";
 
 /** The working folder a command runs in when the request names none. */
@@ -172,7 +172,7 @@ export class MemorySandboxHostDriver extends Driver(SandboxHost) {
   /** Implements `SandboxHost.readFile`, documented there. */
   async readFile(ref: SandboxRef, path: string): Promise<Uint8Array> {
     const file = this.sandboxOf(ref).files.get(trim(path));
-    if (file === undefined) throw SandboxNotFoundError.create({ what: "file", id: path });
+    if (file === undefined) throw SandboxHostNotFoundError.create({ what: "file", id: path });
     return file.slice();
   }
 
@@ -185,7 +185,7 @@ export class MemorySandboxHostDriver extends Driver(SandboxHost) {
   /** Implements `SandboxHost.listFiles`, documented there. */
   async listFiles(ref: SandboxRef, path: string): Promise<SandboxFileEntry[]> {
     const entries = this.entriesOf(this.sandboxOf(ref), trim(path));
-    if (entries === undefined) throw SandboxNotFoundError.create({ what: "file", id: path });
+    if (entries === undefined) throw SandboxHostNotFoundError.create({ what: "file", id: path });
     return entries;
   }
 
@@ -216,7 +216,7 @@ export class MemorySandboxHostDriver extends Driver(SandboxHost) {
   async restore(snapshot: SandboxSnapshotRef, spec: SandboxSpec): Promise<SandboxRef> {
     const kept = this.snapshots.get(snapshot.id);
     if (kept === undefined || kept.ref.scopeId !== spec.scopeId)
-      throw SandboxNotFoundError.create({ what: "snapshot", id: snapshot.id });
+      throw SandboxHostNotFoundError.create({ what: "snapshot", id: snapshot.id });
     return this.open(
       spec,
       new Map([...kept.files].map(([path, bytes]) => [path, Uint8Array.from(bytes)])),
@@ -247,7 +247,7 @@ export class MemorySandboxHostDriver extends Driver(SandboxHost) {
   private sandboxOf(ref: SandboxRef): MemorySandbox {
     const sandbox = this.sandboxes.get(ref.id);
     if (sandbox === undefined || sandbox.ref.scopeId !== ref.scopeId)
-      throw SandboxNotFoundError.create({ what: "sandbox", id: ref.id });
+      throw SandboxHostNotFoundError.create({ what: "sandbox", id: ref.id });
     return sandbox;
   }
 

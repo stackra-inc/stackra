@@ -116,7 +116,7 @@ describe(DockerSandboxHostDriver, () => {
     await expect(
       driver.exec(stranger, { command: ["true"], timeoutMs: 1000 }),
     ).rejects.toMatchObject({
-      code: "sandbox_not_found",
+      code: "sandbox_host_not_found",
     });
     await driver.destroy(stranger);
     expect(docker.calls.some((call) => call[0] === "rm")).toBe(false);
@@ -140,7 +140,7 @@ describe(DockerSandboxHostDriver, () => {
     docker.answer = (args) =>
       args.includes("sh") && !args.includes("-i") ? { code: 2 } : ordinary(args);
     await expect(driver.listFiles(ref, "/none")).rejects.toMatchObject({
-      code: "sandbox_not_found",
+      code: "sandbox_host_not_found",
     });
   });
 
@@ -152,7 +152,7 @@ describe(DockerSandboxHostDriver, () => {
       expect.arrayContaining(["--change", "LABEL stackra.scope=ten_1", ref.id, snapshot.id]),
     );
     await expect(driver.restore(snapshot, { ...SPEC, scopeId: "ten_2" })).rejects.toMatchObject({
-      code: "sandbox_not_found",
+      code: "sandbox_host_not_found",
     });
     expect((await driver.restore(snapshot, SPEC)).scopeId).toBe("ten_1");
     expect((await driver.expose(ref, 5173)).upstream).toBe(`http://${ref.id}:5173`);

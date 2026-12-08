@@ -23,7 +23,7 @@ export const SANDBOX_HOST_CONFORMANCE_CASES = [
     id: "host.files",
     rule: "a written file reads back the same, lists under its folder and is seen by exec",
   },
-  { id: "host.missing-file", rule: "reading a file that does not exist is sandbox_not_found" },
+  { id: "host.missing-file", rule: "reading a file that does not exist is sandbox_host_not_found" },
   {
     id: "host.isolation",
     rule: "one sandbox never sees another's files, nor another tenant's sandbox by its ref",

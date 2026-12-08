@@ -34,7 +34,7 @@ import type {
 import type { SandboxConfig } from "#config/sandbox.config";
 import { LIST_FOLDER_SCRIPT } from "#core/constants/list-folder-script.constant";
 import { SandboxHostFailedError } from "#core/errors/sandbox-host-failed.error";
-import { SandboxNotFoundError } from "#core/errors/sandbox-not-found.error";
+import { SandboxHostNotFoundError } from "#core/errors/sandbox-host-not-found.error";
 import { base64Bytes } from "#core/functions/base64-bytes.function";
 import { parseFolderListing } from "#core/functions/parse-folder-listing.function";
 import { requireEgressProxy } from "#core/functions/require-egress-proxy.function";
@@ -151,7 +151,7 @@ export class DaytonaSandboxHostDriver extends Driver(SandboxHost, {
       undefined,
       FILE_MS / 1000,
     );
-    if (result.exitCode !== 0) throw SandboxNotFoundError.create({ what: "file", id: path });
+    if (result.exitCode !== 0) throw SandboxHostNotFoundError.create({ what: "file", id: path });
     return base64Bytes(result.output);
   }
 
@@ -171,7 +171,7 @@ export class DaytonaSandboxHostDriver extends Driver(SandboxHost, {
     await this.owned(ref);
     const line = shellQuote(["sh", "-c", LIST_FOLDER_SCRIPT, "sh", path]);
     const result = await this.run(ref, line, undefined, FILE_MS / 1000);
-    if (result.exitCode === 2) throw SandboxNotFoundError.create({ what: "file", id: path });
+    if (result.exitCode === 2) throw SandboxHostNotFoundError.create({ what: "file", id: path });
     if (result.exitCode !== 0) throw this.failed("listFiles", `exit ${result.exitCode}`);
     return parseFolderListing(result.output);
   }
@@ -234,7 +234,7 @@ export class DaytonaSandboxHostDriver extends Driver(SandboxHost, {
     try {
       return (await this.call("find", "GET", `/sandbox/${id}`)) as DaytonaSandbox;
     } catch (error) {
-      if (error instanceof SandboxNotFoundError) return undefined;
+      if (error instanceof SandboxHostNotFoundError) return undefined;
       throw error;
     }
   }
@@ -242,16 +242,16 @@ export class DaytonaSandboxHostDriver extends Driver(SandboxHost, {
   /**
    * Checks that `ref` is a live sandbox of its tenant.
    *
-   * @throws SandboxNotFoundError when it is not.
+   * @throws SandboxHostNotFoundError when it is not.
    */
   private async owned(ref: SandboxRef): Promise<void> {
     const sandbox = await this.find(ref.id);
     if (sandbox?.labels?.["stackra.scope"] !== ref.scopeId || sandbox.state === "destroyed")
-      throw SandboxNotFoundError.create({ what: "sandbox", id: ref.id });
+      throw SandboxHostNotFoundError.create({ what: "sandbox", id: ref.id });
   }
 
   /**
-   * One API call; a 404 is `SandboxNotFoundError`, any other non-2xx or a network failure `SandboxHostFailedError`.
+   * One API call; a 404 is `SandboxHostNotFoundError`, any other non-2xx or a network failure `SandboxHostFailedError`.
    */
   private async call(
     operation: string,
@@ -272,7 +272,8 @@ export class DaytonaSandboxHostDriver extends Driver(SandboxHost, {
     } catch (error) {
       throw SandboxHostFailedError.create({ driver: "daytona", operation }, { cause: error });
     }
-    if (response.status === 404) throw SandboxNotFoundError.create({ what: "sandbox", id: path });
+    if (response.status === 404)
+      throw SandboxHostNotFoundError.create({ what: "sandbox", id: path });
     if (!response.ok) throw this.failed(operation, `HTTP ${response.status}`);
     const text = await response.text();
     return text === "" ? {} : (JSON.parse(text) as unknown);
