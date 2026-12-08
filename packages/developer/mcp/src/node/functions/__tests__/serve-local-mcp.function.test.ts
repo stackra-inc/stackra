@@ -36,7 +36,7 @@ import { afterEach, beforeEach, describe, expect, it } from "@stackra/testing";
 import { vi } from "vitest";
 
 import { MCP_PROTOCOL_VERSIONS } from "#node/constants/mcp-protocol-versions.constant";
-import { fakeSources } from "#node/design/functions/__tests__/design-sources.fixture";
+import { DESIGN_FIXTURES } from "#node/design/functions/__tests__/design-sources.fixture";
 import { DesignSourceError } from "#node/design/errors/design-source.error";
 import type { DesignSources } from "#node/design/types/design-sources.type";
 import { connectMcp } from "#node/functions/connect-mcp.function";
@@ -44,6 +44,9 @@ import { serveLocalMcp } from "#node/functions/serve-local-mcp.function";
 import type { LocalTool } from "#node/types/local-tool.type";
 import type { McpPeer } from "#node/types/mcp-peer.type";
 import type { StackraRunner } from "#node/types/stackra-runner.type";
+
+/** The in-memory design sources the design tool tests serve from (the fixture exports them in one object). */
+const { fakeSources } = DESIGN_FIXTURES;
 
 // The real loader behind a spy, so a test can count its calls or make one call fail.
 vi.mock("@stackra/skills/node", async (importOriginal) => {
