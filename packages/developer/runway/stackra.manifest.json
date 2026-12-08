@@ -33,6 +33,21 @@
       }
     },
     {
+      "port": "HyperdriveConfigs",
+      "key": "runway.HyperdriveConfigs",
+      "candidates": ["cloudflare", "memory"],
+      "classes": {
+        "cloudflare": {
+          "class": "CloudflareHyperdriveConfigsDriver",
+          "from": "@stackra/runway/node"
+        },
+        "memory": {
+          "class": "MemoryHyperdriveConfigsDriver",
+          "from": "@stackra/runway/node"
+        }
+      }
+    },
+    {
       "port": "RunwayProvider",
       "key": "runway.RunwayProvider",
       "candidates": [
@@ -191,6 +206,74 @@
       }
     },
     {
+      "port": "VaultWriter",
+      "key": "runway.VaultWriter",
+      "candidates": ["infisical", "memory", "wrangler_worker_secrets"],
+      "classes": {
+        "infisical": {
+          "class": "InfisicalVaultWriterDriver",
+          "from": "@stackra/runway/node"
+        },
+        "memory": {
+          "class": "MemoryVaultWriterDriver",
+          "from": "@stackra/runway/node"
+        },
+        "wrangler_worker_secrets": {
+          "class": "WranglerWorkerSecretsDriver",
+          "from": "@stackra/runway/node"
+        }
+      }
+    },
+    {
+      "port": "DatabaseBackups",
+      "key": "runway.DatabaseBackups",
+      "candidates": ["memory", "pgbackrest"],
+      "classes": {
+        "memory": {
+          "class": "MemoryDatabaseBackupsDriver",
+          "from": "@stackra/runway/node"
+        },
+        "pgbackrest": {
+          "class": "PgbackrestDatabaseBackupsDriver",
+          "from": "@stackra/runway/node"
+        }
+      }
+    },
+    {
+      "port": "DatabaseCluster",
+      "key": "runway.DatabaseCluster",
+      "candidates": ["memory", "pigsty"],
+      "classes": {
+        "memory": {
+          "class": "MemoryDatabaseClusterDriver",
+          "from": "@stackra/runway/node"
+        },
+        "pigsty": {
+          "class": "PigstyDatabaseClusterDriver",
+          "from": "@stackra/runway/node"
+        }
+      }
+    },
+    {
+      "port": "DatabaseProvisioner",
+      "key": "runway.DatabaseProvisioner",
+      "candidates": ["memory", "pigsty", "postgres"],
+      "classes": {
+        "memory": {
+          "class": "MemoryDatabaseProvisionerDriver",
+          "from": "@stackra/runway/node"
+        },
+        "pigsty": {
+          "class": "PigstyDatabaseProvisionerDriver",
+          "from": "@stackra/runway/node"
+        },
+        "postgres": {
+          "class": "PostgresDatabaseProvisionerDriver",
+          "from": "@stackra/runway/node"
+        }
+      }
+    },
+    {
       "port": "SentryProjects",
       "key": "runway.SentryProjects",
       "candidates": ["memory", "sentry_api_projects"],
@@ -216,21 +299,6 @@
         },
         "zitadel": {
           "class": "ZitadelServiceAccountsDriver",
-          "from": "@stackra/runway/node"
-        }
-      }
-    },
-    {
-      "port": "VaultWriter",
-      "key": "runway.VaultWriter",
-      "candidates": ["memory", "wrangler_worker_secrets"],
-      "classes": {
-        "memory": {
-          "class": "MemoryVaultWriterDriver",
-          "from": "@stackra/runway/node"
-        },
-        "wrangler_worker_secrets": {
-          "class": "WranglerWorkerSecretsDriver",
           "from": "@stackra/runway/node"
         }
       }
@@ -296,6 +364,16 @@
     }
   ],
   "commands": [
+    {
+      "name": "data",
+      "aliases": [],
+      "hidden": false,
+      "audit": false,
+      "bin": true,
+      "class": "RunwayDataCommand",
+      "file": "src/node/commands/runway-data.command.ts",
+      "entry": "node"
+    },
     {
       "name": "deploy",
       "aliases": [],
@@ -499,6 +577,14 @@
       "type": "string",
       "enum": ["serverless", "nodes"]
     },
+    "runway.DataChangeKind": {
+      "type": "string",
+      "enum": ["create", "alter", "revoke", "restart-required", "replace-refused"]
+    },
+    "runway.DataRoleKind": {
+      "type": "string",
+      "enum": ["owner", "migrator", "app", "hd", "ro", "analytics"]
+    },
     "runway.DeployKind": {
       "type": "string",
       "enum": ["services", "web", "mobile", "desktop", "docs"]
@@ -522,6 +608,14 @@
     "runway.OnboardStepState": {
       "type": "string",
       "enum": ["done", "planned", "manual", "blocked"]
+    },
+    "runway.PigstyRtoProfile": {
+      "type": "string",
+      "enum": ["fast", "norm", "safe", "wide"]
+    },
+    "runway.PoolMode": {
+      "type": "string",
+      "enum": ["transaction", "session"]
     },
     "runway.PostgresExtension": {
       "type": "string",
