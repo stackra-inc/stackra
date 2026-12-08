@@ -15,23 +15,27 @@
  *           `defaultOpen`. The title is a level-2 heading, as in Modal, because React Aria's
  *           default of 3 would skip a level under a page's `h1`. A tone's colour never stands alone: the title and the button labels carry the meaning.
  *           The confirm button is `danger` for the `danger` tone and `primary` otherwise. The tone's icon is drawn by
- *           name; the kit registers the four tone icons itself, and an app's own icon of the same name wins.
+ *           name; the kit registers the four tone icons itself, and an app's own icon of the same name wins. While the
+ *           confirmed work runs (`isLoading`, or a promise `onConfirm` returned) the confirm button is busy and nothing
+ *           closes the dialog; a resolved promise closes it, a rejected one leaves it open, and `false` keeps it open.
  * Runtime: browser
- * Governing contract: ADR 0302 (decision 3); ADR 0303 (decision 7); ADR 0312; ADR 0165 (HeroUI v3 on web); WAI-ARIA
- *          `alertdialog`; WCAG 2.2 SC 1.4.1, 2.1.2 and 4.1.2.
+ * Governing contract: ADR 0302 (decision 3); ADR 0303 (decision 7); ADR 0312; ADR 0165 (HeroUI v3 on web); STA-3049
+ *          (busy state); WAI-ARIA `alertdialog`; WCAG 2.2 SC 1.4.1, 2.1.2 and 4.1.2.
  */
 import { AlertDialog as HeroAlertDialog } from "@heroui/react";
 import { useId, useState, type ReactElement } from "react";
 
 import { FEEDBACK_BY_TONE } from "#core/constants/feedback-by-tone.constant";
+import { isThenable } from "#core/functions/is-thenable.function";
 import { Button } from "#react/button/button";
 import { SlotIcon } from "#react/slot-icon/slot-icon";
 import type { AlertDialogProps } from "#react/alert-dialog/alert-dialog.props";
 
 /**
- * A modal that interrupts the user to confirm or refuse one decision. Confirming calls `onConfirm` and closes it;
- * every other way out (cancel, Escape, a press outside when `isDismissable`) calls `onCancel` and closes it. Pair
- * `isOpen` with `onOpenChange` to control it, or leave both out and use `defaultOpen`.
+ * A modal that interrupts the user to confirm or refuse one decision. Confirming calls `onConfirm` and closes it, at
+ * once or once the promise it returned resolves; every other way out (cancel, Escape, a press outside when
+ * `isDismissable`) calls `onCancel` and closes it, unless the confirmed work is still running. Pair `isOpen` with
+ * `onOpenChange` to control it, or leave both out and use `defaultOpen`.
  */
 export function AlertDialog({
   title,
@@ -47,13 +51,16 @@ export function AlertDialog({
   isDismissable = false,
   isKeyboardDismissDisabled = false,
   isConfirmDisabled = false,
+  isLoading = false,
   onConfirm,
   onCancel,
   ...rest
 }: AlertDialogProps): ReactElement {
   const descriptionId = useId();
   const [ownIsOpen, setOwnIsOpen] = useState(defaultOpen);
+  const [isRunning, setRunning] = useState(false);
   const isShown = isOpen ?? ownIsOpen;
+  const isBusy = isLoading || isRunning;
 
   // The state is always handed to React Aria as controlled, so one rule closes it whoever asked: the buttons here, or
   // React Aria's own Escape and backdrop handling, which arrive through `onOpenChange` below.
@@ -61,13 +68,28 @@ export function AlertDialog({
     if (isOpen === undefined) setOwnIsOpen(next);
     onOpenChange?.(next);
   };
+  // While the confirmed work runs, no way out closes the dialog: the work's answer does.
   const cancel = () => {
+    if (isBusy) return;
     onCancel?.();
     setIsShown(false);
   };
   const confirm = () => {
-    onConfirm?.();
-    setIsShown(false);
+    const result = onConfirm?.();
+    if (result === false) return;
+    if (!isThenable(result)) {
+      setIsShown(false);
+      return;
+    }
+    setRunning(true);
+    result.then(
+      () => {
+        setRunning(false);
+        setIsShown(false);
+      },
+      // A refused confirm stays open, so the user can try again or cancel.
+      () => setRunning(false),
+    );
   };
 
   const drawn = icon === false ? undefined : (icon ?? FEEDBACK_BY_TONE[tone].icon);
@@ -100,6 +122,7 @@ export function AlertDialog({
                 variant="secondary"
                 // oxlint-disable-next-line jsx-a11y/no-autofocus -- reason: an alert dialog focuses its least destructive action (WAI-ARIA alertdialog)
                 autoFocus
+                isDisabled={isBusy}
                 onPress={cancel}
               >
                 {cancelLabel}
@@ -107,6 +130,7 @@ export function AlertDialog({
               <Button
                 variant={tone === "danger" ? "danger" : "primary"}
                 isDisabled={isConfirmDisabled}
+                isLoading={isBusy}
                 onPress={confirm}
               >
                 {confirmLabel}

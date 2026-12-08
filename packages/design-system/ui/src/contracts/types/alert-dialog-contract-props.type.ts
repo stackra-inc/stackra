@@ -2,12 +2,13 @@
  * Stackra file contract:
  * Purpose: the props every runtime's `AlertDialog` takes: a modal that interrupts the user to confirm or refuse one
  *          decision, named by a required title, with a required label on each of its two buttons. It extends the
- *          dismissal and open-state props of every overlay and the tone and icon of every message.
+ *          dismissal and open-state props of every overlay and the tone and icon of every message. A confirm whose
+ *          work takes time keeps it open and busy (`isLoading`, or a promise from `onConfirm`).
  * Boundary: types only. HeroUI Native has no AlertDialog, so native draws it on its Dialog (the adapted form), and the
  *           props are the same on both. A dialog with a form or a list in it is a Modal, not an AlertDialog.
  * Runtime: isomorphic
- * Governing contract: ADR 0302 (decision 3); ADR 0303 (decision 7); ADR 0312; WAI-ARIA `alertdialog`; WCAG 2.2
- *          SC 2.1.2, 3.3.4 and 4.1.2.
+ * Governing contract: ADR 0302 (decision 3); ADR 0303 (decision 7); ADR 0312; STA-3049 (busy state); WAI-ARIA
+ *          `alertdialog`; WCAG 2.2 SC 2.1.2, 3.3.4 and 4.1.2.
  */
 import type { ReactNode } from "react";
 
@@ -32,8 +33,17 @@ export interface AlertDialogContractProps extends OverlayContractProps, Feedback
   readonly cancelLabel: string;
   /** True to refuse the confirming press until the decision is ready, as when the user must still type a name. */
   readonly isConfirmDisabled?: boolean | undefined;
-  /** Called when the user confirms, just before the dialog closes. */
-  readonly onConfirm?: (() => void) | undefined;
+  /**
+   * True while the decision's work runs: the confirming button shows it is busy, and neither cancel, Escape nor a
+   * press outside closes the dialog.
+   */
+  readonly isLoading?: boolean | undefined;
+  /**
+   * Called when the user confirms. A plain result closes the dialog at once. Return a promise to keep it open, with
+   * the confirming button busy, until it settles: it closes when the promise resolves and stays open when it rejects,
+   * so the user can try again or cancel. Return `false` to keep it open, as when a field of the dialog is not ready.
+   */
+  readonly onConfirm?: (() => unknown) | undefined;
   /** Called when the user refuses: the cancel button, Escape or the Android back button, or a press outside. */
   readonly onCancel?: (() => void) | undefined;
 }

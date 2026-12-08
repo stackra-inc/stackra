@@ -1447,5 +1447,24 @@
     "closing_in": "Sluit over {seconds} s",
     "closing_announce": "{count, plural, one {Dit sluit vanzelf over # seconde. Kies Openhouden om te blijven.} other {Dit sluit vanzelf over # seconden. Kies Openhouden om te blijven.}}",
     "keep_open": "Openhouden"
+  },
+  "confirm": {
+    "cancel": "Annuleren",
+    "question": "{action}?"
+  },
+  "press_again_button": {
+    "armed": "Druk nogmaals om te bevestigen"
+  },
+  "hold_confirm_dialog": {
+    "name_label": "Typ ‘{name}’ om te bevestigen",
+    "locked": "Typ de naam om de knop te ontgrendelen.",
+    "unlocked": "Houd de knop nu ingedrukt tot hij vol is.",
+    "hint": "Ingedrukt houden tot de knop vol is."
+  },
+  "reason_dialog": {
+    "label": "Reden",
+    "description": "Je reden wordt bij deze wijziging opgeslagen.",
+    "required": "Geef een reden op.",
+    "too_short": "{min, plural, one {Geef een reden van minstens # teken op.} other {Geef een reden van minstens # tekens op.}}"
   }
 }

@@ -39,6 +39,25 @@ WCAG 2.2 level AA is the floor for every user-facing screen, in every theme and 
 | Motion              | Animation that is not essential respects the reduced-motion setting.                                                                                                                                                 |
 | Structure           | Headings form a real outline; landmarks are used; a screen reader can list and jump.                                                                                                                                 |
 
+## Confirming an action
+
+Ask by what a mistake would cost, not by how the button looks. An action declares its cost once (`CostButton`'s
+`cost` in `@stackra/ui`, or `confirmationOf` for a menu item or a command) and the cost picks the confirmation; a screen
+never picks one by hand.
+
+| Cost           | Pick it when                                                             | The person confirms with                                                                    |
+| -------------- | ------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------- |
+| `free`         | nothing is lost: copy a link, open, filter                               | nothing: it runs at once                                                                    |
+| `reversible`   | it can be put back: archive, mark as read, move                          | nothing first; a toast offers Undo once it has run                                          |
+| `unsaved`      | only the person's own unsaved work is lost, quick to redo: discard edits | pressing again within four seconds; at an overlay's own close, a confirm inside the overlay |
+| `people`       | it reaches other people: send, invite, publish                           | an alert dialog that names who is reached                                                   |
+| `money`        | it moves money: charge, refund, pay out                                  | an alert dialog that names the amount and to whom                                           |
+| `irreversible` | it cannot be undone: delete for good, purge, revoke                      | typing the name, then pressing and holding                                                  |
+
+If you cannot say what a mistake costs, it is not cheap: pick the dearer cost. A change that others will audit also asks
+for a reason, which the app records with the change; an action where the person must prove who they are again asks for
+a step-up through the product's own sign-in. Every confirmation shows that it is busy while the work runs.
+
 ## How the review runs
 
 Accessibility is checked with evidence, not by score. Automated tools (axe, Lighthouse) cover only a subset of barriers, so the audit pairs them with manual interaction:

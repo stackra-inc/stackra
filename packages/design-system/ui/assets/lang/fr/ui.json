@@ -1447,5 +1447,24 @@
     "closing_in": "Fermeture dans {seconds} s",
     "closing_announce": "{count, plural, one {Cette étape se ferme d’elle-même dans # seconde. Appuyez sur Garder ouvert pour rester.} other {Cette étape se ferme d’elle-même dans # secondes. Appuyez sur Garder ouvert pour rester.}}",
     "keep_open": "Garder ouvert"
+  },
+  "confirm": {
+    "cancel": "Annuler",
+    "question": "{action} ?"
+  },
+  "press_again_button": {
+    "armed": "Appuyez de nouveau pour confirmer"
+  },
+  "hold_confirm_dialog": {
+    "name_label": "Saisissez « {name} » pour confirmer",
+    "locked": "Saisissez le nom pour activer le bouton.",
+    "unlocked": "Maintenez maintenant le bouton enfoncé jusqu’à ce qu’il se remplisse.",
+    "hint": "Maintenez enfoncé jusqu’à ce que le bouton se remplisse."
+  },
+  "reason_dialog": {
+    "label": "Motif",
+    "description": "Votre motif est enregistré avec cette modification.",
+    "required": "Indiquez un motif.",
+    "too_short": "{min, plural, one {Indiquez un motif d’au moins # caractère.} other {Indiquez un motif d’au moins # caractères.}}"
   }
 }

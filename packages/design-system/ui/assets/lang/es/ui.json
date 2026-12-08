@@ -1447,5 +1447,24 @@
     "closing_in": "Se cierra en {seconds} s",
     "closing_announce": "{count, plural, one {Esto se cerrará solo en # segundo. Pulsa Mantener abierto para quedarte.} other {Esto se cerrará solo en # segundos. Pulsa Mantener abierto para quedarte.}}",
     "keep_open": "Mantener abierto"
+  },
+  "confirm": {
+    "cancel": "Cancelar",
+    "question": "¿{action}?"
+  },
+  "press_again_button": {
+    "armed": "Pulse de nuevo para confirmar"
+  },
+  "hold_confirm_dialog": {
+    "name_label": "Escriba «{name}» para confirmar",
+    "locked": "Escriba el nombre para activar el botón.",
+    "unlocked": "Ahora mantenga pulsado el botón hasta que se llene.",
+    "hint": "Mantenga pulsado hasta que el botón se llene."
+  },
+  "reason_dialog": {
+    "label": "Motivo",
+    "description": "Su motivo se guarda con este cambio.",
+    "required": "Indique un motivo.",
+    "too_short": "{min, plural, one {Indique un motivo de al menos # carácter.} other {Indique un motivo de al menos # caracteres.}}"
   }
 }
