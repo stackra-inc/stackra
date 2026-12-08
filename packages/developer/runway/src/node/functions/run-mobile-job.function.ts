@@ -256,11 +256,14 @@ export async function runMobileJob(request: MobileJobRequest): Promise<MobileJob
   // anything is written or built: Apple refuses an upload that links a protected API without one (ITMS-90683,
   // STA-3692), and finds out only after the build. The linked modules are the template's dependencies with the
   // modules they bring in (`expo` brings `expo-file-system`), less the ones the capability flags leave out of
-  // autolinking.
-  const linked = linkedNativeModules(
-    Object.keys(blockOf(readJson(join(templateDir, "package.json")), "dependencies")),
-    capabilities.excludedModules,
-  );
+  // autolinking. Only an app that goes to the App Store needs them: Android has no purpose strings, so an
+  // Android-only app (no `identity.ios`) is never refused for an iOS key it will not ship.
+  const linked = !needs.includes("app_store")
+    ? []
+    : linkedNativeModules(
+        Object.keys(blockOf(readJson(join(templateDir, "package.json")), "dependencies")),
+        capabilities.excludedModules,
+      );
   const locales = Object.fromEntries(
     Object.entries(blockOf(config, "locales"))
       .filter((pair): pair is [string, string] => typeof pair[1] === "string")

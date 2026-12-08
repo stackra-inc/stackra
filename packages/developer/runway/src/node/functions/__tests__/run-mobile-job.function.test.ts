@@ -20,7 +20,8 @@
  *          required items open (every store in one refusal), runs when it lists none, a `buildOnly` run is gated too,
  *          and the gate is never asked for a build without a variant or a platform-owned account. A template whose
  *          linked native modules lack an iOS purpose string, in the base config or a locale file, is refused before
- *          anything is written or built, including a module only `expo` brings in (`expo-file-system`, STA-3692).
+ *          anything is written or built, including a module only `expo` brings in (`expo-file-system`, STA-3692);
+ *          an Android-only app is not asked for an iOS purpose string.
  * Boundary: test only; runs in a temporary folder with a fake command runner and an in-memory connection lookup, so
  *           nothing reaches git, EAS or a vault.
  * Runtime: node (vitest)
@@ -813,6 +814,16 @@ describe("runMobileJob purpose strings", () => {
     dependOn("expo");
     expect(await issuePaths(runMobileJob(request()))).toEqual(["expo.ios.infoPlist"]);
     expect(calls).toEqual([]);
+  });
+
+  it("does not ask an Android-only app for an iOS purpose string it will not ship", async () => {
+    // No identity.ios: nothing goes to Apple, so expo-file-system's photo library key is not needed.
+    writeRoot({ ...APP, identity: { name: APP.identity.name, android: APP.identity.android } });
+    dependOn("expo");
+    const result = await runMobileJob(
+      request({ stores: MANAGED.filter((account) => account.store === "google_play") }),
+    );
+    expect(result.record.reference).toBe("build-ios,build-android");
   });
 
   it("refuses a build whose locale file lacks a translation the module needs", async () => {
