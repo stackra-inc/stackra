@@ -34,6 +34,7 @@ describe("STACKRA_PLUGIN", () => {
       "no-empty-decorator",
       "no-empty-module",
       "no-enum",
+      "no-event-target-after-await",
       "no-hash-private",
       "no-kind-decorator",
       "no-literal-duration",

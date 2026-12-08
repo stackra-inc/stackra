@@ -109,4 +109,13 @@ export interface AstNode {
 
   /** Whether a member's or property's key is computed (`[key]`). */
   readonly computed?: boolean;
+
+  /** Whether a function is `async`. */
+  readonly async?: boolean;
+
+  /** A parameter's or declarator's type annotation (`TSTypeAnnotation`), or that node's inner type. */
+  readonly typeAnnotation?: AstNode | null;
+
+  /** A type reference's name: an identifier, or a qualified name (`React.FormEvent`) with `left` and `right`. */
+  readonly typeName?: AstNode;
 }
