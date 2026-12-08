@@ -1,0 +1,149 @@
+---
+title: "Upgrade to 0.36"
+description: "Move an app from 0.35.x to 0.36.0: the tenant stores move to Postgres and a deployed environment refuses a memory store, with what changes, how to find it in your app and the exact edit, then the pins, the steps, the checks and the rollback."
+icon: "arrow-up-circle"
+---
+
+{/* Stackra file contract: Purpose: the upgrade note of the 0.36 release line (ADR 0013 decision 5) for every app on 0.35.x, written ahead of the release from the changesets waiting on main: the change of 0.36.0 that asks something of an app (the tenant stores of @stackra/tenancy in Postgres, and boot refusing a memory tenant store in a deployed environment, ADR 0541), with what changes, how to find it and the exact edit, then the pins, the ordered steps, the checks and the rollback. Modelled on the 0.35 note and keeps its five sections so the release-note rule holds it. Boundary: customer-facing documentation only; the per-package CHANGELOG.md files stay the full record, and a later break of the 0.36 line adds its own change here. Runtime: docs. Governing contract: ADR 0013 (decisions 4 and 5); ADR 0025 (decision 5); ADR 0541; ADR 0266 (decision 2); ADR 0353 (decision 1); ADR 0343; ADR 0239; STA-2835. */}
+
+From **0.35.x** to **0.36.0** (pending). Upgrade to 0.35 first
+([Upgrade to 0.35](/customers/upgrading/0-35)). Every `@stackra/*` package moves together, so you
+move them all at once.
+
+Every package is still `0.x`, so this change ships as a minor release. Only an app that runs
+`@stackra/tenancy` in a service it deploys has work: six runway settings per deployed environment,
+six migrations and the rows its existing tenants need. Do it **before** your first deploy on
+0.36.0: until then, such a service fails to boot in `preview`, `staging` and `production`.
+
+## What changes
+
+Each change below says what changes, how to find it in your app, and the exact edit. Run the
+`git grep` lines from your repository root; a hit means the change applies to you. A change with no
+hit needs nothing.
+
+| #   | Change                                                  | Who has work                                                   |
+| --- | ------------------------------------------------------- | -------------------------------------------------------------- |
+| 1   | The tenant stores move to Postgres outside dev and test | every app that deploys a service which runs `@stackra/tenancy` |
+
+### Tenancy
+
+#### 1. The tenant stores move to Postgres outside dev and test
+
+**What changes.** `@stackra/tenancy` ships a `postgres` driver for each of its six stores
+([ADR 0541](/adr/0541-production-stores-postgres-drivers-per-port-and-no-memory-outside-dev)), and
+the new `TenantStoresConfig` (key `tenancy.tenant_stores`) picks the driver of each:
+
+| Field       | Port              | `postgres` tables                                |
+| ----------- | ----------------- | ------------------------------------------------ |
+| `directory` | `TenantDirectory` | `tenancy.tenants` (and the tenant's scope node)  |
+| `members`   | `TenantMembers`   | `tenancy.memberships`, `tenancy.invitations`     |
+| `profile`   | `TenantProfile`   | `tenancy.profiles`                               |
+| `tokens`    | `TenantTokens`    | `tenancy.issued_tokens`                          |
+| `placement` | `TenantPlacement` | `tenancy.placed_tenants`                         |
+| `shares`    | `TenantShares`    | `tenancy.share_parties`, one copy for each party |
+
+Every field defaults to `memory`, which is allowed in `dev` and `test` only. When
+`STACKRA_ENVIRONMENT` is `preview`, `staging` or `production`, a field left at `memory` fails boot
+with a message that names the field. Before, a deployed service kept its tenants, members, tokens
+and shares in process memory, and lost them on every restart.
+
+- An anonymous link or feed now finds its tenant through the system function
+  `tenancy.find_tenant_token`, which answers one token hash's tenant and purpose, never a list. The
+  app's database role needs `EXECUTE` on it.
+- A tenant's placement (region and cell) is written once, at sign-up, with
+  `PlacedTenantService.place`; its region never changes, and `moveCell` moves the cell only.
+- A share keeps one copy for each of its two tenants. Only the proposer creates it, only the
+  receiver accepts or declines it, and a tenant revokes it in its own name only; the terms fixed at
+  proposal never change.
+- The new `TenantMembersConfig` (key `tenancy.tenant_members`) holds the owner role (`owner`), the
+  roles an outside member may hold (none) and how long an invitation lasts (7 days). The defaults
+  keep the 0.35 behaviour.
+- A `TenantDraft` may name its `parent` node. Without one, the `postgres` directory places the new
+  tenant under the one node above every tenant, and refuses when there is none or more than one.
+
+**Find it.** Services that run tenancy, and the runway files that deploy them:
+
+```bash
+git grep -ln '"@stackra/tenancy"' -- '*/*/package.json'   # members that use tenancy
+git grep -n "tenancy.tenant_stores" -- '*runway.yaml'        # stores already set
+```
+
+**Edit.** In the `runway.yaml` of each such service, set every store to `postgres` in each
+`preview`, `staging` and `production` environment. Keep `memory` for `dev` and `test`.
+
+```yaml
+environments:
+  production:
+    config:
+      tenancy.tenant_stores:
+        directory: postgres
+        members: postgres
+        profile: postgres
+        tokens: postgres
+        placement: postgres
+        shares: postgres
+```
+
+Then grant the app's database role the token lookup, once per database, after the migrations ran:
+
+```sql
+grant execute on function tenancy.find_tenant_token(varchar) to <app role>;
+```
+
+A web or native app binds its generated client for `TenantMembers` and `TenantProfile`, as before:
+the `postgres` drivers run on the server only.
+
+## Pins
+
+Set every entry of the `stackra` catalog in `pnpm-workspace.yaml` to **`0.36.0`**, and
+`@stackra-pro/*` to the same version. Never mix two Stackra versions in one repository.
+
+## Steps
+
+Run them in order, on a branch of their own.
+
+<Steps>
+  <Step title="Move the pins and install">
+    Set the `stackra` catalog to `0.36.0`, then run `stackra install`.
+  </Step>
+  <Step title="Regenerate">
+    Run `stackra gen` in every service and commit what it writes: the compiled SQL of the six new
+    `tenancy` migrations (`tenancy.0003` to `tenancy.0008`) and the wiring.
+  </Step>
+  <Step title="Pick the stores">
+    In runway, set the six `tenancy.tenant_stores` fields of every `preview`, `staging` and
+    `production` environment to `postgres` (change 1).
+  </Step>
+  <Step title="Migrate and grant">
+    Deploy to staging, so the migrations run, then grant the app's database role `EXECUTE` on
+    `tenancy.find_tenant_token`.
+  </Step>
+  <Step title="Bring the existing tenants over">
+    Place every tenant your app already has (`PlacedTenantService.place`, with the region it signed
+    up in) and establish its profile (`ProfileService.establish`). A `memory` store kept its rows in
+    the process only, so nothing it held carries over: issue the tokens and invitations again.
+  </Step>
+</Steps>
+
+## Verify
+
+- `pnpm install --frozen-lockfile` passes, and `pnpm why @stackra/cli` shows only `0.36.0`.
+- `stackra gen --check`, `stackra validate --repository`, `stackra typecheck` and `stackra verify`
+  pass.
+- In staging, each service that runs tenancy boots. A `memory` store left in a deployed environment
+  fails boot here, with the field's name.
+- In staging, sign up a new tenant: it is listed by the directory, has its placement and profile,
+  and invites a member. An anonymous link or feed of an existing token still opens, which proves the
+  `EXECUTE` grant. Restart the service: the tenant, its members and its tokens are still there.
+
+## Roll back
+
+Revert the commit that moved the pins and the lockfile, together with your edits and the regenerated
+files, then run `pnpm install --frozen-lockfile`. 0.35 has no `tenancy.tenant_stores` setting, so
+take those runway lines out with the pins.
+
+The six `tenancy` tables stay in the database. 0.35 neither reads nor drops them, so leave them in
+place: taking 0.36.0 again finds the rows where they were. On 0.35 the stores are in memory again,
+so the tenants, members and tokens written on 0.36 are not seen until you move forward.
+
+If 0.36.0 itself is the problem, report it. The fix ships as a new release; nothing is unpublished.
