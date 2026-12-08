@@ -16,7 +16,7 @@ import type { TelegramWebhookRegistration } from "#contracts/types/telegram-webh
 import { TelegramApiError } from "#core/errors/telegram-api.error";
 
 /**
- * Records calls.
+ * Records every call it gets.
  *
  * @example
  * const telegram = new FakeTelegramBotApi();
