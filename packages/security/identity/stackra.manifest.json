@@ -1134,6 +1134,11 @@
       "from": "@stackra/identity/node"
     },
     {
+      "key": "identity.code_send_limits",
+      "class": "CodeSendLimitsConfig",
+      "from": "@stackra/identity"
+    },
+    {
       "key": "identity",
       "class": "IdentityConfig",
       "from": "@stackra/identity"
@@ -1245,6 +1250,36 @@
         {
           "class": {
             "name": "IdentityResolver",
+            "from": "@stackra/contracts"
+          }
+        },
+        {
+          "class": {
+            "name": "Clock",
+            "from": "@stackra/contracts"
+          }
+        }
+      ]
+    },
+    {
+      "class": "CodeSendLimitsService",
+      "from": "@stackra/identity",
+      "deps": [
+        {
+          "class": {
+            "name": "CodeSendLimitsConfig",
+            "from": "@stackra/identity"
+          }
+        },
+        {
+          "class": {
+            "name": "RateLimitStore",
+            "from": "@stackra/actions/contracts"
+          }
+        },
+        {
+          "class": {
+            "name": "Logger",
             "from": "@stackra/contracts"
           }
         },
@@ -1679,6 +1714,10 @@
     "identity.AppleSignInRefusal": {
       "type": "string",
       "enum": ["unsupported", "cancelled", "failed"]
+    },
+    "identity.CodeSendTier": {
+      "type": "string",
+      "enum": ["web", "native", "native_unattested"]
     },
     "identity.DeviceTokenStatus": {
       "type": "string",
