@@ -13,7 +13,7 @@
  *          step (STA-265), the Worker version proof (`WORKER_VERSION`, `WorkerVersionProof`, `servedVersionProblem`,
  *          STA-2786), the generated Workers service target (ADR 0542: `WORKER_BUILD_FACTS_SCHEMA`,
  *          `WORKER_SERVICE_SETTINGS_SCHEMA`, `renderWorkerBindings`, `renderWorkerServiceConfig`,
- *          `renderWorkerBuildConfig`, `workerServiceSteps`, `WORKERS_SERVICE_CONFIG`, `workerNameOf`, `queueNamePrefixOf`, `durableObjectMigrationsOf`), the non-interactive EAS sequence check (`easPreflight`, `EAS_SEQUENCE`, `EasSequenceStep`, `appleTeamEnvOf`, `APPLE_TEAM_TYPES`, STA-3701), Runway's layers (`resolveRootRunway`, `resolveMemberRunway`, `renderResolvedRunway`,
+ *          `renderWorkerBuildConfig`, `workerServiceSteps`, `WORKERS_SERVICE_CONFIG`, `workerNameOf`, `queueNamePrefixOf`, `durableObjectMigrationsOf`), the non-interactive EAS sequence check (`easPreflight`, `EAS_SEQUENCE`, `EasSequenceStep`, `appleTeamEnvOf`, `APPLE_TEAM_TYPES`, STA-3701), the vault to Secrets Store sync preflight (`checkSecretsStoreSync`, `secretsStoreSyncLines`, `secretsStoreRequirementsOf`, `SECRETS_STORE_NAME_PATTERN`, STA-3698), Runway's layers (`resolveRootRunway`, `resolveMemberRunway`, `renderResolvedRunway`,
  *          `HostingPreset`, `RunwayValueSource`, plan item A42: the effective configuration `stackra runway show
  *          --resolved` prints and a self-hosted driver reads), the root defaults table and its comparison
  *          (`RUNWAY_DEFAULTS`, `RunwayKeyLevel`, `compareWithDefaults`, the owner's direction of 2026-12-04), the
@@ -65,6 +65,13 @@ export { EasSequenceStep } from "#core/enums/eas-sequence-step.enum";
 export { appleTeamEnvOf } from "#core/functions/apple-team-env-of.function";
 export { easPreflight } from "#core/functions/eas-preflight.function";
 export type { EasPreflightFinding } from "#core/types/eas-preflight-finding.type";
+export { checkSecretsStoreSync } from "#core/functions/check-secrets-store-sync.function";
+export { secretsStoreSyncLines } from "#core/functions/secrets-store-sync-lines.function";
+export { secretsStoreRequirementsOf } from "#core/functions/secrets-store-requirements-of.function";
+export { SECRETS_STORE_NAME_PATTERN } from "#core/constants/secrets-store-name-pattern.constant";
+export { SECRETS_STORE_NAME_RULE } from "#core/constants/secrets-store-name-rule.constant";
+export type { SecretsStoreRequirement } from "#core/types/secrets-store-requirement.type";
+export type { SecretsStoreSyncReport } from "#core/types/secrets-store-sync-report.type";
 export { renderWorkerBuildConfig } from "#core/functions/render-worker-build-config.function";
 export { renderWorkerServiceConfig } from "#core/functions/render-worker-service-config.function";
 export { workerNameOf } from "#core/functions/worker-name-of.function";

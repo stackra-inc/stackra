@@ -17,6 +17,9 @@
  */
 import { z } from "zod";
 
+import { SECRETS_STORE_NAME_PATTERN } from "#core/constants/secrets-store-name-pattern.constant";
+import { SECRETS_STORE_NAME_RULE } from "#core/constants/secrets-store-name-rule.constant";
+
 /** An env var name the deploy job holds. */
 const VAR = z.string().regex(/^[A-Z][A-Z0-9_]*$/, "Expected a SCREAMING_SNAKE env var name");
 
@@ -104,9 +107,23 @@ export const WORKER_SERVICE_SETTINGS_SCHEMA = z.strictObject({
   buckets: z.record(z.string().regex(/^[A-Z][A-Z0-9_]*$/), VAR).default(() => ({})),
   /** The env var of each KV namespace id, by binding. */
   kv: z.record(z.string().regex(/^[A-Z][A-Z0-9_]*$/), VAR).default(() => ({})),
-  /** The Secrets Store: the env var of its id and the secrets it holds (env name to store secret name). */
+  /**
+   * The Secrets Store: the env var of its id and the secrets it holds (env name to store secret name). A store secret
+   * name keeps the store's rule (`SECRETS_STORE_NAME_PATTERN`), so a name the vault cannot sync never reaches a deploy.
+   */
   secretsStore: z
-    .strictObject({ storeId: VAR, secrets: z.record(VAR, z.string().min(1)) })
+    .strictObject({
+      storeId: VAR,
+      secrets: z.record(
+        VAR,
+        z
+          .string()
+          .regex(
+            SECRETS_STORE_NAME_PATTERN,
+            `Expected a Secrets Store name: ${SECRETS_STORE_NAME_RULE}`,
+          ),
+      ),
+    })
     .optional(),
   /** Where the Worker runs: a region near the database (`aws:eu-central-1`). */
   placement: z.strictObject({ region: z.string().regex(/^[a-z]+:[a-z0-9-]+$/) }).optional(),
