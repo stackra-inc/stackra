@@ -3,7 +3,7 @@
  * Purpose: `COMMANDS`, every command the `stackra` binary has, each a native console command class (no passthrough command is
  *          left, ADR 0500 decision 7; `runway` mounts Runway's own console by design), in help order: new, gen, console (a member's own console, STA-1731), the member tool commands (`dev`
  *          with its `--surface` mode, ADR 0436 decision 6), the
- *          check command and its aliases (validate, verify, code:check, code:fix), the product deploy, mobile onboard and
+ *          check command and its aliases (validate, verify, code:check, code:fix) and the gates (`gates`, STA-3633), the product deploy, mobile onboard and
  *          preview serve commands (ADR 0482, STA-1676), the production watch (`prod-watch`, STA-3695), the db commands (the read-only `db:schema`, `db:query` and
  *          `db:migrations:status` inspections among them, STA-2906), the seed-pack
  *          command, the engine fetch (`engine fetch`, the pinned engine for offline work), the settings pack commands, the search reindex and status commands, the offline audit check, the operator bootstrap (`ops
@@ -45,6 +45,7 @@ import { TestbedCommand } from "#node/commands/testbed.command";
 import { TypecheckCommand } from "#node/commands/typecheck.command";
 import { ValidateCommand } from "#node/commands/validate.command";
 import { VerifyCommand } from "#node/commands/verify.command";
+import { GatesCommand } from "#node/commands/gates.command";
 import { AddCommand } from "#node/commands/add.command";
 import { AgentsCheckCommand } from "#node/commands/agents-check.command";
 import { AgentsSyncCommand } from "#node/commands/agents-sync.command";
@@ -111,6 +112,8 @@ export const COMMANDS: CliCommands = [
   VerifyCommand,
   CodeCheckCommand,
   CodeFixCommand,
+  // `stackra gates`: the gates a run of a Stackra app cannot finish without, and their report (STA-3633).
+  GatesCommand,
   DbMigrateCommand,
   DbRollbackCommand,
   DbMigrationsStatusCommand,

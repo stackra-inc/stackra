@@ -23,9 +23,11 @@ describe("parseCheckOptions", () => {
       "structure",
       "docs",
       "lint",
+      "bypass",
       "hooks",
       "gen",
       "typecheck",
+      "design",
       "catalogues",
     ]);
     expect(options).toMatchObject({
@@ -46,9 +48,11 @@ describe("parseCheckOptions", () => {
       "structure",
       "docs",
       "lint",
+      "bypass",
       "hooks",
       "gen",
       "typecheck",
+      "design",
       "catalogues",
       "test",
       "coverage",

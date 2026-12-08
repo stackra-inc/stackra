@@ -68,6 +68,7 @@ describe("COMMANDS", () => {
         "deploy",
         "dev",
         "eas-preflight",
+        "gates",
         "gen",
         "lint",
         "mcp",
