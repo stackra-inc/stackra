@@ -146,6 +146,7 @@ describe("@stackra/runway", () => {
       "surfaceHosts",
       "unusedCloudOptIns",
       "updateFeed",
+      "wfpOwnerIssuesOf",
       "wfpScriptIdsOf",
       "wfpSecretNamesOf",
       "withDeployLock",

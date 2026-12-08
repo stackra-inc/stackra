@@ -6,7 +6,8 @@
  *          bundle entry, the facts and an id-free build config under the host, bundles with `wrangler --dry-run`,
  *          uploads the modules with the bindings, the secrets as `secret_text` and the five tags plus the settings'
  *          own, and never prints a secret; a repeat apply of the same bundle uploads nothing and only rewrites the
- *          secrets and tags; an unset secret or id refuses before anything is built; a dry run uploads nothing; the
+ *          secrets and tags; a live script of another tenant or app under the same rendered name is neither replaced
+ *          nor removed; an unset secret or id refuses before anything is built; a dry run uploads nothing; the
  *          migrations run per service over the direct URL when `migrate` is on; `bundle` builds with no account and
  *          calls no API; verify, current, rollback and remove.
  * Boundary: test only; writes a throwaway repository under the system temp folder, removed after each test. No
@@ -196,6 +197,24 @@ describe("CloudflareWfpProviderDriver: apply", () => {
     expect(lines.some((line) => line.includes("upload skipped"))).toBe(true);
   });
 
+  it("refuses to replace another tenant's script that renders the same name, before anything is built", async () => {
+    // Tenant `acme-shop` with app `42` renders `acme-shop-42-production`, the name of tenant `acme`'s app `shop-42`.
+    await provider({ ...WFP_ENV, STACKRA_TENANT_ID: "acme-shop", STACKRA_APP_ID: "42" }).apply(
+      targetOf(),
+      SHA,
+    );
+    commands.length = 0;
+
+    await expect(provider().apply(targetOf(), SHA)).rejects.toThrow(
+      /belongs to app 42, not shop-42/,
+    );
+    expect(commands.some((command) => command.includes("wrangler"))).toBe(false);
+    expect(api.uploads).toBe(1);
+    expect(api.scripts.get("agentic-apps/acme-shop-42-production")?.tags).toContain(
+      "tenant-acme-shop",
+    );
+  });
+
   it("refuses another checkout, an unset secret and an unset id before anything is built or uploaded", async () => {
     head = "c".repeat(40);
     await expect(provider().apply(targetOf(), SHA)).rejects.toThrow(`check out ${SHA}`);
@@ -342,5 +361,15 @@ describe("CloudflareWfpProviderDriver: verify, current, rollback and remove", ()
     expect(api.scripts.size).toBe(1);
     expect(await provider().remove(targetOf())).toBe(true);
     expect(await provider().remove(targetOf())).toBe(false);
+  });
+
+  it("refuses to remove a script whose tags name another tenant", async () => {
+    await provider({ ...WFP_ENV, STACKRA_TENANT_ID: "acme-shop", STACKRA_APP_ID: "42" }).apply(
+      targetOf(),
+      SHA,
+    );
+    await expect(provider().remove(targetOf())).rejects.toThrow(RunwayInvalidError);
+    expect(api.calls.some((call) => call.startsWith("remove "))).toBe(false);
+    expect(api.scripts.size).toBe(1);
   });
 });

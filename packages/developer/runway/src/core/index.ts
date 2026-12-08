@@ -16,7 +16,8 @@
  *          `renderWorkerBuildConfig`, `workerServiceSteps`, `WORKERS_SERVICE_CONFIG`, `workerNameOf`, `queueNamePrefixOf`, `durableObjectMigrationsOf`), the
  *          one-Worker app bundle and its Workers for Platforms destination (ADR 0542 amendment of 2026-12-08, STA-3622:
  *          `mergeWorkerBuildFacts`, `WORKER_BUNDLE_FACTS_SCHEMA`, `WORKER_BUNDLE_FILES`, `renderWorkerBundleEntry`,
- *          `CLOUDFLARE_WFP_SETTINGS_SCHEMA`, `renderWfpMetadata`, `wfpScriptIdsOf`, `wfpSecretNamesOf`, `WFP_TAGS` and the
+ *          `CLOUDFLARE_WFP_SETTINGS_SCHEMA`, `renderWfpMetadata`, `wfpScriptIdsOf`, `wfpOwnerIssuesOf`, `wfpSecretNamesOf`,
+ *          `WFP_TAGS` and the
  *          `WorkersForPlatforms` port), Runway's layers (`resolveRootRunway`, `resolveMemberRunway`, `renderResolvedRunway`,
  *          `HostingPreset`, `RunwayValueSource`, plan item A42: the effective configuration `stackra runway show
  *          --resolved` prints and a self-hosted driver reads), the root defaults table and its comparison
@@ -63,6 +64,7 @@ export { WORKER_BUNDLE_FILES } from "#core/constants/worker-bundle-files.constan
 export { mergeWorkerBuildFacts } from "#core/functions/merge-worker-build-facts.function";
 export { renderWfpMetadata } from "#core/functions/render-wfp-metadata.function";
 export { renderWorkerBundleEntry } from "#core/functions/render-worker-bundle-entry.function";
+export { wfpOwnerIssuesOf } from "#core/functions/wfp-owner-issues-of.function";
 export { wfpScriptIdsOf } from "#core/functions/wfp-script-ids-of.function";
 export { wfpSecretNamesOf } from "#core/functions/wfp-secret-names-of.function";
 export { WorkersForPlatforms } from "#core/ports/workers-for-platforms.port";

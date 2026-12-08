@@ -14,7 +14,8 @@
  * Boundary: validation only. Ids, tokens and secret values are read from the job's environment by the names here when
  *           a deploy runs (ADR 0173). Defaults are the platform's (configuration, not code): `{app}-{environment}`,
  *           `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_WFP_API_TOKEN`, `stackra.internal`, `/-/tick` with `STACKRA_TICK_KEY`.
- *           At most three extra tags: Cloudflare keeps eight per script and the destination writes five of its own.
+ *           At most three extra tags: Cloudflare keeps eight per script and the destination writes five of its own;
+ *           an extra tag may not start with one of the destination's prefixes (`WFP_TAGS`), which it reads back.
  * Runtime: isomorphic
  * Governing contract: ADR 0542 (decisions 2 to 4, amendment of 2026-12-08); ADR 0352 (decision 1); ADR 0173.
  */
@@ -22,6 +23,7 @@ import { z } from "zod";
 
 import { COMPATIBILITY_DATE_SCHEMA } from "#core/constants/compatibility-date-schema.constant";
 import { KEY_SCHEMA } from "#core/constants/key-schema.constant";
+import { WFP_TAGS } from "#core/constants/wfp-tags.constant";
 import { WORKER_SERVICE_SETTINGS_SCHEMA } from "#core/constants/worker-service-settings-schema.constant";
 
 /** An env var name the deploy job holds. */
@@ -70,8 +72,17 @@ const SCRIPT_TEMPLATE = z
     "Expected lower-case letters, digits, dashes, {app}, {tenant} and {environment}",
   );
 
-/** An extra tag: lower-case letters, digits and dashes. */
-const TAG = z.string().regex(/^[a-z0-9][a-z0-9-]{0,62}$/, "Expected a lower-case tag");
+/**
+ * An extra tag: lower-case letters, digits and dashes, under none of the destination's own prefixes (`WFP_TAGS`):
+ * an extra `sha-` or `env-` tag would be read back as the commit or the owner (`current`, `wfpOwnerIssuesOf`).
+ */
+const TAG = z
+  .string()
+  .regex(/^[a-z0-9][a-z0-9-]{0,62}$/, "Expected a lower-case tag")
+  .refine(
+    (tag) => !Object.values(WFP_TAGS).some((prefix) => tag.startsWith(prefix)),
+    `Expected a tag under none of the destination's own prefixes (${Object.values(WFP_TAGS).join(", ")})`,
+  );
 
 /** The schema of a runway's `targets.cloudflare-wfp` block. */
 export const CLOUDFLARE_WFP_SETTINGS_SCHEMA = z.strictObject({

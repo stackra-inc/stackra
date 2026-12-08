@@ -99,7 +99,7 @@ targets:
 | `account`, `token` | The env vars holding the account id and the API token (Workers for Platforms edit). The token is read by name in the job.   |
 | `ids`              | The app id and the tenant id the script is named and tagged by: a literal, or `$NAME` for an env var of the publish job.    |
 | `script`           | The script name template over `{app}`, `{tenant}` and `{environment}`; it must render to at most 63 lower-case characters.  |
-| `tags`             | Extra tags after the destination's five. Cloudflare keeps eight per script.                                                 |
+| `tags`             | Extra tags after the destination's five, none under its own prefixes. Cloudflare keeps eight per script.                    |
 | `members`          | The services to bundle, by member key (a host label: it names the in-process origin), each with its folder and mount.       |
 | `host`             | The member whose folder holds the bundle; default the first by key.                                                         |
 | `service`          | The generated service settings (Hyperdrive, queues, buckets, KV, Secrets Store, `migrationsUrl`); `placement` is refused.   |
@@ -121,7 +121,14 @@ is refused.
 
 Each script carries five tags of its own, so the platform can list, route and remove scripts by tenant or app:
 `tenant-<id>` (when there is a tenant), `app-<id>`, `env-<environment>`, `sha-<commit>` and `bundle-<hash>`. The hash
-covers the modules and the metadata, never a secret's text.
+covers the modules and the metadata, never a secret's text. An extra tag under one of those prefixes is refused,
+because the destination reads them back.
+
+**Ownership.** One namespace holds every tenant's apps, and a script name joins ids with dashes, so two apps can render
+one name (tenant `a-b` with app `c`, and tenant `a` with app `b-c`, both give `a-b-c-production`). Before a deploy
+replaces or re-tags a live script, and before a removal deletes one, Runway reads its tags: a script whose `app-`,
+`env-` or `tenant-` tag names another owner, or that carries no `app-` tag at all, is refused before anything is built,
+uploaded or removed. A script with no `tenant-` tag is kept for its own app when the settings gain `ids.tenant`.
 
 The **outbound Worker** itself is the platform's: it is set on the dispatcher's namespace binding (its apps
 router), and it sees every `fetch` a user Worker sends out. Runway's part is the app side of that
@@ -147,8 +154,8 @@ the consumer.
   and the tags (the new commit) are written. Running a deploy twice leaves one script and no new version.
 - **Verify** reads the `sha-` tag back (and the verify URL, when set); **current** answers it; **rollback** re-applies
   the earlier commit from its checkout. Workers for Platforms has no gradual deployments: a new upload serves at once.
-- **Removal**: `stackra runway wfp:remove --env <environment>` deletes the script with its bindings. It removes no
-  namespace, no database and no DNS record.
+- **Removal**: `stackra runway wfp:remove --env <environment>` deletes the script with its bindings, only when its
+  tags name this app, environment and tenant. It removes no namespace, no database and no DNS record.
 
 ## `stackra runway wfp:bundle`
 

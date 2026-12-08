@@ -17,6 +17,9 @@
  *          the script's commit tag back (and the settings' verify URL through the host's router, when set); current
  *          answers the commit tag; rollback re-applies the earlier commit from its checkout; `remove` deletes the
  *          script; `bundle` builds the one-Worker bundle and stops, with no account (for a host that uploads it).
+ *          Apply and remove first refuse a live script whose `app-`, `env-` or `tenant-` tag names another owner
+ *          (`wfpOwnerIssuesOf`): one namespace holds every tenant, so a name collision never replaces or deletes
+ *          another tenant's Worker.
  * Boundary: runs `pnpm` (gen's export through `exportWorker`, wrangler's dry-run bundle and `stackra db migrate`)
  *           through the given `CommandRunner`; talks to Cloudflare only through the `WorkersForPlatforms` port, built
  *           by `api` from the account id and the token read from the job's environment by the names the settings give
@@ -50,6 +53,7 @@ import { maskSecrets } from "#core/functions/mask-secrets.function";
 import { mergeWorkerBuildFacts } from "#core/functions/merge-worker-build-facts.function";
 import { renderWfpMetadata } from "#core/functions/render-wfp-metadata.function";
 import { renderWorkerBundleEntry } from "#core/functions/render-worker-bundle-entry.function";
+import { wfpOwnerIssuesOf } from "#core/functions/wfp-owner-issues-of.function";
 import { wfpScriptIdsOf } from "#core/functions/wfp-script-ids-of.function";
 import { wfpSecretNamesOf } from "#core/functions/wfp-secret-names-of.function";
 import type { WorkersForPlatforms } from "#core/ports/workers-for-platforms.port";
@@ -59,6 +63,7 @@ import type { DeployRecord } from "#core/types/deploy-record.type";
 import type { DeployStep } from "#core/types/deploy-step.type";
 import type { DeployTarget } from "#core/types/deploy-target.type";
 import type { WfpModule } from "#core/types/wfp-module.type";
+import type { WfpScript } from "#core/types/wfp-script.type";
 import type { WfpScriptIds } from "#core/types/wfp-script-ids.type";
 import type { WfpScriptMetadata } from "#core/types/wfp-script-metadata.type";
 import type { WfpBundleSummary } from "#core/types/wfp-bundle-summary.type";
@@ -211,6 +216,9 @@ export class CloudflareWfpProviderDriver extends Driver(RunwayProvider) {
     const secrets = this.secretsOf(bundle, settings);
     const api = this.connect(settings);
     const live = await api.script(settings.namespace, ids.script);
+    // The script the name points at must be this app's, environment's and tenant's own: one namespace holds every
+    // tenant, and dash-joined ids can render one name for two apps, so another owner's Worker is never replaced.
+    this.refuseForeign(live, ids, target.environment);
     // A first check with placeholders: every id and binding problem is reported before the bundle is built.
     renderWfpMetadata(bundle, settings, this.env, {
       environment: target.environment,
@@ -357,9 +365,23 @@ export class CloudflareWfpProviderDriver extends Driver(RunwayProvider) {
       this.say(`dry run: would remove ${reference}`);
       return false;
     }
-    const removed = await this.connect(settings).remove(settings.namespace, ids.script);
+    const api = this.connect(settings);
+    // Only this app's, environment's and tenant's own script is removed (see `refuseForeign`).
+    this.refuseForeign(await api.script(settings.namespace, ids.script), ids, target.environment);
+    const removed = await api.remove(settings.namespace, ids.script);
     this.say(removed ? `${reference}: removed` : `${reference}: nothing to remove`);
     return removed;
+  }
+
+  /**
+   * Refuses, before anything is built, uploaded, re-tagged or removed, a live script whose tags name another app,
+   * environment or tenant (`wfpOwnerIssuesOf`).
+   *
+   * @throws RunwayInvalidError naming the live script and every owner tag that differs.
+   */
+  private refuseForeign(live: WfpScript | null, ids: WfpScriptIds, environment: string): void {
+    const issues = wfpOwnerIssuesOf(live, ids, environment);
+    if (issues.length > 0) throw new RunwayInvalidError("deploy environment", issues);
   }
 
   /** The parsed settings, every problem at its path. */
