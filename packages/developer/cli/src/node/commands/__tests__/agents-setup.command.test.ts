@@ -144,7 +144,9 @@ describe("AgentsSetupCommand", () => {
       ["agents", "setup", "--target", "cursor", "--json"],
     );
     expect(result.exitCode).toBe(1);
-    expect((result.json as { findings: unknown[] }).findings).toEqual([
+    // A non-zero exit without an error still carries the data: `{ ok: false, data: { …, findings } }`.
+    expect((result.json as { ok: boolean; data: { findings: unknown[] } }).ok).toBe(false);
+    expect((result.json as { data: { findings: unknown[] } }).data.findings).toEqual([
       { dir: "", text: `broken: ${broken}` },
     ]);
   });
