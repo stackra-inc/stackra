@@ -449,7 +449,8 @@ export function EditorTabs({
       )}
     >
       <AriaTabs
-        selectedKey={selected ?? null}
+        // Always controlled: while no tab is open, an empty key (no tab's id) selects nothing.
+        selectedKey={selected ?? ""}
         onSelectionChange={(key) => select(String(key))}
         className="contents"
       >
