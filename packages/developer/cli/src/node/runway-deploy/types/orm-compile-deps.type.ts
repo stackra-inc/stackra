@@ -19,7 +19,7 @@ interface CompiledOrmModule {
 export interface OrmCompileDeps {
   /** Bundles `contents` (resolved from `folder`) to `outfile`, every package import external. */
   readonly bundle: (folder: string, contents: string, outfile: string) => Promise<void>;
-  /** Imports the bundle and answers its exports. */
+  /** Runs the bundle's `compileOrmFunctions` (in a fresh process) and answers it, or no compiler when it has none. */
   readonly load: (
     file: string,
   ) => Promise<{ readonly compileOrmFunctions?: () => CompiledOrmModule }>;
