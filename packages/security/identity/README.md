@@ -511,6 +511,9 @@ await limits.check({ address: body.email, network: request.headers.get("cf-conne
 - **The tier is proven, not claimed.** `CodeSendTier.Web` is a browser whose bot check passed. A native app is
   `native`; with device attestation enforced, a native request with no verified proof is `native_unattested` and gets
   the strict limits. It counts on the native counters, so proving the device later adds no quota.
+- **A refusal spends nothing wider.** The limits are taken in turn (per network, per address, per day, then the
+  brake) and the first refusal stops there, so one caller hammering the endpoint cannot trip the brake for every
+  member, and sends an address's short window refused do not spend its daily quota.
 - **An IPv6 caller counts by its `/64`.** One home or cloud machine holds a whole `/64` and could send each request from
   a new address in it, so the per-network limit counts the prefix; an IPv4-mapped address counts as its IPv4 address.
 - **Store.** Each limit is a token bucket in `@stackra/actions`' `RateLimitStore` (the window form of STA-3604's
