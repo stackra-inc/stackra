@@ -1,0 +1,136 @@
+---
+title: "Upgrade to 0.37"
+description: "Move an app from 0.36.x to 0.37.0: the mobile job's new rules for white-label apps (ADR 0545), what to find in your app and the exact edit, then the pins, the steps, the checks and the rollback."
+icon: "arrow-up-circle"
+---
+
+{/* Stackra file contract: Purpose: the upgrade note of the 0.37 release line (ADR 0013 decision 5) for every app on 0.36.x, written ahead of the release from the changesets waiting on main: the mobile job's ADR 0545 checks on white-label builds (STA-3734) and the Requirements Center gate (STA-3735), with what changes, how to find it and the exact edit, then the pins, the steps, the checks and the rollback. Boundary: customer-facing documentation only; the per-package CHANGELOG.md files stay the full record, and a later break of the 0.37 line adds its own change here. Runtime: docs. Governing contract: ADR 0013 (decisions 4 and 5); ADR 0545 (decisions 4, 6 and 7, and open question 3); ADR 0439 (decision 8); STA-3734; STA-3735. */}
+
+From **0.36.x** to **0.37.0** (pending). Upgrade to 0.35 first
+([Upgrade to 0.35](/customers/upgrading/0-35)). Every `@stackra/*` package moves together, so you
+move them all at once.
+
+Every package is still `0.x`, so these changes ship as a minor release. Only a product whose root
+runway has a `mobile.<app>.whiteLabel` block, and whose code starts white-label builds, has work.
+
+## What changes
+
+| #   | Change                                                                   | Who has work                                                   |
+| --- | ------------------------------------------------------------------------ | -------------------------------------------------------------- |
+| 1   | No white-label build under the platform's App Store account              | products that built members' iOS apps under their own account  |
+| 2   | No white-label build under the platform's Google Play account by default | products that built members' Android apps under their account  |
+| 3   | An own-account build checks the Connection, team, listing and answers    | code that starts a white-label build under a member's accounts |
+| 4   | An own-account build waits on the Requirements Center                    | the same code                                                  |
+
+**Find it.** A hit means the change applies to you:
+
+```bash
+git grep -n "whiteLabel" -- runway.yaml                      # products with white-label apps
+git grep -nE "runMobileJob|startWhiteLabelJob" -- ':!node_modules'
+git grep -n "apple-guidelines.json" -- assets                # the record that no longer unlocks anything
+```
+
+#### 1. No white-label build under the platform's App Store account
+
+**What changes.** `runMobileJob` refuses a white-label variant whose App Store account is the
+platform's (`owner: "platform"`), always, with a message that names ADR 0545. Apple's guidelines
+4.2.6 and 4.3 reject one branded binary per client under a template provider's account.
+`<store>/apple-guidelines.json` no longer unlocks it, and `buildOnly` does not either.
+
+**Edit.** Move each such member to its own App Store Connect key (change 3), or make it an entry of
+the product's picker app: one product app with no variant, which builds through the ordinary job.
+You can delete `apple-guidelines.json`.
+
+#### 2. No white-label build under the platform's Google Play account by default
+
+**What changes.** The same refusal applies to the platform's Google Play account while the new
+`mobile.<app>.whiteLabel.platform.playMemberBinaries` is off, which is the default.
+
+**Edit.** Move the member to its own Play service account, or to the picker app. Only the product's
+owner may set `playMemberBinaries: true`, after checking Play's repetitive-content policy.
+
+#### 3. An own-account build checks the Connection, team, listing and answers
+
+**What changes.** A variant under the member's own accounts (`owner: "scope"`, not `buildOnly`) is
+refused, with every problem listed:
+
+- without the new `connections` port on `MobileJobRequest`;
+- while a Connection is not in the vault;
+- while the App Store Connection names no Apple team, or a team listed in the new
+  `whiteLabel.platform.appleTeams` or the app's `identity.ios.team`, or no platform team is named;
+- while the variant's `member.legalName` is missing, or `listing.seller` and `listing.copyright`
+  do not name it;
+- while a distinctness question (`whiteLabel.distinctness`, else `name_and_brand`, `own_content`,
+  `features`, `support_url`, `privacy_url`) has no answer in `listing.distinctness`.
+
+**Edit.** Name the platform's Apple teams in the root runway, pass the port, and send the member's
+record with the event (`white_label.build.requested.v1` takes optional `member` and `listing`):
+
+```yaml
+mobile:
+  shopper:
+    whiteLabel:
+      platform:
+        appleTeams: [ABCDE12345] # every Apple team id that is the platform's
+```
+
+```ts
+await startWhiteLabelJob({
+  event, // now with member: { legalName }, listing: { seller, copyright, distinctness }
+  repository: ".",
+  templateDir,
+  sha,
+  environment: "production",
+  stores,
+  connections: async ({ scope, store, connection }) =>
+    vault.storeConnection(scope, store, connection),
+  requirements: async ({ scope, store }) => center.missing(scope, store),
+});
+```
+
+#### 4. An own-account build waits on the Requirements Center
+
+**What changes.** After the checks of change 3, the job asks `requirements` (a
+`MobileRequirementsGate`) which required items of the member are open for each own-account store.
+It refuses while any is open, and refuses without the gate (fail closed).
+
+**Edit.** Pass `requirements`, as in the example of change 3.
+
+## Pins
+
+Set every entry of the `stackra` catalog in `pnpm-workspace.yaml` to **`0.37.0`**, and
+`@stackra-pro/*` to the same version. Never mix two Stackra versions in one repository.
+
+## Steps
+
+<Steps>
+  <Step title="Name the platform's Apple teams">
+    Add `whiteLabel.platform.appleTeams` to each white-label app in the root runway (change 3).
+  </Step>
+  <Step title="Move members off the platform's accounts">
+    Move each member built under the platform's App Store or Play account to its own accounts or to
+    the picker app (changes 1 and 2).
+  </Step>
+  <Step title="Move the pins and install">
+    Set the `stackra` catalog to `0.37.0`, then run `stackra install`.
+  </Step>
+  <Step title="Pass the ports and the member's record">
+    Pass `connections` and `requirements`, and send `member` and `listing` with the build event
+    (changes 3 and 4).
+  </Step>
+</Steps>
+
+## Verify
+
+- `pnpm install --frozen-lockfile` passes, and `pnpm why @stackra/cli` shows only `0.37.0`.
+- `stackra validate --repository` and `stackra typecheck` pass.
+- In staging, a dry-run white-label build of a member with its own accounts runs, and the same build
+  with a platform App Store account is refused with a message naming ADR 0545.
+
+## Roll back
+
+Revert the commit that moved the pins and the lockfile, together with your edits, then run
+`pnpm install --frozen-lockfile`. The new runway keys (`whiteLabel.platform`,
+`whiteLabel.distinctness`) are refused by 0.36, so remove them when you roll back.
+
+If 0.37.0 itself is the problem, report it. The fix ships as a new release; nothing is unpublished.
