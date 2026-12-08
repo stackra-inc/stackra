@@ -203,6 +203,11 @@
     "more_label": "{count, plural, one {nog # persoon} other {nog # personen}}",
     "summary": "{label}: {names}"
   },
+  "viewer_stack": {
+    "label": "Kijken ook mee",
+    "viewing": "{count, plural, one {# kijkt mee} other {# kijken mee}}",
+    "editing": "{count, plural, one {# bewerkt} other {# bewerken}}"
+  },
   "save_bar": {
     "label": "Niet-opgeslagen wijzigingen",
     "message": "Niet-opgeslagen wijzigingen",

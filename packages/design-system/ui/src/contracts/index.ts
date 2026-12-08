@@ -36,6 +36,8 @@ export { UploadStatus } from "#contracts/enums/upload-status.enum";
 export type { AccountConnectionContractProps } from "#contracts/types/account-connection-contract-props.type";
 export type { AvatarGroupContractProps } from "#contracts/types/avatar-group-contract-props.type";
 export type { AvatarGroupItem } from "#contracts/types/avatar-group-item.type";
+export type { ViewerStackContractProps } from "#contracts/types/viewer-stack-contract-props.type";
+export type { RecordViewer } from "#contracts/types/record-viewer.type";
 export type { BidiContractProps } from "#contracts/types/bidi-contract-props.type";
 export type { BreakpointState } from "#contracts/types/breakpoint-state.type";
 export type { CoachMarkContractProps } from "#contracts/types/coach-mark-contract-props.type";

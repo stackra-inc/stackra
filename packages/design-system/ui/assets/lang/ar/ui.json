@@ -203,6 +203,11 @@
     "more_label": "{count, plural, zero {لا أحد غيرهم} one {شخص آخر} two {شخصان آخران} few {# أشخاص آخرين} many {# شخصًا آخر} other {# شخص آخر}}",
     "summary": "{label}: {names}"
   },
+  "viewer_stack": {
+    "label": "يشاهد أيضًا",
+    "viewing": "{count, plural, zero {لا أحد يشاهد} one {شخص واحد يشاهد} two {شخصان يشاهدان} few {# أشخاص يشاهدون} many {# شخصًا يشاهدون} other {# شخص يشاهدون}}",
+    "editing": "{count, plural, zero {لا أحد يعدّل} one {شخص واحد يعدّل} two {شخصان يعدّلان} few {# أشخاص يعدّلون} many {# شخصًا يعدّلون} other {# شخص يعدّلون}}"
+  },
   "save_bar": {
     "label": "تغييرات غير محفوظة",
     "message": "لديك تغييرات غير محفوظة",

@@ -203,6 +203,11 @@
     "more_label": "{count, plural, one {# more person} other {# more people}}",
     "summary": "{label}: {names}"
   },
+  "viewer_stack": {
+    "label": "Also viewing",
+    "viewing": "{count, plural, one {# viewing} other {# viewing}}",
+    "editing": "{count, plural, one {# editing} other {# editing}}"
+  },
   "save_bar": {
     "label": "Unsaved changes",
     "message": "Unsaved changes",
