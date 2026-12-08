@@ -100,8 +100,16 @@ The Workers wiring keeps a driver only when its entry can run on workerd:
 A port whose production driver does not run on Workers keeps only the candidates that do, and they fail closed. Today
 that is `ServiceTokens` (`zitadel` signs with `node:crypto`; a Worker keeps `memory`, so a peer refuses its calls),
 `ApiKeyStore` (`service`; a Worker keeps `memory`, so every API key is refused), `StepUpCheck` (`identity`; unbound, so
-an action with `stepUp` is refused) and `KeyProvider` (`kms`; unbound, so a model with encrypted fields cannot be
-read). A service that needs one of them stays on the engine target until its driver runs on workerd.
+an action with `stepUp` is refused) and `KmsClient` (`aws_sdk` signs with the runtime's cloud role, which a Worker has
+not; not available on Workers in this release). A service that needs one of them stays on the engine target until its
+driver runs on workerd.
+
+`KeyProvider`, the tenant data keys of encrypted fields, runs on Workers on its `secret` driver only
+([ADR 0188](/adr/0188-operator-access-and-the-encryption-key-hierarchy), amendment of 2026-12-08): a root key in the
+Secrets Store wraps each tenant's data keys with Web Crypto, and the wrapped keys stay in `TenantDataKeyStore`'s
+`postgres` driver, which runs on Workers too. `kms` (a cloud role) and `ephemeral` (keys in one isolate, which no other
+isolate could open) do not. Gen refuses a Workers environment that does not select `secret`, or whose Secrets Store
+refs do not list its root key; see [Encrypted fields](/build/cloudflare-workers#encrypted-fields).
 
 `pnpm validate` also checks every `src/worker/` file: it may import only the `node:` modules `nodejs_compat`
 provides (`WORKER_NODE_BUILTINS`) and never a `./node` entry.
