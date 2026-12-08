@@ -19,8 +19,15 @@ Fumadocs documentation site (ADR 0514): gen writes it into `.stackra/site/`, Rea
   `src/assets/`, snippets in `src/snippets/`, the site configuration in `src/config/docs.config.ts` (a `DocsConfig`
   subclass from `@stackra/gen`). Member files (`README.md`, `AGENTS.md`, `package.json`, `stackra.config.ts`,
   `tsconfig.json`) and scripts (`scripts/`) stay outside `src/`.
-- The Worker's one script, `worker/main.ts`, only answers `/-/version` (the running version id, for the deploy smoke's
-  proof, ADR 0536); everything else is the static site. Its tests sit in `worker/__tests__/`.
+- The Worker's one script, `worker/main.ts`, answers `/-/version` (the running version id, for the deploy smoke's
+  proof, ADR 0536) and `/.well-known/security.txt` (RFC 9116, its body in `worker/security-txt.ts`; the legacy
+  `/security.txt` redirects there); everything else is the static site. Each script path (`worker/script-paths.ts`)
+  is also in `wrangler.jsonc` `assets.run_worker_first`, and the test holds the two equal. Renew security.txt's
+  `Expires` before it passes: the test fails once it has. Its tests sit in `worker/__tests__/`.
+- Customers start at `customers/create` (the first page of the customer tab, the navbar button and the home page's
+  first card); `quickstart` and `development` are for contributors to Stackra itself. The navbar and footer link the
+  status page (`status.figentra.com`) and support (`support.figentra.com`);
+  `scripts/customer-pages/__tests__/site-chrome.test.ts` holds both and the customer tab's order.
 - `src/docs/customers/` is the buyer-facing tab: plain, accurate, no invented promise. A term the owner has not
   decided (support levels, EOL dates, how to buy) stays a marked placeholder (`Owner to supply (STA-n)`).
   `customers/packages.mdx` is generated from every published package's `package.json` (`stackra.summary`,

@@ -4,7 +4,7 @@ description: "Point your package manager at the Stackra registry, install the fr
 icon: "download"
 ---
 
-{/* Stackra file contract: Purpose: the customer guide from zero to an installed package: the registry, the one line that starts a new app (the scope-mapped npx line) with its questions and flags, the .npmrc, the free and licensed scopes, licence tokens in CI, the answers the registry gives and what is still pending. Boundary: customer-facing documentation only; the decision is ADR 0453 and the registry's behaviour is workers/registry/README.md. Runtime: docs. Governing contract: ADR 0453 (decisions 4, 10, 13 and 18); ADR 0461; ADR 0316; ADR 0177 (decision 8, carrying 0025 decision 3 forward); ADR 0199 (amendment of 2026-11-27); STA-1575; STA-2851; STA-2897; STA-3462 (every create question and flag, the run without a terminal). */}
+{/* Stackra file contract: Purpose: the customer guide from zero to an installed package: the registry, the one line that starts a new app (the scope-mapped npx line) with its questions and flags, the .npmrc, the free and licensed scopes, licence tokens in CI, the answers the registry gives and what is still pending. Boundary: customer-facing documentation only; the decision is ADR 0453 and the registry's behaviour is workers/registry/README.md. Runtime: docs. Governing contract: ADR 0453 (decisions 4, 10, 13 and 18); ADR 0461; ADR 0316; ADR 0177 (decision 8, carrying 0025 decision 3 forward); ADR 0199 (amendment of 2026-11-27); STA-1575; STA-2851; STA-2897; STA-3462 (every create question and flag, the run without a terminal); launch checklist item A28. */}
 
 Every Stackra package is served by one npm-compatible registry, `https://npm.figentra.com/`
 ([ADR 0453](/adr/0453-the-stackra-registry-one-npm-compatible-store-on-cloudflare-and-our-own-licence-engine)). The
@@ -37,7 +37,8 @@ usual registry.
 - macOS, Linux, or Windows through WSL 2 for the `stackra` CLI and the app starter; native Windows is not
   supported (see [Supported systems](/quickstart#supported-systems)).
 - Node.js 24 or later (`engines` in every package).
-- npm, pnpm or Yarn. Packages are ESM only (`dist/*.mjs` with `.d.mts` types); there is no CommonJS build
+- npm, pnpm or Yarn to add packages to an existing project. An app made by `stackra create` uses pnpm 12. Packages
+  are ESM only (`dist/*.mjs` with `.d.mts` types); there is no CommonJS build
   ([0177](/adr/0177-package-distribution-npmjs-and-keygen) decision 8).
 
 ## Start a new app
@@ -108,14 +109,18 @@ The other flags:
     Without it, `@stackra/*` installs from the public npm registry, where anyone can publish under that name. `stackra
     doctor` fails a project whose package-manager config leaves `@stackra` (or `@stackra-pro`) unmapped or mapped to a
     public registry and prints the line to add; `stackra create` writes the line and refuses to install without it.
+    To map it for every project on your machine instead, run
+    `npm config set @stackra:registry https://npm.figentra.com/`.
 
   </Step>
   <Step title="Install">
     ```bash
-    pnpm add @stackra/container
+    pnpm add @stackra/container@0.34.0
     ```
 
-    A token sent for `@stackra` is ignored, so a wrong or revoked token never breaks a free install.
+    Every `@stackra` package releases at the same version, so pin them all to one version (an app made by
+    `stackra create` pins them in its `stackra` catalog). A token sent for `@stackra` is ignored, so a wrong or
+    revoked token never breaks a free install.
 
   </Step>
 </Steps>
@@ -187,12 +192,12 @@ A job that installs only `@stackra/*` needs no secret.
 
 ## What the registry answers
 
-| You see                           | Means                                                                                                  | Do                                                     |
-| --------------------------------- | ------------------------------------------------------------------------------------------------------ | ------------------------------------------------------ |
-| `401` on a `@stackra-pro` package | no token, or a token the registry does not know (mistyped, or revoked)                                 | check `STACKRA_LICENCE_TOKEN` is set where you install |
-| `403` on a `@stackra-pro` package | the licence does not cover that name, is suspended or revoked, or expired more than the grace days ago | check the entitlements call above; contact Figentra    |
-| `403` on `npm login`              | there is no login: access is the licence token                                                         | use the `.npmrc` above                                 |
-| `404`                             | the name is not on the registry (the registry never fetches from npmjs)                                | check the scope mapping and the spelling               |
+| You see                           | Means                                                                                                  | Do                                                                             |
+| --------------------------------- | ------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------ |
+| `401` on a `@stackra-pro` package | no token, or a token the registry does not know (mistyped, or revoked)                                 | check `STACKRA_LICENCE_TOKEN` is set where you install                         |
+| `403` on a `@stackra-pro` package | the licence does not cover that name, is suspended or revoked, or expired more than the grace days ago | check the entitlements call above; ask [Support](https://support.figentra.com) |
+| `403` on `npm login`              | there is no login: access is the licence token                                                         | use the `.npmrc` above                                                         |
+| `404`                             | the name is not on the registry (the registry never fetches from npmjs), or npm asked npmjs            | check the scope mapping and the spelling                                       |
 
 For the other failures a first install or first run can meet (Node, pnpm, mise, Docker, Encore, gen), see
 [Troubleshooting](/customers/troubleshooting).
