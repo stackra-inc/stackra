@@ -59,6 +59,25 @@
   "models": [],
   "drivers": [
     {
+      "port": "MailTransport",
+      "key": "notifications.MailTransport",
+      "candidates": ["app_services"],
+      "classes": {
+        "app_services": {
+          "class": "AppServicesMailTransportDriver",
+          "from": "@stackra/notifications",
+          "deps": [
+            {
+              "class": {
+                "name": "NotificationsConfig",
+                "from": "@stackra/notifications"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
       "port": "Notifier",
       "key": "notifications.Notifier",
       "candidates": ["memory", "notifications"],

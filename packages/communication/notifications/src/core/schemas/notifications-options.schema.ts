@@ -2,13 +2,15 @@
  * Stackra file contract:
  * Purpose: `NotificationsOptions`, the shape of `NotificationsConfig`: which `Notifier` driver sends, and which
  *          built-in target the `notifications` driver queues on (`messages` or `delivery`), and the categories a
- *          recipient cannot mute and quiet hours never hold (`mandatoryCategories`).
+ *          recipient cannot mute and quiet hours never hold (`mandatoryCategories`); and where the `app_services`
+ *          `MailTransport` sends (`appServicesUrl`, `appServicesMailKind`, `appServicesTimeoutMs`, STA-3635).
  * Boundary: a shape class; it registers this package's own schema (`NOTIFICATIONS_CONFIG_SCHEMA`) for itself when the
  *           module loads, so `buildConfig(NotificationsConfig)` validates with no generated file. Runway sets the
  *           driver per environment (`notifications.driver`); code never names a production driver (ADR 0266).
  * Runtime: isomorphic
  * Governing contract: ADR 0294 (decisions 4, 19 and 26); ADR 0266 (decisions 1 and 5); ADR 0422 (as
- *                     amended by STA-1235); ACA-539, STA-964 (mandatory categories); stackra-218 (unsubscribe).
+ *                     amended by STA-1235); ACA-539, STA-964 (mandatory categories); stackra-218 (unsubscribe);
+ *                     STA-3635 (P5, S13: the app-services mail driver).
  */
 import "#core/types/notifier-driver-name.type";
 import { Secret } from "@stackra/config";
@@ -65,6 +67,27 @@ export class NotificationsOptions extends Schema {
    * per environment in the member runway's config. Not a secret. Empty until runway sets it.
    */
   webPushVapidSubject = "";
+
+  /**
+   * The hosting platform's base address the `app_services` `MailTransport` sends through (the route is
+   * `/api/app-services/email/send` under it): an `https://` URL, or `http://` for a local preview. Not a secret: the
+   * platform adds the app's identity outside the app. Empty until runway sets it (`config.notifications`), and the
+   * driver refuses to send while it is empty.
+   */
+  appServicesUrl = "";
+
+  /**
+   * The mail kind the platform files each mail under (snake_case; for example `notification`,
+   * `receipt`, `sign_in_code`, `sign_up_confirmation` or `password_reset`). It decides the platform's limits and
+   * footer, not the content.
+   */
+  appServicesMailKind = "notification";
+
+  /**
+   * How long the `app_services` mail driver waits for the platform's answer, in ms (1 second to 1 minute; the
+   * shipped schema checks the range).
+   */
+  appServicesTimeoutMs = 10_000;
 }
 
 registerSchemas([[NotificationsOptions, NOTIFICATIONS_CONFIG_SCHEMA]]);

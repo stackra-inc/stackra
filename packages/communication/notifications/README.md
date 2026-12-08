@@ -321,6 +321,29 @@ after the clock on `DevicePushTransportDriver`). Without one, nothing is recorde
 const sms = new OsSmsTransportDriver(resolver, log, outbox, clock);
 ```
 
+### Mail through a hosting platform (`app_services`, STA-3635)
+
+An app hosted on a platform (a member app on Workers for Platforms) sends mail through the platform's app-services
+route instead of a provider of its own: `AppServicesMailTransportDriver` posts each mail to
+`<appServicesUrl>/api/app-services/email/send`. It uses plain `fetch` only, so it runs on workerd, and it holds no key:
+the platform adds the app's identity outside the app and chooses the provider (Resend today, another provider later)
+behind the same route.
+
+Everything is config (runway `config.notifications`):
+
+| Field                  | Default          | Meaning                                                                    |
+| ---------------------- | ---------------- | -------------------------------------------------------------------------- |
+| `appServicesUrl`       | `""`             | the platform's base address (`https://`, or `http://` for a local preview) |
+| `appServicesMailKind`  | `"notification"` | the kind the platform files the mail under (limits and footer)             |
+| `appServicesTimeoutMs` | `10000`          | how long to wait for the platform's answer (1 to 60 seconds)               |
+
+The idempotency key goes out as `Idempotency-Key` and the platform replays the first answer, so a retried job never
+sends twice. The platform sends from its shared domain and adds the one-click unsubscribe headers, so `from` is not
+sent and `List-Unsubscribe` headers are dropped. Copies, attachments and other headers are refused with
+`MailFeatureUnsupportedError`; an address on the platform's stop list is `RecipientSuppressedError`; 408, 429, 5xx and
+a lost connection are `ProviderUnavailableError` (retryable); another refusal is `ProviderRefusedError` with the
+platform's code only. An empty `appServicesUrl` fails closed.
+
 ### Vendor drivers moved (STA-1281)
 
 The eight vendor Integrations (Resend, SES with its SigV4 signer `signAwsV4`, Unifonic, Taqnyat, Twilio, Cequens, Meta
