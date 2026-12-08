@@ -552,7 +552,7 @@ export abstract class DatabaseCluster extends Port {
   /** A planned Patroni switchover to `target`; refused when the target lags more than the cluster's RPO. */
   abstract switchover(cluster: DataCluster, target: NodeRef): Promise<SwitchoverRecord>;
   /** A failing check reports `down`, it does not throw. */
-  abstract health(cluster: DataCluster): Promise<HealthReport>;
+  abstract health(cluster: DataCluster): Promise<DataClusterHealth>;
 }
 
 // core/ports/database-provisioner.port.ts: what lives inside a cluster, per app.
@@ -570,12 +570,12 @@ export abstract class DatabaseProvisioner extends Port {
   ): Promise<EnsureOutcome>;
   /** Sets a SCRAM verifier on the inactive alternate, writes the password through `vault`, answers names only. */
   abstract rotateCredentials(
-    role: RoleRef,
+    role: DataRoleRef,
     target: VaultTarget,
     vault: VaultWriter,
   ): Promise<RotationRecord>;
   /** NOLOGIN on the alternate a rotation replaced, after its grace period. */
-  abstract retireCredentials(role: RoleRef, alternate: "a" | "b"): Promise<EnsureOutcome>;
+  abstract retireCredentials(role: DataRoleRef, alternate: "a" | "b"): Promise<EnsureOutcome>;
   /** Live state of one database (roles, grants, schemas, extensions, settings, connections) for plan and drift. */
   abstract describe(database: DatabaseRef): Promise<DatabaseState>;
   abstract archiveDatabase(
@@ -628,7 +628,7 @@ The types live in `core/types`, one per file. Each spec carries its target's `cl
   `ClusterRender` (`inventory`, `tfvars`, `files: { path, contents }[]`), `ClusterImport` (`cluster`, `refused`),
   `ClusterState`, `SettingChange`, `SettingsOutcome`, `MaintenanceWindow`, `NodeRef`, `SwitchoverRecord`.
 - **Database and its objects:** `DatabaseSpec`, `SchemaSpec`, `RoleSpec` (`kind: owner | migrator | app | hd | ro |
-analytics`, limits, timeouts, `searchPath`), `GrantSpec`, `ExtensionSpec`, `DatabaseRef`, `RoleRef`,
+analytics`, limits, timeouts, `searchPath`), `GrantSpec`, `ExtensionSpec`, `DatabaseRef`, `DataRoleRef`,
   `DatabaseState`.
 - **Outcomes and records:** `EnsureOutcome` (`created | altered | unchanged`, with the statements' or playbook
   tasks' names and no values), `RotationRecord` (vault path, names, active alternate, rotated at, retire after),
