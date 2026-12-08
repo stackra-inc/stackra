@@ -24,10 +24,13 @@ export type ScaffoldOptions = {
    */
   readonly home?: string | undefined;
 
-  /** The `packages/<category>` folder of a package. */
+  /** The `packages/<category>` folder of a package; a UI package takes `experience` without it. */
   readonly category?: string | undefined;
 
-  /** The optional package entries: an array, a comma list or `none`. */
+  /**
+   * The entries: a package's optional ones (`react`, `native`; an array, a comma list or `none`), or a UI package's
+   * (`console`, `landing`, `native`; every one when absent, at least one when given).
+   */
   readonly entries?: string | readonly string[] | undefined;
 
   /** True adds the module's database folders to a package. */

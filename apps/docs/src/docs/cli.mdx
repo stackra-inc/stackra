@@ -24,6 +24,7 @@ walk-through, every option and what works today are in [Create your first app](/
 | `stackra create <directory>`              | a new app in an empty folder: starter, install, gen, type-check, test, first commit                                                        |
 | `stackra doctor [--fix] [--quick]`        | checks the machine for what the workspace needs and names each fix; `--fix` offers the fixes, `--quick` runs only what `stackra dev` needs |
 | `stackra new <kind> <name>`               | a v3 `package` (`--category`), `service` (`--area`) or `seed-pack`, laid out by the rules; `--dry-run` lists the files and writes nothing  |
+| `stackra new ui-package <name>`           | a product UI package with `./console`, `./landing` and `./native` entries for the shell lines; `--entries` picks some                      |
 | `stackra new <piece> <name>`              | inside a service: a `module`, `model`, `migration`, `action` or `query` that passes gen                                                    |
 | `stackra gen [--check]`                   | derive and write `.stackra/`; `--check` fails when a committed manifest no longer matches                                                  |
 | `stackra gen --adopt-existing-migrations` | once, on a 0.33 app's first 0.34 run: locks each service's committed migrations as already applied                                         |

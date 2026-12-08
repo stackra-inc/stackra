@@ -52,6 +52,7 @@ pnpm install && stackra gen && stackra test
 | ------------- | ---------------------------------------------------- | ---------------------------- | ------------------------------------------------------------------------------------- |
 | `service`     | the CLI's own template (`stackra new service`)       | `services/<name>`            | A backend service: plain TypeScript, root module, runway v3, no Encore file           |
 | `package`     | `templates/packages/package` + `entries/*` + `data/` | `packages/<category>/<name>` | Any library: entry folders and the root module in `src/node/`                         |
+| `ui-package`  | `templates/packages/ui-package` + `ui-entries/*`     | `packages/<category>/<name>` | A product's screens for the shell lines: `./console`, `./landing`, `./native` entries |
 | `tooling`     | `templates/packages/tooling`                         | `packages/tooling/<name>`    | A shared config preset, data only                                                     |
 | `app:console` | `templates/apps/console`                             | `apps/<name>`                | A panel app: Vite, React Router 7, HeroUI; port from 3710                             |
 | `app:mobile`  | `templates/apps/mobile`                              | `apps/<name>`                | iOS and Android: Expo SDK 57, React Navigation, HeroUI Native; no hyphens in the name |
@@ -60,11 +61,36 @@ pnpm install && stackra gen && stackra test
 
 `--category` is required for `package` and must be one of: foundation, application, communication, commerce, connectors, cross-cutting, data, design-system, developer, experience, infrastructure, runtime, security, state. A missing folder for one of these is created (a created app starts with no `packages/`); any other category must already be a folder. Names are kebab-case. There is no Next.js kind.
 
+## A product UI package
+
+A product with a console, a landing site and a phone app ships its screens as one package whose entries the shell lines
+load ([ADR 0436](/adr/0436-products-ship-packages-and-figentra-os-ships-the-shells) decision 2). One command makes it:
+
+```bash
+stackra new ui-package acme-ui --description "Acme's screens." --summary "Add Acme's console pages, landing sections and phone screens here."
+stackra new ui-package acme-ui --entries console,native --description "..." --summary "..."   # a choice of entries
+```
+
+| Entry       | File              | Loaded by                                                                               | Example part                                |
+| ----------- | ----------------- | --------------------------------------------------------------------------------------- | ------------------------------------------- |
+| `./console` | `src/console.tsx` | the console line, when the root runway lists the package in `surfaces.console.packages` | a page at `/<name>` and its navigation link |
+| `./landing` | `src/landing.tsx` | the landing line, from `surfaces.landing.packages`                                      | a home page section and its header link     |
+| `./native`  | `src/native.tsx`  | the mobile line, from `mobile.<app>.packages`                                           | a screen on the app's home list             |
+
+`--entries` takes any of `console`, `landing` and `native` (all three without it, at least one with it), and
+`--category` defaults to `experience`. Each entry's default export is `register(registry)`: the line calls it once and
+it adds routes, links, sections or screens, typed by the part of the line's registry it calls, so the package needs no
+dependency on a line. Web parts are drawn with `@stackra/ui/react` and native parts with `@stackra/ui/native`, free
+components only; every word comes from one messages constant in English and Arabic, and the parts read the design
+system's language, so an Arabic page reads Arabic and mirrors. The package exports one `./<entry>` per entry it was made
+with, each naming its file, and authors its `tsdown.config.ts` and `vitest.config.ts` (shell entries are files, not
+the folder barrels gen writes). The console entry adds `react-router` and the native entry `react-native` as peers.
+
 ## Flags
 
 | Flag                     | Does                                                                                                                                                                                                                                                                                                                                                      |
 | ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `--entries react,native` | `package` only: the optional entries. Core, `contracts`, `node` and `testing` always come. Without the flag, a terminal is asked; a script gets none.                                                                                                                                                                                                     |
+| `--entries react,native` | `package`: the optional entries. Core, `contracts`, `node` and `testing` always come. Without the flag, a terminal is asked; a script gets none. `ui-package`: any of `console`, `landing` and `native`, all three without the flag.                                                                                                                      |
 | `--data`                 | `package`: the module's `src/node/database/{migrations,factories,seeders}/`, for a package that owns models. `service`: the example module, the database test peers and `test:int`.                                                                                                                                                                       |
 | `--repo <path>`          | Scaffold into another folder or monorepo (for example the private figentra-os), for every kind. A service written into a folder with no `pnpm-workspace.yaml` also gets a minimal workspace root: the catalogs it names (`stackra` pinned to the CLI's version) and an `.npmrc` naming the Stackra registry, no token. An existing root is never touched. |
 | `--description`          | Required for every kind: one sentence, which becomes the `package.json` description and opens the README and AGENTS. There is no placeholder, so generated output holds no TODO.                                                                                                                                                                          |
@@ -81,11 +107,13 @@ The scaffold replaces these tokens in file contents **and** path names. Other do
 | ----------------- | ----------------------------------------------------------------------------------------------------- |
 | `{{NAME}}`        | kebab-case short name                                                                                 |
 | `{{PASCAL}}`      | PascalCase of the name                                                                                |
+| `{{CAMEL}}`       | camelCase of the name, for a function                                                                 |
+| `{{CONSTANT}}`    | CONSTANT_CASE of the name, for a constant                                                             |
 | `{{TITLE}}`       | Title Case name, or `--title`                                                                         |
 | `{{DESCRIPTION}}` | the `--description` sentence; becomes `description` in `package.json` and opens the README and AGENTS |
 | `{{PORT}}`        | dev port, the next free one in the kind's range (or `--port`)                                         |
 | `{{CATEGORY}}`    | the `packages/` folder                                                                                |
-| `{{ENTRIES}}`     | a tsdown entry map, one public file per exported entry (no template uses it: gen writes tsdown)       |
+| `{{ENTRIES}}`     | a tsdown entry map, one public file per exported entry (the `ui-package` tsdown config uses it)       |
 
 `TITLE` and `DESCRIPTION` are JSON-escaped when written into `.json` and `.jsonc` files. Template files hold tokens, so oxfmt and oxlint skip `tools/scaffold/templates/**`; the generator formats what it renders.
 
@@ -97,6 +125,7 @@ Every member gets `package.json`, `turbo.jsonc` with its one tier tag, `README.m
 | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `package`             | `stackra.config.ts`; `assets/` (`public/`, `lang/`, exported as `./assets/*`); `src/config/<name>.config.ts` (`extends Config({ schema })`, exported from `.`); `src/contracts/` (the leaf); `src/core/`; `src/core/schemas/<name>-options.schema.ts` (its fields); `src/node/<name>.module.ts` (the root module, `extends Module({ imports: [] })`); `src/testing/`; `src/react/` and `src/native/` with `--entries`; `src/node/database/` with `--data`. The decorators TypeScript preset; no tool config (gen writes tsdown and vitest). |
 | `service`             | `stackra.config.ts`; `runway.yaml` (runway v3: `requires`, `secrets`, `environments`, no member key, [ADR 0296](/adr/0296-runway-v3-member-requires-and-root-topology-groups)); `src/<name>.module.ts` (`extends Module({})`) and `src/__tests__/<name>.module.test.ts` (`createTestingModule`); `src/modules/<name>/` with `--data`. No config class (add one when the service has settings), no tool config, no `main.ts`, no `stackra.module`, no `dev` or `start` script. `--over` never writes under `src/`.                           |
+| `ui-package`          | `stackra.config.ts`; `assets/public/`; `src/<entry>.tsx` per entry (exported as `./<entry>`); `src/core/` (the messages constant, its function and type, and each line's registry type); `src/react/<name>-console-page/`, `src/react/<name>-landing-section/`, `src/native/<name>-screen/`, each with a test; `tsdown.config.ts` and `vitest.config.ts`. No root module: the package holds screens, not a module.                                                                                                                          |
 | `app:console`         | `stackra.config.ts`; `src/<name>.module.ts`; `src/routes/home/` (`home.route.ts` and its page `home.tsx`); `src/components/panel-shell/`; `src/styles/app.css`.                                                                                                                                                                                                                                                                                                                                                                             |
 | `app:mobile`          | `stackra.config.ts`; `src/<name>.module.ts`; `src/config/chrome.config.ts` (status bar and tab bar); `src/routes/{home,item,settings}/`; `src/components/screen/`; `src/styles/global.css`.                                                                                                                                                                                                                                                                                                                                                 |
 | `app:desktop`         | `stackra.config.ts`; `src/<name>.module.ts`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |

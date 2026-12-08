@@ -5,8 +5,9 @@
  * Boundary: type only.
  * Runtime: node
  * Governing contract: ADR 0126 (member shapes and scaffold templates); ADR 0294; ADR 0453 (decision 11); STA-3470 (the
- *                     workspace glob).
+ *                     workspace glob); ADR 0436 (decision 2: a product UI package's entries, STA-3669).
  */
+import type { ScaffoldEntry } from "#node/scaffold/types/scaffold-entry.type";
 
 /** One scaffold kind. */
 export type ScaffoldKind = {
@@ -18,6 +19,15 @@ export type ScaffoldKind = {
 
   /** True when the kind needs `--category`. */
   readonly category?: boolean;
+
+  /** The category a kind that needs one takes when `--category` is not given; without it the flag is required. */
+  readonly defaultCategory?: string;
+
+  /**
+   * The kind's own entry set (a product UI package's `console`, `landing`, `native`): `--entries` picks from it, all by
+   * default, and each picked entry adds its template folder, its `./<entry>` export, its runtime and dependencies.
+   */
+  readonly entries?: Readonly<Record<string, ScaffoldEntry>>;
 
   /** True when the kind takes `--data`. */
   readonly data?: boolean;
