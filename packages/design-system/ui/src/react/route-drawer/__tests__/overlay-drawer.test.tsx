@@ -4,7 +4,7 @@
  *          to what opened it; a drawer with unsaved edits asks inside itself (an alert dialog within the drawer), where
  *          Escape and Keep editing keep the edits and Discard closes; ⌘↵ presses the primary action and ⌘[ closes the
  *          top layer; a stack holds three layers, the third opens as a page and a fourth is refused, and an open
- *          stacked layer is written into `?layer=`; the resize edge steps between the sizes and the width is
+ *          stacked layer is written into `?layer=`; the resize edge steps between 400, 640 and 960 and the width is
  *          remembered for the kind of drawer; the form follows the window (a side drawer from the inline end, a
  *          bottom sheet below 900 px, the phone form below 640 px, the left edge in Arabic); one scrim on the bottom
  *          layer.
@@ -229,12 +229,12 @@ describe("OverlayDrawer (web)", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Open customer" }, SETTLE));
     const customer = await screen.findByRole("dialog", { name: "Customer" }, SETTLE);
     expect(customer.getAttribute("data-depth")).toBe("2");
-    expect(customer.getAttribute("data-size")).toBe("narrow");
+    expect(customer.getAttribute("data-width")).toBe("standard");
 
     fireEvent.click(await screen.findByRole("button", { name: "Open address" }, SETTLE));
     const address = await screen.findByRole("dialog", { name: "Address" }, SETTLE);
     expect(address.getAttribute("data-depth")).toBe("3");
-    expect(address.getAttribute("data-size")).toBe("full");
+    expect(address.getAttribute("data-width")).toBe("full");
 
     fireEvent.click(await screen.findByRole("button", { name: "Open notes" }, SETTLE));
     await waitFor(
@@ -262,7 +262,7 @@ describe("OverlayDrawer (web)", () => {
     expect(await screen.findByRole("dialog", { name: "Customer" }, SETTLE)).toBeTruthy();
   });
 
-  it("steps the width between the sizes and remembers it for the kind of drawer", async () => {
+  it("steps the width between 400, 640 and 960 and remembers it for the kind of drawer", async () => {
     const drawer = (
       <OverlayDrawer isOpen onOpenChange={NOTHING} label="Invoice" kind="invoice">
         <p>Body</p>
@@ -270,22 +270,28 @@ describe("OverlayDrawer (web)", () => {
     );
     const first = render(drawer);
     const edge = await screen.findByRole("separator", { name: "Resize drawer" }, SETTLE);
-    expect(edge.getAttribute("aria-valuenow")).toBe("560");
-    // The drawer sits on the right, so the left arrow widens it, to the next size.
+    expect(edge.getAttribute("aria-valuenow")).toBe("640");
+    // The drawer sits on the right, so the left arrow widens it, to the next step.
     fireEvent.keyDown(edge, { key: "ArrowLeft" });
-    expect(edge.getAttribute("aria-valuenow")).toBe("760");
+    expect(edge.getAttribute("aria-valuenow")).toBe("960");
     expect(JSON.parse(window.localStorage.getItem(ROUTE_DRAWER_WIDTHS_KEY) ?? "{}")).toEqual({
-      invoice: 760,
+      invoice: 960,
     });
     first.unmount();
 
     render(drawer);
     const again = await screen.findByRole("separator", { name: "Resize drawer" }, SETTLE);
-    expect(again.getAttribute("aria-valuenow")).toBe("760");
-    // Home goes back to the narrow size, which is the size it opens at, so nothing is remembered.
-    fireEvent.keyDown(again, { key: "Home" });
-    expect(again.getAttribute("aria-valuenow")).toBe("560");
+    expect(again.getAttribute("aria-valuenow")).toBe("960");
+    // Back to the standard step, the width it opens at, so nothing is remembered.
+    fireEvent.keyDown(again, { key: "ArrowRight" });
+    expect(again.getAttribute("aria-valuenow")).toBe("640");
     expect(JSON.parse(window.localStorage.getItem(ROUTE_DRAWER_WIDTHS_KEY) ?? "{}")).toEqual({});
+    // Home goes to the narrow step.
+    fireEvent.keyDown(again, { key: "Home" });
+    expect(again.getAttribute("aria-valuenow")).toBe("400");
+    expect(JSON.parse(window.localStorage.getItem(ROUTE_DRAWER_WIDTHS_KEY) ?? "{}")).toEqual({
+      invoice: 400,
+    });
   });
 
   it("opens from the inline end: the right in English, the left in Arabic", async () => {

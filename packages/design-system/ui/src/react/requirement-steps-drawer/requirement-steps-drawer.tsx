@@ -75,7 +75,8 @@ export function RequirementStepsDrawer({
   onComplete,
   onRunCheck,
   onContactSupport,
-  size = "md",
+  width,
+  size,
   placement,
   inset,
 }: RequirementStepsDrawerProps): ReactElement {
@@ -104,6 +105,7 @@ export function RequirementStepsDrawer({
       onOpenChange={(isOpen) => {
         if (!isOpen) onClose();
       }}
+      width={width}
       size={size}
       {...(placement === undefined ? {} : { placement })}
       {...(inset === undefined ? {} : { inset })}

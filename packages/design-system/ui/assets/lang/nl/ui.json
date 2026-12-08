@@ -971,6 +971,16 @@
     "discard_keep": "Verder bewerken",
     "discard_confirm": "Verwerpen"
   },
+  "drawer_parts": {
+    "width": "Breedte van het paneel",
+    "width_now": "Breedte van het paneel: {width}",
+    "narrow": "Smal",
+    "standard": "Standaard",
+    "wide": "Breed",
+    "full": "Volledig",
+    "pixels": "{width} px",
+    "back_to": "Terug naar {title}"
+  },
   "import_dialog": {
     "title": "Importeren",
     "close": "Sluiten",

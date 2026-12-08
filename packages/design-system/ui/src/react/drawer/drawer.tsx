@@ -18,9 +18,11 @@
  *           wrapping back to the first; HeroUI's drag still dismisses it. The height eases on the theme's curve, at once
  *           below the `full` motion level.
  *           The floating look (owner request 2026-10-29): with `inset` (the default) the panel stands 8 px clear of
- *           every screen edge with rounded corners, `size` sets a side drawer's width (400, 560, 720 or the screen less
- *           the insets), the header, sub-header and footer are ruled off and only the body scrolls. Its slide starts
- *           past the inset, and on the end and start edges it slides from the side it sits on in right-to-left too.
+ *           every screen edge with rounded corners, `width` sets a side drawer's width on the one drawer scale (Narrow
+ *           400, Standard 640 by default, Wide 960, or Full: the screen less the insets; the deprecated `size` is drawn
+ *           at the nearest step), the header, sub-header and footer are ruled off and only the body scrolls. Its slide
+ *           starts past the inset, and on the end and start edges it slides from the side it sits on in right-to-left
+ *           too.
  *           Resize and expand (owner request 2026-10-29): a side drawer with `isResizable` has a window splitter on its
  *           inner edge (drag, or Left, Right, Home and End; `useResizeHandle`, shared with Sidebar and SidePanel), from
  *           320 px to the screen less the insets; with `isExpandable` its header has a toggle to the full width. The
@@ -43,10 +45,12 @@
 import { Drawer as HeroDrawer } from "@heroui/react";
 import { useCallback, useEffect, useId, useMemo, use, useState, type ReactElement } from "react";
 
-import type { DrawerSize } from "#contracts/enums/drawer-size.enum";
 import type { SnapPoint } from "#contracts/types/snap-point.type";
 import { DRAWER_MAX_DEPTH } from "#core/constants/drawer-max-depth.constant";
+import { DRAWER_SIZE_ALIASES } from "#core/constants/drawer-size-aliases.constant";
+import { DRAWER_WIDTHS } from "#core/constants/drawer-widths.constant";
 import { UI_KEYS } from "#core/constants/ui-keys.constant";
+import { drawerWidthOf } from "#core/functions/drawer-width-of.function";
 import { omitUndefined } from "#core/functions/omit-undefined.function";
 import { useMotion } from "#react/design-system-provider/use-motion";
 import { useResizeHandle } from "#react/hooks/use-resize-handle";
@@ -66,21 +70,6 @@ import { ViewStackContext } from "#react/view-stack/view-stack-context";
 
 /** HeroUI's edge for each logical side: its `left` and `right` are laid out by flexbox, so they are start and end. */
 const EDGE = { start: "left", end: "right", top: "top", bottom: "bottom" } as const;
-
-/** A side drawer's width by `size`. */
-const WIDTH: Readonly<Record<DrawerSize, string>> = {
-  sm: "w-(--size-drawer-sm)",
-  md: "w-(--size-drawer-md)",
-  lg: "w-(--size-drawer-lg)",
-  full: "w-full",
-};
-
-/** A side drawer's starting width in pixels by `size`, where a resize starts from. */
-const SIZE_PX: Readonly<Record<Exclude<DrawerSize, "full">, number>> = {
-  sm: 400,
-  md: 560,
-  lg: 720,
-};
 
 /** The narrowest a resized side drawer goes, in pixels. */
 const MIN_WIDTH = 320;
@@ -160,7 +149,8 @@ function DrawerRoot({
   isDismissable,
   isKeyboardDismissDisabled,
   placement = "end",
-  size = "md",
+  width: widthStep,
+  size,
   inset = true,
   snapPoints,
   label,
@@ -181,7 +171,8 @@ function DrawerRoot({
     MIN_WIDTH,
     (typeof window === "undefined" ? 1280 : window.innerWidth) - (inset ? 16 : 0),
   );
-  const width = Math.min(widest, ownWidth ?? (size === "full" ? widest : SIZE_PX[size]));
+  const step = drawerWidthOf(widthStep, size, DRAWER_SIZE_ALIASES);
+  const width = Math.min(widest, ownWidth ?? (step === "full" ? widest : DRAWER_WIDTHS[step]));
   const handle = useResizeHandle({
     width,
     minWidth: MIN_WIDTH,
@@ -192,7 +183,11 @@ function DrawerRoot({
     onResize: (next) => setOwnWidth(Math.round(Math.min(widest, Math.max(MIN_WIDTH, next)))),
   });
   const isExpandedSide = isSide && isExpandable && isExpanded;
-  const isResizedSide = isSide && isResizable && ownWidth !== undefined && !isExpandedSide;
+  // A side drawer is the full width when expanded, or at `full` until it is resized; otherwise its width is inline:
+  // the one it was resized to, or its step's, which the inset shape's maximum keeps on screen as the window changes.
+  const isFullSide = isExpandedSide || (isSide && step === "full" && ownWidth === undefined);
+  const hasOwnWidth = isSide && !isFullSide;
+  const panelWidth = ownWidth ?? (step === "full" ? width : DRAWER_WIDTHS[step]);
   const t = useUiText();
   const motion = useMotion();
   const [snap, setSnap] = useState(0);
@@ -226,7 +221,7 @@ function DrawerRoot({
   const point = edge === "bottom" ? snapPoints?.[snap % snapPoints.length] : undefined;
   const panelClassName = [
     FRAME,
-    isSide ? WIDTH[isExpandedSide ? "full" : size] : "",
+    isFullSide ? "w-full" : "",
     SHAPE[inset ? "inset" : "flush"][isSide ? "side" : "across"],
     motion === "full" ? OFF_SCREEN[edge] : FADE,
     isCovered ? "brightness-[.9]" : "",
@@ -253,8 +248,8 @@ function DrawerRoot({
             data-depth={depth}
             {...(isCovered ? { "data-covered": "true" } : {})}
             {...(point === undefined
-              ? isResizedSide
-                ? { style: { ...(typeof style === "object" ? style : {}), width } }
+              ? hasOwnWidth
+                ? { style: { ...(typeof style === "object" ? style : {}), width: panelWidth } }
                 : omitUndefined({ style })
               : {
                   style: {

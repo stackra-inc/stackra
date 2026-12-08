@@ -15,6 +15,7 @@
 import type { ReactElement, ReactNode } from "react";
 
 import type { DrawerSize } from "#contracts/enums/drawer-size.enum";
+import type { DrawerWidth } from "#contracts/enums/drawer-width.enum";
 import type { OverlayContractProps } from "#contracts/types/overlay-contract-props.type";
 import type { PlacementContractProps } from "#contracts/types/placement-contract-props.type";
 import type { SnapPoint } from "#contracts/types/snap-point.type";
@@ -35,8 +36,15 @@ export interface DrawerContractProps
    */
   readonly snapPoints?: readonly SnapPoint[] | undefined;
   /**
-   * The width of a side drawer: `sm` 400, `md` 560 (the default), `lg` 720 or `full`, always capped to the screen less
-   * the insets. A top or bottom drawer is the full width.
+   * The width of a side drawer: `narrow` 400, `standard` 640 (the default), `wide` 960 or `full`, always capped to the
+   * screen less the insets. A top or bottom drawer is the full width. On a phone, native draws a bottom sheet instead.
+   */
+  readonly width?: DrawerWidth | undefined;
+  /**
+   * The old width of a side drawer, drawn at the nearest step of `width`; `width` wins when both are given.
+   *
+   * @deprecated Use `width`: `sm` is `narrow` (400), `md` (560) and `lg` (720) are `standard` (640). Removed in the
+   * next minor release.
    */
   readonly size?: DrawerSize | undefined;
   /**

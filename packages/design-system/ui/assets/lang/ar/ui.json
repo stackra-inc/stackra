@@ -971,6 +971,16 @@
     "discard_keep": "متابعة التعديل",
     "discard_confirm": "تجاهل"
   },
+  "drawer_parts": {
+    "width": "عرض اللوحة",
+    "width_now": "عرض اللوحة: {width}",
+    "narrow": "ضيّق",
+    "standard": "قياسي",
+    "wide": "عريض",
+    "full": "كامل",
+    "pixels": "{width} بكسل",
+    "back_to": "العودة إلى {title}"
+  },
   "import_dialog": {
     "title": "استيراد",
     "close": "إغلاق",

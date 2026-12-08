@@ -9,8 +9,8 @@ import type { RequirementStepsDrawerContractProps } from "#contracts/types/requi
 import type { DrawerProps } from "#react/drawer/drawer.props";
 
 /**
- * Props of the web RequirementStepsDrawer: the shared contract plus the Drawer's look (`size`, `placement`, `inset`).
- * The drawer opens from `item`, so the open state, the trigger and the children are its own.
+ * Props of the web RequirementStepsDrawer: the shared contract plus the Drawer's look (`width`, the deprecated `size`,
+ * `placement`, `inset`). The drawer opens from `item`, so the open state, the trigger and the children are its own.
  */
 export type RequirementStepsDrawerProps = RequirementStepsDrawerContractProps &
-  Partial<Pick<DrawerProps, "size" | "placement" | "inset">>;
+  Partial<Pick<DrawerProps, "width" | "size" | "placement" | "inset">>;

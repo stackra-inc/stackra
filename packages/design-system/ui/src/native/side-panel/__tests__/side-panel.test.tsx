@@ -19,14 +19,14 @@ vi.mock("#native/drawer/drawer", () => {
   // oxlint-disable-next-line unicorn/consistent-function-scoping -- vi.mock is hoisted above the module scope
   const Drawer = ({
     isOpen,
-    size,
+    width,
     placement,
     label,
     onOpenChange,
     children,
   }: {
     isOpen: boolean;
-    size: string;
+    width: string;
     placement: string;
     label: string;
     onOpenChange: (isOpen: boolean) => void;
@@ -35,7 +35,7 @@ vi.mock("#native/drawer/drawer", () => {
     <section
       aria-label={label}
       data-open={String(isOpen)}
-      data-size={size}
+      data-width={width}
       data-placement={placement}
     >
       <button type="button" onClick={() => onOpenChange(false)}>
@@ -65,13 +65,13 @@ describe("SidePanel (native)", () => {
       </SidePanel>,
     );
     expect(drawer.getAttribute("data-open")).toBe("true");
-    expect(drawer.getAttribute("data-size")).toBe("sm");
+    expect(drawer.getAttribute("data-width")).toBe("narrow");
     rerender(
       <SidePanel label="Assistant" state="expanded">
         hi
       </SidePanel>,
     );
-    expect(drawer.getAttribute("data-size")).toBe("full");
+    expect(drawer.getAttribute("data-width")).toBe("full");
   });
 
   it("closes an uncontrolled panel when the drawer is dismissed", () => {

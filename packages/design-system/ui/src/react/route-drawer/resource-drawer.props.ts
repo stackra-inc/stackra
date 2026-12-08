@@ -1,11 +1,12 @@
 /**
  * Stackra file contract:
  * Purpose: `ResourceDrawerProps`, the props of `ResourceDrawer`, the layout every drawer addressed by the URL shares: the
- *          header's title, subtitle, chips and actions, the toolbar pinned under it, the body, and the footer's actions
- *          with one primary.
+ *          header's title, subtitle, chips and actions, the notice under it, the toolbar pinned under that, the body, and
+ *          the footer's actions with one primary.
  * Boundary: types only.
  * Runtime: browser
- * Governing contract: ADR 0305 (one declaration per file); ADR 0302 (decision 3); STA-3051 (the ResourceDrawer layout).
+ * Governing contract: ADR 0305 (one declaration per file); ADR 0302 (decision 3); STA-3051 (the ResourceDrawer layout);
+ *          STA-3811 (the notice slot).
  */
 import type { ReactNode } from "react";
 
@@ -19,8 +20,17 @@ export interface ResourceDrawerProps {
   readonly subtitle?: ReactNode;
   /** Chips under the title: a status, a type, a count. */
   readonly chips?: ReactNode;
-  /** Extra header controls, before Close (a menu of more actions). */
+  /**
+   * Extra header controls, before the width menu and Close: a `RecordPager` first ("1 of 5"), then a menu of more
+   * actions.
+   */
   readonly headerActions?: ReactNode;
+  /**
+   * One notice under the header, for what the person should know before acting: a newer version with a Reload action,
+   * an expiry, a read-only record. Put one `Alert` in it; the band is a polite live region, so the notice is read out
+   * when it appears.
+   */
+  readonly notice?: ReactNode;
   /** A band pinned under the header, above the scrolling body: steps, tabs or a filter. */
   readonly toolbar?: ReactNode;
   /** The body, the one part that scrolls. */
