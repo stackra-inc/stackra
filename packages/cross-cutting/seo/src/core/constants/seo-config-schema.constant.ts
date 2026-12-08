@@ -22,6 +22,18 @@ const ROBOTS_PATH = z
   .max(2048)
   .regex(/^[^\r\n]*$/);
 
+/** A `security.txt` contact: a `mailto:`, `https://` or `tel:` URI on one line (RFC 9116 section 2.5.3). */
+const SECURITY_CONTACT = z
+  .string()
+  .max(2048)
+  .regex(/^(?:mailto:|https:\/\/|tel:)[^\s]+$/);
+
+/** A `security.txt` web URI: https only (RFC 9116 section 2.5), one line. */
+const SECURITY_URL = z
+  .string()
+  .max(2048)
+  .regex(/^https:\/\/[^\s]+$/);
+
 /** A positive whole number of pixels within what an Open Graph card needs. */
 const PIXELS = z.int().min(200).max(4096);
 
@@ -50,6 +62,27 @@ export const SeoConfig$ = z.object({
       width: 1200,
       height: 630,
       cacheSeconds: 86_400,
+    })),
+  securityTxt: z
+    .object({
+      contact: z.array(SECURITY_CONTACT).max(20),
+      expiresInDays: z.int().min(1).max(365),
+      encryption: z.array(SECURITY_URL).max(20),
+      acknowledgments: z.array(SECURITY_URL).max(20),
+      policy: z.array(SECURITY_URL).max(20),
+      hiring: z.array(SECURITY_URL).max(20),
+      preferredLanguages: z
+        .array(z.string().regex(/^[A-Za-z]{1,8}(?:-[A-Za-z0-9]{1,8})*$/))
+        .max(20),
+    })
+    .default(() => ({
+      contact: [],
+      expiresInDays: 180,
+      encryption: [],
+      acknowledgments: [],
+      policy: [],
+      hiring: [],
+      preferredLanguages: [],
     })),
   hreflang: z.boolean().default(true),
   jsonLd: z.boolean().default(true),

@@ -3,7 +3,8 @@
  * Purpose: unit and type tests of `SeoConfig` and its shipped `SeoConfig$`: the defaults, the key `seo`, the template
  *          web app's override in its exact shape (Base alias, `override` fields, nested objects restated) built and
  *          frozen by `buildConfig`, and the refusals: a title template without `%s`, a page size above the protocol,
- *          a robots path with a line break or not rooted, a user agent that is not one token, an unknown OG kind.
+ *          a robots path with a line break or not rooted, a user agent that is not one token, an unknown OG kind, a
+ *          security.txt URI with the wrong scheme or a line break, and an expiry beyond a year.
  * Boundary: test only.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022; ADR 0269; ADR 0294 (decisions 19 and 20); ADR 0301 (decisions 2, 3 and 7).
@@ -55,6 +56,15 @@ describe("SeoConfig", () => {
       noindexParams: [],
       consumedSitemaps: false,
       og: { kinds: ["site", "page", "product"], width: 1200, height: 630, cacheSeconds: 86_400 },
+      securityTxt: {
+        contact: [],
+        expiresInDays: 180,
+        encryption: [],
+        acknowledgments: [],
+        policy: [],
+        hiring: [],
+        preferredLanguages: [],
+      },
       hreflang: true,
       jsonLd: true,
     });
@@ -118,6 +128,23 @@ describe("SeoConfig", () => {
     const og = { width: 1200, height: 630, cacheSeconds: 60 };
     expect(SeoConfig$.safeParse({ og: { ...og, kinds: ["video"] } }).success).toBe(false);
     expect(SeoConfig$.safeParse({ og: { ...og, kinds: [] } }).success).toBe(false);
+  });
+
+  it("refuses a security.txt value that is not a safe URI or a year-bound expiry", () => {
+    const base = SeoConfig$.parse({}).securityTxt;
+    const parse = (patch: Partial<typeof base>) =>
+      SeoConfig$.safeParse({ securityTxt: { ...base, ...patch } }).success;
+    expect(parse({ contact: ["mailto:security@acme.test", "https://acme.test/report"] })).toBe(
+      true,
+    );
+    expect(parse({ contact: ["tel:+201000000000"] })).toBe(true);
+    expect(parse({ contact: ["http://acme.test/report"] })).toBe(false);
+    expect(parse({ contact: ["mailto:a@b.test\nPolicy: x"] })).toBe(false);
+    expect(parse({ policy: ["http://acme.test/policy"] })).toBe(false);
+    expect(parse({ expiresInDays: 366 })).toBe(false);
+    expect(parse({ expiresInDays: 0 })).toBe(false);
+    expect(parse({ preferredLanguages: ["en", "ar-EG"] })).toBe(true);
+    expect(parse({ preferredLanguages: ["en ar"] })).toBe(false);
   });
 
   it("extends like gen's override schema of a member", () => {

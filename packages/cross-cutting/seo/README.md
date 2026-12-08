@@ -22,6 +22,9 @@ crawler, sitemaps paged within the protocol limits, and the Open Graph image of 
 | `.`           | `serializeJsonLd`                      | the escaper: a JSON-LD block as safe `<script type="application/ld+json">` text          |
 | `.`           | `canonicalRedirect`                    | the 301 to the canonical URL, or `null`                                                  |
 | `.`           | `robotsTxt`                            | `robots.txt` from crawler groups and sitemap links                                       |
+| `.`           | `securityTxt`, `SecurityTxt` (type)    | `security.txt` (RFC 9116) from contacts, an expiry and the optional fields               |
+| `.`           | `securityTxtResponse`                  | serves `/.well-known/security.txt` from the config, `301` from `/security.txt`           |
+| `.`           | `SECURITY_TXT_PATH`                    | `/.well-known/security.txt`                                                              |
 | `.`           | `sitemapFiles`, `sitemapPage`          | walk sources' cursors into numbered files of at most 50,000 URLs                         |
 | `.`           | `writeSitemap`, `writeSitemapIndex`    | the XML of a sitemap file and of the index                                               |
 | `.`           | `SitemapSource` (type) and its friends | what gen writes into `#stackra/sitemap`                                                  |
@@ -58,6 +61,40 @@ export class SeoConfig extends BaseSeoConfig {
   override sitemapPageSize = 5_000;
 }
 ```
+
+## security.txt
+
+A site tells security researchers where to report a vulnerability in `/.well-known/security.txt` (RFC 9116). Set the
+contacts in the configuration; the file is served only when at least one contact is set (RFC 9116 requires one), so a
+site that sets none answers 404.
+
+```ts
+export class SeoConfig extends BaseSeoConfig {
+  override securityTxt: BaseSeoConfig["securityTxt"] = {
+    contact: ["mailto:security@acme.test", "https://acme.test/security/report"],
+    expiresInDays: 180,
+    encryption: ["https://acme.test/.well-known/pgp-key.asc"],
+    acknowledgments: [],
+    policy: ["https://acme.test/security/policy"],
+    hiring: [],
+    preferredLanguages: ["en", "ar"],
+  };
+}
+```
+
+Serve it from the resource route or the Worker's fetch handler, before the page routes:
+
+```ts
+const answer = securityTxtResponse(request.url, ctx.config(SeoConfig).securityTxt);
+if (answer) return answer;
+```
+
+- `Expires` is the request day plus `expiresInDays` (1 to 365, default 180), at midnight UTC, so the file never goes
+  stale while the site is up and every request of one day gets the same bytes (cached for a day).
+- `Canonical` is the site's own well-known URL on an `https` origin; a local `http` host writes none.
+- `/security.txt` answers `301` to the well-known path; every other path answers `null`, so the caller falls through.
+- Contacts are `mailto:`, `https://` or `tel:`; every other URL is `https://`. A value with a line break is refused at
+  config build and again when the file is written, so a configured value cannot add a field.
 
 ## Sitemaps
 

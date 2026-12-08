@@ -8,6 +8,7 @@
  * Governing contract: ADR 0294 (decision 15); the STA-347 stand-in barrel decision; ADR 0127 2026-10-24 note.
  */
 export { SeoConfig } from "#config/seo.config";
+export { SECURITY_TXT_PATH } from "#core/constants/security-txt-path.constant";
 export { SeoConfig$ } from "#core/constants/seo-config-schema.constant";
 export { Changefreq } from "#core/enums/changefreq.enum";
 export { OgKind } from "#core/enums/og-kind.enum";
@@ -16,6 +17,8 @@ export { canonicalRedirect } from "#core/functions/canonical-redirect.function";
 export { localePath } from "#core/functions/locale-path.function";
 export { resolveSeo } from "#core/functions/resolve-seo.function";
 export { robotsTxt } from "#core/functions/robots-txt.function";
+export { securityTxt } from "#core/functions/security-txt.function";
+export { securityTxtResponse } from "#core/functions/security-txt-response.function";
 export { serializeJsonLd } from "#core/functions/serialize-json-ld.function";
 export { sitemapFiles } from "#core/functions/sitemap-files.function";
 export { sitemapPage } from "#core/functions/sitemap-page.function";
@@ -25,6 +28,7 @@ export type { AlternatesContext } from "#core/types/alternates-context.type";
 export type { JsonLd } from "#core/types/json-ld.type";
 export type { ResolvedSeo } from "#core/types/resolved-seo.type";
 export type { RobotsGroup } from "#core/types/robots-group.type";
+export type { SecurityTxt } from "#core/types/security-txt.type";
 export type { Seo } from "#core/types/seo.type";
 export type { SitemapContext } from "#core/types/sitemap-context.type";
 export type { SitemapEntry } from "#core/types/sitemap-entry.type";
