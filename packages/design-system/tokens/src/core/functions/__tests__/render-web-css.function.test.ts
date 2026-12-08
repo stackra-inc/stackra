@@ -10,9 +10,11 @@
  *          has `.button--core` read them first, each in front of the core and the accent, and a theme with none, or
  *          with only some, keeps the rule as it was. Only a theme with the line look sizes buttons, icon buttons and
  *          fields to 44 px under a coarse pointer, in the components layer and nowhere else; a filled theme writes no
- *          such block. The stackra stylesheet, as rendered and as committed, and the committed stackra native
- *          stylesheet are byte for byte those of core `ebc2e42fc` (the web one is also 0.33.1's) by their SHA-256, so
- *          the Strata opt-in changes no existing app (STA-3194, STA-3296).
+ *          such block. A checked checkbox's fill, and an invalid one's, are written in plain selectors in both themes
+ *          (STA-3768). The stackra stylesheet, as rendered and as committed, and the committed stackra native
+ *          stylesheet are byte for byte the pinned ones by their SHA-256: core `ebc2e42fc`'s (the web one is also
+ *          0.33.1's), the web one with the two checkbox rules of STA-3768 added on purpose, so the Strata opt-in
+ *          changes no existing app (STA-3194, STA-3296) and any other change to them is deliberate.
  * Boundary: renders in memory; `vitest run -u` rewrites the committed stylesheet.
  * Runtime: node
  * Governing contract: ADR 0302; ADR 0165 (HeroUI v3 on the web); ADR 0022 (test placement).
@@ -27,6 +29,7 @@ import { SyntaxRole } from "#contracts/enums/syntax-role.enum";
 import type { Theme } from "#contracts/types/theme.type";
 import { MATERIAL_MODES } from "#core/constants/material-modes.constant";
 import { STACKRA_THEME } from "#core/constants/stackra-theme.constant";
+import { STRATA_THEME } from "#core/constants/strata-theme.constant";
 import { motionDurationNames } from "#core/functions/motion-duration-names.function";
 import { renderWebCss } from "#core/functions/render-web-css.function";
 
@@ -307,6 +310,21 @@ describe("renderWebCss", () => {
     );
   });
 
+  // STA-3768: HeroUI turns a checked checkbox's fill on with one compiled `:is(A, B):before` rule, and a stylesheet
+  // step that dropped it drew checked boxes empty while mixed ones were filled. The theme writes the fill again plainly.
+  it("writes a checked checkbox's fill, and an invalid one's danger fill after it, in plain selectors", () => {
+    const checked =
+      '  .checkbox[data-selected="true"] .checkbox__control::before,\n  .checkbox[aria-checked="true"] .checkbox__control::before {\n    scale: 1;\n    opacity: 1;\n  }';
+    const invalid =
+      '  .checkbox[data-invalid="true"][data-selected="true"] .checkbox__control::before,\n  .checkbox[data-invalid="true"][aria-checked="true"] .checkbox__control::before,\n  .checkbox[aria-invalid="true"][data-selected="true"] .checkbox__control::before,\n  .checkbox[aria-invalid="true"][aria-checked="true"] .checkbox__control::before {\n    background-color: var(--danger);\n  }';
+    for (const sheet of [layer, renderWebCss(STRATA_THEME)]) {
+      expect(sheet).toContain(checked);
+      expect(sheet).toContain(invalid);
+      // Heavier and later, so an invalid checked box stays danger, never the accent.
+      expect(sheet.indexOf(invalid)).toBeGreaterThan(sheet.indexOf(checked));
+    }
+  });
+
   it("derives the control fill from the thick level, floored at the frosted mode's floor, and makes it static without color-mix", () => {
     for (const block of [
       blockOf(':root,\n[data-theme="light"]'),
@@ -526,19 +544,21 @@ describe("renderWebCss, the coarse pointer", () => {
 
 /**
  * The SHA-256 of the stackra theme's committed stylesheets at core `ebc2e42fc`, the base of release 0.34.0, from
- * `git show ebc2e42fc:packages/design-system/tokens/assets/public/themes/stackra/<file>`. The web one is also the
- * `@stackra/tokens@0.33.1` release's (tag `@stackra/tokens@0.33.1`, commit 79f0ba8e6).
+ * `git show ebc2e42fc:packages/design-system/tokens/assets/public/themes/stackra/<file>`. The native one is still
+ * that commit's. The web one was also the `@stackra/tokens@0.33.1` release's (`84d53fc1…`, tag
+ * `@stackra/tokens@0.33.1`, commit 79f0ba8e6) until STA-3768 added, on purpose, the two rules that write a checked
+ * checkbox's fill in plain selectors; nothing else in it changed.
  */
 const STACKRA_SHA256 = {
-  "web.css": "84d53fc13b79ffd2863b63b03083d8d4f0b1cf41f1c201777a19a0b7028ad8fa",
+  "web.css": "510de8dc69a48c49da94382946689c3c7d20f6c66b01c6198553fde069527c58",
   "native.css": "934fc7f66f0ffbb0768f4bad526747b6399f6b778c00d07bf3170b9979868d3f",
 } as const;
 
 /** The SHA-256 of `text`, as hex. */
 const sha256 = (text: string) => createHash("sha256").update(text).digest("hex");
 
-describe("renderWebCss, the stackra stylesheets against ebc2e42fc", () => {
-  it("renders the stackra web stylesheet byte for byte as before", () => {
+describe("renderWebCss, the stackra stylesheets against their pinned hashes", () => {
+  it("renders the stackra web stylesheet byte for byte as pinned", () => {
     expect(sha256(css)).toBe(STACKRA_SHA256["web.css"]);
   });
 

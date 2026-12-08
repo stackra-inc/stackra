@@ -1726,6 +1726,17 @@ html[data-motion="none"] *::after {
   .switch:not([data-selected="true"], [aria-checked="true"]):not([data-disabled="true"]) .switch__thumb {
     background-color: var(--muted);
   }
+  .checkbox[data-selected="true"] .checkbox__control::before,
+  .checkbox[aria-checked="true"] .checkbox__control::before {
+    scale: 1;
+    opacity: 1;
+  }
+  .checkbox[data-invalid="true"][data-selected="true"] .checkbox__control::before,
+  .checkbox[data-invalid="true"][aria-checked="true"] .checkbox__control::before,
+  .checkbox[aria-invalid="true"][data-selected="true"] .checkbox__control::before,
+  .checkbox[aria-invalid="true"][aria-checked="true"] .checkbox__control::before {
+    background-color: var(--danger);
+  }
   .toggle-button {
     --toggle-button-bg-selected: var(--accent);
     --toggle-button-bg-selected-hover: var(--accent-hover);

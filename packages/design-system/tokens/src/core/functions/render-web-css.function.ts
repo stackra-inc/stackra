@@ -12,7 +12,8 @@
  *          blocks, its modes on `[data-material]` (solid, frosted, glass, liquid), and it turns solid under reduced
  *          transparency, more contrast or no backdrop filter (ADR 0320). HeroUI's skeleton motion follows the reading
  *          direction and stops under reduced motion. The radio and the switch are drawn round, the switch's off track
- *          on the field edge colour; HeroUI's controls, overlays, cards and chips take the radius roles. The headings
+ *          on the field edge colour, and a checked checkbox's fill is written again in plain selectors (STA-3768);
+ *          HeroUI's controls, overlays, cards and chips take the radius roles. The headings
  *          take their face from the type styles, which name the display stacks (`--font-display`,
  *          `--font-display-arabic`), so a brand's display faces reach them (STA-1386). Under a coarse pointer a
  *          theme with the line look sizes buttons, icon buttons and fields to 44 px; a filled theme, the stackra theme
@@ -274,9 +275,34 @@ const glassButtonRules = (theme: Theme) => [
  * against the page and the surface), with a `muted` thumb: a light off track with HeroUI's white thumb read as on in
  * dark mode, and in right to left, where the off thumb rests at the right, the state showed by position alone. On
  * stays the accent track with the `accent-foreground` thumb, so the thumb's fill tells the two apart (WCAG 1.4.1).
+ * A checked checkbox's fill is written again in plain selectors (STA-3768), as `CHECKED_BOX_FILL` says.
  */
 /** A switch that is off: React Aria marks the root `data-selected`, HeroUI's own rules also read `aria-checked`. */
 const OFF_SWITCH = '.switch:not([data-selected="true"], [aria-checked="true"])';
+
+/**
+ * The fill layer of a checked checkbox, one plain selector for each way the root says checked: React Aria's
+ * `data-selected` and HeroUI's `aria-checked`. HeroUI paints a mixed checkbox on the control itself (`bg-accent`),
+ * but a checked one only by raising `.checkbox__control::before` from `opacity-0`, and its build writes that one rule
+ * as `:is(.checkbox[aria-checked=true] .checkbox__control, .checkbox[data-selected=true] .checkbox__control):before`
+ * (two selectors nested under `&::before`). A stylesheet step that drops that `:is()` rule drew a checked box empty
+ * while a mixed one was filled (STA-3768). The same declarations under plain selectors do not depend on it. They
+ * repeat HeroUI's selectors at the same weight, so in the same layer they win by order and change nothing where
+ * HeroUI's own rule applies.
+ */
+const CHECKED_BOX_FILL =
+  '.checkbox[data-selected="true"] .checkbox__control::before,\n  .checkbox[aria-checked="true"] .checkbox__control::before';
+
+/**
+ * The fill layer of a checked checkbox that is invalid, which HeroUI paints `danger` through another `:is()` rule:
+ * written plainly as well, so the checked rule above never leaves an invalid box in the accent.
+ */
+const INVALID_CHECKED_BOX_FILL = [
+  '.checkbox[data-invalid="true"][data-selected="true"] .checkbox__control::before',
+  '.checkbox[data-invalid="true"][aria-checked="true"] .checkbox__control::before',
+  '.checkbox[aria-invalid="true"][data-selected="true"] .checkbox__control::before',
+  '.checkbox[aria-invalid="true"][aria-checked="true"] .checkbox__control::before',
+].join(",\n  ");
 
 const selectionControlRules = () => [
   inRule(
@@ -290,6 +316,8 @@ const selectionControlRules = () => [
   inRule(OFF_SWITCH + ':not([data-disabled="true"]) .switch__thumb', [
     "    background-color: var(--muted);",
   ]),
+  inRule(CHECKED_BOX_FILL, ["    scale: 1;", "    opacity: 1;"]),
+  inRule(INVALID_CHECKED_BOX_FILL, ["    background-color: var(--danger);"]),
   // A selected toggle button is the solid accent: HeroUI's soft accent sits about 1:1 from the unselected `default`
   // fill, so the pick showed by its icon colour alone; the solid accent stands 3:1 from it (SC 1.4.11).
   inRule(".toggle-button", [
