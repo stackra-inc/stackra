@@ -29,4 +29,6 @@ export type ScreenshotCaptureRequest = {
   readonly screenLink?: string;
   /** Milliseconds a launch or a link settles. */
   readonly settleMs?: number;
+  /** The appearances each screen is captured in; light and dark by default (STA-3702). */
+  readonly appearances?: readonly ("light" | "dark")[];
 };

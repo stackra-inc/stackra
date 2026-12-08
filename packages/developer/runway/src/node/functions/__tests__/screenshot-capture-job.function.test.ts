@@ -75,7 +75,7 @@ afterEach(() => {
 
 describe("screenshotCaptureJob", () => {
   it("captures every captioned screen per locale on the Mac runner", () => {
-    const job = screenshotCaptureJob({ repository, ...request });
+    const job = screenshotCaptureJob({ repository, ...request, appearances: ["light"] });
     expect(job.runner).toBe("macos");
     expect(job.outDir).toBe(".stackra/screenshots");
     expect(job.locales).toEqual([
@@ -87,11 +87,13 @@ describe("screenshotCaptureJob", () => {
       "xcrun simctl boot iPhone 16 Pro Max",
       "xcrun simctl install iPhone 16 Pro Max build/Shopper.app",
       "mkdir -p .stackra/screenshots/shopper/ar-SA",
+      "xcrun simctl ui iPhone 16 Pro Max appearance light",
       "xcrun simctl launch --terminate-running-process iPhone 16 Pro Max com.figentra.commerce.shopper -AppleLanguages (ar-SA) -AppleLocale ar-SA",
       "xcrun simctl openurl iPhone 16 Pro Max shopper://demo?locale=ar-SA",
       "xcrun simctl openurl iPhone 16 Pro Max shopper://store-screenshot/home",
       "xcrun simctl io iPhone 16 Pro Max screenshot .stackra/screenshots/shopper/ar-SA/home.png",
       "mkdir -p .stackra/screenshots/shopper/en-US",
+      "xcrun simctl ui iPhone 16 Pro Max appearance light",
       "xcrun simctl launch --terminate-running-process iPhone 16 Pro Max com.figentra.commerce.shopper -AppleLanguages (en-US) -AppleLocale en-US",
       "xcrun simctl openurl iPhone 16 Pro Max shopper://demo?locale=en-US",
       "xcrun simctl openurl iPhone 16 Pro Max shopper://store-screenshot/home",
@@ -100,6 +102,25 @@ describe("screenshotCaptureJob", () => {
       "xcrun simctl io iPhone 16 Pro Max screenshot .stackra/screenshots/shopper/en-US/cart.png",
       "xcrun simctl shutdown iPhone 16 Pro Max",
     ]);
+  });
+
+  /** STA-3702: by default each locale is captured in light and dark; light keeps brand-kit's path. */
+  it("captures every locale in light and dark by default, dark in its own folder", () => {
+    const job = screenshotCaptureJob({ repository, ...request });
+    expect(job.appearances).toEqual(["light", "dark"]);
+    const shots = job.steps.filter((step) => step.args[1] === "io").map((step) => step.args.at(-1));
+    expect(shots).toEqual([
+      ".stackra/screenshots/shopper/ar-SA/home.png",
+      ".stackra/screenshots/shopper/en-US/home.png",
+      ".stackra/screenshots/shopper/en-US/cart.png",
+      ".stackra/screenshots/shopper/ar-SA/dark/home.png",
+      ".stackra/screenshots/shopper/en-US/dark/home.png",
+      ".stackra/screenshots/shopper/en-US/dark/cart.png",
+    ]);
+    expect(job.steps).toContainEqual({
+      command: "xcrun",
+      args: ["simctl", "ui", "iPhone 16 Pro Max", "appearance", "dark"],
+    });
   });
 
   it("takes overrides of the defaults", () => {
