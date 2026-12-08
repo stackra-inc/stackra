@@ -2,8 +2,9 @@
  * Stackra file contract:
  * Purpose: the consumer contract of the `.` entry: every value the template imports from `@stackra/iam` (`Decision`,
  *          `Permission`, `Permissions`, `Policy`, `Risk`, `SystemRole`) and the registry row's `Role` and decision
- *          point are exported, plus `seedDevOwner`, which the generated boot imports for `stackra dev`; nothing else
- *          is, the registries stay internal, and the public types resolve.
+ *          point are exported, plus `seedDevOwner`, which the generated boot imports for `stackra dev`, and the memory
+ *          `RoleGrants` store with `IamStoresConfig` (ADR 0541); nothing else is, the registries stay internal, and the
+ *          public types resolve.
  * Boundary: test only; imports the stand-in barrel through its `#core` alias.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022; ADR 0269; ADR 0294 (decision 15).
@@ -37,9 +38,13 @@ describe("@stackra/iam", () => {
       "IamAccessControlDriver",
       "IamGrantedScopesDriver",
       "IamRolesAtNodeDriver",
+      "IamStoresConfig",
+      "IamStoresConfig$",
+      "IamStoresOptions",
       "MemoryDimensionValuesDriver",
       "MemoryPolicySnapshotStoreDriver",
       "MemoryPolicySourceDriver",
+      "MemoryRoleGrantsDriver",
       "Permission",
       "PermissionSnapshotService",
       "Permissions",
