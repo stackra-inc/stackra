@@ -31,7 +31,7 @@ import {
   ORDERS_FACTS,
   WFP_ENV,
   WFP_INPUT,
-} from "../../../core/functions/__tests__/fixtures/worker-bundle.fixture";
+} from "#core/functions/__tests__/fixtures/worker-bundle.fixture";
 
 /** The release commit. */
 const SHA = "a".repeat(40);
@@ -164,7 +164,10 @@ describe("CloudflareWfpProviderDriver: apply", () => {
     const bundle = join(root, "services", "billing", ".stackra", "bundle");
     const entry = readFileSync(join(bundle, "worker.ts"), "utf8");
     expect(entry).toContain("createWorkerBundle");
-    expect(entry).toContain('import service1 from "../../../orders/.stackra/entry/worker";');
+    // The specifier is built, so the repository's import check does not read this assertion as an import.
+    expect(entry).toContain(
+      `import service1 from "${"../".repeat(3)}orders/.stackra/entry/worker";`,
+    );
     expect(entry).toContain('tick: {"route":"/-/tick","secret":"STACKRA_TICK_KEY"}');
     const config = readFileSync(join(bundle, "wrangler.build.json"), "utf8");
     expect(JSON.parse(config)).toEqual({

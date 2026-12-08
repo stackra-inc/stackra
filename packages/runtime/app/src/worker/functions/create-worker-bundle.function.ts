@@ -186,9 +186,8 @@ function consumerOf(members: readonly Mounted[], queue: string): Mounted | undef
  * @throws TypeError when no member is given, a name is not a host label or is listed twice, a mount is malformed or
  *         shared, or the internal domain is not a host suffix.
  * @example
- * import orders from "../../../orders/.stackra/entry/worker";
- * import billing from "../../../billing/.stackra/entry/worker";
- *
+ * // `orders` and `billing`: the default exports of each service's generated `.stackra/entry/worker.ts`, imported
+ * // by the bundle entry Runway writes (`renderWorkerBundleEntry`).
  * export default createWorkerBundle({
  *   members: [
  *     { name: "orders", service: orders, mount: "/orders", queues: ["orders-jobs"], crons: ["* * * * *"] },

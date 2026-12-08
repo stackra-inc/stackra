@@ -24,7 +24,10 @@ describe("renderWorkerBundleEntry", () => {
 
     expect(text).toContain('import { createWorkerBundle } from "@stackra/app/worker";');
     expect(text).toContain('import service0 from "../entry/worker";');
-    expect(text).toContain('import service1 from "../../../orders/.stackra/entry/worker";');
+    // The specifiers are built, so the repository's import check does not read these assertions as imports.
+    expect(text).toContain(
+      `import service1 from "${"../".repeat(3)}orders/.stackra/entry/worker";`,
+    );
     expect(text).toContain(
       '      name: "billing",\n      service: service0,\n      mount: "/pay",',
     );
@@ -47,7 +50,7 @@ describe("renderWorkerBundleEntry", () => {
     });
     expect(text).not.toContain("tick:");
     expect(text).toContain(
-      'import service0 from "../../../../services/billing/.stackra/entry/worker";',
+      `import service0 from "${"../".repeat(4)}services/billing/.stackra/entry/worker";`,
     );
   });
 });

@@ -45,7 +45,8 @@ function relativePath(from: string, to: string): string {
  * @param options - the host folder, the in-process domain and the tick route.
  * @example
  * renderWorkerBundleEntry(bundle, { host: "services/orders", internalDomain: "stackra.internal" });
- * // 'import { createWorkerBundle } from "@stackra/app/worker";\nimport service0 from "../../.stackra/entry/worker";…'
+ * // the module text: createWorkerBundle's import, then one default import per service entry (the host's own two
+ * // folders up, at .stackra/entry/worker), then `export default createWorkerBundle({ members: [...] })`.
  */
 export function renderWorkerBundleEntry(
   bundle: WorkerBundleFacts,
