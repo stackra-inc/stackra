@@ -4,8 +4,9 @@
  *          the configured https link; the callback mints a one-time code instead of a cookie and redirects with the
  *          code only (no session in the URL); the exchange takes the code and the verifier once and sets the session
  *          cookie; a replayed code, a wrong verifier and an expired code are the one refusal and end the session at the
- *          provider; a start without a link or with a malformed challenge is refused; a browser start is unchanged;
- *          and the config refuses a custom-scheme link.
+ *          provider; an exchange without the CSRF header is a 403 that leaves the code unspent; a start without a
+ *          link or with a malformed challenge is refused; a browser start is unchanged; and the config refuses a
+ *          custom-scheme link.
  * Boundary: test only; `fetch` is stubbed as the provider, `IdpAdmin` and `NativeSignInCodes` are the memory drivers.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022; STA-3684; RFC 7636.
@@ -216,6 +217,23 @@ describe("NativeBffService", () => {
     expect(answer.status).toBe(400);
     expect(cookiesOf(answer)).toEqual([]);
     expect(ended).toHaveBeenCalledWith("ses_1");
+  });
+
+  it("refuses an exchange without the CSRF header before it claims the code", async () => {
+    const { service } = setup();
+    const { callback, verifier } = await nativeSignIn(service);
+    // a cross-site text/plain form: no preflight, no custom header
+    const forged = await service.handle(
+      new Request(`${API}/exchange`, {
+        method: "POST",
+        headers: { "content-type": "text/plain" },
+        body: JSON.stringify({ code: codeOf(callback), verifier }),
+      }),
+    );
+    expect(forged.status).toBe(403);
+    expect(cookiesOf(forged)).toEqual([]);
+    // the code was not spent: the app's own exchange still works
+    expect((await service.handle(exchange(codeOf(callback), verifier))).status).toBe(200);
   });
 
   it("refuses an expired code", async () => {
