@@ -1,0 +1,112 @@
+{
+  "nav": {
+    "subscriptions": "Subscriptions"
+  },
+  "enums": {
+    "billing_interval": {
+      "day": "Daily",
+      "week": "Weekly",
+      "month": "Monthly",
+      "year": "Yearly"
+    },
+    "subscription_status": {
+      "incomplete": "Awaiting payment",
+      "trialing": "Trial",
+      "active": "Active",
+      "past_due": "Payment overdue",
+      "paused": "Paused",
+      "canceled": "Canceled"
+    },
+    "renewal_outcome": {
+      "paid": "Paid",
+      "failed": "Failed",
+      "pending": "Pending"
+    }
+  },
+  "actions": {
+    "subscription": {
+      "start": {
+        "confirm": "Subscribe to this plan?",
+        "success": "Subscription started."
+      },
+      "change_plan": {
+        "confirm": "Switch to this plan from your next renewal?",
+        "success": "Your plan changes at the next renewal."
+      },
+      "cancel": {
+        "confirm": "Cancel your subscription? You keep access until the end of the period you paid for.",
+        "success": "Subscription canceled."
+      },
+      "resume": {
+        "confirm": "Resume your subscription?",
+        "success": "Subscription resumed."
+      },
+      "pay_due": {
+        "confirm": "Pay the overdue amount now?",
+        "success": "Opening the payment page."
+      },
+      "renew": {
+        "confirm": "Run the renewal sweep now?",
+        "success": "Renewals processed."
+      }
+    },
+    "credit": {
+      "purchase": {
+        "confirm": "Buy this credit pack?",
+        "success": "Opening the payment page."
+      }
+    }
+  },
+  "queries": {
+    "subscription": {
+      "list": {
+        "title": "Your subscriptions",
+        "empty": "You have no subscription yet."
+      }
+    },
+    "credit": {
+      "balance": {
+        "title": "Credits"
+      }
+    }
+  },
+  "permissions": {
+    "subscription": {
+      "read": "See one's subscriptions",
+      "manage": "Manage one's subscription",
+      "renew": "Run subscription renewals"
+    },
+    "credit": {
+      "read": "See one's credits",
+      "purchase": "Buy credit packs"
+    }
+  },
+  "settings": {
+    "title": "Subscriptions",
+    "dunning_retry_days": {
+      "label": "Payment retry days",
+      "help": "Days after a failed renewal on which the payment is tried again, for example 1, 3, 5, 7. The subscription is canceled when the last try fails."
+    },
+    "grace_days": {
+      "label": "Grace days",
+      "help": "Days a customer with an overdue payment keeps access while payment is retried."
+    }
+  },
+  "errors": {
+    "subscription_not_found": {
+      "message": "This subscription was not found."
+    },
+    "subscription_price_not_found": {
+      "message": "This plan is not available."
+    },
+    "credit_pack_not_found": {
+      "message": "This credit pack is not available."
+    },
+    "subscription_state": {
+      "message": "This can't be done in the subscription's current state."
+    },
+    "insufficient_credits": {
+      "message": "You don't have enough credits for this."
+    }
+  }
+}
