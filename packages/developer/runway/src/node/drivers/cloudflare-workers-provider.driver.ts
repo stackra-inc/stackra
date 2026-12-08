@@ -73,9 +73,11 @@ import type { z } from "zod";
 import { CLOUDFLARE_WORKERS_SETTINGS_SCHEMA } from "#core/constants/cloudflare-workers-settings-schema.constant";
 import { DIRECT_DATABASE_URL_VARIABLE } from "#core/constants/direct-database-url-variable.constant";
 import { WORKER_BUILD_FACTS_SCHEMA } from "#core/constants/worker-build-facts-schema.constant";
+import { WORKER_GATEWAY } from "#core/constants/worker-gateway.constant";
 import { WORKER_SERVICE_FILES } from "#core/constants/worker-service-files.constant";
 import { WORKER_SERVICE_PROBES } from "#core/constants/worker-service-probes.constant";
 import { WORKER_VERSION } from "#core/constants/worker-version.constant";
+import { DeployKind } from "#core/enums/deploy-kind.enum";
 import { WorkerVersionProof } from "#core/enums/worker-version-proof.enum";
 import { RunwayDeployFailedError } from "#core/errors/runway-deploy-failed.error";
 import { RunwayInvalidError } from "#core/errors/runway-invalid.error";
@@ -83,8 +85,12 @@ import { RunwayUnresolvedError } from "#core/errors/runway-unresolved.error";
 import { checkWorkersGateway } from "#core/functions/check-workers-gateway.function";
 import { diffWorkerSettings } from "#core/functions/diff-worker-settings.function";
 import { durableObjectMigrationsOf } from "#core/functions/durable-object-migrations-of.function";
+import { gatewayPlanOf } from "#core/functions/gateway-plan-of.function";
+import { gatewayRoutesOf } from "#core/functions/gateway-routes-of.function";
+import { gatewayWorkerNameOf } from "#core/functions/gateway-worker-name-of.function";
 import { isPrivateWorkerMember } from "#core/functions/is-private-worker-member.function";
 import { maskSecrets } from "#core/functions/mask-secrets.function";
+import { renderGatewayConfig } from "#core/functions/render-gateway-config.function";
 import { renderWorkerBindings } from "#core/functions/render-worker-bindings.function";
 import { renderWorkerServiceConfig } from "#core/functions/render-worker-service-config.function";
 import { renderWranglerConfig } from "#core/functions/render-wrangler-config.function";
@@ -95,7 +101,9 @@ import { workerSettingsOf } from "#core/functions/worker-settings-of.function";
 import { RunwayProvider } from "#core/ports/runway-provider.port";
 import type { DeployRecord } from "#core/types/deploy-record.type";
 import type { DeployStep } from "#core/types/deploy-step.type";
+import type { CloudflareWorkersSettings } from "#core/types/cloudflare-workers-settings.type";
 import type { DeployTarget } from "#core/types/deploy-target.type";
+import type { GatewayExporter } from "#core/types/gateway-exporter.type";
 import type { LiveDurableObjects } from "#core/types/live-durable-objects.type";
 import type { WorkerBuildFacts } from "#core/types/worker-build-facts.type";
 import type { WorkerDrift } from "#core/types/worker-drift.type";
@@ -112,8 +120,13 @@ import type { HostRecords } from "#node/types/host-records.type";
 import type { SmokeAnswer } from "#node/types/smoke-answer.type";
 import type { WorkerVars } from "#node/types/worker-vars.type";
 
-/** One parsed member of `targets.cloudflare-workers.members`. */
-type Member = z.output<typeof CLOUDFLARE_WORKERS_SETTINGS_SCHEMA>["members"][string];
+/**
+ * One parsed member of `targets.cloudflare-workers.members`, or the product's API gateway (`gateway: true`, STA-3827),
+ * which `membersOf` adds as a member of the services kind so it ships, smokes and rolls back like one.
+ */
+type Member = z.output<typeof CLOUDFLARE_WORKERS_SETTINGS_SCHEMA>["members"][string] & {
+  readonly gateway?: true;
+};
 
 /** One smoke check of a member: its own, or a generated service's probe on a Custom Domain. */
 type Smoke = Member["smoke"][number];
@@ -334,6 +347,12 @@ export class CloudflareWorkersProviderDriver extends Driver(RunwayProvider) {
    */
   exportWorker?: WorkerExporter;
 
+  /**
+   * gen's gateway writer (STA-3827), injected by the CLI because Runway never imports gen; without it, the module a
+   * earlier run wrote at `WORKER_GATEWAY.files.entry` ships, and none is refused before anything is uploaded.
+   */
+  exportGateway?: GatewayExporter;
+
   /** The secret values of the deploy under way (each member's secrets and smoke bearers), masked in every line. */
   private readonly secretValues = new Set<string>();
 
@@ -359,6 +378,7 @@ export class CloudflareWorkersProviderDriver extends Driver(RunwayProvider) {
   override plan(target: DeployTarget, sha: string): readonly DeployStep[] {
     this.checkGateway(target);
     return this.membersOf(target).flatMap(([key, member]) => {
+      if (member.gateway === true) return this.planGateway(target, key, member, sha);
       if (member.service !== undefined) return this.planService(target, key, member, sha);
       const cwd = join(this.root, member.path);
       const config = join(cwd, "wrangler.jsonc");
@@ -426,6 +446,16 @@ export class CloudflareWorkersProviderDriver extends Driver(RunwayProvider) {
         this.say(key, "export the Workers build (gen)");
         this.facts.set(key, await this.exportFacts(target, key, member));
       }
+    // The gateway's route table is every routed service's routes: a service this run does not ship still needs its
+    // facts (STA-3827).
+    const settings = CLOUDFLARE_WORKERS_SETTINGS_SCHEMA.parse(target.settings);
+    if (members.some(([, member]) => member.gateway === true))
+      for (const { member: key } of gatewayRoutesOf(settings)) {
+        const member = settings.members[key];
+        if (this.facts.has(key) || member === undefined) continue;
+        this.say(key, "export the Workers build (gen) for the gateway's route table");
+        this.facts.set(key, await this.exportFacts(target, key, member));
+      }
     for (const [key, member] of members) this.checkValues(target, key, member);
     // A required config name the code reads and this deploy passes nowhere is named before anything ships (STA-3696).
     for (const [key, member] of members)
@@ -476,8 +506,24 @@ export class CloudflareWorkersProviderDriver extends Driver(RunwayProvider) {
     // Which Workers do not exist yet, and whether every Custom Domain can be reached, before anything ships.
     const fresh = await this.preflight(target, members);
 
+    // A new service the gateway routes ships before the gateway (its service binding needs the Worker to exist) and is
+    // smoked through it once the gateway serves; every other member ships after the gateway, smoked through the new one.
+    const routed = new Set(gatewayRoutesOf(settings).map((route) => route.member));
+    const gateway = members.find(([, member]) => member.gateway === true);
+    const early = (key: string, member: Member): boolean =>
+      gateway !== undefined && member.gateway !== true && fresh.has(key) && routed.has(key);
+    const ordered =
+      gateway === undefined
+        ? members
+        : [
+            ...members.filter(([key, member]) => early(key, member)),
+            gateway,
+            ...members.filter(([key, member]) => member.gateway !== true && !early(key, member)),
+          ];
+    const deferred: (() => Promise<void>)[] = [];
+
     const versions: string[] = [];
-    for (const [key, member] of members) {
+    for (const [key, member] of ordered) {
       const place = this.place(target, key, member);
       // A Worker that does not exist yet cannot take a version upload: `wrangler deploy` creates it (STA-3722).
       const first = fresh.has(key);
@@ -488,7 +534,31 @@ export class CloudflareWorkersProviderDriver extends Driver(RunwayProvider) {
       let original: string | undefined;
       let rendered: string;
       let pending: readonly string[] = [];
-      if (service === undefined || facts === undefined) {
+      if (member.gateway === true) {
+        // gen writes the module from every routed service's routes; Runway renders the environment's config.
+        configPath = join(this.root, WORKER_GATEWAY.files.deploy);
+        const entry = join(this.root, WORKER_GATEWAY.files.entry);
+        const plan = gatewayPlanOf(settings, (routedKey) => this.facts.get(routedKey));
+        if (this.exportGateway !== undefined) {
+          this.say(key, `write the gateway module (gen) for ${plan.services.length} service(s)`);
+          await this.exportGateway(this.root, plan);
+        }
+        if (!existsSync(entry))
+          throw new RunwayUnresolvedError(
+            `the API gateway has no module at ${WORKER_GATEWAY.files.entry}: deploy with the stackra CLI, which writes it (gen)`,
+          );
+        rendered = JSON.stringify(
+          renderGatewayConfig(
+            settings,
+            target.environment,
+            this.settingsOf(target, key, settings),
+            relative(dirname(configPath), entry),
+          ),
+          null,
+          2,
+        );
+        this.say(key, `render ${WORKER_GATEWAY.files.deploy}`);
+      } else if (service === undefined || facts === undefined) {
         this.say(key, `build (turbo run build --filter=./${member.path})`);
         await this.exec("pnpm", this.buildArgs(member), this.root);
         configPath = join(cwd, "wrangler.jsonc");
@@ -622,7 +692,18 @@ export class CloudflareWorkersProviderDriver extends Driver(RunwayProvider) {
         if (migrating) {
           // `wrangler deploy` applied the triggers too. A first deploy proves the new version answers; there is no
           // earlier version to go back to, so a failure is reported for a person to act on.
-          if (first) {
+          if (first && early(key, member)) {
+            // Smoked through the gateway, which ships next and binds this new Worker (STA-3827).
+            this.say(key, `smoke ${version} through the API gateway once it serves`);
+            deferred.push(async () => {
+              this.say(key, `smoke ${version} through the API gateway`);
+              const failure = await check();
+              if (failure !== undefined)
+                throw new RunwayUnresolvedError(
+                  `${key} version ${version} failed its smoke through the API gateway after its first deploy ${failure}; there is no earlier version to go back to`,
+                );
+            });
+          } else if (first) {
             this.say(key, `smoke ${version} after its first deploy`);
             const failure = await check();
             if (failure !== undefined)
@@ -641,14 +722,11 @@ export class CloudflareWorkersProviderDriver extends Driver(RunwayProvider) {
           }
           this.say(key, `${version} serves 100%`);
           versions.push(`${key}=${version}`);
+          if (member.gateway === true) for (const smoke of deferred.splice(0)) await smoke();
           continue;
         }
         // The preset's rollout counts too.
-        const { rollout } = workerSettingsOf(
-          CLOUDFLARE_WORKERS_SETTINGS_SCHEMA.parse(target.settings),
-          key,
-          target.environment,
-        );
+        const { rollout } = this.settingsOf(target, key);
         const steps =
           target.environment === "production" && rollout !== undefined ? rollout : [100];
         // Every smoke reaches the version by override and must see it answer (STA-2786).
@@ -660,6 +738,7 @@ export class CloudflareWorkersProviderDriver extends Driver(RunwayProvider) {
         }
         this.say(key, `${version} serves 100%`);
         versions.push(`${key}=${version}`);
+        if (member.gateway === true) for (const smoke of deferred.splice(0)) await smoke();
       } finally {
         if (original === undefined) await rm(configPath, { force: true });
         else if (rendered !== original) await writeFile(configPath, original);
@@ -684,6 +763,8 @@ export class CloudflareWorkersProviderDriver extends Driver(RunwayProvider) {
     const notes: string[] = [];
     for (const [key, member] of this.membersOf(target)) {
       const version = versions.get(key);
+      // A record from before the gateway names no gateway version (STA-3827).
+      if (version === undefined && member.gateway === true) continue;
       if (version === undefined)
         return {
           status: HealthStatus.Down,
@@ -724,7 +805,10 @@ export class CloudflareWorkersProviderDriver extends Driver(RunwayProvider) {
   /** Every member back to the version recorded for `to.sha`. */
   override async rollback(target: DeployTarget, to: DeployRecord): Promise<DeployRecord> {
     const versions = this.versionsOf(to.reference);
-    const members = this.membersOf(target);
+    // A record from before the gateway names no gateway version: the gateway stays as it is (STA-3827).
+    const members = this.membersOf(target).filter(
+      ([key, member]) => member.gateway !== true || versions.has(key),
+    );
     const missing = members.filter(([key]) => !versions.has(key)).map(([key]) => key);
     if (missing.length > 0)
       throw new RunwayUnresolvedError(
@@ -796,6 +880,40 @@ export class CloudflareWorkersProviderDriver extends Driver(RunwayProvider) {
     }
     const [sha] = shas;
     return shas.size === 1 && sha !== undefined ? sha : null;
+  }
+
+  /**
+   * The plan of the product's API gateway (STA-3827): gen writes its module and Runway its config (no command), then it
+   * uploads, stages and promotes like any Worker. It has no build, no migration, no secret and no trigger.
+   */
+  private planGateway(
+    target: DeployTarget,
+    key: string,
+    member: Member,
+    sha: string,
+  ): readonly DeployStep[] {
+    const place = this.place(target, key, member);
+    const cwd = place.cwd;
+    return [
+      {
+        command: "pnpm",
+        args: this.uploadArgs(sha, [], { config: place.config, secrets: false }),
+        cwd,
+      },
+      {
+        command: "pnpm",
+        args: this.deployVersionArgs(
+          [
+            ["$SERVING", 100],
+            ["$VERSION", 0],
+          ],
+          STAGED(sha),
+          place,
+        ),
+        cwd,
+      },
+      { command: "pnpm", args: this.deployVersionArgs([["$VERSION", 100]], sha, place), cwd },
+    ];
   }
 
   /**
@@ -1280,15 +1398,46 @@ export class CloudflareWorkersProviderDriver extends Driver(RunwayProvider) {
           message: issue.message,
         })),
       );
-    const members = Object.entries(result.data.members).filter(
+    const members: [string, Member][] = Object.entries(result.data.members).filter(
       ([key, member]) =>
         member.kind === target.kind && (this.only.length === 0 || this.only.includes(key)),
     );
+    const gateway = this.gatewayMember(target, result.data);
+    if (gateway !== undefined && (this.only.length === 0 || this.only.includes(WORKER_GATEWAY.key)))
+      members.push([WORKER_GATEWAY.key, gateway]);
     if (members.length === 0)
       throw new RunwayUnresolvedError(
         `${SETTINGS_PATH}.members has no ${target.kind} member${this.only.length === 0 ? "" : ` among ${this.only.join(", ")}`}`,
       );
     return members;
+  }
+
+  /**
+   * The product's API gateway as a member of the services kind (STA-3827), or `undefined` when there is none to ship:
+   * the gateway is off, it routes no service, or in this environment it has no API host and every routed service is
+   * public (each answers on its own host, so a gateway would serve nothing new). Its wrangler commands run in the
+   * first routed service's folder, whose `wrangler` dev dependency every generated service has; it has no vars, no
+   * secrets and no build.
+   */
+  private gatewayMember(
+    target: DeployTarget,
+    settings: CloudflareWorkersSettings,
+  ): Member | undefined {
+    if (target.kind !== DeployKind.Services) return undefined;
+    const routes = gatewayRoutesOf(settings);
+    const first = routes[0] === undefined ? undefined : settings.members[routes[0].member];
+    if (first === undefined) return undefined;
+    const hosted =
+      (this.settingsOf(target, WORKER_GATEWAY.key, settings).customDomains ?? []).length > 0;
+    const shielded = routes.some(({ member }) => {
+      const entry = settings.members[member];
+      return entry !== undefined && isPrivateWorkerMember(entry);
+    });
+    if (!hosted && !shielded) return undefined;
+    const parsed = CLOUDFLARE_WORKERS_SETTINGS_SCHEMA.shape.members.parse({
+      [WORKER_GATEWAY.key]: { path: first.path, kind: DeployKind.Services },
+    })[WORKER_GATEWAY.key];
+    return parsed === undefined ? undefined : { ...parsed, public: true, gateway: true };
   }
 
   /**
@@ -1320,7 +1469,9 @@ export class CloudflareWorkersProviderDriver extends Driver(RunwayProvider) {
               message:
                 member.service === undefined
                   ? "List a smoke check: every deploy step proves the new version answers it"
-                  : "List a smoke check or a customDomains entry (the service probes are smoked there): every deploy step proves the new version answers it",
+                  : member.gateway === true
+                    ? "Give the API gateway its host in this environment (gateway.environments.<env>.customDomains): its probes and every private service's are smoked there"
+                    : "List a smoke check, or give the API gateway its host in this environment (gateway.environments.<env>.customDomains): a private service's probes are smoked through it under its mount",
             },
           ]
         : []),
@@ -1375,13 +1526,7 @@ export class CloudflareWorkersProviderDriver extends Driver(RunwayProvider) {
 
   /** The Custom Domains of member `key` in the target's environment, the main host first. */
   private customDomainsOf(target: DeployTarget, key: string): readonly string[] {
-    return (
-      workerSettingsOf(
-        CLOUDFLARE_WORKERS_SETTINGS_SCHEMA.parse(target.settings),
-        key,
-        target.environment,
-      ).customDomains ?? []
-    );
+    return this.settingsOf(target, key).customDomains ?? [];
   }
 
   /**
@@ -1437,6 +1582,18 @@ export class CloudflareWorkersProviderDriver extends Driver(RunwayProvider) {
   /** Where `member`'s wrangler commands run and how they name its Worker (see `Place`). */
   private place(target: DeployTarget, key: string, member: Member): Place {
     const cwd = join(this.root, member.path);
+    if (member.gateway === true)
+      return {
+        cwd,
+        select: [
+          "--name",
+          gatewayWorkerNameOf(
+            CLOUDFLARE_WORKERS_SETTINGS_SCHEMA.parse(target.settings),
+            target.environment,
+          ),
+        ],
+        config: relative(cwd, join(this.root, WORKER_GATEWAY.files.deploy)),
+      };
     if (member.service === undefined) return { cwd, select: [] };
     return {
       cwd,
@@ -1450,6 +1607,8 @@ export class CloudflareWorkersProviderDriver extends Driver(RunwayProvider) {
    * `optionalVars`, with the refusals and warnings of `workerVarsOf` (STA-3696).
    */
   private varsOf(target: DeployTarget, key: string, member: Member): WorkerVars {
+    // The gateway reads no var: its folder is a service's, whose runway vars are that service's own.
+    if (member.gateway === true) return { values: [], issues: [], warnings: [] };
     return workerVarsOf({
       key,
       path: member.path,
@@ -1471,6 +1630,7 @@ export class CloudflareWorkersProviderDriver extends Driver(RunwayProvider) {
    * the job's environment as `$NAME`, since a plan reads no value.
    */
   private planVars(target: DeployTarget, key: string, member: Member): WorkerVars["values"] {
+    if (member.gateway === true) return [];
     const placeholders = new Proxy<Record<string, string>>(
       {},
       { get: (_, name) => (typeof name === "string" ? `$${name}` : undefined) },
@@ -1515,11 +1675,30 @@ export class CloudflareWorkersProviderDriver extends Driver(RunwayProvider) {
    * probes (gen's facts, else `WORKER_SERVICE_PROBES`) on each of its Custom Domains in the target's environment.
    */
   private smokesOf(target: DeployTarget, key: string, member: Member): readonly Smoke[] {
+    // The gateway proves its own version at its aggregated liveness probe on its API host.
+    if (member.gateway === true)
+      return this.customDomainsOf(target, key).map((domain) => ({
+        url: `https://${domain}${WORKER_SERVICE_PROBES.health}`,
+      }));
     if (member.smoke.length > 0 || member.service === undefined) return member.smoke;
     const probes =
       this.facts.get(key)?.probes ?? this.factsOnDisk(member)?.probes ?? WORKER_SERVICE_PROBES;
-    return this.customDomainsOf(target, key).flatMap((domain) =>
-      [probes.health, probes.ready].map((path) => ({ url: `https://${domain}${path}` })),
+    const own = this.customDomainsOf(target, key);
+    // A private service is smoked through the gateway under its mount (STA-3827): `/billing/healthz` on the API host.
+    // At the root mount, `/healthz` is the gateway's aggregate, so such a service lists its own smoke.
+    const mount = gatewayRoutesOf(CLOUDFLARE_WORKERS_SETTINGS_SCHEMA.parse(target.settings)).find(
+      (route) => route.member === key,
+    )?.mount;
+    const bases =
+      own.length > 0
+        ? own.map((domain) => `https://${domain}`)
+        : mount === undefined || mount === "/"
+          ? []
+          : this.customDomainsOf(target, WORKER_GATEWAY.key).map(
+              (domain) => `https://${domain}${mount}`,
+            );
+    return bases.flatMap((base) =>
+      [probes.health, probes.ready].map((path) => ({ url: `${base}${path}` })),
     );
   }
 
@@ -1672,6 +1851,18 @@ export class CloudflareWorkersProviderDriver extends Driver(RunwayProvider) {
     key: string,
     settings = CLOUDFLARE_WORKERS_SETTINGS_SCHEMA.parse(target.settings),
   ): WorkerSettings {
+    if (key === WORKER_GATEWAY.key && settings.members[key] === undefined)
+      // The gateway's layers are the target's own (base, defaults), then its block, then its environment's entry.
+      return workerSettingsOf(
+        {
+          ...settings,
+          members: {
+            [key]: settings.gateway as Parameters<typeof workerSettingsOf>[0]["members"][string],
+          },
+        },
+        key,
+        target.environment,
+      );
     const merged = workerSettingsOf(settings, key, target.environment);
     const member = settings.members[key];
     return member !== undefined && isPrivateWorkerMember(member)

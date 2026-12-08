@@ -52,6 +52,7 @@
       "name": "notes-note-created-v1"
     }
   ],
+  "routes": [],
   "secrets": ["NOTES_SIGNING_KEY"],
   "version": 1,
   "versionProof": {

@@ -55,6 +55,19 @@ export interface WorkerBuildFacts {
   /** Every secret name the service reads (`@Secret`), for Worker secrets or the Secrets Store. */
   readonly secrets: readonly string[];
 
+  /**
+   * The HTTP routes the Worker serves, as its route table matches them (`emitWorkerRoutes`): an action or query's
+   * method and path with its key and whether it admits the anonymous actor, then each controller under `*` (a
+   * controller answers every method and authenticates for itself). The product's API gateway builds its route table
+   * from them (STA-3827), so an unknown path is a 404 and a wrong method a 405 before any service is called.
+   */
+  readonly routes: readonly {
+    readonly method: string;
+    readonly path: string;
+    readonly endpoint: string;
+    readonly anonymous: boolean;
+  }[];
+
   /** The probe paths Runway's smoke checks read. */
   readonly probes: { readonly health: string; readonly ready: string };
 

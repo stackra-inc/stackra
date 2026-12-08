@@ -23,7 +23,11 @@
  *          100% when one is new; values are refused before anything ships; current and rollback name the Worker; and
  *          a hand-written member whose last migration tag is live keeps its staged rollout. STA-3827: a private service
  *          (no `public: true`) with its own Custom Domain is refused before plan or apply, never before a rollback, and
- *          a private service is rendered with workers.dev and Preview URLs off and no route.
+ *          a private service is rendered with workers.dev and Preview URLs off and no route. The gateway block: the
+ *          gateway plans as a Worker Runway names and configures, ships first with a service binding per routed
+ *          service and the API host, and each private service is smoked through it under its mount; a private service
+ *          with no gateway host is refused before anything ships; a record from before the gateway rolls back
+ *          without touching it.
  * Boundary: test only; the command runner, environment and fetch are fakes, and the member is a temporary folder.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0352 (decisions 1 and 3); ADR 0173; STA-1921; ADR 0536; STA-2786;
@@ -1951,5 +1955,166 @@ describe("CloudflareWorkersProviderDriver config and retries (STA-3696)", () => 
 
     await expect(driver.apply(WEB, SHA)).rejects.toThrow("deploy failed");
     expect(lines.some((line) => line.includes("retry"))).toBe(false);
+  });
+});
+
+/** Shared facts with no database and no Durable Object, so the gateway's own steps stand out. */
+const gatewayFactsOf = (member: string) => ({
+  ...(JSON.parse(
+    readFileSync(
+      new URL(
+        "../../../core/constants/__tests__/fixtures/worker-build-facts.fixture.json",
+        import.meta.url,
+      ),
+      "utf8",
+    ),
+  ) as Record<string, unknown>),
+  member,
+  durableObjects: [],
+  database: undefined,
+  queues: [],
+  crons: [],
+  buckets: [],
+  kv: [],
+  secrets: [],
+});
+
+/** The provider over a temporary repository, with gen's exporters faked. */
+function gatewayDriver() {
+  const root = mkdtempSync(join(tmpdir(), "runway-gateway-"));
+  mkdirSync(join(root, "services/billing"), { recursive: true });
+  mkdirSync(join(root, "services/usage"), { recursive: true });
+  const { run, calls, configs } = serviceRunner(root);
+  const smoked: string[] = [];
+  const plans: unknown[] = [];
+  const driver = Object.assign(new CloudflareWorkersProviderDriver(), {
+    root,
+    run,
+    env: { STACKRA_DIRECT_DATABASE_URL: "postgres://unused" },
+    fetch: async (url: string) => {
+      smoked.push(url);
+      return answer(200, VERSION, url);
+    },
+    resolveHost: async () => ({ found: true }),
+    smokeAttempts: 1,
+    smokeIntervalMs: 0,
+    log: () => undefined,
+    exportWorker: async (_root: string, path: string) =>
+      gatewayFactsOf(path.split("/").at(-1) ?? "") as never,
+    exportGateway: async (at: string, plan: unknown) => {
+      plans.push(plan);
+      mkdirSync(join(at, ".stackra/gateway"), { recursive: true });
+      writeFileSync(join(at, ".stackra/gateway/worker.js"), "export default {};\n");
+    },
+  });
+  return { root, driver, calls, configs, smoked, plans };
+}
+
+describe("CloudflareWorkersProviderDriver (the product's API gateway, STA-3827)", () => {
+  const TARGET: DeployTarget = {
+    id: "staging/services",
+    environment: "staging",
+    kind: "services",
+    destination: "cloudflare-workers",
+    settings: {
+      compatibilityDate: "2026-10-06",
+      gateway: {
+        name: "acme-gateway-{environment}",
+        environments: { staging: { customDomains: ["api.acme.example.com"] } },
+      },
+      members: {
+        billing: { path: "services/billing", service: { name: "acme-{member}-{environment}" } },
+        usage: { path: "services/usage", service: {} },
+      },
+    },
+    scope: {},
+  };
+
+  it("plans the gateway as a Worker of the services kind, named and configured by Runway", () => {
+    const steps = gatewayDriver()
+      .driver.plan(TARGET, SHA)
+      .filter((step) => step.args.includes("--name") || step.args.includes("--config"))
+      .map((step) => step.args.join(" "))
+      .filter((line) => line.includes("gateway"));
+    expect(steps).toEqual([
+      `exec wrangler versions upload --config ../../.stackra/gateway/wrangler.deploy.json --message ${SHA}`,
+      `exec wrangler versions deploy $SERVING@100 $VERSION@0 --message ${SHA} (0% smoke) --yes --name acme-gateway-staging`,
+      `exec wrangler versions deploy $VERSION@100 --message ${SHA} --yes --name acme-gateway-staging`,
+    ]);
+  });
+
+  it("ships the gateway first, binds every service, and smokes each service through it", async () => {
+    const { root, driver, calls, configs, smoked, plans } = gatewayDriver();
+    const record = await driver.apply(TARGET, SHA);
+    expect(record.reference).toBe(`gateway=${VERSION},billing=${VERSION},usage=${VERSION}`);
+    // gen wrote the module from every routed service's routes.
+    expect(plans).toEqual([
+      expect.objectContaining({
+        services: [
+          expect.objectContaining({ member: "billing", mount: "/billing", binding: "SVC_BILLING" }),
+          expect.objectContaining({ member: "usage", mount: "/usage", binding: "SVC_USAGE" }),
+        ],
+      }),
+    ]);
+    const [gateway, billing] = configs;
+    expect(gateway).toMatchObject({
+      name: "acme-gateway-staging",
+      main: "worker.js",
+      services: [
+        { binding: "SVC_BILLING", service: "acme-billing-staging" },
+        { binding: "SVC_USAGE", service: "usage-staging" },
+      ],
+      version_metadata: { binding: "CF_VERSION_METADATA" },
+      routes: [{ pattern: "api.acme.example.com", custom_domain: true }],
+    });
+    // The services keep no public hostname.
+    expect(billing).toMatchObject({
+      name: "acme-billing-staging",
+      workers_dev: false,
+      preview_urls: false,
+    });
+    expect(billing).not.toHaveProperty("routes");
+    expect(new Set(smoked)).toEqual(
+      new Set([
+        "https://api.acme.example.com/healthz",
+        "https://api.acme.example.com/billing/healthz",
+        "https://api.acme.example.com/billing/readyz",
+        "https://api.acme.example.com/usage/healthz",
+        "https://api.acme.example.com/usage/readyz",
+      ]),
+    );
+    // The gateway's wrangler commands run in the first service's folder and name the gateway.
+    expect(calls.some((call) => call.endsWith("--yes --name acme-gateway-staging"))).toBe(true);
+    // The rendered config is gone after the upload.
+    expect(existsSync(join(root, ".stackra/gateway/wrangler.deploy.json"))).toBe(false);
+  });
+
+  it("refuses a private service with no gateway host to smoke it through, before anything ships", async () => {
+    const { driver, calls } = gatewayDriver();
+    const bare = {
+      ...TARGET,
+      settings: { ...TARGET.settings, gateway: { name: "acme-gateway-{environment}" } },
+    };
+    const refused = await driver.apply(bare, SHA).catch((error: unknown) => error);
+    expect(refused).toBeInstanceOf(RunwayInvalidError);
+    expect((refused as Error).message).toContain("gateway.environments.<env>.customDomains");
+    expect(
+      calls.filter(
+        (call) => !call.includes("git rev-parse") && !call.includes("deployments status"),
+      ),
+    ).toEqual([]);
+  });
+
+  it("rolls back a record from before the gateway without touching the gateway", async () => {
+    const { driver, calls } = gatewayDriver();
+    await driver.rollback(TARGET, {
+      target: TARGET.id,
+      sha: OLD,
+      reference: `billing=${BEFORE},usage=${BEFORE}`,
+    });
+    expect(calls.filter((call) => call.includes("rollback"))).toEqual([
+      `<root>/services/billing$ pnpm exec wrangler rollback ${BEFORE} --message ${OLD} --name acme-billing-staging`,
+      `<root>/services/usage$ pnpm exec wrangler rollback ${BEFORE} --message ${OLD} --name usage-staging`,
+    ]);
   });
 });

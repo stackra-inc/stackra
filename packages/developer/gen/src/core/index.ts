@@ -6,6 +6,7 @@
  *          blocks (with `registerResources` and the resource label keys), a service's Encore wiring suite and the config
  *          that runs it (`emitEncoreWiringTest`, `ENCORE_WIRING_TEST`, `ENCORE_WIRING_CONFIG`, STA-2838), the generated service clients, the setting keys
  *          (`#stackra/settings`, stackra-209), the class-component facade (`#stackra/ui`, STA-2069), the tool configs,
+ *          the product's API gateway Worker (`emitGatewayWorker`, `GATEWAY_FILES`, STA-3827),
  *          the openapi projection, the docs-site target, its `DocsConfig` base and the docs member's `navigationOfMeta`, the public id prefix registry and
  *          `stackra db diff`'s expected schema, comparison and type map (STA-1808), the IR types, the surface targets and the extension bundle's modulepreload list), until `stackra gen` writes the
  *          entry barrels (STA-339).
@@ -94,6 +95,9 @@ export { emitWorkerBoot } from "#core/functions/emit-worker-boot.function";
 export { emitWorkerEntry } from "#core/functions/emit-worker-entry.function";
 export { emitWorkerFacts } from "#core/functions/emit-worker-facts.function";
 export { emitWorkerFiles } from "#core/functions/emit-worker-files.function";
+export { GATEWAY_FILES } from "#core/constants/gateway-files.constant";
+export { emitGatewayWorker } from "#core/functions/emit-gateway-worker.function";
+export type { GatewayWorkerPlan } from "#core/types/gateway-worker-plan.type";
 export { emitWorkerRoutes } from "#core/functions/emit-worker-routes.function";
 export { isWorkerLoadable } from "#core/functions/is-worker-loadable.function";
 export { workerConfigValues } from "#core/functions/worker-config-values.function";
