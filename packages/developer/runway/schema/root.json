@@ -2405,7 +2405,7 @@
     },
     "whiteLabel": {
       "type": "object",
-      "description": "Per-tenant build variants, started by an OS event: the entitlement that turns them on and the publishing modes (D14).",
+      "description": "Per-tenant build variants, started by an OS event: the entitlement that turns them on, the publishing modes (D14), the platform's own store identities and the distinctness questions (ADR 0545).",
       "additionalProperties": false,
       "properties": {
         "entitlement": {
@@ -2419,6 +2419,36 @@
           "items": {
             "enum": ["managed", "bring-your-own"]
           }
+        },
+        "platform": {
+          "type": "object",
+          "description": "The platform's own store identities, which a member's branded app never publishes under (ADR 0545 decision 6).",
+          "additionalProperties": false,
+          "properties": {
+            "appleTeams": {
+              "type": "array",
+              "description": "Every Apple team id that is the platform's. The mobile job refuses a member's own App Store connection whose team is one of them, or the app's own identity.ios.team.",
+              "items": {
+                "type": "string",
+                "pattern": "^[A-Z0-9]{10}$"
+              },
+              "examples": [["ABCDE12345"]]
+            },
+            "playMemberBinaries": {
+              "type": "boolean",
+              "description": "ADR 0545 decision 4: whether a member's branded Android binary may publish under the platform's Google Play account. Off by default; only the owner turns it on, per product."
+            }
+          }
+        },
+        "distinctness": {
+          "type": "array",
+          "uniqueItems": true,
+          "description": "The distinctness question ids a member answers before its own branded app is built (ADR 0545 decision 6); absent, the mobile job asks name_and_brand, own_content, features, support_url and privacy_url.",
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]*$"
+          },
+          "examples": [["name_and_brand", "own_content", "features", "support_url", "privacy_url"]]
         }
       }
     },

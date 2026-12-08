@@ -92,6 +92,7 @@ describe("@stackra/runway/node", () => {
       "RUNWAY_COMMANDS",
       "SCREENSHOT_CAPTURE_DEFAULTS",
       "SentryApiProjectsDriver",
+      "WHITE_LABEL_DISTINCTNESS_DEFAULTS",
       "WranglerEdgeKvDriver",
       "WranglerWorkerSecretsDriver",
       "ZitadelServiceAccountsDriver",

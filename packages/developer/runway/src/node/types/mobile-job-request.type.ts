@@ -4,15 +4,16 @@
  *          checkout of the app's template line (or where to check it out from), the commit being built, the environment, the resolved store accounts
  *          and, for a scope-started white-label build, the variant.
  * Boundary: type only; `runMobileJob` takes it. A merge starts the job without `variant`; an OS event for a scope
- *           starts it with one, and passes `requirements` when the variant publishes under the scope's own store
- *           account.
+ *           starts it with one, and passes `connections` and `requirements` when the variant publishes under the
+ *           scope's own store account.
  * Runtime: node
- * Governing contract: ADR 0439 (decisions 2 and 8); ADR 0352 (decision 3); ADR 0545 (open question 3, the
- *                     Requirements Center gate); STA-3735.
+ * Governing contract: ADR 0439 (decisions 2 and 8); ADR 0352 (decision 3); ADR 0545 (decision 6, the store
+ *                     connection port; open question 3, the Requirements Center gate); STA-3734; STA-3735.
  */
 import type { RunwayEnvironment } from "#core/enums/runway-environment.enum";
 import type { CommandRunner } from "#node/types/command-runner.type";
 import type { LineSource } from "#node/types/line-source.type";
+import type { MobileConnectionLookup } from "#node/types/mobile-connection-lookup.type";
 import type { MobileRequirementsGate } from "#node/types/mobile-requirements-gate.type";
 import type { MobileStoreAccount } from "#node/types/mobile-store-account.type";
 import type { MobileVariant } from "#node/types/mobile-variant.type";
@@ -35,6 +36,11 @@ export type MobileJobRequest = {
   readonly stores: readonly MobileStoreAccount[];
   /** The white-label variant, when a scope started the build. */
   readonly variant?: MobileVariant;
+  /** The store-connection port (ADR 0545 decision 6): required for a white-label variant published under a scope's
+   *  own store account (`owner: "scope"`), which is refused (fail closed) without it, while a Connection is missing
+   *  from the vault, or while the App Store Connection's team is the platform's. Not asked for with `buildOnly` or
+   *  without a variant. */
+  readonly connections?: MobileConnectionLookup;
   /** The Requirements Center gate: required for a white-label variant published under a scope's own store account
    *  (`owner: "scope"`), which is refused (fail closed) without it and while it lists a required item not done. The
    *  caller passes it; `@stackra/requirements` provides it structurally. Not asked for with `buildOnly` or without a

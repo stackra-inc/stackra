@@ -5,7 +5,7 @@ Stackra file contract:
 Purpose: the agent rules of @stackra/runway: where code goes, the schema, deploy, secrets and event fan-out rules, PII.
 Boundary: documentation only; the code and the ADRs win on any difference.
 Runtime: none
-Governing contract: ADR 0296; ADR 0352; ADR 0002 (2026-10-27 amendment, the `mintlify` provider); ADR 0400; ADR 0444 (`providers.tools`); ADR 0441; ADR 0439 (the mobile job); ADR 0441 as amended (D17 brand step, D19 capture job); ADR 0453 (`providers.npm`); ADR 0437 and app-shells 5.3, 15.7, 16.3, 16.4, 16.7 (the publish step); STA-863; STA-2860 (the masked deploy log); ADR 0260 (decision 4: the relay fan-out
+Governing contract: ADR 0296; ADR 0352; ADR 0002 (2026-10-27 amendment, the `mintlify` provider); ADR 0400; ADR 0444 (`providers.tools`); ADR 0441; ADR 0439 (the mobile job); ADR 0545 (white-label store accounts); ADR 0441 as amended (D17 brand step, D19 capture job); ADR 0453 (`providers.npm`); ADR 0437 and app-shells 5.3, 15.7, 16.3, 16.4, 16.7 (the publish step); STA-863; STA-2860 (the masked deploy log); ADR 0260 (decision 4: the relay fan-out
                     is gen's).
 -->
 
@@ -73,8 +73,12 @@ and only parses and prints; the work stays in the functions it calls.
 - The mobile job (`runMobileJob`) strips capabilities at build time from the template line's `capabilities.json`;
   never hard-code a capability, module, plugin or permission here (the one exception is `AD_ID_PERMISSION`, blocked
   unless an enabled flag lists it), and never hide a feature at run time instead. It
-  never publishes a white-label build under the platform's Apple account without the 4.2.6 and 4.3 record, and takes
-  store accounts resolved (`storeAccountsOf`, @stackra/infra-mobile); it never reads a store key.
+  never lets a white-label variant through under the platform's App Store account, nor its Google Play account while
+  `whiteLabel.platform.playMemberBinaries` is off (ADR 0545 decision 6, STA-3734): no record or `buildOnly`
+  unlocks it, and a new check joins `whiteLabelAccountProblems` with its own test. Under a scope's own accounts it
+  fails closed without the `connections` port or the Requirements Center gate. Platform team ids and distinctness
+  questions are runway data, never code. It takes store accounts resolved (`storeAccountsOf`,
+  @stackra/infra-mobile); it never reads a store key.
 - Mobile onboarding (`onboardMobile`, ADR 0482) reaches Apple, Google Play, Expo, Google Cloud, Firebase and Sentry
   only through its ports (`src/core/ports/`); each has a real driver and a `Memory…` driver in
   `src/node/drivers/`, and a new store call gets both. Drivers read secrets by NAME from the job's environment per
