@@ -87,9 +87,11 @@
   },
   "dependencies": {
     "@pulumi/pulumi": "catalog:infra",
+    "@stackra/actions": "workspace:*",
     "@stackra/config": "workspace:*",
     "@stackra/container": "workspace:*",
     "@stackra/contracts": "workspace:*",
+    "@stackra/events": "workspace:*",
     "@stackra/integrations": "workspace:*",
     "@stackra/runway": "workspace:*",
     "@stackra/validation": "workspace:*",

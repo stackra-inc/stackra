@@ -7572,6 +7572,9 @@ importers:
       '@pulumi/pulumi':
         specifier: catalog:infra
         version: 3.268.0(supports-color@10.2.2)(typescript@7.0.2)
+      '@stackra/actions':
+        specifier: workspace:*
+        version: link:../../application/actions
       '@stackra/config':
         specifier: workspace:*
         version: link:../../foundation/config
@@ -7581,6 +7584,9 @@ importers:
       '@stackra/contracts':
         specifier: workspace:*
         version: link:../../foundation/contracts
+      '@stackra/events':
+        specifier: workspace:*
+        version: link:../../foundation/events
       '@stackra/integrations':
         specifier: workspace:*
         version: link:../../communication/integrations
