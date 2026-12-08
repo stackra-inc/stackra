@@ -2,8 +2,8 @@
  * Stackra file contract:
  * Purpose: the "basic" demo of the drawers addressed by the URL: an `OverlayDrawer` at the standard width holding a
  *          `ResourceDrawer` (title, subtitle, a chip, Close, a scrolling body and a footer with Cancel and one primary
- *          action, which ⌘↵ also presses). Drag or arrow-key its inner edge: it snaps to 560, 760 or 1040 px and the
- *          width is remembered for its kind.
+ *          action, which ⌘↵ also presses). Drag or arrow-key its inner edge: it snaps to 400, 640 or 960 px and the
+ *          width is remembered for its kind; the width menu in the head sets it too.
  * Boundary: a demo with no props, @stackra/ui and local state only; the same file is the preview and the code shown.
  * Runtime: browser
  * Governing contract: showcase redesign spec (2026-10-27) section 4 (demo contract); ADR 0060 (light, dark, RTL);
@@ -37,7 +37,7 @@ export default function Basic() {
       <OverlayDrawer
         isOpen={isOpen}
         onOpenChange={setIsOpen}
-        size="standard"
+        width="standard"
         kind="playground-invoice"
       >
         <ResourceDrawer
