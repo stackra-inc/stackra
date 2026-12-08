@@ -90,3 +90,6 @@ export { stepClockTime } from "#core/functions/step-clock-time.function";
 export { timeOfClockAngle } from "#core/functions/time-of-clock-angle.function";
 export type { ClockFace } from "#core/types/clock-face.type";
 export { presenceSlotOf } from "#core/functions/presence-slot-of.function";
+export { localizedTextOf } from "#core/functions/localized-text-of.function";
+export { requirementActionsOf } from "#core/functions/requirement-actions-of.function";
+export { isRequirementUrl } from "#core/functions/is-requirement-url.function";
