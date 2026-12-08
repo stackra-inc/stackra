@@ -1,6 +1,6 @@
 /**
  * Stackra file contract:
- * Purpose: proves `isRequirementUrl` takes a full `https:` or `http:` address (trimmed) and refuses a bare host, another
+ * Purpose: proves `isRequirementUrl` takes a full `https:` address (trimmed) and refuses a bare host, another
  *          scheme, blank text and text that is no URL.
  * Boundary: unit test of a pure function.
  * Runtime: isomorphic
@@ -9,7 +9,7 @@
 import { isRequirementUrl } from "#core/functions/is-requirement-url.function";
 
 describe("isRequirementUrl", () => {
-  it.each(["https://example.com/privacy", "http://example.com", "  https://example.com/support  "])(
+  it.each(["https://example.com/privacy", "  https://example.com/support  "])(
     "takes %s",
     (value) => {
       expect(isRequirementUrl(value)).toBe(true);
@@ -20,6 +20,7 @@ describe("isRequirementUrl", () => {
     "",
     "   ",
     "example.com/privacy",
+    "http://example.com",
     "ftp://example.com",
     "mailto:help@example.com",
     "not a url",
