@@ -503,6 +503,10 @@
       "type": "string",
       "enum": ["services", "web", "mobile", "desktop", "docs"]
     },
+    "runway.EasSequenceStep": {
+      "type": "string",
+      "enum": ["asc-app-id", "asc-api-key", "apple-team", "android-first-upload", "profile-refresh"]
+    },
     "runway.EnvironmentTier": {
       "type": "string",
       "enum": ["staging", "launch", "growth"]
