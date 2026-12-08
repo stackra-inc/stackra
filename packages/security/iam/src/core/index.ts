@@ -2,7 +2,8 @@
  * Stackra file contract:
  * Purpose: Stand-in barrel: the `.` entry of @stackra/iam (the Permissions, Permission, Policy and Role kinds,
  *          Decision, Risk, SystemRole and AccessReason, the decision point, the pipeline and scope drivers, the memory
- *          and store-backed sources, the memory `RoleGrants` store and `IamStoresConfig` (ADR 0541), the field,
+ *          and store-backed sources, the memory `RoleGrants` store, its grant page types and `IamStoresConfig` (ADR
+ *          0541), the field,
  *          break-glass, dimension and existence helpers, the client's permission snapshot and the registration functions
  *          gen's entry calls) until `stackra gen` writes the entry barrels (STA-339).
  * Boundary: names each re-export and declares nothing. The port and the snapshot types are exported from
@@ -50,6 +51,8 @@ export type { CheckOptions } from "#core/types/check-options.type";
 export type { ColumnRule } from "#core/types/column-rule.type";
 export type { DimensionRegistration } from "#core/types/dimension-registration.type";
 export type { FieldPermissions } from "#core/types/field-permissions.type";
+export type { GrantPage } from "#core/types/grant-page.type";
+export type { GrantPageQuery } from "#core/types/grant-page-query.type";
 export type { MemoryPolicyState } from "#core/types/memory-policy-state.type";
 export type { PolicyClass } from "#core/types/policy-class.type";
 export type { PolicyOptions } from "#core/types/policy-options.type";

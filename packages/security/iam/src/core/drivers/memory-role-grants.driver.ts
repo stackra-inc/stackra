@@ -23,6 +23,8 @@ import type { HeldGrant } from "#contracts/types/held-grant.type";
 import { checkRoleGrant } from "#core/functions/check-role-grant.function";
 import { grantOf } from "#core/functions/grant-of.function";
 import { grantPageLimit } from "#core/functions/grant-page-limit.function";
+import type { GrantPage } from "#core/types/grant-page.type";
+import type { GrantPageQuery } from "#core/types/grant-page-query.type";
 
 /** One kept grant and its place in write order. */
 interface Row {
@@ -91,12 +93,9 @@ export class MemoryRoleGrantsDriver extends Driver(RoleGrants) {
   /**
    * A page of every kept grant, expired ones included (the IAM service shows and cleans them), in write order.
    *
-   * @throws RangeError for a page size outside 1 to 100 or a cursor this list did not give.
+   * @throws RangeError when the page size is not 1 to 100, or the cursor is not a write-order place this list gave.
    */
-  async list(input: { readonly cursor?: string; readonly limit?: number } = {}): Promise<{
-    readonly items: readonly HeldGrant[];
-    readonly nextCursor: string | null;
-  }> {
+  async list(input: GrantPageQuery = {}): Promise<GrantPage> {
     const limit = grantPageLimit(input.limit);
     const after = cursorOf(input.cursor);
     // a Map iterates in insertion order and a renewal re-inserts, so write order is kept without a sort

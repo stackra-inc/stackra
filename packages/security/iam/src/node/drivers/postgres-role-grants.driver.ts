@@ -33,6 +33,8 @@ import type { Grant, HeldGrant } from "#contracts/index";
 import { checkRoleGrant } from "#core/functions/check-role-grant.function";
 import { grantOf } from "#core/functions/grant-of.function";
 import { grantPageLimit } from "#core/functions/grant-page-limit.function";
+import type { GrantPage } from "#core/types/grant-page.type";
+import type { GrantPageQuery } from "#core/types/grant-page-query.type";
 
 /** The table. */
 const GRANTS = '"iam"."role_grants"';
@@ -167,10 +169,7 @@ export class PostgresRoleGrantsDriver extends Driver(RoleGrants) {
    *
    * @throws RangeError for a page size outside 1 to 100 or a cursor this list did not give.
    */
-  async list(input: { readonly cursor?: string; readonly limit?: number } = {}): Promise<{
-    readonly items: readonly HeldGrant[];
-    readonly nextCursor: string | null;
-  }> {
+  async list(input: GrantPageQuery = {}): Promise<GrantPage> {
     const limit = grantPageLimit(input.limit);
     if (input.cursor !== undefined && !isPublicId(input.cursor, "rgr"))
       throw new RangeError("The cursor is not one this list gave");
