@@ -7,8 +7,10 @@
  *          off; under a scope's own account only when its Connection is in the vault, its Apple team is not the
  *          platform's, the listing names the member as seller and copyright holder and the distinctness answers are
  *          recorded), refuses a white-label build under a scope's own store account (fail closed) until the
- *          Requirements Center gate (`requirements`) reports no required item open for that store, writes the
- *          template checkout's Expo config with the capability flags applied
+ *          Requirements Center gate (`requirements`) reports no required item open for that store, refuses a build
+ *          whose linked native modules lack an iOS purpose string (in the base config or a locale file it names,
+ *          `checkPurposeStrings`, STA-3692), writes the template checkout's Expo config with the capability flags
+ *          applied
  *          (unused plugins, native modules, permission strings and entitlements left out, the Firebase config files
  *          copied in), writes its `eas.json` profiles with the product's exact toolchain pins (the build profile and
  *          channel are the environment's `mobile.channel`, else the app's `eas.channel`), installs the
@@ -57,6 +59,7 @@ import { appleTeamEnvOf } from "#core/functions/apple-team-env-of.function";
 import { easPreflight } from "#core/functions/eas-preflight.function";
 import { EasProviderDriver } from "#node/drivers/eas-provider.driver";
 import { capabilityConfig } from "#node/functions/capability-config.function";
+import { checkPurposeStrings } from "#node/functions/check-purpose-strings.function";
 import { checkoutLine } from "#node/functions/checkout-line.function";
 import { checkoutMember } from "#node/functions/checkout-member.function";
 import { easJsonOf } from "#node/functions/eas-json-of.function";
@@ -248,6 +251,29 @@ export async function runMobileJob(request: MobileJobRequest): Promise<MobileJob
     capabilities,
     variant,
   });
+  // Every purpose string the linked native modules need, in the base config and in each locale file it names, before
+  // anything is written or built: Apple refuses an upload that links a protected API without one (ITMS-90683,
+  // STA-3692), and finds out only after the build. The linked modules are the template's dependencies less the
+  // ones the capability flags leave out of autolinking.
+  const linked = Object.keys(
+    blockOf(readJson(join(templateDir, "package.json")), "dependencies"),
+  ).filter((name) => !capabilities.excludedModules.includes(name));
+  const locales = Object.fromEntries(
+    Object.entries(blockOf(config, "locales"))
+      .filter((pair): pair is [string, string] => typeof pair[1] === "string")
+      .map(([locale, file]) => [locale, readJson(join(templateDir, file))]),
+  );
+  const missing = checkPurposeStrings({ modules: linked, expo: config, locales });
+  if (missing.length > 0) {
+    throw new RunwayInvalidError(
+      "app.json",
+      missing.map((finding) => ({
+        path:
+          finding.locale === undefined ? "expo.ios.infoPlist" : `expo.locales.${finding.locale}`,
+        message: finding.message,
+      })),
+    );
+  }
   // Firebase config files from onboarding (ADR 0482 decision 5) travel into the checkout beside app.json.
   const assets = join(repository, entry.assets ?? `assets/mobile/${app}`);
   for (const platform of ["ios", "android"] as const) {

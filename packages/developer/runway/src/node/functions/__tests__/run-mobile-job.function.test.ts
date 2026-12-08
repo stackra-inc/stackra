@@ -18,7 +18,9 @@
  *          app, a product app without a variant, goes through the ordinary job. The Requirements Center gate (ADR 0545
  *          open question 3): a variant under a scope's own store account is refused without the gate or while it lists
  *          required items open (every store in one refusal), runs when it lists none, a `buildOnly` run is gated too,
- *          and the gate is never asked for a build without a variant or a platform-owned account.
+ *          and the gate is never asked for a build without a variant or a platform-owned account. A template whose
+ *          linked native modules lack an iOS purpose string, in the base config or a locale file, is refused before
+ *          anything is written or built (STA-3692).
  * Boundary: test only; runs in a temporary folder with a fake command runner and an in-memory connection lookup, so
  *           nothing reaches git, EAS or a vault.
  * Runtime: node (vitest)
@@ -783,5 +785,68 @@ describe("runMobileJob", () => {
         "eas build --profile production --platform all --non-interactive --no-wait --json",
       );
     });
+  });
+});
+
+/** Writes the template's package.json with `dependencies`. */
+function dependOn(...names: string[]): void {
+  writeFileSync(
+    join(templateDir, "package.json"),
+    JSON.stringify({
+      name: "mobile",
+      dependencies: Object.fromEntries(names.map((name) => [name, "1.0.0"])),
+    }),
+  );
+}
+
+describe("runMobileJob purpose strings", () => {
+  it("refuses a build whose linked module lacks its purpose string, before anything is built", async () => {
+    // expo-file-system links the photo library API: Apple's ITMS-90683 refusal at upload (STA-3692).
+    dependOn("expo-file-system");
+    const before = readFileSync(join(templateDir, "app.json"), "utf8");
+    expect(await issuePaths(runMobileJob(request()))).toEqual(["expo.ios.infoPlist"]);
+    expect(readFileSync(join(templateDir, "app.json"), "utf8")).toBe(before);
+    expect(calls).toEqual([]);
+  });
+
+  it("refuses a build whose locale file lacks a translation the module needs", async () => {
+    dependOn("expo-file-system");
+    writeFileSync(
+      join(templateDir, "app.json"),
+      JSON.stringify({
+        expo: {
+          name: "Template",
+          slug: "template",
+          ios: { infoPlist: { NSPhotoLibraryUsageDescription: "Only the picture you pick." } },
+          locales: { ar: "./locales/ar.json" },
+        },
+      }),
+    );
+    mkdirSync(join(templateDir, "locales"));
+    writeFileSync(join(templateDir, "locales", "ar.json"), JSON.stringify({}));
+    expect(await issuePaths(runMobileJob(request()))).toEqual(["expo.locales.ar"]);
+  });
+
+  it("builds once every linked module's string is there in each language, and ignores a module a flag leaves out", async () => {
+    // expo-camera is the scanner flag's module, which the app does not enable: it is left out of autolinking.
+    dependOn("expo-file-system", "expo-camera");
+    writeFileSync(
+      join(templateDir, "app.json"),
+      JSON.stringify({
+        expo: {
+          name: "Template",
+          slug: "template",
+          ios: { infoPlist: { NSPhotoLibraryUsageDescription: "Only the picture you pick." } },
+          locales: { ar: "./locales/ar.json" },
+        },
+      }),
+    );
+    mkdirSync(join(templateDir, "locales"));
+    writeFileSync(
+      join(templateDir, "locales", "ar.json"),
+      JSON.stringify({ NSPhotoLibraryUsageDescription: "الصورة التي تختارها فقط." }),
+    );
+    const result = await runMobileJob(request());
+    expect(result.record.reference).toBe("build-ios,build-android");
   });
 });
