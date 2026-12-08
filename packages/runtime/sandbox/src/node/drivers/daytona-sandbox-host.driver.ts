@@ -21,15 +21,15 @@
  */
 import { Driver } from "@stackra/container";
 
-import { SandboxHost } from "#contracts/index";
-import type {
-  SandboxExecRequest,
-  SandboxExecResult,
-  SandboxExposedPort,
-  SandboxFileEntry,
-  SandboxRef,
-  SandboxSnapshotRef,
-  SandboxSpec,
+import {
+  SandboxHost,
+  type SandboxExecRequest,
+  type SandboxExecResult,
+  type SandboxExposedPort,
+  type SandboxFileEntry,
+  type SandboxRef,
+  type SandboxSnapshotRef,
+  type SandboxSpec,
 } from "#contracts/index";
 import type { SandboxConfig } from "#config/sandbox.config";
 import { LIST_FOLDER_SCRIPT } from "#core/constants/list-folder-script.constant";
@@ -39,6 +39,7 @@ import { base64Bytes } from "#core/functions/base64-bytes.function";
 import { parseFolderListing } from "#core/functions/parse-folder-listing.function";
 import { requireEgressProxy } from "#core/functions/require-egress-proxy.function";
 import { shellQuote } from "#core/functions/shell-quote.function";
+import { timedShellLine } from "#core/functions/timed-shell-line.function";
 import { writeFileCommands } from "#core/functions/write-file-commands.function";
 
 /** How long `create` waits for a sandbox to start, and how often it asks. */
@@ -124,11 +125,9 @@ export class DaytonaSandboxHostDriver extends Driver(SandboxHost, {
   /** Implements `SandboxHost.exec`, documented there. */
   async exec(ref: SandboxRef, request: SandboxExecRequest): Promise<SandboxExecResult> {
     await this.owned(ref);
-    const seconds = Math.max(1, Math.ceil(request.timeoutMs / 1000));
     const env = Object.entries(request.env ?? {}).map(([name, value]) => `${name}=${value}`);
     const argv = [...(env.length > 0 ? ["env", ...env] : []), ...request.command];
-    let line = shellQuote(["timeout", "-s", "KILL", `${seconds}s`, ...argv]);
-    if (request.stdin !== undefined) line = `printf %s ${shellQuote([request.stdin])} | ${line}`;
+    const { line, seconds } = timedShellLine(argv, request);
     const started = Date.now();
     const result = await this.run(ref, line, request.cwd, seconds + 5);
     const durationMs = Date.now() - started;
