@@ -9,5 +9,17 @@ import { keys } from "@stackra/i18n";
 
 /** The turnstile namespace's keys. */
 export const TURNSTILE_KEYS = keys({
-  turnstile: ["email", "send", "sent", "not_sent", "test_key", "blocked_key", "waiting", "refused"],
+  turnstile: [
+    "email",
+    "send",
+    "sent",
+    "not_sent",
+    "test_key",
+    "blocked_key",
+    "waiting",
+    "refused",
+    "checking",
+    "not_ready",
+    "visible_key",
+  ],
 });

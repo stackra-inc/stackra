@@ -1909,7 +1909,7 @@
   },
   "free/turnstile": {
     "partsCount": 1,
-    "propsCount": 3,
+    "propsCount": 24,
     "react": true
   },
   "free/two-column-layout": {

@@ -5085,6 +5085,9 @@
         },
         "blocked": {
           "title": "A refused visitor"
+        },
+        "visible": {
+          "title": "Always visible"
         }
       },
       "chart_legend": {
@@ -8740,11 +8743,11 @@
         },
         "turnstile": {
           "headline": "Keep bots out without a puzzle.",
-          "intro": "The widget loads Cloudflare's script once, puts its token in a hidden field and the server checks it.",
+          "intro": "The widget stays invisible unless Cloudflare needs the visitor: it checks as the form loads, puts its token in a hidden field, renews it before it expires, and the server checks it.",
           "tags": "Forms · Security · Cloudflare",
           "what": "Cloudflare's bot check, drawn where the form needs it.",
           "when": "Use it on a public form that bots abuse: sign up, contact or password reset.",
-          "rtl": "Cloudflare draws the widget in the browser's language; it sits at the start of the form row."
+          "rtl": "The widget speaks the page's language and follows its light or dark scheme from the DesignSystemProvider, not the browser's."
         },
         "chart_legend": {
           "headline": "Which colour is which.",

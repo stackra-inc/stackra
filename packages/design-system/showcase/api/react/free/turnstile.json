@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "b8c43d102d18bd10",
+    "hash": "23c0a6157e88a138",
     "propsFiles": ["ui/src/react/turnstile/turnstile.props.ts"]
   },
   "importLine": "import { Turnstile } from \"@stackra/ui/react\";",
@@ -9,11 +9,53 @@
     {
       "events": [
         {
+          "description": "Called with the token each time the check passes, including after an automatic refresh.",
+          "name": "onSuccess",
+          "required": false,
+          "source": "stackra",
+          "type": "(token: string) => void"
+        },
+        {
           "description": "Called with Cloudflare's error code when the challenge fails (a refused visitor, a network error); the form then\nhas no token, so the server refuses the post.",
           "name": "onError",
           "required": false,
           "source": "stackra",
           "type": "(code: string) => void"
+        },
+        {
+          "description": "Called when the token expires; with `refreshExpired` `auto` a new one follows through `onSuccess`.",
+          "name": "onExpired",
+          "required": false,
+          "source": "stackra",
+          "type": "() => void"
+        },
+        {
+          "description": "Called just before Cloudflare shows a challenge the visitor must answer (the widget becomes visible).",
+          "name": "onBeforeInteractive",
+          "required": false,
+          "source": "stackra",
+          "type": "() => void"
+        },
+        {
+          "description": "Called once that challenge has gone (the widget hides again under `interaction-only`).",
+          "name": "onAfterInteractive",
+          "required": false,
+          "source": "stackra",
+          "type": "() => void"
+        },
+        {
+          "description": "Called when an interactive challenge timed out without an answer.",
+          "name": "onTimeout",
+          "required": false,
+          "source": "stackra",
+          "type": "() => void"
+        },
+        {
+          "description": "Called when the visitor's browser cannot run Turnstile.",
+          "name": "onUnsupported",
+          "required": false,
+          "source": "stackra",
+          "type": "() => void"
         }
       ],
       "name": "Turnstile",
@@ -31,6 +73,111 @@
           "required": false,
           "source": "stackra",
           "type": "string"
+        },
+        {
+          "description": "When the widget shows. `interaction-only` (the default) keeps it invisible and takes no room in the layout until\nCloudflare asks the visitor to act, then shows it at once; `always` shows the box the whole time (the old\ndefault, to opt back into a visible widget); `execute` shows it only while a check runs.",
+          "name": "appearance",
+          "required": false,
+          "source": "stackra",
+          "type": "\"execute\" | \"always\" | \"interaction-only\""
+        },
+        {
+          "description": "When the check runs. `render` (the default) starts it as soon as the widget mounts, so the token is ready before\nthe visitor submits; `execute` waits for `TurnstileHandle.execute()`.",
+          "name": "execution",
+          "required": false,
+          "source": "stackra",
+          "type": "\"render\" | \"execute\""
+        },
+        {
+          "description": "What happens when a token expires (after about 300 seconds). `auto` (the default) gets a new one with no visible\nchange; `manual` asks the visitor to refresh; `never` leaves it expired.",
+          "name": "refreshExpired",
+          "required": false,
+          "source": "stackra",
+          "type": "\"auto\" | \"manual\" | \"never\""
+        },
+        {
+          "description": "What happens when an interactive challenge times out. Cloudflare's own `auto` when left out.",
+          "name": "refreshTimeout",
+          "required": false,
+          "source": "stackra",
+          "type": "\"auto\" | \"manual\" | \"never\""
+        },
+        {
+          "description": "The widget's colours. Defaults to the nearest DesignSystemProvider's light or dark scheme, or Cloudflare's `auto`\n(the browser's preference) without a provider.",
+          "name": "theme",
+          "required": false,
+          "source": "stackra",
+          "type": "\"auto\" | \"light\" | \"dark\""
+        },
+        {
+          "description": "The widget's language, a BCP 47 tag such as `ar` or `en-US`. Defaults to the nearest DesignSystemProvider's\nlocale, so the challenge speaks the page's language, not the browser's; Cloudflare's `auto` without a provider.",
+          "name": "language",
+          "required": false,
+          "source": "stackra",
+          "type": "string"
+        },
+        {
+          "description": "The widget's size once it shows: `normal`, `flexible` (as wide as its container) or `compact`.",
+          "name": "size",
+          "required": false,
+          "source": "stackra",
+          "type": "\"normal\" | \"compact\" | \"flexible\""
+        },
+        {
+          "description": "A label (up to 32 letters, digits, `_` or `-`) that the server's verification returns, to tell widgets apart.",
+          "name": "action",
+          "required": false,
+          "source": "stackra",
+          "type": "string"
+        },
+        {
+          "description": "Customer data (up to 255 letters, digits, `_` or `-`) that the server's verification returns.",
+          "name": "cData",
+          "required": false,
+          "source": "stackra",
+          "type": "string"
+        },
+        {
+          "description": "The widget's tab index, for a form that sets its own tab order.",
+          "name": "tabIndex",
+          "required": false,
+          "source": "stackra",
+          "type": "number"
+        },
+        {
+          "description": "False to leave out the hidden response input entirely (the token then reaches the app only through callbacks).",
+          "name": "responseField",
+          "required": false,
+          "source": "stackra",
+          "type": "boolean"
+        },
+        {
+          "description": "Whether a failed check retries on its own (`auto`, Cloudflare's default) or waits for the visitor (`never`).",
+          "name": "retry",
+          "required": false,
+          "source": "stackra",
+          "type": "\"auto\" | \"never\""
+        },
+        {
+          "description": "The wait between automatic retries, in milliseconds (Cloudflare's default when left out).",
+          "name": "retryInterval",
+          "required": false,
+          "source": "stackra",
+          "type": "number"
+        },
+        {
+          "description": "False to hide Cloudflare's feedback report when a check fails.",
+          "name": "feedbackEnabled",
+          "required": false,
+          "source": "stackra",
+          "type": "boolean"
+        },
+        {
+          "description": "A handle to wait for the token, read it, reset the widget or run a deferred check.",
+          "name": "ref",
+          "required": false,
+          "source": "stackra",
+          "type": "Ref<TurnstileHandle>"
         }
       ]
     }

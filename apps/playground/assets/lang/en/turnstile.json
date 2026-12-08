@@ -6,5 +6,8 @@
   "test_key": "Uses Cloudflare's test key that always passes.",
   "blocked_key": "Uses Cloudflare's test key that always refuses, so the form never gets a token.",
   "waiting": "Waiting for Cloudflare…",
-  "refused": "Cloudflare refused the visitor (error {code}); the form has no token."
+  "refused": "Cloudflare refused the visitor (error {code}); the form has no token.",
+  "checking": "Waiting for the bot check to finish…",
+  "not_ready": "The bot check did not finish in time. Try again in a moment.",
+  "visible_key": "appearance=\"always\" shows Cloudflare's box the whole time, the old default."
 }

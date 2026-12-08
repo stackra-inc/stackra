@@ -7492,9 +7492,30 @@
     },
     "turnstile": {
       "Turnstile": {
+        "action": "A label (up to 32 letters, digits, `_` or `-`) that the server's verification returns, to tell widgets apart.",
+        "appearance": "When the widget shows. `interaction-only` (the default) keeps it invisible and takes no room in the layout until\nCloudflare asks the visitor to act, then shows it at once; `always` shows the box the whole time (the old\ndefault, to opt back into a visible widget); `execute` shows it only while a check runs.",
+        "cData": "Customer data (up to 255 letters, digits, `_` or `-`) that the server's verification returns.",
+        "execution": "When the check runs. `render` (the default) starts it as soon as the widget mounts, so the token is ready before\nthe visitor submits; `execute` waits for `TurnstileHandle.execute()`.",
+        "feedbackEnabled": "False to hide Cloudflare's feedback report when a check fails.",
+        "language": "The widget's language, a BCP 47 tag such as `ar` or `en-US`. Defaults to the nearest DesignSystemProvider's\nlocale, so the challenge speaks the page's language, not the browser's; Cloudflare's `auto` without a provider.",
         "name": "The name the token is posted under; Cloudflare's own `cf-turnstile-response` when left out.",
+        "onAfterInteractive": "Called once that challenge has gone (the widget hides again under `interaction-only`).",
+        "onBeforeInteractive": "Called just before Cloudflare shows a challenge the visitor must answer (the widget becomes visible).",
         "onError": "Called with Cloudflare's error code when the challenge fails (a refused visitor, a network error); the form then\nhas no token, so the server refuses the post.",
-        "siteKey": "The site key; the app's `VITE_TURNSTILE_SITE_KEY` when left out."
+        "onExpired": "Called when the token expires; with `refreshExpired` `auto` a new one follows through `onSuccess`.",
+        "onSuccess": "Called with the token each time the check passes, including after an automatic refresh.",
+        "onTimeout": "Called when an interactive challenge timed out without an answer.",
+        "onUnsupported": "Called when the visitor's browser cannot run Turnstile.",
+        "ref": "A handle to wait for the token, read it, reset the widget or run a deferred check.",
+        "refreshExpired": "What happens when a token expires (after about 300 seconds). `auto` (the default) gets a new one with no visible\nchange; `manual` asks the visitor to refresh; `never` leaves it expired.",
+        "refreshTimeout": "What happens when an interactive challenge times out. Cloudflare's own `auto` when left out.",
+        "responseField": "False to leave out the hidden response input entirely (the token then reaches the app only through callbacks).",
+        "retry": "Whether a failed check retries on its own (`auto`, Cloudflare's default) or waits for the visitor (`never`).",
+        "retryInterval": "The wait between automatic retries, in milliseconds (Cloudflare's default when left out).",
+        "siteKey": "The site key; the app's `VITE_TURNSTILE_SITE_KEY` when left out.",
+        "size": "The widget's size once it shows: `normal`, `flexible` (as wide as its container) or `compact`.",
+        "tabIndex": "The widget's tab index, for a form that sets its own tab order.",
+        "theme": "The widget's colours. Defaults to the nearest DesignSystemProvider's light or dark scheme, or Cloudflare's `auto`\n(the browser's preference) without a provider."
       }
     },
     "two_column_layout": {
