@@ -872,7 +872,9 @@
     "open": "Apri {name}",
     "uploading": "Caricamento in corso",
     "failed": "Caricamento non riuscito",
-    "retry": "Riprova {name}"
+    "retry": "Riprova {name}",
+    "scanning": "Controllo antivirus in corso",
+    "blocked": "Bloccato: non ha superato il controllo antivirus"
   },
   "pdf_preview": {
     "title": "Anteprima di {name}",

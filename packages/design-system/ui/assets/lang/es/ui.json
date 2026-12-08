@@ -872,7 +872,9 @@
     "open": "Abrir {name}",
     "uploading": "Subiendo",
     "failed": "Error al subir",
-    "retry": "Reintentar {name}"
+    "retry": "Reintentar {name}",
+    "scanning": "Buscando virus",
+    "blocked": "Bloqueado: no superó el análisis antivirus"
   },
   "pdf_preview": {
     "title": "Vista previa de {name}",

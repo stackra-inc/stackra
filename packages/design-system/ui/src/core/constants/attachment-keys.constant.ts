@@ -12,7 +12,16 @@ import { keys } from "@stackra/i18n";
 /** The AttachmentCard's and ShareButton's keys. */
 export const ATTACHMENT_KEYS = keys({
   ui: {
-    attachment_card: ["remove", "download", "open", "uploading", "failed", "retry"],
+    attachment_card: [
+      "remove",
+      "download",
+      "open",
+      "uploading",
+      "failed",
+      "retry",
+      "scanning",
+      "blocked",
+    ],
     share_button: ["share", "copied", "copy_link"],
   },
 });

@@ -36,6 +36,8 @@ describe("UI_ICONS (web)", () => {
     "circle-dot",
     "hourglass",
     "message-circle",
+    // The AttachmentCard's mark for a file the virus check blocked (STA-3799).
+    "shield-alert",
   ] as const)("draws %s without the app registering it", (name) => {
     expect(UI_ICONS[name]).toBeDefined();
     const { container } = render(<Icon name={name} />);

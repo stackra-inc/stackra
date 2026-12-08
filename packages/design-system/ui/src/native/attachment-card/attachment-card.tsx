@@ -1,18 +1,23 @@
 /**
  * Stackra file contract:
  * Purpose: the native `AttachmentCard`: one attached file as a bordered row: its thumbnail or a type mark, its name
- *          (pressable when `onOpen` is set), then "PDF · 2.4 MB", an upload's bar, or why it failed; then its retry,
- *          download and remove buttons.
+ *          (pressable when `onOpen` is set), then "PDF · 2.4 MB", an upload's bar, why it failed, or its virus check
+ *          ("Checking for viruses" with a spinner, or "Blocked" in the danger tone with a shield mark); then its retry,
+ *          download and remove buttons. While the check runs or after it blocked the file, the file cannot be opened
+ *          or downloaded and a blocked file shows no preview; only remove stays.
  * Boundary: composes Thumbnail, Icon, IconButton, ProgressBar and Text; the name and its line read as one element,
  *           and each button is named with the file. Uniwind's `flex-row` follows the layout direction, so the row
- *           mirrors in right-to-left.
+ *           mirrors in right-to-left. The state is in words, never colour alone, and one rule picks it on both
+ *           runtimes (`attachmentStatusOf`).
  * Runtime: react-native
- * Governing contract: ADR 0302 (decision 3); ADR 0060 (right-to-left); STA-1371.
+ * Governing contract: ADR 0302 (decision 3); ADR 0060 (right-to-left); STA-1371; STA-3799 (the scanning and blocked
+ *          states).
  */
 import type { ReactElement } from "react";
 import { Pressable, View } from "react-native";
 
 import { ATTACHMENT_KEYS } from "#core/constants/attachment-keys.constant";
+import { attachmentStatusOf } from "#core/functions/attachment-status-of.function";
 import { fileKindOf } from "#core/functions/file-kind-of.function";
 import { formatFileSize } from "#core/functions/format-file-size.function";
 import { isolateText } from "#core/functions/isolate-text.function";
@@ -23,6 +28,7 @@ import { useDesignSystem } from "#native/design-system-provider/use-design-syste
 import { Icon } from "#native/icon/icon";
 import { IconButton } from "#native/icon-button/icon-button";
 import { ProgressBar } from "#native/progress-bar/progress-bar";
+import { Spinner } from "#native/spinner/spinner";
 import { Text } from "#native/text/text";
 import { Thumbnail } from "#native/thumbnail/thumbnail";
 
@@ -37,6 +43,7 @@ export function AttachmentCard({
   previewSrc,
   progress,
   error,
+  scan,
   onOpen,
   onDownload,
   onRetry,
@@ -46,8 +53,12 @@ export function AttachmentCard({
   const t = useUiText();
   const { locale } = useDesignSystem();
   const kind = fileKindOf(name, type);
-  const isFailed = error !== undefined;
-  const isUploading = !isFailed && progress !== undefined;
+  const status = attachmentStatusOf({ error, progress, scan });
+  const isFailed = status === "error";
+  const isBlocked = status === "blocked";
+  const isDanger = isFailed || isBlocked;
+  // While the virus check runs, and after it blocked the file, nothing opens or downloads it.
+  const isHeld = isBlocked || status === "scanning";
   // Each part is isolated, so "PDF" and "2.4 MB" keep their order around the dot in an Arabic line.
   const meta = [kind.extension, size === undefined ? "" : formatFileSize(size, locale)]
     .filter(Boolean)
@@ -57,38 +68,46 @@ export function AttachmentCard({
     ? error === ""
       ? t(K.failed)
       : error
-    : isUploading
+    : status === "uploading"
       ? t(K.uploading)
-      : meta;
+      : isHeld
+        ? t(isBlocked ? K.blocked : K.scanning)
+        : meta;
 
   return (
     <View
-      className={`w-full flex-row items-center gap-3 rounded-[var(--radius-container)] border bg-surface p-2 pe-1 ${isFailed ? "border-danger" : "border-border"} ${className ?? ""}`}
+      className={`w-full flex-row items-center gap-3 rounded-[var(--radius-container)] border bg-surface p-2 pe-1 ${isDanger ? "border-danger" : "border-border"} ${className ?? ""}`}
     >
       <Pressable
         className="min-w-0 flex-1 flex-row items-center gap-3"
         accessibilityLabel={line ? `${name}, ${line}` : name}
-        {...(onOpen ? { accessibilityRole: "button" as const, onPress: onOpen } : {})}
+        {...(onOpen && !isHeld ? { accessibilityRole: "button" as const, onPress: onOpen } : {})}
       >
-        {previewSrc ? (
+        {previewSrc && !isBlocked ? (
           <Thumbnail size="sm" src={previewSrc} fallback={kind.icon} />
         ) : (
           <View
-            className={`size-10 items-center justify-center rounded-[var(--radius-control)] ${isFailed ? "bg-danger-soft" : "bg-default"}`}
+            className={`size-10 items-center justify-center rounded-[var(--radius-control)] ${isDanger ? "bg-danger-soft" : "bg-default"}`}
           >
-            <Icon name={kind.icon} tone={isFailed ? "danger" : "muted"} />
+            <Icon
+              name={isBlocked ? "shield-alert" : kind.icon}
+              tone={isDanger ? "danger" : "muted"}
+            />
           </View>
         )}
         <View className="min-w-0 flex-1 gap-1">
           <Text isTruncated className="font-medium">
             {isolatedFileNameOf(name)}
           </Text>
-          {isUploading ? (
+          {status === "uploading" ? (
             <ProgressBar size="sm" label={t(K.uploading)} value={progress} />
           ) : line ? (
-            <Text type="small" tone={isFailed ? "danger" : "muted"} isTruncated>
-              {line}
-            </Text>
+            <View className="flex-row items-center gap-1.5">
+              {status === "scanning" ? <Spinner size="sm" /> : null}
+              <Text type="small" tone={isDanger ? "danger" : "muted"} isTruncated>
+                {line}
+              </Text>
+            </View>
           ) : null}
         </View>
       </Pressable>
@@ -101,7 +120,7 @@ export function AttachmentCard({
           onPress={onRetry}
         />
       ) : null}
-      {onDownload && !isUploading && !isFailed ? (
+      {onDownload && status === "done" ? (
         <IconButton
           size="sm"
           variant="ghost"

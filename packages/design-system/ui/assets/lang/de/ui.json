@@ -872,7 +872,9 @@
     "open": "{name} öffnen",
     "uploading": "Wird hochgeladen",
     "failed": "Hochladen fehlgeschlagen",
-    "retry": "{name} erneut versuchen"
+    "retry": "{name} erneut versuchen",
+    "scanning": "Wird auf Viren geprüft",
+    "blocked": "Blockiert: Die Virenprüfung ist fehlgeschlagen"
   },
   "pdf_preview": {
     "title": "Vorschau von {name}",

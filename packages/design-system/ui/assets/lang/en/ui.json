@@ -872,7 +872,9 @@
     "open": "Open {name}",
     "uploading": "Uploading",
     "failed": "Upload failed",
-    "retry": "Retry {name}"
+    "retry": "Retry {name}",
+    "scanning": "Checking for viruses",
+    "blocked": "Blocked: it failed the virus check"
   },
   "pdf_preview": {
     "title": "Preview of {name}",

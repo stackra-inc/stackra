@@ -1,7 +1,7 @@
 /**
  * Stackra file contract:
  * Purpose: the icons the web components of @stackra/ui draw by themselves (the avatar's person mark, the action
- *          menu's ellipsis, the password field's eye and eye-off, the chevrons and check mark of lists, pagination and copy buttons, the quantity stepper's minus, plus and trash, the copy mark and the tone icons of alerts and dialogs, the sidebar's collapse and expand marks, the side panel's expand and collapse marks, the AI mark's sparkles, the attachment card's file marks and the share button's share and link marks, the rich-text editor's toolbar marks), the Requirements Center's status marks (dashed circle, dotted circle, hourglass) and support mark, the record pager's up and down chevrons, registered here so they show without the app
+ *          menu's ellipsis, the password field's eye and eye-off, the chevrons and check mark of lists, pagination and copy buttons, the quantity stepper's minus, plus and trash, the copy mark and the tone icons of alerts and dialogs, the sidebar's collapse and expand marks, the side panel's expand and collapse marks, the AI mark's sparkles, the attachment card's file marks and blocked shield and the share button's share and link marks, the rich-text editor's toolbar marks), the Requirements Center's status marks (dashed circle, dotted circle, hourglass) and support mark, the record pager's up and down chevrons, registered here so they show without the app
  *          registering them.
  * Boundary: a registry of named re-exports, so a bundler keeps only these; an app's own registry wins for the same
  *          name.
@@ -66,6 +66,7 @@ import {
   RefreshCw,
   RotateCcw,
   Share2,
+  ShieldAlert,
   SlidersHorizontal,
   Sparkles,
   Strikethrough,
@@ -137,6 +138,7 @@ export const UI_ICONS = defineIconRegistry({
   "refresh-cw": RefreshCw,
   "rotate-ccw": RotateCcw,
   "share-2": Share2,
+  "shield-alert": ShieldAlert,
   "sliders-horizontal": SlidersHorizontal,
   sparkles: Sparkles,
   strikethrough: Strikethrough,

@@ -872,7 +872,9 @@
     "open": "Ouvrir {name}",
     "uploading": "Envoi en cours",
     "failed": "Échec de l'envoi",
-    "retry": "Réessayer {name}"
+    "retry": "Réessayer {name}",
+    "scanning": "Recherche de virus en cours",
+    "blocked": "Bloqué : le fichier n’a pas passé l’analyse antivirus"
   },
   "pdf_preview": {
     "title": "Aperçu de {name}",
