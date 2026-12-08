@@ -27,7 +27,7 @@ describe(emitWorkerBoot, () => {
     expect(content).toContain("  await HyperdriveDatabaseDriver.connect({");
     expect(content).toContain('    binding: config?.hyperdrive.binding ?? "HYPERDRIVE",');
     // MikroORM's entity functions, compiled in Node by the CLI's Workers export (STA-3765)
-    expect(content).toContain('import compiledFunctions from "./orm-functions.worker.mjs";');
+    expect(content).toContain('import compiledFunctions from "./orm-functions.worker";');
     expect(content).toContain(
       "    ...(compiledFunctions === undefined ? {} : { compiledFunctions }),",
     );

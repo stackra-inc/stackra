@@ -26,7 +26,7 @@ export const WORKER_FILES = {
   /** The once-per-isolate boot (`boot(container)`). */
   boot: ".stackra/gen/boot.worker.ts",
   /** MikroORM's pre-compiled entity functions the boot hands `HyperdriveDatabaseDriver.connect` (Workers forbid eval). */
-  ormFunctions: ".stackra/gen/orm-functions.worker.mjs",
+  ormFunctions: ".stackra/gen/orm-functions.worker.js",
   /** The type of that module's default export, so the boot type-checks before the CLI compiles it. */
-  ormFunctionTypes: ".stackra/gen/orm-functions.worker.d.mts",
+  ormFunctionTypes: ".stackra/gen/orm-functions.worker.d.ts",
 } as const;
