@@ -114,7 +114,11 @@ describe("shellDev", () => {
     expect(hook(alone, "config")()).toEqual({});
     expect(hook(alone, "transformIndexHtml")()).toEqual([]);
     expect(() =>
-      shellDev({ surface: "landing", shared: SHARED, descriptor: descriptor() }),
-    ).toThrow(/landing/);
+      shellDev({
+        surface: "landing",
+        shared: SHARED,
+        descriptor: descriptor({ surface: "console" }),
+      }),
+    ).toThrow(/console surface's; this shell serves landing/);
   });
 });
