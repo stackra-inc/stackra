@@ -446,8 +446,8 @@
   },
   "free/data-table": {
     "native": true,
-    "partsCount": 6,
-    "propsCount": 65,
+    "partsCount": 7,
+    "propsCount": 72,
     "react": true
   },
   "free/data-view": {
