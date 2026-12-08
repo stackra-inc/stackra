@@ -239,13 +239,20 @@ Connect key or Google Play service account, else the platform account in `mobile
    `eas.channel`.
 2. A white-label build under the platform's Apple account waits on Apple guidelines 4.2.6 and 4.3: the job refuses it
    until `<store>/apple-guidelines.json` records each as `{ "result": "pass", "checkedAt", "by", "note" }`.
-3. Reads the template line's `capabilities.json` (flag to `modules`, `plugins`, `ios.infoPlist`, `ios.entitlements`,
+3. A white-label build under a scope's own store account (`owner: "scope"`) waits on the Requirements Center (ADR 0545
+   open question 3, STA-3735): the caller passes `requirements`, a `MobileRequirementsGate` (`./node` type) that
+   answers which required items of the scope are not done for a store (`@stackra/requirements` provides one
+   structurally; runway does not depend on it). The job asks it per own-account store before any checkout or write and,
+   when any item is open, refuses once, listing every store's items as `title (id)` and pointing the member at the
+   console's Requirements Center (`/requirements`). With no gate it refuses too (fail closed). `buildOnly`, a build
+   without a variant and a platform-owned account never ask it.
+4. Reads the template line's `capabilities.json` (flag to `modules`, `plugins`, `ios.infoPlist`, `ios.entitlements`,
    `android.permissions`); `capabilityConfig` refuses a flag the line does not offer and lists what every other flag
    brings, except what an enabled flag also declares. `com.google.android.gms.permission.AD_ID` (which Play
    Services merges in on its own) is always blocked; to keep it, add an ads or attribution flag whose
    `android.permissions` lists it to the template line's `capabilities.json` and enable it in the app's
    `capabilities`.
-4. Writes the template checkout's `app.json`: the runway identity (name, bundle id, package, scheme, `applinks:` and
+5. Writes the template checkout's `app.json`: the runway identity (name, bundle id, package, scheme, `applinks:` and
    verified intent filters for `links`, tablet), slug `<project>-<app>`, runtime version from the template line, the
    EAS project and update URL, the enabled flags' plugins, and the disabled flags' plugins, Info.plist keys and
    entitlements removed and Android permissions blocked; with `apple` in `mobile.<app>.signIn.social`, `usesAppleSignIn`
@@ -254,7 +261,7 @@ Connect key or Google Play service account, else the platform account in `mobile
 
 `mobile.<app>.signIn.social` lists the app's social sign-in providers (`@stackra/identity`'s `externalProviders` keys,
 national ID services excluded). Every app ships to iOS, so `parseRunway` refuses a non-empty list without `apple`
-(App Store guideline 4.8, STA-1578): `signIn: { social: [google, apple] }`. 5. Starts `eas build` on the app's channel through `EasProviderDriver` from the checked-out commit.
+(App Store guideline 4.8, STA-1578): `signIn: { social: [google, apple] }`. 6. Starts `eas build` on the app's channel through `EasProviderDriver` from the checked-out commit.
 
 ```ts
 import { storeAccountsOf } from "@stackra/infra-mobile";

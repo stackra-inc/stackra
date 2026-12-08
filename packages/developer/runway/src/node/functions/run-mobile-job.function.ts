@@ -3,7 +3,8 @@
  * Purpose: `runMobileJob(request)`, the mobile job: started by a merge (no variant) or by an OS event for a scope (a
  *          white-label variant), it reads the app from the root runway's `mobile`, checks the white-label mode and the
  *          store accounts, refuses a white-label build under the platform's Apple account until the 4.2.6 and 4.3
- *          checks are recorded as passed, writes the template checkout's Expo config with the capability flags applied
+ *          checks are recorded as passed, refuses a white-label build under a scope's own store account (fail closed)
+ *          until the Requirements Center gate (`requirements`) reports no required item open for that store, writes the template checkout's Expo config with the capability flags applied
  *          (unused plugins, native modules, permission strings and entitlements left out, the Firebase config files
  *          copied in), writes its `eas.json` profiles with the product's exact toolchain pins (the build profile and
  *          channel are the environment's `mobile.channel`, else the app's `eas.channel`), installs the
@@ -21,8 +22,10 @@
  *           `packages`, the product module in the template checkout (and, with `line`, the checkout itself); runs
  *           `npm`, `tar`, `pnpm`, `git` and `eas` through the
  *           command runner, so `dryRunCommand` makes the whole job a dry run that still writes the generated config.
+ *           Calls the Requirements Center gate (a `MobileRequirementsGate` the caller passes; runway does not depend on
+ *           `@stackra/requirements`) before any checkout or write, only for a variant with `owner: "scope"` accounts.
  *           Store submission and the scope theme's icon and splash (stackra-13) are not this job's; `buildOnly` skips
- *           the store account check for a build that submits later. Store accounts arrive resolved (`storeAccountsOf`).
+ *           the store account check and the Requirements Center gate for a build that submits later. Store accounts arrive resolved (`storeAccountsOf`).
  * Runtime: node
  * Governing contract: ADR 0439 (decisions 2, 3, 7 and 8, and enforcement); ADR 0352 (decision 3); ADR 0482; ADR 0180 and ADR
  *                     0344 (EAS builds); app-shells D3, D13, D14.
@@ -52,12 +55,15 @@ import { checkoutMember } from "#node/functions/checkout-member.function";
 import { easJsonOf } from "#node/functions/eas-json-of.function";
 import { expoConfigOf } from "#node/functions/expo-config-of.function";
 import { readRunway } from "#node/functions/read-runway.function";
+import { requirementsGateMissingOf } from "#node/functions/requirements-gate-missing-of.function";
+import { requirementsRefusalOf } from "#node/functions/requirements-refusal-of.function";
 import { runProgram } from "#node/functions/run-program.function";
 import { toolVersionOf } from "#node/functions/tool-version-of.function";
 import type { LineCheckout } from "#node/types/line-checkout.type";
 import type { MobileCapability } from "#node/types/mobile-capability.type";
 import type { MobileJobRequest } from "#node/types/mobile-job-request.type";
 import type { MobileJobResult } from "#node/types/mobile-job-result.type";
+import type { MissingRequirement } from "#node/types/mobile-missing-requirement.type";
 
 type Block = Record<string, unknown>;
 
@@ -97,7 +103,9 @@ function blockOf(block: Block, key: string): Block {
  *         store account for a platform it targets, has no EAS channel, or lists a capability the template line does
  *         not offer.
  * @throws RunwayUnresolvedError when a white-label build would publish under the platform's Apple account before the
- *         4.2.6 and 4.3 checks are recorded as passed, or a template file cannot be read.
+ *         4.2.6 and 4.3 checks are recorded as passed, a white-label build under a scope's own store account has no
+ *         Requirements Center gate (`requirements`) or the gate lists a required item not done, or a template file
+ *         cannot be read.
  * @example
  * await runMobileJob({
  *   repository: ".", app: "staff", templateDir: ".stackra/mobile/staff", sha, environment: "production",
@@ -181,6 +189,25 @@ export async function runMobileJob(request: MobileJobRequest): Promise<MobileJob
         `A white-label build under the platform's Apple account waits on Apple guideline ${open.join(" and ")}: record each check as passed in ${entry.store ?? `${at}.store`}/${APPLE_GUIDELINE_RECORD}`,
       );
     }
+  }
+
+  // The Requirements Center gate (ADR 0545 open question 3): a member publishing its own branded app finishes the
+  // required items for each store first. It runs before any checkout or write, skips a build that submits later
+  // (`buildOnly`) and a product app (no variant), and never asks about a platform-owned account.
+  const ownStores = stores
+    .filter((account) => account.owner === "scope")
+    .map((account) => account.store);
+  if (variant !== undefined && request.buildOnly !== true && ownStores.length > 0) {
+    const gate = request.requirements;
+    // Fail closed: with no gate to ask, the job cannot know the required items are done.
+    if (gate === undefined) throw new RunwayUnresolvedError(requirementsGateMissingOf(ownStores));
+    const open: { store: string; missing: readonly MissingRequirement[] }[] = [];
+    for (const store of ownStores) {
+      const missing = await gate({ scope: variant.scope, store });
+      if (missing.length > 0) open.push({ store, missing });
+    }
+    // Every store's open items first, one refusal listing all of them.
+    if (open.length > 0) throw new RunwayUnresolvedError(requirementsRefusalOf(open));
   }
 
   const run = request.run ?? runProgram;

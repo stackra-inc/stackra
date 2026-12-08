@@ -204,6 +204,8 @@ export type { MobileCapability } from "#node/types/mobile-capability.type";
 export type { MobileCapabilityConfig } from "#node/types/mobile-capability-config.type";
 export type { MobileJobRequest } from "#node/types/mobile-job-request.type";
 export type { MobileJobResult } from "#node/types/mobile-job-result.type";
+export type { MissingRequirement } from "#node/types/mobile-missing-requirement.type";
+export type { MobileRequirementsGate } from "#node/types/mobile-requirements-gate.type";
 export type { MobileOnboard } from "#node/types/mobile-onboard.type";
 export type { MobileOnboardRequest } from "#node/types/mobile-onboard-request.type";
 export type { MobileStoreAccount } from "#node/types/mobile-store-account.type";
