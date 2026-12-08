@@ -1,20 +1,20 @@
 ---
 title: "0544 — Figentra Data: self-hosted managed Postgres with Runway provisioning"
-description: "Proposed · 2026-12-08"
+description: "Accepted 2026-12-08 by the owner · 2026-12-08"
 ---
 
-{/* Stackra file contract. Purpose: ADR 0544 (Proposed 2026-12-08, epic STA-3615), the proposal that Figentra's products keep their data on Figentra Data, our own managed Postgres, instead of AWS RDS. Each region gets one Postgres 18 cluster on Hetzner, run by the open-source Pigsty bundle: Patroni and etcd for automatic failover, HAProxy services, PgBouncer, pgBackRest to Cloudflare R2, the exporters and Pigsty's extension repository. Workers reach it through Hyperdrive with caching off. Runway owns the whole database lifecycle as configuration, for the cluster (the "master") and for each app, and renders Pigsty's declarative inventory as the one source of truth. The page records the provisioning contract the build lanes implement: four ports (DatabaseCluster, DatabaseProvisioner, HyperdriveConfigs, DatabaseBackups) beside the existing VaultWriter, their drivers, the two runway.yaml schemas and the `runway data` commands. It also covers failure, backup and restore, region pinning later, and what replaces each RDS part. It amends ADR 0160 decision 2, 0186 decision 4, 0238 decision 1, 0473 decision 1, 0493 decisions 2 and 4, and 0532 decision 3. Boundary: decision text only; nothing may rely on it until it is Accepted, and no code ships with it. The build is STA-3616 to STA-3620 with the research issues STA-3627 to STA-3658 (STA-3621 is the later GCC region). Runtime: docs. Governing contract: ADR template (apps/docs/src/docs/adr/template.mdx); ADR 0160, 0186, 0238, 0259, 0353, 0468, 0473, 0493, 0517, 0523, 0525, 0532, 0541, 0542. */}
+{/* Stackra file contract. Purpose: ADR 0544 (Accepted 2026-12-08 by the owner, epic STA-3615), the decision that Figentra's products keep their data on Figentra Data, our own managed Postgres, instead of AWS RDS. Each region gets one Postgres 18 cluster on Hetzner, run by the open-source Pigsty bundle: Patroni and etcd for automatic failover, HAProxy services, PgBouncer, pgBackRest to Cloudflare R2, the exporters and Pigsty's extension repository. Workers reach it through Hyperdrive with caching off. Runway owns the whole database lifecycle as configuration, for the cluster (the "master") and for each app, and renders Pigsty's declarative inventory as the one source of truth. The page records the provisioning contract the build lanes implement: four ports (DatabaseCluster, DatabaseProvisioner, HyperdriveConfigs, DatabaseBackups) beside the existing VaultWriter, their drivers, the two runway.yaml schemas and the `runway data` commands. It also covers failure, backup and restore, region pinning later, and what replaces each RDS part. It amends ADR 0160 decision 2, 0186 decision 4, 0238 decision 1, 0473 decision 1, 0493 decisions 2 and 4, and 0532 decision 3. Boundary: decision text only; no code ships with it. The build is STA-3616 to STA-3620 with the research issues STA-3627 to STA-3658 (STA-3621 is the later GCC region). Runtime: docs. Governing contract: ADR template (apps/docs/src/docs/adr/template.mdx); ADR 0160, 0186, 0238, 0259, 0353, 0468, 0473, 0493, 0517, 0523, 0525, 0532, 0541, 0542. */}
 
 <Note>
-  Proposed on 2026-12-08 (epic STA-3615) from three owner orders of that day. The first: "go 100% with
+  Proposed and accepted on 2026-12-08 (epic STA-3615) from three owner orders of that day. The first: "go 100% with
   Runway first and then all things so we can have good provisioning". The second: "Runway should
   handle ALL database config for each app AND the master one, and all things and extensions and so
   on". The third: "use Pigsty now". The owner accepted the design itself in the same exchange: Hetzner
   per region, a streaming standby, pgBackRest to R2, PgBouncer, Hyperdrive with caching off, one
   database and login per service, credentials only in the vault, Runway provisioning and OpenTofu for
   the servers. The third order makes the open-source Pigsty bundle the cluster layer instead of
-  hand-written host configuration. This page turns that design into a decision and a contract. It
-  becomes Accepted when the owner accepts this text. It amends:
+  hand-written host configuration. This page turns that design into a decision and a contract. The owner accepted this text on 2026-12-08
+  ("approved"), with the recommended answer to each open question (see "Owner answers"). It amends:
 
 - [0160](/adr/0160-raw-sql-at-runtime-and-the-approved-postgres-extensions) decision 2 (two
   extensions added);
@@ -721,16 +721,17 @@ Schemas, enums and functions (`core/constants`, `core/enums`, `core/functions`):
   `tofu apply` or a cluster-wide Pigsty playbook run by an agent, or a Postgres connection built by hand in a service
   is refused with this ADR.
 
-## Open questions for the owner
+## Owner answers
 
-1. **The admin node.** A small node in `nbg1` as Pigsty's admin node and the third etcd member (recommended), or
-   the ops host in Falkenstein (no new spend, but a Falkenstein outage then takes two of three etcd members, so
-   failover would wait for a person)?
-2. **The driver's name in the public package.** Should `engine: figentra-data` ship in `@stackra/runway`, or a
-   neutral `self-hosted` with "Figentra Data" as the name of Figentra's clusters only? Recommended: `self-hosted` in
-   the package, `figentra-data` accepted as an alias for Figentra's declarations.
-3. **Separate clusters for the ledger.** Should the payments ledger get its own cluster, so its point-in-time restore
-   involves no other service? Recommended: not for staging; decide before the first production move.
+The owner accepted the recommended answer to each question on 2026-12-08.
+
+1. **The admin node.** A small node in `nbg1` is Pigsty's admin node and the third etcd member. It is deployed as
+   `data-nbg1-1` (cx23), so a Falkenstein outage leaves two of three etcd members and failover stays automatic.
+2. **The driver's name in the public package.** `@stackra/runway` ships a neutral `engine: self-hosted`, with
+   "Figentra Data" as the name of Figentra's clusters only; `figentra-data` is accepted as an alias for Figentra's
+   declarations.
+3. **Separate clusters for the ledger.** Not for staging. Whether the payments ledger gets its own cluster is
+   decided before the first production move.
 
 ## Supersedes and sources
 
