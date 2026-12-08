@@ -4,7 +4,9 @@
  *          step fails, by name, when the one thing it checks is broken (the pack, the create, the dev run, the probes,
  *          the dev token, the refusal of a missing or forged token, the list, the create, the idempotent replay, the
  *          read-back, the stop). The dev run is stopped after a failure, the token never reaches a log or the summary,
- *          and a usage or setup error is exit 2.
+ *          and a usage or setup error is exit 2. `--target workers` (the golden path, STA-3765): create passes the
+ *          target, the `Ready on` line of `wrangler dev` is the API, the bundle and plan steps run in the service and
+ *          the app root before the stop and fail by name, and the summary gives the time from create to a running app.
  * Boundary: `runCreateSmoke` with injected fakes (no process, container or network); the helpers on fixed text; the
  *           exit codes run the script with arguments that stop it before any step.
  * Runtime: node
@@ -27,7 +29,9 @@ import {
   runCreateSmoke,
   STEPS,
   tampered,
+  timeToRunning,
   tokenOf,
+  WORKERS_STEPS,
 } from "../create-smoke.mjs";
 
 const SCRIPT = fileURLToPath(new URL("../create-smoke.mjs", import.meta.url));
@@ -113,6 +117,10 @@ function fakeWorld(breaks = {}) {
             : `\u001B[2mdev issuer ready\u001B[0m\n${TOKEN}\n`,
         };
       }
+      if (breaks.bundle && args.includes("workers:export"))
+        return { code: 1, output: "worker_driver_not_loadable access_log.AuditExportSink" };
+      if (breaks.plan && args.includes("plan"))
+        return { code: 1, output: "runway.yaml: environments.staging has no region" };
       if (command === "mise" && breaks.miseInstall && args[0] === "install")
         return { code: 1, output: "mise ERROR failed to install aqua:google/osv-scanner" };
       return { code: 0, output: "" };
@@ -127,7 +135,9 @@ function fakeWorld(breaks = {}) {
             ? "Error: port 4700 is busy"
             : breaks.noAddress
               ? "building...\n"
-              : `\u001B[1m  Your API is running at:     ${API}\u001B[0m\n`,
+              : breaks.workerd
+                ? `\u001B[32m[wrangler:info]\u001B[0m Ready on ${API}\n`
+                : `\u001B[1m  Your API is running at:     ${API}\u001B[0m\n`,
         exitCode: () => exitCode,
         stop: async () => {
           calls.stops += 1;
@@ -453,4 +463,85 @@ test("exits 2 on a usage error or a core that is not built, before any step", ()
   } finally {
     rmSync(empty, { recursive: true, force: true });
   }
+});
+
+test("--target workers: the golden path passes every step in order, bundle and plan before the stop", async () => {
+  const { summary, calls } = await runWith({ workerd: true }, { target: "workers" });
+  assert.equal(summary.status, "passed", JSON.stringify(summary, null, 2));
+  assert.equal(summary.target, "workers");
+  assert.deepEqual(
+    summary.steps.map((row) => [row.name, row.status]),
+    WORKERS_STEPS.map((name) => [name, "passed"]),
+  );
+  const create = calls.run.find((run) => run.args.includes("create"));
+  assert.deepEqual(create.args.slice(-2), ["--target", "workers"]);
+  // The bundle is made in the service, the plan read at the app root.
+  assert.deepEqual(
+    calls.run
+      .filter((run) => run.args.includes("workers:export") || run.args.includes("build"))
+      .map((run) => [run.args, run.cwd]),
+    [
+      [
+        ["exec", "stackra", "runway", "workers:export", "--env", "staging"],
+        "/out/app/services/example",
+      ],
+      [["exec", "stackra", "build"], "/out/app/services/example"],
+    ],
+  );
+  const plan = calls.run.find((run) => run.args.includes("plan"));
+  assert.deepEqual(
+    [plan.args, plan.cwd],
+    [["exec", "runway", "plan", "staging", "--json"], "/out/app"],
+  );
+  assert.match(renderSummary(summary), /^## Golden path \(Workers\): passed/);
+  assert.match(renderSummary(summary), /Time from `create` to a running app: \d+ s\./);
+});
+
+for (const [name, breaks, reason] of [
+  ["bundle", { bundle: true }, /worker_driver_not_loadable/],
+  ["plan", { plan: true }, /no region/],
+]) {
+  test(`--target workers: fails at ${name} and still stops the dev run`, async () => {
+    const { summary, calls } = await runWith({ workerd: true, ...breaks }, { target: "workers" });
+    assert.equal(summary.failed, name);
+    assert.match(summary.reason, reason);
+    assert.equal(calls.stops, 1);
+    assert.equal(summary.steps.at(-1).name, "stop");
+  });
+}
+
+test("the default target runs neither the bundle nor the plan", async () => {
+  const { summary, calls } = await runWith({});
+  assert.equal(summary.target, undefined);
+  assert.ok(!calls.run.some((run) => run.args.includes("workers:export")));
+  assert.ok(!calls.run.find((run) => run.args.includes("create")).args.includes("--target"));
+});
+
+test("reads the Ready on line of wrangler dev as the API", () => {
+  assert.equal(
+    apiOrigin("[wrangler:info] Ready on http://localhost:8787/\n"),
+    "http://localhost:8787",
+  );
+  assert.equal(readOptions(["--core", "c", "--template", "t", "--out", "o"]).target, "engine");
+  assert.match(
+    readOptions(["--core", "c", "--template", "t", "--out", "o", "--target", "lambda"]).error,
+    /--target/,
+  );
+});
+
+/** One summary row, as runCreateSmoke records it. */
+function stepRow(name, status, ms) {
+  return { name, status, ms };
+}
+
+test("times create to a running app only when both passed", () => {
+  assert.equal(
+    timeToRunning([stepRow("create", "passed", 61_200), stepRow("start", "passed", 9800)]),
+    71,
+  );
+  assert.equal(
+    timeToRunning([stepRow("create", "passed", 1000), stepRow("start", "failed", 1000)]),
+    undefined,
+  );
+  assert.equal(timeToRunning([stepRow("pack", "passed", 1000)]), undefined);
 });

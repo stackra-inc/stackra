@@ -2,9 +2,10 @@
 /**
  * Stackra file contract:
  * Purpose: `node tools/scripts/create-smoke.mjs --core <dir> --template <dir> --out <dir> [--tarballs <dir>]
- *          [--service <path>] [--notes <path>] [--lane <n>] [--start-timeout <s>] [--keep-running]` (STA-2829), the
- *          create-to-authenticated-call smoke test: makes an app the way a user does and proves one signed-in feature
- *          works end to end. Steps, in order, each one a pass or a named failure:
+ *          [--service <path>] [--notes <path>] [--lane <n>] [--start-timeout <s>] [--keep-running]
+ *          [--target engine|workers]` (STA-2829), the create-to-authenticated-call smoke test: makes an app the way a
+ *          user does and proves one signed-in feature works end to end. Steps, in order, each one a pass or a named
+ *          failure:
  *          `pack` (every publishable `@stackra/*` package of the built core, `pnpm pack`; skipped with `--tarballs`:
  *          the members under `packages/<group>/<name>` and Stackra's shell lines under `templates/<name>`, such as
  *          `@stackra/stackra-console`, which a starter whose runway turns a `stackra/*` surface on installs),
@@ -18,19 +19,28 @@
  *          `refusals` (the notes list answers 401 with no token and with the token's signature altered),
  *          `list` (the signed-in caller's notes page), `create-note` (`POST` a note with an `Idempotency-Key`),
  *          `replay` (the same key and body answer the same note), `read-back` (the note by id, and in the list), and
- *          `stop` (the dev run stopped, the API no longer answers). `--lane` sets `STACKRA_LANE` (the dev facts' lane);
+ *          `stop` (the dev run stopped, the API no longer answers).
+ *          `--target workers` is the golden path (STA-3765): `stackra create --target workers`, so `stackra dev` serves
+ *          the service on local workerd with PGlite and no Docker (`wrangler dev` prints `Ready on <url>`), the same
+ *          probes and signed-in calls, then two more steps before `stop`: `bundle` (`stackra runway workers:export
+ *          --env staging` and `stackra build` in the service: the Workers bundle a deploy uploads) and `plan`
+ *          (`runway plan staging --json` at the app root: names only, no account). The summary also gives the time
+ *          from `create` to a running app (the `create` and `start` steps). The default target, `engine`, is the run
+ *          above on the self-hosted engine. `--lane` sets `STACKRA_LANE` (the dev facts' lane);
  *          the API is the address `stackra dev` prints, so one run per host at a time. It writes `create-smoke.json` and
  *          `create-smoke.md` (one row per step) and each step's log to `<out>/logs/<step>.log`.
  * Boundary: writes only under `--out`, which must be missing or empty, and never into the core or template trees (the
  *           caller builds core first: no CLI build is exit 2). Reads no secret and prints none: the dev token goes to
  *           the API only, never to a log or the summary. Runs on the testbed or a CI runner, never a workstation
- *           (`stackra create` installs; `stackra dev` starts containers). The dev run is stopped even when a step
+ *           (`stackra create` installs; `stackra dev` starts containers, or workerd and PGlite with `--target workers`).
+ *           The `bundle` and `plan` steps need no account, token or network beyond the registry. The dev run is stopped
+ *           even when a step
  *           fails, unless `--keep-running`.
  *           Exit 0 every step passed; 1 a step failed (the summary names it); 2 usage or setup error.
  * Runtime: node
  * Governing contract: ADR 0515 (`stackra create`); ADR 0206 (amendment of 2026-11-26: the dev issuer, STA-2795);
  *                     ADR 0098 and 0136 (`Idempotency-Key`); ADR 0166 (CI policy); STA-1952 (the create proof this
- *                     keeps true); STA-2829.
+ *                     keeps true); STA-2829; ADR 0542 and STA-3765 (the Workers golden path).
  */
 import { spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
@@ -61,6 +71,12 @@ export const STEPS = Object.freeze([
   "stop",
 ]);
 
+/** The steps of `--target workers` (the golden path, STA-3765), in the order they run: the bundle and plan last. */
+export const WORKERS_STEPS = Object.freeze([...STEPS.slice(0, -1), "bundle", "plan", "stop"]);
+
+/** The targets `--target` takes: the self-hosted engine (the default) and Cloudflare Workers (ADR 0542). */
+export const TARGETS = Object.freeze(["engine", "workers"]);
+
 // oxlint-disable-next-line no-control-regex -- reason: matching the ANSI escape is the point of the pattern
 const ANSI = /\u001B\[[0-9;?]*[ -/]*[@-~]/g;
 
@@ -73,6 +89,9 @@ const JWT = /^[\w-]+\.[\w-]+\.[\w-]+$/;
  * `Your API is running at: <url>` is kept for a run that shows the banner unfiltered.
  */
 const RUNNING = /(?:Your|the) API is running at:?\s+(https?:\/\/\S+)/;
+
+/** The line `wrangler dev` prints once local workerd serves the Worker: `Ready on http://localhost:8787`. */
+const READY_ON = /\bReady on (https?:\/\/\S+)/;
 
 /** How much of a child's output is kept in memory for a failure's tail. */
 const KEEP_BYTES = 64 * 1024;
@@ -101,10 +120,22 @@ export function plain(text) {
   return text.replace(ANSI, "");
 }
 
-/** The API origin `encore run` printed, or undefined before it has. */
+/** The API origin `encore run` (or, on Workers, `wrangler dev`) printed, or undefined before it has. */
 export function apiOrigin(output) {
-  const match = RUNNING.exec(plain(output));
+  const text = plain(output);
+  const match = RUNNING.exec(text) ?? READY_ON.exec(text);
   return match ? match[1].replace(/\/+$/, "") : undefined;
+}
+
+/**
+ * The seconds from `create` to a running app: the `create` and `start` steps, when both passed; else undefined.
+ * @param steps - the summary's rows.
+ * @returns whole seconds, rounded up.
+ */
+export function timeToRunning(steps) {
+  const rows = ["create", "start"].map((name) => steps.find((row) => row.name === name));
+  if (rows.some((row) => row?.status !== "passed")) return undefined;
+  return Math.ceil(rows.reduce((total, row) => total + row.ms, 0) / 1000);
 }
 
 /** The token `stackra dev token` printed (its last non-empty line), or undefined when that is not a JWS. */
@@ -253,6 +284,7 @@ export function readOptions(argv) {
         lane: { type: "string" },
         "start-timeout": { type: "string", default: "900" },
         "keep-running": { type: "boolean", default: false },
+        target: { type: "string", default: "engine" },
       },
       strict: true,
     }));
@@ -268,6 +300,8 @@ export function readOptions(argv) {
     return { error: "--start-timeout is a whole number of seconds" };
   if (!values.notes.startsWith("/"))
     return { error: "--notes is an absolute API path such as /app/notes" };
+  if (!TARGETS.includes(values.target))
+    return { error: `--target is one of ${TARGETS.join(", ")}` };
   return {
     core: resolve(values.core),
     template: resolve(values.template),
@@ -278,6 +312,7 @@ export function readOptions(argv) {
     ...(values.lane === undefined ? {} : { lane: values.lane }),
     startTimeoutMs: startTimeout * 1000,
     keepRunning: values["keep-running"],
+    target: values.target,
   };
 }
 
@@ -307,6 +342,8 @@ export async function runCreateSmoke(options, deps) {
   const tarballs = options.tarballs ?? join(options.out, "tarballs");
   const logOf = (name) => join(options.out, "logs", `${name}.log`);
   const state = { api: undefined, dev: undefined, token: undefined, note: undefined };
+  const workers = options.target === "workers";
+  const service = join(app, options.service);
 
   /** Runs one step: a reason it returns, or an error it throws, fails it; "skipped" skips it. */
   const step = async (name, body) => {
@@ -378,6 +415,7 @@ export async function runCreateSmoke(options, deps) {
             options.template,
             "--tarballs",
             tarballs,
+            ...(workers ? ["--target", "workers"] : []),
           ],
           options.out,
         ),
@@ -392,7 +430,7 @@ export async function runCreateSmoke(options, deps) {
           if (failed !== undefined) return failed;
         }
         state.dev = deps.start("pnpm", ["exec", "stackra", "dev"], {
-          cwd: join(app, options.service),
+          cwd: service,
           env,
           log: logOf("start"),
         });
@@ -401,7 +439,8 @@ export async function runCreateSmoke(options, deps) {
           if (state.dev.exitCode() !== undefined)
             return `stackra dev exited (${state.dev.exitCode()}) before the API answered: ${tail(state.dev.output())}`;
           state.api ??= apiOrigin(state.dev.output());
-          // Up once it answers at all: a 502 is Encore's gateway while the app still boots.
+          // Up once it answers at all: a 502 is Encore's gateway while the app still boots (workerd answers nothing
+          // until it is ready).
           if (state.api !== undefined && ![0, 502].includes((await call("GET", "/healthz")).status))
             return undefined;
           await deps.sleep(2000);
@@ -484,6 +523,24 @@ export async function runCreateSmoke(options, deps) {
           state.note,
         ),
     ],
+    ...(workers
+      ? [
+          [
+            "bundle",
+            async () =>
+              (await must(
+                "bundle",
+                "pnpm",
+                ["exec", "stackra", "runway", "workers:export", "--env", "staging"],
+                service,
+              )) ?? must("bundle", "pnpm", ["exec", "stackra", "build"], service),
+          ],
+          [
+            "plan",
+            () => must("plan", "pnpm", ["exec", "runway", "plan", "staging", "--json"], app),
+          ],
+        ]
+      : []),
   ];
 
   let failed;
@@ -508,6 +565,7 @@ export async function runCreateSmoke(options, deps) {
     if (!stopped && failed === undefined) failed = "stop";
   }
   return {
+    ...(workers ? { target: "workers" } : {}),
     status: failed === undefined ? "passed" : "failed",
     ...(failed === undefined
       ? {}
@@ -518,10 +576,10 @@ export async function runCreateSmoke(options, deps) {
 
 /** The summary as Markdown: a verdict heading and one row per step run. */
 export function renderSummary(summary) {
+  const name = summary.target === "workers" ? "Golden path (Workers)" : "Create smoke test";
   const head =
-    summary.status === "passed"
-      ? "Create smoke test: passed"
-      : `Create smoke test: failed at \`${summary.failed}\``;
+    summary.status === "passed" ? `${name}: passed` : `${name}: failed at \`${summary.failed}\``;
+  const running = timeToRunning(summary.steps);
   const rows = summary.steps.map(
     (row) =>
       `| \`${row.name}\` | ${row.status} | ${(row.ms / 1000).toFixed(1)} s | ${(row.reason ?? "").replaceAll("|", "\\|").replaceAll("\n", " ")} |`,
@@ -533,6 +591,7 @@ export function renderSummary(summary) {
     "| --- | --- | --- | --- |",
     ...rows,
     "",
+    ...(running === undefined ? [] : [`Time from \`create\` to a running app: ${running} s.`, ""]),
   ].join("\n");
 }
 
@@ -640,7 +699,7 @@ async function main(argv) {
   if (options.error !== undefined) {
     console.error(`create-smoke: ${options.error}`);
     console.error(
-      "usage: create-smoke.mjs --core <dir> --template <dir> --out <dir> [--tarballs <dir>] [--service <path>] [--notes <path>] [--lane <n>] [--start-timeout <s>] [--keep-running]",
+      "usage: create-smoke.mjs --core <dir> --template <dir> --out <dir> [--tarballs <dir>] [--service <path>] [--notes <path>] [--lane <n>] [--start-timeout <s>] [--keep-running] [--target engine|workers]",
     );
     return 2;
   }
