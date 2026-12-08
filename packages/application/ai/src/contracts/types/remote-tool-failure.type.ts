@@ -13,7 +13,7 @@ export interface RemoteToolFailure {
   /** Not listed or not called. */
   readonly ok: false;
 
-  /** Why. */
+  /** Why the listing or call was refused. */
   readonly refusal: RemoteToolRefusal;
 
   /** The HTTP status, for `http_error` and for a `too_large` answer. */
