@@ -44,7 +44,10 @@ describe("@stackra/tenancy/node", () => {
       "TenantIsolationService",
       "TenantListCommand",
       "TenantRequiredSubscriber",
+      "importTenantRootKeys",
       "seedDevTenant",
+      "unwrapTenantDataKey",
+      "wrapTenantDataKey",
     ]);
     expect(node.BelongsToTenant).toBe(BelongsToTenant);
     expect(node.BelongsToTenantMacro).toBe(BelongsToTenantMacro);

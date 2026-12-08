@@ -94,12 +94,9 @@ describe("@stackra/tenancy", () => {
       "checkTenantStanding",
       "customHostnameRequest",
       "customHostnameState",
-      "importTenantRootKeys",
       "isTenantId",
       "revocationPlan",
       "tenantOf",
-      "unwrapTenantDataKey",
-      "wrapTenantDataKey",
       "wrappedByOf",
     ]);
   });

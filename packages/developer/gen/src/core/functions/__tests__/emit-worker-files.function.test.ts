@@ -140,6 +140,12 @@ describe("emitWorkerFiles of a service with encrypted fields (STA-3671)", () => 
     expect(keys?.message).toContain(
       "On Cloudflare Workers KeyProvider runs on its `secret` driver only",
     );
+    // the store's memory driver loads on Workers, so the message names the gap alone, not a driver it cannot load
+    const store = unset.errors.find((error) => error.subject === "tenancy.TenantDataKeyStore");
+    expect(store?.message).toContain(
+      "leave unset, so the config's default would run. On Cloudflare Workers TenantDataKeyStore runs on its `postgres` driver only",
+    );
+    expect(store?.message).not.toContain("cannot load");
     const kms = emitWorkerFiles(
       workerNotesWithEncryptedFields({ driver: "kms", store: "postgres" }, []),
       MANIFEST,
