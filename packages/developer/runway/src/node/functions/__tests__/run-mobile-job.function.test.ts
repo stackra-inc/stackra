@@ -8,8 +8,8 @@
  *          template line out from a local source, commits the written config and builds that commit, all through a
  *          dry-run runner; a merge-started iOS build without the Apple team type is refused before eas runs, and
  *          with it eas runs with the Apple team variables (STA-3701). A template whose linked native modules lack an
- *          iOS purpose string, in the base config or a locale file, is refused before anything is written or built
- *          (STA-3692).
+ *          iOS purpose string, in the base config or a locale file, is refused before anything is written or built,
+ *          including a module only `expo` brings in (`expo-file-system`, STA-3692).
  * Boundary: test only; runs in a temporary folder with a fake command runner, so nothing reaches git or EAS.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0439 (decisions 2, 3 and 8, and enforcement).
@@ -368,6 +368,12 @@ describe("runMobileJob purpose strings", () => {
     const before = readFileSync(join(templateDir, "app.json"), "utf8");
     expect(await issuePaths(runMobileJob(request()))).toEqual(["expo.ios.infoPlist"]);
     expect(readFileSync(join(templateDir, "app.json"), "utf8")).toBe(before);
+    expect(calls).toEqual([]);
+  });
+
+  it("refuses a template on expo alone, which links expo-file-system through expo", async () => {
+    dependOn("expo");
+    expect(await issuePaths(runMobileJob(request()))).toEqual(["expo.ios.infoPlist"]);
     expect(calls).toEqual([]);
   });
 

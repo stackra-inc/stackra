@@ -8,7 +8,7 @@
  *          the `neon` driver of the `PreviewDatabaseBrancher` port (ADR 0238 decision 1), the Workers export of a
  *          generated service (`exportWorkerBuilds`, behind `stackra runway workers:export`, ADR 0542),
  *          and the mobile job (`runMobileJob`, `capabilityConfig`, ADR 0439; the purpose string check it runs before a build,
- *          `checkPurposeStrings` with `purposeStringsOf` and `LINKED_PURPOSE_STRINGS`, STA-3692; `startWhiteLabelJob` for the OS event) with its types, the brand step
+ *          `checkPurposeStrings` with `purposeStringsOf`, `LINKED_PURPOSE_STRINGS` and `linkedNativeModules`, STA-3692; `startWhiteLabelJob` for the OS event) with its types, the brand step
  *          (`runBrandStep`, `committedBrandOutputs`) and the store mock API the screenshots are captured against (`startStoreMockApi`, STA-3702), the store-screenshot capture job (`screenshotCaptureJob`,
  *          `runScreenshotCapture`, ADR 0441 as amended: D17, D19), the smoke step after a preview deploy (`smokePreview`, with the
  *          `PlaywrightSmokeDriver`, `MaestroSmokeDriver` and placeholder `ElectronSmokeDriver`) and the mobile launch
@@ -82,6 +82,8 @@ export { capabilityConfig } from "#node/functions/capability-config.function";
 export { checkPurposeStrings } from "#node/functions/check-purpose-strings.function";
 export { purposeStringsOf } from "#node/functions/purpose-strings-of.function";
 export { LINKED_PURPOSE_STRINGS } from "#node/constants/linked-purpose-strings.constant";
+export { BUNDLED_NATIVE_MODULES } from "#node/constants/bundled-native-modules.constant";
+export { linkedNativeModules } from "#node/functions/linked-native-modules.function";
 export { checkoutLine } from "#node/functions/checkout-line.function";
 export { checkOpsReview } from "#node/functions/check-ops-review.function";
 export { checkShellCompatibility } from "#node/functions/check-shell-compatibility.function";
