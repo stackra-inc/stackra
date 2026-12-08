@@ -4,9 +4,12 @@
  *          bucket is one row of `database.rate_limit_buckets`, locked, refilled to the caller's `now` and taken from
  *          in one transaction, so every instance of a service draws from the same bucket without a cache server.
  * Boundary: every take runs in its own transaction (`requiresNew`), so it commits whatever the action does. Tokens
- *           are kept in thousandths, so a bucket holds up to two million tokens. The caller passes `now` (the
- *           pipeline's clock), as with the memory and Valkey drivers, so all three refill the same way. A row expires
- *           once its bucket would be full again; a take sweeps up to 100 expired rows. Raw SQL with every value bound.
+ *           are kept in thousandths, so a bucket holds up to two million tokens. The part of a thousandth a take cannot
+ *           store is kept as time instead: `refilled_at` moves back by the time that part took to refill, so a slow
+ *           bucket (five an hour refills a thousandth every 720 ms) still refills when it is asked more often than
+ *           that, as the memory and Valkey drivers do (STA-3604). The caller passes `now` (the pipeline's clock), as
+ *           with the memory and Valkey drivers, so all three refill the same way. A row expires once its bucket would
+ *           be full again; a take sweeps up to 100 expired rows. Raw SQL with every value bound.
  *           It also runs on the Workers target (`runtimes: ["node", "worker"]`, ADR 0542 decision 5): it imports no
  *           Node-only module (no `node:fs`, no TCP client) and reaches Postgres only through the `Database` port, which
  *           the Workers target binds to the `hyperdrive` driver.
@@ -81,10 +84,16 @@ export class PostgresRateLimitStoreDriver extends Driver(RateLimitStore, {
         if (allowed) tokens -= 1;
         const full =
           rate > 0 ? new Date(time + Math.ceil(((capacity - tokens) / rate) * 1000) + 1000) : null;
+        // The column holds whole thousandths. Flooring alone would drop the remainder on every take, so a bucket asked
+        // more often than it refills a thousandth would never refill (STA-3604). The remainder is kept as time: the
+        // row says the stored thousandths were counted that much earlier, rounded down to the millisecond so it
+        // never hands out more than the bucket earned.
+        const stored = Math.floor(tokens * 1000);
+        const remainderMs = rate > 0 ? Math.floor((tokens * 1000 - stored) / rate) : 0;
         // raw-sql: the counted tokens and the time they were counted, with the time the bucket is full again
         await em.execute(
           `update ${BUCKETS} set millitokens = ?, refilled_at = ?, expires_at = ?, updated_at = now() where key = ?`,
-          [Math.floor(tokens * 1000), now, full, key],
+          [stored, new Date(time - remainderMs), full, key],
         );
         // raw-sql: a bounded sweep of buckets that are full again, skipping rows another take holds
         await em.execute(
