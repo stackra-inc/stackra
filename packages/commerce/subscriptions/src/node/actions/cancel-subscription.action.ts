@@ -30,7 +30,7 @@ export class CancelSubscriptionAction extends Action({
   permission: SubscriptionPermissions.manage,
   actors: [ActorKind.User],
   idempotency: Idempotency.Optional,
-  endpoint: { method: HttpMethod.Post, path: "/app/subscriptions/:subscriptionId/cancel" },
+  endpoint: { method: HttpMethod.Put, path: "/app/subscriptions/:subscriptionId/cancel" },
 }) {
   /** The subscription lifecycle. */
   private readonly subscriptions: SubscriptionService;

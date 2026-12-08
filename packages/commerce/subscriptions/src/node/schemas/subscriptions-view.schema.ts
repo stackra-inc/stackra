@@ -9,7 +9,6 @@ import { Field, registerSchemas, Schema } from "@stackra/validation";
 import { z } from "zod";
 
 import { SUBSCRIPTION_VIEW_SHAPE } from "#node/constants/subscription-view-shape.constant";
-import type { SubscriptionView } from "#node/schemas/subscription-view.schema";
 
 /**
  * The caller's subscriptions.
@@ -21,7 +20,7 @@ export class SubscriptionsView extends Schema {
   /** The subscriptions, newest first. */
   // reason: a list of a schema class's plain values; its zod array already holds its rules
   @Field(z.array(SUBSCRIPTION_VIEW_SHAPE))
-  subscriptions!: SubscriptionView[];
+  subscriptions!: z.output<typeof SUBSCRIPTION_VIEW_SHAPE>[];
 }
 
 // shortcut: registered here until gen writes the package's #stackra/schemas registration (STA-339).

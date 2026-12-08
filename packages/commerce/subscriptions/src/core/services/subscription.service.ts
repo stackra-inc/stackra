@@ -110,14 +110,13 @@ export class SubscriptionService extends Service {
 
   /**
    * Opens a hosted page for a past-due period, so the customer pays it (with a new card) instead of waiting for the
-   * next retry.
+   * next retry. The reference is stable per period and attempt, so asking twice opens one payment.
    *
    * @throws SubscriptionNotFoundError; SubscriptionStateError when nothing is owed.
    */
   async payDue(
     subscriptionId: string,
     pages: Pick<StartSubscription, "returnUrl" | "cancelUrl" | "locale">,
-    now: Date,
   ): Promise<HostedPayment> {
     const subscription = await this.require(subscriptionId);
     if (

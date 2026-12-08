@@ -26,7 +26,7 @@ export class PayDueSubscriptionAction extends Action({
   permission: SubscriptionPermissions.manage,
   actors: [ActorKind.User],
   idempotency: Idempotency.Optional,
-  endpoint: { method: HttpMethod.Post, path: "/app/subscriptions/:subscriptionId/payment" },
+  endpoint: { method: HttpMethod.Put, path: "/app/subscriptions/:subscriptionId/payment" },
 }) {
   /** The subscription lifecycle. */
   private readonly subscriptions: SubscriptionService;
@@ -46,15 +46,11 @@ export class PayDueSubscriptionAction extends Action({
    */
   async handle(input: PayDueSubscriptionInput, ctx: ActionContext): Promise<HostedPaymentOutput> {
     await ownSubscription(this.subscriptions, input.subscriptionId, ctx.actor.id);
-    const payment = await this.subscriptions.payDue(
-      input.subscriptionId,
-      {
-        returnUrl: input.returnUrl,
-        cancelUrl: input.cancelUrl,
-        ...(input.locale === undefined ? {} : { locale: input.locale }),
-      },
-      ctx.now(),
-    );
+    const payment = await this.subscriptions.payDue(input.subscriptionId, {
+      returnUrl: input.returnUrl,
+      cancelUrl: input.cancelUrl,
+      ...(input.locale === undefined ? {} : { locale: input.locale }),
+    });
     ctx.audit({ subscriptionId: input.subscriptionId, reference: payment.reference });
     return HostedPaymentOutput.create({ reference: payment.reference, url: payment.url });
   }

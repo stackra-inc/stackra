@@ -31,7 +31,7 @@ export class ChangeSubscriptionPlanAction extends Action({
   permission: SubscriptionPermissions.manage,
   actors: [ActorKind.User],
   idempotency: Idempotency.Optional,
-  endpoint: { method: HttpMethod.Post, path: "/app/subscriptions/:subscriptionId/plan" },
+  endpoint: { method: HttpMethod.Put, path: "/app/subscriptions/:subscriptionId/plan" },
 }) {
   /** The subscription lifecycle. */
   private readonly subscriptions: SubscriptionService;

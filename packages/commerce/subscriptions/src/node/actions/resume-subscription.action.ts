@@ -30,7 +30,7 @@ export class ResumeSubscriptionAction extends Action({
   permission: SubscriptionPermissions.manage,
   actors: [ActorKind.User],
   idempotency: Idempotency.Optional,
-  endpoint: { method: HttpMethod.Post, path: "/app/subscriptions/:subscriptionId/resume" },
+  endpoint: { method: HttpMethod.Put, path: "/app/subscriptions/:subscriptionId/resume" },
 }) {
   /** The subscription lifecycle. */
   private readonly subscriptions: SubscriptionService;

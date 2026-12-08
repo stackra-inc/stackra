@@ -262,12 +262,10 @@ describe("SubscriptionService portal changes", () => {
 
   it("opens a page to pay a past-due period, and refuses when nothing is owed", async () => {
     const { service, payments, subscription } = await active();
-    await expect(service.payDue(subscription.id, pages, day(1))).rejects.toThrow(
-      SubscriptionStateError,
-    );
+    await expect(service.payDue(subscription.id, pages)).rejects.toThrow(SubscriptionStateError);
     payments.next(RenewalOutcome.Failed);
     await service.renewDue(rules, subscription.currentPeriodEnd);
-    const page = await service.payDue(subscription.id, pages, day(32));
+    const page = await service.payDue(subscription.id, pages);
     expect(page.reference).toContain(`${subscription.id}:due:`);
     expect(payments.checkouts.at(-1)?.saveMethod).toBe(true);
     const recovered = await service.paymentSucceeded(subscription.id, card, day(32));
