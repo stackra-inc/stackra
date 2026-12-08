@@ -217,6 +217,10 @@
     "saved": "Todos los cambios guardados",
     "failed": "No se pudo guardar"
   },
+  "status_bar": {
+    "label": "Estado",
+    "tone": "{tone}:"
+  },
   "setup_guide": {
     "progress": "{done} de {total} tareas completadas",
     "complete": "Todo listo",

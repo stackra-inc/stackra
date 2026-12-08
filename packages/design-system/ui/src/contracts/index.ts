@@ -194,6 +194,9 @@ export type { SortableListContractProps } from "#contracts/types/sortable-list-c
 export type { SortableListItem } from "#contracts/types/sortable-list-item.type";
 export type { SplitButtonContractProps } from "#contracts/types/split-button-contract-props.type";
 export type { StatusIndicatorContractProps } from "#contracts/types/status-indicator-contract-props.type";
+export type { StatusBarContractProps } from "#contracts/types/status-bar-contract-props.type";
+export type { StatusBarItemContractProps } from "#contracts/types/status-bar-item-contract-props.type";
+export type { StatusBarButtonContractProps } from "#contracts/types/status-bar-button-contract-props.type";
 export type { SystemBannerContractProps } from "#contracts/types/system-banner-contract-props.type";
 export type { TextFilterDefinition } from "#contracts/types/text-filter-definition.type";
 export type { FilterDefinitionBase } from "#contracts/types/filter-definition-base.type";

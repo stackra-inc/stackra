@@ -217,6 +217,10 @@
     "saved": "Tutte le modifiche salvate",
     "failed": "Impossibile salvare"
   },
+  "status_bar": {
+    "label": "Stato",
+    "tone": "{tone}:"
+  },
   "setup_guide": {
     "progress": "{done} di {total} attività completate",
     "complete": "Tutto pronto",

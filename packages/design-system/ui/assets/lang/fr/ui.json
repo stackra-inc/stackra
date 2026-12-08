@@ -217,6 +217,10 @@
     "saved": "Toutes les modifications sont enregistrées",
     "failed": "Échec de l'enregistrement"
   },
+  "status_bar": {
+    "label": "État",
+    "tone": "{tone} :"
+  },
   "setup_guide": {
     "progress": "{done} tâches sur {total} terminées",
     "complete": "Tout est prêt",

@@ -646,6 +646,13 @@ Wave 6 adds the shell (ADR 0317), router-free: links go through the nearest `Rou
   is a named `nav` (web) or a list of rows (native) that marks the current place; a badge of `0` or `""` is not drawn.
 - `AppHeader` and `PageHeader` take their parts as nodes; `PageHeader.actions` is ordered: the first is primary, the next
   two secondary and the rest go in an `ActionMenu`. `Section` uses the same rule.
+- `StatusBar` (web, STA-3811) is the 26 px bar along the bottom of a desktop app's frame, its last row outside `main`: a
+  `footer` landmark named "Status" (`label`) holding a toolbar of 22 px items in `startContent` and `endContent`.
+  `StatusBar.Item` is plain words and `StatusBar.Button` opens what it reports (`onPress`, or `href`). Either takes an
+  `icon`, a dot (`hasDot`) and a feedback-family `tone`, drawn in the theme's roles and said in words ("Error: Sync
+  failing"), and `isLive` reads its changes out politely. Tab reaches the bar once and the arrow keys move between its
+  buttons; the words truncate and the bar never wraps. A phone has no status bar: a count goes on a `TabBar` badge or
+  in the `NavigationHeader`, a sync state in a `SystemBanner` or a toast, and the full list on its own screen or `Sheet`.
 - `SingleColumnLayout` and `TwoColumnLayout` stack Sections; `TwoColumnLayout` places its `aside` at the logical end
   from `collapseBelow` up, and native stacks it under the main column.
 - `Screen` and `NavigationHeader` are the adapted forms for a screen outside the shell. `TabBar` exists on both

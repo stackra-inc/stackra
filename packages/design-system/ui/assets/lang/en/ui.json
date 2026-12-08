@@ -217,6 +217,10 @@
     "saved": "All changes saved",
     "failed": "Couldn't save"
   },
+  "status_bar": {
+    "label": "Status",
+    "tone": "{tone}:"
+  },
   "setup_guide": {
     "progress": "{done} of {total} tasks done",
     "complete": "All set",

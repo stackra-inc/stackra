@@ -217,6 +217,10 @@
     "saved": "حُفظت كل التغييرات",
     "failed": "تعذّر الحفظ"
   },
+  "status_bar": {
+    "label": "الحالة",
+    "tone": "{tone}:"
+  },
   "setup_guide": {
     "progress": "المهام المكتملة: {done} من {total}",
     "complete": "اكتمل الإعداد",
