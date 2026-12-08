@@ -46,5 +46,15 @@
   "views_chips_label": "Order views as chips",
   "tamo_label": "Orders",
   "tamo_screen": "Orders",
-  "tamo_hint": "Select rows, then press Ask Tamo."
+  "tamo_hint": "Select rows, then press Ask Tamo.",
+  "memory_label": "Orders, rows per page remembered",
+  "memory_hint": "Choose the rows per page, then switch the person or the organisation: each keeps their own choice.",
+  "memory_person": "Person",
+  "memory_organisation": "Organisation",
+  "address_label": "Orders kept in the address",
+  "address_hint": "Search, filter, sort or turn the page: the address below changes, and Back undoes each step except typing.",
+  "address_bar": "Address: {query}",
+  "address_back": "Back",
+  "address_forward": "Forward",
+  "paid_only": "Paid only"
 }

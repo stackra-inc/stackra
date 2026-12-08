@@ -2671,6 +2671,12 @@
         "virtual": {
           "title": "Ten thousand rows"
         },
+        "page_size_memory": {
+          "title": "Rows per page, remembered"
+        },
+        "url_state": {
+          "title": "Search, filters, sort and page in the address"
+        },
         "tamo": {
           "title": "Ask Tamo"
         }

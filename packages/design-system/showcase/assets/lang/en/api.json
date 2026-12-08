@@ -1650,6 +1650,12 @@
       }
     },
     "data_table": {
+      "CollectionAdaptersProvider": {
+        "address": "The address bar a list keeps its search, filters, sort and page in. Defaults to the browser's own.",
+        "children": "The part of the app whose lists use these adapters.",
+        "scope": "The person and the organisation a choice is remembered for, as one opaque string (for example the person's id\nand the organisation's id, joined by a dot). `null` or left out, nothing is read or written, so a second person\non a shared device never sees the first one's choices; the choice still lasts for the visit.",
+        "storage": "Where a person's choices are kept. Defaults to the browser's local storage."
+      },
       "CollectionRowPanel": {
         "children": "The page beside the panel: the table or the view.",
         "item": "The row open in the panel, or `null` when it is shut.",
@@ -1690,13 +1696,14 @@
         "hasColumnTools": "True to give each header the column tools: a menu (sort, add to sort, filter, pin, hide, group, summary, resize,\nmove), a resize handle and drag to reorder.",
         "hasContextMenu": "False to leave the browser's own menu on a right-click; by default a row's right-click (or Shift+F10) opens its actions.",
         "hasHoverActions": "True to draw the row actions that have an icon as buttons revealed on hover or keyboard focus, beside the row\nmenu, which still lists them all.",
+        "hasUrlState": "True to keep the search, filters, sort and page in the address bar, so a filtered list can be shared as a link,\nopens as it was on a reload, and Back undoes a filter. Typing a search replaces the history entry; any other\nchange adds one. The first such table on a page owns the address; any other keeps its state in memory. The\naddress is the nearest `CollectionAdaptersProvider`'s (the app's router), or the browser's own.",
         "headingLevel": "The level of the empty and error states' titles, so the page keeps one outline. Defaults to 3.",
         "id": "Used to reference react managed views from native code.",
         "isColumnResizable": "Web: true to give each header a resize handle (pointer, and the keyboard through the column menu's \"Resize\"); the\ncolumns then take their `width`, `minWidth` and `maxWidth`, and the table scrolls sideways past its width.",
         "isLoading": "True while items load: the collection is busy, and shows its loading state in place of the empty one.",
         "isMessageShown": "Whether the error's message is shown, as for `ErrorState`: by default outside production only, because a server\nmessage is an internal. An app whose error carries text written for the user sets it to true.",
         "isStickyHeader": "True to keep the header in view while the rows scroll; the table then scrolls inside `maxHeight`.",
-        "isVirtualized": "Web: true to draw only the rows in view (the Table's virtual scrolling), for thousands of rows: the header and\nthe start pins stay stuck, group and detail rows scroll with the rest, and the rows scroll inside `maxHeight`.",
+        "isVirtualized": "Web: whether only the rows in view are drawn (the Table's virtual scrolling), for long lists: the header and\nthe start pins stay stuck, group and detail rows scroll with the rest, and the rows scroll inside `maxHeight`.\nLeft out, the table does it by itself when it draws more than 50 rows; true always, false never.",
         "items": "Shorthand without `collection`: the rows of a client-mode engine the table runs itself.",
         "label": "The spoken name of the table, for example \"Orders\"; a table without one is anonymous to assistive technology.",
         "loadingLabel": "The spoken name of what loads, for example \"Loading orders\"; it is read only while `isLoading` is true.",
@@ -1709,6 +1716,8 @@
         "onReorder": "Given, each row gets a drag handle (pointer, keyboard and screen reader, through React Aria's drag and drop) and a\ndrop calls this with the rows shown in their new order (group and total rows left out). Nothing moves until the\napp passes the rows back; reordering a sorted view is the app's call.",
         "onRetry": "Called by the error state's retry button; defaults to the engine's refresh in server mode.",
         "onRowOpen": "Called when a row is opened: a press on the row (Enter from the keyboard).",
+        "onRowOrderChange": "Called with the ids of every row the table shows now, in order: all pages, after the search, filters and sort,\ngathered under their groups when grouped (in server mode, the rows loaded). Called on open and whenever that\norder changes, so a record pager can step through the rows as they are listed.",
+        "pageSizeKey": "The key this table's rows per page are remembered under (for example `people`). With it the pager offers 10,\n20, 50 and 100 rows (20 to start, or the engine's own size when it is one of them), the table's own engine\npages its rows, and the size each person chooses is kept for that person in that organisation: the `scope` of\nthe nearest `CollectionAdaptersProvider`, in its `storage`. Without a scope the choice lasts for the visit.",
         "paginationLabel": "The spoken name of the pagination landmark. Defaults to the table's `label` and the word \"pagination\".",
         "renderCell": "The content of one cell. Left out, a cell shows the text of the row's property named by the column's `id`; give it\nto draw a badge, a date or a link, and give the app's own text for each value, as the table adds none.",
         "renderRowDetail": "Given, each row gets a disclosure button and an expanded row shows this under it across every column.",

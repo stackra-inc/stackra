@@ -11,8 +11,10 @@
  *          reorder (React Aria drag and drop, a handle per row), the row actions as hover buttons and as a right-click
  *          or Shift+F10 menu, expandable rows with "expand all", a row opened in the shared side panel, inline edit of
  *          the columns marked `isEditable` with the DataGrid's own editor and rules, and with "select all N" the boxes of every page
- *          shown ticked. With `isVirtualized` (wave 4) only the rows in view are drawn, through the Table's virtual
- *          scrolling.
+ *          shown ticked. Above 50 drawn rows (or with `isVirtualized`) only the rows in view are drawn, through the
+ *          Table's virtual scrolling. With `pageSizeKey` the pager offers 10, 20, 50 and 100 rows and each person's
+ *          choice is remembered for their organisation; with `hasUrlState` the search, filters, sort and page live in
+ *          the address bar; `onRowOrderChange` hears the order of every row shown (STA-3146).
  * Boundary: it holds no data state: given a `collection` (DataView's, or the app's `useCollection` in client or server
  *           mode) every change goes to it; given the shorthand `items` and `columns` it runs a client-mode engine of its
  *           own, so a header press sorts the rows it was given. The pager is the engine's (`CollectionPager`), drawn
@@ -33,7 +35,8 @@
  * Governing contract: ADR 0302 (decision 3); product audit 2026-10-28 (group-by, aggregates, hidden columns);
  *          data-collection plan (owner, 2026-10-29); ADR 0165 (UI contract); ADR 0303 (decision 7); ADR 0313; ADR 0318
  *          (decisions 2 and 4 to 6); ADR 0505 (one data family: the engine only, one pager); ADR 0139 (action UX); WCAG 2.2 SC 1.3.1, 2.4.3, 4.1.2, 4.1.3; owner decision 6 of
- *          STA-350 (thin wrappers); ADR 0537 (the hooks the line look selects); STA-3193.
+ *          STA-350 (thin wrappers); ADR 0537 (the hooks the line look selects); STA-3193; STA-3146 (owner plan "Tanel UI:
+ *          components and patterns", S5, 2026-12-08).
  */
 import { cn } from "@heroui/react";
 import { IconRegistryProvider } from "@stackra/icons/react";
@@ -58,7 +61,11 @@ import type { TableColumn } from "#contracts/types/table-column.type";
 import { COLLECTION_KEYS } from "#core/constants/collection-keys.constant";
 import { cellTextOf } from "#core/functions/cell-text-of.function";
 import { UI_KEYS } from "#core/constants/ui-keys.constant";
+import { VIRTUALIZE_ABOVE } from "#core/constants/virtualize-above.constant";
 import { useCollection } from "#react/hooks/use-collection";
+import { useCollectionAddress } from "#react/hooks/use-collection-address";
+import { usePageSizeMemory } from "#react/hooks/use-page-size-memory";
+import { useRowOrderChange } from "#react/hooks/use-row-order-change";
 import { useUiText } from "#react/hooks/use-ui-text";
 import { useDataTableLayout } from "#react/data-table/use-data-table-layout";
 import { ActionMenu } from "#react/action-menu/action-menu";
@@ -154,7 +161,10 @@ export function DataTable<TItem extends CollectionItem = CollectionItem>({
   onRowOpen,
   renderRowPanel,
   onCellEdit,
-  isVirtualized = false,
+  isVirtualized,
+  pageSizeKey,
+  hasUrlState = false,
+  onRowOrderChange,
   ai,
   className,
   ...rest
@@ -164,14 +174,20 @@ export function DataTable<TItem extends CollectionItem = CollectionItem>({
   const { locale } = useLocale();
 
   const isPagerOwned = useContext(CollectionPagerContext);
-  // The table's own client-mode engine (the shorthand), always run so the hooks keep their order.
+  // The table's own client-mode engine (the shorthand), always run so the hooks keep their order. With a remembered
+  // page size it pages its rows, so the size means something.
   const own = useCollection<TItem>({
     columns: givenColumns ?? NO_COLUMNS,
     items: givenItems ?? NO_ITEMS,
     locale,
     collectionKey,
+    paging: pageSizeKey === undefined ? undefined : "page",
   });
   const collection = given ?? own;
+  // In this order: the remembered size goes in first, so the address's page lands on pages of that size.
+  const pageSizeMemory = usePageSizeMemory(collection, { key: pageSizeKey });
+  useCollectionAddress(collection, { isEnabled: hasUrlState });
+  useRowOrderChange(collection, onRowOrderChange);
   const { state } = collection;
   const items = collection.rows;
   const columns = collection.columns;
@@ -246,6 +262,8 @@ export function DataTable<TItem extends CollectionItem = CollectionItem>({
     : layout.items;
   const syntheticIds = rows.filter((item) => isSynthetic(item.id)).map((item) => item.id);
   const itemOf = (id: string) => items.find((item) => item.id === id);
+  // Left to the table, a long list draws only the rows in view (group, detail and total rows count: they are drawn).
+  const isDrawnVirtualized = isVirtualized ?? rows.length > VIRTUALIZE_ABOVE;
 
   // A row opened in the side panel (with `renderRowPanel`), and the cell being edited in place.
   const [openId, setOpenId] = useState<string | null>(null);
@@ -681,7 +699,7 @@ export function DataTable<TItem extends CollectionItem = CollectionItem>({
                     }
                   : {})}
                 variant={variant}
-                isVirtualized={isVirtualized}
+                isVirtualized={isDrawnVirtualized}
                 isStickyHeader={isStickyHeader}
                 maxHeight={maxHeight}
                 selectionMode={selectionMode}
@@ -753,6 +771,8 @@ export function DataTable<TItem extends CollectionItem = CollectionItem>({
             collection={collection}
             label={label}
             paginationLabel={paginationLabelProp}
+            pageSizes={pageSizeMemory.pageSizes}
+            onPageSizeChange={pageSizeMemory.setPageSize}
           />
         )}
         {/* The column menu's moves are said here, politely. */}

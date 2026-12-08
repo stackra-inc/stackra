@@ -610,6 +610,16 @@ export type { SavedViewsProps } from "#react/saved-views/saved-views.props";
 // Data collection (useCollection, DataView).
 export { useCollection } from "#react/hooks/use-collection";
 export type { UseCollectionOptions } from "#react/hooks/use-collection-options.type";
+// Remembered page size, the address bar and the row order (STA-3146).
+export { CollectionAdaptersProvider } from "#react/data-table/collection-adapters-provider";
+export type { CollectionAdaptersProviderProps } from "#react/data-table/collection-adapters-provider.props";
+export { usePageSizeMemory } from "#react/hooks/use-page-size-memory";
+export type { UsePageSizeMemoryOptions } from "#react/hooks/use-page-size-memory-options.type";
+export type { PageSizeMemory } from "#react/hooks/page-size-memory.type";
+export { useCollectionAddress } from "#react/hooks/use-collection-address";
+export type { UseCollectionAddressOptions } from "#react/hooks/use-collection-address-options.type";
+export type { CollectionAddressBinding } from "#react/hooks/collection-address-binding.type";
+export { useRowOrderChange } from "#react/hooks/use-row-order-change";
 export { ColumnEditor } from "#react/column-chooser/column-editor";
 export type { ColumnEditorProps } from "#react/column-chooser/column-editor.props";
 export { DataView } from "#react/data-view/data-view";
