@@ -1592,6 +1592,9 @@ importers:
       '@stackra/actions':
         specifier: workspace:*
         version: link:../actions
+      '@stackra/config':
+        specifier: workspace:*
+        version: link:../../foundation/config
       '@stackra/container':
         specifier: workspace:*
         version: link:../../foundation/container

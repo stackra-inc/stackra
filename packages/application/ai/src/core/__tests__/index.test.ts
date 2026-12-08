@@ -2,7 +2,7 @@
  * Stackra file contract:
  * Purpose: the consumer contract of the `.` entry: exactly the runtime surface is exported, every symbol the template
  *          imports from @stackra/ai resolves with the shape its commerce `ai/` group and generated tool table use, and
- *          the type exports resolve.
+ *          the type exports resolve; the AI configuration and the `app_services` model driver are exported (STA-3635).
  * Boundary: test only; imports the stand-in barrel through its `#core` alias and the runner through @stackra/testing.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0269 (tests import @stackra/testing); ADR 0127 2026-10-24 note; ADR 0490.
@@ -64,7 +64,11 @@ describe("@stackra/ai", () => {
       "ActionPermission",
       "Agent",
       "AgentRuntime",
+      "AiConfig",
+      "AiConfig$",
       "AiMeter",
+      "AiOptions",
+      "AppServicesModelProvidersDriver",
       "Approval",
       "ApprovalMode",
       "ApprovalRequested",

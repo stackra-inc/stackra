@@ -180,6 +180,27 @@ The bound drivers are collected behind the `ModelProviders` port (`ai.ModelProvi
 that lists them, and its `AgentModels` driver calls `resolveModel(choice, container.get(ModelProviders).drivers())`.
 Only the token is here; the Bedrock and Anthropic drivers are the ai service's.
 
+### Models through a hosting platform (`app_services`, STA-3635)
+
+An app hosted on a platform (a member app on Workers for Platforms) has no model key of its own. Bind
+`AppServicesModelProvidersDriver` (driver `app_services`): it lists one provider, `app_services`, whose models post
+each call to `<appServicesUrl>/api/app-services/ai/generate` with plain `fetch` (so it runs on workerd) and read the
+streamed answer back as an AI SDK v4 model. A route row names it as `{ provider: "app_services", model: "fast" }`: the
+model id is the platform's tier (`fast` or `smart`), and the platform picks the model for it (the platform's current
+Claude models, for example), holds the key and meters the call in the owner's credits (reported as
+`providerMetadata.app_services.credits`).
+
+| `AiConfig` field       | Default | Meaning                                                                    |
+| ---------------------- | ------- | -------------------------------------------------------------------------- |
+| `appServicesUrl`       | `""`    | the platform's base address (`https://`, or `http://` for a local preview) |
+| `appServicesTimeoutMs` | `60000` | how long to wait for the answer to start (1 second to 5 minutes)           |
+
+The route carries text turns only: tools, tool results and file parts are refused with
+`UnsupportedFunctionalityError` before any call, and sampling settings are `unsupported` warnings. Failures are
+`APICallError` with the route's status and error code, never the prompt; 402 (the owner's cap) is not retried. An empty
+`appServicesUrl` is `LoadSettingError`. The route row's region is not sent: the platform serves the call from its own
+region, so keep a data class that must stay in one region off this provider in the route table.
+
 Context reaches the model through `allowFields` (a field allow-list per data class, deny by default) and `redact`
 (contact details, document numbers and card numbers, with patterns from the market pack and the platform floor).
 
