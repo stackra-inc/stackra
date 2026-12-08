@@ -120,6 +120,8 @@
     "stackra/no-empty-decorator": "error",
     "stackra/no-empty-module": "error",
     "stackra/no-enum": "error",
+    // An async React handler reads the event before its first await (STA-3685, Tanel #161).
+    "stackra/no-event-target-after-await": "error",
     "stackra/no-hash-private": "error",
     "stackra/no-kind-decorator": "error",
     "stackra/no-backdrop-filter": "error",

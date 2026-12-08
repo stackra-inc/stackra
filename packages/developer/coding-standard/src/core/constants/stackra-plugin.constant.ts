@@ -24,6 +24,7 @@ import { MULTILINE_DECORATOR_OPTIONS_RULE } from "./multiline-decorator-options-
 import { NO_EMPTY_DECORATOR_RULE } from "./no-empty-decorator-rule.constant.ts";
 import { NO_EMPTY_MODULE_RULE } from "./no-empty-module-rule.constant.ts";
 import { NO_ENUM_RULE } from "./no-enum-rule.constant.ts";
+import { NO_EVENT_TARGET_AFTER_AWAIT_RULE } from "./no-event-target-after-await-rule.constant.ts";
 import { NO_HASH_PRIVATE_RULE } from "./no-hash-private-rule.constant.ts";
 import { NO_KIND_DECORATOR_RULE } from "./no-kind-decorator-rule.constant.ts";
 import { NO_BACKDROP_FILTER_RULE } from "./no-backdrop-filter-rule.constant.ts";
@@ -64,6 +65,7 @@ export const STACKRA_PLUGIN: Plugin = {
     "no-empty-decorator": NO_EMPTY_DECORATOR_RULE,
     "no-empty-module": NO_EMPTY_MODULE_RULE,
     "no-enum": NO_ENUM_RULE,
+    "no-event-target-after-await": NO_EVENT_TARGET_AFTER_AWAIT_RULE,
     "no-hash-private": NO_HASH_PRIVATE_RULE,
     "no-kind-decorator": NO_KIND_DECORATOR_RULE,
     "no-backdrop-filter": NO_BACKDROP_FILTER_RULE,
