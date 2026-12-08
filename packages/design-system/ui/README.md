@@ -319,33 +319,6 @@ for anything else that draws initials (an Arabic-script name gives one letter, b
 
 While an image loads, web shows the fallback and native shows only the background (HeroUI's own behaviour).
 
-## Confirm it's you
-
-`StepUpDialog` (STA-3799) asks the person to prove it is them before a sensitive action. It offers their passkey first
-when the app gives `onPasskey`, and a code sent to their email when it gives `onSendCode` and `onVerifyCode`, typed into
-an `OtpInput` that checks itself once it is full. A failed passkey, a code that could not be sent and a wrong code each
-say so (an alert on web, announced on native). It closes once they are confirmed (`onConfirmed`), or when they give up
-(`onCancel`). The ceremony and the code are the app's; the dialog says only what happens.
-
-Confirm, then retry: `retryAfterStepUp(send, confirm)` (from `.`) sends with an idempotency key. When the server refuses
-for a step-up (`step_up_required`, `isStepUpRefusal`), it asks `confirm` and sends again with the same key, so the
-action runs once. `useStepUpPrompt()` turns the dialog into that `confirm`:
-
-```tsx
-const stepUp = useStepUpPrompt();
-const refund = () =>
-  retryAfterStepUp((idempotencyKey) => api.refund(order.id, { idempotencyKey }), stepUp.prompt);
-
-<StepUpDialog
-  {...stepUp.dialog}
-  description="Refund SAR 420 to the card ending 4242."
-  onPasskey={signInWithPasskey}
-  onSendCode={sendEmailCode}
-  onVerifyCode={checkEmailCode}
-  codeDestination="s•••@example.com"
-/>;
-```
-
 ## Spinner
 
 `Spinner` is an indeterminate wait at 16, 24 or 32 px on both runtimes (HeroUI web's `xl` is left out). Render it
@@ -403,6 +376,33 @@ and `isKeyboardDismissDisabled` govern how it closes; `placement` is a reading-d
   (`@stackra/tokens`, "The surface ladder and the feedback family").
 - `ProgressBar` and `ProgressCircle` take a required `label`; no `value` means indeterminate. Native draws both itself with
   `react-native-reanimated` and, for the ring, `react-native-svg`.
+
+## Confirm it's you
+
+`StepUpDialog` (STA-3799) asks the person to prove it is them before a sensitive action. It offers their passkey first
+when the app gives `onPasskey`, and a code sent to their email when it gives `onSendCode` and `onVerifyCode`, typed into
+an `OtpInput` that checks itself once it is full. A failed passkey, a code that could not be sent and a wrong code each
+say so (an alert on web, announced on native). It closes once they are confirmed (`onConfirmed`), or when they give up
+(`onCancel`). The ceremony and the code are the app's; the dialog says only what happens.
+
+Confirm, then retry: `retryAfterStepUp(send, confirm)` (from `.`) sends with an idempotency key. When the server refuses
+for a step-up (`step_up_required`, `isStepUpRefusal`), it asks `confirm` and sends again with the same key, so the
+action runs once. `useStepUpPrompt()` turns the dialog into that `confirm`:
+
+```tsx
+const stepUp = useStepUpPrompt();
+const refund = () =>
+  retryAfterStepUp((idempotencyKey) => api.refund(order.id, { idempotencyKey }), stepUp.prompt);
+
+<StepUpDialog
+  {...stepUp.dialog}
+  description="Refund SAR 420 to the card ending 4242."
+  onPasskey={signInWithPasskey}
+  onSendCode={sendEmailCode}
+  onVerifyCode={checkEmailCode}
+  codeDestination="s•••@example.com"
+/>;
+```
 
 ## Drawers addressed by the URL
 
