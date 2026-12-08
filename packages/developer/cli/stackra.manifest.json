@@ -496,6 +496,16 @@
       "entry": "node"
     },
     {
+      "name": "prod-watch",
+      "aliases": [],
+      "hidden": false,
+      "audit": false,
+      "bin": true,
+      "class": "ProdWatchCommand",
+      "file": "src/node/commands/prod-watch.command.ts",
+      "entry": "node"
+    },
+    {
       "name": "promote",
       "aliases": [],
       "hidden": false,

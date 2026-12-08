@@ -65,6 +65,17 @@ const indicators = (service: string) => [
   },
 ];
 
+/** A root runway with one uptime monitor and the production watch `prodWatch` (STA-3695). */
+const withWatch = (prodWatch: Record<string, unknown>) =>
+  rootRunway({
+    providers: { betterstack: {} },
+    environments: { dev: {}, production: {} },
+    observability: {
+      uptime: [{ name: "registry", url: "https://npm.acme.example/-/ping" }],
+      prodWatch,
+    },
+  });
+
 describe("observabilityPlan", () => {
   it("plans the template's telemetry", () => {
     const plan = observabilityPlan(rootRunway(TEMPLATE_ROOT), {
@@ -153,6 +164,19 @@ describe("observabilityPlan", () => {
         package: null,
       },
     ]);
+  });
+
+  it("keeps the monitors of a runway that declares a production watch, and a bad watch never parses", () => {
+    // The watch is Runway's to run (STA-3695); here it only has to parse, so the monitors are not lost.
+    const plan = observabilityPlan(withWatch({ config: "apps/e2e/playwright.prod.config.ts" }), {
+      apps: {},
+      services: [],
+    });
+    expect(plan.uptime.map((target) => target.name)).toEqual(["registry"]);
+    // Runway's own section schema refuses a bad watch before this plan reads it.
+    expect(() =>
+      withWatch({ config: "apps/e2e/playwright.prod.config.ts", everyMinutes: 1 }),
+    ).toThrow();
   });
 
   it("refuses an uptime name listed twice, an unmonitored environment and a bad URL", () => {

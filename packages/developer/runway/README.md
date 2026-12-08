@@ -360,6 +360,31 @@ Every result carries its evidence (`.stackra/smoke/web/<surface>.png`, the launc
 that fails, or whose target has no driver, makes the step throw `RunwaySmokeFailedError` with every result.
 `@playwright/test` and `@axe-core/playwright` are optional peers (`catalog:e2e`), loaded only when the web driver runs.
 
+## The production watch
+
+The smoke step proves a preview before promotion; the production watch keeps checking what is live (STA-3695). It is
+a read-only Playwright run against the live hosts, on a timer and after each deploy, and it fails on page errors,
+first-party console errors, first-party 4xx and 5xx responses, broken images, horizontal overflow and empty headings.
+Its specs use `@stackra/testing/e2e` (`prodWatchPreset`, `watchFaults`, `blockWrites`, `fileFindings`; that README
+shows a whole member setup). A member app declares the watch in its root runway:
+
+```yaml
+observability:
+  prodWatch:
+    config: apps/e2e/playwright.prod.config.ts # the read-only Playwright config
+    environments: [production] # the default
+    everyMinutes: 15 # the default; 5 to 1440
+    afterDeploy: true # the default
+```
+
+- `prodWatchPlan(root, environment)` (`.`) is the watch of one environment with the defaults filled in
+  (`PROD_WATCH_DEFAULTS`), or `undefined` when that environment is not watched.
+- After a deploy that verified, `stackra deploy --env <environment>` runs the watch once. The watch files its own
+  faults (one issue per fault, a repeat comments on the open one) and never changes the deploy's exit code.
+- `stackra prod-watch run --env production` runs it now. `stackra prod-watch units --env production --dir <checkout>`
+  prints the systemd user service and timer (`prodWatchUnits`) that run it every `everyMinutes` under the vault
+  (`infisical run --path=/ops`), and the cron line for a scheduled CI workflow on a host without systemd.
+
 ## The mobile launch check
 
 `launchCheckJob` (`./node`) launches the real app before anyone can promote it (STA-265). For one app of the root

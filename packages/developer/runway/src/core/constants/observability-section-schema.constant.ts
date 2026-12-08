@@ -3,13 +3,14 @@
  * Purpose: `OBSERVABILITY_SECTION_SCHEMA`, the root runway's `observability` block as a closed object, so a misspelt
  *          key fails `parseRunway` instead of passing silently. Beside logs, heartbeats (with the scheduled CI
  *          workflows that beat one, STA-2955), objectives, the status page and uptime (a status, keyword or
- *          install-path check), it holds the alerts figentra/infra sets in a product's account (`alerts`) and where each
- *          severity goes (`notify`).
+ *          install-path check), it holds the alerts figentra/infra sets in a product's account (`alerts`), where each
+ *          severity goes (`notify`) and the production watch (`prodWatch`, STA-3695: the read-only Playwright config, the
+ *          environments it watches, how often its timer runs and whether a deploy starts it).
  * Boundary: internal; validation only, with no defaults. infra-observability stays authoritative and parses the block
  *           with its own `OBSERVABILITY_SCHEMA` and defaults. It depends on @stackra/runway, so this mirrors its keys
  *           and value rules rather than import them; a key added there is added here in the same change.
  * Runtime: isomorphic
- * Governing contract: ADR 0296; ADR 0184; the Runway inventory of 2026-11-02 (static/ finding 1); STA-1976.
+ * Governing contract: ADR 0296; ADR 0184; the Runway inventory of 2026-11-02 (static/ finding 1); STA-1976; STA-3695.
  */
 import { z } from "zod";
 
@@ -132,6 +133,21 @@ export const OBSERVABILITY_SECTION_SCHEMA = z.strictObject({
           actualPercent: z.int().min(1).optional(),
         })
         .optional(),
+    })
+    .optional(),
+  // The production watch (STA-3695): a read-only Playwright smoke of the live hosts on a timer and after each deploy.
+  // `prodWatchPlan` applies the defaults (production, every 15 minutes, after each deploy).
+  prodWatch: z
+    .strictObject({
+      config: z
+        .string()
+        .regex(
+          /^(?!\/)(?!.*\.\.)\S+\.(?:ts|mts|js|mjs)$/,
+          "Expected a repository-relative Playwright config such as apps/e2e/playwright.prod.config.ts",
+        ),
+      environments: z.array(ENVIRONMENT).min(1).optional(),
+      everyMinutes: z.int().min(5).max(1440).optional(),
+      afterDeploy: z.boolean().optional(),
     })
     .optional(),
   notify: z

@@ -52,6 +52,7 @@ and `yaml`.
 | `stackra mobile onboard [--app <key>]`                    | take a product's mobile app from nothing to store-ready (ADR 0482); `--check`, `--live` in CI                                             |
 | `stackra preview serve --surface <s>`                     | serve a built surface on 127.0.0.1 as the edge would, with an `--api` proxy (STA-1676); `--port`, `--api-prefix`, `--region`              |
 | `stackra smoke --env <e> [--only <targets>]`              | after a preview deploy: Playwright on each web surface, Maestro on the given mobile builds; exit 1 blocks promotion (STA-265)             |
+| `stackra prod-watch <run\|units> --env <e>`              | the read-only production watch of `observability.prodWatch` (STA-3695): `run` once now (`stackra deploy` runs it after each deploy), `units` prints its systemd timer and cron line |
 | `stackra promote --to <e> [--from <e>] [--sha <sha>]`     | ship what `--from` (default staging) runs to `--to` through runway's providers; an approval is proved by the job's OIDC token (`--approved` is ignored) |
 | `stackra start`                                           | gen, then `vite preview` of an app's web build                                                                                            |
 | `stackra typecheck`                                       | gen, then `tsc --noEmit`                                                                                                                  |

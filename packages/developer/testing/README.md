@@ -112,6 +112,72 @@ What the e2e stack must provide (`stackra dev` started by `e2ePreset` with `STAC
 
 None of these is served yet; the journeys that use `seed`, `loginAs` or `launchDesktop` fail until they are.
 
+## Production watch
+
+A read-only Playwright smoke against the live hosts, every 15 minutes and after each deploy (STA-3695, lifted from
+Tanel's watch). Uptime monitors say a host answers; the watch says the page works. Each member app lists only its
+hosts and key pages; the rules, the dedupe and the alerts are these exports from `./e2e`.
+
+| Export                           | What it does                                                                                                 |
+| -------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| `prodWatchPreset(options)`       | the prod config: `.prod.test.ts` specs, one project per locale, device and scheme (EN and AR, desktop and phone, light and dark), Chromium, one retry, two workers, no web server |
+| `watchFaults(page, options)`     | records page errors, first-party console errors and 4xx or 5xx responses; `faults()` adds broken images, horizontal overflow and empty `h1` to `h3` |
+| `blockWrites(page, options)`     | answers every first-party write (any method but GET, HEAD, OPTIONS) in the browser, so a submit path runs end to end and production gets nothing |
+| `appendFaults(file, faults)`     | appends one JSON line per fault, with its signature and time, to the findings file                           |
+| `faultSignature`, `dedupeFaults` | one key per fault, with locale, ids, numbers and queries cleaned out, so one fault across variants is one alert |
+| `fileFindings(options)`          | the run's findings grouped and filed: a new fault opens one issue, a repeat comments on the open one        |
+| `linearFaultTracker(options)`    | the Linear driver of the `FaultTracker` port; a member may pass its own tracker                              |
+
+The watch never signs a real person in and never writes: it has no credentials, and `blockWrites` keeps every
+first-party write in the browser.
+
+```ts
+// apps/e2e/playwright.prod.config.ts
+import { prodWatchPreset } from "@stackra/testing/e2e";
+
+export default {
+  ...prodWatchPreset({ root: `${import.meta.dirname}/prod`, baseURL: "https://tanel.app" }),
+  globalTeardown: "./prod/file-findings.ts",
+};
+
+// apps/e2e/prod/pages.prod.test.ts
+import { appendFaults, blockWrites, expect, test, watchFaults } from "@stackra/testing/e2e";
+
+const SITE = { firstParty: ["tanel.app"] };
+
+for (const path of ["/", "/pricing", "/contact"]) {
+  test(`shows ${path}`, async ({ page }, info) => {
+    await blockWrites(page, SITE);
+    const watch = watchFaults(page, SITE);
+    await page.goto(`/${info.project.use.locale}${path}`);
+    const faults = (await watch.faults()).map((fault) => ({ ...fault, spec: info.title, project: info.project.name }));
+    appendFaults(".stackra/prod-watch/findings.jsonl", faults);
+    expect(faults).toEqual([]);
+  });
+}
+
+// apps/e2e/prod/file-findings.ts
+import { fileFindings, linearFaultTracker } from "@stackra/testing/e2e";
+
+export default async () => {
+  await fileFindings({
+    file: ".stackra/prod-watch/findings.jsonl",
+    since: new Date(process.env["PROD_WATCH_STARTED"] ?? 0),
+    tracker: linearFaultTracker({ apiKey: process.env["LINEAR_API_KEY"] ?? "", teamId: process.env["LINEAR_TEAM_ID"] ?? "" }),
+    quiet: [{ match: "overflow | ", reason: "the hero carousel, STA-1234" }],
+  });
+};
+```
+
+- **Add a page:** add its path to a `.prod.test.ts` spec. Every locale, device and colour scheme runs it.
+- **Quiet a known fault:** add `{ match, reason }` to `quiet`. `match` is a substring or pattern of the fault's
+  signature, which the findings file prints. Remove the entry when the fault is fixed.
+- **Schedule and after-deploy run:** declare `observability.prodWatch` in the root `runway.yaml`. Runway then runs the
+  watch after each deploy of a watched environment, and `stackra prod-watch units` prints the systemd timer (see the
+  `@stackra/runway` README).
+- **The ops stack:** the findings file (`.stackra/prod-watch/findings.jsonl`) is one JSON line per fault, read next to
+  the uptime checks. The Linear key and team come from the vault through the environment, never a file.
+
 ## Fault injection
 
 The fault-injection tests of ADR 0182 decision 4 prove that an at-least-once path (a queue job, an outbox message, a

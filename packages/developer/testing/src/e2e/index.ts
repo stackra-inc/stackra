@@ -2,7 +2,11 @@
  * Stackra file contract:
  * Purpose: Stand-in barrel: the `./e2e` entry of @stackra/testing (the end-to-end tier over Playwright: `test` with the
  *          API-call recorder, `expect` with `toHaveNoViolations`, `axe`, `apiCalls`, `seed`, `loginAs`, `evictShell`,
- *          `launchDesktop`, the config presets `e2ePreset` and `packageE2ePreset`, and the page server config `packageE2eVite`) until `stackra gen` writes the entry barrels (STA-339).
+ *          `launchDesktop`, the config presets `e2ePreset` and `packageE2ePreset`, the page server config `packageE2eVite`, and
+ *          the production watch of STA-3695: the read-only preset `prodWatchPreset`, the fault rules `watchFaults`, the
+ *          write guard `blockWrites`, the signature and dedupe `faultSignature` and `dedupeFaults`, the findings file
+ *          `appendFaults`, the alerts `fileFaults` and `fileFindings` and the Linear driver `linearFaultTracker`) until
+ *          `stackra gen` writes the entry barrels (STA-339).
  * Boundary: names each re-export and declares nothing. Runs in the Playwright runner only, never under vitest or in a
  *           bundle; `@playwright/test` and `@axe-core/playwright` are optional peers. No workspace import.
  * Runtime: node
@@ -28,5 +32,20 @@ export { packageE2ePreset } from "#e2e/package-e2e-preset/package-e2e-preset.fun
 export type { PackageE2ePresetOptions } from "#e2e/package-e2e-preset/package-e2e-preset-options.type";
 export { packageE2eVite } from "#e2e/package-e2e-vite/package-e2e-vite.function";
 export type { PackageE2eViteOptions } from "#e2e/package-e2e-vite/package-e2e-vite-options.type";
+export { appendFaults } from "#e2e/prod-watch/append-faults.function";
+export { blockWrites } from "#e2e/prod-watch/block-writes.function";
+export { dedupeFaults } from "#e2e/prod-watch/dedupe-faults.function";
+export type { FaultGroup } from "#e2e/prod-watch/fault-group.type";
+export { faultSignature } from "#e2e/prod-watch/fault-signature.function";
+export type { FaultTracker } from "#e2e/prod-watch/fault-tracker.type";
+export { fileFaults } from "#e2e/prod-watch/file-faults.function";
+export { fileFindings } from "#e2e/prod-watch/file-findings.function";
+export { isFirstParty } from "#e2e/prod-watch/is-first-party.function";
+export { linearFaultTracker } from "#e2e/prod-watch/linear-fault-tracker.function";
+export type { ProdFault } from "#e2e/prod-watch/prod-fault.type";
+export { prodWatchPreset } from "#e2e/prod-watch/prod-watch-preset.function";
+export type { ProdWatchPresetOptions } from "#e2e/prod-watch/prod-watch-preset-options.type";
+export { watchFaults } from "#e2e/prod-watch/watch-faults.function";
+export type { WatchFaultsOptions } from "#e2e/prod-watch/watch-faults-options.type";
 export { seed } from "#e2e/seed/seed.function";
 export { test } from "#e2e/test/test.constant";

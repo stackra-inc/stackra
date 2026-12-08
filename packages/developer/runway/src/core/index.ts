@@ -21,7 +21,8 @@
  *          for the CLI's checks to share), the
  *          destinations named before their driver ships (`PLANNED_DESTINATIONS`, `plannedDestinations`), the service
  *          principals of `runway principals` (STA-3586: the `ServiceAccounts` port, `SERVICE_PRINCIPAL_SETTINGS`,
- *          `serviceAccountNameOf`, `servicePrincipalPlan`, `servicePrincipalRowsOf`), their enums, errors and types.
+ *          `serviceAccountNameOf`, `servicePrincipalPlan`, `servicePrincipalRowsOf`), the production watch (STA-3695:
+ *          `prodWatchPlan`, `prodWatchUnits`, `PROD_WATCH_DEFAULTS`), their enums, errors and types.
  * Boundary: names each re-export and declares nothing. The zod schemas, the facts reader and the dev facts path stay
  *           internal; Vite-facing helpers are `./node`'s.
  * Runtime: isomorphic
@@ -36,6 +37,7 @@ export { ENGINE_BLOCK_REMOVED } from "#core/constants/engine-block-removed.const
 export { holdsEngineBlock } from "#core/functions/holds-engine-block.function";
 export { PLANNED_DESTINATIONS } from "#core/constants/planned-destinations.constant";
 export { STACKRA_LINE_OWNER } from "#core/constants/stackra-line-owner.constant";
+export { PROD_WATCH_DEFAULTS } from "#core/constants/prod-watch-defaults.constant";
 export { RUNWAY_DEFAULTS } from "#core/constants/runway-defaults.constant";
 export { TIER_SIZES } from "#core/constants/tier-sizes.constant";
 export { SERVICE_PRINCIPAL_SETTINGS } from "#core/constants/service-principal-settings.constant";
@@ -112,6 +114,8 @@ export { checkEnvironmentRegion } from "#core/functions/check-environment-region
 export { deprecatedFields } from "#core/functions/deprecated-fields.function";
 export { checkHosts } from "#core/functions/check-hosts.function";
 export { environmentSizesOf } from "#core/functions/environment-sizes-of.function";
+export { prodWatchPlan } from "#core/functions/prod-watch-plan.function";
+export { prodWatchUnits } from "#core/functions/prod-watch-units.function";
 export { surfaceHosts } from "#core/functions/surface-hosts.function";
 export { checkPorts } from "#core/functions/check-ports.function";
 export { checkRequires } from "#core/functions/check-requires.function";
@@ -194,6 +198,7 @@ export type { RegionIssue } from "#core/types/region-issue.type";
 export type { ResolvedEntry } from "#core/types/resolved-entry.type";
 export type { ResolvedRunway } from "#core/types/resolved-runway.type";
 export type { ZoneOwnerIssue } from "#core/types/zone-owner-issue.type";
+export type { ProdWatchPlan } from "#core/types/prod-watch-plan.type";
 export type { RootRunway } from "#core/types/root-runway.type";
 export type { RunwayDefault } from "#core/types/runway-default.type";
 export type { RunwayDocument } from "#core/types/runway-document.type";

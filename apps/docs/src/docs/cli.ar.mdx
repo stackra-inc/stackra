@@ -100,6 +100,9 @@ icon: "terminal"
 staging خلف اعتماد المالك، الذي يثبته رمز GitHub OIDC الخاص بالمهمة؛ ويشغّل `stackra smoke --env <e>` اختبارات
 Playwright على كل سطح ويب بعد نشر معاينة ويمنع الترقية حين يحمرّ. ويأخذ `stackra mobile onboard` تطبيق المنتج من لا
 شيء إلى الجاهزية للمتجر خطوةً خطوة.
+ويشغّل `stackra prod-watch run --env production` مراقبة الإنتاج للقراءة فقط التي يعلنها runway الجذري
+(`observability.prodWatch`)، ويشغّلها `stackra deploy` أيضًا بعد كل نشر؛ ويطبع `stackra prod-watch units` مؤقّت systemd
+الخاص بها.
 
 ## الوكلاء
 

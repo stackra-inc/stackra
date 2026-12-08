@@ -30,6 +30,7 @@ import { CliUsageError } from "#node/errors/cli-usage.error";
 import { captureIo } from "#node/functions/capture-io.function";
 import { probeHosts } from "#node/doctor/functions/probe-hosts.function";
 import { runDeployProduct } from "#node/product/functions/run-deploy-product.function";
+import { runProdWatch } from "#node/prod-watch/functions/run-prod-watch.function";
 import { runRunwayDeploy } from "#node/runway-deploy/functions/run-runway-deploy.function";
 import type { CliContext } from "#node/types/cli-context.type";
 
@@ -51,6 +52,10 @@ vi.mock("#node/doctor/functions/probe-hosts.function", () => ({ probeHosts: vi.f
 
 vi.mock("#node/product/functions/run-deploy-product.function", () => ({
   runDeployProduct: vi.fn(),
+}));
+
+vi.mock("#node/prod-watch/functions/run-prod-watch.function", () => ({
+  runProdWatch: vi.fn(),
 }));
 
 const SHA = "c".repeat(40);
@@ -79,6 +84,10 @@ const run = (values: CliContext["values"]) => {
   return { code, output };
 };
 
+/** ROOT with the production watch `prodWatch` declared (STA-3695). */
+const watched = (prodWatch: Record<string, unknown>) =>
+  ({ ...ROOT, observability: { prodWatch } }) as unknown as RootRunway;
+
 /** A deploy lock nobody holds: it runs the work. */
 const FREE: DeployLock = {
   tryWith: async (_key, _ttl, work) => {
@@ -91,6 +100,7 @@ beforeEach(() => {
   vi.mocked(fileDeployLock).mockReset().mockReturnValue(FREE);
   vi.mocked(probeHosts).mockReset().mockResolvedValue([]);
   vi.mocked(runDeployProduct).mockReset().mockResolvedValue(0);
+  vi.mocked(runProdWatch).mockReset().mockResolvedValue(0);
   vi.mocked(readRunway).mockReset().mockReturnValue(ROOT);
   vi.mocked(readRunways)
     .mockReset()
@@ -339,5 +349,34 @@ describe("runRunwayDeploy", () => {
   it("syncs no secrets when the runway does not ask for it", async () => {
     expect(await run({ env: "production", sha: SHA }).code).toBe(0);
     expect(syncSecrets).not.toHaveBeenCalled();
+  });
+
+  describe("the production watch after a deploy (STA-3695)", () => {
+    it("runs once after a deploy of a watched environment, and a failed watch keeps the deploy's code", async () => {
+      vi.mocked(readRunway).mockReturnValue(
+        watched({ config: "apps/e2e/playwright.prod.config.ts" }),
+      );
+      vi.mocked(runProdWatch).mockResolvedValue(1);
+      expect(await run({ env: "production", kind: "web", sha: SHA }).code).toBe(0);
+      expect(runProdWatch).toHaveBeenCalledTimes(1);
+      expect(vi.mocked(runProdWatch).mock.calls[0]?.[1]).toBe("production");
+    });
+
+    it("does not run without a watch, with afterDeploy off, on a dry run or after a failed deploy", async () => {
+      expect(await run({ env: "production", kind: "web", sha: SHA }).code).toBe(0);
+      vi.mocked(readRunway).mockReturnValue(
+        watched({ config: "apps/e2e/playwright.prod.config.ts", afterDeploy: false }),
+      );
+      expect(await run({ env: "production", kind: "web", sha: SHA }).code).toBe(0);
+      vi.mocked(readRunway).mockReturnValue(
+        watched({ config: "apps/e2e/playwright.prod.config.ts" }),
+      );
+      expect(await run({ env: "production", kind: "web", sha: SHA, "dry-run": true }).code).toBe(0);
+      vi.mocked(deploy).mockRejectedValue(new Error("production/web did not verify"));
+      await expect(run({ env: "production", kind: "web", sha: SHA }).code).rejects.toThrow(
+        "did not verify",
+      );
+      expect(runProdWatch).not.toHaveBeenCalled();
+    });
   });
 });
