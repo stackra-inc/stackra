@@ -2,9 +2,10 @@
  * Stackra file contract:
  * Purpose: unit tests of `SubscriptionService`: starting with a first payment or a trial, activation, renewals
  *          (charged once per period and attempt, on the period's end), dunning on the retry days and cancellation
- *          after the last, pending answers, plan changes at the next renewal, cancellation at the period's end or now,
- *          pause and resume, paying a past-due period and swapping the method, one trial per customer (kept after the
- *          first renewal), and a canceled subscription activated when its open page is paid after all.
+ *          after the last, pending answers, plan changes at the next renewal (refused while a payment is owed),
+ *          cancellation at the period's end or now, pause and resume, paying a past-due period and swapping the
+ *          method, one trial per customer (kept after the first renewal), and a canceled subscription activated when
+ *          its open page is paid after all.
  * Boundary: test only; the memory drivers and `FakeSubscriptionPayments` stand in for storage and the payments
  *           package.
  * Runtime: node (vitest)
@@ -280,6 +281,33 @@ describe("SubscriptionService portal changes", () => {
     });
     expect(renewed?.pendingPriceId).toBeUndefined();
     expect(payments.renewals[0]?.amount).toEqual(yearly.amount);
+  });
+
+  it("refuses a plan change while the first or a past-due payment is owed, so a page activates its own price", async () => {
+    const { service, payments } = harness();
+    const { subscription } = await service.start(
+      { customerId: "usr_1", market: "sa", priceId: monthly.id, ...pages },
+      t0,
+    );
+    await expect(service.changePlan(subscription.id, yearly.id)).rejects.toThrow(
+      SubscriptionStateError,
+    );
+    const activated = await service.paymentSucceeded(subscription.id, card, t0);
+    expect(activated).toMatchObject({
+      priceId: monthly.id,
+      currentPeriodEnd: new Date("2026-02-15T10:00:00Z"),
+    });
+    expect(activated.pendingPriceId).toBeUndefined();
+    payments.next(RenewalOutcome.Failed);
+    const [due] = await service.renewDue(rules, activated.currentPeriodEnd);
+    expect(due?.status).toBe(SubscriptionStatus.PastDue);
+    await service.payDue(subscription.id, pages);
+    await expect(service.changePlan(subscription.id, yearly.id)).rejects.toThrow(
+      SubscriptionStateError,
+    );
+    const paid = await service.paymentSucceeded(subscription.id, card, day(32));
+    expect(paid).toMatchObject({ status: SubscriptionStatus.Active, priceId: monthly.id });
+    expect(paid.pendingPriceId).toBeUndefined();
   });
 
   it("cancels at the period's end, resumes that, and cancels now", async () => {

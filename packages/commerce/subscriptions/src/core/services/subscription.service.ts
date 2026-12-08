@@ -8,7 +8,9 @@
  * Boundary: isomorphic, over the `Subscriptions`, `SubscriptionPlans` and `SubscriptionPayments` ports; the
  *           dashboard settings arrive as `SubscriptionRules`. Money moves only through `SubscriptionPayments` (the
  *           payments package), and every charge has a reference stable per period and attempt, so a lost answer is
- *           looked up, never charged twice. A plan change never prorates: the new price bills from the next renewal.
+ *           looked up, never charged twice. A plan change never prorates: the new price bills from the next renewal,
+ *           and it is refused while a first or past-due payment is owed, so a hosted page always activates the price
+ *           it charged.
  *           A pause stops renewals and moves the period's end by the paused time on resume. A trial is given once per
  *           customer (`Subscriptions#hasTrialed`, which counts ended subscriptions too, and `trialEndsAt` is kept for
  *           good once set), so cancelling and starting again never yields a second free period. A hosted payment that
@@ -46,6 +48,17 @@ const PENDING_RECHECK_MS = 3_600_000;
 const RENEWING: ReadonlySet<SubscriptionStatus> = new Set([
   SubscriptionStatus.Trialing,
   SubscriptionStatus.Active,
+]);
+
+/**
+ * The states whose plan may change. An incomplete or past-due subscription may have a hosted page open for its current
+ * price (`start`, `payDue`), and `paymentSucceeded` activates on `pendingPriceId ?? priceId` without knowing which
+ * price that page charged, so changing the plan there would let a page paid at one price buy a period of another.
+ */
+const PLAN_CHANGEABLE: ReadonlySet<SubscriptionStatus> = new Set([
+  SubscriptionStatus.Trialing,
+  SubscriptionStatus.Active,
+  SubscriptionStatus.Paused,
 ]);
 
 /**
@@ -244,13 +257,17 @@ export class SubscriptionService extends Service {
   }
 
   /**
-   * Switches to `priceId` from the next renewal; the current period stays as paid.
+   * Switches to `priceId` from the next renewal; the current period stays as paid. Only a trialing, active or paused
+   * subscription may change: an incomplete or past-due one first pays what it owes (its open hosted page charges the
+   * current price, so a change then would activate a period of one price paid at another), and a canceled one has
+   * ended.
    *
-   * @throws SubscriptionNotFoundError; SubscriptionPriceNotFoundError; SubscriptionStateError when it has ended.
+   * @throws SubscriptionNotFoundError; SubscriptionPriceNotFoundError; SubscriptionStateError when it is incomplete,
+   *         past due or canceled.
    */
   async changePlan(subscriptionId: string, priceId: string): Promise<Subscription> {
     const subscription = await this.require(subscriptionId);
-    if (subscription.status === SubscriptionStatus.Canceled)
+    if (!PLAN_CHANGEABLE.has(subscription.status))
       throw SubscriptionStateError.create({ status: subscription.status });
     await this.requirePrice(priceId);
     if (priceId === subscription.priceId) {
