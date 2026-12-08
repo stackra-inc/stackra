@@ -20,7 +20,8 @@ The Stackra mobile shell line `stackra/mobile@0` at `templates/mobile` (`tier:ap
   stay where they are; moving one is a new line.
 - Every module and config plugin in `capabilities.json` is a dependency; a new capability is a new catalogue entry
   with its iOS usage strings and Android permissions.
-- The shell's own words exist in every language of `SHELL_MESSAGES` (English and Arabic today).
+- The shell's own words exist in every language of `SHELL_MESSAGES` (English and Arabic today), and every iOS
+  permission prompt in `capabilities.json` has its Arabic wording in `locales/ar.json`.
 - Versions are `catalog:*` or `workspace:*` only; imports that leave a folder use `#src/*`; tests sit in `__tests__/`.
 
 ## Tasks

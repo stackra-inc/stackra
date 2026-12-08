@@ -21,6 +21,7 @@
       },
       "blockedPermissions": []
     },
+    "locales": { "ar": "./locales/ar.json" },
     "extra": { "supportsRTL": true, "capabilities": [] },
     "plugins": [
       "expo-localization",
