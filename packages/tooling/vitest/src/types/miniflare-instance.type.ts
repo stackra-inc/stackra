@@ -1,7 +1,8 @@
 /**
  * Stackra file contract:
  * Purpose: `MiniflareInstance`, the structural subset of a Miniflare instance the `worker` tier harness calls: `ready`,
- *          `dispatchFetch`, `getWorker` (whose fetcher runs `scheduled` and `queue`) and `dispose`.
+ *          `dispatchFetch`, `getWorker` (whose fetcher runs `scheduled` and `queue`), `getSecretsStoreSecretAPI` (the
+ *          local store's admin API, which puts a test's secret value in place) and `dispose`.
  * Boundary: a type only, so this package needs no Miniflare or Workers types package; Miniflare 5 is loaded at run
  *           time (`loadMiniflare`).
  * Runtime: node
@@ -41,6 +42,14 @@ export interface MiniflareInstance {
       retryMessages: { msgId: string; delaySeconds?: number }[];
     }>;
   }>;
+
+  /**
+   * The admin API of one Secrets Store binding's local store: an RPC method whose answer `create`s the secret's value.
+   */
+  readonly getSecretsStoreSecretAPI: (
+    bindingName: string,
+    workerName?: string,
+  ) => Promise<() => Promise<{ readonly create: (value: string) => Promise<string> }>>;
 
   /** Stops the workerd process and frees its port and storage. */
   readonly dispose: () => Promise<void>;
