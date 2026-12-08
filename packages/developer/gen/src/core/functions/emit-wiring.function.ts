@@ -8,7 +8,11 @@
  *          a row per package config class injected, read from that package's manifest `config` section and its
  *          drivers' `config`, never guessed from a name; STA-1297, STA-1308) and the `DriverRegistry` augmentation
  *          keyed by port key for the member's own drivers,
- *          the `@Replaces` replacements and the partners read from type arguments, typed `satisfies Wiring`. Gen adds
+ *          the `@Replaces` replacements and the partners read from type arguments (never a factory's: a `Factory<M>`
+ *          extends `@stackra/database/testing`, which loads Vitest, so a factory pair is registered by the generated
+ *          test setup and the seed entry only, `factoryPairsOf`; a runtime wiring that imported one loaded Vitest in
+ *          the server and stopped a Worker at start with "Disallowed operation called within global scope", STA-3765),
+ *          typed `satisfies Wiring`. Gen adds
  *          the bindings no class declares: one per per-model token (`repositoryOf(M)`, `journalOf(M)` with `[Locks]`),
  *          an Integration's `IntegrationRuntime`, an Agent's `AgentRuntime` (STA-903), each generated service client (`#stackra/clients/<service>`, with the
  *          `ClientTransport` the topology picks), the generated inbound webhook route, and the platform services of
@@ -1005,7 +1009,9 @@ export function emitWiring(
           `    { provide: ${ref({ name: facet.options.$class, from: facet.options.from })}, override: ${ref(own(declared))}, deps: ${list(depsOf(declared).map(token))} },`,
         );
     const partner = declared.partner;
-    if (partner === undefined || declared.kind === "driver") continue;
+    // A factory's pair belongs to the test setup and the seed entry (see Purpose), never to a runtime wiring.
+    if (partner === undefined || declared.kind === "driver" || declared.kind === "factory")
+      continue;
     const owner = ir.classes.find(
       (candidate) => candidate.name === partner.name && candidate.kind === "model",
     );

@@ -3,7 +3,7 @@
  * Purpose: unit tests of `emitWiring`: the root module, the module graph in dependency order, the platform set, each
  *          binding with its lifetime and constructor tokens (named instances through `named`), the config entry, the
  *          driver table with its selecting field and lazy candidate, the `DriverRegistry` and `PortRegistry` augmentations, replacements,
- *          partners and dependency modules marked `from`, the bindings gen adds (per-model tokens with their
+ *          partners (never a factory: STA-3765) and dependency modules marked `from`, the bindings gen adds (per-model tokens with their
  *          dependencies, an Integration's runtime, the inbound webhook route, the platform services it injects, the rules node with its revisions repository), a
  *          projection as a binding, the declared packages' driver tables of the ports the bindings reach (with
  *          their selecting config and package config rows, no registry entry; STA-1297; a candidate without the
@@ -165,6 +165,35 @@ describe("emitWiring", () => {
     });
     expect(content).not.toContain("AreaPaymentGatewayDriver");
     expect(content).toContain('    "commerce.PaymentGateway": "stripe";');
+  });
+
+  it("never lists or imports a factory as a partner, on the engine or on Workers (STA-3765)", () => {
+    const ir: MemberIR = {
+      ...COMMERCE_IR,
+      classes: [
+        ...COMMERCE_IR.classes,
+        {
+          name: "OrderFactory",
+          kind: "factory",
+          module: "orders",
+          file: "src/modules/orders/database/factories/order.factory.ts",
+          importPath: "#modules/orders/database/factories/order.factory",
+          options: {},
+          partner: { name: "Order", kind: "model", from: "#modules/orders/models/order.model" },
+          deps: [],
+          facets: [],
+          methods: [],
+          refusals: [],
+          statics: {},
+          traits: [],
+        },
+      ],
+    };
+    for (const variant of ["engine", "worker"] as const) {
+      const content = emitWiring(ir, variant, []);
+      expect(content).not.toContain("OrderFactory");
+      expect(content).not.toContain("database/factories");
+    }
   });
 
   it("prints replacements, partners and dependency modules", () => {
