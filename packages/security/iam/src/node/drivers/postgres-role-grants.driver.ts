@@ -30,7 +30,7 @@ import type { ScopeTree } from "@stackra/scope/contracts";
 
 import { RoleGrants } from "#contracts/index";
 import type { Grant, HeldGrant } from "#contracts/index";
-import { checkGrant } from "#core/functions/check-grant.function";
+import { checkRoleGrant } from "#core/functions/check-role-grant.function";
 import { grantOf } from "#core/functions/grant-of.function";
 import { grantPageLimit } from "#core/functions/grant-page-limit.function";
 
@@ -118,11 +118,11 @@ export class PostgresRoleGrantsDriver extends Driver(RoleGrants) {
    * Implements `RoleGrants.grant`, documented there: written unless `principal` holds a live `grant.role` at
    * `grant.scope`; an expired one is renewed with the new expiry and grantor.
    *
-   * @throws TypeError when the grant is not one a store can keep (`checkGrant`).
+   * @throws TypeError when the grant is not one a store can keep (`checkRoleGrant`).
    * @throws NotFoundError when the call may not grant at the node; nothing is written.
    */
   async grant(principal: PublicId, grant: Grant): Promise<boolean> {
-    checkGrant(grant);
+    checkRoleGrant(grant);
     return this.run(async (sql) => {
       await this.admit(sql, grant.scope);
       const now = this.clock.now();
@@ -193,11 +193,11 @@ export class PostgresRoleGrantsDriver extends Driver(RoleGrants) {
    * Ends `principal`'s `role` at `scope`.
    *
    * @returns `true` when a grant was removed, `false` when the call holds none there.
-   * @throws TypeError when the role or the scope is not one a store keeps (`checkGrant`).
+   * @throws TypeError when the role or the scope is not one a store keeps (`checkRoleGrant`).
    * @throws NotFoundError when the call may not grant at the node; nothing is removed.
    */
   async revoke(principal: PublicId, role: string, scope: ScopeRef): Promise<boolean> {
-    checkGrant({ role, scope });
+    checkRoleGrant({ role, scope });
     return this.run(async (sql) => {
       await this.admit(sql, scope);
       const removed = (await sql.execute(

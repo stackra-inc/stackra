@@ -1,7 +1,7 @@
 /**
  * Stackra file contract:
- * Purpose: `checkGrant(grant)`, the input rule every `RoleGrants` driver applies before it stores, reads or revokes a
- *          grant: a role key of 1 to 127 characters, a scope reference with a `scp_` id and an `ltree` path, and a real
+ * Purpose: `checkRoleGrant(grant)`, the input rule every `RoleGrants` driver applies before it stores, reads or
+ *          revokes a grant: a role key of 1 to 127 characters, a scope reference with a `scp_` id and an `ltree` path, and a real
  *          expiry instant.
  * Boundary: pure; throws `TypeError` (a wiring or caller error, never a refusal), so the memory and the Postgres drivers
  *           refuse the same inputs. Whether the node is the caller's to grant at is each driver's own check (the
@@ -23,9 +23,9 @@ const ROLE_MAX = 127;
  * @throws TypeError for an empty or over-long role, a scope id that is not a `scp_` public id, a path that is not an
  *         `ltree` path, or an expiry that is not a valid date.
  * @example
- * checkGrant({ role: "owner", scope: { id: "scp_01j9z3k4m5n6p7q8r9s0t1v2w1", path: "platform" } });
+ * checkRoleGrant({ role: "owner", scope: { id: "scp_01j9z3k4m5n6p7q8r9s0t1v2w1", path: "platform" } });
  */
-export function checkGrant(grant: Pick<Grant, "role" | "scope" | "expiresAt">): void {
+export function checkRoleGrant(grant: Pick<Grant, "role" | "scope" | "expiresAt">): void {
   if (grant.role.length === 0 || grant.role.length > ROLE_MAX)
     throw new TypeError(`A role key holds 1 to ${ROLE_MAX} characters, got ${grant.role.length}`);
   if (!isPublicId(grant.scope.id, "scp"))

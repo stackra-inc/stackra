@@ -5,7 +5,7 @@
  *          (`held`, `list`, `revoke`), with the same answers as `PostgresRoleGrantsDriver`.
  * Boundary: process-local and unsynchronised; never a production store: `IamStoresConfig` refuses `memory` when
  *           `STACKRA_ENVIRONMENT` is `preview`, `staging` or `production` (ADR 0541 decision 5). It has no tenant or
- *           scope session, so it keeps one list for the process and checks shape only (`checkGrant`); the Postgres
+ *           scope session, so it keeps one list for the process and checks shape only (`checkRoleGrant`); the Postgres
  *           driver adds the call's tenant and granted paths. A grant is held once per principal, role and node; an
  *           expired one counts for nothing and is replaced by a new write. Pages are in write order, 1 to 100 rows (20
  *           when unnamed), by an opaque cursor this driver gave. It authorises nothing: the IAM service's action checks
@@ -20,7 +20,7 @@ import type { Clock, PublicId, ScopeRef } from "@stackra/contracts";
 import { RoleGrants } from "#contracts/ports/role-grants.port";
 import type { Grant } from "#contracts/types/grant.type";
 import type { HeldGrant } from "#contracts/types/held-grant.type";
-import { checkGrant } from "#core/functions/check-grant.function";
+import { checkRoleGrant } from "#core/functions/check-role-grant.function";
 import { grantOf } from "#core/functions/grant-of.function";
 import { grantPageLimit } from "#core/functions/grant-page-limit.function";
 
@@ -63,10 +63,10 @@ export class MemoryRoleGrantsDriver extends Driver(RoleGrants) {
    * Implements `RoleGrants.grant`, documented there: written unless `principal` holds a live `grant.role` at
    * `grant.scope`; an expired one is replaced.
    *
-   * @throws TypeError when the grant is not one a store can keep (`checkGrant`).
+   * @throws TypeError when the grant is not one a store can keep (`checkRoleGrant`).
    */
   async grant(principal: PublicId, grant: Grant): Promise<boolean> {
-    checkGrant(grant);
+    checkRoleGrant(grant);
     const key = keyOf(principal, grant.role, grant.scope);
     const kept = this.rows.get(key);
     if (kept !== undefined && this.isLive(kept.held)) return false;
@@ -112,10 +112,10 @@ export class MemoryRoleGrantsDriver extends Driver(RoleGrants) {
    * Ends `principal`'s `role` at `scope`.
    *
    * @returns `true` when a grant was removed, `false` when there was none.
-   * @throws TypeError when the role or the scope is not one a store keeps (`checkGrant`).
+   * @throws TypeError when the role or the scope is not one a store keeps (`checkRoleGrant`).
    */
   async revoke(principal: PublicId, role: string, scope: ScopeRef): Promise<boolean> {
-    checkGrant({ role, scope });
+    checkRoleGrant({ role, scope });
     return this.rows.delete(keyOf(principal, role, scope));
   }
 
