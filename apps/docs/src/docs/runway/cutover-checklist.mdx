@@ -1,0 +1,52 @@
+---
+title: "runway cutover checklist"
+description: "Prints the after-cutover checklist of a host move from the declared sign-in providers, redirect URIs and webhooks."
+---
+
+Prints the after-cutover checklist of a host or domain move: every URL outside the repository that still points at the
+old host, with its new URL and where to change it.
+
+```bash
+stackra runway cutover checklist --from <old host> --to <new host> [--env <environment>] [--summary <file>]
+```
+
+| Argument or option | Kind   | Meaning                                                                             |
+| ------------------ | ------ | ----------------------------------------------------------------------------------- |
+| `--from`           | option | The old host, bare (`app.old.example`).                                             |
+| `--to`             | option | The new host, bare (`app.example.com`).                                             |
+| `--env`            | option | The runway environment whose identity redirect URIs are read; default `production`. |
+| `--summary`        | option | A file the checklist is appended to as well; a job passes `$GITHUB_STEP_SUMMARY`.   |
+
+## What it does
+
+Reads what the repository declares: the root runway's `providers.oauth`, the identity seed
+`.stackra/zitadel/seed.yaml`, and each member manifest's webhook-receiving `integrations`. It changes no provider
+setting.
+
+## What it prints
+
+A Markdown checklist in three parts: before the flip, every URL to change (each once, old and new), and after the
+flip. Then one line with the number of URLs to change.
+
+## Exit codes
+
+| Code | Means                                                             |
+| ---- | ----------------------------------------------------------------- |
+| 0    | The checklist was printed.                                        |
+| 1    | A host is missing, is not a bare host name, or both are the same. |
+
+## Where it runs
+
+Anywhere: it reads the repository only and needs no login.
+
+## Examples
+
+```bash
+stackra runway cutover checklist --from app.old.example --to app.example.com --summary "$GITHUB_STEP_SUMMARY"
+```
+
+## See also
+
+[Moving an app to a new host](/runbooks/host-move). `runway <command>` is a deprecated alias of
+`stackra runway <command>` and goes in the next minor release
+([0529](/adr/0529-naming-product-keys-and-one-figentra-cli)).
