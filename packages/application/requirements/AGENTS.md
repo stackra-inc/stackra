@@ -9,7 +9,7 @@ Governing contract: ADR 0294, ADR 0305; ADR 0545 (owner answer 3); STA-3735.
 # AGENTS — @stackra/requirements
 
 The Requirements Center (STA-3735). Member at `packages/application/requirements` (`tier:lib`), programming model v3.1.
-Entries `.`, `./contracts`, `./node`, `./testing`, `./assets/*`.
+Entries `.`, `./contracts`, `./node`, `./console`, `./testing`, `./assets/*`.
 
 ## Where code goes
 
@@ -21,6 +21,7 @@ Entries `.`, `./contracts`, `./node`, `./testing`, `./assets/*`.
 | A shipped driver of a port                               | `src/node/drivers/`                                     |
 | A catalogue pack or a market overlay                     | `assets/data/requirements/` (`markets/<market>.json`)   |
 | A label                                                  | `assets/lang/<locale>/requirements.json`, every locale  |
+| The console page and its registration                    | `src/console/` (browser only; never imported by `node`) |
 | A fake for consumers' tests                              | `src/testing/`                                          |
 | A test                                                   | `__tests__/<name>.<kind>.test.ts` beside it             |
 

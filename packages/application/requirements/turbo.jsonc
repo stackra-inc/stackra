@@ -4,5 +4,11 @@
 {
   "$schema": "https://turborepo.dev/schema.json",
   "extends": ["//"],
-  "tags": ["tier:lib", "category:application", "runtime:isomorphic", "runtime:node"],
+  "tags": [
+    "tier:lib",
+    "category:application",
+    "runtime:isomorphic",
+    "runtime:node",
+    "runtime:browser",
+  ],
 }
