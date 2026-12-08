@@ -3,14 +3,17 @@
  * Purpose: `parseCheckOptions(values, defaults)`, the `CheckOptions` of one `stackra check` run from its parsed flags and
  *          an alias's defaults: `--only`/`--skip` checked against the phase names, `--format` against text, json and
  *          github (`--json` is `--format json`), `--allow-skip` against the phase names, and the opt-in `test` and
- *          `coverage` kept only when `--with-tests` or `--only` asks for them. The retired `spec` phase is still accepted by name in 0.34.0 and
- *          selects nothing, so an old `--only …,spec` keeps working for one release.
+ *          `coverage` kept only when `--with-tests` or `--only` asks for them, and the gate-only phases
+ *          (`GATE_ONLY_PHASES`: `design`) only when `--only` or an alias's preset (`stackra gates`) names them. The
+ *          retired `spec` phase is still accepted by name in 0.34.0 and selects nothing, so an old `--only …,spec` keeps
+ *          working for one release.
  * Boundary: pure; a bad flag value throws `CliUsageError` (exit 2).
  * Runtime: node
  * Governing contract: ADR 0282 (decision 3); the owner's ruling of 2026-12-04 that Flow and the spec gate are retired;
  *                     ADR 0182 (decision 2: the coverage gate runs with the tests).
  */
 import { CHECK_PHASES } from "#node/constants/check-phases.constant";
+import { GATE_ONLY_PHASES } from "#node/constants/gate-only-phases.constant";
 import { OPT_IN_PHASES } from "#node/constants/opt-in-phases.constant";
 import { CliUsageError } from "#node/errors/cli-usage.error";
 import type { CheckOptions } from "#node/types/check-options.type";
@@ -71,7 +74,9 @@ export function parseCheckOptions(
   const phases = CHECK_PHASES.map((phase) => phase.name).filter(
     (name) =>
       (only === undefined
-        ? !OPT_IN_PHASES.includes(name) || withTests
+        ? // With nothing named, a gate-only phase stays out (`stackra gates` names it), so existing
+          // checks run as before.
+          (!OPT_IN_PHASES.includes(name) || withTests) && !GATE_ONLY_PHASES.includes(name)
         : only.includes(name) || (OPT_IN_PHASES.includes(name) && withTests)) &&
       !skip.includes(name),
   );

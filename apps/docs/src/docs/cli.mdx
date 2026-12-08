@@ -55,7 +55,10 @@ no Hono, Express, Drizzle, Better Auth, raw HeroUI or vendor SDK; a reviewed exc
 `// stackra-allow-bypass: <reason>` on the line above), `gen --check` and `design` (the design kit's board checker over
 every `boards/` and `screens/` folder, zero findings; set `STACKRA_DESIGN_CHECK` when the kit is not installed in the
 workspace). It writes `.stackra/gates.json`: `green`, `red`, or `gap` when a gate could not run. `stackra gates
---verify` exits 0 only when that report is green and was made on the tree as it is now.
+--verify` exits 0 only when that report is green, covers every gate and was made on the tree as it is now. The gates
+take no `--only`, `--skip` or `--affected`: a report covers every gate over the whole app. `stackra check` runs
+`bypass` too; `design` runs only in `stackra gates` or when `--only design` names it, so `check`, `validate` and
+`verify` run as before.
 
 ## More commands
 
