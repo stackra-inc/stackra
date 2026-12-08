@@ -12,7 +12,9 @@
  *           is not called: a row selects or acts, never both. With `isVirtualized` (web) the rows are always HeroUI's
  *           `ListBox` under React Aria's Virtualizer: only the rows in view are drawn, a pressable row is an action (Enter
  *           or a press), and the end loads more through React Aria's load-more row. Not built here, and not in the
- *           contract: sections and pull to refresh (native keeps its own scrolling list).
+ *           contract: sections and pull to refresh (native keeps its own scrolling list). An option is named by its
+ *           `label` when it has one, else by its whole visible text: React Aria's text slots are cleared around the
+ *           row's content, so a `Text` inside never becomes the option's `aria-labelledby` (STA-3614).
  * Runtime: browser
  * Governing contract: ADR 0302 (decision 3); ADR 0303 (decision 7); ADR 0313 (decisions 1, 2, 4 and 5); ADR 0165
  *          (HeroUI v3 on web); WCAG 2.2 SC 4.1.2 and 4.1.3.
@@ -28,6 +30,7 @@ import { ListItem } from "#react/list/list-item";
 import { ListItemContent } from "#react/list/list-item-content";
 import { textValueOf } from "#react/list/text-value-of.function";
 import { useEndReached } from "#react/list/use-end-reached";
+import { WithoutTextSlots } from "#react/list/without-text-slots";
 import { Reveal } from "#react/reveal/reveal";
 import { Spinner } from "#react/spinner/spinner";
 import { Surface } from "#react/surface/surface";
@@ -102,13 +105,16 @@ export function List<TItem extends ListItemData = ListItemData>({
                     {...omitUndefined({ isDisabled: item.isDisabled })}
                     {...(item.label === undefined ? {} : { "aria-label": item.label })}
                   >
-                    <ListItemContent
-                      title={item.title}
-                      description={item.description}
-                      startIcon={item.startIcon}
-                      endContent={item.endContent}
-                      hasChevron={item.hasChevron}
-                    />
+                    {/* No `Text` of the app's takes the option's label slot (STA-3614). */}
+                    <WithoutTextSlots>
+                      <ListItemContent
+                        title={item.title}
+                        description={item.description}
+                        startIcon={item.startIcon}
+                        endContent={item.endContent}
+                        hasChevron={item.hasChevron}
+                      />
+                    </WithoutTextSlots>
                     {selectionMode === "none" ? null : <ListBox.ItemIndicator />}
                   </ListBox.Item>
                 )}
@@ -182,13 +188,17 @@ export function List<TItem extends ListItemData = ListItemData>({
                     {...omitUndefined({ isDisabled: item.isDisabled })}
                     {...(item.label === undefined ? {} : { "aria-label": item.label })}
                   >
-                    <ListItemContent
-                      title={item.title}
-                      description={item.description}
-                      startIcon={item.startIcon}
-                      endContent={item.endContent}
-                      hasChevron={item.hasChevron}
-                    />
+                    {/* The row is named by its `label`, else by all of its visible text, never by the first
+                        `Text` the app put in it: React Aria's text slots are cleared around the content (STA-3614). */}
+                    <WithoutTextSlots>
+                      <ListItemContent
+                        title={item.title}
+                        description={item.description}
+                        startIcon={item.startIcon}
+                        endContent={item.endContent}
+                        hasChevron={item.hasChevron}
+                      />
+                    </WithoutTextSlots>
                     <ListBox.ItemIndicator />
                   </ListBox.Item>
                 ))}
