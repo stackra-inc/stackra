@@ -9,7 +9,7 @@
 import { registerSchemas, Schema } from "@stackra/validation";
 import { z } from "zod";
 
-/** No fields. */
+/** The status query takes no fields. */
 export class TelegramWebhookStatusInput extends Schema {}
 
 // shortcut: registered here until gen writes the package's #stackra/schemas registration (STA-339).
