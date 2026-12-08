@@ -6,7 +6,8 @@
  *          path, each bound under its env name; the version and probe defaults; and no target when no environment
  *          sends the service to Workers or no runway file exists; and the `cloudflare` hosting preset: a deployed
  *          environment with no `destinations` block takes Workers from it, one that writes its own does not, dev never
- *          does, and a root naming no environment gets preview, staging and production.
+ *          does, and a root naming no environment gets preview, staging and production; and a `cloudflare-wfp`
+ *          environment (the one-Worker app bundle) gets the target too, its settings read from the bundle's block.
  * Boundary: test only; writes throwaway runway files under the gen package's `.cache/` (gitignored).
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0542 (decisions 2 and 4).
@@ -105,6 +106,35 @@ describe(readWorkerTarget, () => {
     expect(
       readWorkerTarget(repository(withPrefix("Not Valid"), undefined), "notes", undefined),
     ).not.toHaveProperty("queuePrefix");
+  });
+
+  it("writes the Workers target for a cloudflare-wfp environment, reading the bundle's service block", () => {
+    const bundled = [
+      "environments:",
+      "  staging:",
+      "    destinations:",
+      "      services: compose",
+      "  production:",
+      "    destinations:",
+      "      services: cloudflare-wfp",
+      "targets:",
+      "  cloudflare-wfp:",
+      "    namespace: agentic-apps",
+      "    service:",
+      "      queues:",
+      '        namePrefix: "shop-"',
+      "      secretsStore:",
+      "        storeId: STACKRA_SECRETS_STORE_ID",
+      "        secrets:",
+      "          STACKRA_EDGE_SIGNING_KEYS: edge-signing-keys",
+      "",
+    ].join("\n");
+    const target = readWorkerTarget(repository(bundled, undefined), "notes", undefined);
+    expect(target?.environments).toEqual(["production"]);
+    expect(target?.queuePrefix).toBe("shop-");
+    expect(target?.secretsStore).toEqual({
+      STACKRA_EDGE_SIGNING_KEYS: "STACKRA_EDGE_SIGNING_KEYS",
+    });
   });
 
   it("answers no target when no environment sends the service to Workers", () => {

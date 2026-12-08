@@ -33,8 +33,14 @@ describe("checkDestinations", () => {
               destinations: { services: "encore-cloud", web: "cloudflare-workers", mobile: "eas" },
             },
             production: { destinations: { docs: "mintlify" } },
+            preview: { destinations: { services: "cloudflare-wfp" } },
           },
-          targets: { "encore-cloud": {}, npm: {}, "electron-release": { feed: {} } },
+          targets: {
+            "encore-cloud": {},
+            "cloudflare-wfp": {},
+            npm: {},
+            "electron-release": { feed: {} },
+          },
         }),
       ),
     ).toEqual([]);

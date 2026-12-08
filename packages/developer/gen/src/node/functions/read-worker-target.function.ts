@@ -1,7 +1,9 @@
 /**
  * Stackra file contract:
  * Purpose: `readWorkerTarget`, the Workers target of the service at `root` (ADR 0542 decision 2): the environments
- *          whose `destinations.services` is `cloudflare-workers` (the member's own `runway.yaml` over the repository's
+ *          whose `destinations.services` is `cloudflare-workers` or `cloudflare-wfp` (the one-Worker app bundle of
+ *          the ADR's amendment of 2026-12-08, whose `targets.cloudflare-wfp` block stands in for a member block when
+ *          the service has none) (the member's own `runway.yaml` over the repository's
  *          root one), or that take it from the root's hosting preset: under `hosting: cloudflare` a deployed
  *          environment (preview, staging, production) that writes no `destinations` block ships its services to
  *          `cloudflare-workers`, as Runway's `resolveRootRunway` gives it (a root naming no environment has all
@@ -29,8 +31,17 @@ import { WORKER_TARGET_DEFAULTS } from "#core/constants/worker-target-defaults.c
 import type { MemberIR } from "#core/types/member-ir.type";
 import type { WorkerTargetIR } from "#core/types/worker-target-ir.type";
 
-/** The Runway destination that runs a service on Workers. */
+/** The Runway destination that runs a service on its own Worker. */
 const WORKERS = "cloudflare-workers";
+
+/**
+ * The Runway destination that bundles an app's services into one Workers for Platforms user Worker (ADR 0542 amendment
+ * of 2026-12-08): each service still gets its own Workers entry, which the bundle imports.
+ */
+const WFP = "cloudflare-wfp";
+
+/** The destinations whose services gen writes a Workers target for. */
+const WORKERS_DESTINATIONS: ReadonlySet<unknown> = new Set([WORKERS, WFP]);
 
 /** The hosting preset that sends a deployed environment's services to Workers (Runway's `HostingPreset.Cloudflare`). */
 const CLOUDFLARE = "cloudflare";
@@ -116,7 +127,7 @@ export function readWorkerTarget(
       ? WORKERS
       : undefined);
   const environments = [...names]
-    .filter((name) => destinationOfEnvironment(name) === WORKERS)
+    .filter((name) => WORKERS_DESTINATIONS.has(destinationOfEnvironment(name)))
     // oxlint-disable-next-line unicorn/no-array-sort -- sorts an array built here; toSorted is ES2023 and the base lib is ES2022
     .sort();
   if (environments.length === 0) return undefined;
@@ -127,9 +138,13 @@ export function readWorkerTarget(
 
   const folder = repository === undefined ? undefined : relative(repository, root);
   const members = entriesOf(fieldOf(fieldOf(fieldOf(shared, "targets"), WORKERS), "members"));
-  const settings = members.find(
-    ([key, value]) => key === member || (folder !== undefined && fieldOf(value, "path") === folder),
-  )?.[1];
+  // A service on its own Worker reads its member block; a bundled one reads the bundle's block, whose `service` holds
+  // the same Secrets Store and queue settings for every service of the app.
+  const settings =
+    members.find(
+      ([key, value]) =>
+        key === member || (folder !== undefined && fieldOf(value, "path") === folder),
+    )?.[1] ?? fieldOf(fieldOf(shared, "targets"), WFP);
   const secrets = entriesOf(
     fieldOf(fieldOf(fieldOf(settings, "service"), "secretsStore"), "secrets"),
   );
