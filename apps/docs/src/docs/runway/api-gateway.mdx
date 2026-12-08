@@ -1,0 +1,153 @@
+---
+title: "The API gateway"
+description: "One public API host per product on Cloudflare Workers: the gateway Worker gen writes, the private services behind it, the runway.yaml block, what a deploy does, and how it compares with Encore's gateway on the Node target."
+---
+
+{/* Stackra file contract. Purpose: the page of the product API gateway on the Workers target (STA-3827; ADR 0542, amendment of 2026-12-09): the rule (one public host, services private), the `targets.cloudflare-workers.gateway` block, what the gateway answers, the `public: true` escape hatch, what a deploy does, the migration from per-service hosts, and the comparison with Encore's gateway on the Node target. Boundary: documentation; the code is the contract (`@stackra/runway`: `WORKER_GATEWAY_SETTINGS_SCHEMA`, `checkWorkersGateway`, `renderGatewayConfig`; `@stackra/gen`: `emitGatewayWorker`). Runtime: docs. Governing contract: ADR 0542 (amendment of 2026-12-09); STA-3827. */}
+
+Every product on Cloudflare Workers has **one** public API host, such as `api.billing.staging.figentra.com` (in
+production, `api.billing.figentra.com`). A gateway Worker owns that host. It reaches each service Worker through a
+[service binding](https://developers.cloudflare.com/workers/runtime-apis/bindings/service-bindings/), under the
+service's mount: `/billing/…`, `/entitlements/…`, `/usage/…`.
+
+The services have **no public hostname**: no Custom Domain, `workers.dev` off, Preview URLs off and no route. Nothing
+can call a service directly. A service calls another service through a service binding too.
+
+## In runway.yaml
+
+```yaml
+targets:
+  cloudflare-workers:
+    gateway:
+      # Prefix the name with the product: Workers are account-wide.
+      name: billing-gateway-{environment}
+      # Optional: every generated service is at /<key> by default.
+      routes:
+        usage: { mount: /metering } # another mount
+        internal-jobs: false # left out: reached only through service bindings
+      environments:
+        staging: { customDomains: [api.billing.staging.figentra.com] }
+        production: { customDomains: [api.billing.figentra.com] }
+    members:
+      billing:
+        path: services/billing
+        service: { hyperdrive: { id: BILLING_HYPERDRIVE_ID } } # no customDomains: the service is private
+```
+
+| Key                  | Default                 | Meaning                                                                                                    |
+| -------------------- | ----------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `enabled`            | `true`                  | Whether the gateway runs. When it is off, a service is reached from outside only with `public: true`.      |
+| `name`               | `gateway-{environment}` | The gateway Worker's name, a template over `{environment}`.                                                |
+| `routes.<key>`       | `{ mount: /<key> }`     | A service's mount, or `false` to leave it out. `/` puts its paths at the root of the host, as Encore does. |
+| `environments.<env>` | none                    | The gateway's operational settings for that environment, its `customDomains` (the API host) above all.     |
+
+The gateway also takes the operational settings any Worker member takes, such as `observability`, `placement` and
+`rollout`.
+
+Mounts follow the rule of Workers for Platforms bundle mode (STA-3622): `/`, or path segments
+with no trailing slash, and `/<key>` by default. The longest prefix wins and is stripped before the service sees the
+path, so a service has the same address whichever way the app ships.
+
+`runway validate` refuses:
+
+- a route to a member that is not a generated service;
+- two services on one mount;
+- a mount that takes one of the gateway's own paths;
+- a member keyed `gateway`.
+
+## What the gateway answers
+
+gen writes the gateway as one plain JavaScript module (`.stackra/gateway/worker.js`), with a route table built from each
+service's routes. Each request goes through these steps in order:
+
+1. **Request id and trace.** A well-formed `x-request-id` is kept; otherwise the gateway mints one. A W3C `traceparent`
+   is continued with a new span for the gateway's hop; otherwise a new trace starts. Both go to the service, and the
+   request id comes back on the answer.
+2. **Its own routes**, for GET or HEAD only:
+   - `/healthz` and `/readyz` check every service's probe through its binding. They answer 200 only when every service
+     answers 2xx, otherwise 503, with each service's status.
+   - `/-/version` answers the gateway's version.
+   - `/openapi.json` is an index of each service's document under its mount.
+3. **Routing.** The gateway picks the service by mount, then the route by method and path. It tries the most specific
+   route first: a literal segment, then `:param`, then a trailing `/*`. A mounted service's own probes answer under its
+   mount (`/billing/healthz`).
+4. **The call.** The method, body and headers go to the service as the caller sent them. The caller's `Authorization`,
+   cookies and `Stackra-On-Behalf-Of` pass untouched, and the gateway never adds a credential. It drops any caller-sent
+   `x-stackra-gateway-*` or `x-stackra-internal-*` header, since only the gateway may set those. It adds
+   `x-forwarded-host`, `-proto` and `-prefix`. A `Cloudflare-Workers-Version-Overrides` header is forwarded, so a
+   deploy smoke reaches the service version under test. The service's answer, including its `x-stackra-version`, comes
+   back as it is.
+
+Every error the gateway writes uses the Stackra error envelope (`code`, `category`, `retryable`, `correlationId`, which
+is the request id), with `Cache-Control: no-store`:
+
+| Code                   | Status          | When                                                                      |
+| ---------------------- | --------------- | ------------------------------------------------------------------------- |
+| `not_found`            | 404             | No service is mounted at the path, or no route of its service matches it. |
+| `method_not_allowed`   | 405             | A route matches the path but not the method; `Allow` lists the methods.   |
+| `upstream_unavailable` | 503 (retryable) | The service binding is missing or the call to it failed.                  |
+
+## A service that must keep its own host
+
+A service keeps a public host of its own only with both of these:
+
+```yaml
+members:
+  hooks:
+    path: services/hooks
+    service: {}
+    customDomains: [hooks.billing.figentra.com]
+    public: true
+    publicReason: A payment provider posts webhooks to this host and cannot follow a move.
+```
+
+`public: true` without a `publicReason` is refused, and so is a `publicReason` without `public: true`.
+
+## What a deploy does
+
+`stackra deploy --env staging --kind services` ships the gateway as one more Worker of the services kind, recorded as
+`gateway=<version>`. For the gateway:
+
+1. gen writes the module from every routed service's facts. A service the deploy does not ship is exported too, for its
+   routes.
+2. Runway renders `.stackra/gateway/wrangler.deploy.json` with:
+   - the gateway's name;
+   - one service binding per routed service, to that environment's Worker;
+   - `CF_VERSION_METADATA`;
+   - the API host as a Custom Domain.
+3. The gateway ships **first**, smoked at its `/healthz`, then the services. A service whose Worker does not exist yet
+   ships before the gateway, because its binding needs the Worker. It is smoked through the gateway once the gateway
+   serves.
+4. Each private service is smoked through the gateway at `/<key>/healthz` and `/<key>/readyz`, by version override.
+5. A rollback to a record from before the gateway leaves the gateway as it is.
+
+A private service at the root mount (`/`) cannot be smoked through its own probes, because `/healthz` there is the
+gateway's. Give it a `smoke` of its own on the API host.
+
+## Moving from per-service hosts
+
+A runway whose services carry `customDomains` fails `runway validate`, and the message says what to change:
+
+1. Put the API host on the gateway: `gateway.environments.<env>.customDomains: [api.<product>.<zone>]`.
+2. Remove each service's `customDomains`.
+3. Update the callers: `https://<service>.<product>.<zone>/x` becomes `https://api.<product>.<zone>/<service>/x`.
+4. After the first deploy, the owner detaches the old per-service Custom Domains in Cloudflare and removes their DNS
+   records. Runway never deletes a domain.
+
+## Compared with Encore's gateway on the Node target
+
+|                                               | Encore (Node target)                                                                                                               | The Workers gateway                                                                                              |
+| --------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| Public hosts                                  | One API host; services are reached only through the gateway.                                                                       | One API host; services have no public hostname.                                                                  |
+| Routing                                       | By method and path from the services' declared endpoints.                                                                          | By mount, then method and path from each service's routes (gen's facts). Mount `/` gives Encore's paths exactly. |
+| Unknown path, wrong method                    | Encore's 404 and 405.                                                                                                              | 404 `not_found`, 405 `method_not_allowed` with `Allow`, in the Stackra envelope.                                 |
+| Authentication                                | In Stackra's code: raw endpoints (the default) run `CallAuthenticator` in the service; typed endpoints use the app's auth handler. | In Stackra's code, in the service, as on the Node target; the gateway passes credentials untouched.              |
+| CORS, `Cache-Control`, error envelope, guards | Stackra's code in the service.                                                                                                     | The same Stackra code in the service.                                                                            |
+| Tracing and request ids                       | Encore's tracing, plus Stackra's `traceparent` handling.                                                                           | The gateway continues `traceparent` and keeps or mints `x-request-id`; the service's `Tracer` joins the trace.   |
+| Health                                        | `/healthz` and `/readyz` served by one owning service.                                                                             | `/healthz` and `/readyz` aggregate every service; each service's own probes are under its mount.                 |
+
+<Note>
+  Coming in the next steps of STA-3827: - authentication once at the gateway, with a signed context
+  to the services; - per-endpoint metrics and `/-/metrics`; - gateway spans and one structured log
+  line per request; - CORS, per-route and per-caller rate limits, and body limits, all from config.
+</Note>
