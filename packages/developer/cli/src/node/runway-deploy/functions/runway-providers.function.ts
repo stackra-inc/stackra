@@ -9,7 +9,8 @@
  *          sops scope the secrets-decrypt action put in this process's environment (ADR 0525). The Workers provider
  *          also gets gen's exporter (`genWorkerExporter`), so a generated service member's Workers build is exported
  *          from the checked-out commit before it ships (ADR 0542); gen's lines go to standard error with the deploy
- *          log.
+ *          log. It gets gen's gateway writer too (`genGatewayExporter`), so the product's API gateway module is written
+ *          from Runway's plan before the gateway ships (STA-3827).
  * Boundary: builds the providers and reads the runway files; changes nothing.
  * Runtime: node
  * Governing contract: ADR 0352 (decisions 1 and 3); ADR 0525; STA-606; STA-607; ADR 0542 (decision 2).
@@ -25,6 +26,7 @@ import {
   readRunways,
 } from "@stackra/runway/node";
 
+import { genGatewayExporter } from "#node/runway-deploy/functions/gen-gateway-exporter.function";
 import { genWorkerExporter } from "#node/runway-deploy/functions/gen-worker-exporter.function";
 
 /**
@@ -55,6 +57,8 @@ export function runwayProviders(
         err: (text) => void process.stderr.write(text),
         inherit: false,
       }),
+      // STA-3827: gen writes the product's API gateway module from Runway's plan.
+      exportGateway: genGatewayExporter(),
       // ADR 0525: with the sync on, a Worker's declared secrets are read in a proved CI job from the decrypted scope.
       ...(root.secrets?.sync === "on-deploy" ? { runways: readRunways(cwd) } : {}),
     }),
