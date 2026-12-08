@@ -1,6 +1,7 @@
 /**
  * Stackra file contract:
- * Purpose: Stand-in barrel: the `.` entry of @stackra/identity (the configuration with its shipped schema, the flows
+ * Purpose: Stand-in barrel: the `.` entry of @stackra/identity (the configuration with its shipped schema, the store
+ *          drivers' configuration (`IdentityStoresConfig`, ADR 0541) with its shipped schema, the flows
  *          and statuses, the session service, the session drivers, the claims mappings (`sessionUserOf`, and `actorOf`
  *          for a call's actor, user or service), the claims action's answer and the check of its `ZITADEL-Signature`
  *          (`claimsActionResponse`, `verifyZitadelSignature`), the `ClientSession`,
@@ -22,11 +23,13 @@
  * Governing contract: ADR 0294 (decision 15); the STA-347 stand-in barrel decision; ADR 0127 2026-10-24 note.
  */
 export { IdentityConfig } from "#config/identity.config";
+export { IdentityStoresConfig } from "#config/identity-stores.config";
 export { IdpAdminConfig } from "#config/idp-admin.config";
 export { LoginDirectoryConfig } from "#config/login-directory.config";
 export { StoreReviewSignInConfig } from "#config/store-review-sign-in.config";
 export { IDENTITY_CLAIMS } from "#core/constants/identity-claims.constant";
 export { IDENTITY_CONFIG_SCHEMA as IdentityConfig$ } from "#core/constants/identity-config-schema.constant";
+export { IDENTITY_STORES_CONFIG_SCHEMA as IdentityStoresConfig$ } from "#core/constants/identity-stores-config-schema.constant";
 export { IDP_ADMIN_CONFIG_SCHEMA as IdpAdminConfig$ } from "#core/constants/idp-admin-config-schema.constant";
 export { LOGIN_DIRECTORY_CONFIG_SCHEMA as LoginDirectoryConfig$ } from "#core/constants/login-directory-config-schema.constant";
 export { STORE_REVIEW_SIGN_IN_CONFIG_SCHEMA as StoreReviewSignInConfig$ } from "#core/constants/store-review-sign-in-config-schema.constant";
@@ -100,6 +103,7 @@ export { signInProvidersOf } from "#core/functions/sign-in-providers-of.function
 export { signInWithPasskey } from "#core/functions/sign-in-with-passkey.function";
 export { stepUpSignIn } from "#core/functions/step-up-sign-in.function";
 export { IdentityOptions } from "#core/schemas/identity-options.schema";
+export { IdentityStoresOptions } from "#core/schemas/identity-stores-options.schema";
 export { IdpAdminOptions } from "#core/schemas/idp-admin-options.schema";
 export { LoginDirectoryOptions } from "#core/schemas/login-directory-options.schema";
 export { StoreReviewSignInOptions } from "#core/schemas/store-review-sign-in-options.schema";

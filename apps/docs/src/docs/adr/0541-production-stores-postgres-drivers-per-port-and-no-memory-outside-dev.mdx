@@ -3,7 +3,7 @@ title: "0541 — Production stores: a Postgres driver per port, tenant isolation
 description: "Accepted · 2026-12-06"
 ---
 
-{/* Stackra file contract. Purpose: ADR 0541 (Accepted 2026-12-06 by the owner's ruling, before the launch), the design of the production stores of tenancy, IAM and identity: one driver key per port in one config class per package, a Postgres driver per port, the migration layout, tenant isolation that fails closed, and the boot refusal of a memory store in a deployed environment; the first slice (tenancy directory and members), the second (tenancy profile, tokens, placement and shares) and the order of the rest. Boundary: decision text only; the code of both slices is packages/security/tenancy. Runtime: docs. Governing contract: ADR template; ADR 0014, 0159, 0188, 0208, 0210, 0239, 0263, 0266, 0294, 0296, 0327, 0476, 0495. */}
+{/* Stackra file contract. Purpose: ADR 0541 (Accepted 2026-12-06 by the owner's ruling, before the launch), the design of the production stores of tenancy, IAM and identity: one driver key per port in one config class per package, a Postgres driver per port, the migration layout, tenant isolation that fails closed, and the boot refusal of a memory store in a deployed environment; the first slice (tenancy directory and members), the second (tenancy profile, tokens, placement and shares), the identity slice (amendment of 2026-12-06) and the order of the rest. Boundary: decision text only; the code of the tenancy slices is packages/security/tenancy, of the identity slice packages/security/identity. Runtime: docs. Governing contract: ADR template; ADR 0014, 0159, 0188, 0208, 0210, 0239, 0263, 0266, 0294, 0296, 0327, 0476, 0495. */}
 
 <Note>
   Proposed on 2026-12-06, before the launch; accepted on 2026-12-06 by the owner's ruling ("Approve,
@@ -116,7 +116,33 @@ its migration, so a deployed environment refuses each in memory.
   `tenant-tokens-isolation.int.test.ts`, `tenant-placement-isolation.int.test.ts` and
   `tenant-shares-isolation.int.test.ts`: isolation on real Postgres.
 - Gen's `.stackra/tests/tenant-isolation.int.test.ts` checks every tenant-owned table's policies.
+- `packages/security/identity/src/config/__tests__/identity-stores.config.test.ts` and the identity isolation tests
+  `api-key-store-isolation.int.test.ts`, `service-principals-isolation.int.test.ts` and
+  `automation-principals-isolation.int.test.ts` (identity slice).
 - Planned: the runway check of decision 7.5, and one isolation test per later store.
+
+## Amendment 2026-12-06: the identity slice
+
+The identity slice (decision 7.4) builds the `postgres` drivers of `ApiKeyStore`, `ServicePrincipals` and
+`AutomationPrincipals`, with `IdentityStoresConfig` (`identity.identity_stores`). It changes the decision in three
+places:
+
+- `SessionStore` and `Passkeys` get no store. `SessionStore` is a client's sign-in flow (`bff`, `pkce`), and `Passkeys`
+  is a device's credential manager. The identity provider keeps the sessions and the WebAuthn credentials
+  ([0206](/adr/0206-zitadel-is-the-identity-provider-and-stackra-identity-is-provider-neutral) decision 8), so there is no server table to keep. A Stackra table of
+  either would be a second copy that nothing reads.
+- The three tables use `t.belongsToTenant({ nullable: true })`, not the bare form. An API key, a service principal
+  and an automation principal may belong to the platform (no tenant), as their ports allow. A tenant session still
+  reads only its own rows, and a session with no tenant only the platform's NULL rows, never a tenant's.
+- An API key's hash and a service token's subject are read before the call has a tenant: the credential is what
+  proves the tenant. Each read goes through `t.systemAccess` and a `schema.systemFunction` that returns the id and the
+  tenant id only ([0239](/adr/0239-rls-shape-equality-on-tenant-id-with-read-models-for-org-views) gap A). The driver
+  then reads the row inside that tenant with `TenantIsolationService.withTenant`. The key's last use is written the
+  same way, and only moves forward.
+
+The API key table keeps the SHA-256 of the key only ([0278](/adr/0278-api-key-lifecycle) decision 3). The driver refuses any
+other value before a write, and a check constraint refuses it in the database. `ApiKeyStore` keeps its `service`
+driver beside `postgres`, and only `memory` is refused in a deployed environment.
 
 ## Supersedes and sources
 
