@@ -4,7 +4,7 @@
 
 Default server limits on emailed sign-in code sends (STA-3683, lifted from Tanel's production limits). The new
 `CodeSendLimitsService` counts each send per address (3 in 10 minutes and 10 a day on the web), per network address
-(20 in 10 minutes) and against a global brake (120 a minute) that refuses every send and logs
+(20 in 10 minutes; an IPv6 caller counts by its `/64` prefix, since one machine holds the whole prefix) and against a global brake (120 a minute) that refuses every send and logs
 `identity_code_send_brake` at error level once a minute for the operations alert. Native apps get tighter numbers
 (2 and 10), and a native app with no verified device proof while attestation is enforced gets the strict tier
 (`CodeSendTier.NativeUnattested`: 1 and 5). Every refusal is the same `RateLimitedError` with the same

@@ -10,9 +10,10 @@
  *           `Clock`, under `CodeSendLimitsConfig`. The host calls `check` before it looks the address up or sends
  *           anything, and after its bot check (Turnstile on the web, device attestation on native), so a bot cannot
  *           spend a victim's quota and a known and an unknown address take the same path. The address reaches a
- *           counter key only as a SHA-256 and is never logged. When the store fails the send goes ahead and the
- *           failure is logged (`identity_code_send_limits_unavailable`): the identity provider's own limit still
- *           holds, and a limit outage must not lock every member out.
+ *           counter key only as a SHA-256 and is never logged; an IPv6 network address counts as its `/64`
+ *           prefix (`networkKeyOf`), since one caller holds the whole prefix. When the store fails the send goes
+ *           ahead and the failure is logged (`identity_code_send_limits_unavailable`): the identity provider's own
+ *           limit still holds, and a limit outage must not lock every member out.
  * Runtime: isomorphic
  * Governing contract: STA-3683; STA-3682 (the `native_unattested` tier); ADR 0217 (decision 2: token buckets);
  *                     ADR 0140 (one refusal envelope); ADR 0231 (log event codes).
@@ -27,6 +28,7 @@ import { CodeSendTier } from "#contracts/enums/code-send-tier.enum";
 import { CODE_SEND_BRAKE } from "#core/constants/code-send-brake.constant";
 import { CODE_SEND_LIMITED } from "#core/constants/code-send-limited.constant";
 import { CODE_SEND_LIMITS_UNAVAILABLE } from "#core/constants/code-send-limits-unavailable.constant";
+import { networkKeyOf } from "#core/functions/network-key-of.function";
 import type { CodeSendRequest } from "#core/types/code-send-request.type";
 
 /** The prefix of every counter key this service writes. */
@@ -127,7 +129,7 @@ export class CodeSendLimitsService extends Service {
         request.network === null
           ? Promise.resolve({ allowed: true, remaining: 0, retryAfterMs: 0 })
           : this.store.take(
-              `${KEY}:${group}:network:${request.network}`,
+              `${KEY}:${group}:network:${networkKeyOf(request.network)}`,
               { capacity: perNetwork, tokensPerSecond: perNetwork / config.windowSeconds },
               now,
             ),
