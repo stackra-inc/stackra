@@ -5,6 +5,10 @@
 "@stackra/iam": patch
 "@stackra/cli": patch
 "@stackra/gen": patch
+"@stackra/segments": patch
+"@stackra/consent": patch
+"@stackra/loyalty-kit": patch
+"@stackra/panel": patch
 ---
 
 Under `stackra dev`, the dev token now acts in a dev tenant by default, so a fresh app's tenant-owned writes work
@@ -20,3 +24,5 @@ boot cannot add it, it warns and names `--platform`. `stackra dev token` default
 written with no tenant (a platform caller's insert) is refused `tenant_required` (412) by `TenantRequiredSubscriber`
 (new, `@stackra/tenancy/node`), which the generated boot registers for a service that runs `@stackra/tenancy`, instead
 of the ORM's 500. Nothing dev-only runs outside `stackra dev`. Run `stackra gen`, then restart `stackra dev`.
+The generated files of `@stackra/segments`, `@stackra/consent`, `@stackra/loyalty-kit` and `@stackra/panel` are
+regenerated: only the order of the tenant field changes.
