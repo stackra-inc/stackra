@@ -8,7 +8,8 @@
  * Boundary: an ordered list named by `label`; the current step carries `aria-current="step"`, complete and failing
  *           steps say so to assistive tech. Pressable steps are native buttons (Tab, Enter, Space). Logical properties
  *           only, so the row and the connectors mirror in right-to-left; the connectors' fill animates only at full
- *           motion.
+ *           motion. Across the top each label stays inside its own step: it wraps, breaks a word too long for the
+ *           column and clamps at two lines, with at least 0.5rem between neighbours at phone width (STA-3709).
  * Runtime: browser
  * Governing contract: ADR 0302 (decision 3); ADR 0060 (right-to-left); ADR 0329 (motion); WCAG 2.2 SC 1.3.1, 2.1.1
  *          and 4.1.2; STA-1371 (owner request 2026-10-29).
@@ -129,7 +130,9 @@ export function Stepper({
             <span
               className={cn(
                 "grid min-w-0 gap-0.5",
-                isVertical ? "pt-1.5 text-start" : "text-center",
+                // Across the top the text column is exactly its step's width (never wider), so a label stays inside
+                // its own step and the steps' `px-1` keeps at least 0.5rem between neighbours (STA-3709).
+                isVertical ? "pt-1.5 text-start" : "w-full text-center",
               )}
             >
               <span
@@ -137,16 +140,31 @@ export function Stepper({
                   "text-sm",
                   status === "current" ? "font-medium text-foreground" : "text-muted",
                   status === "error" && "text-danger",
+                  // At phone width (360 to 390 px) a row of steps leaves each label a narrow column: the label wraps
+                  // at spaces, breaks a word longer than the column rather than running into the next step, and
+                  // stops at two lines with an ellipsis. The clamp only hides it visually: the whole label stays in
+                  // the DOM, so a screen reader still reads it in full (STA-3709).
+                  !isVertical && "line-clamp-2 hyphens-auto [overflow-wrap:anywhere]",
                 )}
               >
                 {step.label}
                 {said ? <span className="sr-only">{`, ${said}`}</span> : null}
               </span>
               {step.description ? (
-                <span className="text-xs text-muted">{step.description}</span>
+                <span
+                  className={cn(
+                    "text-xs text-muted",
+                    // The line under the name wraps the same way, so it cannot push into the next step either.
+                    !isVertical && "line-clamp-2 hyphens-auto [overflow-wrap:anywhere]",
+                  )}
+                >
+                  {step.description}
+                </span>
               ) : null}
               {status === "optional" ? (
-                <span className="text-xs text-muted italic">{t(K.optional)}</span>
+                <span className="text-xs text-muted italic [overflow-wrap:anywhere]">
+                  {t(K.optional)}
+                </span>
               ) : null}
             </span>
           </>

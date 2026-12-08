@@ -61,5 +61,14 @@
     "shipping": "الشحن",
     "payment": "الدفع",
     "review": "المراجعة"
+  },
+  "phone": {
+    "label": "Project",
+    "define": "Define",
+    "specify": "Specify",
+    "plan": "Plan",
+    "build": "Build",
+    "review": "Review",
+    "ship": "Ship"
   }
 }
