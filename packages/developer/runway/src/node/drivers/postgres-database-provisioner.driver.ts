@@ -33,8 +33,8 @@ import { isDataManaged } from "#core/functions/is-data-managed.function";
 import { isDataRoleOf } from "#core/functions/is-data-role-of.function";
 import { dataRoleUrl } from "#core/functions/data-role-url.function";
 import { dataSecretNames } from "#core/functions/data-secret-names.function";
-import { quoteIdent as id } from "#core/functions/quote-ident.function";
-import { quoteLiteral as lit } from "#core/functions/quote-literal.function";
+import { quoteIdent } from "#core/functions/quote-ident.function";
+import { quoteLiteral } from "#core/functions/quote-literal.function";
 import { DatabaseProvisioner } from "#core/ports/database-provisioner.port";
 import type { VaultWriter } from "#core/ports/vault-writer.port";
 import type { DatabaseRef } from "#core/types/database-ref.type";
@@ -110,10 +110,10 @@ function stepOf(statement: string): string {
 
 /** A setting's SQL value: `search_path` is a list of names, everything else a literal. */
 function settingValue(name: string, value: string): string {
-  if (name !== "search_path") return lit(value);
+  if (name !== "search_path") return quoteLiteral(value);
   return value
     .split(",")
-    .map((part) => id(part.trim()))
+    .map((part) => quoteIdent(part.trim()))
     .join(", ");
 }
 
@@ -158,25 +158,25 @@ export class PostgresDatabaseProvisionerDriver extends Driver(DatabaseProvisione
     const steps: string[] = [];
     const [ownerRow] = await (
       await this.session(MAINTENANCE)
-    ).query(`SELECT rolname FROM pg_roles WHERE rolname = ${lit(spec.owner)}`);
+    ).query(`SELECT rolname FROM pg_roles WHERE rolname = ${quoteLiteral(spec.owner)}`);
     if (ownerRow === undefined)
       steps.push(
         ...(await this.run(MAINTENANCE, [
-          `CREATE ROLE ${id(spec.owner)} NOLOGIN`,
-          `COMMENT ON ROLE ${id(spec.owner)} IS ${lit(spec.comment)}`,
+          `CREATE ROLE ${quoteIdent(spec.owner)} NOLOGIN`,
+          `COMMENT ON ROLE ${quoteIdent(spec.owner)} IS ${quoteLiteral(spec.comment)}`,
         ])),
       );
     const row = await this.databaseRow(name);
     if (row === undefined) {
       const locale =
         spec.locale.provider === "icu"
-          ? `LOCALE_PROVIDER icu ICU_LOCALE ${lit(spec.locale.icuLocale ?? "")} `
+          ? `LOCALE_PROVIDER icu ICU_LOCALE ${quoteLiteral(spec.locale.icuLocale ?? "")} `
           : "";
       steps.push(
         ...(await this.run(MAINTENANCE, [
-          `CREATE DATABASE ${id(name)} OWNER ${id(spec.owner)} TEMPLATE template0 ENCODING 'UTF8' ${locale}LC_COLLATE ${lit(spec.locale.collate)} LC_CTYPE ${lit(spec.locale.ctype)} CONNECTION LIMIT ${spec.connectionLimit}`,
-          `COMMENT ON DATABASE ${id(name)} IS ${lit(spec.comment)}`,
-          `REVOKE CONNECT, TEMPORARY ON DATABASE ${id(name)} FROM PUBLIC`,
+          `CREATE DATABASE ${quoteIdent(name)} OWNER ${quoteIdent(spec.owner)} TEMPLATE template0 ENCODING 'UTF8' ${locale}LC_COLLATE ${quoteLiteral(spec.locale.collate)} LC_CTYPE ${quoteLiteral(spec.locale.ctype)} CONNECTION LIMIT ${spec.connectionLimit}`,
+          `COMMENT ON DATABASE ${quoteIdent(name)} IS ${quoteLiteral(spec.comment)}`,
+          `REVOKE CONNECT, TEMPORARY ON DATABASE ${quoteIdent(name)} FROM PUBLIC`,
         ])),
       );
       steps.push(...(await this.run(name, ["REVOKE ALL ON SCHEMA public FROM PUBLIC"])));
@@ -193,13 +193,15 @@ export class PostgresDatabaseProvisionerDriver extends Driver(DatabaseProvisione
       );
     const statements: string[] = [];
     if (row["owner"] !== spec.owner)
-      statements.push(`ALTER DATABASE ${id(name)} OWNER TO ${id(spec.owner)}`);
+      statements.push(`ALTER DATABASE ${quoteIdent(name)} OWNER TO ${quoteIdent(spec.owner)}`);
     if (Number(row["connlimit"]) !== spec.connectionLimit)
-      statements.push(`ALTER DATABASE ${id(name)} CONNECTION LIMIT ${spec.connectionLimit}`);
+      statements.push(
+        `ALTER DATABASE ${quoteIdent(name)} CONNECTION LIMIT ${spec.connectionLimit}`,
+      );
     if (comment !== spec.comment)
-      statements.push(`COMMENT ON DATABASE ${id(name)} IS ${lit(spec.comment)}`);
+      statements.push(`COMMENT ON DATABASE ${quoteIdent(name)} IS ${quoteLiteral(spec.comment)}`);
     if (row["public_connect"] === true)
-      statements.push(`REVOKE CONNECT, TEMPORARY ON DATABASE ${id(name)} FROM PUBLIC`);
+      statements.push(`REVOKE CONNECT, TEMPORARY ON DATABASE ${quoteIdent(name)} FROM PUBLIC`);
     steps.push(...(await this.run(MAINTENANCE, statements)));
     return outcome(steps, ownerRow === undefined);
   }
@@ -209,12 +211,12 @@ export class PostgresDatabaseProvisionerDriver extends Driver(DatabaseProvisione
     const [row] = await (
       await this.session(spec.database)
     ).query(
-      `SELECT pg_get_userbyid(n.nspowner) AS owner FROM pg_namespace n WHERE n.nspname = ${lit(spec.schema)}`,
+      `SELECT pg_get_userbyid(n.nspowner) AS owner FROM pg_namespace n WHERE n.nspname = ${quoteLiteral(spec.schema)}`,
     );
     if (row === undefined)
       return outcome(
         await this.run(spec.database, [
-          `CREATE SCHEMA ${id(spec.schema)} AUTHORIZATION ${id(spec.owner)}`,
+          `CREATE SCHEMA ${quoteIdent(spec.schema)} AUTHORIZATION ${quoteIdent(spec.owner)}`,
         ]),
         true,
       );
@@ -222,7 +224,7 @@ export class PostgresDatabaseProvisionerDriver extends Driver(DatabaseProvisione
       row["owner"] === spec.owner
         ? []
         : await this.run(spec.database, [
-            `ALTER SCHEMA ${id(spec.schema)} OWNER TO ${id(spec.owner)}`,
+            `ALTER SCHEMA ${quoteIdent(spec.schema)} OWNER TO ${quoteIdent(spec.owner)}`,
           ]),
     );
   }
@@ -242,8 +244,8 @@ export class PostgresDatabaseProvisionerDriver extends Driver(DatabaseProvisione
     if (group === undefined) {
       created = true;
       statements.push(
-        `CREATE ROLE ${id(spec.role)} NOLOGIN`,
-        `COMMENT ON ROLE ${id(spec.role)} IS ${lit(comment)}`,
+        `CREATE ROLE ${quoteIdent(spec.role)} NOLOGIN`,
+        `COMMENT ON ROLE ${quoteIdent(spec.role)} IS ${quoteLiteral(comment)}`,
       );
     } else {
       if (group.comment !== undefined && !group.managed)
@@ -251,9 +253,9 @@ export class PostgresDatabaseProvisionerDriver extends Driver(DatabaseProvisione
           `role ${spec.role} exists with another owner's comment: Runway does not adopt it`,
         );
       if (group.comment === undefined)
-        statements.push(`COMMENT ON ROLE ${id(spec.role)} IS ${lit(comment)}`);
-      if (group.elevated === true) statements.push(`ALTER ROLE ${id(spec.role)} ${DEMOTE}`);
-      if (group.login) statements.push(`ALTER ROLE ${id(spec.role)} NOLOGIN`);
+        statements.push(`COMMENT ON ROLE ${quoteIdent(spec.role)} IS ${quoteLiteral(comment)}`);
+      if (group.elevated === true) statements.push(`ALTER ROLE ${quoteIdent(spec.role)} ${DEMOTE}`);
+      if (group.login) statements.push(`ALTER ROLE ${quoteIdent(spec.role)} NOLOGIN`);
     }
 
     for (const alternate of spec.alternates) {
@@ -261,8 +263,8 @@ export class PostgresDatabaseProvisionerDriver extends Driver(DatabaseProvisione
       if (found === undefined) {
         created = true;
         statements.push(
-          `CREATE ROLE ${id(alternate)} ${spec.enabled ? "LOGIN" : "NOLOGIN"} CONNECTION LIMIT ${spec.connectionLimit} IN ROLE ${id(spec.role)}`,
-          `COMMENT ON ROLE ${id(alternate)} IS ${lit(comment)}`,
+          `CREATE ROLE ${quoteIdent(alternate)} ${spec.enabled ? "LOGIN" : "NOLOGIN"} CONNECTION LIMIT ${spec.connectionLimit} IN ROLE ${quoteIdent(spec.role)}`,
+          `COMMENT ON ROLE ${quoteIdent(alternate)} IS ${quoteLiteral(comment)}`,
         );
       } else {
         if (found.comment !== undefined && !found.managed)
@@ -271,19 +273,23 @@ export class PostgresDatabaseProvisionerDriver extends Driver(DatabaseProvisione
           );
         // Pigsty creates the alternates from the inventory without a comment: adopt them.
         if (found.comment === undefined)
-          statements.push(`COMMENT ON ROLE ${id(alternate)} IS ${lit(comment)}`);
-        if (found.elevated === true) statements.push(`ALTER ROLE ${id(alternate)} ${DEMOTE}`);
+          statements.push(`COMMENT ON ROLE ${quoteIdent(alternate)} IS ${quoteLiteral(comment)}`);
+        if (found.elevated === true)
+          statements.push(`ALTER ROLE ${quoteIdent(alternate)} ${DEMOTE}`);
         if (found.connectionLimit !== spec.connectionLimit)
-          statements.push(`ALTER ROLE ${id(alternate)} CONNECTION LIMIT ${spec.connectionLimit}`);
+          statements.push(
+            `ALTER ROLE ${quoteIdent(alternate)} CONNECTION LIMIT ${spec.connectionLimit}`,
+          );
         if (!found.memberOf.includes(spec.role))
-          statements.push(`GRANT ${id(spec.role)} TO ${id(alternate)}`);
-        if (!spec.enabled && found.login) statements.push(`ALTER ROLE ${id(alternate)} NOLOGIN`);
+          statements.push(`GRANT ${quoteIdent(spec.role)} TO ${quoteIdent(alternate)}`);
+        if (!spec.enabled && found.login)
+          statements.push(`ALTER ROLE ${quoteIdent(alternate)} NOLOGIN`);
       }
       for (const [name, value] of Object.entries(spec.settings)) {
         const stored = storedSetting(name, value);
         if (found !== undefined && `${name}=${found.settings[name] ?? ""}` === stored) continue;
         statements.push(
-          `ALTER ROLE ${id(alternate)} IN DATABASE ${id(spec.database)} SET ${name} = ${settingValue(name, value)}`,
+          `ALTER ROLE ${quoteIdent(alternate)} IN DATABASE ${quoteIdent(spec.database)} SET ${name} = ${settingValue(name, value)}`,
         );
       }
     }
@@ -302,18 +308,20 @@ export class PostgresDatabaseProvisionerDriver extends Driver(DatabaseProvisione
       if (kind === "connect")
         admin.push(
           give
-            ? `GRANT CONNECT ON DATABASE ${id(db)} TO ${id(role)}`
-            : `REVOKE CONNECT ON DATABASE ${id(db)} FROM ${id(role)}`,
+            ? `GRANT CONNECT ON DATABASE ${quoteIdent(db)} TO ${quoteIdent(role)}`
+            : `REVOKE CONNECT ON DATABASE ${quoteIdent(db)} FROM ${quoteIdent(role)}`,
         );
       else if (kind === "member")
         admin.push(
-          give ? `GRANT ${id(target)} TO ${id(role)}` : `REVOKE ${id(target)} FROM ${id(role)}`,
+          give
+            ? `GRANT ${quoteIdent(target)} TO ${quoteIdent(role)}`
+            : `REVOKE ${quoteIdent(target)} FROM ${quoteIdent(role)}`,
         );
       else if (kind === "usage")
         inside.push(
           give
-            ? `GRANT USAGE ON SCHEMA ${id(target)} TO ${id(role)}`
-            : `REVOKE USAGE ON SCHEMA ${id(target)} FROM ${id(role)}`,
+            ? `GRANT USAGE ON SCHEMA ${quoteIdent(target)} TO ${quoteIdent(role)}`
+            : `REVOKE USAGE ON SCHEMA ${quoteIdent(target)} FROM ${quoteIdent(role)}`,
         );
     };
     for (const token of wanted) if (!held.has(token)) statement(token, true);
@@ -326,7 +334,7 @@ export class PostgresDatabaseProvisionerDriver extends Driver(DatabaseProvisione
       `SELECT n.nspname AS schema, d.defaclobjtype AS type, a.grantee::regrole::text AS role,
               string_agg(a.privilege_type, ',' ORDER BY a.privilege_type) AS privs
          FROM pg_default_acl d JOIN pg_namespace n ON n.oid = d.defaclnamespace, aclexplode(d.defaclacl) a
-        WHERE d.defaclrole = ${lit(spec.owner)}::regrole AND a.grantee <> d.defaclrole
+        WHERE d.defaclrole = ${quoteLiteral(spec.owner)}::regrole AND a.grantee <> d.defaclrole
         GROUP BY 1, 2, 3`,
     ))
       current.set(
@@ -345,18 +353,21 @@ export class PostgresDatabaseProvisionerDriver extends Driver(DatabaseProvisione
       if (current.get(key) === privileges) continue;
       const [role = "", schema = "", type = "r"] = key.split(":");
       const objects = OBJECTS[type as keyof typeof OBJECTS];
-      const base = `ALTER DEFAULT PRIVILEGES FOR ROLE ${id(spec.owner)} IN SCHEMA ${id(schema)}`;
-      if (current.has(key)) inside.push(`${base} REVOKE ALL ON ${objects} FROM ${id(role)}`);
-      inside.push(`${base} GRANT ${privileges.replaceAll(",", ", ")} ON ${objects} TO ${id(role)}`);
+      const base = `ALTER DEFAULT PRIVILEGES FOR ROLE ${quoteIdent(spec.owner)} IN SCHEMA ${quoteIdent(schema)}`;
+      if (current.has(key))
+        inside.push(`${base} REVOKE ALL ON ${objects} FROM ${quoteIdent(role)}`);
       inside.push(
-        `GRANT ${privileges.replaceAll(",", ", ")} ON ALL ${objects} IN SCHEMA ${id(schema)} TO ${id(role)}`,
+        `${base} GRANT ${privileges.replaceAll(",", ", ")} ON ${objects} TO ${quoteIdent(role)}`,
+      );
+      inside.push(
+        `GRANT ${privileges.replaceAll(",", ", ")} ON ALL ${objects} IN SCHEMA ${quoteIdent(schema)} TO ${quoteIdent(role)}`,
       );
     }
     for (const key of current.keys()) {
       const [role = "", schema = "", type = "r"] = key.split(":");
       if (desired.has(key) || !isDataRoleOf(db, role)) continue;
       inside.push(
-        `ALTER DEFAULT PRIVILEGES FOR ROLE ${id(spec.owner)} IN SCHEMA ${id(schema)} REVOKE ALL ON ${OBJECTS[type as keyof typeof OBJECTS]} FROM ${id(role)}`,
+        `ALTER DEFAULT PRIVILEGES FOR ROLE ${quoteIdent(spec.owner)} IN SCHEMA ${quoteIdent(schema)} REVOKE ALL ON ${OBJECTS[type as keyof typeof OBJECTS]} FROM ${quoteIdent(role)}`,
       );
     }
     // Lock-down: nothing for PUBLIC on the public schema.
@@ -379,20 +390,24 @@ export class PostgresDatabaseProvisionerDriver extends Driver(DatabaseProvisione
       await this.session(spec.database)
     ).query(
       `SELECT e.extversion AS version, n.nspname AS schema FROM pg_extension e
-         JOIN pg_namespace n ON n.oid = e.extnamespace WHERE e.extname = ${lit(spec.name)}`,
+         JOIN pg_namespace n ON n.oid = e.extnamespace WHERE e.extname = ${quoteLiteral(spec.name)}`,
     );
     if (row === undefined)
       return outcome(
         await this.run(spec.database, [
-          `CREATE EXTENSION IF NOT EXISTS ${id(spec.name)} WITH SCHEMA ${id(spec.schema)}${version === undefined ? "" : ` VERSION ${lit(version)}`}`,
+          `CREATE EXTENSION IF NOT EXISTS ${quoteIdent(spec.name)} WITH SCHEMA ${quoteIdent(spec.schema)}${version === undefined ? "" : ` VERSION ${quoteLiteral(version)}`}`,
         ]),
         true,
       );
     const statements: string[] = [];
     if (row["schema"] !== spec.schema)
-      statements.push(`ALTER EXTENSION ${id(spec.name)} SET SCHEMA ${id(spec.schema)}`);
+      statements.push(
+        `ALTER EXTENSION ${quoteIdent(spec.name)} SET SCHEMA ${quoteIdent(spec.schema)}`,
+      );
     if (version !== undefined && row["version"] !== version)
-      statements.push(`ALTER EXTENSION ${id(spec.name)} UPDATE TO ${lit(version)}`);
+      statements.push(
+        `ALTER EXTENSION ${quoteIdent(spec.name)} UPDATE TO ${quoteLiteral(version)}`,
+      );
     return outcome(await this.run(spec.database, statements));
   }
 
@@ -417,8 +432,8 @@ export class PostgresDatabaseProvisionerDriver extends Driver(DatabaseProvisione
     const at = this.now();
     const password = this.newPassword();
     await this.run(MAINTENANCE, [
-      `ALTER ROLE ${id(user)} WITH LOGIN PASSWORD ${lit(scramVerifier(password))}`,
-      `COMMENT ON ROLE ${id(user)} IS ${lit(`${dataManagedComment(role.resource, role.environment)}${ROTATED}${at.toISOString()}`)}`,
+      `ALTER ROLE ${quoteIdent(user)} WITH LOGIN PASSWORD ${quoteLiteral(scramVerifier(password))}`,
+      `COMMENT ON ROLE ${quoteIdent(user)} IS ${quoteLiteral(`${dataManagedComment(role.resource, role.environment)}${ROTATED}${at.toISOString()}`)}`,
     ]);
     const names = dataSecretNames(role.resource, role.kind);
     const path = `${target.project}/${target.environment}:${target.path.replace(/\/$/, "")}/${role.kind}`;
@@ -447,10 +462,10 @@ export class PostgresDatabaseProvisionerDriver extends Driver(DatabaseProvisione
     const user = `${role.role}_${alternate}`;
     const [row] = await (
       await this.session(MAINTENANCE)
-    ).query(`SELECT rolcanlogin AS login FROM pg_roles WHERE rolname = ${lit(user)}`);
+    ).query(`SELECT rolcanlogin AS login FROM pg_roles WHERE rolname = ${quoteLiteral(user)}`);
     return outcome(
       row?.["login"] === true
-        ? await this.run(MAINTENANCE, [`ALTER ROLE ${id(user)} NOLOGIN`])
+        ? await this.run(MAINTENANCE, [`ALTER ROLE ${quoteIdent(user)} NOLOGIN`])
         : [],
     );
   }
@@ -492,7 +507,9 @@ export class PostgresDatabaseProvisionerDriver extends Driver(DatabaseProvisione
     );
     const [connections] = await (
       await this.session(MAINTENANCE)
-    ).query(`SELECT count(*)::int AS open FROM pg_stat_activity WHERE datname = ${lit(name)}`);
+    ).query(
+      `SELECT count(*)::int AS open FROM pg_stat_activity WHERE datname = ${quoteLiteral(name)}`,
+    );
     const comment = text(row["comment"]);
     return {
       exists: true,
@@ -534,10 +551,11 @@ export class PostgresDatabaseProvisionerDriver extends Driver(DatabaseProvisione
     for (const token of await this.liveTokens(database.database, false))
       if (token.startsWith("connect:"))
         statements.push(
-          `REVOKE CONNECT ON DATABASE ${id(database.database)} FROM ${id(token.slice("connect:".length))}`,
+          `REVOKE CONNECT ON DATABASE ${quoteIdent(database.database)} FROM ${quoteIdent(token.slice("connect:".length))}`,
         );
     for (const role of roles)
-      if (role.login && role.managed) statements.push(`ALTER ROLE ${id(role.name)} NOLOGIN`);
+      if (role.login && role.managed)
+        statements.push(`ALTER ROLE ${quoteIdent(role.name)} NOLOGIN`);
     return outcome(await this.run(MAINTENANCE, statements));
   }
 
@@ -559,8 +577,8 @@ export class PostgresDatabaseProvisionerDriver extends Driver(DatabaseProvisione
         dropRank(left.name) - dropRank(right.name) || left.name.localeCompare(right.name),
     );
     const statements = [
-      ...(row === undefined ? [] : [`DROP DATABASE ${id(database.database)} WITH (FORCE)`]),
-      ...roles.map((role) => `DROP ROLE IF EXISTS ${id(role.name)}`),
+      ...(row === undefined ? [] : [`DROP DATABASE ${quoteIdent(database.database)} WITH (FORCE)`]),
+      ...roles.map((role) => `DROP ROLE IF EXISTS ${quoteIdent(role.name)}`),
     ];
     return outcome(await this.run(MAINTENANCE, statements));
   }
@@ -591,7 +609,7 @@ export class PostgresDatabaseProvisionerDriver extends Driver(DatabaseProvisione
               d.datcollate AS collate, d.datctype AS ctype, shobj_description(d.oid, 'pg_database') AS comment,
               EXISTS (SELECT 1 FROM aclexplode(coalesce(d.datacl, acldefault('d', d.datdba))) a
                       WHERE a.grantee = 0 AND a.privilege_type = 'CONNECT') AS public_connect
-         FROM pg_database d WHERE d.datname = ${lit(name)}`,
+         FROM pg_database d WHERE d.datname = ${quoteLiteral(name)}`,
     );
     return row;
   }
@@ -611,9 +629,9 @@ export class PostgresDatabaseProvisionerDriver extends Driver(DatabaseProvisione
               coalesce((SELECT array_agg(g.rolname ORDER BY g.rolname) FROM pg_auth_members m
                          JOIN pg_roles g ON g.oid = m.roleid WHERE m.member = r.oid), '{}') AS member_of,
               coalesce((SELECT s.setconfig FROM pg_db_role_setting s JOIN pg_database d ON d.oid = s.setdatabase
-                         WHERE s.setrole = r.oid AND d.datname = ${lit(database)}), '{}') AS config
+                         WHERE s.setrole = r.oid AND d.datname = ${quoteLiteral(database)}), '{}') AS config
          FROM pg_roles r JOIN pg_authid a ON a.oid = r.oid
-        WHERE left(r.rolname, ${prefix.length}) = ${lit(prefix)}
+        WHERE starts_with(r.rolname, ${quoteLiteral(prefix)})
         ORDER BY r.rolname`,
     );
     return rows
@@ -656,13 +674,13 @@ export class PostgresDatabaseProvisionerDriver extends Driver(DatabaseProvisione
     const admin = await this.session(MAINTENANCE);
     for (const row of await admin.query(
       `SELECT a.grantee::regrole::text AS role FROM pg_database d, aclexplode(d.datacl) a
-        WHERE d.datname = ${lit(database)} AND a.privilege_type = 'CONNECT' AND a.grantee <> 0
+        WHERE d.datname = ${quoteLiteral(database)} AND a.privilege_type = 'CONNECT' AND a.grantee <> 0
           AND a.grantee <> d.datdba`,
     ))
       if (own(String(row["role"]))) tokens.push(`connect:${String(row["role"])}`);
     for (const row of await admin.query(
       `SELECT m.member::regrole::text AS role, m.roleid::regrole::text AS grp FROM pg_auth_members m
-        WHERE left(m.roleid::regrole::text, ${prefix.length}) = ${lit(prefix)}`,
+        WHERE starts_with(m.roleid::regrole::text, ${quoteLiteral(prefix)})`,
     )) {
       const role = String(row["role"]);
       const group = String(row["grp"]);

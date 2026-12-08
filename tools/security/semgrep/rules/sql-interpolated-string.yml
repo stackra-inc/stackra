@@ -12,7 +12,7 @@ rules:
     message: >-
       SQL text built from an interpolated value reaches `$M`. Pass values as bind parameters (`?` placeholders) and build
       identifiers only through the driver's identifier quoting (`quoteIdentifier`); a `${…}` in SQL text can inject
-      SQL. A module constant (`${ENTRIES}`) is not reported.
+      SQL. A module constant (`${ENTRIES}`) and a value quoted by `quoteIdent`/`quoteLiteral` are not reported.
     metadata:
       category: security
       cwe:
@@ -38,10 +38,11 @@ rules:
             - pattern-either:
                 - pattern: "`...${$X}...`"
                 - pattern: "`...${$X}...` + $REST"
-            # A module constant (`${ENTRIES}`) or a quoted identifier (`${quoteIdentifier(name)}`) is not a value.
+            # A module constant (`${ENTRIES}`), a quoted identifier (`${quoteIdentifier(name)}`) or a quoted literal
+            # (`${quoteLiteral(value)}`, quotes and backslashes escaped) is not a raw value.
             - metavariable-regex:
                 metavariable: $X
-                regex: '^(?![A-Z][A-Z0-9_]*$)(?!(quoteIdentifier|quoteIdent|escapeIdentifier|identifier|literal|sql\.identifier)\()'
+                regex: '^(?![A-Z][A-Z0-9_]*$)(?!(quoteIdentifier|quoteIdent|escapeIdentifier|identifier|quoteLiteral|literal|sql\.identifier)\()'
       - metavariable-regex:
           metavariable: $Q
           regex: '(?is)^`\s*(select|insert|update|delete|with|create|alter|drop|truncate|grant|revoke|merge|copy|call|do|set|lock|vacuum|analyze|refresh|comment)\b'
