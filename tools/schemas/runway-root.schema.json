@@ -2423,8 +2423,11 @@
       "description": "One mobile app: built from a template line (`template`) or from an `app:mobile` member of the repository (`member`), never both.",
       "additionalProperties": false,
       "oneOf": [
-        { "required": ["template"] },
-        { "required": ["member"], "not": { "required": ["packages"] } }
+        { "required": ["template"], "not": { "required": ["member"] } },
+        {
+          "required": ["member"],
+          "not": { "anyOf": [{ "required": ["template"] }, { "required": ["packages"] }] }
+        }
       ],
       "properties": {
         "template": {
