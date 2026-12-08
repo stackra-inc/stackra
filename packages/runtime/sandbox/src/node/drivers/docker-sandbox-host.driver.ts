@@ -11,7 +11,10 @@
  *           tenant work in production (ADR 0543 decision 3): a container shares the host's kernel. `create` refuses
  *           unless the network exists and is `--internal` (no route out but the gateway attached to it) and the spec
  *           names the gateway. Every call checks the container's `stackra.scope` label against the ref, so another
- *           tenant's sandbox is "not found". The size class is not applied here (local runs).
+ *           tenant's sandbox is "not found"; the check fails closed: only a container named `stackra-sbx-…` is ever
+ *           inspected (never an image, a network or the host's other containers), and an empty tenant matches
+ *           nothing, since an unlabelled container reads back an empty label. The size class is not applied here
+ *           (local runs).
  * Runtime: node
  * Governing contract: ADR 0543 (decisions 2 to 5); ADR 0287 (decision 2, as amended: Docker for local runs).
  */
@@ -37,6 +40,12 @@ import { runDocker } from "#node/functions/run-docker.function";
 
 /** The label that names a sandbox's tenant on its container and on its snapshot images. */
 const SCOPE_LABEL = "stackra.scope";
+
+/**
+ * The name prefix of every container this driver starts. A ref whose id lacks it is never looked up, so a ref can
+ * never name one of the host's other containers (the gateway, a database) or match a container by an id prefix.
+ */
+const CONTAINER_PREFIX = "stackra-sbx-";
 
 /** The time limit of a docker call that is not a sandbox command. */
 const CALL_MS = 120_000;
@@ -160,6 +169,9 @@ export class DockerSandboxHostDriver extends Driver(SandboxHost) {
 
   /** Implements `SandboxHost.restore`, documented there. */
   async restore(snapshot: SandboxSnapshotRef, spec: SandboxSpec): Promise<SandboxRef> {
+    // An image with no tenant label reads back "", so an empty tenant would match any image on the host.
+    if (spec.scopeId === "")
+      throw SandboxHostNotFoundError.create({ what: "snapshot", id: snapshot.id });
     const label = await this.docker([
       "image",
       "inspect",
@@ -175,13 +187,16 @@ export class DockerSandboxHostDriver extends Driver(SandboxHost) {
   /** Implements `SandboxHost.destroy`, documented there. */
   async destroy(ref: SandboxRef): Promise<void> {
     const scope = await this.scopeOf(ref.id);
-    if (scope !== ref.scopeId) return;
+    // Fails closed like `owned`: an empty tenant or a foreign container is left alone.
+    if (ref.scopeId === "" || scope !== ref.scopeId) return;
     await this.docker(["rm", "-f", ref.id]);
   }
 
   /** Starts a sandbox for `spec` from `image`, on the fenced network. */
   private async start(spec: SandboxSpec, image: string, operation: string): Promise<SandboxRef> {
     const proxy = requireEgressProxy("docker", spec);
+    // A container with an empty label could never be told apart from the host's unlabelled ones.
+    if (spec.scopeId === "") throw this.failed(operation, "the spec names no tenant (scopeId)");
     const { network, workdir } = this.config.docker;
     const internal = await this.docker(["network", "inspect", "-f", "{{.Internal}}", network]);
     if (internal.code !== 0 || internal.stdout.toString("utf8").trim() !== "true")
@@ -189,7 +204,7 @@ export class DockerSandboxHostDriver extends Driver(SandboxHost) {
         operation,
         `network ${network} is missing or not --internal, so the sandbox cannot be fenced`,
       );
-    const id = `stackra-sbx-${crypto.randomUUID()}`;
+    const id = `${CONTAINER_PREFIX}${crypto.randomUUID()}`;
     const env = Object.entries({ ...spec.env, ...proxy }).flatMap(([name, value]) => [
       "-e",
       `${name}=${value}`,
@@ -220,9 +235,14 @@ export class DockerSandboxHostDriver extends Driver(SandboxHost) {
     return { id, scopeId: spec.scopeId, taskId: spec.taskId, region: spec.region };
   }
 
-  /** The tenant label of container `id`, or `undefined` when there is no such container. */
+  /**
+   * The tenant label of sandbox container `id`, or `undefined` when there is no such container or `id` is not one of
+   * this driver's names. `container inspect` (not plain `inspect`) so an image or a network of that name never answers.
+   */
   private async scopeOf(id: string): Promise<string | undefined> {
+    if (!id.startsWith(CONTAINER_PREFIX)) return undefined;
     const result = await this.docker([
+      "container",
       "inspect",
       "-f",
       `{{ index .Config.Labels "${SCOPE_LABEL}" }}`,
@@ -237,7 +257,7 @@ export class DockerSandboxHostDriver extends Driver(SandboxHost) {
    * @throws SandboxHostNotFoundError when it is not.
    */
   private async owned(ref: SandboxRef): Promise<void> {
-    if ((await this.scopeOf(ref.id)) !== ref.scopeId)
+    if (ref.scopeId === "" || (await this.scopeOf(ref.id)) !== ref.scopeId)
       throw SandboxHostNotFoundError.create({ what: "sandbox", id: ref.id });
   }
 
