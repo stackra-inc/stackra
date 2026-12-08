@@ -47,6 +47,19 @@
     "more_label": "تبويبات أخرى",
     "close": "إغلاق {tab}"
   },
+  "editor_tabs": {
+    "label": "التبويبات المفتوحة",
+    "add": "تبويب جديد",
+    "all": "كل التبويبات",
+    "unsaved": "{tab}، تغييرات غير محفوظة",
+    "close_hint": "يُغلق مفتاح Delete التبويب.",
+    "move_hint": "يُنقل التبويب بمفتاح Alt أو Option مع أحد الأسهم.",
+    "moved": "نُقل {tab} إلى الموضع {position} من {count}",
+    "menu": "إجراءات {tab}",
+    "move_left": "نقل إلى اليسار",
+    "move_right": "نقل إلى اليمين",
+    "move_to": "نقل إلى {host}"
+  },
   "navigation_menu": {
     "label": "التنقل الرئيسي"
   },

@@ -630,6 +630,20 @@ A `Table` never sorts the rows it is given: the server does.
   has no clipboard in the free dependencies, so the app writes it in `onCopy`.
 - `Tabs` and `Accordion` select and expand by ids. Native Tabs read as horizontal, and the web tab list's two overflow
   buttons carry HeroUI's fixed English labels.
+- `EditorTabs` (web only, STA-3811) is the closable document strip over a workbench: 36 px tabs with an icon, a label
+  up to 260 px and an unsaved dot that is also spoken ("unsaved changes"), each with a 24 px "Close <label>" button,
+  then "+" (`onAdd`) and the app's `actions`, over the selected tab's panel (`children`; `emptyState` while none is
+  open). The app owns `items` and the selection (`selectedKeys`, a list of one id as in `Tabs`, or uncontrolled).
+  `onClose(id)` comes from the button, Delete or Backspace, the middle button and the tab's menu, and
+  `selectionAfterClose` (from `.`) picks the neighbour. Alt (Option) with Left or Right, the menu's Move left and Move
+  right, and a pointer drag call `onReorder(ids)`. The strip scrolls sideways, with an "All tabs" menu while it
+  overflows. On a phone the app shows one zone at a time with a switcher instead.
+- `TabHosts` names the places tabs move between (`hosts`, each an `id` and a `label`) for the strips under it that name
+  their `host`. A tab's menu (right-click, Shift+F10) offers "Move to" each other host, and a tab dragged onto another
+  host's strip lands where it is dropped; both report `onMove({ tabId, from, to, index })`, and `moveTab` (from `.`)
+  applies the move to the app's record of tab ids per host. Dragging is React Aria's `useDrag` and `useDrop`, because its
+  tab list takes no drag and drop hooks; a drag has no keyboard start (Enter and a screen reader's click select the
+  tab), so the keyboard moves tabs with Alt and the arrows, or with the menu.
 - `CursorPagination` is `onNext` and `onPrevious` buttons, or one load-more button; it never says a total. `Breadcrumbs`
   are HeroUI's on web and a text trail on native.
 - `EmptyState`, `ErrorState` and `PageSkeleton` are adapted forms on free parts and carry no copy: `title` and
