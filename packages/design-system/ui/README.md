@@ -456,6 +456,41 @@ A page with no router passes `useHistoryDrawerUrl()`, the adapter over the brows
 `RouteDrawer` or `StackedDrawer`: `Drawer` `sm` (400 px) becomes `narrow` (560 px) and `lg` (720 px) becomes `standard`
 (760 px); its parts become `ResourceDrawer`'s props.
 
+## Bottom dock
+
+`BottomDock` (web, STA-3811) is a panel along the bottom of a desktop app's main area, 220 px tall by default: a 36 px
+head of tabs, then the app's own actions, over the selected tab's panel, which scrolls inside. Drawers open above it.
+
+```tsx
+<BottomDock
+  tabs={[
+    { id: "events", label: t("events") },
+    { id: "problems", label: t("problems"), count: problems.length },
+  ]}
+  renderPanel={(id) => (id === "problems" ? <ProblemList /> : <EventList />)}
+  actions={<IconButton size="sm" variant="ghost" icon="trash" label={t("clear")} onPress={clear} />}
+  onClose={() => setDockShown(false)}
+/>
+```
+
+- **The tabs are the app's.** Each has a stable `id`, its words and an optional `count`, drawn only above zero and read
+  in the tab's name ("Problems, 3 items"). The dock asks `renderPanel(id)` for the selected tab only, so a tab the app
+  moves to another place keeps its id and its content. Own the selection with `selectedId` and `onSelectionChange`,
+  or start it with `defaultSelectedId`; when the selected tab leaves the list, the first tab takes its place.
+- **A tab's menu.** `tabMenu(id)` gives a tab the app's own menu (`MenuSection`s, such as "Move to" the other places
+  that hold tabs, a split or a close), opened by a right-click on the tab or Shift+F10 on the focused one;
+  `onTabAction(id, action)` reports the choice. Moving the tab is the app's: take it out of `tabs` and hand it, with
+  its id, to the other place. A tab whose menu is empty keeps the browser's own menu.
+- **Height.** The top edge is a window splitter, from 120 to 480 px (`minSize`, `maxSize`; 60 % of the main area is a
+  good `maxSize` too). A drag lands on 120, 220 or 360 when it comes within 8 px; Up and Down move the edge 8 px,
+  Shift with them goes to the next step, Home and End to the ends, and a double-click goes back to `defaultSize`.
+  `size` and `onSizeChange` let the app own and remember the height.
+- **Collapse and close.** The collapse button folds the dock to its head and back (`isCollapsed`, `defaultCollapsed`,
+  `onCollapsedChange`). `onClose` adds a close button at the end of the head; showing and hiding the dock (a View menu
+  entry, a key) is the app's.
+- **Web only.** A phone has no dock: show the same tabs one at a time, in a sheet or a screen of their own with a
+  switcher. Right-to-left mirrors the head; the edge moves up and down, so it never mirrors.
+
 ## Confirm by cost
 
 Ask by what a mistake would cost, not by how the button looks. An action declares its cost once and the cost picks

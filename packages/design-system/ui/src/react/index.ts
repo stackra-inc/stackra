@@ -625,6 +625,8 @@ export { SocialSignInButtons } from "#react/social-sign-in-buttons/social-sign-i
 export type { SocialSignInButtonsProps } from "#react/social-sign-in-buttons/social-sign-in-buttons.props";
 export { SplitView } from "#react/split-view/split-view";
 export type { SplitViewProps } from "#react/split-view/split-view.props";
+export { BottomDock } from "#react/bottom-dock/bottom-dock";
+export type { BottomDockProps } from "#react/bottom-dock/bottom-dock.props";
 export { SwipeableTabs } from "#react/swipeable-tabs/swipeable-tabs";
 export type { SwipeableTabsProps } from "#react/swipeable-tabs/swipeable-tabs.props";
 // Wave 3d: DataGrid.

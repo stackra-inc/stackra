@@ -114,6 +114,15 @@
   "split_view": {
     "resize": "تغيير عرض الجزأين"
   },
+  "bottom_dock": {
+    "label": "اللوحة السفلية",
+    "tab_count": "{label}، {count, plural, zero {لا عناصر} one {عنصر واحد} two {عنصران} few {# عناصر} many {# عنصرًا} other {# عنصر}}",
+    "tab_menu": "إجراءات {label}",
+    "collapse": "طي اللوحة السفلية",
+    "expand": "توسيع اللوحة السفلية",
+    "close": "إغلاق اللوحة السفلية",
+    "resize": "تغيير ارتفاع اللوحة السفلية"
+  },
   "data_table": {
     "loading": "جارٍ التحميل",
     "actions_column": "الإجراءات",

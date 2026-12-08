@@ -114,6 +114,15 @@
   "split_view": {
     "resize": "Ridimensiona i riquadri"
   },
+  "bottom_dock": {
+    "label": "Pannello inferiore",
+    "tab_count": "{label}, {count, plural, one {# elemento} other {# elementi}}",
+    "tab_menu": "Azioni per {label}",
+    "collapse": "Comprimi il pannello inferiore",
+    "expand": "Espandi il pannello inferiore",
+    "close": "Chiudi il pannello inferiore",
+    "resize": "Ridimensiona il pannello inferiore"
+  },
   "data_table": {
     "loading": "Caricamento",
     "actions_column": "Azioni",

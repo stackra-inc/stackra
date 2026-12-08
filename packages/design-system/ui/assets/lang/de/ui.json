@@ -114,6 +114,15 @@
   "split_view": {
     "resize": "Breite der Bereiche ändern"
   },
+  "bottom_dock": {
+    "label": "Unterer Bereich",
+    "tab_count": "{label}, {count, plural, one {# Eintrag} other {# Einträge}}",
+    "tab_menu": "Aktionen für {label}",
+    "collapse": "Unteren Bereich einklappen",
+    "expand": "Unteren Bereich ausklappen",
+    "close": "Unteren Bereich schließen",
+    "resize": "Höhe des unteren Bereichs ändern"
+  },
   "data_table": {
     "loading": "Wird geladen",
     "actions_column": "Aktionen",

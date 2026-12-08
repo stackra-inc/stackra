@@ -114,6 +114,15 @@
   "split_view": {
     "resize": "Resize panes"
   },
+  "bottom_dock": {
+    "label": "Bottom dock",
+    "tab_count": "{label}, {count, plural, one {# item} other {# items}}",
+    "tab_menu": "Actions for {label}",
+    "collapse": "Collapse the dock",
+    "expand": "Expand the dock",
+    "close": "Close the dock",
+    "resize": "Resize the dock"
+  },
   "data_table": {
     "loading": "Loading",
     "actions_column": "Actions",
