@@ -8,7 +8,9 @@
  *           (the way `requireTestPeer` does, since the CLI path must not import them at load); a missing PGlite throws
  *           an error that says how to install it, a missing pgvector only leaves `vector` unavailable. A step that
  *           fails throws an error naming its file. PostGIS (ADR 0314) loads like pgvector, from its optional PGlite
- *           bundle `@electric-sql/pglite-postgis`.
+ *           bundle `@electric-sql/pglite-postgis`. The `require` is made on the first call too, never at module load:
+ *           `@stackra/database/node` is also in a Workers service's bundle (its health indicator and drivers), where
+ *           `import.meta.url` is undefined and `createRequire` at load stopped the Worker at start (STA-3765).
  * Runtime: node
  * Governing contract: ADR 0159 (decision 2: the compiled steps and their transaction header); ADR 0160 (approved
  *                     extensions); ADR 0282 (decision 3); STA-1808.
@@ -18,8 +20,8 @@ import { createRequire } from "node:module";
 import type { MigratedSchema } from "#node/types/migrated-schema.type";
 import type { MigrationFile } from "#node/types/migration-file.type";
 
-/** `require` rooted at this package, so the peers resolve as `@stackra/database` declares them. */
-const nodeRequire = createRequire(import.meta.url);
+/** `require` rooted at this package, so the peers resolve as `@stackra/database` declares them; made on first use. */
+let nodeRequire: ReturnType<typeof createRequire> | undefined;
 
 /** The part of PGlite this function calls. */
 interface Pglite {
@@ -43,6 +45,7 @@ const NON_TRANSACTIONAL = "-- stackra:transactional=false";
 /** Loads `name`; undefined when it is missing and optional, an error saying how to install it when required. */
 function loadPeer<T>(name: string, required: boolean): T | undefined {
   try {
+    nodeRequire ??= createRequire(import.meta.url);
     return nodeRequire(name) as T;
   } catch (error) {
     const code = (error as { code?: string }).code;
