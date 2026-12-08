@@ -1,5 +1,12 @@
 # @stackra/oxlint-config
 
+## 0.36.1
+
+### Patch Changes
+
+- @stackra/coding-standard@0.36.1
+  - @stackra/feature-flags@0.36.1
+
 ## 0.36.0
 
 ### Patch Changes

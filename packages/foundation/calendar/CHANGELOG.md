@@ -1,5 +1,14 @@
 # @stackra/calendar
 
+## 0.36.1
+
+### Patch Changes
+
+- @stackra/container@0.36.1
+  - @stackra/contracts@0.36.1
+  - @stackra/market-packs@0.36.1
+  - @stackra/support@0.36.1
+
 ## 0.36.0
 
 ### Patch Changes

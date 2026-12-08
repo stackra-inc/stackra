@@ -1,5 +1,28 @@
 # @stackra/cli
 
+## 0.36.1
+
+### Patch Changes
+
+- 381f0fe: The published `@stackra/cli` no longer holds a nested `package.json` (STA-3711). The scaffold templates it ships in
+  `dist/scaffold-templates` carried each template's `package.json`, with `exports` and `imports` that Node.js ignores
+  inside another package, and the release gate's publint refused the 0.36.0 tarball for them
+  (`NESTED_PACKAGE_JSON_FIELD_IGNORED`). The build now ships each template manifest as `package.json.tmpl`, and
+  `stackra new` and `stackra create` write it back as the member's `package.json`, so a new package or app comes out
+  exactly as before. Templates a repository authors in `tools/scaffold/templates` keep `package.json`.
+- @stackra/agents@0.36.1
+  - @stackra/console@0.36.1
+  - @stackra/gen@0.36.1
+  - @stackra/mcp@0.36.1
+  - @stackra/repo-checks@0.36.1
+  - @stackra/runway@0.36.1
+  - @stackra/skills@0.36.1
+  - @stackra/config@0.36.1
+  - @stackra/contracts@0.36.1
+  - @stackra/support@0.36.1
+  - @stackra/validation@0.36.1
+  - @stackra/app@0.36.1
+
 ## 0.36.0
 
 ### Patch Changes

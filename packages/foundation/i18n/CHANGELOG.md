@@ -1,5 +1,15 @@
 # @stackra/i18n
 
+## 0.36.1
+
+### Patch Changes
+
+- @stackra/money@0.36.1
+  - @stackra/config@0.36.1
+  - @stackra/contracts@0.36.1
+  - @stackra/support@0.36.1
+  - @stackra/validation@0.36.1
+
 ## 0.36.0
 
 ### Patch Changes

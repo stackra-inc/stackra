@@ -1,5 +1,17 @@
 # @stackra/platform
 
+## 0.36.1
+
+### Patch Changes
+
+- @stackra/filesystem@0.36.1
+  - @stackra/storage@0.36.1
+  - @stackra/config@0.36.1
+  - @stackra/container@0.36.1
+  - @stackra/contracts@0.36.1
+  - @stackra/validation@0.36.1
+  - @stackra/state@0.36.1
+
 ## 0.36.0
 
 ### Patch Changes

@@ -1,5 +1,23 @@
 # @stackra/outbox
 
+## 0.36.1
+
+### Patch Changes
+
+- @stackra/actions@0.36.1
+  - @stackra/versioning@0.36.1
+  - @stackra/database@0.36.1
+  - @stackra/model@0.36.1
+  - @stackra/console@0.36.1
+  - @stackra/config@0.36.1
+  - @stackra/container@0.36.1
+  - @stackra/contracts@0.36.1
+  - @stackra/errors@0.36.1
+  - @stackra/events@0.36.1
+  - @stackra/validation@0.36.1
+  - @stackra/locking@0.36.1
+  - @stackra/queue@0.36.1
+
 ## 0.36.0
 
 ### Patch Changes
