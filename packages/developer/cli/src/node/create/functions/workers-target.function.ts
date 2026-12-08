@@ -9,6 +9,12 @@
  *          `cache.driver` `durable_object`, `app.edge.nonces` `cache`), and one `targets.cloudflare-workers`
  *          member with a `service` block per service of the starter, its Hyperdrive id named by an env var
  *          (`<SERVICE>_HYPERDRIVE_ID`). Dev keeps the self-hosted engine: `stackra dev` runs on the developer's machine.
+ *          So that `stackra dev` starts on the first run (STA-3707), each service's `package.json` gets the local
+ *          runtime's devDependencies (`WORKERS_DEV_DEPENDENCIES`: `wrangler` for `wrangler dev`, and
+ *          `@electric-sql/pglite-socket` with its `@electric-sql/pglite` peer for `pglite-server`), the root
+ *          `pnpm-workspace.yaml` gets the catalog entries they name when the starter lacks them
+ *          (`WORKERS_DEV_CATALOGS`, so `catalogMode: strict` resolves them), and its `allowBuilds` lets `workerd`
+ *          run the postinstall that fetches the runtime binary `wrangler dev` starts.
  * Boundary: pure: edits the YAML document in memory, keeping its comments, and returns new files. Writes names only
  *           (env var names, driver names), never an id or a value. A value the starter already sets is overwritten
  *           field by field, never the rest of its config. The preset is Runway's, so this file holds no driver name of
@@ -21,6 +27,10 @@
  */
 import { WORKERS_SERVICE_CONFIG } from "@stackra/runway";
 import { isMap, isScalar, parseDocument } from "yaml";
+
+import { WORKERS_DEV_CATALOGS } from "#node/create/constants/workers-dev-catalogs.constant";
+import { WORKERS_DEV_DEPENDENCIES } from "#node/create/constants/workers-dev-dependencies.constant";
+import { addCatalogEntries } from "#node/functions/add-catalog-entries.function";
 
 /** The environment the developer runs on; never sent to Workers. */
 const DEV = "dev";
@@ -52,6 +62,74 @@ const WORKERS_DEFAULTS: readonly [string[], unknown][] = Object.entries(
 
 const decoder = new TextDecoder();
 const encoder = new TextEncoder();
+
+/** The package that downloads the Workers runtime binary in its postinstall; `wrangler dev` cannot start without it. */
+const WORKERD = "workerd";
+
+/**
+ * A service's `package.json` with every `WORKERS_DEV_DEPENDENCIES` entry it does not already declare (in
+ * `dependencies` or `devDependencies`) added to its devDependencies, which stay sorted by name. The text is
+ * re-serialised with two-space indents; `create` formats the app after the install.
+ *
+ * @param bytes - the service's `package.json`.
+ * @returns the new file, or `bytes` itself when nothing was missing.
+ * @throws SyntaxError when the file is not JSON.
+ */
+function withDevDependencies(bytes: Uint8Array): Uint8Array {
+  const manifest = JSON.parse(decoder.decode(bytes)) as Record<string, unknown>;
+  const declared = (field: string): Record<string, string> => {
+    const value = manifest[field];
+    return typeof value === "object" && value !== null ? (value as Record<string, string>) : {};
+  };
+  const dependencies = declared("dependencies");
+  const devDependencies = { ...declared("devDependencies") };
+  let changed = false;
+  for (const [name, specifier] of Object.entries(WORKERS_DEV_DEPENDENCIES)) {
+    if (name in dependencies || name in devDependencies) continue;
+    devDependencies[name] = specifier;
+    changed = true;
+  }
+  if (!changed) return bytes;
+  manifest["devDependencies"] = Object.fromEntries(
+    Object.entries(devDependencies).toSorted(([a], [b]) => a.localeCompare(b)),
+  );
+  return encoder.encode(`${JSON.stringify(manifest, null, 2)}\n`);
+}
+
+/**
+ * The root `pnpm-workspace.yaml` with the catalog entries the Workers devDependencies name (only those missing) and
+ * `allowBuilds.workerd: true` (only when the file has an `allowBuilds` map without a `workerd` entry: an explicit
+ * `false` is the app's own reviewed choice and stays).
+ *
+ * @param bytes - the starter's `pnpm-workspace.yaml`.
+ * @returns the new file, or `bytes` itself when nothing was missing.
+ * @throws Error when the file does not parse.
+ */
+function withWorkersCatalogs(bytes: Uint8Array): Uint8Array {
+  // The CLI version only fills a missing `catalog:stackra` entry, which these dependencies never name.
+  const catalogs = addCatalogEntries(
+    decoder.decode(bytes),
+    WORKERS_DEV_DEPENDENCIES,
+    "",
+    WORKERS_DEV_CATALOGS,
+  );
+  const document = parseDocument(catalogs.content);
+  if (document.errors.length > 0)
+    throw new Error(
+      `pnpm-workspace.yaml does not parse: ${document.errors[0]?.message ?? "unknown error"}`,
+    );
+  const builds = document.get("allowBuilds", true);
+  const allowWorkerd = isMap(builds) && !builds.has(WORKERD);
+  if (allowWorkerd) {
+    builds.set(WORKERD, true);
+    const pair = builds.items.at(-1);
+    if (pair !== undefined && isScalar(pair.key))
+      pair.key.commentBefore =
+        " Cloudflare's Workers runtime, pulled in by wrangler: its postinstall fetches the binary `wrangler dev` runs.";
+  }
+  if (catalogs.added.length === 0 && !allowWorkerd) return bytes;
+  return encoder.encode(document.toString({ lineWidth: 0 }));
+}
 
 /** The SCREAMING_SNAKE form of a member name (`notes-api` → `NOTES_API`). */
 const screaming = (name: string): string => name.toUpperCase().replaceAll(/[^A-Z0-9]+/g, "_");
@@ -119,5 +197,15 @@ export function workersTarget(files: ReadonlyMap<string, Uint8Array>): Map<strin
     members.commentBefore =
       " Generated services on Cloudflare Workers (ADR 0542): add `customDomains` for the smoke checks.";
   out.set("runway.yaml", encoder.encode(document.toString()));
+
+  // The local runtime `stackra dev` starts for each service: its bins in the service, its versions in the catalogs.
+  for (const service of services) {
+    const path = `services/${service}/package.json`;
+    const manifest = files.get(path);
+    if (manifest !== undefined) out.set(path, withDevDependencies(manifest));
+  }
+  const workspace = files.get("pnpm-workspace.yaml");
+  if (workspace !== undefined && services.length > 0)
+    out.set("pnpm-workspace.yaml", withWorkersCatalogs(workspace));
   return out;
 }

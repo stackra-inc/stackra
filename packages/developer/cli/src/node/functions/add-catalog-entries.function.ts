@@ -2,8 +2,8 @@
  * Stackra file contract:
  * Purpose: `addCatalogEntries(source, dependencies, cliVersion)`, a workspace's `pnpm-workspace.yaml` text with every
  *          `catalog:` entry the given dependencies name and no catalog of the workspace holds added: a `default` entry
- *          (`catalog:`) and a `build` or `quality` one at the version `SERVICE_CATALOGS` ships, a `stackra` one at the
- *          running CLI's version. With `catalogMode: strict` pnpm refuses an install that names an entry the catalog
+ *          (`catalog:`) and a `build` or `quality` one at the version `SERVICE_CATALOGS` ships (or a caller's own
+ *          table of versions, read first), a `stackra` one at the running CLI's version. With `catalogMode: strict` pnpm refuses an install that names an entry the catalog
  *          lacks (`ERR_PNPM_CATALOG_ENTRY_NOT_FOUND_FOR_SPEC`), and the failed install had already removed the
  *          app's `node_modules` (R2 of the 0.34.0 CLI test matrix, STA-3472).
  * Boundary: pure; returns text and writes nothing. Comments, order and the existing entries are kept (a `yaml`
@@ -57,6 +57,8 @@ function insertSorted(document: Document, path: string[], name: string, version:
  * @param source - the workspace's `pnpm-workspace.yaml` text.
  * @param dependencies - dependency name to specifier; only `catalog:` and `catalog:<name>` specifiers count.
  * @param cliVersion - the running CLI's version, for a missing `catalog:stackra` entry.
+ * @param versions - more known versions by catalog, read before `SERVICE_CATALOGS` (`stackra create --target workers`
+ *   passes `WORKERS_DEV_CATALOGS`, the local Workers runtime and the Postgres socket server its services need).
  * @example
  * addCatalogEntries("catalogs:\n  default:\n    zod: 4.6.7\n", { "@mikro-orm/pglite": "catalog:" }, "0.34.1").added;
  * // ["@mikro-orm/pglite@7.2.5 (catalog default)"]
@@ -65,6 +67,7 @@ export function addCatalogEntries(
   source: string,
   dependencies: Readonly<Record<string, string>>,
   cliVersion: string,
+  versions: Readonly<Record<string, Readonly<Record<string, string>>>> = {},
 ): CatalogEntriesResult {
   const document = parseDocument(source);
   const added: string[] = [];
@@ -73,7 +76,10 @@ export function addCatalogEntries(
     if (!specifier.startsWith("catalog:")) continue;
     const catalog = specifier.slice("catalog:".length) || "default";
     if (holds(document, catalog, name)) continue;
-    const version = catalog === "stackra" ? cliVersion : SERVICE_CATALOGS[catalog]?.[name];
+    const version =
+      catalog === "stackra"
+        ? cliVersion
+        : (versions[catalog]?.[name] ?? SERVICE_CATALOGS[catalog]?.[name]);
     if (version === undefined) {
       unknown.push(`${name} (${specifier})`);
       continue;
