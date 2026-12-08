@@ -22,7 +22,7 @@ export class PingQuery extends Query({
   endpoint: false,
   actors: [ActorKind.System],
 }) {
-  /** Answers `up`. */
+  /** Answers `up`, once tenancy, the access decision and validation have let the call through. */
   async handle(_input: PingInput, _ctx: QueryContext): Promise<PingOutput> {
     return PingOutput.create({ status: HealthStatus.Up });
   }
