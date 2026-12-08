@@ -5,7 +5,8 @@
  *          returns it as the `--json` data; without a terminal a missing `--target` exits 2 naming the flag instead of
  *          asking; in a terminal it offers the tools as a multi-select; an unknown tool exits 2 before anything is
  *          written; a conflict or a broken source exits 1, and a broken `.mcp.yaml` that setup and sync both report
- *          is listed once; and the package README documents the command.
+ *          is listed once; drift the sync could not fix (an OpenCode guard plugin that is not wired) exits 1 rather
+ *          than reporting an unguarded tool as set up; and the package README documents the command.
  * Boundary: test only; `setupAgents` is replaced by a fake, so no file is written.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0282 (decisions 9 and 10, as amended by STA-2941); STA-1730
@@ -148,6 +149,25 @@ describe("AgentsSetupCommand", () => {
     expect((result.json as { ok: boolean; data: { findings: unknown[] } }).ok).toBe(false);
     expect((result.json as { data: { findings: unknown[] } }).data.findings).toEqual([
       { dir: "", text: `broken: ${broken}` },
+    ]);
+  });
+
+  it("fails with 1 when sync leaves drift it cannot fix, such as an unguarded OpenCode", async () => {
+    const drift =
+      ".opencode/plugins: no OpenCode plugin runs .agents/hooks/guard.mjs, so OpenCode calls are not guarded; run `stackra agents setup --target opencode` to add the guard plugin (.opencode/plugins/guard/)";
+    vi.mocked(setupAgents).mockReturnValue({
+      ...done,
+      targets: ["opencode"],
+      kept: [".opencode/plugins/guard/index.mjs: already there; setup never overwrites it"],
+      projection: { ...projection, drift: [drift] },
+    });
+    const result = await runCommandForTest(
+      [AgentsSetupCommand],
+      ["agents", "setup", "--target", "opencode", "--json"],
+    );
+    expect(result.exitCode).toBe(1);
+    expect((result.json as { data: { findings: unknown[] } }).data.findings).toEqual([
+      { dir: "", text: `drift: ${drift}` },
     ]);
   });
 

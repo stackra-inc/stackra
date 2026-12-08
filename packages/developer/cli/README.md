@@ -519,7 +519,8 @@ In a terminal with no `--target` it offers the tools as a multi-select; without 
 
 The table is `AGENT_SETUP_TARGETS` of `@stackra/agents`; a new tool is a new entry there. A second run changes
 nothing. A link where a tool's folder belongs is a conflict (exit 1) and nothing is written through it; an invalid
-`.mcp.yaml` is broken (exit 1) and no MCP file is made from it. `--json` returns what was made, written and kept.
+`.mcp.yaml` is broken (exit 1) and no MCP file is made from it. Drift the sync cannot fix, such as a kept
+`.opencode/plugins/guard/index.mjs` that does not run the guard, exits 1: a tool that would run unguarded is not set up. `--json` returns what was made, written and kept.
 It writes only inside the project: the user-level install of ADR 0282 decision 6 is not built yet.
 
 ## New members
