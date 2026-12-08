@@ -23,6 +23,7 @@ import { afterEach, beforeEach, describe, expect, it } from "@stackra/testing";
 import { vi } from "vitest";
 
 import { DevTokenCommand } from "#node/commands/dev-token.command";
+import { devScopeIdOf } from "#node/dev-issuer/functions/dev-scope-id-of.function";
 import { ensureDevIssuer } from "#node/dev-issuer/functions/ensure-dev-issuer.function";
 import { workspaceRoot } from "#node/functions/workspace-root.function";
 
@@ -71,7 +72,7 @@ describe("DevTokenCommand", () => {
     expect(result.exitCode).toBe(0);
     const token = result.stdout.trim();
     expect(token.split(".")).toHaveLength(3);
-    const { key, user, scope } = await ensureDevIssuer(root);
+    const { key, user } = await ensureDevIssuer(root);
     expect(result.stdout).not.toContain(String(key.privateKey.d));
     const devKeys = JSON.stringify({ keys: [key.publicKey] });
     // by default it acts in the workspace's dev scope, the dev tenant the service's boot adds (STA-2829)
@@ -81,7 +82,12 @@ describe("DevTokenCommand", () => {
       [IDENTITY_CLAIMS.realm]: "tenant",
       [IDENTITY_CLAIMS.scopePath]: "platform.dev",
       [IDENTITY_CLAIMS.memberships]: [
-        { scopeId: scope.id, path: "platform.dev", name: "platform.dev", roles: ["owner"] },
+        {
+          scopeId: devScopeIdOf(user.id),
+          path: "platform.dev",
+          name: "platform.dev",
+          roles: ["owner"],
+        },
       ],
     });
     expect(await claimsUnder(token, {}, StackraEnvironment.Production)).toBeUndefined();

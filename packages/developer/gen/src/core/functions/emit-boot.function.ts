@@ -30,8 +30,8 @@
  *          STA-3274; and at the dev scope `devSignInScope` names, the scope `stackra dev token` acts in by default, in
  *          that scope's own partition: with `@stackra/tenancy` the dev tenant `seedDevTenant` of
  *          `@stackra/tenancy/node` adds under that root, with `@stackra/scope` alone the node `seedScopeNode` adds
- *          there, and with neither a partition only; STA-2829), so seeding runs with the bus, inbox and workers
- *          connected, as `stackra db seed` does; then
+ *          there, and a warning names `stackra dev token --platform` when the boot could not add it; STA-2829), so
+ *          seeding runs with the bus, inbox and workers connected, as `stackra db seed` does; then
  *          `relay.connect(container, { service: "<member>", publishes: [...] })` (the deployment identity every
  *          envelope names as its producer, and, from the built manifest, the wire names the service publishes, so the
  *          relay dead-letters any other event; STA-1792) and
@@ -142,7 +142,7 @@ export function emitBoot(ir: MemberIR, built?: StackraManifest): string | undefi
     );
   if (devRole || seeds)
     imports.push(
-      `import { ${[...(devRole ? ["devSignInScope", "devSignInUser"] : []), ...(seeds ? ["runningEnvironment"] : [])].join(", ")} } from "@stackra/app/server";`,
+      `import { ${[...(devRoot ? ["devSignInScope"] : []), ...(devRole ? ["devSignInUser"] : []), ...(seeds ? ["runningEnvironment"] : [])].join(", ")} } from "@stackra/app/server";`,
     );
   if (policies) steps.push("  connectPolicies(container);");
   if (extensions) {
@@ -243,30 +243,27 @@ export function emitBoot(ir: MemberIR, built?: StackraManifest): string | undefi
       "  // stackra dev only: the seeded dev user holds owner at the root (STA-2810); devSignInUser answers no one in",
       "  // any other environment, and a deployment carrying the dev issuer's keys never boots.",
       "  const devUser = devSignInUser(container);",
-      ...(devHome
+      ...(devRoot
         ? [
-            "  // With tenancy the dev token acts in the dev tenant by default (STA-2829): the tenant node under the root, its",
-            "  // id the workspace's dev scope, and the dev user's owner snapshot in that tenant's partition.",
+            devHome
+              ? "  // With tenancy the dev token acts in the dev tenant by default (STA-2829): the tenant node under the root, its"
+              : "  // The dev token acts in the dev scope by default (STA-2829): its node under the root, at the first level the",
+            devHome
+              ? "  // id the workspace's dev scope, and the dev user's owner snapshot in that tenant's partition."
+              : "  // tree allows there, and the dev user's owner snapshot in that scope's partition.",
             "  if (devUser !== undefined) {",
             "    const devRoot = await seedScopeRoot(container);",
-            "    const devScope = await seedDevTenant(container, devRoot, devSignInScope(container));",
+            "    const devId = devSignInScope(container);",
+            devHome
+              ? "    const devScope = await seedDevTenant(container, devRoot, devId);"
+              : '    const devScope = await seedScopeNode(container, devRoot, { id: devId, label: "dev", name: "Dev scope" });',
+            "    // a dev set naming a scope the boot could not add: every call of the default dev token would be refused",
+            "    if (devId !== undefined && devScope === undefined)",
+            '      console.warn("stackra dev: the dev scope was not added to the scope tree, so the default dev token is refused; restart stackra dev after stackra gen, or use stackra dev token --platform");',
             "    await seedDevOwner(container, devUser, devRoot, devScope);",
             "  }",
           ]
-        : devRoot
-          ? [
-              "  // The dev token acts in the dev scope by default (STA-2829): its node under the root, at the first level the",
-              "  // tree allows there, and the dev user's owner snapshot in that scope's partition.",
-              "  if (devUser !== undefined) {",
-              "    const devRoot = await seedScopeRoot(container);",
-              '    const devScope = await seedScopeNode(container, devRoot, { id: devSignInScope(container), label: "dev", name: "Dev scope" });',
-              "    await seedDevOwner(container, devUser, devRoot, devScope);",
-              "  }",
-            ]
-          : [
-              "  // The dev token acts in the dev scope by default (STA-2829): with no scope tree it is a partition only.",
-              "  if (devUser !== undefined) await seedDevOwner(container, devUser, undefined, devSignInScope(container));",
-            ]),
+        : ["  if (devUser !== undefined) await seedDevOwner(container, devUser);"]),
     );
   if (outbox)
     steps.push(

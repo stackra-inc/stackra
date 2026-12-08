@@ -20,6 +20,7 @@ import { StackraEnvironment } from "@stackra/config";
 import { afterEach, beforeEach, describe, expect, it } from "@stackra/testing";
 
 import { devIssuerEnv } from "#node/dev-issuer/functions/dev-issuer-env.function";
+import { devScopeIdOf } from "#node/dev-issuer/functions/dev-scope-id-of.function";
 import { ensureDevIssuer } from "#node/dev-issuer/functions/ensure-dev-issuer.function";
 
 let root = "";
@@ -41,13 +42,13 @@ describe(devIssuerEnv, () => {
     const env = await devIssuerEnv(member, "service", {});
     expect(env["STACKRA_ENVIRONMENT"]).toBe("dev");
     const text = env["STACKRA_DEV_ISSUER_KEYS"] ?? "";
-    const { key, user, scope } = await ensureDevIssuer(root);
+    const { key, user } = await ensureDevIssuer(root);
     // the set names the seeded dev user, the one the service's boot gives a role (STA-2810), and the dev scope the
     // boot adds as the dev tenant (STA-2829)
     expect(JSON.parse(text)).toEqual({
       keys: [key.publicKey],
       stackra_dev_user: user.id,
-      stackra_dev_scope: scope.id,
+      stackra_dev_scope: devScopeIdOf(user.id),
     });
     expect(text).not.toContain(String(key.privateKey.d));
     // the server side reads it back as the one public key

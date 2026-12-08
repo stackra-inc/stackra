@@ -3,9 +3,9 @@
  * Purpose: unit tests of `seedScopeNode` (STA-2829): a tree without the node gets it under the parent, with the
  *          caller's id, level and name at the parent's path plus the label, read and added inside one session over the
  *          parent's path; a second boot finds it by id and adds nothing; a label whose path another node holds takes a
- *          suffix of the id; with no level named, the first level `ScopeConfig.levels` allows under the parent's; a
- *          label that is not one path label is refused; no parent, id, node service, database or allowed level adds
- *          nothing and answers `undefined`.
+ *          suffix of the id; a held node at another level than the one named is moved to it; with no level named, the
+ *          first level `ScopeConfig.levels` allows under the parent's; a label that is not one path label is refused;
+ *          no parent, id, node service, database or allowed level adds nothing and answers `undefined`.
  * Boundary: test only; a stand-in node service that records the session each call ran in, and a stand-in database that
  *           opens a session for each `withScope`. The Postgres policy itself is tested with the migration.
  * Runtime: node (vitest)
@@ -72,6 +72,12 @@ function nodesOver(rows: Row[]): { service: ScopeNodeService; calls: string[] } 
           where.id === undefined ? row.scopePath === where.scopePath : row.id === where.id,
         ) ?? null
       );
+    },
+    async update(where: { id: string }, data: { level: string }): Promise<void> {
+      calls.push(`update ${where.id} to ${data.level} in ${session()}`);
+      const at = rows.findIndex((row) => row.id === where.id);
+      const held = rows[at];
+      if (held !== undefined) rows[at] = { ...held, level: data.level };
     },
     async insert(row: Row): Promise<Row> {
       calls.push(`insert ${row.scopePath} at ${row.level} in ${session()}`);
@@ -164,6 +170,24 @@ describe(seedScopeNode, () => {
       name: "Dev tenant",
       scopePath: "platform.dev",
     });
+  });
+
+  it("moves a held node to the level named, keeping its id and path", async () => {
+    const rows: Row[] = [
+      { id: ID, scopePath: "platform.dev", level: "product", name: "Dev scope" },
+    ];
+    const { service, calls } = nodesOver(rows);
+    const container = containerOf(
+      new Map<unknown, unknown>([
+        [ScopeNodeService, service],
+        [Database, new SessionDatabase()],
+      ]),
+    );
+    expect(await seedScopeNode(container, ROOT, NODE)).toEqual({ id: ID, path: "platform.dev" });
+    expect(rows).toEqual([
+      { id: ID, scopePath: "platform.dev", level: "tenant", name: "Dev scope" },
+    ]);
+    expect(calls).toEqual([`findOne ${ID} in platform`, `update ${ID} to tenant in platform`]);
   });
 
   it("refuses a label that is not one path label", async () => {

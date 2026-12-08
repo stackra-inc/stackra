@@ -10,8 +10,7 @@
  *          point instead of a 403.
  * Boundary: writes at most two snapshots for `user`: one with no tenant (the platform partition, a dev token minted
  *           with `--platform`), and one in the dev scope's partition, held at its node, never at the root, so a call in
- *           that partition acts inside the dev scope only (a service with no scope tree passes the dev scope's bare id:
- *           there the partition holds owner at the root, as nothing reads a node). Only when the container binds a
+ *           that partition acts inside the dev scope only. Only when the container binds a
  *           `PolicySnapshotStore`; a store that already holds a snapshot for the user in a partition keeps it, so a
  *           restart or a real IAM event is never rolled back. The one exception is this seed's own snapshot, unchanged,
  *           naming another id for the node's path (a dev database seeded before the root node existed): once the node
@@ -110,8 +109,8 @@ async function seedOwnerAt(
  * @param container - the booted container.
  * @param user - the seeded dev user, from `devSignInUser`.
  * @param root - the root node, when the boot seeded it (`seedScopeRoot`); read from the tree otherwise.
- * @param scope - the dev scope's node, when the boot seeded it (`seedDevTenant`, `seedScopeNode`), or its bare id
- *                (`devSignInScope`) in a service with no scope tree; its partition is its id.
+ * @param scope - the dev scope's node, when the boot seeded it (`seedDevTenant`, `seedScopeNode`); its partition is
+ *                its id.
  * @returns whether a snapshot was written: false with no store bound, or with each one already held and not a stale
  *          seed.
  * @throws Error when the store or the tree cannot be reached.
@@ -126,18 +125,17 @@ export async function seedDevOwner(
   container: Container,
   user: PublicId<"usr">,
   root?: ScopeRef,
-  scope?: ScopeRef | PublicId<"scp">,
+  scope?: ScopeRef,
 ): Promise<boolean> {
   if (!container.has(PolicySnapshotStore)) return false;
   const store = container.get(PolicySnapshotStore);
-  const top = root === undefined ? await rootOf(container) : { root, known: true };
-  const platform = await seedOwnerAt(store, user, top);
-  if (scope === undefined) return platform;
-  // The dev scope's own partition, read under the caller's scope id: owner at its node; a bare id (a service with no
-  // scope tree, where the dev scope is a partition only) holds owner at the root there.
+  const platform = await seedOwnerAt(
+    store,
+    user,
+    root === undefined ? await rootOf(container) : { root, known: true },
+  );
+  // The dev scope's own partition, read under the caller's scope id: owner held at its node only.
   const own =
-    typeof scope === "string"
-      ? await seedOwnerAt(store, user, top, scope)
-      : await seedOwnerAt(store, user, { root: scope, known: true }, scope.id);
+    scope !== undefined && (await seedOwnerAt(store, user, { root: scope, known: true }, scope.id));
   return platform || own;
 }

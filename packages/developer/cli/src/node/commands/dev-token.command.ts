@@ -14,7 +14,8 @@
  *           key accepts it; every deployed environment refuses it and never boots with the key (`devIssuerKeys`).
  *           `--scope` needs `--scope-id`: the token's scope is one of its memberships, as a real token's is;
  *           `--platform` with `--scope` is a usage error. A service matches the dev scope by its id, which the token
- *           and the service's dev set share; the path is the one under the default root (`platform`).
+ *           and the service's dev set share (`devScopeIdOf`); the path is the one under the default root (`platform`),
+ *           so an `X-Scope-Path` header copied from it is refused where the service's root or the node's path differs.
  * Runtime: node
  * Governing contract: ADR 0206 (decisions 2 and 3; amendment of 2026-11-26: the dev issuer); STA-2795; STA-2829.
  */
@@ -26,6 +27,7 @@ import { Command, Option, type CommandIo } from "@stackra/console";
 import { Realm } from "@stackra/contracts";
 import { Int, List, Str } from "@stackra/validation";
 
+import { devScopeIdOf } from "#node/dev-issuer/functions/dev-scope-id-of.function";
 import { ensureDevIssuer } from "#node/dev-issuer/functions/ensure-dev-issuer.function";
 import { CliUsageError } from "#node/errors/cli-usage.error";
 import { workspaceRoot } from "#node/functions/workspace-root.function";
@@ -99,7 +101,7 @@ export class DevTokenCommand extends Command({
       throw new CliUsageError("--scope and --scope-id go together");
     if (this.platform && this.scope !== undefined)
       throw new CliUsageError("--platform takes no --scope: the platform caller acts in no scope");
-    const { key, user, scope: devScope } = await ensureDevIssuer(root);
+    const { key, user } = await ensureDevIssuer(root);
     const userId = this.user ?? user.id;
     const seeded = userId === user.id;
     const roles = this.role.length > 0 ? this.role : ["owner"];
@@ -108,7 +110,7 @@ export class DevTokenCommand extends Command({
       ? undefined
       : this.scope !== undefined && this.scopeId !== undefined
         ? { path: this.scope, id: this.scopeId }
-        : { path: DEV_ISSUER.scopePath, id: devScope.id };
+        : { path: DEV_ISSUER.scopePath, id: devScopeIdOf(user.id) };
     const now = new Date();
     const token = await mintDevToken(key.privateKey, {
       userId,

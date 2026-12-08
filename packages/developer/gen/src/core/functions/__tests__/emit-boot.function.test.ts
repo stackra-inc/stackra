@@ -103,8 +103,7 @@ describe("emitBoot", () => {
         "  // stackra dev only: the seeded dev user holds owner at the root (STA-2810); devSignInUser answers no one in",
         "  // any other environment, and a deployment carrying the dev issuer's keys never boots.",
         "  const devUser = devSignInUser(container);",
-        "  // The dev token acts in the dev scope by default (STA-2829): with no scope tree it is a partition only.",
-        "  if (devUser !== undefined) await seedDevOwner(container, devUser, undefined, devSignInScope(container));",
+        "  if (devUser !== undefined) await seedDevOwner(container, devUser);",
         "  if (options.relay !== false) {",
         "    const relay = container.get(OutboxRelayService);",
         '    relay.connect(container, { service: "billing" });',
@@ -256,13 +255,11 @@ describe("emitBoot", () => {
 
   it("seeds the dev user's owner role after the database under stackra dev, with iam and app only (STA-2810)", () => {
     const boot = emitBoot(withIam("@stackra/iam", "@stackra/app")) ?? "";
-    expect(boot).toContain('import { devSignInScope, devSignInUser } from "@stackra/app/server";');
+    expect(boot).toContain('import { devSignInUser } from "@stackra/app/server";');
     expect(boot).toContain('import { seedDevOwner } from "@stackra/iam";');
-    // with no scope tree the dev scope is a partition only (STA-2829)
     const seed = [
       "  const devUser = devSignInUser(container);",
-      "  // The dev token acts in the dev scope by default (STA-2829): with no scope tree it is a partition only.",
-      "  if (devUser !== undefined) await seedDevOwner(container, devUser, undefined, devSignInScope(container));",
+      "  if (devUser !== undefined) await seedDevOwner(container, devUser);",
     ].join("\n");
     expect(boot).toContain(seed);
     // the store is the service's own table, so the seed runs once the database is connected
@@ -291,14 +288,18 @@ describe("emitBoot", () => {
         "  // tree allows there, and the dev user's owner snapshot in that scope's partition.",
         "  if (devUser !== undefined) {",
         "    const devRoot = await seedScopeRoot(container);",
-        '    const devScope = await seedScopeNode(container, devRoot, { id: devSignInScope(container), label: "dev", name: "Dev scope" });',
+        "    const devId = devSignInScope(container);",
+        '    const devScope = await seedScopeNode(container, devRoot, { id: devId, label: "dev", name: "Dev scope" });',
+        "    // a dev set naming a scope the boot could not add: every call of the default dev token would be refused",
+        "    if (devId !== undefined && devScope === undefined)",
+        '      console.warn("stackra dev: the dev scope was not added to the scope tree, so the default dev token is refused; restart stackra dev after stackra gen, or use stackra dev token --platform");',
         "    await seedDevOwner(container, devUser, devRoot, devScope);",
         "  }",
       ].join("\n"),
     );
     // only behind the dev user's gate: no root node is added when devSignInUser answers none
     expect(boot.match(/seedScopeRoot\(/g)).toHaveLength(1);
-    // scope without the dev role adds no root, and the dev role without scope adds no node
+    // scope without the dev role adds no root, and the dev role without scope keeps the two-argument seed
     expect(emitBoot(withIam("@stackra/scope")) ?? "").not.toContain("seedScopeRoot");
     expect(emitBoot(withIam("@stackra/iam", "@stackra/app")) ?? "").not.toContain("seedScopeRoot");
   });
@@ -317,7 +318,11 @@ describe("emitBoot", () => {
         "  // id the workspace's dev scope, and the dev user's owner snapshot in that tenant's partition.",
         "  if (devUser !== undefined) {",
         "    const devRoot = await seedScopeRoot(container);",
-        "    const devScope = await seedDevTenant(container, devRoot, devSignInScope(container));",
+        "    const devId = devSignInScope(container);",
+        "    const devScope = await seedDevTenant(container, devRoot, devId);",
+        "    // a dev set naming a scope the boot could not add: every call of the default dev token would be refused",
+        "    if (devId !== undefined && devScope === undefined)",
+        '      console.warn("stackra dev: the dev scope was not added to the scope tree, so the default dev token is refused; restart stackra dev after stackra gen, or use stackra dev token --platform");',
         "    await seedDevOwner(container, devUser, devRoot, devScope);",
         "  }",
       ].join("\n"),
@@ -410,7 +415,7 @@ describe("emitBoot", () => {
     it("seeds before the dev owner, so the owner's snapshot finds a seeded scope root (STA-2810)", () => {
       const boot = emitBoot(seeded("@stackra/iam", "@stackra/app")) ?? "";
       expect(boot).toContain(
-        'import { devSignInScope, devSignInUser, runningEnvironment } from "@stackra/app/server";',
+        'import { devSignInUser, runningEnvironment } from "@stackra/app/server";',
       );
       expect(boot.indexOf("await runDevSeeders(")).toBeLessThan(
         boot.indexOf("seedDevOwner(container"),
