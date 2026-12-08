@@ -21,11 +21,13 @@
  *          argument or a line), renders the whole config from gen's facts, removes it afterwards, smokes the service
  *          probes on its Custom Domain, keeps the staged rollout when every Durable Object class is live and deploys at
  *          100% when one is new; values are refused before anything ships; current and rollback name the Worker; and
- *          a hand-written member whose last migration tag is live keeps its staged rollout.
+ *          a hand-written member whose last migration tag is live keeps its staged rollout. STA-3827: a private service
+ *          (no `public: true`) with its own Custom Domain is refused before plan or apply, never before a rollback, and
+ *          a private service is rendered with workers.dev and Preview URLs off and no route.
  * Boundary: test only; the command runner, environment and fetch are fakes, and the member is a temporary folder.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0352 (decisions 1 and 3); ADR 0173; STA-1921; ADR 0536; STA-2786;
- *                     STA-2860; ADR 0542.
+ *                     STA-2860; ADR 0542; STA-3827.
  */
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -1340,6 +1342,9 @@ describe("CloudflareWorkersProviderDriver (a generated service member, ADR 0542)
         example: {
           path: "services/example",
           customDomains: ["api.acme.example.com"],
+          // These tests smoke the service on its own host; the private default has its own tests (STA-3827).
+          public: true,
+          publicReason: "The ADR 0542 tests smoke the service on its own Custom Domain",
           service: {
             hyperdrive: { id: "EXAMPLE_HYPERDRIVE_ID" },
             buckets: { FILES: "EXAMPLE_FILES_BUCKET" },
@@ -1574,6 +1579,49 @@ describe("CloudflareWorkersProviderDriver (a generated service member, ADR 0542)
 
     driver.exportWorker = async () => ({ ...JSON.parse(FACTS_TEXT), version: 2 }) as never;
     await expect(driver.apply(TARGET, SHA)).rejects.toBeInstanceOf(RunwayInvalidError);
+  });
+
+  it("refuses a private service's own Custom Domain before it plans or ships, naming the fix (STA-3827)", async () => {
+    const settings = TARGET.settings as { members: { example: Record<string, unknown> } };
+    const { public: _public, publicReason: _reason, ...example } = settings.members.example;
+    const closed = { ...TARGET, settings: { ...TARGET.settings, members: { example } } };
+    const root = serviceRepository();
+    const { run, calls } = serviceRunner(root);
+    const { driver } = service(root, run, ALL_LIVE);
+    expect(() => driver.plan(closed, SHA)).toThrow(/example is a private service behind/);
+    const refused = await driver.apply(closed, SHA).catch((error: unknown) => error);
+    expect(refused).toBeInstanceOf(RunwayInvalidError);
+    expect((refused as RunwayInvalidError).issues).toContainEqual(
+      expect.objectContaining({ path: "targets.cloudflare-workers.members.example.customDomains" }),
+    );
+    expect(calls.filter((call) => !call.includes("git rev-parse"))).toEqual([]);
+    // A rollback is never blocked by the rule: the runway may predate the gateway.
+    await driver.rollback(closed, { target: TARGET.id, sha: OLD, reference: `example=${BEFORE}` });
+    expect(calls.some((call) => call.includes(`wrangler rollback ${BEFORE}`))).toBe(true);
+  });
+
+  it("renders a private service with workers.dev and Preview URLs off and no route (STA-3827)", async () => {
+    const settings = TARGET.settings as { members: { example: Record<string, unknown> } };
+    const {
+      public: _public,
+      publicReason: _reason,
+      customDomains: _domains,
+      ...example
+    } = settings.members.example;
+    const closed = {
+      ...TARGET,
+      settings: {
+        ...TARGET.settings,
+        members: {
+          example: { ...example, smoke: [{ url: "https://api.acme.example.com/example/healthz" }] },
+        },
+      },
+    };
+    const root = serviceRepository();
+    const { run, configs } = serviceRunner(root);
+    await service(root, run, ALL_LIVE).driver.apply(closed, SHA);
+    expect(configs[0]).toMatchObject({ workers_dev: false, preview_urls: false });
+    expect(configs[0]).not.toHaveProperty("routes");
   });
 
   it("names the Worker in current and rollback, since a service keeps no wrangler.jsonc", async () => {
