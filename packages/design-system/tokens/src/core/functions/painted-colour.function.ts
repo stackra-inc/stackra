@@ -15,8 +15,7 @@ import type { PaintedColour } from "#contracts/types/painted-colour.type";
 import type { ColorToken } from "#contracts/types/color-token.type";
 import type { Theme } from "#contracts/types/theme.type";
 import { HEROUI_DERIVED_COLOURS } from "#core/constants/heroui-derived-colours.constant";
-import { oklabToSrgb } from "#core/functions/oklab-to-srgb.function";
-import { srgbToOklab } from "#core/functions/srgb-to-oklab.function";
+import { mixColours } from "#core/functions/mix-colours.function";
 
 const HEX = /^#([0-9a-f]{6})([0-9a-f]{2})?$/i;
 
@@ -31,21 +30,6 @@ function fromHex(hex: string): PaintedColour | undefined {
     number,
   ];
   return { rgb, alpha: match[2] === undefined ? 1 : Number.parseInt(match[2], 16) / 255 };
-}
-
-/** `color-mix(in oklab, one share%, two withShare%)`, as CSS Color 5 evaluates it. */
-function mix(one: PaintedColour, share: number, two: PaintedColour, withShare: number) {
-  const sum = share + withShare;
-  if (sum <= 0) return undefined;
-  const [p, q] = [share / sum, withShare / sum];
-  const alpha = p * one.alpha + q * two.alpha;
-  const shortfall = Math.min(sum, 100) / 100;
-  if (alpha === 0) return { rgb: [0, 0, 0], alpha: 0 } satisfies PaintedColour;
-  const [first, second] = [srgbToOklab(one.rgb), srgbToOklab(two.rgb)];
-  const lab = first.map(
-    (value, axis) => (p * one.alpha * value + q * two.alpha * (second[axis] ?? 0)) / alpha,
-  ) as [number, number, number];
-  return { rgb: oklabToSrgb(lab), alpha: alpha * shortfall } satisfies PaintedColour;
 }
 
 /** `name` painted in `mode`, with the derivations already being evaluated in `seen`, so a loop ends. */
@@ -65,7 +49,7 @@ function resolve(
   const one = resolve(theme, derived.from, mode, within);
   const two = resolve(theme, derived.with, mode, within);
   if (!one || !two) return undefined;
-  return mix(one, derived.share, two, derived.withShare ?? 100 - derived.share);
+  return mixColours(one, derived.share, two, derived.withShare ?? 100 - derived.share);
 }
 
 /**

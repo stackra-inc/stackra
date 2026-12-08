@@ -1,8 +1,10 @@
 /**
  * Stackra file contract:
  * Purpose: the token schema of the Stackra Design System: a Theme and its parts (colour roles and palette for light
- *          and dark, font families, typography and the utility type scale, spacing and layout, radius, shadows, motion
- *          and the glass material). A product brings its own brand as a Theme; the default is the stackra theme.
+ *          and dark, font families, typography and the utility type scale, spacing and layout, radius, shadows, motion,
+ *          the glass material, and the optional surface ladder and feedback family, which default to `SURFACE_LADDER`
+ *          and `FEEDBACK_FAMILY` when a theme leaves them out). A product brings its own brand as a Theme; the default
+ *          is the stackra theme.
  * Boundary: types only. Every key below `palette`, `typography`, `spacing`, `radius.steps`, `motion` and the
  *          `typeScale` and `layout` records is a kebab-case token name and becomes part of a CSS custom property name.
  * Runtime: isomorphic
@@ -15,11 +17,13 @@ import type { HapticPattern } from "#contracts/enums/haptic-pattern.enum";
 import type { ThemeAccessibility } from "#contracts/types/theme-accessibility.type";
 import type { ThemeAnimation } from "#contracts/types/theme-animation.type";
 import type { ThemeColors } from "#contracts/types/theme-colors.type";
+import type { ThemeFeedback } from "#contracts/types/theme-feedback.type";
 import type { ThemeLayout } from "#contracts/types/theme-layout.type";
 import type { ThemeLocale } from "#contracts/types/theme-locale.type";
 import type { ThemeMaterials } from "#contracts/types/theme-materials.type";
 import type { ThemeRadius } from "#contracts/types/theme-radius.type";
 import type { ThemeShadows } from "#contracts/types/theme-shadows.type";
+import type { ThemeSurfaces } from "#contracts/types/theme-surfaces.type";
 import type { ThemeTypeScale } from "#contracts/types/theme-type-scale.type";
 import type { TypographyToken } from "#contracts/types/typography-token.type";
 
@@ -65,4 +69,14 @@ export interface Theme {
    * `--icon-stroke-<weight>`.
    */
   readonly iconStroke?: Readonly<Record<string, number>> | undefined;
+  /**
+   * The surface ladder (STA-3748): the page ground, the surface edge and hairline, and the row tints, rendered as
+   * `--ground` and `--surface-*`. Left out, the theme gets `SURFACE_LADDER`, which aliases its own roles.
+   */
+  readonly surfaces?: ThemeSurfaces | undefined;
+  /**
+   * The feedback family (STA-3748): each feedback status's mark, text, fill and edge, rendered as
+   * `--feedback-<status>*`. Left out, the theme gets `FEEDBACK_FAMILY`, which aliases what the components paint today.
+   */
+  readonly feedback?: ThemeFeedback | undefined;
 }

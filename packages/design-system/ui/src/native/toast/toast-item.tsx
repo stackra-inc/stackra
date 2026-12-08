@@ -6,7 +6,9 @@
  *          overlay surface with the overlay shadow; the tone colours only the icon (and the bar looks' thin start
  *          edge), the text stays foreground. The tone's live-region attributes sit on the toast. Looks: the `alert` card, a compact `bar` with the tone
  *          on its inline-start edge, the bar flipping in (`flip-bar`, Reanimated's flip entrance, at the `full` motion
- *          level only), or a round `bubble` made for the person's `avatar`, which replaces the icon.
+ *          level only), or a round `bubble` made for the person's `avatar`, which replaces the icon. The feedback
+ *          family's `ai` and `loading` (STA-3748) are HeroUI Native's neutral toast with their own mark, and a bar look
+ *          takes their theme edge (`feedback-ai-edge`, `feedback-loading-edge`).
  * Boundary: internal, not in the `native` barrel; `toast()` renders it through HeroUI Native's `component` option, which
  *           HeroUI's own text-only toast lacks a dismiss button for (it can only be swiped away). HeroUI Native gives
  *           every toast `role="status"` and `aria-live="polite"`; this raises warning and danger to `alert` and
@@ -22,6 +24,7 @@ import { FlipInXDown, FlipInXUp } from "react-native-reanimated";
 
 import type { ToastVariant } from "#contracts/enums/toast-variant.enum";
 import { TOAST_KEYS } from "#core/constants/toast-keys.constant";
+import { heroToneOf } from "#core/functions/hero-tone-of.function";
 import { liveRegionOf } from "#core/functions/live-region-of.function";
 import { useUiText } from "#react/hooks/use-ui-text";
 import { Avatar } from "#native/avatar/avatar";
@@ -47,6 +50,8 @@ const BAR_EDGE: Readonly<Record<ToastItemProps["tone"], string>> = {
   success: "border-s-success",
   warning: "border-s-warning",
   danger: "border-s-danger",
+  ai: "border-s-feedback-ai-edge",
+  loading: "border-s-feedback-loading-edge",
 };
 
 /** The flip entrance of a `flip-bar`, from the edge the toast sits against. */
@@ -84,7 +89,7 @@ export function ToastItem({
     <HeroToast
       {...toast}
       {...liveRegionOf(tone)}
-      variant={tone}
+      variant={heroToneOf(tone)}
       className={`flex-row items-start gap-3 bg-overlay py-3 ps-3 pe-2 shadow-overlay ${lookClassName(variant, tone)}`}
       {...(variant === "flip-bar" && motion === "full" ? { animation: FLIP } : {})}
     >

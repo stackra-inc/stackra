@@ -2,7 +2,9 @@
  * Stackra file contract:
  * Purpose: the native `Chip` on HeroUI Native's Chip: maps the shared contract (`tone` to `color`, the web defaults
  *          passed explicitly, text into `Chip.Label`, icons sized and coloured through `LucideProvider` to the label)
- *          and passes every other HeroUI Native prop through, press handlers excepted.
+ *          and passes every other HeroUI Native prop through, press handlers excepted. The feedback family's `ai` and
+ *          `loading` (STA-3748) draw HeroUI Native's neutral `default` chip with their own icon (`sparkles`,
+ *          `hourglass`) before the text, unless `startIcon` names another.
  * Boundary: no styling of its own; `labelColor` mirrors HeroUI Native's label rules. A display element: HeroUI
  *          Native's root is a `Pressable`, and with no handler it reads to a screen reader as one element named by
  *          its text. Interaction is a TagGroup or a Button, never a chip.
@@ -17,6 +19,8 @@ import { LucideProvider } from "lucide-react-native";
 
 import type { ChipVariant } from "#contracts/enums/chip-variant.enum";
 import type { Size } from "#contracts/enums/size.enum";
+import { FEEDBACK_BY_TONE } from "#core/constants/feedback-by-tone.constant";
+import { heroToneOf } from "#core/functions/hero-tone-of.function";
 import { SlotIcon } from "#native/slot-icon/slot-icon";
 import type { ChipProps } from "#native/chip/chip.props";
 
@@ -45,13 +49,16 @@ export function Chip({
   children,
   ...rest
 }: ChipProps): ReactElement {
-  const color = useThemeColor(labelColor(variant, tone));
+  const hero = heroToneOf(tone);
+  const color = useThemeColor(labelColor(variant, hero));
   const isText = typeof children === "string" || typeof children === "number";
+  // `ai` and `loading` have no colour of their own: a neutral chip, and their icon says which they are.
+  const ownIcon = tone === "ai" || tone === "loading" ? FEEDBACK_BY_TONE[tone].icon : undefined;
   return (
-    <HeroChip {...rest} variant={variant} color={tone} size={size}>
+    <HeroChip {...rest} variant={variant} color={hero} size={size}>
       {/* Both fields: a nested Lucide provider replaces every one the app's provider set. */}
       <LucideProvider size={CHIP_ICON_SIZE[size]} color={color}>
-        <SlotIcon icon={startIcon} />
+        <SlotIcon icon={startIcon ?? ownIcon} />
         {isText ? <HeroChip.Label>{children}</HeroChip.Label> : children}
         <SlotIcon icon={endIcon} />
       </LucideProvider>

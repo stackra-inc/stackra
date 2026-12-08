@@ -181,3 +181,24 @@ describe("ToastItem (native)", () => {
     expect(propsOf("title")["className"]).toContain("text-overlay-foreground");
   });
 });
+
+// Traces to STA-3748 (the feedback family's `ai` and `loading` toasts: neutral, their own mark and theme edge).
+describe("ToastItem (native), the feedback family", () => {
+  beforeEach(() => {
+    received.props = {};
+  });
+
+  it.each(["ai", "loading"] as const)(
+    "draws a %s toast neutral and polite, with its own mark",
+    (tone) => {
+      render(item({ tone }));
+      expect(propsOf("toast")).toMatchObject({ variant: "default", role: "status" });
+      expect(propsOf("icon")["tone"]).toBe(tone);
+    },
+  );
+
+  it("puts the family's edge on a bar", () => {
+    render(item({ tone: "ai", variant: "bar" }));
+    expect(String(propsOf("toast")["className"])).toContain("border-s-feedback-ai-edge");
+  });
+});

@@ -2,7 +2,9 @@
  * Stackra file contract:
  * Purpose: the native `Badge`, the documented adapted form (HeroUI Native has no Badge): a HeroUI Native Chip drawn
  *          at the web Badge's sizes and pinned to a corner of a relative `View` anchor through React Native's logical
- *          `start` and `end` sides, hidden from VoiceOver and TalkBack unless labelled, and never taking a press.
+ *          `start` and `end` sides, hidden from VoiceOver and TalkBack unless labelled, and never taking a press. The
+ *          feedback family's `ai` and `loading` (STA-3748) draw the neutral `default` chip, and where the badge would be
+ *          a bare dot their own icon (`sparkles`, `hourglass`) stands in its place.
  * Boundary: the sizes and corner offsets are copied from `@heroui/styles` 3.2.6 `badge.css`; no other styling. The
  *          press handlers are refused by the type, and `pointerEvents="none"` lets a press reach the anchor.
  * Runtime: react-native
@@ -18,6 +20,9 @@ import { Chip, cn } from "heroui-native";
 import { View, type ViewStyle } from "react-native";
 
 import type { Size } from "#contracts/enums/size.enum";
+import { FEEDBACK_BY_TONE } from "#core/constants/feedback-by-tone.constant";
+import { heroToneOf } from "#core/functions/hero-tone-of.function";
+import { Icon } from "#native/icon/icon";
 import type { BadgeProps } from "#native/badge/badge.props";
 import type { BadgeAnchorProps } from "#native/badge/badge-anchor.props";
 
@@ -76,12 +81,18 @@ function BadgeRoot({
     [placement.endsWith("end") ? "end" : "start"]: offset,
   };
   const isText = typeof children === "string" || typeof children === "number";
+  const isBare = children == null || typeof children === "boolean" || children === "";
+  // `ai` and `loading` have no colour of their own: where the badge would be a bare dot, their icon says which they are.
+  const ownIcon =
+    isBare && (tone === "ai" || tone === "loading") ? (
+      <Icon name={FEEDBACK_BY_TONE[tone].icon} size="sm" tone="default" />
+    ) : undefined;
 
   return (
     <Chip
       {...rest}
       variant={variant}
-      color={tone}
+      color={heroToneOf(tone)}
       size={size}
       className={cn(BADGE_CLASS_NAME[size].root, className) ?? ""}
       style={[position, style]}
@@ -91,11 +102,12 @@ function BadgeRoot({
         ? { accessible: true, accessibilityRole: "text", accessibilityLabel: label }
         : HIDDEN_FROM_READERS)}
     >
-      {isText ? (
-        <Chip.Label className={BADGE_CLASS_NAME[size].label}>{children}</Chip.Label>
-      ) : (
-        children
-      )}
+      {ownIcon ??
+        (isText ? (
+          <Chip.Label className={BADGE_CLASS_NAME[size].label}>{children}</Chip.Label>
+        ) : (
+          children
+        ))}
     </Chip>
   );
 }

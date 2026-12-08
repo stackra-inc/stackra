@@ -27,3 +27,10 @@ describe("liveRegionOf", () => {
     }
   });
 });
+
+// Traces to STA-3748 (the feedback family's `ai` and `loading` are never `role="alert"`).
+describe("liveRegionOf, the feedback family", () => {
+  it.each(["ai", "loading"] as const)("%s waits its turn", (tone) => {
+    expect(liveRegionOf(tone)).toEqual({ role: "status", "aria-live": "polite" });
+  });
+});

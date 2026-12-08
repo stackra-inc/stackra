@@ -59,3 +59,8 @@ export type { ThemeFinding } from "#contracts/types/theme-finding.type";
 export type { ThemeLayer } from "#contracts/types/theme-layer.type";
 export type { ThemeRefused } from "#contracts/types/theme-refused.type";
 export type { ThemeVerdict } from "#contracts/types/theme-verdict.type";
+export { FeedbackStatus } from "#contracts/enums/feedback-status.enum";
+export type { ThemeColourRef } from "#contracts/types/theme-colour-ref.type";
+export type { ThemeFeedback } from "#contracts/types/theme-feedback.type";
+export type { ThemeFeedbackColours } from "#contracts/types/theme-feedback-colours.type";
+export type { ThemeSurfaces } from "#contracts/types/theme-surfaces.type";
