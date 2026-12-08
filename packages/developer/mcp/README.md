@@ -30,6 +30,9 @@ Stackra repository. `@stackra/cli` wires it to `stackra mcp`, `stackra mcp sync`
 | `./node` | `execWithSecrets(argv, options?)`             | `stackra mcp exec`: start a server with its secrets in its environment   |
 | `./node` | `serveLocalMcp(options)`                      | `stackra mcp`: the local stdio server                                    |
 | `./node` | `McpProtocolError`                            | a JSON-RPC error on the connection                                       |
+| `./node` | `nodeDesignSources(options?)`                 | the file-system driver of `DesignSources`, what the `design_*` tools read |
+| `./node` | `checkBoards(root, paths, options?)`          | the board check behind `design_check`: type check, lint and icon names   |
+| `./node` | `DesignSourceError`                           | a design source that is missing (`source-unavailable`) or unreadable     |
 
 ## `.mcp.yaml` rules
 
@@ -152,6 +155,39 @@ import { serveLocalMcp } from "@stackra/mcp/node";
 
 await serveLocalMcp({ version: CLI_VERSION, run: (args) => commands.run(args) });
 ```
+
+### Design tools
+
+`stackra mcp` also serves the seven tools of the stackra-design kit, with the kit's names, inputs and result shapes, so
+an agent's prompts keep working when the kit's own server is replaced. Every one only reads, and none starts a browser:
+
+| Tool                | Does                                                                                                     |
+| ------------------- | -------------------------------------------------------------------------------------------------------- |
+| `design_components` | the component names by category; with `category` or `platform`, each with a one-line description         |
+| `design_component`  | one component: purpose, web and native import lines, platforms, status, parts and props; nearest names    |
+| `design_search`     | components by what they do (name words, keywords, category, props, descriptions), stems matched, scored  |
+| `design_icons`      | the icon names `@stackra/ui` draws by default on web and native; with `name`, whether that one draws      |
+| `design_tokens`     | the variables of the stackra web theme by group; with `prefix` and `scheme`, their values per scope       |
+| `design_rules`      | the numbered hard rules of the `stackra-ui` skill, each with its reason                                   |
+| `design_check`      | a board file or folder: the project's `tsc --noEmit`, the board lint and the icon names, as findings      |
+
+They read through the `design` option, a `DesignSources` port; `nodeDesignSources` is its file-system driver and the
+default, rooted where the server runs (`design: null` serves no design tool). Each source is read on the first call that
+needs it and cached, so a missing one fails only its tools, with `source-unavailable` and the variable that points at it:
+
+| Source                | Found at                                                                                                 |
+| --------------------- | -------------------------------------------------------------------------------------------------------- |
+| `@stackra/ui`         | `STACKRA_UI_DIR`, else `node_modules/@stackra/ui` (or its pnpm store copy) walking up, else in a child folder |
+| `@stackra/tokens`     | `STACKRA_TOKENS_DIR`, else found the same way, else beside `@stackra/ui`                                 |
+| the `stackra-ui` skill | `STACKRA_UI_SKILL_DIR`, else `.claude/skills/stackra-ui`, `.agents/skills/stackra-ui` or `skills/stackra-ui` walking up, else under the home folder |
+| the components contract | `STACKRA_CONTRACT`, else the skill's `references/components.json`                                    |
+| the hard rules        | the skill's `SKILL.md`, section `Hard rules`                                                             |
+
+The locations are data (`DESIGN_SOURCE_LOOKUP`): a host moves a source by setting a variable. `design_check` reads only
+under the working directory (a path or link that leaves it is refused before it is read), runs the project's own
+compiler from `node_modules/.bin/tsc` with `--noEmit` (incremental and composite off, so nothing is written) and checks
+icon names against the registry of the project's installed `@stackra/ui`, plus the `"icons"` an app registers in
+`stackra.config.json`. A check that cannot run (no compiler, no icon registry) is an `environment` finding, never a pass.
 
 ## The hosted server core
 

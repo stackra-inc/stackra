@@ -18,7 +18,9 @@
  *          request only, once, and a failed load answers -32603 and is retried by the next request; no text the server
  *          serves (tool names and descriptions, every resource, every prompt) names the engine (owner ruling of
  *          2026-12-04); the engine's `query_database` is described as running with no tenant and points to
- *          `db_query` (STA-2906).
+ *          `db_query` (STA-2906); the seven `design_*` tools are listed read-only after the local tools, answer from
+ *          the given design sources (a missing source is a failed result, not a protocol error), give way to a
+ *          command tool of the same name, and are not served with `design: null` (STA-3660).
  * Boundary: test only; in-memory streams, a fake runner, a fake engine tools peer and a throwaway repository in the
  *           OS temp directory. `loadSkillSet` is wrapped in a spy that runs the real loader unless a test overrides it
  *           once.
@@ -36,11 +38,17 @@ import { afterEach, beforeEach, describe, expect, it } from "@stackra/testing";
 import { vi } from "vitest";
 
 import { MCP_PROTOCOL_VERSIONS } from "#node/constants/mcp-protocol-versions.constant";
+import { DESIGN_FIXTURES } from "#node/design/functions/__tests__/design-sources.fixture";
+import { DesignSourceError } from "#node/design/errors/design-source.error";
+import type { DesignSources } from "#node/design/types/design-sources.type";
 import { connectMcp } from "#node/functions/connect-mcp.function";
 import { serveLocalMcp } from "#node/functions/serve-local-mcp.function";
 import type { LocalTool } from "#node/types/local-tool.type";
 import type { McpPeer } from "#node/types/mcp-peer.type";
 import type { StackraRunner } from "#node/types/stackra-runner.type";
+
+/** The in-memory design sources the design tool tests serve from (the fixture exports them in one object). */
+const { fakeSources } = DESIGN_FIXTURES;
 
 // The real loader behind a spy, so a test can count its calls or make one call fail.
 vi.mock("@stackra/skills/node", async (importOriginal) => {
@@ -170,6 +178,13 @@ describe("serveLocalMcp", () => {
       "gen",
       "validate",
       "verify",
+      "design_components",
+      "design_component",
+      "design_search",
+      "design_icons",
+      "design_tokens",
+      "design_rules",
+      "design_check",
     ]);
     expect(tools[1]?.inputSchema).toMatchObject({ type: "object", required: ["kind", "name"] });
 
@@ -214,6 +229,13 @@ describe("serveLocalMcp", () => {
       "gen",
       "validate",
       "verify",
+      "design_components",
+      "design_component",
+      "design_search",
+      "design_icons",
+      "design_tokens",
+      "design_rules",
+      "design_check",
       "runtime_call_endpoint",
     ]);
   });
@@ -310,6 +332,92 @@ describe("serveLocalMcp", () => {
     ]);
     toServer.end();
     await expect(served).resolves.toBeUndefined();
+  });
+
+  it("serves the design tools from the design sources, read-only, and none with design: null (STA-3660)", async () => {
+    /** A server over `design`, and its client. */
+    const serve = (design: DesignSources | null, tools: readonly LocalTool[] = []) => {
+      const toServer = new PassThrough();
+      const toClient = new PassThrough();
+      const served = serveLocalMcp({
+        version: "1.2.3",
+        root,
+        input: toServer,
+        output: toClient,
+        run: vi.fn<StackraRunner>(),
+        encore: null,
+        tools,
+        skills: SKILLS,
+        design,
+      });
+      return { client: connectMcp(toClient, toServer), served, end: () => toServer.end() };
+    };
+
+    const missingUi = {
+      ...fakeSources(root),
+      icons: () => {
+        throw new DesignSourceError("source-unavailable", "Set STACKRA_UI_DIR.");
+      },
+    };
+    const { client, served, end } = serve(missingUi);
+    const { tools } = (await client.request("tools/list")) as {
+      tools: { name: string; annotations: unknown; inputSchema: { required?: string[] } }[];
+    };
+    const search = tools.find((tool) => tool.name === "design_search");
+    expect(search).toMatchObject({
+      annotations: { readOnlyHint: true },
+      inputSchema: { required: ["query"] },
+    });
+
+    const component = await client.request("tools/call", {
+      name: "design_component",
+      arguments: { name: "button" },
+    });
+    expect(component).toMatchObject({
+      isError: false,
+      structuredContent: { ok: true, name: "Button" },
+    });
+    // A missing source and bad arguments are failed results the agent can read, not protocol errors.
+    await expect(
+      client.request("tools/call", { name: "design_icons", arguments: {} }),
+    ).resolves.toMatchObject({
+      isError: true,
+      structuredContent: { error: { code: "source-unavailable" } },
+    });
+    await expect(
+      client.request("tools/call", { name: "design_search", arguments: { query: "" } }),
+    ).resolves.toMatchObject({
+      isError: true,
+      structuredContent: { error: { code: "invalid-input" } },
+    });
+    end();
+    await served;
+
+    // A command tool of the same name replaces the design tool.
+    const own: LocalTool = {
+      name: "design_rules",
+      description: "The app's own rules",
+      inputSchema: { type: "object" },
+      readOnly: true,
+      invoke: async () => ({ document: { ok: true, own: true }, exitCode: 0 }),
+    };
+    const replaced = serve(fakeSources(root), [own]);
+    const listed = (await replaced.client.request("tools/list")) as { tools: { name: string }[] };
+    expect(listed.tools.filter((tool) => tool.name === "design_rules")).toHaveLength(1);
+    await expect(
+      replaced.client.request("tools/call", { name: "design_rules", arguments: {} }),
+    ).resolves.toMatchObject({ structuredContent: { own: true } });
+    replaced.end();
+    await replaced.served;
+
+    const none = serve(null);
+    const bare = (await none.client.request("tools/list")) as { tools: { name: string }[] };
+    expect(bare.tools.some((tool) => tool.name.startsWith("design_"))).toBe(false);
+    await expect(
+      none.client.request("tools/call", { name: "design_rules", arguments: {} }),
+    ).rejects.toMatchObject({ code: -32_602 });
+    none.end();
+    await none.served;
   });
 
   it("refuses invalid arguments and unknown tools before running anything", async () => {
