@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "543a71385ba4b516",
+    "hash": "83fa883b79d4ea91",
     "propsFiles": ["ui/src/native/store-account-connection/store-account-connection.props.ts"]
   },
   "importLine": "import { StoreAccountConnection } from \"@stackra/ui/native\";",
@@ -40,7 +40,7 @@
       "name": "StoreAccountConnection",
       "props": [
         {
-          "description": "The store.",
+          "description": "The app store this card is for: `app_store` or `google_play`.",
           "name": "store",
           "required": true,
           "source": "stackra",

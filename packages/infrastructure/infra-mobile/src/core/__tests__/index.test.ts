@@ -1,9 +1,9 @@
 /**
  * Stackra file contract:
  * Purpose: the consumer contract of the `.` entry: the plan builder, the store-account resolver, its owner-step enum
- *          and its error, and the invite-first store-account flows (STA-3666) are exported,
- *          nothing else is (`configKeyOf` stays internal), the entry loads without Pulumi, and the public types
- *          resolve.
+ *          and its error, the App Store Connect and Google Play Connection kinds with their Integrations and
+ *          `storeConnectionsOf`, and the invite-first store-account flows (STA-3666) are exported, nothing else is
+ *          (`configKeyOf` stays internal), the entry loads without Pulumi, and the public types resolve.
  * Boundary: test only; imports the stand-in barrel through its `#core` alias.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0269 (tests import @stackra/testing); ADR 0294 (decision 15); ADR 0439.
@@ -25,6 +25,10 @@ import type {
 describe("@stackra/infra-mobile", () => {
   it("exports exactly its values", () => {
     expect(Object.keys(mobile).sort()).toEqual([
+      "AppStoreConnectConnection",
+      "AppStoreConnectIntegration",
+      "GooglePlayConnection",
+      "GooglePlayIntegration",
       "InfraMobileConfig",
       "InfraMobileConfig$",
       "MobileHealthIndicatorDriver",
@@ -41,6 +45,7 @@ describe("@stackra/infra-mobile", () => {
       "revokeStoreInvite",
       "storeAccountStatusOf",
       "storeAccountsOf",
+      "storeConnectionsOf",
       "storeInviteOf",
       "storeInviteSteps",
     ]);

@@ -1187,12 +1187,12 @@ import FreeStepperWithError from "#src/demos/free/stepper/with-error";
 import FreeStepperWithErrorCode from "#src/demos/free/stepper/with-error.code";
 import FreeStepperCompact from "#src/demos/free/stepper/compact";
 import FreeStepperCompactCode from "#src/demos/free/stepper/compact.code";
-import FreeSuccessStateImport from "#src/demos/free/success-state/import";
-import FreeSuccessStateImportCode from "#src/demos/free/success-state/import.code";
 import FreeStoreAccountConnectionInvited from "#src/demos/free/store-account-connection/invited";
 import FreeStoreAccountConnectionInvitedCode from "#src/demos/free/store-account-connection/invited.code";
 import FreeStoreAccountConnectionVerified from "#src/demos/free/store-account-connection/verified";
 import FreeStoreAccountConnectionVerifiedCode from "#src/demos/free/store-account-connection/verified.code";
+import FreeSuccessStateImport from "#src/demos/free/success-state/import";
+import FreeSuccessStateImportCode from "#src/demos/free/success-state/import.code";
 import FreeSunburstChartCategories from "#src/demos/free/sunburst-chart/categories";
 import FreeSunburstChartCategoriesCode from "#src/demos/free/sunburst-chart/categories.code";
 import FreeSurfaceLevels from "#src/demos/free/surface/levels";
@@ -3386,11 +3386,6 @@ export const DEMOS: Readonly<Record<string, ComponentDemos>> = {
     // oxlint-disable-next-line typescript/no-require-imports -- a lazy require, one JSON per opened screen
     api: () => require("@stackra/showcase/api/native/free/stepper.json") as ApiDoc,
   },
-  "free/success-state": {
-    examples: {
-      import: { Demo: FreeSuccessStateImport, code: FreeSuccessStateImportCode },
-    },
-  },
   "free/store-account-connection": {
     examples: {
       invited: {
@@ -3404,6 +3399,11 @@ export const DEMOS: Readonly<Record<string, ComponentDemos>> = {
     },
     // oxlint-disable-next-line typescript/no-require-imports -- a lazy require, one JSON per opened screen
     api: () => require("@stackra/showcase/api/native/free/store-account-connection.json") as ApiDoc,
+  },
+  "free/success-state": {
+    examples: {
+      import: { Demo: FreeSuccessStateImport, code: FreeSuccessStateImportCode },
+    },
   },
   "free/sunburst-chart": {
     examples: {
