@@ -12,6 +12,7 @@
  * Runtime: worker
  * Governing contract: ADR 0453 (decisions 10 to 13); ADR 0461 (decision 3); ADR 0527 (namespaces as data); STA-3774.
  */
+import { accessBadge } from "#src/browse/access-badge";
 import { browseNotFound } from "#src/browse/browse-not-found";
 import { browsePage } from "#src/browse/browse-page";
 import { catalogueRows } from "#src/browse/catalogue-rows";
@@ -140,10 +141,7 @@ const header = (
       ? ""
       : `<span>${escapeHtml(text.owner)}: <bdi>${escapeHtml(brand.owner)}</bdi></span>`,
   ].filter((part) => part !== "");
-  const access =
-    brand.access === "open"
-      ? `<span class="badge">${escapeHtml(text.open)}</span>`
-      : `<span class="badge pro">${escapeHtml(text.licensed)}</span>`;
+  const access = accessBadge(brand, locale);
   return `<section class="scope-hero${brand.paper === null ? "" : " branded"}">
 ${scopeLogo(brand, locale)}
 <div>

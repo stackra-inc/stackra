@@ -2,7 +2,8 @@
  * Stackra file contract:
  * Purpose: unit tests of `scopeBrandOf`, `homeScopeOf` and `homeHrefOf` (STA-3774): a scope's display JSON parsed
  *          with a fallback for every missing or bad value (titles, localised text, logo assets and inline SVG, colours,
- *          https links, hosts, order, kinds and "use" links), the counts summed, and the host that opens a namespace.
+ *          https links, hosts, order, kinds and "use" links), the counts summed, the licence rule carried (so an open,
+ *          proprietary scope such as `@tanel` is labelled "Proprietary"), and the host that opens a namespace.
  * Boundary: pure; no D1.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0453 (decision 10); STA-3774.
@@ -128,6 +129,36 @@ describe("scopeBrandOf", () => {
     expect(brand.kinds.template?.install).toBe("stackra add template {short}");
     expect(brand.items).toBe(5);
     expect(brand.access).toBe("open");
+    expect(brand.licence).toBe("open-source");
+  });
+
+  it("carries a commercial licence rule, and keeps a placeholder in a use link", () => {
+    const brand = scopeBrandOf(
+      {
+        ...row({
+          links: { gallery: "https://app.tanel.figentra.com/gallery" },
+          kinds: {
+            workflow: {
+              label: { en: "Workflow templates", ar: "قوالب سير العمل" },
+              use: { url: "https://app.tanel.figentra.com/workflows/new?template={short}" },
+            },
+          },
+        }),
+        scope: "@tanel",
+        licence_rule: "commercial",
+      },
+      {},
+    );
+    expect(brand.access).toBe("open");
+    expect(brand.licence).toBe("commercial");
+    expect(brand.galleryUrl).toBe("https://app.tanel.figentra.com/gallery");
+    expect(brand.kinds.workflow?.use?.url).toBe(
+      "https://app.tanel.figentra.com/workflows/new?template={short}",
+    );
+    expect(brand.kinds.workflow?.label).toEqual({
+      en: "Workflow templates",
+      ar: "قوالب سير العمل",
+    });
   });
 });
 

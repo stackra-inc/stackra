@@ -141,7 +141,10 @@ export async function handleBrowsePackage(
     },
     distTags,
   );
-  const pro = scope.licence_rule === "commercial";
+  // A commercial licence rule is Stackra Pro only behind a licence; in an `open` scope (such as `@tanel`) anyone may
+  // install, and the package is proprietary (all rights reserved), never shown as open source.
+  const pro = scope.licence_rule === "commercial" && scope.read_rule !== "open";
+  const proprietary = scope.licence_rule === "commercial" && scope.read_rule === "open";
   const host = deps.settings.host;
   const scopes = brands.map((candidate) => candidate.scope);
 
@@ -171,7 +174,7 @@ ${escapeHtml(npmrc)}</code></pre>
   const repository = webUrl(item.repository);
   const homepage = webUrl(item.homepage);
   const about = `<section aria-labelledby="about"><h2 id="about">${escapeHtml(text.licence)}</h2>
-<p class="small">${pro ? `${escapeHtml(text.licencePro)} <a href="${escapeHtml(deps.settings.licenceDocsUrl)}">${escapeHtml(text.licenceLink)}</a>` : `<span dir="ltr">${escapeHtml(item.licence ?? text.none)}</span>`}</p>
+<p class="small">${pro ? `${escapeHtml(text.licencePro)} <a href="${escapeHtml(deps.settings.licenceDocsUrl)}">${escapeHtml(text.licenceLink)}</a>` : proprietary ? escapeHtml(text.licenceProprietary) : `<span dir="ltr">${escapeHtml(item.licence ?? text.none)}</span>`}</p>
 <dl>
 ${item.latest === null ? "" : `<dt>${escapeHtml(text.latest)}</dt><dd dir="ltr">${escapeHtml(item.latest)}</dd>`}
 ${latest === null ? "" : `<dt>${escapeHtml(text.published)}</dt><dd>${escapeHtml(dateOf(latest.published_at, locale))}</dd>`}
@@ -205,6 +208,7 @@ ${manifest.peerDependencies === undefined ? "" : `<h2>${escapeHtml(text.peerDepe
 
   const badges = [
     pro ? `<span class="badge pro">${escapeHtml(text.pro)}</span>` : "",
+    proprietary ? `<span class="badge">${escapeHtml(text.proprietary)}</span>` : "",
     item.deprecated === null
       ? ""
       : `<span class="badge warn">${escapeHtml(text.deprecated)}</span>`,

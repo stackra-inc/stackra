@@ -25,6 +25,7 @@ const EN = {
   allKinds: "All",
   open: "Open",
   licensed: "Licensed",
+  proprietary: "Proprietary",
   comingSoon: "Coming soon",
   emptyScope: "Nothing is published in this namespace yet.",
   emptyKind: "Nothing of this kind is published here yet.",
@@ -57,6 +58,8 @@ const EN = {
   noProvenance: "No provenance statement is stored for this version.",
   licence: "Licence",
   licencePro: "Stackra Pro: a licence is needed.",
+  licenceProprietary:
+    "Proprietary, all rights reserved. The terms are in the package’s LICENSE file.",
   licenceLink: "How licences work",
   gated:
     "Metadata only. A Pro package’s readme, dependencies and provenance show when the request carries a licence token that may read it.",
@@ -92,6 +95,7 @@ const AR: Messages = {
   allKinds: "الكل",
   open: "مفتوح",
   licensed: "مرخّص",
+  proprietary: "ملكية خاصة",
   comingSoon: "قريبًا",
   emptyScope: "لم يُنشر أي عنصر في هذا النطاق بعد.",
   emptyKind: "لم يُنشر أي عنصر من هذا النوع هنا بعد.",
@@ -124,6 +128,7 @@ const AR: Messages = {
   noProvenance: "لا يوجد بيان مصدر مخزَّن لهذا الإصدار.",
   licence: "الترخيص",
   licencePro: "Stackra Pro: يلزم ترخيص.",
+  licenceProprietary: "ملكية خاصة، وجميع الحقوق محفوظة. الشروط في ملف LICENSE المرفق بالحزمة.",
   licenceLink: "كيف تعمل التراخيص",
   gated:
     "البيانات الوصفية فقط. يظهر الملف التعريفي والاعتماديات والمصدر لحزمة Pro عندما يحمل الطلب رمز ترخيص يسمح بقراءتها.",

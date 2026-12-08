@@ -123,7 +123,7 @@ const displayOf = (row: ScopeRow): Json => {
  * A public scope as a namespace of the browser.
  *
  * @example
- * scopeBrandOf({ scope: "@tanel", read_rule: "open", licence_rule: "open-source", commercial_licence: "x",
+ * scopeBrandOf({ scope: "@tanel", read_rule: "open", licence_rule: "commercial", commercial_licence: "x",
  *   display: '{"title":"Tanel","colors":{"accent":"#FF5F1F"}}' }, {}).accent; // "#FF5F1F"
  */
 export function scopeBrandOf(
@@ -146,6 +146,7 @@ export function scopeBrandOf(
   return {
     scope: row.scope,
     access: row.read_rule,
+    licence: row.licence_rule,
     title,
     description: localisedOf(display.description),
     logoSvg: logoOf(logo),

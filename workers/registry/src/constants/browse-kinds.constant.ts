@@ -14,6 +14,7 @@ import type { LocalisedText } from "#src/interfaces/localised-text.interface";
 export const BROWSE_KINDS: readonly (readonly [kind: string, label: LocalisedText])[] = [
   ["package", { en: "Packages", ar: "الحزم" }],
   ["template", { en: "Templates", ar: "القوالب" }],
+  ["workflow", { en: "Workflows", ar: "سير العمل" }],
   ["agent", { en: "Agents", ar: "الوكلاء" }],
   ["skill", { en: "Skills", ar: "المهارات" }],
   ["mcp", { en: "MCP servers", ar: "خوادم MCP" }],
