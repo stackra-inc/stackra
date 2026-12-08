@@ -269,7 +269,9 @@ export async function createApp(root: ModuleClass, options: ServerAppOptions): P
 
 /**
  * The placeholder app of a member this process does not host: never ready, no probe, nothing to drain or close, and
- * every call refused, since the engine routes the member's calls to the process that hosts it.
+ * every call refused, since the engine routes the member's calls to the process that hosts it. Its `shed` turns
+ * nothing away itself: it hands the given error back, as `ServerHandlers.shed` does for any error that is not a shed,
+ * so a refused call's `ServiceNotHostedError` is answered by the adapter's usual error path.
  */
 function unhostedApp(member: string): ServerApp {
   return {
@@ -283,6 +285,9 @@ function unhostedApp(member: string): ServerApp {
       byKind: new Map(),
       run: () => Promise.reject(ServiceNotHostedError.create()),
       guard: () => Promise.reject(ServiceNotHostedError.create()),
+      async shed(_request, error) {
+        throw error;
+      },
     },
   };
 }
