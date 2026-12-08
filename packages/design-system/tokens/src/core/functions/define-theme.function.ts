@@ -6,13 +6,16 @@
  *          duration, easing; the optional display font stacks only when given; a length may also be
  *          `calc(var(--x) * n)`), the optional `layout.look` is `filled` or `line` when given, the four action roles are
  *          all in the palette or all out of it, and the glass
- *          material's shares sit between 0 and 1 with px blurs. The grammars are allow-lists, so no value can escape its CSS declaration. A product's
- *          own theme goes through it, as the stackra theme does.
+ *          material's shares sit between 0 and 1 with px blurs. The optional surface ladder and feedback family (STA-3748)
+ *          name every rung and every status part, each a kebab-case colour name or a mix of two with shares from 0 to
+ *          100, and no palette entry or region writes one of their properties. The grammars are allow-lists, so no value
+ *          can escape its CSS declaration. A product's own theme goes through it, as the stackra theme does.
  * Boundary: checks and returns the theme unchanged; renders nothing.
  * Runtime: isomorphic
  * Governing contract: ADR 0302 (Stackra Design System); ADR 0232 (typed errors).
  */
 import { ColorRole } from "#contracts/enums/color-role.enum";
+import { FeedbackStatus } from "#contracts/enums/feedback-status.enum";
 import { HapticPattern } from "#contracts/enums/haptic-pattern.enum";
 import { MaterialFamily } from "#contracts/enums/material-family.enum";
 import { MaterialLevel } from "#contracts/enums/material-level.enum";
@@ -22,8 +25,11 @@ import type { ThemeMaterials } from "#contracts/types/theme-materials.type";
 import type { ColorToken } from "#contracts/types/color-token.type";
 import type { Theme } from "#contracts/types/theme.type";
 import { ACTION_ROLES } from "#core/constants/action-roles.constant";
+import { FEEDBACK_VARIABLE_SUFFIXES } from "#core/constants/feedback-variable-suffixes.constant";
 import { FONT_FAMILY_VARIABLES } from "#core/constants/font-family-variables.constant";
 import { MATERIAL_PROPERTIES } from "#core/constants/material-properties.constant";
+import { SURFACE_LADDER_VARIABLES } from "#core/constants/surface-ladder-variables.constant";
+import { SURFACE_VARIABLE_NAMES } from "#core/constants/surface-variable-names.constant";
 import { materialLevelProblems } from "#core/functions/material-level-problems.function";
 import { InvalidThemeError } from "#core/errors/invalid-theme.error";
 
@@ -360,6 +366,46 @@ export function defineTheme(theme: Theme): Theme {
       }
   } else problems.push("materials is missing");
 
+  // STA-3748: a ladder or family a theme sets names every part, each a colour name or a mix of two, so it can only
+  // render as `var(--<name>)` or `color-mix(in oklab, …)`.
+  const colourRef = (path: string, ref: unknown) => {
+    if (typeof ref === "string") {
+      if (!TOKEN_NAME.test(ref)) problems.push(`${path} is not a kebab-case colour name`);
+      return;
+    }
+    if (!isRecord(ref)) return void problems.push(`${path} is missing`);
+    for (const end of ["from", "with"] as const) {
+      const name: unknown = ref[end];
+      if (typeof name !== "string" || !TOKEN_NAME.test(name))
+        problems.push(`${path}.${end} is not a kebab-case colour name`);
+    }
+    for (const part of ["share", "withShare"] as const) {
+      const mixShare: unknown = ref[part];
+      if (part === "withShare" && mixShare === undefined) continue;
+      if (typeof mixShare !== "number" || !(mixShare >= 0 && mixShare <= 100))
+        problems.push(`${path}.${part} is not a share from 0 to 100`);
+    }
+  };
+  if (theme.surfaces !== undefined) {
+    if (isRecord(theme.surfaces))
+      for (const rung of Object.keys(SURFACE_LADDER_VARIABLES))
+        colourRef(`surfaces.${rung}`, theme.surfaces[rung]);
+    else problems.push("surfaces is not a surface ladder");
+  }
+  if (theme.feedback !== undefined) {
+    if (isRecord(theme.feedback))
+      for (const status of FeedbackStatus) {
+        const colours: unknown = theme.feedback[status];
+        if (!isRecord(colours)) {
+          problems.push(`feedback.${status} is missing`);
+          continue;
+        }
+        for (const part of Object.keys(FEEDBACK_VARIABLE_SUFFIXES))
+          colourRef(`feedback.${status}.${part}`, colours[part]);
+      }
+    else problems.push("feedback is not a feedback family");
+  }
+
   // Every custom property the web renderer writes, as renderWebCss names them; two tokens must not write one.
   const rendered = [
     ...ColorRole,
@@ -408,6 +454,7 @@ export function defineTheme(theme: Theme): Theme {
     ...easingKeys.map((key) => `ease-${key}`),
     ...springKeys.flatMap((key) => [`spring-${key}`, `spring-${key}-duration`]),
     ...MATERIAL_PROPERTIES,
+    ...SURFACE_VARIABLE_NAMES,
   ];
   const seen = new Set<string>();
   for (const name of rendered)

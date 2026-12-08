@@ -6,7 +6,9 @@
  *          tones, `close(id)` and `clear()`: the same call as on web. A toast with an action stays 8000 ms by default, not 4000.
  *          `toast.promise(work, messages)` shows a spinner that turns into the success or failure message in place
  *          (shown again under the same id, which HeroUI Native replaces), and `toast.undo(message, { onUndo })` shows
- *          "Undo" with the seconds left counting down.
+ *          "Undo" with the seconds left counting down. The feedback family's two tones (STA-3748): `toast.ai` (an
+ *          agent's work, with the AI icon) and `toast.loading` (work in progress, with the spinner, staying until it is
+ *          closed), each neutral, its icon saying the tone's word.
  * Boundary: shows nothing by itself: a `ToastProvider` must be mounted, and a toast called earlier waits until it is.
  *           HeroUI Native has no imperative function, only a hook, so the call goes through `toastBridge`. A timeout of
  *           0 is HeroUI Native's `persistent`. Pressing the action runs it and then closes the toast. `info` is the
@@ -63,8 +65,11 @@ function present(id: string, message: string, options: PresentOptions = {}): voi
     isLoading,
     countdown,
   } = options;
-  // An action needs time to be reached, so it lengthens the default; the caller's own timeout, 0 included, wins.
-  const timeout = options.timeout ?? (action === undefined ? undefined : TOAST_ACTION_TIMEOUT);
+  // An action needs time to be reached, so it lengthens the default; work in progress stays until it is closed or
+  // replaced; the caller's own timeout, 0 included, wins.
+  const timeout =
+    options.timeout ??
+    (action !== undefined ? TOAST_ACTION_TIMEOUT : tone === "loading" ? 0 : undefined);
   toastBridge.show({
     id,
     // Read when the toast renders, which is after a provider has connected.
@@ -116,6 +121,11 @@ export const toast = Object.assign(show, {
   /** Shows an informational toast, the `accent` tone. */
   info: (message: string, options?: ToneShortcutOptions) =>
     show(message, { ...options, tone: "accent" }),
+  /** Shows a toast about an agent's work: neutral, with the AI icon and its word. */
+  ai: (message: string, options?: ToneShortcutOptions) => show(message, { ...options, tone: "ai" }),
+  /** Shows a toast for work in progress: neutral, with a spinner, until it is closed or replaced. */
+  loading: (message: string, options?: ToneShortcutOptions) =>
+    show(message, { ...options, tone: "loading" }),
   /**
    * Shows one toast for some work: a spinner and `loading` while it runs, then `success` or `error` in place.
    * @returns the toast's id

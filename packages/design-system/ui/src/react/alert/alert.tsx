@@ -3,7 +3,8 @@
  * Purpose: the web `Alert` on HeroUI v3's Alert: an inline status message with a tone, a title, an optional
  *          description, an icon and optional actions. The tone is HeroUI's `status`; the icon is the tone's own or the
  *          caller's, from `@stackra/icons`, with `false` for none; the actions sit under the description in a wrapping
- *          row, which HeroUI's Alert has no slot for.
+ *          row, which HeroUI's Alert has no slot for. The feedback family's `ai` and `loading` (STA-3748) draw HeroUI's
+ *          neutral `default` alert with their own mark (the AI icon, the spinner), which says the tone's word.
  * Boundary: HeroUI's Alert sets no role, so the component adds the tone's live-region attributes (`alert` for warning
  *           and danger, `status` for the rest); the caller cannot set them, and an alert that is already on the page
  *           when it loads is not announced, only one that appears afterwards.
@@ -14,6 +15,7 @@
 import { Alert as HeroAlert } from "@heroui/react";
 import type { ReactElement } from "react";
 
+import { heroToneOf } from "#core/functions/hero-tone-of.function";
 import { liveRegionOf } from "#core/functions/live-region-of.function";
 import { FeedbackIcon } from "#react/feedback-icon/feedback-icon";
 import type { AlertProps } from "#react/alert/alert.props";
@@ -28,7 +30,7 @@ export function Alert({
   ...rest
 }: AlertProps): ReactElement {
   return (
-    <HeroAlert {...rest} {...liveRegionOf(tone)} status={tone}>
+    <HeroAlert {...rest} {...liveRegionOf(tone)} status={heroToneOf(tone)}>
       {icon === false ? null : (
         <HeroAlert.Indicator>
           <FeedbackIcon tone={tone} icon={icon} />

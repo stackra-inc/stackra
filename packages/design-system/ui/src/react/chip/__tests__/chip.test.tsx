@@ -128,3 +128,26 @@ describe("Chip (web)", () => {
     expect(container.querySelector('[data-testid="mine"]')).toBeTruthy();
   });
 });
+
+// Traces to STA-3748 (the feedback family's `ai` and `loading`: neutral, with their own icon).
+describe("Chip (web), the feedback family", () => {
+  it.each([
+    ["ai", "sparkles"],
+    ["loading", "hourglass"],
+  ] as const)("draws a %s chip neutral, with its %s icon first", (tone, icon) => {
+    const { container } = render(<Chip tone={tone}>Drafted</Chip>);
+    const chip = container.querySelector('[data-slot="chip"]');
+    expect(chip?.classList.contains("chip--default")).toBe(true);
+    expect(chip?.querySelector(`svg.lucide-${icon}`)).toBeTruthy();
+  });
+
+  it("keeps the caller's own start icon", () => {
+    const { container } = render(
+      <Chip tone="ai" startIcon="info">
+        Drafted
+      </Chip>,
+    );
+    expect(container.querySelector("svg.lucide-info")).toBeTruthy();
+    expect(container.querySelector("svg.lucide-sparkles")).toBeNull();
+  });
+});

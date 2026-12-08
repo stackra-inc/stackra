@@ -6,7 +6,8 @@
  *          palette lands as Uniwind colours, so the accent steps native paints hold their label at 4.5:1 (STA-455).
  *          It also proves the type scale is written in absolute px on HeroUI Native's text classes, with the Arabic
  *          twins as `type-<token>-ar`, and the display faces in `@theme` as one family each (STA-1386). The champagne
- *          core lands as Uniwind colours and the pill radius in `@theme`, as on the web (STA-2015).
+ *          core lands as Uniwind colours and the pill radius in `@theme`, as on the web (STA-2015). Each variant also
+ *          ends with the surface ladder and the feedback family (STA-3748).
  * Boundary: renders in memory; `vitest run -u` rewrites the committed stylesheet.
  * Runtime: node
  * Governing contract: ADR 0302; ADR 0165 (HeroUI Native and Uniwind on native); ADR 0022 (test placement).
@@ -16,6 +17,7 @@ import { SyntaxRole } from "#contracts/enums/syntax-role.enum";
 import type { Theme } from "#contracts/types/theme.type";
 import type { TypographyToken } from "#contracts/types/typography-token.type";
 import { STACKRA_THEME } from "#core/constants/stackra-theme.constant";
+import { SURFACE_VARIABLE_NAMES } from "#core/constants/surface-variable-names.constant";
 import { contrastRatio } from "#core/functions/contrast-ratio.function";
 import { oklchToHex } from "#core/functions/oklch-to-hex.function";
 import { renderNativeCss } from "#core/functions/render-native-css.function";
@@ -57,7 +59,7 @@ describe("renderNativeCss", () => {
     }
     expect(names(variantOf("dark"))).toEqual(names(variantOf("light")));
     expect(names(variantOf("light"))).toHaveLength(
-      ColorRole.length + 5 + 1 + PALETTE.length + SyntaxRole.length,
+      ColorRole.length + 5 + 1 + PALETTE.length + SyntaxRole.length + SURFACE_VARIABLE_NAMES.length,
     );
   });
 
