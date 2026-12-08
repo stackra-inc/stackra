@@ -10,9 +10,10 @@
  *          guardians acting for minors, KYC and KYB verification, the built-in sign-in methods, app approval (number
  *          matching and QR, sign-in and step-up) with its memory driver and events, the login directory writer with its
  *          configuration and memory driver, the passkeys memory driver with the client halves of a passkey sign-in and
- *          registration (`signInWithPasskey`, `registerPasskey`), account deletion's memory driver and events, and the
- *          store review sign-in (`StoreReviewSignInService`, its configuration, audit key and log events, STA-3694), and
- *          the refusals) until `stackra gen` writes the
+ *          registration (`signInWithPasskey`, `registerPasskey`), account deletion's memory driver and events, the
+ *          store review sign-in (`StoreReviewSignInService`, its configuration, audit key and log events, STA-3694),
+ *          the emailed sign-in code send limits (`CodeSendLimitsService`, its configuration and log events,
+ *          STA-3683), and the refusals) until `stackra gen` writes the
  *          entry barrels (STA-339).
  * Boundary: names each re-export and declares nothing. `SessionStore`, `SignInBrowser` and `SessionUser` are exported
  *           from `./contracts` only (ADR 0294 decision 15). The shipped schema is re-exported under its generated name
@@ -21,10 +22,15 @@
  * Runtime: isomorphic
  * Governing contract: ADR 0294 (decision 15); the STA-347 stand-in barrel decision; ADR 0127 2026-10-24 note.
  */
+export { CodeSendLimitsConfig } from "#config/code-send-limits.config";
 export { IdentityConfig } from "#config/identity.config";
 export { IdpAdminConfig } from "#config/idp-admin.config";
 export { LoginDirectoryConfig } from "#config/login-directory.config";
 export { StoreReviewSignInConfig } from "#config/store-review-sign-in.config";
+export { CODE_SEND_BRAKE } from "#core/constants/code-send-brake.constant";
+export { CODE_SEND_LIMITED } from "#core/constants/code-send-limited.constant";
+export { CODE_SEND_LIMITS_UNAVAILABLE } from "#core/constants/code-send-limits-unavailable.constant";
+export { CODE_SEND_LIMITS_CONFIG_SCHEMA as CodeSendLimitsConfig$ } from "#core/constants/code-send-limits-config-schema.constant";
 export { IDENTITY_CLAIMS } from "#core/constants/identity-claims.constant";
 export { IDENTITY_CONFIG_SCHEMA as IdentityConfig$ } from "#core/constants/identity-config-schema.constant";
 export { IDP_ADMIN_CONFIG_SCHEMA as IdpAdminConfig$ } from "#core/constants/idp-admin-config-schema.constant";
@@ -99,12 +105,14 @@ export { signInMethodsOf } from "#core/functions/sign-in-methods-of.function";
 export { signInProvidersOf } from "#core/functions/sign-in-providers-of.function";
 export { signInWithPasskey } from "#core/functions/sign-in-with-passkey.function";
 export { stepUpSignIn } from "#core/functions/step-up-sign-in.function";
+export { CodeSendLimitsOptions } from "#core/schemas/code-send-limits-options.schema";
 export { IdentityOptions } from "#core/schemas/identity-options.schema";
 export { IdpAdminOptions } from "#core/schemas/idp-admin-options.schema";
 export { LoginDirectoryOptions } from "#core/schemas/login-directory-options.schema";
 export { StoreReviewSignInOptions } from "#core/schemas/store-review-sign-in-options.schema";
 export { ApiKeyVerifierService } from "#core/services/api-key-verifier.service";
 export { AppApprovalService } from "#core/services/app-approval.service";
+export { CodeSendLimitsService } from "#core/services/code-send-limits.service";
 export { GuardianActingService } from "#core/services/guardian-acting.service";
 export { LoginDirectoryWriterService } from "#core/services/login-directory-writer.service";
 export { SessionService } from "#core/services/session.service";
@@ -118,6 +126,7 @@ export type { AppApprovalPrompt } from "#core/types/app-approval-prompt.type";
 export type { AppApprovalRequest } from "#core/types/app-approval-request.type";
 export type { AppApprovalTicket } from "#core/types/app-approval-ticket.type";
 export type { AppApprover } from "#core/types/app-approver.type";
+export type { CodeSendRequest } from "#core/types/code-send-request.type";
 export type { Assurance } from "#core/types/assurance.type";
 export type { DelegatedPrincipal } from "#core/types/delegated-principal.type";
 export type { ManagerOverride } from "#core/types/manager-override.type";

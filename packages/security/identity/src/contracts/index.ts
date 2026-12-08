@@ -8,7 +8,8 @@
  *          `AppleSignInRefusal`, the `LoginDirectoryStore` port
  *          with `loginDirectoryPrefix` (the login directory's key format, shared with the edge Worker), and the types
  *          and enums their signatures name, `IdpAuthEvent`, the auth events the audit chain keeps, and
- *          `OperatorBootstrapOutcome`, the operator bootstrap's outcome codes, and `PasswordPolicy`)
+ *          `OperatorBootstrapOutcome`, the operator bootstrap's outcome codes, `CodeSendTier`, the client tier of an
+ *          emailed sign-in code send (STA-3683), and `PasswordPolicy`)
  *          until `stackra gen` writes the entry barrels (STA-339).
  * Boundary: names each re-export and declares nothing. The leaf entry: it imports no other entry of this package. Each
  *           symbol here is exported from this entry only (ADR 0294 decision 15).
@@ -19,6 +20,7 @@ export { ApiKeyMode } from "#contracts/enums/api-key-mode.enum";
 export { AppApprovalPurpose } from "#contracts/enums/app-approval-purpose.enum";
 export { AppApprovalStatus } from "#contracts/enums/app-approval-status.enum";
 export { AppleSignInRefusal } from "#contracts/enums/apple-sign-in-refusal.enum";
+export { CodeSendTier } from "#contracts/enums/code-send-tier.enum";
 export { DeviceTokenStatus } from "#contracts/enums/device-token-status.enum";
 export { IdpAuthEvent } from "#contracts/enums/idp-auth-event.enum";
 export { IdpSecondFactor } from "#contracts/enums/idp-second-factor.enum";
