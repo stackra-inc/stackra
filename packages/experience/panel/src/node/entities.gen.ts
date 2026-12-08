@@ -28,11 +28,11 @@ export const StoredViewSchema = new EntitySchema<StoredView>({
     totals: { type: "json" },
     filter: { type: "json" },
     columns: { type: "json", nullable: true },
+    tenantId: { type: "string" },
     id: { type: "string", primary: true },
     createdAt: { type: "datetime" },
     updatedAt: { type: "datetime", onUpdate: () => new Date() },
     version: { type: "integer", version: true },
-    tenantId: { type: "string" },
   },
 });
 

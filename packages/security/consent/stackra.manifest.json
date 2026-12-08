@@ -209,21 +209,21 @@
             }
           },
           {
-            "name": "id",
-            "optional": false,
-            "nullable": false,
-            "type": {
-              "kind": "public_id",
-              "prefix": "cpf"
-            }
-          },
-          {
             "name": "tenantId",
             "optional": false,
             "nullable": false,
             "type": {
               "kind": "public_id",
               "prefix": "scp"
+            }
+          },
+          {
+            "name": "id",
+            "optional": false,
+            "nullable": false,
+            "type": {
+              "kind": "public_id",
+              "prefix": "cpf"
             }
           }
         ],
@@ -567,8 +567,8 @@
         "verificationReference",
         "previousHash",
         "hash",
-        "id",
-        "tenantId"
+        "tenantId",
+        "id"
       ],
       "properties": {
         "sequence": {
@@ -622,13 +622,13 @@
         "hash": {
           "type": "string"
         },
-        "id": {
-          "type": "string",
-          "pattern": "^cpf_[0-9A-Za-z]{26}$"
-        },
         "tenantId": {
           "type": "string",
           "pattern": "^scp_[0-9A-Za-z]{26}$"
+        },
+        "id": {
+          "type": "string",
+          "pattern": "^cpf_[0-9A-Za-z]{26}$"
         }
       }
     },
