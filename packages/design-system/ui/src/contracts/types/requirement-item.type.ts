@@ -11,7 +11,7 @@
 import type { RequirementCheckKind } from "#contracts/enums/requirement-check-kind.enum";
 import type { RequirementStatus } from "#contracts/enums/requirement-status.enum";
 import type { RequirementStore } from "#contracts/enums/requirement-store.enum";
-import type { LocalizedText } from "#contracts/types/localized-text.type";
+import type { LocalizedText } from "@stackra/contracts";
 import type { RequirementAttestation } from "#contracts/types/requirement-attestation.type";
 import type { RequirementCheckResult } from "#contracts/types/requirement-check-result.type";
 import type { RequirementStep } from "#contracts/types/requirement-step.type";

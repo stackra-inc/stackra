@@ -26,6 +26,18 @@ export const ALLOWED: Readonly<Record<string, string>> = Object.freeze({
     "@stackra/ui's drawn switcher vs @stackra/i18n's headless kit block (ADR 0504) that binds its props to the I18nProvider; i18n sits below ui and cannot import it, so the kit hands ui's switcher its props",
   LocaleSwitcherProps:
     "the props of the two LocaleSwitchers above: ui's drawn component vs i18n's headless kit block with its render function",
+  // The Requirements Center (STA-3735): the domain package owns the codes and the checklist shape; the design system
+  // sits below it and cannot import it, so the parts declare the same codes and row shape as their prop contract.
+  RequirementCheckKind:
+    "@stackra/requirements' check kinds (automatic, attested) vs @stackra/ui's Requirements Center prop contract, which mirrors the codes because ui sits below the domain package and cannot import it",
+  RequirementItem:
+    "@stackra/requirements' checklist row (the list query's output) vs @stackra/ui's RequirementsChecklist prop shape, the same row drawn by a design system that cannot import the domain package",
+  RequirementStatus:
+    "@stackra/requirements' statuses (not_started, in_progress, waiting_on_store, done) vs @stackra/ui's status chip codes, mirrored because ui cannot import the domain package",
+  RequirementStep:
+    "@stackra/requirements' catalogue step vs @stackra/ui's steps drawer prop shape, mirrored because ui cannot import the domain package",
+  RequirementStore:
+    "@stackra/requirements' store codes (app_store, google_play, as runway's MobileStoreAccount) vs @stackra/ui's store switcher codes, mirrored because ui cannot import the domain package",
   // Two concepts that share a name.
   DATABASE_SETUP_SETTINGS:
     "@stackra/infra-aws-runtime's Fargate task that creates a Postgres resource's planned extensions vs @stackra/infra-gcp's Cloud Run job for the same step; each provider's own facts (image path, size, timeout), no shared fields to move",

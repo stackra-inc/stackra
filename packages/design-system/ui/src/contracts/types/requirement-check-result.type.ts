@@ -7,7 +7,7 @@
  * Runtime: isomorphic
  * Governing contract: ADR 0305 (rules 10 and 12); STA-3735.
  */
-import type { LocalizedText } from "#contracts/types/localized-text.type";
+import type { LocalizedText } from "@stackra/contracts";
 
 /** The last automatic check of a requirement. */
 export interface RequirementCheckResult {
