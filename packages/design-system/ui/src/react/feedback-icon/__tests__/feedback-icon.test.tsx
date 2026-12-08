@@ -43,3 +43,33 @@ describe("FeedbackIcon (web)", () => {
     expect(container.querySelector("svg.lucide-circle-alert")).toBeTruthy();
   });
 });
+
+// Traces to STA-3748 (the feedback family's `ai` and `loading`: an icon and a word each, never colour alone).
+describe("FeedbackIcon (web), the feedback family's own marks", () => {
+  it("draws the AI icon in the theme's AI mark, named by its word", () => {
+    const { container } = render(<FeedbackIcon tone="ai" />);
+    const icon = container.querySelector("svg");
+    expect(icon?.classList.contains("lucide-sparkles")).toBe(true);
+    expect(icon?.getAttribute("role")).toBe("img");
+    expect(icon?.getAttribute("aria-label")).toBe("AI");
+    expect(icon?.style.color).toBe("var(--feedback-ai)");
+  });
+
+  it("draws the spinner for loading, named by its word", () => {
+    render(<FeedbackIcon tone="loading" />);
+    const mark = screen.getByRole("img", { name: "Loading" });
+    expect(mark.querySelector('[data-slot="spinner"]')).toBeTruthy();
+  });
+
+  it("stays silent where text beside it says the status, and draws a caller's icon as asked", () => {
+    const { container } = render(
+      <>
+        <FeedbackIcon tone="ai" isDecorative />
+        <FeedbackIcon tone="loading" isDecorative />
+        <FeedbackIcon tone="ai" icon="info" />
+      </>,
+    );
+    expect(container.querySelector("[aria-label]")).toBeNull();
+    expect(container.querySelector("svg.lucide-info")?.getAttribute("aria-hidden")).toBe("true");
+  });
+});

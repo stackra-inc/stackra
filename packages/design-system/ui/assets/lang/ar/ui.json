@@ -328,6 +328,15 @@
   "toast": {
     "undo": "تراجع"
   },
+  "feedback": {
+    "default": "معلومة",
+    "accent": "معلومة",
+    "success": "نجاح",
+    "warning": "تحذير",
+    "danger": "خطأ",
+    "ai": "ذكاء اصطناعي",
+    "loading": "جارٍ التحميل"
+  },
   "inline_loading": {
     "loading": "جارٍ التحميل…",
     "success": "تمّ",

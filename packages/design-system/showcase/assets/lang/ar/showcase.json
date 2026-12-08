@@ -2036,6 +2036,12 @@
         },
         "motion": {
           "title": "الحركة"
+        },
+        "surface_ladder": {
+          "title": "سلّم الأسطح"
+        },
+        "feedback_family": {
+          "title": "عائلة الإشعارات"
         }
       },
       "icon": {

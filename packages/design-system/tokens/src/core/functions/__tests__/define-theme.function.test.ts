@@ -6,13 +6,17 @@
  *          InvalidThemeError naming the token; the optional display font stacks are checked only when given; and
  *          `layout.look` may be left out (or undefined), `filled` or `line`, and anything else is refused; the four
  *          action roles are all in the palette or all out of it, and a partial set is refused naming what is missing
- *          (STA-3194).
+ *          (STA-3194). A surface ladder or feedback family a theme sets names every part with a kebab-case colour name
+ *          or a mix with shares from 0 to 100 (a CSS injection refused), and a palette entry may not write one of
+ *          their properties (STA-3748).
  * Boundary: calls defineTheme on in-memory themes only.
  * Runtime: node
  * Governing contract: ADR 0302; ADR 0022 (test placement).
  */
 import type { Theme } from "#contracts/types/theme.type";
+import { FEEDBACK_FAMILY } from "#core/constants/feedback-family.constant";
 import { STACKRA_THEME } from "#core/constants/stackra-theme.constant";
+import { SURFACE_LADDER } from "#core/constants/surface-ladder.constant";
 import { InvalidThemeError } from "#core/errors/invalid-theme.error";
 import { defineTheme } from "#core/functions/define-theme.function";
 
@@ -397,6 +401,49 @@ describe("defineTheme action roles", () => {
   ])("refuses the set %j, naming the roles it misses", (roles, missing) => {
     expect(problemsOf(withAction(roles))).toEqual([
       `palette defines some of the action roles but not ${missing}: a theme defines all four (action, action-hover, action-pressed, action-foreground) or none`,
+    ]);
+  });
+});
+
+// Traces to STA-3748 (the surface ladder and the feedback family as theme defaults).
+describe("defineTheme surface ladder and feedback family", () => {
+  it("accepts a theme that sets both, or neither", () => {
+    const both = { ...STACKRA_THEME, surfaces: SURFACE_LADDER, feedback: FEEDBACK_FAMILY } as Theme;
+    expect(defineTheme(both)).toBe(both);
+    expect(STACKRA_THEME.surfaces).toBeUndefined();
+    expect(STACKRA_THEME.feedback).toBeUndefined();
+  });
+
+  it("refuses a colour name that would escape its declaration and a mix out of range", () => {
+    expect(
+      problemsOf({
+        ...STACKRA_THEME,
+        surfaces: {
+          ...SURFACE_LADDER,
+          ground: "x); } body { color: red",
+          rowHover: { from: "selection", share: 145, with: "Surface" },
+        },
+      }),
+    ).toEqual([
+      "surfaces.ground is not a kebab-case colour name",
+      "surfaces.rowHover.with is not a kebab-case colour name",
+      "surfaces.rowHover.share is not a share from 0 to 100",
+    ]);
+  });
+
+  it("names a missing rung and a missing status", () => {
+    const { rowPressed: _pressed, ...ladder } = SURFACE_LADDER;
+    const { loading: _loading, ...family } = FEEDBACK_FAMILY;
+    expect(problemsOf({ ...STACKRA_THEME, surfaces: ladder, feedback: family })).toEqual([
+      "surfaces.rowPressed is missing",
+      "feedback.loading is missing",
+    ]);
+  });
+
+  it("refuses a palette entry that writes a ladder or family property", () => {
+    const palette = { ...STACKRA_THEME.palette, ground: STACKRA_THEME.colors.background };
+    expect(problemsOf({ ...STACKRA_THEME, palette })).toEqual([
+      "--ground is written by two tokens",
     ]);
   });
 });

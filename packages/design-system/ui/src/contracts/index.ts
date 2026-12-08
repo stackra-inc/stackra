@@ -102,6 +102,7 @@ export { TextType } from "#contracts/enums/text-type.enum";
 export { ToastPosition } from "#contracts/enums/toast-position.enum";
 export { ToastAlign } from "#contracts/enums/toast-align.enum";
 export { ToastVariant } from "#contracts/enums/toast-variant.enum";
+export { FeedbackTone } from "#contracts/enums/feedback-tone.enum";
 export { MotionLevel } from "#contracts/enums/motion-level.enum";
 export { OverlayMotion } from "#contracts/enums/overlay-motion.enum";
 export { ViewStackTransition } from "#contracts/enums/view-stack-transition.enum";

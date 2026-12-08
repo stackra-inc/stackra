@@ -12,5 +12,10 @@ export const FOUNDATIONS_KEYS = keys({
   foundations: {
     _: ["colors_note", "no_pair", "latin_sample", "arabic_sample", "name", "duration", "easing"],
     groups: ["surfaces", "content", "status", "fields", "controls", "utility"],
+    // STA-3748: the surface ladder and the feedback family demos.
+    scheme: ["light", "dark"],
+    ladder: ["label", "column", "row", "row_detail", "hovered", "chosen", "pressed"],
+    family: ["neutral", "success", "warning", "danger", "ai", "loading"],
+    badges: ["neutral", "success", "warning", "danger", "ai", "loading"],
   },
 });

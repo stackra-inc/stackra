@@ -2036,6 +2036,12 @@
         },
         "motion": {
           "title": "Motion"
+        },
+        "surface_ladder": {
+          "title": "Surface ladder"
+        },
+        "feedback_family": {
+          "title": "Feedback family"
         }
       },
       "icon": {

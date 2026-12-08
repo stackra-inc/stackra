@@ -66,3 +66,43 @@ describe("StatusBadge (web)", () => {
     render(<StatusBadge />);
   });
 });
+
+// Traces to STA-3748 (the feedback family's `ai` and `loading`, and the icon in the dot's place).
+describe("StatusBadge (web), the feedback family", () => {
+  it.each(["ai", "loading"] as const)("draws a %s dot in the theme's family mark", (tone) => {
+    const { container } = render(<StatusBadge tone={tone}>Working</StatusBadge>);
+    const dot = container.querySelector<HTMLElement>('[data-slot="status-badge-dot"]');
+    expect(dot?.style.backgroundColor).toBe(`var(--feedback-${tone})`);
+  });
+
+  it("draws the tone's icon in the dot's colour, hidden, when the indicator is an icon", () => {
+    const { container } = render(
+      <StatusBadge tone="success" indicator="icon">
+        Paid
+      </StatusBadge>,
+    );
+    expect(container.querySelector('[data-slot="status-badge-dot"]')).toBeNull();
+    const holder = container.querySelector<HTMLElement>('[data-slot="status-badge-icon"]');
+    expect(holder?.style.color).toBe("var(--success)");
+    expect(holder?.querySelector("svg.lucide-circle-check")?.getAttribute("aria-hidden")).toBe(
+      "true",
+    );
+    expect(container.textContent).toBe("Paid");
+  });
+
+  it("draws the AI icon and the spinner as icons, silent beside the text", () => {
+    const { container } = render(
+      <>
+        <StatusBadge tone="ai" indicator="icon">
+          Drafted
+        </StatusBadge>
+        <StatusBadge tone="loading" indicator="icon">
+          Syncing
+        </StatusBadge>
+      </>,
+    );
+    expect(container.querySelector("svg.lucide-sparkles")).toBeTruthy();
+    expect(container.querySelector('[data-slot="spinner"]')).toBeTruthy();
+    expect(container.querySelector("[aria-label]")).toBeNull();
+  });
+});

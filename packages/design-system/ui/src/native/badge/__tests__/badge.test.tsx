@@ -209,3 +209,38 @@ describe("Badge (native)", () => {
     render(<Badge style={() => ({})}>5</Badge>);
   });
 });
+
+// STA-3748: the feedback family's `ai` and `loading`. The icon needs a native runtime, so it is a stand-in.
+vi.mock("#native/icon/icon", async () => {
+  const { createElement } = await import("react");
+  return {
+    Icon: (props: Record<string, unknown>) => {
+      received.props["icon"] = props;
+      return createElement("i", { "data-testid": "icon" });
+    },
+  };
+});
+
+describe("Badge (native), the feedback family", () => {
+  beforeEach(() => {
+    received.props = {};
+  });
+
+  it.each([
+    ["ai", "sparkles"],
+    ["loading", "hourglass"],
+  ] as const)(
+    "draws a bare %s badge neutral, with its %s icon in the dot's place",
+    (tone, icon) => {
+      render(<Badge tone={tone} />);
+      expect(propsOf("chip")["color"]).toBe("default");
+      expect(propsOf("icon")).toMatchObject({ name: icon, size: "sm" });
+    },
+  );
+
+  it("shows a count as given", () => {
+    render(<Badge tone="loading">3</Badge>);
+    expect(received.props["icon"]).toBeUndefined();
+    expect(propsOf("chip-label")["children"]).toBe("3");
+  });
+});

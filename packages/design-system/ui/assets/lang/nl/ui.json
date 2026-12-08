@@ -328,6 +328,15 @@
   "toast": {
     "undo": "Ongedaan maken"
   },
+  "feedback": {
+    "default": "Informatie",
+    "accent": "Informatie",
+    "success": "Gelukt",
+    "warning": "Waarschuwing",
+    "danger": "Fout",
+    "ai": "AI",
+    "loading": "Laden"
+  },
   "inline_loading": {
     "loading": "Laden…",
     "success": "Klaar",

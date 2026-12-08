@@ -328,6 +328,15 @@
   "toast": {
     "undo": "Annuler"
   },
+  "feedback": {
+    "default": "Information",
+    "accent": "Information",
+    "success": "Succès",
+    "warning": "Avertissement",
+    "danger": "Erreur",
+    "ai": "IA",
+    "loading": "Chargement"
+  },
   "inline_loading": {
     "loading": "Chargement…",
     "success": "Terminé",

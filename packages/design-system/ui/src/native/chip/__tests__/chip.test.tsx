@@ -181,3 +181,29 @@ describe("Chip (native)", () => {
     render(<Chip onLongPress={() => undefined}>x</Chip>);
   });
 });
+
+// Traces to STA-3748 (the feedback family's `ai` and `loading`: neutral, with their own icon).
+describe("Chip (native), the feedback family", () => {
+  beforeEach(() => {
+    received.props = {};
+  });
+
+  it.each([
+    ["ai", "sparkles"],
+    ["loading", "hourglass"],
+  ] as const)("draws a %s chip neutral, with its %s icon first", (tone, icon) => {
+    const { container } = render(<Chip tone={tone}>Drafted</Chip>);
+    expect(propsOf("chip")["color"]).toBe("default");
+    expect(propsOf("provider")["color"]).toBe("color:default-soft-foreground");
+    expect(slotNames(container)).toEqual([icon]);
+  });
+
+  it("keeps the caller's own start icon", () => {
+    const { container } = render(
+      <Chip tone="ai" startIcon="info">
+        Drafted
+      </Chip>,
+    );
+    expect(slotNames(container)).toEqual(["info"]);
+  });
+});

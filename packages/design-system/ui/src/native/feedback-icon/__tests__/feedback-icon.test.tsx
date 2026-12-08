@@ -130,3 +130,64 @@ describe("FeedbackIcon (native)", () => {
     expect(propsOf()["color"]).toBe("color:warning");
   });
 });
+
+// STA-3748: the feedback family's own marks read the theme's AI colour through Uniwind, draw the spinner, and say the
+// tone's word; react-native, uniwind, the Lucide provider and the spinner are stand-ins that record what they get.
+const cssVariables = vi.hoisted(() => ({ values: {} as Record<string, string> }));
+
+vi.mock("react-native", async () => (await import("#testing/fakes/native-dom")).nativeDom);
+vi.mock("uniwind", () => ({
+  useCSSVariable: (names: string[]) => names.map((name) => cssVariables.values[name]),
+}));
+vi.mock("lucide-react-native", async () => {
+  const { createElement } = await import("react");
+  return {
+    LucideProvider: (props: Record<string, unknown>) =>
+      createElement(
+        "div",
+        {
+          "data-testid": "lucide-provider",
+          "data-color": props["color"],
+          "data-size": props["size"],
+        },
+        props["children"] as never,
+      ),
+  };
+});
+vi.mock("#native/spinner/spinner", async () => {
+  const { createElement } = await import("react");
+  return {
+    Spinner: (props: Record<string, unknown>) =>
+      createElement("i", { "data-testid": "spinner", "data-tone": props["tone"] }),
+  };
+});
+
+describe("FeedbackIcon (native), the feedback family's own marks", () => {
+  it("draws the AI icon in the theme's AI mark, named by its word", () => {
+    cssVariables.values["--color-feedback-ai"] = "#0f766e";
+    render(<FeedbackIcon tone="ai" />);
+    const provider = screen.getByTestId("lucide-provider");
+    expect(provider.dataset["color"]).toBe("#0f766e");
+    expect(provider.dataset["size"]).toBe(String(ICON_SIZES.sm));
+    expect(screen.getByTestId("icon").dataset["name"]).toBe("sparkles");
+    expect(propsOf()["accessibilityLabel"]).toBe("AI");
+    expect(propsOf()["color"]).toBeUndefined();
+  });
+
+  it("draws the spinner for loading, named by its word", () => {
+    const { container } = render(<FeedbackIcon tone="loading" />);
+    expect(container.querySelector('[aria-label="Loading"] [data-testid="spinner"]')).toBeTruthy();
+    expect(screen.getByTestId("spinner").dataset["tone"]).toBe("muted");
+  });
+
+  it("stays silent where text beside it says the status", () => {
+    const { container } = render(
+      <>
+        <FeedbackIcon tone="ai" isDecorative />
+        <FeedbackIcon tone="loading" isDecorative />
+      </>,
+    );
+    expect(container.querySelector("[aria-label]")).toBeNull();
+    expect(propsOf()["accessibilityLabel"]).toBeUndefined();
+  });
+});

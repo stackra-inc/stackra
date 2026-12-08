@@ -334,3 +334,47 @@ describe("toast (web)", () => {
     expect(onClose).toHaveBeenCalledOnce();
   });
 });
+
+// Traces to STA-3748 (the feedback family's `ai` and `loading` toasts).
+describe("toast (web), the feedback family", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.stubGlobal("ResizeObserver", ResizeObserverStandIn);
+    vi.stubGlobal("matchMedia", () => ({
+      matches: false,
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+    }));
+  });
+
+  afterEach(() => {
+    act(() => toast.clear());
+    act(() => vi.runOnlyPendingTimers());
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  it("shows an ai toast neutral and polite, with the AI icon named by its word", () => {
+    render(<ToastProvider dismissLabel="Dismiss notification" />);
+    act(() => {
+      toast.ai("Drafted a reply");
+    });
+    expect(toastElement()?.classList.contains("toast--default")).toBe(true);
+    expect(document.querySelector('[data-slot="toast-content"]')?.getAttribute("role")).toBe(
+      "status",
+    );
+    expect(indicator()?.querySelector("svg.lucide-sparkles")?.getAttribute("aria-label")).toBe(
+      "AI",
+    );
+  });
+
+  it("keeps a loading toast until it is closed, with a spinner named by its word", () => {
+    render(<ToastProvider dismissLabel="Dismiss notification" />);
+    act(() => {
+      toast.loading("Importing");
+    });
+    act(() => vi.advanceTimersByTime(10_000));
+    expect(screen.getByText("Importing")).toBeTruthy();
+    expect(screen.getByRole("img", { name: "Loading" })).toBeTruthy();
+  });
+});

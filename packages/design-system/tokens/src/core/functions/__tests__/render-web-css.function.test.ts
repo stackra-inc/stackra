@@ -11,8 +11,9 @@
  *          with only some, keeps the rule as it was. Only a theme with the line look sizes buttons, icon buttons and
  *          fields to 44 px under a coarse pointer, in the components layer and nowhere else; a filled theme writes no
  *          such block. The stackra stylesheet, as rendered and as committed, and the committed stackra native
- *          stylesheet are byte for byte those of core `ebc2e42fc` (the web one is also 0.33.1's) by their SHA-256, so
- *          the Strata opt-in changes no existing app (STA-3194, STA-3296).
+ *          stylesheet are byte for byte those of core `ebc2e42fc` (the web one is also 0.33.1's) by their SHA-256 once
+ *          the lines of the surface ladder and the feedback family are taken out, so the Strata opt-in and the ladder
+ *          change no existing declaration of any app (STA-3194, STA-3296, STA-3748): the ladder only adds properties.
  * Boundary: renders in memory; `vitest run -u` rewrites the committed stylesheet.
  * Runtime: node
  * Governing contract: ADR 0302; ADR 0165 (HeroUI v3 on the web); ADR 0022 (test placement).
@@ -27,6 +28,7 @@ import { SyntaxRole } from "#contracts/enums/syntax-role.enum";
 import type { Theme } from "#contracts/types/theme.type";
 import { MATERIAL_MODES } from "#core/constants/material-modes.constant";
 import { STACKRA_THEME } from "#core/constants/stackra-theme.constant";
+import { SURFACE_VARIABLE_NAMES } from "#core/constants/surface-variable-names.constant";
 import { motionDurationNames } from "#core/functions/motion-duration-names.function";
 import { renderWebCss } from "#core/functions/render-web-css.function";
 
@@ -379,7 +381,7 @@ describe("renderWebCss", () => {
     for (const name of CORE)
       expect(registered, name).toContain(`  --color-${name}: var(--${name});`);
     expect(registered.split("\n")).toHaveLength(
-      Object.keys(STACKRA_THEME.palette).length + SyntaxRole.length,
+      Object.keys(STACKRA_THEME.palette).length + SyntaxRole.length + SURFACE_VARIABLE_NAMES.length,
     );
     expect(css.indexOf("@theme inline {")).toBeLessThan(css.indexOf(":root {"));
     // A scoped stylesheet only repaints a section, so it registers no utilities.
@@ -537,19 +539,30 @@ const STACKRA_SHA256 = {
 /** The SHA-256 of `text`, as hex. */
 const sha256 = (text: string) => createHash("sha256").update(text).digest("hex");
 
+/** A line that declares or registers a surface-ladder or feedback-family property (STA-3748). */
+const LADDER_LINE = new RegExp(`^\\s*--(?:color-)?(?:${SURFACE_VARIABLE_NAMES.join("|")}): `);
+
+/** `text` without the ladder's and the family's lines: what every app drew before STA-3748. */
+const withoutLadder = (text: string) =>
+  text
+    .split("\n")
+    .filter((line) => !LADDER_LINE.test(line))
+    .join("\n");
+
 describe("renderWebCss, the stackra stylesheets against ebc2e42fc", () => {
-  it("renders the stackra web stylesheet byte for byte as before", () => {
-    expect(sha256(css)).toBe(STACKRA_SHA256["web.css"]);
+  it("renders the stackra web stylesheet of ebc2e42fc byte for byte, and only adds the ladder and the family", () => {
+    expect(sha256(withoutLadder(css))).toBe(STACKRA_SHA256["web.css"]);
+    expect(css.length).toBeGreaterThan(withoutLadder(css).length);
   });
 
   it.each(Object.entries(STACKRA_SHA256))(
-    "keeps the committed themes/stackra/%s byte for byte",
+    "keeps every line of the committed themes/stackra/%s, adding only the ladder's and the family's",
     (file, hash) => {
       const committed = readFileSync(
         new URL(`../../../../assets/public/themes/stackra/${file}`, import.meta.url),
         "utf8",
       );
-      expect(sha256(committed)).toBe(hash);
+      expect(sha256(withoutLadder(committed))).toBe(hash);
     },
   );
 });
