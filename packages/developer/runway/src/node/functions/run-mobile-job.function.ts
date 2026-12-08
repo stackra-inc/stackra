@@ -23,9 +23,9 @@
  *           `npm`, `tar`, `pnpm`, `git` and `eas` through the
  *           command runner, so `dryRunCommand` makes the whole job a dry run that still writes the generated config.
  *           Calls the Requirements Center gate (a `MobileRequirementsGate` the caller passes; runway does not depend on
- *           `@stackra/requirements`) before any checkout or write, only for a variant with `owner: "scope"` accounts.
+ *           `@stackra/requirements`) before any checkout or write, only for a variant with `owner: "scope"` accounts, `buildOnly` or not.
  *           Store submission and the scope theme's icon and splash (stackra-13) are not this job's; `buildOnly` skips
- *           the store account check and the Requirements Center gate for a build that submits later. Store accounts arrive resolved (`storeAccountsOf`).
+ *           the store account check for a build that submits later, but not the Requirements Center gate. Store accounts arrive resolved (`storeAccountsOf`).
  * Runtime: node
  * Governing contract: ADR 0439 (decisions 2, 3, 7 and 8, and enforcement); ADR 0352 (decision 3); ADR 0482; ADR 0180 and ADR
  *                     0344 (EAS builds); app-shells D3, D13, D14.
@@ -63,7 +63,7 @@ import type { LineCheckout } from "#node/types/line-checkout.type";
 import type { MobileCapability } from "#node/types/mobile-capability.type";
 import type { MobileJobRequest } from "#node/types/mobile-job-request.type";
 import type { MobileJobResult } from "#node/types/mobile-job-result.type";
-import type { MissingRequirement } from "#node/types/mobile-missing-requirement.type";
+import type { MobileMissingRequirement } from "#node/types/mobile-missing-requirement.type";
 
 type Block = Record<string, unknown>;
 
@@ -192,16 +192,17 @@ export async function runMobileJob(request: MobileJobRequest): Promise<MobileJob
   }
 
   // The Requirements Center gate (ADR 0545 open question 3): a member publishing its own branded app finishes the
-  // required items for each store first. It runs before any checkout or write, skips a build that submits later
-  // (`buildOnly`) and a product app (no variant), and never asks about a platform-owned account.
+  // required items for each store first. It runs before any checkout or write, also for a build that submits later
+  // (`buildOnly`), so no own-account binary is built while items are open; it skips a product app (no variant) and
+  // never asks about a platform-owned account.
   const ownStores = stores
     .filter((account) => account.owner === "scope")
     .map((account) => account.store);
-  if (variant !== undefined && request.buildOnly !== true && ownStores.length > 0) {
+  if (variant !== undefined && ownStores.length > 0) {
     const gate = request.requirements;
     // Fail closed: with no gate to ask, the job cannot know the required items are done.
     if (gate === undefined) throw new RunwayUnresolvedError(requirementsGateMissingOf(ownStores));
-    const open: { store: string; missing: readonly MissingRequirement[] }[] = [];
+    const open: { store: string; missing: readonly MobileMissingRequirement[] }[] = [];
     for (const store of ownStores) {
       const missing = await gate({ scope: variant.scope, store });
       if (missing.length > 0) open.push({ store, missing });
