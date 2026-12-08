@@ -20,15 +20,19 @@
  *          (`web,pwa,desktop`, `parseTargets`) is written to its `stackra.config.ts` `targets` list and adds each
  *          target's runtimes (`TARGET_RUNTIMES`) to `stackra.runtimes` (STA-3664). In a product with a root runway, an
  *          `app:mobile` member also gets its `mobile.<name>` entry (`member: apps/<name>`, `addMobileEntry`), which
- *          `stackra build --product` and the store workflow build from (STA-3665).
+ *          `stackra build --product` and the store workflow build from (STA-3665). A kind with its own entry set (a
+ *          product UI package, STA-3669) takes `--entries` from that set, all by default, and each picked entry adds
+ *          its template folder, its `./<entry>` export naming its one file, its runtime, its `#<folder>/*` alias and
+ *          its dependencies; `{{CAMEL}}` and `{{CONSTANT}}` name the member in camelCase and CONSTANT_CASE.
  * Boundary: writes the one new destination directory and, when its glob is missing, one item in the target's
  *           `pnpm-workspace.yaml` (and, for a product's `app:mobile`, one entry in its root `runway.yaml`), then
  *           formats the member; with `dryRun` writes nothing and reports the glob and the entry.
  * Runtime: node
  * Governing contract: ADR 0126 (member shapes and scaffold templates); ADR 0294; ADR 0453 (decision 11); ADR 0515
  *                     (a created app renders from the shipped templates, STA-1954; an app member is added later, by
- *                     the developer, STA-3470); ADR 0436 (decision 3: an app only where no shell fits); ADR 0349;
- *                     ADR 0249 (decision 1: `--targets web,pwa,desktop`); STA-3664.
+ *                     the developer, STA-3470); ADR 0436 (decision 2: a product ships packages the shell lines load;
+ *                     decision 3: an app only where no shell fits); ADR 0349; ADR 0249 (decision 1:
+ *                     `--targets web,pwa,desktop`); STA-3664.
  */
 import crossSpawn from "cross-spawn";
 import {
@@ -67,6 +71,7 @@ import { ensureWorkspaceGlob } from "#node/scaffold/functions/ensure-workspace-g
 import { TARGET_RUNTIMES } from "#node/scaffold/constants/target-runtimes.constant";
 import { parseEntries } from "#node/scaffold/functions/parse-entries.function";
 import { parseTargets } from "#node/scaffold/functions/parse-targets.function";
+import { pickKindEntries } from "#node/scaffold/functions/pick-kind-entries.function";
 import { retargetCatalogs } from "#node/scaffold/functions/retarget-catalogs.function";
 import { scaffoldTemplates } from "#node/scaffold/functions/scaffold-templates.function";
 import type { ScaffoldOptions } from "#node/scaffold/types/scaffold-options.type";
@@ -119,9 +124,14 @@ const NAME_RE = /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/;
 // future `defineApp` call is never matched.
 const TARGETS_RE = /^(\s*)targets:\s*\[[^\]]*\]/m;
 // Spaces tolerated: oxfmt rewrites `{{TITLE}}` inside JSX text to `{{ TITLE }}`.
-const TOKEN_RE = /\{\{\s*(NAME|PACKAGE|PASCAL|TITLE|DESCRIPTION|PORT|CATEGORY|ENTRIES)\s*\}\}/g;
+const TOKEN_RE =
+  /\{\{\s*(NAME|PACKAGE|PASCAL|CAMEL|CONSTANT|TITLE|DESCRIPTION|PORT|CATEGORY|ENTRIES)\s*\}\}/g;
 const pascal = (n: string): string =>
   n.replaceAll(/(^|-)([a-z0-9])/g, (_, __: string, c: string) => c.toUpperCase());
+/** `billing-ui` to `billingUi`, a function or variable name. */
+const camel = (n: string): string => n.charAt(0) + pascal(n).slice(1);
+/** `billing-ui` to `BILLING_UI`, a constant's name. */
+const constantCase = (n: string): string => n.toUpperCase().replaceAll("-", "_");
 const titleCase = (n: string): string =>
   n.replaceAll(/(^|-)([a-z0-9])/g, (_, s: string, c: string) => (s ? " " : "") + c.toUpperCase());
 
@@ -179,6 +189,29 @@ const aliasOf = (dir: string): string[] => [
   `./${dir}/*.tsx`,
   `./${dir}/*/index.ts`,
 ];
+
+/**
+ * A UI package's `imports` map: `#core/*` for its words and types, one alias per entry folder its picked entries bring
+ * (`#react/*`, `#native/*`), and gen's `#stackra/*`.
+ */
+const uiPackageImports = (folders: readonly string[]): Record<string, string[]> => ({
+  "#core/*": aliasOf("src/core"),
+  ...Object.fromEntries([...new Set(folders)].map((f) => [`#${f}/*`, aliasOf(`src/${f}`)])),
+  "#stackra/*": aliasOf(".stackra/gen"),
+});
+
+/** `extra` merged into the `field` map of `pkg`, sorted by name as package.json keeps it. */
+function mergeDependencies(
+  pkg: Record<string, unknown>,
+  field: string,
+  extra: Readonly<Record<string, string>>,
+): void {
+  if (Object.keys(extra).length === 0) return;
+  const merged = { ...(pkg[field] as Record<string, string> | undefined), ...extra };
+  pkg[field] = Object.fromEntries(
+    Object.entries(merged).toSorted(([a], [b]) => a.localeCompare(b)),
+  );
+}
 
 /** A package's `imports` map: one alias per `src/` folder it has (ADR 0294 decision 15), and gen's `#stackra/*`. */
 const packageImports = (picked: readonly string[]): Record<string, string[]> => ({
@@ -263,7 +296,8 @@ export function scaffold({
   home = workspaceRoot(process.cwd()),
   root = home,
   category,
-  entries = [],
+  // No default: an absent `--entries` gives a UI package every entry, while an empty list picks none.
+  entries,
   data = false,
   description,
   summary,
@@ -294,7 +328,9 @@ export function scaffold({
       `invalid name "${name}" — ${kind} names cannot contain hyphens (Android package segment)`,
     );
   if (data && !spec.data) throw new Error(`--data applies to package only, not ${kind}`);
-  if (spec.category && !CATEGORY_NAMES.includes(category ?? ""))
+  // A kind with a default category (a UI package: `experience`) takes it when `--category` is not given.
+  const categoryDir = category ?? spec.defaultCategory;
+  if (spec.category && !CATEGORY_NAMES.includes(categoryDir ?? ""))
     throw new Error(`--category is required, one of: ${CATEGORY_NAMES.join(", ")}`);
   if (!description?.trim())
     throw new Error(
@@ -309,9 +345,15 @@ export function scaffold({
   const picked = kind === "package" ? parseEntries(entries) : [];
   // Checked before anything is written: an unknown target, or `--targets` on a kind without any, writes nothing.
   const targets = parseTargets(kind, targetsFlag);
+  // A kind with its own entry set (a UI package): the entries `--entries` names from it, every one by default.
+  const ownPicked = spec.entries === undefined ? [] : pickKindEntries(spec.entries, entries);
+  const ownEntries = ownPicked.flatMap((e) => {
+    const entry = spec.entries?.[e];
+    return entry === undefined ? [] : [{ name: e, ...entry }];
+  });
   const templates = scaffoldTemplates(home);
 
-  const rel = spec.dest(name, category);
+  const rel = spec.dest(name, categoryDir);
   const dest = join(root, rel);
   if (existsSync(dest)) throw new Error(`${rel} already exists`);
 
@@ -321,7 +363,13 @@ export function scaffold({
   const glob = existsSync(workspace)
     ? ensureWorkspaceGlob(readFileSync(workspace, "utf8"), rel, spec.workspace)
     : undefined;
-  const exported = kind === "package" ? packageExports(rel) : [];
+  // A package exports its config class and root module; a UI package one `./<entry>` per picked entry.
+  const exported: [string, string, string][] =
+    kind === "package"
+      ? packageExports(rel)
+      : ownEntries.map((e): [string, string, string] => [`./${e.name}`, e.name, e.source]);
+  // Both are libraries: exports and imports written, the package's name, a LICENSE.
+  const library = kind === "package" || spec.entries !== undefined;
   const app = kind.startsWith("app:");
   // The name `stackra new package` would give: `@figentra/<name>` (an app) or `@stackra/<name>` in core, the
   // product's name in a product. A tooling preset keeps its `@stackra/<name>-config`.
@@ -346,10 +394,12 @@ export function scaffold({
     NAME: name,
     PACKAGE: kind === "tooling" ? `@stackra/${name}-config` : naming.packageName,
     PASCAL: pascal(name),
+    CAMEL: camel(name),
+    CONSTANT: constantCase(name),
     TITLE: title ?? titleCase(name),
     DESCRIPTION: description,
     PORT: String(port ?? (spec.ports ? freePort(root, spec.ports) : "")),
-    CATEGORY: category ?? "",
+    CATEGORY: categoryDir ?? "",
     ENTRIES: exported
       .map(([, out, src]) => `${JSON.stringify(out)}: ${JSON.stringify(src)}`)
       .join(", "),
@@ -364,6 +414,7 @@ export function scaffold({
   const sources = [
     join(templates, spec.tpl),
     ...picked.map((e) => join(templates, "packages/entries", e)),
+    ...ownEntries.map((e) => join(templates, e.tpl)),
     ...(data ? [join(templates, "packages/data")] : []),
   ];
   const files: string[] = [];
@@ -378,7 +429,7 @@ export function scaffold({
       if (BINARY_RE.test(out)) copyFileSync(src, target);
       else writeFileSync(target, fill(readFileSync(src, "utf8"), /\.jsonc?$/.test(out)));
     }
-  const licensed = kind === "package" || kind === "tooling";
+  const licensed = library || kind === "tooling";
   // The app's own licence choice (the root package.json's `license`, from `stackra create --license`), or undefined
   // for a target that states none, such as an empty folder given to `--repo`.
   const appLicense = appLicence(root);
@@ -397,13 +448,23 @@ export function scaffold({
   if (!dryRun) {
     const file = join(dest, "package.json");
     const pkg = JSON.parse(readFileSync(file, "utf8")) as Record<string, unknown>;
-    if (kind === "package") {
+    if (library) {
       pkg["exports"] = {
         ...Object.fromEntries(exported.map(([key, out, src]) => [key, exportOf(out, src)])),
         // Static files at the package root (ADR 0177 and ADR 0234, amendments of 2026-10-21).
         "./assets/*": "./assets/*",
       };
-      pkg["imports"] = packageImports(picked);
+      pkg["imports"] =
+        kind === "package"
+          ? packageImports(picked)
+          : uiPackageImports(ownEntries.map((e) => e.folder));
+      // What each picked entry needs beyond the template: react-router for the console, react-native for native.
+      for (const field of ["peerDependencies", "devDependencies"] as const)
+        mergeDependencies(
+          pkg,
+          field,
+          Object.assign({}, ...ownEntries.map((e) => e[field] ?? {})) as Record<string, string>,
+        );
       // The name `stackra new package` gives the same member: `@stackra/<name>` here, the product's name in a product.
       pkg["name"] = naming.packageName;
     }
@@ -418,6 +479,7 @@ export function scaffold({
         // Each chosen target's runtimes: the desktop target's main process runs on node (STA-3664).
         ...(targets ?? []).flatMap((target) => TARGET_RUNTIMES[target] ?? []),
         ...picked.map((e) => ENTRY_RUNTIMES[e]).filter((r): r is string => Boolean(r)),
+        ...ownEntries.map((e) => e.runtime),
       ],
       summary: summary.trim(),
       keywords: (Array.isArray(keywords) ? keywords : String(keywords).split(","))
