@@ -116,6 +116,7 @@
     "@stackra/errors": "workspace:*",
     "@stackra/iam": "workspace:*",
     "@stackra/settings": "workspace:*",
+    "@stackra/support": "workspace:*",
     "@stackra/validation": "workspace:*",
     "zod": "catalog:"
   },

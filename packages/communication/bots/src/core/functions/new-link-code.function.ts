@@ -7,7 +7,7 @@
  * Runtime: isomorphic
  * Governing contract: STA-3700 (one-time code linking).
  */
-import { base64url } from "#core/functions/base64url.function";
+import { base64url } from "@stackra/support";
 
 /** The length of a code in random bytes: 256 bits, far beyond guessing within its ten minutes. */
 const CODE_BYTES = 32;
@@ -19,5 +19,5 @@ const CODE_BYTES = 32;
  * const code = newLinkCode(); // "Jx3…" (43 characters)
  */
 export function newLinkCode(): string {
-  return base64url(crypto.getRandomValues(new Uint8Array(CODE_BYTES)));
+  return base64url.encode(crypto.getRandomValues(new Uint8Array(CODE_BYTES)));
 }
