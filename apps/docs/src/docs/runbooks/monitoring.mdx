@@ -17,12 +17,14 @@ other Workers and CI: logs from inside, uptime monitors from outside, and heartb
 
 ## What watches what
 
-| Host                          | Workers Logs (sampling) | Uptime monitors (Better Stack)                                                                                                                                           |
-| ----------------------------- | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `npm.stackra.figentra.com`    | on, every request (1.0) | `GET /-/ping` every 30 seconds; `GET /-/npm/v1/keys` every 5 minutes; the `@stackra/cli` install path (the `latest` dist-tag, its manifest, its tarball) every 5 minutes |
-| `docs.stackra.figentra.com`   | the docs Worker's       | `GET /` and `GET /llms.txt` (must hold `# Stackra`) every 60 seconds                                                                                                     |
-| `static.stackra.figentra.com` | on, one in ten (0.1)    | `GET /` and `GET /schemas/index.json` (must hold `"schemas"`) every 60 seconds; `GET /-/version` (must hold `"version"`) every 5 minutes                                 |
-| `turbo.stackra.figentra.com`  | on, one in ten (0.1)    | `GET /v8/artifacts/status` every 60 seconds, up on 401 (the route needs a token)                                                                                         |
+| Host                        | Workers Logs (sampling) | Uptime monitors (Better Stack)                                                                                                                                           |
+| --------------------------- | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `npm.stackra.figentra.com`  | on, every request (1.0) | `GET /-/ping` every 30 seconds; `GET /-/npm/v1/keys` every 5 minutes; the `@stackra/cli` install path (the `latest` dist-tag, its manifest, its tarball) every 5 minutes |
+| `docs.stackra.figentra.com` | the docs Worker's       | `GET /` and `GET /llms.txt` (must hold `# Stackra`) every 60 seconds                                                                                                     |
+| `static.figentra.com`       | on, one in ten (0.1)    | `GET /` and `GET /schemas/index.json` (must hold `"schemas"`) every 60 seconds; `GET /-/version` (must hold `"version"`) every 5 minutes                                 |
+| `turbo.figentra.com`        | on, one in ten (0.1)    | `GET /v8/artifacts/status` every 60 seconds, up on 401 (the route needs a token)                                                                                         |
+
+The static and turbo Workers answer on two hosts each (STA-3828): the shared `static.figentra.com` and `turbo.figentra.com`, which the monitors probe, and the permanent aliases `static.stackra.figentra.com` and `turbo.stackra.figentra.com`, which serve the same files and cache from the same Worker and are checked by the deploy smoke on every release (both hosts, `runway.yaml` `smoke`). An alias is never a redirect: published `$schema` links and older `TURBO_API` values keep resolving.
 
 | CI heartbeat (Better Stack) | Beaten by                                                                                                    | Period, grace     |
 | --------------------------- | ------------------------------------------------------------------------------------------------------------ | ----------------- |

@@ -11,7 +11,7 @@ targets:
     url: https://npm.stackra.figentra.com/
     note: the Stackra registry Worker (ADR 0453); production, so passive only
   - name: static
-    url: https://static.stackra.figentra.com/
+    url: https://static.figentra.com/
     note: stackra-static, the hosted static files Worker (workers/static, ADR 0284); production, so passive only
   - name: docs
     url: https://docs.stackra.figentra.com/

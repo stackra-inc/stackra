@@ -122,7 +122,7 @@ observability:
       url: https://npm.stackra.figentra.com/-/ping
       checkFrequencySeconds: 30
     - name: turbo-cache
-      url: https://turbo.stackra.figentra.com/v8/artifacts/status
+      url: https://turbo.figentra.com/v8/artifacts/status
       expectedStatusCodes: [401]
     - name: docs-llms
       url: https://docs.stackra.figentra.com/llms.txt

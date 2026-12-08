@@ -1,6 +1,6 @@
 # Stackra file contract:
-# Purpose: deploy workers/turbo-cache (the `stackra-turbo-cache` Cloudflare Worker, turbo.stackra.figentra.com, the
-#          Turborepo remote cache of ADR 0026), the `turbo-cache` member of runway.yaml, through Runway's
+# Purpose: deploy workers/turbo-cache (the `stackra-turbo-cache` Cloudflare Worker: turbo.figentra.com, and its alias
+#          turbo.stackra.figentra.com, the Turborepo remote cache of ADR 0026), the `turbo-cache` member of runway.yaml, through Runway's
 #          `cloudflare-workers` provider (runway-cloudflare-workers.yml, ADR 0352 decision 1): build, deploy, set the
 #          TURBO_CACHE_TOKEN Worker secret from CI's TURBO_TOKEN, then check `GET /v8/artifacts/status` with that token
 #          as the bearer. Runs on main pushes that touch the member or this file, and by hand (or

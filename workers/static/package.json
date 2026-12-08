@@ -2,7 +2,7 @@
   "name": "@figentra/worker-static",
   "version": "0.0.1",
   "private": true,
-  "description": "Stackra hosted static files: the Cloudflare static-assets Worker behind static.stackra.figentra.com.",
+  "description": "Stackra hosted static files: the Cloudflare static-assets Worker behind static.figentra.com (and its alias static.stackra.figentra.com).",
   "keywords": [
     "cdn",
     "cloudflare",
@@ -71,6 +71,6 @@
     "runtimes": [
       "node"
     ],
-    "summary": "Change this to publish a new kind of static file or JSON Schema at static.stackra.figentra.com; its Worker script answers only /-/version (the deploy smoke's proof); a build step lays out the assets."
+    "summary": "Change this to publish a new kind of static file or JSON Schema at static.figentra.com (the alias static.stackra.figentra.com serves the same); its Worker script answers only /-/version (the deploy smoke's proof); a build step lays out the assets."
   }
 }

@@ -1,4 +1,4 @@
-# yaml-language-server: $schema=https://static.stackra.figentra.com/schemas/runway/app.json
+# yaml-language-server: $schema=https://static.figentra.com/schemas/runway/app.json
 # Stackra file contract:
 # Purpose: the static Worker's dev port (ADR 0296 decision 1, ADR 0284 decision 8); `stackra gen` writes its
 #          `.claude/launch.json` and VS Code `dev: worker-static` entries from it, building `dist/site` first.

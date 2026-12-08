@@ -76,6 +76,7 @@
     "https://biomejs.dev/": true,
     "https://mintlify.com/": true,
     "https://opencode.ai/": true,
+    "https://static.figentra.com/schemas/": true,
     "https://static.stackra.figentra.com/schemas/": true
   },
   // A file's own `$schema` wins over these mappings, so they cover only files that carry none.
@@ -126,7 +127,7 @@
   "yaml.schemas": {
     // Installed tools: the package's own schema file, so it matches the pinned version exactly.
     "./node_modules/lefthook/schema.json": "lefthook.yml",
-    // Stackra's own schemas (tools/schemas; their $id is static.stackra.figentra.com, not hosted yet).
+    // Stackra's own schemas (tools/schemas; their $id names static.stackra.figentra.com (kept for existing schemas; both hosts serve them)).
     "./tools/schemas/mcp.schema.json": ".mcp.yaml",
     // Tools without a workspace package: the tool's own published schema.
     "https://raw.githubusercontent.com/DavidAnson/markdownlint/main/schema/markdownlint-config-schema.json": ".markdownlint.yaml",

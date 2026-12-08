@@ -27,7 +27,7 @@ import { r2Bucket } from "#node/functions/r2-bucket.function";
  *   bucket: "turbo-cache",
  *   expireDays: 7,
  *   script: "stackra-turbo-cache",
- *   domain: { hostname: "turbo.stackra.figentra.com", zoneId: zone.id },
+ *   domain: { hostname: "turbo.figentra.com", zoneId: zone.id },
  * });
  */
 export function turboCache(args: {

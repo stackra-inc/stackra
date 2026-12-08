@@ -1,6 +1,6 @@
 # Stackra file contract:
-# Purpose: deploy workers/static (the `stackra-static` Cloudflare Worker, static.stackra.figentra.com), the `static`
-#          member of runway.yaml, through Runway's `cloudflare-workers` provider (runway-cloudflare-workers.yml, ADR 0352
+# Purpose: deploy workers/static (the `stackra-static` Cloudflare Worker: static.figentra.com, and its permanent alias
+#          static.stackra.figentra.com), the `static` member of runway.yaml, through Runway's `cloudflare-workers` provider (runway-cloudflare-workers.yml, ADR 0352
 #          decision 1, ADR 0284). Runs on main and on schema release tags only, never on a pull request; by hand (or
 #          `pnpm runway promote <sha>`) it redeploys a given commit of main. The deployment message is the commit.
 # Secrets: CLOUDFLARE_API_TOKEN comes from the sops scope ci/deploy, decrypted by the provider job as itself (ADR 0525).
