@@ -396,6 +396,16 @@
       "entry": "node"
     },
     {
+      "name": "gates",
+      "aliases": [],
+      "hidden": false,
+      "audit": false,
+      "bin": true,
+      "class": "GatesCommand",
+      "file": "src/node/commands/gates.command.ts",
+      "entry": "node"
+    },
+    {
       "name": "gen",
       "aliases": [],
       "hidden": false,
