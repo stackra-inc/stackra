@@ -1,0 +1,62 @@
+---
+title: "Moving an app to a new host"
+description: "The order of a host or domain move, and the after-cutover checklist of every URL that lives outside the repository."
+---
+
+A host or domain move changes more than DNS. Sign-in providers, the identity server's redirect URIs and every
+webhook sender keep a URL on the old host. Until each one is changed, sign-in and webhooks keep going to the old host.
+Runway prints the list from what the repository declares.
+
+## Why sign-in fails with `state_not_found`
+
+After a move, a provider sends the person back to the callback URL it still holds, on the old host. The old host
+answers with a redirect to the new one. The state cookie was set on the new host, or is lost in the redirect, so the
+callback finds no state and fails with `state_not_found`. The fix is never in the code: change the callback URL in
+the provider's console. The checklist below lists each one.
+
+## The order
+
+1. **Deploy the prep first.** Deploy the change that serves the new host and redirects the old one, and confirm it is
+   live, before the flip. A prep change that was never deployed leaves the flip nothing to land on.
+2. **Create DNS early.** Resolvers cache "not found" for about 30 minutes. A record created at flip time looks broken
+   for that long.
+3. **List both host sets for Turnstile** until the old host is retired.
+4. **Flip**, then work through the checklist.
+5. **Expect errors in tabs left open.** Tabs opened on the old host before the move hit CSP `connect-src` errors. A
+   reload on the new host fixes them. Tell support to expect it.
+
+## The checklist
+
+```bash
+pnpm runway cutover checklist --from app.old.example --to app.example.com
+```
+
+In a deploy or flip job, also write it to the run summary:
+
+```bash
+pnpm runway cutover checklist --from app.old.example --to app.example.com --summary "$GITHUB_STEP_SUMMARY"
+```
+
+It reads:
+
+| Source                                                       | What it lists                                                                |
+| ------------------------------------------------------------ | ---------------------------------------------------------------------------- |
+| root `runway.yaml` `providers.oauth.<provider>.callbackPath` | each external sign-in provider's callback (Google also gets its origin)      |
+| `.stackra/zitadel/seed.yaml`                                 | each app's redirect and post-logout URIs on the old host, Sign in with Apple |
+| each member's `stackra.manifest.json` `integrations`         | each inbound webhook (`/webhooks/<module>/<name>`)                           |
+
+Declare a provider that calls back to the app's own host like this:
+
+```yaml
+providers:
+  oauth:
+    google: { callbackPath: /auth/callback/google }
+    github: { callbackPath: /auth/callback/github }
+```
+
+Each line shows the old URL, the new URL and where to change it: Google's OAuth client, the GitHub App (webhook URL,
+setup URL and callback URL), Linear, Apple's Services ID and the identity seed. For Stripe, edit the existing webhook
+endpoint in place. Never add a new one: a new endpoint gets a new signing secret, and the deployed secret then refuses
+every event. Then point the Stripe customer portal's return link at the new host.
+
+See [cutover checklist](/runway/cutover-checklist).

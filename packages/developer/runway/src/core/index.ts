@@ -15,7 +15,7 @@
  *          `WORKER_SERVICE_SETTINGS_SCHEMA`, `renderWorkerBindings`, `renderWorkerServiceConfig`,
  *          `renderWorkerBuildConfig`, `workerServiceSteps`, `WORKERS_SERVICE_CONFIG`, `workerNameOf`, `queueNamePrefixOf`, `durableObjectMigrationsOf`; its
  *          local dev run, STA-3294 Q10: `DevServiceRuntime`, `devServiceRuntimeOf`, `WORKER_DEV_SETTINGS`,
- *          `renderWorkerDevConfig`), the non-interactive EAS sequence check (`easPreflight`, `EAS_SEQUENCE`, `EasSequenceStep`, `appleTeamEnvOf`, `APPLE_TEAM_TYPES`, STA-3701), the transient platform failures a deploy retries (`transientReasonOf`, `TRANSIENT_PLATFORM_ERRORS`, STA-3696), the vault to Secrets Store sync preflight (`checkSecretsStoreSync`, `secretsStoreSyncLines`, `secretsStoreRequirementsOf`, `SECRETS_STORE_NAME_PATTERN`, STA-3698), the per-environment Secrets Store names (`secretsStoreNamesOf`, `checkSecretsStoreEnvironments`, `SecretsStoreBinding`, STA-3796), Runway's layers (`resolveRootRunway`, `resolveMemberRunway`, `renderResolvedRunway`,
+ *          `renderWorkerDevConfig`), the non-interactive EAS sequence check (`easPreflight`, `EAS_SEQUENCE`, `EasSequenceStep`, `appleTeamEnvOf`, `APPLE_TEAM_TYPES`, STA-3701), the after-cutover checklist of a host move (`cutoverChecklist`, `renderCutoverChecklist`, `CUTOVER_CONSOLES`, STA-3688), the transient platform failures a deploy retries (`transientReasonOf`, `TRANSIENT_PLATFORM_ERRORS`, STA-3696), the vault to Secrets Store sync preflight (`checkSecretsStoreSync`, `secretsStoreSyncLines`, `secretsStoreRequirementsOf`, `SECRETS_STORE_NAME_PATTERN`, STA-3698), the per-environment Secrets Store names (`secretsStoreNamesOf`, `checkSecretsStoreEnvironments`, `SecretsStoreBinding`, STA-3796), Runway's layers (`resolveRootRunway`, `resolveMemberRunway`, `renderResolvedRunway`,
  *          `HostingPreset`, `RunwayValueSource`, plan item A42: the effective configuration `stackra runway show
  *          --resolved` prints and a self-hosted driver reads), the root defaults table and its comparison
  *          (`RUNWAY_DEFAULTS`, `RunwayKeyLevel`, `compareWithDefaults`, the owner's direction of 2026-12-04), the
@@ -88,6 +88,11 @@ export { SECRETS_STORE_NAME_RULE } from "#core/constants/secrets-store-name-rule
 export type { SecretsStoreRequirement } from "#core/types/secrets-store-requirement.type";
 export type { SecretsStoreBinding } from "#core/types/secrets-store-binding.type";
 export type { SecretsStoreSyncReport } from "#core/types/secrets-store-sync-report.type";
+export { CUTOVER_CONSOLES } from "#core/constants/cutover-consoles.constant";
+export { cutoverChecklist } from "#core/functions/cutover-checklist.function";
+export { renderCutoverChecklist } from "#core/functions/render-cutover-checklist.function";
+export type { CutoverChecklistItem } from "#core/types/cutover-checklist-item.type";
+export type { CutoverSources } from "#core/types/cutover-sources.type";
 export { renderWorkerBuildConfig } from "#core/functions/render-worker-build-config.function";
 export { renderWorkerDevConfig } from "#core/functions/render-worker-dev-config.function";
 export { renderWorkerServiceConfig } from "#core/functions/render-worker-service-config.function";
