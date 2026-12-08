@@ -13,7 +13,7 @@
  *          step (STA-265), the Worker version proof (`WORKER_VERSION`, `WorkerVersionProof`, `servedVersionProblem`,
  *          STA-2786), the generated Workers service target (ADR 0542: `WORKER_BUILD_FACTS_SCHEMA`,
  *          `WORKER_SERVICE_SETTINGS_SCHEMA`, `renderWorkerBindings`, `renderWorkerServiceConfig`,
- *          `renderWorkerBuildConfig`, `workerServiceSteps`, `WORKERS_SERVICE_CONFIG`, `workerNameOf`, `queueNamePrefixOf`, `durableObjectMigrationsOf`), Runway's layers (`resolveRootRunway`, `resolveMemberRunway`, `renderResolvedRunway`,
+ *          `renderWorkerBuildConfig`, `workerServiceSteps`, `WORKERS_SERVICE_CONFIG`, `workerNameOf`, `queueNamePrefixOf`, `durableObjectMigrationsOf`), the transient platform failures a deploy retries (`transientReasonOf`, `TRANSIENT_PLATFORM_ERRORS`, STA-3696), Runway's layers (`resolveRootRunway`, `resolveMemberRunway`, `renderResolvedRunway`,
  *          `HostingPreset`, `RunwayValueSource`, plan item A42: the effective configuration `stackra runway show
  *          --resolved` prints and a self-hosted driver reads), the root defaults table and its comparison
  *          (`RUNWAY_DEFAULTS`, `RunwayKeyLevel`, `compareWithDefaults`, the owner's direction of 2026-12-04), the
@@ -57,6 +57,9 @@ export { durableObjectMigrationsOf } from "#core/functions/durable-object-migrat
 export { durableObjectTag } from "#core/functions/durable-object-tag.function";
 export { queueNamePrefixOf } from "#core/functions/queue-name-prefix-of.function";
 export { renderWorkerBindings } from "#core/functions/render-worker-bindings.function";
+export { TRANSIENT_PLATFORM_ERRORS } from "#core/constants/transient-platform-errors.constant";
+export { transientReasonOf } from "#core/functions/transient-reason-of.function";
+export type { TransientPlatformError } from "#core/types/transient-platform-error.type";
 export { renderWorkerBuildConfig } from "#core/functions/render-worker-build-config.function";
 export { renderWorkerServiceConfig } from "#core/functions/render-worker-service-config.function";
 export { workerNameOf } from "#core/functions/worker-name-of.function";

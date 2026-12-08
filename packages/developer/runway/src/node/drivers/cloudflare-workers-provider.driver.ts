@@ -87,9 +87,12 @@ import type { WorkerDrift } from "#core/types/worker-drift.type";
 import type { WorkerExporter } from "#core/types/worker-exporter.type";
 import { readMemberSecrets } from "#node/functions/read-member-secrets.function";
 import { runProgram } from "#node/functions/run-program.function";
+import { withTransientRetry } from "#node/functions/with-transient-retry.function";
+import { workerVarsOf } from "#node/functions/worker-vars-of.function";
 import type { CommandRunner } from "#node/types/command-runner.type";
 import type { DeployRunways } from "#node/types/deploy-runways.type";
 import type { SmokeAnswer } from "#node/types/smoke-answer.type";
+import type { WorkerVars } from "#node/types/worker-vars.type";
 
 /** One parsed member of `targets.cloudflare-workers.members`. */
 type Member = z.output<typeof CLOUDFLARE_WORKERS_SETTINGS_SCHEMA>["members"][string];
@@ -260,6 +263,13 @@ export class CloudflareWorkersProviderDriver extends Driver(RunwayProvider) {
   /** The wait between smoke attempts; a test sets 0. */
   smokeIntervalMs = 10_000;
 
+  /**
+   * The wait before each retry of a wrangler command that failed with a transient platform failure
+   * (`TRANSIENT_PLATFORM_ERRORS`, such as "listing containers failed"); its length is the retry limit. Any other
+   * failure is never retried (STA-3696). A test sets zeros.
+   */
+  retryDelaysMs: readonly number[] = [5000, 15_000];
+
   /** The clock, in epoch ms; a test replaces it. */
   now: () => number = Date.now;
 
@@ -343,7 +353,7 @@ export class CloudflareWorkersProviderDriver extends Driver(RunwayProvider) {
         })),
         {
           command: "pnpm",
-          args: this.uploadArgs(member, sha, (name) => `$${name}`, {
+          args: this.uploadArgs(member, sha, this.planVars(target, key, member), {
             migrating,
             secrets: Object.keys(member.secrets).length > 0,
           }),
@@ -390,6 +400,10 @@ export class CloudflareWorkersProviderDriver extends Driver(RunwayProvider) {
         this.facts.set(key, await this.exportFacts(target, key, member));
       }
     for (const [key, member] of members) this.checkValues(target, key, member);
+    // A required config name the code reads and this deploy passes nowhere is named before anything ships (STA-3696).
+    for (const [key, member] of members)
+      for (const warning of this.varsOf(target, key, member).warnings)
+        this.say(key, `warning: ${warning}`);
     // Read every Worker's values before anything ships: a missing secret fails with nothing changed.
     const secrets = new Map<string, ReadonlyMap<string, string>>();
     for (const [key, member] of members) {
@@ -559,7 +573,7 @@ export class CloudflareWorkersProviderDriver extends Driver(RunwayProvider) {
           );
           output = await this.exec(
             "pnpm",
-            this.uploadArgs(member, sha, (name) => this.env[name] ?? "", {
+            this.uploadArgs(member, sha, this.varsOf(target, key, member).values, {
               migrating,
               file,
               config: place.config,
@@ -779,7 +793,7 @@ export class CloudflareWorkersProviderDriver extends Driver(RunwayProvider) {
       })),
       {
         command: "pnpm",
-        args: this.uploadArgs(member, sha, (name) => `$${name}`, {
+        args: this.uploadArgs(member, sha, this.planVars(target, key, member), {
           config: place.config,
           secrets:
             facts === undefined || Object.keys(this.secretsOf(key, member, facts)).length > 0,
@@ -826,11 +840,20 @@ export class CloudflareWorkersProviderDriver extends Driver(RunwayProvider) {
     cwd: string,
     env?: Readonly<Record<string, string>>,
   ): Promise<string> {
-    try {
-      return await this.run(command, args, {
+    const once = () =>
+      this.run(command, args, {
         cwd,
         ...(env === undefined ? {} : { env }),
         onLine: (line) => this.log(this.mask(`  | ${line}`)),
+      });
+    try {
+      // Only wrangler talks to the platform: a transient answer there is retried with backoff, anything else is not.
+      if (args[0] !== WRANGLER[0] || args[1] !== WRANGLER[1]) return await once();
+      return await withTransientRetry(once, {
+        label: `wrangler ${args.slice(2, 4).join(" ")}`,
+        delaysMs: this.retryDelaysMs,
+        sleep: this.sleep,
+        log: (line) => this.log(this.mask(line)),
       });
     } catch (error) {
       const message = errorText(error);
@@ -848,12 +871,13 @@ export class CloudflareWorkersProviderDriver extends Driver(RunwayProvider) {
 
   /**
    * `wrangler versions upload` (or `wrangler deploy` when migrating) with the commit as its message, the rendered
-   * `config` of a generated service, each var from `valueOf` and, when `secrets`, the secrets from `file`.
+   * `config` of a generated service, each of `vars` (name and value, `workerVarsOf`) and, when `secrets`, the secrets
+   * from `file`.
    */
   private uploadArgs(
     member: Member,
     sha: string,
-    valueOf: (name: string) => string,
+    vars: WorkerVars["values"],
     options: {
       readonly migrating?: boolean | undefined;
       readonly file?: string | undefined;
@@ -867,7 +891,7 @@ export class CloudflareWorkersProviderDriver extends Driver(RunwayProvider) {
       ...(options.config === undefined ? [] : ["--config", options.config]),
       "--message",
       sha,
-      ...member.vars.flatMap((name) => ["--var", `${name}:${valueOf(name)}`]),
+      ...vars.flatMap(([name, value]) => ["--var", `${name}:${value}`]),
       ...(options.secrets ? ["--secrets-file", options.file ?? "<secrets-file>"] : []),
     ];
   }
@@ -1274,6 +1298,8 @@ export class CloudflareWorkersProviderDriver extends Driver(RunwayProvider) {
           message: `Set ${name} in the deploy job's environment (the smoke bearer)`,
         })),
     ];
+    // Every non-secret config the app declares must have a value: a var left unset fails here, not in production.
+    issues.push(...this.varsOf(target, key, member).issues);
     const facts = this.facts.get(key);
     const service = member.service;
     if (service !== undefined && facts !== undefined) {
@@ -1315,6 +1341,48 @@ export class CloudflareWorkersProviderDriver extends Driver(RunwayProvider) {
       select: ["--name", workerNameOf(member.service.name, key, target.environment)],
       config: WORKER_SERVICE_FILES.deploy,
     };
+  }
+
+  /**
+   * The non-secret vars `member`'s version is uploaded with, from its runway's vars and the target entry's `vars` and
+   * `optionalVars`, with the refusals and warnings of `workerVarsOf` (STA-3696).
+   */
+  private varsOf(target: DeployTarget, key: string, member: Member): WorkerVars {
+    return workerVarsOf({
+      key,
+      path: member.path,
+      vars: member.vars,
+      optionalVars: member.optionalVars,
+      passedElsewhere: [
+        ...Object.keys(this.secretsOf(key, member)),
+        ...Object.keys(member.service?.secretsStore?.secrets ?? {}),
+        ...(member.service === undefined ? [] : [member.service.migrationsUrl]),
+      ],
+      environment: target.environment,
+      runways: this.runways,
+      env: this.env,
+    });
+  }
+
+  /**
+   * The vars a plan prints: the same names as a deploy, a literal runway value as written and every value read from
+   * the job's environment as `$NAME`, since a plan reads no value.
+   */
+  private planVars(target: DeployTarget, key: string, member: Member): WorkerVars["values"] {
+    const placeholders = new Proxy<Record<string, string>>(
+      {},
+      { get: (_, name) => (typeof name === "string" ? `$${name}` : undefined) },
+    );
+    return workerVarsOf({
+      key,
+      path: member.path,
+      vars: member.vars,
+      optionalVars: member.optionalVars,
+      passedElsewhere: [],
+      environment: target.environment,
+      runways: this.runways,
+      env: placeholders,
+    }).values;
   }
 
   /**
