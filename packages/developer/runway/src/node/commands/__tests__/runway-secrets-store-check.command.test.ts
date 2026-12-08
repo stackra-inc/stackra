@@ -37,11 +37,14 @@ targets:
               REVIEW_SIGNIN_CODE: agentic_review_signin_code
 `;
 
-/** Runs the command in a fresh repository, the names file answered by `names` (undefined: no file passed). */
-async function run(names: string | undefined) {
+/**
+ * Runs the command in a fresh repository whose root runway is `runway`, the names file answered by `names`
+ * (undefined: no file passed).
+ */
+async function run(names: string | undefined, runway = ROOT_RUNWAY) {
   const cwd = mkdtempSync(join(tmpdir(), "runway-store-check-"));
   writeFileSync(join(cwd, "pnpm-workspace.yaml"), "packages: []\n");
-  writeFileSync(join(cwd, "runway.yaml"), ROOT_RUNWAY);
+  writeFileSync(join(cwd, "runway.yaml"), runway);
   const read: string[] = [];
   class Check extends RunwaySecretsStoreCheckCommand {
     override readNames = (path: string) => {
@@ -78,6 +81,27 @@ describe(RunwaySecretsStoreCheckCommand, () => {
     );
     expect(result.exitCode).toBe(0);
     expect(output).toContain("secrets store preflight passed: 2 required, 2 vault names checked");
+  });
+
+  /**
+   * A store name in the runway that breaks the rule makes the Workers target unparseable: the check fails, naming the
+   * path, instead of passing with no required secret read (review of STA-3698).
+   */
+  it("fails, naming the path, when the runway's Workers target does not parse", async () => {
+    const broken = ROOT_RUNWAY.replace(
+      "REVIEW_SIGNIN_CODE: agentic_review_signin_code",
+      "REVIEW_SIGNIN_CODE: agentic_review_signin_code.",
+    );
+    const { result, output } = await run(
+      "agentic_ops_staff_emails\nagentic_review_signin_code\n",
+      broken,
+    );
+    expect(result.exitCode).toBe(1);
+    expect(output).toContain(
+      "targets.cloudflare-workers.members.platform.service.secretsStore.secrets.REVIEW_SIGNIN_CODE",
+    );
+    expect(output).toContain("does not parse");
+    expect(output).not.toContain("preflight passed");
   });
 
   /** Without a listing the runway's names pass the rule, and the output says the vault was not checked. */

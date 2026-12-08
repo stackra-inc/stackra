@@ -10,7 +10,9 @@
  * Boundary: names only: the names file holds names, never values, and no line prints a value. The command writes
  *           nothing anywhere (the store is filled by the vault's own sync, which the owner configures; ADR 0542
  *           decision 8). Blank lines and `#` comments in the names file are skipped; every other line is a name as
- *           written, so a trailing dot or space is reported, never trimmed away.
+ *           written, so a trailing dot or space is reported, never trimmed away. A root runway whose
+ *           `targets.cloudflare-workers` block does not parse (a store name that breaks the rule, or any other fault)
+ *           fails the check, naming each fault's path: its required list cannot be read, so a pass would be silent.
  * Runtime: node
  * Governing contract: ADR 0542 (decision 8); ADR 0173 (names in git, values never); STA-3698.
  */
@@ -20,6 +22,7 @@ import { resolve } from "node:path";
 import { Command, Option, type CommandIo } from "@stackra/console";
 import { Str } from "@stackra/validation";
 
+import { CLOUDFLARE_WORKERS_SETTINGS_SCHEMA } from "#core/constants/cloudflare-workers-settings-schema.constant";
 import { checkSecretsStoreSync } from "#core/functions/check-secrets-store-sync.function";
 import { secretsStoreRequirementsOf } from "#core/functions/secrets-store-requirements-of.function";
 import { secretsStoreSyncLines } from "#core/functions/secrets-store-sync-lines.function";
@@ -53,7 +56,21 @@ export class RunwaySecretsStoreCheckCommand extends Command({
    */
   async handle(io: CommandIo): Promise<number> {
     const root = repositoryRoot(io.cwd);
-    const required = secretsStoreRequirementsOf(readRunways(root).root);
+    const runway = readRunways(root).root;
+    // A Workers target that does not parse yields no required list: refuse it instead of passing with nothing checked.
+    const target = runway.targets?.["cloudflare-workers"];
+    if (target !== undefined) {
+      const parsed = CLOUDFLARE_WORKERS_SETTINGS_SCHEMA.safeParse(target);
+      if (!parsed.success) {
+        for (const issue of parsed.error.issues)
+          io.output.error(`targets.cloudflare-workers.${issue.path.join(".")}: ${issue.message}`);
+        io.output.error(
+          "secrets store preflight failed: targets.cloudflare-workers in runway.yaml does not parse, so its required store secrets cannot be read; fix it (runway validate) before the sync",
+        );
+        return 1;
+      }
+    }
+    const required = secretsStoreRequirementsOf(runway);
     const vault =
       this.names === undefined
         ? undefined
