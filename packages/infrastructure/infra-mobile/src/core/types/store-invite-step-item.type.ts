@@ -10,7 +10,7 @@ import type { StoreInviteStep } from "#core/enums/store-invite-step.enum";
 
 /** One step of a store-account invite. */
 export type StoreInviteStepItem = {
-  /** The step. */
+  /** The step code, which the UI turns into words. */
   readonly step: StoreInviteStep;
   /** Who takes it: the member in the store's console, or the platform. */
   readonly actor: "member" | "platform";

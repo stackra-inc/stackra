@@ -20,7 +20,7 @@ import type { StoreAccountStep } from "#contracts/types/store-account-step.type"
 
 /** Props shared by the web and native `StoreAccountConnection`. */
 export interface StoreAccountConnectionContractProps {
-  /** The store. */
+  /** The app store this card is for: `app_store` or `google_play`. */
   readonly store: AppStoreKind;
   /** Where the account stands. */
   readonly status: StoreAccountState;

@@ -11,7 +11,7 @@
  */
 import { keys } from "@stackra/i18n";
 
-/** StoreAccountConnection's keys. */
+/** The typed keys of every word StoreAccountConnection shows by default. */
 export const STORE_ACCOUNT_CONNECTION_KEYS = keys({
   ui: {
     store_account_connection: {

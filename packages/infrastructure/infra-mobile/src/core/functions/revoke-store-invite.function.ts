@@ -11,8 +11,9 @@
  * Governing contract: ADR 0439 (decision 8); STA-3666 (acceptance: revoking stops later jobs from using it).
  */
 import { StoreAccountStatus } from "#core/enums/store-account-status.enum";
-import { StoreInviteRefusedError } from "#core/errors/store-invite-refused.error";
+import { ownStoreInvite } from "#core/functions/own-store-invite.function";
 import type { StoreInvite } from "#core/types/store-invite.type";
+import type { StoreInviteContext } from "#core/types/store-invite-context.type";
 
 /**
  * The revoked invite.
@@ -24,12 +25,8 @@ import type { StoreInvite } from "#core/types/store-invite.type";
  * const revoked = revokeStoreInvite(invite, { scopeId: "scp_acme", at: new Date() });
  * // revoked.status === "revoked"; delete revoked.key?.vaultName from the scope's secret store
  */
-export function revokeStoreInvite(
-  invite: StoreInvite,
-  context: { readonly scopeId: string; readonly at: Date },
-): StoreInvite {
-  if (invite.scopeId !== context.scopeId)
-    throw new StoreInviteRefusedError("scope_mismatch", invite.store);
+export function revokeStoreInvite(invite: StoreInvite, context: StoreInviteContext): StoreInvite {
+  ownStoreInvite(invite, context.scopeId);
   if (invite.status === StoreAccountStatus.Revoked) return invite;
   return {
     ...invite,

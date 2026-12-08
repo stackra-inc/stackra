@@ -41,4 +41,5 @@ export type { StoreAccountStatusView } from "#core/types/store-account-status-vi
 export type { StoreAppClaims } from "#core/types/store-app-claims.type";
 export type { StoreConnection } from "#core/types/store-connection.type";
 export type { StoreInvite } from "#core/types/store-invite.type";
+export type { StoreInviteContext } from "#core/types/store-invite-context.type";
 export type { StoreInviteStepItem } from "#core/types/store-invite-step-item.type";
