@@ -1,3 +1,8 @@
+# Purpose: the git hooks lefthook installs with `pnpm install`: pre-commit format, lint, secret and public-content
+#          checks; commit-msg repairs then commitlint; pre-push catches the Quality Gate's process traps (STA-3766).
+# Boundary: local checks only; each step says when a missing tool stopped it, and the Quality Gate runs every check
+#           again on the pull request. Nothing here skips or weakens a CI check.
+# Owner: release-operations · Secrets: forbidden
 pre-commit:
   parallel: true
   jobs:
@@ -60,11 +65,37 @@ pre-commit:
           echo "shfmt not installed (mise install) — CI still checks"
         fi
 commit-msg:
+  # Jobs run in order (no `parallel`): the fixer repairs the message file first, then commitlint judges the result.
+  # piped: a message the fixer has refused (with its reason) stops there instead of being judged twice.
+  piped: true
   jobs:
+    # STA-3766: appends `Refs: STA-<n>` from the branch name, lower-cases a capitalised subject start, and names the
+    # traps it cannot repair (a header over 100 characters, a `word:` body line). It never replaces commitlint.
+    - name: gate-traps
+      run: |
+        if command -v node >/dev/null 2>&1; then
+          node tools/scripts/git-hook-commit-msg.mjs {1}
+        else
+          echo "commit-msg fixer skipped: node not installed (mise install); commitlint and the Quality Gate still check"
+        fi
     - name: commitlint
       run: |
         if [ -x node_modules/.bin/commitlint ]; then
           NODE_OPTIONS=--conditions=@stackra/source node_modules/.bin/commitlint --edit {1}
         else
           echo "commitlint not installed (pnpm install); the Quality Gate checks the pull request's commits"
+        fi
+pre-push:
+  jobs:
+    # STA-3766: stops a push the Quality Gate would fail for a process reason, with the fix: a branch that is not
+    # `figentra/sta-<n>-<slug>` (the Linear key check), a member the push changes whose committed manifests or
+    # compiled migrations are stale (`stackra gen --check`, regenerated on the spot), and a locale catalogue copy that
+    # lacks keys of its `en` copy. use_stdin hands the script git's `<local ref> <sha> <remote ref> <sha>` lines.
+    - name: gate-traps
+      use_stdin: true
+      run: |
+        if command -v node >/dev/null 2>&1; then
+          node tools/scripts/git-hook-pre-push.mjs
+        else
+          echo "pre-push check skipped: node not installed (mise install); the Quality Gate still checks"
         fi

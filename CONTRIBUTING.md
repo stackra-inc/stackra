@@ -35,7 +35,11 @@ pnpm install --frozen-lockfile --filter='!@figentra/mobile' --filter='!@figentra
 - The two filtered members, the mobile app and the playground, use Uniwind Pro, whose install step
   needs a paid licence token. Without one, a plain `pnpm install` stops with a `uniwind-pro`
   postinstall error. The filtered install is exactly what CI runs, and every other member works.
-- `pnpm install` also installs the git hooks (lefthook), which format and lint what you commit.
+- `pnpm install` also installs the git hooks (lefthook), which format and lint what you commit. The
+  commit-msg hook adds the `Refs: STA-<n>` line from a `figentra/sta-<n>-…` branch name and lower-cases a
+  capitalised subject start; the pre-push hook stops a push from a branch that is not Linear-named, with a
+  stale generated manifest (it regenerates it for you to commit) or with a locale file missing keys of its
+  English copy. CI runs every one of these checks again.
 - `pnpm run doctor` checks your machine and says what is missing. It runs the Stackra CLI, so build
   it once first: `pnpm exec turbo run build --filter=@stackra/cli`. (Plain `pnpm doctor` runs pnpm's
   own check instead.) The Xcode and iOS simulator checks matter only for the mobile app.
