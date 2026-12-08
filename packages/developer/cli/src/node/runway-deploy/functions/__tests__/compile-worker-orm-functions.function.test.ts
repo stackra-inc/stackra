@@ -66,7 +66,9 @@ describe(compileWorkerOrmFunctions, () => {
     );
     expect(bundled.outfile?.startsWith(join(folder, ".stackra/worker"))).toBe(true);
     expect(existsSync(bundled.outfile ?? "")).toBe(false);
-    expect(lines).toEqual(["  ✓ compiled 12 MikroORM 7.2.5 entity functions for the Workers boot"]);
+    expect(lines).toEqual([
+      "  ✓ compiled 12 MikroORM 7.2.5 entity functions for the Workers boot\n",
+    ]);
   });
 
   it("does nothing for a service whose Workers boot connects no Hyperdrive database", async () => {

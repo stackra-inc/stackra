@@ -67,7 +67,7 @@ export async function compileWorkerOrmFunctions(
     const compiled = loaded.compileOrmFunctions();
     writeFileSync(join(folder, WORKER_FILES.ormFunctions), compiled.source);
     io.out(
-      `  ✓ compiled ${compiled.count} MikroORM ${compiled.version} entity functions for the Workers boot`,
+      `  ✓ compiled ${compiled.count} MikroORM ${compiled.version} entity functions for the Workers boot\n`,
     );
     return compiled.count;
   } catch (error) {
