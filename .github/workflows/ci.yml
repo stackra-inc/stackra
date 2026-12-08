@@ -152,7 +152,7 @@ jobs:
           actionlint
           zizmor --config .github/zizmor.yml .github/workflows
 
-      # STA-1393: Turborepo remote cache (turbo.stackra.figentra.com). Exports TURBO_API, TURBO_TOKEN, TURBO_TEAM and
+      # STA-1393: Turborepo remote cache (turbo.figentra.com). Exports TURBO_API, TURBO_TOKEN, TURBO_TEAM and
       # TURBO_REMOTE_CACHE_SIGNATURE_KEY from ci/build/turbo (ADR 0525, amendment 2026-12-05): this job signs in to the
       # vault as itself over GitHub OIDC and reads only that folder. Skipped on fork pull requests
       # (no OIDC token there): turbo then has no TURBO_TOKEN and uses its local cache only, so no `--cache` flag is

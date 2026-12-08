@@ -1,4 +1,4 @@
-# yaml-language-server: $schema=https://static.stackra.figentra.com/schemas/runway/root.json
+# yaml-language-server: $schema=https://static.figentra.com/schemas/runway/root.json
 # Stackra file contract:
 # Purpose: core's ROOT runway (ADR 0296): where Stackra's own deployables run and how they ship. Core deploys only
 #          its own infrastructure (ADR 0170 decision 1): the shared Figentra Workers, each on its main host with the old
@@ -109,18 +109,18 @@ observability:
       url: https://docs.stackra.figentra.com/llms.txt
       keyword: "# Stackra"
     - name: static
-      url: https://static.stackra.figentra.com/
+      url: https://static.figentra.com/
     - name: static-schemas
-      url: https://static.stackra.figentra.com/schemas/index.json
+      url: https://static.figentra.com/schemas/index.json
       keyword: '"schemas"'
     - name: static-version
-      url: https://static.stackra.figentra.com/-/version
+      url: https://static.figentra.com/-/version
       checkFrequencySeconds: 300
       keyword: '"version"'
     # Every cache route needs the CI token; an unauthenticated status call answers 401 when the Worker is up and 503
     # when its settings are missing (workers/turbo-cache/src/cache/handle-request.ts).
     - name: turbo-cache
-      url: https://turbo.stackra.figentra.com/v8/artifacts/status
+      url: https://turbo.figentra.com/v8/artifacts/status
       expectedStatusCodes: [401]
   # Dead man's switches for CI itself (STA-2955): each scheduled workflow beats its heartbeat after it passes, so a
   # secrets scope answering 403, a red nightly run or a `latest` that no longer installs pages whoever is on call once

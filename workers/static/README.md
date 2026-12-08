@@ -11,6 +11,12 @@ A schema's `$id` may name either host, and every published copy keeps the host i
 schemas keep `static.stackra.figentra.com`, and a new schema names `static.figentra.com` (`STATIC_HOSTS`;
 `parseSchema` refuses any other host).
 
+Both hosts are one Worker and one set of files, so every path answers the same on either host, and an alias is never
+a redirect. A published `$schema` or `$id` that names `static.stackra.figentra.com` therefore keeps resolving for as
+long as the alias is attached, which is permanently. Editor links (the `# yaml-language-server: $schema=` line of a
+runway file, `.vscode/settings.json`, the scaffold templates) name `static.figentra.com` since STA-3828; an existing
+schema's own `$id` is not rewritten, because it is the identity published releases already carry (STA-3828).
+
 ## What it serves
 
 The build reads the JSON Schemas in `tools/schemas/*.schema.json` (STA-305) at the working tree and at every

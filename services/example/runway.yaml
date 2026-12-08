@@ -1,4 +1,4 @@
-# yaml-language-server: $schema=https://static.stackra.figentra.com/schemas/runway/service.json
+# yaml-language-server: $schema=https://static.figentra.com/schemas/runway/service.json
 # Stackra file contract:
 # Purpose: the example member's runway (ADR 0296): what it needs per environment beyond what gen derives. It declares
 #          nothing yet; where it ships is the root runway's (`targets`, `environments.<env>.destinations`).

@@ -98,7 +98,7 @@ The owner's only steps; everything else is the workflow's.
    | ---------------------------------- | ------------------------------------ |
    | `TURBO_TOKEN`                      | the first value                      |
    | `TURBO_REMOTE_CACHE_SIGNATURE_KEY` | the second value                     |
-   | `TURBO_TEAM`                       | `figentra`                           |
+   | `TURBO_TEAM`                       | `stackra`                            |
    | `TURBO_API`                        | `https://turbo.figentra.com`         |
 
    `CLOUDFLARE_API_TOKEN` is already there (the static and docs deploys use it); it needs the Workers Scripts, Workers
