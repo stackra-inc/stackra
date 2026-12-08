@@ -117,18 +117,19 @@ In a service folder (or for every service at once from the root), `stackra dev`:
    consumer for each queue the service consumes, KV and R2). The database URL reaches the Hyperdrive binding through
    `wrangler dev`'s environment, never the file; the dev secrets and the dev sign-in keys go in `.dev.vars` beside it,
    removed when dev stops.
-5. Serves on the service's dev port (else the gateway port, `4000`), with Durable Objects, queues, KV and R2 kept in
+5. Serves on the service's dev port (else the gateway port, `4000`; a second service without its own port takes the
+   next one, in the order `runway.yaml` lists them), with Durable Objects, queues, KV and R2 kept in
    `.stackra/dev/worker-state`, and fires each Cron Trigger at the start of its minute, so the minute tick, the outbox
    relay and the stored schedules run as they do on Cloudflare.
 6. Reloads on every edit: `wrangler dev` reloads the Worker, and an edit under `src/` runs gen, the export and the
    migrations again, so a new action, queue or model reaches the running Worker.
 
-| Setting     | Where                                      | Default                       |
-| ----------- | ------------------------------------------ | ----------------------------- |
-| Dev runtime | `environments.dev.destinations.services`   | the self-hosted engine        |
-| Database    | `DATABASE_URL`                             | PGlite                        |
-| Port        | the service's `environments.dev.port`      | the gateway port, then `4000` |
-| Drivers     | `environments.dev.defaults.service.config` | the Workers preset            |
+| Setting     | Where                                      | Default                                                    |
+| ----------- | ------------------------------------------ | ---------------------------------------------------------- |
+| Dev runtime | `environments.dev.destinations.services`   | the self-hosted engine                                     |
+| Database    | `DATABASE_URL`                             | PGlite                                                     |
+| Port        | the service's `environments.dev.port`      | the gateway port (then the next, per service), then `4000` |
+| Drivers     | `environments.dev.defaults.service.config` | the Workers preset                                         |
 
 The dev environment is checked like a deployed one: gen refuses a dev driver a Worker cannot load
 (`worker_driver_not_loadable`), so pick Workers drivers there too. `--opt-in` (dev compose blocks) is refused on this

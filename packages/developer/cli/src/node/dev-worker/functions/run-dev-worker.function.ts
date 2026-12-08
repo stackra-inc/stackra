@@ -8,7 +8,9 @@
  *          variables); the Cron Triggers fired every minute (`startDevCrons`); a watcher that runs the export again
  *          after an edit under `src/` (new actions, routes, queues, migrations reach the running Worker, which
  *          `wrangler dev` reloads); then `wrangler dev` itself (`devWorkerTool`) until it stops. Everything it started
- *          stops with it, and the dev variables file is removed.
+ *          stops with it, and the dev variables file is removed: a pending re-export is cancelled and one already
+ *          running is awaited first and writes nothing, so no `.dev.vars` is written again after the removal and no
+ *          migration reaches a database that is stopping.
  * Boundary: one service per run: a root `stackra dev` fans out through turbo, and each service member runs this. Never
  *           prints the database URL or a secret. A failed export, database start or migration stops before the Worker
  *           starts (exit 1, or the migration's own code); a failed export after an edit is printed and the running
@@ -66,6 +68,13 @@ export async function runDevWorker(
   // A holder, since the ticker is replaced from the watcher's callback after an edit.
   const ticker: { crons?: { readonly stop: () => void } | undefined } = {};
   let watcher: { readonly close: () => void } | undefined;
+  // The re-export after an edit: its debounce timer, the chain that runs one at a time, and whether the run stopped.
+  // A holder, like the ticker, since the watcher's callback and the stop both change it.
+  const rerun: {
+    timer?: ReturnType<typeof setTimeout> | undefined;
+    chain: Promise<void>;
+    stopped: boolean;
+  } = { chain: Promise.resolve(), stopped: false };
   try {
     if (facts.database !== undefined) {
       database = await deps.startDatabase({ root, memberRoot: cwd, member, env: developer });
@@ -93,11 +102,13 @@ export async function runDevWorker(
     startCrons();
 
     // After an edit, gen and the export run again, one at a time; the Worker reloads on the files they change.
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    let chain: Promise<void> = Promise.resolve();
     const regenerate = async (): Promise<void> => {
+      if (rerun.stopped) return;
       try {
-        facts = await deps.exportBuild(root, member, io);
+        const next = await deps.exportBuild(root, member, io);
+        // The Worker stopped while gen ran: write nothing the stop already removed, migrate nothing.
+        if (rerun.stopped) return;
+        facts = next;
         if (database !== undefined && facts.database !== undefined) {
           const code = await deps.migrate(context, database.url);
           if (code !== 0) io.err(`dev: the migrations stopped with exit ${code}\n`);
@@ -109,11 +120,11 @@ export async function runDevWorker(
       }
     };
     watcher = deps.watch(join(cwd, DEV_WORKER_DEFAULTS.watch), () => {
-      if (timer !== undefined) clearTimeout(timer);
-      timer = setTimeout(() => {
-        chain = chain.then(regenerate);
+      if (rerun.timer !== undefined) clearTimeout(rerun.timer);
+      rerun.timer = setTimeout(() => {
+        rerun.chain = rerun.chain.then(regenerate);
       }, DEV_WORKER_DEFAULTS.regenerateDelayMs);
-      timer.unref();
+      rerun.timer.unref();
     });
 
     io.out(`dev: serving ${member} on ${origin} with ${DEV_WORKER_DEFAULTS.label} (no Docker)\n`);
@@ -130,7 +141,11 @@ export async function runDevWorker(
       io,
     );
   } finally {
+    rerun.stopped = true;
+    if (rerun.timer !== undefined) clearTimeout(rerun.timer);
     watcher?.close();
+    // A re-export already running finishes before the files and the database go; it writes nothing now.
+    await rerun.chain;
     ticker.crons?.stop();
     if (varsFile !== undefined) rmSync(varsFile, { force: true });
     await database?.stop();
