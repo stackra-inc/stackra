@@ -457,6 +457,28 @@
         "label": "The section's spoken name; given, the section is a named region landmark."
       }
     },
+    "bottom_sheet_layer": {
+      "BottomSheetLayerContent": {
+        "animation": "Animation configuration for bottom sheet content\n- `false` or `\"disabled\"`: Disable all animations",
+        "backgroundClassName": "Additional CSS class for the background",
+        "children": "A scrollable node or normal view.",
+        "className": "Additional CSS class for the bottom sheet",
+        "containerClassName": "Additional CSS class for the container",
+        "contentContainerClassName": "Additional CSS class for the content container",
+        "contentContainerProps": "Props for the content container",
+        "handleClassName": "Additional CSS class for the handle",
+        "handleIndicatorClassName": "Additional CSS class for the handle indicator",
+        "ref": "The peer's sheet methods (`snapToIndex` and so on); never set without the peer.",
+        "style": "View style to be applied to the sheet container component,\nit also could be an Animated Style."
+      },
+      "BottomSheetLayerPortal": {
+        "children": "The portal content",
+        "disableFullWindowOverlay": "When true, uses a regular View instead of FullWindowOverlay on iOS.\nEnables React Native element inspector but overlay won't appear above native modals.",
+        "hostName": "Optional portal host name to render into a specific portal container",
+        "isDismissable": "False keeps the fallback sheet open on the Android back button. Defaults to true.",
+        "unstable_accessibilityContainerViewIsModal": "Controls whether VoiceOver treats the overlay window as a modal container.\nWhen `false`, VoiceOver can still access elements behind the overlay.\nWhen `true`, VoiceOver is restricted to elements inside the overlay."
+      }
+    },
     "box_plot_chart": {
       "BoxPlotChart": {
         "className": "Classes for the figure, such as a width or margin.",
@@ -7407,6 +7429,7 @@
     },
     "voice_input": {
       "VoiceInput": {
+        "cancelHintLabel": "The hint beside a working status on web. Defaults to the catalogue's \"Esc to cancel\". Native has no Escape key and\nshows no hint.",
         "className": "Styles the row that holds the button, the level and the status.",
         "isDisabled": "True to show the button but refuse presses.",
         "isStatusVisible": "False to hide the status line beside the button (it is still announced). Defaults to true.",
@@ -7414,7 +7437,9 @@
         "onRecord": "Called with each finished recording. While a returned promise runs the input shows \"Processing\", for example\nwhile the app transcribes; a rejection shows the error state.",
         "onStateChange": "Called each time the state changes.",
         "recorder": "The recorder. Defaults to the MediaRecorder driver on web and the mock driver on native.",
-        "size": "The button's size. Defaults to `md`."
+        "size": "The button's size. Defaults to `md`.",
+        "statusLabels": "The status words by state, and `cancelled` for an idle input whose recording was cancelled. Each is shown in the\nstatus line and announced to screen readers when the state changes (`listening` is the \"recording\" announcement).\nA state left out uses the catalogue's word.",
+        "stopLabel": "The button's name while listening. Defaults to the catalogue's \"Stop recording\"."
       }
     },
     "waffle_chart": {
