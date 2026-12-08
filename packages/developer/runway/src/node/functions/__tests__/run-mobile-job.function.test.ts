@@ -20,7 +20,7 @@
  *          required items open (every store in one refusal), runs when it lists none, a `buildOnly` run is gated too,
  *          and the gate is never asked for a build without a variant or a platform-owned account. A template whose
  *          linked native modules lack an iOS purpose string, in the base config or a locale file, is refused before
- *          anything is written or built (STA-3692).
+ *          anything is written or built, including a module only `expo` brings in (`expo-file-system`, STA-3692).
  * Boundary: test only; runs in a temporary folder with a fake command runner and an in-memory connection lookup, so
  *           nothing reaches git, EAS or a vault.
  * Runtime: node (vitest)
@@ -806,6 +806,12 @@ describe("runMobileJob purpose strings", () => {
     const before = readFileSync(join(templateDir, "app.json"), "utf8");
     expect(await issuePaths(runMobileJob(request()))).toEqual(["expo.ios.infoPlist"]);
     expect(readFileSync(join(templateDir, "app.json"), "utf8")).toBe(before);
+    expect(calls).toEqual([]);
+  });
+
+  it("refuses a template on expo alone, which links expo-file-system through expo", async () => {
+    dependOn("expo");
+    expect(await issuePaths(runMobileJob(request()))).toEqual(["expo.ios.infoPlist"]);
     expect(calls).toEqual([]);
   });
 

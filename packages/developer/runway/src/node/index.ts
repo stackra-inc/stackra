@@ -11,7 +11,7 @@
  *          the `neon` driver of the `PreviewDatabaseBrancher` port (ADR 0238 decision 1), the Workers export of a
  *          generated service (`exportWorkerBuilds`, behind `stackra runway workers:export`, ADR 0542),
  *          and the mobile job (`runMobileJob`, `capabilityConfig`, ADR 0439; the purpose string check it runs before a build,
- *          `checkPurposeStrings` with `purposeStringsOf` and `LINKED_PURPOSE_STRINGS`, STA-3692; `startWhiteLabelJob` for the OS event; the ADR 0545
+ *          `checkPurposeStrings` with `purposeStringsOf`, `LINKED_PURPOSE_STRINGS` and `linkedNativeModules`, STA-3692; `startWhiteLabelJob` for the OS event; the ADR 0545
  *          checks with their store-connection port `MobileConnectionLookup` and `WHITE_LABEL_DISTINCTNESS_DEFAULTS`,
  *          STA-3734) with its types, the brand step
  *          (`runBrandStep`, `committedBrandOutputs`) and the store mock API the screenshots are captured against (`startStoreMockApi`, STA-3702), the store-screenshot capture job (`screenshotCaptureJob`,
@@ -96,6 +96,8 @@ export { capabilityConfig } from "#node/functions/capability-config.function";
 export { checkPurposeStrings } from "#node/functions/check-purpose-strings.function";
 export { purposeStringsOf } from "#node/functions/purpose-strings-of.function";
 export { LINKED_PURPOSE_STRINGS } from "#node/constants/linked-purpose-strings.constant";
+export { BUNDLED_NATIVE_MODULES } from "#node/constants/bundled-native-modules.constant";
+export { linkedNativeModules } from "#node/functions/linked-native-modules.function";
 export { checkoutLine } from "#node/functions/checkout-line.function";
 export { checkoutMember } from "#node/functions/checkout-member.function";
 export { checkOpsReview } from "#node/functions/check-ops-review.function";

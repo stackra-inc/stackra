@@ -2,7 +2,8 @@
  * Stackra file contract:
  * Purpose: the consumer contract of the `./node` entry: the template's Vite configs import `definesFor` and
  *          `devServer` from `@stackra/runway/node`; with `readRunway`, `runProgram`, the three provider drivers and the
- *          mobile job (`runMobileJob`, `capabilityConfig`), the brand step (`runBrandStep`, `committedBrandOutputs`,
+ *          mobile job (`runMobileJob`, `capabilityConfig`, and its purpose string check: `checkPurposeStrings`,
+ *          `purposeStringsOf`, `linkedNativeModules`, `LINKED_PURPOSE_STRINGS`, `BUNDLED_NATIVE_MODULES`), the brand step (`runBrandStep`, `committedBrandOutputs`,
  *          `BRAND_STEP_SETTINGS`) and the capture job (`screenshotCaptureJob`, `runScreenshotCapture`,
  *          `SCREENSHOT_CAPTURE_DEFAULTS`), the smoke step and its drivers (`smokePreview`, `PlaywrightSmokeDriver`, `MaestroSmokeDriver`,
  *          `ElectronSmokeDriver`), the launch check (`launchCheckJob`, `runLaunchCheck`, `LAUNCH_CHECK_DEFAULTS`) and the publish step (`publishProduct`, `publishShell`, `promoteCanary`,
@@ -42,6 +43,7 @@ describe("@stackra/runway/node", () => {
     expect(Object.keys(node).sort()).toEqual([
       "AscAppleDeveloperDriver",
       "BRAND_STEP_SETTINGS",
+      "BUNDLED_NATIVE_MODULES",
       "CloudflareHyperdriveConfigsDriver",
       "CloudflareWfpProviderDriver",
       "CloudflareWorkersForPlatformsDriver",
@@ -62,6 +64,7 @@ describe("@stackra/runway/node", () => {
       "InfisicalVaultWriterDriver",
       "LAUNCH_CHECK_DEFAULTS",
       "LINE_CHECKOUT_SETTINGS",
+      "LINKED_PURPOSE_STRINGS",
       "LocalEdgeKvDriver",
       "MOBILE_DEV_SETTINGS",
       "MOBILE_ONBOARD_SETTINGS",
@@ -101,6 +104,7 @@ describe("@stackra/runway/node", () => {
       "canaryVerdict",
       "capabilityConfig",
       "checkOpsReview",
+      "checkPurposeStrings",
       "checkShellCompatibility",
       "checkoutLine",
       "checkoutMember",
@@ -117,6 +121,7 @@ describe("@stackra/runway/node", () => {
       "exportWorkerBuilds",
       "fileDeployLock",
       "launchCheckJob",
+      "linkedNativeModules",
       "newDataPassword",
       "onboardMobile",
       "platformRows",
@@ -130,6 +135,7 @@ describe("@stackra/runway/node", () => {
       "publishProduct",
       "publishShell",
       "pullRequestPreviewHost",
+      "purposeStringsOf",
       "readBundles",
       "readDataDeclaration",
       "readMemberSecrets",
