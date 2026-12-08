@@ -21,10 +21,11 @@
 import { randomBytes } from "node:crypto";
 import { execFileSync } from "node:child_process";
 
-import { HealthStatus } from "@stackra/contracts";
+import { Enum, HealthStatus } from "@stackra/contracts";
 import { experimentalExportBuildFolder } from "@stackra/gen/node";
 import { afterAll, describe, expect, it } from "@stackra/testing";
 
+import { RunwayEnvironment } from "#core/enums/runway-environment.enum";
 import { composeSecretNamesOf } from "#core/functions/compose-secret-names-of.function";
 import type { DeployTarget } from "#core/types/deploy-target.type";
 import { ComposeProviderDriver } from "#node/drivers/compose-provider.driver";
@@ -38,8 +39,14 @@ import { writeComposeSecrets } from "#node/functions/write-compose-secrets.funct
 /** The prepared app's checkout; the suite is skipped without one. */
 const APP = process.env["STACKRA_COMPOSE_PROOF_APP"] ?? "";
 
-/** The environment the proof deploys; never production. */
-const ENVIRONMENT = process.env["STACKRA_COMPOSE_PROOF_ENV"] ?? "preview";
+/**
+ * The environment the proof deploys; never production. A value that is not a runway environment falls back to
+ * `preview`, so a misspelt name never deploys anything else.
+ */
+const ENVIRONMENT: RunwayEnvironment = ((): RunwayEnvironment => {
+  const named = process.env["STACKRA_COMPOSE_PROOF_ENV"] ?? "";
+  return Enum.values(RunwayEnvironment).find((environment) => environment === named) ?? "preview";
+})();
 
 /** How long the export, the engine build, the up and the verify may take together. */
 const PROOF_TIMEOUT_MS = 30 * 60 * 1000;
