@@ -526,6 +526,8 @@ export type { FabAction } from "#contracts/types/fab-action.type";
 export type { FabContractProps } from "#contracts/types/fab-contract-props.type";
 export type { FlipCardContractProps } from "#contracts/types/flip-card-contract-props.type";
 export type { SplitViewContractProps } from "#contracts/types/split-view-contract-props.type";
+export type { BottomDockContractProps } from "#contracts/types/bottom-dock-contract-props.type";
+export type { BottomDockTab } from "#contracts/types/bottom-dock-tab.type";
 export type { SlideToConfirmContractProps } from "#contracts/types/slide-to-confirm-contract-props.type";
 export type { ProgressButtonContractProps } from "#contracts/types/progress-button-contract-props.type";
 export type { MorphButtonContractProps } from "#contracts/types/morph-button-contract-props.type";

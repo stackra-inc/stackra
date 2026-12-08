@@ -114,6 +114,15 @@
   "split_view": {
     "resize": "Cambiar el ancho de los paneles"
   },
+  "bottom_dock": {
+    "label": "Panel inferior",
+    "tab_count": "{label}, {count, plural, one {# elemento} other {# elementos}}",
+    "tab_menu": "Acciones de {label}",
+    "collapse": "Contraer el panel inferior",
+    "expand": "Expandir el panel inferior",
+    "close": "Cerrar el panel inferior",
+    "resize": "Cambiar la altura del panel inferior"
+  },
   "data_table": {
     "loading": "Cargando",
     "actions_column": "Acciones",
