@@ -14,7 +14,7 @@ import { ModerationDecision } from "#contracts/enums/moderation-decision.enum";
 import { CONTENT_KIND_PATTERN } from "#node/constants/content-kind-pattern.constant";
 
 /**
- * A decision.
+ * A staff decision.
  *
  * @example
  * DecideModerationCaseInput.create({ kind: "photo", id: "pho_1", decision: ModerationDecision.Hide });

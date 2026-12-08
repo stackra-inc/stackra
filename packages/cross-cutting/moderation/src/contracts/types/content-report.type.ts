@@ -10,7 +10,7 @@
 import type { ReportReason } from "#contracts/enums/report-reason.enum";
 import type { ContentRef } from "#contracts/types/content-ref.type";
 
-/** A report. */
+/** A member's report. */
 export interface ContentReport {
   /** The report's id. */
   readonly id: string;
@@ -21,7 +21,7 @@ export interface ContentReport {
   /** The reporting member's user id. */
   readonly reporterId: string;
 
-  /** Why. */
+  /** Why it is reported. */
   readonly reason: ReportReason;
 
   /** The member's own words, when given. */

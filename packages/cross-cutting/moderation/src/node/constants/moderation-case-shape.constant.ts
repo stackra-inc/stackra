@@ -12,7 +12,7 @@ import { ContentVisibility } from "#contracts/enums/content-visibility.enum";
 import { ModerationDecision } from "#contracts/enums/moderation-decision.enum";
 import { ModerationStatus } from "#contracts/enums/moderation-status.enum";
 
-/** One case. */
+/** One case's shape. */
 export const MODERATION_CASE_SHAPE = z.object({
   target: z.object({ kind: z.string(), id: z.string() }),
   status: z.enum(Enum.values(ModerationStatus)),

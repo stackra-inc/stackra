@@ -11,13 +11,13 @@ import type { ContentRef } from "#contracts/types/content-ref.type";
 
 /** A report to file. */
 export interface ReportDraft {
-  /** The item. */
+  /** The reported item. */
   readonly target: ContentRef;
 
   /** The reporting member. */
   readonly reporterId: string;
 
-  /** Why. */
+  /** Why it is reported. */
   readonly reason: ReportReason;
 
   /** The member's own words. */

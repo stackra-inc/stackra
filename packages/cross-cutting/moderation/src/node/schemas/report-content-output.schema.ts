@@ -9,7 +9,7 @@ import { registerSchemas, Schema } from "@stackra/validation";
 import { z } from "zod";
 
 /**
- * The report.
+ * The member's report.
  *
  * @example
  * return ReportContentOutput.create({ reportId: report.id, created });

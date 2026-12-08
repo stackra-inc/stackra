@@ -18,7 +18,7 @@ import { MODERATION_CASE_SHAPE } from "#node/constants/moderation-case-shape.con
  * return ModerationQueueView.create({ ...(await this.moderation.queue(query)) });
  */
 export class ModerationQueueView extends Schema {
-  /** The cases. */
+  /** The cases, in queue order. */
   // reason: a case is a package interface with no `X$`; its zod shape already holds its rules
   @Field(z.array(MODERATION_CASE_SHAPE))
   cases!: ModerationCase[];

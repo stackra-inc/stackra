@@ -11,7 +11,7 @@ import type { ModerationCase } from "#contracts/types/moderation-case.type";
 
 /** A report's outcome. */
 export interface ReportOutcome {
-  /** The report. */
+  /** The member's report. */
   readonly report: ContentReport;
 
   /** False when the member had already reported the item and that report is still open. */

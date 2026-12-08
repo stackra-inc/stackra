@@ -11,7 +11,7 @@
 import { Enum } from "@stackra/contracts";
 
 /**
- * The decisions.
+ * The decisions staff can make.
  *
  * @example
  * await moderation.decide(target, { decision: ModerationDecision.Hide, staffId, note }, now);

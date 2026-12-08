@@ -32,7 +32,7 @@ export class ReportContentAction extends Action({
   idempotency: Idempotency.Optional,
   endpoint: { method: HttpMethod.Post, path: "/app/moderation/reports" },
 }) {
-  /** Files reports. */
+  /** Files the reports. */
   private readonly moderation: ModerationService;
 
   /** The auto-hide threshold. */
