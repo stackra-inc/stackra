@@ -3,7 +3,8 @@
  * Purpose: proves `startWorkerHarness` against a fake Miniflare (the real one starts workerd, which the `worker` tier
  *          itself exercises): the options reach Miniflare in its version 5 schema (one `workers` entry whose `config`
  *          carries the module manifest, typed `env` bindings, Durable Object `exports` and queue `triggers`), with
- *          unset ones left out, `fetch` answers a
+ *          unset ones left out, a Secrets Store binding's given value written through the local store's admin API
+ *          before the harness is handed back, `fetch` answers a
  *          standard Response (no body for a 204), `scheduled` and `queue` reach the Worker's handlers with the
  *          message defaults filled, `dispose` stops it, and a failed start disposes what it started; and
  *          `workerHarnessFromBuild` reads every binding from the export's build config and gen's facts, the version
@@ -23,6 +24,8 @@ import type { MiniflareInstance } from "../types/miniflare-instance.type.ts";
 
 const created: Record<string, unknown>[] = [];
 const disposed: string[] = [];
+/** The Secrets Store values the harness wrote, as [binding, worker, value]. */
+const storeWrites: [string, string | undefined, string][] = [];
 let failStart = false;
 
 vi.mock("../functions/load-miniflare.function.ts", () => ({
@@ -61,6 +64,15 @@ vi.mock("../functions/load-miniflare.function.ts", () => ({
             retryMessages: [],
           }),
         };
+      }
+
+      async getSecretsStoreSecretAPI(bindingName: string, workerName?: string) {
+        return async () => ({
+          create: async (value: string) => {
+            storeWrites.push([bindingName, workerName, value]);
+            return "secret-id";
+          },
+        });
       }
 
       async dispose() {
@@ -106,6 +118,10 @@ describe("startWorkerHarness", () => {
       durableObjects: { LOCKS: "LockObject", LEASES: "LockObject", CACHE_OBJECTS: "CacheObject" },
       kvNamespaces: ["CACHE"],
       r2Buckets: ["FILES"],
+      secretsStoreSecrets: {
+        ROOT_KEYS: { storeId: "store", secretName: "TENANT_ROOT_KEYS", value: "r1:test" },
+        UNSET: { storeId: "store", secretName: "NEVER_SET" },
+      },
     });
     // Miniflare 5: one `workers` entry, everything of the Worker inside its `config`, nothing at the top level
     expect(created.at(-1)).toEqual({
@@ -138,6 +154,12 @@ describe("startWorkerHarness", () => {
               },
               CACHE: { type: "kv", id: "CACHE" },
               FILES: { type: "r2", name: "FILES" },
+              ROOT_KEYS: {
+                type: "secrets-store-secret",
+                storeId: "store",
+                secretName: "TENANT_ROOT_KEYS",
+              },
+              UNSET: { type: "secrets-store-secret", storeId: "store", secretName: "NEVER_SET" },
             },
             // Each class once, on the SQLite storage Runway migrates every Stackra class to
             exports: {
@@ -149,6 +171,8 @@ describe("startWorkerHarness", () => {
         },
       ],
     });
+    // the value given is written into the local store before the harness is handed back; the other stays unset
+    expect(storeWrites).toEqual([["ROOT_KEYS", "worker", "r1:test"]]);
     const answer = await worker.fetch("/healthz");
     expect(answer).toBeInstanceOf(Response);
     expect(answer.headers.get("x-stackra-version")).toBe("v1");

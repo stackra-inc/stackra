@@ -21,5 +21,6 @@ export type { WorkerHarnessOptions } from "./types/worker-harness-options.type.t
 export type { WorkerHarnessQueueConsumer } from "./types/worker-harness-queue-consumer.type.ts";
 export type { WorkerHarnessQueueOutcome } from "./types/worker-harness-queue-outcome.type.ts";
 export type { WorkerHarnessScheduledOutcome } from "./types/worker-harness-scheduled-outcome.type.ts";
+export type { WorkerHarnessStoreSecret } from "./types/worker-harness-store-secret.type.ts";
 export type { WorkerHarness } from "./types/worker-harness.type.ts";
 export type { WorkerTestDatabase } from "./types/worker-test-database.type.ts";

@@ -110,6 +110,8 @@ await worker.dispose();
 `workerHarnessFromBuild` bundles with the member's wrangler on the id-free build config
 `stackra runway workers:export` writes and reads every binding from it and gen's facts; `startWorkerHarness` takes the
 options directly (script, compatibility date and flags, bindings, Hyperdrive URLs, queue producers and consumers,
-Durable Objects, KV and R2). Point the pooled URL at a pgbouncer in transaction mode: it stands in for Hyperdrive, so a
+Durable Objects, KV and R2, and Secrets Store bindings: `secretsStoreSecrets: { ROOT: { storeId, secretName, value } }`
+writes a test's own value into Miniflare's local store before the first request, and a binding with no `value` reads
+as an unset secret). Point the pooled URL at a pgbouncer in transaction mode: it stands in for Hyperdrive, so a
 setting that leaks across transactions fails the test.
 

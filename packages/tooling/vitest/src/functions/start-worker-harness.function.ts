@@ -3,7 +3,9 @@
  * Purpose: `startWorkerHarness(options)`, one Worker on real workerd through Miniflare for a `worker` tier test: it
  *          loads Miniflare (`loadMiniflare`), starts the bundled module with its compatibility date and flags, plain
  *          bindings, Hyperdrive bindings (each straight to the given Postgres URL), queue producers and consumers,
- *          Durable Objects and in-memory KV and R2, waits until workerd serves, and answers a `WorkerHarness`.
+ *          Durable Objects, in-memory KV and R2, and Secrets Store bindings (Miniflare's local store, each given value
+ *          written through the store's admin API before the harness is handed back), waits until workerd serves, and
+ *          answers a `WorkerHarness`.
  *          The options are written in Miniflare 5's schema, the one wrangler (`catalog:deploy`) locks: every Worker is
  *          an entry of `workers`, each `{ config, dev }`, whose `config` holds the module `manifest`, the typed `env`
  *          bindings, the `exports` (Durable Object classes) and the `triggers` (queue consumers).
@@ -74,6 +76,12 @@ function envOf(options: WorkerHarnessOptions): Record<string, EnvBinding> {
     env[name] = { type: "durable-object", worker: WORKER_NAME, exportName: className };
   for (const name of options.kvNamespaces ?? []) env[name] = { type: "kv", id: name };
   for (const name of options.r2Buckets ?? []) env[name] = { type: "r2", name };
+  for (const [name, secret] of Object.entries(options.secretsStoreSecrets ?? {}))
+    env[name] = {
+      type: "secrets-store-secret",
+      storeId: secret.storeId,
+      secretName: secret.secretName,
+    };
   return env;
 }
 
@@ -146,6 +154,15 @@ export async function startWorkerHarness(options: WorkerHarnessOptions): Promise
   let url: URL;
   try {
     url = await miniflare.ready;
+    // a test's secret values go into the local store before the first request; a binding with none stays unset
+    for (const [name, secret] of Object.entries(options.secretsStoreSecrets ?? {}))
+      if (secret.value !== undefined)
+        // oxlint-disable-next-line no-await-in-loop -- one local store write after the other, before any request
+        await (
+          await (
+            await miniflare.getSecretsStoreSecretAPI(name, WORKER_NAME)
+          )()
+        ).create(secret.value);
   } catch (error) {
     await miniflare.dispose().catch(() => undefined);
     throw error;
