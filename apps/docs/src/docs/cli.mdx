@@ -4,7 +4,7 @@ description: "stackra create, new, gen, dev, validate, verify, mcp and the rest;
 icon: "terminal"
 ---
 
-{/* Stackra file contract: Purpose: the reader's page on the stackra binary: the everyday commands, the gates, the developer MCP, the Testbed, the global flags and the exit codes. Boundary: an introduction that cites @stackra/cli's README; the table there is the reference. Runtime: docs. Governing contract: ADR 0083; ADR 0282 decision 3; ADR 0484; ADR 0515; STA-2676; STA-2877 (`stackra gen --adopt-existing-migrations`); STA-3462 (the page matches the code of 0.34.0: validate's phases, lint without gen, every listed command, --json on streaming commands, exit codes). */}
+{/* Stackra file contract: Purpose: the reader's page on the stackra binary: the everyday commands, the gates, the developer MCP, the Testbed, the global flags and the exit codes. Boundary: an introduction that cites @stackra/cli's README; the table there is the reference. Runtime: docs. Governing contract: ADR 0083; ADR 0282 decision 3; ADR 0484; ADR 0515; STA-2676; STA-2877 (`stackra gen --adopt-existing-migrations`); STA-3462 (the page matches the code of 0.34.0: validate's phases, lint without gen, every listed command, --json on streaming commands, exit codes); STA-3695 (the production watch). */}
 
 `stackra` is one binary ([ADR 0083](/adr/0083-npm-scopes-and-cli-names)). It runs gen, runs each member's tools
 against the configs gen writes, lists what a committed manifest locks, and wires the local developer MCP. At a
@@ -103,6 +103,9 @@ call: they leave after 0.34.0.
 `stackra deploy --product --env <e>` publishes them to the edge and the stores; `stackra promote --to production`
 ships what staging runs, behind the owner's approval, which the job's GitHub OIDC token proves;
 `stackra smoke --env <e>` runs Playwright on each web surface after a preview deploy and blocks promotion when red.
+`stackra prod-watch run --env production` runs the read-only production watch the root runway declares
+(`observability.prodWatch`), which `stackra deploy` also runs after each deploy; `stackra prod-watch units` prints its
+systemd timer.
 `stackra mobile onboard` takes a product's app from nothing to store-ready, step by step.
 
 ## Agents

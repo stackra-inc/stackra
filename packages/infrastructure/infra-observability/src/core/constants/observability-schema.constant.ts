@@ -13,12 +13,13 @@
  *          keyword the body must contain, or an npm package whose `latest` must install from the registry at the
  *          URL); none by default.
  *          `alerts` holds the thresholds figentra/infra alarms on in a product's account (error rate, p95 latency,
- *          budget, database and cache saturation; on staging and production by default), and `notify` the routes per
- *          severity (critical pages on-call by default).
+ *          budget, database and cache saturation; on staging and production by default), `notify` the routes per
+ *          severity (critical pages on-call by default), and `prodWatch` the production watch (STA-3695: a read-only
+ *          Playwright config run on production every 15 minutes and after each deploy by default; none by default).
  * Boundary: internal; `observabilityPlan` reads it. Strict at every level, so a misspelt key fails.
  * Runtime: isomorphic
  * Governing contract: ADR 0184 (decisions 3 to 5), ADR 0185 (decisions 1 and 3: on-call and the status page), ADR 0296 (decision 2:
- *                     root facts), ADR 0168 (decision 4: one schema-validated runway), ADR 0402.
+ *                     root facts), ADR 0168 (decision 4: one schema-validated runway), ADR 0402; STA-3695.
  */
 import { Enum } from "@stackra/contracts";
 import { RunwayEnvironment } from "@stackra/runway";
@@ -162,6 +163,21 @@ export const OBSERVABILITY_SCHEMA = z.strictObject({
         .prefault({}),
     })
     .prefault({}),
+  // The production watch (STA-3695). @stackra/runway's `prodWatchPlan` runs it with the same defaults
+  // (`PROD_WATCH_DEFAULTS`); this copy keeps the section strict here, so a runway that declares a watch still parses.
+  prodWatch: z
+    .strictObject({
+      config: z
+        .string()
+        .regex(
+          /^(?!\/)(?!.*\.\.)\S+\.(?:ts|mts|js|mjs)$/,
+          "Expected a repository-relative Playwright config such as apps/e2e/playwright.prod.config.ts",
+        ),
+      environments: z.array(ENVIRONMENT).min(1).default([RunwayEnvironment.Production]),
+      everyMinutes: z.int().min(5).max(1440).default(15),
+      afterDeploy: z.boolean().default(true),
+    })
+    .optional(),
   // No product goes silent: critical alerts page on-call unless the runway routes them elsewhere.
   notify: z
     .strictObject({

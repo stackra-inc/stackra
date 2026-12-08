@@ -16,10 +16,13 @@
  *          secrets-decrypt` put the product's sops scope) first, inside the lock, whenever the deploy ships services,
  *          and the Workers provider reads a Worker's declared secrets the same way; a dry run prints the sync's names
  *          and writers. `--from-env` is accepted and ignored (deprecated): the job's environment is the only source.
+ *          After a deploy that verified, an environment the root runway's `observability.prodWatch` watches with
+ *          `afterDeploy` (the default) gets one run of the read-only production watch (`runProdWatch`, STA-3695); its
+ *          faults are filed by the watch itself and never change the deploy's exit code, which already shipped.
  * Boundary: the CLI picks the providers and prints; every change is a provider's. Logins are each provider CLI's own
  *           (OIDC in CI), and Worker ids, vars and secrets are read by the provider from this process's environment.
  * Runtime: node
- * Governing contract: ADR 0352 (decisions 1, 3 and 6); ADR 0525; STA-1921; STA-606.
+ * Governing contract: ADR 0352 (decisions 1, 3 and 6); ADR 0525; STA-1921; STA-606; STA-3695.
  */
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -28,6 +31,7 @@ import {
   deploy,
   deployTargets,
   DeployKind,
+  prodWatchPlan,
   RunwayEnvironment,
   surfaceHosts,
   withDeployLock,
@@ -43,6 +47,7 @@ import {
 import { probeHosts } from "#node/doctor/functions/probe-hosts.function";
 import { CliUsageError } from "#node/errors/cli-usage.error";
 import { runDeployProduct } from "#node/product/functions/run-deploy-product.function";
+import { runProdWatch } from "#node/prod-watch/functions/run-prod-watch.function";
 import { printDeployResults } from "#node/runway-deploy/functions/print-deploy-results.function";
 import { proveApproval } from "#node/runway-deploy/functions/prove-approval.function";
 import { runwayProviders } from "#node/runway-deploy/functions/runway-providers.function";
@@ -159,13 +164,20 @@ export async function runRunwayDeploy(context: CliContext): Promise<number> {
     },
   );
   printDeployResults(io, outcome.results);
-  if (outcome.code !== 0 || !productKinds.includes(DeployKind.Web)) return outcome.code;
-  // Per-host serving test (STA-267): every host of the host map must answer TLS after the product publish.
-  const hosts = surfaceHosts(root, environment as RunwayEnvironment);
-  const failed = (await probeHosts(hosts)).filter((probe) => !probe.ok);
-  for (const probe of failed)
-    io.out(`${probe.host} ${probe.address || "no address"} does not serve\n`);
-  return failed.length === 0 ? 0 : 1;
+  if (outcome.code !== 0) return outcome.code;
+  if (productKinds.includes(DeployKind.Web)) {
+    // Per-host serving test (STA-267): every host of the host map must answer TLS after the product publish.
+    const hosts = surfaceHosts(root, environment as RunwayEnvironment);
+    const failed = (await probeHosts(hosts)).filter((probe) => !probe.ok);
+    for (const probe of failed)
+      io.out(`${probe.host} ${probe.address || "no address"} does not serve\n`);
+    if (failed.length > 0) return 1;
+  }
+  // STA-3695: the production watch runs once after a deploy of a watched environment. It files its own faults (one
+  // issue per fault) and reports here; the deploy already shipped, so the watch never changes the exit code.
+  if (prodWatchPlan(root, environment)?.afterDeploy === true)
+    await runProdWatch(root, environment, { cwd, log: (line) => io.out(`${line}\n`) });
+  return 0;
 }
 
 /** The context of the product publish for `kinds` (web, mobile): the same flags, scoped to those kinds. */

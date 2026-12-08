@@ -1557,6 +1557,37 @@
             }
           }
         },
+        "prodWatch": {
+          "type": "object",
+          "description": "The production watch (STA-3695): a read-only Playwright smoke of the live hosts, on a timer and after each deploy. Its specs use `@stackra/testing/e2e` (`prodWatchPreset`, `watchFaults`, `fileFindings`). Production, every 15 minutes and after each deploy by default.",
+          "additionalProperties": false,
+          "required": ["config"],
+          "properties": {
+            "config": {
+              "type": "string",
+              "pattern": "^(?!/)(?!.*\\.\\.)\\S+\\.(?:ts|mts|js|mjs)$",
+              "description": "The repository-relative Playwright config of the watch, such as apps/e2e/playwright.prod.config.ts."
+            },
+            "environments": {
+              "type": "array",
+              "minItems": 1,
+              "description": "The environments watched; production by default.",
+              "items": {
+                "enum": ["dev", "preview", "staging", "production"]
+              }
+            },
+            "everyMinutes": {
+              "type": "integer",
+              "minimum": 5,
+              "maximum": 1440,
+              "description": "How often the timer runs, in minutes; 15 by default. `stackra prod-watch units` prints the timer."
+            },
+            "afterDeploy": {
+              "type": "boolean",
+              "description": "Whether `stackra deploy` runs the watch after it ships a watched environment; true by default."
+            }
+          }
+        },
         "notify": {
           "type": "object",
           "description": "Where each severity goes. A route is `oncall` (Better Stack), `email:<address>`, `slack:<channel id>` (AWS Chatbot needs the id) or `linear:<team key>`. Critical pages on-call by default.",
