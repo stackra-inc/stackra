@@ -1,5 +1,26 @@
 # @stackra/payments
 
+## 0.36.0
+
+### Patch Changes
+
+- Updated dependencies [b9a59f8]
+- Updated dependencies [80ffca2]
+- Updated dependencies [5a63f34]
+- Updated dependencies [557ccae]
+  - @stackra/config@0.36.0
+  - @stackra/ui@0.36.0
+  - @stackra/actions@0.36.0
+  - @stackra/integrations@0.36.0
+  - @stackra/database@0.36.0
+  - @stackra/errors@0.36.0
+  - @stackra/market-packs@0.36.0
+  - @stackra/money@0.36.0
+  - @stackra/testing@0.36.0
+  - @stackra/container@0.36.0
+  - @stackra/contracts@0.36.0
+  - @stackra/validation@0.36.0
+
 ## 0.35.0
 
 ### Patch Changes

@@ -1,5 +1,24 @@
 # @stackra/experience
 
+## 0.36.0
+
+### Patch Changes
+
+- Updated dependencies [80ffca2]
+- Updated dependencies [5a63f34]
+- Updated dependencies [557ccae]
+  - @stackra/ui@0.36.0
+  - @stackra/clients@0.36.0
+  - @stackra/documents@0.36.0
+  - @stackra/icons@0.36.0
+  - @stackra/tokens@0.36.0
+  - @stackra/errors@0.36.0
+  - @stackra/i18n@0.36.0
+  - @stackra/container@0.36.0
+  - @stackra/contracts@0.36.0
+  - @stackra/support@0.36.0
+  - @stackra/validation@0.36.0
+
 ## 0.35.0
 
 ### Patch Changes

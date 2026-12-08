@@ -1,5 +1,40 @@
 # @stackra/ui
 
+## 0.36.0
+
+### Patch Changes
+
+- 80ffca2: Native charts render in an app without the optional `@shopify/react-native-skia` and `victory-native` peers
+  (STA-3589). Before, `<Sparkline>` and a `<Stat sparkline={…}>` threw `TypeError: Cannot convert null value to object`:
+  `useChartPaint` and the sparkline destructured `Skia.Color(…)`, which the missing-peer stand-in answers with `null`.
+  Colours are now read by `colorChannelsOf` (Skia's parser when it is installed, a CSS parser for hex, `rgb()` and
+  `oklch()` when it is not), the press state by `useChartPress` (a still one without victory-native), the radar and
+  radial charts build their Skia paths only when Skia is installed, and `ChartExport` offers no image share without
+  it. Without the peers a chart draws no plot but keeps its accessible name and spoken value; the view-drawn charts
+  (heatmap, funnel, waffle and the like) draw as before.
+- 5a63f34: The native `Drawer` and `Sheet` open in an app without the optional `@gorhom/bottom-sheet` peer (STA-3590). Before,
+  they rendered HeroUI Native's `BottomSheet.Content`, which is undefined without that peer, and threw "Element type is
+  invalid … got: undefined". They now draw through `BottomSheetLayer`: HeroUI Native's sheet when the peer is installed,
+  else a React Native `Modal` sheet with the same props (backdrop, `isDismissable` for the scrim and the Android back
+  button, `label`, a modal container for screen readers, the inset and the bottom safe area), which does not drag or
+  snap. A `Select`, `ComboBox`, `ModelPicker`, `MoneyField` currency picker or `Menu` that asks for a bottom sheet opens
+  as HeroUI Native's dialog (a menu, its popover) without the peer. The README documents the optional peer.
+- 557ccae: `VoiceInput` (web and native) takes `stopLabel`, `statusLabels` and `cancelHintLabel`, which win over the
+  `ui::voice_input.*` catalogue (STA-3591). Before, an app without a Stackra i18n provider could pass only the idle
+  button name: "Stop recording" and every status word, which is also what a screen reader announces, stayed English.
+  `statusLabels` holds the words by state (`listening` is the recording announcement) and `cancelled`; a state left
+  out keeps the catalogue's word. All seven catalogues, Arabic included, hold every voice-input word, now checked by a
+  test.
+- Updated dependencies [b9a59f8]
+  - @stackra/config@0.36.0
+  - @stackra/icons@0.36.0
+  - @stackra/tokens@0.36.0
+  - @stackra/i18n@0.36.0
+  - @stackra/shortcuts@0.36.0
+  - @stackra/container@0.36.0
+  - @stackra/contracts@0.36.0
+  - @stackra/validation@0.36.0
+
 ## 0.35.0
 
 ### Minor Changes

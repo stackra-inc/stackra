@@ -1,5 +1,31 @@
 # @stackra/collaboration
 
+## 0.36.0
+
+### Patch Changes
+
+- Updated dependencies [e786245]
+- Updated dependencies [cb6eb77]
+- Updated dependencies [b9a59f8]
+- Updated dependencies [f895d14]
+  - @stackra/iam@0.36.0
+  - @stackra/app@0.36.0
+  - @stackra/tenancy@0.36.0
+  - @stackra/config@0.36.0
+  - @stackra/outbox@0.36.0
+  - @stackra/clients@0.36.0
+  - @stackra/actions@0.36.0
+  - @stackra/database@0.36.0
+  - @stackra/errors@0.36.0
+  - @stackra/realtime@0.36.0
+  - @stackra/entitlements@0.36.0
+  - @stackra/transport@0.36.0
+  - @stackra/model@0.36.0
+  - @stackra/container@0.36.0
+  - @stackra/contracts@0.36.0
+  - @stackra/events@0.36.0
+  - @stackra/validation@0.36.0
+
 ## 0.35.0
 
 ### Patch Changes

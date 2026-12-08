@@ -1,5 +1,24 @@
 # @stackra/analytics
 
+## 0.36.0
+
+### Patch Changes
+
+- Updated dependencies [e786245]
+- Updated dependencies [cb6eb77]
+- Updated dependencies [b9a59f8]
+  - @stackra/iam@0.36.0
+  - @stackra/consent@0.36.0
+  - @stackra/config@0.36.0
+  - @stackra/privacy@0.36.0
+  - @stackra/actions@0.36.0
+  - @stackra/storage@0.36.0
+  - @stackra/platform@0.36.0
+  - @stackra/container@0.36.0
+  - @stackra/contracts@0.36.0
+  - @stackra/events@0.36.0
+  - @stackra/validation@0.36.0
+
 ## 0.35.0
 
 ### Patch Changes

@@ -1,5 +1,13 @@
 # @stackra/shortcuts
 
+## 0.36.0
+
+### Patch Changes
+
+- @stackra/icons@0.36.0
+  - @stackra/container@0.36.0
+  - @stackra/contracts@0.36.0
+
 ## 0.35.0
 
 ### Patch Changes

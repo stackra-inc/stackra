@@ -1,5 +1,15 @@
 # @stackra/oxlint-config
 
+## 0.36.0
+
+### Patch Changes
+
+- 72d9f42: The base preset treats `.claude/hooks/*.mjs`, the links `stackra agents sync` makes to the `.agents/hooks/` scripts,
+  like their source: `stackra/one-declaration-per-file` and `no-console` are off there too. A `stackra create` app's
+  first commit stages `.claude/hooks/guard.mjs`, and its pre-commit oxlint refused it, so the commit failed (STA-2829).
+- @stackra/feature-flags@0.36.0
+  - @stackra/coding-standard@0.36.0
+
 ## 0.35.0
 
 ### Minor Changes

@@ -1,5 +1,18 @@
 # @stackra/builder
 
+## 0.36.0
+
+### Patch Changes
+
+- @stackra/workflow@0.36.0
+  - @stackra/collaboration@0.36.0
+  - @stackra/rules@0.36.0
+  - @stackra/errors@0.36.0
+  - @stackra/experience@0.36.0
+  - @stackra/container@0.36.0
+  - @stackra/contracts@0.36.0
+  - @stackra/validation@0.36.0
+
 ## 0.35.0
 
 ### Patch Changes

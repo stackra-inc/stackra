@@ -1,5 +1,16 @@
 # @stackra/versioning
 
+## 0.36.0
+
+### Patch Changes
+
+- @stackra/errors@0.36.0
+  - @stackra/container@0.36.0
+  - @stackra/contracts@0.36.0
+  - @stackra/events@0.36.0
+  - @stackra/support@0.36.0
+  - @stackra/validation@0.36.0
+
 ## 0.35.0
 
 ### Patch Changes

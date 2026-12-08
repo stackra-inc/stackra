@@ -1,5 +1,12 @@
 # @stackra/coordinator
 
+## 0.36.0
+
+### Patch Changes
+
+- @stackra/state@0.36.0
+  - @stackra/contracts@0.36.0
+
 ## 0.35.0
 
 ### Patch Changes

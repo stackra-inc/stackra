@@ -1,5 +1,17 @@
 # @stackra/ledger
 
+## 0.36.0
+
+### Patch Changes
+
+- @stackra/database@0.36.0
+  - @stackra/errors@0.36.0
+  - @stackra/locking@0.36.0
+  - @stackra/money@0.36.0
+  - @stackra/model@0.36.0
+  - @stackra/container@0.36.0
+  - @stackra/contracts@0.36.0
+
 ## 0.35.0
 
 ### Patch Changes

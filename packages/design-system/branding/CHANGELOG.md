@@ -1,5 +1,21 @@
 # @stackra/branding
 
+## 0.36.0
+
+### Patch Changes
+
+- Updated dependencies [cb6eb77]
+  - @stackra/tenancy@0.36.0
+  - @stackra/media@0.36.0
+  - @stackra/settings@0.36.0
+  - @stackra/filesystem@0.36.0
+  - @stackra/tokens@0.36.0
+  - @stackra/errors@0.36.0
+  - @stackra/i18n@0.36.0
+  - @stackra/container@0.36.0
+  - @stackra/contracts@0.36.0
+  - @stackra/validation@0.36.0
+
 ## 0.35.0
 
 ### Patch Changes

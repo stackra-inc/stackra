@@ -1,5 +1,15 @@
 # @stackra/native-card-terminal
 
+## 0.36.0
+
+### Patch Changes
+
+- @stackra/payments@0.36.0
+  - @stackra/peripherals@0.36.0
+  - @stackra/platform@0.36.0
+  - @stackra/container@0.36.0
+  - @stackra/contracts@0.36.0
+
 ## 0.35.0
 
 ### Patch Changes
