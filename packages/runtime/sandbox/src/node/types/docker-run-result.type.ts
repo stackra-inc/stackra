@@ -13,10 +13,10 @@ export interface DockerRunResult {
   /** The exit code; 127 when the CLI could not start. */
   readonly code: number;
 
-  /** Standard output. */
+  /** What the command wrote to standard output, as bytes. */
   readonly stdout: Buffer;
 
-  /** Standard error. */
+  /** What the command wrote to standard error, as text. */
   readonly stderr: string;
 
   /** True when the time limit killed the call. */

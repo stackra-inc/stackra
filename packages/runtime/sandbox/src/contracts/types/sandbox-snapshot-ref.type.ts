@@ -10,7 +10,7 @@
  */
 
 /**
- * A snapshot.
+ * The handle of one snapshot, which `restore` takes to start a new sandbox from its files.
  *
  * @example
  * const snapshot: SandboxSnapshotRef = { id: "snap_9a", sandboxId: "sbx_1f2e", scopeId: "ten_42", region: "eu" };

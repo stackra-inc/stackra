@@ -21,6 +21,6 @@ export interface EgressResponse {
   /** The response headers by lower-case name. */
   readonly headers: Readonly<Record<string, string>>;
 
-  /** The body. */
+  /** The whole response body as bytes; a larger one than `maxResponseBytes` is refused, never cut. */
   readonly body: Uint8Array;
 }
