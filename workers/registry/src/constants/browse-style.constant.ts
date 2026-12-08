@@ -2,7 +2,9 @@
  * Stackra file contract:
  * Purpose: `BROWSE_STYLE`: the registry browser's stylesheet: the stackra theme of @stackra/tokens (colours in light
  *          and dark, radius, the Latin and Arabic type scales, motion), the layout, the page progress bar and the page
- *          transitions, with logical properties so the Arabic pages mirror.
+ *          transitions, with logical properties so the Arabic pages mirror; the Figentra wordmark's accent bar, and the
+ *          namespace cards, header panel, kind tabs and chips, and copy-able commands of the Figentra Registry
+ *          (STA-3774), whose colours come from each namespace's configuration through `--scope-*` properties.
  * Boundary: a constant only, inlined in every page (no external request).
  * Runtime: worker
  * Governing contract: ADR 0453; ADR 0302 (tokens); the stackra theme,
@@ -33,6 +35,7 @@ export const BROWSE_STYLE = `
   --separator: oklch(0.92 0.004 110);
   --focus: oklch(0.546 0.03 252);
   --wordmark: oklch(0.24 0.015 248.4);
+  --figentra-accent: #79520a;
   --surface-shadow: 0px 0px 0px 1px oklch(0.158 0.005 248 / 0.06), 0px 1px 2px 0px oklch(0.158 0.005 248 / 0.06);
   --radius: 0.25rem;
   --radius-lg: 6px;
@@ -79,6 +82,7 @@ export const BROWSE_STYLE = `
     --separator: oklch(0.285 0.007 250);
     --focus: oklch(0.77 0.03 252);
     --wordmark: oklch(0.931 0.012 248);
+    --figentra-accent: oklch(0.83 0.15 82);
     --surface-shadow: 0px 0px 0px 1px oklch(0.972 0.004 122 / 0.08);
   }
 }
@@ -142,7 +146,8 @@ header {
 }
 header > * { flex-shrink: 0; }
 .brand { display: flex; align-items: center; gap: 10px; color: var(--wordmark); text-decoration: none; }
-.brand svg { display: block; height: 24px; width: auto; }
+.brand svg { display: block; height: 22px; width: auto; }
+.brand svg [data-part="accent"] { fill: var(--figentra-accent); }
 .brand span { font: var(--label); text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); }
 header form { flex: 1 1 240px; max-width: 520px; }
 header nav { display: flex; gap: 16px; margin-inline-start: auto; font: var(--small); }
@@ -213,8 +218,51 @@ p, ul, ol, table, blockquote, dl { margin: 0 0 16px; }
   transition: transform var(--duration-fast) var(--ease-fast), box-shadow var(--duration-fast) var(--ease-fast);
 }
 .card:hover { transform: translateY(-1px); box-shadow: var(--surface-shadow), 0 6px 16px -8px oklch(0.158 0.005 248 / 0.2); }
-.card a { font-weight: 600; text-decoration: none; }
-.card a::after { content: ""; position: absolute; inset: 0; border-radius: inherit; }
+.card .name { font-weight: 600; text-decoration: none; }
+.card .name::after { content: ""; position: absolute; inset: 0; border-radius: inherit; }
+.card .action { position: relative; z-index: 1; margin-top: 12px; }
+.badge.kind { background: var(--surface-secondary); color: var(--foreground); }
+.badge.soon { background: transparent; border: 1px dashed currentColor; color: inherit; }
+.scope-id { font: var(--label); color: var(--muted); letter-spacing: 0.02em; }
+.scope-logo { display: inline-flex; align-items: center; height: 44px; padding: 10px 12px; border-radius: var(--radius-lg); background: var(--scope-paper, var(--surface-secondary)); color: var(--scope-ink, var(--wordmark)); }
+.scope-logo svg { display: block; height: 22px; width: auto; max-width: 180px; }
+.scope-logo.text span { font: 600 18px/1 var(--font-sans); letter-spacing: -0.01em; }
+.scope-card { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; border-block-start: 3px solid var(--scope-accent, var(--border)); }
+.scope-card .scope-logo { margin-bottom: 6px; }
+.scope-card .name { font: var(--h3); }
+.scope-card .meta { flex-wrap: wrap; }
+.kind-counts { list-style: none; padding: 0; margin: 4px 0 0; display: flex; flex-wrap: wrap; gap: 4px 12px; font: var(--caption); color: var(--muted); }
+.count { font: var(--label); color: var(--foreground); }
+.section-label, .scope-install h2 { margin: 32px 0 12px; font: var(--label); text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); }
+.section-label span { margin-inline-start: 6px; }
+.group h2 a { color: inherit; text-decoration: none; }
+.crumbs { display: flex; flex-wrap: wrap; gap: 6px; color: var(--muted); }
+.scope-hero { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 20px; margin: 8px 0 8px; padding: 24px; border-radius: var(--radius-lg); background: var(--surface); box-shadow: var(--surface-shadow); border-block-start: 3px solid var(--scope-accent, var(--border)); }
+.scope-hero > div { flex: 1 1 320px; min-width: 0; }
+.scope-hero h1 { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 12px; font: var(--h2); }
+.scope-hero .lead { margin: 4px 0 0; }
+.scope-hero.branded { background: var(--scope-paper); color: var(--scope-ink); }
+.scope-hero.branded .lead, .scope-hero.branded .scope-id, .scope-hero.branded .health, .scope-hero.branded a { color: inherit; }
+.scope-hero.branded .scope-logo { padding-inline: 0; background: transparent; }
+.health, .links { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 12px 0 0; }
+.health { font: var(--caption); color: var(--muted); }
+.health .warn { color: var(--warning); }
+.links { font: var(--small); }
+.scope-install { max-width: 720px; }
+.chips ul, .tabs ul { list-style: none; padding: 0; display: flex; flex-wrap: wrap; }
+.chips ul { gap: 6px; margin: 20px 0 8px; }
+.chips a { display: inline-flex; align-items: center; gap: 6px; padding: 2px 10px; border: 1px solid var(--border); border-radius: var(--radius-full); font: var(--caption); text-decoration: none; }
+.chips a[aria-current="page"] { background: var(--foreground); border-color: var(--foreground); color: var(--background); }
+.chips a[aria-current="page"] .count { color: inherit; }
+.tabs ul { gap: 0; margin: 24px 0 0; border-block-end: 1px solid var(--separator); overflow-x: auto; flex-wrap: nowrap; }
+.tabs li { flex-shrink: 0; }
+.tabs a { display: inline-flex; align-items: center; gap: 6px; padding: 8px 12px; margin-block-end: -1px; border-block-end: 2px solid transparent; font: var(--small); color: var(--muted); text-decoration: none; }
+.tabs a[aria-current="page"] { color: var(--foreground); border-block-end-color: var(--scope-accent, var(--foreground)); }
+.copyable { position: relative; }
+.copyable pre { margin: 0; padding-inline-end: 72px; font-size: 13px; }
+.copy { position: absolute; inset-block-start: 6px; right: 6px; padding: 2px 8px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); color: var(--foreground); font: var(--caption); cursor: pointer; }
+.copy:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.use { display: inline-block; padding: 4px 12px; border-radius: var(--radius); background: var(--scope-accent, var(--foreground)); color: var(--scope-paper, var(--background)); font: var(--small); font-weight: 600; text-decoration: none; }
 .card p { margin: 6px 0 0; font: var(--small); color: var(--muted); }
 .card .meta { display: flex; gap: 8px; align-items: center; margin-top: 10px; font: var(--caption); color: var(--muted); }
 .layout { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 48px; margin-top: 24px; }

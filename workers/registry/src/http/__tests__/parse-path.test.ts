@@ -1,10 +1,10 @@
 /**
  * Stackra file contract:
  * Purpose: unit tests of `parsePath` and `splitName`: every route of ADR 0453 decision 4, the licence API (decision 14), `%2f` and `/` forms, and
- *          the browser routes (`/`, `/ar`, `/package/…`) and the unknown paths.
+ *          the browser routes (`/`, `/ar`, `/@scope`, `/package/…`) and the unknown paths.
  * Boundary: pure.
  * Runtime: node (vitest)
- * Governing contract: ADR 0022 (test placement); ADR 0453 (decision 4).
+ * Governing contract: ADR 0022 (test placement); ADR 0453 (decision 4); STA-3774 (namespace pages).
  */
 import { parsePath } from "#src/http/parse-path";
 import { splitName } from "#src/http/split-name";
@@ -58,6 +58,9 @@ describe("parsePath", () => {
       "/ar/package/@stackra-pro/sync",
       { kind: "browsePackage", locale: "ar", name: "@stackra-pro/sync" },
     ],
+    ["/@stackra", { kind: "browseScope", locale: "en", scope: "@stackra" }],
+    ["/@stackra/", { kind: "browseScope", locale: "en", scope: "@stackra" }],
+    ["/ar/@tanel", { kind: "browseScope", locale: "ar", scope: "@tanel" }],
   ])("parses %s", (path, route) => {
     expect(parsePath(path)).toEqual(route);
   });
@@ -73,6 +76,9 @@ describe("parsePath", () => {
     "/package/@stackra/core/1.0.0",
     "/ar/lodash",
     "/arabic",
+    "/@Stackra",
+    "/@",
+    "/ar/@stackra/core",
   ])("refuses %s", (path) => {
     expect(parsePath(path)).toEqual({ kind: "unknown" });
   });

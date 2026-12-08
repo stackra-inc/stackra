@@ -35,9 +35,11 @@
   "vars": {
     // The main host: what a URL in an answer names when the request came in on no listed host (ADR 0025).
     "REGISTRY_HOST": "npm.figentra.com",
-    // The other hosts the Worker answers on, a JSON array: runway.yaml's second Custom Domains. A request on one of
+    // The other hosts the Worker answers on, a JSON array: runway.yaml's other Custom Domains. A request on one of
     // them gets tarball and attestation URLs on that host, so an existing .npmrc or lockfile keeps working (STA-2892).
-    "REGISTRY_ALIAS_HOSTS": "[\"npm.stackra.figentra.com\"]",
+    // registry.figentra.com (attached 2026-12-08, STA-3774) shows the all-namespaces home like the main host; a host
+    // whose `/` opens one namespace is that scope's display configuration (`display.hosts`, migration 0019), not here.
+    "REGISTRY_ALIAS_HOSTS": "[\"npm.stackra.figentra.com\",\"registry.figentra.com\"]",
     // registry.maxTarballBytes: 50 MiB.
     "REGISTRY_MAX_TARBALL_BYTES": 52428800,
     // The unpacked size a tarball may reach while the publish checks read it (a gzip bomb guard).

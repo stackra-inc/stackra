@@ -1,9 +1,10 @@
-<!-- Stackra file contract. Purpose: the README of @figentra/worker-registry, the Stackra npm registry Worker: routes, storage, publishing, read rules, the licence engine and its API, settings, layout, deploy and the owner runbook (deploy through Runway's cloudflare-workers provider, first publish of the presets). Boundary: documentation only; ADR 0453 is the decision. Runtime: documentation. Governing contract: ADR 0453; ADR 0284; ADR 0289; ADR 0173; ADR 0007. -->
+<!-- Stackra file contract. Purpose: the README of @figentra/worker-registry, the Figentra Registry (Stackra npm registry) Worker: namespaces and their display configuration, routes, storage, publishing, read rules, the licence engine and its API, settings, layout, deploy and the owner runbook (deploy through Runway's cloudflare-workers provider, first publish of the presets). Boundary: documentation only; ADR 0453 is the decision. Runtime: documentation. Governing contract: ADR 0453; ADR 0284; ADR 0289; ADR 0173; ADR 0007. -->
 
 # @figentra/worker-registry
 
-The Stackra registry: one Cloudflare Worker (`stackra-registry`) at `https://npm.figentra.com/` (ADR 0025), also
-answering on `https://npm.stackra.figentra.com/`, permanently (STA-2892), that serves
+The Figentra Registry: one Cloudflare Worker (`stackra-registry`) at `https://npm.figentra.com/` (ADR 0025), also
+answering on `https://npm.stackra.figentra.com/`, permanently (STA-2892), and on `https://registry.figentra.com/`
+(STA-3774), that serves
 every `@stackra/*` and `@stackra-pro/*` item (packages, skills, agents, MCP servers and plugins) over the subset of the
 npm registry protocol that npm, pnpm and Yarn need
 ([ADR 0453](../../apps/docs/src/docs/adr/0453-the-stackra-registry-one-npm-compatible-store-on-cloudflare-and-our-own-licence-engine.mdx)).
@@ -36,11 +37,16 @@ any other licence 403. Its licence rule is `commercial`, and the catalogue never
 first Figentra Flow: reads need no token, as `@stackra`, and its licence rule is `open-source` (MIT, or another open
 licence with a NOTICE).
 
+`@tanel` (migration `0019`, owner and Tanel CTO, 2026-12-08) is an `open` scope with the `open-source` licence rule and
+no item or trusted publisher yet; it will carry the Tanel CLI and SDK, its MCP server, teammate skill packs and
+templates. Its publisher row comes with the first Tanel release workflow that publishes to it.
+
 ## Routes
 
 | Method and path                                              | Does                                                             | Auth                        |
 | ------------------------------------------------------------ | ---------------------------------------------------------------- | --------------------------- |
-| `GET /`, `GET /ar/` (`?q=`)                                  | the browser: every listed package by category, searchable        | none                        |
+| `GET /`, `GET /ar/` (`?q=`, `?kind=`)                        | browser: the namespaces home; any other client: namespaces JSON  | none                        |
+| `GET /@scope`, `GET /ar/@scope` (`?q=`, `?kind=`)            | browser: one namespace's page; any other client: 404 JSON        | public scopes only          |
 | `GET /package/@scope/name`, `GET /ar/package/@scope/name`    | the browser: one package (README, versions, install, provenance) | scope read rule (see below) |
 | `GET /-/ping`                                                | health                                                           | none                        |
 | `GET /-/whoami`                                              | `ci:<repository>` for a publish token, the holder for a licence  | any token                   |
@@ -67,11 +73,26 @@ a smoke that reaches the old version fails instead of passing (STA-2786).
 
 ## Browser
 
-The Worker also serves a read-only browser for people, in English (no prefix) and Arabic (`/ar/`, right to left), on
-paths npm never asks for: `/`, `/ar…` and `/package/…`. Every npm route parses and answers as before.
+The Worker also serves the Figentra Registry, a read-only browser for people, in English (no prefix) and Arabic
+(`/ar/`, right to left), on paths npm never asks for: `/`, `/ar…`, a bare `/@scope` and `/package/…`. Every npm route
+parses and answers as before. `/` and `/@scope` answer HTML only to a request whose `Accept` names `text/html` (a
+browser); npm, pnpm, Yarn, curl and agents get JSON there (`/`: the public namespaces with their counts per kind;
+`/@scope`: npm's 404), with `Vary: accept`. Packument, tarball and attestation paths never redirect and never change.
 
-- **List** (`/`, `/?q=`): exactly what the catalogue lists (no `internal` scope, no `name_rules` name), grouped by the
-  `stackra.category` of each latest package.json (or its kind), searched on the name and description. Public cache.
+- **Home** (`/`): "Figentra Registry" under the Figentra wordmark, one card per public namespace (every `open` and
+  `licensed` scope row; never an `internal` one) with its logo, one line, item counts per kind, open or licensed, and
+  "coming soon" while it holds no item; kind chips with counts. `?q=` and `?kind=` search every namespace at once,
+  results grouped by namespace. Public cache.
+- **Namespace** (`/@scope`): the namespace in its own branding (logo, accent, ink and paper, docs, GitHub and gallery
+  links, owner team), a health line (items, last update, deprecations, signed with provenance), the copy-able `.npmrc`
+  for the host it was served on, one tab per kind with its count (the kinds it holds plus the kinds its configuration
+  names, so an empty kind can still show), and its items grouped by `stackra.category`, each with its kind's action: a
+  copy-able `pnpm add` (or the kind's configured command), an MCP config snippet for `mcp`, or a configured "use"
+  link (for example "Use in Tanel" for templates and teammates). `?q=` searches only this namespace. An `internal` or
+  unknown scope is the HTML 404, the same with or without a token. Public cache.
+- **Host home**: a served host named in a namespace's `display.hosts` opens that namespace's page on `/`, in place and
+  never as a redirect: `npm.stackra.figentra.com/` is the `@stackra` page, and its "Figentra Registry" link goes to the
+  main host. `npm.figentra.com` and `registry.figentra.com` show the home.
 - **Package** (`/package/@scope/name`): description, the install command (the `.npmrc` scope line, plus the
   `_authToken` line for a licensed scope, and `pnpm add`), licence (the `license` field, or "Stackra Pro: a licence is
   needed"), versions and dist-tags. The README (from the latest tarball, rendered once and kept in KV), dependencies
@@ -82,9 +103,50 @@ paths npm never asks for: `/`, `/ar…` and `/package/…`. Every npm route pars
   clients that send `Authorization`; there are no accounts.
 - **Rendering**: server-rendered HTML in `src/browse/`, no client framework and no dependency. The stackra theme of
   `@stackra/tokens` (colours, radius, Latin and Arabic type scales, motion) is copied into
-  `src/constants/browse-style.constant.ts`. One inline script (`browse-script.constant.ts`, allowed by its CSP hash)
-  adds in-place page swaps with a progress bar and view transitions, back and forward, and search as you type; every
-  page works without it. The CSP allows no external request; README images become links.
+  `src/constants/browse-style.constant.ts`; a namespace's colours reach its page through `--scope-accent`,
+  `--scope-ink` and `--scope-paper`. One inline script (`browse-script.constant.ts`, allowed by its CSP hash) adds
+  in-place page swaps with a progress bar and view transitions, back and forward, search as you type, and the Copy
+  buttons; every page works without it. The CSP allows no external request; README images become links, and logos
+  are inline SVG.
+
+### Namespaces
+
+The namespace list and each namespace's branding are data: the `scopes` row's `display` column (JSON, migration
+`0019`), read only by the browser (`src/browse/scope-brand-of.ts`), never by the read rule, the publish checks or the
+npm routes. Adding a namespace is one `scopes` row (scope, read rule, licence rule, `display`) in a new numbered
+migration, plus its trusted publisher when it publishes; no code. Every key is optional, and a missing or unusable
+value falls back (the title to the scope, the logo to text):
+
+| Key           | Value                                                                                                         |
+| ------------- | ------------------------------------------------------------------------------------------------------------- |
+| `title`       | text, or `{ "en", "ar" }`                                                                                     |
+| `description` | one line: text, or `{ "en", "ar" }`                                                                           |
+| `logo`        | `{ "asset": "stackra-wordmark" }` (`SCOPE_LOGO_ASSETS`) or `{ "svg": "<svg …>" }`, plus `{ "text" }` fallback |
+| `colors`      | `{ "accent", "ink", "paper" }`, each `#hex` or `oklch(…)`                                                     |
+| `links`       | `{ "docs", "github", "gallery" }`, https only                                                                 |
+| `owner`       | the owner team's name                                                                                         |
+| `hosts`       | served hosts (REGISTRY_HOST or REGISTRY_ALIAS_HOSTS) whose `/` opens this namespace                           |
+| `order`       | its place on the home page, lower first (default 1000, then by scope)                                         |
+| `kinds`       | `{ "<kind>": { "label", "install", "use": { "url", "label" } } }`: tabs shown even when empty, tab labels,    |
+|               | the install template (`{name}`, `{bare}`, `{short}`) and a "use" link template (`{name}`, URL-encoded)        |
+
+Inline SVG must be one `<svg>` with no script, event handler, foreign object, style block, image, `url(…)` or
+`href`/`src` outside itself; anything else falls back to the text logo. Example (`@stackra`, migration 0019):
+
+```json
+{
+  "title": "Stackra",
+  "description": { "en": "The TypeScript framework and design system for building Figentra products.", "ar": "…" },
+  "logo": { "asset": "stackra-wordmark" },
+  "colors": { "accent": "oklch(0.546 0.03 252)" },
+  "links": { "docs": "https://docs.stackra.figentra.com", "github": "https://github.com/stackra-inc/stackra" },
+  "owner": "Stackra",
+  "hosts": ["npm.stackra.figentra.com"],
+  "order": 10
+}
+```
+
+A branding change is one `UPDATE scopes SET display = '…' WHERE scope = '…'` in a new migration.
 
 ## Licences
 
@@ -159,7 +221,7 @@ Every limit is a Worker var in `wrangler.jsonc` (`src/settings/read-settings.ts`
 | Var                               | ADR setting                    | Default                                       |
 | --------------------------------- | ------------------------------ | --------------------------------------------- |
 | `REGISTRY_HOST`                   | —                              | `npm.figentra.com` (the main host)            |
-| `REGISTRY_ALIAS_HOSTS`            | —                              | `["npm.stackra.figentra.com"]`                |
+| `REGISTRY_ALIAS_HOSTS`            | —                              | `["npm.stackra.figentra.com", "registry.figentra.com"]` |
 | `REGISTRY_MAX_TARBALL_BYTES`      | `registry.maxTarballBytes`     | 52428800 (50 MiB)                             |
 | `REGISTRY_MAX_UNPACKED_BYTES`     | —                              | 104857600 (gzip bomb guard)                   |
 | `REGISTRY_PUBLISH_TOKEN_SECONDS`  | `registry.publishTokenSeconds` | 900                                           |
@@ -200,7 +262,7 @@ or var and the next request serves normally; nothing else needs a restart.
 | `src/licence/`            | the licence API, `LicenceStore`, `D1LicenceCheck`, token minting, grant folding                                                                                                                                                                                 |
 | `src/signing/`            | the ECDSA P-256 signer, keyids, DER signatures                                                                                                                                                                                                                  |
 | `src/catalogue/`          | the catalogue API and entitlements                                                                                                                                                                                                                              |
-| `src/browse/`             | the browser: list and package pages, the page shell, Markdown, README and provenance readers                                                                                                                                                                    |
+| `src/browse/`             | the browser: the namespaces home, namespace and package pages, the page shell, namespace branding (`scope-brand-of.ts`), kinds, Markdown, README and provenance readers                                                                                                |
 | `src/store/`              | `RegistryStore`, every D1 query                                                                                                                                                                                                                                 |
 | `src/settings/`           | the vars parsed into settings                                                                                                                                                                                                                                   |
 | `src/bytes/`              | base64, base64url, hex, SHA-256 of a token                                                                                                                                                                                                                      |

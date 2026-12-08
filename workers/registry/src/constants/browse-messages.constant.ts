@@ -1,19 +1,44 @@
 /**
  * Stackra file contract:
  * Purpose: `BROWSE_MESSAGES`: every string of the registry browser in English and Arabic.
- * Boundary: a constant only; values are plain text (callers escape them), `{n}` and `{q}` are filled by callers.
+ * Boundary: a constant only; values are plain text (callers escape them), `{n}`, `{q}`, `{scope}` and `{date}` are
+ *           filled by callers. Namespace names and descriptions are not here: they are each scope's display
+ *           configuration (migration 0019), and kind labels are BROWSE_KINDS.
  * Runtime: worker
- * Governing contract: ADR 0453; ADR 0297 (locales).
+ * Governing contract: ADR 0453; ADR 0297 (locales); STA-3774 (the Figentra Registry home).
  */
 import type { BrowseLocale } from "#src/interfaces/browse-locale.type";
 
 const EN = {
-  title: "Stackra registry",
-  tagline: "Packages for building with Stackra, served to npm, pnpm and Yarn.",
-  search: "Search packages",
-  count: "{n} packages",
-  noResults: "No package matches “{q}”.",
-  allPackages: "All packages",
+  title: "Figentra Registry",
+  tagline:
+    "Packages, skills, agents and MCP servers from every Figentra product, served to npm, pnpm and Yarn.",
+  search: "Search every namespace",
+  searchIn: "Search {scope}",
+  count: "{n} items",
+  countOne: "1 item",
+  namespaceCount: "{n} namespaces",
+  noResults: "No item matches “{q}”.",
+  allNamespaces: "All namespaces",
+  namespaces: "Namespaces",
+  kinds: "Kinds",
+  allKinds: "All",
+  open: "Open",
+  licensed: "Licensed",
+  comingSoon: "Coming soon",
+  emptyScope: "Nothing is published in this namespace yet.",
+  emptyKind: "Nothing of this kind is published here yet.",
+  owner: "Owner team",
+  github: "GitHub",
+  gallery: "Gallery",
+  updated: "Updated {date}",
+  deprecatedCount: "{n} deprecated",
+  signed: "Every version signed, with provenance",
+  copy: "Copy",
+  copied: "Copied",
+  use: "Use",
+  scopeNotFound: "Namespace not found",
+  scopeNotFoundBody: "There is no public namespace at this address.",
   other: "Other",
   install: "Install",
   installOpen: "Add the scope to your project’s .npmrc, then add the package:",
@@ -53,12 +78,34 @@ const EN = {
 type Messages = { readonly [key in keyof typeof EN]: string };
 
 const AR: Messages = {
-  title: "سجل Stackra",
-  tagline: "حزم للبناء باستخدام Stackra، تُقدَّم إلى npm وpnpm وYarn.",
-  search: "ابحث في الحزم",
-  count: "عدد الحزم: {n}",
-  noResults: "لا توجد حزمة تطابق «{q}».",
-  allPackages: "كل الحزم",
+  title: "سجل Figentra",
+  tagline: "حزم ومهارات ووكلاء وخوادم MCP من كل منتجات Figentra، تُقدَّم إلى npm وpnpm وYarn.",
+  search: "ابحث في كل النطاقات",
+  searchIn: "ابحث في {scope}",
+  count: "عدد العناصر: {n}",
+  countOne: "عدد العناصر: 1",
+  namespaceCount: "عدد النطاقات: {n}",
+  noResults: "لا يوجد عنصر يطابق «{q}».",
+  allNamespaces: "كل النطاقات",
+  namespaces: "النطاقات",
+  kinds: "الأنواع",
+  allKinds: "الكل",
+  open: "مفتوح",
+  licensed: "مرخّص",
+  comingSoon: "قريبًا",
+  emptyScope: "لم يُنشر أي عنصر في هذا النطاق بعد.",
+  emptyKind: "لم يُنشر أي عنصر من هذا النوع هنا بعد.",
+  owner: "الفريق المالك",
+  github: "GitHub",
+  gallery: "المعرض",
+  updated: "آخر تحديث {date}",
+  deprecatedCount: "المُهمَلة: {n}",
+  signed: "كل إصدار موقَّع ومعه بيان المصدر",
+  copy: "نسخ",
+  copied: "تم النسخ",
+  use: "استخدم",
+  scopeNotFound: "النطاق غير موجود",
+  scopeNotFoundBody: "لا يوجد نطاق عام في هذا العنوان.",
   other: "أخرى",
   install: "التثبيت",
   installOpen: "أضف النطاق إلى ملف ‎.npmrc في مشروعك، ثم أضف الحزمة:",

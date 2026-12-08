@@ -224,8 +224,9 @@ targets:
         vars: [REGISTRY_READ_ONLY]
         secrets: [REGISTRY_SIGNING_KEY]
         # The main host first (wrangler.jsonc REGISTRY_HOST); the stackra host stays, permanently, as
-        # REGISTRY_ALIAS_HOSTS, so an existing .npmrc or lockfile keeps installing (STA-2892).
-        customDomains: [npm.figentra.com, npm.stackra.figentra.com]
+        # REGISTRY_ALIAS_HOSTS, so an existing .npmrc or lockfile keeps installing (STA-2892). registry.figentra.com
+        # was attached on 2026-12-08 and is listed here so a deploy keeps it (STA-3774); it serves the same answers.
+        customDomains: [npm.figentra.com, npm.stackra.figentra.com, registry.figentra.com]
         workersDev: false
         previewUrls: false
         # Every request is kept so an install failure can be traced (STA-1573).

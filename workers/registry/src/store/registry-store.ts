@@ -5,8 +5,8 @@
  *           (one transaction). The licence tables are `LicenceStore`'s (src/licence); this class reads only
  *           `name_rules` of migration 0002, for the read rule and the catalogue.
  * Runtime: worker
- * Governing contract: ADR 0453 (decision 3); ADR 0461 (decision 3); migrations/0001_registry.sql and
- *                     0002_licences.sql.
+ * Governing contract: ADR 0453 (decision 3); ADR 0461 (decision 3); migrations/0001_registry.sql,
+ *                     0002_licences.sql and 0019_scope_display.sql (the namespaces of the browser, STA-3774).
  */
 import type { AuditEvent } from "#src/interfaces/audit-event.interface";
 import type { CatalogueQuery } from "#src/interfaces/catalogue-query.interface";
@@ -16,6 +16,7 @@ import type { D1Statement } from "#src/interfaces/d1-statement.interface";
 import type { PackageRow } from "#src/interfaces/package-row.interface";
 import type { PublishTokenRow } from "#src/interfaces/publish-token-row.interface";
 import type { PublisherRow } from "#src/interfaces/publisher-row.interface";
+import type { ScopeKindCountRow } from "#src/interfaces/scope-kind-count-row.interface";
 import type { ScopeRow } from "#src/interfaces/scope-row.interface";
 import type { VersionRow } from "#src/interfaces/version-row.interface";
 import { VersionExistsError } from "#src/store/version-exists-error";
@@ -31,6 +32,35 @@ export class RegistryStore {
   /** A scope row, or null for an unknown scope. */
   scope(scope: string): Promise<ScopeRow | null> {
     return this.db.prepare("SELECT * FROM scopes WHERE scope = ?1").bind(scope).first<ScopeRow>();
+  }
+
+  /**
+   * Every public scope (read rule `open` or `licensed`), with its display configuration: the namespaces the browser
+   * lists. An `internal` scope is never returned, so it can never reach a page.
+   */
+  async publicScopes(): Promise<ScopeRow[]> {
+    const { results } = await this.db
+      .prepare("SELECT * FROM scopes WHERE read_rule IN ('open', 'licensed') ORDER BY scope")
+      .all<ScopeRow>();
+    return results;
+  }
+
+  /**
+   * How many listed items each public scope holds, per kind: the same names the catalogue lists (no `internal` scope,
+   * no `name_rules` name), so a card's count always matches its page.
+   */
+  async scopeKindCounts(): Promise<ScopeKindCountRow[]> {
+    const { results } = await this.db
+      .prepare(
+        `SELECT p.scope, p.kind, COUNT(*) AS count
+         FROM packages p
+         JOIN scopes s ON s.scope = p.scope
+         WHERE s.read_rule IN ('open', 'licensed')
+           AND NOT EXISTS (SELECT 1 FROM name_rules r WHERE r.name = p.name)
+         GROUP BY p.scope, p.kind`,
+      )
+      .all<ScopeKindCountRow>();
+    return results;
   }
 
   /** The `name_rules` read rule of one name (it tightens its scope's), or null when the scope's rule applies. */
