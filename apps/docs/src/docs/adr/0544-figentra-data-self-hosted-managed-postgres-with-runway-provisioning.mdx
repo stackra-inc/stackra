@@ -260,7 +260,7 @@ Stackra keeps the mechanism and Figentra keeps its choices ([0259](/adr/0259-mod
      (`ALTER ROLE ... IN DATABASE ... SET`), never on the session (STA-3630). No role Runway creates has
      `SUPERUSER`, `CREATEROLE`, `CREATEDB`, `REPLICATION` or `BYPASSRLS`, and none is granted Pigsty's shared
      `dbrole_readonly`, `dbrole_readwrite` or `dbrole_admin`, which span every database of the cluster. Row-level
-     security ([0541](/adr/0541-production-stores-postgres-drivers-per-port-and-no-memory-outside-dev)) therefore
+     security (ADR 0541, still in review as PR 1595 and linked once it lands) therefore
      binds every app role. Tables use FORCE, so it binds the owner too.
 
    - **Lock-down:** every app database is rendered with `revokeconn: true`, and `public` loses its `PUBLIC` grants,
@@ -490,7 +490,7 @@ Stackra keeps the mechanism and Figentra keeps its choices ([0259](/adr/0259-mod
     the shared system-access role, the migrator and runtime split, partition functions, the role set and lock-down,
     extension scope, the Hyperdrive origin, SCRAM rotation, the non-AWS model, the collation, and the restore to a
     new database). Every product keeps its tenant isolation test
-    ([0541](/adr/0541-production-stores-postgres-drivers-per-port-and-no-memory-outside-dev)). A product kept in
+    (0541). A product kept in
     another organisation adopts the same declaration in its own repositories. For Stackra adopters, `rds` and
     `aurora` stay valid engines, and [0473](/adr/0473-connection-pooling-a-managed-proxy-per-cloud-a-pool-budget-per-service-and-a-direct-url-for-session-tools)
     decision 1 ("no self-run PgBouncer") now reads "no self-run PgBouncer in front of a managed cloud database; on a
@@ -506,7 +506,7 @@ Stackra keeps the mechanism and Figentra keeps its choices ([0259](/adr/0259-mod
     - **When it gets built.** Only when a paying customer or a regulator requires data in the GCC (STA-3621, Backlog).
     - **Per-tenant pinning.** When it comes, a product declares `data.regions: [eu, gcc]`, and Runway creates the same
       database, roles and grants in each region. Tenancy's placement record
-      ([0541](/adr/0541-production-stores-postgres-drivers-per-port-and-no-memory-outside-dev),
+      (0541,
       [0353](/adr/0353-data-residency-a-region-fixed-at-sign-up-a-login-directory-that-only-routes-and-copies-within-a-jurisdiction))
       picks the region's Hyperdrive binding or `DATABASE_URL` per call. A tenant lives in one region, and moving one
       is its own runbook.
