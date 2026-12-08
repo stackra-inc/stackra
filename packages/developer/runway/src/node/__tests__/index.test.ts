@@ -8,7 +8,9 @@
  *          `ElectronSmokeDriver`), the launch check (`launchCheckJob`, `runLaunchCheck`, `LAUNCH_CHECK_DEFAULTS`) and the publish step (`publishProduct`, `publishShell`, `promoteCanary`,
  *          `canaryVerdict`, `checkShellCompatibility`, `checkOpsReview`, `platformRows`, `readBundles`, `uploadBundle`,
  *          `bundleSurfaces`, `EDGE_PUBLISH_SETTINGS`, `WranglerEdgeKvDriver`, `EdgeKvConfig`, `EdgeKvOptions`) those
- *          are its only values, none of them shared with `.`, and the types resolve.
+ *          and the `cloudflare-wfp` provider with its `WorkersForPlatforms` drivers (`CloudflareWfpProviderDriver`,
+ *          `CloudflareWorkersForPlatformsDriver`, `MemoryWorkersForPlatformsDriver`) are its only values, none of them
+ *          shared with `.`, and the types resolve.
  * Boundary: test only; imports the stand-in barrels through their aliases.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0269 (tests import @stackra/testing); ADR 0294 (decision 15); ADR 0439; ADR 0441; ADR 0436;
@@ -39,6 +41,8 @@ describe("@stackra/runway/node", () => {
     expect(Object.keys(node).sort()).toEqual([
       "AscAppleDeveloperDriver",
       "BRAND_STEP_SETTINGS",
+      "CloudflareWfpProviderDriver",
+      "CloudflareWorkersForPlatformsDriver",
       "CloudflareWorkersProviderDriver",
       "DryRunEdgeKvDriver",
       "EDGE_PUBLISH_SETTINGS",
@@ -66,6 +70,7 @@ describe("@stackra/runway/node", () => {
       "MemorySentryProjectsDriver",
       "MemoryServiceAccountsDriver",
       "MemoryVaultWriterDriver",
+      "MemoryWorkersForPlatformsDriver",
       "MintlifyProviderDriver",
       "NeonPreviewDatabaseDriver",
       "PREVIEW_SERVE_SETTINGS",

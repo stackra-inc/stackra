@@ -2,7 +2,7 @@
  * Stackra file contract:
  * Purpose: the consumer contract of the `./worker` entry: `createApp` (the template's Worker entry imports it) and the
  *          Workers service runtime of ADR 0542 (`createWorkerService` and its helpers, which gen's Workers entry
- *          imports) are the values, with the request guard base and the router's configs a Workers service binds, and `WorkerRequest<E>` (its `context.ts` imports the type) carries the typed env.
+ *          imports) and the one-Worker app bundle (`createWorkerBundle`, which Runway's bundle entry imports) are the values, with the request guard base and the router's configs a Workers service binds, and `WorkerRequest<E>` (its `context.ts` imports the type) carries the typed env.
  * Boundary: test only; imports the stand-in barrel through its `#worker` alias.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022; ADR 0269; ADR 0295 (decision 8); ADR 0127 2026-10-24 note.
@@ -19,12 +19,14 @@ describe("@stackra/app/worker", () => {
       "HttpConfig",
       "RequestGuard",
       "VisitorConfig",
+      "WORKER_BUNDLE_DEFAULTS",
       "WORKER_PLATFORM",
       "WORKER_SERVICE_DEFAULTS",
       "WorkerHandlerMissingError",
       "WorkerSecretMissingError",
       "answerWorkerCall",
       "createApp",
+      "createWorkerBundle",
       "createWorkerService",
       "matchWorkerRoute",
       "resolveWorkerEnv",

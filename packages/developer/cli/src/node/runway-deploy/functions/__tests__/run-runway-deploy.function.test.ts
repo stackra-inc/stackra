@@ -2,14 +2,16 @@
  * Stackra file contract:
  * Purpose: unit tests of `stackra deploy` without `--product`: it refuses a missing environment or an unknown kind,
  *          prints each target's plan on a dry run (with the Worker members `--member` names), and hands Runway's
- *          `deploy()` the commit, every provider and the kind filter, then reports each record; named Worker members
+ *          `deploy()` the commit, every provider (the `cloudflare-wfp` one last) and the kind filter, then reports each
+ *          record; named Worker members
  *          skip the product publish. With `secrets.sync: on-deploy` it syncs the secrets first when services ship
  *          (from the job's environment; `--from-env` is accepted and ignored), and stops if the sync fails.
  * Boundary: test only; Runway's `readRunway`, `readRunways`, `syncSecrets`, `deploy` and `fileDeployLock` are mocked,
  *           nothing is deployed. The lock is a stand-in, never the host's lock folder: the real one is a file shared by
  *           every run on the box (and by `stackra promote`'s tests), and a second holder of it exited 1.
  * Runtime: node (vitest)
- * Governing contract: ADR 0022 (test placement); ADR 0352 (decisions 1 and 3); STA-1921; STA-606.
+ * Governing contract: ADR 0022 (test placement); ADR 0352 (decisions 1 and 3); STA-1921; STA-606; ADR 0542
+ *                     (amendment of 2026-12-08).
  */
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -158,6 +160,7 @@ describe("runRunwayDeploy", () => {
       "eas",
       "mintlify",
       "cloudflare-workers",
+      "cloudflare-wfp",
     ]);
     expect(output()).toBe(`production/web ${SHA.slice(0, 12)} up (static=v1)\n`);
     // The real lock is the host's, in the temp folder, shared with `stackra promote`.
@@ -172,6 +175,7 @@ describe("runRunwayDeploy", () => {
       "eas",
       "mintlify",
       "cloudflare-workers",
+      "cloudflare-wfp",
     ]);
   });
 
