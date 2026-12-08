@@ -10,22 +10,21 @@
  *           held on the button, so the keyboard holds it too. The fill is progress, drawn by a CSS width transition
  *           over the same time, so it shows under reduced motion as well; it grows from the inline start in either
  *           direction. While the confirmed work runs (`isLoading`, or a promise `onConfirm` returned) the hold button
- *           is busy and nothing closes the dialog. Every opening starts with empty fields.
+ *           is busy and nothing closes the dialog. Every opening starts with empty fields. The open, busy and field
+ *           state is the shared `useConfirmDialog` and `useConfirmAnswer`, the same on native.
  * Runtime: browser
  * Governing contract: ADR 0302 (decision 3); STA-3049 (type the name and hold, owner approval 2026-12-08); WAI-ARIA
  *          `alertdialog`; WCAG 2.2 SC 2.1.1, 2.5.1, 3.3.4 and 4.1.3.
  */
 import { AlertDialog as HeroAlertDialog } from "@heroui/react";
-import { useId, useState, type ReactElement } from "react";
+import { useId, type ReactElement } from "react";
 
-import type { ReasonProblem } from "#contracts/types/reason-problem.type";
 import { CONFIRM_KEYS } from "#core/constants/confirm-keys.constant";
 import { FEEDBACK_BY_TONE } from "#core/constants/feedback-by-tone.constant";
 import { HOLD_TO_CONFIRM_DURATION } from "#core/constants/hold-to-confirm-duration.constant";
-import { isThenable } from "#core/functions/is-thenable.function";
-import { reasonProblemOf } from "#core/functions/reason-problem-of.function";
-import { typedNameMatches } from "#core/functions/typed-name-matches.function";
 import { Button } from "#react/button/button";
+import { useConfirmAnswer } from "#react/hooks/use-confirm-answer";
+import { useConfirmDialog } from "#react/hooks/use-confirm-dialog";
 import { useHoldPress } from "#react/hooks/use-hold-press";
 import { useUiText } from "#react/hooks/use-ui-text";
 import { ReasonField } from "#react/reason-dialog/reason-field";
@@ -47,9 +46,9 @@ export function HoldConfirmDialog({
   cancelLabel,
   holdDuration = HOLD_TO_CONFIRM_DURATION,
   reason,
-  isLoading = false,
+  isLoading,
   isOpen,
-  defaultOpen = false,
+  defaultOpen,
   onOpenChange,
   isDismissable = false,
   isKeyboardDismissDisabled = false,
@@ -60,68 +59,30 @@ export function HoldConfirmDialog({
   const t = useUiText();
   const descriptionId = useId();
   const statusId = useId();
-  const [ownIsOpen, setOwnIsOpen] = useState(defaultOpen);
-  const [typed, setTyped] = useState("");
-  const [text, setText] = useState("");
-  const [problem, setProblem] = useState<ReasonProblem | undefined>(undefined);
-  const [isRunning, setRunning] = useState(false);
-  const isShown = isOpen ?? ownIsOpen;
-  const isBusy = isLoading || isRunning;
-  const isUnlocked = typedNameMatches(typed, name);
-
-  // Each opening starts empty, adjusted while rendering so no stale name shows for a frame.
-  const [wasShown, setWasShown] = useState(isShown);
-  if (wasShown !== isShown) {
-    setWasShown(isShown);
-    if (isShown) {
-      setTyped("");
-      setText("");
-      setProblem(undefined);
-    }
-  }
-
-  const setIsShown = (next: boolean) => {
-    if (isOpen === undefined) setOwnIsOpen(next);
-    onOpenChange?.(next);
-  };
-  const cancel = () => {
-    if (isBusy) return;
-    onCancel?.();
-    setIsShown(false);
-  };
-  const confirm = () => {
-    const result = onConfirm?.(reason === undefined ? undefined : text.trim());
-    if (!isThenable(result)) {
-      setIsShown(false);
-      return;
-    }
-    setRunning(true);
-    result.then(
-      () => {
-        setRunning(false);
-        setIsShown(false);
-      },
-      // A refused confirm stays open, so the person can try again or cancel.
-      () => setRunning(false),
-    );
-  };
+  const dialog = useConfirmDialog({ isOpen, defaultOpen, onOpenChange, isLoading, onCancel });
+  const answer = useConfirmAnswer({
+    isShown: dialog.isShown,
+    name,
+    nameLabel,
+    asksReason: reason !== undefined,
+    reason,
+  });
   const hold = useHoldPress({
     duration: holdDuration,
-    isEnabled: isUnlocked && !isBusy,
-    onComplete: confirm,
+    isEnabled: answer.isUnlocked && !dialog.isBusy,
+    onComplete: () =>
+      dialog.settle(onConfirm?.(reason === undefined ? undefined : answer.reasonText)),
   });
   // A reason that fails its rule is shown before the hold can start, so nobody holds for nothing.
   const startHold = () => {
-    const found = reason === undefined ? undefined : reasonProblemOf(text, reason);
-    if (found !== undefined) {
-      setProblem(found);
-      return;
-    }
-    hold.start();
+    if (answer.check()) hold.start();
   };
 
   return (
-    <HeroAlertDialog isOpen={isShown} onOpenChange={(next) => (next ? setIsShown(true) : cancel())}>
+    <HeroAlertDialog
+      isOpen={dialog.isShown}
+      onOpenChange={(next) => (next ? dialog.setIsShown(true) : dialog.cancel())}
+    >
       <HeroAlertDialog.Backdrop
         isDismissable={isDismissable}
         isKeyboardDismissDisabled={isKeyboardDismissDisabled}
@@ -140,42 +101,30 @@ export function HoldConfirmDialog({
             <HeroAlertDialog.Body className="flex flex-col gap-3">
               {description == null ? null : <div id={descriptionId}>{description}</div>}
               {children}
-              <TextField
-                ai={false}
-                autoComplete="off"
-                label={nameLabel ?? t(K.hold_confirm_dialog.name_label, { name })}
-                value={typed}
-                onChange={setTyped}
-              />
-              <p id={statusId} aria-live="polite" className="text-sm text-muted">
-                {t(isUnlocked ? K.hold_confirm_dialog.unlocked : K.hold_confirm_dialog.locked)}
-              </p>
-              {reason === undefined ? null : (
-                <ReasonField
-                  rule={reason}
-                  value={text}
-                  problem={problem}
-                  onChange={(next) => {
-                    setText(next);
-                    setProblem(undefined);
-                  }}
-                />
+              {answer.nameField === undefined ? null : (
+                <TextField ai={false} autoComplete="off" {...answer.nameField} />
               )}
+              <p id={statusId} aria-live="polite" className="text-sm text-muted">
+                {t(
+                  answer.isUnlocked ? K.hold_confirm_dialog.unlocked : K.hold_confirm_dialog.locked,
+                )}
+              </p>
+              {reason === undefined ? null : <ReasonField {...answer.reasonField} />}
             </HeroAlertDialog.Body>
             <HeroAlertDialog.Footer>
               <Button
                 variant="secondary"
                 // oxlint-disable-next-line jsx-a11y/no-autofocus -- reason: an alert dialog focuses its least destructive action (WAI-ARIA alertdialog)
                 autoFocus
-                isDisabled={isBusy}
-                onPress={cancel}
+                isDisabled={dialog.isBusy}
+                onPress={dialog.cancel}
               >
                 {cancelLabel ?? t(K.confirm.cancel)}
               </Button>
               <Button
                 variant="danger"
-                isDisabled={!isUnlocked}
-                isLoading={isBusy}
+                isDisabled={!answer.isUnlocked}
+                isLoading={dialog.isBusy}
                 aria-describedby={statusId}
                 data-holding={hold.isHolding ? "true" : undefined}
                 className="relative overflow-hidden"

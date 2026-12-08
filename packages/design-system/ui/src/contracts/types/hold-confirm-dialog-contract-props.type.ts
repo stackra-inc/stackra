@@ -39,7 +39,8 @@ export interface HoldConfirmDialogContractProps extends OverlayContractProps {
   readonly isLoading?: boolean | undefined;
   /**
    * Called once the hold completes, with the reason when one was asked. Return a promise to keep the dialog open and
-   * busy until it settles: it closes when the promise resolves and stays open when it rejects.
+   * busy until it settles: it closes when the promise resolves and stays open when it rejects. Returning `false` keeps
+   * it open, as in the AlertDialog.
    */
   readonly onConfirm?: ((reason: string | undefined) => unknown) | undefined;
   /** Called when the person refuses: the cancel button, Escape or the Android back button. */

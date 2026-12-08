@@ -17,9 +17,9 @@ import { cn } from "@heroui/react";
 import { useId, useRef, useState, type KeyboardEvent, type ReactElement } from "react";
 
 import { CONFIRM_KEYS } from "#core/constants/confirm-keys.constant";
-import { isThenable } from "#core/functions/is-thenable.function";
 import { Button } from "#react/button/button";
 import { Heading } from "#react/heading/heading";
+import { useConfirmRun } from "#react/hooks/use-confirm-run";
 import { useUiText } from "#react/hooks/use-ui-text";
 import type { InlineConfirmProps } from "#react/inline-confirm/inline-confirm.props";
 
@@ -36,7 +36,7 @@ function InlineConfirmPanel({
   confirmLabel,
   cancelLabel,
   tone = "danger",
-  isLoading = false,
+  isLoading,
   onConfirm,
   onCancel,
   className,
@@ -45,12 +45,11 @@ function InlineConfirmPanel({
   const titleId = useId();
   const descriptionId = useId();
   const panel = useRef<HTMLDivElement>(null);
-  const [isRunning, setRunning] = useState(false);
+  const { isBusy, run: confirm } = useConfirmRun(onConfirm, isLoading);
   // What had focus before the question took it, read once before the cancel button takes focus.
   const [before] = useState(() =>
     typeof document === "undefined" ? null : (document.activeElement as HTMLElement | null),
   );
-  const isBusy = isLoading || isRunning;
 
   const giveFocusBack = () => {
     if (before?.isConnected) before.focus();
@@ -59,13 +58,6 @@ function InlineConfirmPanel({
     if (isBusy) return;
     onCancel?.();
     giveFocusBack();
-  };
-  const confirm = () => {
-    const result = onConfirm?.();
-    if (!isThenable(result)) return;
-    setRunning(true);
-    const settle = () => setRunning(false);
-    result.then(settle, settle);
   };
 
   // Escape closes this question only, and Tab cycles between its two buttons.

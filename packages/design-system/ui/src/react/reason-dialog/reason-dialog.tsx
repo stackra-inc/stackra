@@ -6,18 +6,17 @@
  *          the dialog open; a reason that passes is handed to `onConfirm`, trimmed, for the audit log.
  * Boundary: composes AlertDialog, TextField and the internal ReasonField; the dialog's busy state, dismissal and focus
  *           are the AlertDialog's, and a promise from `onConfirm` keeps it open and busy until it settles. Every
- *           opening starts with empty fields. The tone defaults to `danger`. The reason is the caller's to store.
+ *           opening starts with empty fields (`useConfirmAnswer`, the same on native). The tone defaults to `danger`. The
+ *           reason is the caller's to store.
  * Runtime: browser
  * Governing contract: ADR 0302 (decision 3); STA-3049, STA-3033 and STA-3360 (a reason and a typed name before an
  *          audited change); WAI-ARIA `alertdialog`; WCAG 2.2 SC 3.3.1, 3.3.2 and 3.3.4.
  */
-import { useState, type ReactElement } from "react";
+import type { ReactElement } from "react";
 
-import type { ReasonProblem } from "#contracts/types/reason-problem.type";
 import { CONFIRM_KEYS } from "#core/constants/confirm-keys.constant";
-import { reasonProblemOf } from "#core/functions/reason-problem-of.function";
-import { typedNameMatches } from "#core/functions/typed-name-matches.function";
 import { AlertDialog } from "#react/alert-dialog/alert-dialog";
+import { useConfirmAnswer } from "#react/hooks/use-confirm-answer";
 import { useUiText } from "#react/hooks/use-ui-text";
 import { ReasonField } from "#react/reason-dialog/reason-field";
 import { TextField } from "#react/text-field/text-field";
@@ -36,58 +35,27 @@ export function ReasonDialog({
   ...rest
 }: ReasonDialogProps): ReactElement {
   const t = useUiText();
-  const [typed, setTyped] = useState("");
-  const [text, setText] = useState("");
-  const [problem, setProblem] = useState<ReasonProblem | undefined>(undefined);
-
-  // Each opening of a controlled dialog starts empty, adjusted while rendering so no stale text shows for a frame.
-  const [wasOpen, setWasOpen] = useState(isOpen);
-  if (wasOpen !== isOpen) {
-    setWasOpen(isOpen);
-    if (isOpen === true) {
-      setTyped("");
-      setText("");
-      setProblem(undefined);
-    }
-  }
-
-  const isUnlocked = name === undefined || typedNameMatches(typed, name);
-
+  const answer = useConfirmAnswer({
+    isShown: isOpen === true,
+    name,
+    nameLabel,
+    asksReason: true,
+    reason,
+  });
   return (
     <AlertDialog
       {...rest}
       isOpen={isOpen}
       tone={tone}
       cancelLabel={cancelLabel ?? t(CONFIRM_KEYS.ui.confirm.cancel)}
-      isConfirmDisabled={!isUnlocked}
-      onConfirm={() => {
-        const found = reasonProblemOf(text, reason);
-        if (found !== undefined) {
-          setProblem(found);
-          return false;
-        }
-        return onConfirm?.(text.trim());
-      }}
+      isConfirmDisabled={!answer.isUnlocked}
+      onConfirm={() => (answer.check() ? onConfirm?.(answer.reasonText) : false)}
     >
       {children}
-      {name === undefined ? null : (
-        <TextField
-          ai={false}
-          autoComplete="off"
-          label={nameLabel ?? t(CONFIRM_KEYS.ui.hold_confirm_dialog.name_label, { name })}
-          value={typed}
-          onChange={setTyped}
-        />
+      {answer.nameField === undefined ? null : (
+        <TextField ai={false} autoComplete="off" {...answer.nameField} />
       )}
-      <ReasonField
-        rule={reason}
-        value={text}
-        problem={problem}
-        onChange={(next) => {
-          setText(next);
-          setProblem(undefined);
-        }}
-      />
+      <ReasonField {...answer.reasonField} />
     </AlertDialog>
   );
 }

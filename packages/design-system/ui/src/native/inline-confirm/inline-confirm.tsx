@@ -12,11 +12,11 @@
  * Governing contract: ADR 0302 (decision 3); STA-3049 (a confirm inside the drawer, owner approval 2026-12-08);
  *          WAI-ARIA `alertdialog`; WCAG 2.2 SC 2.1.2 and 3.3.4.
  */
-import { useEffect, useRef, useState, type ReactElement } from "react";
+import { useEffect, useRef, type ReactElement } from "react";
 import { AccessibilityInfo, BackHandler, View } from "react-native";
 
 import { CONFIRM_KEYS } from "#core/constants/confirm-keys.constant";
-import { isThenable } from "#core/functions/is-thenable.function";
+import { useConfirmRun } from "#react/hooks/use-confirm-run";
 import { useUiText } from "#react/hooks/use-ui-text";
 import { Button } from "#native/button/button";
 import { Heading } from "#native/heading/heading";
@@ -36,25 +36,17 @@ function InlineConfirmPanel({
   confirmLabel,
   cancelLabel,
   tone = "danger",
-  isLoading = false,
+  isLoading,
   onConfirm,
   onCancel,
   className,
 }: Omit<InlineConfirmProps, "isOpen">): ReactElement {
   const t = useUiText();
-  const [isRunning, setRunning] = useState(false);
-  const isBusy = isLoading || isRunning;
+  const { isBusy, run: confirm } = useConfirmRun(onConfirm, isLoading);
 
   const cancel = () => {
     if (isBusy) return;
     onCancel?.();
-  };
-  const confirm = () => {
-    const result = onConfirm?.();
-    if (!isThenable(result)) return;
-    setRunning(true);
-    const settle = () => setRunning(false);
-    result.then(settle, settle);
   };
 
   // The back button is the phone's Escape: it answers this question, never the overlay under it. React Native calls the
