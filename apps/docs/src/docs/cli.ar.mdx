@@ -36,6 +36,7 @@ icon: "terminal"
 | `stackra lint`                            | `oxlint .` على العضو، من غير gen قبله (أما موقع التوثيق فيشغّل gen ثم يفحص روابطه)                                                   |
 | `stackra validate`                        | مراحل الإعداد والبنية والتوثيق والكتالوجات من بوابة الجودة                                                                           |
 | `stackra verify`                          | البوابة كاملةً، بالاختبارات                                                                                                          |
+| `stackra gates [--verify]`                | مراحل validate ومنع الاستيراد المتجاوز و`gen --check` وفحص التصميم، في `.stackra/gates.json`؛ و`--verify` يتحقق أنه أخضر وحديث       |
 | `stackra db rollback`                     | يتراجع عن آخر دفعة ترحيلات؛ في قواعد بيانات dev وpreview وtest وحدها                                                                 |
 | `stackra ls [section]`                    | الهويات التي يقفلها بيان ملتزَم به: الإجراءات والأحداث والصلاحيات…                                                                   |
 
@@ -44,6 +45,17 @@ icon: "terminal"
 
 يسمّي الرفض رمزه وموضعه والإصلاح؛ ولا يُكتب شيء حين يرفض gen. و`stackra validate` هو ما يشغّله التكامل المستمر على
 كل طلب دمج؛ و`verify` هو ما يعمل على الصندوق قبل أن يُحتسب الدمج.
+
+`stackra gates` هو الحدّ الذي يجب أن يجتازه تشغيل وكيلٍ لتطبيق Stackra قبل أن يقول إنه انتهى، وهو ما يفحصه النشر.
+فهو يشغّل مراحل `validate`، و`bypass` (لا تستورد شيفرة التطبيق تحت `apps/` و`services/` وحدةً تغلّفها Stackra: لا
+Hono ولا Express ولا Drizzle ولا Better Auth ولا HeroUI الخام ولا حزمة SDK لمزوّد؛ ويحمل الاستثناء المراجَع السطر
+`// stackra-allow-bypass: <reason>` فوقه)، و`gen --check`، و`design` (مدقق اللوحات في عُدّة التصميم على كل مجلد
+`boards/` و`screens/`، بلا أي ملاحظة؛ واضبط `STACKRA_DESIGN_CHECK` حين لا تكون العُدّة مثبّتة في مساحة العمل). ويكتب
+`.stackra/gates.json`: `green` أو `red`، أو `gap` حين تعذّر تشغيل بوابة. ولا يخرج `stackra gates --verify` بالرمز 0
+إلا حين يكون ذلك التقرير أخضر، ويغطي كل بوابة، وقد صُنع على الشجرة كما هي الآن. ولا تقبل البوابات `--only` ولا
+`--skip` ولا `--affected`: فالتقرير يغطي كل بوابة على التطبيق كله. ويشغّل `stackra check` المرحلة `bypass` أيضًا؛
+أما `design` فلا تعمل إلا في `stackra gates` أو حين تسمّيها `--only design`، فتعمل `check` و`validate` و`verify` كما
+كانت.
 
 ## أوامر أخرى
 
