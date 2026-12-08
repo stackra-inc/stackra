@@ -8,8 +8,9 @@
  *          of noncurrent versions from `shared.buckets`). Every resource is tagged with the environment, the member
  *          and the topology group that runs it. Then the runway's own `resources` (Postgres, and queues, topics, caches
  *          and buckets by name, and one `gotenberg` PDF engine as an internal workload; a `service_principal` is an
- *          identity, not an AWS resource, and plans nothing) and `workloads`, sized per environment from the catalogues, with the consumers each
- *          resource admits (a workload's `aliases` may name only a variable of a Postgres resource it uses) and, per
+ *          identity, not an AWS resource, and plans nothing; nor is a Postgres database with `engine: figentra-data`,
+ *          which Runway's `runway data` provisions, ADR 0544) and `workloads`, sized per environment from the
+ *          catalogues, with the consumers each resource admits (a workload's `aliases` may name only a variable of a Postgres resource it uses) and, per
  *          Postgres server, the approved extensions its member consumers name and those it preloads (ADR 0160 note of
  *          2026-11-03); the monthly estimate is checked against the environment's cap (ADR 0493).
  * Boundary: pure; parsed runways in, plain data out. Reading the files is `readRuntimePlan`'s and declaring the
@@ -234,6 +235,9 @@ export function runtimePlan(
     // A service principal is an identity (a ZITADEL service account and its key), not an AWS resource: Runway's
     // `runway principals` provisions it (STA-3586), so it plans nothing here and costs nothing.
     if (resource.kind === ResourceKind.ServicePrincipal) continue;
+    // A `figentra-data` Postgres database lives on Figentra's own cluster (ADR 0544): Runway's `runway data` command
+    // provisions it, so it plans no RDS or Aurora server, no proxy and no cost here, and no AWS parameter is read for it.
+    if (resource.kind === ResourceKind.Postgres && resource.engine === "figentra-data") continue;
     const key = `resources.${name}`;
     const tags = { env: environment, service: name };
     const size = sizeOf(resource.size);
@@ -246,7 +250,8 @@ export function runtimePlan(
         key,
         resource: name,
         name: resourceName([root.project, environment, name], DATABASE_ID_LIMIT),
-        engine: resource.engine ?? "rds",
+        // The `figentra-data` engine was skipped above, so the engine is one of the two AWS ones (`rds` by default).
+        engine: resource.engine === "aurora" ? "aurora" : "rds",
         version: resource.version ?? POSTGRES_VERSION,
         instanceClass: sized.instanceClass,
         multiAz: sized.multiAz,
@@ -300,7 +305,12 @@ export function runtimePlan(
     // An alias reads a variable only a used Postgres resource publishes (ADR 0493 decision 4).
     const published = new Set(
       (workload.uses ?? [])
-        .filter((used) => resources[used]?.kind === ResourceKind.Postgres)
+        // A `figentra-data` database publishes its variables from the vault, not from AWS, so an alias cannot read it.
+        .filter(
+          (used) =>
+            resources[used]?.kind === ResourceKind.Postgres &&
+            resources[used]?.engine !== "figentra-data",
+        )
         .flatMap((used) => Object.values(resourceVariables(used))),
     );
     for (const [alias, variable] of Object.entries(workload.aliases ?? {}))
@@ -308,7 +318,7 @@ export function runtimePlan(
         throw new RunwayInvalidError("runway.yaml", [
           {
             path: `workloads.${name}.aliases.${alias}`,
-            message: `${variable} is not a variable of a Postgres resource this workload uses`,
+            message: `${variable} is not a variable of a Postgres resource this workload uses (a figentra-data database is provisioned by \`runway data\`, not on AWS)`,
           },
         ]);
     return {
