@@ -13,6 +13,7 @@
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); STA-3695.
  */
+import { createHash } from "node:crypto";
 import { EventEmitter } from "node:events";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -239,11 +240,13 @@ describe("linearFaultTracker", () => {
       projects: [],
     };
     expect(await tracker.findOpen(group.signature)).toBeUndefined();
-    expect(bodies[0]?.variables).toEqual({ marker: "prod-watch-signature: console |  | / | x" });
+    // The marker is the signature's SHA-256, which Linear's markdown round trip cannot change.
+    const marker = `prod-watch-signature: ${createHash("sha256").update(group.signature).digest("hex")}`;
+    expect(bodies[0]?.variables).toEqual({ marker });
     expect(await tracker.create(group)).toBe("lin-2");
-    expect(JSON.stringify(bodies[1]?.variables)).toContain(
-      "prod-watch-signature: console |  | / | x",
-    );
+    expect(JSON.stringify(bodies[1]?.variables)).toContain(marker);
+    // The readable signature still travels in the description.
+    expect(JSON.stringify(bodies[1]?.variables)).toContain("console |  | / | x");
     expect(JSON.stringify(bodies[1]?.variables)).toContain("team-1");
     await tracker.comment("lin-1", group);
     expect(bodies[2]?.variables).toMatchObject({ input: { issueId: "lin-1" } });

@@ -1,9 +1,13 @@
 /**
  * Stackra file contract:
  * Purpose: `linearFaultTracker({ apiKey, teamId })`, the Linear driver of `FaultTracker` (STA-3695; Tanel files to
- *          Linear Triage): an issue's description carries a `prod-watch-signature:` line, an open issue (not completed
- *          and not cancelled) is found by that line, a new one is created in the team (Linear puts it in Triage when
- *          the team uses it), and a repeat is a comment.
+ *          Linear Triage): an issue's description carries a `prod-watch-signature: <digest>` line, an open issue (not
+ *          completed and not cancelled) is found by that line, a new one is created in the team (Linear puts it in
+ *          Triage when the team uses it), and a repeat is a comment. The marker holds the SHA-256 of the signature in
+ *          hex, never the signature itself: Linear stores a description as rich text and writes it back as markdown, so
+ *          a URL in the signature comes back as a link and an underscore or asterisk comes back escaped, and a lookup
+ *          by the raw text would miss the open issue and file the same fault again on every run. The readable
+ *          signature is in the description too, in a code block.
  * Boundary: talks to `https://api.linear.app/graphql` with the API key as the authorization header; never logs or
  *           returns the key, which comes from the vault through the environment. `fetcher` is the global `fetch` by
  *           default, so a test passes a fake. A refused call throws an `Error` with the HTTP status or the first
@@ -11,11 +15,24 @@
  * Runtime: node
  * Governing contract: STA-3695.
  */
+import { createHash } from "node:crypto";
+
 import type { FaultGroup } from "#e2e/prod-watch/fault-group.type";
 import type { FaultTracker } from "#e2e/prod-watch/fault-tracker.type";
 
 /** The marker line an issue's description carries its signature on. */
 const MARKER = "prod-watch-signature:";
+
+/**
+ * The marker line of `signature`: the marker and the signature's SHA-256 in hex, text that Linear's markdown round trip
+ * leaves exactly as written.
+ *
+ * @param signature - the fault's signature (`faultSignature`).
+ * @returns `prod-watch-signature: <64 hex characters>`.
+ */
+function markerOf(signature: string): string {
+  return `${MARKER} ${createHash("sha256").update(signature).digest("hex")}`;
+}
 
 /** The text of one sighting: the fault, where it was seen, and how often. */
 function sighting(group: FaultGroup): string {
@@ -66,7 +83,7 @@ export function linearFaultTracker(options: {
     async findOpen(signature) {
       const data = await graphql(
         'query($marker: String!) { issues(first: 1, filter: { description: { contains: $marker }, state: { type: { nin: ["completed", "canceled"] } } }) { nodes { id } } }',
-        { marker: `${MARKER} ${signature}` },
+        { marker: markerOf(signature) },
       );
       const nodes = (data["issues"] as { nodes?: { id: string }[] } | undefined)?.nodes ?? [];
       return nodes[0]?.id;
@@ -78,7 +95,7 @@ export function linearFaultTracker(options: {
           input: {
             teamId: options.teamId,
             title: `prod watch: ${group.first.kind} on ${group.first.path}`.slice(0, 200),
-            description: `${sighting(group)}\n\n${MARKER} ${group.signature}`,
+            description: `${sighting(group)}\n\nSignature:\n\n\`\`\`\n${group.signature}\n\`\`\`\n\n${markerOf(group.signature)}`,
           },
         },
       );
