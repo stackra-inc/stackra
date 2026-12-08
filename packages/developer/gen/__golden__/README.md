@@ -70,6 +70,41 @@ A refusal fixture names a `base` in the runner's `FIXTURES` table and overlays a
 | `refusal-docs-config`                | `apps/handbook`                           | `docs_config_invalid`                                                                                                                                                                                                                                                                                                                                                                     |
 | `refusal-client-unknown`             | `services/channels`                       | `client_service_unknown` (the producer has no manifest yet)                                                                                                                                                                                                                                                                                                                               |
 
+## The runtime-folder spike fixture
+
+`runtime-folder-spike/` is not in the runner's `FIXTURES` table and `golden.test.ts` never runs it. It is the
+two-service app of the `.stackra/runtime` spike (STA-3269, loop 1 step 7; ADR 0091, amendment of 2026-12-05):
+`services/catalogue` and `services/channels`, one event (`catalogue.item.published.v1`) and one cron
+(`catalogue-publish-tick`) between them, both members using `#modules/shared/name` for different files. Its input is a
+hand-written stand-in in the shape `stackra gen` writes (`stackra-encore/<service>/`, `.stackra/entry/`,
+`.stackra/gen/`), using only the engine package and one small runtime package per member, so it runs with no Stackra
+package built and no database. The spike installs it in an isolated container, runs
+`experimentalAssembleRuntimeFolder` from `@stackra/gen/node` over both members and runs the engine in
+`.stackra/runtime/`; the report is `stackra-example/reports/stackra-runtime-spike-2026-12-05.md`.
+
+## The Compose self-host fixture
+
+`compose-self-host/` is not in the runner's `FIXTURES` table either. It is the app of the Compose proof (STA-3273, loop
+1 step 10; ADR 0091, amendment of 2026-12-05 "the build folder"; ADR 0179, amendment of 2026-12-05). It starts from the
+spike's app and adds:
+
+- a root runway on the `compose` preset, with two app replicas;
+- a signed-in route (`GET /catalogue/me`, behind a gateway check signed with `STACKRA_AUTH_SIGNING_KEY`, which the
+  catalogue's runway declares);
+- the `channels` database, with two migrations: the table the subscriber writes each delivered item into, and
+  `scheduler_fires`;
+- the probe routes;
+- a stand-in of `@stackra/scheduler`'s `startInProcessScheduler` in the server entry, started by
+  `STACKRA_SCHEDULER=in-process`. Its tick records the minute in `scheduler_fires` first, so of the two replicas only
+  one fires each minute;
+- the workspace lockfile (`pnpm-lock.yaml`, written by pnpm 12.16.1), which the build folder's lockfile is a subset of,
+  and a no-op override in `pnpm-workspace.yaml`, so the proof shows the build folder carries overrides.
+
+The fixture installs no Stackra package, so its scheduler is a stand-in for the shipped one, which gen's `cron.ts`
+wires with `SchedulerService`. The proof copies the input without the `.golden` suffixes and exports it with
+`experimentalExportBuildFolder`. Then `stackra runway compose build|render|secrets|up` runs it on one Docker host. The
+report is `stackra-example/reports/compose-self-host-2026-12-05.md`.
+
 ## Refresh the expected output
 
 On ci-box only (nothing runs on the Mac), from the repository root:

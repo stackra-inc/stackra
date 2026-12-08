@@ -1,0 +1,6 @@
+/**
+ * Runtime-folder spike fixture (STA-3269), in the shape `stackra gen` writes: hand-written stand-in, not gen output.
+ * Purpose: stands in for gen's registrations file, reached through `#stackra/registrations`.
+ * Boundary: proves a `.stackra/gen` import resolves in the copy (renamed to `_stackra/gen`).
+ */
+export const registered: readonly string[] = ["channels"];

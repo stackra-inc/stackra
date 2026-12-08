@@ -236,6 +236,7 @@ export class StackraDocsConfig extends DocsConfig {
             "runway/workers-export",
             "runway/api-gateway",
             "runway/workers-for-platforms",
+            "runway/compose",
           ],
         },
       ],

@@ -1,0 +1,20 @@
+{
+  "name": "@spike/channels",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "encore.dev": "1.58.10",
+    "kleur": "4.1.5",
+    "pg": "8.13.1"
+  },
+  "imports": {
+    "#modules/*": [
+      "./src/modules/*.ts",
+      "./src/modules/*/index.ts"
+    ],
+    "#stackra/*": [
+      "./.stackra/gen/*.ts"
+    ]
+  }
+}

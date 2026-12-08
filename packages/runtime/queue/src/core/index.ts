@@ -3,8 +3,9 @@
  * Purpose: Stand-in barrel: the `.` entry of @stackra/queue (`Backoff`, re-exported from @stackra/contracts, and
  *          `queues` for the template, `JOB_BACKOFF` for the outbox and workflow retries, the queue service,
  *          the memory driver, the `JobDispatcher` driver, the job registration, the refusals, the heartbeat sender with
- *          its configuration and job-name formula, and the configuration with its shape and shipped schema) until
- *          `stackra gen` writes the entry barrels (STA-339).
+ *          its configuration and job-name formula, the configuration with its shape and shipped schema, and the
+ *          in-process worker of a self-hosted target (`startInProcessQueueWorker`, with its switch
+ *          `IN_PROCESS_QUEUE_WORKER`, STA-3273) until `stackra gen` writes the entry barrels (STA-339).
  *          `QueueHealthIndicatorDriver` is the `/readyz` probe.
  * Boundary: names each re-export and declares nothing. The shipped schema is re-exported under its generated name
  *           (`QueueConfig$`, `HeartbeatConfig$`). The defaults, the job registry, the job plan and the driver-name list
@@ -21,6 +22,7 @@ export { QueueConfig } from "#config/queue.config";
 export { BROKER_CONFIG_SCHEMA as BrokerConfig$ } from "#core/constants/broker-config-schema.constant";
 export { HEARTBEAT_CONFIG_SCHEMA as HeartbeatConfig$ } from "#core/constants/heartbeat-config-schema.constant";
 export { QUEUE_CONFIG_SCHEMA as QueueConfig$ } from "#core/constants/queue-config-schema.constant";
+export { IN_PROCESS_QUEUE_WORKER } from "#core/constants/in-process-queue-worker.constant";
 export { JOB_BACKOFF } from "#core/constants/job-backoff.constant";
 export { MemoryBrokerPublisherDriver } from "#core/drivers/memory-broker-publisher.driver";
 export { MemoryQueueDriver } from "#core/drivers/memory-queue.driver";
@@ -42,12 +44,15 @@ export { heartbeatName } from "#core/functions/heartbeat-name.function";
 export { queues } from "#core/functions/queues.function";
 export { registerBrokerTopics } from "#core/functions/register-broker-topics.function";
 export { registerJobs } from "#core/functions/register-jobs.function";
+export { startInProcessQueueWorker } from "#core/functions/start-in-process-queue-worker.function";
 export { BrokerOptions } from "#core/schemas/broker-options.schema";
 export { HeartbeatOptions } from "#core/schemas/heartbeat-options.schema";
 export { QueueOptions } from "#core/schemas/queue-options.schema";
 export { HeartbeatService } from "#core/services/heartbeat.service";
 export { QueueService } from "#core/services/queue.service";
 export type { BrokerTopic } from "#core/types/broker-topic.type";
+export type { InProcessQueueWorker } from "#core/types/in-process-queue-worker.type";
+export type { InProcessQueueWorkerOptions } from "#core/types/in-process-queue-worker-options.type";
 export type { JobFairnessOptions } from "#core/types/job-fairness-options.type";
 export type { JobLink } from "#core/types/job-link.type";
 export type { JobRun } from "#core/types/job-run.type";

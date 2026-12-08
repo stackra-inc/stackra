@@ -70,6 +70,8 @@ gates:
     cloudflare_queues rows on Postgres: integration tier; runs where TESTBED_POSTGRES_HOST names a Postgres
   packages/runtime/realtime/src/worker/__tests__/realtime-room.worker.test.ts:
     realtime on workerd (worker tier): worker tier; runs where STACKRA_WORKER_TEST_REALTIME_SCRIPT names the bundled room Worker (the worker tier job)
+  packages/runtime/scheduler/src/node/__tests__/scheduler-in-process.int.test.ts:
+    the in-process scheduler on Postgres: integration tier; runs where TESTBED_POSTGRES_HOST names a Postgres
   packages/runtime/scheduler/src/node/__tests__/scheduler-isolation.int.test.ts:
     scheduler row security and the tick on Postgres: integration tier; runs where TESTBED_POSTGRES_HOST names a Postgres
   packages/runtime/scheduler/src/node/database/migrations/__tests__/0002-contract-scheduler-tenancy.migration.int.test.ts:
