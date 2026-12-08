@@ -11,14 +11,18 @@
  *          from the checked-out commit before it ships (ADR 0542); gen's lines go to standard error with the deploy
  *          log. It gets gen's gateway writer too (`genGatewayExporter`), so the product's API gateway module is written
  *          from Runway's plan before the gateway ships (STA-3827).
+ *          `cloudflare-wfp` (ADR 0542 amendment of 2026-12-08, STA-3622) gets the same exporter: it bundles an
+ *          app's services into one Workers for Platforms user Worker.
  * Boundary: builds the providers and reads the runway files; changes nothing.
  * Runtime: node
- * Governing contract: ADR 0352 (decisions 1 and 3); ADR 0525; STA-606; STA-607; ADR 0542 (decision 2).
+ * Governing contract: ADR 0352 (decisions 1 and 3); ADR 0525; STA-606; STA-607; ADR 0542 (decision 2, amendment of
+ *                     2026-12-08).
  */
 import { buildConfig } from "@stackra/config";
 import { RunwayConfig } from "@stackra/runway";
 import type { RootRunway, RunwayProvider } from "@stackra/runway";
 import {
+  CloudflareWfpProviderDriver,
   CloudflareWorkersProviderDriver,
   EasProviderDriver,
   EncoreCloudProviderDriver,
@@ -61,6 +65,15 @@ export function runwayProviders(
       exportGateway: genGatewayExporter(),
       // ADR 0525: with the sync on, a Worker's declared secrets are read in a proved CI job from the decrypted scope.
       ...(root.secrets?.sync === "on-deploy" ? { runways: readRunways(cwd) } : {}),
+    }),
+    // One Worker per app in a Workers for Platforms dispatch namespace: every bundled service exported by gen first.
+    Object.assign(new CloudflareWfpProviderDriver(), {
+      root: cwd,
+      exportWorker: genWorkerExporter({
+        out: (text) => void process.stderr.write(text),
+        err: (text) => void process.stderr.write(text),
+        inherit: false,
+      }),
     }),
   ];
 }
