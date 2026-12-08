@@ -159,10 +159,12 @@ To run it on the box (never on a workstation), build core, then: `node tools/scr
 
 `golden-path.yml` runs the same script with `--target workers` (STA-3765): on a fresh runner with nothing cached, `stackra create --target workers` on the packed release candidate, `stackra dev` on local workerd with PGlite and no Docker, the probes and signed-in calls above, then two more steps before `stop`. It runs on the version packages pull request, on a pull request labelled `golden-path`, by dispatch, and from `release.yml` before a publish. The step summary also gives the time from `create` to a running app.
 
-| Step     | Fails when                                                                                                         |
-| -------- | ------------------------------------------------------------------------------------------------------------------ |
-| `bundle` | `stackra runway workers:export --env staging` or `stackra build` fails in the service: no Workers bundle to upload |
-| `plan`   | `runway plan staging --json` fails at the app root: the deploy plan (names only, no account) cannot be made        |
+| Step     | Fails when                                                                                                        |
+| -------- | ----------------------------------------------------------------------------------------------------------------- |
+| `bundle` | `stackra runway workers:export --env <env>` or `stackra build` fails in the service: no Workers bundle to upload  |
+| `plan`   | `stackra runway plan <env> --json` fails at the app root: the deploy plan (names only, no account) cannot be made |
+
+`<env>` is the app's first deployed environment: the first one in its root `runway.yaml` other than `dev` (`preview` in the 0.36 starter).
 
 On the box: `node tools/scripts/create-smoke.mjs --target workers --core . --template <template checkout> --out <empty folder>`. `wrangler dev` prints `Ready on <url>`, which the script reads as the API.
 
