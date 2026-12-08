@@ -123,6 +123,7 @@ describe("@stackra/runway/node", () => {
       "secretSyncPlan",
       "shellReleaseOf",
       "smokePreview",
+      "startStoreMockApi",
       "startWhiteLabelJob",
       "syncSecrets",
       "toolVersionOf",

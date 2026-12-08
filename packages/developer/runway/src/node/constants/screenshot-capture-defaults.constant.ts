@@ -2,7 +2,8 @@
  * Stackra file contract:
  * Purpose: `SCREENSHOT_CAPTURE_DEFAULTS`, the defaults of the store-screenshot capture job: the CI runner label (a Mac
  *          runner, never a developer's Mac), the simulator, where captions are read and screenshots left, the deep
- *          links that load the demo data and open a screen, and how long a screen settles before its capture.
+ *          links that load the demo data and open a screen, how long a screen settles before its capture, and the
+ *          appearances each screen is captured in (light and dark, STA-3702).
  * Boundary: data only; a `ScreenshotCaptureRequest` overrides any key. `outDir` and `storeDir` match
  *           @stackra/brand-kit's `screenshotsDir` and `storeDir` defaults, so the kit's store frames find the
  *           captures. Link templates take `{scheme}`, `{screen}` and `{locale}`; the app's template line handles them.
@@ -26,4 +27,9 @@ export const SCREENSHOT_CAPTURE_DEFAULTS = Object.freeze({
   screenLink: "{scheme}://store-screenshot/{screen}",
   /** Milliseconds a launch or a link settles before the next step. */
   settleMs: 3000,
+  /**
+   * The appearances each screen is captured in: light lands in `<locale>/<screen>.png` (brand-kit's path), every other
+   * in `<locale>/<appearance>/<screen>.png` (STA-3702).
+   */
+  appearances: ["light", "dark"] as readonly ("light" | "dark")[],
 } as const);

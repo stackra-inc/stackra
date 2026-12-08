@@ -4,7 +4,9 @@
  *          `mobile` entry (iOS bundle id, URL scheme) and the captions under `<storeDir>/<app>/<locale>/captions.json`,
  *          the ordered `xcrun simctl` commands that boot the simulator, install the demo-data build, and per locale
  *          launch the app in that language, open the demo link, open each captioned screen and save
- *          `<outDir>/<app>/<locale>/<screen>.png`, where @stackra/brand-kit's store frames read them.
+ *          `<outDir>/<app>/<locale>/<screen>.png`, where @stackra/brand-kit's store frames read them. Each locale is
+ *          captured once per appearance (`xcrun simctl ui <device> appearance`, light and dark by default, STA-3702):
+ *          light keeps that path, dark lands in `<outDir>/<app>/<locale>/dark/<screen>.png`.
  * Boundary: reads the root runway and the captions files; runs nothing (`runScreenshotCapture` runs the list on a Mac
  *           CI runner, never a developer's Mac). Every key a request leaves out comes from
  *           `SCREENSHOT_CAPTURE_DEFAULTS`. App, locale and screen ids become path segments, so each is checked.
@@ -136,10 +138,20 @@ export function screenshotCaptureJob(request: ScreenshotCaptureRequest): Screens
   const ios = bundleId as string;
   const links = { scheme: scheme as string };
   const steps: CaptureStep[] = [simctl(["boot", device]), simctl(["install", device, appPath])];
-  for (const { locale, screens } of locales) {
-    const folder = `${outDir}/${app}/${locale}`;
+  const appearances = settings.appearances;
+  const passes = appearances.flatMap((appearance) =>
+    locales.map(({ locale, screens }) => ({ appearance, locale, screens })),
+  );
+  for (const { appearance, locale, screens } of passes) {
+    // Light keeps brand-kit's path; another appearance gets its own folder beside it (STA-3702).
+    const folder =
+      appearance === "light"
+        ? `${outDir}/${app}/${locale}`
+        : `${outDir}/${app}/${locale}/${appearance}`;
     steps.push(
       { command: "mkdir", args: ["-p", folder] },
+      // The simulator's system appearance; the app follows it, so one demo-data build captures both.
+      simctl(["ui", device, "appearance", appearance]),
       simctl(
         [
           "launch",
@@ -166,5 +178,5 @@ export function screenshotCaptureJob(request: ScreenshotCaptureRequest): Screens
     }
   }
   steps.push(simctl(["shutdown", device]));
-  return { app, runner: settings.runner, device, locales, outDir, steps };
+  return { app, runner: settings.runner, device, locales, outDir, appearances, steps };
 }

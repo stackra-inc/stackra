@@ -21,6 +21,8 @@ export type ScreenshotCaptureJob = {
   readonly locales: readonly { readonly locale: string; readonly screens: readonly string[] }[];
   /** The screenshots folder, relative to the repository; brand-kit's `screenshotsDir`. */
   readonly outDir: string;
+  /** The appearances each screen is captured in (`light` first). */
+  readonly appearances: readonly ("light" | "dark")[];
   /** The commands, in order. */
   readonly steps: readonly CaptureStep[];
 };

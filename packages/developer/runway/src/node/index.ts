@@ -8,7 +8,7 @@
  *          the `neon` driver of the `PreviewDatabaseBrancher` port (ADR 0238 decision 1), the Workers export of a
  *          generated service (`exportWorkerBuilds`, behind `stackra runway workers:export`, ADR 0542),
  *          and the mobile job (`runMobileJob`, `capabilityConfig`, ADR 0439; `startWhiteLabelJob` for the OS event) with its types, the brand step
- *          (`runBrandStep`, `committedBrandOutputs`) and the store-screenshot capture job (`screenshotCaptureJob`,
+ *          (`runBrandStep`, `committedBrandOutputs`) and the store mock API the screenshots are captured against (`startStoreMockApi`, STA-3702), the store-screenshot capture job (`screenshotCaptureJob`,
  *          `runScreenshotCapture`, ADR 0441 as amended: D17, D19), the smoke step after a preview deploy (`smokePreview`, with the
  *          `PlaywrightSmokeDriver`, `MaestroSmokeDriver` and placeholder `ElectronSmokeDriver`) and the mobile launch
  *          check (`launchCheckJob`, `runLaunchCheck`, STA-265), and the publish step (`publishProduct`,
@@ -124,6 +124,9 @@ export { startWhiteLabelJob } from "#node/functions/start-white-label-job.functi
 export { whiteLabelVariantOf } from "#node/functions/white-label-variant-of.function";
 export { runScreenshotCapture } from "#node/functions/run-screenshot-capture.function";
 export { screenshotCaptureJob } from "#node/functions/screenshot-capture-job.function";
+export { startStoreMockApi } from "#node/functions/start-store-mock-api.function";
+export type { StoreMockApi } from "#node/types/store-mock-api.type";
+export type { StoreMockFixtures } from "#node/types/store-mock-fixture.type";
 export { shellReleaseOf } from "#node/functions/shell-release-of.function";
 export { smokePreview } from "#node/functions/smoke-preview.function";
 export { toolVersionOf } from "#node/functions/tool-version-of.function";

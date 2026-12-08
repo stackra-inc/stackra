@@ -212,6 +212,25 @@ maestro test --platform ios -e APP_ID=<bundle id> apps/mobile/.maestro/launch.ya
 the promotion until fixed. There is no override flag. A capability adds its own flow next to `launch.yaml` and to the
 job's `flows`; it opens the demo deep links the capture job uses (`{scheme}://demo`, `{scheme}://store-screenshot/{screen}`).
 
+## Store screenshots from a mock API (STA-3702)
+
+Store screenshots never need a live account. The demo-data build points its API at the store mock API, which answers
+every request from the app's fixture data in `assets/store/<app>/mock-api.json`:
+
+```json
+{
+  "GET /v1/me": { "body": { "name": "Demo Staff" } },
+  "POST /v1/orders": { "status": 201, "body": { "id": "order-1" } }
+}
+```
+
+`startStoreMockApi({ fixtures })` (`@stackra/runway/node`) starts it on the runner's loopback and returns its `url`.
+A request no fixture answers gets 404 and is listed in `misses`, so the capture fails instead of shipping a screenshot
+of an error state. The capture job then takes every captioned screen in every locale (English and Arabic), in light
+and dark (`appearances`, both by default): light lands in `<outDir>/<app>/<locale>/<screen>.png`, where brand-kit's
+frames read it, and dark in `<outDir>/<app>/<locale>/dark/<screen>.png`. `pnpm store build` then draws every store size
+from the captures, with the privacy answers and the checklist (STA-1595).
+
 ## EAS Workflows (target)
 
 Under `apps/mobile/.eas/workflows/`:
