@@ -10,6 +10,6 @@ export { PAGE_CACHE_CONTROL } from "./page-cache-control.constant";
 export { SCHEMA_TAG_PREFIX } from "./schema-tag-prefix.constant";
 export { SCHEMAS_DIR } from "./schemas-dir.constant";
 export { SCHEMAS_PATH } from "./schemas-path.constant";
-export { STACKRA_WORDMARK_SVG } from "./stackra-wordmark-svg.constant";
+export { FIGENTRA_WORDMARK_SVG } from "./figentra-wordmark-svg.constant";
 export { STATIC_HOST } from "./static-host.constant";
 export { STATIC_HOSTS } from "./static-hosts.constant";

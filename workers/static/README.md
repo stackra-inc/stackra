@@ -36,9 +36,10 @@ One path runs a Worker script (`src/worker/main.ts`, `run_worker_first`): `GET /
 `CF_VERSION_METADATA` binding), uncached. Runway's deploy smoke reads it at 0% and at every promotion step, so a
 smoke that reaches the old version fails instead of passing (STA-2786).
 
-People who open the host in a browser get one branded Stackra page ("Nothing to see here", a link to the docs, the
-legal footer): at `/`, and as the 404 body for any unknown path (`not_found_handling: "404-page"`). It lists no
-schema, runs no script and makes no request: the wordmark, colours and type of the stackra theme are inlined
+People who open the host in a browser get one Figentra-branded page ("Nothing to see here", a link to the docs, the
+legal footer): at `/`, and as the 404 body for any unknown path (`not_found_handling: "404-page"`). The host serves
+static files for every Figentra product, so the page carries the Figentra wordmark, not one product's (STA-3774). It
+lists no schema, runs no script and makes no request: the wordmark, colours and type are inlined
 (`src/site/render-page.ts`).
 
 ## Layout
