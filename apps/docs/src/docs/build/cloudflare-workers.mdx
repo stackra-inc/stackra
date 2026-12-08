@@ -55,7 +55,9 @@ targets:
             perQueue: { events: { maxRetries: 10 } }
           secretsStore:
             storeId: ACME_SECRETS_STORE_ID
-            secrets: { NOTES_API_KEY: notes-api-key }
+            secrets: { NOTES_API_KEY: "notes_{environment}_api_key" } # notes_staging_api_key in staging
+            environments: # optional: rename a secret in one environment only
+              production: { secrets: { NOTES_API_KEY: notes_live_api_key } }
           migrationsUrl: STACKRA_DIRECT_DATABASE_URL
 ```
 
@@ -72,7 +74,7 @@ limit or a suffix. Ids never enter git.
 | `queues.namePrefix` | `{environment}-`              | The prefix of every queue name. A queue is account-wide and has one consumer, so each environment gets its own. |
 | `buckets`           | `{}`                          | The env var of each R2 bucket name, by binding.                                                                 |
 | `kv`                | `{}`                          | The env var of each KV namespace id, by binding.                                                                |
-| `secretsStore`      | none                          | The env var of the store id, and which secrets live there (env name to store secret name).                      |
+| `secretsStore`      | none                          | The env var of the store id, and which secrets live there (env name to store secret name, per environment).     |
 | `placement`         | none                          | A region near the database; or set `placement` on the member (one home only).                                   |
 | `migrationsUrl`     | `STACKRA_DIRECT_DATABASE_URL` | The secret holding the direct, non-Hyperdrive database URL the migrations run over.                             |
 
@@ -165,6 +167,20 @@ The service's `@Secret` names become Worker secrets uploaded with each version, 
 (decrypted from its sops scope). A secret listed under `secretsStore` is bound from the Secrets Store instead; the owner
 creates and fills the store, and agents never write it. `runway secrets:sync` lists a Workers service's secrets with
 the writer `cloudflare-workers`.
+
+The `service` block is one per member, but staging and production must not bind the same store secrets. Each store
+name is resolved for the deploy's environment:
+
+1. An override under `secretsStore.environments.<env>.secrets` wins in that environment. It may only rename a binding
+   `secretsStore.secrets` lists, because every environment binds the same secrets.
+2. `{environment}` in a name is replaced by the environment: `billing_{environment}_stripe_key` binds
+   `billing_staging_stripe_key` in staging and `billing_production_stripe_key` in production.
+3. A name with neither binds as written in every environment, as before.
+
+`runway validate` fails when production would bind a store name that names another environment as one of its
+`_`-separated parts (`dev`, `preview` or `staging`, such as `billing_staging_stripe_key`), and suggests the
+`{environment}` form. It skips a root that declares no production environment, and a member whose kind production sends
+to a destination other than `cloudflare-workers`.
 
 ## Account resources
 

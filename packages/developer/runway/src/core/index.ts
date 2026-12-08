@@ -15,7 +15,7 @@
  *          `WORKER_SERVICE_SETTINGS_SCHEMA`, `renderWorkerBindings`, `renderWorkerServiceConfig`,
  *          `renderWorkerBuildConfig`, `workerServiceSteps`, `WORKERS_SERVICE_CONFIG`, `workerNameOf`, `queueNamePrefixOf`, `durableObjectMigrationsOf`; its
  *          local dev run, STA-3294 Q10: `DevServiceRuntime`, `devServiceRuntimeOf`, `WORKER_DEV_SETTINGS`,
- *          `renderWorkerDevConfig`), the non-interactive EAS sequence check (`easPreflight`, `EAS_SEQUENCE`, `EasSequenceStep`, `appleTeamEnvOf`, `APPLE_TEAM_TYPES`, STA-3701), the transient platform failures a deploy retries (`transientReasonOf`, `TRANSIENT_PLATFORM_ERRORS`, STA-3696), the vault to Secrets Store sync preflight (`checkSecretsStoreSync`, `secretsStoreSyncLines`, `secretsStoreRequirementsOf`, `SECRETS_STORE_NAME_PATTERN`, STA-3698), Runway's layers (`resolveRootRunway`, `resolveMemberRunway`, `renderResolvedRunway`,
+ *          `renderWorkerDevConfig`), the non-interactive EAS sequence check (`easPreflight`, `EAS_SEQUENCE`, `EasSequenceStep`, `appleTeamEnvOf`, `APPLE_TEAM_TYPES`, STA-3701), the transient platform failures a deploy retries (`transientReasonOf`, `TRANSIENT_PLATFORM_ERRORS`, STA-3696), the vault to Secrets Store sync preflight (`checkSecretsStoreSync`, `secretsStoreSyncLines`, `secretsStoreRequirementsOf`, `SECRETS_STORE_NAME_PATTERN`, STA-3698), the per-environment Secrets Store names (`secretsStoreNamesOf`, `checkSecretsStoreEnvironments`, `SecretsStoreBinding`, STA-3796), Runway's layers (`resolveRootRunway`, `resolveMemberRunway`, `renderResolvedRunway`,
  *          `HostingPreset`, `RunwayValueSource`, plan item A42: the effective configuration `stackra runway show
  *          --resolved` prints and a self-hosted driver reads), the root defaults table and its comparison
  *          (`RUNWAY_DEFAULTS`, `RunwayKeyLevel`, `compareWithDefaults`, the owner's direction of 2026-12-04), the
@@ -81,9 +81,12 @@ export type { TransientPlatformError } from "#core/types/transient-platform-erro
 export { checkSecretsStoreSync } from "#core/functions/check-secrets-store-sync.function";
 export { secretsStoreSyncLines } from "#core/functions/secrets-store-sync-lines.function";
 export { secretsStoreRequirementsOf } from "#core/functions/secrets-store-requirements-of.function";
+export { secretsStoreNamesOf } from "#core/functions/secrets-store-names-of.function";
+export { checkSecretsStoreEnvironments } from "#core/functions/check-secrets-store-environments.function";
 export { SECRETS_STORE_NAME_PATTERN } from "#core/constants/secrets-store-name-pattern.constant";
 export { SECRETS_STORE_NAME_RULE } from "#core/constants/secrets-store-name-rule.constant";
 export type { SecretsStoreRequirement } from "#core/types/secrets-store-requirement.type";
+export type { SecretsStoreBinding } from "#core/types/secrets-store-binding.type";
 export type { SecretsStoreSyncReport } from "#core/types/secrets-store-sync-report.type";
 export { renderWorkerBuildConfig } from "#core/functions/render-worker-build-config.function";
 export { renderWorkerDevConfig } from "#core/functions/render-worker-dev-config.function";

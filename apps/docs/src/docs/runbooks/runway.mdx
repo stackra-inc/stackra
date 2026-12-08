@@ -222,6 +222,11 @@ a Worker binds is in the vault, prints one line per offending name, and exits 1 
 it passes, so nothing reaches the store while a name is wrong. `runway validate` applies the same name rule to
 `runway.yaml`. See [secrets store-check](/runway/secrets-store-check).
 
+A store name may carry `{environment}` (`billing_{environment}_stripe_key`), or be renamed for one environment under
+`service.secretsStore.environments.<env>.secrets`, so staging and production bind their own secrets from one member
+block. `runway validate` fails when production would bind a name that names `dev`, `preview` or `staging`. With a vault
+folder per environment, pass `--environment <env>` to the preflight so it requires that environment's names.
+
 ## Resources and workloads
 
 One root runway declares the runtime a product needs beside its services (ADR 0493). A managed resource first; a

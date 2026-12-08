@@ -7,7 +7,9 @@
  *          one consumer), consumer limits (all, then per queue) and dead letter queue; Durable Objects get one `new_sqlite_classes` migration tag per class, named by the class
  *          so the tags are stable and a deploy can compare them with the live ones (ordered from `live` by
  *          `durableObjectMigrationsOf`); crons and the version metadata binding come from the facts; the Secrets Store
- *          block only for the secrets the settings move there; `placement` from the settings.
+ *          block only for the secrets the settings move there, each store name resolved for the environment
+ *          (`secretsStoreNamesOf`: its override, then `{environment}` replaced, STA-3796); `placement` from the
+ *          settings.
  * Boundary: pure: `env` is passed in, nothing is read from the process. An unset or malformed id refuses with a
  *           `RunwayInvalidError` naming the env var, never a value; every problem of one render is reported together.
  *           The blocks never clash with `renderWranglerConfig`'s operational keys, so both render into one file
@@ -19,6 +21,7 @@
 import { RunwayInvalidError } from "#core/errors/runway-invalid.error";
 import { durableObjectMigrationsOf } from "#core/functions/durable-object-migrations-of.function";
 import { queueNamePrefixOf } from "#core/functions/queue-name-prefix-of.function";
+import { secretsStoreNamesOf } from "#core/functions/secrets-store-names-of.function";
 import type { RenderWorkerBindingsOptions } from "#core/types/render-worker-bindings-options.type";
 import type { RunwayIssue } from "#core/types/runway-issue.type";
 import type { WorkerBuildFacts } from "#core/types/worker-build-facts.type";
@@ -42,8 +45,9 @@ const QUEUE_NAME_MAX = 63;
  * @param env - the deploy job's environment, where each id is read by the env var `settings` names.
  * @param options - the live Durable Object state, the member key and the environment the queue names are for.
  * @throws RunwayInvalidError naming every unset or malformed id's env var, a missing setting, a queue name over 63
- *         characters, a queue name prefix that needs an environment none was given for, a `perQueue` or Secrets
- *         Store entry naming nothing the service has, or a live Durable Object class the build dropped.
+ *         characters, a queue name prefix or store secret name that needs an environment none was given for, a
+ *         rendered store secret name that breaks the store's rule, a `perQueue` or Secrets Store entry naming nothing
+ *         the service has, or a live Durable Object class the build dropped.
  * @example
  * const blocks = renderWorkerBindings(facts, settings, process.env, { environment: "staging" });
  * blocks.hyperdrive; // [{ binding: "HYPERDRIVE", id: "<id from env>" }]
@@ -187,19 +191,26 @@ export function renderWorkerBindings(
     }
   }
 
-  // Secrets Store: only the secrets the settings move there; each must be a secret the service reads.
+  // Secrets Store: only the secrets the settings move there; each must be a secret the service reads. Each store name is
+  // this environment's (its override, then `{environment}` replaced), so production never binds staging's secrets.
   let store: WranglerBindings["secrets_store_secrets"];
   if (settings.secretsStore !== undefined) {
     const storeId = idOf(settings.secretsStore.storeId, at(".secretsStore.storeId"));
     const declared = new Set(facts.secrets);
-    store = Object.entries(settings.secretsStore.secrets).map(([binding, secret]) => {
+    for (const binding of Object.keys(settings.secretsStore.secrets))
       if (!declared.has(binding))
         issues.push({
           path: at(`.secretsStore.secrets.${binding}`),
           message: `the service reads no secret ${binding}`,
         });
-      return { binding, store_id: storeId, secret_name: secret };
-    });
+    try {
+      store = secretsStoreNamesOf(settings.secretsStore, options.environment, member).map(
+        ({ binding, name }) => ({ binding, store_id: storeId, secret_name: name }),
+      );
+    } catch (error) {
+      if (!(error instanceof RunwayInvalidError)) throw error;
+      issues.push(...error.issues);
+    }
   }
 
   if (issues.length > 0) throw new RunwayInvalidError("deploy environment", issues);

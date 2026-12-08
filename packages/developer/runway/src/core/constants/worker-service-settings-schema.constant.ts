@@ -3,7 +3,9 @@
  * Purpose: `WORKER_SERVICE_SETTINGS_SCHEMA`, the `service` block of a `targets.cloudflare-workers.members.<key>` entry
  *          for a generated Stackra service on Workers (ADR 0542): the env var holding the Hyperdrive id, the queue
  *          consumer limits and dead letter suffix, the env vars of R2 bucket names and KV namespace ids by binding, the
- *          Secrets Store id and which secrets it holds, the queue name prefix (a template over `{environment}`,
+ *          Secrets Store id and which secrets it holds (each store name a template over `{environment}`, with a
+ *          per-environment override map, so staging and production bind their own store secrets, STA-3796), the
+ *          queue name prefix (a template over `{environment}`,
  *          `{environment}-` by default, so each environment has its own queues), the placement region near the database, the direct
  *          database URL secret the migration step uses, and the Worker's name per environment (a template over
  *          `{member}` and `{environment}`, `{member}-{environment}` by default, so staging and production are two
@@ -13,12 +15,13 @@
  *           are rendered from gen's facts and these settings (`renderWorkerBindings`), so its wrangler.jsonc holds no
  *           binding by hand (ADR 0519 as amended by 0542).
  * Runtime: isomorphic
- * Governing contract: ADR 0542 (decisions 2, 3 and 4); ADR 0519 (decision 1, amended); ADR 0173.
+ * Governing contract: ADR 0542 (decisions 2, 3, 4 and 8); ADR 0519 (decision 1, amended); ADR 0173; STA-3796.
  */
+import { Enum } from "@stackra/contracts";
 import { z } from "zod";
 
-import { SECRETS_STORE_NAME_PATTERN } from "#core/constants/secrets-store-name-pattern.constant";
 import { SECRETS_STORE_NAME_RULE } from "#core/constants/secrets-store-name-rule.constant";
+import { RunwayEnvironment } from "#core/enums/runway-environment.enum";
 
 /** An env var name the deploy job holds. */
 const VAR = z.string().regex(/^[A-Z][A-Z0-9_]*$/, "Expected a SCREAMING_SNAKE env var name");
@@ -75,6 +78,51 @@ const NAME_PREFIX = z
     "Expected lower-case letters, digits, dashes and {environment}, ending in a dash",
   );
 
+/**
+ * A Secrets Store secret name as runway.yaml writes it: `SECRETS_STORE_NAME_PATTERN` (lower-case letters, digits and
+ * underscores) with an optional `{environment}` placeholder, replaced by the deploy's environment
+ * (`billing_{environment}_stripe_key` binds `billing_staging_stripe_key` in staging). The rendered name is checked
+ * against the store's rule again by `secretsStoreNamesOf`, so a name the vault cannot sync never reaches a deploy.
+ */
+const STORE_NAME = z
+  .string()
+  .regex(
+    /^(?:[a-z0-9_]|\{environment\})+$/,
+    `Expected a Secrets Store name: ${SECRETS_STORE_NAME_RULE}, with {environment} where the environment goes`,
+  );
+
+/** The store secrets of a map: the binding the code reads (an env var name) to its store secret name. */
+const STORE_SECRETS = z.record(VAR, STORE_NAME);
+
+/** A runway environment, the key of a per-environment override (a misspelt `prod` fails the schema). */
+const ENVIRONMENT = z.enum(
+  Enum.values(RunwayEnvironment) as [RunwayEnvironment, ...RunwayEnvironment[]],
+);
+
+/**
+ * The Secrets Store block. `secrets` is every environment's map; `environments.<env>.secrets` replaces single store
+ * names in that environment only. An override may only rename a binding `secrets` already lists: every environment
+ * binds the same secrets (the code reads one set), only their store names differ.
+ */
+const SECRETS_STORE_SCHEMA = z
+  .strictObject({
+    storeId: VAR,
+    secrets: STORE_SECRETS,
+    environments: z
+      .partialRecord(ENVIRONMENT, z.strictObject({ secrets: STORE_SECRETS }))
+      .optional(),
+  })
+  .superRefine((store, context) => {
+    for (const [environment, override] of Object.entries(store.environments ?? {}))
+      for (const binding of Object.keys(override?.secrets ?? {}))
+        if (!(binding in store.secrets))
+          context.addIssue({
+            code: "custom",
+            path: ["environments", environment, "secrets", binding],
+            message: `secretsStore.secrets binds no ${binding}: every environment binds the same secrets, so list it there first`,
+          });
+  });
+
 /** The default prefix: the environment, so staging and production never share a queue. */
 const DEFAULT_NAME_PREFIX = "{environment}-";
 
@@ -108,23 +156,11 @@ export const WORKER_SERVICE_SETTINGS_SCHEMA = z.strictObject({
   /** The env var of each KV namespace id, by binding. */
   kv: z.record(z.string().regex(/^[A-Z][A-Z0-9_]*$/), VAR).default(() => ({})),
   /**
-   * The Secrets Store: the env var of its id and the secrets it holds (env name to store secret name). A store secret
-   * name keeps the store's rule (`SECRETS_STORE_NAME_PATTERN`), so a name the vault cannot sync never reaches a deploy.
+   * The Secrets Store: the env var of its id and the secrets it holds (env name to store secret name), each name a
+   * template over `{environment}`, with per-environment overrides (`environments.<env>.secrets`). A store secret name
+   * keeps the store's rule (`SECRETS_STORE_NAME_PATTERN`), so a name the vault cannot sync never reaches a deploy.
    */
-  secretsStore: z
-    .strictObject({
-      storeId: VAR,
-      secrets: z.record(
-        VAR,
-        z
-          .string()
-          .regex(
-            SECRETS_STORE_NAME_PATTERN,
-            `Expected a Secrets Store name: ${SECRETS_STORE_NAME_RULE}`,
-          ),
-      ),
-    })
-    .optional(),
+  secretsStore: SECRETS_STORE_SCHEMA.optional(),
   /** Where the Worker runs: a region near the database (`aws:eu-central-1`). */
   placement: z.strictObject({ region: z.string().regex(/^[a-z]+:[a-z0-9-]+$/) }).optional(),
   /** The secret holding the direct (non-Hyperdrive) database URL the migration step connects with. */

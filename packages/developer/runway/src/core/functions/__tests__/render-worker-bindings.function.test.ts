@@ -4,8 +4,9 @@
  *          (Hyperdrive, queue producers and consumers with limits, per-queue overrides and dead letter queues, each
  *          environment's own queue names, R2, KV,
  *          Durable Objects with one migration per class, unique crons, the Secrets Store, version metadata and
- *          placement); an unset or malformed id refuses naming its env var and never its value; a `perQueue` or
- *          Secrets Store entry naming nothing is refused; and the blocks never clash with `renderWranglerConfig`.
+ *          placement), each environment's own Secrets Store names (STA-3796); an unset or malformed id refuses
+ *          naming its env var and never its value; a `perQueue` or Secrets Store entry naming nothing is refused;
+ *          and the blocks never clash with `renderWranglerConfig`.
  * Boundary: test only; pure.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0542 (decisions 2, 3 and 4); ADR 0173.
@@ -179,6 +180,30 @@ describe("renderWorkerBindings", () => {
         secret_name: "notes_api_key",
       },
     ]);
+  });
+
+  /** STA-3796: one member block, each environment's own store names (a placeholder, then an override). */
+  it("renders each environment's own Secrets Store names", () => {
+    const settings = WORKER_SERVICE_SETTINGS_SCHEMA.parse({
+      ...SERVICE_INPUT,
+      secretsStore: {
+        storeId: "EXAMPLE_SECRETS_STORE_ID",
+        secrets: { NOTES_API_KEY: "notes_{environment}_api_key" },
+        environments: { production: { secrets: { NOTES_API_KEY: "notes_live_api_key" } } },
+      },
+    });
+    const env = { ...SERVICE_ENV, EXAMPLE_SECRETS_STORE_ID: "aaaabbbbccccddddeeeeffff00001111" };
+    const names = (environment: string) =>
+      renderWorkerBindings(FACTS, settings, env, { environment }).secrets_store_secrets?.map(
+        (secret) => secret.secret_name,
+      );
+    expect(names("staging")).toEqual(["notes_staging_api_key"]);
+    expect(names("production")).toEqual(["notes_live_api_key"]);
+    // No environment: the placeholder cannot render, and the refusal names the setting.
+    const missing = refusal(() => renderWorkerBindings(FACTS, settings, env));
+    expect(missing.issues.map((issue) => issue.path)).toContain(
+      "targets.cloudflare-workers.members.example.service.secretsStore.secrets.NOTES_API_KEY",
+    );
   });
 
   /** The store's name rule is the schema's (STA-3698): a trailing dot or an upper-case letter never reaches a deploy. */

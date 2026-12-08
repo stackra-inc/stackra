@@ -2,10 +2,13 @@
  * Stackra file contract:
  * Purpose: unit tests of `secretsStoreRequirementsOf`: every Worker member's `service.secretsStore.secrets` becomes
  *          one requirement (member, binding, store name), sorted; a root with no Workers target, or a target that
- *          does not parse, requires nothing.
+ *          does not parse, requires nothing. Per environment (STA-3796): a plain map gives one row per binding with no
+ *          environment; a `{environment}` name or an override gives one row per deployed environment the root
+ *          declares (staging and production when it declares none), the same name once; `environment` resolves for
+ *          that environment alone.
  * Boundary: test only; pure.
  * Runtime: node (vitest)
- * Governing contract: ADR 0022 (test placement); ADR 0542 (decision 8); STA-3698.
+ * Governing contract: ADR 0022 (test placement); ADR 0542 (decision 8); STA-3698; STA-3796.
  */
 import { describe, expect, it } from "@stackra/testing";
 
@@ -55,5 +58,67 @@ describe(secretsStoreRequirementsOf, () => {
         },
       }),
     ).toEqual([]);
+  });
+
+  /** A per-environment map: every deployed environment's own name is required, the shared ones once. */
+  it("requires each deployed environment's name when the names vary", () => {
+    const store = {
+      path: "services/billing",
+      service: {
+        secretsStore: {
+          storeId: "STORE_ID",
+          secrets: { STRIPE_KEY: "billing_{environment}_stripe_key", OPS: "ops_staff_emails" },
+          environments: { production: { secrets: { OPS: "ops_staff_emails_live" } } },
+        },
+      },
+    };
+    const targets = { "cloudflare-workers": { members: { billing: store } } };
+    // No environment declared: staging and production.
+    expect(secretsStoreRequirementsOf({ targets })).toEqual([
+      { member: "billing", binding: "OPS", name: "ops_staff_emails", environment: "staging" },
+      {
+        member: "billing",
+        binding: "OPS",
+        name: "ops_staff_emails_live",
+        environment: "production",
+      },
+      {
+        member: "billing",
+        binding: "STRIPE_KEY",
+        name: "billing_staging_stripe_key",
+        environment: "staging",
+      },
+      {
+        member: "billing",
+        binding: "STRIPE_KEY",
+        name: "billing_production_stripe_key",
+        environment: "production",
+      },
+    ]);
+    // The environments the root declares (dev binds no store); one asked for, that one alone.
+    const declared = secretsStoreRequirementsOf({
+      targets,
+      environments: { dev: {}, preview: {}, production: {} },
+    });
+    expect(declared.map((row) => row.environment)).toEqual([
+      "preview",
+      "production",
+      "preview",
+      "production",
+    ]);
+    expect(secretsStoreRequirementsOf({ targets }, "production")).toEqual([
+      {
+        member: "billing",
+        binding: "OPS",
+        name: "ops_staff_emails_live",
+        environment: "production",
+      },
+      {
+        member: "billing",
+        binding: "STRIPE_KEY",
+        name: "billing_production_stripe_key",
+        environment: "production",
+      },
+    ]);
   });
 });

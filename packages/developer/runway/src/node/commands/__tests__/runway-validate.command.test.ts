@@ -11,12 +11,13 @@
  *          warning per environment that ships to the planned `compose` destination; a root that still holds the
  *          engine block removed in 0.34.0 fails with `runway_engine_block_removed`. A service's own destination (ADR
  *          0542 decision 2): a misspelt one and a Workers one the root does not ship fail with the file and the path,
- *          and a planned `compose` one is a warning.
+ *          and a planned `compose` one is a warning. Per-environment Secrets Store names (STA-3796): a Worker whose
+ *          production would bind a `staging` store name fails with the path, and passes with `{environment}`.
  * Boundary: test only; builds repositories in a temporary folder, with an installed package's manifest under the
  *           member's `node_modules`.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0352; ADR 0296 (enforcement, and the amendment of 2026-11-26);
- *                     STA-2844; STA-2798; ADR 0542 (decision 2); STA-3559.
+ *                     STA-2844; STA-2798; ADR 0542 (decisions 2 and 8); STA-3559; STA-3796.
  */
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -318,5 +319,50 @@ describe("runway validate (a service's own destination, ADR 0542 decision 2)", (
       "services/api/runway.yaml: environments.staging.destinations.services: compose is self-hosting",
     );
     expect(run.exitCode).toBe(0);
+  });
+});
+
+/** A root whose production ships services to Workers, the `api` Worker binding `name` from its Secrets Store. */
+const storeRoot = (name: string): string =>
+  [
+    "version: 3",
+    "project: acme",
+    "providers:",
+    "  github:",
+    "    org: acme",
+    "    repo: platform",
+    "environments:",
+    "  production:",
+    "    destinations:",
+    "      services: cloudflare-workers",
+    "targets:",
+    "  cloudflare-workers:",
+    "    members:",
+    "      api:",
+    "        path: services/api",
+    "        service:",
+    "          secretsStore:",
+    "            storeId: API_SECRETS_STORE_ID",
+    "            secrets:",
+    `              STRIPE_KEY: ${name}`,
+    "",
+  ].join("\n");
+
+describe("runway validate (per-environment Secrets Store names, STA-3796)", () => {
+  it("fails a production Worker that would bind a staging store name, with the path", async () => {
+    const run = await validate(
+      repository("version: 3\nenvironments: {}\n", storeRoot("api_staging_stripe_key")),
+    );
+    expect(run.exitCode).toBe(1);
+    expect(run.stderr).toContain(
+      'runway.yaml: targets.cloudflare-workers.members.api.service.secretsStore.secrets.STRIPE_KEY: production would bind "api_staging_stripe_key", which names staging',
+    );
+  });
+
+  it("does not flag the same name written with {environment}", async () => {
+    const run = await validate(
+      repository("version: 3\nenvironments: {}\n", storeRoot("api_{environment}_stripe_key")),
+    );
+    expect(run.stdout + run.stderr).not.toContain("production would bind");
   });
 });

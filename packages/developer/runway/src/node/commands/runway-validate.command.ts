@@ -3,7 +3,8 @@
  * Purpose: `RunwayValidateCommand`, `runway validate` (ADR 0352): every runway file of the repository against its
  *          kind's schema (the root, and each member under apps/, services/ and workers/), then the root's placement
  *          (`checkPlacement`), its destinations and target blocks against the drivers (`checkDestinations`, owner
- *          decision O8), each service's own services destination against the drivers and the root's Workers members
+ *          decision O8), the Secrets Store names each Worker member binds in production against every other
+ *          environment's marker (`checkSecretsStoreEnvironments`, STA-3796), each service's own services destination against the drivers and the root's Workers members
  *          (`checkServiceDestinations`, ADR 0542 decision 2), each service's requirements (`checkRequires`) and its
  *          action stores in every deployed
  *          environment (`checkActionStores` against its generated manifest, STA-2798) and, in every file, the `config`
@@ -16,7 +17,7 @@
  * Boundary: reads the runway files and the `stackra.manifest.json` files they configure; changes nothing.
  * Runtime: node
  * Governing contract: ADR 0352; ADR 0296 (enforcement, and the amendment of 2026-11-26); ADR 0506 (decision 8);
- *                     ADR 0542 (decision 2); STA-2100; STA-2844; STA-2798; STA-3559.
+ *                     ADR 0542 (decisions 2 and 8); STA-2100; STA-2844; STA-2798; STA-3559; STA-3796.
  */
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -31,6 +32,7 @@ import { checkEnvironmentRegion } from "#core/functions/check-environment-region
 import { checkPlacement } from "#core/functions/check-placement.function";
 import { checkRequires } from "#core/functions/check-requires.function";
 import { checkRuntimeOnlyConfig } from "#core/functions/check-runtime-only-config.function";
+import { checkSecretsStoreEnvironments } from "#core/functions/check-secrets-store-environments.function";
 import { checkServiceDestinations } from "#core/functions/check-service-destinations.function";
 import { deprecatedFields } from "#core/functions/deprecated-fields.function";
 import { plannedDestinations } from "#core/functions/planned-destinations.function";
@@ -110,6 +112,8 @@ export class RunwayValidateCommand extends Command({
       for (const { path, message } of [
         ...checkDestinations(parsedRoot),
         ...checkEnvironmentRegion(parsedRoot),
+        // STA-3796: production never binds a Secrets Store name that carries another environment's marker.
+        ...checkSecretsStoreEnvironments(parsedRoot),
       ])
         findings.push(`runway.yaml: ${path}: ${message}`);
       for (const { path, message } of [

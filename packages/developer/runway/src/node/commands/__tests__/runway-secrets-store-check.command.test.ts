@@ -4,10 +4,12 @@
  *          binds two Secrets Store secrets: a vault listing with a trailing dot, an upper-case name and a missing
  *          required secret fails with exit 1 and names each; a complete listing passes; without `--names` the
  *          runway's own names are checked and the command says the vault was not; `vaultNamesOf` keeps a trailing
- *          dot or space and skips blanks and comments.
+ *          dot or space and skips blanks and comments. Per environment (STA-3796): `--environment production`
+ *          requires production's names alone, without it a `{environment}` name requires each deployed environment's,
+ *          and an unknown environment is refused.
  * Boundary: test only; the names file is read through the command's `readNames` field, so no vault is touched.
  * Runtime: node (vitest)
- * Governing contract: ADR 0022 (test placement); ADR 0542 (decision 8); STA-3698.
+ * Governing contract: ADR 0022 (test placement); ADR 0542 (decision 8); STA-3698; STA-3796.
  */
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -41,7 +43,7 @@ targets:
  * Runs the command in a fresh repository whose root runway is `runway`, the names file answered by `names`
  * (undefined: no file passed).
  */
-async function run(names: string | undefined, runway = ROOT_RUNWAY) {
+async function run(names: string | undefined, runway = ROOT_RUNWAY, extra: string[] = []) {
   const cwd = mkdtempSync(join(tmpdir(), "runway-store-check-"));
   writeFileSync(join(cwd, "pnpm-workspace.yaml"), "packages: []\n");
   writeFileSync(join(cwd, "runway.yaml"), runway);
@@ -53,7 +55,9 @@ async function run(names: string | undefined, runway = ROOT_RUNWAY) {
     };
   }
   const argv = names === undefined ? [] : ["--names", "vault-names.txt"];
-  const result = await runCommandForTest([Check], ["secrets:store-check", ...argv], { cwd });
+  const result = await runCommandForTest([Check], ["secrets:store-check", ...argv, ...extra], {
+    cwd,
+  });
   return { result, read, cwd, output: result.stdout + result.stderr };
 }
 
@@ -110,6 +114,41 @@ describe(RunwaySecretsStoreCheckCommand, () => {
     expect(result.exitCode).toBe(0);
     expect(read).toEqual([]);
     expect(output).toContain("the vault was not checked");
+  });
+});
+
+/** The root runway with the platform Worker's store names per environment (STA-3796). */
+const PER_ENVIRONMENT = ROOT_RUNWAY.replace(
+  "OPS_STAFF_EMAILS: agentic_ops_staff_emails",
+  "OPS_STAFF_EMAILS: agentic_{environment}_ops_staff_emails",
+);
+
+describe("RunwaySecretsStoreCheckCommand per environment (STA-3796)", () => {
+  it("requires production's names alone with --environment production", async () => {
+    const { result, output } = await run(
+      "agentic_production_ops_staff_emails\nagentic_review_signin_code\n",
+      PER_ENVIRONMENT,
+      ["--environment", "production"],
+    );
+    expect(result.exitCode).toBe(0);
+    expect(output).toContain("2 required in production, 2 vault names checked");
+  });
+
+  it("requires every deployed environment's name without --environment, naming the environment", async () => {
+    const { result, output } = await run(
+      "agentic_production_ops_staff_emails\nagentic_review_signin_code\n",
+      PER_ENVIRONMENT,
+    );
+    expect(result.exitCode).toBe(1);
+    expect(output).toContain(
+      "missing agentic_staging_ops_staff_emails: platform binds it as OPS_STAFF_EMAILS in staging",
+    );
+  });
+
+  it("refuses an environment Runway does not know", async () => {
+    const { result, output } = await run(undefined, PER_ENVIRONMENT, ["--environment", "prod"]);
+    expect(result.exitCode).toBe(1);
+    expect(output).toContain("--environment prod is not a runway environment");
   });
 });
 
