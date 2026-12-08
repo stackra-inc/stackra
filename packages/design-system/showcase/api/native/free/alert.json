@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "f04fdacb516dc710",
+    "hash": "241ba3f5d7c9c898",
     "heroDoc": "vendor/heroui/native/alert.json",
     "propsFiles": ["ui/src/native/alert/alert.props.ts"]
   },
@@ -38,7 +38,7 @@
           "name": "tone",
           "required": false,
           "source": "stackra",
-          "type": "\"default\" | \"danger\" | \"accent\" | \"success\" | \"warning\""
+          "type": "\"default\" | \"danger\" | \"accent\" | \"success\" | \"warning\" | \"ai\" | \"loading\""
         },
         {
           "description": "An icon in place of the tone's own, or `false` for none. Left out, the tone's icon is drawn.",

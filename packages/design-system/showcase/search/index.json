@@ -177,7 +177,16 @@
   {
     "category": "foundations",
     "description": "Colours, contrast, radius and motion tokens of the system.",
-    "headings": ["Colour roles", "Typography", "Spacing", "Radius", "Shadows", "Motion"],
+    "headings": [
+      "Colour roles",
+      "Typography",
+      "Spacing",
+      "Radius",
+      "Shadows",
+      "Motion",
+      "Surface ladder",
+      "Feedback family"
+    ],
     "key": "free/foundations",
     "keywords": ["tokens", "colours", "theme", "contrast"],
     "lang": "en",
@@ -189,7 +198,16 @@
   {
     "category": "foundations",
     "description": "ألوان النظام وتباينه وأنصاف أقطاره ورموز حركته.",
-    "headings": ["أدوار الألوان", "الطباعة", "التباعد", "نصف القطر", "الظلال", "الحركة"],
+    "headings": [
+      "أدوار الألوان",
+      "الطباعة",
+      "التباعد",
+      "نصف القطر",
+      "الظلال",
+      "الحركة",
+      "سلّم الأسطح",
+      "عائلة الإشعارات"
+    ],
     "key": "free/foundations",
     "keywords": ["رموز التصميم", "ألوان", "سمة"],
     "lang": "ar",
@@ -13845,6 +13863,7 @@
       "children",
       "className",
       "id",
+      "indicator",
       "ref",
       "render",
       "size",
@@ -13869,6 +13888,7 @@
       "children",
       "className",
       "id",
+      "indicator",
       "ref",
       "render",
       "size",
