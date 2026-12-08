@@ -18,6 +18,9 @@ export const TELEGRAM_WORDS: TelegramWords = {
     link_unavailable: "Linking is not set up yet. Please try again later.",
     linked: "Your Telegram account is now linked.",
     unlinked: "Your Telegram account is no longer linked. Send /start to link it again.",
+    unlink_prompt:
+      "To unlink this chat, open your account's Telegram page below while you are signed in and choose Unlink.",
+    unlink_button: "Open my Telegram settings",
     not_linked: "Link your account first: send /start.",
     not_allowed: "This bot is not available to you yet.",
   },
@@ -28,6 +31,9 @@ export const TELEGRAM_WORDS: TelegramWords = {
     link_unavailable: "ربط الحساب غير مُعدّ بعد. يُرجى المحاولة لاحقًا.",
     linked: "تم ربط حسابك في تيليجرام.",
     unlinked: "تم إلغاء ربط حسابك في تيليجرام. أرسل ‎/start لربطه من جديد.",
+    unlink_prompt:
+      "لإلغاء ربط هذه المحادثة، افتح صفحة تيليجرام في حسابك أدناه وأنت مسجّل الدخول واختر إلغاء الربط.",
+    unlink_button: "فتح إعدادات تيليجرام",
     not_linked: "اربط حسابك أولًا: أرسل ‎/start.",
     not_allowed: "هذا البوت غير متاح لك حاليًا.",
   },
