@@ -620,9 +620,20 @@ test("the release workflow gates the publish on the package checks and checks th
     /id-token: write|environment:/,
     "the package checks hold no publish credential",
   );
+  // STA-3765: the Workers golden path on a clean machine gates the publish too. It holds no publish credential
+  // (read-only checkout, no environment), and the release starts only when it passed or was skipped.
+  const golden = job("golden-path");
+  assert.match(golden, /uses: \.\/\.github\/workflows\/golden-path\.yml/);
+  assert.match(golden, /permissions:\n\s+contents: read/);
+  assert.doesNotMatch(
+    golden,
+    /id-token: write|environment:|secrets:/,
+    "the golden path holds no publish credential",
+  );
   const release = job("release");
-  assert.match(release, /needs: \[gate, package-checks\]/);
+  assert.match(release, /needs: \[gate, package-checks, golden-path\]/);
   assert.match(release, /needs\.package-checks\.result == 'success'/);
+  assert.match(release, /needs\.golden-path\.result == 'success'/);
   const registry = job("registry-check");
   assert.match(registry, /node tools\/scripts\/release-gate\.mjs registry /);
 });
