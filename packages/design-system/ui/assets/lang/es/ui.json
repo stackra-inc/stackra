@@ -894,6 +894,18 @@
     "expand": "Ampliar el panel",
     "close_escape": "{label}, Esc"
   },
+  "route_drawer": {
+    "back": "Atrás",
+    "close": "Cerrar",
+    "cancel": "Cancelar",
+    "resize": "Cambiar el ancho del panel",
+    "preview": "Vista previa",
+    "close_layer": "Cerrar esta capa",
+    "discard_title": "¿Descartar los cambios sin guardar?",
+    "discard_body": "Se perderán los cambios que hiciste aquí.",
+    "discard_keep": "Seguir editando",
+    "discard_confirm": "Descartar"
+  },
   "import_dialog": {
     "title": "Importar",
     "close": "Cerrar",

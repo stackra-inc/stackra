@@ -894,6 +894,18 @@
     "expand": "Bereich vergrößern",
     "close_escape": "{label}, Esc"
   },
+  "route_drawer": {
+    "back": "Zurück",
+    "close": "Schließen",
+    "cancel": "Abbrechen",
+    "resize": "Breite des Panels ändern",
+    "preview": "Vorschau",
+    "close_layer": "Diese Ebene schließen",
+    "discard_title": "Nicht gespeicherte Änderungen verwerfen?",
+    "discard_body": "Die Änderungen, die Sie hier vorgenommen haben, gehen verloren.",
+    "discard_keep": "Weiter bearbeiten",
+    "discard_confirm": "Verwerfen"
+  },
   "import_dialog": {
     "title": "Importieren",
     "close": "Schließen",

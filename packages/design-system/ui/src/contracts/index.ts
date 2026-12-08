@@ -106,6 +106,7 @@ export { MotionLevel } from "#contracts/enums/motion-level.enum";
 export { OverlayMotion } from "#contracts/enums/overlay-motion.enum";
 export { ViewStackTransition } from "#contracts/enums/view-stack-transition.enum";
 export { DrawerSize } from "#contracts/enums/drawer-size.enum";
+export { RouteDrawerSize } from "#contracts/enums/route-drawer-size.enum";
 export { SheetBackdrop } from "#contracts/enums/sheet-backdrop.enum";
 export { Variant } from "#contracts/enums/variant.enum";
 export type { AccordionContractProps } from "#contracts/types/accordion-contract-props.type";

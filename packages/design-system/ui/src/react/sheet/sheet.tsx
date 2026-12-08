@@ -5,7 +5,8 @@
  *          (default `bottom`). It maps the shared contract onto HeroUI: `start` and `end` turned into HeroUI's physical
  *          `left` and `right` by the reading direction, `backdrop` to the backdrop's variant, `isDetached`,
  *          `snapPoints` and `isDismissable` to the root, `label` to `aria-label`, and passes every other HeroUI dialog
- *          prop through unchanged.
+ *          prop through unchanged. The web-only `onAnimationEnd` goes to the root, `backdropClassName` to the
+ *          backdrop layer, and `contentClassName` and `contentStyle` to the panel's frame (STA-3051).
  * Boundary: no styling of its own beyond the theme's container radius and, on a wide screen, a top or bottom sheet
  *           capped to the medium drawer width and centred; the surface is HeroUI's, themed by `@stackra/tokens`, and
  *           draws in the `sheet` material role where glass is asked for (ADR 0501 section 9). React Aria owns the
@@ -66,6 +67,10 @@ function SheetRoot({
   isDetached = false,
   label,
   className,
+  onAnimationEnd,
+  backdropClassName,
+  contentClassName,
+  contentStyle,
   ...rest
 }: SheetProps): ReactElement {
   const isRtl = useLocale().direction === "rtl";
@@ -90,7 +95,7 @@ function SheetRoot({
     <Root
       placement={edge}
       isDetached={isDetached}
-      {...omitUndefined({ isOpen, defaultOpen, onOpenChange, isDismissable })}
+      {...omitUndefined({ isOpen, defaultOpen, onOpenChange, isDismissable, onAnimationEnd })}
       {...(snapPoints ? { snapPoints: [...snapPoints] } : {})}
     >
       {trigger ? (
@@ -99,9 +104,15 @@ function SheetRoot({
           {trigger as ComponentProps<typeof HeroSheet.Trigger>["children"]}
         </HeroSheet.Trigger>
       ) : null}
-      <HeroSheet.Backdrop variant={backdrop} className={instant}>
+      <HeroSheet.Backdrop
+        variant={backdrop}
+        className={[instant, backdropClassName ?? ""].filter(Boolean).join(" ")}
+      >
         <HeroSheet.Content
-          className={[radius, isAcross ? ACROSS : "", instant].filter(Boolean).join(" ")}
+          className={[radius, isAcross ? ACROSS : "", instant, contentClassName ?? ""]
+            .filter(Boolean)
+            .join(" ")}
+          {...(contentStyle ? { style: contentStyle } : {})}
         >
           <HeroSheet.Dialog
             {...rest}

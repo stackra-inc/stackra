@@ -894,6 +894,18 @@
     "expand": "توسيع اللوحة",
     "close_escape": "{label}، Esc"
   },
+  "route_drawer": {
+    "back": "رجوع",
+    "close": "إغلاق",
+    "cancel": "إلغاء",
+    "resize": "تغيير عرض اللوحة",
+    "preview": "معاينة",
+    "close_layer": "إغلاق هذه الطبقة",
+    "discard_title": "تجاهل التغييرات غير المحفوظة؟",
+    "discard_body": "ستضيع التغييرات التي أجريتها هنا.",
+    "discard_keep": "متابعة التعديل",
+    "discard_confirm": "تجاهل"
+  },
   "import_dialog": {
     "title": "استيراد",
     "close": "إغلاق",

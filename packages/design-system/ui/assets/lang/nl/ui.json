@@ -894,6 +894,18 @@
     "expand": "Paneel vergroten",
     "close_escape": "{label}, Esc"
   },
+  "route_drawer": {
+    "back": "Terug",
+    "close": "Sluiten",
+    "cancel": "Annuleren",
+    "resize": "Breedte van het paneel wijzigen",
+    "preview": "Voorbeeld",
+    "close_layer": "Deze laag sluiten",
+    "discard_title": "Niet-opgeslagen wijzigingen verwerpen?",
+    "discard_body": "De wijzigingen die je hier hebt gemaakt, gaan verloren.",
+    "discard_keep": "Verder bewerken",
+    "discard_confirm": "Verwerpen"
+  },
   "import_dialog": {
     "title": "Importeren",
     "close": "Sluiten",
