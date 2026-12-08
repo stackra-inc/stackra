@@ -104,6 +104,13 @@ describe("classify", () => {
     assert.equal(ahead.tipIsVersion, true);
   });
 
+  test("the version commit between two other PRs' commits is mixed and not the tip", () => {
+    const r = classify([commit("feat(ui): a"), commit(VERSION_SUBJECT), commit("fix(cli): b")]);
+    assert.equal(r.verdict, "mixed");
+    assert.equal(r.tipIsVersion, false);
+    assert.equal(r.others.length, 2);
+  });
+
   test("only the exact subject is the version commit", () => {
     const r = classify([
       commit(`${VERSION_SUBJECT} again`),
