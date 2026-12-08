@@ -1573,7 +1573,7 @@
     "steps_label": "Schritte",
     "next_verified": "Ihre Builds werden unter diesem Konto veröffentlicht.",
     "next_revoked": "Der Zugriff wurde entfernt. Verbinden Sie erneut, um unter diesem Konto zu veröffentlichen.",
-    "waiting": "Wir sind dran. Wir melden uns, sobald es erledigt ist.",
+    "waiting": "Wir kümmern uns darum und melden uns, sobald es erledigt ist.",
     "platform_step": "Diesen Schritt übernehmen wir",
     "done": "Erledigt",
     "copy_email": "E-Mail-Adresse kopieren",

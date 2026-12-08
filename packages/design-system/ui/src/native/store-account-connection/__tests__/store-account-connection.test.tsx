@@ -31,6 +31,7 @@ const passThrough = vi.hoisted(() => async () => {
 
 vi.mock("react-native", async () => ({
   View: await passThrough(),
+  Platform: { OS: "ios" },
   AccessibilityInfo: {
     announceForAccessibility: (text: string) => state.announced.push(text),
   },
@@ -123,7 +124,7 @@ describe("StoreAccountConnection (native)", () => {
     expect(state.icons[0]).toMatchObject({ name: "check", label: "Done" });
     expect(screen.getByText("We do this step")).toBeTruthy();
     expect(screen.getByText(`Not reachable yet: ${iso("com.acme.field")}`)).toBeTruthy();
-    expect(screen.getByText("Waiting for us. We will let you know when it is done.")).toBeTruthy();
+    expect(screen.getByText("We're on it. We'll let you know when it's done.")).toBeTruthy();
     // Disconnect has no handler, so it is not drawn; Check steps back while the platform has the turn.
     expect(labels()).toEqual(["Check connection"]);
     expect(state.buttons[0]).toMatchObject({ variant: "secondary", onPress: onCheck });
