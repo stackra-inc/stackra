@@ -37,8 +37,8 @@ export function addMobileEntry(
   if (mobile !== undefined && !isMap(mobile)) {
     if (!isScalar(mobile) || mobile.value !== null) return { text, added: false };
     const map = document.createNode({});
-    map.comment = mobile.comment;
-    map.commentBefore = mobile.commentBefore;
+    if (mobile.comment !== undefined) map.comment = mobile.comment;
+    if (mobile.commentBefore !== undefined) map.commentBefore = mobile.commentBefore;
     document.set("mobile", map);
   }
   document.setIn(
