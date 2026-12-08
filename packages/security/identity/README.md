@@ -53,6 +53,8 @@ screen reads, and the claims mapping that turns a provider's token into a Stackr
 | `./node`      | `PostgresAccountDeletionsDriver`, `CreateAccountDeletionsMigration`                                                           | the durable store, `identity.account_deletions`, per tenant partition                          |
 | `.`           | `AccountDeletionScheduled`, `AccountDeletionCancelled`, `AccountDeletionStarted`, `MemoryAccountDeletionsDriver`              | `identity.account_deletion.{scheduled,cancelled,started}.v1`; the store in memory              |
 | `./contracts` | `AccountDeletions`, `AccountDeletion`, `AccountDeletionState`                                                                 | the store of scheduled deletions; what the calls answer                                        |
+| `.`           | `IdentityStoresConfig`, `IdentityStoresConfig$`, `IdentityStoresOptions` | the identity store drivers (`identity.identity_stores`); `memory` is refused outside dev and test |
+| `./node`      | `PostgresApiKeyStoreDriver`, `PostgresServicePrincipalsDriver`, `PostgresAutomationPrincipalsDriver` and their migrations | the `postgres` stores: `identity.api_keys`, `identity.service_principals`, `identity.automation_principals` |
 | `./react`     | `useAccountDeletion`                                                                                                          | the settings section: the date, request, cancel                                                |
 | `./native`    | `useAccountDeletionSheet`                                                                                                     | the same with the device's biometric check before a request                                    |
 | `.`           | `MemoryAutomationPrincipalsDriver`                                                                                            | the `AutomationPrincipals` port in memory: one principal per automation (ADR 0153)             |
@@ -430,6 +432,38 @@ return deletion.dueAt ? (
 The console (os/console) does the same with `useAccountDeletion` from `./react`, with no device check. Put the entry
 where App Review finds it (Settings, Account), not behind support, and keep the screen reachable while a deletion is
 scheduled so it can be cancelled.
+
+## Production stores
+
+Every identity store ships a `memory` driver for dev and tests. A deployed environment keeps its data in Postgres
+(ADR 0541). `IdentityStoresConfig` (`identity.identity_stores`) picks the driver per port:
+
+| Field                  | Port                   | `postgres` table                 | Other drivers                     |
+| ---------------------- | ---------------------- | -------------------------------- | --------------------------------- |
+| `apiKeys`              | `ApiKeyStore`          | `identity.api_keys`              | `service` (reads identity by hash) |
+| `servicePrincipals`    | `ServicePrincipals`    | `identity.service_principals`    |                                   |
+| `automationPrincipals` | `AutomationPrincipals` | `identity.automation_principals` |                                   |
+
+When `STACKRA_ENVIRONMENT` is `preview`, `staging` or `production`, a `memory` field fails boot with a message that
+names the field. Set the drivers in runway:
+
+```yaml
+config:
+  identity.identity_stores:
+    apiKeys: postgres # or service, in a service that only answers API-key calls
+    servicePrincipals: postgres
+    automationPrincipals: postgres
+```
+
+Each table carries a nullable `tenant_id` under the forced policy: a tenant session reads and writes only its own
+rows, and a session with no tenant only the platform's (NULL) rows. An API key rests as the SHA-256 of its text only
+(`hashApiKey`); `PostgresApiKeyStoreDriver.add` refuses anything else, and so does the table's check constraint. The
+gateway finds a key by its hash, and an inbound service token its principal by subject, before the call has a tenant:
+each goes through a `SECURITY DEFINER` system function that returns the id and the tenant id only, and the driver then
+reads the row inside that tenant (ADR 0239 gap A). The migrating role must hold `CREATEROLE` for those functions.
+
+`SessionStore` and `Passkeys` are not in this config. They are a client's sign-in flow and a device's credential
+manager; the identity provider keeps the sessions and the passkeys, so there is no server table to keep.
 
 ## Operator bootstrap (STA-1586)
 

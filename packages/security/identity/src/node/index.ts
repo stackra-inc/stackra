@@ -3,7 +3,8 @@
  * Purpose: Stand-in barrel: the `./node` entry of @stackra/identity (the operator bootstrap action with its
  *          permission and schemas, the passkey actions a BFF serves with their
  *          permissions and schemas, the account deletion actions, query, job, permissions and schemas with its
- *          Postgres store and migration, the session list and sign-out-everywhere actions with their permissions
+ *          Postgres store and migration, the Postgres stores of API keys, service principals and automation
+ *          principals with their migrations (ADR 0541), the session list and sign-out-everywhere actions with their permissions
  *          and schemas, the tenant login policy read and set (MFA enforcement) with their permissions and schemas, the listener that ends an erased subject's provider sessions, and the BFF's login, callback,
  *          session and logout routes (`BffService`) with their configuration and hook types, the native sign-in handoff
  *          (`NativeBffService`, STA-3684), the email-code-only console BFF (`ConsoleBffService`, STA-3699), the receiver of ZITADEL's auth
@@ -41,8 +42,14 @@ export { RegisterPasskeyAction } from "#node/actions/register-passkey.action";
 export { SetLoginPolicyAction } from "#node/actions/set-login-policy.action";
 export { VerifyPasskeyAction } from "#node/actions/verify-passkey.action";
 export { CreateAccountDeletionsMigration } from "#node/database/migrations/0001-create-account-deletions.migration";
+export { CreateApiKeysMigration } from "#node/database/migrations/0003-create-api-keys.migration";
+export { CreateServicePrincipalsMigration } from "#node/database/migrations/0004-create-service-principals.migration";
+export { CreateAutomationPrincipalsMigration } from "#node/database/migrations/0005-create-automation-principals.migration";
 export { IdentityStepUpCheckDriver } from "#node/drivers/identity-step-up-check.driver";
 export { PostgresAccountDeletionsDriver } from "#node/drivers/postgres-account-deletions.driver";
+export { PostgresApiKeyStoreDriver } from "#node/drivers/postgres-api-key-store.driver";
+export { PostgresAutomationPrincipalsDriver } from "#node/drivers/postgres-automation-principals.driver";
+export { PostgresServicePrincipalsDriver } from "#node/drivers/postgres-service-principals.driver";
 export { ServiceApiKeyStoreDriver } from "#node/drivers/service-api-key-store.driver";
 export { ZitadelServiceTokensDriver } from "#core/drivers/zitadel-service-tokens.driver";
 export { EndErasedSubjectSessionsListener } from "#node/listeners/end-erased-subject-sessions.listener";
