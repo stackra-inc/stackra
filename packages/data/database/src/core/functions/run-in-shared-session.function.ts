@@ -5,7 +5,7 @@
  *          running transaction of `em`, on its connection, instead of in a transaction on a second connection that
  *          PGlite would make wait on the first one forever. The running transaction's row-security settings (scope,
  *          tenant, owner, workspace) are the same ones the savepoint starts with, as `requiresNew` replays them; any
- *          `app.*` setting `work` changes (a store's own `set_config(..., true)`) is put back once it ends, since a
+ *          `app.*` setting `work` changes (a store's own transaction-local tenant) is put back once it ends, since a
  *          released savepoint keeps them and the caller's transaction would otherwise run on with `work`'s tenant.
  * Boundary: dev only by construction: only a database in `SHARED_SESSIONS` reaches here. What differs from a real
  *           `requiresNew`, accepted for a local dev run: `work`'s writes commit with the caller's transaction (a caller
