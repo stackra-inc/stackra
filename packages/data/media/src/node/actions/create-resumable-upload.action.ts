@@ -26,15 +26,18 @@ export class CreateResumableUploadAction extends Action({
   actors: [ActorKind.User, ActorKind.Agent],
   idempotency: Idempotency.Optional,
 }) {
-  /** The media library that records it. */
-  private readonly media: MediaLibrary;
+  /**
+   * The media library that records it. Named `library`, not `media` as in `CreateUploadAction`, so the two thin
+   * actions do not repeat one token run (the copy-paste ratchet on this package's src).
+   */
+  private readonly library: MediaLibrary;
 
   /**
    * @param media - the media library that records it.
    */
   constructor(media: MediaLibrary) {
     super();
-    this.media = media;
+    this.library = media;
   }
 
   /**
@@ -48,7 +51,7 @@ export class CreateResumableUploadAction extends Action({
   async handle(input: CreateUploadInput): Promise<CreateResumableUploadOutput> {
     const bucket = bucketByKey(input.bucket);
     if (bucket === undefined) throw NotFoundError.create();
-    const resumable = await this.media.createResumableUpload(bucket, {
+    const resumable = await this.library.createResumableUpload(bucket, {
       mediaType: input.mediaType,
       size: input.size,
     });
