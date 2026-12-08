@@ -16,7 +16,8 @@ import type { ContentRef } from "#contracts/types/content-ref.type";
  * Items in a Map.
  *
  * @example
- * const targets = new FakeModerationTargets({ "photo:pho_1": "usr_author" });
+ * const targets = new FakeModerationTargets();
+ * targets.know({ "photo:pho_1": "usr_author" });
  * expect(targets.changes).toEqual([{ key: "photo:pho_1", visibility: "hidden" }]);
  */
 export class FakeModerationTargets extends Driver(ModerationTargets) {
@@ -24,14 +25,11 @@ export class FakeModerationTargets extends Driver(ModerationTargets) {
   readonly changes: { readonly key: string; readonly visibility: ContentVisibility }[] = [];
 
   /** Authors by `<kind>:<id>`. */
-  private readonly authors: Map<string, string>;
+  private readonly authors = new Map<string, string>();
 
-  /**
-   * @param authors - the items the host knows, as `<kind>:<id>` to the author's user id.
-   */
-  constructor(authors: Readonly<Record<string, string>> = {}) {
-    super();
-    this.authors = new Map(Object.entries(authors));
+  /** Adds items the host knows, as `<kind>:<id>` to the author's user id. */
+  know(authors: Readonly<Record<string, string>>): void {
+    for (const [key, author] of Object.entries(authors)) this.authors.set(key, author);
   }
 
   /** The author, or null for an unknown item. */

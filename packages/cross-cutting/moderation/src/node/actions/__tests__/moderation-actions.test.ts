@@ -56,12 +56,9 @@ describe("moderation actions", () => {
   });
 
   it("files as the caller, then staff list, claim and decide the case", async () => {
-    const targets = new FakeModerationTargets({ "photo:pho_1": "usr_author" });
-    const moderation = new ModerationService(
-      new MemoryContentReportsDriver(),
-      targets,
-      () => "rep_1",
-    );
+    const targets = new FakeModerationTargets();
+    targets.know({ "photo:pho_1": "usr_author" });
+    const moderation = new ModerationService(new MemoryContentReportsDriver(), targets);
     const member = fakeActionContext();
     const filed = await new ReportContentAction(moderation, settings).handle(
       ReportContentInput.create({
@@ -79,7 +76,7 @@ describe("moderation actions", () => {
     );
 
     const queue = await new ModerationQueueQuery(moderation).handle(
-      ModerationQueueInput.create({}),
+      ModerationQueueInput.create({ limit: 25 }),
       fakeActionContext(),
     );
     expect(queue.cases).toHaveLength(1);
