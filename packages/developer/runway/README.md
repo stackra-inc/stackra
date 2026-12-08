@@ -244,8 +244,9 @@ Connect key or Google Play service account, else the platform account in `mobile
    answers which required items of the scope are not done for a store (`@stackra/requirements` provides one
    structurally; runway does not depend on it). The job asks it per own-account store before any checkout or write and,
    when any item is open, refuses once, listing every store's items as `title (id)` and pointing the member at the
-   console's Requirements Center (`/requirements`). With no gate it refuses too (fail closed). `buildOnly`, a build
-   without a variant and a platform-owned account never ask it.
+   console's Requirements Center (`/requirements`). With no gate it refuses too (fail closed). A `buildOnly` run is
+   gated as well, so no own-account binary is built while items are open; a build without a variant and a
+   platform-owned account never ask it.
 4. Reads the template line's `capabilities.json` (flag to `modules`, `plugins`, `ios.infoPlist`, `ios.entitlements`,
    `android.permissions`); `capabilityConfig` refuses a flag the line does not offer and lists what every other flag
    brings, except what an enabled flag also declares. `com.google.android.gms.permission.AD_ID` (which Play

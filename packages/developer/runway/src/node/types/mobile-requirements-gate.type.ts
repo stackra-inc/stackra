@@ -9,7 +9,7 @@
  * Runtime: node
  * Governing contract: ADR 0545 (open question 3); STA-3735; ADR 0439 (decisions 7 and 8).
  */
-import type { MissingRequirement } from "#node/types/mobile-missing-requirement.type";
+import type { MobileMissingRequirement } from "#node/types/mobile-missing-requirement.type";
 
 /**
  * Answers which required items of `scope` are not done for `store`; an empty list lets the build run.
@@ -23,4 +23,4 @@ export type MobileRequirementsGate = (query: {
   readonly scope: string;
   /** The store whose account is the scope's own. */
   readonly store: "app_store" | "google_play";
-}) => Promise<readonly MissingRequirement[]>;
+}) => Promise<readonly MobileMissingRequirement[]>;
