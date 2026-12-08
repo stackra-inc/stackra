@@ -1,6 +1,7 @@
 /**
  * Stackra file contract:
- * Purpose: Stand-in barrel: the `.` entry of @stackra/identity (the configuration with its shipped schema, the flows
+ * Purpose: Stand-in barrel: the `.` entry of @stackra/identity (the configuration with its shipped schema, the store
+ *          drivers' configuration (`IdentityStoresConfig`, ADR 0541) with its shipped schema, the flows
  *          and statuses, the session service, the session drivers, the claims mappings (`sessionUserOf`, and `actorOf`
  *          for a call's actor, user or service), the claims action's answer and the check of its `ZITADEL-Signature`
  *          (`claimsActionResponse`, `verifyZitadelSignature`), the `ClientSession`,
@@ -32,6 +33,7 @@
  */
 export { CodeSendLimitsConfig } from "#config/code-send-limits.config";
 export { IdentityConfig } from "#config/identity.config";
+export { IdentityStoresConfig } from "#config/identity-stores.config";
 export { IdpAdminConfig } from "#config/idp-admin.config";
 export { LoginDirectoryConfig } from "#config/login-directory.config";
 export { StoreReviewSignInConfig } from "#config/store-review-sign-in.config";
@@ -52,6 +54,7 @@ export { ServicePrincipalsConfig } from "#config/service-principals.config";
 export { ServiceTokensConfig } from "#config/service-tokens.config";
 export { IDENTITY_CLAIMS } from "#core/constants/identity-claims.constant";
 export { IDENTITY_CONFIG_SCHEMA as IdentityConfig$ } from "#core/constants/identity-config-schema.constant";
+export { IDENTITY_STORES_CONFIG_SCHEMA as IdentityStoresConfig$ } from "#core/constants/identity-stores-config-schema.constant";
 export { IDP_ADMIN_CONFIG_SCHEMA as IdpAdminConfig$ } from "#core/constants/idp-admin-config-schema.constant";
 export { LOGIN_DIRECTORY_CONFIG_SCHEMA as LoginDirectoryConfig$ } from "#core/constants/login-directory-config-schema.constant";
 export { STORE_REVIEW_SIGN_IN_CONFIG_SCHEMA as StoreReviewSignInConfig$ } from "#core/constants/store-review-sign-in-config-schema.constant";
@@ -141,6 +144,7 @@ export { AppleAppAttestOptions } from "#core/schemas/apple-app-attest-options.sc
 export { DeviceAttestationOptions } from "#core/schemas/device-attestation-options.schema";
 export { GooglePlayIntegrityOptions } from "#core/schemas/google-play-integrity-options.schema";
 export { IdentityOptions } from "#core/schemas/identity-options.schema";
+export { IdentityStoresOptions } from "#core/schemas/identity-stores-options.schema";
 export { IdpAdminOptions } from "#core/schemas/idp-admin-options.schema";
 export { LoginDirectoryOptions } from "#core/schemas/login-directory-options.schema";
 export { StoreReviewSignInOptions } from "#core/schemas/store-review-sign-in-options.schema";

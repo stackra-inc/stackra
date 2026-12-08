@@ -12,9 +12,9 @@ package moves together, so you move them all at once.
 
 Every package is still `0.x`, so these changes ship as a minor release. Two kinds of app have work:
 
-- An app that runs `@stackra/tenancy` or `@stackra/iam` in a service it deploys: runway settings per
-  deployed environment (six for the tenant stores, one for `@stackra/iam`'s role grants), the new
-  migrations and the rows its existing tenants need. Do it **before** your first deploy on 0.37.0:
+- An app that runs `@stackra/tenancy`, `@stackra/identity` or `@stackra/iam` in a service it
+  deploys: runway settings per deployed environment (six for the tenant stores, two for
+  `@stackra/identity`'s stores, one for `@stackra/iam`'s role grants), the new migrations and the rows its existing tenants need. Do it **before** your first deploy on 0.37.0:
   until then, such a service fails to boot in `preview`, `staging` and `production`.
 - A product whose root runway has a `mobile.<app>.whiteLabel` block, and whose code starts
   white-label builds: the platform's store accounts no longer take members' apps, and an
@@ -26,14 +26,15 @@ Each change below says what changes, how to find it in your app, and the exact e
 `git grep` lines from your repository root; a hit means the change applies to you. A change with no
 hit needs nothing.
 
-| #   | Change                                                                   | Who has work                                                   |
-| --- | ------------------------------------------------------------------------ | -------------------------------------------------------------- |
-| 1   | The tenant stores move to Postgres outside dev and test                  | every app that deploys a service which runs `@stackra/tenancy` |
-| 2   | The role grants store moves to Postgres outside dev and test             | every app that deploys a service which runs `@stackra/iam`     |
-| 3   | No white-label build under the platform's App Store account              | products that built members' iOS apps under their own account  |
-| 4   | No white-label build under the platform's Google Play account by default | products that built members' Android apps under their account  |
-| 5   | An own-account build checks the Connection, team, listing and answers    | code that starts a white-label build under a member's accounts |
-| 6   | An own-account build waits on the Requirements Center                    | the same code                                                  |
+| #   | Change                                                                   | Who has work                                                    |
+| --- | ------------------------------------------------------------------------ | --------------------------------------------------------------- |
+| 1   | The tenant stores move to Postgres outside dev and test                  | every app that deploys a service which runs `@stackra/tenancy`  |
+| 2   | The identity stores move to Postgres outside dev and test                | every app that deploys a service which runs `@stackra/identity` |
+| 3   | The role grants store moves to Postgres outside dev and test             | every app that deploys a service which runs `@stackra/iam`      |
+| 4   | No white-label build under the platform's App Store account              | products that built members' iOS apps under their own account   |
+| 5   | No white-label build under the platform's Google Play account by default | products that built members' Android apps under their account   |
+| 6   | An own-account build checks the Connection, team, listing and answers    | code that starts a white-label build under a member's accounts  |
+| 7   | An own-account build waits on the Requirements Center                    | the same code                                                   |
 
 ### Tenancy
 
@@ -103,9 +104,56 @@ grant execute on function tenancy.find_tenant_token(varchar) to <app role>;
 A web or native app binds its generated client for `TenantMembers` and `TenantProfile`, as before:
 the `postgres` drivers run on the server only.
 
+### Identity
+
+#### 2. The identity stores move to Postgres outside dev and test
+
+**What changes.** `@stackra/identity` ships a `postgres` driver for `ApiKeyStore`,
+`ServicePrincipals` and `AutomationPrincipals`
+([ADR 0541](/adr/0541-production-stores-postgres-drivers-per-port-and-no-memory-outside-dev)), and
+the new `IdentityStoresConfig` (key `identity.identity_stores`) picks the driver of each:
+
+| Field                  | Port                   | `postgres` table                 |
+| ---------------------- | ---------------------- | -------------------------------- |
+| `apiKeys`              | `ApiKeyStore`          | `identity.api_keys`              |
+| `servicePrincipals`    | `ServicePrincipals`    | `identity.service_principals`    |
+| `automationPrincipals` | `AutomationPrincipals` | `identity.automation_principals` |
+
+`apiKeys` and `automationPrincipals` default to `memory`, allowed in `dev` and `test` only: in
+`preview`, `staging` or `production` a field left at `memory` fails boot with a message that names
+the field. `apiKeys` may also be `service`, in a service that reads its keys from the identity
+service. `servicePrincipals` defaults to `config`, the callers runway renders into
+`identity.service_principals`, as before; set it to `postgres` only in a service that keeps its
+principals in the table. The API key
+table keeps the SHA-256 of each key only. The gateway finds a key by its hash, and a service token
+its principal by subject, through system functions that answer an id and a tenant only.
+
+**Find it.**
+
+```bash
+git grep -ln '"@stackra/identity"' -- '*/*/package.json'   # members that use identity
+git grep -n "identity.identity_stores" -- '*runway.yaml'     # stores already set
+```
+
+**Edit.** In the `runway.yaml` of each such service, for each `preview`, `staging` and
+`production` environment:
+
+```yaml
+environments:
+  production:
+    config:
+      identity.identity_stores:
+        apiKeys: postgres # or service, when the identity service keeps the keys
+        automationPrincipals: postgres
+        # servicePrincipals: postgres, only when the service keeps its principals in the table
+```
+
+The three new migrations (`identity.0003` to `identity.0005`) create the tables and the system
+functions; the role that runs the migrations needs `CREATEROLE` for those functions.
+
 ### IAM
 
-#### 2. The role grants store moves to Postgres outside dev and test
+#### 3. The role grants store moves to Postgres outside dev and test
 
 **What changes.** `@stackra/iam` ships a `postgres` driver for `RoleGrants`
 ([ADR 0541](/adr/0541-production-stores-postgres-drivers-per-port-and-no-memory-outside-dev)): each
@@ -140,7 +188,7 @@ process only: grant it again after the upgrade.
 
 These four changes come from [ADR 0545](/adr/0545-white-label-mobile-apps-and-apple-guidelines-4-2-6-and-4-3).
 
-**Find it.** A hit means changes 3 to 6 apply to you:
+**Find it.** A hit means changes 4 to 7 apply to you:
 
 ```bash
 git grep -n "whiteLabel" -- runway.yaml                      # products with white-label apps
@@ -148,18 +196,18 @@ git grep -nE "runMobileJob|startWhiteLabelJob" -- ':!node_modules'
 git grep -n "apple-guidelines.json" -- assets                # the record that no longer unlocks anything
 ```
 
-#### 3. No white-label build under the platform's App Store account
+#### 4. No white-label build under the platform's App Store account
 
 **What changes.** `runMobileJob` refuses a white-label variant whose App Store account is the
 platform's (`owner: "platform"`), always, with a message that names ADR 0545. Apple's guidelines
 4.2.6 and 4.3 reject one branded binary per client under a template provider's account.
 `<store>/apple-guidelines.json` no longer unlocks it, and `buildOnly` does not either.
 
-**Edit.** Move each such member to its own App Store Connect key (change 5), or make it an entry of
+**Edit.** Move each such member to its own App Store Connect key (change 6), or make it an entry of
 the product's picker app: one product app with no variant, which builds through the ordinary job.
 You can delete `apple-guidelines.json`.
 
-#### 4. No white-label build under the platform's Google Play account by default
+#### 5. No white-label build under the platform's Google Play account by default
 
 **What changes.** The same refusal applies to the platform's Google Play account while the new
 `mobile.<app>.whiteLabel.platform.playMemberBinaries` is off, which is the default.
@@ -167,7 +215,7 @@ You can delete `apple-guidelines.json`.
 **Edit.** Move the member to its own Play service account, or to the picker app. Only the product's
 owner may set `playMemberBinaries: true`, after checking Play's repetitive-content policy.
 
-#### 5. An own-account build checks the Connection, team, listing and answers
+#### 6. An own-account build checks the Connection, team, listing and answers
 
 **What changes.** A variant under the member's own accounts (`owner: "scope"`, not `buildOnly`) is
 refused, with every problem listed:
@@ -206,14 +254,14 @@ await startWhiteLabelJob({
 });
 ```
 
-#### 6. An own-account build waits on the Requirements Center
+#### 7. An own-account build waits on the Requirements Center
 
-**What changes.** After the checks of change 5, the job asks `requirements` (a
+**What changes.** After the checks of change 6, the job asks `requirements` (a
 `MobileRequirementsGate`) which required items of the member are open for each own-account store.
 It refuses while any is open, and refuses without the gate (fail closed). A `buildOnly` build is
 gated too, so no own-account binary is built while items are open.
 
-**Edit.** Pass `requirements`, as in the example of change 5.
+**Edit.** Pass `requirements`, as in the example of change 6.
 
 ## Pins
 
@@ -231,11 +279,12 @@ Run them in order, on a branch of their own.
   <Step title="Regenerate">
     Run `stackra gen` in every service and commit what it writes: the compiled SQL of the new
     `tenancy` migrations (`tenancy.0003`, the data key re-wraps, and `tenancy.0004` to
-    `tenancy.0009`, the six stores) and the wiring.
+    `tenancy.0009`, the six stores; `identity.0003` to `identity.0005`) and the wiring.
   </Step>
   <Step title="Pick the stores">
-    In runway, set the six `tenancy.tenant_stores` fields and `iam.iam_stores.grants` of every
-    `preview`, `staging` and `production` environment to `postgres` (changes 1 and 2).
+    In runway, set the six `tenancy.tenant_stores` fields, `identity.identity_stores.apiKeys` and
+    `.automationPrincipals`, and `iam.iam_stores.grants` of every `preview`, `staging` and
+    `production` environment to `postgres` (changes 1, 2 and 3).
   </Step>
   <Step title="Migrate and grant">
     Deploy to staging, so the migrations run, then grant the app's database role `EXECUTE` on
@@ -248,15 +297,15 @@ Run them in order, on a branch of their own.
   </Step>
   <Step title="Name the platform's Apple teams">
     For white-label apps, add `whiteLabel.platform.appleTeams` to each one in the root runway
-    (change 5).
+    (change 6).
   </Step>
   <Step title="Move members off the platform's accounts">
     Move each member built under the platform's App Store or Play account to its own accounts or to
-    the picker app (changes 3 and 4).
+    the picker app (changes 4 and 5).
   </Step>
   <Step title="Pass the ports and the member's record">
     Pass `connections` and `requirements`, and send `member` and `listing` with the build event
-    (changes 5 and 6).
+    (changes 6 and 7).
   </Step>
 </Steps>
 
@@ -270,6 +319,8 @@ Run them in order, on a branch of their own.
 - In staging, sign up a new tenant: it is listed by the directory, has its placement and profile,
   and invites a member. An anonymous link or feed of an existing token still opens, which proves the
   `EXECUTE` grant. Restart the service: the tenant, its members and its tokens are still there.
+- In staging, each service that runs identity boots, and a request with an API key issued there
+  is accepted after a restart.
 - In staging, each service that runs iam boots, and a role granted there is still held after a
   restart.
 - In staging, a dry-run white-label build of a member with its own accounts runs, and the same build
