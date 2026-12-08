@@ -4,8 +4,9 @@
  *          database and migrates it before the Worker starts, writes the dev config, fires the Cron Triggers, starts
  *          `wrangler dev` with the database URL only in its environment, and stops the database, the ticker and the
  *          watcher and removes the dev variables when the Worker stops; an edit under `src/` runs the export and the
- *          migrations again; a failed migration stops before the Worker starts; a service with no Workers member is
- *          refused.
+ *          migrations again; an edit the Worker stops before (pending, or with gen still running) writes no dev
+ *          variables after the stop; a failed migration stops before the Worker starts; a service with no Workers
+ *          member is refused.
  * Boundary: test only; every collaborator is a fake (`DevWorkerDeps`), so no gen, database, wrangler or timer runs.
  *           The dev sign-in key pair is written under the temporary workspace.
  * Runtime: node (vitest)
@@ -58,7 +59,14 @@ function contextAt(cwd: string): { context: CliContext; output: () => string } {
 }
 
 /** Fake collaborators that record what they were asked to do. */
-function fakes(options: { migrate?: number; onTool?: () => Promise<void> } = {}): {
+function fakes(
+  options: {
+    migrate?: number;
+    onTool?: () => Promise<void>;
+    /** How long each export after the first takes, so a test can stop the Worker while gen runs. */
+    reexportMs?: number;
+  } = {},
+): {
   deps: DevWorkerDeps;
   log: string[];
   tools: ToolRun[];
@@ -69,7 +77,12 @@ function fakes(options: { migrate?: number; onTool?: () => Promise<void> } = {})
   let onChange: (() => void) | undefined;
   const deps: DevWorkerDeps = {
     exportBuild: async (_root, member) => {
+      const again = log.includes(`export ${member}`);
       log.push(`export ${member}`);
+      if (again && options.reexportMs !== undefined)
+        await new Promise((resolve) => {
+          setTimeout(resolve, options.reexportMs);
+        });
       return WORKER_FACTS;
     },
     startDatabase: async ({ member }) => {
@@ -154,6 +167,49 @@ describe("runDevWorker", () => {
     expect(await runDevWorker(context, fake.deps)).toBe(0);
     expect(fake.log.filter((line) => line === "export example")).toHaveLength(2);
     expect(fake.log.filter((line) => line === "migrate url")).toHaveLength(2);
+  });
+
+  it("cancels a pending re-export when the Worker stops, so no dev variables are written after", async () => {
+    workspace = makeWorkerWorkspace();
+    const { member } = workspace;
+    const { context } = contextAt(member);
+    const fake = fakes({
+      onTool: async () => {
+        // An edit just before the Worker stops: its debounce has not fired yet.
+        fake.change();
+      },
+    });
+    expect(await runDevWorker(context, fake.deps)).toBe(0);
+    await new Promise((resolve) => {
+      setTimeout(resolve, 500);
+    });
+    expect(fake.log.filter((line) => line === "export example")).toHaveLength(1);
+    expect(existsSync(join(member, ".stackra", "worker", ".dev.vars"))).toBe(false);
+  });
+
+  it("waits for a re-export already running and leaves no dev variables behind", async () => {
+    workspace = makeWorkerWorkspace();
+    const { member } = workspace;
+    const { context } = contextAt(member);
+    const fake = fakes({
+      reexportMs: 300,
+      onTool: async () => {
+        fake.change();
+        // The debounce fires and gen starts; the Worker stops while it runs.
+        await new Promise((resolve) => {
+          setTimeout(resolve, 400);
+        });
+      },
+    });
+    expect(await runDevWorker(context, fake.deps)).toBe(0);
+    expect(fake.log.filter((line) => line === "export example")).toHaveLength(2);
+    // The stopped re-export migrated nothing and the database stopped after it, not before.
+    expect(fake.log.filter((line) => line === "migrate url")).toHaveLength(1);
+    expect(fake.log.at(-1)).toBe("database stop");
+    await new Promise((resolve) => {
+      setTimeout(resolve, 400);
+    });
+    expect(existsSync(join(member, ".stackra", "worker", ".dev.vars"))).toBe(false);
   });
 
   it("stops before the Worker when the migrations fail", async () => {

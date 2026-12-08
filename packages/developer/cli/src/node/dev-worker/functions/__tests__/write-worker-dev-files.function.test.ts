@@ -2,13 +2,13 @@
  * Stackra file contract:
  * Purpose: unit tests of `writeWorkerDevFiles`: the dev config is the build config with the local bindings (vars,
  *          Hyperdrive stand-in, the consumed queue's consumer, KV, R2) and no value; the dev variables file holds the
- *          given values as quoted dotenv lines with mode 0600, is removed when there is nothing to hold, and a
- *          missing build config is refused naming the export.
+ *          given values as quoted dotenv lines with mode 0600 (also over a looser file an earlier run left), is
+ *          removed when there is nothing to hold, and a missing build config is refused naming the export.
  * Boundary: test only; writes a temporary workspace.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0542 (decisions 1 and 11); STA-3294 (Q10).
  */
-import { existsSync, readFileSync, rmSync, statSync } from "node:fs";
+import { existsSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { afterEach, describe, expect, it } from "@stackra/testing";
@@ -71,6 +71,16 @@ describe("writeWorkerDevFiles", () => {
 
     writeWorkerDevFiles(member, WORKER_FACTS, {});
     expect(existsSync(file)).toBe(false);
+  });
+
+  it("sets a variables file an earlier run left back to mode 0600", () => {
+    workspace = makeWorkerWorkspace();
+    const { member } = workspace;
+    const left = join(member, ".stackra", "worker", ".dev.vars");
+    writeFileSync(left, "OLD=1\n", { mode: 0o644 });
+    writeWorkerDevFiles(member, WORKER_FACTS, { SESSION_SECRET: "s" });
+    expect(readFileSync(left, "utf8")).toBe('SESSION_SECRET="s"\n');
+    if (process.platform !== "win32") expect(statSync(left).mode & 0o777).toBe(0o600);
   });
 
   it("refuses a member the export has not run in, naming it", () => {
