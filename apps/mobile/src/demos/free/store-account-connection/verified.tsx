@@ -18,6 +18,7 @@ export default function Verified() {
       store="app_store"
       status={status}
       apps={["com.acme.field", "com.acme.shop"]}
+      onCheck={() => setStatus("verified")}
       onDisconnect={() => setStatus("revoked")}
       onStart={() => setStatus("not_connected")}
     />

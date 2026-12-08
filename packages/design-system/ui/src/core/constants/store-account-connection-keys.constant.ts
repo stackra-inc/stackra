@@ -28,6 +28,7 @@ export const STORE_ACCOUNT_CONNECTION_KEYS = keys({
         "steps_label",
         "next_verified",
         "next_revoked",
+        "waiting",
         "platform_step",
         "done",
         "copy_email",

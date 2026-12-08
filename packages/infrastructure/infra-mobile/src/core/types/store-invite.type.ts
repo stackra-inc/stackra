@@ -31,7 +31,10 @@ export type StoreInvite = {
   readonly missingApps: readonly string[];
   /** The apps the store shows but another scope already verified; never published from here. */
   readonly claimedApps: readonly string[];
-  /** The scope's individual API key, once the platform created it (App Store only). */
+  /**
+   * The scope's individual API key, once the platform created it (App Store only). A revoked invite still names it,
+   * so the caller deletes the sealed key from the vault and revokes it in App Store Connect.
+   */
   readonly key?: AppStoreKeyRef | undefined;
   /** The public id of the member who started the invite. */
   readonly addedBy: string;
@@ -43,6 +46,8 @@ export type StoreInvite = {
   readonly checkedAt?: string | undefined;
   /** When it was first verified (ISO 8601). */
   readonly verifiedAt?: string | undefined;
+  /** When the store first refused the scope's App Store key; a second refusal in a row revokes (ISO 8601). */
+  readonly keyRefusedAt?: string | undefined;
   /** When it was revoked (ISO 8601). */
   readonly revokedAt?: string | undefined;
 };

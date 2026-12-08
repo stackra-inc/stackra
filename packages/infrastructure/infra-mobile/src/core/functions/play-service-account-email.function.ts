@@ -1,11 +1,12 @@
 /**
  * Stackra file contract:
- * Purpose: `playServiceAccountEmail({ accountId, projectId })`, the e-mail of the product's Google Play publishing
- *          service account (`<accountId>@<projectId>.iam.gserviceaccount.com`), the address a member invites in Play
- *          Console.
- * Boundary: pure: builds and checks the address from the two Google Cloud ids the product's configuration holds. It
- *           creates no service account and reads no key; the account and its key are the product's, made once by the
- *           operator, with the Google Play Android Developer API turned on in that project.
+ * Purpose: `playServiceAccountEmail({ accountId, projectId })`, the e-mail of a scope's Google Play publishing
+ *          service account (`<accountId>@<projectId>.iam.gserviceaccount.com`), the address the member invites in Play
+ *          Console. The product keeps one such account per scope in its own Google Cloud project: Play package names
+ *          are public, so only an account no other scope was given proves the grant is this scope's.
+ * Boundary: pure: builds and checks the address from the scope's account id and the project id. It creates no service
+ *           account and reads no key; the operator creates the scope's account (the Google Play Android Developer API
+ *           turned on in that project) and seals its key per scope, known by vault name only.
  * Runtime: isomorphic
  * Governing contract: ADR 0439 (decision 8); STA-3666 (owner's note of 8 Dec 2026: the product owns one publishing
  *                     service account; nothing secret is exchanged); Google Cloud IAM naming rules.
@@ -23,7 +24,7 @@ const PROJECT_ID = /^[a-z][a-z0-9-]{4,28}[a-z0-9]$/;
 /**
  * The publishing service account's e-mail.
  *
- * @param ids - the service account id and the Google Cloud project id it lives in.
+ * @param ids - the scope's service account id and the Google Cloud project id it lives in.
  * @throws MobileInfraInvalidError naming `accountId` or `projectId` when either breaks Google's naming rules.
  * @example
  * playServiceAccountEmail({ accountId: "publisher", projectId: "acme-publish" });

@@ -1,10 +1,12 @@
 /**
  * Stackra file contract:
- * Purpose: `StoreAppClaims`, the port that says which scope already verified an app on a store. The Play flow shares
- *          one publishing service account across scopes, so the store alone cannot tell whose app it is: without
- *          this, scope B could name scope A's package, and the check would pass on A's grant.
- * Boundary: a port over a platform-wide index (store and app id to scope id), written by the caller when an invite
- *           turns verified and cleared when it is revoked. Ids only.
+ * Purpose: `StoreAppClaims`, the port that hands each app on a store to one scope only. `checkStoreInvite` claims an
+ *          app the moment the store shows the scope's account can release it, so two scopes can never both verify one
+ *          app, even when their checks run at the same time.
+ * Boundary: a port over a platform-wide index (store and app id to scope id). `claim` must be one atomic
+ *           compare-and-set (an insert that keeps the first holder), never a read then a write. The caller clears a
+ *           scope's claims when its invite is revoked. Ids only. A claim is a second guard, not proof of ownership:
+ *           only a publishing account the scope alone invited proves that (see `playServiceAccountEmail`).
  * Runtime: isomorphic
  * Governing contract: ADR 0439 (decision 8); tenancy rule (one scope never acts on another's records); STA-3666.
  */
@@ -13,9 +15,9 @@ import type { MobileStore } from "@stackra/integrations/contracts";
 /** Who holds a verified app on a store. */
 export interface StoreAppClaims {
   /**
-   * The scope that verified `appId` on `store`.
+   * Claims `appId` on `store` for `scopeId`, atomically.
    *
-   * @returns the scope id, or null when no scope holds it.
+   * @returns true when `scopeId` holds it now (newly or already), false when another scope holds it.
    */
-  readonly holderOf: (store: MobileStore, appId: string) => Promise<string | null>;
+  readonly claim: (store: MobileStore, appId: string, scopeId: string) => Promise<boolean>;
 }

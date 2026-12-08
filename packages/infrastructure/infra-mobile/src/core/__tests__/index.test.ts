@@ -39,6 +39,7 @@ describe("@stackra/infra-mobile", () => {
       "playServiceAccountEmail",
       "recordAppStoreKey",
       "revokeStoreInvite",
+      "storeAccountStatusOf",
       "storeAccountsOf",
       "storeInviteOf",
       "storeInviteSteps",
