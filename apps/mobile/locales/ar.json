@@ -1,0 +1,10 @@
+{
+  "CFBundleDisplayName": "ستاكرا",
+  "NSCameraUsageDescription": "يستخدم ستاكرا الكاميرا لمسح الباركود ورموز QR، أو عندما تختار التقاط صورة لإرفاقها.",
+  "NSMicrophoneUsageDescription": "يستخدم ستاكرا الميكروفون فقط عندما تسجّل مقطع فيديو بالصوت.",
+  "NSLocationWhenInUseUsageDescription": "يستخدم ستاكرا موقعك فقط أثناء استخدامك التطبيق، عندما تحتاجه ميزة تفتحها.",
+  "NSPhotoLibraryUsageDescription": "يقرأ ستاكرا الصور التي تختار إرفاقها فقط.",
+  "NSPhotoLibraryAddUsageDescription": "يحفظ ستاكرا الصور في مكتبة صورك فقط عندما تطلب ذلك.",
+  "NSFaceIDUsageDescription": "يستخدم ستاكرا Face ID لفتح التطبيق عندما يكون قفل التطبيق مفعّلًا.",
+  "NSUserTrackingUsageDescription": "لا يتتبّعك ستاكرا عبر تطبيقات الشركات الأخرى ومواقعها إلا إذا سمحت بذلك هنا."
+}
