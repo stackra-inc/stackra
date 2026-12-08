@@ -8,8 +8,15 @@
  * Runtime: node
  */
 import { ApprovalBinding } from "#node/models/approval-binding.model";
+import { TenantDataKeyWrap } from "#node/models/tenant-data-key-wrap.model";
 import { TenantDataKey } from "#node/models/tenant-data-key.model";
 import { EntitySchema, type OptionalProps, registerEntities } from "@stackra/database";
+
+declare module "#node/models/tenant-data-key-wrap.model" {
+  interface TenantDataKeyWrap {
+    [OptionalProps]?: "id" | "tenantId";
+  }
+}
 
 declare module "#node/models/tenant-data-key.model" {
   interface TenantDataKey {
@@ -42,6 +49,20 @@ export const ApprovalBindingSchema = new EntitySchema<ApprovalBinding>({
   },
 });
 
+/** `tenancy.tenant_data_key_wrap` (src/node/models/tenant-data-key-wrap.model.ts). */
+export const TenantDataKeyWrapSchema = new EntitySchema<TenantDataKeyWrap>({
+  class: TenantDataKeyWrap,
+  schema: "tenancy",
+  tableName: "tenant_data_key_wraps",
+  properties: {
+    keyId: { type: "string" },
+    wrappedBy: { type: "string" },
+    wrapped: { type: "string" },
+    id: { type: "string", primary: true },
+    tenantId: { type: "string" },
+  },
+});
+
 /** `tenancy.tenant_data_key` (src/node/models/tenant-data-key.model.ts). */
 export const TenantDataKeySchema = new EntitySchema<TenantDataKey>({
   class: TenantDataKey,
@@ -57,6 +78,6 @@ export const TenantDataKeySchema = new EntitySchema<TenantDataKey>({
 });
 
 /** Every entity of module `tenancy`. */
-export const TENANCY_ENTITIES: readonly EntitySchema[] = [ApprovalBindingSchema, TenantDataKeySchema];
+export const TENANCY_ENTITIES: readonly EntitySchema[] = [ApprovalBindingSchema, TenantDataKeyWrapSchema, TenantDataKeySchema];
 
 registerEntities(TENANCY_ENTITIES);
