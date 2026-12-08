@@ -396,19 +396,35 @@ and Back closes it. They are built on the package's `Sheet` (HeroUI's Sheet).
 | `RouteDrawer`       | The route binding: the element of a child route; opens on mount, and `onClose` leaves the route after the exit |
 | `StackedDrawer`     | A layer over the drawer it is declared in, opened with `useDrawerStack().open(id)`, addressed by `?layer=`      |
 | `OverlayDrawer`     | The overlay base, controlled by `isOpen` and `onOpenChange`, for a drawer the page opens itself                 |
-| `ResourceDrawer`    | The layout: Back, title, subtitle, chips and Close; a pinned toolbar; one scrolling body; a sticky footer       |
+| `ResourceDrawer`    | The layout: Back, title, subtitle, chips, actions, width menu, Close; a notice; a toolbar; a body; a foot      |
+| `DrawerArea`        | The region the drawers stand over: wrap the main area (the page and a bottom dock) in it                        |
 | `DrawerUrlProvider` | Hands the drawers the app's address adapter (`DrawerUrl`: read a parameter, replace some)                       |
 | `useDrawerStep`     | The step of a stepped drawer, kept as `?step=2` (the first step has none), written with replace                 |
-| `useDrawerLayer`    | The layer the caller sits in: `setDirty`, `requestClose` (asks first when dirty), `forceClose` (after a save)   |
+| `useDrawerLayer`    | The layer the caller sits in: `setDirty`, `requestClose`, `forceClose`, and its `width` with `setWidth`         |
 
-- **Sizes.** `narrow` 560 px (the default), `standard` 760 px, `wide` 1040 px and `full`. The inner edge resizes a side
-  drawer from 480 to 1280 px; let go within 40 px of a size, it snaps to it; the arrows step between the sizes, Home
-  and End go to the narrow size and the widest. The width is remembered in the browser for each `kind`.
+- **Widths.** One scale for every drawer, `DrawerWidth`: `narrow` 400 px, `standard` 640 px (the default), `wide`
+  960 px and `full` (the area less its insets). The inner edge resizes a side drawer from 400 to 1280 px; let go within
+  40 px of 400, 640 or 960, it snaps to it; the arrows step between those, Home goes to 400 and End to the widest. The
+  width menu in a `ResourceDrawer`'s head (an icon button named "Drawer width: Standard"; W opens it while the drawer is
+  the top layer) lists Narrow, Standard, Wide and Full with the width now checked, and sets the width as the edge does.
+  The width is remembered in the browser for each `kind`, `full` too; a width remembered on an old step (560, 760,
+  1040) reads as the nearest new one.
 - **Layers.** At most three: the drawer and two stacked layers. The third opens as a page (`full`); a fourth is refused
-  with a console error.
-- **Form.** From 900 px a side drawer from the inline end (the left in Arabic); below, a bottom sheet that rests at
-  60 % unless it holds a form (`isForm`); below 640 px a form fills the screen. `preview` puts a live preview beside
-  the drawer, with no scrim, from 1024 px.
+  with a console error. Each layer under the top one is drawn at the top layer's width plus 28 px per layer between,
+  the same height, dimmed and inert, and shows a 28 px strip on its exposed edge that names it along the edge ("Back
+  to Order"); pressing it closes the layers over it, asking first in one that holds edits. The top layer is capped so
+  the strips always show. The keyboard way back is Back, Escape or ⌘[.
+- **Head, notice and foot.** The head is 56 px with a 16 px title; put a `RecordPager` first in `headerActions`.
+  `notice` takes one `Alert` (a newer version with Reload, an expiry, a read-only record) in a band under the head,
+  a polite live region that stays mounted so a later notice is read out. The foot is 56 px.
+- **Drawer area.** Wrap the main area in `<DrawerArea>` and the drawers inside stand over it only, 8 px in from its top,
+  bottom and inline end, with the scrim on the area alone; the rail, side panels, title bar and status bar stay in view.
+  Without one they stand over the window, 8 px from its edges. They stay at HeroUI's overlay level, above a bottom dock
+  (`--z-dock`) and every page layer.
+- **Form.** From 900 px a side drawer from the inline end (the left in Arabic, where the strips and widths mirror);
+  below, a bottom sheet that rests at 60 % unless it holds a form (`isForm`); below 640 px a form fills the screen.
+  `preview` puts a live preview beside the drawer, with no scrim, from 1024 px. A bottom sheet has no width menu,
+  resize edge or strips.
 - **One scrim.** The page colour at 55 % over a 6 px blur on the bottom layer only, solid under reduced transparency
   (the system's or the app's setting).
 - **Keys.** Escape closes the top layer (an open picker first) and asks inside the drawer when it holds edits; ⌘↵
@@ -450,7 +466,7 @@ function useRouterDrawerUrl(): DrawerUrl {
 <Route
   path="invoices/:id"
   element={
-    <RouteDrawer kind="invoice" size="standard" onClose={() => navigate("..", { replace: true })}>
+    <RouteDrawer kind="invoice" width="standard" onClose={() => navigate("..", { replace: true })}>
       <InvoiceDrawer />
     </RouteDrawer>
   }
@@ -459,9 +475,26 @@ function useRouterDrawerUrl(): DrawerUrl {
 
 A page with no router passes `useHistoryDrawerUrl()`, the adapter over the browser's History API.
 
-`Drawer` stays as it was (400, 560, 720 px and full, on HeroUI's Drawer). A drawer that should have an address moves to
-`RouteDrawer` or `StackedDrawer`: `Drawer` `sm` (400 px) becomes `narrow` (560 px) and `lg` (720 px) becomes `standard`
-(760 px); its parts become `ResourceDrawer`'s props.
+`Drawer` (web and native, on HeroUI's Drawer) takes the same `width` scale, `standard` by default; on a phone the
+native drawer is a bottom sheet, and on a tablet a side panel of that width. A drawer that should have an address moves
+to `RouteDrawer` or `StackedDrawer` with the same `width`; its parts become `ResourceDrawer`'s props.
+
+**Migrating from `size` (deprecated for one minor release).** Both `size` props still work and draw at the nearest step;
+move to `width` before the next minor release, which removes them:
+
+| Old `size`                         | Pixels | `width`    | Pixels |
+| ---------------------------------- | ------ | ---------- | ------ |
+| `Drawer` `sm`                      | 400    | `narrow`   | 400    |
+| `Drawer` `md` (the old default)    | 560    | `standard` | 640    |
+| `Drawer` `lg`                      | 720    | `standard` | 640    |
+| URL drawer `narrow` (old default)  | 560    | `standard` | 640    |
+| URL drawer `standard`              | 760    | `standard` | 640    |
+| URL drawer `wide`                  | 1040   | `wide`     | 960    |
+| `full`, either drawer              | full   | `full`     | full   |
+
+The URL drawers' old names match the new ones but not their pixels: a URL drawer that passed `size="narrow"` asks for
+`width="standard"` to keep the nearest width, or `width="narrow"` for the new 400 px. `DrawerSize`, `RouteDrawerSize`
+and `useDrawerLayer().size` are deprecated with them; read `useDrawerLayer().width`.
 
 ## Bottom dock
 

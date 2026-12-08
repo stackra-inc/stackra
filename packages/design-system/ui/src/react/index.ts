@@ -106,6 +106,8 @@ export type { StackedDrawerProps } from "#react/route-drawer/stacked-drawer.prop
 export { ResourceDrawer } from "#react/route-drawer/resource-drawer";
 export type { ResourceDrawerProps } from "#react/route-drawer/resource-drawer.props";
 export type { ResourceDrawerAction } from "#react/route-drawer/resource-drawer-action.type";
+export { DrawerArea } from "#react/route-drawer/drawer-area";
+export type { DrawerAreaProps } from "#react/route-drawer/drawer-area.props";
 export { DrawerUrlProvider } from "#react/route-drawer/drawer-url-provider";
 export type { DrawerUrlProviderProps } from "#react/route-drawer/drawer-url-provider.props";
 export type { DrawerUrl } from "#react/route-drawer/drawer-url.type";

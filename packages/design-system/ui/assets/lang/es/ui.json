@@ -985,6 +985,16 @@
     "discard_keep": "Seguir editando",
     "discard_confirm": "Descartar"
   },
+  "drawer_parts": {
+    "width": "Ancho del panel",
+    "width_now": "Ancho del panel: {width}",
+    "narrow": "Estrecho",
+    "standard": "Estándar",
+    "wide": "Amplio",
+    "full": "Completo",
+    "pixels": "{width} px",
+    "back_to": "Volver a {title}"
+  },
   "import_dialog": {
     "title": "Importar",
     "close": "Cerrar",

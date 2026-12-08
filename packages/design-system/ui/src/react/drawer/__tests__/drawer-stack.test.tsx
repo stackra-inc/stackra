@@ -2,7 +2,8 @@
  * Stackra file contract:
  * Purpose: proves the web Drawer's floating layout and stacking: the header row puts the back button first and the
  *          close button last wherever they were written, shows the Esc hint only when Escape closes the drawer, takes
- *          a description and a sub-header, sizes and insets the panel; a drawer opened inside another is a layer over
+ *          a description and a sub-header, insets the panel and sets its width on the 400, 640, 960 and full scale (the
+ *          deprecated `size` at the nearest step); a drawer opened inside another is a layer over
  *          it that marks the one under covered, shows a back button that closes just that layer, closes alone on
  *          Escape and gives focus back to its opener in the layer under; a fourth layer warns; a view stack inside a
  *          drawer pops before the layer closes.
@@ -118,16 +119,31 @@ describe("Drawer (web): slots", () => {
     expect(screen.queryByRole("button", { name: "Back" })).toBeNull();
   });
 
-  it("floats inset at the md width by default, and takes `size` and `inset={false}`", () => {
-    const { unmount } = render(<Layer title="Order" defaultOpen />);
-    expect(screen.getByRole("dialog").className).toMatch(
-      /w-\(--size-drawer-md\).*m-2.*rounded-\[var\(--radius-container\)\]/u,
-    );
-    unmount();
-    render(<Layer title="Order" defaultOpen size="lg" inset={false} />);
-    const className = screen.getByRole("dialog").className;
-    expect(className).toContain("w-(--size-drawer-lg)");
-    expect(className).not.toContain("m-2");
+  it("floats inset at the standard width (640) by default, and takes `width` and `inset={false}`", () => {
+    const first = render(<Layer title="Order" defaultOpen />);
+    const dialog = screen.getByRole("dialog");
+    expect(dialog.style.width).toBe("640px");
+    expect(dialog.className).toMatch(/m-2.*rounded-\[var\(--radius-container\)\]/u);
+    first.unmount();
+    const wide = render(<Layer title="Order" defaultOpen width="wide" inset={false} />);
+    expect(screen.getByRole("dialog").style.width).toBe("960px");
+    expect(screen.getByRole("dialog").className).not.toContain("m-2");
+    wide.unmount();
+    render(<Layer title="Order" defaultOpen width="full" />);
+    expect(screen.getByRole("dialog").className).toContain("w-full");
+    expect(screen.getByRole("dialog").style.width).toBe("");
+  });
+
+  it("draws the deprecated `size` at the nearest step: sm at 400, md and lg at 640", () => {
+    const small = render(<Layer title="Order" defaultOpen size="sm" />);
+    expect(screen.getByRole("dialog").style.width).toBe("400px");
+    small.unmount();
+    const medium = render(<Layer title="Order" defaultOpen size="md" />);
+    expect(screen.getByRole("dialog").style.width).toBe("640px");
+    medium.unmount();
+    render(<Layer title="Order" defaultOpen size="lg" width="narrow" />);
+    // `width` wins over the old size.
+    expect(screen.getByRole("dialog").style.width).toBe("400px");
   });
 });
 

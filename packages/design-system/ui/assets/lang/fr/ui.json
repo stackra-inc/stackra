@@ -985,6 +985,16 @@
     "discard_keep": "Continuer à modifier",
     "discard_confirm": "Abandonner"
   },
+  "drawer_parts": {
+    "width": "Largeur du panneau",
+    "width_now": "Largeur du panneau : {width}",
+    "narrow": "Étroite",
+    "standard": "Standard",
+    "wide": "Large",
+    "full": "Pleine largeur",
+    "pixels": "{width} px",
+    "back_to": "Revenir à {title}"
+  },
   "import_dialog": {
     "title": "Importer",
     "close": "Fermer",

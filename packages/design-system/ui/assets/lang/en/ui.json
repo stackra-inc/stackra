@@ -985,6 +985,16 @@
     "discard_keep": "Keep editing",
     "discard_confirm": "Discard"
   },
+  "drawer_parts": {
+    "width": "Drawer width",
+    "width_now": "Drawer width: {width}",
+    "narrow": "Narrow",
+    "standard": "Standard",
+    "wide": "Wide",
+    "full": "Full",
+    "pixels": "{width} px",
+    "back_to": "Back to {title}"
+  },
   "import_dialog": {
     "title": "Import",
     "close": "Close",

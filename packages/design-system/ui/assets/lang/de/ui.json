@@ -985,6 +985,16 @@
     "discard_keep": "Weiter bearbeiten",
     "discard_confirm": "Verwerfen"
   },
+  "drawer_parts": {
+    "width": "Breite des Panels",
+    "width_now": "Breite des Panels: {width}",
+    "narrow": "Schmal",
+    "standard": "Standard",
+    "wide": "Breit",
+    "full": "Voll",
+    "pixels": "{width} px",
+    "back_to": "Zurück zu {title}"
+  },
   "import_dialog": {
     "title": "Importieren",
     "close": "Schließen",

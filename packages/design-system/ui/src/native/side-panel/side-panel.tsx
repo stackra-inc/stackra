@@ -37,7 +37,7 @@ function SidePanelRoot({
         onStateChange?.(next);
       }}
       placement="end"
-      size={current === "expanded" ? "full" : "sm"}
+      width={current === "expanded" ? "full" : "narrow"}
       label={label}
     >
       {children}

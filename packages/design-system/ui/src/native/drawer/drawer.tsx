@@ -9,9 +9,11 @@
  *          with two or more the grab bar is `DrawerHandle`, which screen readers adjust one snap point at a time.
  * Boundary: built on HeroUI Native's free BottomSheet and Dialog. On a phone every drawer is the sheet; on a tablet
  *           (768 points wide and up) a `start` or `end` drawer is a floating side panel instead (owner request
- *           2026-10-29): HeroUI Native's Dialog laid against that edge (Yoga mirrors it in right-to-left), `size`
- *           wide (400, 560, 720 or the screen), 8 points clear of the edges and the safe areas with rounded corners
- *           unless `inset` is false, sliding in from its edge. `isKeyboardDismissDisabled` blocks the Android back
+ *           2026-10-29): HeroUI Native's Dialog laid against that edge (Yoga mirrors it in right-to-left), as wide as
+ *           `width` on the one drawer scale (`DRAWER_WIDTHS`: 400, 640, 960 points, or the screen; the deprecated
+ *           `size` is drawn at the nearest step), 8 points clear of the edges and the safe areas with rounded corners
+ *           unless `inset` is false, sliding in from its edge. The web drawer's width menu, resize edge, strips and
+ *           drawer area do not apply: on a phone a drawer is a bottom sheet and a stacked one a sheet over it. `isKeyboardDismissDisabled` blocks the Android back
  *           button on the panel; the sheet has no Escape key and leaves back to the app. A drawer opened inside another
  *           is a layer over it whose header shows a back button that closes just that layer; `Drawer.ViewStack`
  *           drills into views inside one drawer, popped by the same button. Header, Body and Footer are the adapted forms shared with `Modal`; Title and Close
@@ -41,9 +43,11 @@ import { useWindowDimensions } from "react-native";
 import { SlideInLeft, SlideInRight, SlideOutLeft, SlideOutRight } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import type { DrawerSize } from "#contracts/enums/drawer-size.enum";
 import { DRAWER_MAX_DEPTH } from "#core/constants/drawer-max-depth.constant";
+import { DRAWER_SIZE_ALIASES } from "#core/constants/drawer-size-aliases.constant";
+import { DRAWER_WIDTHS } from "#core/constants/drawer-widths.constant";
 import { BottomSheetLayer } from "#native/bottom-sheet-layer/bottom-sheet-layer";
+import { drawerWidthOf } from "#core/functions/drawer-width-of.function";
 import { omitUndefined } from "#core/functions/omit-undefined.function";
 import { DesignSystemContext } from "#native/design-system-provider/design-system-context";
 import { DrawerBack } from "#native/drawer/drawer-back";
@@ -71,14 +75,6 @@ const TABLET_WIDTH = 768;
 /** The gap between a floating drawer and the screen's edges, in points. */
 const INSET = 8;
 
-/** A side panel's width by `size`, capped to the screen. */
-const PANEL_WIDTH: Readonly<Record<DrawerSize, string>> = {
-  sm: "w-drawer-sm max-w-full",
-  md: "w-drawer-md max-w-full",
-  lg: "w-drawer-lg max-w-full",
-  full: "self-stretch",
-};
-
 /** The drawer root: a bottom sheet on a phone, a floating side panel on a tablet, holding the caller's parts. */
 function DrawerRoot({
   children,
@@ -89,7 +85,8 @@ function DrawerRoot({
   isDismissable = true,
   isKeyboardDismissDisabled = false,
   placement = "end",
-  size = "md",
+  width: widthStep,
+  size,
   inset = true,
   snapPoints,
   label,
@@ -126,6 +123,7 @@ function DrawerRoot({
     ...(backdrop === "transparent" ? { className: "bg-transparent" } : {}),
   };
   const isPanel = width >= TABLET_WIDTH && (placement === "start" || placement === "end");
+  const step = drawerWidthOf(widthStep, size, DRAWER_SIZE_ALIASES);
   const layer = useMemo<DrawerLayer>(
     () => ({ depth: (under?.depth ?? 0) + 1, isPanel }),
     [under, isPanel],
@@ -165,11 +163,19 @@ function DrawerRoot({
                 ? { entering: SlideInRight, exiting: SlideOutRight }
                 : { entering: SlideInLeft, exiting: SlideOutLeft }
             }
-            className={`flex-1 ${PANEL_WIDTH[size]} ${inset ? "rounded-[var(--radius-container)]" : "rounded-none"}`}
+            className={[
+              "flex-1",
+              step === "full" ? "self-stretch" : "",
+              inset ? "rounded-[var(--radius-container)]" : "rounded-none",
+            ]
+              .filter(Boolean)
+              .join(" ")}
             style={{
               marginTop: insets.top + gap,
               marginBottom: insets.bottom + gap,
               marginHorizontal: gap,
+              // The step's width, never wider than the screen less the gaps.
+              ...(step === "full" ? {} : { width: Math.min(DRAWER_WIDTHS[step], width - 2 * gap) }),
             }}
             isSwipeable={isDismissable}
             {...(label ? { accessibilityLabel: label } : {})}

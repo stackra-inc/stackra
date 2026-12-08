@@ -232,7 +232,7 @@ describe("Drawer (native)", () => {
   it("draws a start or end drawer as a floating side panel on a tablet, and a sheet on a phone", () => {
     screenSize.width = 1024;
     render(
-      <Drawer defaultOpen size="lg" isKeyboardDismissDisabled>
+      <Drawer defaultOpen width="wide" isKeyboardDismissDisabled>
         <Drawer.Header>
           <Drawer.Title>Edit</Drawer.Title>
           <Drawer.Close label="Close" />
@@ -241,19 +241,29 @@ describe("Drawer (native)", () => {
     );
     expect(propsOf("dialog")["isDefaultOpen"]).toBe(true);
     expect(propsOf("dialog-portal")["className"]).toContain("items-end");
-    expect(propsOf("dialog-content")["className"]).toContain("w-drawer-lg");
     expect(propsOf("dialog-content")["className"]).toContain("rounded-[var(--radius-container)]");
     expect(propsOf("dialog-content")["style"]).toMatchObject({
       marginBottom: 28,
       marginHorizontal: 8,
+      width: 960,
     });
     expect(propsOf("dialog-title")["children"]).toBe("Edit");
     expect(propsOf("dialog-close")["accessibilityLabel"]).toBe("Close");
     expect(propsOf("back-block")["isBlocked"]).toBe(true);
     expect(propsOf("sheet")).toEqual({});
     received.props = {};
-    render(<Drawer placement="start">x</Drawer>);
+    // The deprecated size is drawn at the nearest step: lg (720) at standard (640).
+    render(
+      <Drawer placement="start" size="lg">
+        x
+      </Drawer>,
+    );
     expect(propsOf("dialog-portal")["className"]).toContain("items-start");
+    expect(propsOf("dialog-content")["style"]).toMatchObject({ width: 640 });
+    received.props = {};
+    render(<Drawer width="full">x</Drawer>);
+    expect(propsOf("dialog-content")["className"]).toContain("self-stretch");
+    expect(propsOf("dialog-content")["style"]).not.toHaveProperty("width");
     received.props = {};
     render(<Drawer placement="bottom">x</Drawer>);
     expect(propsOf("dialog")).toEqual({});
