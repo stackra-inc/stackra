@@ -4,8 +4,10 @@
  *          member's context factory the request, env, ctx, a request container and the reporter, and runs the router
  *          with that context; a bad env, a failed boot or a router throw is reported once and answered with the crash
  *          page (500, `no-store`), a failed boot is retried by the next request, and the request container carries
- *          the request's session for `ctx.session` before the factory sees it.
- * Boundary: test only; React Router's request handler is mocked.
+ *          the request's session for `ctx.session` before the factory sees it. React Router is loaded by the first
+ *          request, never when the module or the app is made (STA-3765: a Workers service bundles
+ *          `@stackra/app/worker` without React Router), and its handler is made once per isolate.
+ * Boundary: test only; React Router's request handler is mocked; the source check reads this package's own file.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022; ADR 0269; ADR 0295 (decision 8); ADR 0297; ADR 0457.
  */
@@ -14,6 +16,8 @@ import type { Container, Wiring } from "@stackra/container";
 import { ErrorReporter } from "@stackra/errors/contracts";
 import { SessionStore } from "@stackra/identity/contracts";
 import type { SessionUser } from "@stackra/identity/contracts";
+import { readFileSync } from "node:fs";
+
 import { beforeEach, describe, expect, it } from "@stackra/testing";
 import { vi } from "vitest";
 import { RouterContextProvider } from "react-router";
@@ -26,10 +30,12 @@ import type { WorkerExecutionContext } from "#worker/types/worker-execution-cont
 import type { WorkerRequest } from "#worker/types/worker-request.type";
 
 const routerHandler = vi.fn<(request: Request, context?: unknown) => Promise<Response>>();
+/** Counts the handlers made; called lazily by the mock, after this module has run. */
+const makeHandler = vi.fn(() => routerHandler);
 
 vi.mock("react-router", async (importOriginal) => ({
   ...(await importOriginal<typeof ReactRouter>()),
-  createRequestHandler: () => routerHandler,
+  createRequestHandler: () => makeHandler(),
 }));
 
 class MemoryErrorReporterDriver extends Driver(ErrorReporter) {
@@ -62,7 +68,30 @@ const build = (): Promise<ServerBuild> => Promise.resolve({} as ServerBuild);
 describe("createApp (worker)", () => {
   beforeEach(() => {
     routerHandler.mockReset();
+    makeHandler.mockClear();
     MemoryErrorReporterDriver.errors.length = 0;
+  });
+
+  it("makes the router handler at the first request, once per isolate (STA-3765)", async () => {
+    routerHandler.mockImplementation(() => Promise.resolve(new Response("ok")));
+    const app = await createApp(wiring, {
+      env: () => ({}),
+      build,
+      context: () => new RouterContextProvider(),
+      crashPage: "crash",
+    });
+    expect(makeHandler).not.toHaveBeenCalled();
+    await app.fetch(new Request("https://acme.example/a"), {}, ctx);
+    await app.fetch(new Request("https://acme.example/b"), {}, ctx);
+    expect(makeHandler).toHaveBeenCalledOnce();
+    expect(routerHandler).toHaveBeenCalledTimes(2);
+  });
+
+  it("never imports React Router at module load, so a Workers service bundles without it (STA-3765)", () => {
+    const source = readFileSync(new URL("../create-app.function.ts", import.meta.url), "utf8");
+    // Only a type import at the top, and the value import awaited directly (what a bundler leaves external).
+    expect(source).not.toMatch(/^import (?!type )[^;]*from "react-router";/m);
+    expect(source).toMatch(/await import\("react-router"\)/);
   });
 
   it("runs the router with the context the factory filled", async () => {
