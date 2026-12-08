@@ -420,6 +420,60 @@
       "description": "Vérifiez la connexion réseau, puis réessayez."
     }
   },
+  "failure": {
+    "reference": "Référence : {reference}",
+    "copy_reference": "Copier la référence",
+    "validation": {
+      "title": "Vérifiez votre saisie",
+      "description": "Certaines informations ne sont pas valides. Corrigez-les, puis réessayez."
+    },
+    "permission": {
+      "title": "Vous n’avez pas accès",
+      "description": "Votre rôle ne le permet pas. Demandez à un administrateur si nécessaire."
+    },
+    "entitlement": {
+      "title": "Non inclus dans votre offre",
+      "description": "Votre offre ne comprend pas cette fonction. Ouvrez les paramètres pour la modifier."
+    },
+    "expired": {
+      "title": "Votre session a expiré",
+      "description": "Reconnectez-vous pour continuer."
+    },
+    "not_found": {
+      "title": "Introuvable",
+      "description": "Cet élément a peut-être été déplacé ou supprimé."
+    },
+    "conflict": {
+      "title": "Ceci a changé pendant que vous travailliez",
+      "description": "Rechargez pour voir la dernière version, puis réessayez."
+    },
+    "rate_limited": {
+      "title": "Trop de tentatives",
+      "description": "Patientez un instant, puis réessayez."
+    },
+    "network": {
+      "title": "Impossible de joindre le serveur",
+      "description": "Vérifiez la connexion réseau, puis réessayez."
+    },
+    "unavailable": {
+      "title": "Indisponible pour le moment",
+      "description": "Le service est brièvement interrompu. Réessayez dans un instant."
+    },
+    "integration": {
+      "title": "Un service connecté a échoué",
+      "description": "Vérifiez ses paramètres, puis réessayez."
+    },
+    "server": {
+      "title": "Un problème est survenu de notre côté",
+      "description": "Ce n’est pas de votre faute. Réessayez dans un instant."
+    },
+    "step": {
+      "retry": "Réessayer",
+      "reload": "Recharger",
+      "sign_in": "Se reconnecter",
+      "settings": "Ouvrir les paramètres"
+    }
+  },
   "fullscreen_bar": {
     "exit": "Quitter le plein écran",
     "reveal": "Afficher la barre du plein écran",

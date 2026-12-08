@@ -3,8 +3,10 @@
  * Purpose: proves the web ErrorState announces itself at once (an alert, assertive, never a role from the caller),
  *          titles itself with a level-1 heading by default, draws the icon of its kind, shows the error's message outside
  *          production (in production only when `isMessageShown`) and, outside production only, its stack, offers a retry button that runs what it was given, puts further
- *          actions after it, passes unknown props through, and that the type requires a title and refuses `role` and
- *          `variant`.
+ *          actions after it, passes unknown props through; given an error and no title, it reads the one error list
+ *          (the kind's catalogue words, screen and next step, handed to `onStep`, and the reference with a copy button),
+ *          the caller's own words and reference win, and the app's own codes are read; and that the type refuses `role`
+ *          and `variant`.
  * Boundary: jsdom with real HeroUI and the real icon registry; the theme CSS is not loaded, so classes and attributes
  *           are read, not looks. `NODE_ENV` is stubbed for the production case.
  * Runtime: browser
@@ -143,10 +145,84 @@ describe("ErrorState (web)", () => {
     expect(root?.getAttribute("data-testid")).toBe("error");
   });
 
-  it("types: extends the contract, requires a title, refuses `role` and `variant`", () => {
+  it("reads the error list without a title: the kind's words and screen, named on the element", () => {
+    const { container } = render(
+      <ErrorState error={{ code: "not_found", category: "not_found" }} />,
+    );
+    expect(screen.getByRole("heading", { level: 1, name: "This could not be found" })).toBeTruthy();
+    expect(screen.getByText("It may have been moved or deleted.")).toBeTruthy();
+    expect(container.firstElementChild?.getAttribute("data-kind")).toBe("not-found");
+    expect(container.firstElementChild?.getAttribute("data-failure")).toBe("not-found");
+    expect(drawsIcon(container, "file-question")).toBe(true);
+  });
+
+  it("draws the next step when the app says what it does, and hands it the step", () => {
+    const onStep = vi.fn();
+    const { container } = render(
+      <ErrorState error={{ category: "unauthenticated" }} onStep={onStep} />,
+    );
+    expect(container.firstElementChild?.getAttribute("data-kind")).toBe("unauthenticated");
+    act(() => screen.getByRole("button", { name: "Sign in again" }).click());
+    expect(onStep).toHaveBeenCalledExactlyOnceWith("sign-in");
+  });
+
+  it("draws no step for a kind with nothing to do, nor without onStep", () => {
+    const { container, rerender } = render(
+      <ErrorState error={{ code: "forbidden" }} onStep={vi.fn()} />,
+    );
+    expect(container.querySelector('[data-slot="state-actions"]')).toBeNull();
+    rerender(<ErrorState error={{ status: 503 }} />);
+    expect(container.querySelector('[data-slot="state-actions"]')).toBeNull();
+  });
+
+  it("lets a retry the caller gave stand for the retry step", () => {
+    render(
+      <ErrorState
+        error={{ status: 503 }}
+        retry={{ label: "Retry now", onPress: vi.fn() }}
+        onStep={vi.fn()}
+      />,
+    );
+    expect(screen.getAllByRole("button").map((button) => button.textContent)).toEqual([
+      "Retry now",
+    ]);
+  });
+
+  it("shows the error's reference with a copy button, and the caller's in its place", () => {
+    const error = { code: "internal", correlationId: "req_8Fq2" };
+    const { rerender } = render(<ErrorState error={error} />);
+    expect(screen.getByText(/req_8Fq2/).textContent).toContain("Reference:");
+    expect(screen.getByRole("button", { name: "Copy reference" })).toBeTruthy();
+    rerender(<ErrorState error={error} reference="SUP-1234" />);
+    expect(screen.getByText(/SUP-1234/)).toBeTruthy();
+    expect(screen.queryByText(/req_8Fq2/)).toBeNull();
+  });
+
+  it("keeps the caller's own title and description over the catalogue's", () => {
+    const { container } = render(
+      <ErrorState
+        title="Payment failed"
+        description="The card was declined."
+        error={{ code: "not_found" }}
+      />,
+    );
+    expect(screen.getByRole("heading", { name: "Payment failed" })).toBeTruthy();
+    expect(screen.getByText("The card was declined.")).toBeTruthy();
+    expect(screen.queryByText("It may have been moved or deleted.")).toBeNull();
+    expect(container.firstElementChild?.getAttribute("data-kind")).toBe("unexpected");
+  });
+
+  it("reads the app's own codes", () => {
+    render(<ErrorState error={{ code: "order_locked" }} codes={{ order_locked: "conflict" }} />);
+    expect(
+      screen.getByRole("heading", { name: "This changed while you were working" }),
+    ).toBeTruthy();
+  });
+
+  it("types: extends the contract, takes an error alone, refuses `role` and `variant`", () => {
     expectTypeOf<ErrorStateProps>().toExtend<ErrorStateContractProps>();
-    // @ts-expect-error the title is the heading a screen reader jumps to
-    void (<ErrorState />);
+    // The title may come from the error list.
+    void (<ErrorState error={new Error("x")} />);
     // @ts-expect-error the page is a live region of its own, never the caller's
     void (<ErrorState title="Failed" role="status" />);
     // @ts-expect-error `variant` means emphasis, and an error state has one look

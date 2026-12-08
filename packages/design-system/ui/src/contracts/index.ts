@@ -172,6 +172,12 @@ export type { SingleEntityPickerContractProps } from "#contracts/types/single-en
 export type { EntityPickerBaseContractProps } from "#contracts/types/entity-picker-base-contract-props.type";
 export type { EnvironmentBannerContractProps } from "#contracts/types/environment-banner-contract-props.type";
 export type { ErrorStateContractProps } from "#contracts/types/error-state-contract-props.type";
+export { FailureKind } from "#contracts/enums/failure-kind.enum";
+export { FailureStep } from "#contracts/enums/failure-step.enum";
+export type { Failure } from "#contracts/types/failure.type";
+export type { FailureOptions } from "#contracts/types/failure-options.type";
+export type { FailureToastOptions } from "#contracts/types/failure-toast-options.type";
+export type { InlineErrorContractProps } from "#contracts/types/inline-error-contract-props.type";
 export type { FeedbackContractProps } from "#contracts/types/feedback-contract-props.type";
 export type { FieldContractProps } from "#contracts/types/field-contract-props.type";
 export type { FieldErrorContractProps } from "#contracts/types/field-error-contract-props.type";

@@ -8,27 +8,34 @@
  *          `toast.undo(message, { onUndo })` one with "Undo" and a ring that empties until the change is kept. The
  *          feedback family's two tones (STA-3748): `toast.ai` (an agent's work: HeroUI's neutral toast with the AI icon)
  *          and `toast.loading` (work in progress: neutral with the spinner, staying until it is closed), each icon
- *          saying the tone's word.
+ *          saying the tone's word. `toast.failure(error, { onStep })` shows a failure in the one error list's words:
+ *          the catalogue's title and description for the kind `failureOf` sorts the error into, in the danger tone,
+ *          with its next step as the action, the same words an InlineError and an ErrorState show.
  * Boundary: shows nothing by itself: a `ToastProvider` must be mounted, and a toast called earlier waits in the queue
  *           until it is. Pressing the action runs it and then closes the toast. `info` is the `accent` tone. A promise
  *           toast stays until the work settles, then 4000 ms; a rejection is caught here and only shown. An undo
- *           toast's `onCommit` runs when it closes without an undo. Not carried over from HeroUI: `toast.update`.
+ *           toast's `onCommit` runs when it closes without an undo. A failure toast's words are read when it renders,
+ *           in the reader's language. Not carried over from HeroUI: `toast.update`.
  * Runtime: browser
- * Governing contract: ADR 0302 (decision 3); ADR 0303 (decision 7); ADR 0312 (decisions 1 to 3); WCAG 2.2 SC 4.1.3 and
- *          2.2.1.
+ * Governing contract: ADR 0302 (decision 3); ADR 0303 (decision 7); ADR 0312 (decisions 1 to 3); STA-3746 (one error
+ *          list); WCAG 2.2 SC 4.1.3 and 2.2.1.
  */
 import { STANDARD_SHORTCUTS } from "@stackra/shortcuts";
 import { toast as heroToast } from "@heroui/react";
 
+import type { FailureToastOptions } from "#contracts/types/failure-toast-options.type";
 import type { ToastContractProps } from "#contracts/types/toast-contract-props.type";
 import type { ToastPromiseMessages } from "#contracts/types/toast-promise-messages.type";
 import type { ToastUndoOptions } from "#contracts/types/toast-undo-options.type";
 import { TOAST_ACTION_TIMEOUT } from "#core/constants/toast-action-timeout.constant";
 import { TOAST_TIMEOUT } from "#core/constants/toast-timeout.constant";
+import { failureOf } from "#core/functions/failure-of.function";
+import { failureWordsOf } from "#core/functions/failure-words-of.function";
 import { heroToneOf } from "#core/functions/hero-tone-of.function";
 import { omitUndefined } from "#core/functions/omit-undefined.function";
 import { Avatar } from "#react/avatar/avatar";
 import { FeedbackIcon } from "#react/feedback-icon/feedback-icon";
+import { FailureText } from "#react/toast/failure-text";
 import { UndoCountdown } from "#react/toast/undo-countdown";
 import { UndoLabel } from "#react/toast/undo-label";
 
@@ -166,6 +173,39 @@ export const toast = Object.assign(show, {
           },
           ...(shortcut === false || shortcut === undefined ? {} : { "data-shortcut": shortcut }),
         },
+      }),
+    );
+    return id;
+  },
+  /**
+   * Shows a failure in the error list's words: its kind's title and description in the danger tone, and its next step
+   * as the action when `onStep` says what the step does.
+   * @returns the toast's id
+   */
+  failure: (error: unknown, options: FailureToastOptions = {}): string => {
+    const { codes, onStep, onClose } = options;
+    const failure = failureOf(error, { codes });
+    const words = failureWordsOf(failure);
+    const step = words.step === undefined || onStep === undefined ? undefined : words.step;
+    // A step needs time to be reached, so it lengthens the default, as any action does; the caller's own timeout wins.
+    const timeout = options.timeout ?? (step === undefined ? undefined : TOAST_ACTION_TIMEOUT);
+    const id: string = heroToast(
+      <FailureText word={words.title} />,
+      omitUndefined({
+        variant: "danger" as const,
+        description: <FailureText word={words.description} />,
+        timeout,
+        onClose,
+        actionProps:
+          step === undefined
+            ? undefined
+            : {
+                children: <FailureText word={step} />,
+                onPress: () => {
+                  onStep?.(failure.step);
+                  heroToast.close(id);
+                },
+              },
       }),
     );
     return id;

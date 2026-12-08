@@ -420,6 +420,60 @@
       "description": "Controlla la connessione di rete, poi riprova."
     }
   },
+  "failure": {
+    "reference": "Riferimento: {reference}",
+    "copy_reference": "Copia riferimento",
+    "validation": {
+      "title": "Controlla i dati inseriti",
+      "description": "Alcuni dati non sono validi. Correggili e riprova."
+    },
+    "permission": {
+      "title": "Non hai accesso",
+      "description": "Il tuo ruolo non lo consente. Chiedi a un amministratore se ti serve."
+    },
+    "entitlement": {
+      "title": "Non incluso nel tuo piano",
+      "description": "Il tuo piano non include questa funzione. Apri le impostazioni per cambiarlo."
+    },
+    "expired": {
+      "title": "La sessione è scaduta",
+      "description": "Accedi di nuovo per continuare."
+    },
+    "not_found": {
+      "title": "Non trovato",
+      "description": "Potrebbe essere stato spostato o eliminato."
+    },
+    "conflict": {
+      "title": "È cambiato mentre lavoravi",
+      "description": "Ricarica per vedere la versione più recente, poi riprova."
+    },
+    "rate_limited": {
+      "title": "Troppi tentativi",
+      "description": "Attendi un momento, poi riprova."
+    },
+    "network": {
+      "title": "Impossibile raggiungere il server",
+      "description": "Controlla la connessione di rete, poi riprova."
+    },
+    "unavailable": {
+      "title": "Non disponibile al momento",
+      "description": "Il servizio è temporaneamente fuori uso. Riprova tra poco."
+    },
+    "integration": {
+      "title": "Un servizio collegato non ha risposto",
+      "description": "Controlla le sue impostazioni, poi riprova."
+    },
+    "server": {
+      "title": "Qualcosa è andato storto da parte nostra",
+      "description": "Non è colpa tua. Riprova tra un momento."
+    },
+    "step": {
+      "retry": "Riprova",
+      "reload": "Ricarica",
+      "sign_in": "Accedi di nuovo",
+      "settings": "Apri le impostazioni"
+    }
+  },
   "fullscreen_bar": {
     "exit": "Esci dallo schermo intero",
     "reveal": "Mostra la barra dello schermo intero",
