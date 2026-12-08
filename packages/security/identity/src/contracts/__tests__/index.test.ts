@@ -27,6 +27,7 @@ describe("@stackra/identity/contracts", () => {
       "AppleSignIn",
       "AppleSignInRefusal",
       "AutomationPrincipals",
+      "CodeSendTier",
       "DeviceTokenStatus",
       "Guardianship",
       "IdpAdmin",
