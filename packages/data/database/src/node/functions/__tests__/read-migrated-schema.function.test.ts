@@ -3,7 +3,8 @@
  * Purpose: unit tests of `readMigratedSchema` on PGlite: a replayed table comes back with its columns, types and
  *          nullability, its unique partial index with columns in order, its foreign key; the primary key is not an
  *          index; a failing step names its file; a schema outside the list is not read; PostGIS geography columns
- *          replay with their GiST index.
+ *          replay with their GiST index; the module makes no `require` at load (STA-3765: a Workers bundle has no
+ *          `import.meta.url`).
  * Boundary: unit tier: PGlite runs in this process, no Docker; it needs the optional peer `@electric-sql/pglite`
  *           (a devDependency of this package), so it runs wherever the repository's PGlite tests run. Each test boots
  *           its own PGlite (and loads PostGIS), which takes tens of seconds under coverage on a loaded box, so each
@@ -11,6 +12,8 @@
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0159; ADR 0160; STA-1808.
  */
+import { readFileSync } from "node:fs";
+
 import { describe, expect, it } from "@stackra/testing";
 
 import { readMigratedSchema } from "#node/functions/read-migrated-schema.function";
@@ -35,6 +38,16 @@ const SETUP = [
 ];
 
 describe("readMigratedSchema", () => {
+  it("makes its require on the first call, never at module load (STA-3765)", () => {
+    const source = readFileSync(
+      new URL("../read-migrated-schema.function.ts", import.meta.url),
+      "utf8",
+    );
+    // A top-level `createRequire(import.meta.url)` stopped a Worker at start: its bundle has no `import.meta.url`.
+    expect(source).not.toMatch(/^(?:const|let|var)\s[^\n]*createRequire\(/m);
+    expect(source).toMatch(/nodeRequire \?\?= createRequire\(import\.meta\.url\);/);
+  });
+
   it(
     "reads columns, types, nullability, indexes and foreign keys of the listed schemas",
     async () => {

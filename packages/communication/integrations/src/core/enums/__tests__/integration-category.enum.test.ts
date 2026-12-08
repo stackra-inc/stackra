@@ -64,4 +64,8 @@ describe("IntegrationCategory", () => {
     expect(codes.every((code) => /^[a-z]+(?:_[a-z]+)*$/.test(code))).toBe(true);
     expect(new Set(codes).size).toBe(codes.length);
   });
+
+  it("has the developer tools shelf of STA-3551", () => {
+    expect(IntegrationCategory.DeveloperTools).toBe("developer_tools");
+  });
 });

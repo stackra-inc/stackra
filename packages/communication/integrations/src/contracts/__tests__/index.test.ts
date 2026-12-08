@@ -24,6 +24,7 @@ describe("@stackra/integrations/contracts", () => {
       "EdiMailbox",
       "EdiSyntax",
       "FraudDecision",
+      "IssueTrackerEventKind",
       "ManagedProvisioning",
       "MarketContext",
       "MobileStore",
@@ -32,8 +33,11 @@ describe("@stackra/integrations/contracts", () => {
       "ProviderMode",
       "ProviderSource",
       "ProvisioningStatus",
+      "PullRequestState",
       "RecordingConsent",
       "RegionMapSource",
+      "SourceControlEventKind",
+      "TrackedIssueState",
     ]);
   });
 

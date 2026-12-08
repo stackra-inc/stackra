@@ -418,6 +418,22 @@
     }
   ],
   "schemas": {
+    "integrations.IssueTrackerEventKind": {
+      "type": "string",
+      "enum": ["issue_created", "issue_updated", "issue_removed", "comment_created"]
+    },
+    "integrations.PullRequestState": {
+      "type": "string",
+      "enum": ["open", "draft", "merged", "closed"]
+    },
+    "integrations.SourceControlEventKind": {
+      "type": "string",
+      "enum": ["push", "pull_request", "comment", "check"]
+    },
+    "integrations.TrackedIssueState": {
+      "type": "string",
+      "enum": ["backlog", "todo", "in_progress", "in_review", "done", "canceled"]
+    },
     "integrations.EdiSyntax": {
       "type": "string",
       "enum": ["x12", "edifact"]
@@ -502,7 +518,9 @@
         "fraud_scoring",
         "document_store",
         "ad_platform",
-        "mcp_server"
+        "mcp_server",
+        "source_control",
+        "issue_tracker"
       ]
     },
     "integrations.IntegrationCategory": {
@@ -533,6 +551,7 @@
         "scales",
         "court",
         "tax",
+        "developer_tools",
         "other"
       ]
     },
