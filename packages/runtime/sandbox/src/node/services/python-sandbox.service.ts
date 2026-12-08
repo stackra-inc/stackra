@@ -24,13 +24,11 @@ import type { Refusal } from "@stackra/errors";
 import type { loadPyodide } from "pyodide";
 
 import type { SandboxFetchProxy } from "#contracts/index";
-import {
-  SandboxCodeFailedError,
-  SandboxLimitExceededError,
-  type SandboxLimit,
-  type SandboxRequest,
-  type SandboxResult,
-} from "#core/index";
+import { SandboxCodeFailedError } from "#core/errors/sandbox-code-failed.error";
+import { SandboxLimitExceededError } from "#core/errors/sandbox-limit-exceeded.error";
+import type { SandboxLimit } from "#core/types/sandbox-limit.type";
+import type { SandboxRequest } from "#core/types/sandbox-request.type";
+import type { SandboxResult } from "#core/types/sandbox-result.type";
 import { originOf } from "#core/functions/origin-of.function";
 import { toFetchRequest } from "#core/functions/to-fetch-request.function";
 

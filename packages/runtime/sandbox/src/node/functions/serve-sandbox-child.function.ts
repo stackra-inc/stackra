@@ -12,13 +12,13 @@
  * Runtime: node
  * Governing contract: ADR 0434 (decisions 1 and 2); ADR 0154 (decisions 1 to 8).
  */
-import {
-  Sandbox,
-  SandboxCodeFailedError,
-  SandboxLimitExceededError,
-  type SandboxRequest,
-  type SandboxResult,
-} from "#core/index";
+// The pool child loads this source with Node's type stripping, so it imports each file, never the `.` barrel, whose
+// config class carries decorators that stripping cannot run.
+import { SandboxCodeFailedError } from "#core/errors/sandbox-code-failed.error";
+import { SandboxLimitExceededError } from "#core/errors/sandbox-limit-exceeded.error";
+import { Sandbox } from "#core/services/sandbox.service";
+import type { SandboxRequest } from "#core/types/sandbox-request.type";
+import type { SandboxResult } from "#core/types/sandbox-result.type";
 import { IpcFetchProxyDriver } from "#node/drivers/ipc-fetch-proxy.driver";
 import { PythonSandbox } from "#node/services/python-sandbox.service";
 import type { PoolReply } from "#node/types/pool-reply.type";

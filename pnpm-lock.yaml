@@ -8481,6 +8481,9 @@ importers:
 
   packages/runtime/sandbox:
     dependencies:
+      '@stackra/config':
+        specifier: workspace:*
+        version: link:../../foundation/config
       '@stackra/container':
         specifier: workspace:*
         version: link:../../foundation/container
@@ -8490,12 +8493,18 @@ importers:
       '@stackra/errors':
         specifier: workspace:*
         version: link:../../foundation/errors
+      '@stackra/validation':
+        specifier: workspace:*
+        version: link:../../foundation/validation
       pyodide:
         specifier: 'catalog:'
         version: 314.0.7
       quickjs-emscripten:
         specifier: 'catalog:'
         version: 0.32.0
+      zod:
+        specifier: 'catalog:'
+        version: 4.6.7
     devDependencies:
       '@stackra/testing':
         specifier: workspace:*
