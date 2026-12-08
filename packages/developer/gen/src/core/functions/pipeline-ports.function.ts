@@ -23,7 +23,10 @@
  *            would refuse every tenant call over the empty map. Over only the memory sources it stays off: the empty
  *            map would refuse every tenant, and the memory standing (every tenant active) would refuse no one while
  *            costing a scope lookup per call. So a suspended or closed tenant is refused wherever calls are isolated
- *            and the owner of tenant state is bound (STA-2807, STA-3545).
+ *            and the owner of tenant state is bound (STA-2807, STA-3545). A driver table with `selectedBy` (such as
+ *            tenancy's own placement table, `config:tenancy.tenant_stores.placement`, ADR 0541) does not count: its
+ *            default and its dev and test store is `memory`, and gen cannot see which candidate the runtime config
+ *            picks.
  *          - `AuditConfig` (a config row, `actions.audit`, from `STACKRA_ENVIRONMENT`) when an own or hosted action
  *            runs, so outside `dev` and `test` an action with no `AuditTrail` bound fails closed (STA-1571).
  * Boundary: pure; reads the IR only. A service only, like `replicaReadsPorts`: a package's own wiring is registered by
@@ -37,7 +40,8 @@
  * Runtime: isomorphic
  * Governing contract: ADR 0263 (gen writes the wiring); ADR 0138 (as amended: the pipeline's steps); ADR 0239
  *                     (decision 1); ADR 0495 (decisions 1 to 3); ADR 0353 (decision 1); STA-2573, STA-2807; ADR 0212
- *                     (decisions 1 and 4: no action unaudited outside dev and test), STA-1571.
+ *                     (decisions 1 and 4: no action unaudited outside dev and test), STA-1571; ADR 0541 (a
+ *                     config-picked placement table binds no guard).
  */
 import { hasRealDriver } from "#core/functions/has-real-driver.function";
 import { ownsScopedRows } from "#core/functions/owns-scoped-rows.function";

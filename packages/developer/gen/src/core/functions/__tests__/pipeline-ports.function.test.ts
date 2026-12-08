@@ -5,13 +5,13 @@
  *          `offline.cap`, `accepts` and `stepUp` reach their stores; a declared workflow reaches `WorkflowRunner`; a
  *          service with an action and `@stackra/database` reaches `UnitOfWork`; one that owns tenant rows (own or
  *          hosted) or declares `@stackra/tenancy` reaches `CallIsolation`, and `TenancyCheck` only over a placement map
- *          or a standing source that is not the memory one (STA-2807, STA-3545); an own or hosted action reaches the
- *          `AuditConfig` row, last, a
- *          service with none does not (STA-1571); a package reaches none.
+ *          or a standing source that is not the memory one (STA-2807, STA-3545), never over a table a config picks
+ *          (ADR 0541); an own or hosted action reaches the `AuditConfig` row, last, a service with none does not
+ *          (STA-1571); a package reaches none.
  * Boundary: test only; runs on the commerce IR fixture.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0263; ADR 0239; STA-2573, STA-2807; ADR 0212 (decisions 1 and
- *                     4), STA-1571.
+ *                     4), STA-1571; ADR 0541.
  */
 import { describe, expect, it } from "@stackra/testing";
 
@@ -294,6 +294,39 @@ describe("pipelinePorts", () => {
     // A placement map in a service that is not isolated reaches no guard.
     const plain = withActions({ idempotency: "never" });
     expect(names({ ...plain, classes: [...plain.classes, ownPlacement] })).toEqual(["AuditConfig"]);
+  });
+
+  it("reaches no TenancyCheck over a placement table a config picks, whose default is memory (ADR 0541)", () => {
+    // Tenancy's own table: memory and postgres, picked at run time by `tenancy.tenant_stores.placement`, memory by
+    // default and in dev and test. Gen cannot see the pick, so the guard would refuse every tenant call over memory.
+    const configPicked: MemberIR = {
+      ...owning(),
+      dependencies: [
+        {
+          package: "@stackra/tenancy",
+          manifest: hostedManifest({
+            member: "tenancy",
+            package: "@stackra/tenancy",
+            drivers: [
+              {
+                port: "TenantPlacement",
+                key: "tenancy.TenantPlacement",
+                candidates: ["memory", "postgres"],
+                classes: {
+                  memory: { class: "MemoryTenantPlacementDriver", from: "@stackra/tenancy" },
+                  postgres: {
+                    class: "PostgresTenantPlacementDriver",
+                    from: "@stackra/tenancy/node",
+                  },
+                },
+                selectedBy: "config:tenancy.tenant_stores.placement",
+              },
+            ],
+          }),
+        },
+      ],
+    };
+    expect(names(configPicked)).toEqual(["CallIsolation", "AuditConfig"]);
   });
 
   it("reaches nothing in a package", () => {
