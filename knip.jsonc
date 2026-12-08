@@ -282,10 +282,12 @@
       "project": ["src/**/*.{ts,tsx}"],
       "ignoreDependencies": ["@stackra/database"],
     },
+    // wrangler: identity's worker tier (ADR 0542, STA-3670) runs `pnpm exec wrangler deploy --dry-run` to bundle its
+    // fixture Worker and loads Miniflare through it, so no source file imports it by name (as in packages/runtime/app).
     "packages/security/identity": {
       "entry": ["stackra.config.ts", ".stackra/**/*.{ts,tsx}"],
       "project": ["src/**/*.{ts,tsx}"],
-      "ignoreDependencies": ["@stackra/outbox"],
+      "ignoreDependencies": ["@stackra/outbox", "wrangler"],
     },
     "packages/security/scope": {
       "entry": ["stackra.config.ts", ".stackra/**/*.{ts,tsx}"],
