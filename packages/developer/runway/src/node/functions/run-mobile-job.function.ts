@@ -64,6 +64,7 @@ import { checkoutLine } from "#node/functions/checkout-line.function";
 import { checkoutMember } from "#node/functions/checkout-member.function";
 import { easJsonOf } from "#node/functions/eas-json-of.function";
 import { expoConfigOf } from "#node/functions/expo-config-of.function";
+import { linkedNativeModules } from "#node/functions/linked-native-modules.function";
 import { readRunway } from "#node/functions/read-runway.function";
 import { requirementsGateMissingOf } from "#node/functions/requirements-gate-missing-of.function";
 import { requirementsRefusalOf } from "#node/functions/requirements-refusal-of.function";
@@ -253,11 +254,13 @@ export async function runMobileJob(request: MobileJobRequest): Promise<MobileJob
   });
   // Every purpose string the linked native modules need, in the base config and in each locale file it names, before
   // anything is written or built: Apple refuses an upload that links a protected API without one (ITMS-90683,
-  // STA-3692), and finds out only after the build. The linked modules are the template's dependencies less the
-  // ones the capability flags leave out of autolinking.
-  const linked = Object.keys(
-    blockOf(readJson(join(templateDir, "package.json")), "dependencies"),
-  ).filter((name) => !capabilities.excludedModules.includes(name));
+  // STA-3692), and finds out only after the build. The linked modules are the template's dependencies with the
+  // modules they bring in (`expo` brings `expo-file-system`), less the ones the capability flags leave out of
+  // autolinking.
+  const linked = linkedNativeModules(
+    Object.keys(blockOf(readJson(join(templateDir, "package.json")), "dependencies")),
+    capabilities.excludedModules,
+  );
   const locales = Object.fromEntries(
     Object.entries(blockOf(config, "locales"))
       .filter((pair): pair is [string, string] => typeof pair[1] === "string")
