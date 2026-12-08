@@ -457,8 +457,12 @@ challenge and to the request's subject (the address a code goes to).
   assertion's signature and counter) and `PlayIntegrityVerifier` (the token's request hash, package, app and device
   verdicts and age). `AppleAppAttestVerifierDriver` is the App Attest one: set `AppleAppAttestConfig.appId`
   (`<team id>.<bundle id>`, key `identity.app_attest`) and bind an `AppAttestKeys` store (memory here; a shared one on
-  several instances). A Play Integrity driver needs the owner's Google service account; until then bind one that
-  answers `unverifiable`, so a deploy still works in monitor mode.
+  several instances). `GooglePlayIntegrityVerifierDriver` is the Play Integrity one: set
+  `GooglePlayIntegrityConfig.packageName` (key `identity.play_integrity`) and the `IDENTITY_PLAY_INTEGRITY_SERVICE_ACCOUNT`
+  secret (the service account's JSON key). It asks Play to decode each standard token (Google alone can, for standard
+  requests) and passes it only for this request hash and package, an app Play recognises (`requirePlayRecognized`), a
+  device meeting device integrity and a verdict at most `maxAgeSeconds` old. Without the package or the key, or while
+  Google does not answer, every Android proof is `unverifiable`, so a deploy still works in monitor mode.
 - **App.** `proveDevice({ integrity, server, subject })` (`./native`) makes the header from `@expo/app-integrity`'s calls
   and a key store the app passes in, so this package takes no dependency on it. It answers `null` on a simulator,
   without a Cloud project, on failure and after 6 seconds; the request then goes without a proof.

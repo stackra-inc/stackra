@@ -28,7 +28,13 @@ function verifierFor(root: Uint8Array, values: Record<string, unknown> = {}) {
   const config = buildConfig(AppleAppAttestConfig, {
     values: { appId: APP_ATTEST_POLICY.appleAppId, ...values },
   });
-  return { keys, verifier: new AppleAppAttestVerifierDriver(config, keys, [root]) };
+  /** The driver trusting the test world's root instead of Apple's. */
+  class TestRootVerifier extends AppleAppAttestVerifierDriver {
+    protected override trustAnchors(): readonly Uint8Array[] {
+      return [root];
+    }
+  }
+  return { keys, verifier: new TestRootVerifier(config, keys) };
 }
 
 describe("AppleAppAttestVerifierDriver", () => {

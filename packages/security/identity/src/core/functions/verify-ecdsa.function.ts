@@ -25,9 +25,10 @@ export async function verifyEcdsa(input: {
     return false;
   }
   try {
+    // Copies onto a plain ArrayBuffer: Web Crypto's types refuse a view that might sit on a SharedArrayBuffer.
     const key = await crypto.subtle.importKey(
       "spki",
-      input.publicKeyInfo,
+      new Uint8Array(input.publicKeyInfo),
       { name: "ECDSA", namedCurve: curve.name },
       false,
       ["verify"],
@@ -35,8 +36,8 @@ export async function verifyEcdsa(input: {
     return await crypto.subtle.verify(
       { name: "ECDSA", hash: input.hash },
       key,
-      ecdsaSignatureToRaw(input.signature, curve.size),
-      input.data,
+      new Uint8Array(ecdsaSignatureToRaw(input.signature, curve.size)),
+      new Uint8Array(input.data),
     );
   } catch {
     return false;

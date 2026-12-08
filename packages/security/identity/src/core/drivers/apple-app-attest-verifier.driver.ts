@@ -6,7 +6,8 @@
  *          id, the App ID, a zero counter, the environment, the credential id) and keeps the key in `AppAttestKeys`;
  *          `assert` checks an assertion by a kept key over the payload (`verifyAppAssertion`: the signature, the App ID,
  *          a counter above the stored one) and moves the counter on atomically, so a replay fails.
- * Boundary: pure Web Crypto plus the key store; the trust anchor is Apple's embedded root (`roots` in tests). Never
+ * Boundary: pure Web Crypto plus the key store; the trust anchor is Apple's embedded root (`trustAnchors`, which a test
+ *           subclass overrides with its own root, since an injected constructor parameter must be a class). Never
  *           throws: anything unreadable is `invalid`, a store failure `unverifiable`, and with no App ID configured
  *           every attestation is refused and every assertion `unverifiable`. Logs nothing; the service counts
  *           outcomes.
@@ -44,19 +45,14 @@ export class AppleAppAttestVerifierDriver extends Driver(AppAttestVerifier) {
   /** The attested keys. */
   private readonly keys: AppAttestKeys;
 
-  /** The trust anchors, DER. */
-  private readonly roots: readonly Uint8Array[];
-
   /**
    * @param config - the App ID and whether development keys pass.
    * @param keys - where attested keys and their counters live.
-   * @param roots - the trust anchors; Apple's App Attestation Root CA unless a test passes its own.
    */
-  constructor(config: AppleAppAttestConfig, keys: AppAttestKeys, roots?: readonly Uint8Array[]) {
+  constructor(config: AppleAppAttestConfig, keys: AppAttestKeys) {
     super();
     this.config = config;
     this.keys = keys;
-    this.roots = roots ?? [decodeBase64(APPLE_APP_ATTESTATION_ROOT) ?? new Uint8Array()];
   }
 
   /** Runs Apple's attestation checks and keeps the key; `true` when every check passed. */
@@ -74,7 +70,7 @@ export class AppleAppAttestVerifierDriver extends Driver(AppAttestVerifier) {
         keyId: input.keyId,
         challenge: input.challenge,
         appId: this.config.appId,
-        roots: this.roots,
+        roots: this.trustAnchors(),
         allowDevelopment: this.config.allowDevelopment,
         now,
       });
@@ -120,5 +116,13 @@ export class AppleAppAttestVerifierDriver extends Driver(AppAttestVerifier) {
     } catch {
       return DeviceProofOutcome.Unverifiable;
     }
+  }
+
+  /**
+   * The trust anchors an attestation's chain must end in, DER: Apple's App Attestation Root CA. Only a test subclass
+   * overrides it, with the root of its made-up App Attest world; production never does.
+   */
+  protected trustAnchors(): readonly Uint8Array[] {
+    return [decodeBase64(APPLE_APP_ATTESTATION_ROOT) ?? new Uint8Array()];
   }
 }

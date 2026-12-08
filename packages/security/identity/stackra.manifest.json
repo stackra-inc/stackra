@@ -606,6 +606,13 @@
       "class": "AppApprovalRejectedError"
     },
     {
+      "code": "device_attestation_refused",
+      "kind": "forbidden",
+      "category": "forbidden",
+      "module": "identity",
+      "class": "DeviceAttestationRefusedError"
+    },
+    {
       "code": "guardianship_missing",
       "kind": "forbidden",
       "category": "forbidden",
@@ -693,6 +700,31 @@
   "models": [],
   "drivers": [
     {
+      "port": "AppAttestVerifier",
+      "key": "identity.AppAttestVerifier",
+      "candidates": ["apple"],
+      "classes": {
+        "apple": {
+          "class": "AppleAppAttestVerifierDriver",
+          "from": "@stackra/identity",
+          "deps": [
+            {
+              "class": {
+                "name": "AppleAppAttestConfig",
+                "from": "@stackra/identity"
+              }
+            },
+            {
+              "class": {
+                "name": "AppAttestKeys",
+                "from": "@stackra/identity/contracts"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
       "port": "SessionStore",
       "key": "identity.SessionStore",
       "candidates": ["bff", "memory", "pkce"],
@@ -748,6 +780,25 @@
       "config": {
         "class": "IdentityConfig",
         "from": "@stackra/identity"
+      }
+    },
+    {
+      "port": "PlayIntegrityVerifier",
+      "key": "identity.PlayIntegrityVerifier",
+      "candidates": ["google"],
+      "classes": {
+        "google": {
+          "class": "GooglePlayIntegrityVerifierDriver",
+          "from": "@stackra/identity",
+          "deps": [
+            {
+              "class": {
+                "name": "GooglePlayIntegrityConfig",
+                "from": "@stackra/identity"
+              }
+            }
+          ]
+        }
       }
     },
     {
@@ -825,12 +876,34 @@
       }
     },
     {
+      "port": "AppAttestKeys",
+      "key": "identity.AppAttestKeys",
+      "candidates": ["memory"],
+      "classes": {
+        "memory": {
+          "class": "MemoryAppAttestKeysDriver",
+          "from": "@stackra/identity"
+        }
+      }
+    },
+    {
       "port": "AutomationPrincipals",
       "key": "identity.AutomationPrincipals",
       "candidates": ["memory"],
       "classes": {
         "memory": {
           "class": "MemoryAutomationPrincipalsDriver",
+          "from": "@stackra/identity"
+        }
+      }
+    },
+    {
+      "port": "DeviceChallenges",
+      "key": "identity.DeviceChallenges",
+      "candidates": ["memory"],
+      "classes": {
+        "memory": {
+          "class": "MemoryDeviceChallengesDriver",
           "from": "@stackra/identity"
         }
       }
@@ -1129,9 +1202,24 @@
   "roles": [],
   "config": [
     {
+      "key": "identity.apple_app_attest",
+      "class": "AppleAppAttestConfig",
+      "from": "@stackra/identity"
+    },
+    {
       "key": "identity.bff",
       "class": "BffConfig",
       "from": "@stackra/identity/node"
+    },
+    {
+      "key": "identity.device_attestation",
+      "class": "DeviceAttestationConfig",
+      "from": "@stackra/identity"
+    },
+    {
+      "key": "identity.google_play_integrity",
+      "class": "GooglePlayIntegrityConfig",
+      "from": "@stackra/identity"
     },
     {
       "key": "identity",
@@ -1199,6 +1287,15 @@
       "config": "identity.login_directory",
       "class": "LoginDirectoryConfig",
       "field": "secret"
+    },
+    {
+      "name": "IDENTITY_PLAY_INTEGRITY_SERVICE_ACCOUNT",
+      "kind": "secret",
+      "type": "string",
+      "required": false,
+      "config": "identity.google_play_integrity",
+      "class": "GooglePlayIntegrityConfig",
+      "field": "serviceAccount"
     }
   ],
   "services": [
@@ -1245,6 +1342,48 @@
         {
           "class": {
             "name": "IdentityResolver",
+            "from": "@stackra/contracts"
+          }
+        },
+        {
+          "class": {
+            "name": "Clock",
+            "from": "@stackra/contracts"
+          }
+        }
+      ]
+    },
+    {
+      "class": "DeviceAttestationService",
+      "from": "@stackra/identity",
+      "deps": [
+        {
+          "class": {
+            "name": "DeviceAttestationConfig",
+            "from": "@stackra/identity"
+          }
+        },
+        {
+          "class": {
+            "name": "DeviceChallenges",
+            "from": "@stackra/identity/contracts"
+          }
+        },
+        {
+          "class": {
+            "name": "AppAttestVerifier",
+            "from": "@stackra/identity/contracts"
+          }
+        },
+        {
+          "class": {
+            "name": "PlayIntegrityVerifier",
+            "from": "@stackra/identity/contracts"
+          }
+        },
+        {
+          "class": {
+            "name": "Logger",
             "from": "@stackra/contracts"
           }
         },
@@ -1679,6 +1818,14 @@
     "identity.AppleSignInRefusal": {
       "type": "string",
       "enum": ["unsupported", "cancelled", "failed"]
+    },
+    "identity.DeviceAttestationMode": {
+      "type": "string",
+      "enum": ["off", "monitor", "enforce"]
+    },
+    "identity.DeviceProofOutcome": {
+      "type": "string",
+      "enum": ["verified", "absent", "invalid", "unverifiable"]
     },
     "identity.DeviceTokenStatus": {
       "type": "string",

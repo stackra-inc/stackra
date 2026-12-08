@@ -12,7 +12,8 @@
  *          configuration and memory driver, the passkeys memory driver with the client halves of a passkey sign-in and
  *          registration (`signInWithPasskey`, `registerPasskey`), account deletion's memory driver and events, and the
  *          native device attestation (`DeviceAttestationService`, its configuration, memory challenge store, proof
- *          header and payload, the Apple App Attest verifier with its configuration and memory key store, STA-3682), and the refusals) until `stackra gen` writes the
+ *          header and payload, the Apple App Attest verifier with its configuration and memory key store, the Google Play
+ *          Integrity verifier with its configuration, STA-3682), and the refusals) until `stackra gen` writes the
  *          entry barrels (STA-339).
  * Boundary: names each re-export and declares nothing. `SessionStore`, `SignInBrowser` and `SessionUser` are exported
  *           from `./contracts` only (ADR 0294 decision 15). The shipped schema is re-exported under its generated name
@@ -23,6 +24,7 @@
  */
 export { AppleAppAttestConfig } from "#config/apple-app-attest.config";
 export { DeviceAttestationConfig } from "#config/device-attestation.config";
+export { GooglePlayIntegrityConfig } from "#config/google-play-integrity.config";
 export { IdentityConfig } from "#config/identity.config";
 export { IdpAdminConfig } from "#config/idp-admin.config";
 export { LoginDirectoryConfig } from "#config/login-directory.config";
@@ -30,12 +32,14 @@ export { APPLE_APP_ATTEST_CONFIG_SCHEMA as AppleAppAttestConfig$ } from "#core/c
 export { DEVICE_ATTESTATION_CONFIG_SCHEMA as DeviceAttestationConfig$ } from "#core/constants/device-attestation-config-schema.constant";
 export { DEVICE_PROOF_CHECKED } from "#core/constants/device-proof-checked.constant";
 export { DEVICE_PROOF_HEADER } from "#core/constants/device-proof-header.constant";
+export { GOOGLE_PLAY_INTEGRITY_CONFIG_SCHEMA as GooglePlayIntegrityConfig$ } from "#core/constants/google-play-integrity-config-schema.constant";
 export { IDENTITY_CLAIMS } from "#core/constants/identity-claims.constant";
 export { IDENTITY_CONFIG_SCHEMA as IdentityConfig$ } from "#core/constants/identity-config-schema.constant";
 export { IDP_ADMIN_CONFIG_SCHEMA as IdpAdminConfig$ } from "#core/constants/idp-admin-config-schema.constant";
 export { LOGIN_DIRECTORY_CONFIG_SCHEMA as LoginDirectoryConfig$ } from "#core/constants/login-directory-config-schema.constant";
 export { AppleAppAttestVerifierDriver } from "#core/drivers/apple-app-attest-verifier.driver";
 export { BffSessionStoreDriver } from "#core/drivers/bff-session-store.driver";
+export { GooglePlayIntegrityVerifierDriver } from "#core/drivers/google-play-integrity-verifier.driver";
 export { MemoryAccountDeletionsDriver } from "#core/drivers/memory-account-deletions.driver";
 export { MemoryApiKeyStoreDriver } from "#core/drivers/memory-api-key-store.driver";
 export { MemoryAppAttestKeysDriver } from "#core/drivers/memory-app-attest-keys.driver";
@@ -106,6 +110,7 @@ export { signInWithPasskey } from "#core/functions/sign-in-with-passkey.function
 export { stepUpSignIn } from "#core/functions/step-up-sign-in.function";
 export { AppleAppAttestOptions } from "#core/schemas/apple-app-attest-options.schema";
 export { DeviceAttestationOptions } from "#core/schemas/device-attestation-options.schema";
+export { GooglePlayIntegrityOptions } from "#core/schemas/google-play-integrity-options.schema";
 export { IdentityOptions } from "#core/schemas/identity-options.schema";
 export { IdpAdminOptions } from "#core/schemas/idp-admin-options.schema";
 export { LoginDirectoryOptions } from "#core/schemas/login-directory-options.schema";
