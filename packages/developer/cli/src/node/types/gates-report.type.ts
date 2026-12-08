@@ -17,7 +17,7 @@ import type { GatesStatus } from "#node/types/gates-status.type";
 export type GatesReport = {
   /** The report format; 1 for this shape. */
   readonly schema: 1;
-  /** The verdict. */
+  /** The gate verdict: `green` when every gate passed, `red` when one failed, `gap` when one could not run. */
   readonly status: GatesStatus;
   /** When the gate ran, ISO 8601 in UTC. */
   readonly at: string;
