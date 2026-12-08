@@ -18,6 +18,7 @@ import { MobileStore } from "@stackra/integrations/contracts";
 
 import { StoreAccountStatus } from "#core/enums/store-account-status.enum";
 import { StoreInviteRefusedError } from "#core/errors/store-invite-refused.error";
+import { ownStoreInvite } from "#core/functions/own-store-invite.function";
 import type { StoreAccessProbe } from "#core/types/store-access-probe.type";
 import type { StoreAppClaims } from "#core/types/store-app-claims.type";
 import type { StoreInvite } from "#core/types/store-invite.type";
@@ -43,8 +44,7 @@ export async function checkStoreInvite(
     readonly at: Date;
   },
 ): Promise<StoreInvite> {
-  if (invite.scopeId !== context.scopeId)
-    throw new StoreInviteRefusedError("scope_mismatch", invite.store);
+  ownStoreInvite(invite, context.scopeId);
   if (invite.status === StoreAccountStatus.Revoked) return invite;
   // An App Store invite has nothing to check until the platform has created the scope's key; the record is unchanged,
   // so the next step stays the platform's.

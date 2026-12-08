@@ -16,6 +16,7 @@ import type { RunwayIssue } from "@stackra/runway";
 import { StoreAccountStatus } from "#core/enums/store-account-status.enum";
 import { MobileInfraInvalidError } from "#core/errors/mobile-infra-invalid.error";
 import { StoreInviteRefusedError } from "#core/errors/store-invite-refused.error";
+import { ownStoreInvite } from "#core/functions/own-store-invite.function";
 import type { AppStoreKeyRef } from "#core/types/app-store-key-ref.type";
 import type { StoreInvite } from "#core/types/store-invite.type";
 
@@ -42,8 +43,7 @@ export function recordAppStoreKey(
   key: AppStoreKeyRef,
   context: { readonly scopeId: string },
 ): StoreInvite {
-  if (invite.scopeId !== context.scopeId)
-    throw new StoreInviteRefusedError("scope_mismatch", invite.store);
+  ownStoreInvite(invite, context.scopeId);
   if (invite.store !== MobileStore.AppStore)
     throw new StoreInviteRefusedError("wrong_store", invite.store);
   if (invite.status === StoreAccountStatus.Revoked)
