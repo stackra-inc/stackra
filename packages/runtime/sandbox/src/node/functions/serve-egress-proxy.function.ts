@@ -12,7 +12,9 @@
  * Boundary: node only (`node:http`, `node:net`). Returns the server, not yet listening; the host calls `listen` on the
  *           provider's private network only, never on a public address. A denial answers 403 with the reason and
  *           nothing else; an upstream failure answers 502. It refuses to start without a token key. It never logs a
- *           header, a body or a token.
+ *           header, a body or a token. Nothing a sandbox sends can crash it: unreadable proxy credentials are a 407, a
+ *           policy source that fails is a 502, and an error it cannot answer (the audit write when a tunnel closes)
+ *           goes to `options.onError`, never to an unhandled rejection that would end the process for every tenant.
  * Runtime: node
  * Governing contract: ADR 0543 (decisions 4 and 5); RFC 9110 (sections 9.3.6 and 11.7: CONNECT, proxy auth).
  */
@@ -48,7 +50,13 @@ async function referenceOf(request: IncomingMessage, key: string): Promise<strin
   const decoded = Buffer.from(header.slice(6), "base64").toString("utf8");
   const colon = decoded.indexOf(":");
   if (colon <= 0) return undefined;
-  const reference = decodeURIComponent(decoded.slice(0, colon));
+  let reference: string;
+  try {
+    reference = decodeURIComponent(decoded.slice(0, colon));
+  } catch {
+    // A malformed escape (`%E0%A4%A`) is unreadable credentials, not a crash.
+    return undefined;
+  }
   const token = decoded.slice(colon + 1);
   return sameToken(token, await egressProxyToken(key, reference)) ? reference : undefined;
 }
@@ -87,6 +95,8 @@ export function serveEgressProxy(options: EgressProxyOptions): Server {
       "SANDBOX_EGRESS_TOKEN_KEY is unset, so the egress proxy cannot check a sandbox",
     );
   const { gateway, policies, tokenKey, floorHosts, maxRequestBytes } = options;
+  /** Reports an error no answer can carry; the default drops it, so the proxy keeps serving. */
+  const onError = options.onError ?? (() => undefined);
 
   /** The policy of an authenticated request, or the reason it has none. */
   const policyOf = async (
@@ -99,8 +109,16 @@ export function serveEgressProxy(options: EgressProxyOptions): Server {
   };
 
   const server = createServer((request, response) => {
-    void (async () => {
-      const { policy, reference } = await policyOf(request);
+    const handle = async (): Promise<void> => {
+      let found: Awaited<ReturnType<typeof policyOf>>;
+      try {
+        found = await policyOf(request);
+      } catch (error) {
+        // The policy source failed: nothing is sent, and the sandbox sees a gateway error.
+        onError(error);
+        return answer(response, 502, "egress failed");
+      }
+      const { policy, reference } = found;
       if (reference === undefined)
         return answer(response, 407, "proxy credentials required", {
           "proxy-authenticate": CHALLENGE,
@@ -135,7 +153,13 @@ export function serveEgressProxy(options: EgressProxyOptions): Server {
           answer(response, 403, `egress denied: ${error.reason}`);
         else answer(response, 502, isRefusal(error) ? "egress failed" : "upstream failed");
       }
-    })();
+    };
+    // The last guard: an answer that throws (the sandbox hung up) ends this request, never the process.
+    handle().catch((error: unknown) => {
+      onError(error);
+      if (!response.headersSent) answer(response, 502, "egress failed");
+      else response.destroy();
+    });
   });
 
   server.on("connect", (request: IncomingMessage, socket: Duplex, head: Buffer) => {
@@ -143,8 +167,16 @@ export function serveEgressProxy(options: EgressProxyOptions): Server {
     const reject = (status: string): void => {
       socket.end(`HTTP/1.1 ${status}\r\n\r\n`);
     };
-    void (async () => {
-      const { policy, reference } = await policyOf(request);
+    const handle = async (): Promise<void> => {
+      let found: Awaited<ReturnType<typeof policyOf>>;
+      try {
+        found = await policyOf(request);
+      } catch (error) {
+        onError(error);
+        reject("502 Bad Gateway");
+        return;
+      }
+      const { policy, reference } = found;
       if (reference === undefined) {
         socket.end(
           `HTTP/1.1 407 Proxy Authentication Required\r\nProxy-Authenticate: ${CHALLENGE}\r\n\r\n`,
@@ -191,7 +223,8 @@ export function serveEgressProxy(options: EgressProxyOptions): Server {
           closed = true;
           socket.destroy();
           upstream.destroy();
-          void close(bytesOut, bytesIn);
+          // The tunnel is over, so a failed audit write cannot refuse it; it is reported, never left unhandled.
+          close(bytesOut, bytesIn).catch(onError);
         };
         upstream.on("error", () => {
           reject("502 Bad Gateway");
@@ -203,7 +236,11 @@ export function serveEgressProxy(options: EgressProxyOptions): Server {
       } catch (error) {
         reject(error instanceof EgressDeniedError ? "403 Forbidden" : "502 Bad Gateway");
       }
-    })();
+    };
+    handle().catch((error: unknown) => {
+      onError(error);
+      socket.destroy();
+    });
   });
   return server;
 }

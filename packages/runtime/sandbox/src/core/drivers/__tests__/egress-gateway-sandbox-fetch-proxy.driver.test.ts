@@ -9,7 +9,7 @@
 import { afterEach, describe, expect, it } from "@stackra/testing";
 import { vi } from "vitest";
 
-import { EgressGatewayFetchProxyDriver } from "#core/drivers/egress-gateway-fetch-proxy.driver";
+import { EgressGatewayFetchProxyDriver } from "#core/drivers/egress-gateway-sandbox-fetch-proxy.driver";
 import { MemoryEgressPolicySourceDriver } from "#core/drivers/memory-egress-policy-source.driver";
 import { POLICY, egressGateway, stubFetch } from "#core/__tests__/fixtures/egress.fixture";
 

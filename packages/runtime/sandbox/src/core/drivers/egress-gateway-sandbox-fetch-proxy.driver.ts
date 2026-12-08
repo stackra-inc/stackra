@@ -6,7 +6,9 @@
  *          audit. The text body goes out as is and the response body comes back decoded as UTF-8.
  * Boundary: a reference with no policy is audited (`no_policy`) and refused; a denial reaches the code as a rejected
  *           `fetch`. `Sandbox` has already checked the run's own origin list; the gateway's allow-list is the second,
- *           policy-wide check. Web-standard, so it runs on every target.
+ *           policy-wide check. Web-standard, so it runs on every target. The file is named `egress-gateway-sandbox-
+ *           fetch-proxy` so gen derives the driver name `egress_gateway` (the stem minus the port's name), which is the
+ *           value `sandbox.fetchProxy` selects; any other stem leaves the port unresolved at boot.
  * Runtime: isomorphic
  * Governing contract: ADR 0543 (decision 4: the gateway backs the code step's fetch proxy); ADR 0154 (decision 5).
  */
