@@ -384,6 +384,24 @@ describe("emitWiring", () => {
       );
     // A service that does not run the scheduler binds none.
     expect(emitWiring(COMMERCE_IR)).not.toContain("SchedulerService");
+    // Nor one that does not declare a package the service's tokens come from (an engine starter without locking):
+    // binding it would refuse gen with generated_dependency_missing.
+    const locked = {
+      ...scheduler,
+      services: [
+        {
+          class: "SchedulerService",
+          from: "@stackra/scheduler",
+          deps: [{ class: { name: "Locks", from: "@stackra/locking" } }],
+        },
+      ],
+    };
+    expect(
+      emitWiring({
+        ...declaring,
+        dependencies: [{ package: "@stackra/scheduler", manifest: locked }],
+      }),
+    ).not.toContain("SchedulerService");
   });
 
   it("binds FieldCipher over a declared KeyProvider for a service with encrypted fields (STA-2664 (l))", () => {

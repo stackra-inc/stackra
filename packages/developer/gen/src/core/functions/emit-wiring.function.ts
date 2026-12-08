@@ -795,9 +795,21 @@ export function emitWiring(
     for (const dep of pipelinePorts(ir)) used.push({ module: ir.member, dep });
     // What the generated boot resolves for a declared package; nothing injects it, so without these rows boot stops
     // at "Nothing binds OutboxWriterService" (STA-2664 (n)).
-    for (const { packages, services } of BOOT_SERVICES)
+    // A `whenDeclared` row binds a service only where the member declares every package its tokens come from, so
+    // gen never refuses a service that does not use it (the scheduler's `Locks` in an engine starter, STA-3765).
+    const listed = dependencyServices(ir);
+    const buildable = (service: ClassRef): boolean =>
+      (listed.get(`${packageOf(service.from)}#${service.name}`) ?? []).every(
+        (dep) =>
+          /^[#.]/.test(dep.class.from) ||
+          packageOf(dep.class.from) === ir.package ||
+          declares(packageOf(dep.class.from)),
+      );
+    for (const { packages, services, whenDeclared } of BOOT_SERVICES)
       if (packages.some(declares))
-        for (const service of services) used.push({ module: ir.member, dep: { class: service } });
+        for (const service of services)
+          if (whenDeclared !== true || buildable(service))
+            used.push({ module: ir.member, dep: { class: service } });
     // The cipher's key provider, which nothing injects either: its table comes from a declared package (tenancy's).
     if (encrypted) used.push({ module: ir.member, dep: { class: KEY_PROVIDER } });
   }
