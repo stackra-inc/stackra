@@ -1,11 +1,22 @@
 # yaml-language-server: $schema=https://static.figentra.com/schemas/runway/service.json
 # Stackra file contract:
-# Purpose: the health member's runway (ADR 0296): what it needs per environment beyond what gen derives. It declares
-#          nothing yet; where it ships is the root runway's (`targets`, `environments.<env>.destinations`).
+# Purpose: the health member's runway (ADR 0296): what it needs per environment beyond what gen derives. Where it
+#          ships is the root runway's (`targets`, `environments.<env>.destinations`). It declares one thing: the
+#          durable action stores of each deployed environment the root declares (STA-2798), since the pipeline check
+#          runs its query through `@stackra/actions`, whose idempotency and rate-limit stores the manifest binds.
 # Boundary: no root fact and no secret value. No dev port: `stackra gen` writes launch entries only for a member
-#           runway with one, so this file changes no generated file.
-# Governing contract: ADR 0296, ADR 0352; STA-2100 (every member has a runway.yaml)
+#           runway with one. `dev` keeps the memory stores, which no deployed check applies to.
+# Governing contract: ADR 0296, ADR 0352; STA-2100 (every member has a runway.yaml); STA-2798 (durable action stores,
+#                     `checkActionStores`); STA-2877.
 $schema: "@stackra/runway/schema/service.json"
 version: 3
 
-environments: {}
+environments:
+  production:
+    config:
+      # Durable action stores: memory forgets Idempotency-Keys on a restart and splits the rate limit per instance,
+      # so `stackra validate` and the boot refuse it in a deployed environment. `postgres` is the candidate
+      # `@stackra/database` adds, over the action-store tables in this member's compiled migrations.
+      actions.stores:
+        idempotency: postgres
+        rateLimit: postgres
