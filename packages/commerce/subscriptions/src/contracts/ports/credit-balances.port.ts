@@ -13,7 +13,7 @@ import { Port } from "@stackra/contracts";
 import type { CreditGrant } from "#contracts/types/credit-grant.type";
 
 /**
- * Keeps credits.
+ * Keeps the credits.
  *
  * @example
  * const left = await balances.spend("usr_1", 20, "job_42", now);

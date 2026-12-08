@@ -26,7 +26,7 @@ export class CreditBalanceQuery extends Query({
   actors: [ActorKind.User],
   endpoint: { method: HttpMethod.Get, path: "/app/credits/balance" },
 }) {
-  /** Credit balances. */
+  /** The credit balances. */
   private readonly credits: CreditService;
 
   /**

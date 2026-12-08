@@ -28,7 +28,7 @@ import { InsufficientCreditsError } from "#core/errors/insufficient-credits.erro
  * await credits.grant(customerId, packCode, reference, now); // once the payment is confirmed
  */
 export class CreditService extends Service {
-  /** The catalogue. */
+  /** The prices and packs. */
   private readonly plans: SubscriptionPlans;
 
   /** Where credits are kept. */
@@ -126,7 +126,7 @@ export class CreditService extends Service {
   }
 
   /**
-   * Pack `code`.
+   * The pack with code `code`.
    *
    * @throws CreditPackNotFoundError.
    */

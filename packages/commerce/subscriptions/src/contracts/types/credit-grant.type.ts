@@ -13,19 +13,19 @@ export interface CreditGrant {
   /** The purchase's payment reference. */
   readonly id: string;
 
-  /** The customer. */
+  /** The customer it belongs to. */
   readonly customerId: string;
 
   /** The pack bought. */
   readonly packCode: string;
 
-  /** Credits granted. */
+  /** How many credits were granted. */
   readonly credits: number;
 
-  /** Credits left. */
+  /** How many credits are left. */
   readonly remaining: number;
 
-  /** When granted. */
+  /** When it was granted. */
   readonly grantedAt: Date;
 
   /** When the remaining credits lapse; absent never. */

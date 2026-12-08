@@ -21,10 +21,10 @@ import type { SubscriptionPrice } from "#contracts/types/subscription-price.type
  * plans.offer([proMonthly], [credits500]);
  */
 export class MemorySubscriptionPlansDriver extends Driver(SubscriptionPlans) {
-  /** The prices. */
+  /** The prices on sale. */
   private priceList: readonly SubscriptionPrice[] = [];
 
-  /** The packs. */
+  /** The packs on sale. */
   private packList: readonly CreditPack[] = [];
 
   /** Replaces the catalogue. */
@@ -33,22 +33,22 @@ export class MemorySubscriptionPlansDriver extends Driver(SubscriptionPlans) {
     this.packList = packs;
   }
 
-  /** One price. */
+  /** One price by id. */
   async price(id: string): Promise<SubscriptionPrice | null> {
     return this.priceList.find((price) => price.id === id) ?? null;
   }
 
-  /** Every price. */
+  /** Every price on sale. */
   async prices(): Promise<readonly SubscriptionPrice[]> {
     return this.priceList;
   }
 
-  /** One pack. */
+  /** One pack by code. */
   async creditPack(code: string): Promise<CreditPack | null> {
     return this.packList.find((pack) => pack.code === code) ?? null;
   }
 
-  /** Every pack. */
+  /** Every pack on sale. */
   async creditPacks(): Promise<readonly CreditPack[]> {
     return this.packList;
   }

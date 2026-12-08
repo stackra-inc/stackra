@@ -34,7 +34,7 @@ export class MemorySubscriptionsDriver extends Driver(Subscriptions) {
   /** Subscriptions by id. */
   private readonly rows = new Map<string, Subscription>();
 
-  /** One subscription. */
+  /** One subscription by id. */
   async find(id: string): Promise<Subscription | null> {
     return this.rows.get(id) ?? null;
   }
@@ -46,7 +46,7 @@ export class MemorySubscriptionsDriver extends Driver(Subscriptions) {
       .toSorted((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
   }
 
-  /** Writes one. */
+  /** Writes one subscription. */
   async save(subscription: Subscription): Promise<void> {
     this.rows.set(subscription.id, subscription);
   }

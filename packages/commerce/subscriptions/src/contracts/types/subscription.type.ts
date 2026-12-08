@@ -12,7 +12,7 @@ import type { SavedMethod } from "@stackra/payments/contracts";
 
 import type { SubscriptionStatus } from "#contracts/enums/subscription-status.enum";
 
-/** A subscription. */
+/** A customer's subscription. */
 export interface Subscription {
   /** The subscription's id. */
   readonly id: string;

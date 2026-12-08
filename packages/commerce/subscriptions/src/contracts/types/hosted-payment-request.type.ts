@@ -16,7 +16,7 @@ export interface HostedPaymentRequest {
   /** The Market the provider is picked by. */
   readonly market: string;
 
-  /** The amount. */
+  /** The amount to pay. */
   readonly amount: Money;
 
   /** What the customer sees. */

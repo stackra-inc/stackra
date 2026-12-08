@@ -9,7 +9,7 @@
 
 /** A subscription to start. */
 export interface StartSubscription {
-  /** The customer. */
+  /** The subscribing customer. */
   readonly customerId: string;
 
   /** The Market the provider is picked by. */

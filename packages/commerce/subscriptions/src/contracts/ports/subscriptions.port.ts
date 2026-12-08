@@ -12,7 +12,7 @@ import { Port } from "@stackra/contracts";
 import type { Subscription } from "#contracts/types/subscription.type";
 
 /**
- * Keeps subscriptions.
+ * Keeps the subscriptions.
  *
  * @example
  * for (const subscription of await subscriptions.due(now, 100)) await service.renew(subscription, rules, now);
@@ -24,7 +24,7 @@ export abstract class Subscriptions extends Port {
   /** The customer's subscriptions that have not ended, newest first. */
   abstract ofCustomer(customerId: string): Promise<readonly Subscription[]>;
 
-  /** Writes `subscription`. */
+  /** Writes `subscription` whole. */
   abstract save(subscription: Subscription): Promise<void>;
 
   /** At most `limit` subscriptions due for a renewal or a retry at `now`. */

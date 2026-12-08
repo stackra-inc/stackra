@@ -15,7 +15,7 @@ import { z } from "zod";
  * CreditBalanceView.create(values);
  */
 export class CreditBalanceView extends Schema {
-  /** Live credits. */
+  /** The live credits left. */
   @Int({ min: 0 })
   credits!: number;
 }

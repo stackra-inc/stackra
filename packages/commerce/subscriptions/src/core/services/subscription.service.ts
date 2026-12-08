@@ -55,7 +55,7 @@ export class SubscriptionService extends Service {
   /** Where subscriptions are kept. */
   private readonly subscriptions: Subscriptions;
 
-  /** The catalogue. */
+  /** The prices and packs. */
   private readonly plans: SubscriptionPlans;
 
   /** Takes the money. */
@@ -331,7 +331,7 @@ export class SubscriptionService extends Service {
   }
 
   /**
-   * Subscription `id`.
+   * The subscription with id `id`.
    *
    * @throws SubscriptionNotFoundError.
    */
@@ -389,7 +389,7 @@ export class SubscriptionService extends Service {
   }
 
   /**
-   * Price `id`.
+   * The price with id `id`.
    *
    * @throws SubscriptionPriceNotFoundError.
    */

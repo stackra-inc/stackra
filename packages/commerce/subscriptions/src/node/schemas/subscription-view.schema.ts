@@ -30,7 +30,7 @@ export class SubscriptionView extends Schema {
   /** The price it switches to at the next renewal. */
   pendingPriceId?: string;
 
-  /** Its state. */
+  /** Its lifecycle state. */
   status!: string;
 
   /** When the period started. */

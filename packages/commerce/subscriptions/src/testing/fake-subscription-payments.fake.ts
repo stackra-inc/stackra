@@ -17,7 +17,7 @@ import type { RenewalAnswer } from "#contracts/types/renewal-answer.type";
 import type { RenewalCharge } from "#contracts/types/renewal-charge.type";
 
 /**
- * Records payments.
+ * Records every payment.
  *
  * @example
  * const payments = new FakeSubscriptionPayments();
