@@ -124,7 +124,8 @@ the run (`AuditExportFailedError`, retryable); a retry re-sends the range, so th
 The `https` driver POSTs each batch (`content-type: application/x-ndjson`) to `AccessLogConfig.exportUrl` (HTTPS only)
 with the `ACCESS_LOG_EXPORT_TOKEN` secret as a bearer token when set; Splunk HEC, Datadog, Elastic or a log shipper
 takes it. No S3 driver ships: this package has no S3 client; a host's own class (`@Replaces(AuditExportSink)`) over its
-object store fills that role.
+object store fills that role. The driver calls only the global `fetch`, so it declares `runtimes: ["node", "worker"]`
+and a service sent to `cloudflare-workers` keeps it in its Workers wiring (ADR 0542 decision 5).
 
 ```ts
 // runway: config.access_log.exportUrl = https://siem.acme.example/ingest; secret ACCESS_LOG_EXPORT_TOKEN

@@ -8,8 +8,12 @@
  *           HTTPS, so audit records never travel in clear text. Anything but a 2xx answer, or a network failure, is
  *           `AuditExportFailedError` (retryable); the token and the records never reach the error. Server only: it
  *           holds a secret. No S3 driver ships: this package has no S3 client (a host's own class replaces this one).
+ *           It lists `worker` in `runtimes` (ADR 0542 decision 5, STA-3678): it imports no Node module and calls only
+ *           the global `fetch`, so a service sent to `cloudflare-workers` keeps it in its Workers wiring instead of
+ *           gen refusing the service with `worker_driver_not_loadable`.
  * Runtime: node
- * Governing contract: ADR 0212 (decision 3); ADR 0294 (decisions 15 and 16); ADR 0173; STA-1579.
+ * Governing contract: ADR 0212 (decision 3); ADR 0294 (decisions 15 and 16); ADR 0173; ADR 0542 (decision 5);
+ *                     STA-1579; STA-3678.
  */
 import { Driver } from "@stackra/container";
 
@@ -23,7 +27,10 @@ import { AuditExportFailedError } from "#core/errors/audit-export-failed.error";
  * @example
  * // runway: config.access_log.exportUrl = https://siem.acme.example/ingest; secret ACCESS_LOG_EXPORT_TOKEN
  */
-export class HttpsAuditExportSinkDriver extends Driver(AuditExportSink) {
+export class HttpsAuditExportSinkDriver extends Driver(AuditExportSink, {
+  // Web-standard (`fetch` only), so the Workers wiring may load it as well as the engine (ADR 0542 decision 5).
+  runtimes: ["node", "worker"],
+}) {
   /** The endpoint and its token. */
   private readonly config: AccessLogConfig;
 

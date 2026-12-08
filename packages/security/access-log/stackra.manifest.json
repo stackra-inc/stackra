@@ -593,7 +593,8 @@
                 "from": "@stackra/access-log"
               }
             }
-          ]
+          ],
+          "runtimes": ["node", "worker"]
         }
       }
     },
