@@ -11,7 +11,7 @@ import type { RequirementItem } from "#contracts/types/requirement-item.type";
 
 /** One store's checklist. */
 export interface RequirementsStoreChecklist {
-  /** The store. */
+  /** The store this checklist is for (`app_store` or `google_play`). */
   readonly store: RequirementStore;
   /** True when every required item is done, so the app may be published to the store. */
   readonly ready: boolean;
