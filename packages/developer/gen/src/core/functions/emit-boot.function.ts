@@ -62,6 +62,7 @@
 import type { StackraManifest } from "@stackra/contracts";
 
 import { databaseBootLines } from "#core/functions/database-boot-lines.function";
+import { devOwnerBootLines } from "#core/functions/dev-owner-boot-lines.function";
 import { generatedHeader } from "#core/functions/generated-header.function";
 import { hasEncryptedFields } from "#core/functions/has-encrypted-fields.function";
 import { inboxProducersOf } from "#core/functions/inbox-producers-of.function";
@@ -238,33 +239,7 @@ export function emitBoot(ir: MemberIR, built?: StackraManifest): string | undefi
       "    }",
       "  }",
     );
-  if (devRole)
-    steps.push(
-      "  // stackra dev only: the seeded dev user holds owner at the root (STA-2810); devSignInUser answers no one in",
-      "  // any other environment, and a deployment carrying the dev issuer's keys never boots.",
-      "  const devUser = devSignInUser(container);",
-      ...(devRoot
-        ? [
-            devHome
-              ? "  // With tenancy the dev token acts in the dev tenant by default (STA-2829): the tenant node under the root, its"
-              : "  // The dev token acts in the dev scope by default (STA-2829): its node under the root, at the first level the",
-            devHome
-              ? "  // id the workspace's dev scope, and the dev user's owner snapshot in that tenant's partition."
-              : "  // tree allows there, and the dev user's owner snapshot in that scope's partition.",
-            "  if (devUser !== undefined) {",
-            "    const devRoot = await seedScopeRoot(container);",
-            "    const devId = devSignInScope(container);",
-            devHome
-              ? "    const devScope = await seedDevTenant(container, devRoot, devId);"
-              : '    const devScope = await seedScopeNode(container, devRoot, { id: devId, label: "dev", name: "Dev scope" });',
-            "    // a dev set naming a scope the boot could not add: every call of the default dev token would be refused",
-            "    if (devId !== undefined && devScope === undefined)",
-            '      console.warn("stackra dev: the dev scope was not added to the scope tree, so the default dev token is refused; restart stackra dev after stackra gen, or use stackra dev token --platform");',
-            "    await seedDevOwner(container, devUser, devRoot, devScope);",
-            "  }",
-          ]
-        : ["  if (devUser !== undefined) await seedDevOwner(container, devUser);"]),
-    );
+  if (devRole) steps.push(...devOwnerBootLines({ devRoot, devHome, indent: "  " }));
   if (outbox)
     steps.push(
       "  if (options.relay !== false) {",

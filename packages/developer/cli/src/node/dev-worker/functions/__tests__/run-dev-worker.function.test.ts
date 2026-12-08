@@ -6,13 +6,16 @@
  *          watcher and removes the dev variables when the Worker stops; an edit under `src/` runs the export and the
  *          migrations again; an edit the Worker stops before (pending, or with gen still running) writes no dev
  *          variables after the stop; a failed migration stops before the Worker starts; a service with no Workers
- *          member is refused.
+ *          member is refused; the module seeders run over the direct URL after the migrations, again after an edit,
+ *          and a failing one stops before the Worker starts; the dev variables carry the dev run marker naming the dev
+ *          database (`pglite`, or `postgres` for a developer's own), by which the Worker's boot seeds in dev
+ *          (STA-3793).
  * Boundary: test only; every collaborator is a fake (`DevWorkerDeps`), so no gen, database, wrangler or timer runs.
  *           The dev sign-in key pair is written under the temporary workspace.
  * Runtime: node (vitest)
- * Governing contract: ADR 0022 (test placement); ADR 0542 (decisions 1 to 4 and 11); STA-3294 (Q10).
+ * Governing contract: ADR 0022 (test placement); ADR 0542 (decisions 1 to 4 and 11); STA-3294 (Q10); STA-3793.
  */
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { afterEach, beforeEach, describe, expect, it } from "@stackra/testing";
@@ -62,9 +65,13 @@ function contextAt(cwd: string): { context: CliContext; output: () => string } {
 function fakes(
   options: {
     migrate?: number;
+    /** The seeding's exit code. */
+    seed?: number;
     onTool?: () => Promise<void>;
     /** How long each export after the first takes, so a test can stop the Worker while gen runs. */
     reexportMs?: number;
+    /** Where the dev database comes from: PGlite by default, or the developer's own URL. */
+    source?: "pglite" | "url";
   } = {},
 ): {
   deps: DevWorkerDeps;
@@ -89,7 +96,7 @@ function fakes(
       log.push(`database ${member}`);
       return {
         url: URL,
-        source: "pglite",
+        source: options.source ?? "pglite",
         stop: async () => {
           log.push("database stop");
         },
@@ -98,6 +105,10 @@ function fakes(
     migrate: async (_context, url) => {
       log.push(`migrate ${url === URL ? "url" : "other"}`);
       return options.migrate ?? 0;
+    },
+    seed: async (_context, url) => {
+      log.push(`seed ${url === URL ? "url" : "other"}`);
+      return options.seed ?? 0;
     },
     runTool: async (run) => {
       tools.push(run);
@@ -135,6 +146,7 @@ describe("runDevWorker", () => {
       "export example",
       "database example",
       "migrate url",
+      "seed url",
       "crons * * * * * http://127.0.0.1:4000",
       "watch src",
       "tool",
@@ -167,6 +179,7 @@ describe("runDevWorker", () => {
     expect(await runDevWorker(context, fake.deps)).toBe(0);
     expect(fake.log.filter((line) => line === "export example")).toHaveLength(2);
     expect(fake.log.filter((line) => line === "migrate url")).toHaveLength(2);
+    expect(fake.log.filter((line) => line === "seed url")).toHaveLength(2);
   });
 
   it("cancels a pending re-export when the Worker stops, so no dev variables are written after", async () => {
@@ -210,6 +223,38 @@ describe("runDevWorker", () => {
       setTimeout(resolve, 400);
     });
     expect(existsSync(join(member, ".stackra", "worker", ".dev.vars"))).toBe(false);
+  });
+
+  it.each([
+    ["pglite", "pglite"],
+    ["url", "postgres"],
+  ] as const)(
+    "marks the local dev run in the dev variables with a %s database (STA-3793)",
+    async (source, marker) => {
+      workspace = makeWorkerWorkspace();
+      const { member } = workspace;
+      const { context } = contextAt(member);
+      let vars = "";
+      const { deps } = fakes({
+        source,
+        onTool: async () => {
+          vars = readFileSync(join(member, ".stackra", "worker", ".dev.vars"), "utf8");
+        },
+      });
+      expect(await runDevWorker(context, deps)).toBe(0);
+      expect(vars).toContain(`STACKRA_WORKER_DEV_RUN='${marker}'`);
+      // the marker names the database kind only: the URL itself stays in wrangler's environment
+      expect(vars).not.toContain(URL);
+    },
+  );
+
+  it("stops before the Worker when a module seeder fails (STA-3793)", async () => {
+    workspace = makeWorkerWorkspace();
+    const { context } = contextAt(workspace.member);
+    const { deps, log } = fakes({ seed: 4 });
+    expect(await runDevWorker(context, deps)).toBe(4);
+    expect(log).not.toContain("tool");
+    expect(log).toContain("database stop");
   });
 
   it("stops before the Worker when the migrations fail", async () => {

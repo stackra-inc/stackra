@@ -29,9 +29,13 @@
  *           Function`, with which MikroORM builds each entity's hydrators, comparators and key getters: the boot hands
  *           `connect` the `compiledFunctions` that `compileOrmFunctions` generated in Node for the same entities, from
  *           the same `hyperdriveOrmShape`, and a function still generated at boot fails it with what to do about it.
+ *           With `singleSession` (the local `stackra dev` run on PGlite only, STA-3793) each invocation opens one
+ *           connection and a `requiresNew` inside a running transaction runs as a savepoint of it (`SHARED_SESSIONS`):
+ *           PGlite serves one session, and a second connection would wait on the first one's transaction forever.
  * Runtime: worker
  * Governing contract: ADR 0542 (decisions 3 and 5); ADR 0014; ADR 0097; ADR 0327 (decisions 3 and 5); ADR 0473 (the
- *                     2026-11-26 note: the gate); STA-2868 (the container instance delegates); `.agents/rules/tenancy.md`.
+ *                     2026-11-26 note: the gate); STA-2868 (the container instance delegates); `.agents/rules/tenancy.md`;
+ *                     STA-3793 (one session in a dev run on PGlite).
  */
 import { AsyncLocalStorage } from "node:async_hooks";
 
@@ -48,6 +52,7 @@ import { CONNECTION_GATES } from "#core/constants/connection-gates.constant";
 import { DATABASE_CONFIG_SCHEMA } from "#core/constants/database-config-schema.constant";
 import { POOL_GATE_DEFAULTS } from "#core/constants/pool-gate-defaults.constant";
 import { REGISTERED_ENTITIES } from "#core/constants/registered-entities.constant";
+import { SHARED_SESSIONS } from "#core/constants/shared-sessions.constant";
 import { closeConnectedOrm } from "#core/functions/close-connected-orm.function";
 import { connectDetachedRuns } from "#core/functions/connect-detached-runs.function";
 import { contextEntityManager } from "#core/functions/context-entity-manager.function";
@@ -115,11 +120,15 @@ export class HyperdriveDatabaseDriver extends Driver(Database) {
   static async connect(options: HyperdriveDatabaseOptions): Promise<HyperdriveDatabaseDriver> {
     // the binding must exist before anything else: a missing one is a wiring error to report at boot
     const { connectionString } = readHyperdriveBinding(options.binding);
+    // One session (the local dev run on PGlite, STA-3793): one connection per invocation, nothing nests past it.
+    const single = options.singleSession === true;
     const settings: HyperdriveSettings = {
       binding: options.binding,
-      connections:
-        options.connections ?? DATABASE_CONFIG_SCHEMA.shape.hyperdrive.parse(undefined).connections,
-      nesting: options.nesting ?? POOL_GATE_DEFAULTS.nesting,
+      connections: single
+        ? 1
+        : (options.connections ??
+          DATABASE_CONFIG_SCHEMA.shape.hyperdrive.parse(undefined).connections),
+      nesting: single ? 1 : (options.nesting ?? POOL_GATE_DEFAULTS.nesting),
       waitMs: timeoutMilliseconds(options.acquireTimeout ?? POOL_GATE_DEFAULTS.acquireTimeout),
     };
     // a bad count fails the boot, not the first request: the gate each invocation builds checks the same way
@@ -175,6 +184,8 @@ export class HyperdriveDatabaseDriver extends Driver(Database) {
       orm.em.getDriver(),
       new InvocationConnectionGate(() => requireHyperdriveInvocation().gate),
     );
+    // a requiresNew inside a running transaction becomes a savepoint of it (runTransaction, CrudService)
+    if (single) SHARED_SESSIONS.add(orm.em.getDriver());
     const driver = new HyperdriveDatabaseDriver(orm);
     driver.settings = settings;
     ACTIVE_DATABASE.current = driver;
