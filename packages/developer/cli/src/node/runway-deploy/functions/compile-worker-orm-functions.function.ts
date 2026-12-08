@@ -6,7 +6,7 @@
  *          disallowed"), so the Workers boot hands `HyperdriveDatabaseDriver.connect` the functions
  *          `compileOrmFunctions` (`@stackra/database/node`) made ahead of time. This step bundles the member's own
  *          `#stackra/registrations` (which registers its entities in the Worker's order) with the esbuild that wrangler
- *          bundles the Worker with, loads that bundle in Node, runs the member's `compileOrmFunctions` over the
+ *          bundles the Worker with, runs that bundle in a fresh Node process, runs the member's `compileOrmFunctions` over the
  *          registered entities, and writes the module over gen's stand-in (`WORKER_FILES.ormFunctions`).
  * Boundary: runs only where gen wrote the stand-in's types (`WORKER_FILES.ormFunctionTypes`: a Workers boot that
  *           connects Hyperdrive); otherwise it does nothing. Every package import stays external, so Node loads the
