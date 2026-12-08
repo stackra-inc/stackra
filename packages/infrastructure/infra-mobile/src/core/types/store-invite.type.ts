@@ -15,7 +15,7 @@ import type { AppStoreKeyRef } from "#core/types/app-store-key-ref.type";
 
 /** A scope's invite-first store account. */
 export type StoreInvite = {
-  /** The store. */
+  /** The app store this invite is for. */
   readonly store: MobileStore;
   /** The scope the invite belongs to; every change checks it against the running call's scope. */
   readonly scopeId: string;

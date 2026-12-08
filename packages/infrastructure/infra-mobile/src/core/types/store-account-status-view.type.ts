@@ -16,7 +16,7 @@ import type { StoreInviteStep } from "#core/enums/store-invite-step.enum";
 
 /** A scope's store account, as a reader sees it. */
 export type StoreAccountStatusView = {
-  /** The store. */
+  /** The app store this view is for. */
   readonly store: MobileStore;
   /** Where the account stands. */
   readonly status: StoreAccountStatus;

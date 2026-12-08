@@ -10,7 +10,9 @@
  */
 import { StoreAccountStatus } from "#core/enums/store-account-status.enum";
 import { StoreInviteRefusedError } from "#core/errors/store-invite-refused.error";
+import { ownStoreInvite } from "#core/functions/own-store-invite.function";
 import type { StoreInvite } from "#core/types/store-invite.type";
+import type { StoreInviteContext } from "#core/types/store-invite-context.type";
 
 /**
  * The invite with the member's "sent" recorded.
@@ -21,12 +23,8 @@ import type { StoreInvite } from "#core/types/store-invite.type";
  * @example
  * const sent = markStoreInviteSent(invite, { scopeId: "scp_acme", at: new Date() });
  */
-export function markStoreInviteSent(
-  invite: StoreInvite,
-  context: { readonly scopeId: string; readonly at: Date },
-): StoreInvite {
-  if (invite.scopeId !== context.scopeId)
-    throw new StoreInviteRefusedError("scope_mismatch", invite.store);
+export function markStoreInviteSent(invite: StoreInvite, context: StoreInviteContext): StoreInvite {
+  ownStoreInvite(invite, context.scopeId);
   if (invite.status === StoreAccountStatus.Revoked)
     throw new StoreInviteRefusedError("revoked", invite.store);
   return { ...invite, sentAt: invite.sentAt ?? context.at.toISOString() };
