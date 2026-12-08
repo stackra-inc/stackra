@@ -213,6 +213,7 @@ import { FREE_RATING } from "#src/registry/components/free/rating";
 import { FREE_REACTION_BUTTON } from "#src/registry/components/free/reaction-button";
 import { FREE_REASONING } from "#src/registry/components/free/reasoning";
 import { FREE_RECURRENCE_EDITOR } from "#src/registry/components/free/recurrence-editor";
+import { FREE_REQUIREMENTS_CENTER } from "#src/registry/components/free/requirements-center";
 import { FREE_RESULT } from "#src/registry/components/free/result";
 import { FREE_REVEAL } from "#src/registry/components/free/reveal";
 import { FREE_RICH_TEXT_EDITOR } from "#src/registry/components/free/rich-text-editor";
@@ -526,6 +527,7 @@ export const COMPONENTS: readonly ComponentEntry[] = Object.freeze([
   FREE_PROGRESS_BAR,
   FREE_PROGRESS_CIRCLE,
   FREE_PULL_TO_REFRESH,
+  FREE_REQUIREMENTS_CENTER,
   FREE_RESULT,
   FREE_ROUTE_PROGRESS,
   FREE_SAVE_BAR,

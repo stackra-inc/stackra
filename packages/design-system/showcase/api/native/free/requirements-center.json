@@ -1,0 +1,241 @@
+{
+  "generatedFrom": {
+    "hash": "7dab0421b67c2e11",
+    "propsFiles": ["ui/src/native/requirements-center/requirements-center.props.ts"]
+  },
+  "importLine": "import { RequirementsCenter } from \"@stackra/ui/native\";",
+  "key": "free/requirements-center",
+  "parts": [
+    {
+      "events": [
+        {
+          "description": "Called by the error state's retry button.",
+          "name": "onRetry",
+          "required": false,
+          "source": "stackra",
+          "type": "() => void"
+        },
+        {
+          "description": "Called with the store each time the choice changes.",
+          "name": "onStoreChange",
+          "required": false,
+          "source": "stackra",
+          "type": "(store: \"app_store\" | \"google_play\") => void"
+        },
+        {
+          "description": "Starts a requirement that is not started.",
+          "name": "onStart",
+          "required": false,
+          "source": "stackra",
+          "type": "(id: string) => Promise<unknown>"
+        },
+        {
+          "description": "Records the member's attested answer.",
+          "name": "onAttest",
+          "required": false,
+          "source": "stackra",
+          "type": "(id: string, answer: string) => Promise<unknown>"
+        },
+        {
+          "description": "Marks the requirement as waiting on the store, with an optional note.",
+          "name": "onMarkWaiting",
+          "required": false,
+          "source": "stackra",
+          "type": "(id: string, note?: string | undefined) => Promise<unknown>"
+        },
+        {
+          "description": "Marks the requirement done.",
+          "name": "onComplete",
+          "required": false,
+          "source": "stackra",
+          "type": "(id: string) => Promise<unknown>"
+        },
+        {
+          "description": "Runs the requirement's automatic check.",
+          "name": "onRunCheck",
+          "required": false,
+          "source": "stackra",
+          "type": "(id: string) => Promise<unknown>"
+        },
+        {
+          "description": "Sends a message to support about the requirement. It resolves with the support conversation's id when the host\nhas it, so the button can say the conversation is open.",
+          "name": "onContactSupport",
+          "required": false,
+          "source": "stackra",
+          "type": "(id: string, message: string) => Promise<string | void | undefined>"
+        }
+      ],
+      "name": "RequirementsCenter",
+      "props": [
+        {
+          "description": "The checklists, one per store, in the order the stores show.",
+          "name": "checklists",
+          "required": true,
+          "source": "stackra",
+          "type": "readonly RequirementsStoreChecklist[]"
+        },
+        {
+          "description": "True while the checklists load.",
+          "name": "isLoading",
+          "required": false,
+          "source": "stackra",
+          "type": "boolean"
+        },
+        {
+          "description": "True when the checklists could not load: the error state shows, with `onRetry` as its button.",
+          "name": "isError",
+          "required": false,
+          "source": "stackra",
+          "type": "boolean"
+        },
+        {
+          "description": "The chosen store, for a controlled switch; pair it with `onStoreChange`.",
+          "name": "store",
+          "required": false,
+          "source": "stackra",
+          "type": "\"app_store\" | \"google_play\""
+        },
+        {
+          "description": "The store chosen at the start, for an uncontrolled switch. Defaults to the first checklist's.",
+          "name": "defaultStore",
+          "required": false,
+          "source": "stackra",
+          "type": "\"app_store\" | \"google_play\""
+        },
+        {
+          "description": "The locale the requirements' own texts are picked in. Defaults to the provider's locale, falling back to `en`.",
+          "name": "locale",
+          "required": false,
+          "source": "stackra",
+          "type": "string"
+        },
+        {
+          "description": "The level of the store headings and the state headings, under the page's `h1`. Defaults to 2.",
+          "name": "headingLevel",
+          "required": false,
+          "source": "stackra",
+          "type": "1 | 2 | 4 | 3 | 5 | 6"
+        },
+        {
+          "description": "Uniwind's class names on the wrapping View.",
+          "name": "className",
+          "required": false,
+          "source": "stackra",
+          "type": "string"
+        },
+        {
+          "description": "Used to reference react managed views from native code.",
+          "name": "id",
+          "required": false,
+          "source": "heroui",
+          "type": "string"
+        },
+        {
+          "description": "",
+          "name": "style",
+          "required": false,
+          "source": "heroui",
+          "type": "StyleProp<ViewStyle>"
+        },
+        {
+          "description": "Used to locate this view in end-to-end tests.",
+          "name": "testID",
+          "required": false,
+          "source": "heroui",
+          "type": "string"
+        },
+        {
+          "description": "",
+          "name": "...AccessibilityProps",
+          "required": false,
+          "source": "heroui",
+          "type": "AccessibilityProps"
+        },
+        {
+          "description": "",
+          "name": "...AccessibilityPropsAndroid",
+          "required": false,
+          "source": "heroui",
+          "type": "AccessibilityPropsAndroid"
+        },
+        {
+          "description": "",
+          "name": "...AccessibilityPropsIOS",
+          "required": false,
+          "source": "heroui",
+          "type": "AccessibilityPropsIOS"
+        },
+        {
+          "description": "",
+          "name": "...GestureResponderHandlers",
+          "required": false,
+          "source": "heroui",
+          "type": "GestureResponderHandlers"
+        },
+        {
+          "description": "",
+          "name": "...PointerEvents",
+          "required": false,
+          "source": "heroui",
+          "type": "PointerEvents"
+        },
+        {
+          "description": "",
+          "name": "...Touchable",
+          "required": false,
+          "source": "heroui",
+          "type": "Touchable"
+        },
+        {
+          "description": "",
+          "name": "...TVViewPropsIOS",
+          "required": false,
+          "source": "heroui",
+          "type": "TVViewPropsIOS"
+        },
+        {
+          "description": "",
+          "name": "...ViewProps",
+          "required": false,
+          "source": "heroui",
+          "type": "ViewProps"
+        },
+        {
+          "description": "",
+          "name": "...ViewPropsAndroid",
+          "required": false,
+          "source": "heroui",
+          "type": "ViewPropsAndroid"
+        },
+        {
+          "description": "",
+          "name": "...ViewPropsIOS",
+          "required": false,
+          "source": "heroui",
+          "type": "ViewPropsIOS"
+        }
+      ]
+    },
+    {
+      "name": "RequirementsChecklist",
+      "props": []
+    },
+    {
+      "name": "RequirementStepsDrawer",
+      "props": []
+    },
+    {
+      "name": "RequirementAttestForm",
+      "props": []
+    },
+    {
+      "name": "ContactSupportButton",
+      "props": []
+    },
+    {
+      "name": "RequirementStatusChip",
+      "props": []
+    }
+  ],
+  "platform": "native"
+}

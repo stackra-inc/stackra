@@ -145,6 +145,11 @@
     "propsCount": 5,
     "react": true
   },
+  "free/bottom-sheet-layer": {
+    "native": true,
+    "partsCount": 2,
+    "propsCount": 23
+  },
   "free/box-plot-chart": {
     "native": true,
     "partsCount": 1,
@@ -371,6 +376,12 @@
     "native": true,
     "partsCount": 1,
     "propsCount": 1,
+    "react": true
+  },
+  "free/contact-support-button": {
+    "native": true,
+    "partsCount": 1,
+    "propsCount": 18,
     "react": true
   },
   "free/context-menu": {
@@ -1280,6 +1291,36 @@
     "propsCount": 8,
     "react": true
   },
+  "free/requirement-attest-form": {
+    "native": true,
+    "partsCount": 1,
+    "propsCount": 20,
+    "react": true
+  },
+  "free/requirement-status-chip": {
+    "native": true,
+    "partsCount": 1,
+    "propsCount": 22,
+    "react": true
+  },
+  "free/requirement-steps-drawer": {
+    "native": true,
+    "partsCount": 1,
+    "propsCount": 13,
+    "react": true
+  },
+  "free/requirements-center": {
+    "native": true,
+    "partsCount": 6,
+    "propsCount": 29,
+    "react": true
+  },
+  "free/requirements-checklist": {
+    "native": true,
+    "partsCount": 1,
+    "propsCount": 24,
+    "react": true
+  },
   "free/result": {
     "native": true,
     "partsCount": 1,
@@ -1898,7 +1939,7 @@
   "free/voice-input": {
     "native": true,
     "partsCount": 1,
-    "propsCount": 8,
+    "propsCount": 11,
     "react": true
   },
   "free/waffle-chart": {

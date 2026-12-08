@@ -1,0 +1,188 @@
+{
+  "generatedFrom": {
+    "hash": "1016c4d8f2645ee5",
+    "propsFiles": [
+      "ui/src/native/bottom-sheet-layer/bottom-sheet-layer-content.props.ts",
+      "ui/src/native/bottom-sheet-layer/bottom-sheet-layer-portal.props.ts"
+    ]
+  },
+  "importLine": "import { BottomSheetLayerContent } from \"@stackra/ui/native\";",
+  "key": "free/bottom-sheet-layer",
+  "parts": [
+    {
+      "name": "BottomSheetLayerContent",
+      "props": [
+        {
+          "description": "The peer's sheet methods (`snapToIndex` and so on); never set without the peer.",
+          "name": "ref",
+          "required": false,
+          "source": "stackra",
+          "type": "Ref<BottomSheetMethods>"
+        },
+        {
+          "description": "Animation configuration for bottom sheet content\n- `false` or `\"disabled\"`: Disable all animations",
+          "name": "animation",
+          "required": false,
+          "source": "heroui",
+          "type": "false | \"disabled\""
+        },
+        {
+          "description": "Additional CSS class for the background",
+          "name": "backgroundClassName",
+          "required": false,
+          "source": "heroui",
+          "type": "string"
+        },
+        {
+          "description": "A scrollable node or normal view.",
+          "name": "children",
+          "required": false,
+          "source": "heroui",
+          "type": "ReactNode"
+        },
+        {
+          "description": "Additional CSS class for the bottom sheet",
+          "name": "className",
+          "required": false,
+          "source": "heroui",
+          "type": "string"
+        },
+        {
+          "description": "Additional CSS class for the container",
+          "name": "containerClassName",
+          "required": false,
+          "source": "heroui",
+          "type": "string"
+        },
+        {
+          "description": "Additional CSS class for the content container",
+          "name": "contentContainerClassName",
+          "required": false,
+          "source": "heroui",
+          "type": "string"
+        },
+        {
+          "description": "Props for the content container",
+          "name": "contentContainerProps",
+          "required": false,
+          "source": "heroui",
+          "type": "Omit<BottomSheetViewProps, \"children\">"
+        },
+        {
+          "description": "Additional CSS class for the handle",
+          "name": "handleClassName",
+          "required": false,
+          "source": "heroui",
+          "type": "string"
+        },
+        {
+          "description": "Additional CSS class for the handle indicator",
+          "name": "handleIndicatorClassName",
+          "required": false,
+          "source": "heroui",
+          "type": "string"
+        },
+        {
+          "default": "undefined",
+          "description": "View style to be applied to the sheet container component,\nit also could be an Animated Style.",
+          "name": "style",
+          "required": false,
+          "source": "heroui",
+          "type": "any"
+        },
+        {
+          "description": "",
+          "name": "...AccessibilityProps",
+          "required": false,
+          "source": "heroui",
+          "type": "AccessibilityProps"
+        },
+        {
+          "description": "",
+          "name": "...AccessibilityPropsAndroid",
+          "required": false,
+          "source": "heroui",
+          "type": "AccessibilityPropsAndroid"
+        },
+        {
+          "description": "",
+          "name": "...AccessibilityPropsIOS",
+          "required": false,
+          "source": "heroui",
+          "type": "AccessibilityPropsIOS"
+        },
+        {
+          "description": "",
+          "name": "...Attributes",
+          "required": false,
+          "source": "heroui",
+          "type": "Attributes"
+        },
+        {
+          "description": "",
+          "name": "...BottomSheetAnimationConfigs",
+          "required": false,
+          "source": "heroui",
+          "type": "BottomSheetAnimationConfigs"
+        },
+        {
+          "description": "",
+          "name": "...BottomSheetProps",
+          "required": false,
+          "source": "heroui",
+          "type": "BottomSheetProps"
+        },
+        {
+          "description": "",
+          "name": "...NullableAccessibilityProps",
+          "required": false,
+          "source": "heroui",
+          "type": "NullableAccessibilityProps"
+        }
+      ]
+    },
+    {
+      "name": "BottomSheetLayerPortal",
+      "props": [
+        {
+          "description": "False keeps the fallback sheet open on the Android back button. Defaults to true.",
+          "name": "isDismissable",
+          "required": false,
+          "source": "stackra",
+          "type": "boolean"
+        },
+        {
+          "description": "The portal content",
+          "name": "children",
+          "required": true,
+          "source": "heroui",
+          "type": "ReactNode"
+        },
+        {
+          "default": "false",
+          "description": "When true, uses a regular View instead of FullWindowOverlay on iOS.\nEnables React Native element inspector but overlay won't appear above native modals.",
+          "name": "disableFullWindowOverlay",
+          "required": false,
+          "source": "heroui",
+          "type": "boolean"
+        },
+        {
+          "description": "Optional portal host name to render into a specific portal container",
+          "name": "hostName",
+          "required": false,
+          "source": "heroui",
+          "type": "string"
+        },
+        {
+          "default": "false",
+          "description": "Controls whether VoiceOver treats the overlay window as a modal container.\nWhen `false`, VoiceOver can still access elements behind the overlay.\nWhen `true`, VoiceOver is restricted to elements inside the overlay.",
+          "name": "unstable_accessibilityContainerViewIsModal",
+          "required": false,
+          "source": "heroui",
+          "type": "boolean"
+        }
+      ]
+    }
+  ],
+  "platform": "native"
+}

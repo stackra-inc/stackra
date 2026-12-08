@@ -1,0 +1,109 @@
+{
+  "generatedFrom": {
+    "hash": "88e128ff6fea3662",
+    "propsFiles": ["ui/src/react/requirement-attest-form/requirement-attest-form.props.ts"]
+  },
+  "importLine": "import { RequirementAttestForm } from \"@stackra/ui/react\";",
+  "key": "free/requirement-attest-form",
+  "parts": [
+    {
+      "events": [
+        {
+          "description": "Called with the answer (`\"yes\"` for a confirmation); the submit spins until it settles.",
+          "name": "onSubmit",
+          "required": true,
+          "source": "stackra",
+          "type": "(answer: string) => Promise<unknown>"
+        }
+      ],
+      "name": "RequirementAttestForm",
+      "props": [
+        {
+          "description": "The question and the kind of answer.",
+          "name": "attestation",
+          "required": true,
+          "source": "stackra",
+          "type": "RequirementAttestation"
+        },
+        {
+          "description": "The answer recorded before, shown as the starting value, or null.",
+          "name": "answer",
+          "required": false,
+          "source": "stackra",
+          "type": "string | null"
+        },
+        {
+          "description": "The locale the question is picked in. Defaults to the `DesignSystemProvider`'s locale, falling back to `en`.",
+          "name": "locale",
+          "required": false,
+          "source": "stackra",
+          "type": "string"
+        },
+        {
+          "description": "True when the submit is the screen's or overlay's one main action (`core`); false draws it as `primary`. Defaults to true.",
+          "name": "isMainAction",
+          "required": false,
+          "source": "stackra",
+          "type": "boolean"
+        },
+        {
+          "description": "True to refuse input and the submit.",
+          "name": "isDisabled",
+          "required": false,
+          "source": "stackra",
+          "type": "boolean"
+        },
+        {
+          "description": "",
+          "name": "className",
+          "required": false,
+          "source": "react-aria",
+          "type": "string"
+        },
+        {
+          "description": "",
+          "name": "id",
+          "required": false,
+          "source": "react-aria",
+          "type": "string"
+        },
+        {
+          "description": "",
+          "name": "style",
+          "required": false,
+          "source": "react-aria",
+          "type": "CSSProperties"
+        },
+        {
+          "description": "",
+          "name": "...AriaAttributes",
+          "required": false,
+          "source": "react-aria",
+          "type": "AriaAttributes"
+        },
+        {
+          "description": "",
+          "name": "...DOMAttributes",
+          "required": false,
+          "source": "react-aria",
+          "type": "DOMAttributes"
+        },
+        {
+          "description": "",
+          "name": "...FormHTMLAttributes",
+          "required": false,
+          "source": "react-aria",
+          "type": "FormHTMLAttributes"
+        },
+        {
+          "description": "",
+          "name": "...HTMLAttributes",
+          "required": false,
+          "source": "react-aria",
+          "type": "HTMLAttributes"
+        }
+      ]
+    }
+  ],
+  "platform": "react"
+}
