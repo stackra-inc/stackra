@@ -133,7 +133,8 @@ In a service folder (or for every service at once from the root), `stackra dev`:
 
 The dev environment is checked like a deployed one: gen refuses a dev driver a Worker cannot load
 (`worker_driver_not_loadable`), so pick Workers drivers there too. `--opt-in` (dev compose blocks) is refused on this
-runtime, and the doctor's quick check skips the Docker engine. PGlite is one Postgres process behind a multiplexer:
+runtime, and the doctor's quick check skips the Docker engine and the shared gateway port (each service takes its own
+port, and `wrangler dev` says when one is in use). PGlite is one Postgres process behind a multiplexer:
 when something needs a full server, point `DATABASE_URL` at one. The Node target keeps today's path: a dev environment
 without the line runs the self-hosted engine and its Docker dev compose.
 
