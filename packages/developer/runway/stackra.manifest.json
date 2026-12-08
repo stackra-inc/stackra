@@ -405,6 +405,66 @@
   ],
   "commands": [
     {
+      "name": "compose:build",
+      "aliases": [],
+      "hidden": false,
+      "audit": false,
+      "bin": true,
+      "class": "RunwayComposeBuildCommand",
+      "file": "src/node/commands/runway-compose-build.command.ts",
+      "entry": "node"
+    },
+    {
+      "name": "compose:down",
+      "aliases": [],
+      "hidden": false,
+      "audit": false,
+      "bin": true,
+      "class": "RunwayComposeDownCommand",
+      "file": "src/node/commands/runway-compose-down.command.ts",
+      "entry": "node"
+    },
+    {
+      "name": "compose:render",
+      "aliases": [],
+      "hidden": false,
+      "audit": false,
+      "bin": true,
+      "class": "RunwayComposeRenderCommand",
+      "file": "src/node/commands/runway-compose-render.command.ts",
+      "entry": "node"
+    },
+    {
+      "name": "compose:secrets",
+      "aliases": [],
+      "hidden": false,
+      "audit": false,
+      "bin": true,
+      "class": "RunwayComposeSecretsCommand",
+      "file": "src/node/commands/runway-compose-secrets.command.ts",
+      "entry": "node"
+    },
+    {
+      "name": "compose:smoke",
+      "aliases": [],
+      "hidden": false,
+      "audit": false,
+      "bin": true,
+      "class": "RunwayComposeSmokeCommand",
+      "file": "src/node/commands/runway-compose-smoke.command.ts",
+      "entry": "node"
+    },
+    {
+      "name": "compose:up",
+      "aliases": [],
+      "hidden": false,
+      "audit": false,
+      "bin": true,
+      "class": "RunwayComposeUpCommand",
+      "file": "src/node/commands/runway-compose-up.command.ts",
+      "entry": "node"
+    },
+    {
       "name": "cutover:checklist",
       "aliases": [],
       "hidden": false,
