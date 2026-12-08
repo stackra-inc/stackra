@@ -113,6 +113,20 @@ jobs:
             echo "No golden path summary: the run stopped before its first step (see the Golden path step)." >> "$GITHUB_STEP_SUMMARY"
           fi
 
+      # PROOF RUN ONLY (#1699, never merged): on a failure, the service's generated entry and wiring and wrangler's
+      # bundle, with the module trail of the bundle's lines, so a Workers start failure names its module.
+      - name: Collect the Workers bundle (proof run)
+        if: failure()
+        run: |
+          set -u
+          D="$RUNNER_TEMP/golden-path/logs/bundle"; mkdir -p "$D"
+          A="$RUNNER_TEMP/golden-path/app"
+          cp -r "$A/services/example/.stackra/entry" "$D/entry" 2>/dev/null || true
+          cp "$A/services/example/.stackra/gen/wiring.worker.ts" "$A/services/example/.stackra/gen/registrations.ts" "$D/" 2>/dev/null || true
+          W="$(find "$A/services/example" -path '*/.wrangler/tmp/*' -name '*.js' -size +1M 2>/dev/null | head -1)"
+          if [ -n "$W" ]; then grep -n '^// ' "$W" > "$D/module-trail.txt" || true; grep -n 'fake-timers\|FakeTimers\|vitest\|@stackra/testing\|/testing/' "$D/module-trail.txt" > "$D/testing-modules.txt" || true; fi
+          ls -la "$D"
+
       - name: Upload the summary and logs
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
