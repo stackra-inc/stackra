@@ -19,6 +19,14 @@
  *          back before the job's timeout can kill it mid-split. Every phase prints one line to `log` (build, migrations,
  *          upload, the version id, each smoke attempt, each rollout step with its percentage and hold, any rollback), and
  *          each command's output streams there line by line while it runs, every secret value masked (STA-2860).
+ *          Before anything ships (STA-3722), each member's Worker is looked up (`wrangler deployments status`, code
+ *          10007 when it does not exist) and each Custom Domain is resolved in public DNS: a Worker that does not exist
+ *          yet goes out through `wrangler deploy` at 100% (which creates it and attaches its Custom Domains, as
+ *          `wrangler versions upload` cannot) and is then smoked, while later deploys keep the staged 0% flow. A
+ *          Custom Domain that is a CNAME to another host is refused (wrangler would replace that record without asking,
+ *          and DNS is the owner's), and so is one with no record on a Worker that exists (a version upload attaches no
+ *          Custom Domain, so no smoke could reach it); each refusal names the record the owner adds or removes. Every
+ *          smoke URL must be on one of the member's Custom Domains, when it declares any.
  *          A member with a `service` block is a generated Stackra service (ADR 0542): its dependencies are built, gen
  *          exports its Workers build (`exportWorker`, injected by the CLI, else the facts an earlier
  *          `stackra runway workers:export` wrote), its Postgres migrations run over the direct database URL before the
@@ -45,7 +53,8 @@
  * Governing contract: ADR 0352 (decisions 1, 3 and 6); ADR 0284 (Workers members); ADR 0173 (no secret is an
  *                     argument); ADR 0294 R3 and ADR 0305 rule 3 (the `Driver(Port)` base); STA-1921; ADR 0519; STA-1989, STA-1990;
  *                     ADR 0536 (gate 2, the version proof); STA-2786; STA-2860 (the streamed, masked deploy log);
- *                     ADR 0542 (decisions 2, 3 and 4: generated service members, migrations before the upload).
+ *                     ADR 0542 (decisions 2, 3 and 4: generated service members, migrations before the upload);
+ *                     STA-3722 (the first deploy, and the Custom Domain preflight).
  */
 import { existsSync, readFileSync } from "node:fs";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
@@ -86,9 +95,11 @@ import type { WorkerBuildFacts } from "#core/types/worker-build-facts.type";
 import type { WorkerDrift } from "#core/types/worker-drift.type";
 import type { WorkerExporter } from "#core/types/worker-exporter.type";
 import { readMemberSecrets } from "#node/functions/read-member-secrets.function";
+import { resolveHostRecords } from "#node/functions/resolve-host-records.function";
 import { runProgram } from "#node/functions/run-program.function";
 import type { CommandRunner } from "#node/types/command-runner.type";
 import type { DeployRunways } from "#node/types/deploy-runways.type";
+import type { HostRecords } from "#node/types/host-records.type";
 import type { SmokeAnswer } from "#node/types/smoke-answer.type";
 
 /** One parsed member of `targets.cloudflare-workers.members`. */
@@ -242,6 +253,12 @@ export class CloudflareWorkersProviderDriver extends Driver(RunwayProvider) {
       signal: AbortSignal.timeout(30_000),
     });
 
+  /**
+   * The public DNS answer for one Custom Domain, read before anything ships (STA-3722); a test replaces it. Reads only:
+   * Runway never adds or removes a DNS record.
+   */
+  resolveHost: (host: string) => Promise<HostRecords> = (host) => resolveHostRecords(host);
+
   /** Smoke attempts per check, `smokeIntervalMs` apart: ten minutes covers a new domain's certificate. */
   smokeAttempts = 60;
 
@@ -318,8 +335,9 @@ export class CloudflareWorkersProviderDriver extends Driver(RunwayProvider) {
 
   /**
    * Per member: build, migrate, upload a version (with its secrets), deploy it (the id swap and its restore are file
-   * edits, not commands). A generated service member builds its dependencies, exports its Workers build, applies its
-   * Postgres migrations, uploads with its rendered config and moves its triggers with the version.
+   * edits, not commands). A Worker that does not exist yet is found only at apply, which deploys it with `wrangler
+   * deploy` instead (STA-3722). A generated service member builds its dependencies, exports its Workers build,
+   * applies its Postgres migrations, uploads with its rendered config and moves its triggers with the version.
    */
   override plan(target: DeployTarget, sha: string): readonly DeployStep[] {
     return this.membersOf(target).flatMap(([key, member]) => {
@@ -432,9 +450,14 @@ export class CloudflareWorkersProviderDriver extends Driver(RunwayProvider) {
         this.secretValues.add(this.env[member.service.migrationsUrl] ?? "");
     }
 
+    // Which Workers do not exist yet, and whether every Custom Domain can be reached, before anything ships.
+    const fresh = await this.preflight(target, members);
+
     const versions: string[] = [];
     for (const [key, member] of members) {
       const place = this.place(target, key, member);
+      // A Worker that does not exist yet cannot take a version upload: `wrangler deploy` creates it (STA-3722).
+      const first = fresh.has(key);
       const { cwd } = place;
       const facts = this.facts.get(key);
       const service = member.service;
@@ -513,7 +536,8 @@ export class CloudflareWorkersProviderDriver extends Driver(RunwayProvider) {
         // `render` already stripped the JSONC comments and trailing commas: `rendered` is strict JSON.
         const deployed = JSON.parse(rendered) as { name?: string; migrations?: unknown };
         const migrating =
-          service === undefined
+          first ||
+          (service === undefined
             ? migrates(
                 deployed,
                 deployed.migrations === undefined
@@ -528,7 +552,7 @@ export class CloudflareWorkersProviderDriver extends Driver(RunwayProvider) {
                       return null;
                     }),
               )
-            : pending.length > 0;
+            : pending.length > 0);
         const named = this.secretsOf(key, member);
         // The secrets ride the version in a private temporary file: never an argument, removed right after.
         const folder =
@@ -553,9 +577,11 @@ export class CloudflareWorkersProviderDriver extends Driver(RunwayProvider) {
             );
           this.say(
             key,
-            migrating
-              ? "deploy at 100% (wrangler deploy: the config has Durable Object migrations to apply)"
-              : "upload a version (wrangler versions upload)",
+            first
+              ? "first deploy at 100% (wrangler deploy: the Worker does not exist yet; it creates it and attaches its Custom Domains)"
+              : migrating
+                ? "deploy at 100% (wrangler deploy: the config has Durable Object migrations to apply)"
+                : "upload a version (wrangler versions upload)",
           );
           output = await this.exec(
             "pnpm",
@@ -573,7 +599,7 @@ export class CloudflareWorkersProviderDriver extends Driver(RunwayProvider) {
         const version = VERSION.exec(output)?.[1];
         if (version === undefined)
           throw new RunwayUnresolvedError(
-            `wrangler versions upload of ${key} printed no version id`,
+            `wrangler ${migrating ? "deploy" : "versions upload"} of ${key} printed no version id`,
           );
         this.say(key, `version ${version} uploaded`);
         const override = `${deployed.name ?? ""}="${version}"`;
@@ -581,9 +607,18 @@ export class CloudflareWorkersProviderDriver extends Driver(RunwayProvider) {
         const check = (run: Omit<SmokeRun, "override"> = {}) =>
           this.smokeAll(key, member, smokes, version, { ...run, override });
         if (migrating) {
-          // `wrangler deploy` applied the triggers too. A generated service proves the new version answers; a
-          // Durable Object migration cannot be undone, so a failure is reported for a person to act on.
-          if (service !== undefined) {
+          // `wrangler deploy` applied the triggers too. A first deploy proves the new version answers; there is no
+          // earlier version to go back to, so a failure is reported for a person to act on.
+          if (first) {
+            this.say(key, `smoke ${version} after its first deploy`);
+            const failure = await check();
+            if (failure !== undefined)
+              throw new RunwayUnresolvedError(
+                `${key} version ${version} failed its smoke after its first deploy ${failure}; there is no earlier version to go back to`,
+              );
+          } else if (service !== undefined) {
+            // A generated service proves the new version answers; a Durable Object migration cannot be undone, so a
+            // failure is reported for a person to act on.
             this.say(key, `smoke ${version} after its Durable Object migration`);
             const failure = await check();
             if (failure !== undefined)
@@ -1241,6 +1276,7 @@ export class CloudflareWorkersProviderDriver extends Driver(RunwayProvider) {
    */
   private checkValues(target: DeployTarget, key: string, member: Member): void {
     const smokes = this.smokesOf(target, key, member);
+    const domains = this.customDomainsOf(target, key);
     const issues: { path: string; message: string }[] = [
       ...Object.keys(member.ids)
         .filter((name) => !ID.test(this.env[name] ?? ""))
@@ -1273,6 +1309,13 @@ export class CloudflareWorkersProviderDriver extends Driver(RunwayProvider) {
           path: `${SETTINGS_PATH}.members.${key}.smoke`,
           message: `Set ${name} in the deploy job's environment (the smoke bearer)`,
         })),
+      // A smoke host the Worker does not declare proves nothing about this Worker (STA-3722).
+      ...(domains.length === 0 ? [] : smokes)
+        .filter((smoke) => !domains.includes(new URL(smoke.url).hostname))
+        .map((smoke) => ({
+          path: `${SETTINGS_PATH}.members.${key}.smoke`,
+          message: `${smoke.url} is on none of the member's Custom Domains (${domains.join(", ")}): smoke a host the Worker declares`,
+        })),
     ];
     const facts = this.facts.get(key);
     const service = member.service;
@@ -1304,6 +1347,67 @@ export class CloudflareWorkersProviderDriver extends Driver(RunwayProvider) {
         });
     }
     if (issues.length > 0) throw new RunwayInvalidError("deploy environment", issues);
+  }
+
+  /** The Custom Domains of member `key` in the target's environment, the main host first. */
+  private customDomainsOf(target: DeployTarget, key: string): readonly string[] {
+    return (
+      workerSettingsOf(
+        CLOUDFLARE_WORKERS_SETTINGS_SCHEMA.parse(target.settings),
+        key,
+        target.environment,
+      ).customDomains ?? []
+    );
+  }
+
+  /**
+   * Before anything ships (STA-3722): the keys of the members whose Worker does not exist yet (Cloudflare's code
+   * 10007), which go out through `wrangler deploy`; and each Custom Domain read in public DNS. It refuses, naming the
+   * record the owner must change, a Custom Domain that is a CNAME to another host (wrangler, run without a terminal,
+   * replaces such a record when it attaches the domain, and DNS is the owner's) and one with no record on a Worker that
+   * exists (a version upload attaches no Custom Domain, so no smoke could reach it). On a first deploy a domain with no
+   * record is attached by `wrangler deploy`, which adds its proxied record. It reads only; a failed lookup is a line.
+   */
+  private async preflight(
+    target: DeployTarget,
+    members: readonly (readonly [string, Member])[],
+  ): Promise<ReadonlySet<string>> {
+    const fresh = new Set<string>();
+    const issues: { path: string; message: string }[] = [];
+    for (const [key, member] of members) {
+      const place = this.place(target, key, member);
+      const exists = (await this.deploymentSplit(place)) !== undefined;
+      if (!exists) {
+        fresh.add(key);
+        this.say(
+          key,
+          "the Worker does not exist yet: its first deploy creates it (wrangler deploy)",
+        );
+      }
+      const path = `${SETTINGS_PATH}.members.${key}.customDomains`;
+      for (const domain of this.customDomainsOf(target, key)) {
+        const records = await this.resolveHost(domain);
+        if (records.cname !== undefined)
+          issues.push({
+            path,
+            message: `${domain} is a CNAME to ${records.cname}, not a Custom Domain of this Worker: wrangler would replace that DNS record without asking, and DNS is the owner's. The owner deletes the record (CNAME ${domain} -> ${records.cname}), then re-runs the deploy`,
+          });
+        else if (records.found === false && exists)
+          issues.push({
+            path,
+            message: `${domain} has no DNS record, so it is attached to no Worker, and a version upload attaches no Custom Domain: no smoke could reach it. The owner attaches ${domain} as a Custom Domain of the Worker (Cloudflare adds its proxied AAAA 100:: record), then re-runs the deploy`,
+          });
+        else if (records.found === false)
+          this.say(
+            key,
+            `${domain} has no DNS record yet: the first deploy attaches it as a Custom Domain`,
+          );
+        else if (records.found === undefined)
+          this.say(key, `could not resolve ${domain}; its smoke will tell`);
+      }
+    }
+    if (issues.length > 0) throw new RunwayInvalidError("deploy environment", issues);
+    return fresh;
   }
 
   /** Where `member`'s wrangler commands run and how they name its Worker (see `Place`). */
@@ -1346,14 +1450,9 @@ export class CloudflareWorkersProviderDriver extends Driver(RunwayProvider) {
    */
   private smokesOf(target: DeployTarget, key: string, member: Member): readonly Smoke[] {
     if (member.smoke.length > 0 || member.service === undefined) return member.smoke;
-    const { customDomains = [] } = workerSettingsOf(
-      CLOUDFLARE_WORKERS_SETTINGS_SCHEMA.parse(target.settings),
-      key,
-      target.environment,
-    );
     const probes =
       this.facts.get(key)?.probes ?? this.factsOnDisk(member)?.probes ?? WORKER_SERVICE_PROBES;
-    return customDomains.flatMap((domain) =>
+    return this.customDomainsOf(target, key).flatMap((domain) =>
       [probes.health, probes.ready].map((path) => ({ url: `https://${domain}${path}` })),
     );
   }

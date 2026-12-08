@@ -176,6 +176,8 @@ function workers(
     run,
     env: options.env ?? ENV,
     fetch: async (url: string) => answer(options.status ?? 200, VERSION, url),
+    // Every Custom Domain resolves as an attached one does; the STA-3722 block answers otherwise.
+    resolveHost: async () => ({ found: true }),
     smokeAttempts: 3,
     smokeIntervalMs: 0,
     // The deploy log has its own tests (STA-2860); the others keep the test output quiet.
@@ -343,9 +345,11 @@ describe("CloudflareWorkersProviderDriver", () => {
       throw new Error("a first deploy holds no step");
     };
     await fresh.apply(plain, SHA);
-    const moves = first.calls.filter((call) => call.includes("versions deploy"));
-    expect(moves).toHaveLength(1);
-    expect(moves[0]).toContain(`${VERSION}@100`);
+    // A Worker that does not exist cannot take a version upload: `wrangler deploy` creates it at 100% (STA-3722).
+    expect(first.calls.some((call) => call.includes("versions"))).toBe(false);
+    expect(first.calls).toContain(
+      `<root>/workers/registry$ pnpm exec wrangler deploy --message ${SHA}`,
+    );
 
     // Any other status failure stops the deploy before traffic moves, a "not found" without code 10007 included (a
     // wrong account or a renamed Worker must not take the first-deploy path straight to 100%).
@@ -1389,6 +1393,7 @@ describe("CloudflareWorkersProviderDriver (a generated service member, ADR 0542)
         smoked.push(url);
         return answer(200, VERSION, url);
       },
+      resolveHost: async () => ({ found: true }),
       read: async (path: string) => {
         reads.push(path);
         return (path.includes("/durable_objects/")
@@ -1622,5 +1627,193 @@ describe("CloudflareWorkersProviderDriver (Durable Object migration tags, ADR 05
     }).apply(plain, SHA);
     expect(unread.calls.some((call) => call.includes("versions"))).toBe(false);
     expect(unread.calls.some((call) => call.includes("wrangler deploy"))).toBe(true);
+  });
+});
+
+/**
+ * A fake account over `root`: the Worker does not exist yet when `missing` (`wrangler deployments status` fails
+ * with Cloudflare's code 10007, as for the docs Worker in run 47927881254). `deployed` holds the config each
+ * `wrangler deploy` read.
+ */
+function account(
+  root: string,
+  missing: boolean,
+): { run: CommandRunner; calls: string[]; deployed: Record<string, unknown>[] } {
+  const inner = fakeRunner(root);
+  const deployed: Record<string, unknown>[] = [];
+  const run: CommandRunner = async (command, args, options) => {
+    if (missing && args.includes("deployments") && args.includes("status"))
+      throw new Error("This Worker does not exist on your account. [code: 10007]");
+    if (args[2] === "deploy")
+      deployed.push(
+        JSON.parse(readFileSync(join(options.cwd ?? "", "wrangler.jsonc"), "utf8")) as Record<
+          string,
+          unknown
+        >,
+      );
+    return inner.run(command, args, options);
+  };
+  return { run, calls: inner.calls, deployed };
+}
+
+describe("CloudflareWorkersProviderDriver first deploy and Custom Domains (STA-3722)", () => {
+  /** The static member as runway.yaml ships it: two Custom Domains, both smoked, its version proved by route. */
+  const STATIC_MEMBER = {
+    path: "workers/static",
+    customDomains: ["static.example.com", "static.stackra.example.com"],
+    smoke: [
+      { url: "https://static.example.com/schemas/index.json" },
+      { url: "https://static.stackra.example.com/schemas/index.json" },
+    ],
+    versionProof: "route",
+  };
+
+  const STATIC: DeployTarget = {
+    ...WEB,
+    settings: { defaults: { rollout: [100] }, members: { static: STATIC_MEMBER } },
+  };
+
+  it("creates a Worker that does not exist with wrangler deploy, attaching its Custom Domains, then smokes it", async () => {
+    const root = repository();
+    const { run, calls, deployed } = account(root, true);
+    const lines: string[] = [];
+    const smoked: string[] = [];
+    const driver = Object.assign(workers(root, run), {
+      // Neither host has a record yet: the first deploy attaches both.
+      resolveHost: async () => ({ found: false }),
+      log: (line: string) => lines.push(line),
+    });
+    const fetch = driver.fetch;
+    driver.fetch = async (url, headers) => {
+      smoked.push(`${new URL(url).host}${new URL(url).pathname}`);
+      return fetch(url, headers);
+    };
+
+    expect(await driver.apply(STATIC, SHA)).toEqual({
+      target: WEB.id,
+      sha: SHA,
+      reference: `static=${VERSION}`,
+    });
+    // No version upload (wrangler refuses one for a Worker that does not exist) and no traffic split.
+    expect(calls.filter((call) => call.includes("wrangler"))).toEqual([
+      `<root>/workers/static$ pnpm exec wrangler deploy --message ${SHA}`,
+    ]);
+    // The rendered config carries both Custom Domains, which `wrangler deploy` attaches.
+    expect(deployed[0]?.["routes"]).toEqual([
+      { pattern: "static.example.com", custom_domain: true },
+      { pattern: "static.stackra.example.com", custom_domain: true },
+    ]);
+    // The new version proves itself on both hosts after the deploy.
+    expect(smoked).toEqual(
+      expect.arrayContaining([
+        "static.example.com/-/version",
+        "static.stackra.example.com/-/version",
+      ]),
+    );
+    expect(lines).toEqual(
+      expect.arrayContaining([
+        "runway: static: the Worker does not exist yet: its first deploy creates it (wrangler deploy)",
+        "runway: static: static.example.com has no DNS record yet: the first deploy attaches it as a Custom Domain",
+        "runway: static: first deploy at 100% (wrangler deploy: the Worker does not exist yet; it creates it and attaches its Custom Domains)",
+        `runway: static: smoke ${VERSION} after its first deploy`,
+        `runway: static: ${VERSION} serves 100%`,
+      ]),
+    );
+
+    // A first deploy carries the vars and the secrets file, as a version upload does.
+    const registry = account(root, true);
+    const only = Object.assign(workers(root, registry.run), { only: ["registry"] });
+    await only.apply(WEB, SHA);
+    expect(registry.calls).toContain(
+      `<root>/workers/registry$ pnpm exec wrangler deploy --message ${SHA} --var REGISTRY_READ_ONLY: --secrets-file <secrets-file> <<< {"REGISTRY_SIGNING_KEY":"signing-key-value"}`,
+    );
+    expect(registry.calls.some((call) => call.includes("versions"))).toBe(false);
+  });
+
+  it("keeps the staged 0% flow for a Worker that exists and whose Custom Domains resolve", async () => {
+    const root = repository();
+    const { run, calls } = account(root, false);
+    await workers(root, run).apply(STATIC, SHA);
+    expect(calls.filter((call) => call.includes("wrangler") && !call.includes("status"))).toEqual([
+      `<root>/workers/static$ pnpm exec wrangler versions upload --message ${SHA}`,
+      `<root>/workers/static$ pnpm exec wrangler versions deploy ${BEFORE}@100 ${VERSION}@0 --message ${SHA} (0% smoke) --yes`,
+      `<root>/workers/static$ pnpm exec wrangler versions deploy ${VERSION}@100 --message ${SHA} --yes`,
+    ]);
+  });
+
+  it("refuses a Custom Domain with no DNS record on a Worker that exists, before anything ships", async () => {
+    // Run 47914184035: static.figentra.com was declared but never attached, so its 0% smoke failed 60 times.
+    const root = repository();
+    const { run, calls } = account(root, false);
+    const driver = Object.assign(workers(root, run), {
+      resolveHost: async (host: string) => ({ found: host !== "static.example.com" }),
+    });
+    const failure = driver.apply(STATIC, SHA);
+    await expect(failure).rejects.toThrow(RunwayInvalidError);
+    await expect(failure).rejects.toThrow(
+      /static\.example\.com has no DNS record.*The owner attaches static\.example\.com as a Custom Domain of the Worker/,
+    );
+    await expect(failure).rejects.toMatchObject({
+      issues: [{ path: "targets.cloudflare-workers.members.static.customDomains" }],
+    });
+    // Only the checkout and the read of the Worker's deployment ran: nothing built, uploaded or moved.
+    expect(calls).toEqual([
+      ".$ git rev-parse HEAD",
+      "<root>/workers/static$ pnpm exec wrangler deployments status --json",
+    ]);
+  });
+
+  it("refuses a Custom Domain that is a CNAME to another host, on a first deploy too: wrangler would replace it", async () => {
+    // docs.stackra.figentra.com still points at Mintlify; wrangler without a terminal overrides such a record.
+    for (const missing of [true, false]) {
+      const root = repository();
+      const { run, calls } = account(root, missing);
+      const driver = Object.assign(workers(root, run), {
+        resolveHost: async (host: string) =>
+          host === "static.example.com"
+            ? { cname: "cname.mintlify.builders", found: true }
+            : { found: true },
+      });
+      await expect(driver.apply(STATIC, SHA)).rejects.toThrow(
+        "The owner deletes the record (CNAME static.example.com -> cname.mintlify.builders), then re-runs the deploy",
+      );
+      expect(
+        calls.some(
+          (call) => call.includes("turbo") || call.includes("deploy --") || call.includes("upload"),
+        ),
+      ).toBe(false);
+    }
+  });
+
+  it("goes on when a lookup fails for another reason, saying so", async () => {
+    const root = repository();
+    const { run, calls } = account(root, false);
+    const lines: string[] = [];
+    const driver = Object.assign(workers(root, run), {
+      resolveHost: async () => ({ found: undefined }),
+      log: (line: string) => lines.push(line),
+    });
+    await driver.apply(STATIC, SHA);
+    expect(lines).toContain(
+      "runway: static: could not resolve static.example.com; its smoke will tell",
+    );
+    expect(calls.some((call) => call.includes("versions upload"))).toBe(true);
+  });
+
+  it("refuses a smoke URL on a host the member does not declare, before anything ships", async () => {
+    const root = repository();
+    const { run, calls } = account(root, false);
+    const stray: DeployTarget = {
+      ...STATIC,
+      settings: {
+        members: {
+          static: { ...STATIC_MEMBER, smoke: [{ url: "https://static.other.example.com/x" }] },
+        },
+      },
+    };
+    await expect(workers(root, run).apply(stray, SHA)).rejects.toThrow(
+      "https://static.other.example.com/x is on none of the member's Custom Domains (static.example.com, static.stackra.example.com): smoke a host the Worker declares",
+    );
+    expect(calls).toEqual([".$ git rev-parse HEAD"]);
   });
 });

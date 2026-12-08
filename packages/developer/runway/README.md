@@ -674,6 +674,15 @@ none, so for it (a rollback to an older record) the answers must be 2xx and Clou
 (`wrangler deployments status`) must show it at 100%. `WORKER_VERSION`, `WorkerVersionProof` and
 `servedVersionProblem` (`.`) are the names and the check, for another smoke to apply the same proof.
 
+Before anything ships, the provider looks each member's Worker up and resolves each of its Custom Domains in public DNS
+(STA-3722). A Worker that does not exist yet cannot take a version upload, so its first deploy is `wrangler deploy` at
+100%, which creates it and attaches its Custom Domains; that version is then smoked, and a failure is reported with
+nothing to go back to. Every later deploy keeps the staged flow above. `wrangler versions upload` attaches no Custom
+Domain, so a declared domain with no DNS record on a Worker that exists is refused before the upload, naming the domain
+the owner attaches. A Custom Domain that is a CNAME to another host is refused on every deploy: wrangler, run without a
+terminal, would replace that record without asking, and DNS is the owner's. When a member declares Custom Domains, every
+smoke URL must be on one of them. Runway reads DNS only; it never adds or removes a record.
+
 A Worker deploy is never silent (STA-2860). The provider prints one line per phase to its `log` (standard error by
 default), each starting `runway: <member>:`: the build, each D1 migration, the upload, the version id, the 0% stage, each
 smoke attempt with its answer, each rollout step with its percentage, each hold with its length and end time, the
