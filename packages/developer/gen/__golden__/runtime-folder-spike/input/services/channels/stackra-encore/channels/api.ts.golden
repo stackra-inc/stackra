@@ -1,0 +1,17 @@
+/**
+ * Runtime-folder spike fixture (STA-3269), in the shape `stackra gen` writes: hand-written stand-in, not gen output.
+ * Purpose: the channels service's endpoints: the items it received, and which member's files answered.
+ * Boundary: reads the in-memory inbox only.
+ */
+import { api } from "encore.dev/api";
+
+import { receivedItems, type ReceivedItem } from "#modules/channels/inbox";
+import { memberName } from "#modules/shared/name";
+
+/** The items received so far. */
+export const received = api(
+  { expose: true, method: "GET", path: "/channels/received" },
+  async (): Promise<{ member: string; items: ReceivedItem[] }> => {
+    return { member: memberName, items: [...receivedItems()] };
+  },
+);

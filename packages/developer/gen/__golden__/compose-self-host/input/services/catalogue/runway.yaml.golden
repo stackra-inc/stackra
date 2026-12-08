@@ -1,0 +1,8 @@
+# Compose self-host proof fixture (STA-3273): the catalogue member's runway (ADR 0296 decision 1).
+# Purpose: declares the one secret the catalogue reads, the key its sign-in tokens are signed with. Runway maps the
+#          name into the runtime config and into the Compose secrets file; the value comes from the operator.
+# Boundary: the name only (ADR 0173).
+version: 3
+secrets:
+  - STACKRA_AUTH_SIGNING_KEY
+environments: {}

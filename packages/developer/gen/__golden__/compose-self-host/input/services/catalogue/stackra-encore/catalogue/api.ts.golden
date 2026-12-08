@@ -1,0 +1,44 @@
+/**
+ * Compose self-host proof fixture (STA-3273), in the shape `stackra gen` writes: hand-written stand-in, not gen output.
+ * Purpose: the catalogue's routes: publish an item (the event), say which member answers, call the cron's endpoint on
+ *          demand, and `GET /catalogue/me`, the signed-in route the proof calls with a token.
+ * Boundary: `me` is the only route that needs a signed-in caller (`auth: true`); the gateway's check is `auth.ts`.
+ */
+import { api } from "encore.dev/api";
+import { getAuthData } from "~encore/auth";
+
+import { app } from "../../.stackra/entry/server";
+import { buildItem, VERSION } from "#modules/catalogue/publish-item";
+import { memberName } from "#modules/shared/name";
+import { publishTick } from "./cron";
+import { itemPublished } from "./events";
+
+export const publish = api(
+  { expose: true, auth: true, method: "POST", path: "/catalogue/items" },
+  async (input: { id: string }): Promise<{ published: string }> => {
+    return app.handlers.run(async () => {
+      await itemPublished.publish({ ...buildItem(input.id), via: "api" });
+      return { published: input.id };
+    });
+  },
+);
+
+export const where = api(
+  { expose: true, method: "GET", path: "/catalogue/where" },
+  async (): Promise<{ member: string; version: string; registered: string[] }> => {
+    return { member: memberName, version: VERSION, registered: [...app.registered] };
+  },
+);
+
+export const me = api(
+  { expose: true, auth: true, method: "GET", path: "/catalogue/me" },
+  async (): Promise<{ userID: string; member: string }> => {
+    const data = getAuthData();
+    return { userID: data?.userID ?? "", member: memberName };
+  },
+);
+
+export const runTick = api(
+  { expose: true, auth: true, method: "POST", path: "/catalogue/cron/tick" },
+  async (): Promise<{ id: string }> => publishTick(),
+);
