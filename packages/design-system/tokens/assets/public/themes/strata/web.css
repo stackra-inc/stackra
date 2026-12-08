@@ -66,6 +66,36 @@
   --color-syntax-operator: var(--syntax-operator);
   --color-syntax-inserted: var(--syntax-inserted);
   --color-syntax-deleted: var(--syntax-deleted);
+  --color-ground: var(--ground);
+  --color-surface-edge: var(--surface-edge);
+  --color-surface-hairline: var(--surface-hairline);
+  --color-surface-row-hover: var(--surface-row-hover);
+  --color-surface-row-selected: var(--surface-row-selected);
+  --color-surface-row-pressed: var(--surface-row-pressed);
+  --color-feedback-neutral: var(--feedback-neutral);
+  --color-feedback-neutral-text: var(--feedback-neutral-text);
+  --color-feedback-neutral-fill: var(--feedback-neutral-fill);
+  --color-feedback-neutral-edge: var(--feedback-neutral-edge);
+  --color-feedback-success: var(--feedback-success);
+  --color-feedback-success-text: var(--feedback-success-text);
+  --color-feedback-success-fill: var(--feedback-success-fill);
+  --color-feedback-success-edge: var(--feedback-success-edge);
+  --color-feedback-warning: var(--feedback-warning);
+  --color-feedback-warning-text: var(--feedback-warning-text);
+  --color-feedback-warning-fill: var(--feedback-warning-fill);
+  --color-feedback-warning-edge: var(--feedback-warning-edge);
+  --color-feedback-danger: var(--feedback-danger);
+  --color-feedback-danger-text: var(--feedback-danger-text);
+  --color-feedback-danger-fill: var(--feedback-danger-fill);
+  --color-feedback-danger-edge: var(--feedback-danger-edge);
+  --color-feedback-ai: var(--feedback-ai);
+  --color-feedback-ai-text: var(--feedback-ai-text);
+  --color-feedback-ai-fill: var(--feedback-ai-fill);
+  --color-feedback-ai-edge: var(--feedback-ai-edge);
+  --color-feedback-loading: var(--feedback-loading);
+  --color-feedback-loading-text: var(--feedback-loading-text);
+  --color-feedback-loading-fill: var(--feedback-loading-fill);
+  --color-feedback-loading-edge: var(--feedback-loading-edge);
 }
 
 :root {
@@ -548,6 +578,36 @@
   --chart-diverging-3: var(--muted);
   --chart-diverging-4: color-mix(in oklch, var(--accent) 55%, var(--surface));
   --chart-diverging-5: var(--accent);
+  --ground: var(--background);
+  --surface-edge: var(--border);
+  --surface-hairline: var(--separator);
+  --surface-row-hover: color-mix(in oklab, var(--selection) 45%, var(--surface));
+  --surface-row-selected: var(--selection);
+  --surface-row-pressed: var(--selection);
+  --feedback-neutral: var(--foreground);
+  --feedback-neutral-text: var(--foreground);
+  --feedback-neutral-fill: var(--default-soft);
+  --feedback-neutral-edge: var(--border);
+  --feedback-success: var(--success-soft-foreground);
+  --feedback-success-text: var(--success-soft-foreground);
+  --feedback-success-fill: var(--success-soft);
+  --feedback-success-edge: var(--success);
+  --feedback-warning: var(--warning-soft-foreground);
+  --feedback-warning-text: var(--warning-soft-foreground);
+  --feedback-warning-fill: var(--warning-soft);
+  --feedback-warning-edge: var(--warning);
+  --feedback-danger: var(--danger-soft-foreground);
+  --feedback-danger-text: var(--danger-soft-foreground);
+  --feedback-danger-fill: var(--danger-soft);
+  --feedback-danger-edge: var(--danger);
+  --feedback-ai: var(--tamo-name);
+  --feedback-ai-text: var(--foreground);
+  --feedback-ai-fill: var(--default-soft);
+  --feedback-ai-edge: var(--tamo-glow-mid);
+  --feedback-loading: var(--muted);
+  --feedback-loading-text: var(--foreground);
+  --feedback-loading-fill: var(--default-soft);
+  --feedback-loading-edge: var(--border);
 }
 
 .dark,
@@ -734,6 +794,36 @@
   --chart-diverging-3: var(--muted);
   --chart-diverging-4: color-mix(in oklch, var(--accent) 55%, var(--surface));
   --chart-diverging-5: var(--accent);
+  --ground: var(--background);
+  --surface-edge: var(--border);
+  --surface-hairline: var(--separator);
+  --surface-row-hover: color-mix(in oklab, var(--selection) 45%, var(--surface));
+  --surface-row-selected: var(--selection);
+  --surface-row-pressed: var(--selection);
+  --feedback-neutral: var(--foreground);
+  --feedback-neutral-text: var(--foreground);
+  --feedback-neutral-fill: var(--default-soft);
+  --feedback-neutral-edge: var(--border);
+  --feedback-success: var(--success-soft-foreground);
+  --feedback-success-text: var(--success-soft-foreground);
+  --feedback-success-fill: var(--success-soft);
+  --feedback-success-edge: var(--success);
+  --feedback-warning: var(--warning-soft-foreground);
+  --feedback-warning-text: var(--warning-soft-foreground);
+  --feedback-warning-fill: var(--warning-soft);
+  --feedback-warning-edge: var(--warning);
+  --feedback-danger: var(--danger-soft-foreground);
+  --feedback-danger-text: var(--danger-soft-foreground);
+  --feedback-danger-fill: var(--danger-soft);
+  --feedback-danger-edge: var(--danger);
+  --feedback-ai: var(--tamo-name);
+  --feedback-ai-text: var(--foreground);
+  --feedback-ai-fill: var(--default-soft);
+  --feedback-ai-edge: var(--tamo-glow-mid);
+  --feedback-loading: var(--muted);
+  --feedback-loading-text: var(--foreground);
+  --feedback-loading-fill: var(--default-soft);
+  --feedback-loading-edge: var(--border);
 }
 
 [data-material="solid"] {
@@ -1725,6 +1815,17 @@ html[data-motion="none"] *::after {
   }
   .switch:not([data-selected="true"], [aria-checked="true"]):not([data-disabled="true"]) .switch__thumb {
     background-color: var(--muted);
+  }
+  .checkbox[data-selected="true"] .checkbox__control::before,
+  .checkbox[aria-checked="true"] .checkbox__control::before {
+    scale: 1;
+    opacity: 1;
+  }
+  .checkbox[data-invalid="true"][data-selected="true"] .checkbox__control::before,
+  .checkbox[data-invalid="true"][aria-checked="true"] .checkbox__control::before,
+  .checkbox[aria-invalid="true"][data-selected="true"] .checkbox__control::before,
+  .checkbox[aria-invalid="true"][aria-checked="true"] .checkbox__control::before {
+    background-color: var(--danger);
   }
   .toggle-button {
     --toggle-button-bg-selected: var(--accent);

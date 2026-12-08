@@ -2,13 +2,15 @@
  * Stackra file contract:
  * Purpose: the web `Drawer.Header`: one row, ruled off from what follows: a back button at the start when there is
  *          somewhere to go back to (an earlier view of `Drawer.ViewStack`, or a drawer under this one), then the
- *          title and description, then the expand toggle (a drawer with `isExpandable`; pressed while expanded), an
- *          Esc hint (when Escape closes the drawer, on a fine pointer only) and any `Drawer.Close`, which belongs at
- *          the row's end wherever the caller wrote it.
+ *          title and description, then a `RecordPager` ("5 of 7" with previous and next) wherever the caller wrote it,
+ *          then the expand toggle (a drawer with `isExpandable`; pressed while expanded), an Esc hint (when Escape
+ *          closes the drawer, on a fine pointer only) and any `Drawer.Close`, which belongs at the row's end wherever
+ *          the caller wrote it.
  * Boundary: layout only; the back button is `Drawer.Back`, and one the caller wrote replaces the automatic one. The
  *           Esc hint is decorative (hidden from assistive technology): Escape itself is React Aria's.
  * Runtime: browser
- * Governing contract: ADR 0302 (decision 3); ADR 0060 (right-to-left); owner request 2026-10-29 (STA-1371).
+ * Governing contract: ADR 0302 (decision 3); ADR 0060 (right-to-left); owner request 2026-10-29 (STA-1371); STA-3747
+ *          (the record pager's place in the header).
  */
 import { Drawer as HeroDrawer } from "@heroui/react";
 import {
@@ -28,6 +30,7 @@ import { DrawerClose } from "#react/drawer/drawer-close";
 import type { DrawerCloseProps } from "#react/drawer/drawer-close.props";
 import { DrawerLayerContext } from "#react/drawer/drawer-layer-context";
 import type { DrawerHeaderProps } from "#react/drawer/drawer-header.props";
+import { RecordPager } from "#react/record-pager/record-pager";
 import { ShortcutHint } from "#react/shortcut-hint/shortcut-hint";
 import { ViewStackContext } from "#react/view-stack/view-stack-context";
 
@@ -57,7 +60,10 @@ export function DrawerHeader({
         : child,
     );
   const backs = parts.filter((child) => isOf(child, DrawerBack));
-  const text = parts.filter((child) => !isOf(child, DrawerClose) && !isOf(child, DrawerBack));
+  const pagers = parts.filter((child) => isOf(child, RecordPager));
+  const text = parts.filter(
+    (child) => !isOf(child, DrawerClose) && !isOf(child, DrawerBack) && !isOf(child, RecordPager),
+  );
   const canGoBack = (views?.state.canGoBack ?? false) || (layer?.depth ?? 1) > 1;
   return (
     <HeroDrawer.Header
@@ -71,6 +77,7 @@ export function DrawerHeader({
     >
       {backs.length > 0 ? backs : canGoBack ? <DrawerBack /> : null}
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">{text}</div>
+      {pagers}
       {layer?.isExpandable ? (
         <IconButton
           variant="ghost"

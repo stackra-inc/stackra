@@ -5,7 +5,10 @@
  *          timeout, onClose, and the person's `avatar`, drawn in place of the icon), returns the toast's id, and has `success`, `warning`, `danger` and `info` for the tones,
  *          `close(id)` and `clear()`. A toast with an action stays 8000 ms by default, not 4000. `toast.promise(work,
  *          messages)` shows one toast with a spinner that turns into the success or the failure message in place, and
- *          `toast.undo(message, { onUndo })` one with "Undo" and a ring that empties until the change is kept.
+ *          `toast.undo(message, { onUndo })` one with "Undo" and a ring that empties until the change is kept. The
+ *          feedback family's two tones (STA-3748): `toast.ai` (an agent's work: HeroUI's neutral toast with the AI icon)
+ *          and `toast.loading` (work in progress: neutral with the spinner, staying until it is closed), each icon
+ *          saying the tone's word.
  * Boundary: shows nothing by itself: a `ToastProvider` must be mounted, and a toast called earlier waits in the queue
  *           until it is. Pressing the action runs it and then closes the toast. `info` is the `accent` tone. A promise
  *           toast stays until the work settles, then 4000 ms; a rejection is caught here and only shown. An undo
@@ -22,6 +25,7 @@ import type { ToastPromiseMessages } from "#contracts/types/toast-promise-messag
 import type { ToastUndoOptions } from "#contracts/types/toast-undo-options.type";
 import { TOAST_ACTION_TIMEOUT } from "#core/constants/toast-action-timeout.constant";
 import { TOAST_TIMEOUT } from "#core/constants/toast-timeout.constant";
+import { heroToneOf } from "#core/functions/hero-tone-of.function";
 import { omitUndefined } from "#core/functions/omit-undefined.function";
 import { Avatar } from "#react/avatar/avatar";
 import { FeedbackIcon } from "#react/feedback-icon/feedback-icon";
@@ -39,19 +43,26 @@ type ToneShortcutOptions = Omit<ToastContractProps, "tone">;
  */
 function show(message: string, options: ToastContractProps = {}): string {
   const { tone = "default", icon, avatar, description, action, onClose } = options;
-  // An action needs time to be reached, so it lengthens the default; the caller's own timeout, 0 included, wins.
-  const timeout = options.timeout ?? (action === undefined ? undefined : TOAST_ACTION_TIMEOUT);
+  // An action needs time to be reached, so it lengthens the default; work in progress stays until it is closed or
+  // replaced; the caller's own timeout, 0 included, wins.
+  const timeout =
+    options.timeout ??
+    (action !== undefined ? TOAST_ACTION_TIMEOUT : tone === "loading" ? 0 : undefined);
+  // `ai` and `loading` have no colour of their own: HeroUI's neutral toast, with a mark that says which it is.
+  const ownMark = tone === "ai" || tone === "loading" ? <FeedbackIcon tone={tone} /> : undefined;
   const id: string = heroToast(
     message,
     omitUndefined({
-      variant: tone,
+      variant: heroToneOf(tone),
       description,
       timeout,
       onClose,
       // `null` removes the indicator, `undefined` leaves the tone's own icon to the provider.
       indicator: avatar ? (
         <Avatar name={avatar.name} size="sm" {...omitUndefined({ src: avatar.src })} />
-      ) : icon === false ? null : icon === undefined ? undefined : (
+      ) : icon === false ? null : icon === undefined ? (
+        ownMark
+      ) : (
         <FeedbackIcon tone={tone} icon={icon} />
       ),
       actionProps:
@@ -85,6 +96,11 @@ export const toast = Object.assign(show, {
   /** Shows an informational toast, the `accent` tone. */
   info: (message: string, options?: ToneShortcutOptions) =>
     show(message, { ...options, tone: "accent" }),
+  /** Shows a toast about an agent's work: neutral, with the AI icon and its word. */
+  ai: (message: string, options?: ToneShortcutOptions) => show(message, { ...options, tone: "ai" }),
+  /** Shows a toast for work in progress: neutral, with a spinner, until it is closed or replaced. */
+  loading: (message: string, options?: ToneShortcutOptions) =>
+    show(message, { ...options, tone: "loading" }),
   /**
    * Shows one toast for some work: a spinner and `loading` while it runs, then `success` or `error` in place.
    * @returns the toast's id

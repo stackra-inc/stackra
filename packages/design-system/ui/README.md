@@ -86,7 +86,7 @@ has.
 | Import                  | Holds                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | Exports today                                      |
 | ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------- |
 | `@stackra/ui`           | `src/config/` and `src/core/`: `UiConfig`, `directionOf`, `ICON_SIZES`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                | `src/core/index.ts` (stand-in)                     |
-| `@stackra/ui/contracts` | `Size`, `Variant`, `ColorScheme`, `Direction`, `DesignSystemProviderProps`, `DesignSystemState`, `TextTone`, `TextType`, `TextAlign`, `HeadingType`, `HeadingLevel`, `IconContractProps`, `IconSlot`, `TypographyContractProps`, `TextContractProps`, `HeadingContractProps`, `SurfaceVariant`, `SeparatorVariant`, `Orientation`, `ChipVariant`, `BadgeVariant`, `BadgePlacement`, `AvatarVariant`, `AvatarShape`, `SkeletonAnimation`, `ControlVariant`, `TagVariant`, `TextFieldType`, `TextFieldVariant`, `FieldContractProps`, `ChoiceOption`, `SelectItem`, `TagItem`, `FormFieldBinding` and the `Surface`, `Card`, `CardTitle`, `Separator`, `Chip`, `StatusBadge`, `Badge`, `BadgeAnchor`, `Avatar`, `Spinner`, `Skeleton`, `SkeletonGroup` and the field (`TextField`, `TextArea`, `InputGroup`, `SearchField`, `Select`, `ComboBox`, `TagGroup`, `Checkbox`, `CheckboxGroup`, `RadioGroup`, `Switch`, `Label`, `Description`, `FieldError`, `Form`, `FormField`, `FormSection`) and `Reveal` contract props                                                                                                                                                                                                                                | `src/contracts/index.ts` (stand-in)                |
+| `@stackra/ui/contracts` | `Size`, `Variant`, `ColorScheme`, `Direction`, `DesignSystemProviderProps`, `DesignSystemState`, `TextTone`, `TextType`, `TextAlign`, `HeadingType`, `HeadingLevel`, `IconContractProps`, `IconSlot`, `TypographyContractProps`, `TextContractProps`, `HeadingContractProps`, `SurfaceVariant`, `SeparatorVariant`, `Orientation`, `ChipVariant`, `FeedbackTone`, `BadgeVariant`, `BadgePlacement`, `AvatarVariant`, `AvatarShape`, `SkeletonAnimation`, `ControlVariant`, `TagVariant`, `TextFieldType`, `TextFieldVariant`, `FieldContractProps`, `ChoiceOption`, `SelectItem`, `TagItem`, `FormFieldBinding` and the `Surface`, `Card`, `CardTitle`, `Separator`, `Chip`, `StatusBadge`, `Badge`, `BadgeAnchor`, `Avatar`, `Spinner`, `Skeleton`, `SkeletonGroup` and the field (`TextField`, `TextArea`, `InputGroup`, `SearchField`, `Select`, `ComboBox`, `TagGroup`, `Checkbox`, `CheckboxGroup`, `RadioGroup`, `Switch`, `Label`, `Description`, `FieldError`, `Form`, `FormField`, `FormSection`) and `Reveal` contract props                                                                                                                                                                                                                                | `src/contracts/index.ts` (stand-in)                |
 | `@stackra/ui/form`      | the platform-neutral form engine: `schemaResolver`, `schemaDefaults`, `useSchemaFormHandle`, `useSchemaField`, `SchemaFormHandle`, `SchemaFormOptions`; apps take `useSchemaForm` and `Field` from their renderer entry                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               | `src/form/index.ts` (stand-in)                     |
 | `@stackra/ui/react`     | `DesignSystemProvider`, `useDesignSystem`, `Icon`, `Text`, `Heading`, `Surface`, `Card`, `Separator`, `Chip`, `StatusBadge`, `Badge`, `Avatar`, `Spinner`, `Skeleton`, `SkeletonGroup`, `Checkbox`, `CheckboxGroup`, `ComboBox`, `Description`, `FieldError`, `Form`, `FormField`, `FormSection`, `InputGroup`, `Label`, `RadioGroup`, `SearchField`, `Select`, `Switch`, `TagGroup`, `TextArea`, `TextField`, `Modal`, `Drawer`, `AlertDialog`, `ConfirmationProvider`, `useConfirmation`, `LeaveConfirmation`, `Menu`, `ActionMenu`, `Popover`, `Tooltip`, `Alert`, `toast`, `ToastProvider`, `ProgressBar`, `ProgressCircle`, `Table`, `List`, `ListItem`, `PropertyList`, `Tabs`, `Accordion`, `CursorPagination`, `Breadcrumbs`, `EmptyState`, `ErrorState`, `PageSkeleton`, `AppShell`, `Sidebar`, `NavigationList`, `AppHeader`, `PageHeader`, `Section`, `SingleColumnLayout`, `TwoColumnLayout`, `Screen`, `NavigationHeader`, `DataTable`, `BulkActionBar`, `FilterBar`, `EntityPicker`, `NumberField`, `DateField`, `DatePicker`, `Reveal`, `useSchemaForm`, `Field`, `CheckboxField`, `TextAreaField`, `Turnstile`, `Dropdown`, `Kbd`, `Stat`, `Component`, `EnvironmentBanner`, `AiMark`, `ModeSwitch` (and their `*Props`) on HeroUI v3 | `src/react/index.ts` (stand-in)                    |
 | `@stackra/ui/rich-text` | `RichTextEditor`, `RichTextEditorProps`, `RichTextContribution`, `RichTextToolbarItem`: the web rich-text editor on TipTap, needing the optional `@tiptap/*` peers; import it from here, not from `./react` (STA-1895)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                | `src/react/rich-text-editor/index.ts` (stand-in)   |
@@ -271,13 +271,17 @@ native). Every HeroUI prop the contract does not name passes through; the look i
 | Prop                   | On   | Does                                                                                                    | HeroUI v3 (web) | HeroUI Native                   |
 | ---------------------- | ---- | ------------------------------------------------------------------------------------------------------- | --------------- | ------------------------------- |
 | `variant`              | Chip | `primary`, `secondary` (the default), `tertiary`, `soft`                                                | `variant`       | `variant` (default `primary`)   |
-| `tone`                 | both | `default` (the default), `accent`, `success`, `warning`, `danger`; the dot's colour only on StatusBadge | `color`         | `color` (default `accent`)      |
+| `tone`                 | both | `default` (the default), `accent`, `success`, `warning`, `danger`, and the feedback family's `ai` and `loading`; the dot's colour only on StatusBadge | `color`         | `color` (default `accent`)      |
 | `size`                 | both | `sm`, `md` (the default), `lg`                                                                          | `size`          | `size`                          |
 | `startIcon`, `endIcon` | Chip | any element, drawn in the text's size                                                                   | children        | children, in a `LucideProvider` |
+| `indicator`            | StatusBadge | `dot` (the default), or `icon`: the tone's icon in the dot's colour, so the state is never colour alone | —               | —                               |
 
 Both runtimes draw the same chip with no props (`secondary`, `default`, `md`): HeroUI Native's own defaults are
 overridden. A string or number child is the label. A status badge reads as its text alone and is never a live region:
-a screen that changes a status while the user is watching announces it with a toast.
+a screen that changes a status while the user is watching announces it with a toast. The `ai` and `loading` tones
+(STA-3748) have no colour of their own: a chip of theirs is HeroUI's neutral `default` chip with their icon first
+(`sparkles`, `hourglass`), and a status badge's dot takes the theme's `--feedback-ai` and `--feedback-loading` marks
+(`@stackra/tokens`).
 
 ## Badge
 
@@ -288,7 +292,7 @@ a screen that changes a status while the user is watching announces it with a to
 | Prop        | Does                                                                                                          |
 | ----------- | ------------------------------------------------------------------------------------------------------------- |
 | `children`  | the text, number or icon, already formatted (`99+`); left out, the badge is a dot                             |
-| `tone`      | `default` (the default), `accent`, `success`, `warning`, `danger`                                             |
+| `tone`      | `default` (the default), `accent`, `success`, `warning`, `danger`, `ai`, `loading` (neutral, and their icon in a bare badge's dot) |
 | `variant`   | `primary` (the default), `secondary`, `soft`                                                                  |
 | `size`      | `sm`, `md` (the default), `lg`                                                                                |
 | `placement` | `top-end` (the default), `top-start`, `bottom-end`, `bottom-start`: by reading direction, never by side       |
@@ -362,8 +366,93 @@ and `isKeyboardDismissDisabled` govern how it closes; `placement` is a reading-d
 - `toast()` needs one mounted `ToastProvider`; `Alert` is the inline message. The four tone icons (`info`,
   `circle-check`, `triangle-alert`, `circle-alert`) are among the icons the kit registers itself, so no app registry
   needs them.
+- The feedback family (STA-3748): `Alert`, `toast`, `Chip`, `Badge` and `StatusBadge` take two more tones,
+  `FeedbackTone`'s `ai` (an agent's work) and `loading` (work in progress), each with an icon and a word in all seven
+  languages (`ui::feedback.*`). Neither has a colour of its own: HeroUI draws them neutral, a message shows the AI icon
+  (`sparkles`, in the theme's `--feedback-ai`) or the spinner (in `--feedback-loading`) and names it by its word, and
+  both are announced politely, never as an alert. `toast.ai(message)` and `toast.loading(message)` are the shortcuts;
+  a loading toast stays until it is closed or replaced. The shared `Tone` of `@stackra/contracts` is unchanged, so
+  AlertDialog and every other tone consumer keep their five values. The colours come from the theme's feedback family
+  (`@stackra/tokens`, "The surface ladder and the feedback family").
 - `ProgressBar` and `ProgressCircle` take a required `label`; no `value` means indeterminate. Native draws both itself with
   `react-native-reanimated` and, for the ring, `react-native-svg`.
+
+## Drawers addressed by the URL
+
+The address bar owns these drawers (web, STA-3051): a link opens the same drawer at the same step, a reload keeps it,
+and Back closes it. They are built on the package's `Sheet` (HeroUI's Sheet).
+
+| Part                | What it is                                                                                                      |
+| ------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `RouteDrawer`       | The route binding: the element of a child route; opens on mount, and `onClose` leaves the route after the exit |
+| `StackedDrawer`     | A layer over the drawer it is declared in, opened with `useDrawerStack().open(id)`, addressed by `?layer=`      |
+| `OverlayDrawer`     | The overlay base, controlled by `isOpen` and `onOpenChange`, for a drawer the page opens itself                 |
+| `ResourceDrawer`    | The layout: Back, title, subtitle, chips and Close; a pinned toolbar; one scrolling body; a sticky footer       |
+| `DrawerUrlProvider` | Hands the drawers the app's address adapter (`DrawerUrl`: read a parameter, replace some)                       |
+| `useDrawerStep`     | The step of a stepped drawer, kept as `?step=2` (the first step has none), written with replace                 |
+| `useDrawerLayer`    | The layer the caller sits in: `setDirty`, `requestClose` (asks first when dirty), `forceClose` (after a save)   |
+
+- **Sizes.** `narrow` 560 px (the default), `standard` 760 px, `wide` 1040 px and `full`. The inner edge resizes a side
+  drawer from 480 to 1280 px; let go within 40 px of a size, it snaps to it; the arrows step between the sizes, Home
+  and End go to the narrow size and the widest. The width is remembered in the browser for each `kind`.
+- **Layers.** At most three: the drawer and two stacked layers. The third opens as a page (`full`); a fourth is refused
+  with a console error.
+- **Form.** From 900 px a side drawer from the inline end (the left in Arabic); below, a bottom sheet that rests at
+  60 % unless it holds a form (`isForm`); below 640 px a form fills the screen. `preview` puts a live preview beside
+  the drawer, with no scrim, from 1024 px.
+- **One scrim.** The page colour at 55 % over a 6 px blur on the bottom layer only, solid under reduced transparency
+  (the system's or the app's setting).
+- **Keys.** Escape closes the top layer (an open picker first) and asks inside the drawer when it holds edits; ⌘↵
+  presses the `ResourceDrawer`'s primary action; ⌘[ closes the top layer; focus goes back to what opened the drawer.
+- **Transition gate.** A drawer holds `OVERLAY_GATE` while it moves; a stacked layer, the next route's drawer or the
+  discard question opens only once it is idle. App code that opens its own dialog after a drawer closes awaits
+  `OVERLAY_GATE.whenIdle()`.
+
+`@stackra/ui` imports no router. With React Router, the adapter is a few lines; put the provider once, inside the
+router:
+
+```tsx
+import { DrawerUrlProvider, type DrawerUrl } from "@stackra/ui/react";
+import { useMemo } from "react";
+import { useSearchParams } from "react-router";
+
+function useRouterDrawerUrl(): DrawerUrl {
+  const [params, setParams] = useSearchParams();
+  return useMemo<DrawerUrl>(
+    () => ({
+      get: (name) => params.get(name),
+      replace: (changes) =>
+        void setParams(
+          (current) => {
+            const next = new URLSearchParams(current);
+            for (const [name, value] of Object.entries(changes))
+              if (value === null) next.delete(name);
+              else next.set(name, value);
+            return next;
+          },
+          { replace: true },
+        ),
+    }),
+    [params, setParams],
+  );
+}
+
+// The drawer is the element of a child route; closing it goes back to the list, replacing the entry.
+<Route
+  path="invoices/:id"
+  element={
+    <RouteDrawer kind="invoice" size="standard" onClose={() => navigate("..", { replace: true })}>
+      <InvoiceDrawer />
+    </RouteDrawer>
+  }
+/>;
+```
+
+A page with no router passes `useHistoryDrawerUrl()`, the adapter over the browser's History API.
+
+`Drawer` stays as it was (400, 560, 720 px and full, on HeroUI's Drawer). A drawer that should have an address moves to
+`RouteDrawer` or `StackedDrawer`: `Drawer` `sm` (400 px) becomes `narrow` (560 px) and `lg` (720 px) becomes `standard`
+(760 px); its parts become `ResourceDrawer`'s props.
 
 ## Charts
 
@@ -465,6 +554,44 @@ Wave 7 adds the resource index (ADR 0318), on the web for now; the native forms 
   row.
 - `NumberField` holds `number | null` and formats with `formatOptions`; `DateField` and `DatePicker` hold an
   `@internationalized/date` `CalendarDate | null`, which is now a required peer.
+
+## Record pager and the last step
+
+`RecordPager` (web and native, STA-3747) lets a person move through a list without going back to it. A list publishes
+the order it shows right now, every page of it after search, filters and sort, under a key; a record drawer opened from
+it reads that order back.
+
+- A list publishes with `usePublishListOrder(key, ids)` while it is on screen. A component that reports its order
+  through a callback (a table's `onRowOrderChange`) takes `useListOrderPublisher(key)`, a stable function. The order is
+  withdrawn when the list leaves the screen.
+- `<RecordPager list={key} recordId={id} onMove={show} />` goes in `Drawer.Header`, which places it at the row's end.
+  It shows "5 of 7" with previous and next buttons, and K and J do the same on the web (the standard `record.previous`
+  and `record.next` bindings of `@stackra/shortcuts`, named in the buttons' tooltips). It draws nothing while the list's
+  current view does not hold the record.
+- The router is the app's: `onMove` gets the next id, and `swapPathId(pathname, from, to)` (from `.`) builds the same
+  route for it. Moving with `isDirty` asks first: the caller's `confirmLeave`, else the nearest `ConfirmationProvider`;
+  with neither, a dirty record does not move.
+- In an edit drawer, `<RecordSaveActions list recordId onMove onSave />` in `Drawer.Footer` makes "Save and next" the
+  primary action while there is a next record, and keeps Save beside it. An `onSave` that answers `false` stays.
+- `useRecordPager(options)` gives the same state (place, neighbours, `move`, `saveAndNext`) for a custom layout.
+
+```tsx
+const ids = useMemo(() => visible.map((row) => row.id), [visible]);
+usePublishListOrder("people", ids);
+
+<Drawer.Header>
+  <Drawer.Title>{person.name}</Drawer.Title>
+  <RecordPager list="people" recordId={person.id} onMove={(next) => navigate(swapPathId(path, person.id, next))} />
+  <Drawer.Close label="Close" />
+</Drawer.Header>;
+```
+
+`SuccessState` (web and native) is the last step of every drawer and wizard: an outcome icon with its word and a heading
+that says what was done, the `counts` (created, updated, skipped, failed) as a `KpiGroup`, each of the `failures` with
+its reason, what happens `next`, `links` to the new records, then the step's own follow-ups. When nothing failed and
+there is an `onFinish`, it closes the step after `closeAfterSeconds` (10 by default; 0 keeps it open). The countdown is
+text beside a Keep open button, heard once through a polite live region, held while the tab or app is hidden, and stopped
+for good by any press or key in the step. A step with a failure never closes itself.
 
 ## Schema forms
 

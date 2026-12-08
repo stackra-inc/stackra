@@ -143,3 +143,23 @@ describe("Alert (native)", () => {
     void (<Alert title="Saved" role="alert" />);
   });
 });
+
+// Traces to STA-3748 (the feedback family's `ai` and `loading`: neutral and polite, their own mark).
+describe("Alert (native), the feedback family", () => {
+  beforeEach(() => {
+    received.props = {};
+  });
+
+  it.each(["ai", "loading"] as const)(
+    "draws a %s alert neutral and polite, with its own mark",
+    (tone) => {
+      render(<Alert tone={tone} title="Drafted a reply" />);
+      expect(propsOf("alert")).toMatchObject({
+        status: "default",
+        role: "status",
+        "aria-live": "polite",
+      });
+      expect(propsOf("icon")["tone"]).toBe(tone);
+    },
+  );
+});

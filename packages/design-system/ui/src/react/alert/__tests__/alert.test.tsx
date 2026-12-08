@@ -108,3 +108,18 @@ describe("Alert (web)", () => {
     void (<Alert title="Saved" role="alert" />);
   });
 });
+
+// Traces to STA-3748 (the feedback family's `ai` and `loading`: neutral, polite, an icon and a word).
+describe("Alert (web), the feedback family", () => {
+  it.each([
+    ["ai", "AI"],
+    ["loading", "Loading"],
+  ] as const)("draws a %s alert neutral and polite, its mark named %s", (tone, word) => {
+    const { container } = render(<Alert tone={tone} title="Drafted a reply" />);
+    const root = container.querySelector<HTMLElement>('[data-slot="alert-root"]');
+    expect(root?.classList.contains("alert--default")).toBe(true);
+    expect(root?.getAttribute("role")).toBe("status");
+    expect(root?.getAttribute("aria-live")).toBe("polite");
+    expect(screen.getByRole("img", { name: word })).toBeTruthy();
+  });
+});

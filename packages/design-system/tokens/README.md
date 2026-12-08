@@ -154,12 +154,70 @@ value, bad hex, non-kebab token name, two tokens that would write the same CSS c
 a font stack is family names; a shadow is lengths, colours and `inset`; a duration is `ms` or `s`; an easing is a
 keyword, `cubic-bezier()`, `steps()` or `linear()`), so no value can escape its CSS declaration.
 
+## The surface ladder and the feedback family
+
+Every theme carries two sets of rules by default (STA-3748), on the web and on native, so a product theme gets them
+without writing any CSS. A product theme changes its accent and its marks; the rules follow, because every default names
+a colour the theme already paints.
+
+**The surface ladder** says what sits on what: one page ground, the surfaces on it with one fine edge, hairlines
+between rows inside a surface, and the tint of a hovered, chosen or pressed row (never a third grey).
+
+| Property                 | Tailwind and Uniwind colour     | Default (`SURFACE_LADDER`)                             |
+| ------------------------ | ------------------------------- | ------------------------------------------------------ |
+| `--ground`               | `bg-ground`                     | `background`                                           |
+| `--surface-edge`         | `border-surface-edge`           | `border`                                               |
+| `--surface-hairline`     | `border-surface-hairline`       | `separator`                                            |
+| `--surface-row-hover`    | `bg-surface-row-hover`          | the `selection` region at 45% in the surface           |
+| `--surface-row-selected` | `bg-surface-row-selected`       | the `selection` region (the accent's soft tone, or Strata's neutral step) |
+| `--surface-row-pressed`  | `bg-surface-row-pressed`        | the `selection` region                                 |
+
+**The feedback family** gives toasts, alerts and notices one look. Each of its six statuses (`FeedbackStatus`: neutral,
+success, warning, danger, ai, loading) has a mark (its icon or dot), a text colour, a soft fill and one edge:
+`--feedback-<status>`, `--feedback-<status>-text`, `--feedback-<status>-fill` and `--feedback-<status>-edge`, each a
+Tailwind and Uniwind colour as well. By default (`FEEDBACK_FAMILY`) success, warning and danger take HeroUI's soft
+foreground as mark and text, its soft tone as fill and the status colour as edge (what an Alert, a soft Chip and a
+toast bar paint today); neutral is the foreground on the default soft fill; `ai` has no colour of its own (the AI
+mark's `tamo-name` and Tamo's glow as edge, on the neutral fill); `loading` is neutral with a muted mark. `@stackra/ui`
+gives each status an icon and a word, so none is colour alone.
+
+A theme overrides either set with `surfaces` or `feedback`; each value is a painted name (a role, a palette entry, a
+`layout.regions` name or a colour HeroUI derives, such as `success-soft`) or a mix of two, which `defineTheme` checks:
+
+```ts
+export const ACME_THEME = defineTheme({
+  ...STACKRA_THEME,
+  name: "acme",
+  surfaces: { ...SURFACE_LADDER, rowHover: { from: "selection", share: 30, with: "surface" } },
+});
+```
+
+The web stylesheet writes them as aliases (`--ground: var(--background)`) in each scheme's block, so they recompute
+under a nested `[data-theme]`. The native stylesheet writes a region as its role and a HeroUI derivation as its
+`color-mix` for the scheme, so native paints what the web paints. Adding them changed no declaration of any existing
+stylesheet: the stackra stylesheets, with the ladder's and the family's lines taken out, still hash to the release
+they are pinned to (`render-web-css.function.test.ts`).
+
+**Contrast.** `checkSurfaceContrast(theme)` reports, light and dark, every pair under its minimum: text and muted text at
+4.5:1 on the ground, a surface and each row tint; the focus ring at 3:1 on the ground, a surface and a chosen row;
+each status's text at 4.5:1 and its mark at 3:1 on a surface, on its own fill and on the overlay a toast floats on.
+Fills are measured as painted, over the surface over the ground (`stackedRatio`). The edges and hairlines are
+decorative: `surfaceFigures(theme, mode)` measures them, and the tests pin the stackra and Strata figures so a
+palette change that moves one is argued, not drifted into. The stackra and Strata themes pass in both schemes:
+
+| Theme   | Scheme | Ground to surface | Edge on surface | Edge on ground | Hairline | Chosen row |
+| ------- | ------ | ----------------- | --------------- | -------------- | -------- | ---------- |
+| stackra | light  | 1.08:1            | 1.41:1          | 1.30:1         | 1.26:1   | 1.19:1     |
+| stackra | dark   | 1.06:1            | 1.62:1          | 1.72:1         | 1.22:1   | 1.30:1     |
+| Strata  | light  | 1.04:1            | 1.31:1          | 1.25:1         | 1.19:1   | 1.09:1     |
+| Strata  | dark   | 1.02:1            | 1.21:1          | 1.23:1         | 1.08:1   | 1.04:1     |
+
 ## Entry points
 
 | Import                      | Holds                                                                                                                                                                                                                                                                                                                                                                                             |
 | --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `@stackra/tokens`           | `STACKRA_THEME`, `STRATA_THEME`, `STRATA_NATIVE_THEME`, `STRATA_CONTRAST_PAIRS`, `MATERIAL_MODES`, `THEME_JSON_FORMATS`, `FONT_FAMILY_VARIABLES`, `defineTheme`, `fontStackOf`, `deriveTheme`, `diffTheme`, `mergeTheme`, `themeVariables`, `materialModeVariables`, `renderWebCss`, `renderNativeCss`, `themeToDtcg`, `exportThemeJson`, `exportThemeDiff`, `parseThemeJson`, `oklchToHex`, `contrastRatio`, `motionTiming`, `InvalidThemeError`, `TokensConfig` |
-| `@stackra/tokens/contracts` | the schema: `Theme`, `ColorToken`, `ThemeColors`, `ThemeMaterials`, `ColorRole`, `MaterialLevel`, `MaterialMode`, `MotionTiming`, and the part types                                                                                                                                                                                                                                              |
+| `@stackra/tokens`           | `STACKRA_THEME`, `STRATA_THEME`, `STRATA_NATIVE_THEME`, `STRATA_CONTRAST_PAIRS`, `MATERIAL_MODES`, `THEME_JSON_FORMATS`, `FONT_FAMILY_VARIABLES`, `defineTheme`, `fontStackOf`, `deriveTheme`, `diffTheme`, `mergeTheme`, `themeVariables`, `materialModeVariables`, `renderWebCss`, `renderNativeCss`, `themeToDtcg`, `exportThemeJson`, `exportThemeDiff`, `parseThemeJson`, `oklchToHex`, `contrastRatio`, `motionTiming`, `InvalidThemeError`, `TokensConfig`; the ladder and the family: `SURFACE_LADDER`, `FEEDBACK_FAMILY`, `SURFACE_VARIABLE_NAMES`, `surfaceVariables`, `checkSurfaceContrast`, `surfaceFigures`, `stackedRatio` |
+| `@stackra/tokens/contracts` | the schema: `Theme`, `ColorToken`, `ThemeColors`, `ThemeMaterials`, `ThemeSurfaces`, `ThemeFeedback`, `ThemeFeedbackColours`, `ThemeColourRef`, `ColorRole`, `FeedbackStatus`, `MaterialLevel`, `MaterialMode`, `MotionTiming`, and the part types                                                                                                                                                  |
 | `@stackra/tokens/node`      | `TokensModule`, the root module                                                                                                                                                                                                                                                                                                                                                                   |
 | `@stackra/tokens/themes/*`  | `assets/public/themes/`: `stackra/web.css`, `stackra/native.css`, `strata/web.css`, `strata/native.css`                                                                                                                                                                                                                                                                                                                                  |
 | `@stackra/tokens/fonts/*`   | `assets/public/fonts/`: Geist, Geist Mono, IBM Plex Sans Arabic (woff2), `fonts.css`, the OFL texts                                                                                                                                                                                                                                                                                               |

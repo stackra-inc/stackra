@@ -14,6 +14,9 @@
  *          The display faces are registered in `@theme` as `--font-display` and `--font-display-arabic` (Uniwind's
  *          `font-display` and `font-display-arabic` classes), each the first family of its stack, since React Native
  *          takes one family name; the native Text adds them to headings (STA-1386).
+ *          Each variant ends with the surface ladder and the feedback family (`surfaceVariables(theme, mode, "native")`,
+ *          STA-3748), registered as Uniwind colours as the palette is (`bg-ground`, `border-surface-edge`); a region
+ *          is written as its role and a HeroUI derivation as its `color-mix`, so the native value is the web's.
  * Boundary: a pure function from a Theme to a string; it validates nothing (`defineTheme` does) and writes no file.
  *          The spacing unit (`--spacing`) and the raised and pressed shadows are written as on the web; the numeric
  *          sizes, radii and type steps reach native components through `nativeTokens(theme)` (ADR 0501). The other
@@ -29,8 +32,10 @@ import { SyntaxRole } from "#contracts/enums/syntax-role.enum";
 import type { Theme } from "#contracts/types/theme.type";
 import type { TypographyToken } from "#contracts/types/typography-token.type";
 import { HEROUI_TYPOGRAPHY_TOKENS } from "#core/constants/heroui-typography-tokens.constant";
+import { SURFACE_VARIABLE_NAMES } from "#core/constants/surface-variable-names.constant";
 import { fontStackOf } from "#core/functions/font-stack-of.function";
 import { nativeTokens } from "#core/functions/native-tokens.function";
+import { surfaceVariables } from "#core/functions/surface-variables.function";
 import { syntaxColours } from "#core/functions/syntax-colours.function";
 
 const SHADOWS = ["surface", "overlay", "field", "raised", "pressed"] as const;
@@ -64,7 +69,11 @@ const firstFamily = (stack: string) => stack.split(",")[0]?.trim() ?? stack;
 /** The native stylesheet of `theme`, to load after `@import "heroui-native/styles"` in the Uniwind entry CSS. */
 export function renderNativeCss(theme: Theme): string {
   const native = nativeTokens(theme);
-  const palette = [...Object.keys(theme.palette), ...SyntaxRole.map((role) => `syntax-${role}`)];
+  const palette = [
+    ...Object.keys(theme.palette),
+    ...SyntaxRole.map((role) => `syntax-${role}`),
+    ...SURFACE_VARIABLE_NAMES,
+  ];
   const variant = (mode: "light" | "dark") =>
     [
       `    @variant ${mode} {`,
@@ -75,6 +84,9 @@ export function renderNativeCss(theme: Theme): string {
       ...Object.entries(theme.palette).map(([name, token]) => `      --${name}: ${token[mode]};`),
       ...Object.entries(syntaxColours(theme, mode)).map(
         ([role, hex]) => `      --syntax-${role}: ${hex};`,
+      ),
+      ...Object.entries(surfaceVariables(theme, mode, "native")).map(
+        ([name, value]) => `      ${name}: ${value};`,
       ),
       "    }",
     ].join("\n");

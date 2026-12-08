@@ -480,6 +480,43 @@ the review account so the reviewer sees real content.
 **Rotate the code.** Put new digits in the vault, wait for the secret to reach the environment, then update both store
 consoles. **Turn it off.** Empty the address and deploy; delete the secret afterwards.
 
+## Emailed sign-in code send limits (STA-3683)
+
+Sending an email code is a public action that costs money and can be used to spam a person or to find out which
+addresses have accounts. `CodeSendLimitsService` holds the default server limits, so no app invents its own. The host's
+send handler calls `check` after its bot check (Turnstile on the web, device attestation on native) and before it looks
+the address up or sends anything:
+
+```ts
+await limits.check({ address: body.email, network: request.headers.get("cf-connecting-ip"), tier });
+```
+
+| Limit (setting in `CodeSendLimitsConfig`, key `identity.code_send_limits`)       | Default         |
+| -------------------------------------------------------------------------------- | --------------- |
+| Per address, per 10 minutes, web (`webPerAddress`)                               | 3               |
+| Per address, per 10 minutes, native (`nativePerAddress`)                         | 2               |
+| Per address, per 10 minutes, unattested native while enforced (`nativeUnattestedPerAddress`) | 1  |
+| Per address, per day, any client (`perAddressPerDay`)                            | 10              |
+| Per network address, per 10 minutes, web / native / unattested native            | 20 / 10 / 5     |
+| Global brake, every address (`globalPerMinute`)                                  | 120 a minute    |
+| `Retry-After` of every refusal (`retryAfterSeconds`)                             | 600 seconds     |
+
+- **One refusal.** Every limit refuses with the same `RateLimitedError` (`rate_limited`, HTTP 429) and the same
+  `Retry-After`, with no `RateLimit-Limit` or `RateLimit-Remaining`, so the answer never tells which limit was hit or
+  whether an account exists. The service never looks accounts up, so a known and an unknown address take the same path.
+- **The brake alerts.** When the global brake trips, every send is refused and `identity_code_send_brake` is logged at
+  error level at most once a minute; point the operations alert at that event. Each refusal logs
+  `identity_code_send_limited` at warn level with the reason; neither line holds the address or the network address.
+- **The tier is proven, not claimed.** `CodeSendTier.Web` is a browser whose bot check passed. A native app is
+  `native`; with device attestation enforced, a native request with no verified proof is `native_unattested` and gets
+  the strict limits. It counts on the native counters, so proving the device later adds no quota.
+- **Store.** Each limit is a token bucket in `@stackra/actions`' `RateLimitStore` (the window form of STA-3604's
+  `rateLimit`: it holds the limit and refills it over the window). Bind the Valkey or Postgres driver when the API runs
+  on more than one instance. If the store fails, the send goes ahead and `identity_code_send_limits_unavailable` is
+  logged: the identity provider's own limit still holds, and a limit outage must not lock every member out.
+- **Change a number** in the dashboard's config layer (runway `config.identity.code_send_limits`) or by overriding the
+  class; every number is a whole number from 1, so a limit can be loosened but never switched off.
+
 ## The login directory (ADR 0451)
 
 Sign-in finds a person's region through a global directory that holds keyed hashes only (ADR 0353 decision 4).

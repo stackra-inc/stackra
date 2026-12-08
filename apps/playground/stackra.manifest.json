@@ -4021,6 +4021,11 @@
       "file": "src/routes/reasoning/reasoning.route.ts"
     },
     {
+      "key": "record_pager",
+      "class": "RecordPagerRoute",
+      "file": "src/routes/record-pager/record-pager.route.ts"
+    },
+    {
       "key": "recurrence_editor",
       "class": "RecurrenceEditorRoute",
       "file": "src/routes/recurrence-editor/recurrence-editor.route.ts"
@@ -4039,6 +4044,11 @@
       "key": "rich_text_editor",
       "class": "RichTextEditorRoute",
       "file": "src/routes/rich-text-editor/rich-text-editor.route.ts"
+    },
+    {
+      "key": "route_drawer",
+      "class": "RouteDrawerRoute",
+      "file": "src/routes/route-drawer/route-drawer.route.ts"
     },
     {
       "key": "route_overlay",
@@ -4244,6 +4254,11 @@
       "key": "stepper",
       "class": "StepperRoute",
       "file": "src/routes/stepper/stepper.route.ts"
+    },
+    {
+      "key": "success_state",
+      "class": "SuccessStateRoute",
+      "file": "src/routes/success-state/success-state.route.ts"
     },
     {
       "key": "sunburst_chart",

@@ -198,3 +198,26 @@ describe("Badge (web)", () => {
     expect(root?.hasAttribute("data-dot")).toBe(true);
   });
 });
+
+// Traces to STA-3748 (the feedback family's `ai` and `loading`: neutral, with their own icon for a dot).
+describe("Badge (web), the feedback family", () => {
+  it.each([
+    ["ai", "sparkles"],
+    ["loading", "hourglass"],
+  ] as const)(
+    "draws a bare %s badge neutral, with its %s icon in the dot's place",
+    (tone, icon) => {
+      const { container } = render(<Badge tone={tone} />);
+      const badge = container.querySelector('[data-slot="badge"]');
+      expect(badge?.classList.contains("badge--default")).toBe(true);
+      expect(badge?.hasAttribute("data-dot")).toBe(false);
+      expect(badge?.querySelector(`svg.lucide-${icon}`)).toBeTruthy();
+    },
+  );
+
+  it("shows a count as given", () => {
+    const { container } = render(<Badge tone="ai">3</Badge>);
+    expect(container.querySelector('[data-slot="badge"]')?.textContent).toBe("3");
+    expect(container.querySelector("svg")).toBeNull();
+  });
+});

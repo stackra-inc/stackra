@@ -113,3 +113,59 @@ describe("StatusBadge (native)", () => {
     render(<StatusBadge variant="soft">Active</StatusBadge>);
   });
 });
+
+// STA-3748: the icon in the dot's place and the family's tones. The icon and FeedbackIcon need a native runtime, so
+// they are stand-ins that record what they get.
+vi.mock("#native/icon/icon", async () => {
+  const { createElement } = await import("react");
+  return {
+    Icon: (props: Record<string, unknown>) => {
+      received.props["icon"] = props;
+      return createElement("i", { "data-testid": "icon" });
+    },
+  };
+});
+vi.mock("#native/feedback-icon/feedback-icon", async () => {
+  const { createElement } = await import("react");
+  return {
+    FeedbackIcon: (props: Record<string, unknown>) => {
+      received.props["feedback-icon"] = props;
+      return createElement("i", { "data-testid": "feedback-icon" });
+    },
+  };
+});
+
+describe("StatusBadge (native), the feedback family", () => {
+  beforeEach(() => {
+    received.props = {};
+  });
+
+  it.each(["ai", "loading"] as const)("draws a %s dot in the theme's family mark class", (tone) => {
+    render(<StatusBadge tone={tone}>Working</StatusBadge>);
+    expect(propsOf("view")["className"]).toBe(`bg-feedback-${tone}`);
+    expect(
+      (propsOf("view")["style"] as Record<string, unknown>)["backgroundColor"],
+    ).toBeUndefined();
+  });
+
+  it("draws the tone's icon in the dot's colour when the indicator is an icon", () => {
+    render(
+      <StatusBadge tone="success" indicator="icon">
+        Paid
+      </StatusBadge>,
+    );
+    expect(propsOf("icon")).toMatchObject({ name: "circle-check", size: "sm", tone: "success" });
+    expect(received.props["view"]).toBeUndefined();
+    render(<StatusBadge indicator="icon">Draft</StatusBadge>);
+    expect(propsOf("icon")).toMatchObject({ name: "info", tone: "muted" });
+  });
+
+  it("draws the AI and loading marks as decorative icons", () => {
+    render(
+      <StatusBadge tone="ai" indicator="icon">
+        Drafted
+      </StatusBadge>,
+    );
+    expect(propsOf("feedback-icon")).toMatchObject({ tone: "ai", isDecorative: true });
+  });
+});

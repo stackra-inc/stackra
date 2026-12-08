@@ -222,6 +222,18 @@ export const COMPONENT_DOCS: Readonly<Record<string, ComponentDoc>> = {
     alternatives: ["free/drawer", "free/action-menu"],
     rules: TWO,
   },
+  "free/route-drawer": {
+    keyboard: [
+      { keys: ["Tab"], action: "cycle_focus" },
+      DISMISS,
+      { keys: ["Mod+Enter"], action: "confirm" },
+      { keys: ["Mod+["], action: "close" },
+      { keys: ["←", "→", "Home", "End"], action: "resize" },
+    ],
+    anatomy: ["backdrop", "panel", "back", "header", "toolbar", "body", "footer"],
+    alternatives: ["free/drawer", "free/sheet", "free/route-overlay"],
+    rules: TWO,
+  },
   "free/popover": {
     keyboard: [ACTIVATE[0], DISMISS],
     anatomy: ["trigger", "arrow", "content"],
@@ -540,6 +552,21 @@ export const COMPONENT_DOCS: Readonly<Record<string, ComponentDoc>> = {
   "free/countdown": {
     anatomy: ["label", "value"],
     alternatives: ["free/date-label", "free/progress-bar"],
+    rules: TWO,
+  },
+  "free/record-pager": {
+    keyboard: [
+      { keys: ["J"], action: "move_next" },
+      { keys: ["K"], action: "move_previous" },
+    ],
+    anatomy: ["label", "actions"],
+    alternatives: ["free/pagination", "free/cursor-pagination"],
+    rules: TWO,
+  },
+  "free/success-state": {
+    keyboard: ACTIVATE,
+    anatomy: ["icon", "title", "value", "description", "actions"],
+    alternatives: ["free/result", "free/empty-state"],
     rules: TWO,
   },
   "free/qr-code": {

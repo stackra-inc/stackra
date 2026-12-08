@@ -93,3 +93,8 @@ export { presenceSlotOf } from "#core/functions/presence-slot-of.function";
 export { localizedTextOf } from "#core/functions/localized-text-of.function";
 export { requirementActionsOf } from "#core/functions/requirement-actions-of.function";
 export { isRequirementUrl } from "#core/functions/is-requirement-url.function";
+export { pagerPositionOf } from "#core/functions/pager-position-of.function";
+export type { PagerPosition } from "#core/types/pager-position.type";
+export { swapPathId } from "#core/functions/swap-path-id.function";
+export { successOutcomeOf } from "#core/functions/success-outcome-of.function";
+export type { SuccessOutcome } from "#core/types/success-outcome.type";

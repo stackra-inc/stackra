@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "378472e9414bb858",
+    "hash": "3ceb78fe7b46c1fc",
     "heroDoc": "vendor/heroui/react/chip.json",
     "propsFiles": ["ui/src/react/chip/chip.props.ts"]
   },
@@ -36,12 +36,12 @@
         },
         {
           "default": "default",
-          "description": "The colour role of the chip, a theme role such as `success`. Defaults to `default`.",
+          "description": "The colour role of the chip, a theme role such as `success`. Defaults to `default`. `ai` and `loading` draw it\nneutral with their own start icon, unless `startIcon` names another.",
           "name": "tone",
           "replaces": "color",
           "required": false,
           "source": "stackra",
-          "type": "\"default\" | \"danger\" | \"accent\" | \"success\" | \"warning\""
+          "type": "\"default\" | \"danger\" | \"accent\" | \"success\" | \"warning\" | \"ai\" | \"loading\""
         },
         {
           "description": "An element drawn before the text, on the inline-start side: an icon name or any icon element, sized to the text.",

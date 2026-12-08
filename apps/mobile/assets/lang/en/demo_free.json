@@ -5104,5 +5104,18 @@
     "zoom": {
       "zoom": "Zoomed to {zoom, number}%"
     }
+  },
+  "record_pager": {
+    "view": {
+      "order": "Order {id}"
+    }
+  },
+  "success_state": {
+    "import": {
+      "title": "12 contacts imported",
+      "next": "Each new contact gets a welcome email within the hour.",
+      "closed": "The step closed itself.",
+      "again": "Show the step again"
+    }
   }
 }

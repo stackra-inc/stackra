@@ -13,5 +13,34 @@
   "arabic_sample": "ابنِ مرة واحدة وطبّق أي سمة.",
   "name": "Name",
   "duration": "Duration",
-  "easing": "Easing"
+  "easing": "Easing",
+  "scheme": {
+    "light": "Light",
+    "dark": "Dark"
+  },
+  "ladder": {
+    "label": "A page on the surface ladder",
+    "column": "Orders",
+    "row": "Order 1042",
+    "row_detail": "Two items, paid",
+    "hovered": "Hovered",
+    "chosen": "Chosen",
+    "pressed": "Pressed"
+  },
+  "family": {
+    "neutral": "Your plan renews on the first of the month.",
+    "success": "Changes saved.",
+    "warning": "Your card expires next week.",
+    "danger": "The payment did not go through.",
+    "ai": "An assistant drafted a reply for you.",
+    "loading": "Importing 240 records."
+  },
+  "badges": {
+    "neutral": "Note",
+    "success": "Paid",
+    "warning": "Due soon",
+    "danger": "Failed",
+    "ai": "Drafted",
+    "loading": "Syncing"
+  }
 }

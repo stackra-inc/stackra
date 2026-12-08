@@ -346,6 +346,26 @@ describe("emitDocsSite with the fumadocs renderer", () => {
     expect(config).toContain("titles repeat a part: ");
   });
 
+  /**
+   * STA-3773: the Stackra docs' full-text index was 34.3 MiB, and a Worker serves no file of 25 MiB or more, so the
+   * deploy failed with "Asset too large". The index keeps the opening of each page and no sort tables, the fetcher copy
+   * React Router writes beside it is dropped, and the build fails on any file a Worker could not serve.
+   */
+  it("keeps the search index small and fails a build with a file a Worker cannot serve", () => {
+    const site = fumadocs();
+    const search = text(site, "app/routes/search.ts");
+    const config = text(site, "react-router.config.ts");
+    expect(search).toContain("sort: { enabled: false },");
+    expect(search).toContain("const MAX_CONTENTS = 8;");
+    expect(search).toContain("contents: full.contents.slice(0, MAX_CONTENTS)");
+    expect(search).toContain("headings: full.headings,");
+    expect(config).toContain('rmSync(join(client, "api", "search.data"), { force: true });');
+    expect(config).toContain("const MAX_ASSET_BYTES = 25 * 1024 * 1024;");
+    expect(config).toContain('readdirSync(client, { recursive: true, encoding: "utf8" })');
+    expect(config).toContain("bytes >= MAX_ASSET_BYTES");
+    expect(config).toContain("files of 25 MiB or more, which a Worker cannot serve: ");
+  });
+
   it("writes the navigation as a page tree, and every page path to prerender", () => {
     const site = JSON.parse(text(fumadocs(), "app/site.json"));
     expect(Object.keys(site)).toEqual([

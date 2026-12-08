@@ -94,6 +94,8 @@ describe("UI_ICONS (native)", () => {
     "chevron-down",
     "chevron-left",
     "chevron-right",
+    // The record pager's previous button (STA-3747).
+    "chevron-up",
     "arrow-up",
     "arrow-down",
     "refresh-cw",

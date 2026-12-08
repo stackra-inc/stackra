@@ -12,15 +12,19 @@
  *          blocks, its modes on `[data-material]` (solid, frosted, glass, liquid), and it turns solid under reduced
  *          transparency, more contrast or no backdrop filter (ADR 0320). HeroUI's skeleton motion follows the reading
  *          direction and stops under reduced motion. The radio and the switch are drawn round, the switch's off track
- *          on the field edge colour; HeroUI's controls, overlays, cards and chips take the radius roles. The headings
+ *          on the field edge colour, and a checked checkbox's fill is written again in plain selectors (STA-3768);
+ *          HeroUI's controls, overlays, cards and chips take the radius roles. The headings
  *          take their face from the type styles, which name the display stacks (`--font-display`,
  *          `--font-display-arabic`), so a brand's display faces reach them (STA-1386). Under a coarse pointer a
  *          theme with the line look sizes buttons, icon buttons and fields to 44 px; a filled theme, the stackra theme
  *          included, writes no such block and keeps its stylesheet byte for byte. The `.button--core` rule reads the
  *          `action` roles first, where the theme defines all four; and a theme whose `layout.look` is `line` ends the
- *          components layer with the line-look rules of `renderLineLookCss` (ADR 0537, STA-3194).
+ *          components layer with the line-look rules of `renderLineLookCss` (ADR 0537, STA-3194). Each colour block
+ *          ends with the surface ladder and the feedback family (`surfaceVariables`, STA-3748), which alias the theme's
+ *          own roles by default (the scoped stylesheet's colour blocks carry them too), and `@theme inline` registers
+ *          them (`bg-ground`, `border-surface-edge`, `text-feedback-success`).
  * Boundary: a pure function from a Theme to a string; it validates nothing (`defineTheme` does) and writes no file.
- *          The properties come from `themeVariables`, HeroUI's before Stackra's in each block.
+ *          The properties come from `themeVariables`, HeroUI's before Stackra's in each block, then `surfaceVariables`.
  * Runtime: isomorphic
  * Governing contract: ADR 0302 (Stackra Design System); ADR 0165 (HeroUI v3 on the web); ADR 0320 (the glass material);
  *                     ADR 0537 (the line look, decisions 4 and 5).
@@ -33,12 +37,14 @@ import type { Theme } from "#contracts/types/theme.type";
 import { CHART_RAMP } from "#core/constants/chart-ramp.constant";
 import { ACTION_ROLES } from "#core/constants/action-roles.constant";
 import { HEROUI_TYPOGRAPHY_TOKENS } from "#core/constants/heroui-typography-tokens.constant";
+import { SURFACE_VARIABLE_NAMES } from "#core/constants/surface-variable-names.constant";
 import { materialModeVariables } from "#core/functions/material-mode-variables.function";
 import { motionDurationNames } from "#core/functions/motion-duration-names.function";
 import { renderLineLookCss } from "#core/functions/render-line-look-css.function";
 import { renderModesCss } from "#core/functions/render-modes-css.function";
 import { themeLookOf } from "#core/functions/theme-look-of.function";
 import { renderMaterialCss } from "#core/functions/render-material-css.function";
+import { surfaceVariables } from "#core/functions/surface-variables.function";
 import { themeVariables } from "#core/functions/theme-variables.function";
 
 /** Custom properties as declarations, one per line at the given indent. */
@@ -274,9 +280,34 @@ const glassButtonRules = (theme: Theme) => [
  * against the page and the surface), with a `muted` thumb: a light off track with HeroUI's white thumb read as on in
  * dark mode, and in right to left, where the off thumb rests at the right, the state showed by position alone. On
  * stays the accent track with the `accent-foreground` thumb, so the thumb's fill tells the two apart (WCAG 1.4.1).
+ * A checked checkbox's fill is written again in plain selectors (STA-3768), as `CHECKED_BOX_FILL` says.
  */
 /** A switch that is off: React Aria marks the root `data-selected`, HeroUI's own rules also read `aria-checked`. */
 const OFF_SWITCH = '.switch:not([data-selected="true"], [aria-checked="true"])';
+
+/**
+ * The fill layer of a checked checkbox, one plain selector for each way the root says checked: React Aria's
+ * `data-selected` and HeroUI's `aria-checked`. HeroUI paints a mixed checkbox on the control itself (`bg-accent`),
+ * but a checked one only by raising `.checkbox__control::before` from `opacity-0`, and its build writes that one rule
+ * as `:is(.checkbox[aria-checked=true] .checkbox__control, .checkbox[data-selected=true] .checkbox__control):before`
+ * (two selectors nested under `&::before`). A stylesheet step that drops that `:is()` rule drew a checked box empty
+ * while a mixed one was filled (STA-3768). The same declarations under plain selectors do not depend on it. They
+ * repeat HeroUI's selectors at the same weight, so in the same layer they win by order and change nothing where
+ * HeroUI's own rule applies.
+ */
+const CHECKED_BOX_FILL =
+  '.checkbox[data-selected="true"] .checkbox__control::before,\n  .checkbox[aria-checked="true"] .checkbox__control::before';
+
+/**
+ * The fill layer of a checked checkbox that is invalid, which HeroUI paints `danger` through another `:is()` rule:
+ * written plainly as well, so the checked rule above never leaves an invalid box in the accent.
+ */
+const INVALID_CHECKED_BOX_FILL = [
+  '.checkbox[data-invalid="true"][data-selected="true"] .checkbox__control::before',
+  '.checkbox[data-invalid="true"][aria-checked="true"] .checkbox__control::before',
+  '.checkbox[aria-invalid="true"][data-selected="true"] .checkbox__control::before',
+  '.checkbox[aria-invalid="true"][aria-checked="true"] .checkbox__control::before',
+].join(",\n  ");
 
 const selectionControlRules = () => [
   inRule(
@@ -290,6 +321,8 @@ const selectionControlRules = () => [
   inRule(OFF_SWITCH + ':not([data-disabled="true"]) .switch__thumb', [
     "    background-color: var(--muted);",
   ]),
+  inRule(CHECKED_BOX_FILL, ["    scale: 1;", "    opacity: 1;"]),
+  inRule(INVALID_CHECKED_BOX_FILL, ["    background-color: var(--danger);"]),
   // A selected toggle button is the solid accent: HeroUI's soft accent sits about 1:1 from the unselected `default`
   // fill, so the pick showed by its icon colour alone; the solid accent stands 3:1 from it (SC 1.4.11).
   inRule(".toggle-button", [
@@ -554,11 +587,23 @@ export function renderWebCss(theme: Theme, options: RenderWebCssOptions = {}): s
     block(rootSelector, declarations(heroui.root, stackra.root, SAFE_AREA)()),
     block(
       lightSelector,
-      declarations(heroui.light, stackra.light, chartRamp(theme, "light"), CHART_DIVERGING)(),
+      declarations(
+        heroui.light,
+        stackra.light,
+        chartRamp(theme, "light"),
+        CHART_DIVERGING,
+        surfaceVariables(theme, "light"),
+      )(),
     ),
     block(
       darkSelector,
-      declarations(heroui.dark, stackra.dark, chartRamp(theme, "dark"), CHART_DIVERGING)(),
+      declarations(
+        heroui.dark,
+        stackra.dark,
+        chartRamp(theme, "dark"),
+        CHART_DIVERGING,
+        surfaceVariables(theme, "dark"),
+      )(),
     ),
   ];
   const { scope } = options;
@@ -579,7 +624,7 @@ export function renderWebCss(theme: Theme, options: RenderWebCssOptions = {}): s
     `/* Generated by @stackra/tokens from the "${theme.name}" theme: change the theme, not this file. */`,
     // Tailwind v4 colours (`text-core-strong`, `bg-chart-1`), registered as HeroUI registers its roles and as the
     // native stylesheet registers the same names; `inline`, so a utility reads the scheme's `var(--<name>)`.
-    `@theme inline {\n${[...Object.keys(theme.palette), ...SyntaxRole.map((role) => `syntax-${role}`)].map((name) => `  --color-${name}: var(--${name});`).join("\n")}\n}`,
+    `@theme inline {\n${[...Object.keys(theme.palette), ...SyntaxRole.map((role) => `syntax-${role}`), ...SURFACE_VARIABLE_NAMES].map((name) => `  --color-${name}: var(--${name});`).join("\n")}\n}`,
     ...variables(":root", ':root,\n[data-theme="light"]', '.dark,\n[data-theme="dark"]'),
     ...MaterialMode.map((mode) =>
       block(`[data-material="${mode}"]`, declarations(materialModeVariables(mode))()),

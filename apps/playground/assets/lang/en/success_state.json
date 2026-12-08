@@ -1,0 +1,21 @@
+{
+  "import": {
+    "title": "12 contacts imported",
+    "next": "Each new contact gets a welcome email within the hour.",
+    "link": "Open the new contacts",
+    "closed": "The step closed itself.",
+    "again": "Show the step again"
+  },
+  "failures": {
+    "title": "10 of 12 contacts imported",
+    "next": "Fix the two rows in your file and import it again; the rows that worked are not imported twice.",
+    "row": "Row {row}",
+    "reason_email": "The email is already used by another contact.",
+    "reason_phone": "The phone number has too few digits.",
+    "retry": "Download the failed rows"
+  },
+  "arabic": {
+    "title": "استُورد 10 جهات اتصال",
+    "next": "تصل رسالة ترحيب إلى كل جهة اتصال جديدة خلال ساعة."
+  }
+}

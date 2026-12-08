@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "5c3dc6d70258ee44",
+    "hash": "8fa39601deac54db",
     "propsFiles": ["ui/src/react/text-area-field/text-area-field.props.ts"]
   },
   "importLine": "import { TextAreaField } from \"@stackra/ui/react\";",
@@ -167,6 +167,13 @@
           "type": "string"
         },
         {
+          "description": "False to leave Tamo out of this field. Tamo's actions show (on hover or focus) only on a plain `text` field, with\nthe AI module installed and Tamo on for the screen and the field (ADR 0507); never on a password, phone or email.",
+          "name": "ai",
+          "required": false,
+          "source": "stackra",
+          "type": "boolean"
+        },
+        {
           "description": "Hint text drawn inside the empty input. It never replaces the label: it is gone once the user types.",
           "name": "placeholder",
           "required": false,
@@ -214,13 +221,6 @@
           "required": false,
           "source": "stackra",
           "type": "string"
-        },
-        {
-          "description": "False to leave Tamo out of this field. Tamo's actions show (on hover or focus) only on a plain `text` field, with\nthe AI module installed and Tamo on for the screen and the field (ADR 0507); never on a password, phone or email.",
-          "name": "ai",
-          "required": false,
-          "source": "stackra",
-          "type": "boolean"
         },
         {
           "description": "Identifies the currently active element when DOM focus is on a composite widget, textbox,\ngroup, or application.",

@@ -3,7 +3,8 @@
  * Purpose: the native `Alert` on HeroUI Native's Alert: an inline status message with a tone, a title, an optional
  *          description, an icon and optional actions. The tone is HeroUI Native's `status`; the icon is the tone's own
  *          or the caller's, from `@stackra/icons`, with `false` for none; the actions sit under the description in a
- *          wrapping row, which HeroUI Native's Alert has no slot for.
+ *          wrapping row, which HeroUI Native's Alert has no slot for. The feedback family's `ai` and `loading`
+ *          (STA-3748) draw HeroUI Native's neutral `default` alert with their own mark, which says the tone's word.
  * Boundary: HeroUI Native gives every alert `role="alert"`; the component replaces it with the tone's live-region
  *           attributes (`alert` and assertive for warning and danger, `status` and polite for the rest), and the caller
  *           cannot set them. The title and the description are wrapped in `Text` by HeroUI Native's parts, so a plain
@@ -16,6 +17,7 @@ import { Alert as HeroAlert } from "heroui-native";
 import { View } from "react-native";
 import type { ReactElement } from "react";
 
+import { heroToneOf } from "#core/functions/hero-tone-of.function";
 import { liveRegionOf } from "#core/functions/live-region-of.function";
 import { FeedbackIcon } from "#native/feedback-icon/feedback-icon";
 import type { AlertProps } from "#native/alert/alert.props";
@@ -30,7 +32,7 @@ export function Alert({
   ...rest
 }: AlertProps): ReactElement {
   return (
-    <HeroAlert {...rest} {...liveRegionOf(tone)} status={tone}>
+    <HeroAlert {...rest} {...liveRegionOf(tone)} status={heroToneOf(tone)}>
       {icon === false ? null : (
         <HeroAlert.Indicator>
           <FeedbackIcon tone={tone} icon={icon} />

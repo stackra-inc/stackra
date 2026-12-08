@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "902d41f8a2ca3f33",
+    "hash": "bb48500bd1680cb8",
     "heroDoc": "vendor/heroui/native/text-area.json",
     "propsFiles": ["ui/src/native/text-area/text-area.props.ts"]
   },
@@ -71,6 +71,13 @@
           "type": "string"
         },
         {
+          "description": "False to leave Tamo out of this field. Tamo's actions show (on hover or focus) only on a plain `text` field, with\nthe AI module installed and Tamo on for the screen and the field (ADR 0507); never on a password, phone or email.",
+          "name": "ai",
+          "required": false,
+          "source": "stackra",
+          "type": "boolean"
+        },
+        {
           "description": "Hint text drawn inside the empty input. It never replaces the label: it is gone once the user types.",
           "name": "placeholder",
           "required": false,
@@ -119,13 +126,6 @@
           "required": false,
           "source": "stackra",
           "type": "string"
-        },
-        {
-          "description": "False to leave Tamo out of this field. Tamo's actions show (on hover or focus) only on a plain `text` field, with\nthe AI module installed and Tamo on for the screen and the field (ADR 0507); never on a password, phone or email.",
-          "name": "ai",
-          "required": false,
-          "source": "stackra",
-          "type": "boolean"
         },
         {
           "description": "Background layer rendered behind the text input.\n- `undefined` (default): renders `Input.Background` when the active\n  library theme registers default background content (e.g. `glass`);\n  the fallback color follows the variant (primary → field token,\n  secondary → default token); otherwise no layer and no wrapper\n- custom node: replaces the default layer entirely and wraps the text\n  input (wrap content in `Input.Background` to keep absolute-fill and\n  clipping)\n- `null`: removes the background layer (bare text input root)",
