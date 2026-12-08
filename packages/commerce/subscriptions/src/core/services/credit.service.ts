@@ -4,8 +4,11 @@
  *          once (keyed by the payment reference) with the pack's expiry, uses spend them once per key from the grants
  *          that expire first, and the balance counts live credits.
  * Boundary: isomorphic, over the `SubscriptionPlans`, `CreditBalances` and `SubscriptionPayments` ports. Money moves
- *           only through `SubscriptionPayments`; the host calls `grant` when the payments package confirms the
- *           purchase's reference (a retried confirmation grants nothing more).
+ *           only through `SubscriptionPayments`. A purchase's payment reference names its pack and its buyer
+ *           (`crp_<random>:<pack>:<customer>`, written here, never by the caller), so the host's confirmation calls
+ *           `grantPurchase(reference)` and grants exactly what was paid for, to who paid; a retried confirmation
+ *           grants nothing more. `spend` takes a positive whole number of credits only, so a negative amount can
+ *           never add credits.
  * Runtime: isomorphic
  * Governing contract: STA-3541 (credit packs).
  */
@@ -20,12 +23,37 @@ import type { HostedPayment } from "#contracts/types/hosted-payment.type";
 import { CreditPackNotFoundError } from "#core/errors/credit-pack-not-found.error";
 import { InsufficientCreditsError } from "#core/errors/insufficient-credits.error";
 
+/** The prefix of a credit pack purchase's payment reference. */
+const PURCHASE_PREFIX = "crp_";
+
+/**
+ * The pack and the buyer a purchase reference names, or null when `reference` is not one `purchase` wrote.
+ *
+ * @example
+ * purchaseOf("crp_0f3a…:credits_100:usr_1"); // { packCode: "credits_100", customerId: "usr_1" }
+ */
+function purchaseOf(
+  reference: string,
+): { readonly packCode: string; readonly customerId: string } | null {
+  if (!reference.startsWith(PURCHASE_PREFIX)) return null;
+  const parts = reference.split(":");
+  if (parts.length !== 3) return null;
+  const [, pack, customer] = parts;
+  if (pack === undefined || customer === undefined || pack === "" || customer === "") return null;
+  try {
+    return { packCode: decodeURIComponent(pack), customerId: decodeURIComponent(customer) };
+  } catch {
+    // A malformed escape is not a reference `purchase` wrote.
+    return null;
+  }
+}
+
 /**
  * Sells and spends credits.
  *
  * @example
  * const { url, reference } = await credits.purchase({ customerId, market: "sa", packCode, returnUrl, cancelUrl });
- * await credits.grant(customerId, packCode, reference, now); // once the payment is confirmed
+ * await credits.grantPurchase(reference, now); // once the payments package confirms the reference
  */
 export class CreditService extends Service {
   /** The prices and packs. */
@@ -50,7 +78,8 @@ export class CreditService extends Service {
   }
 
   /**
-   * Opens the hosted page that buys `packCode`.
+   * Opens the hosted page that buys `packCode`. The payment's reference carries the pack and the buyer (each
+   * URI-encoded, so neither can break the `:` separators), so the confirmation needs nothing the caller sends.
    *
    * @throws CreditPackNotFoundError.
    */
@@ -64,7 +93,9 @@ export class CreditService extends Service {
   }): Promise<HostedPayment> {
     const pack = await this.requirePack(request.packCode);
     return this.payments.checkout({
-      reference: `crp_${crypto.randomUUID().replaceAll("-", "")}`,
+      reference: `${PURCHASE_PREFIX}${crypto.randomUUID().replaceAll("-", "")}:${encodeURIComponent(
+        pack.code,
+      )}:${encodeURIComponent(request.customerId)}`,
       market: request.market,
       amount: pack.price,
       description: pack.code,
@@ -103,12 +134,32 @@ export class CreditService extends Service {
   }
 
   /**
+   * Grants the pack a confirmed purchase `reference` paid for, to the customer who paid, once. The host's payments
+   * confirmation (webhook or reconcile) calls it with the reference alone, so a client can never name another pack
+   * or another customer.
+   *
+   * @returns false when this reference was granted before.
+   * @throws TypeError when `reference` is not one `purchase` wrote; CreditPackNotFoundError when the pack has left
+   *         the catalogue since.
+   */
+  async grantPurchase(reference: string, now: Date): Promise<boolean> {
+    const purchase = purchaseOf(reference);
+    if (purchase === null) throw new TypeError("Not a credit pack purchase reference");
+    return this.grant(purchase.customerId, purchase.packCode, reference, now);
+  }
+
+  /**
    * Spends `credits` once per `key`.
    *
    * @returns the live credits left.
-   * @throws InsufficientCreditsError when the live balance is short (nothing is spent).
+   * @throws RangeError when `credits` is not a positive whole number (a negative spend would add credits);
+   *         InsufficientCreditsError when the live balance is short (nothing is spent).
    */
   async spend(customerId: string, credits: number, key: string, now: Date): Promise<number> {
+    // A zero, fractional or negative amount is a caller bug: a negative one would raise the balance in every driver
+    // that subtracts, so it is refused before the port is asked.
+    if (!Number.isSafeInteger(credits) || credits < 1)
+      throw new RangeError(`Credits to spend must be a positive whole number: ${credits}`);
     const left = await this.balances.spend(customerId, credits, key, now);
     if (left === null)
       throw InsufficientCreditsError.create({

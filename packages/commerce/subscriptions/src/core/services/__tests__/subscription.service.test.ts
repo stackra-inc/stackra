@@ -3,7 +3,8 @@
  * Purpose: unit tests of `SubscriptionService`: starting with a first payment or a trial, activation, renewals
  *          (charged once per period and attempt, on the period's end), dunning on the retry days and cancellation
  *          after the last, pending answers, plan changes at the next renewal, cancellation at the period's end or now,
- *          pause and resume, paying a past-due period and swapping the method.
+ *          pause and resume, paying a past-due period and swapping the method, one trial per customer (kept after the
+ *          first renewal), and a canceled subscription activated when its open page is paid after all.
  * Boundary: test only; the memory drivers and `FakeSubscriptionPayments` stand in for storage and the payments
  *           package.
  * Runtime: node (vitest)
@@ -121,6 +122,62 @@ describe("SubscriptionService start and activation", () => {
       service.start({ customerId: "usr_1", market: "sa", priceId: "nope", ...pages }, t0),
     ).rejects.toThrow(SubscriptionPriceNotFoundError);
     await expect(service.require("sub_missing")).rejects.toThrow(SubscriptionNotFoundError);
+  });
+});
+
+describe("SubscriptionService trials and late payments", () => {
+  it("gives a trial once per customer, even after the first subscription ended", async () => {
+    const { service, payments } = harness();
+    const first = await service.start(
+      { customerId: "usr_1", market: "sa", priceId: trial.id, ...pages },
+      t0,
+    );
+    await service.cancel(first.subscription.id, false, day(1));
+    const again = await service.start(
+      { customerId: "usr_1", market: "sa", priceId: trial.id, ...pages },
+      day(2),
+    );
+    expect(again.subscription.status).toBe(SubscriptionStatus.Incomplete);
+    expect(again.subscription.trialEndsAt).toBeUndefined();
+    expect(again.payment).toBeDefined();
+    expect(payments.checkouts).toHaveLength(1);
+    const other = await service.start(
+      { customerId: "usr_2", market: "sa", priceId: trial.id, ...pages },
+      day(2),
+    );
+    expect(other.subscription.status).toBe(SubscriptionStatus.Trialing);
+  });
+
+  it("keeps the trial's end after the first paid renewal", async () => {
+    const { service } = harness();
+    const { subscription } = await service.start(
+      { customerId: "usr_1", market: "sa", priceId: trial.id, ...pages },
+      t0,
+    );
+    await service.updateMethod(subscription.id, card, day(1));
+    const [paid] = await service.renewDue(rules, day(14));
+    expect(paid).toMatchObject({ status: SubscriptionStatus.Active, trialEndsAt: day(14) });
+  });
+
+  it("activates a canceled subscription whose open page was paid after all", async () => {
+    const { service, payments, subscription } = await active();
+    payments.next(RenewalOutcome.Failed, RenewalOutcome.Failed, RenewalOutcome.Failed);
+    const end = subscription.currentPeriodEnd;
+    await service.renewDue(rules, end);
+    await service.payDue(subscription.id, pages);
+    await service.renewDue(rules, new Date(end.getTime() + DAY));
+    const [ended] = await service.renewDue(rules, new Date(end.getTime() + 3 * DAY));
+    expect(ended?.status).toBe(SubscriptionStatus.Canceled);
+    const paidLate = new Date(end.getTime() + 4 * DAY);
+    const revived = await service.paymentSucceeded(subscription.id, card, paidLate);
+    expect(revived).toMatchObject({
+      status: SubscriptionStatus.Active,
+      currentPeriodStart: paidLate,
+      failedAttempts: 0,
+      cancelAtPeriodEnd: false,
+    });
+    expect(revived.canceledAt).toBeUndefined();
+    expect(revived.pastDueSince).toBeUndefined();
   });
 });
 

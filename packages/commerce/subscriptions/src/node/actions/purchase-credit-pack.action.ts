@@ -2,8 +2,8 @@
  * Stackra file contract:
  * Purpose: `PurchaseCreditPackAction`, `subscriptions.credit.purchase@1`: the caller buys a credit pack on a hosted
  *          page; the credits are granted when the payment is confirmed.
- * Boundary: the customer is the caller. The host calls `CreditService#grant` with the reference once the payments
- *           package confirms it.
+ * Boundary: the customer is the caller. The host calls `CreditService#grantPurchase` with the reference once the
+ *           payments package confirms it; the reference names the pack and the caller, so nothing else is needed.
  * Runtime: node
  * Governing contract: ADR 0294 (decisions 2, 3, 16 and 21); ADR 0136 (decision 5); STA-3541.
  */

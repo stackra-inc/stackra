@@ -7,7 +7,7 @@
  *           payments package's Connections take the money); `Subscriptions`, `SubscriptionPlans` and
  *           `CreditBalances` bind their memory drivers until a host binds durable ones (`@Replaces`). The host's
  *           scheduler calls `subscriptions.subscription.renew` every few minutes, and its payments webhook calls
- *           `SubscriptionService#paymentSucceeded` and `CreditService#grant` with the confirmed reference.
+ *           `SubscriptionService#paymentSucceeded` and `CreditService#grantPurchase` with the confirmed reference.
  * Runtime: node
  * Governing contract: ADR 0294 (rule R12, decisions 13 and 16); ADR 0263 (generated wiring); STA-3541.
  */

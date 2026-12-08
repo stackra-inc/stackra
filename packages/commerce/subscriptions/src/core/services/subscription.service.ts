@@ -9,7 +9,11 @@
  *           dashboard settings arrive as `SubscriptionRules`. Money moves only through `SubscriptionPayments` (the
  *           payments package), and every charge has a reference stable per period and attempt, so a lost answer is
  *           looked up, never charged twice. A plan change never prorates: the new price bills from the next renewal.
- *           A pause stops renewals and moves the period's end by the paused time on resume.
+ *           A pause stops renewals and moves the period's end by the paused time on resume. A trial is given once per
+ *           customer (`Subscriptions#hasTrialed`, which counts ended subscriptions too, and `trialEndsAt` is kept for
+ *           good once set), so cancelling and starting again never yields a second free period. A hosted payment that
+ *           succeeds after its subscription was canceled (the customer paid an open page after dunning or a cancel)
+ *           activates it again, because the customer was charged.
  * Runtime: isomorphic
  * Governing contract: STA-3541 (recurring plans, renewals, dunning, the customer portal's actions).
  */
@@ -78,15 +82,16 @@ export class SubscriptionService extends Service {
   }
 
   /**
-   * Starts a subscription: trialing when the price has trial days, otherwise incomplete with its first payment's
-   * hosted page (which saves the method for renewals).
+   * Starts a subscription: trialing when the price has trial days and the customer never had a trial, otherwise
+   * incomplete with its first payment's hosted page (which saves the method for renewals).
    *
    * @throws SubscriptionPriceNotFoundError when the price is not in the catalogue.
    */
   async start(request: StartSubscription, now: Date): Promise<StartedSubscription> {
     const price = await this.requirePrice(request.priceId);
     const id = `sub_${crypto.randomUUID().replaceAll("-", "")}`;
-    const trial = price.trialDays > 0;
+    // One trial per customer: a customer who trialed before (even on an ended subscription) pays from the start.
+    const trial = price.trialDays > 0 && !(await this.subscriptions.hasTrialed(request.customerId));
     const subscription: Subscription = {
       id,
       customerId: request.customerId,
@@ -135,7 +140,10 @@ export class SubscriptionService extends Service {
 
   /**
    * Records that a hosted payment succeeded (the host calls it when the payments package confirms the reference): an
-   * incomplete or past-due subscription becomes active for a fresh period from `now`, with the saved method.
+   * incomplete, past-due or canceled subscription becomes active for a fresh period from `now`, with the saved method.
+   * A canceled one is included because its customer was charged: a page opened before the last dunning retry or a
+   * cancellation can still be paid, and money taken must never leave the subscription ended. An active, trialing or
+   * paused subscription is returned unchanged.
    *
    * @throws SubscriptionNotFoundError.
    */
@@ -147,7 +155,8 @@ export class SubscriptionService extends Service {
     const subscription = await this.require(subscriptionId);
     if (
       subscription.status !== SubscriptionStatus.Incomplete &&
-      subscription.status !== SubscriptionStatus.PastDue
+      subscription.status !== SubscriptionStatus.PastDue &&
+      subscription.status !== SubscriptionStatus.Canceled
     )
       return subscription;
     const price = await this.requirePrice(subscription.pendingPriceId ?? subscription.priceId);
@@ -155,12 +164,14 @@ export class SubscriptionService extends Service {
       nextRetryAt: _retry,
       pastDueSince: _since,
       pendingPriceId: _pending,
+      canceledAt: _canceled,
       ...rest
     } = subscription;
     const active: Subscription = {
       ...rest,
       priceId: price.id,
       status: SubscriptionStatus.Active,
+      cancelAtPeriodEnd: false,
       currentPeriodStart: now,
       currentPeriodEnd: addInterval(now, price.interval, price.intervalCount),
       failedAttempts: 0,
@@ -218,15 +229,11 @@ export class SubscriptionService extends Service {
       nextRetryAt: _retry,
       pastDueSince: _since,
       pendingPriceId: _pending,
-      trialEndsAt: _trial,
       ...rest
     } = subscription;
+    // `trialEndsAt` stays: it is the record that this customer had their trial (`Subscriptions#hasTrialed`).
     return this.save({
       ...rest,
-      ...(subscription.trialEndsAt !== undefined &&
-      subscription.trialEndsAt.getTime() > now.getTime()
-        ? { trialEndsAt: subscription.trialEndsAt }
-        : {}),
       priceId: price.id,
       status: SubscriptionStatus.Active,
       currentPeriodStart: start,

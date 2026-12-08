@@ -46,6 +46,13 @@ export class MemorySubscriptionsDriver extends Driver(Subscriptions) {
       .toSorted((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
   }
 
+  /** Whether any of the customer's subscriptions, ended ones included, started with a trial. */
+  async hasTrialed(customerId: string): Promise<boolean> {
+    for (const row of this.rows.values())
+      if (row.customerId === customerId && row.trialEndsAt !== undefined) return true;
+    return false;
+  }
+
   /** Writes one subscription. */
   async save(subscription: Subscription): Promise<void> {
     this.rows.set(subscription.id, subscription);

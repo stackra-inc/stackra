@@ -38,9 +38,16 @@ Plans are prices in the catalogue (`SubscriptionPlans`, data a dashboard edits):
   `past_due` and is retried on `subscriptions.dunningRetryDays` after the first failure (default `1, 3, 5, 7`); when
   the last retry fails it is canceled. A pending answer is asked again an hour later under the same reference.
 - **Plan changes** take effect at the next renewal (no proration): the current period stays as paid.
-- **Credit packs.** `subscriptions.credit.purchase` opens a hosted page; when the payment is confirmed the host calls
-  `CreditService#grant(customer, pack, reference)`, which grants once per reference with the pack's expiry.
-  `CreditService#spend(customer, credits, key)` spends once per key from the grants that expire first.
+- **Trials.** A price with trial days starts `trialing` with no payment, once per customer: a customer who had a
+  trial before (on any subscription, ended ones included, through `Subscriptions#hasTrialed`) starts `incomplete` and
+  pays the first period on the hosted page.
+- **A page paid late.** A hosted page opened before the last dunning retry or a cancellation can still be paid; the
+  customer was charged, so `paymentSucceeded` activates the canceled subscription for a fresh period.
+- **Credit packs.** `subscriptions.credit.purchase` opens a hosted page whose reference names the pack and the buyer
+  (`crp_<random>:<pack>:<customer>`). When the payment is confirmed the host calls
+  `CreditService#grantPurchase(reference)`, which grants that pack to that customer once per reference with the
+  pack's expiry, so nothing a client sends decides what is granted. `CreditService#spend(customer, credits, key)`
+  spends a positive whole number of credits once per key from the grants that expire first.
 
 ### The customer portal
 
@@ -55,10 +62,10 @@ action is the caller's own: another customer's subscription answers not found. T
 - A payments Connection per Market with the `tokens` capability (merchant-initiated charges), through
   @stackra/payments.
 - Its payments webhook (or `PaymentService#reconcile`) calls `SubscriptionService#paymentSucceeded(id, method)` for a
-  subscription's hosted payment and `CreditService#grant` for a pack's.
+  subscription's hosted payment and `CreditService#grantPurchase(reference)` for a pack's.
 - The scheduler entry that calls `subscriptions.subscription.renew`.
 - Durable drivers for `Subscriptions`, `SubscriptionPlans` and `CreditBalances` (the memory drivers keep nothing
-  across a restart).
+  across a restart). `Subscriptions#hasTrialed` reads ended subscriptions too.
 
 ### Settings (dashboard)
 
