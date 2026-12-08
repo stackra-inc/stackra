@@ -363,10 +363,10 @@ describe("runMobileJob", () => {
           field: {
             member: "apps/field",
             identity: {
-              ios: { bundleId: "com.acme.field" },
+              ios: { bundleId: "com.acme.field", team: "ABCDE12345" },
               android: { package: "com.acme.field" },
             },
-            eas: { channel: "production" },
+            eas: { channel: "production", appleTeamType: "COMPANY_OR_ORGANIZATION" },
           },
         },
       }),

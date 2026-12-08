@@ -218,9 +218,9 @@ mobile:
     member: apps/field
     identity:
       name: { en: Acme Field, ar: أكمي الميداني }
-      ios: { bundleId: com.acme.field }
+      ios: { bundleId: com.acme.field, team: ABCDE12345 }
       android: { package: com.acme.field }
-    eas: { channel: production }
+    eas: { channel: production, appleTeamType: COMPANY_OR_ORGANIZATION }
 environments:
   production:
     regions: [me-central-1]

@@ -49,6 +49,10 @@ const NOT_FROM_ZOD = new Map([
     "conditional (dedicated: true needs reason): zod has none, parseRunway refines it, refinements emit nothing",
   ],
   ["then", "the other half of if"],
+  [
+    "oneOf",
+    "holds only the mobile app's one source (template or member, never both): zod has none, the mobile app schema refines it",
+  ],
   ["allOf", "holds only the topology conditional (mode: grouped needs groups), refined like if"],
   [
     "uniqueItems",
