@@ -97,6 +97,7 @@ describe("@stackra/runway/node", () => {
       "checkOpsReview",
       "checkShellCompatibility",
       "checkoutLine",
+      "checkoutMember",
       "cloudflareAccountEnv",
       "committedBrandOutputs",
       "dataPortsOf",
