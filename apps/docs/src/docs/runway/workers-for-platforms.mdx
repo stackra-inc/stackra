@@ -1,0 +1,200 @@
+---
+title: "Workers for Platforms (cloudflare-wfp)"
+description: "Ships a whole Stackra app as one user Worker into a Cloudflare Workers for Platforms dispatch namespace, with wfp:bundle and wfp:remove."
+---
+
+{/* Stackra file contract. Purpose: the page of the `cloudflare-wfp` Runway destination (ADR 0542 amendment of 2026-12-08, STA-3622): the one-Worker app bundle, the `targets.cloudflare-wfp` settings, what a deploy, a plan, a dry run, a repeat deploy and a removal do, and the `stackra runway wfp:bundle` and `wfp:remove` commands. Boundary: documentation of `CloudflareWfpProviderDriver`, `createWorkerBundle`, `mergeWorkerBuildFacts` and the CLI commands `RunwayWfpBundleCommand` and `RunwayWfpRemoveCommand`; the code is the contract. Runtime: docs. Governing contract: ADR 0542 (decisions 1 to 4 and 8, amendment of 2026-12-08); ADR 0352; ADR 0173. */}
+
+The `cloudflare-wfp` destination ships a whole Stackra app (every service and the app router) as **one** Worker
+script, and uploads it into a Cloudflare
+[Workers for Platforms](https://developers.cloudflare.com/cloudflare-for-platforms/workers-for-platforms/) dispatch
+namespace as a user Worker. A platform that hosts apps for its own customers (for example, member apps in a namespace
+such as `member-apps` behind the platform's own dispatcher) publishes each app this way. Per-service Workers
+([`cloudflare-workers`](/build/cloudflare-workers)) stay as they are: pick one destination per environment.
+
+```bash
+stackra deploy --env production --kind services     # bundle and upload, through the provider
+stackra deploy --env production --dry-run           # print the plan, run nothing
+stackra runway wfp:bundle --env production [--json] # build the bundle only, no account
+stackra runway wfp:remove --env preview [--dry-run] # remove the app's user Worker
+```
+
+## The one-Worker bundle
+
+Gen still writes each service's own Workers entry (`.stackra/entry/worker.ts`), exactly as for `cloudflare-workers`;
+business code and gen's output do not change. Runway then:
+
+1. merges every service's facts (`mergeWorkerBuildFacts`): one Worker has one binding per name, so services that share
+   a binding share the resource (one Hyperdrive database per app, one KV namespace, one bucket, one Durable Object
+   namespace). Queues, crons, secrets and compatibility flags are the union. Every conflict is reported at once, naming
+   the services and the binding, never a value: two services on one mount, one binding bound to two databases, queues
+   or classes, one queue consumed by two services, version proofs that disagree;
+2. writes the bundle entry `.stackra/bundle/worker.ts` under the host service (the first member by key, or `host`).
+   It imports each service's generated entry and hands them to `createWorkerBundle` of `@stackra/app/worker`, and
+   re-exports each Durable Object class once;
+3. writes the facts (`.stackra/bundle/stackra-bundle.json`) and an id-free build config, and bundles with
+   `wrangler deploy --dry-run --outdir .stackra/bundle/dist`, which needs no login and uploads nothing.
+
+At run time `createWorkerBundle` routes:
+
+| Traffic                                | Goes to                                                                                                |
+| -------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| `GET /-/version`, the probes           | The bundle itself: ready only when every service answers its own ready probe.                          |
+| `POST /-/tick`                         | One Cron Trigger firing, on every service that lists the expression (see Crons).                       |
+| A path under a mount                   | The service mounted at the longest matching prefix, with the mount stripped (`/orders/x` → `/x`).      |
+| Anything else                          | The fallback (an app's front end) when one is given, else the 404 envelope.                            |
+| A queue batch                          | The service that consumes the queue (the exact name, or the name under a per-environment prefix).      |
+| `https://<service>.stackra.internal/…` | That service's own `fetch`, **in process**: no network hop, the same guards, token and error envelope. |
+
+A service calls a sibling the way it always does, through its client and `clients.producers`. In bundle mode, point
+the producer's base URL in the service's config at `https://<member>.stackra.internal` (the domain is
+`internalDomain` in the settings); a later release fills it by default for a bundled app. The call
+never leaves the isolate, so the platform's outbound Worker does not see it, and it costs no subrequest.
+
+## Settings
+
+The block is `targets.cloudflare-wfp` in the root `runway.yaml`, and an environment sends its services there with
+`destinations.services: cloudflare-wfp`. Every id and secret is named by env var, never written as a value
+(ADR 0173). The values below are an example platform's; none of them is a constant in Stackra.
+
+```yaml
+environments:
+  production:
+    destinations:
+      services: cloudflare-wfp
+
+targets:
+  cloudflare-wfp:
+    namespace: member-apps # the dispatch namespace (created by the platform, not by Runway)
+    account: CLOUDFLARE_ACCOUNT_ID # env var holding the account id (default)
+    token: CLOUDFLARE_WFP_API_TOKEN # vault secret NAME of the API token (default)
+    ids:
+      app: $STACKRA_APP_ID # a literal id, or $NAME read from the publish job
+      tenant: $STACKRA_TENANT_ID
+    script: "{tenant}-{app}-{environment}" # default {app}-{environment}
+    tags: [plan-free] # at most three of your own
+    members:
+      orders: { path: services/orders } # mounted at /orders
+      billing: { path: services/billing, mount: /pay }
+    compatibilityDate: "2026-12-01"
+    service: # the generated service block: Hyperdrive, buckets, KV, Secrets Store
+      hyperdrive: { id: SHOP_HYPERDRIVE_ID }
+      buckets: { FILES: SHOP_FILES_BUCKET }
+      kv: { CACHE: SHOP_CACHE_KV_ID }
+    d1: { LEGACY: SHOP_LEGACY_D1_ID } # D1 databases by binding, each id by env var
+    vars: { APP_REGION: eu } # plain-text vars, never a secret
+    outbound: # the hook to the platform's app gateway
+      binding: APP_SERVICES_URL # default
+      url: $PLATFORM_APP_SERVICES_URL
+      token: { binding: APP_SERVICES_TOKEN, secret: PLATFORM_APP_TOKEN }
+    consumers: platform # refuse (default) or platform
+    migrate: false # run each service's migrations over the direct URL first
+    verify:
+      url: https://{app}.apps.example/readyz
+```
+
+| Key                | Meaning                                                                                                                     |
+| ------------------ | --------------------------------------------------------------------------------------------------------------------------- |
+| `namespace`        | The dispatch namespace the script goes into. Runway never creates or deletes a namespace.                                   |
+| `account`, `token` | The env vars holding the account id and the API token (Workers for Platforms edit). The token is read by name in the job.   |
+| `ids`              | The app id and the tenant id the script is named and tagged by: a literal, or `$NAME` for an env var of the publish job.    |
+| `script`           | The script name template over `{app}`, `{tenant}` and `{environment}`; it must render to at most 63 lower-case characters.  |
+| `tags`             | Extra tags after the destination's five, none under its own prefixes. Cloudflare keeps eight per script.                    |
+| `members`          | The services to bundle, by member key (a host label: it names the in-process origin), each with its folder and mount.       |
+| `host`             | The member whose folder holds the bundle; default the first by key.                                                         |
+| `service`          | The generated service settings (Hyperdrive, queues, buckets, KV, Secrets Store, `migrationsUrl`); `placement` is refused.   |
+| `d1`, `vars`       | D1 databases and plain-text vars the app declares, by binding.                                                              |
+| `outbound`         | Where the app reaches the platform's app gateway: the URL binding and, optionally, the token binding and its secret name.   |
+| `internalDomain`   | The host suffix of the in-process origins; default `stackra.internal`.                                                      |
+| `tick`             | The route the platform POSTs a cron firing to, and the secret NAME of its bearer; default `/-/tick` and `STACKRA_TICK_KEY`. |
+| `consumers`        | A queue the bundle consumes: `refuse` the deploy, or `platform` when the host attaches the consumer.                        |
+| `migrate`          | Run `stackra db migrate` per service over the direct URL (`service.migrationsUrl`) before the upload.                       |
+| `verify.url`       | A URL `verify` asks after the upload, through the platform's router (`{app}`, `{tenant}`, `{environment}` filled).          |
+
+## Bindings, tags and the outbound hook
+
+The upload's metadata carries, in Cloudflare's form: Hyperdrive, queue producers, R2, KV, Durable Object namespaces
+(with the migrations still to apply after the live tag), Secrets Store secrets, the version metadata, the declared D1
+databases and plain-text vars, the gateway URL, and every secret as `secret_text`: each service's `@Secret` names less
+those moved to the Secrets Store, the gateway token, and the tick bearer when the app runs a cron. A name bound twice
+is refused.
+
+Each script carries five tags of its own, so the platform can list, route and remove scripts by tenant or app:
+`tenant-<id>` (when there is a tenant), `app-<id>`, `env-<environment>`, `sha-<commit>` and `bundle-<hash>`. The hash
+covers the modules and the metadata, never a secret's text. An extra tag under one of those prefixes is refused,
+because the destination reads them back.
+
+**Ownership.** One namespace holds every tenant's apps, and a script name joins ids with dashes, so two apps can render
+one name (tenant `a-b` with app `c`, and tenant `a` with app `b-c`, both give `a-b-c-production`). Before a deploy
+replaces or re-tags a live script, and before a removal deletes one, Runway reads its tags: a script whose `app-`,
+`env-` or `tenant-` tag names another owner, or that carries no `app-` tag at all, is refused before anything is built,
+uploaded or removed. A script with no `tenant-` tag is kept for its own app when the settings gain `ids.tenant`.
+
+The **outbound Worker** itself is the platform's: it is set on the dispatcher's namespace binding (its apps
+router), and it sees every `fetch` a user Worker sends out. Runway's part is the app side of that
+hook: the gateway URL and token the app's app-services drivers call, bound by the names in `outbound`.
+
+## Crons and queues
+
+A user Worker gets no Cron Trigger and no queue consumer from this destination. The bundle's crons run from its tick
+route: the platform's scheduler POSTs `{ "cron": "* * * * *" }` to `/-/tick` with the tick secret as bearer, and the
+bundle runs that firing on every service that lists it. An unset tick secret turns the route off (404); a wrong bearer
+is 401 with no detail. A bundle that consumes a queue is refused unless `consumers: platform` says the platform attaches
+the consumer.
+
+## Plan, dry run, repeat and removal
+
+- **Plan** (`stackra deploy --dry-run`, `runway plan`): the gen export per service, the migrations when `migrate` is
+  on, the bundle, and the two API calls with the script name. An id the job has not set shows as `$NAME`. Nothing runs.
+- **Dry run** (the provider's `dryRun`): everything up to the upload runs, including every id, secret and binding
+  check and the bundle build; the upload, the secrets and the tags are only printed.
+- **Apply**: from a checkout of the release commit only. Every id, secret and binding is checked before the bundle is
+  built, then the bundle is uploaded in one multipart request that replaces the script whole.
+- **Repeat**: when the live script already carries the same `bundle-<hash>` tag, nothing is uploaded; only the secrets
+  and the tags (the new commit) are written. Running a deploy twice leaves one script and no new version.
+- **Verify** reads the `sha-` tag back (and the verify URL, when set); **current** answers it; **rollback** re-applies
+  the earlier commit from its checkout. Workers for Platforms has no gradual deployments: a new upload serves at once.
+- **Removal**: `stackra runway wfp:remove --env <environment>` deletes the script with its bindings, only when its
+  tags name this app, environment and tenant. It removes no namespace, no database and no DNS record.
+
+## `stackra runway wfp:bundle`
+
+```bash
+stackra runway wfp:bundle --env <environment> [--json]
+```
+
+Builds the bundle and stops: the gen export per service, the merge, the entry, the facts, the build config and
+wrangler's `dist/`. It needs no account, token or secret and calls no Cloudflare API, so a platform that uploads user
+Workers with its own publish path reads `.stackra/bundle/` and the facts. With `--json`: the folder, the script name,
+the main module, the modules, the services and the secret names.
+
+| Code | Means                                                                                           |
+| ---- | ----------------------------------------------------------------------------------------------- |
+| 0    | The bundle was built.                                                                           |
+| 1    | No `cloudflare-wfp` target in the environment, gen refused a service, or two services conflict. |
+| 2    | No `--env`.                                                                                     |
+
+## `stackra runway wfp:remove`
+
+```bash
+stackra runway wfp:remove --env <environment> [--dry-run] [--json]
+```
+
+Removes the environment's script from its namespace. `--dry-run` prints the script and calls nothing. With `--json`:
+the environment, whether it was a dry run, and whether a script was removed.
+
+| Code | Means                                                                                      |
+| ---- | ------------------------------------------------------------------------------------------ |
+| 0    | The script was removed, or there was none.                                                 |
+| 1    | No `cloudflare-wfp` target, an unset id, account or token, or Cloudflare refused the call. |
+| 2    | No `--env`.                                                                                |
+
+## Secrets and safety
+
+The API token, ids and secret values are read from the job's environment by the names in the settings. A secret value
+goes only into the upload's metadata or the secret call: never into an argument, a file or a log line, and every line
+Runway prints is masked. Tests use the memory driver of the `WorkersForPlatforms` port; agents never apply against a
+real account ([ADR 0352](/adr/0352-runway-is-the-one-deployment-tool-pulumi-is-its-infrastructure-engine-gen-is-its-build-step) decision 6).
+
+See [ADR 0542](/adr/0542-cloudflare-workers-as-a-runway-destination-workers-first) (amendment of 2026-12-08) for the
+decision, and [`runway workers:export`](/runway/workers-export) for the per-service build each bundle starts from.
