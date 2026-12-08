@@ -1,5 +1,17 @@
 # @stackra/data-transfer
 
+## 0.36.1
+
+### Patch Changes
+
+- @stackra/actions@0.36.1
+  - @stackra/filesystem@0.36.1
+  - @stackra/container@0.36.1
+  - @stackra/contracts@0.36.1
+  - @stackra/errors@0.36.1
+  - @stackra/support@0.36.1
+  - @stackra/outbox@0.36.1
+
 ## 0.36.0
 
 ### Patch Changes

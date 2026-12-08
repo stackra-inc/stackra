@@ -1,5 +1,17 @@
 # @stackra/fiscal
 
+## 0.36.1
+
+### Patch Changes
+
+- @stackra/money@0.36.1
+  - @stackra/testing@0.36.1
+  - @stackra/container@0.36.1
+  - @stackra/contracts@0.36.1
+  - @stackra/errors@0.36.1
+  - @stackra/market-packs@0.36.1
+  - @stackra/validation@0.36.1
+
 ## 0.36.0
 
 ### Patch Changes

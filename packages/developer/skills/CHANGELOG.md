@@ -1,5 +1,11 @@
 # @stackra/skills
 
+## 0.36.1
+
+### Patch Changes
+
+- @stackra/contracts@0.36.1
+
 ## 0.36.0
 
 ### Patch Changes

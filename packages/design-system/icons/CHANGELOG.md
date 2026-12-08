@@ -1,5 +1,13 @@
 # @stackra/icons
 
+## 0.36.1
+
+### Patch Changes
+
+- @stackra/config@0.36.1
+  - @stackra/container@0.36.1
+  - @stackra/validation@0.36.1
+
 ## 0.36.0
 
 ### Patch Changes

@@ -1,5 +1,12 @@
 # @stackra/infra-tools
 
+## 0.36.1
+
+### Patch Changes
+
+- @stackra/runway@0.36.1
+  - @stackra/contracts@0.36.1
+
 ## 0.36.0
 
 ### Patch Changes
