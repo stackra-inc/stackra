@@ -65,6 +65,27 @@
         "android_signing",
         "fcm_key"
       ]
+    },
+    "infra_mobile.StoreAccountStatus": {
+      "type": "string",
+      "enum": ["not_connected", "invited", "verified", "revoked"]
+    },
+    "infra_mobile.StoreInviteStep": {
+      "type": "string",
+      "enum": [
+        "start",
+        "play_open_users",
+        "play_invite_email",
+        "play_grant_apps",
+        "play_send_invite",
+        "asc_open_users",
+        "asc_add_app_manager",
+        "asc_grant_access",
+        "asc_send_invite",
+        "asc_accept_invite",
+        "asc_create_key",
+        "check_connection"
+      ]
     }
   }
 }

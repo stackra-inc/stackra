@@ -1,0 +1,272 @@
+{
+  "generatedFrom": {
+    "hash": "543a71385ba4b516",
+    "propsFiles": ["ui/src/native/store-account-connection/store-account-connection.props.ts"]
+  },
+  "importLine": "import { StoreAccountConnection } from \"@stackra/ui/native\";",
+  "key": "free/store-account-connection",
+  "parts": [
+    {
+      "events": [
+        {
+          "description": "Start the invite (not connected) or start again (revoked).",
+          "name": "onStart",
+          "required": false,
+          "source": "stackra",
+          "type": "() => void"
+        },
+        {
+          "description": "The member says the store invite was sent; the button shows only with this handler, while invited.",
+          "name": "onMarkSent",
+          "required": false,
+          "source": "stackra",
+          "type": "() => void"
+        },
+        {
+          "description": "Check the connection now.",
+          "name": "onCheck",
+          "required": false,
+          "source": "stackra",
+          "type": "() => void"
+        },
+        {
+          "description": "Disconnect: later builds stop using the account.",
+          "name": "onDisconnect",
+          "required": false,
+          "source": "stackra",
+          "type": "() => void"
+        }
+      ],
+      "name": "StoreAccountConnection",
+      "props": [
+        {
+          "description": "The store.",
+          "name": "store",
+          "required": true,
+          "source": "stackra",
+          "type": "\"app_store\" | \"google_play\""
+        },
+        {
+          "description": "Where the account stands.",
+          "name": "status",
+          "required": true,
+          "source": "stackra",
+          "type": "\"not_connected\" | \"invited\" | \"verified\" | \"revoked\""
+        },
+        {
+          "description": "The store's name; defaults to the catalogue's (\"Apple App Store\", \"Google Play\").",
+          "name": "title",
+          "required": false,
+          "source": "stackra",
+          "type": "string"
+        },
+        {
+          "description": "What connecting does, under the name; defaults to the catalogue's.",
+          "name": "description",
+          "required": false,
+          "source": "stackra",
+          "type": "string"
+        },
+        {
+          "description": "The store's logo, usually a square `Avatar`. Decorative: the name beside it is read.",
+          "name": "logo",
+          "required": false,
+          "source": "stackra",
+          "type": "ReactNode"
+        },
+        {
+          "description": "The invite's steps in order (`storeInviteSteps(...).steps`); listed while `invited`.",
+          "name": "steps",
+          "required": false,
+          "source": "stackra",
+          "type": "readonly StoreAccountStep[]"
+        },
+        {
+          "description": "The step to take next (`storeInviteSteps(...).next`); null or absent when nothing is left.",
+          "name": "nextStep",
+          "required": false,
+          "source": "stackra",
+          "type": "null | \"start\" | \"play_open_users\" | \"play_invite_email\" | \"play_grant_apps\" | \"play_send_invite\" | \"asc_open_users\" | \"asc_add_app_manager\" | \"asc_grant_access\" | \"asc_send_invite\" | \"asc_accept_invite\" | \"asc_create_key\" | \"check_connection\""
+        },
+        {
+          "description": "The apps the account covers (package names or bundle ids); shown once verified.",
+          "name": "apps",
+          "required": false,
+          "source": "stackra",
+          "type": "readonly string[]"
+        },
+        {
+          "description": "The apps the last check could not reach yet; shown while invited.",
+          "name": "missingApps",
+          "required": false,
+          "source": "stackra",
+          "type": "readonly string[]"
+        },
+        {
+          "description": "The apps another account already holds; shown while invited.",
+          "name": "claimedApps",
+          "required": false,
+          "source": "stackra",
+          "type": "readonly string[]"
+        },
+        {
+          "description": "When it was added, already formatted for the reader (for example with `DateLabel`'s formatter).",
+          "name": "addedAt",
+          "required": false,
+          "source": "stackra",
+          "type": "string"
+        },
+        {
+          "description": "Who added it, a display name.",
+          "name": "addedBy",
+          "required": false,
+          "source": "stackra",
+          "type": "string"
+        },
+        {
+          "description": "True while an action runs: the buttons show a spinner and refuse presses.",
+          "name": "isLoading",
+          "required": false,
+          "source": "stackra",
+          "type": "boolean"
+        },
+        {
+          "default": "default",
+          "description": "The surface level of the card; `transparent` drops the background and shadow. Defaults to `default`.",
+          "name": "variant",
+          "required": false,
+          "source": "stackra",
+          "type": "\"default\" | \"secondary\" | \"tertiary\" | \"transparent\""
+        },
+        {
+          "description": "Animation configuration for surface\n- `\"disable-all\"`: Disable all animations including children\n- `undefined`: Use default animations",
+          "name": "animation",
+          "required": false,
+          "source": "heroui",
+          "type": "\"disable-all\""
+        },
+        {
+          "default": "false",
+          "description": "When `true`, merges surface styling onto the single child element (Slot pattern).\nThe child must be one React element. Uses `Slot.View` internally.",
+          "name": "asChild",
+          "required": false,
+          "source": "heroui",
+          "type": "boolean"
+        },
+        {
+          "description": "Background layer rendered behind the surface content.\n- `undefined` (default): renders `Surface.Background` for non-transparent\n  variants when the active library theme registers default background\n  content (e.g. `glass`); otherwise no layer\n- custom node: replaces the default layer entirely (wrap content in\n  `Surface.Background` to keep the absolute-fill and clipping)\n- `null`: removes the background layer\n\nNot injected when `asChild` is `true` — the Slot pattern requires a\nsingle child; render `Surface.Background` inside your child instead.",
+          "name": "background",
+          "required": false,
+          "source": "heroui",
+          "type": "ReactNode"
+        },
+        {
+          "description": "Additional CSS classes",
+          "name": "className",
+          "required": false,
+          "source": "heroui",
+          "type": "string"
+        },
+        {
+          "description": "Used to reference react managed views from native code.",
+          "name": "id",
+          "required": false,
+          "source": "heroui",
+          "type": "string"
+        },
+        {
+          "description": "Allows getting a ref to the component instance.\nOnce the component unmounts, React will set `ref.current` to `null`\n(or call the ref with `null` if you passed a callback ref).",
+          "name": "ref",
+          "required": false,
+          "source": "heroui",
+          "type": "Ref<View>"
+        },
+        {
+          "description": "",
+          "name": "style",
+          "required": false,
+          "source": "heroui",
+          "type": "StyleProp<ViewStyle>"
+        },
+        {
+          "description": "Used to locate this view in end-to-end tests.",
+          "name": "testID",
+          "required": false,
+          "source": "heroui",
+          "type": "string"
+        },
+        {
+          "description": "",
+          "name": "...AccessibilityProps",
+          "required": false,
+          "source": "heroui",
+          "type": "AccessibilityProps"
+        },
+        {
+          "description": "",
+          "name": "...AccessibilityPropsAndroid",
+          "required": false,
+          "source": "heroui",
+          "type": "AccessibilityPropsAndroid"
+        },
+        {
+          "description": "",
+          "name": "...AccessibilityPropsIOS",
+          "required": false,
+          "source": "heroui",
+          "type": "AccessibilityPropsIOS"
+        },
+        {
+          "description": "",
+          "name": "...GestureResponderHandlers",
+          "required": false,
+          "source": "heroui",
+          "type": "GestureResponderHandlers"
+        },
+        {
+          "description": "",
+          "name": "...PointerEvents",
+          "required": false,
+          "source": "heroui",
+          "type": "PointerEvents"
+        },
+        {
+          "description": "",
+          "name": "...Touchable",
+          "required": false,
+          "source": "heroui",
+          "type": "Touchable"
+        },
+        {
+          "description": "",
+          "name": "...TVViewPropsIOS",
+          "required": false,
+          "source": "heroui",
+          "type": "TVViewPropsIOS"
+        },
+        {
+          "description": "",
+          "name": "...ViewProps",
+          "required": false,
+          "source": "heroui",
+          "type": "ViewProps"
+        },
+        {
+          "description": "",
+          "name": "...ViewPropsAndroid",
+          "required": false,
+          "source": "heroui",
+          "type": "ViewPropsAndroid"
+        },
+        {
+          "description": "",
+          "name": "...ViewPropsIOS",
+          "required": false,
+          "source": "heroui",
+          "type": "ViewPropsIOS"
+        }
+      ]
+    }
+  ],
+  "platform": "native"
+}

@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "e73b6de2971de02d",
+    "hash": "85ee3b7bc3368e74",
     "propsFiles": ["ui/src/native/voice-input/voice-input.props.ts"]
   },
   "importLine": "import { VoiceInput } from \"@stackra/ui/native\";",
@@ -35,6 +35,27 @@
         {
           "description": "The button's name while idle. Defaults to the catalogue's \"Start recording\".",
           "name": "label",
+          "required": false,
+          "source": "stackra",
+          "type": "string"
+        },
+        {
+          "description": "The button's name while listening. Defaults to the catalogue's \"Stop recording\".",
+          "name": "stopLabel",
+          "required": false,
+          "source": "stackra",
+          "type": "string"
+        },
+        {
+          "description": "The status words by state, and `cancelled` for an idle input whose recording was cancelled. Each is shown in the\nstatus line and announced to screen readers when the state changes (`listening` is the \"recording\" announcement).\nA state left out uses the catalogue's word.",
+          "name": "statusLabels",
+          "required": false,
+          "source": "stackra",
+          "type": "Readonly<Partial<Record<\"denied\" | \"error\" | \"idle\" | \"requesting\" | \"listening\" | \"processing\" | \"cancelled\", string>>>"
+        },
+        {
+          "description": "The hint beside a working status on web. Defaults to the catalogue's \"Esc to cancel\". Native has no Escape key and\nshows no hint.",
+          "name": "cancelHintLabel",
           "required": false,
           "source": "stackra",
           "type": "string"

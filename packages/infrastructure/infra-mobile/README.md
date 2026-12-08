@@ -2,11 +2,12 @@
 
 <!--
 Stackra file contract:
-Purpose: the package's reader guide: the mobile release plan from the runways, its owner tasks, the Pulumi slice and
-         the store-account resolution of the mobile job.
+Purpose: the package's reader guide: the mobile release plan from the runways, its owner tasks, the Pulumi slice,
+         the store-account resolution of the mobile job and the invite-first store accounts.
 Boundary: documentation only; the code and the ADRs win on any difference.
 Runtime: none
-Governing contract: ADR 0171; ADR 0180; ADR 0344 (decision 11); ADR 0439 (decisions 7 and 8); app-shells D14.
+Governing contract: ADR 0171; ADR 0180; ADR 0344 (decision 11); ADR 0439 (decisions 7 and 8); app-shells D14;
+                    ADR 0545 (proposed, #1602); STA-3666.
 -->
 
 Mobile release infrastructure (ADR 0171): the EAS project and environments, the App Store and Play records, the push
@@ -24,6 +25,7 @@ and `@pulumi/pulumi`.
 | `.`      | `mobileInfraPlan(root, app, identity)`             | the release plan and its owner tasks from the root and mobile runways                              |
 | `.`      | `MobileOwnerStep`                                  | the manual steps no API takes (enum of snake_case codes)                                           |
 | `.`      | `storeAccountsOf(app, connected?)`                 | the account each store of a mobile app publishes under (managed or own)                            |
+| `.`      | `storeInviteOf`, `checkStoreInvite`, `storeInviteSteps`, … | the invite-first store accounts: Play service-account invite, App Store App Manager invite |
 | `.`      | `MobileInfraInvalidError`                          | every runway or stack config failure at once, with its path                                        |
 | `.`      | `MobileHealthIndicatorDriver`, `InfraMobileConfig` | the `HealthIndicator` driver: the EAS update endpoint answers; its target is `config.infra_mobile` |
 | `.`      | `MobileInfraPlan`, `MobileIdentity`, …             | types                                                                                              |
@@ -115,6 +117,66 @@ storeAccountsOf(root.mobile!.shopper!, [
 ```
 
 The white-label mode check and the Apple 4.2.6 and 4.3 record are the job's, not this function's.
+
+## Invite-first store accounts
+
+A member brings their own store account the way a cloud provider connection works: **invite first, key upload second**
+(STA-3666, the owner's note of 8 Dec 2026). The record is a plain `StoreInvite` the OS keeps in the running scope's own
+store; the functions here move it and never call a store (the `StoreAccessProbe` port does, built by the caller).
+
+| State           | Meaning                                                                                   |
+| --------------- | ----------------------------------------------------------------------------------------- |
+| `not_connected` | no invite yet                                                                             |
+| `invited`       | the member has the steps; the store does not yet show every app the scope named           |
+| `verified`      | the last `checkStoreInvite` saw every app, and no other scope holds any of them           |
+| `revoked`       | the member disconnected (`revokeStoreInvite`), or a check found the access or key removed |
+
+**Google Play.** The product owns one publishing service account; `playServiceAccountEmail({ accountId, projectId })`
+gives its e-mail. The member, in Play Console: Users and
+permissions, Invite new users with that e-mail, App permissions for each app (release to testing tracks and to
+production), send. Nothing secret is exchanged. `checkStoreInvite` asks the probe whether the platform's key can open an
+edit on each package. Because every scope invites the same account, an app another scope already verified is never
+verified again (`StoreAppClaims`): scope B cannot borrow scope A's grant by naming A's package. A refused platform key
+raises `StoreInviteRefusedError` (`publisher_key_refused`), an operator fault.
+
+**App Store.** The member, in App Store Connect: Users and Access, add the product's publishing Apple Account as **App
+Manager** with Access to Certificates, Identifiers & Profiles and Generate Individual API Keys, pick the apps, send,
+then `markStoreInviteSent`. The platform accepts the invite, creates an individual API key in that team, seals the
+`.p8` text in the scope's secret store and records only its id and vault name (`recordAppStoreKey`). The key lives in
+the member's team, so it reaches only that member's apps. An individual key signs its JWT with `sub: "user"` and no
+issuer. A key the store refuses turns the invite `revoked`.
+
+`storeInviteSteps(store, invite)` lists the steps (codes, who takes each, the e-mail to copy, done or not) and the next
+one; `StoreAccountConnection` in `@stackra/ui` renders them in seven languages, right to left in Arabic.
+
+```ts
+import { checkStoreInvite, playServiceAccountEmail, storeInviteOf, storeInviteSteps } from "@stackra/infra-mobile";
+import { MobileStore } from "@stackra/integrations/contracts";
+
+const invite = storeInviteOf({
+  store: MobileStore.GooglePlay,
+  scopeId,
+  inviteEmail: playServiceAccountEmail({ accountId: "publisher", projectId: "acme-publish" }),
+  apps: ["com.acme.field"],
+  addedBy: memberId,
+  at: new Date(),
+});
+const checked = await checkStoreInvite(invite, { scopeId, probe, claims, at: new Date() });
+const { steps, next } = storeInviteSteps(MobileStore.GooglePlay, checked);
+```
+
+The key-upload half (the member supplies a Team API key or a service-account JSON key) is the store-account
+Connection classes of stackra-inc/stackra#1616; the invite records join `storeAccountsOf` once both have landed. Written
+from Apple's and Google's public help; not yet tried against a real account.
+
+### Whose account a white-label app uses
+
+Managed (the platform's accounts) or the member's own is decided in ADR 0545, _White-label apps: one picker app under
+Figentra's Apple account, branded apps under the member's own_ (proposed in
+[stackra-inc/stackra#1602](https://github.com/stackra-inc/stackra/pull/1602), STA-3667). It recommends that a member's
+branded app ship only under the member's own Apple and Google accounts, because Apple guideline 4.2.6 rejects template
+apps a service submits for its clients; these invites are how a member gives Runway that access. Until 0545 is
+accepted, `runMobileJob` keeps today's Apple 4.2.6 and 4.3 record check.
 
 ## Not here
 

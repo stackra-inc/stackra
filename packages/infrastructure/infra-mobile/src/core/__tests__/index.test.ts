@@ -1,7 +1,7 @@
 /**
  * Stackra file contract:
  * Purpose: the consumer contract of the `.` entry: the plan builder, the store-account resolver, its owner-step enum
- *          and its error are exported,
+ *          and its error, and the invite-first store-account flows (STA-3666) are exported,
  *          nothing else is (`configKeyOf` stays internal), the entry loads without Pulumi, and the public types
  *          resolve.
  * Boundary: test only; imports the stand-in barrel through its `#core` alias.
@@ -30,8 +30,18 @@ describe("@stackra/infra-mobile", () => {
       "MobileHealthIndicatorDriver",
       "MobileInfraInvalidError",
       "MobileOwnerStep",
+      "StoreAccountStatus",
+      "StoreInviteRefusedError",
+      "StoreInviteStep",
+      "checkStoreInvite",
+      "markStoreInviteSent",
       "mobileInfraPlan",
+      "playServiceAccountEmail",
+      "recordAppStoreKey",
+      "revokeStoreInvite",
       "storeAccountsOf",
+      "storeInviteOf",
+      "storeInviteSteps",
     ]);
   });
 

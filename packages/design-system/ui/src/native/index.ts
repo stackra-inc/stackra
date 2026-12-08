@@ -264,6 +264,8 @@ export { Stat } from "#native/stat/stat";
 export type { StatProps } from "#native/stat/stat.props";
 export { StatusBadge } from "#native/status-badge/status-badge";
 export type { StatusBadgeProps } from "#native/status-badge/status-badge.props";
+export { StoreAccountConnection } from "#native/store-account-connection/store-account-connection";
+export type { StoreAccountConnectionProps } from "#native/store-account-connection/store-account-connection.props";
 export { Surface } from "#native/surface/surface";
 export type { SurfaceProps } from "#native/surface/surface.props";
 export { Switch } from "#native/switch/switch";

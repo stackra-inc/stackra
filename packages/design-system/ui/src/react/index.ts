@@ -268,6 +268,8 @@ export { StatusBadge } from "#react/status-badge/status-badge";
 export type { StatusBadgeProps } from "#react/status-badge/status-badge.props";
 export { StatusIndicator } from "#react/status-indicator/status-indicator";
 export type { StatusIndicatorProps } from "#react/status-indicator/status-indicator.props";
+export { StoreAccountConnection } from "#react/store-account-connection/store-account-connection";
+export type { StoreAccountConnectionProps } from "#react/store-account-connection/store-account-connection.props";
 export { Surface } from "#react/surface/surface";
 export type { SurfaceProps } from "#react/surface/surface.props";
 export { Switch } from "#react/switch/switch";

@@ -145,6 +145,11 @@
     "propsCount": 5,
     "react": true
   },
+  "free/bottom-sheet-layer": {
+    "native": true,
+    "partsCount": 2,
+    "propsCount": 23
+  },
   "free/box-plot-chart": {
     "native": true,
     "partsCount": 1,
@@ -1580,6 +1585,12 @@
     "propsCount": 9,
     "react": true
   },
+  "free/store-account-connection": {
+    "native": true,
+    "partsCount": 1,
+    "propsCount": 36,
+    "react": true
+  },
   "free/sunburst-chart": {
     "native": true,
     "partsCount": 1,
@@ -1898,7 +1909,7 @@
   "free/voice-input": {
     "native": true,
     "partsCount": 1,
-    "propsCount": 8,
+    "propsCount": 11,
     "react": true
   },
   "free/waffle-chart": {

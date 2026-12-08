@@ -2008,6 +2008,11 @@
         "title": "Live cursors",
         "description": "Teammates' pointers with name tags, drawn over a canvas or board without blocking it.",
         "keywords": "live cursors, cursor, pointer, multiplayer, collaboration, realtime"
+      },
+      "store_account_connection": {
+        "title": "Store account connection",
+        "description": "Bring a member's own App Store or Google Play account in by invite, with the steps, a check and the state.",
+        "keywords": "app store, google play, invite, publishing, white label"
       }
     }
   },
@@ -5959,6 +5964,14 @@
         },
         "zoom": {
           "title": "Zoomed and panned"
+        }
+      },
+      "store_account_connection": {
+        "invited": {
+          "title": "Invited"
+        },
+        "verified": {
+          "title": "Verified"
         }
       }
     }
@@ -10059,6 +10072,14 @@
           "what": "A see-through layer of teammates' pointers and name tags over a surface.",
           "when": "Use it on surfaces edited together in real time, such as a design canvas or a whiteboard.",
           "rtl": "Cursor positions are canvas coordinates, so they stay where the teammate pointed; names keep their own direction."
+        },
+        "store_account_connection": {
+          "headline": "Publish under the member's own store account.",
+          "intro": "An invite-first connection like a cloud provider's: the e-mail to invite, step by step with copy buttons, a check that proves access, and the state per store.",
+          "tags": "Integrations · Mobile · Steps",
+          "what": "A card for one app store account a member invites the platform into.",
+          "when": "Use it on a member's mobile publishing settings, one card per store.",
+          "rtl": "Steps and actions follow the reading direction; e-mails and app ids stay left to right."
         }
       }
     }

@@ -4239,6 +4239,11 @@
       "file": "src/routes/stepper/stepper.route.ts"
     },
     {
+      "key": "store_account_connection",
+      "class": "StoreAccountConnectionRoute",
+      "file": "src/routes/store-account-connection/store-account-connection.route.ts"
+    },
+    {
       "key": "sunburst_chart",
       "class": "SunburstChartRoute",
       "file": "src/routes/sunburst-chart/sunburst-chart.route.ts"
