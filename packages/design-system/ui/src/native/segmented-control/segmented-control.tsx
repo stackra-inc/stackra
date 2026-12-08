@@ -2,7 +2,8 @@
  * Stackra file contract:
  * Purpose: the native `SegmentedControl`: a pill of exclusive choices with a raised thumb that springs to the chosen
  *          one, a radio group to VoiceOver and TalkBack, each change playing the selection haptic.
- * Boundary: the thumb is `useSegmentThumb` beside this file. The row follows the reading direction. Controlled by
+ * Boundary: the thumb is `useSegmentThumb` beside this file, anchored at the logical start so it follows the chosen
+ *           option in RTL (STA-3708). The row follows the reading direction. Controlled by
  *           `selectedKey` or starting from `defaultSelectedKey` (else the first item).
  * Runtime: react-native
  * Governing contract: ADR 0302 (decision 3); ADR 0329 (motion layer); wave 3c mobile interactions (owner approval
@@ -10,7 +11,7 @@
  */
 import { cn, useThemeColor } from "heroui-native";
 import { LucideProvider } from "lucide-react-native";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Pressable, View } from "react-native";
 import Animated from "react-native-reanimated";
 import type { ReactElement } from "react";
@@ -40,7 +41,9 @@ export function SegmentedControl({
 }: SegmentedControlProps): ReactElement {
   const [ownKey, setOwnKey] = useState(defaultSelectedKey ?? items[0]?.id);
   const selected = selectedKey ?? ownKey;
-  const { thumbStyle, onSegmentLayout } = useSegmentThumb(selected);
+  // The keys in reading order, memoised so the thumb hook does not place the marker again on every render.
+  const order = useMemo(() => items.map((item) => item.id), [items]);
+  const { thumbStyle, onSegmentLayout, onTrackLayout } = useSegmentThumb(selected, order);
   const [foreground, muted] = useThemeColor(["foreground", "muted"]);
 
   const choose = (key: string) => {
@@ -55,6 +58,10 @@ export function SegmentedControl({
       {...rest}
       accessibilityRole="radiogroup"
       accessibilityLabel={label}
+      onLayout={(event) => {
+        onTrackLayout(event);
+        rest.onLayout?.(event);
+      }}
       className={
         cn(
           "relative flex-row rounded-[var(--radius-pill)] bg-default p-1",
@@ -66,7 +73,9 @@ export function SegmentedControl({
     >
       <Animated.View
         pointerEvents="none"
-        style={[{ position: "absolute", top: 4, bottom: 4, left: 0 }, thumbStyle]}
+        // Anchored at the logical start edge (STA-3708): `start` is not swapped under a global RTL the way `left` is,
+        // and the hook signs the slide for the row's direction, so the marker sits under the chosen option in Arabic.
+        style={[{ position: "absolute", top: 4, bottom: 4, start: 0 }, thumbStyle]}
         className="rounded-[var(--radius-pill)] bg-segment shadow-surface"
       />
       {items.map((item) => {
