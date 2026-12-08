@@ -125,6 +125,10 @@ export const MUST_STAY_JSON: readonly (readonly [RegExp, string])[] = [
     "Expo's locales config plugin reads each file app.json names under `locales` as strict JSON, into the iOS InfoPlist.strings of that language (STA-3661)",
   ],
   [
+    /^apps\/[\w-]+\/locales\/[\w-]+\.json$/,
+    "Expo reads a mobile app's translated Info.plist strings (expo.locales) as strict JSON, and Runway's purpose string check reads them too (STA-3692)",
+  ],
+  [
     /^workers\/[\w-]+\/edge\.json$/,
     "the edge worker's scripts JSON.parse its edge.json (STA-1794)",
   ],

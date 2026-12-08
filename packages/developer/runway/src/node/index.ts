@@ -10,7 +10,8 @@
  *          STA-3622),
  *          the `neon` driver of the `PreviewDatabaseBrancher` port (ADR 0238 decision 1), the Workers export of a
  *          generated service (`exportWorkerBuilds`, behind `stackra runway workers:export`, ADR 0542),
- *          and the mobile job (`runMobileJob`, `capabilityConfig`, ADR 0439; `startWhiteLabelJob` for the OS event; the ADR 0545
+ *          and the mobile job (`runMobileJob`, `capabilityConfig`, ADR 0439; the purpose string check it runs before a build,
+ *          `checkPurposeStrings` with `purposeStringsOf` and `LINKED_PURPOSE_STRINGS`, STA-3692; `startWhiteLabelJob` for the OS event; the ADR 0545
  *          checks with their store-connection port `MobileConnectionLookup` and `WHITE_LABEL_DISTINCTNESS_DEFAULTS`,
  *          STA-3734) with its types, the brand step
  *          (`runBrandStep`, `committedBrandOutputs`) and the store mock API the screenshots are captured against (`startStoreMockApi`, STA-3702), the store-screenshot capture job (`screenshotCaptureJob`,
@@ -92,6 +93,9 @@ export { buildProduct } from "#node/functions/build-product.function";
 export { bundleSurfaces } from "#node/functions/bundle-surfaces.function";
 export { canaryVerdict } from "#node/functions/canary-verdict.function";
 export { capabilityConfig } from "#node/functions/capability-config.function";
+export { checkPurposeStrings } from "#node/functions/check-purpose-strings.function";
+export { purposeStringsOf } from "#node/functions/purpose-strings-of.function";
+export { LINKED_PURPOSE_STRINGS } from "#node/constants/linked-purpose-strings.constant";
 export { checkoutLine } from "#node/functions/checkout-line.function";
 export { checkoutMember } from "#node/functions/checkout-member.function";
 export { checkOpsReview } from "#node/functions/check-ops-review.function";
@@ -201,6 +205,7 @@ export type { MobileApp } from "#node/types/mobile-app.type";
 export type { ExpoPluginEntry } from "#node/types/expo-plugin-entry.type";
 export type { MobileCapability } from "#node/types/mobile-capability.type";
 export type { MobileCapabilityConfig } from "#node/types/mobile-capability-config.type";
+export type { PurposeStringFinding } from "#node/types/purpose-string-finding.type";
 export type { MobileJobRequest } from "#node/types/mobile-job-request.type";
 export type { MobileConnectionFacts } from "#node/types/mobile-connection-facts.type";
 export type { MobileConnectionLookup } from "#node/types/mobile-connection-lookup.type";
