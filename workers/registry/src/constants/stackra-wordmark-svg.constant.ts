@@ -7,7 +7,7 @@
  */
 
 /**
- * A copy of workers/static's STACKRA_WORDMARK_SVG (every fill `currentColor`, no fixed size). A worker may not import
+ * A copy of apps/docs/src/assets/brand/logos/stackra-wordmark-light.svg (every fill `currentColor`, no fixed size). A worker may not import
  * another worker, so the artwork is copied; re-copy it when the wordmark changes.
  */
 export const STACKRA_WORDMARK_SVG =

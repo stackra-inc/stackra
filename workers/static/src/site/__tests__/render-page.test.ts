@@ -40,9 +40,10 @@ describe("renderPage", () => {
     expect(page).not.toContain(".json");
   });
 
-  it("carries the Stackra wordmark, the docs link and the legal footer", () => {
+  it("carries the Figentra wordmark, the docs link and the legal footer", () => {
     const page = renderPage();
-    expect(page).toMatch(/<svg [^>]*role="img" aria-label="Stackra">/);
+    expect(page).toMatch(/<svg [^>]*role="img" aria-label="Figentra">/);
+    expect(page).toContain("<title>Figentra static files</title>");
     expect(page).toContain('<a href="https://docs.stackra.figentra.com">');
     expect(page).toContain("<footer>© Figentra Technologies L.L.C.</footer>");
     expect(page).toContain('<html lang="en">');
