@@ -1,6 +1,7 @@
 /**
  * Stackra file contract:
- * Purpose: `TelegramWebhookStatusInput`, the input of `bots.telegram_webhook.status`: no fields, there is one webhook per deployment.
+ * Purpose: `TelegramWebhookStatusInput`, the input of `bots.telegram_webhook.status`: no fields, there is one webhook
+ *          per deployment.
  * Boundary: a schema class with no fields.
  * Runtime: node
  * Governing contract: ADR 0294 (decisions 2 and 21); STA-3700.

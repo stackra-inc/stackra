@@ -13,7 +13,7 @@
  *                     from the ops console).
  */
 import { Action, type ActionContext, Idempotency } from "@stackra/actions";
-import { ActorKind, HttpMethod } from "@stackra/contracts";
+import { ActorKind, ApiArea, HttpMethod } from "@stackra/contracts";
 
 import type { BotsConfig } from "#config/bots.config";
 import type { TelegramBotCommand } from "#contracts/types/telegram-bot-command.type";
@@ -32,6 +32,7 @@ import { TelegramWebhookStatusView } from "#node/schemas/telegram-webhook-status
 export class RegisterTelegramWebhookAction extends Action({
   key: "telegram_webhook.register",
   permission: TelegramWebhookPermissions.register,
+  area: ApiArea.Platform,
   actors: [ActorKind.User],
   idempotency: Idempotency.Optional,
   endpoint: { method: HttpMethod.Post, path: "/platform/bots/telegram/webhook" },
