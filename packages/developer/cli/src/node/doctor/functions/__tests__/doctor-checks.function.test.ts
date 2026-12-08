@@ -12,16 +12,20 @@
  *          which has no `.npmrc` yet, gets none (ADR 0453); a member's dev port held on 127.0.0.1 only reads as in
  *          use (STA-2794); the checklist opens with the supported-system line, a warning naming WSL 2 on native
  *          Windows (STA-2899), so `stackra doctor`, `stackra dev`'s quick check and `stackra create`'s machine check
- *          all name it before anything else runs.
+ *          all name it before anything else runs; without mise (STA-3777), the node and pnpm on PATH are checked
+ *          against the root package.json's `engines` and `packageManager`: when both meet them nothing fails and
+ *          the `mise installed` warning says so and what mise adds; a node too old fails, and its row names the
+ *          version needed; with mise installed the rows are as before and no version is asked.
  * Boundary: test only; `PATH` points at an empty temporary folder for the test's length, so every status command
  *           fails to start and nothing is installed or changed; the network probe is injected, so no host is
  *           contacted; only the service cases check Docker and the runtime's ports (busy or free, by number only);
  *           the lane and Workers cases each hold two high local ports for the test's length and free them after, and
  *           the loopback case holds one random port on 127.0.0.1 the same way; the Windows case sets the platform for
- *           one test and puts it back.
+ *           one test and puts it back; the mise cases replace the PATH lookup and the `--version` answers with tables
+ *           (`onPath`, `versionOf`), so no node, pnpm or mise is started.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); STA-1952 spec FR-014 to FR-017; STA-2859; plan item A48;
- *                     ADR 0453 (decisions 4 and 10; STA-2900); STA-2794; STA-2899 (supported systems).
+ *                     ADR 0453 (decisions 4 and 10; STA-2900); STA-2794; STA-2899 (supported systems); STA-3777.
  */
 import { mkdtempSync, rmSync } from "node:fs";
 import { createServer, type Server } from "node:net";
@@ -75,6 +79,99 @@ describe("doctorChecks", () => {
       status: "warn",
       detail: "not on PATH: the app's mise.toml pins are not checked",
     });
+  });
+
+  // The engine versions a created app's root package.json carries (STA-3777).
+  const appManifest = {
+    engines: { node: ">=24.0.0", pnpm: ">=12.0.0" },
+    packageManager: "pnpm@12.16.1",
+  };
+
+  it("warns, and continues, when mise is missing but node and pnpm meet the app's versions", async () => {
+    const workspace: DoctorWorkspace = {
+      manifests: [],
+      scripts: {},
+      devPorts: [],
+      rootManifest: appManifest,
+    };
+    const versions = { node: "v24.11.0\n", pnpm: "12.16.1\n" };
+    const results = await doctorChecks(
+      root,
+      workspace,
+      { quick: true },
+      { onPath: (command) => command !== "mise", versionOf: (tool) => versions[tool] },
+    );
+    const mise = results.find((result) => result.name === "mise installed");
+    expect(mise).toMatchObject({ status: "warn" });
+    expect(mise?.detail).toContain("Node.js 24.11.0 and pnpm 12.16.1");
+    // The warning says what mise adds and how to install it.
+    expect(mise?.fix).toMatch(/version mise\.toml pins/);
+    expect(mise?.fix).toContain("https://mise.jdx.dev");
+    expect(results.find((result) => result.name === "Node.js version")).toMatchObject({
+      status: "ok",
+      detail: "24.11.0",
+    });
+    expect(results.find((result) => result.name === "pnpm version")).toMatchObject({
+      status: "ok",
+      detail: "12.16.1",
+    });
+    // Nothing fails, so `stackra dev` starts.
+    expect(results.filter((result) => result.status === "fail")).toEqual([]);
+  });
+
+  it("refuses when mise is missing and node is older than the app needs, naming the version", async () => {
+    const workspace: DoctorWorkspace = {
+      manifests: [],
+      scripts: {},
+      devPorts: [],
+      rootManifest: appManifest,
+    };
+    const versions = { node: "v22.3.0", pnpm: "12.16.1" };
+    const results = await doctorChecks(
+      root,
+      workspace,
+      { quick: true },
+      { onPath: (command) => command !== "mise", versionOf: (tool) => versions[tool] },
+    );
+    // mise itself only warns (STA-3765); the node row is what stops `stackra dev`.
+    expect(results.find((result) => result.name === "mise installed")).toMatchObject({
+      status: "warn",
+      detail: "not on PATH: the app's mise.toml pins are not checked",
+    });
+    const node = results.find((result) => result.name === "Node.js version");
+    expect(node).toMatchObject({
+      status: "fail",
+      detail: "found 22.3.0; the app needs >=24.0.0 (package.json engines.node)",
+    });
+    expect(node?.fix).toContain(">=24.0.0");
+    expect(results.find((result) => result.name === "pnpm version")?.status).toBe("ok");
+  });
+
+  it("leaves the checks as they were when mise is installed: no version is asked", async () => {
+    const workspace: DoctorWorkspace = {
+      manifests: [],
+      scripts: {},
+      devPorts: [],
+      rootManifest: appManifest,
+    };
+    // Each tool whose version was asked; mise being installed means none is.
+    const asked: string[] = [];
+    const versionOf = (tool: "node" | "pnpm"): string => {
+      asked.push(tool);
+      return "v24.11.0";
+    };
+    const results = await doctorChecks(
+      root,
+      workspace,
+      { quick: true },
+      { onPath: () => true, versionOf },
+    );
+    const names = results.map((result) => result.name);
+    expect(names).toContain("mise tools");
+    expect(names).not.toContain("mise installed");
+    expect(names).not.toContain("Node.js version");
+    expect(names).not.toContain("pnpm version");
+    expect(asked).toEqual([]);
   });
 
   it("gives advice any user can follow: no internal repository, script, secret path or VPN product", async () => {

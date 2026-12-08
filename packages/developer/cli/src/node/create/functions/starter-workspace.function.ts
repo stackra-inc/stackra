@@ -1,11 +1,12 @@
 /**
  * Stackra file contract:
  * Purpose: `starterWorkspace(files)`, the `DoctorWorkspace` of an app not written yet, from the files `starterFiles`
- *          returned: every package.json, the root scripts and runway, and each member's dev port,
- *          so `stackra create` runs the doctor's checks for exactly what the chosen profile needs.
+ *          returned: every package.json, the root scripts and runway, each member's dev port and the root package.json
+ *          (its engine versions), so `stackra create` runs the doctor's checks for exactly what the chosen profile
+ *          needs.
  * Boundary: pure; an unreadable file counts as absent.
  * Runtime: node
- * Governing contract: STA-1952 spec FR-015 and FR-019.
+ * Governing contract: STA-1952 spec FR-015 and FR-019; STA-3777 (the root manifest's engine versions).
  */
 import { parse } from "yaml";
 
@@ -49,5 +50,7 @@ export function starterWorkspace(files: ReadonlyMap<string, Uint8Array>): Doctor
     scripts: root?.scripts ?? {},
     runway: read("runway.yaml", parse),
     devPorts,
+    // The starter's root package.json names the node and pnpm the app needs; absent when it cannot be read.
+    ...(root === undefined ? {} : { rootManifest: root }),
   };
 }
