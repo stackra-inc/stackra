@@ -163,7 +163,7 @@ describe("renderWorkerBindings", () => {
       ...SERVICE_INPUT,
       secretsStore: {
         storeId: "EXAMPLE_SECRETS_STORE_ID",
-        secrets: { NOTES_API_KEY: "notes-api-key" },
+        secrets: { NOTES_API_KEY: "notes_api_key" },
       },
     });
     const blocks = renderWorkerBindings(
@@ -176,9 +176,24 @@ describe("renderWorkerBindings", () => {
       {
         binding: "NOTES_API_KEY",
         store_id: "aaaabbbbccccddddeeeeffff00001111",
-        secret_name: "notes-api-key",
+        secret_name: "notes_api_key",
       },
     ]);
+  });
+
+  /** The store's name rule is the schema's (STA-3698): a trailing dot or an upper-case letter never reaches a deploy. */
+  it("refuses a Secrets Store name with a trailing dot or an upper-case letter", () => {
+    const parsed = WORKER_SERVICE_SETTINGS_SCHEMA.safeParse({
+      ...SERVICE_INPUT,
+      secretsStore: {
+        storeId: "EXAMPLE_SECRETS_STORE_ID",
+        secrets: { NOTES_API_KEY: "notes_api_key.", OTHER_KEY: "Other_Key" },
+      },
+    });
+    expect(parsed.success).toBe(false);
+    const paths = parsed.error?.issues.map((issue) => issue.path.join(".")) ?? [];
+    expect(paths).toEqual(["secretsStore.secrets.NOTES_API_KEY", "secretsStore.secrets.OTHER_KEY"]);
+    expect(parsed.error?.issues[0]?.message).toContain("^[a-z0-9_]+$");
   });
 
   it("refuses every unset or malformed id together, naming the variable and never the value", () => {
