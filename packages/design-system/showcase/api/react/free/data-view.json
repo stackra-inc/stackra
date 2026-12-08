@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "2fa4905088014543",
+    "hash": "f3e27d262ac00c8a",
     "propsFiles": [
       "ui/src/react/data-view/collection-filter-editor.props.ts",
       "ui/src/react/data-view/collection-sort-editor.props.ts",
@@ -96,6 +96,13 @@
           "type": "DataViewFields<TItem>"
         },
         {
+          "description": "False to leave Tamo out here; Tamo shows only with the AI module installed and on for the screen (ADR 0507).",
+          "name": "ai",
+          "required": false,
+          "source": "stackra",
+          "type": "boolean"
+        },
+        {
           "description": "The engine every view draws from (`useCollection`).",
           "name": "collection",
           "required": true,
@@ -129,13 +136,6 @@
           "required": false,
           "source": "stackra",
           "type": "readonly ResourceAction[]"
-        },
-        {
-          "description": "False to leave Tamo out here; Tamo shows only with the AI module installed and on for the screen (ADR 0507).",
-          "name": "ai",
-          "required": false,
-          "source": "stackra",
-          "type": "boolean"
         },
         {
           "description": "What a card shows.",

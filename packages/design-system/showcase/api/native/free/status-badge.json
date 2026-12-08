@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "2740f97599edf0c0",
+    "hash": "d39853f81e8ec651",
     "propsFiles": ["ui/src/native/status-badge/status-badge.props.ts"]
   },
   "importLine": "import { StatusBadge } from \"@stackra/ui/native\";",
@@ -17,11 +17,11 @@
           "type": "ReactNode"
         },
         {
-          "description": "The colour role of the dot: `success`, `warning`, `danger`, `accent`, or `default` for a neutral state.",
+          "description": "The colour role of the dot: `success`, `warning`, `danger`, `accent`, `default` for a neutral state, or the\nfeedback family's `ai` (an agent's work) and `loading` (in progress).",
           "name": "tone",
           "required": false,
           "source": "stackra",
-          "type": "\"default\" | \"danger\" | \"accent\" | \"success\" | \"warning\""
+          "type": "\"default\" | \"danger\" | \"accent\" | \"success\" | \"warning\" | \"ai\" | \"loading\""
         },
         {
           "default": "md",
@@ -30,6 +30,13 @@
           "required": false,
           "source": "stackra",
           "type": "\"sm\" | \"md\" | \"lg\""
+        },
+        {
+          "description": "`dot` (the default) draws a dot in the tone's colour; `icon` draws the tone's icon in that colour instead.",
+          "name": "indicator",
+          "required": false,
+          "source": "stackra",
+          "type": "\"icon\" | \"dot\""
         },
         {
           "description": "Animation configuration for chip\n- `\"disable-all\"`: Disable all animations including children\n- `undefined`: Use default animations",

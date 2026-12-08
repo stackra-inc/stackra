@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "4410d5bec6eb46bc",
+    "hash": "b58d8d72a081fc5c",
     "propsFiles": ["ui/src/react/feedback-icon/feedback-icon.props.ts"]
   },
   "importLine": "import { FeedbackIcon } from \"@stackra/ui/react\";",
@@ -10,11 +10,11 @@
       "name": "FeedbackIcon",
       "props": [
         {
-          "description": "The tone of the message, which picks the default icon.",
+          "description": "The tone of the message, which picks the default icon; the feedback family's `ai` and `loading` included.",
           "name": "tone",
           "required": true,
           "source": "stackra",
-          "type": "\"default\" | \"danger\" | \"accent\" | \"success\" | \"warning\""
+          "type": "\"default\" | \"danger\" | \"accent\" | \"success\" | \"warning\" | \"ai\" | \"loading\""
         },
         {
           "description": "The caller's icon: a name or an element. Left out, the tone's icon is drawn.",
@@ -22,6 +22,13 @@
           "required": false,
           "source": "stackra",
           "type": "IconSlot"
+        },
+        {
+          "description": "True when text beside the icon already says the status, so the `ai` and `loading` icons stay silent; left out,\nthey carry the tone's word as their accessible name.",
+          "name": "isDecorative",
+          "required": false,
+          "source": "stackra",
+          "type": "boolean"
         }
       ]
     }

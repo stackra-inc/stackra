@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "b78c55da9358b96a",
+    "hash": "4d40f42e5ee0d44c",
     "heroDoc": "vendor/heroui/react/badge.json",
     "propsFiles": ["ui/src/react/badge/badge-anchor.props.ts", "ui/src/react/badge/badge.props.ts"]
   },
@@ -20,12 +20,12 @@
         },
         {
           "default": "default",
-          "description": "The colour role of the badge. Defaults to `default`.",
+          "description": "The colour role of the badge. Defaults to `default`. `ai` and `loading` draw it neutral, and a badge of theirs\nwith no content shows their icon in place of the dot.",
           "name": "tone",
           "replaces": "color",
           "required": false,
           "source": "stackra",
-          "type": "\"default\" | \"danger\" | \"accent\" | \"success\" | \"warning\""
+          "type": "\"default\" | \"danger\" | \"accent\" | \"success\" | \"warning\" | \"ai\" | \"loading\""
         },
         {
           "default": "primary",

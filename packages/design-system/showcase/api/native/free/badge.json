@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "cd978c31fd26d29b",
+    "hash": "1ed874676e185204",
     "propsFiles": [
       "ui/src/native/badge/badge-anchor.props.ts",
       "ui/src/native/badge/badge.props.ts"
@@ -21,12 +21,12 @@
         },
         {
           "default": "default",
-          "description": "The colour role of the badge. Defaults to `default`.",
+          "description": "The colour role of the badge. Defaults to `default`. `ai` and `loading` draw it neutral, and a badge of theirs\nwith no content shows their icon in place of the dot.",
           "name": "tone",
           "replaces": "color",
           "required": false,
           "source": "stackra",
-          "type": "\"default\" | \"danger\" | \"accent\" | \"success\" | \"warning\""
+          "type": "\"default\" | \"danger\" | \"accent\" | \"success\" | \"warning\" | \"ai\" | \"loading\""
         },
         {
           "default": "primary",

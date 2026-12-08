@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "d3ad9fdab521c60f",
+    "hash": "cf442c9e0f5825b1",
     "heroDoc": "vendor/heroui/native/toast.json",
     "propsFiles": [
       "ui/src/native/toast/toast-item.props.ts",
@@ -29,11 +29,11 @@
           "type": "ToastComponentProps"
         },
         {
-          "description": "The tone of the message.",
+          "description": "The tone of the message; the feedback family's `ai` and `loading` draw neutral with their own mark.",
           "name": "tone",
           "required": true,
           "source": "stackra",
-          "type": "\"default\" | \"danger\" | \"accent\" | \"success\" | \"warning\""
+          "type": "\"default\" | \"danger\" | \"accent\" | \"success\" | \"warning\" | \"ai\" | \"loading\""
         },
         {
           "description": "The message the toast shows, as its first line.",

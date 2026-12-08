@@ -372,7 +372,7 @@
         "size": "The minimum size and the text size. Defaults to `md`.",
         "style": "Styles drawn after the corner position, so a caller can nudge the badge; a press-state function is not taken.",
         "testID": "Used to locate this view in end-to-end tests.",
-        "tone": "The colour role of the badge. Defaults to `default`.",
+        "tone": "The colour role of the badge. Defaults to `default`. `ai` and `loading` draw it neutral, and a badge of theirs\nwith no content shows their icon in place of the dot.",
         "variant": "The fill: `primary` solid, `secondary` neutral with toned text, `soft` tinted. Defaults to `primary`."
       }
     },
@@ -1053,7 +1053,7 @@
         "startIcon": "An element drawn before the text, on the inline-start side: an icon name or any icon element, sized to the text.",
         "style": "Either view styles or a function that receives a boolean reflecting whether\nthe component is currently pressed and returns view styles.",
         "testID": "Used to locate this view in end-to-end tests.",
-        "tone": "The colour role of the chip, a theme role such as `success`. Defaults to `default`.",
+        "tone": "The colour role of the chip, a theme role such as `success`. Defaults to `default`. `ai` and `loading` draw it\nneutral with their own start icon, unless `startIcon` names another.",
         "variant": "The emphasis of the chip: filled, neutral, transparent or tinted. Defaults to `secondary`."
       }
     },
@@ -2477,7 +2477,8 @@
     "feedback_icon": {
       "FeedbackIcon": {
         "icon": "The caller's icon: a name or an element. Left out, the tone's icon is drawn.",
-        "tone": "The tone of the message, which picks the default icon."
+        "isDecorative": "True when text beside the icon already says the status, so the `ai` and `loading` icons stay silent; left out,\nthey carry the tone's word as their accessible name.",
+        "tone": "The tone of the message, which picks the default icon; the feedback family's `ai` and `loading` included."
       }
     },
     "field": {
@@ -6420,12 +6421,13 @@
         "children": "The state's name in the app's language, for example \"Active\"; required because the dot alone means nothing.",
         "className": "Custom class name for the chip",
         "id": "Used to reference react managed views from native code.",
+        "indicator": "`dot` (the default) draws a dot in the tone's colour; `icon` draws the tone's icon in that colour instead.",
         "ref": "Allows getting a ref to the component instance.\nOnce the component unmounts, React will set `ref.current` to `null`\n(or call the ref with `null` if you passed a callback ref).",
         "render": "Overrides the default DOM element with a custom render function.\nThis allows rendering existing components with built-in styles and behaviors\nsuch as router links, animation libraries, and pre-styled components.\n\nRequirements:\n\n* You must render the expected element type (e.g. if `<button>` is expected, you cannot render an `<a>`).\n* Only a single root DOM element can be rendered (no fragments).\n* You must pass through props and ref to the underlying DOM element, merging with your own prop as appropriate.",
         "size": "The padding and text size of the badge. Defaults to `md`.",
         "style": "Either view styles or a function that receives a boolean reflecting whether\nthe component is currently pressed and returns view styles.",
         "testID": "Used to locate this view in end-to-end tests.",
-        "tone": "The colour role of the dot: `success`, `warning`, `danger`, `accent`, or `default` for a neutral state."
+        "tone": "The colour role of the dot: `success`, `warning`, `danger`, `accent`, `default` for a neutral state, or the\nfeedback family's `ai` (an agent's work) and `loading` (in progress)."
       }
     },
     "status_indicator": {
@@ -7338,7 +7340,7 @@
         "isLoading": "True while a promise toast's work runs: a spinner stands in for the icon.",
         "title": "The message the toast shows, as its first line.",
         "toast": "The queued toast to draw, with its content as `toast()` stored it.",
-        "tone": "The tone of the message.",
+        "tone": "The tone of the message; the feedback family's `ai` and `loading` draw neutral with their own mark.",
         "variant": "The look the provider gives every toast. Defaults to `alert`."
       }
     },
