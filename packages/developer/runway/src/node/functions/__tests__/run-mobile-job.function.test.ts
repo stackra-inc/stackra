@@ -8,8 +8,8 @@
  *          template line out from a local source, commits the written config and builds that commit, all through a
  *          dry-run runner; the Requirements Center gate (ADR 0545 open question 3): a variant under a scope's own store
  *          account is refused without the gate or while it lists required items open (every store in one refusal), runs
- *          when it lists none, and the gate is never asked for `buildOnly`, a build without a variant or a
- *          platform-owned account.
+ *          when it lists none, a `buildOnly` run is gated too, and the gate is never asked for a build without a variant
+ *          or a platform-owned account.
  * Boundary: test only; runs in a temporary folder with a fake command runner, so nothing reaches git or EAS.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0439 (decisions 2, 3 and 8, and enforcement); ADR 0545 (open question 3); STA-3735.
@@ -82,8 +82,8 @@ function openGate(queries: unknown[] = []): MobileRequirementsGate {
   };
 }
 
-/** A white-label variant for `scope_42`. */
-const VARIANT = { scope: "scope_42", identity: { name: { en: "Acme" } } };
+/** A white-label variant for one member scope (a scope public id, as the gate expects). */
+const VARIANT = { scope: "scp_01jab3k4m5n6p7q8r9s0t1v2a1", identity: { name: { en: "Acme" } } };
 
 /** A request for the shopper app with `overrides`. */
 function request(overrides: Partial<MobileJobRequest> = {}): MobileJobRequest {
@@ -182,7 +182,7 @@ describe("runMobileJob", () => {
         stores: OWN,
         requirements: openGate(),
         variant: {
-          scope: "scope_42",
+          scope: "scp_01jab3k4m5n6p7q8r9s0t1v2a1",
           identity: {
             name: { en: "Acme" },
             ios: { bundleId: "com.acme.shop" },
@@ -191,13 +191,15 @@ describe("runMobileJob", () => {
         },
       }),
     );
-    expect(result.scope).toBe("scope_42");
-    expect(result.record.target).toBe("production/mobile/shopper/scope:scope_42");
+    expect(result.scope).toBe("scp_01jab3k4m5n6p7q8r9s0t1v2a1");
+    expect(result.record.target).toBe(
+      "production/mobile/shopper/scope:scp_01jab3k4m5n6p7q8r9s0t1v2a1",
+    );
     expect(result.config["name"]).toBe("Acme");
   });
 
   it("refuses a managed white-label iOS build until 4.2.6 and 4.3 are recorded as passed", async () => {
-    const variant = { scope: "scope_42", identity: { name: { en: "Acme" } } };
+    const variant = { scope: "scp_01jab3k4m5n6p7q8r9s0t1v2a1", identity: { name: { en: "Acme" } } };
     await expect(runMobileJob(request({ variant }))).rejects.toThrow(RunwayUnresolvedError);
     expect(calls).toEqual([]);
 
@@ -213,7 +215,7 @@ describe("runMobileJob", () => {
       record,
       JSON.stringify({ "4.2.6": { result: "pass" }, "4.3": { result: "pass" } }),
     );
-    expect((await runMobileJob(request({ variant }))).scope).toBe("scope_42");
+    expect((await runMobileJob(request({ variant }))).scope).toBe("scp_01jab3k4m5n6p7q8r9s0t1v2a1");
   });
 
   it("refuses an unknown app, a missing store account, an offered-mode gap and a variant without white-label", async () => {
@@ -223,7 +225,7 @@ describe("runMobileJob", () => {
     ]);
 
     writeRoot({ ...APP, whiteLabel: { modes: ["managed"] } });
-    const variant = { scope: "scope_42", identity: {} };
+    const variant = { scope: "scp_01jab3k4m5n6p7q8r9s0t1v2a1", identity: {} };
     expect(await issuePaths(runMobileJob(request({ stores: OWN, variant })))).toEqual([
       "mobile.shopper.whiteLabel.modes",
       "mobile.shopper.whiteLabel.modes",
@@ -241,14 +243,14 @@ describe("runMobileJob", () => {
       ...APP,
       whiteLabel: { ...APP.whiteLabel, entitlement: "storefront.white_label" },
     });
-    const variant = { scope: "scope_42", identity: {} };
+    const variant = { scope: "scp_01jab3k4m5n6p7q8r9s0t1v2a1", identity: {} };
     expect(await issuePaths(runMobileJob(request({ stores: OWN, variant })))).toEqual([
       "mobile.shopper.whiteLabel.entitlement",
     ]);
     const held = { ...variant, entitlements: ["storefront.white_label"] };
     expect(
       (await runMobileJob(request({ stores: OWN, variant: held, requirements: openGate() }))).scope,
-    ).toBe("scope_42");
+    ).toBe("scp_01jab3k4m5n6p7q8r9s0t1v2a1");
   });
 
   it("checks the template line out, commits the written config and builds that commit", async () => {
@@ -366,8 +368,8 @@ describe("runMobileJob", () => {
         /app_store: Enrol the organisation with Apple \(apple_org_enrolment\).*\/requirements.*run the job again/,
       );
       expect(queries.slice(0, 2)).toEqual([
-        { scope: "scope_42", store: "app_store" },
-        { scope: "scope_42", store: "google_play" },
+        { scope: "scp_01jab3k4m5n6p7q8r9s0t1v2a1", store: "app_store" },
+        { scope: "scp_01jab3k4m5n6p7q8r9s0t1v2a1", store: "google_play" },
       ]);
       expect(calls).toEqual([]);
     });
@@ -394,29 +396,30 @@ describe("runMobileJob", () => {
         request({ stores: OWN, variant: VARIANT, requirements: openGate(queries) }),
       );
       expect(queries).toEqual([
-        { scope: "scope_42", store: "app_store" },
-        { scope: "scope_42", store: "google_play" },
+        { scope: "scp_01jab3k4m5n6p7q8r9s0t1v2a1", store: "app_store" },
+        { scope: "scp_01jab3k4m5n6p7q8r9s0t1v2a1", store: "google_play" },
       ]);
-      expect(result.scope).toBe("scope_42");
+      expect(result.scope).toBe("scp_01jab3k4m5n6p7q8r9s0t1v2a1");
       expect(result.stores).toEqual(OWN);
       expect(calls.at(-1)).toBe(
         "eas build --profile production --platform all --non-interactive --no-wait --json",
       );
     });
 
-    it("skips the gate for a build-only run", async () => {
+    it("gates a build-only run under the scope's own account too", async () => {
       const queries: unknown[] = [];
       const requirements: MobileRequirementsGate = async (query) => {
         queries.push(query);
         return [APPLE];
       };
-      const result = await runMobileJob(
-        request({ stores: OWN, variant: VARIANT, requirements, buildOnly: true }),
-      );
-      expect(queries).toEqual([]);
-      expect(result.scope).toBe("scope_42");
-      // Without a gate at all, a build-only run is not refused either.
-      await runMobileJob(request({ stores: OWN, variant: VARIANT, buildOnly: true }));
+      await expect(
+        runMobileJob(request({ stores: OWN, variant: VARIANT, requirements, buildOnly: true })),
+      ).rejects.toThrow(/Requirements Center/);
+      expect(queries.length).toBeGreaterThan(0);
+      // Without a gate at all, a build-only run is refused too.
+      await expect(
+        runMobileJob(request({ stores: OWN, variant: VARIANT, buildOnly: true })),
+      ).rejects.toThrow(/Requirements Center gate/);
     });
 
     it("never calls the gate for a build without a variant", async () => {
@@ -440,7 +443,7 @@ describe("runMobileJob", () => {
         request({ stores: MANAGED, variant: VARIANT, requirements }),
       );
       expect(queries).toEqual([]);
-      expect(result.scope).toBe("scope_42");
+      expect(result.scope).toBe("scp_01jab3k4m5n6p7q8r9s0t1v2a1");
 
       // The managed-Apple refusal is unchanged: the open 4.3 check still stops the build.
       writeFileSync(
@@ -467,7 +470,7 @@ describe("runMobileJob", () => {
           requirements: openGate(queries),
         }),
       );
-      expect(queries).toEqual([{ scope: "scope_42", store: "google_play" }]);
+      expect(queries).toEqual([{ scope: "scp_01jab3k4m5n6p7q8r9s0t1v2a1", store: "google_play" }]);
     });
   });
 });

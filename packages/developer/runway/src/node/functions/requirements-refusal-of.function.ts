@@ -8,7 +8,7 @@
  * Runtime: node
  * Governing contract: ADR 0545 (open question 3); STA-3735.
  */
-import type { MissingRequirement } from "#node/types/mobile-missing-requirement.type";
+import type { MobileMissingRequirement } from "#node/types/mobile-missing-requirement.type";
 
 /**
  * The message for every store with open required items, in one refusal.
@@ -24,7 +24,7 @@ import type { MissingRequirement } from "#node/types/mobile-missing-requirement.
 export function requirementsRefusalOf(
   findings: readonly {
     readonly store: string;
-    readonly missing: readonly MissingRequirement[];
+    readonly missing: readonly MobileMissingRequirement[];
   }[],
 ): string {
   const lines = findings.map(
