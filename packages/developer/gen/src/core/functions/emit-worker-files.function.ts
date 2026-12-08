@@ -2,7 +2,9 @@
  * Stackra file contract:
  * Purpose: `emitWorkerFiles`, every file of a service's Workers target (ADR 0542): the Workers wiring (`emitWiring` with
  *          the `worker` variant: worker-loadable candidates only), the Workers boot (`emitWorkerBoot`), the route table
- *          (`emitWorkerRoutes`), the facts Runway reads (`emitWorkerFacts`) and the entry (`emitWorkerEntry`), with the
+ *          (`emitWorkerRoutes`), the facts Runway reads (`emitWorkerFacts`), the entry (`emitWorkerEntry`) and, for a
+ *          boot that connects the Hyperdrive database, the stand-in of MikroORM's pre-compiled entity functions with its
+ *          types (`emitWorkerOrmFunctionFiles`; the CLI's Workers export overwrites the module, STA-3765), with the
  *          `worker_driver_not_loadable` refusals of the wiring: a port whose production driver a Worker cannot load
  *          refuses the Workers target instead of falling back to a quieter driver or staying unbound.
  * Boundary: pure. Returns nothing when `ir.workers` is absent, so a service no environment sends to Workers gets exactly
@@ -19,6 +21,7 @@ import { emitWiring } from "#core/functions/emit-wiring.function";
 import { emitWorkerBoot } from "#core/functions/emit-worker-boot.function";
 import { emitWorkerEntry } from "#core/functions/emit-worker-entry.function";
 import { emitWorkerFacts } from "#core/functions/emit-worker-facts.function";
+import { emitWorkerOrmFunctionFiles } from "#core/functions/emit-worker-orm-function-files.function";
 import { emitWorkerRoutes } from "#core/functions/emit-worker-routes.function";
 import { usesContainer } from "#core/functions/uses-container.function";
 import type { GenError } from "#core/types/gen-error.type";
@@ -46,6 +49,9 @@ export function emitWorkerFiles(
   if (errors.length > 0) return { files: [], errors };
   const boot = emitWorkerBoot(ir, manifest);
   if (boot !== undefined) files.push({ path: WORKER_FILES.boot, content: boot });
+  // The boot imports the entity functions only when it connects Hyperdrive; nothing else reads them.
+  if (boot?.includes("HyperdriveDatabaseDriver.connect(") === true)
+    files.push(...emitWorkerOrmFunctionFiles(ir));
   for (const file of [
     emitWorkerRoutes(ir, manifest),
     emitWorkerFacts(ir, manifest),

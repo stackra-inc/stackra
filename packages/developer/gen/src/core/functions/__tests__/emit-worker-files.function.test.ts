@@ -1,7 +1,8 @@
 /**
  * Stackra file contract:
  * Purpose: unit tests of `emitWorkerFiles` and of its place in `generateMember`: a Workers service gets the Workers
- *          wiring, boot, route table, facts and entry; a service with no Workers target gets none; a port whose
+ *          wiring, boot, the entity functions' stand-in and types of a Hyperdrive boot (STA-3765), route table, facts
+ *          and entry; a service with no Workers target gets none; a port whose
  *          production driver a Worker cannot load refuses with `worker_driver_not_loadable` and no file; and the snapshot
  *          the engine target keeps: `generateMember` on the commerce service writes exactly the same engine files, byte
  *          for byte, with or without a Workers target, the Workers target adding only its own paths.
@@ -32,6 +33,9 @@ describe(emitWorkerFiles, () => {
     expect(files.map((file) => file.path)).toEqual([
       WORKER_FILES.wiring,
       WORKER_FILES.boot,
+      // the boot connects Hyperdrive, so the entity functions' stand-in and its types (STA-3765)
+      WORKER_FILES.ormFunctions,
+      WORKER_FILES.ormFunctionTypes,
       WORKER_FILES.facts,
       WORKER_FILES.entry,
     ]);

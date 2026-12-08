@@ -4,7 +4,9 @@
  *          `boot(container)` that `createWorkerService` runs once per isolate, connecting what needs the booted
  *          container in the engine boot's order (`emitBoot`): the record policies, the extension slots, the bound
  *          `HoldRegistry` and `SequenceTimeZone`, the visibility resolver, `HyperdriveDatabaseDriver.connect` with the
- *          bound `DatabaseConfig`'s Hyperdrive binding and session timeouts and the same subscribers (the legal-hold
+ *          bound `DatabaseConfig`'s Hyperdrive binding and session timeouts, MikroORM's pre-compiled entity functions
+ *          (`./orm-functions.worker.mjs`, `WORKER_FILES.ormFunctions`: Workers forbid the `new Function` MikroORM
+ *          builds them with, STA-3765) when that module has them, and the same subscribers (the legal-hold
  *          one, the `StampSubscriber`, the `AppendOnlySubscriber`, the trait subscribers, `TenantRequiredSubscriber`
  *          with `@stackra/tenancy` (STA-2829), the `EncryptedFieldsSubscriber` and the outbox writer) followed by the
  *          native-write watcher, `segments.connect`, `AutomationService#connect`, `EventBus#connect`, the live queries'
@@ -89,6 +91,8 @@ export function emitWorkerBoot(ir: MemberIR, built?: StackraManifest): string | 
     imports.push(
       ...db.imports,
       'import { HyperdriveDatabaseDriver } from "@stackra/database/worker";',
+      // gen writes a stand-in; the CLI's Workers export overwrites it with compileOrmFunctions' module (STA-3765)
+      'import compiledFunctions from "./orm-functions.worker.mjs";',
     );
     steps.push(
       ...db.steps,
@@ -96,6 +100,8 @@ export function emitWorkerBoot(ir: MemberIR, built?: StackraManifest): string | 
       "  await HyperdriveDatabaseDriver.connect({",
       `    binding: config?.hyperdrive.binding ?? ${JSON.stringify(database.binding)},`,
       "    ...(config === undefined ? {} : { timeouts: config.timeouts }),",
+      "    // MikroORM's entity functions made ahead of time in Node: a Worker may not generate code (`new Function`).",
+      "    ...(compiledFunctions === undefined ? {} : { compiledFunctions }),",
       db.subscribers,
       "  });",
     );

@@ -810,6 +810,36 @@ test("checkRunwayFiles: a memory action store names the service file; the manife
   ]);
 });
 
+test("checkRunwayFiles: a service's own destination reaches checkServiceDestinations with its key and folder (ADR 0542)", () => {
+  const files: Record<string, string> = {
+    "runway.yaml": "version: 3\nproject: acme\n",
+    "services/commerce/runway.yaml": "version: 3\nenvironments: {}\n",
+  };
+  const members: unknown[] = [];
+  const { runway } = stubRunway();
+  const out = checkRunwayFiles({
+    files: Object.keys(files),
+    read: (p) => files[p] ?? "",
+    runway: {
+      ...runway,
+      checkServiceDestinations: (_root, _service, member) => {
+        members.push(member);
+        return [
+          {
+            path: "environments.staging.destinations.services",
+            message: "No driver ships services to cloudfare-workers",
+          },
+        ];
+      },
+    },
+    services: ["commerce"],
+  });
+  assert.deepEqual(members, [{ key: "commerce", path: "services/commerce" }]);
+  assert.deepEqual(out, [
+    "services/commerce/runway.yaml: environments.staging.destinations.services: No driver ships services to cloudfare-workers",
+  ]);
+});
+
 test("checkRunwayFiles: a runway build without checkActionStores still checks the rest", () => {
   const files: Record<string, string> = {
     "runway.yaml": "version: 3\nproject: acme\n",
