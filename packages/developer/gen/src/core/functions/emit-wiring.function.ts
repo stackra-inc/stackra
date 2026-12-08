@@ -52,7 +52,9 @@
  *           driver a Worker cannot load, a driver Runway's config of a Workers environment selects that a Worker cannot
  *           load (`workerConfigValues`), a choice the engine leaves open that the filter narrows to one driver (a
  *           `memory` store taken without a word), or a port the engine binds and the Worker cannot, each a
- *           `worker_driver_not_loadable` refusal naming the port and the driver (`workerDriverRefusal`).
+ *           `worker_driver_not_loadable` refusal naming the port and the driver (`workerDriverRefusal`); and, for a port
+ *           that runs on Workers on one named driver only (`WORKER_PORT_GAPS`), a Workers environment that does not
+ *           select it or does not put its secret in the Secrets Store (`workerOnlyDriverRefusals`).
  * Runtime: isomorphic
  * Governing contract: ADR 0294 (decisions 17 and 26); ADR 0263 (gen writes the wiring); ADR 0542 (decision 5); ADR 0227 2026-10-24 note
  *                     (build-time wiring from constructor types); registry v3.1 section 5 item 4; ADR 0308; ADR 0224;
@@ -89,6 +91,7 @@ import { isWorkerLoadable } from "#core/functions/is-worker-loadable.function";
 import { webhookIntegrations } from "#core/functions/webhook-integrations.function";
 import { workerConfigValues } from "#core/functions/worker-config-values.function";
 import { workerDriverRefusal } from "#core/functions/worker-driver-refusal.function";
+import { workerOnlyDriverRefusals } from "#core/functions/worker-only-driver-refusals.function";
 import type { ClassRef } from "#core/types/class-ref.type";
 import type { ClassValue } from "#core/types/class-value.type";
 import type { DeclaredClass } from "#core/types/declared-class.type";
@@ -955,6 +958,10 @@ export function emitWiring(
           }),
         );
     }
+    // A port that runs on Workers on one named driver only (WORKER_PORT_GAPS, `workers`): every Workers environment
+    // selects it, and the secret it reads is in the Secrets Store (STA-3671).
+    if (variant === "worker")
+      refusals?.push(...workerOnlyDriverRefusals(ir, port.name, key, select, named(lost)));
     const deps = candidates
       .filter((candidate) => candidate.deps.length > 0)
       .map((candidate) => `${JSON.stringify(candidate.name)}: ${list(candidate.deps.map(token))}`);

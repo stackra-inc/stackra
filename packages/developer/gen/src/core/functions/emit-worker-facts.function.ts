@@ -4,8 +4,9 @@
  *          bindings from (queues from `workerQueuesOf`, crons from `workerCronsOf`, Durable Objects from
  *          `workerDurableObjectsOf`, the Hyperdrive database, the R2 buckets and the KV namespaces from the selected
  *          drivers' binding config fields (`workerResourceBindingsOf`), secrets from the `@Secret` names of the
- *          manifest's `env` rows, the probe and version names from `ir.workers`), with the entry module and the
- *          `nodejs_compat` flag the bundle needs.
+ *          manifest's `env` rows and the secrets the selected Workers-only drivers read (`workerOnlyDriverSecrets`: the
+ *          `secret` KeyProvider's root key, ADR 0188 amendment of 2026-12-08), the probe and version names from
+ *          `ir.workers`), with the entry module and the `nodejs_compat` flag the bundle needs.
  * Boundary: pure; JSON with every object's keys sorted and a trailing newline so the file is stable across runs. Names
  *           only, never ids or values: Runway turns each into a wrangler block with its id from the job environment.
  *           The migrations folder is the compiled `.stackra/migrations` the engine target ships too, run by Runway
@@ -21,6 +22,7 @@ import { envOf } from "#core/functions/env-of.function";
 import { workerCronsOf } from "#core/functions/worker-crons-of.function";
 import { workerDurableObjectsOf } from "#core/functions/worker-durable-objects-of.function";
 import { workerQueuesOf } from "#core/functions/worker-queues-of.function";
+import { workerOnlyDriverSecrets } from "#core/functions/worker-only-driver-secrets.function";
 import { workerResourceBindingsOf } from "#core/functions/worker-resource-bindings-of.function";
 import type { GeneratedFile } from "#core/types/generated-file.type";
 import type { MemberIR } from "#core/types/member-ir.type";
@@ -59,6 +61,8 @@ function workerFactsOf(ir: MemberIR, manifest: StackraManifest): WorkerBuildFact
   const secrets = new Set<string>();
   for (const row of envOf(ir))
     if (row["kind"] === "secret" && typeof row["name"] === "string") secrets.add(row["name"]);
+  // a Workers-only driver's secret (the secret KeyProvider's root key) is a secret the service reads too
+  for (const name of workerOnlyDriverSecrets(ir)) secrets.add(name);
   return {
     version: 1,
     member: ir.member,

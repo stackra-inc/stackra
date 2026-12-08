@@ -1144,6 +1144,14 @@ driver) or only driver for a port is not worker-loadable, when Runway's config o
 driver, when the filter narrows a choice the engine leaves open to one driver (a `memory` store in production), or when
 the engine binds a port the Worker cannot. Gen then writes nothing.
 
+Some ports name why in the refusal (`WORKER_PORT_GAPS`). `KmsClient` is not available on Workers in this release (its
+`aws_sdk` driver signs with the runtime's cloud role). `KeyProvider` runs on Workers on its `secret` driver only (ADR
+0188, amendment of 2026-12-08: a Secrets Store root key wraps the tenant data keys with Web Crypto). For such a port,
+gen also refuses a Workers environment that does not select that driver (`worker_driver_not_loadable`, reason
+`unset`, or `other` for a driver the Worker loads but must not take: `TenantDataKeyStore` takes `postgres` only, never a
+per-isolate `memory`), and one whose Secrets Store refs do not list the secret the driver reads (`worker_secret_not_in_store`,
+`STACKRA_TENANT_ROOT_KEYS` by default); the facts list that secret, so Runway binds it from the Secrets Store.
+
 ## Not here
 
 Per-target outputs land with the target that owns them: an app's browser clients, navigation trees and the `keys` `toRoot` takes,
