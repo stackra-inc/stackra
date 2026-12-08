@@ -13,7 +13,8 @@
  *          its kind defaults to `services`, it keeps no hand-written `wrangler.jsonc` (its bindings are rendered from
  *          gen's facts) and, with no `smoke` of its own, its smoke checks are the service probes on its Custom Domains.
  * Boundary: internal; names only. Values (ids, vars, secrets) come from the deploy job's environment, never runway.yaml.
- *           A var or secret named in `WORKER_RESERVED_VARIABLES` (`STACKRA_WORKER_PLATFORM`) is refused.
+ *           A var or secret named in `WORKER_RESERVED_VARIABLES` (`STACKRA_WORKER_PLATFORM`, `STACKRA_WORKER_DEV_RUN`)
+ *           is refused.
  * Runtime: isomorphic
  * Governing contract: ADR 0352 (decision 1), ADR 0284 (Workers members), ADR 0173 (names in git, values never), ADR 0519; STA-1988;
  *                     STA-2786; ADR 0542 (decision 2: a generated service member).
@@ -49,7 +50,7 @@ const noReserved = (names: readonly string[]): boolean =>
   !names.some((name) => WORKER_RESERVED_VARIABLES.includes(name));
 
 /** The refusal of a reserved name, naming the names and why. */
-const RESERVED_MESSAGE = `${WORKER_RESERVED_VARIABLES.join(", ")} is set only by a local tool: a deployed Worker given it would read as a developer machine`;
+const RESERVED_MESSAGE = `${WORKER_RESERVED_VARIABLES.join(", ")} are set only by a local tool: a deployed Worker given one would read as a developer machine or a local dev run`;
 
 /** One smoke check: an HTTPS URL that must answer 2xx, with an optional bearer read from a variable. */
 const SMOKE_SCHEMA = z.strictObject({

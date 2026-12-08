@@ -36,7 +36,9 @@
  *           statement with stamps and a change report (a flush when it sets an encrypted field), `deleteWhere` is
  *           `delete`; `each`/`chunk` walk by keyset and `page` reads a numbered page with its total. No write takes a
  *           system field (`SYSTEM_FIELDS` of the model's traits) from its caller: `SystemFieldWriteError`, except the
- *           id of a new row. A `HasMetadata` model's `metadata` is checked on every write (`MetadataInvalidError`).
+ *           id of a new row. A `HasMetadata` model's `metadata` is checked on every write (`MetadataInvalidError`). A
+ *           `requiresNew` write inside a running transaction of a one-session database (the local `stackra dev` run on
+ *           PGlite, `sharesSession`) runs as a savepoint of it, never on a second connection (STA-3793).
  * Runtime: node
  * Governing contract: ADR 0105 as amended by ADR 0294; ADR 0097 (decision 5.3); ADR 0307 (rules 2 and 16);
  *                     ADR 0305 (rule 5: partner by type argument); ADR 0136 (decision 2); ADR 0333 (decision 4);
@@ -47,7 +49,7 @@
  *                     reach the change feed); mo3 (`AppendOnly` enforced); mo6 P1 part (`lock` options);
  *                     mo9, mo14 and sc9 (bulk verbs, `each`/`chunk`, offset `page`); ADR 0367 (`upsert`); mo21 (system fields);
  *                     mo16 (`HasTree` reads and `move`); ca5 (the `Cached` entity cache on `findOne` by id); mo18
- *                     (`HasMetadata` bound).
+ *                     (`HasMetadata` bound); STA-3793 (one session in a dev run on PGlite).
  */
 import { LockMode, TransactionPropagation, raw } from "@mikro-orm/core";
 import type {
@@ -93,6 +95,8 @@ import { quoteIdentifier } from "#core/functions/quote-identifier.function";
 import { readRowSecuritySettings } from "#core/functions/read-row-security-settings.function";
 import { replayRowSecuritySettings } from "#core/functions/replay-row-security-settings.function";
 import { rowKey } from "#core/functions/row-key.function";
+import { runInSharedSession } from "#core/functions/run-in-shared-session.function";
+import { sharesSession } from "#core/functions/shares-session.function";
 import { stampFields } from "#core/functions/stamp-fields.function";
 import { tableCount } from "#core/functions/table-count.function";
 import { treePath } from "#core/functions/tree-path.function";
@@ -671,8 +675,19 @@ export abstract class CrudService<M extends object> extends Service implements R
       if (options.requiresNew === true) {
         const model = this.model();
         const filter = await visibleFilter(model, where);
-        const settings = await readRowSecuritySettings(this.em());
+        const change = async (em: EntityManager): Promise<M> => {
+          const row = await em.findOneOrFail(model, filter, {
+            failHandler: () => NotFoundError.create(),
+          });
+          this.checkVersion(row, options.expectedVersion);
+          em.assign(row as M, data as never);
+          await em.flush();
+          return row as M;
+        };
         const outer = this.em();
+        // One session (a dev run on PGlite, STA-3793): a savepoint of the running transaction, never a second one.
+        if (sharesSession(outer)) return runInSharedSession(outer, change);
+        const settings = await readRowSecuritySettings(outer);
         return holdConnection(
           outer,
           () =>
@@ -681,13 +696,7 @@ export abstract class CrudService<M extends object> extends Service implements R
                 await replayRowSecuritySettings(settings, (sql, params) =>
                   (em as EntityManager).execute(sql, params),
                 );
-                const row = await em.findOneOrFail(model, filter, {
-                  failHandler: () => NotFoundError.create(),
-                });
-                this.checkVersion(row, options.expectedVersion);
-                em.assign(row as M, data as never);
-                await em.flush();
-                return row as M;
+                return change(em as EntityManager);
               },
               { propagation: TransactionPropagation.REQUIRES_NEW },
             ),
@@ -909,8 +918,11 @@ export abstract class CrudService<M extends object> extends Service implements R
     options: Pick<TransactionOptions, "requiresNew">,
     work: (em: EntityManager) => Promise<T>,
   ): Promise<T> {
-    const settings = options.requiresNew === true ? await readRowSecuritySettings(this.em()) : [];
     const outer = this.em();
+    // One session (a dev run on PGlite, STA-3793): a savepoint of the running transaction, never a second one.
+    if (options.requiresNew === true && sharesSession(outer))
+      return runInSharedSession(outer, work);
+    const settings = options.requiresNew === true ? await readRowSecuritySettings(outer) : [];
     // a transaction on a connection of its own waits for its place in the pool's gate first (STA-1716)
     return holdConnection(
       outer,

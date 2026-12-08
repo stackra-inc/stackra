@@ -3,24 +3,32 @@
  * Purpose: `runDevWorker(context, deps?)`, `stackra dev` in a service whose dev environment runs on Cloudflare Workers
  *          (`DevServiceRuntime.Worker`): the service on local workerd with no Docker. In order: the dev export (gen,
  *          then Runway's build config for environment `dev`, `workerMemberKey` naming the member); the database (the
- *          developer's `DATABASE_URL`, else PGlite) and its pending migrations over that direct URL; the dev config and
- *          the dev variables beside the build config (`writeWorkerDevFiles`: the dev secrets and the dev sign-in
- *          variables); the Cron Triggers fired every minute (`startDevCrons`); a watcher that runs the export again
+ *          developer's `DATABASE_URL`, else PGlite), its pending migrations and its `minimal` module seeders over that
+ *          direct URL, in Node (the seed list holds `./testing` entries no Worker bundle carries; STA-3793); the dev
+ *          config and the dev variables beside the build config (`writeWorkerDevFiles`: the dev secrets, the dev
+ *          sign-in variables and the dev run marker `WORKER_DEV_SETTINGS.devRun` naming the dev database, `pglite`,
+ *          `postgres` or `none`, by which the Worker's boot seeds the dev owner and keeps PGlite to one session,
+ *          STA-3793); the Cron Triggers fired every minute (`startDevCrons`); a watcher that runs the export again
  *          after an edit under `src/` (new actions, routes, queues, migrations reach the running Worker, which
  *          `wrangler dev` reloads); then `wrangler dev` itself (`devWorkerTool`) until it stops. Everything it started
  *          stops with it, and the dev variables file is removed: a pending re-export is cancelled and one already
  *          running is awaited first and writes nothing, so no `.dev.vars` is written again after the removal and no
  *          migration reaches a database that is stopping.
  * Boundary: one service per run: a root `stackra dev` fans out through turbo, and each service member runs this. Never
- *           prints the database URL or a secret. A failed export, database start or migration stops before the Worker
- *           starts (exit 1, or the migration's own code); a failed export after an edit is printed and the running
+ *           prints the database URL or a secret. A failed export, database start, migration or seeder stops before the
+ *           Worker starts (exit 1, or the step's own code); a failed export after an edit is printed and the running
  *           Worker keeps serving the last good build. The collaborators are `deps` (`DEV_WORKER_DEPS` by default).
+ *           The dev run marker goes into `.dev.vars` only, which `wrangler deploy` never reads, so no deployed Worker
+ *           carries it (Runway refuses the name as a deployed var or secret too).
  * Runtime: node
  * Governing contract: ADR 0542 (decisions 1 to 4 and 11); ADR 0159 (decision 2); ADR 0525 (dev secrets); STA-2795;
- *                     STA-3294 (Q10: `stackra dev --target worker --no-docker`, read from runway.yaml instead).
+ *                     STA-3294 (Q10: `stackra dev --target worker --no-docker`, read from runway.yaml instead);
+ *                     STA-3793 (the dev run marker).
  */
 import { rmSync } from "node:fs";
 import { join } from "node:path";
+
+import { WORKER_DEV_SETTINGS } from "@stackra/runway";
 
 import { DEV_WORKER_DEFAULTS } from "#node/dev-worker/constants/dev-worker-defaults.constant";
 import { DEV_WORKER_DEPS } from "#node/dev-worker/constants/dev-worker-deps.constant";
@@ -61,7 +69,6 @@ export async function runDevWorker(
   const secrets = devSecretEnv(cwd);
   const developer = { ...process.env, ...secrets };
   const issuer = await devIssuerEnv(cwd, "service", developer);
-  const vars = { ...secrets, ...issuer };
 
   let database: DevDatabase | undefined;
   let varsFile: string | undefined;
@@ -85,7 +92,23 @@ export async function runDevWorker(
       );
       const migrated = await deps.migrate(context, database.url);
       if (migrated !== 0) return migrated;
+      // The module seeders the engine boot runs in dev (V7), here in Node; the Worker seeds the dev owner itself.
+      const seeded = await deps.seed(context, database.url);
+      if (seeded !== 0) return seeded;
     }
+    // The dev secrets, the dev sign-in variables and the dev run marker (STA-3793), which names the dev database so the
+    // Worker's boot seeds the dev owner, and keeps PGlite (one session) to one connection.
+    const { devRun } = WORKER_DEV_SETTINGS;
+    const vars = {
+      ...secrets,
+      ...issuer,
+      [devRun.variable]:
+        database === undefined
+          ? devRun.values.none
+          : database.source === "pglite"
+            ? devRun.values.pglite
+            : devRun.values.postgres,
+    };
     varsFile = writeWorkerDevFiles(cwd, facts, vars);
 
     const port = devWorkerPort(root, member);
@@ -112,6 +135,11 @@ export async function runDevWorker(
         if (database !== undefined && facts.database !== undefined) {
           const code = await deps.migrate(context, database.url);
           if (code !== 0) io.err(`dev: the migrations stopped with exit ${code}\n`);
+          // a seeder an edit added or changed runs now; the ledger skips the rest
+          else {
+            const seeded = await deps.seed(context, database.url);
+            if (seeded !== 0) io.err(`dev: the seeders stopped with exit ${seeded}\n`);
+          }
         }
         writeWorkerDevFiles(cwd, facts, vars);
         startCrons();
