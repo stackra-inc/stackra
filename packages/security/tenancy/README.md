@@ -282,7 +282,8 @@ The root key secret, `STACKRA_TENANT_ROOT_KEYS` by default, lists one or more ve
 `r<version>:<32 random bytes, base64url>`, separated by commas: `r2:…,r1:…`. The highest version is current. On
 Cloudflare Workers it lives in the Secrets Store (`targets.cloudflare-workers.members.<member>.service.secretsStore`);
 on the engine it is a runtime secret like any other. The driver reads it when it is built, so an unset or malformed
-secret fails the first resolve with an error naming the secret, never a value.
+secret fails the first resolve with an error naming the secret, never a value; the whole value is checked then, not
+only whether it is set.
 
 Each data key is wrapped with Web Crypto: AES-256-GCM key wrapping, a fresh 96-bit nonce, and the tenant, the key id
 and the root version as additional data, so a wrapped key copied to another tenant does not unwrap. Nothing an isolate
@@ -296,10 +297,16 @@ await tenancy.withTenant(actor, () => cipher.seal(card, "billing.card.number"));
 Rotation:
 
 1. A data key: `rotate()` mints the tenant's next key; older keys keep opening their data.
-2. The root key: add the next version to the secret (`r2:…,r1:…`) and deploy. Then run `rewrap()` once per tenant
-   (inside `withTenant`): each key no `r2` wrapping holds yet is wrapped again by `r2` and appended to
-   `tenancy.tenant_data_key_wraps`; the key rows are never changed. When every tenant answers `0`, remove `r1` from the
-   secret and deploy again.
+2. The root key: add the next version to the secret (`r2:…,r1:…`) and deploy. Once every isolate runs the new value,
+   run `rewrap()` once per tenant (inside `withTenant`): each key with no `r2` wrapping that opens is wrapped again by
+   `r2`, checked, and appended to `tenancy.tenant_data_key_wraps`; the key rows are never changed. Run it again just
+   before removal, and remove `r1` from the secret only when `pending()` answers `0` for every tenant.
+
+A root rotation retires a version; it does not revoke one, because the first wrapping of every key stays in the
+append-only table and in backups. After a leak, `rotate()` every tenant and reseal its fields as well.
+
+The `secret` driver reads only its own `sk1` wrappings and `kms` only KMS ones: every target that shares a database
+selects the same driver. A platform job for the sweep and a `kms`-to-`secret` migration are follow-up work.
 
 A product's own `TenantDataKeyStore` driver keeps working: `wrapsOf` and `addWrap` have defaults (no re-wraps), and
 such a store keeps the older root version until it can hold re-wraps.

@@ -82,12 +82,9 @@ describe("@stackra/tenancy", () => {
       "TransferRefusedError",
       "customHostnameRequest",
       "customHostnameState",
-      "importTenantRootKeys",
       "isTenantId",
       "revocationPlan",
       "tenantOf",
-      "unwrapTenantDataKey",
-      "wrapTenantDataKey",
       "wrappedByOf",
     ]);
   });

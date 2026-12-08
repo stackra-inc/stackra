@@ -46,12 +46,9 @@ export { TenantSwitchRefusedError } from "#core/errors/tenant-switch-refused.err
 export { TransferRefusedError } from "#core/errors/transfer-refused.error";
 export { TenantDataKeyMinted } from "#core/events/tenant-data-key-minted.event";
 export { TENANT_DATA_KEY_WRAP_FORMAT } from "#core/constants/tenant-data-key-wrap-format.constant";
-export { importTenantRootKeys } from "#core/functions/import-tenant-root-keys.function";
 export { isTenantId } from "#core/functions/is-tenant-id.function";
 export { revocationPlan } from "#core/functions/revocation-plan.function";
 export { tenantOf } from "#core/functions/tenant-of.function";
-export { unwrapTenantDataKey } from "#core/functions/unwrap-tenant-data-key.function";
-export { wrapTenantDataKey } from "#core/functions/wrap-tenant-data-key.function";
 export { wrappedByOf } from "#core/functions/wrapped-by-of.function";
 export { SandboxTenants } from "#core/ports/sandbox-tenants.port";
 export { TenantBillingContacts } from "#core/ports/tenant-billing-contacts.port";

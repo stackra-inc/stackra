@@ -5,21 +5,26 @@
  *          each tenant's data keys with Web Crypto (AES-256-GCM key wrapping, the tenant, key id and root version as
  *          additional data). One instance serves every tenant: it reads the running call's tenant, lists that tenant's
  *          wrapped keys and re-wraps from `TenantDataKeyStore`, mints the first key on the tenant's first seal, and opens
- *          each key with the root version that wrapped it. `rotate()` adds the tenant's next data key; `rewrap()`
- *          re-wraps the tenant's keys under the current root version after a root rotation, so the older version can
- *          be dropped once every tenant is swept. It needs no cloud role and no AWS, and runs on Node and workerd alike.
+ *          each key with the newest root version that still opens one of its wrappings. `rotate()` adds the tenant's
+ *          next data key. After a root rotation, `rewrap()` re-wraps the tenant's keys under the current root version
+ *          and `pending()` counts the keys that would not open without the older versions, so an operator removes an
+ *          older version only once every tenant reports none pending.
  * Boundary: a container driver over `TenantKeysConfig` (the secret's name and the cache bounds), the bound
  *           `SecretStore` (@stackra/config, read by name, never listed) and `TenantDataKeyStore`. It keeps no state an
  *           isolate needs to open data beyond a cache: every key opens in any instance from the root key secret and
- *           the store alone, so data one Worker isolate sealed another opens. The root key secret is read and checked
- *           when the driver is built, so an unset or malformed secret fails the first resolve with a `RangeError` that
- *           names the secret, never a value; it is read again on each cache load, so a store that reloads its values
- *           brings a rotated root key in without a restart. Unwrapped keys are cached per tenant for `cacheSeconds`
- *           and in at most `cacheTenants` tenants (`TenantKeyCache`), never logged. A platform call (no tenant) is
- *           refused. Ids `k1`, `k2`, …: `current()` is the newest, `byId()` opens every older one, and none is retired
- *           while the tenant exists. Lists `worker` in `runtimes` (ADR 0542 decision 5): it imports nothing workerd
- *           cannot run under `nodejs_compat` (Web Crypto, and `AsyncLocalStorage` for the call's tenant) and reaches
- *           storage only through ports.
+ *           the store alone, so data one Worker isolate sealed another opens. The whole root key secret is checked
+ *           when the driver is built (`parseTenantRootKeys`), so an unset or malformed secret fails the first resolve
+ *           with a `RangeError` that names the secret, never a value; it is read again on each cache load, so a store
+ *           that reloads its values brings a rotated root key in without a restart. The secret's value is held only as
+ *           a SHA-256 digest (to see that it changed) and as non-extractable `CryptoKey`s, so no serialisation of the
+ *           driver shows it (the bound secret store keeps its own value, as it does for every secret). Opened keys are cached per tenant for `cacheSeconds` and
+ *           in at most `cacheTenants` tenants (`TenantKeyCache`), never logged; a key id the cache does not know (one
+ *           another isolate minted since) reloads the tenant once. A platform call (no tenant) is refused. Ids `k1`,
+ *           `k2`, …: `current()` is the newest, `byId()` opens every older one, and none is retired while the tenant
+ *           exists. Reads only `sk1` wrappings: a tenant whose keys the `kms` driver wrapped stays on `kms` until its
+ *           keys are migrated. Lists `worker` in `runtimes` (ADR 0542 decision 5): it imports nothing workerd cannot run
+ *           under `nodejs_compat` (Web Crypto, and `AsyncLocalStorage` for the call's tenant) and reaches storage only
+ *           through ports.
  * Runtime: node
  * Governing contract: ADR 0188 (decision 2 and its amendments of 2026-11-09 and 2026-12-08); ADR 0173 (nobody reads a
  *                     value); ADR 0542 (decision 5); ADR 0415 (the encryption context this mirrors).
@@ -33,7 +38,9 @@ import type { TenantKeysConfig } from "#config/tenant-keys.config";
 import type { TenantDataKeyStore } from "#contracts/ports/tenant-data-key-store.port";
 import type { DataKeyWrap } from "#contracts/types/data-key-wrap.type";
 import { TENANT_DATA_KEY_WRAP_FORMAT } from "#core/constants/tenant-data-key-wrap-format.constant";
+import { encodeBase64url } from "#core/functions/encode-base64url.function";
 import { importTenantRootKeys } from "#core/functions/import-tenant-root-keys.function";
+import { parseTenantRootKeys } from "#core/functions/parse-tenant-root-keys.function";
 import { unwrapTenantDataKey } from "#core/functions/unwrap-tenant-data-key.function";
 import { wrapTenantDataKey } from "#core/functions/wrap-tenant-data-key.function";
 import { wrappedByOf } from "#core/functions/wrapped-by-of.function";
@@ -49,6 +56,13 @@ interface TenantKeys {
   readonly opened: ReadonlyMap<string, DataKey>;
   /** Why each key that did not open failed, by id (a `RangeError` naming the id and root label only). */
   readonly refused: ReadonlyMap<string, RangeError>;
+}
+
+/** The SHA-256 of `value`, base64url: what the driver compares to see that the secret changed. */
+async function digestOf(value: string): Promise<string> {
+  return encodeBase64url(
+    new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value))),
+  );
 }
 
 /**
@@ -70,30 +84,28 @@ export class SecretKeyProviderDriver extends Driver(KeyProvider, { runtimes: ["n
   /** Each tenant's opened keys, once loaded. */
   private cache: TenantKeyCache<TenantKeys> | undefined;
 
-  /** The keyring last imported, and the secret value it came from (compared, never logged or returned). */
-  private ring: { readonly from: string; readonly keys: Promise<TenantRootKeyring> } | undefined;
+  /** The keyring last imported, with the digest of the secret value it came from (never the value). */
+  private ring: { readonly digest: string; readonly keys: TenantRootKeyring } | undefined;
 
   /**
-   * Reads and checks the root key secret, so an unset or malformed one fails here, at the first resolve.
+   * Reads and checks the whole root key secret, so an unset or malformed one fails here, at the first resolve.
    *
    * @param config - the root key secret's name (`rootKeysSecret`) and the cache bounds.
    * @param secrets - the runtime's secret store (on Workers, the Secrets Store values the boot read).
    * @param store - where each tenant's wrapped keys live.
-   * @throws RangeError when the root key secret is unset, blank or not `r<version>:<32 bytes, base64url>`.
+   * @throws RangeError when the root key secret is unset, blank or not `r<version>:<32 bytes, base64url>` versions.
    */
   constructor(config: TenantKeysConfig, secrets: SecretStore, store: TenantDataKeyStore) {
     super();
     this.config = config;
     this.secrets = secrets;
     this.store = store;
-    // a synchronous check of the value's shape, so a missing binding is a boot error and not a first-seal one; the
-    // import (Web Crypto is asynchronous) runs on first use and repeats the full check
-    const value = this.secrets.get(this.config.rootKeysSecret);
-    // the same separators the import splits on: a value of only commas and spaces holds no version
-    if (value === undefined || value.split(/[\s,]+/u).every((entry) => entry === ""))
-      throw new RangeError(
-        `The tenant root key secret ${this.config.rootKeysSecret} is not set: the secret KeyProvider driver has no root key to wrap tenant data keys with. Create it as r1:<32 random bytes, base64url> and bind it (on Cloudflare Workers, through the Secrets Store)`,
-      );
+    // the synchronous part of the import: a missing binding or a malformed value is a boot error, not a first-seal one
+    for (const { bytes } of parseTenantRootKeys(
+      this.secrets.get(this.config.rootKeysSecret),
+      this.config.rootKeysSecret,
+    ))
+      bytes.fill(0);
   }
 
   /**
@@ -107,11 +119,18 @@ export class SecretKeyProviderDriver extends Driver(KeyProvider, { runtimes: ["n
   }
 
   /**
-   * The running tenant's key `id`, for data sealed before a rotation.
+   * The running tenant's key `id`, for data sealed before a rotation. An id this instance's cache does not know (a
+   * key another isolate minted since the cache was filled) reloads the tenant once.
    * @throws RangeError for a platform call, an id the tenant has no key for, or a key that does not open.
    */
   async byId(id: string): Promise<DataKey> {
-    return this.opened(await this.keysOf(this.tenant()), id);
+    const tenant = this.tenant();
+    let keys = await this.keysOf(tenant);
+    if (!keys.ids.includes(id)) {
+      this.caches().forget(tenant);
+      keys = await this.keysOf(tenant);
+    }
+    return this.opened(keys, id);
   }
 
   /**
@@ -128,13 +147,14 @@ export class SecretKeyProviderDriver extends Driver(KeyProvider, { runtimes: ["n
   }
 
   /**
-   * Re-wraps the running tenant's keys under the current root version: each key no wrapping of the current version
-   * holds yet is opened with the version that wrapped it and appended to the store wrapped again (`addWrap`). Run it
-   * for every tenant after a root rotation; once every tenant reports nothing left, the older version can leave the
-   * secret.
+   * Re-wraps the running tenant's keys under the current root version. Each key with no wrapping by the current
+   * version that opens is opened with an older version, wrapped again, checked to open, and appended to the store
+   * (`addWrap`). A key that does not open is skipped and reported at the end, after every other key was re-wrapped.
+   * Run it for every tenant after a root rotation has reached every isolate, then check `pending()`.
    *
-   * @returns how many keys this call re-wrapped (0 when every key already has a current wrapping).
-   * @throws RangeError for a platform call, a store that keeps no re-wraps, or a key no version of the secret opens.
+   * @returns how many keys this call re-wrapped (0 when every key already has a current wrapping that opens).
+   * @throws RangeError for a platform call or a store that keeps no re-wraps, and, after the others, naming every key
+   *         no version of the secret opens.
    */
   async rewrap(): Promise<number> {
     const tenant = this.tenant();
@@ -142,15 +162,29 @@ export class SecretKeyProviderDriver extends Driver(KeyProvider, { runtimes: ["n
     const keys = await this.store.list(tenant);
     const wraps = await this.store.wrapsOf(tenant);
     let rewrapped = 0;
+    const failed: string[] = [];
+    // one key after the other: each append is its own savepoint on the call's one connection
     for (const key of keys) {
       const forms = this.formsOf(key, wraps);
-      if (forms.some((form) => wrappedByOf(form) === ring.current.label)) continue;
-      // one key after the other: each append is its own savepoint on the call's one connection
       // oxlint-disable-next-line no-await-in-loop -- sequential by design, see above
-      const bytes = await this.open(ring, tenant, key.id, forms);
+      if (await this.opensUnder(ring, tenant, key.id, forms, ring.current.label)) continue;
+      let bytes: Uint8Array<ArrayBuffer>;
+      try {
+        // oxlint-disable-next-line no-await-in-loop -- sequential by design, see above
+        bytes = await this.open(ring, tenant, key.id, forms);
+      } catch {
+        failed.push(key.id);
+        continue;
+      }
       try {
         // oxlint-disable-next-line no-await-in-loop -- sequential by design, see above
         const wrapped = await wrapTenantDataKey(ring.current, tenant, key.id, bytes);
+        // the new wrapping must open before it is stored, so a sweep never records one that does not
+        // oxlint-disable-next-line no-await-in-loop -- sequential by design, see above
+        const check = await unwrapTenantDataKey(ring, tenant, key.id, wrapped);
+        const same = check.every((byte, index) => byte === bytes[index]);
+        check.fill(0);
+        if (!same) throw new RangeError(`Data key ${key.id} did not re-wrap`);
         const wrap: DataKeyWrap = { id: key.id, wrappedBy: ring.current.label, wrapped };
         // oxlint-disable-next-line no-await-in-loop -- sequential by design, see above
         const added = await this.store.addWrap(tenant, wrap);
@@ -160,7 +194,30 @@ export class SecretKeyProviderDriver extends Driver(KeyProvider, { runtimes: ["n
       }
     }
     this.caches().forget(tenant);
+    if (failed.length > 0)
+      throw new RangeError(
+        `Data keys ${failed.join(", ")} open under no root key version of ${this.config.rootKeysSecret}; ${rewrapped} other key(s) were re-wrapped`,
+      );
     return rewrapped;
+  }
+
+  /**
+   * How many of the running tenant's keys have no wrapping by the current root version that opens: the keys that
+   * would stop opening if every older version left the secret. An older version may be removed only when every
+   * tenant answers 0 after the rotation reached every isolate.
+   * @throws RangeError for a platform call, or an unset or malformed root key secret.
+   */
+  async pending(): Promise<number> {
+    const tenant = this.tenant();
+    const ring = await this.keyring();
+    const keys = await this.store.list(tenant);
+    const wraps = await this.store.wrapsOf(tenant);
+    const open = await Promise.all(
+      keys.map((key) =>
+        this.opensUnder(ring, tenant, key.id, this.formsOf(key, wraps), ring.current.label),
+      ),
+    );
+    return open.filter((opens) => !opens).length;
   }
 
   /** The running call's tenant. */
@@ -180,17 +237,12 @@ export class SecretKeyProviderDriver extends Driver(KeyProvider, { runtimes: ["n
   }
 
   /** The keyring of the secret's current value, imported again only when the value changed. */
-  private keyring(): Promise<TenantRootKeyring> {
+  private async keyring(): Promise<TenantRootKeyring> {
     const name = this.config.rootKeysSecret;
-    const value = this.secrets.get(name) ?? "";
-    if (this.ring?.from !== value) {
-      const keys = importTenantRootKeys(value, name);
-      this.ring = { from: value, keys };
-      // a failed import is never served again: the next call reads the secret afresh
-      keys.catch(() => {
-        if (this.ring?.keys === keys) this.ring = undefined;
-      });
-    }
+    const value = this.secrets.get(name);
+    const digest = await digestOf(value ?? "");
+    if (this.ring?.digest !== digest)
+      this.ring = { digest, keys: await importTenantRootKeys(value, name) };
     return this.ring.keys;
   }
 
@@ -237,8 +289,28 @@ export class SecretKeyProviderDriver extends Driver(KeyProvider, { runtimes: ["n
     return [key.wrapped, ...wraps.filter((wrap) => wrap.id === key.id).map((wrap) => wrap.wrapped)];
   }
 
+  /** Whether one of `forms` wrapped by root version `label` opens. */
+  private async opensUnder(
+    ring: TenantRootKeyring,
+    tenant: PublicId<"scp">,
+    id: string,
+    forms: readonly string[],
+    label: string,
+  ): Promise<boolean> {
+    for (const form of forms.filter((one) => wrappedByOf(one) === label))
+      try {
+        // oxlint-disable-next-line no-await-in-loop -- the first that opens answers
+        (await unwrapTenantDataKey(ring, tenant, id, form)).fill(0);
+        return true;
+      } catch {
+        // a wrapping that does not open counts for nothing: try the next
+      }
+    return false;
+  }
+
   /**
-   * Opens key `id` with the newest root version among its forms that the secret still holds.
+   * Opens key `id` with the newest root version among its forms that the secret holds, falling back to an older one
+   * when a newer wrapping does not open, so one bad wrapping never locks a key another wrapping still opens.
    * @throws RangeError naming the id and labels when no form opens.
    */
   private async open(
@@ -252,14 +324,21 @@ export class SecretKeyProviderDriver extends Driver(KeyProvider, { runtimes: ["n
       .filter((entry) => entry.root !== undefined)
       // oxlint-disable-next-line unicorn/no-array-sort -- sorts the array filter built here; toSorted is ES2023 and the base lib is ES2022
       .sort((left, right) => (right.root?.version ?? 0) - (left.root?.version ?? 0));
-    const newest = held[0];
-    if (newest === undefined) {
+    if (held.length === 0) {
       const labels = forms.map((form) => wrappedByOf(form) ?? "an unknown wrapping").join(", ");
       throw new RangeError(
         `Data key ${id} is wrapped only by ${labels}, which the tenant root key secret ${this.config.rootKeysSecret} does not hold`,
       );
     }
-    return unwrapTenantDataKey(ring, tenant, id, newest.form);
+    let first: unknown;
+    for (const { form } of held)
+      try {
+        // oxlint-disable-next-line no-await-in-loop -- newest first: the first that opens answers
+        return await unwrapTenantDataKey(ring, tenant, id, form);
+      } catch (error) {
+        first ??= error;
+      }
+    throw first instanceof RangeError ? first : new RangeError(`Data key ${id} did not open`);
   }
 
   /** Mints the tenant's key `k<version>` and stores it wrapped; a concurrent mint of the same version keeps the first. */

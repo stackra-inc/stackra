@@ -49,7 +49,7 @@ export function workerDriverRefusal(input: WorkerDriverRefusalInput): GenError {
     configured: `is set to ${drivers} by the config of a Workers environment in runway.yaml`,
     narrowed: `leaves its choice to the engine's config among drivers that include ${drivers}`,
     unbound: `is bound on the engine through ${drivers}`,
-    unset: `is chosen by \`${field}\`, which ${where} leave${one ? "s" : ""} unset, so the config's default among ${drivers} would run`,
+    unset: `is chosen by \`${field}\`, which ${where} leave${one ? "s" : ""} unset, so the config's default ${input.drivers.length === 0 ? "" : `among ${drivers} `}would run`,
     other: `is set to ${input.drivers.map((driver) => `\`${driver.name}\``).join(", ")} by \`${field}\` in ${where}`,
   }[input.reason];
   const outcome =
@@ -70,8 +70,9 @@ export function workerDriverRefusal(input: WorkerDriverRefusalInput): GenError {
         ? `. ${input.port} is not available on Cloudflare Workers in this release: ${gap.why} (${gap.tracked})`
         : `. On Cloudflare Workers ${input.port} runs on its \`${gap.workers.driver}\` driver only: ${gap.why} (${gap.tracked})`;
   // `other`: the Worker loads the driver, so the refusal is the gap's reason alone
+  // `other`, and `unset` with no driver the Worker drops (a per-isolate store it loads): the gap's reason alone
   const consequence =
-    input.reason === "other"
+    input.reason === "other" || input.drivers.length === 0
       ? ""
       : `, but a Worker cannot load ${input.drivers.length === 1 ? "it" : "them"}, so the Workers wiring would ${outcome}`;
   return {

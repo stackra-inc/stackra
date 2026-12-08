@@ -23,6 +23,10 @@ export { KmsKeyProviderDriver } from "#node/drivers/kms-key-provider.driver";
 export { PostgresApprovalBindingStoreDriver } from "#node/drivers/postgres-approval-binding-store.driver";
 export { PostgresTenantDataKeyStoreDriver } from "#node/drivers/postgres-tenant-data-key-store.driver";
 export { SecretKeyProviderDriver } from "#node/drivers/secret-key-provider.driver";
+// the secret driver's key handling, server side only (never in a client bundle): for tools and tests
+export { importTenantRootKeys } from "#core/functions/import-tenant-root-keys.function";
+export { unwrapTenantDataKey } from "#core/functions/unwrap-tenant-data-key.function";
+export { wrapTenantDataKey } from "#core/functions/wrap-tenant-data-key.function";
 export { TENANCY_ENTITIES } from "#node/entities.gen";
 export { ApprovalBinding } from "#node/models/approval-binding.model";
 export { TenantDataKey } from "#node/models/tenant-data-key.model";

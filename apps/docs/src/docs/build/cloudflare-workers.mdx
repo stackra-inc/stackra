@@ -125,8 +125,11 @@ The owner creates it in the Secrets Store, never in a file; for example, generat
 dashboard (Secrets Store, Create secret) or `wrangler secrets-store secret create`, never into a file, a chat or a log. The highest version wraps new keys; every listed version opens what it
 wrapped.
 
-To rotate the root key: add the next version (`r2:…,r1:…`) and deploy; run the re-wrap sweep (`rewrap()` of the
-`secret` driver, once per tenant) until it reports nothing left; then remove the old version and deploy again.
+To rotate the root key: add the next version (`r2:…,r1:…`) and deploy. Once every isolate runs the new value, run the
+re-wrap sweep (`rewrap()` of the `secret` driver, once per tenant), run it again just before removal, and remove the old
+version only when `pending()` answers 0 for every tenant; then deploy again. A rotation retires a version but does not
+revoke it: after a leak, also rotate every tenant's data key and reseal its fields. Keep the engine and Workers targets
+of one database on the same `KeyProvider` driver: `secret` does not read keys `kms` wrapped.
 
 Gen refuses a Workers service with encrypted fields when a Workers environment does not select `secret` and the
 `postgres` store (`worker_driver_not_loadable`; a `memory` store would keep keys in one isolate), or when the root key secret is not in its Secrets Store refs
