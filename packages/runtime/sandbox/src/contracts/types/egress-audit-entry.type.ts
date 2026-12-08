@@ -23,10 +23,10 @@ export interface EgressAuditEntry {
   /** When the request was made, ISO 8601 in UTC. */
   readonly at: string;
 
-  /** The tenant. */
+  /** The scope the task runs for, whose audit trail this entry belongs to. */
   readonly scopeId: string;
 
-  /** The task. */
+  /** The task the request was sent for, by whose reference its policy was loaded. */
   readonly taskId: string;
 
   /** The sandbox it came from, when there was one. */

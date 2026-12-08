@@ -40,6 +40,7 @@ import { bytesBase64 } from "#core/functions/bytes-base64.function";
 import { parseFolderListing } from "#core/functions/parse-folder-listing.function";
 import { requireEgressProxy } from "#core/functions/require-egress-proxy.function";
 import { shellQuote } from "#core/functions/shell-quote.function";
+import { timedShellLine } from "#core/functions/timed-shell-line.function";
 import { workerBinding } from "#worker/functions/worker-binding.function";
 import type { CloudflareSandboxStubLike } from "#worker/types/cloudflare-sandbox-stub-like.type";
 import type { SandboxNamespaceLike } from "#worker/types/sandbox-namespace-like.type";
@@ -103,9 +104,7 @@ export class CloudflareContainersSandboxHostDriver extends Driver(SandboxHost) {
   /** Implements `SandboxHost.exec`, documented there. */
   async exec(ref: SandboxRef, request: SandboxExecRequest): Promise<SandboxExecResult> {
     const stub = await this.owned(ref);
-    const seconds = Math.max(1, Math.ceil(request.timeoutMs / 1000));
-    let line = shellQuote(["timeout", "-s", "KILL", `${seconds}s`, ...request.command]);
-    if (request.stdin !== undefined) line = `printf %s ${shellQuote([request.stdin])} | ${line}`;
+    const { line } = timedShellLine(request.command, request);
     const started = Date.now();
     const result = await this.run(stub, "exec", line, {
       ...(request.cwd === undefined ? {} : { cwd: request.cwd }),

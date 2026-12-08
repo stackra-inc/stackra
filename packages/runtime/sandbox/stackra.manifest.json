@@ -37,6 +37,13 @@
       "class": "SandboxHostFailedError"
     },
     {
+      "code": "sandbox_host_not_found",
+      "kind": "not_found",
+      "category": "not_found",
+      "module": "sandbox",
+      "class": "SandboxHostNotFoundError"
+    },
+    {
       "code": "sandbox_host_unavailable",
       "kind": "failed_precondition",
       "category": "precondition_failed",
@@ -49,13 +56,6 @@
       "category": "precondition_failed",
       "module": "sandbox",
       "class": "SandboxLimitExceededError"
-    },
-    {
-      "code": "sandbox_host_not_found",
-      "kind": "not_found",
-      "category": "not_found",
-      "module": "sandbox",
-      "class": "SandboxHostNotFoundError"
     }
   ],
   "models": [],
