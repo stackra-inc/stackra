@@ -1447,5 +1447,24 @@
     "closing_in": "Closes in {seconds} s",
     "closing_announce": "{count, plural, one {This closes on its own in # second. Press Keep open to stay.} other {This closes on its own in # seconds. Press Keep open to stay.}}",
     "keep_open": "Keep open"
+  },
+  "confirm": {
+    "cancel": "Cancel",
+    "question": "{action}?"
+  },
+  "press_again_button": {
+    "armed": "Press again to confirm"
+  },
+  "hold_confirm_dialog": {
+    "name_label": "Type “{name}” to confirm",
+    "locked": "Type the name to unlock the button.",
+    "unlocked": "Now press and hold the button until it fills.",
+    "hint": "Press and hold until the button fills."
+  },
+  "reason_dialog": {
+    "label": "Reason",
+    "description": "Your reason is saved with this change.",
+    "required": "Give a reason.",
+    "too_short": "{min, plural, one {Give a reason of at least # character.} other {Give a reason of at least # characters.}}"
   }
 }

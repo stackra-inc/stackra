@@ -98,3 +98,8 @@ export type { PagerPosition } from "#core/types/pager-position.type";
 export { swapPathId } from "#core/functions/swap-path-id.function";
 export { successOutcomeOf } from "#core/functions/success-outcome-of.function";
 export type { SuccessOutcome } from "#core/types/success-outcome.type";
+export { confirmationOf } from "#core/functions/confirmation-of.function";
+export { typedNameMatches } from "#core/functions/typed-name-matches.function";
+export { reasonProblemOf } from "#core/functions/reason-problem-of.function";
+export { PRESS_AGAIN_TIMEOUT } from "#core/constants/press-again-timeout.constant";
+export { HOLD_TO_CONFIRM_DURATION } from "#core/constants/hold-to-confirm-duration.constant";

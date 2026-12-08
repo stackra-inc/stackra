@@ -4,7 +4,9 @@
  *          each tone's icon (or none, or one of the caller's), confirms and refuses through the buttons, Escape and a
  *          press outside under the rules of `isDismissable` and `isKeyboardDismissDisabled`, starts focus on the cancel
  *          button, holds its own state or follows a controlled one, refuses a confirming press while it is disabled,
- *          colours the confirm button by tone, and that the type refuses HeroUI's own names and a missing label.
+ *          colours the confirm button by tone, stays open and busy while a confirm's promise runs (closing when it
+ *          resolves, staying when it rejects or the confirm returns false, and while `isLoading`), and that the type
+ *          refuses HeroUI's own names and a missing label.
  * Boundary: jsdom with real HeroUI and React Aria; the theme CSS is not loaded, so exit animations end at once.
  * Runtime: browser
  * Governing contract: ADR 0302 (decision 3); ADR 0303 (decision 7); ADR 0312; WAI-ARIA `alertdialog`; WCAG 2.2
@@ -21,6 +23,20 @@ import type { ReactElement } from "react";
 import type { AlertDialogContractProps } from "#contracts/types/alert-dialog-contract-props.type";
 import { AlertDialog } from "#react/alert-dialog/alert-dialog";
 import type { AlertDialogProps } from "#react/alert-dialog/alert-dialog.props";
+
+/** A promise the test settles by hand. */
+function deferred(): {
+  readonly promise: Promise<void>;
+  readonly resolve: () => void;
+  readonly reject: () => void;
+} {
+  const handles: { resolve?: () => void; reject?: () => void } = {};
+  const promise = new Promise<void>((resolve, reject) => {
+    handles.resolve = resolve;
+    handles.reject = () => reject(new Error("refused"));
+  });
+  return { promise, resolve: () => handles.resolve?.(), reject: () => handles.reject?.() };
+}
 
 const registry = defineIconRegistry({
   info: Info,
@@ -203,6 +219,50 @@ describe("AlertDialog (web)", () => {
     expect(dialog().getAttribute("data-testid")).toBe("ad");
     expect(dialog().className).toContain("mine");
     expect(screen.getByText("Type the name.")).toBeTruthy();
+  });
+
+  it("stays open and busy while a confirm's promise runs, and closes once it resolves", async () => {
+    const work = deferred();
+    const onConfirm = vi.fn(() => work.promise);
+    const onCancel = vi.fn();
+    render(ui({ onConfirm, onCancel }));
+    act(() => button("Delete").click());
+    expect(onConfirm).toHaveBeenCalledOnce();
+    expect(button("Delete").hasAttribute("data-pending")).toBe(true);
+    expect((button("Keep") as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.keyDown(dialog(), { key: "Escape" });
+    expect(onCancel).not.toHaveBeenCalled();
+    expect(dialog()).toBeTruthy();
+    await act(async () => work.resolve());
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+  });
+
+  it("stays open, no longer busy, when a confirm's promise rejects", async () => {
+    const work = deferred();
+    const onConfirm = () => work.promise;
+    render(ui({ onConfirm }));
+    act(() => button("Delete").click());
+    await act(async () => work.reject());
+    expect(dialog()).toBeTruthy();
+    expect(button("Delete").hasAttribute("data-pending")).toBe(false);
+    expect((button("Keep") as HTMLButtonElement).disabled).toBe(false);
+  });
+
+  it("stays open when the confirm returns false", () => {
+    const onOpenChange = vi.fn();
+    render(ui({ onConfirm: () => false, onOpenChange }));
+    act(() => button("Delete").click());
+    expect(dialog()).toBeTruthy();
+    expect(onOpenChange).not.toHaveBeenCalled();
+  });
+
+  it("shows the busy state the caller sets with isLoading", () => {
+    const onCancel = vi.fn();
+    render(ui({ isLoading: true, onCancel }));
+    expect(button("Delete").hasAttribute("data-pending")).toBe(true);
+    fireEvent.keyDown(dialog(), { key: "Escape" });
+    expect(onCancel).not.toHaveBeenCalled();
+    expect(dialog()).toBeTruthy();
   });
 
   it("extends the contract and refuses HeroUI's names and a missing label", () => {

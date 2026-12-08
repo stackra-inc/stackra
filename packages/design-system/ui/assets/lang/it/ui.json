@@ -1447,5 +1447,24 @@
     "closing_in": "Si chiude tra {seconds} s",
     "closing_announce": "{count, plural, one {Si chiuderà da solo tra # secondo. Premi Tieni aperto per restare.} other {Si chiuderà da solo tra # secondi. Premi Tieni aperto per restare.}}",
     "keep_open": "Tieni aperto"
+  },
+  "confirm": {
+    "cancel": "Annulla",
+    "question": "{action}?"
+  },
+  "press_again_button": {
+    "armed": "Premi di nuovo per confermare"
+  },
+  "hold_confirm_dialog": {
+    "name_label": "Scrivi «{name}» per confermare",
+    "locked": "Scrivi il nome per sbloccare il pulsante.",
+    "unlocked": "Ora tieni premuto il pulsante finché non si riempie.",
+    "hint": "Tieni premuto finché il pulsante non si riempie."
+  },
+  "reason_dialog": {
+    "label": "Motivo",
+    "description": "Il motivo viene salvato con questa modifica.",
+    "required": "Indica un motivo.",
+    "too_short": "{min, plural, one {Indica un motivo di almeno # carattere.} other {Indica un motivo di almeno # caratteri.}}"
   }
 }

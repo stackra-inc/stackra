@@ -1447,5 +1447,24 @@
     "closing_in": "Schließt in {seconds} s",
     "closing_announce": "{count, plural, one {Dies schließt sich in # Sekunde von selbst. Wählen Sie „Geöffnet lassen“, um zu bleiben.} other {Dies schließt sich in # Sekunden von selbst. Wählen Sie „Geöffnet lassen“, um zu bleiben.}}",
     "keep_open": "Geöffnet lassen"
+  },
+  "confirm": {
+    "cancel": "Abbrechen",
+    "question": "{action}?"
+  },
+  "press_again_button": {
+    "armed": "Zum Bestätigen erneut drücken"
+  },
+  "hold_confirm_dialog": {
+    "name_label": "Zum Bestätigen „{name}“ eingeben",
+    "locked": "Geben Sie den Namen ein, um die Schaltfläche freizugeben.",
+    "unlocked": "Halten Sie die Schaltfläche jetzt gedrückt, bis sie sich füllt.",
+    "hint": "Gedrückt halten, bis sich die Schaltfläche füllt."
+  },
+  "reason_dialog": {
+    "label": "Grund",
+    "description": "Ihr Grund wird mit dieser Änderung gespeichert.",
+    "required": "Geben Sie einen Grund an.",
+    "too_short": "{min, plural, one {Geben Sie einen Grund mit mindestens # Zeichen an.} other {Geben Sie einen Grund mit mindestens # Zeichen an.}}"
   }
 }
