@@ -20,7 +20,11 @@
  *           `CsrfGuard` and `OriginGuard` run first; this is the same rule kept here); a failed `endSession` throws
  *           and keeps the cookie, so the sign-out can be tried again. The host serves it from a raw endpoint:
  *           `extends Controller({ path: "/api/auth/*" })` whose `handle` calls this one (identity cannot import
- *           @stackra/app, which depends on it).
+ *           @stackra/app, which depends on it). Three protected hooks let a surface narrow it without a setting a stray
+ *           value could flip (STA-3684, STA-3699): `admitLogin` admits or refuses a sign-in start and may bind a
+ *           native PKCE challenge and fix the return URL; `admitClaims` refuses a verified ID token a surface does not
+ *           take; `completed` hands the verified session over (the browser cookie here; a native one-time code in
+ *           `NativeBffService`). `ConsoleBffService` and `NativeBffService` are the two subclasses.
  * Runtime: node
  * Governing contract: ADR 0206 (decision 8); ADR 0241 (decision 2); ADR 0237 (the BFF behind the gateway); ADR 0437
  *                     (CSRF); RFC 6749; RFC 7636; RFC 6265bis (`__Host-`); OpenID Connect Core, Discovery and
@@ -43,6 +47,9 @@ import { isOriginAllowed } from "#core/functions/is-origin-allowed.function";
 import { jwtClaimsOf } from "#core/functions/jwt-claims-of.function";
 import { randomToken } from "#core/functions/random-token.function";
 import { sessionUserOf } from "#core/functions/session-user-of.function";
+import type { BffFlow } from "#node/types/bff-flow.type";
+import type { BffLoginAdmission } from "#node/types/bff-login-admission.type";
+import type { BffSession } from "#node/types/bff-session.type";
 
 /** The discovery fields the BFF uses. */
 const DISCOVERY = z.object({
@@ -61,6 +68,8 @@ const FLOW = z.object({
   nonce: z.string().min(1),
   verifier: z.string().min(1),
   returnTo: z.string().min(1),
+  /** The native app's PKCE S256 challenge, set only by `NativeBffService` (STA-3684). */
+  challenge: z.string().min(1).optional(),
   exp: z.number(),
 });
 
@@ -105,13 +114,13 @@ function bytesOf(text: string): Uint8Array {
  */
 export class BffService extends Service {
   /** The issuer, the client id, the scopes, the mount and the CSRF header. */
-  private readonly identity: IdentityConfig;
+  protected readonly identity: IdentityConfig;
 
   /** The secret, the cookie key and name, the URLs and the lifetimes. */
-  private readonly config: BffConfig;
+  protected readonly config: BffConfig;
 
   /** Ends the provider session on sign-out. */
-  private readonly idp: IdpAdmin;
+  protected readonly idp: IdpAdmin;
 
   /** The transport every provider request goes through. */
   private readonly send = createTransport({ middleware: [timeout(Duration.seconds(30))] });
@@ -154,10 +163,18 @@ export class BffService extends Service {
    */
   async login(request: Request): Promise<Response> {
     const query = new URL(request.url).searchParams;
-    const returnTo = this.returnUrl(query.get("returnTo") ?? "/");
+    const admission = this.admitLogin(query);
+    if (admission === "refused") return this.status(400);
+    const returnTo = admission.returnTo ?? this.returnUrl(query.get("returnTo") ?? "/");
     if (returnTo === undefined) return this.status(400);
     const endpoints = await this.endpoints();
-    const flow = { state: randomToken(), nonce: randomToken(), verifier: randomToken(), returnTo };
+    const flow = {
+      state: randomToken(),
+      nonce: randomToken(),
+      verifier: randomToken(),
+      returnTo,
+      ...(admission.challenge === undefined ? {} : { challenge: admission.challenge }),
+    };
     const extra = (query.get("scope") ?? "").split(" ").filter((scope) => scope !== "");
     const authorize = new URL(endpoints.authorization_endpoint);
     authorize.search = new URLSearchParams({
@@ -226,12 +243,13 @@ export class BffService extends Service {
       const { sid } = claims;
       // The provider session id is what sign-out ends; a token without one cannot be signed out server-side.
       if (!isValid || typeof sid !== "string" || sid === "") return failed();
-      const session = { user: sessionUserOf(claims, this.identity), sid };
-      const minutes = this.config.sessionMinutes;
-      return this.redirect(flow.returnTo, [
+      // A surface refuses a token it does not take (the console: no external provider) before any session exists.
+      if (!this.admitClaims(claims)) return failed();
+      return await this.completed(
+        flow,
+        { user: sessionUserOf(claims, this.identity), sid },
         clearFlow,
-        await this.seal(this.config.cookieName, session, minutes * 60),
-      ]);
+      );
     } catch {
       // An unreadable ID token or user claims, or a provider outage, is a failed sign-in.
       return failed();
@@ -284,6 +302,47 @@ export class BffService extends Service {
     return Response.json({ redirectTo }, { headers });
   }
 
+  /**
+   * Admits or refuses a sign-in start from its query; the base admits every start and binds nothing. A subclass
+   * refuses what its surface never offers, or binds a native PKCE challenge and fixes the return URL.
+   */
+  protected admitLogin(_query: URLSearchParams): BffLoginAdmission {
+    return {};
+  }
+
+  /** Whether a verified ID token's claims are taken on this surface; the base takes every verified token. */
+  protected admitClaims(_claims: Readonly<Record<string, unknown>>): boolean {
+    return true;
+  }
+
+  /** Hands a verified session over: the base seals it into the session cookie and returns to the app. */
+  protected async completed(
+    flow: BffFlow,
+    session: BffSession,
+    clearFlow: string,
+  ): Promise<Response> {
+    return this.redirect(flow.returnTo, [clearFlow, await this.sealSession(session)]);
+  }
+
+  /** The `Set-Cookie` value of the sealed session cookie holding `session`. */
+  protected sealSession(session: BffSession): Promise<string> {
+    return this.seal(this.config.cookieName, session, this.config.sessionMinutes * 60);
+  }
+
+  /** A 302 to `location` that sets `cookies`. */
+  protected redirect(location: string, cookies: readonly string[]): Response {
+    const headers = new Headers({ ...NO_STORE, location });
+    for (const cookie of cookies) headers.append("set-cookie", cookie);
+    return new Response(null, { status: 302, headers });
+  }
+
+  /** An empty answer with `status` that sets `cookies`. */
+  protected status(status: number, cookies: readonly string[] = []): Response {
+    const headers = new Headers(NO_STORE);
+    for (const cookie of cookies) headers.append("set-cookie", cookie);
+    return new Response(null, { status, headers });
+  }
+
   /** `returnTo` as an absolute URL on an allowed origin, or `undefined` when it points anywhere else. */
   private returnUrl(returnTo: string): string | undefined {
     const [home] = this.config.returnOrigins;
@@ -298,20 +357,6 @@ export class BffService extends Service {
     return isOriginAllowed(target.origin, this.config.returnOrigins)
       ? target.toString()
       : undefined;
-  }
-
-  /** A 302 to `location` that sets `cookies`. */
-  private redirect(location: string, cookies: readonly string[]): Response {
-    const headers = new Headers({ ...NO_STORE, location });
-    for (const cookie of cookies) headers.append("set-cookie", cookie);
-    return new Response(null, { status: 302, headers });
-  }
-
-  /** An empty answer with `status` that sets `cookies`. */
-  private status(status: number, cookies: readonly string[] = []): Response {
-    const headers = new Headers(NO_STORE);
-    for (const cookie of cookies) headers.append("set-cookie", cookie);
-    return new Response(null, { status, headers });
   }
 
   /** The `Set-Cookie` value of `name` holding `value`, or clearing it when `maxAge` is 0. */

@@ -13,7 +13,8 @@
  *          registration (`signInWithPasskey`, `registerPasskey`), account deletion's memory driver and events, the
  *          store review sign-in (`StoreReviewSignInService`, its configuration, audit key and log events, STA-3694),
  *          the emailed sign-in code send limits (`CodeSendLimitsService`, its configuration and log events,
- *          STA-3683), and the refusals) until `stackra gen` writes the
+ *          STA-3683), the native sign-in handoff's memory code store and the console's sign-in methods
+ *          (STA-3684, STA-3699), and the refusals) until `stackra gen` writes the
  *          entry barrels (STA-339).
  * Boundary: names each re-export and declares nothing. `SessionStore`, `SignInBrowser` and `SessionUser` are exported
  *           from `./contracts` only (ADR 0294 decision 15). The shipped schema is re-exported under its generated name
@@ -31,6 +32,7 @@ export { CODE_SEND_BRAKE } from "#core/constants/code-send-brake.constant";
 export { CODE_SEND_LIMITED } from "#core/constants/code-send-limited.constant";
 export { CODE_SEND_LIMITS_UNAVAILABLE } from "#core/constants/code-send-limits-unavailable.constant";
 export { CODE_SEND_LIMITS_CONFIG_SCHEMA as CodeSendLimitsConfig$ } from "#core/constants/code-send-limits-config-schema.constant";
+export { CONSOLE_SIGN_IN_METHODS } from "#core/constants/console-sign-in-methods.constant";
 export { IDENTITY_CLAIMS } from "#core/constants/identity-claims.constant";
 export { IDENTITY_CONFIG_SCHEMA as IdentityConfig$ } from "#core/constants/identity-config-schema.constant";
 export { IDP_ADMIN_CONFIG_SCHEMA as IdpAdminConfig$ } from "#core/constants/idp-admin-config-schema.constant";
@@ -49,6 +51,7 @@ export { MemoryIdpAdminDriver } from "#core/drivers/memory-idp-admin.driver";
 export { MemoryIdpOrganizationsDriver } from "#core/drivers/memory-idp-organizations.driver";
 export { MemoryIdentityResolverDriver } from "#core/drivers/memory-identity-resolver.driver";
 export { MemoryLoginDirectoryStoreDriver } from "#core/drivers/memory-login-directory-store.driver";
+export { MemoryNativeSignInCodesDriver } from "#core/drivers/memory-native-sign-in-codes.driver";
 export { MemoryPasskeysDriver } from "#core/drivers/memory-passkeys.driver";
 export { MemorySessionStoreDriver } from "#core/drivers/memory-session-store.driver";
 export { MemoryServicePrincipalsDriver } from "#core/drivers/memory-service-principals.driver";
