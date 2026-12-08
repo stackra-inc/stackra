@@ -1,7 +1,7 @@
 /**
  * Stackra file contract:
- * Purpose: end-to-end tests of the registry on its two hosts (STA-2892): `npm.figentra.com` is the main host and
- *          `npm.stackra.figentra.com` stays a second Custom Domain. Metadata read on either host names tarballs and
+ * Purpose: end-to-end tests of the registry on its hosts (STA-2892, STA-3774): `npm.figentra.com` is the main host,
+ *          `npm.stackra.figentra.com` stays a second Custom Domain and `registry.figentra.com` is the third. Metadata read on either host names tarballs and
  *          attestations on that host, so an existing `.npmrc` or lockfile on the old host keeps installing; each host
  *          keeps its own cached packument and a publish drops both (and the host-less key of the version before); a
  *          host the Worker does not list never reaches a URL; an OIDC exchange works for either host's audience.
@@ -12,6 +12,7 @@
 import {
   ALIAS_HOST,
   createTestRegistry,
+  HOME_HOST,
   HOST,
   STACKRA_CLAIMS,
 } from "#src/__tests__/fixtures/registry.fixture";
@@ -39,7 +40,7 @@ describe("the registry on two hosts (STA-2892)", () => {
     expect((await registry.publish(CORE)).status).toBe(201);
   });
 
-  it.each([HOST, ALIAS_HOST])(
+  it.each([HOST, ALIAS_HOST, HOME_HOST])(
     "names tarballs and attestations on %s when read there",
     async (host) => {
       for (const accept of [undefined, ABBREVIATED]) {
@@ -78,7 +79,7 @@ describe("the registry on two hosts (STA-2892)", () => {
   });
 
   it("drops every host's packument and the key of the version before on a publish", async () => {
-    for (const host of [HOST, ALIAS_HOST])
+    for (const host of [HOST, ALIAS_HOST, HOME_HOST])
       for (const accept of [undefined, ABBREVIATED]) await distOn(registry, host, accept);
     // A packument cached by the version before this one, under its host-less key.
     await registry.cache.put("packument:full:@stackra/core", "{}");
@@ -87,7 +88,7 @@ describe("the registry on two hosts (STA-2892)", () => {
     expect([...registry.cache.values.keys()].filter((key) => key.startsWith("packument:"))).toEqual(
       [],
     );
-    for (const host of [HOST, ALIAS_HOST]) {
+    for (const host of [HOST, ALIAS_HOST, HOME_HOST]) {
       const packument = await body(await registry.request("/@stackra/core", { host }));
       expect(packument.versions["0.2.0"].dist.tarball).toBe(
         `https://${host}/@stackra/core/-/core-0.2.0.tgz`,
@@ -102,7 +103,7 @@ describe("the registry on two hosts (STA-2892)", () => {
   });
 
   it("names the host the request came in on in the auth realm", async () => {
-    for (const host of [HOST, ALIAS_HOST]) {
+    for (const host of [HOST, ALIAS_HOST, HOME_HOST]) {
       const response = await registry.request("/-/whoami", { host });
       expect(response.status).toBe(401);
       expect(response.headers.get("www-authenticate")).toBe(`Bearer realm="${host}"`);
@@ -110,7 +111,7 @@ describe("the registry on two hosts (STA-2892)", () => {
   });
 
   it("accepts a publish whose GitHub ID token names either host's audience", async () => {
-    for (const host of [HOST, ALIAS_HOST]) {
+    for (const host of [HOST, ALIAS_HOST, HOME_HOST]) {
       const response = await registry.request(
         "/-/npm/v1/oidc/token/exchange/package/@stackra%2fcore",
         {

@@ -16,6 +16,8 @@ export type RegistryRoute =
   /** The registry browser: the package list (`/`, `/ar/`) and a package page (`/package/@scope/name`). */
   | { readonly kind: "browseList"; readonly locale: BrowseLocale }
   | { readonly kind: "browsePackage"; readonly locale: BrowseLocale; readonly name: string }
+  /** The registry browser: one namespace's page (`/@scope`, `/ar/@scope`), STA-3774. */
+  | { readonly kind: "browseScope"; readonly locale: BrowseLocale; readonly scope: string }
   | { readonly kind: "version"; readonly name: string; readonly spec: string }
   | { readonly kind: "tarball"; readonly name: string; readonly file: string }
   | { readonly kind: "attestations"; readonly name: string; readonly version: string }

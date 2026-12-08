@@ -32,14 +32,16 @@ import { makeTarball } from "#src/__tests__/fixtures/tarball.fixture";
 /** The main host (REGISTRY_HOST, ADR 0025) and the second Custom Domain the registry keeps answering on (STA-2892). */
 export const HOST = "npm.figentra.com";
 export const ALIAS_HOST = "npm.stackra.figentra.com";
+/** The third Custom Domain (attached 2026-12-08, STA-3774): an alias whose `/` is the all-namespaces home. */
+export const HOME_HOST = "registry.figentra.com";
 export const ISSUER = "https://token.actions.githubusercontent.com";
 export const NOW = new Date("2026-10-27T12:00:00.000Z");
 
 /** The settings of the tests, the wrangler.jsonc defaults. */
 export const SETTINGS: RegistrySettings = {
   host: HOST,
-  hosts: [HOST, ALIAS_HOST],
-  oidcAudiences: [`npm:${HOST}`, `npm:${ALIAS_HOST}`],
+  hosts: [HOST, ALIAS_HOST, HOME_HOST],
+  oidcAudiences: [`npm:${HOST}`, `npm:${ALIAS_HOST}`, `npm:${HOME_HOST}`],
   readOnly: false,
   maxTarballBytes: 52_428_800,
   maxUnpackedBytes: 104_857_600,
@@ -59,7 +61,7 @@ export const SETTINGS: RegistrySettings = {
 /** The `vars` of wrangler.jsonc as the Worker receives them: what `readSettings` parses into `SETTINGS`. */
 export const ENV_VARS = {
   REGISTRY_HOST: "npm.figentra.com",
-  REGISTRY_ALIAS_HOSTS: '["npm.stackra.figentra.com"]',
+  REGISTRY_ALIAS_HOSTS: '["npm.stackra.figentra.com","registry.figentra.com"]',
   REGISTRY_MAX_TARBALL_BYTES: 52_428_800,
   REGISTRY_MAX_UNPACKED_BYTES: 104_857_600,
   REGISTRY_PUBLISH_TOKEN_SECONDS: 900,

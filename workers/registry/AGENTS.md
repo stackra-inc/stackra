@@ -2,8 +2,8 @@
 
 # AGENTS — @figentra/worker-registry
 
-The Stackra npm registry, Cloudflare Worker `stackra-registry` at `npm.figentra.com`, also answering on
-`npm.stackra.figentra.com` (ADR 0453, STA-2892). Member at
+The Figentra Registry (the Stackra npm registry), Cloudflare Worker `stackra-registry` at `npm.figentra.com`, also
+answering on `npm.stackra.figentra.com` and `registry.figentra.com` (ADR 0453, STA-2892, STA-3774). Member at
 `workers/registry` (`tier:app`). The entry is `src/main.ts`; tsdown bundles it to `dist/main.mjs`, which
 `wrangler.jsonc` deploys. Read `README.md` for the routes, rules and settings.
 
@@ -35,6 +35,10 @@ The Stackra npm registry, Cloudflare Worker `stackra-registry` at `npm.figentra.
   customer grant cover it.
 - `@figentra` (migration 0003) is an `internal` scope for the brand kits and the shared Commerce packages; its
   publishers `figentra/brand` (0003) and `figentra/commerce` (0004) each cover the whole scope. Its grants are inserted by the owner, never through the licence API.
+- The browser's namespaces are `scopes` rows and their `display` JSON (migration 0019, README "Namespaces"); never list
+  a scope, a logo, a colour or a link in code. Only `open` and `licensed` scopes are ever shown. `/` and `/@scope`
+  answer HTML only to `Accept: text/html`; npm paths never redirect or change (Tanel and every built app resolve
+  `@stackra`, `@stackra-pro` and `@figentra` from `npm.stackra.figentra.com`; tell the Tanel CTO before any host move).
 - An `open` scope never reads the Authorization header. A `licensed` scope reads licences only through the
   `LicenceCheck` port (`src/access/licence-check.port.ts`).
 - Responses use `json`/`failure` (npm's `{ error }` shape); Cache-Control follows ADR 0453 decision 5.

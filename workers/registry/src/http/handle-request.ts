@@ -3,13 +3,17 @@
  * Purpose: `handleRequest`: the registry's answer to one request.
  * Boundary: dispatch only; each handler owns its rule.
  * Runtime: worker
- * Governing contract: ADR 0453 (decisions 4, 12 and 14).
+ * Governing contract: ADR 0453 (decisions 4, 12 and 14); STA-3774 (the browser's `/` and `/@scope` answer HTML
+ *                     only to a browser; every other client keeps getting JSON).
  */
 import { handleBrowseList } from "#src/browse/handle-browse-list";
 import { handleBrowsePackage } from "#src/browse/handle-browse-package";
+import { handleBrowseScope } from "#src/browse/handle-browse-scope";
+import { wantsHtml } from "#src/browse/wants-html";
 import { catalogueItem } from "#src/catalogue/catalogue-item";
 import { handleEntitlements } from "#src/catalogue/handle-entitlements";
 import { listCatalogue } from "#src/catalogue/list-catalogue";
+import { listNamespaces } from "#src/catalogue/list-namespaces";
 import { answerHost } from "#src/http/answer-host";
 import { failure } from "#src/http/failure";
 import { parsePath } from "#src/http/parse-path";
@@ -45,7 +49,16 @@ async function dispatch(request: Request, deps: RegistryDeps): Promise<Response>
     return failure(503, READ_ONLY, { "retry-after": "3600" });
   switch (route.kind) {
     case "browseList": {
-      return method === "GET" ? handleBrowseList(deps, url, route.locale) : notAllowed("GET");
+      if (method !== "GET") return notAllowed("GET");
+      // A browser gets the home page; npm, pnpm, Yarn, curl and agents get the namespaces as JSON.
+      return wantsHtml(request) ? handleBrowseList(deps, url, route.locale) : listNamespaces(deps);
+    }
+    case "browseScope": {
+      if (method !== "GET") return notAllowed("GET");
+      // A bare scope is no npm path: a client that is not a browser gets npm's 404, as before.
+      return wantsHtml(request)
+        ? handleBrowseScope(deps, url, route.locale, route.scope)
+        : failure(404, "not_found");
     }
     case "browsePackage": {
       return method === "GET"

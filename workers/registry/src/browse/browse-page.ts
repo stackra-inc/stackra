@@ -1,13 +1,14 @@
 /**
  * Stackra file contract:
- * Purpose: `browsePage`: one HTML page of the registry browser (the package list, a package, their 404) in the
- *          registry's shell: the progress bar, the wordmark, the search box, the language switch, the content and the
- *          footer, in English (`ltr`) or Arabic (`rtl`).
+ * Purpose: `browsePage`: one HTML page of the registry browser (the Figentra Registry home, a namespace, a package,
+ *          their 404) in the registry's shell: the progress bar, the Figentra wordmark, the search box, the language
+ *          switch, the namespace's docs link, the content and the footer, in English (`ltr`) or Arabic (`rtl`).
  * Boundary: builds a Response only. The page is self-contained: inline CSS, SVG and script, no external request; its
  *           CSP allows only that style, that script (by hash), same-origin fetches and a GET form back to this host.
  *           Callers escape what they pass as HTML.
  * Runtime: worker
- * Governing contract: ADR 0453; ADR 0297 (decision 4: no Vary, the URL selects the locale); the stackra theme.
+ * Governing contract: ADR 0453; ADR 0297 (decision 4: no Vary, the URL selects the locale); the stackra theme;
+ *                     STA-3774 (the Figentra Registry: the company's wordmark, each namespace's own docs link).
  */
 import { escapeHtml } from "#src/browse/escape-html";
 import { localePath } from "#src/browse/locale-path";
@@ -15,11 +16,8 @@ import { toBase64 } from "#src/bytes/to-base64";
 import { BROWSE_MESSAGES } from "#src/constants/browse-messages.constant";
 import { BROWSE_SCRIPT } from "#src/constants/browse-script.constant";
 import { BROWSE_STYLE } from "#src/constants/browse-style.constant";
-import { STACKRA_WORDMARK_SVG } from "#src/constants/stackra-wordmark-svg.constant";
+import { FIGENTRA_WORDMARK_SVG } from "#src/constants/figentra-wordmark-svg.constant";
 import type { BrowseLocale } from "#src/interfaces/browse-locale.type";
-
-/** Where people who want more than the registry should go. */
-const DOCS_URL = "https://docs.stackra.figentra.com";
 
 /** The script's CSP hash, computed once per isolate. */
 let scriptHash: Promise<string> | null = null;
@@ -44,19 +42,41 @@ interface BrowsePageInput {
   readonly headers: Readonly<Record<string, string>>;
   /** The registry's public host, shown in the footer (REGISTRY_HOST). */
   readonly host: string;
+  /** The all-namespaces home's link (`homeHrefOf`); this host's `/` in the locale when unset. */
+  readonly home?: string;
+  /** Where the search box sends `?q=`: the home (every namespace) when unset, a namespace page to search only it. */
+  readonly searchAction?: string;
+  /** The search box's label and placeholder; "Search every namespace" when unset. */
+  readonly searchLabel?: string;
+  /** Hidden fields the search keeps (a namespace page's `kind` filter), by name. */
+  readonly searchHidden?: Readonly<Record<string, string>>;
+  /** The documentation link of the namespace the page belongs to (its display configuration), or none. */
+  readonly docsUrl?: string | null;
 }
 
 /**
  * One page of the registry browser.
  *
  * @example
- * await browsePage({ locale: "en", title: "Stackra registry", body: "<h1>…</h1>", query: "", path: "/", status: 200, headers: {}, host: "npm.stackra.figentra.com" });
+ * await browsePage({ locale: "en", title: "Figentra Registry", body: "<h1>…</h1>", query: "", path: "/", status: 200, headers: {}, host: "npm.figentra.com" });
  */
 export async function browsePage(input: BrowsePageInput): Promise<Response> {
   const { locale } = input;
   const text = BROWSE_MESSAGES[locale];
   const other: BrowseLocale = locale === "en" ? "ar" : "en";
-  const home = localePath(locale, "/");
+  const home = input.home ?? localePath(locale, "/");
+  const action = input.searchAction ?? home;
+  const searchLabel = input.searchLabel ?? text.search;
+  const hidden = Object.entries(input.searchHidden ?? {})
+    .map(
+      ([name, value]) =>
+        `<input type="hidden" name="${escapeHtml(name)}" value="${escapeHtml(value)}">`,
+    )
+    .join("");
+  const docs =
+    input.docsUrl === undefined || input.docsUrl === null
+      ? ""
+      : `<a href="${escapeHtml(input.docsUrl)}">${escapeHtml(text.docs)}</a>`;
   const hash = await (scriptHash ??= hashScript());
   const page = `<!doctype html>
 <html lang="${locale}" dir="${locale === "ar" ? "rtl" : "ltr"}">
@@ -74,13 +94,13 @@ export async function browsePage(input: BrowsePageInput): Promise<Response> {
 <div id="progress" class="progress" role="presentation"></div>
 <a class="skip" href="#main">${escapeHtml(text.skip)}</a>
 <header>
-<a class="brand" href="${home}" aria-label="${escapeHtml(text.title)}">${STACKRA_WORDMARK_SVG}<span>registry</span></a>
-<form action="${home}" method="get" role="search">
-<input type="search" name="q" value="${escapeHtml(input.query)}" placeholder="${escapeHtml(text.search)}" aria-label="${escapeHtml(text.search)}" autocomplete="off" spellcheck="false">
+<a class="brand" href="${escapeHtml(home)}" aria-label="${escapeHtml(text.title)}">${FIGENTRA_WORDMARK_SVG}<span>registry</span></a>
+<form action="${escapeHtml(action)}" method="get" role="search">
+<input type="search" name="q" value="${escapeHtml(input.query)}" placeholder="${escapeHtml(searchLabel)}" aria-label="${escapeHtml(searchLabel)}" autocomplete="off" spellcheck="false">${hidden}
 </form>
 <nav>
 <a href="${escapeHtml(localePath(other, input.path))}" hreflang="${other}" lang="${other}">${escapeHtml(text.switchLanguage)}</a>
-<a href="${DOCS_URL}">${escapeHtml(text.docs)}</a>
+${docs}
 </nav>
 </header>
 <main id="main">
