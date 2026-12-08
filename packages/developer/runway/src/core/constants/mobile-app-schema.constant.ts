@@ -1,9 +1,10 @@
 /**
  * Stackra file contract:
  * Purpose: `MOBILE_APP_SCHEMA`, one app of the root runway's `mobile` (staff, shopper, …): the template line, or the
- *          `app:mobile` member it is built from instead (`member: apps/<name>`, STA-3665), the product packages, the `assets` and `store` paths under `assets/`, the identity (localised name, iOS and
- *          Android ids, scheme, app links), the capability flags, tablet support, the social sign-in providers, the
- *          store accounts, the EAS project, channel and owning account, the Google project and Analytics account, the
+ *          `app:mobile` member it is built from instead (`member: apps/<name>`, STA-3665), the product packages,
+ *          the `assets` and `store` paths under `assets/`, the identity (localised name, iOS and Android ids,
+ *          scheme, app links), the capability flags, tablet support, the social sign-in providers, the store
+ *          accounts, the EAS project, channel and owning account, the Google project and Analytics account, the
  *          Sentry project and DSN, and its per-tenant white-label variants.
  * Boundary: internal; the root runway schema composes it. Strict at its top and in `identity`; the store and EAS
  *           blocks stay open for their drivers. Capability names are the template's flags, not checked here; the
