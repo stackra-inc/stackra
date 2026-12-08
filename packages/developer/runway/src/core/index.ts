@@ -15,7 +15,7 @@
  *          `WORKER_SERVICE_SETTINGS_SCHEMA`, `renderWorkerBindings`, `renderWorkerServiceConfig`,
  *          `renderWorkerBuildConfig`, `workerServiceSteps`, `WORKERS_SERVICE_CONFIG`, `workerNameOf`, `queueNamePrefixOf`, `durableObjectMigrationsOf`; its
  *          local dev run, STA-3294 Q10: `DevServiceRuntime`, `devServiceRuntimeOf`, `WORKER_DEV_SETTINGS`,
- *          `renderWorkerDevConfig`), the non-interactive EAS sequence check (`easPreflight`, `EAS_SEQUENCE`, `EasSequenceStep`, `appleTeamEnvOf`, `APPLE_TEAM_TYPES`, STA-3701), Runway's layers (`resolveRootRunway`, `resolveMemberRunway`, `renderResolvedRunway`,
+ *          `renderWorkerDevConfig`), the non-interactive EAS sequence check (`easPreflight`, `EAS_SEQUENCE`, `EasSequenceStep`, `appleTeamEnvOf`, `APPLE_TEAM_TYPES`, STA-3701), the transient platform failures a deploy retries (`transientReasonOf`, `TRANSIENT_PLATFORM_ERRORS`, STA-3696), Runway's layers (`resolveRootRunway`, `resolveMemberRunway`, `renderResolvedRunway`,
  *          `HostingPreset`, `RunwayValueSource`, plan item A42: the effective configuration `stackra runway show
  *          --resolved` prints and a self-hosted driver reads), the root defaults table and its comparison
  *          (`RUNWAY_DEFAULTS`, `RunwayKeyLevel`, `compareWithDefaults`, the owner's direction of 2026-12-04), the
@@ -72,6 +72,9 @@ export { EasSequenceStep } from "#core/enums/eas-sequence-step.enum";
 export { appleTeamEnvOf } from "#core/functions/apple-team-env-of.function";
 export { easPreflight } from "#core/functions/eas-preflight.function";
 export type { EasPreflightFinding } from "#core/types/eas-preflight-finding.type";
+export { TRANSIENT_PLATFORM_ERRORS } from "#core/constants/transient-platform-errors.constant";
+export { transientReasonOf } from "#core/functions/transient-reason-of.function";
+export type { TransientPlatformError } from "#core/types/transient-platform-error.type";
 export { renderWorkerBuildConfig } from "#core/functions/render-worker-build-config.function";
 export { renderWorkerDevConfig } from "#core/functions/render-worker-dev-config.function";
 export { renderWorkerServiceConfig } from "#core/functions/render-worker-service-config.function";

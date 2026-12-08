@@ -2,7 +2,8 @@
  * Stackra file contract:
  * Purpose: `CLOUDFLARE_WORKERS_SETTINGS_SCHEMA`, the `targets.cloudflare-workers` block the `cloudflare-workers`
  *          provider reads: each Worker member by key, with its folder, the deploy kind it ships under, the placeholder
- *          binding ids it swaps for real ones, its D1 databases, its plain vars and secrets (names), its smoke checks (an HTTPS URL, with a bearer read from a variable); a secret may read its value
+ *          binding ids it swaps for real ones, its D1 databases, its plain vars (each must be set at deploy; an
+ *          `optionalVars` name may be empty, STA-3696) and secrets (names), its smoke checks (an HTTPS URL, with a bearer read from a variable); a secret may read its value
  *          from another variable. `versionProof` says how its smoke proves the version that answered (STA-2786):
  *          the `x-stackra-version` header on every answer (the default) or the `/-/version` route.
  *          A member also names a `preset`, may override any operational Worker setting (`WORKER_SETTINGS_SCHEMA`) and
@@ -66,6 +67,8 @@ const MEMBER_FIELDS_SCHEMA = WORKER_SETTINGS_SCHEMA.extend({
   d1: z.array(z.string().regex(/^[a-z0-9][a-z0-9-]*$/, "Expected a D1 database name")).default([]),
   // A reserved name (`STACKRA_WORKER_PLATFORM`) is refused: the environment rule must stay fail-closed.
   vars: SECRET_NAMES_SCHEMA.refine(noReserved, RESERVED_MESSAGE).default([]),
+  // Vars where empty is a real value (`REGISTRY_READ_ONLY`: empty is writable); a `vars` name must be set (STA-3696).
+  optionalVars: SECRET_NAMES_SCHEMA.refine(noReserved, RESERVED_MESSAGE).default([]),
   // A list reads each secret from its own variable; a map names it (`TURBO_CACHE_TOKEN: TURBO_TOKEN`).
   secrets: z
     .union([

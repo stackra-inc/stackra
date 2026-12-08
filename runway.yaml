@@ -221,7 +221,7 @@ targets:
           REGISTRY_KV_NAMESPACE_ID: "00000000000000000000000000000000"
         d1: [stackra-registry]
         # Empty is writable; `true` freezes publishes (STA-1733).
-        vars: [REGISTRY_READ_ONLY]
+        optionalVars: [REGISTRY_READ_ONLY]
         secrets: [REGISTRY_SIGNING_KEY]
         # The main host first (wrangler.jsonc REGISTRY_HOST); the stackra host stays, permanently, as
         # REGISTRY_ALIAS_HOSTS, so an existing .npmrc or lockfile keeps installing (STA-2892). registry.figentra.com
