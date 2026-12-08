@@ -131,3 +131,90 @@ describe("EasProviderDriver submit", () => {
     expect(calls[1]).toContain("--platform all");
   });
 });
+
+/** A runner that records each command with the variables it was given. */
+function recording(answers: Record<string, string>) {
+  const calls: { line: string; env?: Readonly<Record<string, string>> | undefined }[] = [];
+  const run: CommandRunner = async (command, args, options) => {
+    calls.push({ line: [command, ...args].join(" "), env: options.env });
+    return answers[`${command} ${args[0] ?? ""}`] ?? "";
+  };
+  return { run, calls };
+}
+
+/** STA-3701: the non-interactive EAS sequence is checked first, and the Apple team variables ride every store job. */
+describe("EasProviderDriver preflight and Apple team variables", () => {
+  /** An error finding stops the build before eas runs; the message names the step and its fix. */
+  it("refuses a store build whose preflight has an error, before eas runs", async () => {
+    const { run, calls } = recording({ "git rev-parse": `${SHA}\n` });
+    const driver = Object.assign(eas(run), {
+      preflight: () => [
+        {
+          step: "apple-team" as never,
+          level: "error" as const,
+          message: "EXPO_APPLE_TEAM_TYPE cannot be set for staff",
+          fix: "set mobile.staff.eas.appleTeamType",
+        },
+      ],
+    });
+
+    const refusal = await driver.apply(mobile, SHA).catch((error: unknown) => error);
+    expect(refusal).toBeInstanceOf(RunwayInvalidError);
+    expect((refusal as RunwayInvalidError).message).toContain(
+      "apple-team: EXPO_APPLE_TEAM_TYPE cannot be set for staff; fix: set mobile.staff.eas.appleTeamType",
+    );
+    expect(calls.some((call) => call.line.startsWith("eas build"))).toBe(false);
+  });
+
+  /** With the sequence in place, the build and the submit carry the Apple team variables; a note does not block. */
+  it("passes the Apple team variables to eas build and eas submit", async () => {
+    const { run, calls } = recording({
+      "git rev-parse": `${SHA}\n`,
+      "eas build": JSON.stringify([{ id: "build-ios" }]),
+    });
+    const team = {
+      EXPO_APPLE_TEAM_ID: "ABCDE12345",
+      EXPO_APPLE_TEAM_TYPE: "COMPANY_OR_ORGANIZATION",
+    };
+    const driver = Object.assign(eas(run), {
+      env: team,
+      preflight: () => [
+        {
+          step: "profile-refresh" as never,
+          level: "note" as const,
+          message: "capabilities changed",
+          fix: "",
+        },
+      ],
+    });
+
+    await driver.apply(mobile, SHA);
+    await driver.submit("build-ios", "production", "ios");
+
+    expect(calls.find((call) => call.line.startsWith("eas build "))?.env).toEqual(team);
+    expect(calls.find((call) => call.line.startsWith("eas submit"))?.env).toEqual(team);
+  });
+
+  /** A submit runs its own preflight. */
+  it("refuses a submit whose preflight has an error", async () => {
+    const { run, calls } = recording({});
+    const driver = Object.assign(eas(run), {
+      preflight: (action: "build" | "submit") =>
+        action === "submit"
+          ? [
+              {
+                step: "asc-app-id" as never,
+                level: "error" as const,
+                message: "no ascAppId",
+                fix: "set it",
+              },
+            ]
+          : [],
+    });
+
+    await expect(driver.submit("build-ios", "production", "ios")).rejects.toThrow(
+      RunwayInvalidError,
+    );
+    expect(calls).toEqual([]);
+  });
+});

@@ -1,0 +1,61 @@
+---
+title: "runway eas preflight"
+description: "Checks the whole non-interactive EAS sequence of a mobile app before eas build or eas submit."
+---
+
+Checks the whole non-interactive EAS sequence of one mobile app before `eas build` or `eas submit`, and names each
+missing step with its fix.
+
+```bash
+stackra runway eas preflight <app> [--platform all|ios|android] [--action build|submit] [--profile production] [--eas-json eas.json] [--since HEAD~1]
+```
+
+| Argument or option | Kind     | Meaning                                                                         |
+| ------------------ | -------- | ------------------------------------------------------------------------------- |
+| `app`              | argument | The app key under the root runway's `mobile`.                                   |
+| `--platform`       | option   | `all` (default), `ios` or `android`.                                            |
+| `--action`         | option   | `build` (default) or `submit`.                                                  |
+| `--profile`        | option   | The `eas.json` profile; default `production`.                                   |
+| `--eas-json`       | option   | The app's `eas.json`, relative to the working folder; default `eas.json`.       |
+| `--since`          | option   | The last release's commit; capabilities changed since then are noted. `HEAD~1`. |
+
+## What it does
+
+Checks, for the platform and action:
+
+1. An iOS submit: `submit.<profile>.ios.ascAppId` in `eas.json`.
+2. An iOS submit: an App Store Connect API key, named in the submit profile or linked on Expo and recorded as
+   `mobile.<app>.eas.ascApiKey: expo`.
+3. Any iOS job: `mobile.<app>.identity.ios.team` and `mobile.<app>.eas.appleTeamType`, which Runway passes to eas as
+   `EXPO_APPLE_TEAM_ID` and `EXPO_APPLE_TEAM_TYPE`.
+4. An Android submit: `mobile.<app>.stores.google.firstUpload: done`, after the first `.aab` was uploaded by hand.
+5. An iOS build: a note when the app's `capabilities` changed since `--since`, to refresh the provisioning profile.
+
+The `eas` provider runs the same check before each store build and submit, and stops before eas runs.
+
+## What it prints
+
+One line per finding (`<step>: <what is missing>; fix: <how>`), the Apple team variables it will pass, then a summary.
+
+## Exit codes
+
+| Code | Means                                                                                     |
+| ---- | ----------------------------------------------------------------------------------------- |
+| 0    | The sequence is in place (notes may be printed).                                          |
+| 1    | A step is missing, or the platform, action or app is unknown: eas would stop on a prompt. |
+
+## Where it runs
+
+Anywhere: it reads `runway.yaml`, `eas.json` and `git show` only, and needs no login.
+
+## Examples
+
+```bash
+stackra runway eas preflight staff --action submit --platform ios
+```
+
+## See also
+
+[Mobile release](/runbooks/mobile-release#the-non-interactive-eas-sequence). `runway <command>` is a deprecated alias
+of `stackra runway <command>` and goes in the next minor release
+([0529](/adr/0529-naming-product-keys-and-one-figentra-cli)).

@@ -219,6 +219,7 @@ export class StackraDocsConfig extends DocsConfig {
             "runway/validate",
             "runway/show",
             "runway/drift",
+            "runway/eas-preflight",
             "runway/secrets-sync",
             "runway/secrets-decrypt",
             "runway/principals",

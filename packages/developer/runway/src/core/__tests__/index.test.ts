@@ -29,6 +29,7 @@ import type {
 describe("@stackra/runway", () => {
   it("exports exactly its values", () => {
     expect(Object.keys(runway).sort()).toEqual([
+      "APPLE_TEAM_TYPES",
       "APPROVED_POSTGRES_EXTENSIONS",
       "AppleCapability",
       "AppleDeveloper",
@@ -37,7 +38,9 @@ describe("@stackra/runway", () => {
       "DEV_INFRA_KINDS",
       "DIRECT_DATABASE_URL_VARIABLE",
       "DeployKind",
+      "EAS_SEQUENCE",
       "ENGINE_BLOCK_REMOVED",
+      "EasSequenceStep",
       "EnvironmentTier",
       "ExpoProjects",
       "Firebase",
@@ -86,6 +89,7 @@ describe("@stackra/runway", () => {
       "WORKER_VERSION",
       "WorkerPreset",
       "WorkerVersionProof",
+      "appleTeamEnvOf",
       "baseUrlOf",
       "checkActionStores",
       "checkDestinations",
@@ -107,6 +111,7 @@ describe("@stackra/runway", () => {
       "diffWorkerSettings",
       "durableObjectMigrationsOf",
       "durableObjectTag",
+      "easPreflight",
       "environmentSizesOf",
       "holdsEngineBlock",
       "mobileIdsOf",
