@@ -11,7 +11,6 @@ import { describe, expect, it } from "@stackra/testing";
 
 import { TelegramWebhookHealth } from "#contracts/enums/telegram-webhook-health.enum";
 import { TelegramButtonInvalidError } from "#core/errors/telegram-button-invalid.error";
-import { base64url } from "#core/functions/base64url.function";
 import { callbackButton } from "#core/functions/callback-button.function";
 import { hashLinkCode } from "#core/functions/hash-link-code.function";
 import { isHttpsUrl } from "#core/functions/is-https-url.function";
@@ -123,7 +122,6 @@ describe("link codes", () => {
 
   it("hashes a code to a stable SHA-256 in base64url", async () => {
     expect(await hashLinkCode("abc")).toBe("ungWv48Bz-pBQUDeXa4iI7ADYaOWF3qctBD_YfIAFa0");
-    expect(base64url(new Uint8Array([251, 255]))).toBe("-_8");
   });
 });
 

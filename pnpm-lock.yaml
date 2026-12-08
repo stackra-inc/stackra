@@ -2800,6 +2800,9 @@ importers:
       '@stackra/settings':
         specifier: workspace:*
         version: link:../../state/settings
+      '@stackra/support':
+        specifier: workspace:*
+        version: link:../../foundation/support
       '@stackra/validation':
         specifier: workspace:*
         version: link:../../foundation/validation
