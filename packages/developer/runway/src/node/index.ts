@@ -6,7 +6,7 @@
  *          (`runtimeOnlyFieldsOf`, STA-2844), and the deploy providers that run a
  *          destination's own CLI (`encore-cloud`, `eas`, `mintlify` for a docs site, STA-1316, `cloudflare-workers`, STA-1921) with the command runner they share (ADR 0352 decision 3),
  *          the `cloudflare-wfp` provider that ships an app's services as one Workers for Platforms user Worker, with the
- *          `cloudflare-api` and memory drivers of its `WorkersForPlatforms` port (ADR 0542 amendment of 2026-12-08,
+ *          `cloudflare` and `memory` drivers of its `WorkersForPlatforms` port (ADR 0542 amendment of 2026-12-08,
  *          STA-3622),
  *          the `neon` driver of the `PreviewDatabaseBrancher` port (ADR 0238 decision 1), the Workers export of a
  *          generated service (`exportWorkerBuilds`, behind `stackra runway workers:export`, ADR 0542),

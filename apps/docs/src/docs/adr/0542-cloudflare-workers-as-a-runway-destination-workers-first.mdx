@@ -202,7 +202,7 @@ limits by N.
    `AsyncLocalStorage` under `nodejs_compat`). The call keeps its guards, service token and error envelope and leaves
    no network hop. Filling those producer URLs by default for a bundled app is a follow-up; today the config says so.
 3. **The `cloudflare-wfp` destination.** A new driver of the provider port uploads the bundle through the Workers for
-   Platforms API (a `WorkersForPlatforms` port with a `cloudflare-api` driver and a memory driver for tests and dry
+   Platforms API (a `WorkersForPlatforms` port with a `cloudflare` driver and a `memory` driver for tests and dry
    runs). Its settings, `targets.cloudflare-wfp`, are configuration: namespace, account and token by env var name,
    app and tenant ids, the script name template, extra tags, members and mounts, the generated service bindings plus
    D1 and plain-text vars, the outbound hook to the platform's app gateway, the tick route, and whether Runway runs

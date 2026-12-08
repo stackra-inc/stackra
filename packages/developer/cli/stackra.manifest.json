@@ -526,6 +526,26 @@
       "entry": "node"
     },
     {
+      "name": "wfp:bundle",
+      "aliases": [],
+      "hidden": false,
+      "audit": false,
+      "bin": true,
+      "class": "RunwayWfpBundleCommand",
+      "file": "src/node/commands/runway-wfp-bundle.command.ts",
+      "entry": "node"
+    },
+    {
+      "name": "wfp:remove",
+      "aliases": [],
+      "hidden": false,
+      "audit": false,
+      "bin": true,
+      "class": "RunwayWfpRemoveCommand",
+      "file": "src/node/commands/runway-wfp-remove.command.ts",
+      "entry": "node"
+    },
+    {
       "name": "workers:export",
       "aliases": [],
       "hidden": false,

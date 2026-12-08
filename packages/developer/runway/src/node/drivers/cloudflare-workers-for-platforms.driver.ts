@@ -1,11 +1,11 @@
 /**
  * Stackra file contract:
- * Purpose: `CloudflareWorkersForPlatformsDriver`, the `cloudflare-api` driver of the `WorkersForPlatforms` port: the
+ * Purpose: `CloudflareWorkersForPlatformsDriver`, the `cloudflare` driver of the `WorkersForPlatforms` port: the
  *          user Workers of a dispatch namespace through the Cloudflare API v4
  *          (`/accounts/{account}/workers/dispatch/namespaces/{namespace}/scripts/{script}`): GET the script, its tags
  *          and its settings (the Durable Object classes it binds); PUT a multipart upload (the `metadata` part and one
  *          part per module); PUT the tags; PUT one secret; DELETE the script (`force=true`, so its bindings go with it).
- * Boundary: the account id and the API token are given when the driver is built, read by the provider from the job's
+ * Boundary: the account id and the API token are given to `connect`, read by the provider from the job's
  *           environment by name; the token travels only in the `Authorization` header, never in a URL, an argument or
  *           a message. A refusal throws `RunwayUnresolvedError` with the status, the method, the path and Cloudflare's
  *           own error messages, which carry no request body. A 404 on a read or a delete answers "none". Every request
@@ -41,38 +41,45 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
  * The user Workers of dispatch namespaces, through the Cloudflare API.
  *
  * @example
- * const api = new CloudflareWorkersForPlatformsDriver(env.CLOUDFLARE_ACCOUNT_ID, env.CLOUDFLARE_WFP_API_TOKEN);
+ * const api = CloudflareWorkersForPlatformsDriver.connect(env.CLOUDFLARE_ACCOUNT_ID, env.CLOUDFLARE_WFP_API_TOKEN);
  * await api.script("agentic-apps", "shop-42-production"); // { id, tags: ["app-shop-42", …], classes: [] }
  */
 export class CloudflareWorkersForPlatformsDriver extends Driver(WorkersForPlatforms) {
   /** The request timeout, in milliseconds. */
   timeoutMs = 60_000;
 
-  private readonly account: string;
+  /** The Cloudflare account id, set by `connect`. */
+  private account = "";
 
-  private readonly token: string;
+  /** The API token, set by `connect`; it travels only in the `Authorization` header. */
+  private token = "";
 
-  private readonly send: (url: string, init: RequestInit) => Promise<Response>;
+  /** The HTTP call; `globalThis.fetch` unless a test fakes it through `connect`. */
+  private send: (url: string, init: RequestInit) => Promise<Response> = (url, init) =>
+    globalThis.fetch(url, init);
 
   /**
+   * The driver for one account. A factory, not constructor parameters: the container builds drivers with class-typed
+   * parameters only, and the account and token are values read from the job's environment by name.
+   *
    * @param account - the Cloudflare account id.
    * @param token - the API token, read by name from the job's environment.
    * @param send - the HTTP call; `globalThis.fetch` unless a test fakes it.
    * @throws RunwayUnresolvedError when the account id is not 32 hex characters or the token is empty.
    */
-  constructor(
+  static connect(
     account: string,
     token: string,
-    send: (url: string, init: RequestInit) => Promise<Response> = (url, init) =>
-      globalThis.fetch(url, init),
-  ) {
-    super();
+    send?: (url: string, init: RequestInit) => Promise<Response>,
+  ): CloudflareWorkersForPlatformsDriver {
     if (!ACCOUNT.test(account))
       throw new RunwayUnresolvedError("the Cloudflare account id is not 32 hex characters");
     if (token === "") throw new RunwayUnresolvedError("the Cloudflare API token is empty");
-    this.account = account;
-    this.token = token;
-    this.send = send;
+    const driver = new CloudflareWorkersForPlatformsDriver();
+    driver.account = account;
+    driver.token = token;
+    if (send !== undefined) driver.send = send;
+    return driver;
   }
 
   /** Reads the script, its tags and the classes its Durable Object bindings run; `null` when there is none. */
@@ -180,6 +187,11 @@ export class CloudflareWorkersForPlatformsDriver extends Driver(WorkersForPlatfo
     body?: FormData | string,
     missingIsNone = false,
   ): Promise<unknown> {
+    // A driver the container built without `connect` has no account: refuse before any request.
+    if (this.account === "")
+      throw new RunwayUnresolvedError(
+        "the Cloudflare driver has no account: build it with connect()",
+      );
     const headers: Record<string, string> = { authorization: `Bearer ${this.token}` };
     if (typeof body === "string") headers["content-type"] = "application/json";
     const response = await this.send(`${API}${path}`, {

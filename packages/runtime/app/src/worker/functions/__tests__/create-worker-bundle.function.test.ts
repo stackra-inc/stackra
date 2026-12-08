@@ -226,7 +226,7 @@ describe("createWorkerBundle: in-process calls", () => {
     // billing calls orders through the global fetch, as the HTTP client transport does
     const billing: WorkerService = {
       ...fakeService("billing").service,
-      async fetch(request, _env, ctx) {
+      async fetch(_request, _env, ctx) {
         ctx.waitUntil(Promise.resolve("billing work"));
         const inner = await fetch("https://orders.stackra.internal/v1/orders/9");
         const outer = await fetch("https://api.example/thing");

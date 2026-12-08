@@ -6,7 +6,7 @@
  *          of the same bundle leaves the same script), set its tags, write one secret, and remove it.
  * Boundary: an abstract class that is its own token. The account and the token belong to the driver, given when it is
  *           built: the token is read from the job's environment by its vault NAME, never configured as a value. The
- *           `cloudflare-api` driver calls the Cloudflare API; the `memory` driver keeps scripts in a map for tests and
+ *           `cloudflare` driver calls the Cloudflare API; the `memory` driver keeps scripts in a map for tests and
  *           dry runs. No method returns a secret's text.
  * Runtime: isomorphic
  * Governing contract: ADR 0542 (amendment of 2026-12-08); ADR 0263 (ports resolve by type); ADR 0173.

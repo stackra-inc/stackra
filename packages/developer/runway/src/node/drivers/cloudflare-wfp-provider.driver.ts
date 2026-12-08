@@ -132,7 +132,7 @@ export class CloudflareWfpProviderDriver extends Driver(RunwayProvider) {
 
   /** Builds the API port from the account id and the token; a test hands back the memory driver. */
   api: (account: string, token: string) => WorkersForPlatforms = (account, token) =>
-    new CloudflareWorkersForPlatformsDriver(account, token);
+    CloudflareWorkersForPlatformsDriver.connect(account, token);
 
   /** The verify request; a test replaces it. */
   fetch: (url: string) => Promise<SmokeAnswer> = (url) =>

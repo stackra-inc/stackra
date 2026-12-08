@@ -1,9 +1,10 @@
 /**
  * Stackra file contract:
  * Purpose: unit tests of `CloudflareWorkersForPlatformsDriver` against a faked Cloudflare API: the account id and token
- *          are checked when it is built; `script` reads the script, its tags and the classes of its settings' Durable
- *          Object bindings, and answers `null` on a 404; `upload` sends one multipart PUT with the metadata and every
- *          module; `tag`, `secret` and `remove` call their endpoints (`remove` with `force=true`, `false` on a 404);
+ *          are checked by `connect`, and a driver built without it refuses every call; `script` reads the
+ *          script, its tags and the classes of its settings' Durable Object bindings, and answers `null` on a 404;
+ *          `upload` sends one multipart PUT with the metadata and every module; `tag`, `secret` and `remove` call
+ *          their endpoints (`remove` with `force=true`, `false` on a 404);
  *          the token travels only in the `Authorization` header; a refusal names the status, the method, the path
  *          without its query and Cloudflare's messages.
  * Boundary: test only; the `send` function is a fake, nothing reaches the network.
@@ -58,10 +59,19 @@ function fakeApi(answers: Readonly<Record<string, { status?: number; body: unkno
 
 describe("CloudflareWorkersForPlatformsDriver", () => {
   it("refuses a malformed account id and an empty token", () => {
-    expect(() => new CloudflareWorkersForPlatformsDriver("nope", TOKEN)).toThrow(
+    expect(() => CloudflareWorkersForPlatformsDriver.connect("nope", TOKEN)).toThrow(
       RunwayUnresolvedError,
     );
-    expect(() => new CloudflareWorkersForPlatformsDriver(ACCOUNT, "")).toThrow(/token is empty/);
+    expect(() => CloudflareWorkersForPlatformsDriver.connect(ACCOUNT, "")).toThrow(
+      /token is empty/,
+    );
+  });
+
+  it("refuses every call of a driver built without connect, before any request", async () => {
+    // The container may build the driver with no arguments; it must never send a request with no account.
+    await expect(new CloudflareWorkersForPlatformsDriver().script("ns", "app")).rejects.toThrow(
+      /build it with connect/,
+    );
   });
 
   it("reads a script with its tags and bound classes, and null when there is none", async () => {
@@ -85,7 +95,7 @@ describe("CloudflareWorkersForPlatformsDriver", () => {
         },
       },
     });
-    const driver = new CloudflareWorkersForPlatformsDriver(ACCOUNT, TOKEN, api.send);
+    const driver = CloudflareWorkersForPlatformsDriver.connect(ACCOUNT, TOKEN, api.send);
 
     expect(await driver.script("agentic-apps", "shop-production")).toEqual({
       id: "shop-production",
@@ -105,7 +115,7 @@ describe("CloudflareWorkersForPlatformsDriver", () => {
     const api = fakeApi({
       [`PUT ${SCRIPT}`]: { body: { success: true, result: { id: "shop-production", etag: "e2" } } },
     });
-    const driver = new CloudflareWorkersForPlatformsDriver(ACCOUNT, TOKEN, api.send);
+    const driver = CloudflareWorkersForPlatformsDriver.connect(ACCOUNT, TOKEN, api.send);
     const live = await driver.upload("agentic-apps", "shop-production", {
       metadata: {
         main_module: "worker.js",
@@ -152,7 +162,7 @@ describe("CloudflareWorkersForPlatformsDriver", () => {
       [`PUT ${SCRIPT}/secrets`]: { body: { success: true, result: { name: "KEY" } } },
       [`DELETE ${SCRIPT}?force=true`]: { body: { success: true, result: null } },
     });
-    const driver = new CloudflareWorkersForPlatformsDriver(ACCOUNT, TOKEN, api.send);
+    const driver = CloudflareWorkersForPlatformsDriver.connect(ACCOUNT, TOKEN, api.send);
 
     await driver.tag("agentic-apps", "shop-production", ["app-shop"]);
     await driver.secret("agentic-apps", "shop-production", { name: "KEY", text: "fake-secret" });
@@ -175,7 +185,7 @@ describe("CloudflareWorkersForPlatformsDriver", () => {
         body: { success: false, errors: [{ message: "Authentication error" }] },
       },
     });
-    const driver = new CloudflareWorkersForPlatformsDriver(ACCOUNT, TOKEN, api.send);
+    const driver = CloudflareWorkersForPlatformsDriver.connect(ACCOUNT, TOKEN, api.send);
 
     const failed = driver.tag("agentic-apps", "shop-production", []);
     await expect(failed).rejects.toThrow(RunwayUnresolvedError);
