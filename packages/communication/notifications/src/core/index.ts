@@ -10,7 +10,8 @@
  *          `suppressionKey` and the `RecipientSuppressedError` refusal are here (STA-3543), with
  *          `assertSuppressionKey`, the key check of `SuppressionList.addKey` (STA-3554). The two `RecipientLocales`
  *          drivers (`default_locale`, `identity`) are here, so a service picks where the `notifications` driver
- *          reads each recipient's language without hosting identity (STA-3601).
+ *          reads each recipient's language without hosting identity (STA-3601). The `app_services`
+ *          `MailTransport`, which sends through a hosting platform's mail route with no key, is here (STA-3635).
  * Boundary: names each re-export and declares nothing. `MailTransport` and `OutboundMail` are not here: they are
  *           exported from `./contracts` only (ADR 0294 decision 15). `MailMessage` is a type here: the Notifier builds
  *           it. The shipped schema is re-exported under its generated name (`NotificationsConfig$`).
@@ -24,6 +25,7 @@ export { Notification } from "#core/bases/notification.base";
 export { CONTENT_FREE_FIELDS } from "#core/constants/content-free-fields.constant";
 export { META_WHATSAPP_WEBHOOK_SIGNATURE } from "#core/constants/meta-whatsapp-webhook-signature.constant";
 export { NOTIFICATIONS_CONFIG_SCHEMA as NotificationsConfig$ } from "#core/constants/notifications-config-schema.constant";
+export { AppServicesMailTransportDriver } from "#core/drivers/app-services-mail-transport.driver";
 export { ConnectionMailTransportDriver } from "#core/drivers/connection-mail-transport.driver";
 export { ConnectionSmsTransportDriver } from "#core/drivers/connection-sms-transport.driver";
 export { ConnectionWhatsAppTransportDriver } from "#core/drivers/connection-whatsapp-transport.driver";

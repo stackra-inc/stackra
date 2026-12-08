@@ -3,20 +3,22 @@
  * Purpose: `NotificationsOptions`, the shape of `NotificationsConfig`: which `Notifier` driver sends, which built-in
  *          target the `notifications` driver queues on (`messages` or `delivery`), where it reads each recipient's
  *          language (`localeDriver`: `identity` or `default_locale`, STA-3601), and the categories a recipient cannot
- *          mute and quiet hours never hold (`mandatoryCategories`).
+ *          mute and quiet hours never hold (`mandatoryCategories`); and where the `app_services` `MailTransport`
+ *          sends (`appServicesUrl`, `appServicesMailKind`, `appServicesTimeoutMs`, STA-3635).
  * Boundary: a shape class; it registers this package's own schema (`NOTIFICATIONS_CONFIG_SCHEMA`) for itself when the
  *           module loads, so `buildConfig(NotificationsConfig)` validates with no generated file. Runway sets the
  *           driver per environment (`notifications.driver`); code never names a production driver (ADR 0266).
  * Runtime: isomorphic
  * Governing contract: ADR 0294 (decisions 4, 19 and 26); ADR 0266 (decisions 1 and 5); ADR 0422 (as
  *                     amended by STA-1235); ACA-539, STA-964 (mandatory categories); stackra-218 (unsubscribe);
- *                     ADR 0414 (decision 1), STA-3601 (the recipient's language without hosting identity).
+ *                     ADR 0414 (decision 1), STA-3601 (the recipient's language without hosting identity);
+ *                     STA-3635 (P5, S13: the app-services mail driver).
  */
 import "#core/types/notifier-driver-name.type";
 import "#core/types/recipient-locales-driver-name.type";
 import { Secret } from "@stackra/config";
 import type { DriverName } from "@stackra/container";
-import { Field, registerSchemas, Schema } from "@stackra/validation";
+import { Field, Int, registerSchemas, Schema } from "@stackra/validation";
 import { z } from "zod";
 
 import { NOTIFICATIONS_CONFIG_SCHEMA } from "#core/constants/notifications-config-schema.constant";
@@ -44,6 +46,16 @@ export class NotificationsOptions extends Schema {
   /** The HMAC key that signs and verifies unsubscribe tokens; empty until the secret is set. */
   @Secret("NOTIFICATIONS_UNSUBSCRIBE_KEY")
   unsubscribeKey = "";
+
+  /**
+   * How long the `app_services` mail driver waits for the platform's answer, in ms (1 second to 1 minute; the
+   * shipped schema checks the range).
+   */
+  @Int({
+    min: 1000,
+    max: 60_000,
+  })
+  appServicesTimeoutMs = 10_000;
 
   /**
    * The `Notifier` driver: `memory` keeps deliveries in the process for dev and tests; `notifications` (`./node`)
@@ -78,6 +90,21 @@ export class NotificationsOptions extends Schema {
    * per environment in the member runway's config. Not a secret. Empty until runway sets it.
    */
   webPushVapidSubject = "";
+
+  /**
+   * The hosting platform's base address the `app_services` `MailTransport` sends through (the route is
+   * `/api/app-services/email/send` under it): an `https://` URL, or `http://` for a local preview. Not a secret: the
+   * platform adds the app's identity outside the app. Empty until runway sets it (`config.notifications`), and the
+   * driver refuses to send while it is empty.
+   */
+  appServicesUrl = "";
+
+  /**
+   * The mail kind the platform files each mail under (snake_case; for example `notification`,
+   * `receipt`, `sign_in_code`, `sign_up_confirmation` or `password_reset`). It decides the platform's limits and
+   * footer, not the content.
+   */
+  appServicesMailKind = "notification";
 }
 
 registerSchemas([[NotificationsOptions, NOTIFICATIONS_CONFIG_SCHEMA]]);
