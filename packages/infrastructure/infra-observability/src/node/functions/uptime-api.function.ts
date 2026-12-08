@@ -1,0 +1,95 @@
+/**
+ * Stackra file contract:
+ * Purpose: `uptimeApi(token, fetcher)`, the small Better Stack Uptime API client the API fallback uses
+ *          (`listUptimeMonitors`, `applyUptimeMonitors`): `list()` reads every monitor of the account, following the
+ *          API's pagination; `create(spec)` and `update(id, spec)` write one. The fallback exists because the Better
+ *          Stack MCP tools failed to load at Tanel's launch and blocked the monitors (STA-3706).
+ * Boundary: talks to `https://uptime.betterstack.com/api/v2` only, with the token as a bearer header; never logs or
+ *           returns the token. A refused call throws `UptimeApiError`. `fetcher` is the global `fetch` by default, so a
+ *           test passes a fake.
+ * Runtime: node
+ * Governing contract: ADR 0185 (decision 1: Better Stack runs on-call); STA-3706.
+ */
+import { UptimeApiError } from "#core/errors/uptime-api.error";
+import type { UptimeMonitorSpec } from "#core/types/uptime-monitor-spec.type";
+
+/** The Uptime API's base URL. */
+const BASE = "https://uptime.betterstack.com";
+
+/** One monitor as the API lists it. */
+type ApiMonitor = { readonly id: string; readonly attributes: Readonly<Record<string, unknown>> };
+
+/** A page of the monitor list. */
+type ApiPage = {
+  readonly data?: readonly ApiMonitor[];
+  readonly pagination?: { readonly next?: string | null };
+};
+
+/**
+ * A client for the Uptime API's monitors.
+ *
+ * @param token - the Better Stack Uptime API token (from the vault, never a file).
+ * @param fetcher - the fetch to use; the global one by default.
+ * @returns the three calls the fallback needs.
+ * @example
+ * const monitors = await uptimeApi(process.env.BETTERSTACK_API_TOKEN ?? "").list();
+ */
+export function uptimeApi(
+  token: string,
+  fetcher: typeof fetch = fetch,
+): {
+  readonly list: () => Promise<ApiMonitor[]>;
+  readonly create: (spec: UptimeMonitorSpec) => Promise<void>;
+  readonly update: (id: string, spec: UptimeMonitorSpec) => Promise<void>;
+} {
+  /** One call; throws `UptimeApiError` unless the API answered 2xx. */
+  const call = async (method: string, url: string, body?: unknown): Promise<unknown> => {
+    const response = await fetcher(url, {
+      method,
+      headers: {
+        authorization: `Bearer ${token}`,
+        ...(body === undefined ? {} : { "content-type": "application/json" }),
+      },
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    });
+    const text = await response.text();
+    if (!response.ok) {
+      let detail: string;
+      try {
+        const parsed = JSON.parse(text) as { errors?: unknown };
+        detail = Array.isArray(parsed.errors)
+          ? String(parsed.errors[0] ?? "")
+          : JSON.stringify(parsed.errors ?? "");
+      } catch {
+        // Not JSON (a proxy's HTML page): the status alone says enough.
+        detail = "";
+      }
+      throw new UptimeApiError(
+        method,
+        new URL(url).pathname,
+        response.status,
+        detail.replaceAll('"', ""),
+      );
+    }
+    return text === "" ? {} : (JSON.parse(text) as unknown);
+  };
+  return {
+    async list() {
+      const monitors: ApiMonitor[] = [];
+      let next: string | null | undefined = `${BASE}/api/v2/monitors?per_page=250`;
+      // Follow `pagination.next` until the API says there is no next page.
+      while (typeof next === "string" && next !== "") {
+        const page = (await call("GET", next)) as ApiPage;
+        monitors.push(...(page.data ?? []));
+        next = page.pagination?.next;
+      }
+      return monitors;
+    },
+    async create(spec) {
+      await call("POST", `${BASE}/api/v2/monitors`, spec);
+    },
+    async update(id, spec) {
+      await call("PATCH", `${BASE}/api/v2/monitors/${encodeURIComponent(id)}`, spec);
+    },
+  };
+}

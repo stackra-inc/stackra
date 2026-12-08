@@ -27,6 +27,30 @@ Pulumi program for the core stack.
 declarations name the Better Stack classes through `pulumi-better-uptime` and `pulumi-logtail`, not their `bin/` files
 (STA-1220).
 
+## Uptime monitors without the MCP tools
+
+Three paths apply the same monitors, each built by `uptimeMonitorSpec` from the root runway's `observability.uptime`:
+
+| Path                                       | When                                                                     |
+| ------------------------------------------ | ------------------------------------------------------------------------ |
+| the Pulumi program (`uptimeMonitors`)      | the stack apply (`stackra infra`, `apply-observability.yml`)            |
+| the Better Stack MCP tools                 | an agent sets monitors up by hand; give it `stackra-uptime plan` output |
+| the API fallback (`stackra-uptime`)        | the MCP tools do not load, or no stack apply is set up yet               |
+
+The MCP tools failed to load at Tanel's launch and blocked the monitors (STA-3706). An agent whose Better Stack tools
+do not load runs the binary instead and does not stop:
+
+```bash
+stackra-uptime plan                                            # what runway.yaml declares; no token needed
+infisical run --path=/ops -- stackra-uptime apply --dry-run    # what would change
+infisical run --path=/ops -- stackra-uptime apply              # create the missing, update the changed
+infisical run --path=/ops -- stackra-uptime list               # every monitor and its status; exit 1 if one is down
+```
+
+The token is `BETTERSTACK_UPTIME_API_TOKEN` from the vault, in the environment only: never a file, never an
+argument. `apply` matches monitors by name (`<project> <environment> <name>`), never deletes one, and prints names
+only. `applyUptimeMonitors`, `listUptimeMonitors` and `runUptimeCommand` are the same calls from `./node`.
+
 ## Where the facts come from
 
 | Fact                                       | Source                                                                      |

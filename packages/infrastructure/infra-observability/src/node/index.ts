@@ -14,3 +14,8 @@ export { sentryProjects } from "#node/functions/sentry-projects.function";
 export { statusPage } from "#node/functions/status-page.function";
 export { uptimeMonitors } from "#node/functions/uptime-monitors.function";
 export { workflowHeartbeats } from "#node/functions/workflow-heartbeats.function";
+export { applyUptimeMonitors } from "#node/functions/apply-uptime-monitors.function";
+export { listUptimeMonitors } from "#node/functions/list-uptime-monitors.function";
+export { runUptimeCommand } from "#node/functions/run-uptime-command.function";
+export type { UptimeApplyResult } from "#node/types/uptime-apply-result.type";
+export type { UptimeMonitorSummary } from "#node/types/uptime-monitor-summary.type";

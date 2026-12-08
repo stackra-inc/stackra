@@ -29,7 +29,9 @@ describe("@stackra/infra-observability", () => {
       "ObservabilityConfigInvalidError",
       "ObservabilityHealthIndicatorDriver",
       "SliKind",
+      "UptimeApiError",
       "observabilityPlan",
+      "uptimeMonitorSpec",
     ]);
   });
 

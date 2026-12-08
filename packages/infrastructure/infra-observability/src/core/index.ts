@@ -21,3 +21,6 @@ export type { HeartbeatSource } from "#core/types/heartbeat-source.type";
 export type { ObservabilityMembers } from "#core/types/observability-members.type";
 export type { ObservabilityPlan } from "#core/types/observability-plan.type";
 export type { ServiceSli } from "#core/types/service-sli.type";
+export { UptimeApiError } from "#core/errors/uptime-api.error";
+export { uptimeMonitorSpec } from "#core/functions/uptime-monitor-spec.function";
+export type { UptimeMonitorSpec } from "#core/types/uptime-monitor-spec.type";
