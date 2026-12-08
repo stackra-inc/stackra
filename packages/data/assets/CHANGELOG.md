@@ -1,5 +1,14 @@
 # @stackra/assets
 
+## 0.36.0
+
+### Patch Changes
+
+- @stackra/filesystem@0.36.0
+  - @stackra/errors@0.36.0
+  - @stackra/container@0.36.0
+  - @stackra/contracts@0.36.0
+
 ## 0.35.0
 
 ### Patch Changes

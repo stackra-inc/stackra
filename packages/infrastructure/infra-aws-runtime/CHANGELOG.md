@@ -1,5 +1,18 @@
 # @stackra/infra-aws-runtime
 
+## 0.36.0
+
+### Patch Changes
+
+- Updated dependencies [fe51682]
+- Updated dependencies [b9a59f8]
+  - @stackra/runway@0.36.0
+  - @stackra/config@0.36.0
+  - @stackra/infra-tools@0.36.0
+  - @stackra/container@0.36.0
+  - @stackra/contracts@0.36.0
+  - @stackra/validation@0.36.0
+
 ## 0.35.0
 
 ### Patch Changes

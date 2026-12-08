@@ -1,5 +1,34 @@
 # @stackra/outbox
 
+## 0.36.0
+
+### Patch Changes
+
+- f895d14: On Cloudflare Workers, events now carry the verified producer of STA-1792, as on the engine target. `relayOutbox` takes
+  the deployment identity as a second argument and connects the relay with it, so every envelope names its producer and
+  the relay dead-letters an event its service does not publish. `consumeEventBatch` takes the queue's owning service as
+  a third argument and hands each envelope to `InboxService.receiveFromTopic`, so a listener's `ctx.producer` is that
+  service when the publishing relay's stamp agrees (before, it used `receive` and listeners never saw a producer). The
+  event message schema keeps the envelope's `producer` stamp, which it used to strip. Gen's Workers entry writes both:
+  `relayOutbox(container, { service, publishes })` with the member and its integration wire names, and
+  `(batch, container) => consumeEventBatch(batch, container, "<owner>")` for each consumed event queue, with the
+  service whose topic it is (`workerEventOwnersOf`). Both arguments are optional, so a hand-written entry keeps working;
+  run `stackra gen` to rewrite a generated one.
+- Updated dependencies [b9a59f8]
+  - @stackra/config@0.36.0
+  - @stackra/actions@0.36.0
+  - @stackra/database@0.36.0
+  - @stackra/errors@0.36.0
+  - @stackra/locking@0.36.0
+  - @stackra/queue@0.36.0
+  - @stackra/versioning@0.36.0
+  - @stackra/model@0.36.0
+  - @stackra/console@0.36.0
+  - @stackra/container@0.36.0
+  - @stackra/contracts@0.36.0
+  - @stackra/events@0.36.0
+  - @stackra/validation@0.36.0
+
 ## 0.35.0
 
 ### Minor Changes

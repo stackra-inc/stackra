@@ -1,5 +1,38 @@
 # @stackra/notifications
 
+## 0.36.0
+
+### Minor Changes
+
+- 6e67393: `SuppressionList.addKey(channel, key, reason)` suppresses an address by `suppressionKey`'s hash alone, for a service
+  that keeps the list but receives a provider's delivery callback relayed from another service: the relayed event carries
+  the hash, so no address crosses the event bus (STA-3554). The `memory` and `postgres` drivers write the same entry `add`
+  writes, and `assertSuppressionKey` (new, `.`) refuses a key that is not 64 lower-case hex characters.
+
+### Patch Changes
+
+- Updated dependencies [b9a59f8]
+- Updated dependencies [80ffca2]
+- Updated dependencies [5a63f34]
+- Updated dependencies [557ccae]
+- Updated dependencies [f895d14]
+  - @stackra/config@0.36.0
+  - @stackra/ui@0.36.0
+  - @stackra/outbox@0.36.0
+  - @stackra/clients@0.36.0
+  - @stackra/integrations@0.36.0
+  - @stackra/assets@0.36.0
+  - @stackra/database@0.36.0
+  - @stackra/errors@0.36.0
+  - @stackra/i18n@0.36.0
+  - @stackra/csp@0.36.0
+  - @stackra/money@0.36.0
+  - @stackra/container@0.36.0
+  - @stackra/contracts@0.36.0
+  - @stackra/events@0.36.0
+  - @stackra/support@0.36.0
+  - @stackra/validation@0.36.0
+
 ## 0.35.0
 
 ### Minor Changes

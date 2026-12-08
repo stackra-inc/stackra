@@ -1,5 +1,18 @@
 # @stackra/vite-plugin
 
+## 0.36.0
+
+### Patch Changes
+
+- Updated dependencies [e786245]
+- Updated dependencies [cb6eb77]
+- Updated dependencies [fe51682]
+- Updated dependencies [f895d14]
+  - @stackra/gen@0.36.0
+  - @stackra/runway@0.36.0
+  - @stackra/i18n@0.36.0
+  - @stackra/contracts@0.36.0
+
 ## 0.35.0
 
 ### Patch Changes

@@ -1,5 +1,16 @@
 # @stackra/filesystem
 
+## 0.36.0
+
+### Patch Changes
+
+- Updated dependencies [b9a59f8]
+  - @stackra/config@0.36.0
+  - @stackra/errors@0.36.0
+  - @stackra/container@0.36.0
+  - @stackra/contracts@0.36.0
+  - @stackra/validation@0.36.0
+
 ## 0.35.0
 
 ### Minor Changes

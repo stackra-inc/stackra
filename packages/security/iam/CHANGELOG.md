@@ -1,5 +1,49 @@
 # @stackra/iam
 
+## 0.36.0
+
+### Patch Changes
+
+- e786245: Under `stackra dev`, the dev token reaches a fresh app's actions again instead of `403 scope_unresolved` (STA-3274
+  follow-up, found by the create smoke test, STA-2829). A served call settles its caller's grants on the scope tree by
+  node id, and a fresh dev database held no root node, so the dev owner's grant was dropped. `seedScopeRoot` (new,
+  `@stackra/scope/node`) adds the root node at `ScopeConfig.root` when the tree has none, in a session over the root's
+  path, and answers its id; the generated boot of a service with `@stackra/iam`, `@stackra/app` and `@stackra/scope`
+  calls it, only for the dev user `devSignInUser` answers, and passes the root to `seedDevOwner`, which takes it as a new
+  optional third argument. A dev database seeded before this keeps no stale grant: `seedDevOwner` rewrites its own
+  owner grant at the next version when it names another id for the root's path. Run `stackra gen` to rewrite the boot.
+- cb6eb77: Under `stackra dev`, the dev token now acts in a dev tenant by default, so a fresh app's tenant-owned writes work
+  (STA-2829, found by the create smoke test: `POST /app/notes` answered 500, `Value for Note.tenantId is required`).
+  `stackra dev` names the workspace's dev scope (the seeded dev user's id under the `scp_` prefix, so nothing is stored)
+  in the dev key set (`stackra_dev_scope`), which `devSignInScope` (new, `@stackra/app/server`) reads. The generated
+  boot of a service with `@stackra/iam`, `@stackra/app`, `@stackra/scope` and `@stackra/tenancy` adds that node under the
+  root at the tenant level (`seedDevTenant`, new, `@stackra/tenancy/node`, over `seedScopeNode`, new,
+  `@stackra/scope/node`) and gives the dev user owner there in that tenant's own partition (`seedDevOwner` takes the dev
+  scope as a new optional fourth argument); without tenancy the node takes the first level the tree allows, and when the
+  boot cannot add it, it warns and names `--platform`. `stackra dev token` defaults to that scope; `--scope` with
+  `--scope-id` still names another, and `--platform` (new) mints the platform caller. Separately, a tenant-owned row
+  written with no tenant (a platform caller's insert) is refused `tenant_required` (412) by `TenantRequiredSubscriber`
+  (new, `@stackra/tenancy/node`), which the generated boot registers for a service that runs `@stackra/tenancy`, instead
+  of the ORM's 500. Nothing dev-only runs outside `stackra dev`. Run `stackra gen`, then restart `stackra dev`.
+  The generated files of `@stackra/segments`, `@stackra/consent`, `@stackra/loyalty-kit` and `@stackra/panel` are
+  regenerated: only the order of the tenant field changes.
+- Updated dependencies [e786245]
+- Updated dependencies [cb6eb77]
+- Updated dependencies [80ffca2]
+- Updated dependencies [5a63f34]
+- Updated dependencies [557ccae]
+  - @stackra/scope@0.36.0
+  - @stackra/ui@0.36.0
+  - @stackra/rules@0.36.0
+  - @stackra/actions@0.36.0
+  - @stackra/database@0.36.0
+  - @stackra/errors@0.36.0
+  - @stackra/model@0.36.0
+  - @stackra/testing@0.36.0
+  - @stackra/container@0.36.0
+  - @stackra/contracts@0.36.0
+  - @stackra/validation@0.36.0
+
 ## 0.35.0
 
 ### Patch Changes

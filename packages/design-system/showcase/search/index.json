@@ -20537,6 +20537,7 @@
     "lang": "en",
     "platforms": ["react", "native"],
     "propNames": [
+      "cancelHintLabel",
       "className",
       "isDisabled",
       "isStatusVisible",
@@ -20544,7 +20545,9 @@
       "onRecord",
       "onStateChange",
       "recorder",
-      "size"
+      "size",
+      "statusLabels",
+      "stopLabel"
     ],
     "tier": "free",
     "title": "Voice input"
@@ -20558,6 +20561,7 @@
     "lang": "ar",
     "platforms": ["react", "native"],
     "propNames": [
+      "cancelHintLabel",
       "className",
       "isDisabled",
       "isStatusVisible",
@@ -20565,7 +20569,9 @@
       "onRecord",
       "onStateChange",
       "recorder",
-      "size"
+      "size",
+      "statusLabels",
+      "stopLabel"
     ],
     "tier": "free",
     "title": "الإدخال الصوتي"

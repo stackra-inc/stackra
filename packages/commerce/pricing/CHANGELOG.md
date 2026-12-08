@@ -1,5 +1,19 @@
 # @stackra/pricing
 
+## 0.36.0
+
+### Patch Changes
+
+- Updated dependencies [80ffca2]
+- Updated dependencies [5a63f34]
+- Updated dependencies [557ccae]
+  - @stackra/ui@0.36.0
+  - @stackra/integrations@0.36.0
+  - @stackra/money@0.36.0
+  - @stackra/container@0.36.0
+  - @stackra/contracts@0.36.0
+  - @stackra/validation@0.36.0
+
 ## 0.35.0
 
 ### Patch Changes

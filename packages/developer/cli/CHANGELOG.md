@@ -1,5 +1,76 @@
 # @stackra/cli
 
+## 0.36.0
+
+### Patch Changes
+
+- 914ca49: Behaviour fixes from the 0.34.0 CLI test matrix (STA-3462):
+  
+  - `stackra new --port` takes a TCP port from 1 to 65535; anything else is a usage error (exit 2) instead of `NaN` in the
+    app's template.
+  - `stackra test --tier int` at a workspace root runs `test:int` in every member through turbo, as `stackra test:int`
+    does, instead of being refused (the other tiers, `--coverage` and the one-at-a-time load tier are unchanged).
+  - `stackra create --profile` declares its choices (minimal, internal, full), so a typo exits 2 before the starter is
+    fetched.
+  - `stackra contract --today` must be a real calendar day: `2026-13-40` is a usage error.
+  - `stackra seed-pack <product>` shows the product as a required argument, as the command always required it.
+  - The retired `stackra spec gate` and `stackra spec trace` still exit 0 for this one release (the owner's ruling), but
+    the notice now says the green result is deliberate and is not a passed check, and inside GitHub Actions they also
+    print a warning annotation, so an old CI call is visible on the run's summary.
+  - `--approved` on `stackra deploy` and `stackra promote` is described as ignored: the job's GitHub OIDC token proves an
+    environment's approval (ADR 0468). The README no longer tells readers to pass it.
+  - `stackra mcp exec` says `--env` is optional in its summary and option text.
+- 661d955: `stackra create` no longer writes the starter repository's own workflows (`.github/workflows/starter-*.yml`, such as
+  the template's create smoke test) into a new app; the app's own workflows are written as before (STA-2829).
+- cb6eb77: Under `stackra dev`, the dev token now acts in a dev tenant by default, so a fresh app's tenant-owned writes work
+  (STA-2829, found by the create smoke test: `POST /app/notes` answered 500, `Value for Note.tenantId is required`).
+  `stackra dev` names the workspace's dev scope (the seeded dev user's id under the `scp_` prefix, so nothing is stored)
+  in the dev key set (`stackra_dev_scope`), which `devSignInScope` (new, `@stackra/app/server`) reads. The generated
+  boot of a service with `@stackra/iam`, `@stackra/app`, `@stackra/scope` and `@stackra/tenancy` adds that node under the
+  root at the tenant level (`seedDevTenant`, new, `@stackra/tenancy/node`, over `seedScopeNode`, new,
+  `@stackra/scope/node`) and gives the dev user owner there in that tenant's own partition (`seedDevOwner` takes the dev
+  scope as a new optional fourth argument); without tenancy the node takes the first level the tree allows, and when the
+  boot cannot add it, it warns and names `--platform`. `stackra dev token` defaults to that scope; `--scope` with
+  `--scope-id` still names another, and `--platform` (new) mints the platform caller. Separately, a tenant-owned row
+  written with no tenant (a platform caller's insert) is refused `tenant_required` (412) by `TenantRequiredSubscriber`
+  (new, `@stackra/tenancy/node`), which the generated boot registers for a service that runs `@stackra/tenancy`, instead
+  of the ORM's 500. Nothing dev-only runs outside `stackra dev`. Run `stackra gen`, then restart `stackra dev`.
+  The generated files of `@stackra/segments`, `@stackra/consent`, `@stackra/loyalty-kit` and `@stackra/panel` are
+  regenerated: only the order of the tenant field changes.
+- cbe17ea: The code `stackra new` scaffolds now passes the created app's own `stackra check` (R3 and R7 of the 0.34.0 CLI test
+  matrix, STA-3462).
+  
+  - `new package` states the app's licence (the root `package.json` `license` that `stackra create --license` wrote) and
+    copies the root LICENSE only when the app has one; a package with `--entries` or `--data` does the same, where it
+    used to fail on a missing LICENSE. The `member-files` structure rule no longer asks for a LICENSE from an UNLICENSED
+    member of a product repository whose root has none.
+  - The field docs of scaffolded models, views, inputs and column comments name their owner ("The title of the
+    order."), the get query's output and the `--data` example module carry purpose sentences, so `doc-standard` passes.
+  - `new migration` adds its fields to the model's view as well as the model, so the actions and queries scaffolded
+    after it type-check (TS2353 on `dueAt` before).
+  - The module test `new service` writes asserts that the module booted, which holds with feature modules too; it
+    failed for a `--data` service and after `new module`.
+  - `new migration --table` refuses a table that no migration of the module creates, with the step to create it,
+    instead of writing an ALTER that failed every later migration replay.
+- Updated dependencies [e786245]
+- Updated dependencies [cb6eb77]
+- Updated dependencies [fe51682]
+- Updated dependencies [cbe17ea]
+- Updated dependencies [b9a59f8]
+- Updated dependencies [f895d14]
+  - @stackra/gen@0.36.0
+  - @stackra/app@0.36.0
+  - @stackra/runway@0.36.0
+  - @stackra/repo-checks@0.36.0
+  - @stackra/config@0.36.0
+  - @stackra/agents@0.36.0
+  - @stackra/console@0.36.0
+  - @stackra/mcp@0.36.0
+  - @stackra/skills@0.36.0
+  - @stackra/contracts@0.36.0
+  - @stackra/support@0.36.0
+  - @stackra/validation@0.36.0
+
 ## 0.35.0
 
 ### Minor Changes
