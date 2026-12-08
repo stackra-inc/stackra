@@ -11,7 +11,9 @@
 
 /** The parts of an environment's block the Compose target reads. */
 export type ComposeEnvironmentBlock = {
+  /** Where each kind of the environment deploys (`services: compose` for this target), by kind. */
   readonly destinations?: Readonly<Record<string, string>>;
+  /** The Compose overrides: the gateway's published port, the Postgres and NSQ images, the app's replicas. */
   readonly infra?: {
     readonly gateway?: { readonly port?: unknown };
     readonly postgres?: { readonly image?: unknown };
