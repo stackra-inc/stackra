@@ -66,9 +66,15 @@ spend a code in one conditional update, and `claim` must be an insert that fails
 - The page runs `bots.telegram_link.confirm` as the signed-in member. The code works once and for ten minutes; a
   reused, expired or unknown code is one `telegram_link_code_invalid` refusal. One Telegram account links to one member
   (`telegram_already_linked` otherwise); a member's new link replaces their old one. The chat is told after commit.
-- `/unlink` in the chat, or `bots.telegram_link.unlink` in the app, removes the link.
+- `bots.telegram_link.unlink` in the app removes the link. `/unlink` in the chat answers with a button to the app's
+  Telegram page (`telegramLinkUrl`, so that page also offers Unlink), because only an action is audited; the chat
+  never removes a link by itself.
 - Both actions are audited by the action pipeline with `channel: telegram`; the audit entry never holds a code or a
   Telegram id.
+- The allow-list is checked when the code is confirmed, against the member's user id and the code's Telegram user id,
+  so listing either one lets the member link.
+- The confirm page should show who is signed in and ask before it runs the action, never run it on page load: a code
+  sent by someone else links *their* Telegram account to the member who confirms it.
 
 ### Settings (dashboard)
 

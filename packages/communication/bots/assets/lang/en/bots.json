@@ -94,6 +94,8 @@
       "link_unavailable": "Linking is not set up yet. Please try again later.",
       "linked": "Your Telegram account is now linked.",
       "unlinked": "Your Telegram account is no longer linked. Send /start to link it again.",
+      "unlink_prompt": "To unlink this chat, open your account's Telegram page below while you are signed in and choose Unlink.",
+      "unlink_button": "Open my Telegram settings",
       "not_linked": "Link your account first: send /start.",
       "not_allowed": "This bot is not available to you yet."
     },
