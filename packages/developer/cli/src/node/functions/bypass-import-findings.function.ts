@@ -17,7 +17,7 @@ import { toolFinding } from "#node/functions/tool-finding.function";
 import type { BypassImport } from "#node/types/bypass-import.type";
 import type { CheckPhase } from "#node/types/check-phase.type";
 
-/** Every way a module is loaded: `from "x"`, `import "x"`, `import("x")` and `require("x")`. */
+/** Every way a module is loaded: a `from` clause, a bare `import`, a dynamic `import()` and a CommonJS `require` call. */
 const SPECIFIER =
   /\bfrom\s*["']([^"'\n]+)["']|\bimport\s*["']([^"'\n]+)["']|\bimport\s*\(\s*["']([^"'\n]+)["']\s*\)|\brequire\s*\(\s*["']([^"'\n]+)["']\s*\)/g;
 
