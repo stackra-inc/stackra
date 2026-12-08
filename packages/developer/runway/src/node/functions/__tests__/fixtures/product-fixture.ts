@@ -127,11 +127,11 @@ mobile:
     packages: ["@figentra/acme-example"]
     identity:
       name: { en: Acme }
-      ios: { bundleId: com.acme.app }
+      ios: { bundleId: com.acme.app, team: ABCDE12345 }
       android: { package: com.acme.app }
       scheme: acme
     capabilities: [push]
-    eas: { channel: production }
+    eas: { channel: production, appleTeamType: COMPANY_OR_ORGANIZATION, ascApiKey: expo }
 environments:
   production:
     regions: [me-central-1]
@@ -165,13 +165,13 @@ mobile:
     packages: ["@figentra/academy-family-ui", "@figentra/academy-staff-ui", "@figentra/academy-studio-board"]
     identity:
       name: { en: Academy }
-      ios: { bundleId: app.academy.mobile }
+      ios: { bundleId: app.academy.mobile, team: ABCDE12345 }
       android: { package: app.academy.mobile }
       scheme: academy
     tablet: true
     capabilities: [${capabilities}]
     stores: { apple: { account: figentra }, google: { account: figentra } }
-    eas: { channel: production }
+    eas: { channel: production, appleTeamType: COMPANY_OR_ORGANIZATION, ascApiKey: expo }
 environments:
   production:
     regions: [me-central-1]

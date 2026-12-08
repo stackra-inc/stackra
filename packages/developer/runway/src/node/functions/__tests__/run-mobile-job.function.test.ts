@@ -6,7 +6,8 @@
  *          refused until 4.2.6 and 4.3 are recorded as passed; an unknown app, a missing store account, a mode the app
  *          does not offer and a variant of an app without white-label are refused; with `line`, the job checks the
  *          template line out from a local source, commits the written config and builds that commit, all through a
- *          dry-run runner.
+ *          dry-run runner; a merge-started iOS build without the Apple team type is refused before eas runs, and
+ *          with it eas runs with the Apple team variables (STA-3701).
  * Boundary: test only; runs in a temporary folder with a fake command runner, so nothing reaches git or EAS.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0439 (decisions 2, 3 and 8, and enforcement).
@@ -42,12 +43,17 @@ const APP = {
   store: "assets/store/shopper",
   identity: {
     name: { en: "Commerce" },
-    ios: { bundleId: "com.figentra.commerce.shopper" },
+    ios: { bundleId: "com.figentra.commerce.shopper", team: "ABCDE12345" },
     android: { package: "com.figentra.commerce.shopper" },
   },
   capabilities: ["push"],
   stores: { apple: { account: "figentra" }, google: { account: "figentra" } },
-  eas: { project: "0f8c2b1e-5d3a-4c7b-9e21-6a4d8f0b3c57", channel: "production" },
+  // The Apple team type completes the build's non-interactive EAS sequence (STA-3701).
+  eas: {
+    project: "0f8c2b1e-5d3a-4c7b-9e21-6a4d8f0b3c57",
+    channel: "production",
+    appleTeamType: "COMPANY_OR_ORGANIZATION",
+  },
   whiteLabel: { modes: ["managed", "bring-your-own"] },
 };
 
@@ -311,6 +317,29 @@ describe("runMobileJob", () => {
     calls = [];
     await runMobileJob(request());
     expect(calls.at(-1)).toContain("eas build --profile production");
+  });
+
+  /** STA-3701: without the Apple team type a merge-started iOS build stops before eas runs; with it eas gets both. */
+  it("checks the non-interactive EAS sequence and passes the Apple team variables to eas build", async () => {
+    writeRoot({ ...APP, eas: { ...APP.eas, appleTeamType: undefined } });
+    const refusal = await runMobileJob(request()).catch((error: unknown) => error);
+    expect(refusal).toBeInstanceOf(RunwayInvalidError);
+    expect((refusal as RunwayInvalidError).message).toContain("EXPO_APPLE_TEAM_TYPE");
+    expect(calls.some((call) => call.startsWith("eas build"))).toBe(false);
+
+    writeRoot(APP);
+    const seen: (Readonly<Record<string, string>> | undefined)[] = [];
+    await runMobileJob(
+      request({
+        run: async (command, args, options) => {
+          if (command === "eas") seen.push(options.env);
+          return run(command, args, options);
+        },
+      }),
+    );
+    expect(seen).toEqual([
+      { EXPO_APPLE_TEAM_ID: "ABCDE12345", EXPO_APPLE_TEAM_TYPE: "COMPANY_OR_ORGANIZATION" },
+    ]);
   });
 
   it("refuses a job with neither a commit nor a line", async () => {
