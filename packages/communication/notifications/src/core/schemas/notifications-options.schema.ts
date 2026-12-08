@@ -15,7 +15,7 @@
 import "#core/types/notifier-driver-name.type";
 import { Secret } from "@stackra/config";
 import type { DriverName } from "@stackra/container";
-import { Field, registerSchemas, Schema } from "@stackra/validation";
+import { Field, Int, registerSchemas, Schema } from "@stackra/validation";
 import { z } from "zod";
 
 import { NOTIFICATIONS_CONFIG_SCHEMA } from "#core/constants/notifications-config-schema.constant";
@@ -42,6 +42,16 @@ export class NotificationsOptions extends Schema {
   /** The HMAC key that signs and verifies unsubscribe tokens; empty until the secret is set. */
   @Secret("NOTIFICATIONS_UNSUBSCRIBE_KEY")
   unsubscribeKey = "";
+
+  /**
+   * How long the `app_services` mail driver waits for the platform's answer, in ms (1 second to 1 minute; the
+   * shipped schema checks the range).
+   */
+  @Int({
+    min: 1000,
+    max: 60_000,
+  })
+  appServicesTimeoutMs = 10_000;
 
   /**
    * The `Notifier` driver: `memory` keeps deliveries in the process for dev and tests; `notifications` (`./node`)
@@ -82,12 +92,6 @@ export class NotificationsOptions extends Schema {
    * footer, not the content.
    */
   appServicesMailKind = "notification";
-
-  /**
-   * How long the `app_services` mail driver waits for the platform's answer, in ms (1 second to 1 minute; the
-   * shipped schema checks the range).
-   */
-  appServicesTimeoutMs = 10_000;
 }
 
 registerSchemas([[NotificationsOptions, NOTIFICATIONS_CONFIG_SCHEMA]]);
