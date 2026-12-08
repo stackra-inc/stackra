@@ -763,6 +763,14 @@
       "from": "@stackra/identity"
     },
     {
+      "code": "device_attestation_refused",
+      "kind": "forbidden",
+      "category": "forbidden",
+      "module": "identity",
+      "class": "DeviceAttestationRefusedError",
+      "from": "@stackra/identity"
+    },
+    {
       "code": "guardianship_missing",
       "kind": "forbidden",
       "category": "forbidden",
@@ -2264,6 +2272,32 @@
       "from": "@stackra/experience"
     },
     {
+      "port": "AppAttestVerifier",
+      "key": "identity.AppAttestVerifier",
+      "candidates": ["apple"],
+      "classes": {
+        "apple": {
+          "class": "AppleAppAttestVerifierDriver",
+          "from": "@stackra/identity",
+          "deps": [
+            {
+              "class": {
+                "name": "AppleAppAttestConfig",
+                "from": "@stackra/identity"
+              }
+            },
+            {
+              "class": {
+                "name": "AppAttestKeys",
+                "from": "@stackra/identity/contracts"
+              }
+            }
+          ]
+        }
+      },
+      "from": "@stackra/identity"
+    },
+    {
       "port": "SessionStore",
       "key": "identity.SessionStore",
       "candidates": ["bff", "memory", "pkce"],
@@ -2319,6 +2353,26 @@
       "config": {
         "class": "IdentityConfig",
         "from": "@stackra/identity"
+      },
+      "from": "@stackra/identity"
+    },
+    {
+      "port": "PlayIntegrityVerifier",
+      "key": "identity.PlayIntegrityVerifier",
+      "candidates": ["google"],
+      "classes": {
+        "google": {
+          "class": "GooglePlayIntegrityVerifierDriver",
+          "from": "@stackra/identity",
+          "deps": [
+            {
+              "class": {
+                "name": "GooglePlayIntegrityConfig",
+                "from": "@stackra/identity"
+              }
+            }
+          ]
+        }
       },
       "from": "@stackra/identity"
     },
@@ -2401,12 +2455,36 @@
       "from": "@stackra/identity"
     },
     {
+      "port": "AppAttestKeys",
+      "key": "identity.AppAttestKeys",
+      "candidates": ["memory"],
+      "classes": {
+        "memory": {
+          "class": "MemoryAppAttestKeysDriver",
+          "from": "@stackra/identity"
+        }
+      },
+      "from": "@stackra/identity"
+    },
+    {
       "port": "AutomationPrincipals",
       "key": "identity.AutomationPrincipals",
       "candidates": ["memory"],
       "classes": {
         "memory": {
           "class": "MemoryAutomationPrincipalsDriver",
+          "from": "@stackra/identity"
+        }
+      },
+      "from": "@stackra/identity"
+    },
+    {
+      "port": "DeviceChallenges",
+      "key": "identity.DeviceChallenges",
+      "candidates": ["memory"],
+      "classes": {
+        "memory": {
+          "class": "MemoryDeviceChallengesDriver",
           "from": "@stackra/identity"
         }
       },

@@ -9,8 +9,9 @@
  *          with `loginDirectoryPrefix` (the login directory's key format, shared with the edge Worker), and the types
  *          and enums their signatures name, `IdpAuthEvent`, the auth events the audit chain keeps, and
  *          `OperatorBootstrapOutcome`, the operator bootstrap's outcome codes, `CodeSendTier`, the client tier of an
- *          emailed sign-in code send (STA-3683), the `NativeSignInCodes` port with `NativeSignInCode` (STA-3684), and
- *          `PasswordPolicy`)
+ *          emailed sign-in code send (STA-3683), the `NativeSignInCodes` port with `NativeSignInCode` (STA-3684),
+ *          native device attestation's ports (`DeviceChallenges`, `AppAttestVerifier`, `AppAttestKeys`,
+ *          `PlayIntegrityVerifier`) with its enums and types (STA-3682), and `PasswordPolicy`)
  *          until `stackra gen` writes the entry barrels (STA-339).
  * Boundary: names each re-export and declares nothing. The leaf entry: it imports no other entry of this package. Each
  *           symbol here is exported from this entry only (ADR 0294 decision 15).
@@ -22,6 +23,8 @@ export { AppApprovalPurpose } from "#contracts/enums/app-approval-purpose.enum";
 export { AppApprovalStatus } from "#contracts/enums/app-approval-status.enum";
 export { AppleSignInRefusal } from "#contracts/enums/apple-sign-in-refusal.enum";
 export { CodeSendTier } from "#contracts/enums/code-send-tier.enum";
+export { DeviceAttestationMode } from "#contracts/enums/device-attestation-mode.enum";
+export { DeviceProofOutcome } from "#contracts/enums/device-proof-outcome.enum";
 export { DeviceTokenStatus } from "#contracts/enums/device-token-status.enum";
 export { IdpAuthEvent } from "#contracts/enums/idp-auth-event.enum";
 export { IdpSecondFactor } from "#contracts/enums/idp-second-factor.enum";
@@ -38,6 +41,10 @@ export { AccountSecurity } from "#contracts/ports/account-security.port";
 export { ApiKeyStore } from "#contracts/ports/api-key-store.port";
 export { AppApprovalChallenges } from "#contracts/ports/app-approval-challenges.port";
 export { AppleSignIn } from "#contracts/ports/apple-sign-in.port";
+export { AppAttestKeys } from "#contracts/ports/app-attest-keys.port";
+export { AppAttestVerifier } from "#contracts/ports/app-attest-verifier.port";
+export { DeviceChallenges } from "#contracts/ports/device-challenges.port";
+export { PlayIntegrityVerifier } from "#contracts/ports/play-integrity-verifier.port";
 export { AutomationPrincipals } from "#contracts/ports/automation-principals.port";
 export { Guardianship } from "#contracts/ports/guardianship.port";
 export { IdpAdmin } from "#contracts/ports/idp-admin.port";
@@ -76,6 +83,9 @@ export type { LoginDirectoryKey } from "#contracts/types/login-directory-key.typ
 export type { LoginIdentifier } from "#contracts/types/login-identifier.type";
 export type { LoginPolicy } from "#contracts/types/login-policy.type";
 export type { NativeSignInCode } from "#contracts/types/native-sign-in-code.type";
+export type { AppAttestKey } from "#contracts/types/app-attest-key.type";
+export type { DeviceProof } from "#contracts/types/device-proof.type";
+export type { DeviceProofJudgement } from "#contracts/types/device-proof-judgement.type";
 export type { PasskeyCreationOptions } from "#contracts/types/passkey-creation-options.type";
 export type { PasskeyCredential } from "#contracts/types/passkey-credential.type";
 export type { PasskeyRegistrationChallenge } from "#contracts/types/passkey-registration-challenge.type";
