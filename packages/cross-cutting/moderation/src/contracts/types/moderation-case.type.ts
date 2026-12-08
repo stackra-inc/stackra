@@ -49,7 +49,7 @@ export interface ModerationCase {
   /** Who made it. */
   readonly decidedBy?: string;
 
-  /** When. */
+  /** When it was decided. */
   readonly decidedAt?: Date;
 
   /** The staff member's note on the decision. */

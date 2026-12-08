@@ -10,7 +10,7 @@
 import { Enum } from "@stackra/contracts";
 
 /**
- * The visibilities.
+ * The visibilities an item can have.
  *
  * @example
  * await targets.setVisibility(target, ContentVisibility.Hidden);

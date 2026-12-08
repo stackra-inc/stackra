@@ -16,13 +16,13 @@ import type { ContentRef } from "#contracts/types/content-ref.type";
 import { MODERATION_CASE_SHAPE } from "#node/constants/moderation-case-shape.constant";
 
 /**
- * A case.
+ * A queue case.
  *
  * @example
  * return ModerationCaseView.create({ ...moderationCase });
  */
 export class ModerationCaseView extends Schema {
-  /** The item. */
+  /** The reported item. */
   // reason: the item is a package interface with no `X$`; its zod shape already holds its rules
   @Field(z.object({ kind: z.string(), id: z.string() }))
   target!: ContentRef;
@@ -32,7 +32,7 @@ export class ModerationCaseView extends Schema {
   @Field(z.record(z.string(), z.number().int().nonnegative()))
   reasons!: Record<string, number>;
 
-  /** Open reports. */
+  /** Its open reports. */
   @Int({ min: 0 })
   openReports!: number;
 
@@ -42,13 +42,13 @@ export class ModerationCaseView extends Schema {
   /** First reported (since it last opened). */
   firstReportedAt!: Date;
 
-  /** Last reported. */
+  /** When it was last reported. */
   lastReportedAt!: Date;
 
   /** Who works on it. */
   claimedBy?: string;
 
-  /** Since when. */
+  /** When it was claimed. */
   claimedAt?: Date;
 
   /** The item's visibility. */
@@ -60,7 +60,7 @@ export class ModerationCaseView extends Schema {
   /** Who made it. */
   decidedBy?: string;
 
-  /** When. */
+  /** When it was decided. */
   decidedAt?: Date;
 
   /** The staff note on it. */

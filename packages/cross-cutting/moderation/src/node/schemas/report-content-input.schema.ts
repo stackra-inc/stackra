@@ -14,7 +14,7 @@ import { ReportReason } from "#contracts/enums/report-reason.enum";
 import { CONTENT_KIND_PATTERN } from "#node/constants/content-kind-pattern.constant";
 
 /**
- * A report.
+ * A member's report.
  *
  * @example
  * ReportContentInput.create({ kind: "photo", id: "pho_1", reason: ReportReason.Spam });
@@ -26,7 +26,7 @@ export class ReportContentInput extends Schema {
   /** The item's public id. */
   id!: string;
 
-  /** Why. */
+  /** Why it is reported. */
   reason!: ReportReason;
 
   /** The member's own words. */
