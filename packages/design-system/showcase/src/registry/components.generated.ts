@@ -212,6 +212,7 @@ import { FREE_RANGE_SLIDER } from "#src/registry/components/free/range-slider";
 import { FREE_RATING } from "#src/registry/components/free/rating";
 import { FREE_REACTION_BUTTON } from "#src/registry/components/free/reaction-button";
 import { FREE_REASONING } from "#src/registry/components/free/reasoning";
+import { FREE_RECORD_PAGER } from "#src/registry/components/free/record-pager";
 import { FREE_RECURRENCE_EDITOR } from "#src/registry/components/free/recurrence-editor";
 import { FREE_REQUIREMENTS_CENTER } from "#src/registry/components/free/requirements-center";
 import { FREE_RESULT } from "#src/registry/components/free/result";
@@ -257,6 +258,7 @@ import { FREE_STACKED_METER } from "#src/registry/components/free/stacked-meter"
 import { FREE_STATUS_BADGE } from "#src/registry/components/free/status-badge";
 import { FREE_STATUS_INDICATOR } from "#src/registry/components/free/status-indicator";
 import { FREE_STEPPER } from "#src/registry/components/free/stepper";
+import { FREE_SUCCESS_STATE } from "#src/registry/components/free/success-state";
 import { FREE_SUNBURST_CHART } from "#src/registry/components/free/sunburst-chart";
 import { FREE_SURFACE } from "#src/registry/components/free/surface";
 import { FREE_SWIPEABLE_ROW } from "#src/registry/components/free/swipeable-row";
@@ -536,6 +538,7 @@ export const COMPONENTS: readonly ComponentEntry[] = Object.freeze([
   FREE_SPINNER,
   FREE_STATUS_BADGE,
   FREE_STATUS_INDICATOR,
+  FREE_SUCCESS_STATE,
   FREE_SYSTEM_BANNER,
   FREE_TASK_TRAY,
   FREE_TOAST,
@@ -552,6 +555,7 @@ export const COMPONENTS: readonly ComponentEntry[] = Object.freeze([
   FREE_NAVIGATION_MENU,
   FREE_PAGE_INDICATOR,
   FREE_PAGINATION,
+  FREE_RECORD_PAGER,
   FREE_SIDE_PANEL,
   FREE_SIDEBAR,
   FREE_STEPPER,

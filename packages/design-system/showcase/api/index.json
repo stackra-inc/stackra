@@ -1285,6 +1285,12 @@
     "propsCount": 7,
     "react": true
   },
+  "free/record-pager": {
+    "native": true,
+    "partsCount": 2,
+    "propsCount": 16,
+    "react": true
+  },
   "free/recurrence-editor": {
     "native": true,
     "partsCount": 1,
@@ -1619,6 +1625,12 @@
     "native": true,
     "partsCount": 1,
     "propsCount": 9,
+    "react": true
+  },
+  "free/success-state": {
+    "native": true,
+    "partsCount": 1,
+    "propsCount": 11,
     "react": true
   },
   "free/sunburst-chart": {

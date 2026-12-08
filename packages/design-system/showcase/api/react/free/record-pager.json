@@ -1,0 +1,140 @@
+{
+  "generatedFrom": {
+    "hash": "30ce777cdc469620",
+    "propsFiles": [
+      "ui/src/react/record-pager/record-pager.props.ts",
+      "ui/src/react/record-pager/record-save-actions.props.ts"
+    ]
+  },
+  "importLine": "import { RecordPager } from \"@stackra/ui/react\";",
+  "key": "free/record-pager",
+  "parts": [
+    {
+      "events": [
+        {
+          "description": "Shows another record of the list: replace the route's record id (`swapPathId` helps) or set the open id. Called\nonly after the unsaved-changes question, if there was one, was answered yes.",
+          "name": "onMove",
+          "required": true,
+          "source": "stackra",
+          "type": "(recordId: string) => void"
+        }
+      ],
+      "name": "RecordPager",
+      "props": [
+        {
+          "description": "The key the list published its order under: a list's `usePublishListOrder(key, ids)`, or a table's\n`onRowOrderChange` wired to `useListOrderPublisher(key)`.",
+          "name": "list",
+          "required": true,
+          "source": "stackra",
+          "type": "string"
+        },
+        {
+          "description": "The id of the record shown now; the pager hides while the list's current view does not hold it.",
+          "name": "recordId",
+          "required": true,
+          "source": "stackra",
+          "type": "string | null | undefined"
+        },
+        {
+          "description": "True while the record shown has unsaved edits: moving asks first. Defaults to false.",
+          "name": "isDirty",
+          "required": false,
+          "source": "stackra",
+          "type": "boolean"
+        },
+        {
+          "description": "Asks whether unsaved edits may be dropped, resolving true to move on: a drawer's own inline question, or a\n`LeaveConfirmation`'s `confirmLeave`. Left out, the nearest `ConfirmationProvider` asks; with neither, a dirty\nrecord does not move, so edits are never dropped without a yes.",
+          "name": "confirmLeave",
+          "required": false,
+          "source": "stackra",
+          "type": "() => boolean | Promise<boolean>"
+        },
+        {
+          "description": "The group's accessible name. Defaults to the `ui` catalogue's \"Records in this list\".",
+          "name": "label",
+          "required": false,
+          "source": "stackra",
+          "type": "string"
+        },
+        {
+          "description": "Styles the group (a floating header puts it on a chip).",
+          "name": "className",
+          "required": false,
+          "source": "stackra",
+          "type": "string"
+        }
+      ]
+    },
+    {
+      "events": [
+        {
+          "description": "Saves the record. Resolve (or return) `false` when the save failed: \"Save and next\" then stays on this record.\nAnything else counts as saved.",
+          "name": "onSave",
+          "required": true,
+          "source": "stackra",
+          "type": "() => unknown"
+        },
+        {
+          "description": "Shows another record of the list: replace the route's record id (`swapPathId` helps) or set the open id. Called\nonly after the unsaved-changes question, if there was one, was answered yes.",
+          "name": "onMove",
+          "required": true,
+          "source": "stackra",
+          "type": "(recordId: string) => void"
+        }
+      ],
+      "name": "RecordSaveActions",
+      "props": [
+        {
+          "description": "True while a save started elsewhere runs: both buttons refuse presses.",
+          "name": "isSaving",
+          "required": false,
+          "source": "stackra",
+          "type": "boolean"
+        },
+        {
+          "description": "True to refuse presses on both buttons (nothing to save, or the form is invalid).",
+          "name": "isDisabled",
+          "required": false,
+          "source": "stackra",
+          "type": "boolean"
+        },
+        {
+          "description": "The Save button's words. Defaults to the `ui` catalogue's \"Save\".",
+          "name": "saveLabel",
+          "required": false,
+          "source": "stackra",
+          "type": "string"
+        },
+        {
+          "description": "The \"Save and next\" button's words. Defaults to the `ui` catalogue's \"Save and next\".",
+          "name": "saveAndNextLabel",
+          "required": false,
+          "source": "stackra",
+          "type": "string"
+        },
+        {
+          "description": "The key the list published its order under: a list's `usePublishListOrder(key, ids)`, or a table's\n`onRowOrderChange` wired to `useListOrderPublisher(key)`.",
+          "name": "list",
+          "required": true,
+          "source": "stackra",
+          "type": "string"
+        },
+        {
+          "description": "The id of the record shown now; the pager hides while the list's current view does not hold it.",
+          "name": "recordId",
+          "required": true,
+          "source": "stackra",
+          "type": "string | null | undefined"
+        },
+        {
+          "description": "Styles the row of buttons.",
+          "name": "className",
+          "required": false,
+          "source": "stackra",
+          "type": "string"
+        }
+      ]
+    }
+  ],
+  "platform": "react"
+}
