@@ -546,6 +546,16 @@
       "entry": "node"
     },
     {
+      "name": "compose:export",
+      "aliases": [],
+      "hidden": false,
+      "audit": false,
+      "bin": true,
+      "class": "RunwayComposeExportCommand",
+      "file": "src/node/commands/runway-compose-export.command.ts",
+      "entry": "node"
+    },
+    {
       "name": "wfp:bundle",
       "aliases": [],
       "hidden": false,

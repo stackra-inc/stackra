@@ -68,6 +68,7 @@
       "candidates": [
         "cloudflare_wfp_provider",
         "cloudflare_workers_provider",
+        "compose_provider",
         "eas_provider",
         "encore_cloud_provider",
         "mintlify_provider"
@@ -79,6 +80,10 @@
         },
         "cloudflare_workers_provider": {
           "class": "CloudflareWorkersProviderDriver",
+          "from": "@stackra/runway/node"
+        },
+        "compose_provider": {
+          "class": "ComposeProviderDriver",
           "from": "@stackra/runway/node"
         },
         "eas_provider": {
