@@ -14,15 +14,25 @@
  *                     server".
  */
 
+import { decodeBase64 } from "@stackra/support";
+
 import { APP_ATTEST_POLICY } from "#core/constants/app-attest-policy.constant";
 import type { AppAttestationResult } from "#core/types/app-attestation-result.type";
 
-import { decodeBase64 } from "#core/functions/decode-base64.function";
 import { decodeCbor } from "#core/functions/decode-cbor.function";
-import { derChildren } from "#core/functions/der-children.function";
+import { derNodeChildren } from "#core/functions/der-node-children.function";
 import { readDer } from "#core/functions/read-der.function";
-import { sha256 } from "#core/functions/sha256.function";
 import { verifyCertificateChain } from "#core/functions/verify-certificate-chain.function";
+
+/**
+ * The SHA-256 digest of `data` (a text as UTF-8). Kept in this file: a shared `sha256` export would clash with
+ * `@stackra/fiscal`'s, which identity cannot import.
+ */
+async function sha256(data: Uint8Array | string): Promise<Uint8Array> {
+  // A copy on a plain ArrayBuffer: Web Crypto's types refuse a view that might sit on a SharedArrayBuffer.
+  const bytes = typeof data === "string" ? new TextEncoder().encode(data) : new Uint8Array(data);
+  return new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
+}
 
 /** The same bytes, in the same order. */
 function sameBytes(a: Uint8Array, b: Uint8Array): boolean {
@@ -32,8 +42,8 @@ function sameBytes(a: Uint8Array, b: Uint8Array): boolean {
 /** The nonce inside the App Attest extension: `SEQUENCE { [1] EXPLICIT OCTET STRING }`; null when it is not that. */
 function nonceOf(value: Uint8Array): Uint8Array | null {
   try {
-    const tagged = derChildren(readDer(value)).find((child) => child.tag === 0xa1);
-    const [octets] = tagged === undefined ? [] : derChildren(tagged);
+    const tagged = derNodeChildren(readDer(value)).find((child) => child.tag === 0xa1);
+    const [octets] = tagged === undefined ? [] : derNodeChildren(tagged);
     return octets?.tag === 0x04 ? octets.content : null;
   } catch {
     return null;
@@ -57,7 +67,7 @@ export async function verifyAppAttestation(input: {
   } catch {
     return { ok: false, refusal: "malformed" };
   }
-  if (keyId === null || keyId.length !== 32 || !(decoded instanceof Map)) {
+  if (keyId === undefined || keyId.length !== 32 || !(decoded instanceof Map)) {
     return { ok: false, refusal: "malformed" };
   }
   const fmt: unknown = decoded.get("fmt");

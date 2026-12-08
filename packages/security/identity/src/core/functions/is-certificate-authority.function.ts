@@ -11,7 +11,7 @@
 import { CERTIFICATE_ALGORITHMS } from "#core/constants/certificate-algorithms.constant";
 import type { ParsedCertificate } from "#core/types/parsed-certificate.type";
 
-import { derChildren } from "#core/functions/der-children.function";
+import { derNodeChildren } from "#core/functions/der-node-children.function";
 import { readDer } from "#core/functions/read-der.function";
 
 /** True when `certificate` carries `BasicConstraints { cA TRUE }`. */
@@ -21,7 +21,7 @@ export function isCertificateAuthority(certificate: ParsedCertificate): boolean 
     return false;
   }
   try {
-    const [first] = derChildren(readDer(value));
+    const [first] = derNodeChildren(readDer(value));
     // `cA` is the optional leading BOOLEAN; DER writes TRUE as 0xff and leaves a FALSE default out.
     return first?.tag === 0x01 && first.content.length === 1 && first.content[0] === 0xff;
   } catch {

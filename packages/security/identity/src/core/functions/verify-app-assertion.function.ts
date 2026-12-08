@@ -14,11 +14,20 @@
 import type { AppAssertionResult } from "#core/types/app-assertion-result.type";
 
 import { decodeCbor } from "#core/functions/decode-cbor.function";
-import { sha256 } from "#core/functions/sha256.function";
 import { verifyEcdsa } from "#core/functions/verify-ecdsa.function";
 
 /** The named curve of every App Attest key (P-256). */
 const p256 = "1.2.840.10045.3.1.7";
+
+/**
+ * The SHA-256 digest of `data` (a text as UTF-8). Kept in this file: a shared `sha256` export would clash with
+ * `@stackra/fiscal`'s, which identity cannot import.
+ */
+async function sha256(data: Uint8Array | string): Promise<Uint8Array> {
+  // A copy on a plain ArrayBuffer: Web Crypto's types refuse a view that might sit on a SharedArrayBuffer.
+  const bytes = typeof data === "string" ? new TextEncoder().encode(data) : new Uint8Array(data);
+  return new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
+}
 
 /** The same bytes, in the same order. */
 function sameBytes(a: Uint8Array, b: Uint8Array): boolean {

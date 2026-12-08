@@ -8,7 +8,7 @@
  *                     server".
  */
 
-import { derChildren } from "#core/functions/der-children.function";
+import { derNodeChildren } from "#core/functions/der-node-children.function";
 import { readDer } from "#core/functions/read-der.function";
 
 const sequence = 0x30;
@@ -20,7 +20,7 @@ export function ecdsaSignatureToRaw(der: Uint8Array, size: number): Uint8Array {
   if (node.tag !== sequence || node.raw.length !== der.length) {
     throw new Error("signature_shape");
   }
-  const parts = derChildren(node);
+  const parts = derNodeChildren(node);
   if (parts.length !== 2) {
     throw new Error("signature_shape");
   }

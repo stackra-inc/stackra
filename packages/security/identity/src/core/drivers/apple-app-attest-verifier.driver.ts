@@ -15,13 +15,13 @@
  * Governing contract: STA-3682; Apple, "Validating apps that connect to your server".
  */
 import { Driver } from "@stackra/container";
+import { decodeBase64 } from "@stackra/support";
 
 import type { AppleAppAttestConfig } from "#config/apple-app-attest.config";
 import { DeviceProofOutcome } from "#contracts/enums/device-proof-outcome.enum";
 import { AppAttestVerifier } from "#contracts/ports/app-attest-verifier.port";
 import type { AppAttestKeys } from "#contracts/ports/app-attest-keys.port";
 import { APPLE_APP_ATTESTATION_ROOT } from "#core/constants/apple-app-attestation-root.constant";
-import { decodeBase64 } from "#core/functions/decode-base64.function";
 import { verifyAppAssertion } from "#core/functions/verify-app-assertion.function";
 import { verifyAppAttestation } from "#core/functions/verify-app-attestation.function";
 
@@ -62,7 +62,7 @@ export class AppleAppAttestVerifierDriver extends Driver(AppAttestVerifier) {
     readonly challenge: string;
   }): Promise<boolean> {
     const attestation = decodeBase64(input.attestation);
-    if (this.config.appId === "" || attestation === null) return false;
+    if (this.config.appId === "" || attestation === undefined) return false;
     try {
       const now = new Date();
       const result = await verifyAppAttestation({
@@ -98,8 +98,8 @@ export class AppleAppAttestVerifierDriver extends Driver(AppAttestVerifier) {
     try {
       const key = await this.keys.get(proof.keyId);
       const assertion = decodeBase64(proof.assertion);
-      const publicKeyInfo = key === undefined ? null : decodeBase64(key.publicKeyInfo);
-      if (key === undefined || assertion === null || publicKeyInfo === null)
+      const publicKeyInfo = key === undefined ? undefined : decodeBase64(key.publicKeyInfo);
+      if (key === undefined || assertion === undefined || publicKeyInfo === undefined)
         return DeviceProofOutcome.Invalid;
       const result = await verifyAppAssertion({
         assertion,

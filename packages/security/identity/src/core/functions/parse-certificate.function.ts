@@ -13,7 +13,7 @@ import type { DerNode } from "#core/types/der-node.type";
 import type { ParsedCertificate } from "#core/types/parsed-certificate.type";
 
 import { decodeObjectIdentifier } from "#core/functions/decode-object-identifier.function";
-import { derChildren } from "#core/functions/der-children.function";
+import { derNodeChildren } from "#core/functions/der-node-children.function";
 import { readDer } from "#core/functions/read-der.function";
 
 const sequence = 0x30;
@@ -70,12 +70,12 @@ function extensionsOf(node: DerNode | undefined): Map<string, Uint8Array> {
   if (node === undefined) {
     return extensions;
   }
-  const [list] = derChildren(node);
+  const [list] = derNodeChildren(node);
   if (list === undefined || list.tag !== sequence) {
     throw new Error("certificate_shape");
   }
-  for (const extension of derChildren(list)) {
-    const parts = derChildren(extension);
+  for (const extension of derNodeChildren(list)) {
+    const parts = derNodeChildren(extension);
     const id = childOf(parts, 0, objectIdentifier);
     // The optional `critical` BOOLEAN sits between the identifier and the value.
     const value = parts[1]?.tag === boolean ? parts[2] : parts[1];
@@ -93,22 +93,22 @@ export function parseCertificate(der: Uint8Array): ParsedCertificate {
   if (certificate.tag !== sequence || certificate.raw.length !== der.length) {
     throw new Error("certificate_shape");
   }
-  const [tbs, algorithm, signature] = derChildren(certificate);
+  const [tbs, algorithm, signature] = derNodeChildren(certificate);
   if (tbs?.tag !== sequence || algorithm?.tag !== sequence || signature === undefined) {
     throw new Error("certificate_shape");
   }
-  const fields = derChildren(tbs);
+  const fields = derNodeChildren(tbs);
   // The version is an optional explicit [0]; every later field moves by one when it is there.
   const shift = fields[0]?.tag === versionTag ? 1 : 0;
   const issuer = childOf(fields, 2 + shift, sequence);
-  const validity = derChildren(childOf(fields, 3 + shift, sequence));
+  const validity = derNodeChildren(childOf(fields, 3 + shift, sequence));
   const subject = childOf(fields, 4 + shift, sequence);
   const keyInfo = childOf(fields, 5 + shift, sequence);
-  const [keyAlgorithm, keyBits] = derChildren(keyInfo);
+  const [keyAlgorithm, keyBits] = derNodeChildren(keyInfo);
   if (keyAlgorithm?.tag !== sequence || keyBits === undefined) {
     throw new Error("certificate_shape");
   }
-  const keyAlgorithmParts = derChildren(keyAlgorithm);
+  const keyAlgorithmParts = derNodeChildren(keyAlgorithm);
   const curveNode = keyAlgorithmParts[1];
   const [notBefore, notAfter] = validity;
   if (notBefore === undefined || notAfter === undefined) {
@@ -118,7 +118,7 @@ export function parseCertificate(der: Uint8Array): ParsedCertificate {
     raw: certificate.raw,
     signed: tbs.raw,
     signatureAlgorithm: decodeObjectIdentifier(
-      childOf(derChildren(algorithm), 0, objectIdentifier).content,
+      childOf(derNodeChildren(algorithm), 0, objectIdentifier).content,
     ),
     signature: bitsOf(signature),
     issuer: issuer.raw,
