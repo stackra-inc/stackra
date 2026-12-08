@@ -5,7 +5,9 @@
  *          the edge nonce store on the Durable Object cache included) as service config defaults (an
  *          environment with its own destinations names `cloudflare-workers` there), dev stays as it was, each service
  *          becomes a generated service member with its Hyperdrive id named by an env var, comments are kept, and a
- *          starter with no root runway is returned unchanged.
+ *          starter with no root runway is returned unchanged. Each service also gets the local runtime's
+ *          devDependencies (wrangler, pglite-socket and its PGlite peer) and the workspace the catalog entries and the
+ *          workerd build they need, without touching what the starter already declares (STA-3707).
  * Boundary: test only; pure, in-memory files.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0542 (decisions 2, 4 and 9); ADR 0515.
@@ -13,6 +15,8 @@
 import { describe, expect, it } from "@stackra/testing";
 import { parse } from "yaml";
 
+import { WORKERS_DEV_CATALOGS } from "#node/create/constants/workers-dev-catalogs.constant";
+import { WORKERS_DEV_DEPENDENCIES } from "#node/create/constants/workers-dev-dependencies.constant";
 import { workersTarget } from "#node/create/functions/workers-target.function";
 
 const encoder = new TextEncoder();
@@ -39,7 +43,33 @@ const STARTER = new Map<string, Uint8Array>([
       ].join("\n"),
     ),
   ],
-  ["services/example/package.json", encoder.encode("{}")],
+  [
+    "services/example/package.json",
+    encoder.encode(
+      JSON.stringify({
+        name: "@acme/service-example",
+        devDependencies: { vitest: "catalog:quality", "@types/node": "catalog:" },
+      }),
+    ),
+  ],
+  [
+    "pnpm-workspace.yaml",
+    encoder.encode(
+      [
+        "# The workspace.",
+        "catalogMode: strict",
+        "catalogs:",
+        "  default:",
+        "    zod: 4.6.7",
+        '    "@electric-sql/pglite": 0.5.15',
+        "  deploy:",
+        "    eas-cli: 25.3.0",
+        "allowBuilds:",
+        "  esbuild: true",
+        "",
+      ].join("\n"),
+    ),
+  ],
   ["services/notes-api/package.json", encoder.encode("{}")],
   ["apps/web/package.json", encoder.encode("{}")],
 ]);
@@ -84,6 +114,85 @@ describe("workersTarget", () => {
         },
       },
     });
+  });
+
+  it("gives each service the local Workers runtime and the Postgres socket server as devDependencies", () => {
+    const files = workersTarget(STARTER);
+    const example = JSON.parse(decoder.decode(files.get("services/example/package.json"))) as {
+      name: string;
+      devDependencies: Record<string, string>;
+    };
+    expect(example.name).toBe("@acme/service-example");
+    // Added beside the starter's own entries, sorted by name.
+    expect(Object.entries(example.devDependencies)).toEqual([
+      ["@electric-sql/pglite", "catalog:"],
+      ["@electric-sql/pglite-socket", "catalog:"],
+      ["@types/node", "catalog:"],
+      ["vitest", "catalog:quality"],
+      ["wrangler", "catalog:deploy"],
+    ]);
+    const notes = JSON.parse(decoder.decode(files.get("services/notes-api/package.json"))) as {
+      devDependencies: Record<string, string>;
+    };
+    expect(notes.devDependencies).toEqual(WORKERS_DEV_DEPENDENCIES);
+    // An app member is not a service: it is left alone.
+    expect(decoder.decode(files.get("apps/web/package.json"))).toBe("{}");
+  });
+
+  it("keeps a dependency a service already declares, in either field", () => {
+    const declared = new Map(STARTER);
+    declared.set(
+      "services/example/package.json",
+      encoder.encode(
+        JSON.stringify({
+          dependencies: { "@electric-sql/pglite": "catalog:" },
+          devDependencies: {
+            "@electric-sql/pglite-socket": "catalog:",
+            wrangler: "catalog:deploy",
+          },
+        }),
+      ),
+    );
+    const bytes = declared.get("services/example/package.json");
+    expect(workersTarget(declared).get("services/example/package.json")).toBe(bytes);
+  });
+
+  it("adds the catalog entries the starter lacks and lets workerd fetch its binary", () => {
+    const text = decoder.decode(workersTarget(STARTER).get("pnpm-workspace.yaml"));
+    const workspace = parse(text) as {
+      catalogs: Record<string, Record<string, string>>;
+      allowBuilds: Record<string, boolean>;
+    };
+    expect(text.startsWith("# The workspace.")).toBe(true);
+    expect(workspace.catalogs["default"]).toEqual({
+      zod: "4.6.7",
+      // Already there: kept at the starter's version.
+      "@electric-sql/pglite": "0.5.15",
+      "@electric-sql/pglite-socket":
+        WORKERS_DEV_CATALOGS["default"]?.["@electric-sql/pglite-socket"],
+    });
+    expect(workspace.catalogs["deploy"]).toEqual({
+      "eas-cli": "25.3.0",
+      wrangler: WORKERS_DEV_CATALOGS["deploy"]?.["wrangler"],
+    });
+    expect(workspace.allowBuilds).toEqual({ esbuild: true, workerd: true });
+  });
+
+  it("leaves a workspace that already has every entry and a reviewed workerd choice as it is", () => {
+    const ready = new Map(STARTER);
+    const source = [
+      "catalogs:",
+      "  default:",
+      '    "@electric-sql/pglite": 0.5.15',
+      '    "@electric-sql/pglite-socket": 0.2.18',
+      "  deploy:",
+      "    wrangler: 4.148.0",
+      "allowBuilds:",
+      "  workerd: false",
+      "",
+    ].join("\n");
+    ready.set("pnpm-workspace.yaml", encoder.encode(source));
+    expect(decoder.decode(workersTarget(ready).get("pnpm-workspace.yaml"))).toBe(source);
   });
 
   it("returns a starter with no root runway unchanged", () => {
