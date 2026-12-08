@@ -2,7 +2,8 @@
  * Stackra file contract:
  * Purpose: unit tests of `httpCatalogueClient` over a fake fetch: the catalogue item path, null on 404, the licence
  *          token as a bearer, the registry's version rows read as versions and an unreadable answer refused in one
- *          line (STA-3462, R9), a tarball checked against its integrity, and a tarball outside the registry refused.
+ *          line (STA-3462, R9), a tarball checked against its integrity, a tarball named on an alias host read by its
+ *          npm path on the registry's own origin (STA-3765), and any other tarball outside the registry refused.
  * Boundary: test only; never reaches a network.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0453 (decisions 4, 8 and 12).
@@ -108,6 +109,42 @@ describe("httpCatalogueClient", () => {
     const { calls, fetcher } = fakeFetch({
       [`${ORIGIN}@stackra/skill-archify/0.1.0`]: () =>
         Response.json({ dist: { tarball: "https://elsewhere.test/a.tgz", integrity } }),
+    });
+    await expect(
+      httpCatalogueClient({ origin: ORIGIN, token: "stkl_x" }, fetcher).tarball(
+        "@stackra/skill-archify",
+        "0.1.0",
+      ),
+    ).rejects.toThrow(/outside the registry/);
+    expect(calls).toHaveLength(1);
+  });
+
+  /** STA-3765: a registry whose packuments still name its old host must not stop `stackra create`. */
+  it("reads a tarball named on an alias host from the registry's own origin, with the token", async () => {
+    const alias = "https://old-registry.test/@stackra/skill-archify/-/skill-archify-0.1.0.tgz";
+    const { calls, fetcher } = fakeFetch({
+      [`${ORIGIN}@stackra/skill-archify/0.1.0`]: () =>
+        Response.json({ dist: { tarball: alias, integrity } }),
+      [`${ORIGIN}@stackra/skill-archify/-/skill-archify-0.1.0.tgz`]: () => new Response(bytes),
+    });
+    const client = httpCatalogueClient({ origin: ORIGIN, token: "stkl_x" }, fetcher);
+    expect(await client.tarball("@stackra/skill-archify", "0.1.0")).toEqual({ bytes, integrity });
+    expect(calls.map((call) => String(call[0]))).toEqual([
+      `${ORIGIN}@stackra/skill-archify/0.1.0`,
+      `${ORIGIN}@stackra/skill-archify/-/skill-archify-0.1.0.tgz`,
+    ]);
+    expect(calls[1]?.[1]).toEqual({ headers: { authorization: "Bearer stkl_x" } });
+  });
+
+  it.each([
+    ["another package's tarball", "https://old-registry.test/@stackra/other/-/other-0.1.0.tgz"],
+    ["a nested file", "https://old-registry.test/@stackra/skill-archify/-/x/a.tgz"],
+    ["a query string", "https://old-registry.test/@stackra/skill-archify/-/a.tgz?next=1"],
+    ["a file that is no tarball", "https://old-registry.test/@stackra/skill-archify/-/a.js"],
+  ])("still refuses %s on another host", async (_what, tarball) => {
+    const { calls, fetcher } = fakeFetch({
+      [`${ORIGIN}@stackra/skill-archify/0.1.0`]: () =>
+        Response.json({ dist: { tarball, integrity } }),
     });
     await expect(
       httpCatalogueClient({ origin: ORIGIN, token: "stkl_x" }, fetcher).tarball(

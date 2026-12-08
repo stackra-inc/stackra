@@ -2,9 +2,13 @@
  * Stackra file contract:
  * Purpose: `httpCatalogueClient(access)`, the `CatalogueClient` over the registry's HTTP API: the item from
  *          `GET /-/stackra/v1/catalogue/@scope/name`, the version manifest from `GET /@scope/name/<version>` and its
- *          tarball from `dist.tarball`, checked against `dist.integrity`.
+ *          tarball from `dist.tarball`, checked against `dist.integrity`. A `dist.tarball` on another host (a registry
+ *          alias, such as the old `npm.stackra.figentra.com` while the registry moves to `npm.figentra.com`) is read
+ *          by its standard `<name>/-/<file>.tgz` path on the registry's own origin (STA-3765), so an alias can never
+ *          stop `stackra create` or `stackra add`.
  * Boundary: reads only. Checks every answer before trusting it (the catalogue schema, an SHA-512 integrity it
- *           recomputes) and sends the licence token only to the registry's own origin. An answer the schema refuses
+ *           recomputes) and sends the licence token only to the registry's own origin; any other off-origin URL is
+ *           still refused. An answer the schema refuses
  *           is one line naming the first field, never the raw issue list (STA-3462, R9).
  * Runtime: node
  * Governing contract: ADR 0453 (decisions 4, 8, 10 and 12).
@@ -15,6 +19,38 @@ import { CATALOGUE_ITEM_SCHEMA } from "@stackra/skills/contracts";
 
 import type { CatalogueClient } from "#node/types/catalogue-client.type";
 import type { RegistryAccess } from "#node/types/registry-access.type";
+
+/**
+ * Where to read a version's tarball: `dist.tarball` itself on the registry's origin; on another origin, the same
+ * path on the registry's origin when it is the npm tarball path of `name` (`/<name>/-/<file>.tgz`). A registry that
+ * still names an alias host in its packuments then serves the bytes from the origin the user chose, the integrity
+ * check still proves them, and the token still never leaves that origin. Any other URL is returned unchanged, so
+ * `get` refuses it.
+ *
+ * @param tarball - the manifest's `dist.tarball`.
+ * @param name - the package name, `@scope/name`.
+ * @param base - the registry's origin.
+ * @returns the URL to fetch.
+ * @example
+ * tarballUrl("https://old.test/@s/a/-/a-1.0.0.tgz", "@s/a", new URL("https://new.test/"));
+ * // URL "https://new.test/@s/a/-/a-1.0.0.tgz"
+ */
+function tarballUrl(tarball: string, name: string, base: URL): URL {
+  const url = new URL(tarball, base);
+  if (url.origin === base.origin) return url;
+  // Only the npm tarball path of this very package: `/<name>/-/<file>.tgz`, the file one path segment (the URL
+  // parser has already folded any `..`), and no query string that could steer the registry.
+  const prefix = `/${name}/-/`;
+  const file = url.pathname.slice(prefix.length);
+  if (
+    url.search !== "" ||
+    !url.pathname.startsWith(prefix) ||
+    !file.endsWith(".tgz") ||
+    file.includes("/")
+  )
+    return url;
+  return new URL(url.pathname.slice(1), base);
+}
 
 /**
  * The registry client `stackra add` uses.
@@ -66,7 +102,7 @@ export function httpCatalogueClient(
           `${name}@${version}: the manifest has no dist.tarball or dist.integrity`,
         );
       }
-      const file = await get(new URL(dist.tarball, base));
+      const file = await get(tarballUrl(dist.tarball, name, base));
       if (!file.ok) throw new Error(`${name}@${version}: the tarball answered ${file.status}`);
       const bytes = new Uint8Array(await file.arrayBuffer());
       const integrity = `sha512-${createHash("sha512").update(bytes).digest("base64")}`;
