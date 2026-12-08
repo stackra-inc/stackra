@@ -74,7 +74,8 @@ function blindVault(): VaultWriter & { readonly names: string[]; readonly values
   const values: string[] = [];
   const write = async (path: string, name: string, value: string): Promise<void> => {
     names.push(`${path}/${name}`);
-    values.push(value);
+    // Only secret values are kept for the leak check; user names are public.
+    if (/(PASSWORD|URL)$/.test(name)) values.push(value);
   };
   return { names, values, write } as unknown as VaultWriter & {
     readonly names: string[];

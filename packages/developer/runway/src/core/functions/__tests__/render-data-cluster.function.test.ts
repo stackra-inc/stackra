@@ -33,7 +33,8 @@ describe("renderDataCluster", () => {
 
   it("renders no password, locks each database down and keeps app logins out of PgBouncer", () => {
     const text = renderPigstyInventory(euMain(), [payMain()]);
-    expect(text).not.toMatch(/password\s*:/i);
+    // No `password:` key anywhere (job-variable NAMES such as patroniPassword are allowed).
+    expect(text).not.toMatch(/^\s*(?:-\s*)?password\s*:/im);
     const vars =
       (parse(text) as { all: { children: Record<string, { vars: Record<string, unknown> }> } }).all
         .children["eu-main"]?.vars ?? {};

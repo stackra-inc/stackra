@@ -344,5 +344,4 @@ export async function runData(
       return report.passed ? 0 : 1;
     }
   }
-  return 1;
 }

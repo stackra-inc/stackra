@@ -53,7 +53,10 @@ function repository(block: unknown = PAY_MAIN_BLOCK): string {
 function memoryPorts(): { portsOf: () => DataRunPorts; values: string[] } {
   const values: string[] = [];
   const vault = {
-    write: async (_path: string, _name: string, value: string) => void values.push(value),
+    write: async (_path: string, name: string, value: string) => {
+      // Only secret values are kept for the leak check; user names are public.
+      if (/(PASSWORD|URL)$/.test(name)) values.push(value);
+    },
   } as unknown as VaultWriter;
   const ports: DataRunPorts = {
     provisioner: new MemoryDatabaseProvisionerDriver(),

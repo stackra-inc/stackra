@@ -16,12 +16,12 @@
  */
 import { Enum } from "@stackra/contracts";
 
-import { DATA_DEFAULTS } from "#core/constants/data-defaults.constant";
 import { DataRoleKind } from "#core/enums/data-role-kind.enum";
 import { RunwayInvalidError } from "#core/errors/runway-invalid.error";
 import { assertExtensionAllowed } from "#core/functions/assert-extension-allowed.function";
 import { dataDatabaseName } from "#core/functions/data-database-name.function";
 import { dataManagedComment } from "#core/functions/data-managed-comment.function";
+import { dataRoleProfile } from "#core/functions/data-role-profile.function";
 import { dataRoleName } from "#core/functions/data-role-name.function";
 import type { DataCluster } from "#core/types/data-cluster.type";
 import type { DataDatabase } from "#core/types/data-database.type";
@@ -31,7 +31,9 @@ import type { RoleRef } from "#core/types/role-ref.type";
 import type { RoleSpec } from "#core/types/role-spec.type";
 
 /** The login kinds, in creation order (owner first is added separately). */
-const LOGIN_KINDS = Enum.values(DataRoleKind).filter((kind) => kind !== DataRoleKind.Owner);
+const LOGIN_KINDS = Enum.values(DataRoleKind).filter(
+  (kind): kind is Exclude<DataRoleKind, "owner"> => kind !== DataRoleKind.Owner,
+);
 
 /** Kinds whose URL goes through PgBouncer (the `primary` service). */
 const POOLED = new Set<DataRoleKind>([DataRoleKind.App, DataRoleKind.Ro, DataRoleKind.Analytics]);
@@ -93,7 +95,7 @@ export function dataSpecsOf(
   ];
   const logins: RoleRef[] = [];
   for (const kind of LOGIN_KINDS) {
-    const profile = { ...DATA_DEFAULTS.database.roles[kind], ...database.roles[kind] };
+    const profile = dataRoleProfile(database, kind);
     const role = dataRoleName(name, kind);
     const enabled = profile.enabled && (kind !== DataRoleKind.Hd || database.hyperdrive.enabled);
     roles.push({

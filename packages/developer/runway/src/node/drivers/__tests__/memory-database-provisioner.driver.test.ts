@@ -31,7 +31,8 @@ function vault(): VaultWriter & { names: string[]; values: string[] } {
   const values: string[] = [];
   const write = async (path: string, name: string, value: string): Promise<void> => {
     names.push(`${path}/${name}`);
-    values.push(value);
+    // Only secret values are kept for the leak check; user names are public.
+    if (/(PASSWORD|URL)$/.test(name)) values.push(value);
   };
   return { names, values, write } as unknown as VaultWriter & { names: string[]; values: string[] };
 }

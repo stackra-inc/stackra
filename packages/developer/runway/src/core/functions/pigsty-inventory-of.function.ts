@@ -12,7 +12,9 @@ import { Enum } from "@stackra/contracts";
 import { PIGSTY_INVENTORY } from "#core/constants/pigsty-inventory.constant";
 import { DataRoleKind } from "#core/enums/data-role-kind.enum";
 import { dataDatabaseName } from "#core/functions/data-database-name.function";
+import { derivedParameters } from "#core/functions/derived-parameters.function";
 import { dataManagedComment } from "#core/functions/data-managed-comment.function";
+import { dataRoleProfile } from "#core/functions/data-role-profile.function";
 import { dataRoleName } from "#core/functions/data-role-name.function";
 import { runwayPartOf } from "#core/functions/runway-part-of.function";
 import type { DataCluster } from "#core/types/data-cluster.type";
@@ -66,7 +68,7 @@ export function pigstyInventoryOf(
       const group = dataRoleName(name, kind);
       pgUsers.push({ name: group, login: false, comment });
       const on = kinds.includes(kind);
-      const profile = profileOf(database, kind);
+      const profile = dataRoleProfile(database, kind);
       for (const alternate of [`${group}_a`, `${group}_b`]) {
         pgUsers.push({
           name: alternate,
@@ -183,17 +185,12 @@ function placements(
   return found.sort((left, right) => left.name.localeCompare(right.name));
 }
 
-/** A login kind's profile: the defaults with the database's overrides, as `dataSpecsOf` reads it. */
-function profileOf(database: DataDatabase, kind: Exclude<DataRoleKind, "owner">) {
-  return { ...DATA_DEFAULTS.database.roles[kind], ...database.roles[kind] };
-}
-
 /** The login kinds of a database that are on: `hd` only with Hyperdrive, `analytics` only when enabled. */
 function loginKinds(database: DataDatabase): DataRoleKind[] {
   return Enum.values(DataRoleKind).filter(
     (kind) =>
       kind !== DataRoleKind.Owner &&
-      profileOf(database, kind).enabled &&
+      dataRoleProfile(database, kind).enabled &&
       (kind !== DataRoleKind.Hd || database.hyperdrive.enabled),
   );
 }
