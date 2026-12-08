@@ -135,6 +135,8 @@ tells the console whether the account holds the app before a release.
 with `storeAccountsOf`, and hands the `white_label.build.requested.v1` event to Runway's white-label job. The event
 carries the tenant's own bundle id and package name and its own EAS project (`eas.project`, with `slug` and `owner`
 when they differ from `<project>-<app>` and the entry's account); Runway writes them into that build's Expo config.
+The OS fills `eas` from the scope's own record, never from text the tenant types: the build runs with the platform's
+Expo token, so a tenant-chosen project id could reach another tenant's project.
 
 Setting a tenant up, once:
 

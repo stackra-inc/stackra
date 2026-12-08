@@ -35,6 +35,10 @@ export type WhiteLabelBuildRequested = {
   /**
    * The scope's own EAS project (its id, its slug when it is not `<project>-<app>`, and the Expo account that owns
    * it), so each tenant's app builds and takes updates in its own project; absent or null for the entry's (STA-3666).
+   * Trust: the OS fills it from the scope's own record (the project onboarding created or linked for that scope), never
+   * from text a tenant types into the event. The job builds and publishes updates with the platform's Expo token,
+   * which reaches every project in the platform's account, so a tenant-chosen id could aim one tenant's build or
+   * update at another tenant's project.
    */
   readonly eas?: {
     readonly project: string;
