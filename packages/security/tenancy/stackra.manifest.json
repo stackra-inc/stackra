@@ -613,15 +613,6 @@
             }
           },
           {
-            "name": "tenantId",
-            "optional": false,
-            "nullable": false,
-            "type": {
-              "kind": "public_id",
-              "prefix": "scp"
-            }
-          },
-          {
             "name": "createdAt",
             "optional": false,
             "nullable": false,
@@ -635,6 +626,15 @@
             "nullable": false,
             "type": {
               "kind": "date"
+            }
+          },
+          {
+            "name": "tenantId",
+            "optional": false,
+            "nullable": false,
+            "type": {
+              "kind": "public_id",
+              "prefix": "scp"
             }
           }
         ],
@@ -2125,7 +2125,7 @@
     },
     "tenancy.Membership": {
       "type": "object",
-      "required": ["userId", "role", "kind", "id", "tenantId", "createdAt", "updatedAt"],
+      "required": ["userId", "role", "kind", "id", "createdAt", "updatedAt", "tenantId"],
       "properties": {
         "userId": {
           "type": "string",
@@ -2141,10 +2141,6 @@
           "type": "string",
           "pattern": "^mbr_[0-9A-Za-z]{26}$"
         },
-        "tenantId": {
-          "type": "string",
-          "pattern": "^scp_[0-9A-Za-z]{26}$"
-        },
         "createdAt": {
           "type": "string",
           "format": "date-time"
@@ -2152,6 +2148,10 @@
         "updatedAt": {
           "type": "string",
           "format": "date-time"
+        },
+        "tenantId": {
+          "type": "string",
+          "pattern": "^scp_[0-9A-Za-z]{26}$"
         }
       }
     },
