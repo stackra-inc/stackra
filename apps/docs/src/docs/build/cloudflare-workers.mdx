@@ -4,7 +4,7 @@ description: "Run a Stackra service on Cloudflare Workers: the opt-in, the runwa
 icon: "cloud"
 ---
 
-{/* Stackra file contract. Purpose: the guide to the Cloudflare Workers service destination (ADR 0542): starting an app on Workers (`stackra create --target workers`), the `targets.cloudflare-workers` member with its `service` block, the drivers chosen by config, `stackra dev` on local workerd with no Docker (STA-3294 Q10), what Runway's deploy does (export, migrations over the direct URL, rendered bindings, staged rollout, probes, triggers), the secrets, the account resources, and the `worker` test tier. Boundary: documentation; the code is the contract (`@stackra/runway`, `@stackra/cli`, `@stackra/vitest-config/worker`, `@stackra/infra-cloudflare/node`). Runtime: docs. Governing contract: ADR 0542; ADR 0519 (amended); ADR 0173; ADR 0182. */}
+{/* Stackra file contract. Purpose: the guide to the Cloudflare Workers service destination (ADR 0542): starting an app on Workers (`stackra create --target workers`), the `targets.cloudflare-workers` member with its `service` block, the drivers chosen by config, `stackra dev` on local workerd with no Docker (STA-3294 Q10), what Runway's deploy does (export, migrations over the direct URL, rendered bindings, staged rollout, probes, triggers), the secrets, the account resources, and the `worker` test tier. Boundary: documentation; the code is the contract (`@stackra/runway`, `@stackra/cli`, `@stackra/vitest-config/worker`, `@stackra/infra-cloudflare/node`). Runtime: docs. Governing contract: ADR 0542 (and its amendment of 2026-12-09, STA-3827: the API gateway); ADR 0519 (amended); ADR 0173; ADR 0182. */}
 
 A Stackra service can run on Cloudflare Workers as well as on the self-hosted engine
 ([ADR 0542](/adr/0542-cloudflare-workers-as-a-runway-destination-workers-first)). It is a choice in `runway.yaml`, per
@@ -43,8 +43,7 @@ targets:
     compatibilityDate: "2026-10-06"
     members:
       example:
-        path: services/example
-        customDomains: [api.acme.example.com] # the probes are smoked here
+        path: services/example # private: no customDomains, reached through the API gateway
         placement: { region: aws:eu-central-1 } # next to the database
         service:
           hyperdrive: { id: EXAMPLE_HYPERDRIVE_ID }
@@ -77,6 +76,25 @@ limit or a suffix. Ids never enter git.
 | `secretsStore`      | none                          | The env var of the store id, and which secrets live there (env name to store secret name, per environment).     |
 | `placement`         | none                          | A region near the database; or set `placement` on the member (one home only).                                   |
 | `migrationsUrl`     | `STACKRA_DIRECT_DATABASE_URL` | The secret holding the direct, non-Hyperdrive database URL the migrations run over.                             |
+
+## One API host
+
+Services on Workers are private behind the product's [API gateway](/runway/api-gateway) (STA-3827). A gateway Worker
+that gen writes owns the one public API host and reaches each service through a service binding at `/<key>`. Give it the
+host per environment; a service gets no `customDomains`:
+
+```yaml
+targets:
+  cloudflare-workers:
+    gateway:
+      name: acme-gateway-{environment}
+      environments:
+        staging: { customDomains: [api.acme.staging.example.com] }
+        production: { customDomains: [api.acme.example.com] }
+```
+
+`runway validate` refuses a service's own Custom Domain, `workersDev: true` and `previewUrls: true`, unless the service
+says `public: true` with a `publicReason`.
 
 ## Drivers by config
 
@@ -154,7 +172,8 @@ without the line runs the self-hosted engine and its Docker dev compose.
    secrets in a private temporary file, and remove the rendered file.
 5. Stage the version at 0%, smoke it by version override, then move traffic in the member's `rollout` steps
    (production only), smoking after each step and rolling back on a failure. With no `smoke` of its own, the smoke is
-   the service's `/healthz` and `/readyz` on each Custom Domain, and every answer must carry `x-stackra-version`.
+   the service's `/healthz` and `/readyz` through the API gateway (`https://<api host>/<key>/healthz`), and every
+   answer must carry `x-stackra-version`. The gateway itself ships first, smoked at its aggregated `/healthz`.
 6. `wrangler triggers deploy`: the Cron Triggers and queue consumers follow the version once it serves.
 
 Durable Object classes: Runway reads which classes are live (read-only API, `CLOUDFLARE_API_TOKEN_READ`) and orders
