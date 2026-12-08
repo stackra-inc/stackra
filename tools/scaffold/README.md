@@ -30,6 +30,11 @@ copied into new packages and tooling only (apps and services are UNLICENSED, ADR
 `stackra create`, which lists no `apps/*`, takes its first app member (STA-3470). A member rendered into a product
 carries none of core's repository links.
 
+The build of `@stackra/cli` copies these templates to `dist/scaffold-templates` and renames each `package.json` there
+to `package.json.tmpl`, so the published tarball holds no nested manifest (publint, in the release gate, refuses one
+that carries `exports` or `imports`; STA-3711); the generator writes it back as `package.json`. Keep the name
+`package.json` here: knip reads the docs template as a workspace.
+
 Template files hold tokens, so they are not valid TypeScript: oxfmt and oxlint skip `tools/scaffold/templates/**`.
 To change a kind, edit its template, then run the `@stackra/cli` tests
 (`pnpm --filter @stackra/cli test`, which hold `src/node/scaffold/functions/__tests__/scaffold.test.ts`).
