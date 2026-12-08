@@ -2,8 +2,8 @@
  * Stackra file contract:
  * Purpose: `useResizeHandle`, the pointer and keyboard handlers of a resize strip (a window splitter), shared by
  *          `Sidebar.Rail` and `SidePanel.Handle`: a press-and-drag with a small slop moves the width with the pointer, a
- *          press without a drag is a press, Left and Right move the edge 16 px in that screen direction, Home and End
- *          jump to the narrowest and widest.
+ *          press without a drag is a press, a double click resets (when the caller says how), Left and Right move the
+ *          edge 16 px in that screen direction, Home and End jump to the narrowest and widest.
  * Boundary: handlers only; the caller draws the strip and its ARIA (`role="separator"`, the values). The strip's edge is
  *           logical, so right-to-left mirrors the drag and the arrows. While a drag runs, the `resizing` element takes
  *           `data-resizing`, so its width follows the pointer without easing.
@@ -11,7 +11,7 @@
  * Governing contract: ADR 0305; WAI-ARIA window splitter pattern; WCAG 2.2 SC 2.1.1 and 2.5.7; owner request 2026-10-29
  *          (STA-1371).
  */
-import { useRef, type KeyboardEvent, type PointerEvent } from "react";
+import { useRef, type KeyboardEvent, type MouseEvent, type PointerEvent } from "react";
 
 import { RESIZE_SLOP } from "#core/constants/resize-slop.constant";
 import type { ResizeHandleOptions } from "#react/hooks/resize-handle-options.type";
@@ -26,6 +26,7 @@ interface ResizeHandlers {
   readonly onPointerUp: (event: PointerEvent<HTMLElement>) => void;
   readonly onPointerCancel: (event: PointerEvent<HTMLElement>) => void;
   readonly onKeyDown: (event: KeyboardEvent<HTMLElement>) => void;
+  readonly onDoubleClick?: ((event: MouseEvent<HTMLElement>) => void) | undefined;
 }
 
 /** +1 when moving right grows the box, -1 when it shrinks it, from the edge and the text direction. */
@@ -44,6 +45,7 @@ export function useResizeHandle({
   onResize,
   onDrag,
   onPress,
+  onReset,
   keys,
 }: ResizeHandleOptions): ResizeHandlers {
   const drag = useRef<{ x: number; width: number; moved: boolean } | null>(null);
@@ -84,5 +86,6 @@ export function useResizeHandle({
       event.preventDefault();
       move();
     },
+    ...(onReset === undefined ? {} : { onDoubleClick: () => onReset() }),
   };
 }

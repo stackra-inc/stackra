@@ -3,21 +3,23 @@
  * Purpose: the web `SidePanel`: a panel that is a hidden part of the page, not an overlay. The root is the layout row
  *          and the state owner; `SidePanel.Inset` is the page and `SidePanel.Panel` the column at the end edge. Closed,
  *          the panel takes no width and an optional `SidePanel.Launcher` floats at the bottom centre; open, it is a
- *          column that pushes the page; expanded, it takes the whole row (the page behind it is inert). The state is
+ *          column that pushes the page; expanded, it takes the whole row (the page behind it is inert); folded to its
+ *          strip, it is a 40 px `SidePanel.Strip` of its tabs at the end edge, each one press from open. The state is
  *          controlled (`state`, `onStateChange`) or not (`defaultState`), the open width is resizable from
  *          `SidePanel.Handle` (pointer and keyboard) through the shared pane engine (`usePaneWidth`, `useResizeHandle`), and
  *          both are kept under `storageKey`.
  * Boundary: below `drawerBelow` (default `md`) there is no room to push, so the panel's parts are drawn in the house
- *           Drawer on the end edge instead (expanded is then the full-width drawer) and the Drawer owns focus; an
- *           uncontrolled panel starts shut there, so no page loads behind a modal. In the
- *           page, opening moves focus into the panel (`data-autofocus`, else the panel) unless `isFocusOnOpen` is
- *           false, and closing while focus is inside hands it back to the element that opened it (else the launcher).
- *           The end edge is logical, so in right-to-left the panel sits on the left. The width eases on the theme's
- *           curve at the `full` motion level only, and not during a drag.
+ *           Drawer on the end edge instead (expanded is then the full-width drawer, and the strip is shut) and the
+ *           Drawer owns focus; an uncontrolled panel starts shut there, so no page loads behind a modal. In the page,
+ *           opening (also from the strip) moves focus into the panel (`data-autofocus`, else the panel) unless
+ *           `isFocusOnOpen` is false, and closing or folding while focus is inside hands it back to the element that
+ *           opened it (else the strip or the launcher). The panel never folds itself to make room: the app's layout
+ *           does (`adaptiveAsidesOf`). The end edge is logical, so in right-to-left the panel sits on the left. The width
+ *           eases on the theme's curve at the `full` motion level only, and not during a drag.
  * Runtime: browser
  * Governing contract: ADR 0302 (decision 3); ADR 0312; ADR 0317; ADR 0060 (right-to-left); WAI-ARIA complementary
  *          landmark and window splitter; WCAG 2.2 SC 1.3.1, 2.1.1, 2.4.3 and 2.5.7; owner request 2026-10-29
- *          (STA-1371, side panel).
+ *          (STA-1371, side panel); STA-3811 (the folded strip).
  */
 import { cn } from "@heroui/react";
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactElement } from "react";
@@ -36,6 +38,8 @@ import { SidePanelHeader } from "#react/side-panel/side-panel-header";
 import { SidePanelInset } from "#react/side-panel/side-panel-inset";
 import { SidePanelLauncher } from "#react/side-panel/side-panel-launcher";
 import { SidePanelPanel } from "#react/side-panel/side-panel-panel";
+import { SidePanelStrip } from "#react/side-panel/side-panel-strip";
+import { SidePanelStripItem } from "#react/side-panel/side-panel-strip-item";
 import type { SidePanelProps } from "#react/side-panel/side-panel.props";
 import { useBreakpoint } from "#react/use-breakpoint/use-breakpoint";
 
@@ -45,6 +49,9 @@ const FOCUSABLE = "input, textarea, select, button, [href], [tabindex]:not([tabi
 /** A stored state, if it is one of the states. */
 const stateOf = (value: string | undefined): SidePanelState | undefined =>
   SidePanelState.find((state) => state === value);
+
+/** True for a state out of sight: closed, or folded to the strip. */
+const isShut = (state: SidePanelState): boolean => state === "closed" || state === "strip";
 
 /** The layout row and state owner of one side panel. */
 // oxlint-disable-next-line react/only-export-components -- the compound is Object.assign(Root, parts), so the export is the root function, which React Refresh takes as a component; the boundary holds (rule-gap B-6)
@@ -114,7 +121,7 @@ function SidePanelRoot({
     if (was === current || isDrawer) return;
     const panel = document.getElementById(panelId);
     const active = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    if (was === "closed") {
+    if (isShut(was) && !isShut(current)) {
       opener.current =
         active !== null && active !== document.body && panel?.contains(active) !== true
           ? active
@@ -129,13 +136,12 @@ function SidePanelRoot({
       }
       return;
     }
-    if (current !== "closed") return;
+    if (!isShut(current)) return;
     // Inert drops a focused element's focus on the body: that counts as having been inside.
     if (active !== null && active !== document.body && panel?.contains(active) !== true) return;
     const back = opener.current?.isConnected === true ? opener.current : null;
-    (
-      back ?? document.querySelector<HTMLElement>(`[data-side-panel-launcher="${panelId}"] button`)
-    )?.focus();
+    const stand = current === "strip" ? "data-side-panel-strip" : "data-side-panel-launcher";
+    (back ?? document.querySelector<HTMLElement>(`[${stand}="${panelId}"] button`))?.focus();
   }, [current, isDrawer, panelId, isFocusOnOpen]);
 
   const api = useMemo<SidePanelApi>(
@@ -203,12 +209,17 @@ interface SidePanelParts {
   readonly Handle: typeof SidePanelHandle;
   /** A floating bar at the bottom centre while the panel is closed; its title button opens the panel. */
   readonly Launcher: typeof SidePanelLauncher;
+  /** The 40 px strip of the panel's tabs at the end edge while it is folded (`state="strip"`). */
+  readonly Strip: typeof SidePanelStrip;
+  /** One tab in the strip: its icon and count; a press opens the panel at that tab. */
+  readonly StripItem: typeof SidePanelStripItem;
 }
 
 /**
  * A side panel that is part of the page: opening it pushes the page over, expanding it gives it the whole row. Put the
  * page in `SidePanel.Inset` and the panel's `Header`, `Body` and `Footer` (and a `Handle` to resize it) in
- * `SidePanel.Panel`; add a `SidePanel.Launcher` to open it from a floating bar.
+ * `SidePanel.Panel`; add a `SidePanel.Launcher` to open it from a floating bar, and a `SidePanel.Strip` after the panel
+ * for the strip it folds to.
  */
 export const SidePanel: typeof SidePanelRoot & SidePanelParts = Object.assign(SidePanelRoot, {
   Inset: SidePanelInset,
@@ -218,4 +229,6 @@ export const SidePanel: typeof SidePanelRoot & SidePanelParts = Object.assign(Si
   Footer: SidePanelFooter,
   Handle: SidePanelHandle,
   Launcher: SidePanelLauncher,
+  Strip: SidePanelStrip,
+  StripItem: SidePanelStripItem,
 });

@@ -112,7 +112,8 @@ describe("Sidebar (web)", () => {
     expect(root.style.width).toBe("256px");
     press(screen.getByRole("button", { name: "Collapse sidebar" }));
     expect(root.getAttribute("data-collapsed")).toBe("true");
-    expect(root.style.width).toBe("64px");
+    // The 52 px strip every layout folds to (STA-3811).
+    expect(root.style.width).toBe("52px");
     expect(onCollapsedChange).toHaveBeenLastCalledWith(true);
     press(screen.getByRole("button", { name: "Expand sidebar" }));
     expect(root.hasAttribute("data-collapsed")).toBe(false);
@@ -272,7 +273,7 @@ describe("Sidebar (web)", () => {
     expect(screen.getByTestId("sidebar").style.width).toBe("208px");
   });
 
-  it("drags its rail: a press toggles, a drag resizes, a drag past half the minimum collapses, and out expands", () => {
+  it("drags its rail: a drag resizes, a drag past half the minimum collapses, out expands, and a double click resets", () => {
     Element.prototype.setPointerCapture = vi.fn();
     const onWidthChange = vi.fn();
     const onCollapsedChange = vi.fn();
@@ -306,9 +307,11 @@ describe("Sidebar (web)", () => {
     expect(root.getAttribute("data-collapsed")).toBe("true");
     drag(0, 40);
     expect(onCollapsedChange).toHaveBeenLastCalledWith(false);
-    // A press without a move toggles.
+    // Open and resizable, a press alone leaves it open, so a double click goes back to the starting width (STA-3811).
     drag(0, 0);
-    expect(onCollapsedChange).toHaveBeenLastCalledWith(true);
+    expect(onCollapsedChange).toHaveBeenCalledTimes(2);
+    fireEvent.doubleClick(rail());
+    expect(onWidthChange).toHaveBeenLastCalledWith(256);
   });
 
   it("leaves the toggle out when it is not collapsible", () => {

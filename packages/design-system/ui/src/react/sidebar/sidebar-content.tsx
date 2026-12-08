@@ -60,7 +60,8 @@ export function SidebarContent({
         "flex min-h-0 flex-1 flex-col gap-1 overflow-x-hidden overflow-y-auto px-2 py-1",
         // The first group's rule in the rail would sit straight under the header.
         "[&>[data-slot=sidebar-group]:first-child>[data-slot=sidebar-group-rule]]:hidden",
-        isRail ? "items-stretch" : "",
+        // The folded strip: 40 px rows with 6 px either side, as the NavigationRail draws its places.
+        isRail ? "items-stretch px-1.5" : "",
         className,
       )}
     />

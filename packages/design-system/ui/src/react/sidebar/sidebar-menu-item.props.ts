@@ -3,8 +3,10 @@
  * Purpose: `SidebarMenuItemProps`, the props of the web `Sidebar.MenuItem` in `sidebar-menu-item.tsx`.
  * Boundary: types only; the component and the `./react` entry import it from here.
  * Runtime: browser
- * Governing contract: ADR 0305 (rules 10 and 12: one declaration per file); owner request 2026-10-29 (STA-1371).
+ * Governing contract: ADR 0305 (rules 10 and 12: one declaration per file); owner request 2026-10-29 (STA-1371);
+ *          STA-3811 (a row's code, meta and status).
  */
+import type { Tone } from "@stackra/contracts";
 import type { ComponentPropsWithRef, ReactNode } from "react";
 
 import type { IconSlot } from "#contracts/types/icon-slot.type";
@@ -25,6 +27,17 @@ export type SidebarMenuItemProps = Omit<ComponentPropsWithRef<"li">, "children" 
   readonly isDisabled?: boolean | undefined;
   /** A count or short flag after the label; a dot on the icon in the rail. `0` and an empty string draw nothing. */
   readonly badge?: string | number | undefined;
+  /** A short code before the label, such as a project's three letters: a small mono chip, left to right in any language. */
+  readonly code?: string | undefined;
+  /** Quiet text at the row's end: a count, a time or a code, isolated from the label's direction. */
+  readonly meta?: string | undefined;
+  /**
+   * A status after the label: the tone's own shape (never colour alone) with `label` as its spoken word, pulsing while
+   * `isAttention` is set unless the person reduces motion. The code, meta and status leave the rail.
+   */
+  readonly status?:
+    | { readonly tone: Tone; readonly label: string; readonly isAttention?: boolean | undefined }
+    | undefined;
   /** The key binding (`g o`, `mod+1`) that follows the row while it is mounted, drawn after the label (ADR 0508). */
   readonly shortcut?: string | undefined;
   /** A control at the end of the row, for example an ActionMenu; it shows on hover and focus. Hidden in the rail. */

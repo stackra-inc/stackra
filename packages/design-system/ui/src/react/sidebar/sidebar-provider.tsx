@@ -6,7 +6,7 @@
  * Boundary: a flex row and a context; the state lives in `useSidebarState`. A Sidebar drawn without a provider makes
  *           its own state and stays in the page at every width unless it is given `collapseBelow`.
  * Runtime: browser
- * Governing contract: ADR 0305; ADR 0302 (decision 3); owner request 2026-10-29 (STA-1371, robust sidebar).
+ * Governing contract: ADR 0305; ADR 0302 (decision 3); owner request 2026-10-29 (STA-1371, robust sidebar); STA-3811.
  */
 import { cn } from "@heroui/react";
 import type { ReactElement } from "react";
@@ -17,11 +17,15 @@ import { useSidebarState } from "#react/sidebar/use-sidebar-state";
 
 /** Shares one sidebar's state with everything inside it. */
 export function SidebarProvider({
+  layout,
   variant,
   collapsible,
   isCollapsed,
   defaultCollapsed,
   onCollapsedChange,
+  state,
+  defaultState,
+  onStateChange,
   isMobileOpen,
   defaultMobileOpen,
   onMobileOpenChange,
@@ -35,17 +39,25 @@ export function SidebarProvider({
   maxWidth,
   onWidthChange,
   storageKey,
+  density,
+  isPinned,
+  defaultPinned,
+  onPinnedChange,
   children,
   className,
   ...rest
 }: SidebarProviderProps): ReactElement {
-  const state = useSidebarState(
+  const sidebar = useSidebarState(
     {
+      layout,
       variant,
       collapsible,
       isCollapsed,
       defaultCollapsed,
       onCollapsedChange,
+      state,
+      defaultState,
+      onStateChange,
       isMobileOpen,
       defaultMobileOpen,
       onMobileOpenChange,
@@ -59,19 +71,23 @@ export function SidebarProvider({
       maxWidth,
       onWidthChange,
       storageKey,
+      density,
+      isPinned,
+      defaultPinned,
+      onPinnedChange,
     },
     true,
   );
   return (
-    <SidebarContext value={state}>
+    <SidebarContext value={sidebar}>
       <div
         {...rest}
         data-slot="sidebar-wrapper"
-        data-variant={state.variant}
+        data-variant={sidebar.variant}
         className={cn(
           "flex h-full min-h-0 w-full",
           // The floating and inset looks draw a card on the page background.
-          state.variant === "sidebar" ? "" : "bg-background",
+          sidebar.variant === "sidebar" ? "" : "bg-background",
           className,
         )}
       >
