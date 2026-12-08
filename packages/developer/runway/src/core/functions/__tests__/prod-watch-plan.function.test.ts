@@ -85,10 +85,10 @@ describe("prodWatchUnits", () => {
   it("runs the CLI under the vault from the checkout on the plan's period", () => {
     const plan = prodWatchPlan(rootWith({ prodWatch: { config: CONFIG } }), "production");
     if (plan === undefined) throw new Error("expected a plan");
-    const units = prodWatchUnits(plan, { project: "tanel", workingDirectory: "/home/build/tanel" });
+    const units = prodWatchUnits(plan, { project: "tanel", workingDirectory: "/srv/acme" });
     expect(units.name).toBe("tanel-prod-watch-production");
     expect(units.service).toContain("Type=oneshot");
-    expect(units.service).toContain("WorkingDirectory=/home/build/tanel");
+    expect(units.service).toContain("WorkingDirectory=/srv/acme");
     expect(units.service).toContain(
       "ExecStart=/usr/bin/env infisical run --env=production --path=/ops -- pnpm exec stackra prod-watch run --env production",
     );

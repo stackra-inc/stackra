@@ -54,11 +54,11 @@ describe("ProdWatchCommand", () => {
   it("prints the systemd units for the checkout and the cron line", async () => {
     const result = await runCommandForTest(
       [ProdWatchCommand],
-      ["prod-watch", "units", "--env", "production", "--dir", "/home/build/tanel"],
+      ["prod-watch", "units", "--env", "production", "--dir", "/srv/acme"],
     );
     expect(result.exitCode).toBe(0);
     expect(result.stdout).toContain("# ~/.config/systemd/user/tanel-prod-watch-production.service");
-    expect(result.stdout).toContain("WorkingDirectory=/home/build/tanel");
+    expect(result.stdout).toContain("WorkingDirectory=/srv/acme");
     expect(result.stdout).toContain("OnUnitActiveSec=15min");
     expect(result.stdout).toContain(
       "systemctl --user enable --now tanel-prod-watch-production.timer",
