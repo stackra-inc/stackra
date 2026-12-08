@@ -9,6 +9,8 @@ declare const sql: { query(text: string, values?: unknown[]): Promise<unknown[]>
 declare const db: { unsafe(text: string): Promise<unknown>; exec(text: string): Promise<void> };
 declare const id: string;
 declare const table: string;
+declare function quoteIdent(name: string): string;
+declare function quoteLiteral(value: string): string;
 
 export async function examples(): Promise<void> {
   // ruleid: stackra.sql-interpolated-string
@@ -27,4 +29,10 @@ export async function examples(): Promise<void> {
   await sql.query(`select * from users where id = ?`, [id]);
   // ok: stackra.sql-interpolated-string
   await db.exec(`git log ${id}`);
+  // ok: stackra.sql-interpolated-string
+  await sql.query(`select rolname from pg_roles where rolname = ${quoteLiteral(id)}`);
+  // ok: stackra.sql-interpolated-string
+  await db.unsafe(`select 1 from ${quoteIdent(table)} where name = ${quoteLiteral(id)}`);
+  // ruleid: stackra.sql-interpolated-string
+  await sql.query(`select * from ${quoteIdent(table)} where id = '${id}'`);
 }
