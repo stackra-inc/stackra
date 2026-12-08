@@ -69,6 +69,8 @@ export const IntegrationCategory = Enum.of({
   Court: "court",
   /** Tax authorities, e-invoicing clearance and reporting networks, and tax engines. */
   Tax: "tax",
+  /** Source-control hosts and issue trackers (`SourceControlConnector`, `IssueTrackerConnector`). */
+  DeveloperTools: "developer_tools",
   /** Anything no other shelf fits. */
   Other: "other",
 });
