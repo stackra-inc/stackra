@@ -33,7 +33,10 @@ describe("newToolInput", () => {
   });
 
   it("lists the kinds in the tool's JSON Schema, in the CLI's order and without duplicates", () => {
-    const schema = z.toJSONSchema(newToolInput([...KINDS, "service"]), { io: "input" }) as {
+    // zod types the JSON Schema loosely (`Record<string, _JSONSchema>`), so the read shape goes through unknown.
+    const schema = z.toJSONSchema(newToolInput([...KINDS, "service"]), {
+      io: "input",
+    }) as unknown as {
       properties: { kind: { enum?: string[] } };
       required: string[];
     };
