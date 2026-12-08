@@ -77,19 +77,27 @@ function compareVersions(a: string | null, b: string | null): number {
   return 0;
 }
 
-/** `<dir>/node_modules/@stackra/<name>`, or its pnpm store copy under `<dir>/node_modules/.pnpm`. */
+/**
+ * `<dir>/node_modules/@stackra/<name>`, or its pnpm store copy under `<dir>/node_modules/.pnpm`. When the store holds
+ * several copies, the highest version wins, compared numerically: a sort of the folder names would put
+ * `@stackra+ui@0.9.0` after `@stackra+ui@0.34.0`.
+ */
 function packageIn(dir: string, name: string): string | null {
   const direct = join(dir, "node_modules", "@stackra", name);
   if (isDirectory(direct)) return direct;
   const store = join(dir, "node_modules", ".pnpm");
   if (!isDirectory(store)) return null;
-  const latest = readdirSync(store)
-    .filter((entry) => entry.startsWith(`@stackra+${name}@`))
-    .toSorted()
-    .at(-1);
-  if (latest === undefined) return null;
-  const inStore = join(store, latest, "node_modules", "@stackra", name);
-  return isDirectory(inStore) ? inStore : null;
+  let best: { dir: string; version: string | null } | null = null;
+  const copies = readdirSync(store).filter((entry) => entry.startsWith(`@stackra+${name}@`));
+  for (const entry of copies) {
+    const inStore = join(store, entry, "node_modules", "@stackra", name);
+    if (!isDirectory(inStore)) continue;
+    // The copy's own package.json names its version; the folder name also carries peer suffixes (`_react@19…`).
+    const version = versionOf(inStore);
+    if (best === null || compareVersions(version, best.version) > 0)
+      best = { dir: inStore, version };
+  }
+  return best?.dir ?? null;
 }
 
 /** The package in an immediate child folder of `root` (dot folders and node_modules skipped); the highest version wins. */

@@ -3,7 +3,8 @@
  * Purpose: `serveLocalMcp(options)`, the local developer MCP behind `stackra mcp`: answers `initialize`, `ping`,
  *          `tools/list` and `tools/call` over stdio with the `LOCAL_TOOLS` (manifest reads and the CLI's `new`, `gen`,
  *          `validate` and `verify`), the seven `DESIGN_TOOLS` (`design_*`, read from the installed `@stackra/ui` and
- *          `@stackra/tokens` and the `stackra-ui` skill through the `design` sources, STA-3660) and every tool of the engine's local tools server, proxied as `runtime_<name>`
+ *          `@stackra/tokens` and the `stackra-ui` skill through the `design` sources, STA-3660) and every tool of
+ *          the engine's local tools server, proxied as `runtime_<name>`
  *          (the engine's own name after the prefix), with the `ENCORE_TOOL_NOTES` note before its description (the
  *          engine's `query_database` points to `db_query`, STA-2906); `resources/list`, `resources/templates/list` and
  *          `resources/read` with `stackra://guidelines`, the manifests and the rules and skills of
@@ -14,10 +15,10 @@
  * Boundary: every write runs through the given `StackraRunner`, the CLI's own commands and gates; this file writes
  *           nothing itself; the design tools only read (`design_check` runs the project's compiler with `--noEmit`,
  *           headless) and read their sources lazily, so a missing package fails only the tool that needs it. Tool and
- *           prompt arguments are checked before anything runs; resources and prompts only
- *           read files. The skill set is loaded on the first resource or prompt request, never by `initialize` or a
- *           tool request, and a failed load is retried by the next request. The hosted mode of ADR 0282 is a
- *           separate deployment, not this server.
+ *           prompt arguments are checked before anything runs; resources and prompts only read files. The skill set
+ *           is loaded on the first resource or prompt request, never by `initialize` or a tool request, and a failed
+ *           load is retried by the next request. The hosted mode of ADR 0282 is a separate deployment, not this
+ *           server.
  * Runtime: node
  * Governing contract: ADR 0282 (decision 5: local mode; decisions 6 and 7: layer 1 only); R-29 (`stackra mcp` proxies
  *                     the engine's local tools); STA-2919 (resources and prompts); STA-3660 (the design tools).
@@ -27,13 +28,13 @@ import { loadSkillSet } from "@stackra/skills/node";
 import { z } from "zod";
 
 import { ENCORE_TOOL_NOTES } from "#node/constants/encore-tool-notes.constant";
-import { DESIGN_TOOLS } from "#node/design/constants/design-tools.constant";
-import { callDesignTool } from "#node/design/functions/call-design-tool.function";
-import { nodeDesignSources } from "#node/design/functions/node-design-sources.function";
 import { LOCAL_PROMPTS } from "#node/constants/local-prompts.constant";
 import { LOCAL_RESOURCE_TEMPLATES } from "#node/constants/local-resource-templates.constant";
 import { LOCAL_TOOLS } from "#node/constants/local-tools.constant";
 import { MCP_PROTOCOL_VERSIONS } from "#node/constants/mcp-protocol-versions.constant";
+import { DESIGN_TOOLS } from "#node/design/constants/design-tools.constant";
+import { callDesignTool } from "#node/design/functions/call-design-tool.function";
+import { nodeDesignSources } from "#node/design/functions/node-design-sources.function";
 import { McpProtocolError } from "#node/errors/mcp-protocol.error";
 import { argumentsOf } from "#node/functions/arguments-of.function";
 import { connectMcp } from "#node/functions/connect-mcp.function";

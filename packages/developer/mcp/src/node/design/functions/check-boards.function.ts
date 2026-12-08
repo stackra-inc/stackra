@@ -9,7 +9,10 @@
  *          there is no error and at least one file was checked.
  * Boundary: reads files and runs `node_modules/.bin/tsc` of the project (or the nearest folder above it); with
  *           `noEmit` it passes `--noEmit --incremental false --composite false`, so nothing is written, tsbuildinfo
- *           included. It prints nothing and never ends the process. No browser runs: the check is headless.
+ *           included. Each compiler run is stopped after `timeoutMs` (`BOARD_CHECK_TIMEOUT_MS` by default) and reported
+ *           as an `environment` error, so a hung compiler never hangs its caller. A solution config's references are
+ *           followed only while they stay under the root, so the check never runs a config from outside it. It
+ *           prints nothing and never ends the process. No browser runs: the check is headless.
  * Runtime: node
  * Governing contract: STA-3660 (the board checker of the stackra-design kit).
  */
@@ -17,6 +20,7 @@ import { spawnSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 
+import { BOARD_CHECK_TIMEOUT_MS } from "#node/design/constants/board-check-timeout-ms.constant";
 import { BOARD_ENVIRONMENT_RULE } from "#node/design/constants/board-environment-rule.constant";
 import { UI_ICON_REGISTRY } from "#node/design/constants/ui-icon-registry.constant";
 import { findInNodeModules } from "#node/design/functions/find-in-node-modules.function";
@@ -33,8 +37,18 @@ const TSC_GLOBAL_ERROR = /^error (TS\d+): (.*)$/;
 /** The file at the project root that lists the icon names the app registers itself. */
 const EXTRA_ICONS_FILE = "stackra.config.json";
 
-/** The compiler's output can be large; it is read whole, never streamed to the client. */
-const SPAWN = { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 } as const;
+/**
+ * How the compiler is spawned. Its output can be large; it is read whole, never streamed to the client. `timeout`
+ * stops a run that hangs (the error is then `ETIMEDOUT`), since the caller waits on it synchronously.
+ */
+const spawnOptions = (timeoutMs: number) =>
+  ({ encoding: "utf8", maxBuffer: 64 * 1024 * 1024, timeout: timeoutMs }) as const;
+
+/** Whether `path` (from the root, or absolute) is the root or under it. */
+const isUnderRoot = (root: string, path: string): boolean => {
+  const from = relative(root, resolve(root, path));
+  return from !== ".." && !from.startsWith(`..${sep}`) && !isAbsolute(from);
+};
 
 /** What one type check found. */
 type TypeCheck = {
@@ -55,7 +69,10 @@ const looseJson = (text: string): unknown =>
 const findTsc = (root: string) =>
   findInNodeModules(root, ".bin/tsc") ?? join(root, "node_modules/.bin/tsc");
 
-/** The tsconfigs a solution config points at, as paths from the root. */
+/**
+ * The tsconfigs a solution config points at, as paths from the root. A reference that leaves the root is dropped: the
+ * check reads and runs nothing from outside the folder it was given.
+ */
 function referencedConfigs(root: string, config: string): string[] {
   try {
     const references = (
@@ -65,6 +82,7 @@ function referencedConfigs(root: string, config: string): string[] {
     return references.flatMap((reference: { path?: unknown }) => {
       if (typeof reference?.path !== "string") return [];
       const path = resolve(root, dirname(config), reference.path);
+      if (!isUnderRoot(root, path)) return [];
       const file =
         existsSync(path) && statSync(path).isDirectory() ? join(path, "tsconfig.json") : path;
       return existsSync(file) ? [relative(root, file).split(sep).join("/")] : [];
@@ -75,10 +93,12 @@ function referencedConfigs(root: string, config: string): string[] {
 }
 
 /** The project files a tsconfig reaches. The compiler names every file it reads, the libraries too. */
-function reachedFiles(root: string, config: string): Set<string> {
+function reachedFiles(root: string, config: string, timeoutMs: number): Set<string> {
   const listed =
-    spawnSync(findTsc(root), ["-p", config, "--listFilesOnly"], { cwd: root, ...SPAWN }).stdout ??
-    "";
+    spawnSync(findTsc(root), ["-p", config, "--listFilesOnly"], {
+      cwd: root,
+      ...spawnOptions(timeoutMs),
+    }).stdout ?? "";
   return new Set(
     listed
       .split("\n")
@@ -98,6 +118,7 @@ function compile(
   files: readonly string[],
   targets: readonly string[],
   noEmit: boolean,
+  timeoutMs: number,
   depth = 0,
 ): TypeCheck {
   const tsc = findTsc(root);
@@ -110,12 +131,12 @@ function compile(
     ...(noEmit ? ["--noEmit", "--incremental", "false", "--composite", "false"] : []),
   ];
   const command = `tsc ${args.join(" ")}`;
-  const reached = reachedFiles(root, config);
+  const reached = reachedFiles(root, config, timeoutMs);
   const references = reached.size === 0 && depth < 4 ? referencedConfigs(root, config) : [];
   if (references.length > 0) {
     const parts = references.map((reference) => ({
       reference,
-      reached: reachedFiles(root, reference),
+      reached: reachedFiles(root, reference, timeoutMs),
     }));
     const union = new Set(parts.flatMap((part) => [...part.reached]));
     // Only the referenced configs that reach a checked file run; the others cannot say anything about it.
@@ -123,7 +144,7 @@ function compile(
       files.some((file) => part.reached.has(realPath(join(root, file)))),
     );
     const results = used.map((part) =>
-      compile(root, part.reference, files, targets, noEmit, depth + 1),
+      compile(root, part.reference, files, targets, noEmit, timeoutMs, depth + 1),
     );
     return {
       command: results.length > 0 ? results.map((result) => result.command).join(" && ") : command,
@@ -132,19 +153,23 @@ function compile(
       reached: union,
     };
   }
-  const run = spawnSync(tsc, args, { cwd: root, ...SPAWN });
+  const run = spawnSync(tsc, args, { cwd: root, ...spawnOptions(timeoutMs) });
   const environment = (message: string): TypeCheck => ({
     command,
     elsewhere: 0,
     findings: [{ file: config, line: 0, rule: BOARD_ENVIRONMENT_RULE, severity: "error", message }],
     reached,
   });
-  if (run.error !== undefined)
+  if (run.error !== undefined) {
+    const code = (run.error as NodeJS.ErrnoException).code;
     return environment(
-      (run.error as NodeJS.ErrnoException).code === "ENOENT"
+      code === "ENOENT"
         ? `tsc not found in node_modules/.bin of ${root} or any folder above it. Install the project's dependencies.`
-        : `tsc did not run: ${run.error.message}`,
+        : code === "ETIMEDOUT"
+          ? `tsc did not finish within ${String(timeoutMs)} ms and was stopped, so the types were not checked.`
+          : `tsc did not run: ${run.error.message}`,
     );
+  }
   const errors: { file: string; line: number; text: string }[] = [];
   for (const line of `${run.stdout}\n${run.stderr}`.split("\n")) {
     const inFile = TSC_ERROR.exec(line);
@@ -202,8 +227,9 @@ function typeCheck(
   files: readonly string[],
   targets: readonly string[],
   noEmit: boolean,
+  timeoutMs: number,
 ): TypeCheck {
-  const result = compile(root, config, files, targets, noEmit);
+  const result = compile(root, config, files, targets, noEmit, timeoutMs);
   const isExplained = result.reached.size === 0 && result.findings.length > 0;
   const missed = isExplained
     ? []
@@ -330,6 +356,7 @@ export function checkBoards(
     files,
     targets,
     options.noEmit === true,
+    options.timeoutMs ?? BOARD_CHECK_TIMEOUT_MS,
   );
   const defaults = registeredIcons(base);
   const extra = extraIconNames(base, options);

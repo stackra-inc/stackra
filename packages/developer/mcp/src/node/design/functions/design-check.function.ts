@@ -66,7 +66,10 @@ export function designCheck(
   }
   if (input.tsconfig !== undefined) {
     const config = resolve(root, input.tsconfig);
-    if (!isUnder(root, config) || !existsSync(config))
+    // A tsconfig that is a link to a file outside the working directory is refused like one outside it.
+    const isInside =
+      isUnder(root, config) && existsSync(config) && isUnder(cwd, realpathSync(config));
+    if (!isInside)
       return designFailure("tsconfig-not-found", `No tsconfig "${input.tsconfig}" under ${root}.`);
   }
   const report = checkBoards(root, [relative(root, real) || "."], {

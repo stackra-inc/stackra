@@ -1,7 +1,8 @@
 /**
  * Stackra file contract:
  * Purpose: unit tests of `nodeDesignSources`: the installed `@stackra/ui` and `@stackra/tokens` are found walking up
- *          from the working directory (directly or as a pnpm store copy), then in a child folder (the highest version
+ *          from the working directory (directly or as a pnpm store copy, the highest version of several compared
+ *          numerically), then in a child folder (the highest version
  *          wins and the folder is named), and an environment variable wins over both; tokens installed beside ui are
  *          found; the `stackra-ui` skill is found in a project skill folder, under the home folder or through its
  *          variable, and `STACKRA_CONTRACT` overrides its contract; a missing source fails only its own read, with
@@ -73,6 +74,14 @@ describe("nodeDesignSources", () => {
     withDir((dir) => {
       write(dir, ui("node_modules/.pnpm/@stackra+ui@0.36.0/node_modules/@stackra/ui"));
       expect(nodeDesignSources({ env: {}, cwd: dir }).icons().version).toBe("0.36.0");
+    });
+    // Several store copies: the highest version wins numerically, not by folder name (0.9.0 sorts after 0.34.0).
+    withDir((dir) => {
+      write(dir, {
+        ...ui("node_modules/.pnpm/@stackra+ui@0.34.0/node_modules/@stackra/ui", "0.34.0"),
+        ...ui("node_modules/.pnpm/@stackra+ui@0.9.0/node_modules/@stackra/ui", "0.9.0"),
+      });
+      expect(nodeDesignSources({ env: {}, cwd: dir }).icons().version).toBe("0.34.0");
     });
     withDir((dir) => {
       write(dir, {

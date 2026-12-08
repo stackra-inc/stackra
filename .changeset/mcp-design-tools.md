@@ -7,5 +7,7 @@
 result shapes. They read the installed `@stackra/ui` (the default icon registries) and `@stackra/tokens` (the web
 theme), and the components contract and hard rules of the `stackra-ui` skill (`STACKRA_UI_SKILL_DIR`, else the
 project's skill folders). They are headless: `design_check` runs the project's own `tsc --noEmit` and the board lint,
-reads only under the working directory and writes nothing. `./node` exports `nodeDesignSources`, the file-system
-driver of the `DesignSources` port, and `checkBoards`, the board check, for a host that runs it as a gate (STA-3660).
+reads only under the working directory (a solution tsconfig's references included) and writes nothing; each compiler
+run stops after five minutes (`timeoutMs`), so a hung compiler never hangs the server. `./node` exports
+`nodeDesignSources`, the file-system driver of the `DesignSources` port, and `checkBoards`, the board check, for a host
+that runs it as a gate (STA-3660).

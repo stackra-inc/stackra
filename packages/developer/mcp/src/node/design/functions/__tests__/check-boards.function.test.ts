@@ -2,8 +2,9 @@
  * Stackra file contract:
  * Purpose: unit tests of `checkBoards` with the real compiler: a clean board passes and a type error fails with its
  *          file and code; a solution tsconfig is followed through its references, and a file none reaches is an error
- *          (SW-04); node_modules above the project is found for the compiler and the icon names (SW-08); a missing or
- *          crashing compiler is an `environment` error, never a pass; the app's own icon names come from the options
+ *          (SW-04), and a reference that leaves the root is never followed; node_modules above the project is found for
+ *          the compiler and the icon names (SW-08); a missing, crashing or hung compiler (stopped after `timeoutMs`) is
+ *          an `environment` error, never a pass; the app's own icon names come from the options
  *          or `stackra.config.json`, and a bad config is an error (SW-14); an empty folder is a finding (SW-31); an
  *          incremental project that would emit is checked without writing anything (SW-37).
  * Boundary: test only; throwaway projects in the OS temp directory whose node_modules link the workspace's installed
@@ -128,6 +129,38 @@ describe("checkBoards", { timeout: 120_000 }, () => {
           message: expect.stringMatching(/did not complete.*boom/),
         }),
       );
+      // A compiler that hangs is stopped after timeoutMs and reported, so the caller (the MCP server) never hangs.
+      writeFileSync(join(dir, "node_modules", ".bin", "tsc"), "#!/bin/sh\nexec sleep 30\n");
+      const hung = checkBoards(dir, ["src"], { noEmit: true, timeoutMs: 300 });
+      expect(hung.ok).toBe(false);
+      expect(hung.findings).toContainEqual(
+        expect.objectContaining({
+          rule: BOARD_ENVIRONMENT_RULE,
+          message: expect.stringMatching(/did not finish within 300 ms/),
+        }),
+      );
+    });
+  });
+
+  it("never follows a solution config's reference out of the root", () => {
+    withDir((dir) => {
+      install(dir);
+      const app = join(dir, "app");
+      write(dir, {
+        // A config outside the project that would reach its file: following it would type-check from outside.
+        "outside/tsconfig.json": tsconfig(["../app/src"]),
+      });
+      write(app, {
+        "tsconfig.json": JSON.stringify({
+          files: [],
+          references: [{ path: "../outside" }],
+        }),
+        "src/ok.ts": "export const m: number = 1;\n",
+      });
+      const report = checkBoards(app, ["src/ok.ts"], { noEmit: true });
+      expect(report.ok).toBe(false);
+      expect(report.typeCheck.command).not.toContain("outside");
+      expect(typeErrors(report)[0]?.message).toMatch(/reaches no files|solution config/);
     });
   });
 

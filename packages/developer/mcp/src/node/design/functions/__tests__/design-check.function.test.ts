@@ -1,7 +1,7 @@
 /**
  * Stackra file contract:
  * Purpose: unit tests of `designCheck`: a path outside the working directory, however written, and a link inside it
- *          that points outside are refused before anything is read; a missing path and an unknown tsconfig fail by
+ *          that points outside (a board or a tsconfig) are refused before anything is read; a missing path and an unknown tsconfig fail by
  *          code; a board folder is checked from its nearest tsconfig, with the findings, the project folder and the
  *          note in the answer.
  * Boundary: test only; throwaway folders in the OS temp directory; the board check runs the workspace's installed
@@ -54,6 +54,18 @@ describe("designCheck", { timeout: 120_000 }, () => {
         ok: false,
         error: { code: "outside-working-directory" },
       });
+      // A tsconfig inside that links to one outside is refused before the compiler reads it.
+      write(dir, {
+        "outside/tsconfig.json": "{}",
+        "cwd/boards/a.board.tsx": "export const B = 1;\n",
+      });
+      symlinkSync(join(dir, "outside", "tsconfig.json"), join(dir, "cwd", "tsconfig.link.json"));
+      expect(
+        designCheck(
+          { path: "boards", tsconfig: "tsconfig.link.json" },
+          fakeSources(join(dir, "cwd")),
+        ),
+      ).toMatchObject({ ok: false, error: { code: "tsconfig-not-found" } });
     });
   });
 
