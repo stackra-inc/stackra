@@ -79,16 +79,26 @@ describe("layout primitives (web)", () => {
     for (const id of ["stack", "cluster", "grid"]) {
       expect(screen.getByTestId(id).className.split(" ")).toContain(SHRINK);
     }
-    // A Stack block is also capped at the column, whatever its alignment.
-    expect(screen.getByTestId("stack").className.split(" ")).toContain(CAP);
+    // A stretched Stack block is already the column's width, so it gets no cap: the cap sits in the utilities layer
+    // and would raise a HeroUI component's own narrower `max-width` (a RangeCalendar's) to the full column.
+    expect(screen.getByTestId("stack").className.split(" ")).not.toContain(CAP);
     // A Cluster wraps by default.
     expect(screen.getByTestId("cluster").className.split(" ")).toContain("flex-wrap");
   });
 
+  it.each(["start", "center", "end"] as const)(
+    "caps a Stack block at the column's width when it sits at the %s, sized to its content",
+    (align) => {
+      render(<Stack data-testid="stack" align={align} />);
+      expect(classes("stack")).toContain(CAP);
+      expect(classes("stack")).toContain(SHRINK);
+    },
+  );
+
   it("keeps a single line or the content widths only when asked", () => {
     render(
       <>
-        <Stack data-testid="stack" isContentSized />
+        <Stack data-testid="stack" align="start" isContentSized />
         <Cluster data-testid="line" isSingleLine />
         <Cluster data-testid="sized" isContentSized />
         <Grid data-testid="grid" isContentSized />
