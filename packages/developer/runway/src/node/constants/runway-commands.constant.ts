@@ -1,7 +1,7 @@
 /**
  * Stackra file contract:
  * Purpose: `RUNWAY_COMMANDS`, the `runway` binary's commands on @stackra/console (ADR 0506 decision 8): plan, deploy,
- *          promote, rollback, status, validate, drift, `secrets sync`, `env check` and `env orphans`
+ *          promote, rollback, status, validate, drift, `cutover checklist` (STA-3688), `secrets sync`, `env check` and `env orphans`
  *          (STA-2104), `evidence` (ADR 0533), `migrations:record` (STA-2866), `principals` (STA-3586), `show` (the resolved
  *          configuration, plan item A42) and the image step `image:publish` / `image:verify` (STA-609,
  *          ADR 0174). No passthrough command is left.
@@ -11,6 +11,7 @@
  */
 import type { CommandClass } from "@stackra/console";
 
+import { RunwayCutoverChecklistCommand } from "#node/commands/runway-cutover-checklist.command";
 import { RunwayDeployCommand } from "#node/commands/runway-deploy.command";
 import { RunwayDriftCommand } from "#node/commands/runway-drift.command";
 import { RunwayEnvCheckCommand } from "#node/commands/runway-env-check.command";
@@ -39,6 +40,7 @@ export const RUNWAY_COMMANDS: readonly CommandClass[] = Object.freeze([
   RunwayValidateCommand,
   RunwayShowCommand,
   RunwayDriftCommand,
+  RunwayCutoverChecklistCommand,
   RunwaySecretsSyncCommand,
   RunwaySecretsDecryptCommand,
   RunwayEnvCheckCommand,
