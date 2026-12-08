@@ -252,6 +252,13 @@
       "project": ["src/**/*.{ts,tsx}"],
       "ignoreDependencies": ["@stackra/outbox"],
     },
+    // @stackra/events: gen's wiring of the store-account connections imports @stackra/actions, which needs
+    // @stackra/events beside it (generated_dependency_missing names both, STA-3666); no source or gen file imports it.
+    "packages/infrastructure/infra-mobile": {
+      "entry": ["stackra.config.ts", ".stackra/**/*.{ts,tsx}"],
+      "project": ["src/**/*.{ts,tsx}"],
+      "ignoreDependencies": ["@stackra/events"],
+    },
     "packages/communication/webhooks": {
       "entry": ["stackra.config.ts", ".stackra/**/*.{ts,tsx}"],
       "project": ["src/**/*.{ts,tsx}"],
