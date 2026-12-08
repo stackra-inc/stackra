@@ -18,7 +18,8 @@ export const FREE_TURNSTILE: ComponentEntry = {
   exportName: "Turnstile",
   parts: ["Turnstile"],
   hero: {},
-  examples: [{ id: "basics", card: true }, { id: "blocked" }],
+  // `visible` opts back into the always-shown box; the default is invisible (STA-3681).
+  examples: [{ id: "basics", card: true }, { id: "blocked" }, { id: "visible" }],
   related: ["free/form", "free/form-field"],
   tokens: ["radius.field"],
   keywords: ["captcha", "bot check", "cloudflare", "challenge", "spam"],
