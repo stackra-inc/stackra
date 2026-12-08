@@ -2,8 +2,10 @@
  * Stackra file contract:
  * Purpose: `serveLocalMcp(options)`, the local developer MCP behind `stackra mcp`: answers `initialize`, `ping`,
  *          `tools/list` and `tools/call` over stdio with the `LOCAL_TOOLS` (manifest reads and the CLI's `new`, `gen`,
- *          `validate` and `verify`; `new` takes exactly the kinds the CLI passes as `newKinds`, STA-3659) and every
- *          tool of the engine's local tools server, proxied as `runtime_<name>`
+ *          `validate` and `verify`; `new` takes exactly the kinds the CLI passes as `newKinds`, STA-3659), the seven
+ *          `DESIGN_TOOLS` (`design_*`, read from the installed `@stackra/ui` and `@stackra/tokens` and the
+ *          `stackra-ui` skill through the `design` sources, STA-3660) and every tool of the engine's local tools
+ *          server, proxied as `runtime_<name>`
  *          (the engine's own name after the prefix), with the `ENCORE_TOOL_NOTES` note before its description (the
  *          engine's `query_database` points to `db_query`, STA-2906); `resources/list`, `resources/templates/list` and
  *          `resources/read` with `stackra://guidelines`, the manifests and the rules and skills of
@@ -12,13 +14,15 @@
  *          input (piped requests) still gets an answer to every request it sent (`connectMcp` drains, STA-3462 R17);
  *          an abort stops at once, without waiting for an answer still underway, even while such a drain runs.
  * Boundary: every write runs through the given `StackraRunner`, the CLI's own commands and gates; this file writes
- *           nothing itself. Tool and prompt arguments are checked before anything runs; resources and prompts only
- *           read files. The skill set is loaded on the first resource or prompt request, never by `initialize` or a
- *           tool request, and a failed load is retried by the next request. The hosted mode of ADR 0282 is a
- *           separate deployment, not this server.
+ *           nothing itself; the design tools only read (`design_check` runs the project's compiler with `--noEmit`,
+ *           headless) and read their sources lazily, so a missing package fails only the tool that needs it. Tool and
+ *           prompt arguments are checked before anything runs; resources and prompts only read files. The skill set
+ *           is loaded on the first resource or prompt request, never by `initialize` or a tool request, and a failed
+ *           load is retried by the next request. The hosted mode of ADR 0282 is a separate deployment, not this
+ *           server.
  * Runtime: node
  * Governing contract: ADR 0282 (decision 5: local mode; decisions 6 and 7: layer 1 only); R-29 (`stackra mcp` proxies
- *                     the engine's local tools); STA-2919 (resources and prompts).
+ *                     the engine's local tools); STA-2919 (resources and prompts); STA-3660 (the design tools).
  */
 import type { AgentDocument } from "@stackra/skills";
 import { loadSkillSet } from "@stackra/skills/node";
@@ -29,6 +33,9 @@ import { LOCAL_PROMPTS } from "#node/constants/local-prompts.constant";
 import { LOCAL_RESOURCE_TEMPLATES } from "#node/constants/local-resource-templates.constant";
 import { LOCAL_TOOLS } from "#node/constants/local-tools.constant";
 import { MCP_PROTOCOL_VERSIONS } from "#node/constants/mcp-protocol-versions.constant";
+import { DESIGN_TOOLS } from "#node/design/constants/design-tools.constant";
+import { callDesignTool } from "#node/design/functions/call-design-tool.function";
+import { nodeDesignSources } from "#node/design/functions/node-design-sources.function";
 import { McpProtocolError } from "#node/errors/mcp-protocol.error";
 import { argumentsOf } from "#node/functions/arguments-of.function";
 import { connectMcp } from "#node/functions/connect-mcp.function";
@@ -102,6 +109,15 @@ export async function serveLocalMcp(options: ServeLocalMcpOptions): Promise<void
   // The `new` tool's arguments: an enum of the kinds the CLI passes (its own `newKinds()`), else the open form. One
   // schema serves both `tools/list` and `tools/call`, so what is listed is what is accepted (STA-3659).
   const newInput = newToolInput(options.newKinds);
+  // The design tools read through the `design` sources (the file-system driver by default, rooted where the server
+  // is); `null` serves none. A command tool of the same name replaces a design tool, as it does a built-in one.
+  const design =
+    options.design === null ? null : (options.design ?? nodeDesignSources({ cwd: root }));
+  const designTools = new Map(
+    (design === null ? [] : DESIGN_TOOLS)
+      .filter((tool) => !commandTools.has(tool.name))
+      .map((tool) => [tool.name, tool]),
+  );
 
   // The resources and prompts read the open conventions of @stackra/skills, loaded once on first use: `initialize`
   // and the tools never pay for the read. `??=` assigns only after `loadSkillSet()` returns, so a load that throws
@@ -109,6 +125,7 @@ export async function serveLocalMcp(options: ServeLocalMcpOptions): Promise<void
   let documents: readonly AgentDocument[] | undefined = options.skills;
   const toolNames: ReadonlySet<string> = new Set([
     ...Object.keys(LOCAL_TOOLS),
+    ...designTools.keys(),
     ...commandTools.keys(),
   ]);
   const knowledge = (): LocalKnowledge => {
@@ -120,6 +137,9 @@ export async function serveLocalMcp(options: ServeLocalMcpOptions): Promise<void
     const { name, arguments: args } = (params ?? {}) as { name?: unknown; arguments?: unknown };
     if (typeof name !== "string")
       throw new McpProtocolError(-32_602, "tools/call needs a tool name");
+    const fromDesign = designTools.get(name);
+    if (fromDesign !== undefined && design !== null)
+      return callDesignTool(fromDesign, args, design);
     const fromCommand = commandTools.get(name);
     if (fromCommand !== undefined) {
       // The command's own --json document is the structured result; its exit code decides isError.
@@ -219,6 +239,12 @@ export async function serveLocalMcp(options: ServeLocalMcpOptions): Promise<void
                 }),
                 annotations: { readOnlyHint: tool.readOnly },
               })),
+            ...[...designTools.values()].map((tool) => ({
+              name: tool.name,
+              description: tool.description,
+              inputSchema: z.toJSONSchema(tool.input, { io: "input" }),
+              annotations: { readOnlyHint: true },
+            })),
             ...[...commandTools.values()].map((tool) => ({
               name: tool.name,
               description: tool.description,
