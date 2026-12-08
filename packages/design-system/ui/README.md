@@ -365,6 +365,83 @@ and `isKeyboardDismissDisabled` govern how it closes; `placement` is a reading-d
 - `ProgressBar` and `ProgressCircle` take a required `label`; no `value` means indeterminate. Native draws both itself with
   `react-native-reanimated` and, for the ring, `react-native-svg`.
 
+## Drawers addressed by the URL
+
+The address bar owns these drawers (web, STA-3051): a link opens the same drawer at the same step, a reload keeps it,
+and Back closes it. They are built on the package's `Sheet` (HeroUI's Sheet).
+
+| Part                | What it is                                                                                                      |
+| ------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `RouteDrawer`       | The route binding: the element of a child route; opens on mount, and `onClose` leaves the route after the exit |
+| `StackedDrawer`     | A layer over the drawer it is declared in, opened with `useDrawerStack().open(id)`, addressed by `?layer=`      |
+| `OverlayDrawer`     | The overlay base, controlled by `isOpen` and `onOpenChange`, for a drawer the page opens itself                 |
+| `ResourceDrawer`    | The layout: Back, title, subtitle, chips and Close; a pinned toolbar; one scrolling body; a sticky footer       |
+| `DrawerUrlProvider` | Hands the drawers the app's address adapter (`DrawerUrl`: read a parameter, replace some)                       |
+| `useDrawerStep`     | The step of a stepped drawer, kept as `?step=2` (the first step has none), written with replace                 |
+| `useDrawerLayer`    | The layer the caller sits in: `setDirty`, `requestClose` (asks first when dirty), `forceClose` (after a save)   |
+
+- **Sizes.** `narrow` 560 px (the default), `standard` 760 px, `wide` 1040 px and `full`. The inner edge resizes a side
+  drawer from 480 to 1280 px; let go within 40 px of a size, it snaps to it; the arrows step between the sizes, Home
+  and End go to the narrow size and the widest. The width is remembered in the browser for each `kind`.
+- **Layers.** At most three: the drawer and two stacked layers. The third opens as a page (`full`); a fourth is refused
+  with a console error.
+- **Form.** From 900 px a side drawer from the inline end (the left in Arabic); below, a bottom sheet that rests at
+  60 % unless it holds a form (`isForm`); below 640 px a form fills the screen. `preview` puts a live preview beside
+  the drawer, with no scrim, from 1024 px.
+- **One scrim.** The page colour at 55 % over a 6 px blur on the bottom layer only, solid under reduced transparency
+  (the system's or the app's setting).
+- **Keys.** Escape closes the top layer (an open picker first) and asks inside the drawer when it holds edits; ⌘↵
+  presses the `ResourceDrawer`'s primary action; ⌘[ closes the top layer; focus goes back to what opened the drawer.
+- **Transition gate.** A drawer holds `OVERLAY_GATE` while it moves; a stacked layer, the next route's drawer or the
+  discard question opens only once it is idle. App code that opens its own dialog after a drawer closes awaits
+  `OVERLAY_GATE.whenIdle()`.
+
+`@stackra/ui` imports no router. With React Router, the adapter is a few lines; put the provider once, inside the
+router:
+
+```tsx
+import { DrawerUrlProvider, type DrawerUrl } from "@stackra/ui/react";
+import { useMemo } from "react";
+import { useSearchParams } from "react-router";
+
+function useRouterDrawerUrl(): DrawerUrl {
+  const [params, setParams] = useSearchParams();
+  return useMemo<DrawerUrl>(
+    () => ({
+      get: (name) => params.get(name),
+      replace: (changes) =>
+        void setParams(
+          (current) => {
+            const next = new URLSearchParams(current);
+            for (const [name, value] of Object.entries(changes))
+              if (value === null) next.delete(name);
+              else next.set(name, value);
+            return next;
+          },
+          { replace: true },
+        ),
+    }),
+    [params, setParams],
+  );
+}
+
+// The drawer is the element of a child route; closing it goes back to the list, replacing the entry.
+<Route
+  path="invoices/:id"
+  element={
+    <RouteDrawer kind="invoice" size="standard" onClose={() => navigate("..", { replace: true })}>
+      <InvoiceDrawer />
+    </RouteDrawer>
+  }
+/>;
+```
+
+A page with no router passes `useHistoryDrawerUrl()`, the adapter over the browser's History API.
+
+`Drawer` stays as it was (400, 560, 720 px and full, on HeroUI's Drawer). A drawer that should have an address moves to
+`RouteDrawer` or `StackedDrawer`: `Drawer` `sm` (400 px) becomes `narrow` (560 px) and `lg` (720 px) becomes `standard`
+(760 px); its parts become `ResourceDrawer`'s props.
+
 ## Charts
 
 Stackra draws its own charts (STA-1371): Recharts on web, Victory Native and Skia on native, one contract in

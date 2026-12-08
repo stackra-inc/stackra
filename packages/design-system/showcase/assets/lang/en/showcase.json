@@ -589,6 +589,11 @@
         "description": "Floating content anchored to a trigger.",
         "keywords": "floating, overlay, bubble"
       },
+      "route_drawer": {
+        "title": "Route drawer",
+        "description": "A drawer the address bar owns: a link opens it, a reload keeps its step, Back closes it.",
+        "keywords": "route, url, address, drawer, stacked drawer, steps"
+      },
       "route_overlay": {
         "title": "Route overlay",
         "description": "Opens a route as a modal or a drawer over the page.",
@@ -3436,6 +3441,24 @@
         },
         "reposition": {
           "title": "Re-anchoring"
+        }
+      },
+      "route_drawer": {
+        "basic": {
+          "title": "Basic"
+        },
+        "route": {
+          "title": "Opened by a link",
+          "note": "The drawer, its step and its stacked layers are in the page address: a reload keeps them and Back closes the drawer."
+        },
+        "stacked": {
+          "title": "Stacked layers"
+        },
+        "unsaved": {
+          "title": "Unsaved edits"
+        },
+        "preview": {
+          "title": "Preview beside the drawer"
         }
       },
       "route_overlay": {
@@ -7558,6 +7581,24 @@
           "what": "A wrapper that animates content into view.",
           "when": "Use it for hero sections and content that loads in.",
           "rtl": "Slides start from the start edge, so they mirror in Arabic."
+        },
+        "route_drawer": {
+          "headline": "A drawer with an address.",
+          "intro": "Create and edit one record in a drawer the address bar owns: a link opens it at the same step, a reload keeps it, and Back closes it. Stack up to three layers, resize it, and keep a preview beside it.",
+          "tags": "Routing · Steps · Stacking",
+          "what": "A drawer whose open state, step and stacked layers live in the URL.",
+          "when": "Use it to create or edit one record from a list, in up to six steps.",
+          "rtl": "It opens from the end edge, so from the left in Arabic; the resize edge and the Back chevron mirror.",
+          "when_not": "For a list, a record page or a report; use a page.",
+          "do_1": "Give each kind of drawer a kind, so its width is remembered.",
+          "do_2": "Mark the drawer as holding edits, so a close asks first.",
+          "dont_1": "Do not stack more than three layers; the third opens as a page.",
+          "dont_2": "Do not ask with a separate dialog; the question sits inside the drawer.",
+          "alternative": {
+            "drawer": "For a drawer the page opens and closes itself.",
+            "sheet": "For a quick pick swiped up from the bottom.",
+            "route_overlay": "For a modal or a sheet whose open state is a route."
+          }
         },
         "route_overlay": {
           "headline": "Open details without losing the list.",

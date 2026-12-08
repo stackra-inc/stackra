@@ -4041,6 +4041,11 @@
       "file": "src/routes/rich-text-editor/rich-text-editor.route.ts"
     },
     {
+      "key": "route_drawer",
+      "class": "RouteDrawerRoute",
+      "file": "src/routes/route-drawer/route-drawer.route.ts"
+    },
+    {
       "key": "route_overlay",
       "class": "RouteOverlayRoute",
       "file": "src/routes/route-overlay/route-overlay.route.ts"

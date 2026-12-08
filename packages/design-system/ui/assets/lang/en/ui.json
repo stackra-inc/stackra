@@ -894,6 +894,18 @@
     "expand": "Expand panel",
     "close_escape": "{label}, Esc"
   },
+  "route_drawer": {
+    "back": "Back",
+    "close": "Close",
+    "cancel": "Cancel",
+    "resize": "Resize drawer",
+    "preview": "Preview",
+    "close_layer": "Close this layer",
+    "discard_title": "Discard unsaved changes?",
+    "discard_body": "The changes you made here will be lost.",
+    "discard_keep": "Keep editing",
+    "discard_confirm": "Discard"
+  },
   "import_dialog": {
     "title": "Import",
     "close": "Close",

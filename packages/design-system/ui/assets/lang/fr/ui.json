@@ -894,6 +894,18 @@
     "expand": "Agrandir le panneau",
     "close_escape": "{label}, Esc"
   },
+  "route_drawer": {
+    "back": "Retour",
+    "close": "Fermer",
+    "cancel": "Annuler",
+    "resize": "Changer la largeur du panneau",
+    "preview": "Aperçu",
+    "close_layer": "Fermer ce niveau",
+    "discard_title": "Abandonner les modifications non enregistrées ?",
+    "discard_body": "Les modifications faites ici seront perdues.",
+    "discard_keep": "Continuer à modifier",
+    "discard_confirm": "Abandonner"
+  },
   "import_dialog": {
     "title": "Importer",
     "close": "Fermer",

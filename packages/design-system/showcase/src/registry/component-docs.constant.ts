@@ -222,6 +222,18 @@ export const COMPONENT_DOCS: Readonly<Record<string, ComponentDoc>> = {
     alternatives: ["free/drawer", "free/action-menu"],
     rules: TWO,
   },
+  "free/route-drawer": {
+    keyboard: [
+      { keys: ["Tab"], action: "cycle_focus" },
+      DISMISS,
+      { keys: ["Mod+Enter"], action: "confirm" },
+      { keys: ["Mod+["], action: "close" },
+      { keys: ["←", "→", "Home", "End"], action: "resize" },
+    ],
+    anatomy: ["backdrop", "panel", "back", "header", "toolbar", "body", "footer"],
+    alternatives: ["free/drawer", "free/sheet", "free/route-overlay"],
+    rules: TWO,
+  },
   "free/popover": {
     keyboard: [ACTIVATE[0], DISMISS],
     anatomy: ["trigger", "arrow", "content"],

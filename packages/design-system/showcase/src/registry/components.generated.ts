@@ -217,6 +217,7 @@ import { FREE_REQUIREMENTS_CENTER } from "#src/registry/components/free/requirem
 import { FREE_RESULT } from "#src/registry/components/free/result";
 import { FREE_REVEAL } from "#src/registry/components/free/reveal";
 import { FREE_RICH_TEXT_EDITOR } from "#src/registry/components/free/rich-text-editor";
+import { FREE_ROUTE_DRAWER } from "#src/registry/components/free/route-drawer";
 import { FREE_ROUTE_OVERLAY } from "#src/registry/components/free/route-overlay";
 import { FREE_ROUTE_PROGRESS } from "#src/registry/components/free/route-progress";
 import { FREE_RULE_BUILDER } from "#src/registry/components/free/rule-builder";
@@ -576,6 +577,7 @@ export const COMPONENTS: readonly ComponentEntry[] = Object.freeze([
   FREE_MODAL,
   FREE_POPCONFIRM,
   FREE_POPOVER,
+  FREE_ROUTE_DRAWER,
   FREE_ROUTE_OVERLAY,
   FREE_SHEET,
   FREE_TOOLTIP,

@@ -162,6 +162,19 @@ export const UI_KEYS = keys({
       "word",
     ],
     drawer: ["resize", "back", "expand", "close_escape"],
+    // The drawers addressed by the URL (STA-3051): OverlayDrawer, RouteDrawer, StackedDrawer and ResourceDrawer.
+    route_drawer: [
+      "back",
+      "close",
+      "cancel",
+      "resize",
+      "preview",
+      "close_layer",
+      "discard_title",
+      "discard_body",
+      "discard_keep",
+      "discard_confirm",
+    ],
     widget_frame: [
       "loading",
       "empty",
