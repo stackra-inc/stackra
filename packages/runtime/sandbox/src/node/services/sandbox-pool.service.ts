@@ -26,12 +26,10 @@ import { Duration } from "@stackra/contracts";
 
 import type { SandboxFetchProxy } from "#contracts/index";
 import { originOf } from "#core/functions/origin-of.function";
-import {
-  SandboxCodeFailedError,
-  SandboxLimitExceededError,
-  type SandboxRequest,
-  type SandboxResult,
-} from "#core/index";
+import { SandboxCodeFailedError } from "#core/errors/sandbox-code-failed.error";
+import { SandboxLimitExceededError } from "#core/errors/sandbox-limit-exceeded.error";
+import type { SandboxRequest } from "#core/types/sandbox-request.type";
+import type { SandboxResult } from "#core/types/sandbox-result.type";
 import { SANDBOX_POOL_DEFAULTS } from "#node/constants/sandbox-pool-defaults.constant";
 import type { PoolReply } from "#node/types/pool-reply.type";
 import type { PoolRequest } from "#node/types/pool-request.type";
