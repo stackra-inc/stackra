@@ -4,7 +4,8 @@
  *          `--internal` and a spec with no gateway, and starts the container on the fenced network with the tenant
  *          label and the proxy environment; `exec` runs under `timeout -s KILL` and reports a kill as a timeout;
  *          another tenant's ref is "not found"; files go through `cat` and `sh`; `restore` refuses another tenant's
- *          snapshot image; `destroy` removes only the tenant's own container.
+ *          snapshot image; `destroy` removes only the tenant's own container; the ownership check fails closed for an
+ *          empty tenant (an unlabelled container reads back "") and for a name that is not a sandbox's.
  * Boundary: test only; `runDocker` is replaced, so no docker runs. The real conformance run against Docker is the
  *           integration tier's (a CI job with a Docker daemon).
  * Runtime: node (vitest)
@@ -45,7 +46,7 @@ const SPEC: SandboxSpec = {
 /** A scripted docker: an internal network, and every container labelled `ten_1`. */
 const ordinary = (args: readonly string[]): Partial<DockerRunResult> => {
   if (args[0] === "network") return { stdout: Buffer.from("true\n") };
-  if (args[0] === "inspect" || (args[0] === "image" && args[1] === "inspect"))
+  if ((args[0] === "container" || args[0] === "image") && args[1] === "inspect")
     return { stdout: Buffer.from("ten_1\n") };
   if (args.includes("cat")) return { stdout: Buffer.from([0, 1, 2]) };
   return { code: 0 };
@@ -122,6 +123,37 @@ describe(DockerSandboxHostDriver, () => {
     expect(docker.calls.some((call) => call[0] === "rm")).toBe(false);
     await driver.destroy(ref);
     expect(docker.calls.find((call) => call[0] === "rm")).toEqual(["rm", "-f", ref.id]);
+  });
+
+  it("fails closed for an empty tenant and for a container that is not a sandbox", async () => {
+    const driver = host();
+    const ref = await driver.create(SPEC);
+    const run = { command: ["true"], timeoutMs: 1000 };
+    // Every container reads back an empty label, as an unlabelled one (the gateway, a database) does.
+    docker.answer = (args) =>
+      args[1] === "inspect" ? { stdout: Buffer.from("\n") } : ordinary(args);
+    const scopeless = { ...ref, scopeId: "" };
+    await expect(driver.exec(scopeless, run)).rejects.toMatchObject({
+      code: "sandbox_host_not_found",
+    });
+    await driver.destroy(scopeless);
+    expect(docker.calls.some((call) => call[0] === "rm")).toBe(false);
+    const orphan = { id: "postgres:16", sandboxId: ref.id, scopeId: "", region: "eu" };
+    await expect(driver.restore(orphan, { ...SPEC, scopeId: "" })).rejects.toMatchObject({
+      code: "sandbox_host_not_found",
+    });
+    await expect(driver.create({ ...SPEC, scopeId: "" })).rejects.toMatchObject({
+      code: "sandbox_host_failed",
+    });
+    // A name outside the sandbox prefix is never looked up, even with the right tenant.
+    docker.calls = [];
+    docker.answer = ordinary;
+    const foreign = { ...ref, id: "postgres" };
+    await expect(driver.readFile(foreign, "/etc/passwd")).rejects.toMatchObject({
+      code: "sandbox_host_not_found",
+    });
+    await driver.destroy(foreign);
+    expect(docker.calls).toEqual([]);
   });
 
   it("reads, writes and lists files inside the container", async () => {
