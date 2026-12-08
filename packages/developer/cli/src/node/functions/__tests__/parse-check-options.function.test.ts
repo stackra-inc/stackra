@@ -1,8 +1,8 @@
 /**
  * Stackra file contract:
- * Purpose: unit tests of `parseCheckOptions`: every phase but `test` by default, `--only`/`--skip`, alias presets that
- *          flags override, `--with-tests`, the retired `spec` name accepted for one release, and the usage errors for
- *          an unknown phase or format.
+ * Purpose: unit tests of `parseCheckOptions`: every phase but `test`, `coverage` and the gate-only `design` by default,
+ *          `design` only when named, `--only`/`--skip`, alias presets that flags override, `--with-tests`, the
+ *          retired `spec` name accepted for one release, and the usage errors for an unknown phase or format.
  * Boundary: test only.
  * Runtime: node (vitest)
  * Governing contract: ADR 0282 (decision 3); ADR 0022 (test placement).
@@ -27,7 +27,6 @@ describe("parseCheckOptions", () => {
       "hooks",
       "gen",
       "typecheck",
-      "design",
       "catalogues",
     ]);
     expect(options).toMatchObject({
@@ -52,12 +51,17 @@ describe("parseCheckOptions", () => {
       "hooks",
       "gen",
       "typecheck",
-      "design",
       "catalogues",
       "test",
       "coverage",
     ]);
     expect(parseCheckOptions({ only: "test" }, {}).phases).toEqual(["test"]);
+    // The gate-only design phase runs only when named, never by default or with --with-tests.
+    expect(parseCheckOptions({ only: "design" }, {}).phases).toEqual(["design"]);
+    expect(parseCheckOptions({}, { only: ["bypass", "design"] }).phases).toEqual([
+      "bypass",
+      "design",
+    ]);
     expect(parseCheckOptions({ only: "coverage" }, {}).phases).toEqual(["coverage"]);
     expect(parseCheckOptions({ only: "lint", "with-tests": true }, {}).phases).toEqual([
       "lint",

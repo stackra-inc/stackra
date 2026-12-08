@@ -3,8 +3,9 @@
  * Purpose: unit tests of `runGates` over stand-in phases in a real git repository: it runs only the gate phases, every
  *          one even after a failure; writes `.stackra/gates.json` with the verdict, the commit, the fingerprint, the
  *          rows and the findings; exits 0 only when green (a red phase or a gap is 1); reports the `GatesReport` as
- *          its `--json` data. `--verify` exits 0 only on a green report made on the tree as it is now, and refuses a
- *          missing, unreadable, red or stale report, naming the reason.
+ *          its `--json` data; refuses `--only`, `--skip` and `--affected`, which would narrow the gates. `--verify` exits
+ *          0 only on a green report made on the tree as it is now, and refuses a missing, unreadable, red or stale
+ *          report, or one that leaves a gate out, naming the reason.
  * Boundary: test only; `CHECK_PHASES` is replaced, so no tool runs; the CI variables are cleared.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0282 (decision 3); STA-3633.
@@ -17,6 +18,7 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { CI_VARIABLES } from "#node/constants/ci-variables.constant";
+import { CliUsageError } from "#node/errors/cli-usage.error";
 import { NOT_INSTALLED_OUTCOME } from "#node/constants/not-installed-outcome.constant";
 import { captureIo } from "#node/functions/capture-io.function";
 import { runGates } from "#node/functions/run-gates.function";
@@ -180,5 +182,29 @@ describe(runGates, () => {
     const red = await gates(root, { verify: true });
     expect(red.code).toBe(1);
     expect(red.text).toContain("the gates are red");
+  });
+
+  it("refuses the flags that would narrow the gates, and runs nothing", async () => {
+    const root = repository();
+    // `--skip design` or `--affected` would otherwise write a green report that `--verify` accepts.
+    await expect(gates(root, { skip: "design" })).rejects.toBeInstanceOf(CliUsageError);
+    await expect(gates(root, { only: "config" })).rejects.toBeInstanceOf(CliUsageError);
+    await expect(gates(root, { affected: true })).rejects.toBeInstanceOf(CliUsageError);
+    expect(state.ran).toEqual([]);
+    // `--affected` left off (false) is no narrowing.
+    expect((await gates(root, { affected: false })).code).toBe(0);
+  });
+
+  it("refuses a green report that leaves a gate out", async () => {
+    const root = repository();
+    await gates(root);
+    const path = join(root, ".stackra/gates.json");
+    const report = reportAt(root);
+    const partial = { ...report, phases: report.phases.filter((row) => row.phase !== "design") };
+    writeFileSync(path, `${JSON.stringify(partial, null, 2)}\n`);
+    const verified = await gates(root, { verify: true });
+    expect(verified.code).toBe(1);
+    expect(verified.data).toMatchObject({ status: "gap", fresh: false });
+    expect(verified.text).toContain("does not cover design");
   });
 });

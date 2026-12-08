@@ -2,8 +2,9 @@
  * Stackra file contract:
  * Purpose: `CHECK_PHASES`, the phases of `stackra check` in run order: cheap and independent first (config, format, spelling,
  *          secrets need no install), then source-only (structure, docs, lint, the app's no-bypass imports), then
- *          install-needing (gen, typecheck, the app's boards and screens through the design checker, catalogues, and
- *          the opt-in test and coverage). The `spec` phase left with the spec gate (owner's ruling of 2026-12-04).
+ *          install-needing (gen, typecheck, the app's boards and screens through the design checker, which runs only
+ *          when named, as `stackra gates` does (`GATE_ONLY_PHASES`), catalogues, and the opt-in test and coverage).
+ *          The `spec` phase left with the spec gate (owner's ruling of 2026-12-04).
  * Boundary: data only.
  * Runtime: node
  * Governing contract: ADR 0282 (decision 3); the quality-gate coverage audit of 2026-10-27 (proposed `stackra check`);
