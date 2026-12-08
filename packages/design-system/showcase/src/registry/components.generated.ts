@@ -260,6 +260,7 @@ import { FREE_STATUS_BADGE } from "#src/registry/components/free/status-badge";
 import { FREE_STATUS_INDICATOR } from "#src/registry/components/free/status-indicator";
 import { FREE_STEPPER } from "#src/registry/components/free/stepper";
 import { FREE_SUCCESS_STATE } from "#src/registry/components/free/success-state";
+import { FREE_STORE_ACCOUNT_CONNECTION } from "#src/registry/components/free/store-account-connection";
 import { FREE_SUNBURST_CHART } from "#src/registry/components/free/sunburst-chart";
 import { FREE_SURFACE } from "#src/registry/components/free/surface";
 import { FREE_SWIPEABLE_ROW } from "#src/registry/components/free/swipeable-row";
@@ -507,6 +508,7 @@ export const COMPONENTS: readonly ComponentEntry[] = Object.freeze([
   FREE_QR_CODE,
   FREE_SORTABLE_LIST,
   FREE_STACKED_METER,
+  FREE_STORE_ACCOUNT_CONNECTION,
   FREE_SWIPEABLE_ROW,
   FREE_TABLE,
   FREE_TERMINAL_DEMO,

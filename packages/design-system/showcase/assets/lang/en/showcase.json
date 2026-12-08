@@ -2028,6 +2028,11 @@
         "title": "SuccessState",
         "description": "The last step of a drawer or a wizard: what was done, the counts, each failure with its reason, and what happens next.",
         "keywords": "success, done, last step, wizard, import result, counts, countdown"
+      },
+      "store_account_connection": {
+        "title": "Store account connection",
+        "description": "Bring a member's own App Store or Google Play account in by invite, with the steps, a check and the state.",
+        "keywords": "app store, google play, invite, publishing, white label"
       }
     }
   },
@@ -6039,6 +6044,14 @@
         },
         "arabic": {
           "title": "Right to left"
+        }
+      },
+      "store_account_connection": {
+        "invited": {
+          "title": "Invited"
+        },
+        "verified": {
+          "title": "Verified"
         }
       }
     }
@@ -10199,6 +10212,14 @@
             "result": "For the outcome of one action.",
             "empty_state": "For a list with nothing in it yet."
           }
+        },
+        "store_account_connection": {
+          "headline": "Publish under the member's own store account.",
+          "intro": "An invite-first connection like a cloud provider's: the e-mail to invite, step by step with copy buttons, a check that proves access, and the state per store.",
+          "tags": "Integrations · Mobile · Steps",
+          "what": "A card for one app store account a member invites the platform into.",
+          "when": "Use it on a member's mobile publishing settings, one card per store.",
+          "rtl": "Steps and actions follow the reading direction; e-mails and app ids stay left to right."
         }
       }
     }
