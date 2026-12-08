@@ -88,6 +88,17 @@
       "entry": ["stackra.config.ts", "vitest.config.ts", "src/node/create-stackra.ts"],
       "project": ["src/**/*.ts"],
     },
+    // infra-observability: src/node/uptime.ts is the source of the `stackra-uptime` bin, the API fallback for the uptime
+    // monitors when the Better Stack MCP tools do not load, which tsdown builds by name (STA-3706).
+    "packages/infrastructure/infra-observability": {
+      "entry": [
+        "stackra.config.ts",
+        "vitest.config.ts",
+        ".stackra/**/*.{ts,tsx}",
+        "src/node/uptime.ts",
+      ],
+      "project": ["src/**/*.{ts,tsx}"],
+    },
     // vite-plugin ships CSS that knip compiles (Tailwind), so its project includes it.
     "packages/developer/vite-plugin": {
       "entry": ["stackra.config.ts", ".stackra/**/*.{ts,tsx}"],
