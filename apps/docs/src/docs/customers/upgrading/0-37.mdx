@@ -4,7 +4,7 @@ description: "Move an app from 0.36.x to 0.37.0: the tenant stores move to Postg
 icon: "arrow-up-circle"
 ---
 
-{/* Stackra file contract: Purpose: the upgrade note of the 0.37 release line (ADR 0013 decision 5) for every app on 0.36.x, written ahead of the release from the changesets waiting on main: the change of 0.37.0 that asks something of an app (the tenant stores of @stackra/tenancy in Postgres, and boot refusing a memory tenant store in a deployed environment, ADR 0541; the mobile job's ADR 0545 checks on white-label builds, STA-3734, and the Requirements Center gate, STA-3735; the one request id header and correlation id, ADR 0147 amendment of 2026-12-09, STA-3949, whose legacy header name ends in 0.38.0; refusals as RFC 9457 problem details from one error table, ADR 0232 amendment of 2026-12-09, STA-3952), with what changes, how to find it and the exact edit, then the pins, the ordered steps, the checks and the rollback. Modelled on the 0.35 note and keeps its five sections so the release-note rule holds it. Boundary: customer-facing documentation only; the per-package CHANGELOG.md files stay the full record, and a later break of the 0.37 line adds its own change here. Runtime: docs. Governing contract: ADR 0013 (decisions 4 and 5); ADR 0025 (decision 5); ADR 0541; ADR 0266 (decision 2); ADR 0353 (decision 1); ADR 0343; ADR 0239; STA-2835. */}
+{/* Stackra file contract: Purpose: the upgrade note of the 0.37 release line (ADR 0013 decision 5) for every app on 0.36.x, written ahead of the release from the changesets waiting on main: the change of 0.37.0 that asks something of an app (the tenant stores of @stackra/tenancy in Postgres, and boot refusing a memory tenant store in a deployed environment, ADR 0541; the mobile job's ADR 0545 checks on white-label builds, STA-3734, and the Requirements Center gate, STA-3735; the one request id header and correlation id, ADR 0147 amendment of 2026-12-09, STA-3949, whose legacy header name ends in 0.38.0), with what changes, how to find it and the exact edit, then the pins, the ordered steps, the checks and the rollback. Modelled on the 0.35 note and keeps its five sections so the release-note rule holds it. Boundary: customer-facing documentation only; the per-package CHANGELOG.md files stay the full record, and a later break of the 0.37 line adds its own change here. Runtime: docs. Governing contract: ADR 0013 (decisions 4 and 5); ADR 0025 (decision 5); ADR 0541; ADR 0266 (decision 2); ADR 0353 (decision 1); ADR 0343; ADR 0239; STA-2835. */}
 
 From **0.36.x** to **0.37.0** (pending). An app on 0.34 or earlier upgrades to 0.35 first
 ([Upgrade to 0.35](/customers/upgrading/0-35)); 0.36.0 asks nothing of an app. Every `@stackra/*`
@@ -37,7 +37,6 @@ hit needs nothing.
 | 5   | No white-label build under the platform's Google Play account by default | products that built members' Android apps under their account    |
 | 6   | An own-account build checks the Connection, team, listing and answers    | code that starts a white-label build under a member's accounts   |
 | 7   | An own-account build waits on the Requirements Center                    | the same code                                                    |
-| 10  | Refusals answer RFC 9457 problem details (`application/problem+json`)    | code that compares a refusal body exactly or reads `envelope`    |
 | 8   | One request id header, `x-request-id`, and one correlation id            | code that reads `x-figentra-request-id` or mints its own call id |
 
 ### Tenancy
@@ -266,43 +265,6 @@ It refuses while any is open, and refuses without the gate (fail closed). A `bui
 gated too, so no own-account binary is built while items are open.
 
 **Edit.** Pass `requirements`, as in the example of change 6.
-
-### Errors
-
-#### 10. Refusals answer RFC 9457 problem details (`application/problem+json`)
-
-**What changes.** Every refusal a Stackra service, Worker or gateway answers over HTTP is now RFC 9457 problem details
-with `Content-Type: application/problem+json`
-([ADR 0232, amendment of 2026-12-09](/adr/0232-stackra-errors-package)). The body keeps every field of the ADR 0140
-envelope (`code`, `category`, `retryable`, `details`, `fieldErrors`, `correlationId`, `action`) where it was, and adds
-`type` (the docs link of the code, `https://docs.stackra.figentra.com/customers/problems#<code>`), `title` (the
-kind's fixed phrase), `status` and `kind`. Statuses do not change. One table in `@stackra/errors` drives every
-transport, so these follow from it too:
-
-- The gateway's `method_not_allowed` (405) and `upstream_unavailable` (503) are `TransportCode`s of the kinds
-  `validation` and `unavailable`, as are `payload_too_large` (413), `request_timeout` (408) and `invalid_body` (400).
-- A typed Encore endpoint throws `APIError` with the problem as its `details` and the refusal code as its message;
-  given `app.reporter` (gen passes it), an error that is not a refusal is reported once and answered `internal`
-  instead of Encore's own 500. `TypedCallAnswer.envelope` is typed `ProblemDetails`.
-- `openapi.json` answers each operation with one `application/problem+json` response per kind status (400 to 503)
-  and the `StackraProblem` schema, instead of one `default` `Refusal` response.
-- Generated clients decode the problem (and still an older producer's envelope, and Encore's typed body) with the new
-  `fromProblem`; the decoded refusal carries it as `problem` (docs link, status, correlation id). The generated SDKs'
-  `ApiError` gains `kind`, `retryable`, `type`, `title` and `correlationId` (PHP: `errorCode` for the code), and a
-  non-JSON 5xx no longer throws a parse error: its kind comes from the status.
-
-**Find it.**
-
-```bash
-git grep -nE "toEqual\(\{ *code:|toStrictEqual\(\{ *code:" -- ':!node_modules'   # tests that compare a whole refusal body
-git grep -nE "components/responses/Refusal|\.envelope\[" -- ':!node_modules'       # the old OpenAPI ref, typed answers
-git grep -nE "new ApiError\(" -- ':!node_modules'                                    # SDK errors you build yourself
-```
-
-**Edit.** Compare refusal bodies with `toMatchObject` or on `code`, `kind` and `retryable`, or build the expected body
-with `problemOf(...)` from `@stackra/errors`. Point any hand-written OpenAPI reference at
-`#/components/responses/<Kind>` (such as `NotFound`). Run `stackra gen` so your routes, typed endpoints, OpenAPI and
-SDKs are written again. A client that accepts only `application/json` reads the same JSON: no edit.
 
 ### Observability
 
