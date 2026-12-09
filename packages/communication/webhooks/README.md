@@ -35,6 +35,7 @@ on `@stackra/actions`, `@stackra/config`, `@stackra/container`, `@stackra/contra
 | `attemptWebhook`, `webhookBody`                                    | `.`           | one signed delivery attempt (https post or S3 object) and the `{ type, timestamp, data }` body |
 | `HttpWebhookSenderDriver`                                          | `.`           | the `http` `WebhookSender`: one `POST` with `fetch`, no redirect followed                      |
 | `WebhookDeliveryFailedError`                                       | `.`           | `webhook_delivery_failed` (retryable): the endpoint did not answer 2xx                         |
+| `WebhookPayloadInvalidError`                                       | `.`           | `webhook_payload_invalid` (400, never retried): a verified inbound body that does not parse    |
 | `WebhookSender`, `WebhookRequest`                                  | `./contracts` | the port an outbound transport implements                                                      |
 | `WebhookEndpointStore`, `WebhookDeliveryLog`                       | `./contracts` | where the job and the fan-out find receivers and log attempts; a host binds its own tables     |
 | `WebhookEndpoint`, `WebhookEndpointService`                        | `./node`      | a scope's receiver: `register`, `subscribedTo`, `rotate`, `disable`                            |
@@ -71,6 +72,12 @@ export class InboundMailReceived extends WebhookEvent<ResendIntegration>({ type:
 - A verified event is written to the `EventOutbox` with the `webhook-id` as its id (the inbox deduplicates a
   redelivery) and `connection` in its metadata, which listeners read as `ctx.connection`. An event type with no class
   is acknowledged and dropped, so the provider never retries it.
+- A verified body that does not parse is refused with `WebhookPayloadInvalidError` (400, never retried), not a 500 the
+  provider retries forever. When the host binds `Metrics` and `Logger`, the receiver counts a failed signature, an
+  unreadable body and an unrouted event type (`webhooks.signature.failed`, `webhooks.payload.invalid`,
+  `webhooks.event.unrouted`, labelled by `provider` only) and logs each without the body.
+- The generated route calls `WebhookReceiver.assertRouted` with its Integrations when it is built, so an Integration
+  that declares `webhooks` but has no registered `WebhookEvent<I>` stops the service at boot.
 - Chatwoot (OS-204, OS-206; ADR 0448): the OS integrations Chatwoot Integration declares
   `webhooks: { scheme: SignatureScheme.Hmac, secret: "{webhookSecret}", eventType: { path: "event" }, signature:
 CHATWOOT_WEBHOOK_SIGNATURE }`; the recipe is data, so Chatwoot has no verifier of its own.
