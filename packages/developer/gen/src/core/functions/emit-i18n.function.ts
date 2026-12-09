@@ -18,6 +18,7 @@
  *                     item 7 (`#stackra/i18n`); STA-1293; STA-1298 (package namespaces merged).
  */
 import { clientNamespace } from "#core/functions/client-namespace.function";
+import { codeString } from "#core/functions/code-string.function";
 import { generatedHeader } from "#core/functions/generated-header.function";
 import { i18nTree } from "#core/functions/i18n-tree.function";
 import type { GeneratedFile } from "#core/types/generated-file.type";
@@ -111,7 +112,7 @@ export function emitI18n(ir: MemberIR): GeneratedFile | undefined {
       `  ${JSON.stringify(namespace)}: {`,
       ...[...byLocale].map(
         ([locale, specifier]) =>
-          `    ${JSON.stringify(locale)}: () => import(${JSON.stringify(specifier)}${attribute}),`,
+          `    ${codeString(locale)}: () => import(${codeString(specifier)}${attribute}),`,
       ),
       "  },",
     ]),

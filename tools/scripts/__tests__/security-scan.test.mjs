@@ -5,13 +5,16 @@
  *          the SARIF shapes, and `main`'s exit codes end to end against a fake `docker` on PATH.
  * Boundary: runs no real scanner; the fake docker writes canned reports into temporary folders.
  * Runtime: node
- * Governing contract: ADR 0022 (tests live in tests folders); ADR 0187 decision 3; STA-2821.
+ * Governing contract: ADR 0022 (tests live in tests folders); ADR 0187 decision 3; STA-2821; STA-3975 (every open
+ *                     code-scanning alert has a reviewed decision in tools/security/code-scanning-triage.yaml).
  */
 import { after, test } from "node:test";
 import assert from "node:assert/strict";
 import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+
+import { parse } from "yaml";
 import {
   BASELINE_PATH,
   POLICY_PATH,
@@ -152,6 +155,13 @@ test("readBaseline: every entry carries rule, path, fingerprint, reason and an S
     /STA key/,
   );
   assert.throws(() => readBaseline("findings: nope\n"), /must be a list/);
+  assert.throws(
+    () =>
+      readBaseline(
+        "findings:\n  - {rule: r, path: p, fingerprint: f, reason: found; not yet reviewed, issue: STA-9}\n",
+      ),
+    /no reviewed reason/,
+  );
 });
 
 test("writeBaselineText: keeps an accepted entry's reason, gives new ones the run's, and reads back", () => {
@@ -181,6 +191,31 @@ test("the committed baseline file parses and every entry names a Stackra rule", 
   for (const entry of entries) assert.match(entry.rule, /^stackra\.[a-z-]+$/);
 });
 
+test("the committed code-scanning triage gives every alert one decision, a reason and an STA key", () => {
+  const triage = parse(
+    readFileSync(join(ROOT, "tools/security/code-scanning-triage.yaml"), "utf8"),
+  );
+  assert.match(String(triage.reviewed), /^\d{4}-\d{2}-\d{2}$/);
+  const decisions = new Set(["fixed", "accepted", "out-of-scope", "open"]);
+  const seen = new Set();
+  for (const entry of [...triage.alerts, ...triage.dependabot]) {
+    assert.ok(decisions.has(entry.decision), `unknown decision ${entry.decision}`);
+    assert.ok(
+      typeof entry.reason === "string" && entry.reason.trim().length >= 20,
+      "a reason in words",
+    );
+    assert.doesNotMatch(entry.reason, /not yet reviewed|\btodo\b/i);
+    assert.match(entry.issue, /^STA-\d+$/);
+  }
+  for (const entry of triage.alerts) {
+    assert.ok(Array.isArray(entry.numbers) && entry.numbers.length > 0, "alert numbers");
+    for (const number of entry.numbers) {
+      assert.ok(Number.isInteger(number) && !seen.has(number), `alert ${number} listed once`);
+      seen.add(number);
+    }
+  }
+});
+
 test("semgrepCommand: the pinned image, the checkout read-only, no network; --local runs semgrep on PATH", () => {
   assert.match(SEMGREP_IMAGE, /^semgrep\/semgrep:[\d.]+-nonroot@sha256:[0-9a-f]{64}$/);
   const scan = semgrepCommand({ test: false, local: false, root: "/repo" });
@@ -205,7 +240,7 @@ test("semgrepCommand: the pinned image, the checkout read-only, no network; --lo
   assert.deepEqual(fixtures.args.slice(0, 1), ["--test"]);
 });
 
-test("semgrepSarif: one rule per Stackra rule, baselineState new or unchanged, a stable fingerprint", () => {
+test("semgrepSarif: only findings not in the baseline, one rule per Stackra rule, a stable fingerprint", () => {
   const [a, b] = fingerprintResults([result("p.ts", 1), result("p.ts", 2)], () => "x\ny\n");
   const sarif = semgrepSarif({ known: [a], fresh: [b], stale: [] }, "1.184.0");
   assert.equal(sarif.version, "2.1.0");
@@ -218,12 +253,10 @@ test("semgrepSarif: one rule per Stackra rule, baselineState new or unchanged, a
       r.level,
       r.locations[0].physicalLocation.region.startLine,
     ]),
-    [
-      ["unchanged", "error", 1],
-      ["new", "error", 2],
-    ],
+    [["new", "error", 2]],
   );
-  assert.equal(run.results[0].partialFingerprints["stackraFingerprint/v1"], a.fingerprint);
+  assert.equal(run.properties.accepted, 1);
+  assert.equal(run.results[0].partialFingerprints["stackraFingerprint/v1"], b.fingerprint);
 });
 
 // ----------------------------------------------------------------------------------------------------------------- DAST
@@ -594,10 +627,8 @@ test("main sast: a new finding exits 1, the baseline update accepts it, the next
     const second = capture();
     assert.equal(main(["sast", "--sarif", sarif], second, root), 0);
     assert.match(second.text, /1 known, 0 new/);
-    assert.equal(
-      JSON.parse(readFileSync(sarif, "utf8")).runs[0].results[0].baselineState,
-      "unchanged",
-    );
+    const accepted = JSON.parse(readFileSync(sarif, "utf8")).runs[0];
+    assert.deepEqual([accepted.results.length, accepted.properties.accepted], [0, 1]);
   });
 });
 

@@ -37,7 +37,9 @@ export const FILE_CONTRACT_RULE: Rule = {
           .find((comment) => comment.type !== "Shebang");
         const before = first ? context.sourceCode.text.slice(0, first.range[0]) : "";
         const isDocblock = first?.type === "Block" && first.value.startsWith("*");
-        const isOpening = /^(?:\s|#!.*|["']use [a-z ]+["'];?)*$/.test(before);
+        // A shebang runs to its line end (`#![^\n]*`, not `#!.*`), so no space can be read both by it and by `\s`;
+        // the old form backtracked exponentially on a long shebang line (CodeQL js/redos, STA-3975).
+        const isOpening = /^(?:\s|#![^\n]*(?:\n|$)|["']use [a-z ]+["'];?)*$/.test(before);
         if (!first || !isDocblock || !isOpening || !first.value.includes(HEADER)) {
           context.report({ node, messageId: "missing" });
           return;

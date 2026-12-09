@@ -11,6 +11,7 @@
  * Governing contract: ADR 0277 (decisions 1 and 6: loopback with PKCE, desktop the same as the CLI); ADR 0206
  *                     (decision 8); RFC 8252 (sections 7.3 and 8.3).
  */
+import { randomInt } from "node:crypto";
 import { createServer } from "node:http";
 
 import { Driver } from "@stackra/container";
@@ -47,7 +48,9 @@ export class ElectronSignInBrowserDriver extends Driver(SignInBrowser) {
   constructor(config: IdentityConfig) {
     super();
     this.config = config;
-    this.port = FIRST_PORT + ((crypto.getRandomValues(new Uint32Array(1))[0] ?? 0) % PORTS);
+    // `randomInt` draws without modulo bias (CodeQL js/biased-cryptographic-random, STA-3975); the range is the
+    // dynamic ports, upper bound exclusive.
+    this.port = randomInt(FIRST_PORT, FIRST_PORT + PORTS);
   }
 
   /** The loopback redirect for `path` (`http://127.0.0.1:53123/auth/callback`). */

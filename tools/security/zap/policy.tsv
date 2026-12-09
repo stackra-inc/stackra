@@ -50,3 +50,15 @@
 10099	OUTOFSCOPE	https://(docs\.stackra\.figentra\.com|npm\.stackra\.figentra\.com/(ar/)?package)/.*
 # The docs are public reference pages with no personal data; their long digit strings (hashes, ids) read as card numbers.
 10062	OUTOFSCOPE	https://docs\.stackra\.figentra\.com/.*
+# Triage of the open code-scanning alerts, 2026-12-09 (STA-3975, SEC-08): each line names the URLs it drops and why.
+# The docs site's built JS bundles carry library comments and an SPA marker, not our secrets or a weakness.
+10027,10109	OUTOFSCOPE	https://docs\.stackra\.figentra\.com/assets/.*
+# The docs are public reference pages with no personal data or session: how long a proxy or browser keeps them is a
+# freshness choice, not a confidentiality one.
+10015,10049	OUTOFSCOPE	https://docs\.stackra\.figentra\.com/.*
+# The docs quote `GET /awards/verify?token=` (ADR 0432) and example private ranges (runway data, the security-testing
+# runbook) on purpose: they are documentation text, not a live token or our network's addresses.
+10024,2	OUTOFSCOPE	https://docs\.stackra\.figentra\.com/.*
+# static.figentra.com serves public, versioned files to every product's pages on other origins by design
+# (`access-control-allow-origin: *`, no credentials), so the cross-domain finding is the intended behaviour.
+10098	OUTOFSCOPE	https://static\.figentra\.com/.*

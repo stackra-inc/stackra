@@ -21,6 +21,21 @@ const NAMED = new Map([
   ["nbsp", " "],
 ]);
 
+/**
+ * `text` with every match of `pattern` removed, repeated until nothing changes: one pass over `<scr<b>ipt>` or
+ * `<!<!-- -->-- -->` would leave a tag or a comment behind (CodeQL js/incomplete-multi-character-sanitization,
+ * STA-3975). `pattern` must be global.
+ */
+function stripRepeatedly(text: string, pattern: RegExp): string {
+  let current = text;
+  let previous: string;
+  do {
+    previous = current;
+    current = current.replaceAll(pattern, "");
+  } while (current !== previous);
+  return current;
+}
+
 /** `text` with its entities decoded; an unknown or invalid entity stays as written. */
 function decode(text: string): string {
   return text.replaceAll(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (entity, body: string) => {
@@ -32,7 +47,7 @@ function decode(text: string): string {
 
 /** A link as text: its label, then its address unless the label already is the address. */
 function link(href: string, label: string): string {
-  const text = label.replaceAll(/<[^>]*>/g, "").trim();
+  const text = stripRepeatedly(label, /<[^>]*>/g).trim();
   if (text === "") return href;
   return text === href ? text : `${text} (${href})`;
 }
@@ -47,10 +62,11 @@ function link(href: string, label: string): string {
  * // "Total & tax\n\nView (https://acme.example/o/1)"
  */
 export function htmlToText(html: string): string {
-  const flat = html
-    .replaceAll(/<!--[\s\S]*?-->/g, "")
-    .replaceAll(/<!doctype[^>]*>/gi, "")
-    .replaceAll(/<(head|style|script|title)\b[^>]*>[\s\S]*?<\/\1>/gi, "")
+  const visible = stripRepeatedly(
+    stripRepeatedly(html, /<!--[\s\S]*?-->/g).replaceAll(/<!doctype[^>]*>/gi, ""),
+    /<(head|style|script|title)\b[^>]*>[\s\S]*?<\/\1>/gi,
+  );
+  const blocks = visible
     .replaceAll(
       /<a\b[^>]*?\shref="([^"]*)"[^>]*>([\s\S]*?)<\/a>/gi,
       (_match, href: string, label: string) => link(href, label),
@@ -61,8 +77,8 @@ export function htmlToText(html: string): string {
     .replaceAll(
       /<\/(p|div|h[1-6]|tr|table|li|ul|ol|section|header|footer|blockquote|pre)>/gi,
       "\n\n",
-    )
-    .replaceAll(/<[^>]*>/g, "");
+    );
+  const flat = stripRepeatedly(blocks, /<[^>]*>/g);
   return decode(flat)
     .split("\n")
     .map((line) => line.replaceAll(/[ \t\f\v ]+/g, " ").trim())

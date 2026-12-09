@@ -1,0 +1,24 @@
+# Stackra file contract:
+# Purpose: the CodeQL configuration of .github/workflows/codeql.yml (STA-3975, SEC-08): GitHub's default query suite
+#          over the shipped source. A path left out here is left out with its reason on the line above it; a finding in
+#          scanned code is fixed in code, never filtered here by query id.
+# Scope: .github/workflows/codeql.yml
+# Owner: release-operations
+# Secrets: forbidden
+name: Stackra CodeQL
+
+paths-ignore:
+  # Installed and built output is not our source; the lockfile's packages are scanned by OSV-Scanner and Dependabot.
+  - "**/node_modules/**"
+  - "**/dist/**"
+  - "**/.stackra/**"
+  - "**/.turbo/**"
+  # Tests, fixtures and e2e specs never ship and run only on CI or the box: they hold signed sample requests, fake
+  # passwords and HTML on purpose (the five test-file alerts of 2026-12-09 were all of that kind). The same split the
+  # Semgrep scan makes (tools/scripts/security-scan.mjs SCAN_EXCLUDES).
+  - "**/__tests__/**"
+  - "**/__fixtures__/**"
+  - "**/*.test.ts"
+  - "**/*.test.tsx"
+  - "**/*.test.mjs"
+  - "**/e2e/**"

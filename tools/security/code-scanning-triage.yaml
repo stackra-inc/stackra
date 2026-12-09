@@ -1,0 +1,218 @@
+# Stackra file contract:
+# Purpose: the reviewed decision for every open code-scanning alert of stackra-inc/stackra (STA-3975, SEC-08, the
+#          9 December 2026 security audit), so an alert is closed by a change under review, never dismissed by hand or
+#          through the API. `decision` is one of: fixed (the code changed), accepted (a Semgrep baseline entry with a
+#          reviewed reason, so the scan no longer uploads it), out-of-scope (a ZAP policy line or the CodeQL config,
+#          each with its reason) or open (a true finding, tracked by `issue` until it is fixed).
+#          tools/scripts/__tests__/security-scan.test.mjs refuses an entry without a decision, a reason or an STA key.
+# Scope: GitHub code scanning (CodeQL, Semgrep `semgrep-stackra`, ZAP `zap-<target>`) and the Dependabot alerts.
+# Owner: release-operations
+# Secrets: forbidden
+reviewed: 2026-12-09
+alerts:
+  - numbers: [12]
+    rule: "js/biased-cryptographic-random"
+    where: "packages/security/identity/src/desktop/drivers/electron-sign-in-browser.driver.ts"
+    decision: fixed
+    reason: "The loopback port is drawn with node:crypto randomInt, which has no modulo bias (the old range was a power of two, so it was unbiased in fact, but the code now says so)."
+    issue: STA-3975
+  - numbers: [9]
+    rule: "js/redos"
+    where: "packages/developer/coding-standard/src/core/constants/file-contract-rule.constant.ts"
+    decision: fixed
+    reason: "The file-contract rule reads a shebang as `#![^\\n]*` up to its line end, so no space can be read two ways and the pattern no longer backtracks exponentially."
+    issue: STA-3975
+  - numbers: [11, 36, 38]
+    rule: "js/bad-code-sanitization"
+    where: "packages/developer/gen (emit-i18n, emit-wiring, read-resource-trees)"
+    decision: fixed
+    reason: "Generated import specifiers, locales and resource names are written through codeString (JSON plus escaped <, >, U+2028 and U+2029); today's generated files are unchanged."
+    issue: STA-3975
+  - numbers: [21, 22, 23, 24]
+    rule: "js/incomplete-multi-character-sanitization"
+    where: "packages/foundation/support/src/core/functions/html-to-text.function.ts"
+    decision: fixed
+    reason: "htmlToText strips comments, hidden elements and tags until nothing changes; its output is a mail's plain-text part, never HTML."
+    issue: STA-3975
+  - numbers: [31]
+    rule: "js/incomplete-multi-character-sanitization"
+    where: "packages/design-system/ui/src/core/functions/rich-text-plain-of.function.ts"
+    decision: fixed
+    reason: "richTextPlainOf strips tags until nothing changes; its output is display text, never rendered as HTML."
+    issue: STA-3975
+  - numbers: [32]
+    rule: "js/incomplete-multi-character-sanitization"
+    where: "packages/data/data-transfer/src/node/functions/check-xml.function.ts"
+    decision: fixed
+    reason: "checkXml drops comments and CDATA until nothing changes before it counts element depth."
+    issue: STA-3975
+  - numbers: [28]
+    rule: "js/incomplete-multi-character-sanitization"
+    where: "workers/registry/src/browse/render-markdown.ts"
+    decision: fixed
+    reason: "renderMarkdown drops HTML comments until nothing changes; every line is escaped afterwards in any case."
+    issue: STA-3975
+  - numbers: [37]
+    rule: "js/incomplete-sanitization"
+    where: "packages/developer/runway/src/node/functions/encore-deploy-tree.function.ts"
+    decision: fixed
+    reason: "aliasTarget replaces every `*` of an imports target, as Node does."
+    issue: STA-3975
+  - numbers: [33]
+    rule: "js/incomplete-url-substring-sanitization"
+    where: "packages/cross-cutting/analytics/src/core/drivers/__tests__/relay-analytics.driver.test.ts"
+    decision: fixed
+    reason: "The test compares the request origin exactly instead of a string prefix."
+    issue: STA-3975
+  - numbers: [34, 35]
+    rule: "js/incomplete-multi-character-sanitization"
+    where: "packages/developer/repo-checks (removed)"
+    decision: fixed
+    reason: "The files were deleted on main (spec-strip and spec-check-clarified left with the spec gate); the alerts were stale because CodeQL had stopped running."
+    issue: STA-3975
+  - numbers: [14, 15, 16, 27, 29]
+    rule: "js/incomplete-sanitization, js/insufficient-password-hash, js/bad-tag-filter"
+    where: "workers/registry tests, packages/security/identity test"
+    decision: out-of-scope
+    reason: "Test code and fixtures (a scoped name with one slash, an HMAC-signed sample webhook, an HTML assertion); they never ship. .github/codeql/codeql-config.yml leaves tests out, as the Semgrep scan already does."
+    issue: STA-3975
+  - numbers:
+      [
+        39,
+        40,
+        41,
+        43,
+        44,
+        45,
+        46,
+        47,
+        48,
+        49,
+        53,
+        55,
+        56,
+        57,
+        58,
+        59,
+        60,
+        61,
+        62,
+        63,
+        64,
+        65,
+        66,
+        67,
+        68,
+        69,
+        70,
+        71,
+        72,
+        73,
+        74,
+        75,
+        76,
+        77,
+        78,
+        79,
+        89,
+        90,
+        91,
+        92,
+        93,
+        94,
+        95,
+        96,
+        97,
+        111,
+        207,
+      ]
+    rule: "stackra.sql-interpolated-string"
+    where: "tools/security/semgrep/baseline.yaml"
+    decision: accepted
+    reason: "Each finding was read on 2026-12-09: the interpolations are module constants, quoted identifiers, `?` placeholder lists, validated integers or clock-derived partition names, and every value is a bind parameter. The per-file reason is in tools/security/semgrep/baseline.yaml."
+    issue: STA-3975
+  - numbers: [80]
+    rule: "stackra.ssrf-unchecked-url"
+    where: "tools/security/semgrep/baseline.yaml"
+    decision: accepted
+    reason: "ops bootstrap-operator calls the operator's own environment API: the origin comes from runway.yaml or --api and must be https (http only to localhost). Reason in the baseline."
+    issue: STA-3975
+  - numbers: [184, 185, 186, 187, 188, 189, 190, 196]
+    rule: "zap-10027, zap-10109"
+    where: "tools/security/zap/policy.tsv"
+    decision: out-of-scope
+    reason: "Library comments and the SPA marker in the docs site's built JS bundles; no secret, no weakness."
+    issue: STA-3975
+  - numbers: [144, 145, 146, 147, 148, 149, 150, 151, 152, 201]
+    rule: "zap-10015, zap-10049"
+    where: "tools/security/zap/policy.tsv"
+    decision: out-of-scope
+    reason: "Cache directives of public docs pages with no personal data or session."
+    issue: STA-3975
+  - numbers: [135, 136, 143]
+    rule: "zap-10024, zap-2"
+    where: "tools/security/zap/policy.tsv"
+    decision: out-of-scope
+    reason: "Documentation text: an ADR quoting `/awards/verify?token=` and example private ranges, not a live token or our network."
+    issue: STA-3975
+  - numbers: [164, 165, 166]
+    rule: "zap-10098"
+    where: "tools/security/zap/policy.tsv"
+    decision: out-of-scope
+    reason: "static.figentra.com serves public versioned files cross-origin by design, without credentials."
+    issue: STA-3975
+  - numbers:
+      [
+        121,
+        122,
+        123,
+        124,
+        125,
+        126,
+        127,
+        128,
+        129,
+        130,
+        131,
+        132,
+        133,
+        134,
+        159,
+        160,
+        161,
+        162,
+        163,
+        174,
+        205,
+        222,
+        223,
+        224,
+        225,
+      ]
+    rule: "zap-10020, zap-10038, zap-10063, zap-90004"
+    where: "apps/docs (docs.stackra.figentra.com)"
+    decision: open
+    reason: "True: the docs site sends no anti-framing, CSP, Permissions-Policy or cross-origin isolation headers. Headers on by default for every Stackra site is audit input F2 with STA-3920 (CSP and HSTS); they stay open until it lands."
+    issue: STA-3979
+  - numbers: [169, 170, 171, 172, 173]
+    rule: "zap-90003"
+    where: "apps/docs (docs.stackra.figentra.com/ar)"
+    decision: open
+    reason: "True: the Arabic docs pages load a subresource without an integrity attribute. Fixed with the site header and CSP work (audit input F9)."
+    issue: STA-3979
+  - numbers: [116, 117, 118, 119, 120]
+    rule: "zap-10055"
+    where: "workers/static (static.figentra.com)"
+    decision: open
+    reason: "True: the static Worker's CSP allows inline style and leaves form-action and frame-ancestors unset. Tracked with the registry and static header work."
+    issue: STA-2822
+# The 27 open Dependabot alerts (22 high) are accepted in osv-scanner.toml, each with its reason and date: tar 7
+# (22 advisories, `ignoreUntil = 2027-01-04`, only under @pulumi/pulumi's arborist, which never extracts) and zod 3
+# (`effectiveUntil = 2027-01-31`, only under the dev-only @expo/cli). They stay open in GitHub on purpose until those
+# dates, when each is upgraded or its acceptance renewed after the checks osv-scanner.toml lists.
+dependabot:
+  - source: osv-scanner.toml
+    decision: accepted
+    reason: "tar 7 only under @pulumi/pulumi's arborist (reads node_modules, never extracts) and zod 3 only under the dev-only @expo/cli; no same-major fix exists for either."
+    review-by: 2027-01-04
+    issue: STA-3975
