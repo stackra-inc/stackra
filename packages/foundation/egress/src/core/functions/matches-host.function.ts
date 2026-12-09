@@ -6,7 +6,7 @@
  * Boundary: pure, case-insensitive, and a trailing dot (`example.com.`) is the same name. Nothing else is a
  *           wildcard: `*` alone and `*` inside a name match nothing, so a typo never opens everything.
  * Runtime: isomorphic
- * Governing contract: ADR 0543 (decision 4: the allow-list is data).
+ * Governing contract: ADR 0543 (decision 4: the allow-list is data); ADR 0546 (moved here from @stackra/sandbox).
  */
 
 /** `name` lower-cased without a trailing dot. */

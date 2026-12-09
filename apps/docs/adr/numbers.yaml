@@ -1690,3 +1690,8 @@
   status: accepted
   owner: claude
   issue: STA-3667
+"0546":
+  slug: one-ssrf-safe-egress-guard-for-chosen-outbound-urls
+  status: proposed
+  owner: claude
+  issue: STA-3983
