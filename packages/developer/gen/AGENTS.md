@@ -417,6 +417,9 @@ The gen refusals of the 2026-10-27 coverage audit, section 4. Each carries its f
   Encore parses subscription settings when it builds the app, so one value serves every environment. Encore always
   dead-letters a subscription's message once its retries run out (a TypeScript subscription refuses a negative
   `maxRetries`), so `checkQueueSettings` warns `queue_dlq_unsupported` for a `dlq: false` on a job queue.
+- `checkEventBroker` (STA-3846) reads `MemberIR.runwayConfig` for a service on `@stackra/outbox`: `outbox.publisher`
+  `broker` (the default) over `queue.broker.driver` `memory` (the default) loses every integration event, so a full run
+  refuses it in a deployed environment and warns in `dev` (`outbox_broker_in_memory`).
 - `compileMigrations` (stackra-248, ADR 0159): a service's full run imports each migration file (Node 24 strips the
   types) and compiles it with the member's own `@stackra/database` `compileMigration`, so the classes and the compiler
   share one kind registry. Own migrations are `src/modules/<key>/database/migrations/`; a declared package's are its

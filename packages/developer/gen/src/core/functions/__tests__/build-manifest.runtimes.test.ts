@@ -4,7 +4,7 @@
  *          declared `Driver(Port, { runtimes: ["node", "worker"] })` carries `runtimes` on its manifest class, which the
  *          Workers wiring of a host reads back to keep it as a candidate; a driver that declares none carries no
  *          `runtimes` field, so every existing manifest stays byte for byte the same. The read side is
- *          `emit-wiring.worker.test.ts`, over a manifest class with `runtimes`.
+ *          `emit-wiring-worker.function.test.ts`, over a manifest class with `runtimes`.
  * Boundary: test only; the loyalty kit package IR with two hand-written drivers.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0542 (decision 5); ADR 0294 (decision 26).
