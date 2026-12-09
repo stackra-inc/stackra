@@ -5,17 +5,18 @@
  *          decides. It runs @stackra/runway's `RUNWAY_COMMANDS` on their own console with the run's raw tokens, so
  *          their options, exit codes and `--json` envelopes are the `runway` binary's, byte for byte, plus the one
  *          Runway command that needs gen, `workers:export` (ADR 0542), which the CLI defines because Runway never
- *          imports gen.
+ *          imports gen, and `up` (STA-3856) with the deploy stage filled in by `stackra deploy`.
  * Boundary: a passthrough; it parses nothing itself and writes only through the run's streams. The `runway` binary
  *           stays as an alias for one minor release (STA-2214), then goes.
  * Runtime: node
  * Governing contract: ADR 0529 (decision 4, amended 2026-11-06); ADR 0506 (decision 8); ADR 0500 (decision 1);
- *                     ADR 0542 (decision 2).
+ *                     ADR 0542 (decision 2); STA-3856.
  */
 import { Command, createConsole, type CommandIo } from "@stackra/console";
 import { nodePorts } from "@stackra/console/node";
-import { RUNWAY_COMMANDS } from "@stackra/runway/node";
+import { RUNWAY_COMMANDS, RunwayUpCommand } from "@stackra/runway/node";
 
+import { RunwayUpWithDeployCommand } from "#node/commands/runway-up.command";
 import { RunwayWorkersExportCommand } from "#node/commands/runway-workers-export.command";
 import { cliVersion } from "#node/functions/cli-version.function";
 
@@ -40,7 +41,12 @@ export class RunwayCommand extends Command({
     return createConsole({
       name: "stackra runway",
       version: cliVersion(),
-      commands: [...RUNWAY_COMMANDS, RunwayWorkersExportCommand],
+      // `up` is Runway's with the deploy stage the CLI fills in (STA-3856), so the CLI's class takes its place.
+      commands: [
+        ...RUNWAY_COMMANDS.filter((command) => command !== RunwayUpCommand),
+        RunwayUpWithDeployCommand,
+        RunwayWorkersExportCommand,
+      ],
       requireCommand: true,
     }).run(io.rest, {
       ...nodePorts(),

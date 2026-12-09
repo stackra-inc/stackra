@@ -1,0 +1,54 @@
+---
+title: "Runway up"
+description: "Take a product from nothing to live on staging or production with one Runway run, and what to do at each stop."
+icon: "play"
+---
+
+{/* Stackra file contract. Purpose: the runbook of `stackra runway up` (STA-3856): the order of a first go-live, the owner's three steps, and what to do when the run stops at a placeholder, the DNS stage, a failure or production. Boundary: docs only; the reference page is /runway/up and the code is @stackra/runway's RunwayUpCommand. Runtime: docs. Governing contract: STA-3856; owner ruling 2026-12-09 ("runway run should handle all e2e"). */}
+
+One Runway run takes a product live. The owner has three steps only: approve the Stackra release, apply DNS, and
+approve production. Everything else is the run's.
+
+## Before the first run
+
+1. Pin the Stackra release that carries the stages you need, then install and run gen in the product repository.
+2. Check that the root `runway.yaml` has the environment, its `targets.cloudflare-workers` block, the gateway's
+   `customDomains` for the environment, and the `figentra-data` and `service_principal` resources.
+3. Plan it, names only:
+
+   ```bash
+   stackra runway up staging --product os --names
+   ```
+
+   Read the list. Each name must be one you expect. Nothing changes yet.
+
+## The run
+
+```bash
+stackra runway up staging --product os
+```
+
+The run stops at one of these points. Each time, fix the cause and run the same command again. It resumes from the
+stage that stopped.
+
+| Stop                                        | Exit | What to do                                                                                          |
+| ------------------------------------------- | ---- | --------------------------------------------------------------------------------------------------- |
+| `not available in this version` (G1 to G6)  | 1    | Upgrade to a Runway release that carries the stage. To go on without it, pass `--skip-unavailable`. |
+| `dns … waiting`                             | 3    | Send the printed records to the owner. Once they are applied, rerun with `--dns-applied`.           |
+| A stage `failed`                            | 1    | Read the stage's line, fix the cause and rerun. `--only <stage>` retries just that stage.           |
+| `production needs the owner's confirmation` | 1    | Ask the owner. They run it with `--confirm <product>-production`.                                   |
+
+## After the run
+
+- The summary ends with `runway up <product> <environment>: done`.
+- The smoke stage has called `/healthz` and `/readyz` on the API host. For the deeper checks (web surfaces, sign-in),
+  run `stackra smoke --env <environment>`.
+- The principals stage printed each receiving service's `identity.service_principals` rows. Put them in that
+  service's `runway.yaml`, or run `stackra runway principals <env> --apply --write` in the proved job.
+
+## Rules
+
+- DNS is owner-only. The run plans records and never applies them.
+- Never pass `--confirm` for the owner. Production needs the owner's own word each time.
+- The resume file is `.stackra/runway-up/<product>-<environment>.json`. Delete it, or pass `--from runner`, to start
+  from the beginning.
