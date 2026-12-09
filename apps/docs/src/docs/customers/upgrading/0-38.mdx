@@ -27,6 +27,44 @@ hit needs nothing.
 
 {/* Error contract and error reporting changes of the 0.38 line go below this line. */}
 
+### Packages
+
+#### Add the optional peers your members use (`@stackra/gen`, `@stackra/vite-plugin`)
+
+**What changes.** Two packages no longer install code that only one path uses
+([STA-3932](https://linear.app/figentra/issue/STA-3932)). These are now optional peers:
+
+- `@stackra/seo` for `@stackra/gen`. It draws a Fumadocs docs site's head tags, sitemap and share
+  cards.
+- `@cloudflare/vite-plugin` and `@react-router/dev` for `@stackra/vite-plugin`. Only a
+  server-rendered web member (`render: "server"`) uses them.
+
+A member that needs a peer and lacks it stops with one error that names the package to add. Every
+other member installs less: the Vite plugin's closure drops from 395 packages to 193.
+
+**How to find it.**
+
+```bash
+git grep -l '"fumadocs' -- '*/package.json'
+git grep -n 'render: "server"\|render: RenderMode.Server' -- '*stackra.config.ts'
+```
+
+**The edit.** In each docs member the first line finds, add `@stackra/seo`:
+
+```bash
+pnpm add -D @stackra/seo
+```
+
+In each server-rendered web member the second line finds, add the two Vite plugins:
+
+```bash
+pnpm add -D @cloudflare/vite-plugin @react-router/dev
+```
+
+Code that calls `emitDocsSite(input, "fumadocs")` itself now passes the SEO kit:
+`emitDocsSite({ ...input, seo: await loadDocsSiteSeo() }, "fumadocs")`, with `loadDocsSiteSeo` from
+`@stackra/gen/node`. `stackra gen` does this for you.
+
 ## Pins
 
 Set every entry of the `stackra` catalog in `pnpm-workspace.yaml` to **`0.38.0`**, and
