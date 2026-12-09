@@ -3239,6 +3239,15 @@ export const ERROR_CODES: readonly ErrorCodeEntry[] = [
     fix: "Correct the input the details or `fieldErrors` name and send it again; the same input is refused every time.",
   },
   {
+    code: "webhook_payload_invalid",
+    tool: "runtime",
+    group: "Validation refusals (400)",
+    anchor: "validation-refusals-400",
+    cause:
+      "An inbound provider webhook verified, but its body does not parse as JSON or as the form body its recipe names.",
+    fix: "Check the provider's webhook format and the recipe's body type; the route answers 400 so the provider stops resending. Not retryable.",
+  },
+  {
     code: "api_key_rejected",
     tool: "runtime",
     group: "Unauthenticated refusals (401)",
