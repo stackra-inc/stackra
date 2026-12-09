@@ -6,8 +6,8 @@
  *          request container sorted by order, `CallAuthenticator`, `VisitorIdentityService`, `HttpConfig.maxBodyBytes`,
  *          the route's path, anonymous flag, action, input and raw flag, and its `execute` over the request container)
  *          and calls `serveGuardedCall`, then merges the CORS headers (`Vary` appended, never replaced) and
- *          `apiCacheControl` (`private, no-store` for a signed-in request or an answer that sets a cookie) into the
- *          answer.
+ *          `apiCacheControl` (`private, no-store` for a signed-in request or an answer that sets a cookie) and
+ *          `apiSecurityHeaders` (nosniff, no framing, a policy that allows nothing; STA-3979) into the answer.
  * Boundary: the auth, scope, tenant, validation, idempotency, rate-limit and error-envelope behaviour is the engine
  *           target's, because the same `serveGuardedCall` and `ActionPipeline` run: parity is tested on the same rows
  *           (`answer-worker-call.parity.test.ts`). A throw that is not a refusal is answered by `answerFailure` (500,
@@ -31,6 +31,7 @@ import { VisitorConfig } from "#config/visitor.config";
 import { ConsoleErrorReporterDriver } from "#core/drivers/console-error-reporter.driver";
 import { answerFailure } from "#server/functions/answer-failure.function";
 import { apiCacheControl } from "#server/functions/api-cache-control.function";
+import { apiSecurityHeaders } from "#server/functions/api-security-headers.function";
 import { corsHeaders } from "#server/functions/cors-headers.function";
 import { serveGuardedCall } from "#server/functions/serve-guarded-call.function";
 import { CallAuthenticator } from "#server/services/call-authenticator.service";
@@ -98,6 +99,8 @@ export async function answerWorkerCall(
       else response.headers.set(name, value);
     const cacheControl = apiCacheControl(request, response);
     if (cacheControl !== undefined) response.headers.set("cache-control", cacheControl);
+    // The default security headers of every API answer (STA-3979 F2).
+    for (const [name, value] of apiSecurityHeaders()) response.headers.set(name, value);
     return response;
   } catch (error) {
     // Failed around the call (no CORS config bound): no CORS headers, as the engine's refused run.

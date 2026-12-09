@@ -48,9 +48,39 @@ import { CspConfig as BaseCspConfig } from "@stackra/csp";
 export class CspConfig extends BaseCspConfig {
   override extraConnectSrc: string[] = ["https://eu.i.posthog.com"];
   override extraFrameSrc: string[] = ["https://challenges.cloudflare.com"];
-  override reportOnly = true; // report violations, block nothing, until a release runs clean
+  override reportOnly = true; // dev and test only, or with a dated waiver (below)
 }
 ```
+
+## What a deployed environment refuses
+
+A weaker policy is fine on a developer's machine and wrong where customers are. When `STACKRA_ENVIRONMENT` is
+`preview`, `staging` or `production` (`isDeployedEnvironment` of `@stackra/config`), boot fails with a
+`ConfigInvalidError` that names the field and the value to set, for either of these (STA-3920):
+
+| Field                | Refused in a deployed environment | Set                                            |
+| -------------------- | --------------------------------- | ---------------------------------------------- |
+| `reportOnly`         | `true`: a report-only policy enforces nothing, `frame-ancestors` included | `false` (runway `config.csp.reportOnly`) |
+| `hstsMaxAgeSeconds`  | under one year, `31536000`        | `31536000` or more (runway `config.csp.hstsMaxAgeSeconds`); the default is two years |
+
+Dev and test take any value. A rollout that needs report-only mode for a while, or a short HSTS max-age while a
+subdomain still lacks https, sets a dated waiver, with a reason for the reviewer:
+
+```yaml
+environments:
+  staging:
+    config:
+      csp:
+        reportOnly: true
+        waiver:
+          reason: "report-only for the first week of the new policy, then enforce"
+          until: "2026-12-31" # YYYY-MM-DD, UTC: holds through that day
+```
+
+The waiver covers both settings until the end of its `until` day. After that day it waives nothing: the same boot
+fails, and the message says the waiver ran out, so renewing it is a reviewed edit. A waiver on a policy that is
+already enforcing and has a year of HSTS changes nothing. `environment` comes from `STACKRA_ENVIRONMENT` only, never
+from a runway value.
 
 ## Security headers
 
@@ -61,6 +91,12 @@ payment, the device buses and screen capture off, `Cross-Origin-Opener-Policy: s
 A host tunes `hstsMaxAgeSeconds`, `hstsIncludeSubDomains`, `hstsPreload`, `referrerPolicy` (strict values only) and
 `permissionsAllow` (`{ camera: ["self"] }` for a till's scanner); it can never drop nosniff, the opener policy or the
 frame refusal.
+
+`Cross-Origin-Resource-Policy` is on too (`crossOriginResourcePolicy`, `same-site` by default): another site cannot
+embed a response with a no-cors request. A host that serves assets to other sites sets `cross-origin`; `same-origin` is the
+narrowest. Violation reports are off until `reportEndpoint` names a collector (an `https://` URL or an absolute path):
+the policy then ends with `report-uri <endpoint>; report-to csp`, and every response carries
+`Reporting-Endpoints: csp="<endpoint>"` (STA-3979).
 
 ## The server middleware and the render
 

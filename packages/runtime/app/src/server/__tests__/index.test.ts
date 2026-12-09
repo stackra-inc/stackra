@@ -64,6 +64,7 @@ describe("@stackra/app/server", () => {
       "answerFailure",
       "answerRefusal",
       "apiCacheControl",
+      "apiSecurityHeaders",
       "checkHostedServices",
       "correlationIdOf",
       "corsHeaders",

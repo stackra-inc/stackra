@@ -443,6 +443,11 @@ The type's own package wins when two ship the name; a model column of that type 
 is still `shape_unknown_type`. `BusinessCalendar["workingWeek"]` (an indexed access) is not read: type the field
 `WorkingWeek`.
 
+A string field of a call-carrying shape (`Schema`, `Command`, `Change`) that states no `@Str({ max })` compiles to
+`z.string().max(4096)` (`DEFAULT_STRING_MAX_LENGTH`, STA-3979): the body cap bounds a request, not each field. State
+`@Str({ max: 100_000 })` on a field that carries long text, and a stated `max` always wins. Configs, settings, models,
+events and stores keep exactly the rules they state, and the manifest's JSON Schema is unchanged.
+
 `@Str` and `@Trim` on a translated field apply to each locale's text. A model's `Translated` field gets
 `TranslatedType` in its `EntitySchema`, so it loads back as a `Translated`. `Upload<X>` where `X` is not a Bucket class
 is `shape_unknown_type`. A default naming an enum case the enum does not have (`QueryScope.ActiveScope` after a

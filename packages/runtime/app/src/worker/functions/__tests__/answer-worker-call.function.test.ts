@@ -129,6 +129,10 @@ describe("answerWorkerCall", () => {
     expect(answer.headers.get("vary")).toBe("Accept-Language, Origin");
     expect(answer.headers.get("access-control-allow-origin")).toBe("https://app.test");
     expect(answer.headers.get("cache-control")).toBeNull();
+    // The default security headers of every API answer (STA-3979 F2).
+    expect(answer.headers.get("x-content-type-options")).toBe("nosniff");
+    expect(answer.headers.get("x-frame-options")).toBe("DENY");
+    expect(answer.headers.get("content-security-policy")).toContain("default-src 'none'");
   });
 
   it("marks a signed-in request's answer private, no-store", async () => {

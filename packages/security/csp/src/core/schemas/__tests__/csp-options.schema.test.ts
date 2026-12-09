@@ -25,9 +25,12 @@ describe("CspOptions", () => {
       hstsIncludeSubDomains: true,
       hstsPreload: false,
       referrerPolicy: "strict-origin-when-cross-origin",
+      crossOriginResourcePolicy: "same-site",
+      reportEndpoint: "",
       permissionsAllow: {},
       frameAncestors: {},
       thirdPartyScripts: {},
+      environment: "dev",
     });
   });
 

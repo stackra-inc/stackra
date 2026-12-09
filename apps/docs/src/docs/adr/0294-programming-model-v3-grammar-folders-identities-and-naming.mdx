@@ -4,6 +4,15 @@ description: "Accepted · 2026-10-22 · amended 2026-10-23 (STA-349, STA-406) an
 ---
 
 <Note>
+  Note, 2026-12-09 (STA-3979), on decision 26. A string field of a call-carrying shape (`Schema`,
+  `Command`, `Change`) that states no `@Str({max})` compiles to `z.string().max(4096)`, so one field
+  can no longer carry a request-sized value into a column or a log line. A stated `max`, however
+  large, wins. A config, settings class, model, event or store keeps exactly the rules it states,
+  and the manifest's JSON Schema is unchanged, so the contract comparison sees no narrowed input.
+  The other decisions stand.
+</Note>
+
+<Note>
   Amended 2026-11-30 (STA-2937). The app table of decision 14 gains `functions/` (`.function.ts`,
   plain functions) and `constants/` (`.constant.ts`, fixed values), the same two groups the module
   table of decision 13 already has. An app's pure helpers and fixed values had no home, so apps kept

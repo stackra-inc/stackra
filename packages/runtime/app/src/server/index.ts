@@ -8,14 +8,15 @@
  *          accepted under `stackra dev` only),
  *          `CallAuthenticator` (the generated Encore auth handler's check, API keys included) with its call types,
  *          `ServiceClientSessionDriver` (a service call's own token and the user's token it forwards),
- *          `corsHeaders`, `serveGuardedCall` (the one path of every generated HTTP adapter) with `HttpConfig`,
+ *          `corsHeaders`, `apiSecurityHeaders` (the default security headers of every API answer, STA-3979),
+ *          `serveGuardedCall` (the one path of every generated HTTP adapter) with `HttpConfig`,
  *          the error answers every adapter writes (`answerRefusal`, `answerFailure`, `correlationIdOf`; ADR 0140),
  *          `servedCallOptions` (the scope a signed-in caller's served call acts in, STA-3274) with its type,
  *          `resolveCallerScope` (the one scope resolution every server transport asks, STA-3274) with
  *          `SCOPE_RESPONSE_HEADER` (the `Stackra-Scope` answer header naming where a served call ran),
  *          `serveTypedCall` (the one path of every generated typed Encore endpoint, STA-2934) with its
  *          `ENCORE_ERROR_CODES` and `TYPED_KEY_FIELDS`, `nodeBodyStream`
- *          (the adapter's request body as a web stream, STA-2794), and `apiCacheControl`, the rule 22 `private, no-store` header),
+ *          (the adapter's request body as a web stream, STA-2794), `apiCacheControl`, the rule 22 `private, no-store` header, and `apiSecurityHeaders`, the default security headers of every API answer, STA-3979),
  *          `providePlatformEnvironment` (the generated Encore `environment.ts` settles the running environment, STA-2844),
  *          `runningEnvironment` (the one reader, which a generated boot asks before it seeds under `stackra dev`, V7), until
  *          `stackra gen` writes the entry barrels (STA-339).
@@ -55,6 +56,7 @@ export { OriginNotAllowedError } from "#server/errors/origin-not-allowed.error";
 export { answerFailure } from "#server/functions/answer-failure.function";
 export { answerRefusal } from "#server/functions/answer-refusal.function";
 export { apiCacheControl } from "#server/functions/api-cache-control.function";
+export { apiSecurityHeaders } from "#server/functions/api-security-headers.function";
 export { correlationIdOf } from "#server/functions/correlation-id-of.function";
 export { corsHeaders } from "#server/functions/cors-headers.function";
 export { createApp } from "#server/functions/create-app.function";

@@ -41,6 +41,8 @@ describe(emitEncoreHttp, () => {
       '        if (name === "vary") response.headers.append(name, value);',
       "      const cacheControl = apiCacheControl(request, response);",
       '      if (cacheControl !== undefined) response.headers.set("cache-control", cacheControl);',
+      "  apiSecurityHeaders,",
+      "      for (const [name, value] of apiSecurityHeaders()) response.headers.set(name, value);",
     ])
       expect(content).toContain(line);
   });
