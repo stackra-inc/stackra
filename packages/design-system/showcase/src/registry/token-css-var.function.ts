@@ -17,6 +17,8 @@ const NAMED: Readonly<Record<string, string>> = {
   // The capsule corner of a pill (the floating TabBar): the same 9999px as `full`, named for what it draws.
   "radius.pill": "--radius-pill",
   "shadow.overlay": "--overlay-shadow",
+  // The one soft shadow of a part that floats over the page without being an overlay (a Frame's window or phone).
+  "shadow.floating": "--floating-shadow",
   "motion.duration": "--duration-base",
   "motion.base": "--duration-base",
   "motion.press": "--duration-fast",

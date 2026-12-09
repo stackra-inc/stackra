@@ -9,5 +9,16 @@
   "plan": "Growth",
   "active": "Active",
   "renews": "Renews every month. Cancel any time.",
-  "manage": "Manage plan"
+  "manage": "Manage plan",
+  "revenue": "Revenue this month",
+  "revenue_change": "Up 12% on last month",
+  "arabic": {
+    "subscription": "اشتراكك",
+    "plan": "النمو",
+    "active": "نشط",
+    "renews": "يتجدد كل شهر. يمكنك الإلغاء في أي وقت.",
+    "invoices": "الفواتير",
+    "growth": "خطة النمو",
+    "due": "مستحقة"
+  }
 }

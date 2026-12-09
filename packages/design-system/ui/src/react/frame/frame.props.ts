@@ -1,6 +1,8 @@
 /**
  * Stackra file contract:
- * Purpose: `FrameProps`, the props of the web `Frame` in `frame.tsx`.
+ * Purpose: `FrameProps`, the props of the web `Frame` in `frame.tsx`. A `phone` is an iPhone (status bar, Dynamic
+ *          Island, home indicator) 288 px wide unless `className` sets another width; an Android phone needs a platform
+ *          prop this contract does not have yet, a follow-up together with the native Frame.
  * Boundary: types only.
  * Runtime: browser
  * Governing contract: ADR 0305 (one declaration per file); ADR 0302 (decision 3); STA-2041 (owner Q2: 10 px frames).

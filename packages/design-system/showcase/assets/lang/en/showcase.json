@@ -5821,6 +5821,12 @@
         },
         "schematic": {
           "title": "Schematic"
+        },
+        "plain": {
+          "title": "Plain"
+        },
+        "arabic": {
+          "title": "Arabic"
         }
       },
       "bento_card": {
@@ -9865,11 +9871,11 @@
         },
         "frame": {
           "headline": "Put the product in a frame.",
-          "intro": "A quiet window bar, a phone or a plain border, on the frame radius, that can run past the card edge and dock a switcher.",
-          "tags": "Window · Schematic · Phone · Bleed",
+          "intro": "A quiet window bar with the address in a pill, an iPhone with its status bar, Dynamic Island and home indicator, or a plain border, on the frame radius, that can run past the card edge and dock a switcher.",
+          "tags": "Window · Schematic · Phone · Plain · Bleed",
           "what": "Chrome around a screenshot or a live widget.",
           "when": "To show a screen of the product on a marketing page.",
-          "rtl": "A bleed runs past the inline end, so it mirrors in Arabic.",
+          "rtl": "The window's dots, the phone's time and a bleed all move to the other side in Arabic; addresses, times and status icons keep their own order.",
           "when_not": "Around a form people use; frames are for showing, not doing."
         },
         "bento_card": {

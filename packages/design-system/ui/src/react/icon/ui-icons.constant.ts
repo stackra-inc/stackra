@@ -1,7 +1,7 @@
 /**
  * Stackra file contract:
  * Purpose: the icons the web components of @stackra/ui draw by themselves (the avatar's person mark, the action
- *          menu's ellipsis, the password field's eye and eye-off, the chevrons and check mark of lists, pagination and copy buttons, the quantity stepper's minus, plus and trash, the copy mark and the tone icons of alerts and dialogs, the sidebar's collapse and expand marks, the side panel's expand and collapse marks, the AI mark's sparkles, the attachment card's file marks and blocked shield and the share button's share and link marks, the rich-text editor's toolbar marks), the Requirements Center's status marks (dashed circle, dotted circle, hourglass) and support mark, the record pager's up and down chevrons, registered here so they show without the app
+ *          menu's ellipsis, the password field's eye and eye-off, the chevrons and check mark of lists, pagination and copy buttons, the quantity stepper's minus, plus and trash, the copy mark and the tone icons of alerts and dialogs, the sidebar's collapse and expand marks, the side panel's expand and collapse marks, the AI mark's sparkles, the attachment card's file marks and blocked shield and the share button's share and link marks, the rich-text editor's toolbar marks), the Requirements Center's status marks (dashed circle, dotted circle, hourglass) and support mark, the record pager's up and down chevrons, the phone frame's status-bar signal, wi-fi and battery marks, registered here so they show without the app
  *          registering them.
  * Boundary: a registry of named re-exports, so a bundler keeps only these; an app's own registry wins for the same
  *          name.
@@ -11,6 +11,7 @@
 import { defineIconRegistry } from "@stackra/icons";
 import {
   ArrowUpDown,
+  BatteryFull,
   Bold,
   Camera,
   ChartColumn,
@@ -67,6 +68,7 @@ import {
   RotateCcw,
   Share2,
   ShieldAlert,
+  Signal,
   SlidersHorizontal,
   Sparkles,
   Strikethrough,
@@ -77,12 +79,14 @@ import {
   Undo2,
   Upload,
   UserRound,
+  Wifi,
   X,
 } from "@stackra/icons/react/lucide-icons";
 
 /** The icons the web components draw on their own. */
 export const UI_ICONS = defineIconRegistry({
   "arrow-up-down": ArrowUpDown,
+  "battery-full": BatteryFull,
   bold: Bold,
   camera: Camera,
   "chart-column": ChartColumn,
@@ -139,6 +143,7 @@ export const UI_ICONS = defineIconRegistry({
   "rotate-ccw": RotateCcw,
   "share-2": Share2,
   "shield-alert": ShieldAlert,
+  signal: Signal,
   "sliders-horizontal": SlidersHorizontal,
   sparkles: Sparkles,
   strikethrough: Strikethrough,
@@ -149,5 +154,6 @@ export const UI_ICONS = defineIconRegistry({
   "undo-2": Undo2,
   upload: Upload,
   "user-round": UserRound,
+  wifi: Wifi,
   x: X,
 });
