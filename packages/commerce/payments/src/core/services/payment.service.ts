@@ -22,7 +22,8 @@
  *           names a provider, a protocol, a Market, a fee or a limit; caps,
  *           approvals and who may resolve by hand are rules and permissions in the calling product. One payment per
  *           merchant reference: a retried charge or terminal session with a used reference returns the record.
- *           `Logger`, `Metrics` and `AuditTrail` are optional: a container that binds none skips that signal. No
+ *           `Logger`, `Metrics` and `AuditTrail` are read from the optional `Container` at call time, each only when
+ *           the host binds it, so a container that binds none skips that signal and still boots. No
  *           card, token, body or customer detail reaches a log field, a counter label or an audit entry.
  * Runtime: isomorphic
  * Governing contract: ADR 0357 (decisions 1, 2, 5 and 6); ADR 0356 (decision 2); ADR 0294 (decisions 15 to 17);
@@ -31,10 +32,11 @@
  *                     STA-1024 (pre-authorisation and incremental authorisation); ADR 0212 (decision 1: the manual
  *                     resolution is audited); ADR 0184 (the unknown signal); STA-3964.
  */
-import type { AuditTrail } from "@stackra/actions/contracts";
+import { AuditTrail } from "@stackra/actions/contracts";
 import { Service } from "@stackra/container";
-import { ActorKind, ApiArea } from "@stackra/contracts";
-import type { Actor, Clock, Logger, Metrics } from "@stackra/contracts";
+import type { AnyClass, Container } from "@stackra/container";
+import { ActorKind, ApiArea, Logger, Metrics } from "@stackra/contracts";
+import type { Actor, Clock } from "@stackra/contracts";
 import { NotFoundError } from "@stackra/errors";
 import { Money } from "@stackra/money";
 
@@ -118,14 +120,12 @@ export class PaymentService extends Service {
   /** The agent protocols' wallet confirmations; none bound means no agent payment is taken. */
   private readonly agents: AgentCommerceProtocols | undefined;
 
-  /** Where the `unknown` warning is logged; none bound means no log line. */
-  private readonly logger: Logger | undefined;
-
-  /** Where the `unknown` counter is recorded; none bound means no counter. */
-  private readonly metrics: Metrics | undefined;
-
-  /** Where a manual resolution is audited; none bound means no audit entry. */
-  private readonly audit: AuditTrail | undefined;
+  /**
+   * Where the optional `Logger`, `Metrics` and `AuditTrail` are read from, when bound: none bound means no log line,
+   * no counter and no audit entry. Read at call time, never injected as ports: an injected port nobody binds would
+   * fail the host's boot.
+   */
+  private readonly container: Container | undefined;
 
   /**
    * @param gateways - the `connection` driver in a host; a fake in tests.
@@ -133,9 +133,8 @@ export class PaymentService extends Service {
    * @param clock - the container's clock.
    * @param limits - the host's verification-backed limits; a fake in tests.
    * @param agents - the host's protocol connectors; gen's wiring always passes it, a test may leave it out.
-   * @param logger - the alert path of a payment that moves to `unknown`; gen's wiring passes it, a test may leave it out.
-   * @param metrics - the `payment.unknown` counter's sink; gen's wiring passes it, a test may leave it out.
-   * @param audit - the audit trail a manual resolution is written to; gen's wiring passes it, a test may leave it out.
+   * @param container - the container the `unknown` warning's `Logger`, the counter's `Metrics` and a manual
+   *   resolution's `AuditTrail` are read from, each only when bound (STA-3964); a test may leave it out.
    */
   constructor(
     gateways: PaymentGateways,
@@ -143,9 +142,7 @@ export class PaymentService extends Service {
     clock: Clock,
     limits: ConnectedAccountLimits,
     agents?: AgentCommerceProtocols,
-    logger?: Logger,
-    metrics?: Metrics,
-    audit?: AuditTrail,
+    container?: Container,
   ) {
     super();
     this.gateways = gateways;
@@ -153,9 +150,7 @@ export class PaymentService extends Service {
     this.clock = clock;
     this.limits = limits;
     this.agents = agents;
-    this.logger = logger;
-    this.metrics = metrics;
-    this.audit = audit;
+    this.container = container;
   }
 
   /**
@@ -718,13 +713,23 @@ export class PaymentService extends Service {
    * signal is skipped when its port is not bound; neither carries a card, a token, a body or the lost call's error.
    */
   private signalUnknown(record: PaymentRecord, operation: string): void {
-    this.logger?.warn(PAYMENT_UNKNOWN_EVENT, {
-      reference: record.reference,
-      provider: record.provider,
-      connectionId: record.connectionId,
-      operation,
-    });
-    this.metrics?.counter(PAYMENT_UNKNOWN_METRIC, 1, { provider: record.provider });
+    try {
+      this.bound(Logger)?.warn(PAYMENT_UNKNOWN_EVENT, {
+        reference: record.reference,
+        provider: record.provider,
+        connectionId: record.connectionId,
+        operation,
+      });
+      this.bound(Metrics)?.counter(PAYMENT_UNKNOWN_METRIC, 1, { provider: record.provider });
+    } catch {
+      // why: the signal must never replace the `PaymentUnknownError` the caller is about to get
+    }
+  }
+
+  /** The bound instance of `port` in the injected container, or `undefined` when there is none. */
+  private bound<T extends object>(port: AnyClass<T>): T | undefined {
+    const container = this.container;
+    return container?.has(port) === true ? container.get(port) : undefined;
   }
 
   /**
@@ -738,9 +743,10 @@ export class PaymentService extends Service {
     resolved: PaymentRecord,
     actor: Actor | undefined,
   ): Promise<void> {
-    if (this.audit === undefined || resolved.resolution === undefined) return;
+    const audit = this.bound(AuditTrail);
+    if (audit === undefined || resolved.resolution === undefined) return;
     const { at, by, reason } = resolved.resolution;
-    await this.audit.record({
+    await audit.record({
       call: {
         callId: `payment_resolve_${record.reference}_${String(at.getTime())}`,
         type: PaymentService,

@@ -3,15 +3,18 @@
  * Purpose: unit tests of `PaymentService`'s signals (STA-3964): a payment that moves to `unknown` (its provider's
  *          answer was lost) writes one warn log line with the reference, provider, connection and operation and adds
  *          one to the `payment.unknown` counter labelled by provider only; a manual `resolve` writes one audit entry
- *          with the reference, the state it left and was given, the reason and who; with no `Logger`, `Metrics` or
- *          `AuditTrail` bound the same paths run and nothing throws but the refusal itself.
- * Boundary: test only; the service runs over the gateway fake, the gateways fake, the memory records, a fixed clock
- *           and recording doubles of the three optional ports.
+ *          with the reference, the state it left and was given, the reason and who; with no container, or one that binds
+ *          no `Logger`, `Metrics` or `AuditTrail` (the ports are read lazily from the optional `Container`, never
+ *          injected, so a host that binds none still boots), the same paths run and nothing throws but the refusal
+ *          itself.
+ * Boundary: test only; the service runs over the gateway fake, the gateways fake, the memory records, a fixed clock,
+ *           a container stand-in and recording doubles of the three optional ports.
  * Runtime: node (vitest)
  * Governing contract: ADR 0357 (decision 6: the unknown state); ADR 0212 (decision 1: the manual resolution is
  *                     audited); ADR 0184 (telemetry); STA-3964.
  */
 import type { AuditEntry } from "@stackra/actions/contracts";
+import type { AnyClass, Container } from "@stackra/container";
 import { AuditTrail } from "@stackra/actions/contracts";
 import { ActorKind, Clock, Logger, Metrics, Realm } from "@stackra/contracts";
 import type { Actor, TraceAttributes } from "@stackra/contracts";
@@ -125,6 +128,18 @@ const method = {
 };
 const manager: Actor = { kind: ActorKind.User, id: "usr_1", realm: Realm.Staff };
 
+/** A container that binds `bound` (by port) and nothing else. */
+function containerOf(bound: Map<AnyClass, object>): Container {
+  return {
+    has: (port: AnyClass) => bound.has(port),
+    get: (port: AnyClass) => {
+      const value = bound.get(port);
+      if (value === undefined) throw new Error("unbound");
+      return value;
+    },
+  } as unknown as Container;
+}
+
 describe("PaymentService signals", () => {
   let gateway: PaymentGatewayFake;
   let records: MemoryPaymentRecordsDriver;
@@ -145,9 +160,13 @@ describe("PaymentService signals", () => {
       new FixedClock(),
       ConnectedAccountLimitsFake.with(),
       undefined,
-      logger,
-      metrics,
-      audit,
+      containerOf(
+        new Map<AnyClass, object>([
+          [Logger, logger],
+          [Metrics, metrics],
+          [AuditTrail, audit],
+        ]),
+      ),
     );
   });
 
@@ -235,21 +254,27 @@ describe("PaymentService signals", () => {
     expect(audit.entries).toEqual([]);
   });
 
-  it("runs the same paths with no Logger, Metrics or AuditTrail bound", async () => {
-    const plain = new PaymentService(
-      PaymentGatewaysFake.with([gateway]),
-      records,
-      new FixedClock(),
-      ConnectedAccountLimitsFake.with(),
-    );
-    gateway.loseNext();
-    await expect(plain.checkout("m1", request)).rejects.toRefuseWith(
-      refusal(PaymentUnknownError, { reference: "ord_1" }),
-    );
-    const record = await plain.resolve("ord_1", PaymentStatus.Captured, {
-      by: "usr_1",
-      reason: "Receipt printed",
-    });
-    expect(record.status).toBe(PaymentStatus.Captured);
-  });
+  it.each(["none", "absent"] as const)(
+    "runs the same paths with %s of the Logger, Metrics and AuditTrail bound",
+    async (binding) => {
+      const plain = new PaymentService(
+        PaymentGatewaysFake.with([gateway]),
+        records,
+        new FixedClock(),
+        ConnectedAccountLimitsFake.with(),
+        undefined,
+        binding === "absent" ? undefined : containerOf(new Map()),
+      );
+      gateway.loseNext();
+      await expect(plain.checkout("m1", request)).rejects.toRefuseWith(
+        refusal(PaymentUnknownError, { reference: "ord_1" }),
+      );
+      const record = await plain.resolve("ord_1", PaymentStatus.Captured, {
+        by: "usr_1",
+        reason: "Receipt printed",
+      });
+      expect(record.status).toBe(PaymentStatus.Captured);
+      expect(logger.lines).toEqual([]);
+    },
+  );
 });
