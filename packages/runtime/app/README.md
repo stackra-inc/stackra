@@ -349,9 +349,25 @@ configuration; a host overrides `CorsConfig` or `CsrfConfig` in `src/overrides/a
 | `CorsConfig` | `exposedHeaders`   | `stackra-scope`                                 | an answer's `Access-Control-Expose-Headers` (where a served call ran) |
 | `CorsConfig` | `allowCredentials` | `true`                                          | the BFF cookie travels                         |
 | `CorsConfig` | `maxAgeSeconds`    | `600`                                           | preflight cache                                |
+| `CorsConfig` | `environment`      | `dev` (env `STACKRA_ENVIRONMENT` only)          | decides whether an `http:` or loopback origin may stay (below) |
 | `CsrfConfig` | `protectedMethods` | `POST PUT PATCH DELETE`                         | what both guards check                         |
 | `CsrfConfig` | `headerName`       | `x-stackra-csrf`                                | the header a cookie-authenticated call carries |
 | `CsrfConfig` | `tokenCookie`      | `""` (custom-header mode)                       | set it to turn on double-submit                |
+
+- **A deployed environment refuses an `http:` or loopback origin** (STA-3919). Credentials default to on, so a
+  `http://localhost:5173` copied from a developer's file into a runway file would get credentialed CORS. When
+  `STACKRA_ENVIRONMENT` is `preview`, `staging` or `production`, an `allowedOrigins` entry with the `http:` scheme
+  or a `localhost`, `*.localhost`, `127.0.0.0/8` or `[::1]` host fails boot with a `ConfigInvalidError` that names
+  the entry (`allowedOrigins.1`) and says what to set: the `https` origin of the deployed app. Dev and test keep
+  local origins. There is no override and no waiver; a staging that runs on plain http has to move to https.
+
+  ```yaml
+  environments:
+    staging:
+      config:
+        app.cors:
+          allowedOrigins: ["https://app.staging.acme.example"] # never http:// or localhost here
+  ```
 
 - `OriginGuard` (order -90) lets a protected request through only from the API's own origin or `allowedOrigins`,
   read from `Origin`, else `Referer`. With neither header it passes a cookieless call (server to server, API key)
