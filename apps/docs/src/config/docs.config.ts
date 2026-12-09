@@ -206,6 +206,7 @@ export class StackraDocsConfig extends DocsConfig {
             "runbooks/capacity",
             "runbooks/test-infrastructure",
             "runbooks/runway",
+            "runbooks/build-box-runner",
             "runbooks/host-move",
             "runbooks/upgrade",
             "runbooks/fresh-machine",

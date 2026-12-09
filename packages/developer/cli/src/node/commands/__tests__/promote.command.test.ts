@@ -18,7 +18,7 @@ import { join } from "node:path";
 import { runCommandForTest } from "@stackra/console/testing";
 import { promote } from "@stackra/runway";
 import type { DeployLock, RootRunway } from "@stackra/runway";
-import { fileDeployLock, proveGithubJob, readRunway } from "@stackra/runway/node";
+import { fileDeployLock, proveRunner, readRunway } from "@stackra/runway/node";
 import { beforeEach, describe, expect, it } from "@stackra/testing";
 import { vi } from "vitest";
 
@@ -32,7 +32,7 @@ vi.mock("@stackra/runway", async (original) => ({
 vi.mock("@stackra/runway/node", async (original) => ({
   ...(await original<Record<string, unknown>>()),
   readRunway: vi.fn(),
-  proveGithubJob: vi.fn(),
+  proveRunner: vi.fn(),
   fileDeployLock: vi.fn(),
 }));
 
@@ -79,7 +79,7 @@ beforeEach(() => {
       },
     ] as never);
   // As on a workstation: no OIDC token proves an approval.
-  vi.mocked(proveGithubJob)
+  vi.mocked(proveRunner)
     .mockReset()
     .mockRejectedValue(new Error("no GitHub OIDC token can be requested here"));
 });
@@ -126,10 +126,14 @@ describe("PromoteCommand", () => {
   });
 
   it("ships staging to production by default and draws each record", async () => {
-    vi.mocked(proveGithubJob).mockResolvedValueOnce({ repository: "figentra/stackra" });
+    vi.mocked(proveRunner).mockResolvedValueOnce({
+      via: "github-oidc",
+      runner: "github-actions",
+      repository: "figentra/stackra",
+    });
     const result = await run("--to", "production", "--sha", SHA);
     expect(result.exitCode).toBe(0);
-    expect(vi.mocked(proveGithubJob).mock.calls[0]?.[0]).toMatchObject({
+    expect(vi.mocked(proveRunner).mock.calls[0]?.[0]).toMatchObject({
       environment: "production",
     });
     const [root, from, to, providers, sha] = vi.mocked(promote).mock.calls[0] ?? [];
@@ -147,7 +151,11 @@ describe("PromoteCommand", () => {
   });
 
   it("refuses an environment whose deploy lock another apply holds, and promotes nothing", async () => {
-    vi.mocked(proveGithubJob).mockResolvedValueOnce({ repository: "figentra/stackra" });
+    vi.mocked(proveRunner).mockResolvedValueOnce({
+      via: "github-oidc",
+      runner: "github-actions",
+      repository: "figentra/stackra",
+    });
     vi.mocked(fileDeployLock).mockReturnValue(HELD);
     const result = await run("--to", "production", "--sha", SHA);
     expect(result.exitCode).toBe(1);

@@ -14,7 +14,7 @@ stackra runway principals <environment> [--apply] [--rotate] [--key-days N] [--w
 | Argument or option | Kind     | Meaning                                                                         |
 | ------------------ | -------- | ------------------------------------------------------------------------------- |
 | `environment`      | argument | preview, staging or production.                                                 |
-| `--apply`          | option   | Create missing accounts and write new keys. A proved CI job only.               |
+| `--apply`          | option   | Create missing accounts and write new keys. A proved CI job or runner only.     |
 | `--rotate`         | option   | With `--apply`: issue and write a new key for every caller, not only new ones.  |
 | `--key-days`       | option   | With `--apply`: how long an issued key lives, in days (1 to 3650, default 365). |
 | `--write`          | option   | With `--apply`: put each service's accepted callers in its `runway.yaml`.       |
