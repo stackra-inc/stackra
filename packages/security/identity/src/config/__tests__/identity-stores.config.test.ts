@@ -41,13 +41,13 @@ function issuesOf(build: () => unknown): ConfigInvalidError["issues"] {
 }
 
 describe("IdentityStoresConfig", () => {
-  it("is keyed identity.identity_stores with memory defaults", () => {
+  it("is keyed identity.identity_stores with memory defaults and the configured service principals", () => {
     expect(configKey(IdentityStoresConfig, "identity")).toBe("identity.identity_stores");
     expect(schemaOf(IdentityStoresOptions)).toBe(IDENTITY_STORES_CONFIG_SCHEMA);
     expect({ ...new IdentityStoresOptions() }).toEqual(IDENTITY_STORES_CONFIG_SCHEMA.parse({}));
     expect(IDENTITY_STORES_CONFIG_SCHEMA.parse({})).toEqual({
       apiKeys: "memory",
-      servicePrincipals: "memory",
+      servicePrincipals: "config",
       automationPrincipals: "memory",
       environment: "dev",
     });
@@ -55,7 +55,7 @@ describe("IdentityStoresConfig", () => {
 
   it("types and closes the driver names", () => {
     expectTypeOf<DriverName<ApiKeyStore>>().toEqualTypeOf<"memory" | "postgres" | "service">();
-    expectTypeOf<DriverName<ServicePrincipals>>().toEqualTypeOf<"memory" | "postgres">();
+    expectTypeOf<DriverName<ServicePrincipals>>().toEqualTypeOf<"config" | "memory" | "postgres">();
     expectTypeOf<DriverName<AutomationPrincipals>>().toEqualTypeOf<"memory" | "postgres">();
     expect(() =>
       buildConfig(IdentityStoresConfig, {
@@ -83,15 +83,11 @@ describe("IdentityStoresConfig", () => {
         buildConfig(IdentityStoresConfig, { env: { STACKRA_ENVIRONMENT: environment } });
       expect(build).toThrow(ConfigInvalidError);
       const issues = issuesOf(build);
-      expect(issues.map(({ path }) => path)).toEqual([
-        "apiKeys",
-        "servicePrincipals",
-        "automationPrincipals",
-      ]);
+      expect(issues.map(({ path }) => path)).toEqual(["apiKeys", "automationPrincipals"]);
       expect(issues[0]?.message).toContain(`${environment} refuses it`);
       expect(issues[0]?.message).toContain("config.identity.identity_stores.apiKeys");
       expect(issues[0]?.message).toContain("hashes of the issued API keys");
-      expect(issues[2]?.message).toContain("automation principals");
+      expect(issues[1]?.message).toContain("automation principals");
     },
   );
 
@@ -99,9 +95,17 @@ describe("IdentityStoresConfig", () => {
     expect(() =>
       buildConfig(IdentityStoresConfig, {
         env: { STACKRA_ENVIRONMENT: "production" },
-        values: { apiKeys: "postgres", automationPrincipals: "postgres" },
+        values: { ...DURABLE, servicePrincipals: "memory" },
       }),
     ).toThrow(/servicePrincipals: the memory store keeps the service principals/);
+  });
+
+  it("boots production with the configured service principals by default (STA-3565)", () => {
+    const config = buildConfig(IdentityStoresConfig, {
+      env: { STACKRA_ENVIRONMENT: "production" },
+      values: { apiKeys: "postgres", automationPrincipals: "postgres" },
+    });
+    expect(config.servicePrincipals).toBe("config");
   });
 
   it.each(["preview", "staging", "production"])(
@@ -132,7 +136,7 @@ describe("IdentityStoresConfig", () => {
     const config = buildConfig(IdentityStoresConfig, { env: { STACKRA_ENVIRONMENT: environment } });
     expect([config.apiKeys, config.servicePrincipals, config.automationPrincipals]).toEqual([
       "memory",
-      "memory",
+      "config",
       "memory",
     ]);
   });

@@ -441,18 +441,19 @@ Every identity store ships a `memory` driver for dev and tests. A deployed envir
 | Field                  | Port                   | `postgres` table                 | Other drivers                     |
 | ---------------------- | ---------------------- | -------------------------------- | --------------------------------- |
 | `apiKeys`              | `ApiKeyStore`          | `identity.api_keys`              | `service` (reads identity by hash) |
-| `servicePrincipals`    | `ServicePrincipals`    | `identity.service_principals`    |                                   |
+| `servicePrincipals`    | `ServicePrincipals`    | `identity.service_principals`    | `config` (the default, STA-3565)  |
 | `automationPrincipals` | `AutomationPrincipals` | `identity.automation_principals` |                                   |
 
 When `STACKRA_ENVIRONMENT` is `preview`, `staging` or `production`, a `memory` field fails boot with a message that
-names the field. Set the drivers in runway:
+names the field. `servicePrincipals` defaults to `config`, the callers runway renders (see "Service principals" below),
+so only a service that keeps its principals in the table sets it to `postgres`. Set the drivers in runway:
 
 ```yaml
 config:
   identity.identity_stores:
     apiKeys: postgres # or service, in a service that only answers API-key calls
-    servicePrincipals: postgres
     automationPrincipals: postgres
+    # servicePrincipals: postgres, only when the service keeps its principals in the table
 ```
 
 Each table carries a nullable `tenant_id` under the forced policy: a tenant session reads and writes only its own
