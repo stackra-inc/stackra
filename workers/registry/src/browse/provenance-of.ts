@@ -2,8 +2,9 @@
  * Stackra file contract:
  * Purpose: `provenanceOf`: the source repository, commit, workflow, ref and run of a stored Sigstore bundle's SLSA v1
  *          statement, with the version's recorded publisher run as the run when the statement names none.
- * Boundary: pure; reads only what the publish already checked and stored (no verification here, as ADR 0453
- *           decision 9: consumers verify with `gh attestation verify`). Returns null when the bundle is unreadable.
+ * Boundary: pure; reads only what the publish already verified and stored (the publish refuses a bundle that does
+ *           not verify against the pinned Sigstore trust root, ADR 0453 amendment of 2026-12-09), so no verification
+ *           is repeated here. Returns null when the bundle is unreadable.
  * Runtime: worker
  * Governing contract: ADR 0453 (decision 9).
  */

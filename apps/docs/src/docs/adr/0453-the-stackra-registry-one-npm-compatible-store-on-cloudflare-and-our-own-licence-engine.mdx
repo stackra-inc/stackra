@@ -1,9 +1,14 @@
 ---
 title: "0453 — The Stackra registry: one npm-compatible store on Cloudflare for packages, skills, agents, MCP servers and plugins, with our own licence engine"
-description: "Accepted, amended by 0461, 0514, 0522, 0527 · 2026-10-27 · amended 2026-11-26 (registry.figentra.com, packs)"
+description: "Accepted, amended by 0461, 0514, 0522, 0527 · 2026-10-27 · amended 2026-11-26 (registry.figentra.com, packs) and 2026-12-09 (provenance verified at publish)"
 ---
 
 {/* Stackra file contract. Purpose: ADR 0453, the Stackra registry: its host, the workers/registry member, the R2, D1 and KV split, the npm protocol surface, CI-only publish through GitHub OIDC, integrity and registry signatures, the read rules of the @stackra and @stackra-pro scopes, the `stackra.kind` values and the catalogue API, the licence model and the OS billing hook, the optional npmjs mirror and the retirement of npm.figentra.com. Boundary: decision text only; the Worker is built by stackra-182, the licence engine by stackra-183, the CLI kinds by stackra-184, the release and template switch by stackra-185. Runtime: documentation. Governing contract: ADR template (apps/docs/src/docs/adr/template.mdx); ADR 0024, 0077, 0173, 0177, 0178, 0284, 0316, 0349; STA-1333. Amendment note from ADR 0461 added by stackra-90 (2026-10-28). */}
+
+<Note>
+  Decision 9 amended 2026-12-09 (STA-3976 F2, security audit): the Worker verifies each publish's
+  Sigstore bundle cryptographically against a pinned trust root. See the amendment at the end.
+</Note>
 
 <Note>
   Amended 2026-11-06 by [0527](/adr/0527-operated-workers-and-namespaces-as-data) (repo standards):
@@ -445,6 +450,35 @@ Cloudflare account. He put the naming and the order to the CTO, who ruled the sa
 
 - **Removal.** Deleting any `stackra-*` Worker, or retiring any `*.stackra.figentra.com` host other than the
   permanent registry and static aliases, needs **the owner's explicit go, recorded on STA-2824**.
+
+## Amendment 2026-12-09 (security audit, STA-3976 F2): provenance is verified at publish
+
+The audit of 9 December found that decision 9's check was not a verification: it compared the subject digest and
+looked for the publisher's identity as a substring of the certificate bytes, so a forged or self-signed bundle
+passed. Decision 9's last two sentences are replaced by this:
+
+- **The Worker verifies the bundle.** `checkProvenance` reads the in-toto statement (its subject must name the
+  tarball's SHA-512 or SHA-256, and it must have a predicate type), then `verifyBundle` proves, with Web Crypto only:
+  1. the signing certificate's single SAN URI is exactly `https://github.com/<repository>/<workflow>@<ref>` of the
+     trusted publisher, and its Fulcio OIDC-issuer extension (`1.3.6.1.4.1.57264.1.8`, else the older `.1.1`) is
+     exactly `REGISTRY_OIDC_ISSUER`;
+  2. a trusted Fulcio authority issued the certificate (its issuing certificate's key verifies the leaf);
+  3. the certificate's key signed the DSSE envelope (PAE of the payload type and payload);
+  4. a trusted Rekor log recorded it: the signed entry timestamp verifies with the log key, the `dsse` 0.0.1 entry
+     names this payload hash, this signature and this certificate, and the log time falls inside the certificate's
+     validity, the authority's window and the log key's window.
+- **The trust root is pinned in code.** `src/constants/sigstore-public-good.constant.ts` holds the Fulcio chains and
+  the Rekor v1 key copied from `targets/trusted_root.json` of sigstore/root-signing, with its commit. The Worker does
+  not fetch TUF metadata at run time. A Sigstore key rotation is a reviewed PR that copies the new entries (README,
+  "Sigstore trust root"); until it lands, publishes signed under a new key are refused, which fails closed.
+- **Not checked by the Worker, and why.** The Rekor Merkle inclusion proof and checkpoint (the signed entry timestamp
+  is the log's signed promise, which sigstore-js also accepts for v1 entries); the certificate's embedded SCTs; RFC
+  3161 timestamps; re-verifying the pinned intermediate against its pinned root. Rekor v2 entries carry no signed
+  entry timestamp and are refused until the check learns checkpoints. Consumers can still run
+  `gh attestation verify` or `npm audit signatures` for the full client-side policy.
+- **Enforcement.** `src/publish/sigstore/__tests__/verify-bundle.test.ts` verifies a real npm provenance bundle
+  against the pinned root and refuses each tampered copy; the test Sigstore fixture covers every refusal, including
+  a SAN that only contains the publisher's identity (what the old check let through).
 
 ## Supersedes and sources
 

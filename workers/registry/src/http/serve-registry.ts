@@ -12,6 +12,7 @@
  * Governing contract: ADR 0453 (decisions 2, 3, 13, 14 and 19); ADR 0173 (secrets); stackra-183 (STA-1335); ADR 0536.
  */
 import { cachedLicenceCheck } from "#src/access/cached-licence-check";
+import { SIGSTORE_PUBLIC_GOOD } from "#src/constants/sigstore-public-good.constant";
 import { failure } from "#src/http/failure";
 import { handleRequest } from "#src/http/handle-request";
 import { withVersion } from "#src/http/with-version";
@@ -59,6 +60,7 @@ async function depsOf(
     licences: cachedLicenceCheck(new D1LicenceCheck(env.DB), edge, settings.tokenCacheSeconds),
     signer: await imported.signer,
     oidcKeys: jwksSource(env.CACHE, fetch, settings.oidcIssuer, settings.oidcKeysSeconds),
+    sigstoreTrust: SIGSTORE_PUBLIC_GOOD,
     settings,
     now: () => new Date(),
     defer: (task) => ctx.waitUntil(task),
