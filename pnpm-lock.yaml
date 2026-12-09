@@ -471,9 +471,6 @@ catalogs:
     '@gorhom/bottom-sheet':
       specifier: 5.2.14
       version: 5.2.14
-    '@internationalized/date':
-      specifier: 3.12.4
-      version: 3.12.4
     '@internationalized/number':
       specifier: 3.6.9
       version: 3.6.9
@@ -1028,7 +1025,7 @@ importers:
         specifier: catalog:mobile
         version: 5.2.14(01f9e9f5db07b37ef193833c1a1e7416)
       '@internationalized/date':
-        specifier: catalog:mobile
+        specifier: catalog:frontend
         version: 3.12.4
       '@internationalized/number':
         specifier: catalog:mobile
@@ -2344,9 +2341,6 @@ importers:
       '@stackra/scheduler':
         specifier: workspace:*
         version: link:../../runtime/scheduler
-      '@stackra/search':
-        specifier: workspace:*
-        version: link:../../data/search
       '@stackra/settings':
         specifier: workspace:*
         version: link:../../state/settings
@@ -2375,6 +2369,9 @@ importers:
       '@stackra/locking':
         specifier: workspace:*
         version: link:../../runtime/locking
+      '@stackra/search':
+        specifier: workspace:*
+        version: link:../../data/search
       '@stackra/testing':
         specifier: workspace:*
         version: link:../../developer/testing
@@ -4177,9 +4174,6 @@ importers:
       '@stackra/settings':
         specifier: workspace:*
         version: link:../../state/settings
-      '@stackra/tenancy':
-        specifier: workspace:*
-        version: link:../../security/tenancy
       '@stackra/validation':
         specifier: workspace:*
         version: link:../../foundation/validation
@@ -4187,6 +4181,9 @@ importers:
         specifier: 'catalog:'
         version: 4.6.7
     devDependencies:
+      '@stackra/tenancy':
+        specifier: workspace:*
+        version: link:../../security/tenancy
       '@stackra/testing':
         specifier: workspace:*
         version: link:../../developer/testing

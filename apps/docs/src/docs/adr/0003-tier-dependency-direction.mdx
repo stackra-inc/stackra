@@ -26,6 +26,12 @@ Every workspace member carries exactly one tier tag in its own `turbo.jsonc` (`"
 - An app reaches a service over the wire only, through a generated client, never through its source.
 - A service never imports another service's internals ([0010](/adr/0010-services-are-independent-workspace-members)).
 - The tier is implied by the directory. A member whose tag disagrees with its directory fails.
+- **Lint plugin peers (amendment of 2026-12-09, STA-3936).** A `tier:config` package depends on no workspace
+  package. Its one allowed link is a peer on the library that ships a lint plugin the preset loads:
+  `@stackra/oxlint-config` peers on `@stackra/coding-standard` (the `stackra/*` rules) and `@stackra/feature-flags`
+  (its `lint` entry). In this repository the preset loads both plugins from source; elsewhere the consumer installs
+  the peers. The rule source stays in the library that owns the domain it checks, which is why it does not move into
+  tooling. The preset's own test holds the list to these two, so a third needs an amendment here.
 
 ## Consequences
 

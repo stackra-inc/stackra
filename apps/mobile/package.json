@@ -60,7 +60,7 @@
     "@bottom-tabs/react-navigation": "catalog:mobile",
     "@expo/ui": "catalog:mobile",
     "@gorhom/bottom-sheet": "catalog:mobile",
-    "@internationalized/date": "catalog:mobile",
+    "@internationalized/date": "catalog:frontend",
     "@internationalized/number": "catalog:mobile",
     "@react-native-community/netinfo": "catalog:mobile",
     "@react-navigation/native": "catalog:mobile",

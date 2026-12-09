@@ -6,10 +6,11 @@
  *          apps/services; no deep src imports), and that base.jsonc carries the rule-gap cheap set (stackra-229)
  *          and the B group rows B-1, B-2 and B-5 with no warn level left (stackra-230), plus B-3 (stackra-231)
  *          B-4 (stackra-232), B-6 and B-8 (stackra-233) and B-7 (stackra-234), and that the `.claude/hooks` links of
- *          agent hooks get their source's N-1 and N-10 exemptions (STA-2829).
+ *          agent hooks get their source's N-1 and N-10 exemptions (STA-2829), and that the package's only workspace
+ *          links are the two lint plugin peers ADR 0003 allows a config package (STA-3936).
  * Boundary: test only; reads the preset files and the plugin's source as text, imports no workspace package.
  * Runtime: node (vitest)
- * Governing contract: ADR 0129; ADR 0421; docs/constitution/boundaries.md; rule-gap list N-1 to N-10, B-1 to B-8.
+ * Governing contract: ADR 0129; ADR 0421; ADR 0003 (amendment of 2026-12-09); docs/constitution/boundaries.md; rule-gap list N-1 to N-10, B-1 to B-8.
  */
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -17,6 +18,10 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
+/** The workspace (`@stackra/*`) names in a package.json section. */
+const workspace = (section?: Record<string, string>): string[] =>
+  Object.keys(section ?? {}).filter((name) => name.startsWith("@stackra/"));
+
 const pkg = JSON.parse(readFileSync(join(root, "package.json"), "utf8")) as {
   exports: Record<string, string>;
 };
@@ -82,6 +87,20 @@ describe("@stackra/oxlint-config presets", () => {
     expect(manifest.files).toContain("src/plugins/*.mjs");
     expect(manifest.peerDependencies?.["@stackra/coding-standard"]).toBeDefined();
     expect(manifest.peerDependencies?.["@stackra/feature-flags"]).toBeDefined();
+  });
+
+  // ADR 0003 (amendment of 2026-12-09, STA-3936): a tier:config package depends on no workspace package; its only
+  // allowed link is a peer on the library that ships a lint plugin it loads, and these two are the whole list.
+  it("peers on no workspace package but the two lint plugin libraries, and depends on none (ADR 0003)", () => {
+    const manifest = JSON.parse(readFileSync(join(root, "package.json"), "utf8")) as {
+      dependencies?: Record<string, string>;
+      peerDependencies?: Record<string, string>;
+    };
+    expect(workspace(manifest.dependencies)).toEqual([]);
+    expect(workspace(manifest.peerDependencies).sort()).toEqual([
+      "@stackra/coding-standard",
+      "@stackra/feature-flags",
+    ]);
   });
 
   it("boundaries.jsonc keeps the tier rule", () => {
