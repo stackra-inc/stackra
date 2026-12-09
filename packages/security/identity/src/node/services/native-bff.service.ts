@@ -15,10 +15,12 @@
  *           session it named is ended at the provider. The host limits starts and exchanges at its edge (20 and 10 a
  *           minute per network address, as Tanel runs). `exchange` refuses a request without the CSRF header
  *           (`IdentityConfig.csrfHeader`, 403, as `logout` does), so a cross-site form cannot plant a session.
- *           Codes and verifiers are never logged.
+ *           Codes and verifiers are never logged. A failed callback is recorded as `BffService` records it (STA-3966);
+ *           a native code store that fails at the handover is `completion_failed`.
  * Runtime: node
  * Governing contract: STA-3684; RFC 7636 (S256); ADR 0206 (decision 8); ADR 0439 (app links).
  */
+import type { Container } from "@stackra/container";
 import { z } from "zod";
 
 import type { BffConfig } from "#config/bff.config";
@@ -74,14 +76,17 @@ export class NativeBffService extends BffService {
    * @param config - the BFF's secret, cookie key and name, URLs, lifetimes and the native link.
    * @param idp - ends the provider session on sign-out and on a refused exchange.
    * @param codes - where the one-time codes live.
+   * @param container - the container a failed sign-in's `Logger`, `Metrics` and `AuditTrail` are read from, each only
+   *   when bound (STA-3966).
    */
   constructor(
     identity: IdentityConfig,
     config: BffConfig,
     idp: IdpAdmin,
     codes: NativeSignInCodes,
+    container?: Container,
   ) {
-    super(identity, config, idp);
+    super(identity, config, idp, container);
     this.codes = codes;
   }
 
