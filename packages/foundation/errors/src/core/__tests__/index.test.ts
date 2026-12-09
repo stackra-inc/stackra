@@ -15,6 +15,9 @@ import type {
   ErrorCategory,
   ErrorEnvelope,
   FieldErrors,
+  ProblemContext,
+  ProblemDetails,
+  ProblemSource,
   RefusalClass,
   RefusalDetails,
   RefusalOptions,
@@ -33,15 +36,22 @@ describe("@stackra/errors", () => {
       "LiveReadOnlyError",
       "MemoryErrorReporterDriver",
       "NotFoundError",
+      "PROBLEM_CONTENT_TYPE",
+      "PROBLEM_DOCS",
       "RateLimitedError",
       "Refusal",
       "SentryConfig",
       "SentryConfig$",
       "SentryErrorReporterDriver",
       "SentryOptions",
+      "TransportCode",
       "UnauthenticatedError",
       "WorkflowTimedOutError",
+      "fromProblem",
       "isRefusal",
+      "problemOf",
+      "problemResponse",
+      "problemTable",
       "rateLimitHeaders",
       "refusalCode",
       "refusalFromStored",
@@ -53,6 +63,11 @@ describe("@stackra/errors", () => {
   it("resolves its public types", () => {
     expectTypeOf<ErrorEnvelope["category"]>().toEqualTypeOf<ErrorCategory>();
     expectTypeOf<FieldErrors>().toBeObject();
+    // The problem form only adds members to the envelope, so envelope readers keep working (STA-3952).
+    expectTypeOf<ProblemDetails>().toMatchTypeOf<ErrorEnvelope>();
+    expectTypeOf<ProblemDetails["kind"]>().toEqualTypeOf<errors.ErrorKind>();
+    expectTypeOf<ProblemSource["kind"]>().toEqualTypeOf<errors.ErrorKind>();
+    expectTypeOf<ProblemContext>().toBeObject();
     expectTypeOf<RefusalOptions["kind"]>().toEqualTypeOf<errors.ErrorKind>();
     expectTypeOf<RefusalDetails<errors.ForbiddenError>>().toBeObject();
     expectTypeOf(

@@ -2,7 +2,7 @@
  * Stackra file contract:
  * Purpose: unit and type tests of `ErrorKind`: exactly the ten kinds of ADR 0140, snake_case codes, the category of
  *          each (only `failed_precondition` reports `precondition_failed`), the kind-to-status map and the default
- *          retry flags.
+ *          retry flags, and the problem title of each kind (ADR 0232 amendment of 2026-12-09).
  * Boundary: test only.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0269 (tests import @stackra/testing); ADR 0140 (decisions 2 and
@@ -61,6 +61,21 @@ describe("ErrorKind", () => {
       unavailable: ["unavailable", 503],
       internal: ["internal", 500],
     });
+  });
+
+  it("gives each kind a fixed problem title (RFC 9457, STA-3952)", () => {
+    expect(Enum.values(ErrorKind).map((kind) => Enum.meta(ErrorKind, kind).title)).toEqual([
+      "Invalid input",
+      "Authentication required",
+      "Entitlement required",
+      "Forbidden",
+      "Not found",
+      "Conflict",
+      "Precondition failed",
+      "Too many requests",
+      "Service unavailable",
+      "Internal error",
+    ]);
   });
 
   it("defaults to retryable only for rate_limited and unavailable", () => {
