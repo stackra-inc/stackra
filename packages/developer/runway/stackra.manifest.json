@@ -80,23 +80,17 @@
     {
       "port": "RunwayProvider",
       "key": "runway.RunwayProvider",
-      "candidates": [
-        "cloudflare_wfp_provider",
-        "cloudflare_workers_provider",
-        "eas_provider",
-        "encore_cloud_provider",
-        "mintlify_provider"
-      ],
+      "candidates": ["cloudflare_wfp", "cloudflare_workers", "eas", "encore_cloud", "mintlify"],
       "classes": {
-        "cloudflare_wfp_provider": {
+        "cloudflare_wfp": {
           "class": "CloudflareWfpProviderDriver",
           "from": "@stackra/runway/node"
         },
-        "cloudflare_workers_provider": {
+        "cloudflare_workers": {
           "class": "CloudflareWorkersProviderDriver",
           "from": "@stackra/runway/node"
         },
-        "eas_provider": {
+        "eas": {
           "class": "EasProviderDriver",
           "from": "@stackra/runway/node",
           "deps": [
@@ -108,7 +102,7 @@
             }
           ]
         },
-        "encore_cloud_provider": {
+        "encore_cloud": {
           "class": "EncoreCloudProviderDriver",
           "from": "@stackra/runway/node",
           "deps": [
@@ -120,7 +114,7 @@
             }
           ]
         },
-        "mintlify_provider": {
+        "mintlify": {
           "class": "MintlifyProviderDriver",
           "from": "@stackra/runway/node",
           "deps": [
