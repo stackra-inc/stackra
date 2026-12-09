@@ -6,8 +6,9 @@
  *          developer's `DATABASE_URL`, else PGlite), its pending migrations and its `minimal` module seeders over that
  *          direct URL, in Node (the seed list holds `./testing` entries no Worker bundle carries; STA-3793); the dev
  *          config and the dev variables beside the build config (`writeWorkerDevFiles`: the dev secrets, the dev
- *          sign-in variables and the dev run marker `WORKER_DEV_SETTINGS.devRun` naming the dev database, `pglite`,
- *          `postgres` or `none`, by which the Worker's boot seeds the dev owner and keeps PGlite to one session,
+ *          sign-in variables, the dev values of the Secrets Store secrets a package preset generates
+ *          (`devStoreSecrets`: the tenant root key, STA-3671) and the dev run marker `WORKER_DEV_SETTINGS.devRun`
+ *          naming the dev database, `pglite`, `postgres` or `none`, by which the Worker's boot seeds the dev owner and keeps PGlite to one session,
  *          STA-3793); the Cron Triggers fired every minute (`startDevCrons`); a watcher that runs the export again
  *          after an edit under `src/` (new actions, routes, queues, migrations reach the running Worker, which
  *          `wrangler dev` reloads); then `wrangler dev` itself (`devWorkerTool`) until it stops. Everything it started
@@ -32,6 +33,7 @@ import { WORKER_DEV_SETTINGS } from "@stackra/runway";
 
 import { DEV_WORKER_DEFAULTS } from "#node/dev-worker/constants/dev-worker-defaults.constant";
 import { DEV_WORKER_DEPS } from "#node/dev-worker/constants/dev-worker-deps.constant";
+import { devStoreSecrets } from "#node/dev-worker/functions/dev-store-secrets.function";
 import { devWorkerPort } from "#node/dev-worker/functions/dev-worker-port.function";
 import { devWorkerTool } from "#node/dev-worker/functions/dev-worker-tool.function";
 import { workerMemberKey } from "#node/dev-worker/functions/worker-member-key.function";
@@ -96,12 +98,15 @@ export async function runDevWorker(
       const seeded = await deps.seed(context, database.url);
       if (seeded !== 0) return seeded;
     }
-    // The dev secrets, the dev sign-in variables and the dev run marker (STA-3793), which names the dev database so the
-    // Worker's boot seeds the dev owner, and keeps PGlite (one session) to one connection.
+    // The dev secrets, the dev sign-in variables, the dev values of the Secrets Store secrets a package preset
+    // generates (the tenant root key, STA-3671: no local Secrets Store holds them) and the dev run marker (STA-3793),
+    // which names the dev database so the Worker's boot seeds the dev owner, and keeps PGlite (one session) to one
+    // connection.
     const { devRun } = WORKER_DEV_SETTINGS;
-    const vars = {
+    const vars: Record<string, string> = {
       ...secrets,
       ...issuer,
+      ...devStoreSecrets(root, facts.secrets, { ...secrets, ...issuer }),
       [devRun.variable]:
         database === undefined
           ? devRun.values.none
@@ -141,6 +146,8 @@ export async function runDevWorker(
             if (seeded !== 0) io.err(`dev: the seeders stopped with exit ${seeded}\n`);
           }
         }
+        // a store secret the edit made the Worker read (a package it now installs) gets its dev value too
+        Object.assign(vars, devStoreSecrets(root, facts.secrets, vars));
         writeWorkerDevFiles(cwd, facts, vars);
         startCrons();
       } catch (error) {

@@ -3,7 +3,8 @@
  * Purpose: unit tests of `resolveWorkerEnv`: string bindings are copied and binding objects and JSON vars are not; each
  *          Secrets Store ref is read under its env name and wins over a plain binding of that name; the given
  *          environment wins over a `STACKRA_ENVIRONMENT` binding; a missing, non-store, failing or empty binding is a
- *          `WorkerSecretMissingError` naming the binding and the env name, never the value; the answer is frozen.
+ *          `WorkerSecretMissingError` naming the binding and the env name, never the value; a plain string binding
+ *          stands in for a ref on a developer machine (`STACKRA_WORKER_PLATFORM=local`) only; the answer is frozen.
  * Boundary: test only; in-memory bindings stand in for the runtime's.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0542 (consequences: Secrets Store or Worker secrets); ADR 0173.
@@ -66,6 +67,28 @@ describe("resolveWorkerEnv", () => {
       expect((refusal as WorkerSecretMissingError).binding).toBe("VISITOR_KEY");
       expect((refusal as WorkerSecretMissingError).secret).toBe("STACKRA_VISITOR_SIGNING_KEY");
       expect((refusal as Error).message).not.toContain("plain-string-binding");
+    }
+  });
+
+  it("reads a plain string binding for a ref on a developer machine only (`wrangler dev`'s .dev.vars)", async () => {
+    const ref = [{ name: "STACKRA_TENANT_ROOT_KEYS", binding: "STACKRA_TENANT_ROOT_KEYS" }];
+    const local = await resolveWorkerEnv(
+      { STACKRA_WORKER_PLATFORM: "local", STACKRA_TENANT_ROOT_KEYS: "r1:dev-value" },
+      ref,
+    );
+    expect(local["STACKRA_TENANT_ROOT_KEYS"]).toBe("r1:dev-value");
+    // A deployed Worker (no platform binding), the test harness and an empty value still need the Secrets Store.
+    for (const bindings of [
+      { STACKRA_TENANT_ROOT_KEYS: "r1:dev-value" },
+      { STACKRA_WORKER_PLATFORM: "test", STACKRA_TENANT_ROOT_KEYS: "r1:dev-value" },
+      { STACKRA_WORKER_PLATFORM: "local", STACKRA_TENANT_ROOT_KEYS: "" },
+    ]) {
+      const refusal = await resolveWorkerEnv(bindings, ref).then(
+        () => undefined,
+        (error: unknown) => error,
+      );
+      expect(refusal).toBeInstanceOf(WorkerSecretMissingError);
+      expect((refusal as Error).message).not.toContain("r1:dev-value");
     }
   });
 

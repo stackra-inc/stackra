@@ -22,17 +22,28 @@
  *          also get the packages of the Durable Object classes the preset selects (`workersRuntimeDependencies`:
  *          `@stackra/cache` and `@stackra/locking`, `catalog:stackra`), so the Workers entry gen writes, which
  *          re-exports `LockObject` and `CacheObject` from their `./worker` modules, resolves (STA-3765).
+ *          A package a service of the starter installs may bring a preset of its own (Runway's
+ *          `WORKERS_PACKAGE_PRESETS`, STA-3671): its config defaults go into every environment beside the target's, and
+ *          each such service's member gets a Secrets Store block binding the secrets those drivers read, its store id
+ *          named by an env var (`<SERVICE>_SECRETS_STORE_ID`) and each store secret name per environment
+ *          (`<service>_{environment}_<secret>`, lower case). `@stackra/tenancy` is one: tenant data keys on the
+ *          `secret` KeyProvider and the `postgres` store, with the root key `STACKRA_TENANT_ROOT_KEYS` in the Secrets
+ *          Store, which gen requires of every Workers environment.
  * Boundary: pure: edits the YAML document in memory, keeping its comments, and returns new files. Writes names only
- *           (env var names, driver names), never an id or a value. A value the starter already sets is overwritten
- *           field by field, never the rest of its config. The preset is Runway's, so this file holds no driver name of
- *           its own. A starter with no root `runway.yaml` is returned
+ *           (env var names, driver names, store secret names), never an id or a value. A value the starter already sets
+ *           is overwritten field by field, never the rest of its config. The presets are Runway's, so this file holds no
+ *           driver or secret name of its own. A starter with no root `runway.yaml` is returned
  *           as it is. The filesystem disk is left to the app (`filesystem.disk: r2` once it uses files), because a
- *           config key for a package the app does not install is refused.
+ *           config key for a package the app does not install is refused; for the same reason a package preset is
+ *           written only when some service of the starter declares the package (in `dependencies` or
+ *           `devDependencies`), and its Secrets Store refs only on those services' members. A member the starter
+ *           already declares is left as it is.
  * Runtime: node
  * Governing contract: ADR 0542 (decisions 2, 4 and 9: an opt-in target, the drivers by config); ADR 0515 (`create`);
  *                     plan item A42 (the hosting preset); STA-3294 (Q10: dev on Workers with no Docker).
  */
-import { WORKERS_SERVICE_CONFIG } from "@stackra/runway";
+import { WORKERS_PACKAGE_PRESETS, WORKERS_SERVICE_CONFIG } from "@stackra/runway";
+import type { WorkersPackagePreset } from "@stackra/runway";
 import { isMap, isScalar, parseDocument } from "yaml";
 
 import { WORKERS_DEV_CATALOGS } from "#node/create/constants/workers-dev-catalogs.constant";
@@ -61,12 +72,17 @@ function leavesOf(
   );
 }
 
+/** Service config defaults (config key to its fields) as paths and values, each path starting with its config key. */
+function defaultsOf(
+  config: Readonly<Record<string, Readonly<Record<string, unknown>>>>,
+): [string[], unknown][] {
+  return Object.entries(config).flatMap(([key, fields]) =>
+    leavesOf(fields).map(([path, value]): [string[], unknown] => [[key, ...path], value]),
+  );
+}
+
 /** The Workers target's service config defaults (Runway's preset, ADR 0542 decision 4), as paths and values. */
-const WORKERS_DEFAULTS: readonly [string[], unknown][] = Object.entries(
-  WORKERS_SERVICE_CONFIG,
-).flatMap(([key, fields]) =>
-  leavesOf(fields).map(([path, value]): [string[], unknown] => [[key, ...path], value]),
-);
+const WORKERS_DEFAULTS: readonly [string[], unknown][] = defaultsOf(WORKERS_SERVICE_CONFIG);
 
 const decoder = new TextDecoder();
 const encoder = new TextEncoder();
@@ -162,6 +178,56 @@ function withWorkersCatalogs(bytes: Uint8Array): Uint8Array {
 const screaming = (name: string): string => name.toUpperCase().replaceAll(/[^A-Z0-9]+/g, "_");
 
 /**
+ * The package presets (`WORKERS_PACKAGE_PRESETS`) a service's `package.json` selects: one per package it declares in
+ * `dependencies` or `devDependencies`, in the presets' order. A manifest that does not parse selects none (the install
+ * reports it).
+ *
+ * @param bytes - the service's `package.json`, when the starter has one.
+ * @returns the presets of the packages the service installs.
+ */
+function presetsOf(bytes: Uint8Array | undefined): WorkersPackagePreset[] {
+  if (bytes === undefined) return [];
+  let manifest: Record<string, unknown>;
+  try {
+    manifest = JSON.parse(decoder.decode(bytes)) as Record<string, unknown>;
+  } catch {
+    return [];
+  }
+  const declares = (name: string): boolean =>
+    ["dependencies", "devDependencies"].some((field) => {
+      const value = manifest[field];
+      return typeof value === "object" && value !== null && Object.hasOwn(value, name);
+    });
+  return Object.entries(WORKERS_PACKAGE_PRESETS)
+    .filter(([name]) => declares(name))
+    .map(([, preset]) => preset);
+}
+
+/**
+ * The Secrets Store block of a service whose packages' drivers read secrets, or undefined when they read none: the
+ * store id's env var (`<SERVICE>_SECRETS_STORE_ID`) and each secret bound under its own name from a store secret named
+ * per environment (`example_{environment}_stackra_tenant_root_keys`), so staging and production never share one.
+ *
+ * @param service - the member name (`notes-api`).
+ * @param presets - the presets the service selects.
+ */
+function secretsStoreOf(
+  service: string,
+  presets: readonly WorkersPackagePreset[],
+): { storeId: string; secrets: Record<string, string> } | undefined {
+  const names = [...new Set(presets.flatMap((preset) => Object.keys(preset.secrets)))];
+  if (names.length === 0) return undefined;
+  const prefix = screaming(service).toLowerCase();
+  return {
+    // Env var names the deploy job holds; the store id never enters git (ADR 0173).
+    storeId: `${screaming(service)}_SECRETS_STORE_ID`,
+    secrets: Object.fromEntries(
+      names.map((name) => [name, `${prefix}_{environment}_${name.toLowerCase()}`]),
+    ),
+  };
+}
+
+/**
  * `files` with the root runway sending the app's services to Cloudflare Workers.
  *
  * @param files - the starter's files after the profile and the metadata answers.
@@ -180,6 +246,19 @@ export function workersTarget(files: ReadonlyMap<string, Uint8Array>): Map<strin
       `runway.yaml does not parse: ${document.errors[0]?.message ?? "unknown error"}`,
     );
 
+  // One generated service member per service of the starter, each a `services/<name>` folder with a package.json, and
+  // the package presets each one selects.
+  const services = [...files.keys()]
+    .map((path) => /^services\/([a-z0-9][a-z0-9-]*)\/package\.json$/.exec(path)?.[1])
+    .filter((name): name is string => name !== undefined);
+  const presets = new Map(
+    services.map((service) => [service, presetsOf(files.get(`services/${service}/package.json`))]),
+  );
+  // Each package preset once, whichever services select it: the environment defaults are shared by every service.
+  const packageDefaults = [...new Set([...presets.values()].flat())].flatMap((preset) =>
+    defaultsOf(preset.config),
+  );
+
   document.set("hosting", "cloudflare");
   const environments = document.get("environments");
   const names = isMap(environments)
@@ -195,28 +274,28 @@ export function workersTarget(files: ReadonlyMap<string, Uint8Array>): Map<strin
         ["environments", environment, "destinations", "services"],
         "cloudflare-workers",
       );
-    for (const [path, value] of WORKERS_DEFAULTS)
+    for (const [path, value] of [...WORKERS_DEFAULTS, ...packageDefaults])
       document.setIn(
         ["environments", environment, "defaults", "service", "config", ...path],
         value,
       );
   }
 
-  // One generated service member per service of the starter, each a `services/<name>` folder with a package.json.
-  const services = [...files.keys()]
-    .map((path) => /^services\/([a-z0-9][a-z0-9-]*)\/package\.json$/.exec(path)?.[1])
-    .filter((name): name is string => name !== undefined);
   if (!document.hasIn(["targets", "cloudflare-workers", "compatibilityDate"]))
     document.setIn(["targets", "cloudflare-workers", "compatibilityDate"], COMPATIBILITY_DATE);
   for (const service of services) {
     const at = ["targets", "cloudflare-workers", "members", service];
     if (document.hasIn(at)) continue;
+    const secretsStore = secretsStoreOf(service, presets.get(service) ?? []);
     document.setIn(
       at,
       document.createNode({
         path: `services/${service}`,
-        // Env var names the deploy job holds; the ids themselves never enter git (ADR 0173).
-        service: { hyperdrive: { id: `${screaming(service)}_HYPERDRIVE_ID` } },
+        service: {
+          // Env var names the deploy job holds; the ids themselves never enter git (ADR 0173).
+          hyperdrive: { id: `${screaming(service)}_HYPERDRIVE_ID` },
+          ...(secretsStore === undefined ? {} : { secretsStore }),
+        },
       }),
     );
   }

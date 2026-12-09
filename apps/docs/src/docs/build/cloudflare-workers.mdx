@@ -17,7 +17,7 @@ local workerd with no Docker when dev is sent to Workers too. Self-hosting with 
 stackra create my-app --target workers
 ```
 
-`--target workers` writes four things into the root `runway.yaml`:
+`--target workers` writes five things into the root `runway.yaml`:
 
 - `hosting: cloudflare`, which sends every deployed environment's services and web apps to `cloudflare-workers` (an
   environment that writes its own `destinations` gets `services: cloudflare-workers` there).
@@ -32,6 +32,11 @@ stackra create my-app --target workers
   sends dev anywhere, so dev names Workers itself; remove that line to develop on the self-hosted engine instead.
 - One member per service under `targets.cloudflare-workers`, with a `service` block naming the env var that holds its
   Hyperdrive id.
+- The preset of each package a service installs that has one (`WORKERS_PACKAGE_PRESETS` in `@stackra/runway`). For
+  `@stackra/tenancy` that is `tenancy.tenant_keys` with `driver: secret` and `store: postgres` in every environment, and
+  a `secretsStore` block on that service's member binding the root key `STACKRA_TENANT_ROOT_KEYS` from a store secret
+  per environment (`<service>_{environment}_stackra_tenant_root_keys`, the store id in `<SERVICE>_SECRETS_STORE_ID`),
+  as [encrypted fields](#encrypted-fields) need on Workers.
 
 An app you already have opts in the same way: add the member below and send an environment's services to
 `cloudflare-workers`.
@@ -183,9 +188,14 @@ targets:
       notes:
         service:
           secretsStore:
-            storeId: ACME_SECRETS_STORE_ID
-            secrets: { STACKRA_TENANT_ROOT_KEYS: tenant-root-keys }
+            storeId: NOTES_SECRETS_STORE_ID
+            secrets: { STACKRA_TENANT_ROOT_KEYS: "notes_{environment}_stackra_tenant_root_keys" }
 ```
+
+`stackra create --target workers` writes both for every service that installs `@stackra/tenancy`. In dev, local workerd
+has no Secrets Store holding the value: `stackra dev` generates a dev root key once, keeps it in
+`.stackra/dev-secrets.json` (so data PGlite holds still opens on the next run) and hands it to the Worker in
+`.dev.vars`, which the runtime reads for a Secrets Store ref on a developer machine only.
 
 The secret's value lists one or more root key versions, `r<version>:<32 random bytes, base64url>`, separated by commas.
 The owner creates it in the Secrets Store, never in a file; for example, generate a version with

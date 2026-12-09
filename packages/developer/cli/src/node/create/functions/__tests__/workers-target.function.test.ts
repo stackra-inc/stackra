@@ -10,7 +10,9 @@
  *          starter with no root runway is returned unchanged. Each service also gets the local runtime's
  *          devDependencies (wrangler, pglite-socket and its PGlite peer) and the workspace the catalog entries and the
  *          workerd build they need, without touching what the starter already declares (STA-3707), and the packages of
- *          the Durable Object classes the preset binds as dependencies (STA-3765).
+ *          the Durable Object classes the preset binds as dependencies (STA-3765). A service that installs
+ *          `@stackra/tenancy` brings its package preset: the secret KeyProvider and postgres store in every environment
+ *          and the root key in its member's Secrets Store refs; a starter without it gets neither (STA-3671).
  * Boundary: test only; pure, in-memory files.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0542 (decisions 2, 4 and 9); ADR 0515; STA-3294 (Q10).
@@ -124,6 +126,42 @@ describe("workersTarget", () => {
           service: { hyperdrive: { id: "NOTES_API_HYPERDRIVE_ID" } },
         },
       },
+    });
+  });
+
+  it("adds a package's Workers preset and its Secrets Store refs for the services that install it (STA-3671)", () => {
+    const tenancy = new Map(STARTER);
+    tenancy.set(
+      "services/notes-api/package.json",
+      encoder.encode(JSON.stringify({ dependencies: { "@stackra/tenancy": "catalog:stackra" } })),
+    );
+    const runway: unknown = parse(decoder.decode(workersTarget(tenancy).get("runway.yaml")));
+    // The secret KeyProvider and the postgres store, the only ones gen lets a Worker take, in every environment.
+    for (const environment of ["dev", "staging", "production"])
+      expect(
+        dig(
+          runway,
+          "environments",
+          environment,
+          "defaults",
+          "service",
+          "config",
+          "tenancy.tenant_keys",
+        ),
+      ).toEqual({ driver: "secret", store: "postgres" });
+    // The root key from the Secrets Store, a store secret per environment, the store id named by an env var.
+    expect(dig(runway, "targets", "cloudflare-workers", "members", "notes-api", "service")).toEqual(
+      {
+        hyperdrive: { id: "NOTES_API_HYPERDRIVE_ID" },
+        secretsStore: {
+          storeId: "NOTES_API_SECRETS_STORE_ID",
+          secrets: { STACKRA_TENANT_ROOT_KEYS: "notes_api_{environment}_stackra_tenant_root_keys" },
+        },
+      },
+    );
+    // A service that does not install the package binds no secret of it.
+    expect(dig(runway, "targets", "cloudflare-workers", "members", "example", "service")).toEqual({
+      hyperdrive: { id: "EXAMPLE_HYPERDRIVE_ID" },
     });
   });
 
