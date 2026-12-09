@@ -10,13 +10,17 @@
  *           string token (ADR 0227 2026-10-24 note). Config values are not layered here: @stackra/config builds the
  *           config instances and passes them as overrides. A port nobody binds fails `create` with
  *           `UnresolvedPortError`, so a missing driver is a boot failure, never a runtime `undefined`; a candidate whose
- *           lazy import gives no class fails it with a TypeError naming the driver and its port. A contribution
+ *           lazy import gives no class fails it with a TypeError naming the driver and its port. An optional
+ *           dependency (`optional(token)`, which gen prints for a parameter typed `Optional<T>`) is the one exception:
+ *           it is built with `undefined` when nothing binds the token, and with the instance when something does; a
+ *           failure inside a bound optional dependency's own build still throws (STA-3985). A contribution
  *           is found by subclassing its base, which is still a class token: no string, no array token, no new
  *           wiring section (ADR 0457).
  * Runtime: isomorphic
  * Governing contract: ADR 0263 (decisions 1, 5, 9, 11 and 12); ADR 0294 (decisions 17 and 19); ADR 0143 as amended by
  *                     0263 (lifetimes and lifecycle); ADR 0144 as amended by 0263 (Explorers); ADR 0457
- *                     (multi-binding extension points).
+ *                     (multi-binding extension points); ADR 0294 decision 17 as amended on 9 Dec 2026 (optional
+ *                     dependencies, STA-3985).
  */
 import { Clock, Port } from "@stackra/contracts";
 
@@ -31,10 +35,12 @@ import { DiscoveryService } from "#core/services/discovery.service";
 import type { AnyClass } from "#core/types/any-class.type";
 import type { ContainerBindingEntry } from "#core/types/container-binding-entry.type";
 import type { ContainerOptions } from "#core/types/container-options.type";
+import type { DependencyToken } from "#core/types/dependency-token.type";
 import type { DriverChoice } from "#core/types/driver-choice.type";
 import type { ModuleClass } from "#core/types/module-class.type";
 import type { Named } from "#core/types/named.type";
 import type { NamedToken } from "#core/types/named-token.type";
+import type { OptionalToken } from "#core/types/optional-token.type";
 import type { Token } from "#core/types/token.type";
 import type { Wiring } from "#core/types/wiring.type";
 import type { WiringBinding } from "#core/types/wiring-binding.type";
@@ -44,8 +50,11 @@ import type { WiringReplacement } from "#core/types/wiring-replacement.type";
 interface Recipe {
   readonly type: AnyClass;
   readonly lifetime: Lifetime;
-  /** The constructor's tokens; `Container` among them is the container itself (its constructor is private). */
-  readonly deps: readonly (Token | typeof Container)[];
+  /**
+   * The constructor's tokens; `Container` among them is the container itself (its constructor is private), and an
+   * `optional(token)` is `undefined` when nothing binds the token.
+   */
+  readonly deps: readonly DependencyToken[];
   readonly create?: (container: Container) => object;
 }
 
@@ -62,7 +71,7 @@ interface MergedDriver {
   named: string | undefined;
   default: string | undefined;
   readonly candidates: Record<string, () => Promise<AnyClass<Port>>>;
-  readonly deps: Record<string, readonly (Token | typeof Container)[]>;
+  readonly deps: Record<string, readonly DependencyToken[]>;
 }
 
 /** One config class, merged across wirings. */
@@ -93,6 +102,10 @@ interface Graph {
 
 /** Whether a token is a named token rather than a class. */
 const isNamed = (token: Token): token is NamedToken => typeof token === "object";
+
+/** Whether a dependency is an optional one (`optional(token)`), which wraps the token it asks for. */
+const isOptional = (dependency: DependencyToken | OptionalToken): dependency is OptionalToken =>
+  typeof dependency === "object" && "optional" in dependency;
 
 /** A token as an error message names it. */
 const nameOf = (token: Token) =>
@@ -266,9 +279,17 @@ export class Container {
   /** The instance of `P` that config names `N`. */
   get<P extends Port, N extends string>(token: NamedToken<P, N>): Named<P, N>;
 
-  /** Resolves either overload through the one recipe lookup. */
-  get(token: Token): object {
-    return this.resolve(token);
+  /**
+   * The instance of an optional dependency, or `undefined` when nothing binds the token it wraps (STA-3985).
+   *
+   * @example
+   * container.get(optional(Logger))?.warn("payment.unknown", { id });
+   */
+  get<T extends object>(token: OptionalToken<T>): T | undefined;
+
+  /** Resolves every overload through the one recipe lookup. */
+  get(token: Token | OptionalToken): object | undefined {
+    return isOptional(token) ? this.dependency(token) : this.resolve(token);
   }
 
   /**
@@ -386,7 +407,7 @@ export class Container {
         recipe.create === undefined
           ? (Reflect.construct(
               recipe.type,
-              recipe.deps.map((dependency) => this.resolve(dependency as Token)),
+              recipe.deps.map((dependency) => this.dependency(dependency)),
             ) as object)
           : recipe.create(this);
       if (recipe.lifetime !== Lifetime.Transient) {
@@ -397,6 +418,16 @@ export class Container {
     } finally {
       this.resolving.pop();
     }
+  }
+
+  /**
+   * One constructor argument: the instance of a token (`Container` is the root's own recipe), or, for
+   * `optional(token)`, the instance when the container binds the token and `undefined` when it does not. Only the
+   * lookup is guarded: a bound optional dependency that fails to build (a cycle, its own missing port) still throws.
+   */
+  private dependency(dependency: DependencyToken): object | undefined {
+    if (!isOptional(dependency)) return this.resolve(dependency as Token);
+    return this.has(dependency.optional) ? this.resolve(dependency.optional) : undefined;
   }
 
   /** How `token` is built, and the token its instance is cached under. */
@@ -451,7 +482,7 @@ export class Container {
   }
 
   /** The recipe of a class: its wiring row, else its `@Lifetime` and no dependencies. */
-  private recipeFor(type: AnyClass, deps?: readonly (Token | typeof Container)[]): Recipe {
+  private recipeFor(type: AnyClass, deps?: readonly DependencyToken[]): Recipe {
     const binding = this.graph.bindings.get(type);
     return {
       type,

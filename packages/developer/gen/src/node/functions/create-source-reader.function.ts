@@ -5,7 +5,7 @@
  *          package class), its options as constants (a class thunk, `counts: () => Till`, as its class), its partner from the heritage type argument (`Point["slot"]`
  *          included; the value argument of `Driver(Port)`, `Widget.place` and `ModelAddition(Base)`, ADR 0336), its constructor tokens, facets, `handle` signature (a `ReplicaPage` output from a `@stackra/*`
  *          package reads as `replica`, ADR 0338; a listener's parameter is its event class, one from
- *          `#stackra/clients/<service>` by its import, or `EventEnvelope` from `@stackra/outbox` as a relay), refusals, the workflows it starts (`ctx.run(XWorkflow, ...)`, ADR 0101), a query's caller reads (`ctx.actor`, ...; STA-1445), statics and traits (an object argument keeps its constant properties, STA-1408); each shape's fields from the declared
+ *          `#stackra/clients/<service>` by its import, or `EventEnvelope` from `@stackra/outbox` as a relay), refusals, the workflows it starts (`ctx.run(XWorkflow, ...)`, ADR 0101), its constructor tokens with `Optional<T>` marking one optional (a bare TypeScript `?` warns `optional_dependency_unmarked`, STA-3985), a query's caller reads (`ctx.actor`, ...; STA-1445), statics and traits (an object argument keeps its constant properties, STA-1408); each shape's fields from the declared
  *          type node first and the checker second, with rules and constant defaults; each model's entity facts
  *          (`[OptionalProps]` keys, relations with their target, inverse and options, getters); each `Enum.of` in
  *          source order; each file's exports; and the services any own file (tests included) imports from
@@ -2768,16 +2768,46 @@ export function createSourceReader(
       );
   };
 
+  /**
+   * One constructor token, read from the parameter's declared type. `Optional<T>` from @stackra/container marks it
+   * optional (STA-3985); a TypeScript `?` alone does not, so `logger?: Logger` stays required and warns
+   * (`optional_dependency_unmarked`) until the author writes the intent explicitly.
+   */
   const tokenOf = (parameter: TsNode, owner: string): TokenRef | undefined => {
-    const type = parameter.type;
     const subject = `${owner}.constructor`;
+    const token = typeTokenOf(parameter, parameter.type, subject);
+    if (parameter.questionToken !== undefined && token !== undefined && token.optional !== true)
+      errors.push({
+        ...host.position(parameter),
+        file: rel(host.fileName(parameter)),
+        code: "optional_dependency_unmarked",
+        subject,
+        message:
+          `the parameter \`${host.text(parameter)}\` is optional in TypeScript only: gen still lists ` +
+          `${token.class.name} as a required dependency, so the container throws at boot when nothing binds it`,
+        fix:
+          `type it \`${nameOf(parameter.name)}: Optional<${token.class.name}>\` (Optional from @stackra/container) ` +
+          `to make it optional, or drop the \`?\` to keep it required`,
+        severity: "warning",
+      });
+    return token;
+  };
+
+  /** The token of one parameter's type node, `Optional<T>` unwrapped once (`T` is read by the same rules). */
+  const typeTokenOf = (
+    parameter: TsNode,
+    type: TsNode | undefined,
+    subject: string,
+    wrapped = false,
+  ): TokenRef | undefined => {
     const refuse = (): undefined => {
       fail(
         parameter,
         subject,
         "token_not_a_class",
         `the parameter \`${host.text(parameter)}\` is not typed with a class`,
-        'type each constructor parameter with the class (or port) to inject, or `Named<Port, "x">`',
+        'type each constructor parameter with the class (or port) to inject, `Named<Port, "x">`, or ' +
+          "`Optional<T>` for a dependency the host may leave unbound (never `T | undefined`)",
       );
       return undefined;
     };
@@ -2790,6 +2820,17 @@ export function createSourceReader(
     const symbol = host.symbolAt(type.typeName);
     if (symbol === undefined) return refuse();
     const declaration = host.declarations(symbol)[0];
+    // `Optional<T>`: the token of `T`, marked optional (printed `optional(T)`, STA-3985). Never nested.
+    if (
+      host.symbolName(symbol) === "Optional" &&
+      declaration !== undefined &&
+      isStackra(host.fileName(declaration))
+    ) {
+      const inner = wrapped ? undefined : type.typeArguments?.[0];
+      if (inner === undefined) return refuse();
+      const token = typeTokenOf(parameter, inner, subject, true);
+      return token === undefined ? undefined : { ...token, optional: true };
+    }
     // `Repository<M>` and `Journal<M>`: a per-model token, `repositoryOf(M)` or `journalOf(M)`.
     const generic = MODEL_TOKENS[host.symbolName(symbol)];
     if (

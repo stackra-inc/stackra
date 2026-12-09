@@ -67,6 +67,9 @@ export interface TsNode {
   /** The declared type node of a property, parameter, variable or method return. */
   readonly type?: TsNode;
 
+  /** The `?` of an optional parameter or property (`logger?: Logger`), when it has one. */
+  readonly questionToken?: TsNode;
+
   /** The parameters of a method or constructor. */
   readonly parameters?: readonly TsNode[];
 

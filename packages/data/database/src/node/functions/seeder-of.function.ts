@@ -7,7 +7,7 @@
  * Runtime: node
  * Governing contract: ADR 0190 (seed profiles); ADR 0263 (constructor injection by type); STA-1698, STA-1709.
  */
-import type { AnyClass, Container, Token } from "@stackra/container";
+import type { AnyClass, Container, OptionalToken, Token } from "@stackra/container";
 
 import type { Seeder } from "#core/bases/seeder.base";
 
@@ -20,12 +20,13 @@ import type { Seeder } from "#core/bases/seeder.base";
 export function seederOf(
   container: Pick<Container, "has" | "get">,
   type: AnyClass<Seeder>,
-  deps: readonly Token<object>[] = [],
+  deps: readonly (Token<object> | OptionalToken)[] = [],
 ): Seeder {
   if (container.has(type)) return container.get(type);
   return Reflect.construct(
     type,
-    // The two `get` overloads (a class, a named token) each take one half of the `Token` union.
+    // The `get` overloads (a class, a named token, an optional token: `undefined` when unbound, STA-3985) each take one
+    // part of the union.
     deps.map((token) => container.get(token as AnyClass<object>)),
   ) as Seeder;
 }

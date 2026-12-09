@@ -3,7 +3,8 @@
  * Purpose: unit tests of `unboundPorts` (`port_unbound`): a service class that injects a port no driver binds is
  *          refused; the same port bound by the member's own driver, a declared package's driver table, a `@Replaces`
  *          row, a gen-reached port (pipeline, system default), a platform binding or the container's `Clock` is not;
- *          a named instance, an unflagged class, an undeclared package's port and a package member are never judged.
+ *          a named instance, an `Optional<T>` port (STA-3985), an unflagged class, an undeclared package's port and a
+ *          package member are never judged.
  * Boundary: test only; runs on the commerce IR fixture with one class and one dependency added per case.
  * Runtime: node (vitest)
  * Governing contract: ADR 0263 (a wiring mistake fails at boot); ADR 0022 (test placement).
@@ -74,6 +75,10 @@ function findings(
 describe("unboundPorts", () => {
   it("reports nothing on a clean service", () => {
     expect(unboundPorts(COMMERCE_IR)).toEqual([]);
+  });
+
+  it("never refuses an Optional<T> port no driver binds (STA-3985)", () => {
+    expect(findings([], {}, [{ ...METRICS, optional: true }])).toEqual([]);
   });
 
   it("refuses a port no driver binds, naming the class and the port", () => {

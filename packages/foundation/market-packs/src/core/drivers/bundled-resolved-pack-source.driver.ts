@@ -14,9 +14,11 @@
  *           use, when it is.
  * Runtime: isomorphic
  * Governing contract: ADR 0386 (as amended 2026-11-09: the interim bundled source); ADR 0418; ADR 0385 (decision 7:
- *                     drafts are for authoring only); ADR 0370 (decision 2).
+ *                     drafts are for authoring only); ADR 0370 (decision 2); ADR 0294 (decision 17 as amended on
+ *                     2026-12-09: `Optional<Logger>`, STA-3985).
  */
 import { Driver } from "@stackra/container";
+import type { Optional } from "@stackra/container";
 import type { Logger } from "@stackra/contracts";
 
 import type { MarketPacksConfig } from "#config/market-packs.config";
@@ -56,10 +58,11 @@ export class BundledResolvedPackSourceDriver extends Driver(ResolvedPackSource) 
 
   /**
    * @param config - the deployment's pins, environment and production switch.
-   * @param logger - the host's logger, for the one production warning.
+   * @param logger - the host's logger, for the one production warning: an optional dependency, so a host that binds
+   *        no logger gets `undefined` instead of a boot failure (STA-3985).
    * @throws BundledPackSourceRefusedError in production without `allowBundledInProduction`.
    */
-  constructor(config: MarketPacksConfig, logger?: Logger) {
+  constructor(config: MarketPacksConfig, logger?: Optional<Logger>) {
     super();
     this.logger = logger;
     this.bundled = BundledResolvedPackSourceDriver.checked({

@@ -1,0 +1,25 @@
+import { Lifetime, Service, type Named, type Optional } from "@stackra/container";
+import { Clock } from "@stackra/contracts";
+
+import { FraudScreen } from "#contracts/ports/fraud-screen.port";
+import { PaymentGateway } from "#contracts/ports/payment-gateway.port";
+import { Audited } from "#core/functions/audited.function";
+import { OrderNotCancellableError } from "#node/errors/order-not-cancellable.error";
+
+@Audited({ reason: "money" })
+@Lifetime(Lifetime.Request)
+export class ShopService extends Service {
+  constructor(private readonly clock: Clock, private readonly gateway: PaymentGateway, private readonly fallback: Named<PaymentGateway, "fallback">, private readonly screen: Optional<FraudScreen>, private readonly backup: Optional<Named<PaymentGateway, "backup">>, private readonly timer?: Clock) {
+    super();
+  }
+
+  async cancel(): Promise<void> {
+    throw OrderNotCancellableError.create({});
+  }
+
+  list(): string[] {
+    return [];
+  }
+
+  private hidden(): void {}
+}

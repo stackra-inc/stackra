@@ -4,7 +4,8 @@
  *          node answers, an event edge runs from each publisher to its consumer, `usedBy` collects callers and package
  *          users, flow tags come from the flow steps (actors and providers are never gaps), and an unanswered call,
  *          an unpublished event, an ambiguous call, a flow naming no node and a duplicate id are gaps; merging two
- *          repo graphs equals one graph of both, and the output is sorted.
+ *          repo graphs equals one graph of both, and the output is sorted. A call made only through `Optional<Client>`
+ *          is an `optional` call edge (STA-3985).
  * Boundary: test only; the nodes and flows are built by hand.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0452 (decisions 2 and 3).
@@ -100,6 +101,23 @@ describe("systemGraph", () => {
       "commerce.sales calls nowhere, which no node in the graph answers",
       "commerce.sales consumes ghost.thing.happened.v1, which no node publishes",
       "flow checkout names os.ledger, which is no node in the graph",
+    ]);
+  });
+
+  it("marks a call edge the caller makes only through Optional<Client> (STA-3985)", () => {
+    const graph = systemGraph([
+      {
+        nodes: [
+          node("os", "billing"),
+          node("os", "catalogue"),
+          node("os", "sales", { calls: ["billing", "catalogue"], optionalCalls: ["catalogue"] }),
+        ],
+        flows: [],
+      },
+    ]);
+    expect(graph.edges).toEqual([
+      { from: "os.sales", to: "os.billing", kind: "call" },
+      { from: "os.sales", to: "os.catalogue", kind: "call", optional: true },
     ]);
   });
 

@@ -14,12 +14,13 @@
  * Runtime: isomorphic
  * Governing contract: ADR 0148 (decisions 1 and 2: unique jobs, batches, chains, priority, the dead-letter queue with
  *                     replay); ADR 0305 (rule 28);
- *                     ADR 0260 (decision 4: queued calls); ADR 0098; ADR 0327 and ADR 0323 (`ScopeRef`).
+ *                     ADR 0260 (decision 4: queued calls); ADR 0098; ADR 0327 and ADR 0323 (`ScopeRef`); ADR 0294
+ *                     (decision 17 as amended on 2026-12-09: `Optional<ContextStorage>`, STA-3985).
  */
 import type { Action, CallInput } from "@stackra/actions";
 import type { ContextStorage } from "@stackra/actions/contracts";
 import { Service } from "@stackra/container";
-import type { AnyClass } from "@stackra/container";
+import type { AnyClass, Optional } from "@stackra/container";
 import type { Clock, PublicId } from "@stackra/contracts";
 
 import type { JobBatch, QueuedJob, QueueDriver } from "#contracts/index";
@@ -52,9 +53,10 @@ export class QueueService extends Service {
   /**
    * @param driver - the job store.
    * @param clock - the time a job is queued at and redriven at.
-   * @param calls - where the running call's scope is read, when a pipeline is bound.
+   * @param calls - where the running call's scope is read, when a pipeline is bound: an optional dependency, so a
+   *        host without `@stackra/actions` gets `undefined` instead of a boot failure (STA-3985).
    */
-  constructor(driver: QueueDriver, clock: Clock, calls?: ContextStorage) {
+  constructor(driver: QueueDriver, clock: Clock, calls?: Optional<ContextStorage>) {
     super();
     this.driver = driver;
     this.clock = clock;

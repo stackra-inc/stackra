@@ -2,7 +2,8 @@
  * Stackra file contract:
  * Purpose: `renderArchitectureMap(inputs)`, the archify architecture candidate of the workspace, deterministically: one
  *          box per app, service and worker member, one box per category for the library and config tiers, one region
- *          per tier, and the client call edges (moved from `tools/scripts/architecture-map.mjs`). archify only draws:
+ *          per tier, and the client call edges, an optional one (`Optional<Client>`, STA-3985) labelled
+ *          `client call (optional)` (moved from `tools/scripts/architecture-map.mjs`). archify only draws:
  *          every rule stays in validate, oxlint, turbo boundaries and gen.
  * Boundary: pure; the same inputs in any order give the same object.
  * Runtime: node
@@ -164,12 +165,16 @@ export function renderArchitectureMap({ members, calls }: ArchitectureInputs): A
     });
   }
   const connections = new Map<string, Omit<Connection, "id">>();
-  for (const { from, to } of calls) {
+  for (const { from, to, optional } of calls) {
     const source = from === undefined ? undefined : boxOf.get(from);
     const target = to === undefined ? undefined : boxOf.get(to);
     // shortcut: a call to a package outside this workspace (another repo's service) is left out; draw it as an external box when the system graph spans repos.
     if (!source || !target || source === target) continue;
-    connections.set(`call-${source}-${target}`, { from: source, to: target, label: "client call" });
+    const id = `call-${source}-${target}`;
+    // An optional call (`Optional<Client>`, STA-3985) is labelled so; a required call between the same boxes wins.
+    const label = optional === true ? "client call (optional)" : "client call";
+    if (connections.get(id)?.label === "client call") continue;
+    connections.set(id, { from: source, to: target, label });
   }
   cards.push({ dot: "slate", title: "What enforces the architecture", items: ENFORCEMENT });
   return {

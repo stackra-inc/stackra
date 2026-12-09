@@ -328,7 +328,8 @@
           "class": {
             "name": "ContextStorage",
             "from": "@stackra/actions/contracts"
-          }
+          },
+          "optional": true
         }
       ]
     },

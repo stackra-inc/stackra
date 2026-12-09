@@ -8,8 +8,7 @@
  */
 import type { Lifetime } from "#core/decorators/lifetime.decorator";
 import type { AnyClass } from "#core/types/any-class.type";
-import type { Container } from "#core/services/container.service";
-import type { Token } from "#core/types/token.type";
+import type { DependencyToken } from "#core/types/dependency-token.type";
 
 /** One class the container builds. */
 export interface WiringBinding {
@@ -25,6 +24,6 @@ export interface WiringBinding {
   /** How long an instance lives; a singleton when absent. */
   readonly lifetime?: Lifetime;
 
-  /** The tokens of the constructor parameters, in order. */
-  readonly deps?: readonly (Token | typeof Container)[];
+  /** The tokens of the constructor parameters, in order; `optional(token)` for a parameter typed `Optional<T>`. */
+  readonly deps?: readonly DependencyToken[];
 }

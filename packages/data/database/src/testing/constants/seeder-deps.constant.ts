@@ -7,9 +7,9 @@
  * Runtime: node
  * Governing contract: ADR 0190; ADR 0263 (constructor injection by type); STA-1698.
  */
-import type { AnyClass, Token } from "@stackra/container";
+import type { AnyClass, OptionalToken, Token } from "@stackra/container";
 
 import type { Seeder } from "#core/bases/seeder.base";
 
 /** The constructor tokens per seeder class. */
-export const SEEDER_DEPS = new Map<AnyClass<Seeder>, readonly Token<object>[]>();
+export const SEEDER_DEPS = new Map<AnyClass<Seeder>, readonly (Token<object> | OptionalToken)[]>();

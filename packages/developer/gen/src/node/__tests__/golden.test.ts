@@ -99,6 +99,10 @@ const FIXTURES: readonly GoldenFixture[] = [
   // A service that receives provider webhooks gets its inbound route's Encore adapters, one pair per Integration
   // path, reading no credential (STA-1955).
   { name: "webhook-route", base: "service", members: ["services/shop"] },
+  // Optional dependencies (STA-3985): `Optional<FraudScreen>` on a port no driver binds is printed `optional(...)` in
+  // the wiring and `optional: true` in the manifest, with no `port_unbound`; `Optional<Named<...>>` wraps the named
+  // token; a bare `timer?: Clock` stays required and warns `optional_dependency_unmarked`.
+  { name: "optional-deps", base: "service", members: ["services/shop"] },
   // A package's own routes get the `Routes` ref table (`#stackra/routes`), keyed as its manifest records them.
   { name: "package-routes", base: "package-drivers", members: ["packages/shop"] },
   { name: "refusal-reader", base: "package-drivers", members: ["packages/shop"] },

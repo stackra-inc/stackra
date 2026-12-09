@@ -91,6 +91,15 @@ snake_case code, a position and the fix; when there is one, nothing is written. 
 "warning"`) carries the same and prints as `<at> warning <code> ...`, but never blocks writing: the full pass returns
 it in `warnings`, and `stackra gen` and `stackra gen --check` print it and exit 0 (STA-340).
 
+Optional dependencies (ADR 0294 amendment of 2026-12-09, STA-3985): a constructor parameter typed `Optional<T>` (from
+`@stackra/container`) is read as the token of `T` marked optional. The wiring prints it `optional(T)`, the manifest
+records it with `optional: true` (in `drivers.*.classes.*.deps` and `services[].deps`), and the container passes
+`undefined` when nothing binds `T`. `port_unbound` never judges it, and a port every class reaches only that way whose
+drivers a Worker cannot load is left out of the Workers wiring with no `worker_driver_not_loadable` refusal. A call
+made only through `Optional<Client>` is listed in the graph's `optionalCalls` and is an `optional` call edge. A
+TypeScript `?` alone is not optional: `logger?: Logger` stays required, and the reader warns
+`optional_dependency_unmarked` until it is written `logger: Optional<Logger>` or loses its `?`.
+
 Action first (ADR 0101, STA-340; `checkActionFirst`, full pass only): `action_without_workflow` warns an action whose
 constructor takes another service's client (`#stackra/clients/<service>`), a sibling module's service or the
 integrations `ConnectionStore`, and whose body starts no workflow (`ctx.run(XWorkflow, ...)`, which the reader records

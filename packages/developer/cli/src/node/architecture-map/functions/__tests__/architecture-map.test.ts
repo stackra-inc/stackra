@@ -3,10 +3,11 @@
  * Purpose: hold the architecture map generator (`stackra architecture-map`) to its contract: inputs from the
  *          `stackra` field and turbo.jsonc tags plus gen's call edges; a deterministic archify candidate (one region
  *          per tier, one box per app, service and worker member, one per library category); the drift check passes
- *          on a freshly written map and fails on the placeholder or a stale one.
+ *          on a freshly written map and fails on the placeholder or a stale one; an optional call edge is labelled
+ *          `client call (optional)` (STA-3985).
  * Boundary: writes fixture workspaces into temp directories; reads nothing of this checkout.
  * Runtime: node (vitest)
- * Governing contract: ADR 0022 (tests live in tests folders); ADR 0452; STA-1373.
+ * Governing contract: ADR 0022 (tests live in tests folders); ADR 0452; STA-1373; STA-3985.
  */
 import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
@@ -130,6 +131,51 @@ test("the map has a region per tier, a box per deployed member and per library c
       label: "client call",
     },
   ]);
+});
+
+test("an optional call (Optional<Client>) is read and labelled so; a required one between the same boxes wins (STA-3985)", () => {
+  const root = workspace();
+  write(
+    root,
+    "stackra.graph.json",
+    JSON.stringify({
+      nodes: [
+        { id: "core.orders", package: "@figentra/service-orders" },
+        { id: "core.billing", package: "@figentra/service-billing" },
+        { id: "core.web", package: "@figentra/web" },
+      ],
+      edges: [
+        { from: "core.billing", to: "core.orders", kind: "call", optional: true },
+        { from: "core.web", to: "core.orders", kind: "call" },
+      ],
+    }),
+  );
+  const inputs = readArchitectureInputs(root);
+  assert.deepEqual(inputs.calls, [
+    { from: "@figentra/service-billing", to: "@figentra/service-orders", optional: true },
+    { from: "@figentra/web", to: "@figentra/service-orders" },
+  ]);
+  assert.deepEqual(
+    renderArchitectureMap(inputs).connections.map((connection) => [
+      connection.id,
+      connection.label,
+    ]),
+    [
+      ["call-apps-web-services-orders", "client call"],
+      ["call-services-billing-services-orders", "client call (optional)"],
+    ],
+  );
+  const twice = renderArchitectureMap({
+    ...inputs,
+    calls: [
+      { from: "@figentra/service-billing", to: "@figentra/service-orders", optional: true },
+      { from: "@figentra/service-billing", to: "@figentra/service-orders" },
+    ],
+  });
+  assert.deepEqual(
+    twice.connections.map((connection) => connection.label),
+    ["client call"],
+  );
 });
 
 test("the same inputs in another order give the same map", () => {

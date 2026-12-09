@@ -6,7 +6,8 @@
  *           the `system` Clock candidate, which a host's wiring imports from this entry. Nothing named `Injectable`, `Inject`, `defineToken` or
  *           `Provider` is exported (ADR 0294 decisions 6, 17 and 23).
  * Runtime: isomorphic
- * Governing contract: ADR 0294 (decision 15); the STA-347 stand-in barrel decision.
+ * Governing contract: ADR 0294 (decisions 15 and 17); the STA-347 stand-in barrel decision; STA-3985 (`optional`,
+ *                     `Optional`, `OptionalToken`, `DependencyToken`).
  */
 export { Driver } from "#core/bases/driver.base";
 export { Explorer } from "#core/bases/explorer.base";
@@ -25,6 +26,7 @@ export { createDecorator } from "#core/functions/create-decorator.function";
 export { createKind } from "#core/functions/create-kind.function";
 export { kindOf } from "#core/functions/kind-of.function";
 export { named } from "#core/functions/named.function";
+export { optional } from "#core/functions/optional.function";
 export { permissionKey } from "#core/functions/permission-key.function";
 export { registerPermissions } from "#core/functions/register-permissions.function";
 export { registerKind } from "#core/functions/register-kind.function";
@@ -36,6 +38,7 @@ export type { ContainerOptions } from "#core/types/container-options.type";
 export type { Decorator } from "#core/types/decorator.type";
 export type { DecoratorDefinition } from "#core/types/decorator-definition.type";
 export type { DecoratorFunction } from "#core/types/decorator-function.type";
+export type { DependencyToken } from "#core/types/dependency-token.type";
 export type { DiscoveredClass } from "#core/types/discovered-class.type";
 export type { DriverChoice } from "#core/types/driver-choice.type";
 export type { DriverClass } from "#core/types/driver-class.type";
@@ -49,6 +52,8 @@ export type { ModuleOptions } from "#core/types/module-options.type";
 export type { Named } from "#core/types/named.type";
 export type { PermissionRegistration } from "#core/types/permission-registration.type";
 export type { NamedToken } from "#core/types/named-token.type";
+export type { Optional } from "#core/types/optional.type";
+export type { OptionalToken } from "#core/types/optional-token.type";
 export type { Token } from "#core/types/token.type";
 export type { Wiring } from "#core/types/wiring.type";
 export type { WiringBinding } from "#core/types/wiring-binding.type";

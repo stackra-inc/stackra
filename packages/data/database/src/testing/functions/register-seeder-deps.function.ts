@@ -6,7 +6,7 @@
  * Runtime: node
  * Governing contract: ADR 0190; ADR 0263 (constructor injection by type); STA-1698.
  */
-import type { AnyClass, Token } from "@stackra/container";
+import type { AnyClass, OptionalToken, Token } from "@stackra/container";
 
 import type { Seeder } from "#core/bases/seeder.base";
 import { SEEDER_DEPS } from "#testing/constants/seeder-deps.constant";
@@ -18,7 +18,7 @@ import { SEEDER_DEPS } from "#testing/constants/seeder-deps.constant";
  * registerSeederDeps([[OrdersMinimalSeeder, [repositoryOf(Order)]]]);
  */
 export function registerSeederDeps(
-  rows: readonly (readonly [AnyClass<Seeder>, readonly Token<object>[]])[],
+  rows: readonly (readonly [AnyClass<Seeder>, readonly (Token<object> | OptionalToken)[]])[],
 ): void {
   for (const [type, deps] of rows) SEEDER_DEPS.set(type, deps);
 }

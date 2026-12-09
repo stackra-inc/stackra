@@ -6,7 +6,8 @@
  * Boundary: a type only. Derived by `memberGraphOf` from the IR and the built manifest, never authored. It carries
  *           no repo and no node id: the repo step stamps those (`GraphNode`).
  * Runtime: isomorphic
- * Governing contract: ADR 0452 (decision 1: one graph file per member, from what gen already knows); STA-845.
+ * Governing contract: ADR 0452 (decision 1: one graph file per member, from what gen already knows); STA-845; STA-3985
+ *                     (optional calls).
  */
 
 /** One member's part of the system graph. */
@@ -25,6 +26,12 @@ export interface MemberGraph {
 
   /** The service keys it calls through a generated client (injected or imported), sorted. */
   readonly calls: readonly string[];
+
+  /**
+   * The keys of `calls` it reaches only through `Optional<Client>` constructor parameters (it runs without them),
+   * sorted; absent when there are none (STA-3985). The system graph marks those call edges `optional`.
+   */
+  readonly optionalCalls?: readonly string[];
 
   /** The integration event wire names it publishes (its own and its hosted packages'), sorted. */
   readonly eventsOut: readonly string[];
