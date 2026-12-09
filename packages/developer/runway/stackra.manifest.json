@@ -365,6 +365,16 @@
   ],
   "commands": [
     {
+      "name": "cutover:checklist",
+      "aliases": [],
+      "hidden": false,
+      "audit": false,
+      "bin": true,
+      "class": "RunwayCutoverChecklistCommand",
+      "file": "src/node/commands/runway-cutover-checklist.command.ts",
+      "entry": "node"
+    },
+    {
       "name": "data",
       "aliases": [],
       "hidden": false,
