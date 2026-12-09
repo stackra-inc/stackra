@@ -60,23 +60,18 @@ export function useDrawerWidth(kind: string | undefined, opensAt: DrawerWidth): 
     setReadKey(key);
     setStored(readWidths()[key] ?? null);
   }
-  const [dragged, setDragged] = useState<number | null>(null);
   const viewport = typeof window === "undefined" ? DRAWER_WIDTHS.wide : window.innerWidth;
-  const follow = useCallback((width: number) => setDragged(width), []);
   const commit = useCallback(
     (width: number | "full") => {
-      setDragged(null);
       setStored(width === fallback ? null : width);
       writeWidths(withDrawerWidth(readWidths(), key, width, fallback));
     },
     [key, fallback],
   );
-  const current = dragged ?? stored ?? fallback;
+  const current = stored ?? fallback;
   return {
     width: current === "full" ? null : clampDrawerWidth(current, viewport),
     fallback,
-    isDragging: dragged !== null,
-    follow,
     commit,
   };
 }

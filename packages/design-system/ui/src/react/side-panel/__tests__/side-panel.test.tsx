@@ -158,10 +158,13 @@ describe("SidePanel (web)", () => {
     expect(handle.getAttribute("aria-valuenow")).toBe("360");
     expect(handle.getAttribute("aria-valuemin")).toBe("300");
     expect(handle.getAttribute("aria-valuemax")).toBe("400");
-    // The handle is on the panel's start border: moving it towards the start widens the panel.
+    // The handle is on the panel's start border: moving it towards the start widens the panel, 8 px a key.
     fireEvent.keyDown(handle, { key: "ArrowLeft" });
-    expect(handle.getAttribute("aria-valuenow")).toBe("376");
-    fireEvent.keyDown(handle, { key: "End" });
+    expect(handle.getAttribute("aria-valuenow")).toBe("368");
+    // Shift goes to the next step inside the range (300, 380, 480, 600), and then to the widest.
+    fireEvent.keyDown(handle, { key: "ArrowLeft", shiftKey: true });
+    expect(handle.getAttribute("aria-valuenow")).toBe("380");
+    fireEvent.keyDown(handle, { key: "ArrowLeft", shiftKey: true });
     expect(handle.getAttribute("aria-valuenow")).toBe("400");
     fireEvent.keyDown(handle, { key: "ArrowLeft" });
     expect(handle.getAttribute("aria-valuenow")).toBe("400");
@@ -170,8 +173,11 @@ describe("SidePanel (web)", () => {
     document.documentElement.dir = "rtl";
     handle.style.direction = "rtl";
     fireEvent.keyDown(handle, { key: "ArrowRight" });
-    expect(handle.getAttribute("aria-valuenow")).toBe("316");
-    expect(onWidthChange).toHaveBeenLastCalledWith(316);
+    expect(handle.getAttribute("aria-valuenow")).toBe("308");
+    expect(onWidthChange).toHaveBeenLastCalledWith(308);
+    // A double click goes back to the starting width.
+    fireEvent.doubleClick(handle);
+    expect(handle.getAttribute("aria-valuenow")).toBe("360");
   });
 
   it("resizes from the handle by pointer, with the transition off during the drag", () => {

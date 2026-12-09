@@ -134,6 +134,9 @@
   "split_view": {
     "resize": "تغيير عرض الجزأين"
   },
+  "splitter": {
+    "label": "تغيير الحجم"
+  },
   "bottom_dock": {
     "label": "اللوحة السفلية",
     "tab_count": "{label}، {count, plural, zero {لا عناصر} one {عنصر واحد} two {عنصران} few {# عناصر} many {# عنصرًا} other {# عنصر}}",

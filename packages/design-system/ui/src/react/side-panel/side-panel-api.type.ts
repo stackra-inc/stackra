@@ -1,10 +1,12 @@
 /**
  * Stackra file contract:
  * Purpose: `SidePanelApi`, what a `SidePanel` shares with its parts and with `useSidePanel`: the state and its setter,
- *          the width and its bounds, whether it is a drawer on this screen, and the ids its controls point at.
+ *          the width, its default and its bounds, whether it is a drawer on this screen, and the ids its controls point
+ *          at.
  * Boundary: types only.
  * Runtime: browser
- * Governing contract: ADR 0305 (rules 10 and 12); owner request 2026-10-29 (STA-1371, side panel).
+ * Governing contract: ADR 0305 (rules 10 and 12); owner request 2026-10-29 (STA-1371, side panel); STA-3811 (the
+ *          default width, which a double click on the handle goes back to).
  */
 import type { SidePanelVariant } from "#contracts/enums/side-panel-variant.enum";
 import type { SidePanelState } from "#contracts/enums/side-panel-state.enum";
@@ -23,6 +25,8 @@ export interface SidePanelApi {
   readonly width: number;
   /** Sets the open width; the value is clamped to the bounds. */
   readonly setWidth: (width: number) => void;
+  /** The starting open width, which a double click on the handle goes back to. */
+  readonly defaultWidth: number;
   /** The narrowest width. */
   readonly minWidth: number;
   /** The widest width. */

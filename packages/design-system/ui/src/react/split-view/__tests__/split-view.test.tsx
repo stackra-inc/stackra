@@ -72,19 +72,25 @@ describe("SplitView", () => {
       screen.getByRole("region", { name: "Orders" }).id,
     );
     expect(handle.getAttribute("aria-valuenow")).toBe("300");
-    // The strip is on the list pane's end border: moving it towards the end widens the list.
+    // The strip is on the list pane's end border: moving it towards the end widens the list, 8 px a key.
     fireEvent.keyDown(handle, { key: "ArrowRight" });
-    expect(handle.getAttribute("aria-valuenow")).toBe("316");
-    expect(columns()).toBe("316px minmax(0, 1fr)");
-    expect(handle.style.insetInlineStart).toBe("312px");
-    fireEvent.keyDown(handle, { key: "End" });
+    expect(handle.getAttribute("aria-valuenow")).toBe("308");
+    expect(columns()).toBe("308px minmax(0, 1fr)");
+    expect(handle.style.insetInlineStart).toBe("308px");
+    // Shift goes to the next step inside the range (360, 440, 560), then to the widest.
+    fireEvent.keyDown(handle, { key: "ArrowRight", shiftKey: true });
+    expect(handle.getAttribute("aria-valuenow")).toBe("360");
+    fireEvent.keyDown(handle, { key: "ArrowRight", shiftKey: true });
     expect(handle.getAttribute("aria-valuenow")).toBe("400");
     fireEvent.keyDown(handle, { key: "Home" });
     expect(handle.getAttribute("aria-valuenow")).toBe("250");
     handle.style.direction = "rtl";
     fireEvent.keyDown(handle, { key: "ArrowLeft" });
-    expect(handle.getAttribute("aria-valuenow")).toBe("266");
-    expect(onPrimaryWidthChange).toHaveBeenLastCalledWith(266);
+    expect(handle.getAttribute("aria-valuenow")).toBe("258");
+    expect(onPrimaryWidthChange).toHaveBeenLastCalledWith(258);
+    // A double click goes back to `primaryWidth`.
+    fireEvent.doubleClick(handle);
+    expect(handle.getAttribute("aria-valuenow")).toBe("300");
   });
 
   it("resizes by pointer and keeps the width under storageKey", () => {

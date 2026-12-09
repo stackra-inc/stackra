@@ -273,10 +273,15 @@ describe("Drawer (web)", () => {
     const dialog = screen.getByRole("dialog");
     const handle = within(dialog).getByRole("separator", { name: "Resize panel" });
     expect(handle.getAttribute("aria-valuenow")).toBe("400");
-    // On the end edge the inner edge is the start: moving it towards the start widens the drawer.
+    // On the end edge the inner edge is the start: moving it towards the start widens the drawer, 8 px a key.
     fireEvent.keyDown(handle, { key: "ArrowLeft" });
-    expect(handle.getAttribute("aria-valuenow")).toBe("416");
-    expect(dialog.style.width).toBe("416px");
+    expect(handle.getAttribute("aria-valuenow")).toBe("408");
+    expect(dialog.style.width).toBe("408px");
+    // Shift goes to the next step of the drawer scale; a double click goes back to the width it opens at.
+    fireEvent.keyDown(handle, { key: "ArrowLeft", shiftKey: true });
+    expect(dialog.style.width).toBe("640px");
+    fireEvent.doubleClick(handle);
+    expect(dialog.style.width).toBe("400px");
     fireEvent.keyDown(handle, { key: "Home" });
     expect(dialog.style.width).toBe("320px");
     const expand = within(dialog).getByRole("button", { name: "Expand panel" });

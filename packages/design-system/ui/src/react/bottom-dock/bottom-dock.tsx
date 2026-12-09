@@ -15,8 +15,8 @@
  *           app's to do. The tab list is React Aria's (the arrows, Home and End move and select). A right-click off a
  *           tab, or on one with an empty menu, leaves the browser's own menu. A count is drawn only above zero and is
  *           read in the tab's name ("Problems, 3 items"). The selected tab is tinted, in the foreground colour and a heavier
- *           weight, so colour is never the only sign. The splitter is the shared `useResizeHandle` on the block axis and
- *           the height the shared `usePaneWidth`; there is no splitter while folded, and the folded body stays mounted
+ *           weight, so colour is never the only sign. The edge is the shared `Splitter`, lying across, and the height
+ *           the shared `usePaneWidth`; there is no splitter while folded, and the folded body stays mounted
  *           but hidden. Logical sides only, so right-to-left mirrors the head; the edge moves up and down, so it never
  *           mirrors. React Aria draws the head a second time into an inert copy to build its tab collection, so the
  *           app's actions render twice; the panel does not.
@@ -30,30 +30,17 @@ import { type KeyboardEvent, type ReactElement, type SyntheticEvent, useId, useS
 import { BOTTOM_DOCK_KEYS } from "#core/constants/bottom-dock-keys.constant";
 import { BOTTOM_DOCK_SIZE } from "#core/constants/bottom-dock-size.constant";
 import { isolateText } from "#core/functions/isolate-text.function";
-import { nextBottomDockSize } from "#core/functions/next-bottom-dock-size.function";
 import { omitUndefined } from "#core/functions/omit-undefined.function";
-import { snapBottomDockSize } from "#core/functions/snap-bottom-dock-size.function";
 import type { BottomDockProps } from "#react/bottom-dock/bottom-dock.props";
 import { ContextMenu } from "#react/context-menu/context-menu";
 import { useNumberFormat } from "#react/hooks/use-number-format";
 import { usePaneWidth } from "#react/hooks/use-pane-width";
-import { useResizeHandle } from "#react/hooks/use-resize-handle";
 import { useUiText } from "#react/hooks/use-ui-text";
 import { IconButton } from "#react/icon-button/icon-button";
+import { Splitter } from "#react/splitter/splitter";
 
 /** The dock's keys. */
 const K = BOTTOM_DOCK_KEYS.ui.bottom_dock;
-
-/** Where Shift with an arrow key moves the dock: up to the next step, or down to the one before. */
-const SHIFT_STEPS: Readonly<Record<string, 1 | -1>> = Object.freeze({ ArrowUp: 1, ArrowDown: -1 });
-
-/** The splitter: an 8 px strip centred on the top border, which shows a 2 px line while hovered or focused. */
-const HANDLE = [
-  "absolute inset-x-0 top-0 z-(--z-raised) h-2 -translate-y-1/2 cursor-row-resize touch-none outline-none",
-  "after:absolute after:inset-x-0 after:top-1/2 after:h-px after:bg-transparent after:transition-colors",
-  "motion-reduce:after:transition-none hover:after:h-0.5 hover:after:bg-accent",
-  "focus-visible:after:h-0.5 focus-visible:after:bg-focus",
-].join(" ");
 
 /** A tab: 28 px, muted; the selected one tinted, in its foreground colour and medium weight. */
 const TAB = [
@@ -140,31 +127,6 @@ export function BottomDock({
     maxWidth: maxSize,
     onWidthChange: onSizeChange,
   });
-  const handlers = useResizeHandle({
-    width: pane.width,
-    minWidth: minSize,
-    maxWidth: maxSize,
-    edge: "start",
-    axis: "block",
-    step: BOTTOM_DOCK_SIZE.arrowStep,
-    resizing: "[data-slot=bottom-dock]",
-    onResize: pane.setWidth,
-    onDrag: (next) => pane.setWidth(snapBottomDockSize(next, minSize, maxSize)),
-  });
-  const splitter = {
-    ...handlers,
-    // Shift with Up or Down goes to the next step; every other key is the shared splitter's.
-    onKeyDown: (event: KeyboardEvent<HTMLElement>) => {
-      const direction = event.shiftKey ? SHIFT_STEPS[event.key] : undefined;
-      if (direction === undefined) {
-        handlers.onKeyDown(event);
-        return;
-      }
-      event.preventDefault();
-      pane.setWidth(nextBottomDockSize(pane.width, direction, minSize, maxSize));
-    },
-    onDoubleClick: () => pane.setWidth(defaultSize),
-  };
 
   const list = (
     <HeroTabs.List
@@ -210,18 +172,21 @@ export function BottomDock({
       style={folded ? style : { ...style, height: pane.width }}
     >
       {folded ? null : (
-        <div
-          {...splitter}
-          role="separator"
-          aria-orientation="horizontal"
-          aria-label={t(K.resize)}
+        // Centred on the top border; the dock is below it, so moving the edge up grows the dock.
+        <Splitter
+          value={pane.width}
+          minValue={minSize}
+          maxValue={maxSize}
+          defaultValue={defaultSize}
+          steps={BOTTOM_DOCK_SIZE.steps}
+          orientation="horizontal"
+          edge="start"
+          resizing="[data-slot=bottom-dock]"
+          label={t(K.resize)}
+          onChange={pane.setWidth}
           aria-controls={dockId}
-          aria-valuemin={minSize}
-          aria-valuemax={maxSize}
-          aria-valuenow={pane.width}
-          tabIndex={0}
           data-slot="bottom-dock-handle"
-          className={HANDLE}
+          className="top-0 -translate-y-1/2"
         />
       )}
       <HeroTabs

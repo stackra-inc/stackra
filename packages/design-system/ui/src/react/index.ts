@@ -646,6 +646,8 @@ export { SocialSignInButtons } from "#react/social-sign-in-buttons/social-sign-i
 export type { SocialSignInButtonsProps } from "#react/social-sign-in-buttons/social-sign-in-buttons.props";
 export { SplitView } from "#react/split-view/split-view";
 export type { SplitViewProps } from "#react/split-view/split-view.props";
+export { Splitter } from "#react/splitter/splitter";
+export type { SplitterProps } from "#react/splitter/splitter.props";
 export { BottomDock } from "#react/bottom-dock/bottom-dock";
 export type { BottomDockProps } from "#react/bottom-dock/bottom-dock.props";
 export { SwipeableTabs } from "#react/swipeable-tabs/swipeable-tabs";

@@ -392,13 +392,7 @@ export function OverlayDrawer({
       >
         {isSide && cover !== null ? <DrawerLayerStrip onPress={cover.back} /> : null}
         {isSide && own !== null && cover === null ? (
-          <DrawerResizeHandle
-            width={own}
-            fallback={width.fallback}
-            edge={isRtl ? "left" : "right"}
-            onFollow={width.follow}
-            onCommit={commit}
-          />
+          <DrawerResizeHandle width={own} fallback={width.fallback} onCommit={commit} />
         ) : null}
         <div className="flex min-h-0 flex-1 flex-col" inert={isPrompting || isCovered}>
           <CloseLayerKey onClose={requestClose} />
