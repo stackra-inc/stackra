@@ -261,6 +261,21 @@
       }
     },
     {
+      "port": "RunnerIdentities",
+      "key": "runway.RunnerIdentities",
+      "candidates": ["infisical", "memory"],
+      "classes": {
+        "infisical": {
+          "class": "InfisicalRunnerIdentitiesDriver",
+          "from": "@stackra/runway/node"
+        },
+        "memory": {
+          "class": "MemoryRunnerIdentitiesDriver",
+          "from": "@stackra/runway/node"
+        }
+      }
+    },
+    {
       "port": "VaultProvisioner",
       "key": "runway.VaultProvisioner",
       "candidates": ["infisical", "memory"],
