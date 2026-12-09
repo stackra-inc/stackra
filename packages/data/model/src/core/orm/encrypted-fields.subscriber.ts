@@ -28,7 +28,8 @@
  * Runtime: node
  * Governing contract: ADR 0096 (decision 4: traits run as ORM subscribers); ADR 0097 (decision 4); ADR 0294
  *                     (decisions 20 and 27); ADR 0173; ADR 0188 (decision 2); ADR 0212; registry gap R-36 (owner
- *                     decision 23); gap gov2 (stackra-263); gap gov9 (stackra-313); gap gov8 (stackra-330); ADR 0476.
+ *                     decision 23); gap gov2 (stackra-263); gap gov9 (stackra-313); gap gov8 (stackra-330); ADR 0476
+ *                     (as amended 2026-12-09: the row binding, STA-3977 F5).
  */
 import type { EventArgs, EventSubscriber } from "@mikro-orm/core";
 import { wrap } from "@mikro-orm/core";
@@ -36,6 +37,7 @@ import type { FieldCipher, KeyProvider } from "@stackra/contracts";
 
 import { blindIndexOf } from "#core/functions/blind-index-of.function";
 import { blindIndexProperty } from "#core/functions/blind-index-property.function";
+import { encryptedBindRowOf } from "#core/functions/encrypted-bind-row-of.function";
 import { encryptedFieldContext } from "#core/functions/encrypted-field-context.function";
 import { encryptedFieldsOf } from "#core/functions/encrypted-fields-of.function";
 import { encryptedLookupOf } from "#core/functions/encrypted-lookup-of.function";
@@ -191,9 +193,32 @@ export class EncryptedFieldsSubscriber implements EventSubscriber<object> {
       // null: the subject was erased, so the field is shredded and reads as null
       cipher ??= (await this.openingCipher(entity, meta)) ?? null;
       const plain =
-        cipher === null ? null : await cipher.open(value, this.contextOf(entity, meta, field));
+        cipher === null ? null : await this.openValue(cipher, entity, meta, field, value);
       record[field] = plain;
       this.snapshot(entity, field, plain);
+    }
+  }
+
+  /**
+   * Opens one value in its row's context; for a `bindRow: "migrating"` model, a value that does not open row-bound is
+   * opened in the context it was sealed in before the binding.
+   *
+   * @throws the cipher's error when the value opens in neither context.
+   */
+  private async openValue(
+    cipher: FieldCipher,
+    entity: object,
+    meta: EventArgs<object>["meta"],
+    field: string,
+    value: string,
+  ): Promise<string> {
+    const bound = this.contextOf(entity, meta, field);
+    if (encryptedBindRowOf(meta.class) !== "migrating") return cipher.open(value, bound);
+    try {
+      return await cipher.open(value, bound);
+    } catch {
+      // sealed before the row binding: the reseal run (`rebind`) moves it, and the next write of the row seals it bound
+      return cipher.open(value, this.contextOf(entity, meta, field, false));
     }
   }
 
@@ -281,19 +306,52 @@ export class EncryptedFieldsSubscriber implements EventSubscriber<object> {
   }
 
   /**
-   * The cipher context of `field` in this row: `<model key>.<field>`, with `@<scope id>` for a scope-bound model
-   * (`encryptedFieldContext`).
+   * The cipher context of `field` in this row: `<model key>.<field>`, with `@<scope id>` for a scope-bound model and
+   * `#<row id>` for a row-bound one (`encryptedFieldContext`).
    *
-   * @throws TypeError when a scope-bound row's scope property holds no id.
+   * @param bindRow - false for the context a `bindRow: "migrating"` value had before the binding.
+   * @throws TypeError when a scope-bound row's scope property, or a row-bound row's primary key, holds no id.
    */
-  private contextOf(entity: object, meta: EventArgs<object>["meta"], field: string): string {
+  private contextOf(
+    entity: object,
+    meta: EventArgs<object>["meta"],
+    field: string,
+    bindRow = true,
+  ): string {
+    const record = entity as Record<string, unknown>;
     const property = encryptedScopeOf(meta.class);
-    if (property === undefined) return encryptedFieldContext(meta, field);
-    const scopeId = (entity as Record<string, unknown>)[property];
-    if (typeof scopeId !== "string" || scopeId === "")
+    let scopeId: string | undefined;
+    if (property !== undefined) {
+      const value = record[property];
+      if (typeof value !== "string" || value === "")
+        throw new TypeError(
+          `${meta.className}.${property} names the scope its encrypted fields are bound to, so it must hold an id`,
+        );
+      scopeId = value;
+    }
+    const rowId =
+      bindRow && encryptedBindRowOf(meta.class) !== false ? this.rowIdOf(record, meta) : undefined;
+    return encryptedFieldContext(meta, field, scopeId, rowId);
+  }
+
+  /**
+   * The primary key of a row-bound row, as the model holds it (a public id is minted when the model is built, so a new
+   * row has it before its first seal).
+   *
+   * @throws TypeError when the model has no single-column primary key or the row holds none.
+   */
+  private rowIdOf(record: Record<string, unknown>, meta: EventArgs<object>["meta"]): string {
+    const keys = (meta.primaryKeys ?? []) as readonly string[];
+    const [key] = keys;
+    if (key === undefined || keys.length > 1)
       throw new TypeError(
-        `${meta.className}.${property} names the scope its encrypted fields are bound to, so it must hold an id`,
+        `${meta.className} binds its encrypted fields to the row, so it needs a single-column primary key`,
       );
-    return encryptedFieldContext(meta, field, scopeId);
+    const id = record[key];
+    if ((typeof id !== "string" && typeof id !== "number") || id === "")
+      throw new TypeError(
+        `${meta.className}.${key} is the row its encrypted fields are bound to, so it must hold an id`,
+      );
+    return String(id);
   }
 }

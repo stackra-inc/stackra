@@ -18,11 +18,16 @@
  *           its value, and a row whose index is missing (written before the field kept one) or made under another key
  *           counts as stale, so a run also backfills and rotates the indexes `whereEncrypted` matches. A
  *           `HasEncryptedFields({ scope })` model's values are opened and sealed in `<model key>.<field>@<scope id>`,
- *           the id read from the row (ADR 0476).
+ *           the id read from the row (ADR 0476). A `HasEncryptedFields({ bindRow })` model's values are opened and sealed
+ *           with `#<row id>` as well, the row's primary key as the model holds it; `reseal(em, Model, { rebind: true })`
+ *           also moves each value sealed before the binding (it does not open row-bound) to the row-bound context, so a
+ *           model can go from `bindRow: "migrating"` to `true` once a run reseals nothing (STA-3977 F5). A rebind step
+ *           opens every value of the page, so it costs one decryption per value.
  * Runtime: node
  * Governing contract: ADR 0188 (decision 2); ADR 0212; ADR 0294 (decisions 16 and 17); ADR 0367 (decisions 7 to 9);
  *                     ADR 0465 (decision 5: a re-seal job before any merge of the two encryption paths); gap gov7
- *                     (stackra-312); gap gov9 (stackra-313); gap gov8 (stackra-330); ADR 0476.
+ *                     (stackra-312); gap gov9 (stackra-313); gap gov8 (stackra-330); ADR 0476 (as amended
+ *                     2026-12-09: the row binding, STA-3977 F5).
  */
 import type { EntityManager, EntityMetadata, EntityProperty } from "@mikro-orm/core";
 import { Service } from "@stackra/container";
@@ -30,6 +35,7 @@ import type { FieldCipher, KeyProvider } from "@stackra/contracts";
 
 import { blindIndexOf } from "#core/functions/blind-index-of.function";
 import { blindIndexProperty } from "#core/functions/blind-index-property.function";
+import { encryptedBindRowOf } from "#core/functions/encrypted-bind-row-of.function";
 import { encryptedFieldContext } from "#core/functions/encrypted-field-context.function";
 import { encryptedFieldsOf } from "#core/functions/encrypted-fields-of.function";
 import { encryptedLookupOf } from "#core/functions/encrypted-lookup-of.function";
@@ -55,6 +61,7 @@ interface Plan {
   readonly subject: string | undefined;
   readonly lookup: readonly string[];
   readonly scope: string | undefined;
+  readonly bindRow: boolean | "migrating";
 }
 
 /**
@@ -117,30 +124,45 @@ export class EncryptedFieldsResealService extends Service {
   /**
    * Re-seals the rows of one page whose values are not all under the current key.
    *
+   * With `rebind`, and always for a `bindRow: "migrating"` model, a value of a row-bound model that does not open
+   * row-bound is opened in the context it had before the binding and sealed again row-bound.
+   *
    * @throws TypeError when `type` has no encrypted fields or a composite primary key, `limit` is not a positive
-   *         integer, a value is not in the sealed form, or a subject-sealed row has no subject id or no resolver is
-   *         bound; the cipher's error when a value does not open in its context.
+   *         integer, `rebind` is asked of a model that does not bind its rows, a value is not in the sealed form, or a
+   *         subject-sealed row has no subject id or no resolver is bound; the cipher's error when a value does not
+   *         open in its context.
    */
   async reseal(em: EntityManager, type: object, options: ResealOptions = {}): Promise<ResealStep> {
     const limit = options.limit ?? PAGE;
     if (!Number.isInteger(limit) || limit < 1)
       throw new TypeError(`A re-seal step reads a positive whole number of rows, got ${limit}`);
     const plan = this.plan(em, type);
+    if (options.rebind === true && plan.bindRow === false)
+      throw new TypeError(
+        `${plan.meta.className} does not bind its encrypted fields to the row, so there is nothing to rebind`,
+      );
+    // a migrating model may still hold values sealed before the binding, so even a key rotation finds them first
+    const rebind = options.rebind === true || plan.bindRow === "migrating";
     const { id: current } = await this.keys.current();
     const page = await this.page(em, plan, options.after, limit);
     let resealed = 0;
     let skipped = 0;
     for (const row of page) {
       const stale = this.staleFields(plan, row, current);
-      if (stale.length === 0) continue;
-      if (await this.resealRow(em, plan, row, stale)) resealed += 1;
+      const unbound = rebind ? await this.unboundFields(em, plan, row) : [];
+      const fields = plan.fields.filter(
+        (field) => stale.includes(field) || unbound.includes(field),
+      );
+      if (fields.length === 0) continue;
+      if (await this.resealRow(em, plan, row, fields, unbound)) resealed += 1;
       else skipped += 1;
     }
     return { scanned: page.length, resealed, skipped, cursor: this.cursorOf(plan, page, limit) };
   }
 
   /**
-   * Opens and seals again `fields` of one row and writes them if the row still holds what was read.
+   * Opens and seals again `fields` of one row and writes them if the row still holds what was read; each of
+   * `unbound` is opened in the context it had before the row binding, every value is sealed in the row's context.
    *
    * @returns false when the subject was erased or a write changed the row first.
    */
@@ -149,6 +171,7 @@ export class EncryptedFieldsResealService extends Service {
     plan: Plan,
     row: Row,
     fields: readonly string[],
+    unbound: readonly string[] = [],
   ): Promise<boolean> {
     const ciphers = await this.ciphersOf(em, plan, row);
     if (ciphers === undefined) return false;
@@ -156,10 +179,14 @@ export class EncryptedFieldsResealService extends Service {
     const data: Row = {};
     const scopeId =
       plan.scope === undefined ? undefined : this.idOf(em, plan, row, plan.scope, "scope");
+    const rowId = this.rowIdOf(em, plan, row);
     for (const field of fields) {
       const sealed = row[field] as string;
-      const context = encryptedFieldContext(plan.meta, field, scopeId);
-      const plain = await ciphers.opening.open(sealed, context);
+      const context = encryptedFieldContext(plan.meta, field, scopeId, rowId);
+      const plain = await ciphers.opening.open(
+        sealed,
+        unbound.includes(field) ? encryptedFieldContext(plan.meta, field, scopeId) : context,
+      );
       data[field] = await ciphers.sealing.seal(plain, context);
       where[field] = sealed;
       // the blind index stays bound to the field only, as the subscriber writes it
@@ -176,6 +203,38 @@ export class EncryptedFieldsResealService extends Service {
         ctx: em.getTransactionContext(),
       });
     return result.affectedRows > 0;
+  }
+
+  /**
+   * The values of a row-bound row that do not open row-bound: sealed before the binding, so a rebind moves them.
+   *
+   * @returns no field for a row of an erased subject (it is shredded).
+   */
+  private async unboundFields(em: EntityManager, plan: Plan, row: Row): Promise<readonly string[]> {
+    const ciphers = await this.ciphersOf(em, plan, row);
+    if (ciphers === undefined) return [];
+    const scopeId =
+      plan.scope === undefined ? undefined : this.idOf(em, plan, row, plan.scope, "scope");
+    const rowId = this.rowIdOf(em, plan, row);
+    const unbound: string[] = [];
+    for (const field of plan.fields) {
+      const value = row[field];
+      if (typeof value !== "string") continue;
+      try {
+        await ciphers.opening.open(value, encryptedFieldContext(plan.meta, field, scopeId, rowId));
+      } catch {
+        unbound.push(field);
+      }
+    }
+    return unbound;
+  }
+
+  /** The row id a row-bound model's values are bound to; undefined for a model that does not bind its rows. */
+  private rowIdOf(em: EntityManager, plan: Plan, row: Row): string | undefined {
+    if (plan.bindRow === false) return undefined;
+    const raw = row[plan.key];
+    // a numeric key binds as its decimal form, as the subscriber reads it
+    return typeof raw === "number" ? String(raw) : this.idOf(em, plan, row, plan.key, "row");
   }
 
   /**
@@ -210,7 +269,7 @@ export class EncryptedFieldsResealService extends Service {
     plan: Plan,
     row: Row,
     name: string,
-    role: "subject" | "scope",
+    role: "subject" | "scope" | "row",
   ): string {
     const property = (plan.meta.properties as Record<string, EntityProperty<object> | undefined>)[
       name
@@ -225,7 +284,9 @@ export class EncryptedFieldsResealService extends Service {
       throw new TypeError(
         role === "subject"
           ? `${plan.meta.className}.${name} names the subject its encrypted fields are sealed for, so it must hold an id`
-          : `${plan.meta.className}.${name} names the scope its encrypted fields are bound to, so it must hold an id`,
+          : role === "scope"
+            ? `${plan.meta.className}.${name} names the scope its encrypted fields are bound to, so it must hold an id`
+            : `${plan.meta.className}.${name} is the row its encrypted fields are bound to, so it must hold an id`,
       );
     return id;
   }
@@ -315,6 +376,7 @@ export class EncryptedFieldsResealService extends Service {
       subject: encryptedSubjectOf(type),
       lookup: encryptedLookupOf(type),
       scope: encryptedScopeOf(type),
+      bindRow: encryptedBindRowOf(type),
     };
   }
 }

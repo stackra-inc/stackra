@@ -61,6 +61,24 @@ its refusals), `encrypted-fields.subscriber.test.ts` (a value copied into anothe
 change reseals; a row without a scope id is refused), `encrypted-fields-reseal.service.test.ts` (the scope-bound
 re-seal), and `postgres-conversation-store.driver.test.ts` and the `@stackra/ai/node` barrel test (no `ScopeKeyCast`).
 
+## Amendment of 2026-12-09: the row binding (STA-3977)
+
+F5 of the 9 December security audit: a value bound to `<model key>.<field>@<scope id>` still opens when it is copied
+into another row of the same table and scope. `HasEncryptedFields({ bindRow })` closes that gap.
+
+1. `bindRow: true` appends `#<row id>` (the single-column primary key as the model holds it) to the context, after any
+   `@<scope id>`. A row without its key, or a model with a composite key, is refused. The blind index stays bound to
+   `<model key>.<field>`.
+2. The binding is opt-in, so no stored value changes context on upgrade. `bindRow: "migrating"` seals row-bound and
+   still opens a value that was sealed before the binding.
+   `EncryptedFieldsResealService.reseal(em, Model, { rebind: true })` moves those values. A model moves to `true` once a
+   run reseals nothing. This replaces the rule above that a context change has no job: for the row binding there is one.
+3. New models that hold card data, bank details, government identifiers or secrets should set `bindRow: true`.
+
+Enforcement: `encrypted-field-context.function.test.ts`, `encrypted-bind-row-of.function.test.ts`,
+`has-encrypted-fields.trait.test.ts`, `encrypted-fields.subscriber.test.ts` (a value copied into another row does not
+open; migrating opens an old value) and `encrypted-fields-reseal.service.test.ts` (rebind moves only unbound values).
+
 ## Supersedes and sources
 
 Supersedes: [0465](/adr/0465-one-store-per-job-storage-vectors-and-sentry-merged-audit-and-column-encryption-kept-apart)
