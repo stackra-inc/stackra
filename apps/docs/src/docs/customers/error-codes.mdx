@@ -406,6 +406,7 @@ services/orders/src/modules/orders/actions/pay-order.action.ts  repo-checks/impo
 | `format`         | A file is not formatted.                                                                                  | Run `pnpm format` (or `stackra check --fix`).                                                                               |
 | `unknown-word`   | The spell checker does not know a word.                                                                   | Fix the spelling, or add the word to `cspell.config.yaml`.                                                                  |
 | `stale`          | A generated file is out of date.                                                                          | Run `stackra gen` (or `stackra check --fix`) and commit the result.                                                         |
+| `bypass-import`  | App code imports a module Stackra wraps (Hono, Express, Drizzle, Better Auth, raw HeroUI, a vendor SDK).  | Use the Stackra package the message names, or mark a reviewed exception `// stackra-allow-bypass: <reason>`.                |
 | `compile`        | The hooks phase could not compile a component file.                                                       | Fix the syntax error the message names.                                                                                     |
 | `rules-of-hooks` | A React hook is called conditionally or outside a component.                                              | Call hooks at the top level of a component or hook.                                                                         |
 | `failed`         | A test task failed.                                                                                       | Run `turbo run <task>` for its output.                                                                                      |
@@ -415,8 +416,8 @@ services/orders/src/modules/orders/actions/pay-order.action.ts  repo-checks/impo
 | `allowed-skip`   | A warning: in CI, a phase's tool is not installed and `--allow-skip` let the run pass without that phase. | Install the tool so the phase runs, then drop `--allow-skip`.                                                               |
 
 Some phases pass the tool's own rule names through: **lint** shows the oxlint rule (such as
-`oxlint/eslint(no-debugger)`; Stackra's own lint rules are named `stackra`), **secrets** shows the gitleaks rule, **typecheck** shows the TypeScript code (`TS2345`), and
-**gen** shows the [gen code](#gen) above.
+`oxlint/eslint(no-debugger)`; Stackra's own lint rules are named `stackra`), **secrets** shows the gitleaks rule, **typecheck** shows the TypeScript code (`TS2345`),
+**design** (in `stackra gates`) shows the design kit checker's rule, and **gen** shows the [gen code](#gen) above.
 
 ## Runway
 

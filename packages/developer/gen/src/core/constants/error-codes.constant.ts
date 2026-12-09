@@ -2419,6 +2419,15 @@ export const ERROR_CODES: readonly ErrorCodeEntry[] = [
     fix: "Run `stackra gen` (or `stackra check --fix`) and commit the result.",
   },
   {
+    code: "bypass-import",
+    tool: "check",
+    group: "Phase findings",
+    anchor: "phase-findings",
+    cause:
+      "App code imports a module Stackra wraps (Hono, Express, Drizzle, Better Auth, raw HeroUI, a vendor SDK).",
+    fix: "Use the Stackra package the message names, or mark a reviewed exception `// stackra-allow-bypass: <reason>`.",
+  },
+  {
     code: "compile",
     tool: "check",
     group: "Phase findings",
