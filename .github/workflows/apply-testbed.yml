@@ -5,9 +5,9 @@
 #          account. eu-west-1 is the home: its stack holds the global roles and the image pipeline,
 #          whose distribution copies each AMI to all four regions; the others hold their pool only (STA-2042). The
 #          old single-region stack `testbed` is renamed `testbed-eu-west-1` on its first run here.
-# Boundary: workflow_dispatch only, main only, in the `testbed` environment (restricted to main, required reviewer:
-#           the owner approves every run). The first apply is two passes (runbook "Step 2 in detail"): `groups`
-#           unticked until the first image exists. Creates the private, versioned state bucket on its first run.
+# Boundary: workflow_dispatch only, main only, in the `testbed` environment (restricted to main; no required reviewer
+#           since the owner's ruling of 9 December 2026, ADR 0468 amendment for STA-3975). The first apply is two
+#           passes (runbook "Step 2 in detail"): `groups` unticked until the first image exists. Creates the private, versioned state bucket on its first run.
 # Runtime: GitHub Actions
 # Governing contract: ADR 0484, ADR 0171 (decisions 4 and 6), ADR 0019, ADR 0173.
 # Owner: release-operations

@@ -7,7 +7,8 @@
 # Boundary: switched off until the owner's accounts exist (STA-1574 Better Stack, STA-28 Sentry): while the repository
 #           variable OBSERVABILITY_ENABLED is not `true` the job builds, prints a notice and applies nothing, so
 #           main stays green. Once it is `true`, a missing identity, backend or token fails the run with an error that
-#           names it. The job runs in the `observability` environment, whose required reviewer approves every run.
+#           names it. The job runs in the `observability` environment, restricted to main (no required reviewer
+#           since the owner's ruling of 9 December 2026, ADR 0468 amendment for STA-3975).
 # Runtime: GitHub Actions
 # Governing contract: ADR 0171 (decisions 4, 6 and 8), ADR 0184, ADR 0185, ADR 0173, ADR 0019.
 # Owner: release-operations
@@ -47,7 +48,8 @@ jobs:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    # The owner restricts this environment to main with a required reviewer; its name is in the OIDC subject.
+    # The owner restricts this environment to main (no required reviewer since 9 Dec 2026); its name is in the OIDC
+    # subject.
     environment:
       name: observability
     permissions:

@@ -10,7 +10,7 @@ From **0.36.x** to **0.37.0** (pending). An app on 0.34 or earlier upgrades to 0
 ([Upgrade to 0.35](/customers/upgrading/0-35)); 0.36.0 asks nothing of an app. Every `@stackra/*`
 package moves together, so you move them all at once.
 
-Every package is still `0.x`, so these changes ship as a minor release. Two kinds of app have work:
+Every package is still `0.x`, so these changes ship as a minor release. Three kinds of app have work:
 
 - An app that runs `@stackra/tenancy`, `@stackra/identity` or `@stackra/iam` in a service it
   deploys: runway settings per deployed environment (six for the tenant stores, two for
@@ -19,6 +19,8 @@ Every package is still `0.x`, so these changes ship as a minor release. Two kind
 - A product whose root runway has a `mobile.<app>.whiteLabel` block, and whose code starts
   white-label builds: the platform's store accounts no longer take members' apps, and an
   own-account build needs two ports and the member's listing record.
+- A repository whose bot commits a pull request's regenerated files from a `workflow_run` or
+  `pull_request_target` workflow: the bot must no longer commit the lockfile (change 8).
 
 ## What changes
 
@@ -26,15 +28,16 @@ Each change below says what changes, how to find it in your app, and the exact e
 `git grep` lines from your repository root; a hit means the change applies to you. A change with no
 hit needs nothing.
 
-| #   | Change                                                                   | Who has work                                                    |
-| --- | ------------------------------------------------------------------------ | --------------------------------------------------------------- |
-| 1   | The tenant stores move to Postgres outside dev and test                  | every app that deploys a service which runs `@stackra/tenancy`  |
-| 2   | The identity stores move to Postgres outside dev and test                | every app that deploys a service which runs `@stackra/identity` |
-| 3   | The role grants store moves to Postgres outside dev and test             | every app that deploys a service which runs `@stackra/iam`      |
-| 4   | No white-label build under the platform's App Store account              | products that built members' iOS apps under their own account   |
-| 5   | No white-label build under the platform's Google Play account by default | products that built members' Android apps under their account   |
-| 6   | An own-account build checks the Connection, team, listing and answers    | code that starts a white-label build under a member's accounts  |
-| 7   | An own-account build waits on the Requirements Center                    | the same code                                                   |
+| #   | Change                                                                   | Who has work                                                      |
+| --- | ------------------------------------------------------------------------ | ----------------------------------------------------------------- |
+| 1   | The tenant stores move to Postgres outside dev and test                  | every app that deploys a service which runs `@stackra/tenancy`    |
+| 2   | The identity stores move to Postgres outside dev and test                | every app that deploys a service which runs `@stackra/identity`   |
+| 3   | The role grants store moves to Postgres outside dev and test             | every app that deploys a service which runs `@stackra/iam`        |
+| 4   | No white-label build under the platform's App Store account              | products that built members' iOS apps under their own account     |
+| 5   | No white-label build under the platform's Google Play account by default | products that built members' Android apps under their account     |
+| 6   | An own-account build checks the Connection, team, listing and answers    | code that starts a white-label build under a member's accounts    |
+| 7   | An own-account build waits on the Requirements Center                    | the same code                                                     |
+| 8   | New repo check `bot-lockfile-commit`                                     | repositories whose bot commits a pull request's regenerated files |
 
 ### Tenancy
 
@@ -262,6 +265,30 @@ It refuses while any is open, and refuses without the gate (fail closed). A `bui
 gated too, so no own-account binary is built while items are open.
 
 **Edit.** Pass `requirements`, as in the example of change 6.
+
+### Repository checks
+
+#### 8. New repo check `bot-lockfile-commit`
+
+**What changes.** `stackra check` refuses a workflow that commits a pull request's output with a
+write credential (triggered by `workflow_run` or `pull_request_target`) when one of its `run`
+scripts names a lockfile (`pnpm-lock.yaml`, `package-lock.json`, `yarn.lock` and the like) outside a
+comment or an `::error` refusal. A bot commit of a lockfile carries the resolved tarball URLs and
+hashes the pull request's code produced, under the bot's name (STA-3975).
+
+**Find it.** `stackra check` reports the finding with the file and the line. Or:
+
+```bash
+git grep -lE "workflow_run|pull_request_target" -- .github/workflows | xargs grep -nE "pnpm-lock|package-lock|yarn\.lock"
+```
+
+**Edit.** Take the lockfile out of the bot's allow-list, refuse a patch that touches it, and let the
+pull request's author commit the lockfile:
+
+```diff
+-generated='^(pnpm-lock\.yaml|(.+/)?openapi\.json)$'
++generated='^((.+/)?openapi\.json)$'
+```
 
 ## Pins
 
