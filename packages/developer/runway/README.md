@@ -626,7 +626,13 @@ that up's time. `verify` needs the environment to run the commit and every repli
 `current` reads the commit of the last up. It refuses a target with a region or a dedicated deployment. A promotion
 builds the commit again for the target environment, since the image holds the environment's address. `current` reads
 this host's record only, so a promotion between environments on different hosts needs `--sha` (ADR 0179, amendment of
-2026-12-06).
+2026-12-06), unless the root runway names their hosts.
+When `targets.compose.hosts.<env>` names the environment's host (`address`, the SSH `user`, the pinned `hostKey`, and
+optionally `port` and `directory`), the deploy runs from anywhere and reaches it over SSH (`onComposeHost`): the export
+stays where the deploy runs; the lock, the records, the build, the up and the secrets file live on the host under
+`<directory>/<project>/<env>/`; verify asks the probe routes through an SSH tunnel; and `current` reads the host's
+`deploys.jsonl`. The `compose build`, `smoke`, `up`, `down` and `secrets` commands act on that host too. The host's
+owner makes the user, the folder and the key once; a deploy never does.
 A docs app ships through `mintlify` until its site moves to Fumadocs (ADR 0514). The self-hosted site is then
 `docs: cloudflare-workers`, with the docs app as a `targets.cloudflare-workers.members` entry of `kind: docs`.
 

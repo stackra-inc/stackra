@@ -766,6 +766,43 @@
               "type": "string",
               "minLength": 1
             },
+            "hosts": {
+              "type": "object",
+              "description": "The Docker host each environment's services ship to over SSH, by environment. An environment with no entry runs on the Docker host the deploy runs on. The host's owner makes the user, the folder and the key; a deploy never does.",
+              "additionalProperties": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["address", "user", "hostKey"],
+                "properties": {
+                  "address": {
+                    "type": "string",
+                    "description": "The host's DNS name or IP address.",
+                    "pattern": "^[A-Za-z0-9][A-Za-z0-9.:-]{0,252}$"
+                  },
+                  "user": {
+                    "type": "string",
+                    "description": "The SSH user the deploy signs in as: it runs Docker and owns the folder. Its private key is never runway data: the deploy job's SSH agent holds it.",
+                    "pattern": "^[a-z_][a-z0-9_-]{0,31}$"
+                  },
+                  "port": {
+                    "type": "integer",
+                    "description": "The SSH port (22 when absent).",
+                    "minimum": 1,
+                    "maximum": 65535
+                  },
+                  "hostKey": {
+                    "type": "string",
+                    "description": "The host's public SSH key as its .pub file holds it (ssh-ed25519 AAAA...): the deploy trusts this key and no other.",
+                    "pattern": "^(?:ssh-ed25519|ecdsa-sha2-nistp256|ecdsa-sha2-nistp384|ecdsa-sha2-nistp521|ssh-rsa) [A-Za-z0-9+/]+={0,3}(?: \\S+)?$"
+                  },
+                  "directory": {
+                    "type": "string",
+                    "description": "The absolute folder the host keeps each project's folders under (/srv/stackra when absent): <directory>/<project>/<environment>/ holds the build folder, the Compose folder with its secrets file, and the deploy lock.",
+                    "pattern": "^(?:\\/[A-Za-z0-9_][A-Za-z0-9._-]*)+$"
+                  }
+                }
+              }
+            },
             "workflows": {
               "type": "object",
               "description": "Caller workflows `pnpm runway deploy|promote` dispatches, by member or purpose.",

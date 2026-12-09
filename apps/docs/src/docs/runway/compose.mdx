@@ -86,8 +86,10 @@ An app of several members always runs one image per member. `--image` then names
 
 ## Deploy and promote
 
-`compose` is a deploy destination like the others, so `stackra deploy` and `stackra promote` ship to it. Run them on
-the Docker host, from a checkout of the commit you ship:
+`compose` is a deploy destination like the others, so `stackra deploy` and `stackra promote` ship to it. Run them
+from a checkout of the commit you ship: on the Docker host itself, or on any machine (a CI job, your laptop) when the
+root runway names the environment's host, which the deploy then reaches over SSH (see
+[A host over SSH](#a-host-over-ssh)):
 
 ```bash
 stackra runway compose secrets --env staging   # once per environment, before its first deploy
@@ -127,6 +129,9 @@ They run nothing on the host themselves.
 
 ### Staging and production on different hosts
 
+When the root runway names both hosts (`targets.compose.hosts`), a promotion reads the source environment's record from
+its own host over SSH, so it needs no `--sha`. The rest of this section is for hosts you deploy on directly.
+
 A promotion reads the source environment's record from this checkout on this host
 (`.stackra/deploy/compose/<env>/deploys.jsonl`). When staging runs on one host and production on another, the
 production host has no record of staging, so a promotion without `--sha` refuses with `staging runs no release to
@@ -146,6 +151,87 @@ If the production host once ran staging itself, its own staging record names an 
 `--sha` reads that record and then refuses, since the checkout is another commit. So pass `--sha` whenever the source
 environment runs on another host. An approval on production (`deploy.approval`) is still proved by the job behind it,
 as for every destination.
+
+## A host over SSH
+
+Name an environment's host in the root runway, beside the other targets, and `stackra deploy` ships that environment's
+services to it over SSH from wherever it runs. One runway can send web apps and Workers to Cloudflare and the services
+to your own server:
+
+```yaml
+environments:
+  production:
+    destinations:
+      services: compose
+      web: cloudflare-workers # its members stay under targets.cloudflare-workers, as before
+targets:
+  compose:
+    hosts:
+      production:
+        address: 203.0.113.10 # the host's DNS name or IP address
+        user: deploy # the SSH user the deploy signs in as
+        hostKey: ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAA… # the host's public key; the deploy trusts no other
+        port: 22 # optional, 22 when absent
+        directory: /srv/stackra # optional, /srv/stackra when absent
+```
+
+An environment with no entry under `hosts` runs on the Docker host the command runs on, as before. `runway validate`
+fails a host keyed by an environment the runway does not declare, so a misspelt key never sends an environment to the
+runner's own Docker. Every value is public: the private key the deploy signs in with is never runway data. The deploy
+job loads it into its SSH agent (or you use your own), and the runway pins the host's public key.
+
+For such an environment the deploy:
+
+1. runs `compose export` here, on the checked-out commit;
+2. opens SSH to the host with no configuration file, in batch mode, trusting only the pinned host key;
+3. takes the environment's deploy lock on the host (`<directory>/<project>/<env>/deploy.lock`), so two deploys from two
+   machines never interleave, and reads the host's deploy records back first;
+4. sends the build folder (without any install) and builds the image with the host's Docker, the install running as the
+   SSH user;
+5. runs `compose up` there, checking the host's secrets file by its mode and names, never its values, and mirrors the
+   records the up wrote (the image, the state, `deploys.jsonl`) back to the host;
+6. releases the lock, then verifies through an SSH tunnel to the ports the host publishes on its loopback.
+
+The migration role's password goes to the host on SSH's standard input, never as an argument, and lives for that up
+only. `stackra runway compose secrets --env <env>` writes the environment's secrets file straight onto the host the
+same way, created with mode 0600; it never exists on the machine you run it from. The `build`, `smoke`, `up` and `down`
+commands act on the runway's host too, so the steps a dry run prints are what runs. `render` only writes the files
+here, for review.
+
+### Prepare the host (once, by its owner)
+
+The deploy never makes the host's user, folder or key, and never runs anything as root: the host's owner prepares it
+once, and every deploy then checks it.
+
+1. **Host.** A Linux server you run, at any provider, with a public address or a private network the deploy can
+   reach, Docker Engine and the Docker Compose v2 plugin installed, and POSIX `sh`, `tar`, `stat`, `mktemp` and `sed`
+   (any Debian or Ubuntu image has them). Size it for Postgres, the queue and every member's replicas of each
+   environment it runs.
+2. **SSH user.** A dedicated user for deploys (`deploy` in the example) that signs in with a key only, with no
+   password and no sudo, has a POSIX login shell (`/bin/sh` or `/bin/bash`) that prints nothing for a command, and is
+   in the `docker` group. Membership of that group is root-equivalent on the host, so the user is for deploys alone. Put the deploy key's public half in its `~/.ssh/authorized_keys`; keep the private half
+   in the deploy job's secret store, never in the repository or a runway.
+3. **Folder.** Make `<directory>` (`/srv/stackra` by default) and give it to that user:
+   `install -d -o deploy -g deploy -m 0750 /srv/stackra`. A deploy refuses a host where it is missing or not
+   writable. Below it each deploy makes and keeps:
+
+   ```text
+   /srv/stackra/<project>/<env>/
+     build/         the build folder each deploy sends, replaced every time
+     compose/       compose.yaml, roles.sql, the runtime config, the image and state records, deploys.jsonl,
+                    and secrets.env (mode 0600, written by `stackra runway compose secrets`)
+     deploy.lock/   present while a deploy of the environment runs; remove it only if that deploy is gone
+   ```
+
+   The database and queue data live in the Compose project's own Docker volumes, `<project>-<env>_…`.
+
+4. **Host key.** Read the host's public key on the host itself (`cat /etc/ssh/ssh_host_ed25519_key.pub`), or from
+   your provider's console, and put it in `hostKey`. Do not take it from a first connection over the network unchecked.
+5. **Network.** Open SSH to the machines that deploy and the HTTPS port to users, nothing else. The app is published
+   on the host's `127.0.0.1` only: put a TLS reverse proxy on the host in front of it, or a tunnel to your edge.
+6. **Secrets.** From a checkout with the values in your environment, run
+   `stackra runway compose export --env <env>` and then `stackra runway compose secrets --env <env>`, once per
+   environment and whenever a value changes.
 
 ## What each command does
 
@@ -345,11 +431,12 @@ keeps it: see `secrets` above.
 
 ## Where it runs
 
-On the Docker host you deploy to, with Docker and Docker Compose installed. It needs no cloud account.
+On the Docker host you deploy to, with Docker and Docker Compose installed, or on any machine that reaches the host
+the root runway names over SSH (`targets.compose.hosts`). It needs no cloud account.
 
 The app is published on `127.0.0.1` only. To serve users, put a TLS reverse proxy on the host in front of it.
 
-The deploy records are local to the host, not GitHub deployments.
+The deploy records live on the host the environment runs on, not in GitHub deployments.
 
 ## Examples
 

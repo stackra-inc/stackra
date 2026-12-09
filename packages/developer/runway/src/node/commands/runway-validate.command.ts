@@ -3,7 +3,7 @@
  * Purpose: `RunwayValidateCommand`, `runway validate` (ADR 0352): every runway file of the repository against its
  *          kind's schema (the root, and each member under apps/, services/ and workers/), then the root's placement
  *          (`checkPlacement`), its destinations and target blocks against the drivers (`checkDestinations`, owner
- *          decision O8), the Secrets Store names each Worker member binds in production against every other
+ *          decision O8), each Compose host's key against the environments (`checkComposeHosts`, STA-3273), the Secrets Store names each Worker member binds in production against every other
  *          environment's marker (`checkSecretsStoreEnvironments`, STA-3796), each service's own services destination against the drivers and the root's Workers members
  *          (`checkServiceDestinations`, ADR 0542 decision 2), each service's requirements (`checkRequires`) and its
  *          action stores in every deployed
@@ -20,7 +20,7 @@
  * Runtime: node
  * Governing contract: ADR 0352; ADR 0296 (enforcement, and the amendment of 2026-11-26); ADR 0506 (decision 8);
  *                     ADR 0542 (decisions 2 and 8; amendment of 2026-12-09); STA-2100; STA-2844; STA-2798; STA-3559;
- *                     STA-3796; STA-3827.
+ *                     STA-3796; STA-3827; STA-3273.
  */
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -30,6 +30,7 @@ import { Command, type CommandIo } from "@stackra/console";
 import { RunwayKind } from "#core/enums/runway-kind.enum";
 import { RunwayInvalidError } from "#core/errors/runway-invalid.error";
 import { checkActionStores } from "#core/functions/check-action-stores.function";
+import { checkComposeHosts } from "#core/functions/check-compose-hosts.function";
 import { checkDestinations } from "#core/functions/check-destinations.function";
 import { checkEnvironmentRegion } from "#core/functions/check-environment-region.function";
 import { checkPlacement } from "#core/functions/check-placement.function";
@@ -115,6 +116,8 @@ export class RunwayValidateCommand extends Command({
         findings.push(`runway.yaml: ${message} (${code})`);
       for (const { path, message } of [
         ...checkDestinations(parsedRoot),
+        // STA-3273: a Compose host keyed by no environment would leave that environment on the runner's own Docker.
+        ...checkComposeHosts(parsedRoot),
         ...checkEnvironmentRegion(parsedRoot),
         // STA-3796: production never binds a Secrets Store name that carries another environment's marker.
         ...checkSecretsStoreEnvironments(parsedRoot),

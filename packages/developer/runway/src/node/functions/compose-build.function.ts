@@ -67,8 +67,12 @@ const INSTALL_ENTRIES = new Set(["node_modules"]);
 /** The engine's documented switch that turns its CLI telemetry off; needs no daemon, unlike `telemetry disable`. */
 const NO_TELEMETRY = "DISABLE_ENCORE_TELEMETRY=1";
 
-/** `--user <uid>:<gid>` of the invoking user, where the platform has one (not on Windows). */
-function userFlag(): string[] {
+/**
+ * `--user <uid>:<gid>`: `user` when given (the SSH user's on a remote host, STA-3273), else the invoking user's, where
+ * the platform has one (not on Windows).
+ */
+function userFlag(user?: string): string[] {
+  if (user !== undefined) return ["--user", user];
   const uid = process.getuid?.();
   const gid = process.getgid?.();
   return uid === undefined || gid === undefined ? [] : ["--user", `${uid}:${gid}`];
@@ -124,7 +128,8 @@ function targetOf(architecture: string): "linux_arm64" | "linux_amd64" | undefin
  * Builds the app image and records it.
  *
  * @param context - the Compose context (`readComposeContext`).
- * @param options - the runner `docker` goes through, a line logger and, for tests, the clock.
+ * @param options - the runner `docker` goes through, a line logger, the `<uid>:<gid>` the install runs as (the SSH
+ *                  user's when the runner reaches a remote host; this process's when absent) and, for tests, the clock.
  * @returns the record written to `image.json`.
  * @throws RunwayUnresolvedError for an engine version or host architecture with no pinned release.
  * @example
@@ -136,6 +141,7 @@ export async function composeBuild(
   options: {
     readonly run: CommandRunner;
     readonly log: (line: string) => void;
+    readonly user?: string;
     readonly now?: () => Date;
   },
 ): Promise<ComposeImage> {
@@ -195,7 +201,7 @@ export async function composeBuild(
     [
       "run",
       "--rm",
-      ...userFlag(),
+      ...userFlag(options.user),
       "-e",
       "HOME=/tmp",
       "-e",
