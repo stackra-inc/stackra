@@ -22,7 +22,9 @@
  *          reads it there and runs the generated suite without generating again; the variable is refused outside the
  *          test run and in a run that would start a second one, a test run that exits 0 without the suite having
  *          started fails, the outer run has `encore.app` local-only with gen's file back afterwards, and the root fans
- *          out to `turbo run test:wiring`.
+ *          out to `turbo run test:wiring`; a member's `dev` copies the tool's output into the
+ *          repository's dev log, redacted, between a start and an end line (STA-2889); a native member's `expo start`
+ *          and a worker's `wrangler dev` run as screen tools; `--no-log` writes no dev log.
  * Boundary: test only; `runGen`, `runProcess`, `deliverEngine` and `engineRun` are replaced by fakes, so nothing is
  *           generated, downloaded or started.
  * Runtime: node (vitest)
@@ -35,6 +37,7 @@ import { join } from "node:path";
 
 import { DEV_ISSUER } from "@stackra/app";
 import { afterEach, beforeEach, describe, expect, it } from "@stackra/testing";
+import { devLogFile, readDevLog } from "@stackra/runway/node";
 import { vi } from "vitest";
 
 import { deliverEngine } from "#node/engine/functions/deliver-engine.function";
@@ -122,7 +125,9 @@ describe("toolCommand", () => {
     expect(test.summary).toBe("Run the tests");
     expect(test.usage).toBe("stackra test [--tier <tier>] [--target <target>] [--coverage]");
     expect(toolCommand("lint", "Lint").usage).toBe("stackra lint");
-    expect(toolCommand("dev", "Serve").usage).toBe("stackra dev [--target <target>] [--verbose]");
+    expect(toolCommand("dev", "Serve").usage).toBe(
+      "stackra dev [--target <target>] [--verbose] [--no-log]",
+    );
   });
 
   it("filters a service's dev output unless --verbose or STACKRA_VERBOSE=1 asks for the raw output", async () => {
@@ -481,6 +486,96 @@ describe("toolCommand", () => {
     // The test run's own failure is passed through as it is.
     spawn.mockResolvedValue(3);
     expect(await toolCommand("test", "Test").run(context({ tier: "wiring" }))).toBe(3);
+  });
+
+  it("copies a member's dev output into the repository's dev log, redacted", async () => {
+    writeFileSync(join(root, "pnpm-workspace.yaml"), "packages:\n  - apps/*\n");
+    const member = join(root, "apps", "console");
+    mkdirSync(member, { recursive: true });
+    writeFileSync(join(member, "stackra.config.ts"), "export default defineWorker({});\n");
+    spawn.mockImplementation(async (run) => {
+      run.tee?.("stdout", "  VITE ready\n");
+      run.tee?.("stderr", "4:25AM ERR call failed authorization=Bearer abc.def\n");
+      return 1;
+    });
+    expect(await toolCommand("dev", "Dev").run({ ...context(), cwd: member })).toBe(1);
+    expect(spawn).toHaveBeenCalledWith(
+      expect.objectContaining({ cwd: member, tee: expect.any(Function) }),
+      expect.anything(),
+    );
+    const log = readDevLog(devLogFile(member));
+    expect(log.map(({ level, member: folder }) => [level, folder])).toEqual([
+      ["info", "apps/console"],
+      ["info", "apps/console"],
+      ["error", "apps/console"],
+      ["warn", "apps/console"],
+    ]);
+    expect(log[2]?.message).toBe("4:25AM ERR call failed authorization=[redacted]");
+  });
+
+  it("keeps the terminal's stdout for a native member's Expo and a worker's Wrangler", async () => {
+    writeFileSync(join(root, "pnpm-workspace.yaml"), "packages:\n  - apps/*\n");
+    const mobile = join(root, "apps", "mobile");
+    mkdirSync(mobile, { recursive: true });
+    writeFileSync(join(mobile, "stackra.config.ts"), "export default defineApp({});\n");
+    writeFileSync(join(mobile, "stackra.manifest.json"), JSON.stringify({ targets: ["ios"] }));
+    expect(await toolCommand("dev", "Dev").run({ ...context(), cwd: mobile })).toBe(0);
+    // `screen` is what makes runProcess leave stdout on the terminal, so Expo still draws its QR code and key menu.
+    expect(spawn).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        command: "expo",
+        screen: true,
+        tee: expect.any(Function),
+      }),
+      expect.anything(),
+    );
+    const worker = join(root, "apps", "edge");
+    mkdirSync(worker, { recursive: true });
+    writeFileSync(join(worker, "stackra.config.ts"), "export default defineWorker({});\n");
+    expect(await toolCommand("dev", "Dev").run({ ...context(), cwd: worker })).toBe(0);
+    expect(spawn).toHaveBeenLastCalledWith(
+      expect.objectContaining({ command: "wrangler", screen: true }),
+      expect.anything(),
+    );
+  });
+
+  it("writes no dev log with --no-log and leaves the terminal to the tool", async () => {
+    writeFileSync(join(root, "pnpm-workspace.yaml"), "packages:\n  - apps/*\n");
+    const member = join(root, "apps", "edge");
+    mkdirSync(member, { recursive: true });
+    writeFileSync(join(member, "stackra.config.ts"), "export default defineWorker({});\n");
+    expect(
+      await toolCommand("dev", "Dev").run({ ...context({ "no-log": true }), cwd: member }),
+    ).toBe(0);
+    const [run] = spawn.mock.calls[0] ?? [];
+    expect(run).toMatchObject({ command: "wrangler" });
+    expect(run?.tee).toBeUndefined();
+    expect(existsSync(devLogFile(member))).toBe(false);
+    // At the root, turbo runs each member's own `stackra dev`; the flag belongs to one member.
+    await expect(toolCommand("dev", "Dev").run(context({ "no-log": true }))).rejects.toThrow(
+      CliUsageError,
+    );
+  });
+
+  it("copies a docs site's dev output into the dev log too, without the dev secrets", async () => {
+    writeFileSync(join(root, "pnpm-workspace.yaml"), "packages:\n  - apps/*\n");
+    const site = join(root, "apps", "docs");
+    mkdirSync(join(site, "src", "config"), { recursive: true });
+    writeFileSync(join(site, "src", "config", "docs.config.ts"), "");
+    spawn.mockImplementation(async (run) => {
+      run.tee?.("stderr", "Error: page not found: /guides/missing\n");
+      return 0;
+    });
+    expect(await toolCommand("dev", "Dev").run({ ...context(), cwd: site })).toBe(0);
+    const [run] = spawn.mock.calls[0] ?? [];
+    expect(run).toMatchObject({ command: "mint", tee: expect.any(Function) });
+    expect(run?.env).toBeUndefined();
+    const log = readDevLog(devLogFile(site));
+    expect(log.map(({ level, member, message }) => [level, member, message.slice(0, 22)])).toEqual([
+      ["info", "apps/docs", "stackra dev: started m"],
+      ["error", "apps/docs", "Error: page not found:"],
+      ["info", "apps/docs", "stackra dev: mint dev "],
+    ]);
   });
 
   it("fans out through turbo at the workspace root", async () => {

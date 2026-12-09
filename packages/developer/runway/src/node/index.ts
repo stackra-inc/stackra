@@ -54,6 +54,7 @@
  *          `rollbackCompose`, `composeStackPlanOf`, `composeStackPlansOf`, their `ComposeStackDeps` type, and the
  *          `ssh` and `memory` drivers of the `ComposeHost` port, the `infisical` and `memory` drivers of the
  *          `VaultReader` port and the `report` and `memory` drivers of the `TunnelIngress` port.
+ *          The dev log's writer and reader (`devLogFile`, `appendDevLog`, `readDevLog`, STA-2889).
  *          The vault stage (STA-3858): the `infisical` and `memory` vault provisioners, the `cloudflare-api`
  *          and `memory` Secrets Store drivers, `vaultPortsOf` and `deployVault`, the stage `stackra deploy` and
  *          `stackra runway up` run.
@@ -139,6 +140,9 @@ export { onboardMobile } from "#node/functions/onboard-mobile.function";
 export { deployProduct } from "#node/functions/deploy-product.function";
 export { devServer } from "#node/functions/dev-server.function";
 export { writeDevFacts } from "#node/functions/write-dev-facts.function";
+export { appendDevLog } from "#node/functions/append-dev-log.function";
+export { devLogFile } from "#node/functions/dev-log-file.function";
+export { readDevLog } from "#node/functions/read-dev-log.function";
 export { platformRows } from "#node/functions/platform-rows.function";
 export { prepareMobileDev } from "#node/functions/prepare-mobile-dev.function";
 export { previewServe } from "#node/functions/preview-serve.function";

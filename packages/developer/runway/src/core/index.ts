@@ -46,8 +46,8 @@
  *          `runtimeConfigOf`, `secretsFileOf`, `composeSecretNamesOf`, `builderDockerfileOf`, `imageDockerfileOf`,
  *          `COMPOSE_DEPLOY`, `COMPOSE_IMAGES`, `ENGINE_RELEASES`, `BUILD_FACTS_SCHEMA`, loop 1 step 10, STA-3273), the
  *          Compose stacks on an SSH host (STA-3856 gap G1: the `ComposeHost`, `VaultReader` and `TunnelIngress` ports,
- *          `COMPOSE_STACK_DEFAULTS`, `composeStackSettingsOf`, `composeStackRenderOf`, `composeStacksOf`), their enums,
- *          errors and types. The vault stage (STA-3858): the `VaultProvisioner` and
+ *          `COMPOSE_STACK_DEFAULTS`, `composeStackSettingsOf`, `composeStackRenderOf`, `composeStacksOf`), the dev log's
+ *          path and entry (`DEV_LOG_PATH`, `DevLogEntry`, STA-2889), their enums, errors and types. The vault stage (STA-3858): the `VaultProvisioner` and
  *          `SecretsStore` ports, the generator registry (`SECRET_GENERATORS`, `SecretFormat`, `generateSecret`,
  *          `defaultGeneratorContext`), the layout (`vaultLayoutOf`, `VAULT_DEFAULTS`), the two steps (`provisionVault`,
  *          `ensureGeneratedSecrets`), the line printer (`vaultChangeLine`) and their types.
@@ -339,6 +339,8 @@ export type { RootRunway } from "#core/types/root-runway.type";
 export type { RunwayDefault } from "#core/types/runway-default.type";
 export type { RunwayDocument } from "#core/types/runway-document.type";
 export type { RunwayFacts } from "#core/types/runway-facts.type";
+export { DEV_LOG_PATH } from "#core/constants/dev-log-path.constant";
+export type { DevLogEntry } from "#core/types/dev-log-entry.type";
 export type { RunwayIssue } from "#core/types/runway-issue.type";
 export type { RuntimeOnlyField } from "#core/types/runtime-only-field.type";
 export type { RunwayRegion } from "#core/types/runway-region.type";
