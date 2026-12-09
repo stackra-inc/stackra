@@ -196,6 +196,15 @@ export const ERROR_CODES: readonly ErrorCodeEntry[] = [
     fix: "Write a driver for the port, or add to `package.json` a package that ships one.",
   },
   {
+    code: "optional_dependency_unmarked",
+    tool: "gen",
+    group: "Files, classes and kinds",
+    anchor: "files-classes-and-kinds",
+    cause:
+      "A constructor parameter is optional in TypeScript only (`logger?: Logger`): gen still lists it as a required dependency, so the container throws at boot when nothing binds it. A warning.",
+    fix: "Type it `Optional<Logger>` (from `@stackra/container`) to make it optional, or drop the `?` to keep it required.",
+  },
+  {
     code: "worker_driver_not_loadable",
     tool: "gen",
     group: "Files, classes and kinds",

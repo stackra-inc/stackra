@@ -5,11 +5,12 @@
  * Boundary: a thin face over `Container`; it never builds anything itself. Plugin members are declared on it by
  *           declaration merging and set by `compile()`.
  * Runtime: node
- * Governing contract: ADR 0263 (decision 12); ADR 0269 (decision 3).
+ * Governing contract: ADR 0263 (decision 12); ADR 0269 (decision 3); ADR 0294 decision 17 as amended on 2026-12-09
+ *                     (`get(optional(token))`, STA-3985).
  */
 import type { Port } from "@stackra/contracts";
 
-import type { AnyClass, Container, Named, NamedToken, Token } from "#core/index";
+import type { AnyClass, Container, Named, NamedToken, OptionalToken, Token } from "#core/index";
 import type { ModuleRecord } from "#testing/types/module-record.type";
 
 /**
@@ -42,8 +43,11 @@ export class TestingApp {
   /** The instance of `P` that config names `N`. */
   get<P extends Port, N extends string>(token: NamedToken<P, N>): Named<P, N>;
 
-  /** Delegates either overload to the booted container. */
-  get(token: Token): object {
+  /** The instance of an optional dependency, or `undefined` when nothing binds it (STA-3985). */
+  get<T extends object>(token: OptionalToken<T>): T | undefined;
+
+  /** Delegates every overload to the booted container. */
+  get(token: Token | OptionalToken): object | undefined {
     return this.container.get(token as AnyClass);
   }
 

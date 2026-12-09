@@ -16,7 +16,9 @@
  *          available there in this release; any other port keeps the generic fix. A service on @stackra/outbox gens on
  *          Workers once `EventPublisher` has its config selector (`outbox.publisher`): the Workers wiring lists the
  *          `broker` driver with the selector and no refusal; the outbox manifest without it still refuses the narrowed
- *          choice, and a Workers environment that selects the Node-only `inbox` driver is refused (STA-3846).
+ *          choice, and a Workers environment that selects the Node-only `inbox` driver is refused (STA-3846). A port every
+ *          class takes as `Optional<T>` is left out of the Workers wiring without a refusal, and printed `optional(...)`
+ *          (STA-3985).
  *          Named `emit-wiring-worker.function.test.ts`, not `*.worker.test.ts`: it is a Node test of gen, and the
  *          unit tier excludes the `.worker` infix (that tier runs on workerd), so under that name CI never ran it.
  * Boundary: test only; the billing IR fixture with a hand-written locking manifest. A port is reached through a
@@ -143,7 +145,11 @@ describe("emitWiring (worker variant)", () => {
  * injects (and no boot service, follow-the-system default or encrypted field reaches) is never linked, so it is never
  * refused either: the `KeyProvider` and `KmsClient` cases need this to be reached at all.
  */
-function injecting(ir: MemberIR, port: { readonly name: string; readonly from: string }): MemberIR {
+function injecting(
+  ir: MemberIR,
+  port: { readonly name: string; readonly from: string },
+  optional = false,
+): MemberIR {
   return {
     ...ir,
     classes: [
@@ -155,7 +161,7 @@ function injecting(ir: MemberIR, port: { readonly name: string; readonly from: s
         file: `src/node/services/${port.name.toLowerCase()}-user.service.ts`,
         importPath: `#node/services/${port.name.toLowerCase()}-user.service`,
         options: {},
-        deps: [{ class: port }],
+        deps: [{ class: port, ...(optional ? { optional: true as const } : {}) }],
         facets: [],
         methods: [],
         refusals: [],
@@ -256,6 +262,35 @@ describe("emitWiring (worker variant) refusals", () => {
     ]);
     expect(refusals[0]?.message).toContain("`oidc` (@stackra/app/server)");
     expect(refusals[0]?.message).toContain("leave the port unbound");
+  });
+
+  it("never refuses a port every class takes as Optional<T>, and prints optional(...) (STA-3985)", () => {
+    // a search index whose one driver is Node-only: required, the Worker would leave it unbound and refuses
+    const search = dependency("@stackra/search", "search", {
+      port: "SearchIndex",
+      key: "search.SearchIndex",
+      candidates: ["opensearch"],
+      classes: {
+        opensearch: { class: "OpenSearchIndexDriver", from: "@stackra/search/node" },
+      },
+    });
+    const base: MemberIR = { ...IR, dependencies: [...IR.dependencies, search] };
+    const port = { name: "SearchIndex", from: "@stackra/search" };
+    expect(refusalsOf(injecting(base, port))).toEqual([
+      expect.objectContaining({
+        code: "worker_driver_not_loadable",
+        subject: "search.SearchIndex",
+      }),
+    ]);
+    // optional: no refusal, the Workers wiring leaves the port out, the class still lists it as optional(...)
+    const optional = injecting(base, port, true);
+    expect(refusalsOf(optional)).toEqual([]);
+    const worker = emitWiring(optional, "worker");
+    expect(worker).toContain("deps: [optional(SearchIndex)]");
+    expect(worker).not.toContain("OpenSearchIndexDriver");
+    expect(worker).toMatch(/import \{[^}]*\boptional\b[^}]*\} from "@stackra\/container"/);
+    // the engine wiring still lists the driver table, so a Node host that has the driver binds it
+    expect(emitWiring(optional)).toContain("OpenSearchIndexDriver");
   });
 
   it("says KeyProvider runs on Workers on its secret driver only, why, and what to do instead (STA-3671)", () => {

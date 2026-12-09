@@ -1187,6 +1187,32 @@ describe("buildManifest's package services", () => {
       expect.not.objectContaining({ partner: expect.anything() }),
     ]);
   });
+
+  it("records an Optional<T> token with optional: true, and a required one without it (STA-3985)", () => {
+    const ir: MemberIR = {
+      ...LOYALTY_KIT_IR,
+      classes: LOYALTY_KIT_IR.classes.map((candidate) =>
+        candidate.name === "LoyaltyService"
+          ? {
+              ...candidate,
+              deps: [
+                { class: { name: "Clock", from: "@stackra/contracts" } },
+                { class: { name: "Logger", from: "@stackra/logger" }, port: true, optional: true },
+              ],
+            }
+          : candidate,
+      ),
+    };
+    expect(servicesOf(buildManifest(ir).manifest)).toEqual([
+      expect.objectContaining({
+        class: "LoyaltyService",
+        deps: [
+          { class: { name: "Clock", from: "@stackra/contracts" } },
+          { class: { name: "Logger", from: "@stackra/logger" }, optional: true },
+        ],
+      }),
+    ]);
+  });
 });
 
 /** An entry barrel of `entry` exporting `names`. */

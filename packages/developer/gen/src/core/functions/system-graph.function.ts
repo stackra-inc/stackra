@@ -67,7 +67,13 @@ export function systemGraph(
         );
         continue;
       }
-      edges.set(`call ${node.id} ${target.id}`, { from: node.id, to: target.id, kind: "call" });
+      edges.set(`call ${node.id} ${target.id}`, {
+        from: node.id,
+        to: target.id,
+        kind: "call",
+        // A call the member makes only through `Optional<Client>` (STA-3985).
+        ...(node.optionalCalls?.includes(service) === true ? { optional: true as const } : {}),
+      });
       use(target.id, node.id);
     }
     for (const name of node.packages) {

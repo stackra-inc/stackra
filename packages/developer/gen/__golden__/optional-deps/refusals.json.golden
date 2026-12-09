@@ -1,0 +1,9 @@
+[
+  {
+    "member": "services/shop",
+    "code": "optional_dependency_unmarked",
+    "file": "src/core/services/shop.service.ts",
+    "subject": "ShopService.constructor",
+    "severity": "warning"
+  }
+]

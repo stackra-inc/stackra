@@ -1113,6 +1113,8 @@ export function buildManifest(ir: MemberIR): {
     ...(dep.of !== undefined
       ? { of: { name: dep.of.name, from: publicSpecifier(ir.package, dep.of.from) } }
       : {}),
+    // An `Optional<T>` parameter: a host builds the class with `undefined` when nothing binds it (STA-3985).
+    ...(dep.optional === true ? { optional: true } : {}),
   });
   // An abstract driver (`AreaStorageDriver`) is a base the candidates extend, never one itself; an internal one
   // (`Driver(Port, { internal: true })`) is a helper its package keeps, which no host may select.

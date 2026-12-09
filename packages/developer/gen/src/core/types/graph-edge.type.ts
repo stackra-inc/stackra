@@ -20,4 +20,7 @@ export interface GraphEdge {
 
   /** The event wire name, for an `event` edge. */
   readonly event?: string;
+
+  /** Set on a `call` edge the caller reaches only through `Optional<Client>`: it runs without the callee (STA-3985). */
+  readonly optional?: true;
 }

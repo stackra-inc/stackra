@@ -1,10 +1,11 @@
 /**
  * Stackra file contract:
- * Purpose: unit tests of `tokenExpression`: a class token, a per-model token and a named instance, each name taken
+ * Purpose: unit tests of `tokenExpression`: a class token, a per-model token, a named instance and an optional
+ *          token (`optional(Logger)`, STA-3985), each name taken
  *          through `use`, which sees every import the expression needs.
  * Boundary: test only; pure.
  * Runtime: node (vitest)
- * Governing contract: ADR 0022; ADR 0263; STA-1698.
+ * Governing contract: ADR 0022; ADR 0263; STA-1698; STA-3985.
  */
 import { describe, expect, it } from "@stackra/testing";
 
@@ -34,12 +35,17 @@ describe("tokenExpression", () => {
         use,
       ),
     ).toBe('named(Mailer, "ops")');
+    expect(
+      tokenExpression({ class: { name: "Logger", from: "@stackra/logger" }, optional: true }, use),
+    ).toBe("optional(Logger)");
     expect(used.map((target) => `${target.from}:${target.name}`)).toEqual([
       "#modules/orders/models/order.model:Order",
       "@stackra/database:repositoryOf",
       "#modules/orders/models/order.model:Order",
       "@stackra/notifications:Mailer",
       "@stackra/container:named",
+      "@stackra/logger:Logger",
+      "@stackra/container:optional",
     ]);
   });
 });

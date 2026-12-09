@@ -29,5 +29,7 @@ export type ArchitectureInputs = {
     readonly from: string | undefined;
     /** The called package. */
     readonly to: string | undefined;
+    /** Set when the caller reaches the callee only through `Optional<Client>` (STA-3985). */
+    readonly optional?: boolean;
   }[];
 };

@@ -3,7 +3,8 @@
  * Purpose: unit tests of `memberGraphOf`: a service's modules, the services it calls (injected client and imported
  *          client, itself left out), the integration events it publishes and those its listeners consume (wire names
  *          from the producer's manifest; an unpublished one and an own one left out), its tables, the packages it
- *          builds on and its ports with their driver candidates, all sorted.
+ *          builds on and its ports with their driver candidates, all sorted; and the calls it makes only through
+ *          `Optional<Client>` (STA-3985).
  * Boundary: test only; the IR and the manifests are built by hand.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0452 (decision 1).
@@ -124,6 +125,10 @@ const MANIFEST = {
   ],
 } as unknown as StackraManifest;
 
+/** A tracking class of the shipping member in `file`, taking `deps` (STA-3985). */
+const tracker = (deps: DeclaredClass["deps"], file: string): DeclaredClass =>
+  declared({ name: `Tracker${file.length}`, file, deps });
+
 describe("memberGraphOf", () => {
   it("lists what the member is, calls, publishes, consumes, stores, builds on and binds", () => {
     expect(memberGraphOf(IR, MANIFEST)).toEqual({
@@ -141,6 +146,33 @@ describe("memberGraphOf", () => {
         { port: "shipping.LabelPrinter", candidates: [] },
       ],
     });
+  });
+
+  it("lists the calls a member makes only through Optional<Client> (STA-3985)", () => {
+    const pricing = { name: "PricingClient", from: "#stackra/clients/pricing" };
+    const ledger = { name: "LedgerClient", from: "#stackra/clients/ledger" };
+    const graph = memberGraphOf(
+      {
+        ...IR,
+        classes: [
+          ...IR.classes,
+          // pricing: optional in the only class that injects it, imported by that file only
+          tracker([{ class: pricing, optional: true }], "src/modules/shipments/a.ts"),
+          // ledger: optional in one class, required in another, so it is a required call
+          tracker([{ class: ledger, optional: true }], "src/modules/shipments/bb.ts"),
+          tracker([{ class: ledger }], "src/modules/shipments/ccc.ts"),
+        ],
+        clientImports: [
+          ...(IR.clientImports ?? []),
+          { service: "pricing", file: "src/modules/shipments/a.ts" },
+        ],
+      },
+      MANIFEST,
+    );
+    expect(graph.calls).toEqual(["catalogue", "commerce", "ledger", "pricing"]);
+    expect(graph.optionalCalls).toEqual(["pricing"]);
+    // a member with no optional call carries no optionalCalls key at all
+    expect(memberGraphOf(IR, MANIFEST)).not.toHaveProperty("optionalCalls");
   });
 
   it("is empty for a package with nothing to show", () => {

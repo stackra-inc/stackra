@@ -4,7 +4,7 @@ description: "Move an app from 0.36.x to 0.37.0: the tenant stores move to Postg
 icon: "arrow-up-circle"
 ---
 
-{/* Stackra file contract: Purpose: the upgrade note of the 0.37 release line (ADR 0013 decision 5) for every app on 0.36.x, written ahead of the release from the changesets waiting on main: the change of 0.37.0 that asks something of an app (the tenant stores of @stackra/tenancy in Postgres, and boot refusing a memory tenant store in a deployed environment, ADR 0541; the mobile job's ADR 0545 checks on white-label builds, STA-3734, and the Requirements Center gate, STA-3735), with what changes, how to find it and the exact edit, then the pins, the ordered steps, the checks and the rollback. Modelled on the 0.35 note and keeps its five sections so the release-note rule holds it. Boundary: customer-facing documentation only; the per-package CHANGELOG.md files stay the full record, and a later break of the 0.37 line adds its own change here. Runtime: docs. Governing contract: ADR 0013 (decisions 4 and 5); ADR 0025 (decision 5); ADR 0541; ADR 0266 (decision 2); ADR 0353 (decision 1); ADR 0343; ADR 0239; STA-2835. */}
+{/* Stackra file contract: Purpose: the upgrade note of the 0.37 release line (ADR 0013 decision 5) for every app on 0.36.x, written ahead of the release from the changesets waiting on main: the change of 0.37.0 that asks something of an app (the tenant stores of @stackra/tenancy in Postgres, and boot refusing a memory tenant store in a deployed environment, ADR 0541; the mobile job's ADR 0545 checks on white-label builds, STA-3734, and the Requirements Center gate, STA-3735), with what changes, how to find it and the exact edit, then the pins, the ordered steps, the checks and the rollback. Modelled on the 0.35 note and keeps its five sections so the release-note rule holds it. Boundary: customer-facing documentation only; the per-package CHANGELOG.md files stay the full record, and a later break of the 0.37 line adds its own change here. Runtime: docs. Governing contract: ADR 0013 (decisions 4 and 5); ADR 0025 (decision 5); ADR 0541; ADR 0266 (decision 2); ADR 0353 (decision 1); ADR 0343; ADR 0239; STA-2835; ADR 0294 (amendment of 2026-12-09: optional dependencies, STA-3985). */}
 
 From **0.36.x** to **0.37.0** (pending). An app on 0.34 or earlier upgrades to 0.35 first
 ([Upgrade to 0.35](/customers/upgrading/0-35)); 0.36.0 asks nothing of an app. Every `@stackra/*`
@@ -35,6 +35,7 @@ hit needs nothing.
 | 5   | No white-label build under the platform's Google Play account by default | products that built members' Android apps under their account   |
 | 6   | An own-account build checks the Connection, team, listing and answers    | code that starts a white-label build under a member's accounts  |
 | 7   | An own-account build waits on the Requirements Center                    | the same code                                                   |
+| 8   | A constructor `?` warns; an optional dependency is `Optional<T>`         | code with a `?` constructor parameter, or a lazy `has`/`get`    |
 
 ### Tenancy
 
@@ -263,6 +264,38 @@ gated too, so no own-account binary is built while items are open.
 
 **Edit.** Pass `requirements`, as in the example of change 6.
 
+### Optional dependencies
+
+#### 8. A constructor `?` warns; an optional dependency is `Optional<T>`
+
+**What changes.** A constructor parameter typed `Optional<T>` (from `@stackra/container`) is an
+optional dependency: the container passes `undefined` when nothing binds `T`, gen prints it
+`optional(T)` in the wiring, records `optional: true` in the manifest, and never refuses it as
+`port_unbound`. A TypeScript `?` alone was never optional, and still is not: `logger?: Logger` is a
+required dependency, so a host without a `Logger` fails at boot. Gen now warns about it as
+`optional_dependency_unmarked`. The warning never blocks a run (ADR 0294, amendment of 2026-12-09,
+STA-3985).
+
+**Find it.** `stackra gen` prints the warning with the file and the parameter. Code that resolves a
+dependency lazily through the container is found with:
+
+```bash
+git grep -nE "(container|resolver)\.has\(|private optional<" -- 'src/**/*.ts'
+```
+
+**Edit.** Say what you mean. To make the dependency optional, use the type:
+
+```ts
+import { Service, type Optional } from "@stackra/container";
+
+constructor(gateway: PaymentGateway, logger: Optional<Logger>) { ... } // was: logger?: Logger
+```
+
+To keep it required, drop the `?`. A class that injects `Container` only to call `has` then
+`get` for a dependency it could take at construction can take `Optional<T>` instead, so the
+dependency shows in the manifest and the wiring. Keep the lazy form only where the answer must be
+read per call.
+
 ## Pins
 
 Set every entry of the `stackra` catalog in `pnpm-workspace.yaml` to **`0.37.0`**, and
@@ -303,6 +336,10 @@ Run them in order, on a branch of their own.
     Move each member built under the platform's App Store or Play account to its own accounts or to
     the picker app (changes 4 and 5).
   </Step>
+  <Step title="Mark optional dependencies">
+    Type each constructor parameter gen warns about (`optional_dependency_unmarked`) as
+    `Optional<T>`, or drop its `?` (change 8).
+  </Step>
   <Step title="Pass the ports and the member's record">
     Pass `connections` and `requirements`, and send `member` and `listing` with the build event
     (changes 6 and 7).
@@ -313,7 +350,7 @@ Run them in order, on a branch of their own.
 
 - `pnpm install --frozen-lockfile` passes, and `pnpm why @stackra/cli` shows only `0.37.0`.
 - `stackra gen --check`, `stackra validate --repository`, `stackra typecheck` and `stackra verify`
-  pass.
+  pass, and `stackra gen` prints no `optional_dependency_unmarked` warning.
 - In staging, each service that runs tenancy boots. A `memory` store left in a deployed environment
   fails boot here, with the field's name.
 - In staging, sign up a new tenant: it is listed by the directory, has its placement and profile,

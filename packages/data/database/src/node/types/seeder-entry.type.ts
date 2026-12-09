@@ -6,7 +6,7 @@
  * Runtime: node
  * Governing contract: ADR 0190 (profiles); ADR 0294 (decision 20: `<module>.<profile>`); STA-1709.
  */
-import type { AnyClass, Token } from "@stackra/container";
+import type { AnyClass, OptionalToken, Token } from "@stackra/container";
 
 import type { Seeder } from "#core/bases/seeder.base";
 
@@ -25,5 +25,5 @@ export interface SeederEntry {
   readonly type: AnyClass<Seeder>;
 
   /** The tokens its constructor takes, in order; none when it takes nothing. */
-  readonly deps?: readonly Token<object>[];
+  readonly deps?: readonly (Token<object> | OptionalToken)[];
 }

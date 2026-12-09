@@ -53,16 +53,21 @@ export function readArchitectureInputs(root: string): ArchitectureInputs {
     };
   });
   const graphPath = join(root, "stackra.graph.json");
-  const calls: { from: string | undefined; to: string | undefined }[] = [];
+  const calls: { from: string | undefined; to: string | undefined; optional?: boolean }[] = [];
   if (existsSync(graphPath)) {
     const graph = JSON.parse(readFileSync(graphPath, "utf8")) as {
       nodes?: { id: string; package: string }[];
-      edges?: { from: string; to: string; kind: string }[];
+      edges?: { from: string; to: string; kind: string; optional?: boolean }[];
     };
     const packageOf = new Map((graph.nodes ?? []).map((node) => [node.id, node.package]));
     for (const edge of graph.edges ?? [])
       if (edge.kind === "call")
-        calls.push({ from: packageOf.get(edge.from), to: packageOf.get(edge.to) });
+        calls.push({
+          from: packageOf.get(edge.from),
+          to: packageOf.get(edge.to),
+          // an optional call (`Optional<Client>`, STA-3985) is drawn distinctly
+          ...(edge.optional === true ? { optional: true } : {}),
+        });
   }
   return { members, calls };
 }

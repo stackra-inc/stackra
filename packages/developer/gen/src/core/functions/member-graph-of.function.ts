@@ -2,7 +2,7 @@
  * Stackra file contract:
  * Purpose: `memberGraphOf`, one member's part of the system graph from what gen already read and derived: its
  *          modules; the services it calls (a constructor typed with a `#stackra/clients/<service>` client, or any file
- *          importing from there); the integration events it publishes (the manifest's, hosted packages' included) and
+ *          importing from there), and which of them it calls only through `Optional<Client>` (STA-3985); the integration events it publishes (the manifest's, hosted packages' included) and
  *          the ones its listeners consume from other services (wire names from the producer's committed manifest);
  *          its model tables; the packages it builds on; and its ports with their driver candidates.
  * Boundary: pure; reads the IR and the manifest `buildManifest` returned, nothing else. A consumed event whose
@@ -44,6 +44,23 @@ export function memberGraphOf(ir: MemberIR, manifest: StackraManifest): MemberGr
     ...ir.classes.flatMap((declared) => declared.deps.map((dep) => clientService(dep.class.from))),
     ...(ir.clientImports ?? []).map((imported) => imported.service),
   ].filter((service): service is string => service !== undefined && service !== ir.member);
+  // A call is optional when every class that injects the client takes it as `Optional<Client>`, and no other file
+  // imports the client (the file a class injects it from does not count: it imports the type to declare it).
+  const optionalFiles = new Map<string, Set<string>>();
+  const required = new Set<string>();
+  for (const declared of ir.classes)
+    for (const dep of declared.deps) {
+      const service = clientService(dep.class.from);
+      if (service === undefined) continue;
+      if (dep.optional !== true) required.add(service);
+      else optionalFiles.set(service, (optionalFiles.get(service) ?? new Set()).add(declared.file));
+    }
+  for (const imported of ir.clientImports ?? [])
+    if (optionalFiles.get(imported.service)?.has(imported.file) !== true)
+      required.add(imported.service);
+  const optionalCalls = sorted(
+    [...optionalFiles.keys()].filter((service) => !required.has(service) && service !== ir.member),
+  );
 
   const eventsIn: string[] = [];
   for (const declared of ir.classes) {
@@ -74,6 +91,7 @@ export function memberGraphOf(ir: MemberIR, manifest: StackraManifest): MemberGr
     layout: ir.layout,
     modules: sorted(ir.modules),
     calls: sorted(calls),
+    ...(optionalCalls.length > 0 ? { optionalCalls } : {}),
     eventsOut: sorted(
       (manifest.events ?? [])
         .filter((event) => event.kind === "integration")

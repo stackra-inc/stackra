@@ -1,0 +1,6 @@
+import { Port } from "@stackra/contracts";
+
+/** Screens an order for fraud; no driver binds it in this service, so it is only ever injected as optional. */
+export abstract class FraudScreen extends Port {
+  abstract screen(orderId: string): Promise<boolean>;
+}

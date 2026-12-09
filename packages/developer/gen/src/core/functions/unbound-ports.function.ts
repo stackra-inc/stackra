@@ -7,7 +7,8 @@
  *          reaches it by itself (`GEN_REACHED_PORTS`: the pipeline's ports, the follow-the-system defaults and the
  *          server contributions), `PLATFORM_BINDINGS` or a declared package's `services` binds it, or the container
  *          builds it (`CONTAINER_BUILT`, `Clock`).
- * Boundary: pure; reads the IR only. A `Named<Port, "x">` and a per-model token are never judged (config declares the
+ * Boundary: pure; reads the IR only. An `Optional<T>` port is never judged (the container passes `undefined` when
+ *           nothing binds it, STA-3985). A `Named<Port, "x">` and a per-model token are never judged (config declares the
  *           instances), nor is a port of a package the member does not declare with a manifest (undeclared packages
  *           have their own refusal), nor anything in a package member, whose own wiring picks defaults for its tests.
  *           shortcut: a manifest driver entry with no candidate the host can build (a client-only table on a server,
@@ -66,8 +67,9 @@ export function unboundPorts(ir: MemberIR): GenError[] {
   const errors: GenError[] = [];
   for (const declared of ir.classes) {
     if (!BINDING_KINDS.includes(declared.kind) && declared.kind !== "driver") continue;
-    for (const { class: port, named, of, port: isPort } of declared.deps) {
-      if (isPort !== true || named !== undefined || of !== undefined) continue;
+    for (const { class: port, named, of, port: isPort, optional } of declared.deps) {
+      // An `Optional<T>` port is built as `undefined` when nothing binds it, so it never fails a boot (STA-3985).
+      if (isPort !== true || named !== undefined || of !== undefined || optional === true) continue;
       const own = port.from.startsWith("#") || port.from.startsWith(".");
       const owner = own
         ? undefined

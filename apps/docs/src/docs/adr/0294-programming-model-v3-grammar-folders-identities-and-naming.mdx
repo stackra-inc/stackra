@@ -1,7 +1,14 @@
 ---
 title: "0294 — Programming model v3: grammar, group folders, derived identities and naming"
-description: "Accepted · 2026-10-22 · amended 2026-10-23 (STA-349, STA-406) and 2026-10-24 (STA-428) · amended 2026-10-24 (STA-456) · amended 2026-10-24 (STA-469) · amended 2026-10-24 (STA-479) · amended 2026-10-27 (showcase registry) · amended 2026-10-31 (STA-1730) · amended 2026-11-01 (STA-1874) · amended 2026-11-30 (STA-2937) · amended 2026-11-30 (STA-2942)"
+description: "Accepted · 2026-10-22 · amended 2026-10-23 (STA-349, STA-406) and 2026-10-24 (STA-428) · amended 2026-10-24 (STA-456) · amended 2026-10-24 (STA-469) · amended 2026-10-24 (STA-479) · amended 2026-10-27 (showcase registry) · amended 2026-10-31 (STA-1730) · amended 2026-11-01 (STA-1874) · amended 2026-11-30 (STA-2937) · amended 2026-11-30 (STA-2942) · amended 2026-12-09 (STA-3985)"
 ---
+
+<Note>
+  Amended 2026-12-09 (STA-3985). Decision 17 gains optional dependencies: a constructor parameter typed
+  `Optional<T>` (from `@stackra/container`) is `undefined` when the host binds nothing for `T`. Gen prints it
+  `optional(T)` in the wiring and records `optional: true` in the manifest. A TypeScript `?` alone is not optional,
+  and gen warns about it. See the amendment at the end. The other decisions stand.
+</Note>
 
 <Note>
   Amended 2026-11-30 (STA-2937). The app table of decision 14 gains `functions/` (`.function.ts`,
@@ -375,7 +382,7 @@ in the separate records of this wave: [0295](/adr/0295-build-and-entry-stackra-c
 17. **Classes are the only tokens.** A constructor parameter names its token by its type, so there is no `@Inject`,
     `@Injectable` or string token. `@Lifetime(Lifetime.Request)` and `@Lifetime(Lifetime.Transient)` are the only scope
     markers; a class without one is a singleton, and the word "scope" is kept for settings and IAM. A named instance is
-    the type `Named<Port, "x">`.
+    the type `Named<Port, "x">`. An optional dependency is the type `Optional<T>` (amended 2026-12-09, STA-3985).
 
 18. **Steps, actions and jobs.** A workflow's steps are its public async methods, run in declaration order. `@Step` takes
     only options: `after` (for a graph that is not a line), `when`, `heartbeat`, `retry`, `waitFor`, `correlate` and
@@ -737,6 +744,40 @@ category, tier and platforms are derived from the registry entry whose `webPath`
 `showcase::` catalogue keys. The rule that a route writes its `path` once (decision 20) stands; `/<slug>` and
 `/pro-<slug>` keep their URLs. The `title` and `category` statics are removed by the WP5 route codemod; until then the
 registry wins where they differ. Product apps are unchanged.
+
+## Amendment 2026-12-09: optional dependencies are explicit (STA-3985)
+
+**Context.** Gen listed every constructor parameter as a required dependency. A parameter written `logger?: Logger`
+still became required, so a host that bound no `Logger` failed at boot with `UnresolvedPortError`. Code worked around
+this by injecting the container and resolving lazily with a private `optional(Port)` helper (`has` then `get`), as the
+action pipeline and the native workflow runner do. Those dependencies were invisible to the manifest, the wiring and
+review. The observability audit of 9 Dec 2026 needs many optional `Logger`, `Metrics`, `AuditTrail` and `Tracer`
+dependencies, so the framework now supports them.
+
+1. **The marker is a type.** A constructor parameter typed `Optional<T>` asks for `T` when the container binds it and
+   for `undefined` when it does not. `T` is any token type: a class, a port, `Named<Port, "x">` or a per-model token.
+   `Optional<T>` is `T | undefined`, so the class calls it as `this.logger?.warn(...)`. It follows decision 17: the
+   type names the token, and there is still no parameter decorator, no `@Inject` and no string token.
+2. **The wiring and the container.** Gen prints the token as `optional(T)` (from `@stackra/container`, interned like
+   `named`). The container builds the class with the instance when `has(T)` is true, else with `undefined`. Only the
+   lookup is guarded: a bound optional dependency that fails to build (a cycle, its own missing port) still throws.
+   `container.get(optional(T))` answers the same way, for code that resolves at call time.
+3. **Gen's checks.** The manifest records the dependency with `optional: true`, in `drivers.*.classes.*.deps` and in
+   `services[].deps`. `port_unbound` never judges an optional port. A port every class reaches only as `Optional<T>`,
+   whose drivers a Worker cannot load, is left out of the Workers wiring without a `worker_driver_not_loadable`
+   refusal. Its driver table is still linked, so a host that has a driver binds it.
+4. **A TypeScript `?` is not optional.** `logger?: Logger` stays a required dependency. Gen warns
+   `optional_dependency_unmarked` until the author writes `logger: Optional<Logger>` or drops the `?`, so the intent is
+   always explicit. `logger: Logger | undefined` is still `token_not_a_class`.
+5. **The system graph and the architecture map.** A call a member makes only through `Optional<Client>` is listed in
+   its graph's `optionalCalls`, the system graph marks that call edge `optional: true`, and the architecture map labels
+   it `client call (optional)`.
+6. **Lazy resolution is for request-time choices only.** A class that resolves a port at call time through the
+   container (`has` then `get`) hides the dependency from the manifest. Use a constructor `Optional<T>` unless the
+   answer must be read per call (a request-scoped port read from a singleton, as the action pipeline does).
+
+**Consequences.** An optional dependency is reviewable in the constructor, the wiring and the manifest. Existing
+wirings and manifests are unchanged until a class adopts `Optional<T>`; gen's new warning lists each bare `?` parameter.
 
 ## Supersedes and sources
 

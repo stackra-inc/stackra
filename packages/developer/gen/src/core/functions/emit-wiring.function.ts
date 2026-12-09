@@ -63,6 +63,9 @@
  *           `worker_driver_not_loadable` refusal naming the port and the driver (`workerDriverRefusal`); and, for a port
  *           that runs on Workers on one named driver only (`WORKER_PORT_GAPS`), a Workers environment that does not
  *           select it or does not put its secret in the Secrets Store (`workerOnlyDriverRefusals`).
+ *           A token of an `Optional<T>` parameter prints as `optional(T)` (STA-3985): it links the port's driver table
+ *           like any token, so a bound driver still loads, but a port every class reaches only that way and a Worker
+ *           cannot load is left out of the Workers wiring without an `unbound` refusal (the class gets `undefined`).
  * Runtime: isomorphic
  * Governing contract: ADR 0294 (decisions 17 and 26); ADR 0263 (gen writes the wiring); ADR 0542 (decision 5); ADR 0227 2026-10-24 note
  *                     (build-time wiring from constructor types); registry v3.1 section 5 item 4; ADR 0308; ADR 0224;
@@ -287,15 +290,16 @@ function isClassRef(value: unknown): value is ClassRef {
   );
 }
 
-/** A token as a manifest writes it (`{ class: { name, from }, named?, of? }`), or undefined. */
+/** A token as a manifest writes it (`{ class: { name, from }, named?, of?, optional? }`), or undefined. */
 function tokenOf(value: unknown): TokenRef | undefined {
   if (typeof value !== "object" || value === null) return undefined;
-  const { class: type, named: name, of } = value as Record<string, unknown>;
+  const { class: type, named: name, of, optional } = value as Record<string, unknown>;
   if (!isClassRef(type)) return undefined;
   return {
     class: { name: type.name, from: type.from },
     ...(typeof name === "string" ? { named: name } : {}),
     ...(isClassRef(of) ? { of: { name: of.name, from: of.from } } : {}),
+    ...(optional === true ? { optional: true as const } : {}),
   };
 }
 
@@ -478,12 +482,18 @@ export function emitWiring(
     use(target.from, name === target.name ? target.name : `${target.name} as ${name}`);
     return name;
   };
+  /** A token as the wiring prints it; an `Optional<T>` one wrapped in the container's `optional(...)` (STA-3985). */
   const token = (dep: TokenRef): string => {
-    if (dep.of !== undefined) return `${ref(dep.of)}(${ref(dep.class)})`;
-    const port = ref(dep.class);
-    if (dep.named === undefined) return port;
-    use("@stackra/container", "named");
-    return `named(${port}, ${JSON.stringify(dep.named)})`;
+    const printed = (): string => {
+      if (dep.of !== undefined) return `${ref(dep.of)}(${ref(dep.class)})`;
+      const port = ref(dep.class);
+      if (dep.named === undefined) return port;
+      use("@stackra/container", "named");
+      return `named(${port}, ${JSON.stringify(dep.named)})`;
+    };
+    if (dep.optional !== true) return printed();
+    use("@stackra/container", "optional");
+    return `optional(${printed()})`;
   };
 
   use("@stackra/container", "Wiring", true);
@@ -919,8 +929,15 @@ export function emitWiring(
   }
   const added = new Set<string>(hostedKeys);
   const packageServices = dependencyServices(ir);
+  // The port keys some token reaches as required, and those an `Optional<T>` token reaches (STA-3985): a port reached
+  // only optionally that a Worker cannot bind is left unbound there (the class gets `undefined`), never refused.
+  const requiredKeys = new Set<string>();
+  const optionalKeys = new Set<string>();
+  const keyOf = (dep: TokenRef): string =>
+    portKey(/^[#.]/.test(dep.class.from) ? ir.member : memberOf(dep.class.from), dep.class.name);
   // The array iterator reads the live length, so the links pushed below are walked too.
   for (const { module, dep } of used) {
+    if (dep.of === undefined) (dep.optional === true ? optionalKeys : requiredKeys).add(keyOf(dep));
     // A class the container builds itself stays in `platform` only (STA-2553).
     if (CONTAINER_BUILT.has(`${packageOf(dep.class.from)}#${dep.class.name}`)) continue;
     for (const next of link(dep)) used.push({ module, dep: next });
@@ -953,6 +970,8 @@ export function emitWiring(
     configLines.push(`    { key: ${JSON.stringify(config.key)}, provide: ${provide} },`);
   }
 
+  /** Whether every token that reaches the port with `key` is `Optional<T>` (STA-3985). */
+  const onlyOptional = (key: string): boolean => optionalKeys.has(key) && !requiredKeys.has(key);
   const driverLines: string[] = [];
   const registry: string[] = [];
   const portRegistry: string[] = [];
@@ -971,8 +990,9 @@ export function emitWiring(
     const named = (rows: readonly Candidate[]) =>
       rows.map((candidate) => ({ name: candidate.name, from: candidate.type.from }));
     if (candidates.length === 0) {
-      // A port the engine binds through drivers a Worker cannot load would be left out of the Workers wiring.
-      if (variant === "worker" && lost.length > 0)
+      // A port the engine binds through drivers a Worker cannot load would be left out of the Workers wiring, unless
+      // every class reaches it as `Optional<T>`: there the Worker builds them with `undefined` (STA-3985).
+      if (variant === "worker" && lost.length > 0 && !onlyOptional(key))
         refusals?.push(
           workerDriverRefusal({ port: port.name, key, reason: "unbound", drivers: named(lost) }),
         );
@@ -1115,14 +1135,15 @@ export function emitWiring(
   // drivers, so the Workers wiring would leave them unbound.
   if (variant === "worker")
     for (const [key, { port, lost }] of unbound)
-      refusals?.push(
-        workerDriverRefusal({
-          port: port.name,
-          key,
-          reason: "unbound",
-          drivers: lost.map((candidate) => ({ name: candidate.name, from: candidate.type.from })),
-        }),
-      );
+      if (!onlyOptional(key))
+        refusals?.push(
+          workerDriverRefusal({
+            port: port.name,
+            key,
+            reason: "unbound",
+            drivers: lost.map((candidate) => ({ name: candidate.name, from: candidate.type.from })),
+          }),
+        );
 
   // Replacements and partners.
   const replaceLines: string[] = [];

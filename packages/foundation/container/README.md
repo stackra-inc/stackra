@@ -2,8 +2,8 @@
 
 <!--
 Stackra file contract:
-Purpose: the reader guide of @stackra/container: the kinds, decorators, the container, extension points
-         (multi-binding) and the testing module.
+Purpose: the reader guide of @stackra/container: the kinds, decorators, the container, optional dependencies,
+         extension points (multi-binding) and the testing module.
 Boundary: documentation only; the code and the ADRs win on any difference.
 Runtime: none
 Governing contract: ADR 0263; ADR 0294; ADR 0305; ADR 0269; ADR 0457.
@@ -25,6 +25,7 @@ types at build time and writes the wiring; the container reads that wiring and n
 | `.`         | `Lifetime`                                                                     | the codes `Lifetime.Singleton`, `.Request`, `.Transient` and the facet    |
 | `.`         | `Replaces`                                                                     | `@Replaces(Port)` on a custom driver                                      |
 | `.`         | `Named<Port, "x">`, `named(Port, "x")`                                         | a named instance of a port, as a parameter type and as a wiring token     |
+| `.`         | `Optional<T>`, `optional(T)`, `OptionalToken`                                  | an optional dependency, as a parameter type and as a wiring token         |
 | `.`         | `DriverName<Port>`, `DriverRegistry`                                           | a config field that picks a driver; the registry gen augments             |
 | `.`         | `Container`, `Wiring`, `UnresolvedPortError`                                   | the container, the generated wiring's shape, the boot failure             |
 | `.`         | `container.getAll(Base)`, `discovery.getAll(Base)`                             | the multi-binding: every booted subclass of an extension point's base     |
@@ -78,6 +79,39 @@ driver (an override, then a test's choice, then the `default` a package's own wi
 the singletons of the booted modules, and runs each Explorer once. A port nothing binds fails the boot with
 `UnresolvedPortError`, a plain `Error`. `forRequest()` gives a container that keeps `Lifetime.Request` instances;
 `close()` calls `onApplicationShutdown()` on what it built. `Clock` defaults to a system driver.
+
+### Optional dependencies
+
+A dependency the host may leave unbound is typed `Optional<T>` in the constructor. Gen prints it `optional(T)` in the
+wiring and records `optional: true` in the manifest; the container passes the instance when it binds `T` and
+`undefined` when it does not, instead of failing the boot.
+
+```ts
+import { Service, type Optional } from "@stackra/container";
+import { Logger } from "@stackra/logger";
+
+export class PaymentService extends Service {
+  constructor(gateway: PaymentGateway, logger: Optional<Logger>) {
+    super();
+    this.gateway = gateway;
+    this.logger = logger;
+  }
+
+  async settle(id: string) {
+    this.logger?.warn("payment.unknown", { id }); // Logger | undefined
+  }
+}
+```
+
+- A TypeScript `?` alone is not optional: `logger?: Logger` stays required, and gen warns
+  `optional_dependency_unmarked` until it is written `logger: Optional<Logger>` (or the `?` is dropped).
+- `T` may be a class, a port, `Named<Port, "x">` or a per-model token. Only the lookup is optional: a bound dependency
+  that fails to build still throws.
+- `container.get(optional(T))` answers `T | undefined` for code that resolves at call time.
+- Prefer the constructor parameter over injecting `Container` and calling `has` then `get`: the lazy form hides the
+  dependency from the manifest, the wiring and review. Keep it only where the answer must be read per call (a
+  request-scoped port read from a singleton, as the action pipeline reads `ContextStorage`). ADR 0294, amendment of
+  2026-12-09 (STA-3985).
 
 ### Driver names and products' own drivers
 
@@ -158,6 +192,6 @@ Gen's vitest setup calls `registerWiring` for the member and its dependencies. O
 
 ## Decisions
 
-ADR 0263 (gen writes the wiring), ADR 0294 (decisions 6, 16, 17 and 25), ADR 0457 (multi-binding), ADR 0305 (rules 2, 3, 8 and 42 to 46),
+ADR 0263 (gen writes the wiring), ADR 0294 (decisions 6, 16, 17 and 25; the 2026-12-09 amendment: optional dependencies), ADR 0457 (multi-binding), ADR 0305 (rules 2, 3, 8 and 42 to 46),
 ADR 0269 (the testing module lives here), the 2026-10-24 notes on ADR 0127 (Module and Service here, Port in
 contracts) and ADR 0227 (build-time wiring allowed, runtime reflection rejected).

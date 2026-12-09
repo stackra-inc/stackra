@@ -5,12 +5,13 @@
  *          `UnresolvedPortError` (and with a TypeError naming a candidate whose import gives no class), resolves named instances, honours the three lifetimes, replaces, merges wirings,
  *          boots only the chosen roots eagerly, runs Explorers once, shuts instances down on close, and lists the
  *          contributions to an extension point with `getAll` (the multi-binding), and lists its bindings by name for
- *          tooling with `bindings()`.
+ *          tooling with `bindings()`. An optional dependency (`optional(token)`) is `undefined` when nothing binds it,
+ *          the instance when something does, and a failure inside a bound one still throws (STA-3985).
  * Boundary: test only; the wirings are written by hand in the shape gen writes, and the config classes are plain
  *           classes (the Config kind belongs to @stackra/config).
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0269 (tests import @stackra/testing); ADR 0263 (decisions 1,
- *                     5, 9, 11 and 12); ADR 0294 (decision 17); ADR 0457 (multi-binding).
+ *                     5, 9, 11 and 12); ADR 0294 (decision 17, as amended on 9 Dec 2026); ADR 0457 (multi-binding).
  */
 import { Clock, Port } from "@stackra/contracts";
 import { beforeEach, describe, expect, it } from "@stackra/testing";
@@ -25,6 +26,7 @@ import { SystemClockDriver } from "#core/drivers/system-clock.driver";
 import { UnboundTokenError } from "#core/errors/unbound-token.error";
 import { UnresolvedPortError } from "#core/errors/unresolved-port.error";
 import { named } from "#core/functions/named.function";
+import { optional } from "#core/functions/optional.function";
 import { Container } from "#core/services/container.service";
 import { DiscoveryService } from "#core/services/discovery.service";
 import type { Wiring } from "#core/types/wiring.type";
@@ -837,6 +839,116 @@ describe("Container", () => {
       expect(container.bindings().map((row) => row.token)).not.toContain("PointsService");
       expect(container.instances()).toHaveLength(before);
       expect(PointsService.built).toBe(0);
+    });
+  });
+
+  describe("optional dependencies (STA-3985)", () => {
+    /** A port no wiring lists a driver for, unless a test adds one. */
+    abstract class AuditTrail extends Port {
+      abstract record(event: string): void;
+    }
+
+    class MemoryAuditTrailDriver extends Driver(AuditTrail) {
+      record(): void {}
+    }
+
+    /** A service that takes the ledger and, optionally, an audit trail. */
+    class ReportService extends Service {
+      readonly ledger: Ledger;
+
+      readonly audit: AuditTrail | undefined;
+
+      constructor(ledger: Ledger, audit: AuditTrail | undefined) {
+        super();
+        this.ledger = ledger;
+        this.audit = audit;
+      }
+    }
+
+    /** The points wiring plus `ReportService`, with `audit` as its second token. */
+    const reporting = (audit: Wiring["drivers"] = []): Wiring =>
+      points({
+        bindings: [
+          ...(points().bindings ?? []),
+          {
+            module: "points",
+            kind: "service",
+            provide: ReportService,
+            deps: [Ledger, optional(AuditTrail)],
+          },
+        ],
+        drivers: [...(points().drivers ?? []), ...(audit ?? [])],
+      });
+
+    it("builds the class with undefined when nothing binds the optional port", async () => {
+      const container = await Container.create([reporting()]);
+      const report = container.get(ReportService);
+      expect(report.audit).toBeUndefined();
+      expect(report.ledger.balance()).toBe(1);
+    });
+
+    it("builds the class with the instance when the optional port is bound", async () => {
+      const container = await Container.create([
+        reporting([
+          {
+            port: AuditTrail,
+            key: "points.AuditTrail",
+            candidates: { memory: () => Promise.resolve(MemoryAuditTrailDriver) },
+          },
+        ]),
+      ]);
+      expect(container.get(ReportService).audit).toBeInstanceOf(MemoryAuditTrailDriver);
+    });
+
+    it("takes an override of the optional port", async () => {
+      const trail = new MemoryAuditTrailDriver();
+      const container = await Container.create([reporting()], {
+        overrides: new Map([[AuditTrail, trail]]),
+      });
+      expect(container.get(ReportService).audit).toBe(trail);
+    });
+
+    it("answers get(optional(token)) with the instance or undefined", async () => {
+      const container = await Container.create([reporting()]);
+      expect(container.get(optional(AuditTrail))).toBeUndefined();
+      expect(container.get(optional(Ledger))?.balance()).toBe(1);
+    });
+
+    it("still throws for the same port when it is required", async () => {
+      const required = points({
+        bindings: [
+          { module: "points", kind: "service", provide: ReportService, deps: [Ledger, AuditTrail] },
+        ],
+      });
+      await expect(Container.create([required])).rejects.toThrow(UnresolvedPortError);
+    });
+
+    it("still throws when a bound optional dependency fails to build", async () => {
+      /** A bound class whose own required port nothing binds. */
+      class Exporter extends Service {
+        constructor(readonly members: Members) {
+          super();
+        }
+      }
+      class Uses extends Service {
+        constructor(readonly exporter: Exporter | undefined) {
+          super();
+        }
+      }
+      const wiring = points({
+        bindings: [
+          ...(points().bindings ?? []),
+          {
+            module: "points",
+            kind: "service",
+            provide: Exporter,
+            lifetime: Lifetime.Transient,
+            deps: [Members],
+          },
+          { module: "points", kind: "service", provide: Uses, deps: [optional(Exporter)] },
+        ],
+      });
+      await expect(Container.create([wiring])).rejects.toThrow(UnresolvedPortError);
     });
   });
 });
