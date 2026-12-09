@@ -262,6 +262,32 @@
           }
         }
       }
+    },
+    "/app/custom-hostnames/poll": {
+      "get": {
+        "operationId": "tenancy_custom_hostname_poll",
+        "summary": "PollCustomHostnameQuery",
+        "tags": ["tenancy"],
+        "x-stackra-action": "tenancy.custom_hostname.poll@1",
+        "x-stackra-permission": "tenancy.custom_hostname.poll",
+        "x-stackra-risk": "L0",
+        "x-stackra-refusals": ["not_found"],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "@stackra/tenancy#/schemas/tenancy.PollCustomHostnameOutput"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Refusal"
+          }
+        }
+      }
     }
   },
   "components": {
