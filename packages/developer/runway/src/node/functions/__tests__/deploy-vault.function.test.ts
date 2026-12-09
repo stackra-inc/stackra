@@ -16,16 +16,26 @@
  *          - an unknown machine identity is refused;
  *          - an environment that selects the `secret` tenant-key driver gets its tenant root key ring
  *            (`r1:<32 bytes, base64url>`) made once in the vault and copied into the Secrets Store, never printed and
- *            never made again (ADR 0188, STA-3856).
+ *            never made again (ADR 0188, STA-3856);
+ *          - STA-4008: a bound events signing key is made as an Ed25519 key pair, its public half stored beside it and
+ *            printed (derived from the stored key when missing), the private key never printed; a secret declared in
+ *            another project is made there (blocked when that project does not exist), with no runtime folders in a
+ *            CI project, and its SHA-256 printed for `digest: sha256`; `--rotate` makes a held value anew and is
+ *            refused, before any write, for an undeclared, make-once or store-bound name; `stackra deploy` skips a
+ *            `deploy: false` section.
  * Boundary: test only; memory drivers and fixed randomness, nothing leaves the process.
  * Runtime: node (vitest)
- * Governing contract: ADR 0022 (test placement); ADR 0525 (amendment of 2026-12-09); ADR 0173; STA-3858.
+ * Governing contract: ADR 0022 (test placement); ADR 0525 (amendments of 2026-12-09); ADR 0173; STA-3858; STA-4008.
  */
 import { describe, expect, it } from "@stackra/testing";
 
+import { SecretFormat } from "#core/enums/secret-format.enum";
 import { RunwayUnresolvedError } from "#core/errors/runway-unresolved.error";
 import { BILLING_RUNWAY, OS_RUNWAY } from "#core/functions/__tests__/fixtures/vault-runway.fixture";
+import { ed25519PublicKeyOf } from "#core/functions/ed25519-public-key-of.function";
+import { generateSecret } from "#core/functions/generate-secret.function";
 import { parseRunway } from "#core/functions/parse-runway.function";
+import { sha256Hex } from "#core/functions/sha256-hex.function";
 import type { RootRunway } from "#core/types/root-runway.type";
 import type { SecretGeneratorContext } from "#core/types/secret-generator-context.type";
 import { MemorySecretsStoreDriver } from "#node/drivers/memory-secrets-store.driver";
@@ -309,5 +319,220 @@ describe("deployVault", () => {
     const { stage, vault } = world();
     vault.identities.clear();
     await expect(stage(OS_RUNWAY, { steps: ["project"] })).rejects.toThrow(RunwayUnresolvedError);
+  });
+});
+
+/** A product whose Worker binds the events signing key, which its vault section does not declare. */
+const EVENTS_RUNWAY: RootRunway = parseRunway("root", {
+  version: 3,
+  project: "tenantco",
+  environments: { staging: {} },
+  targets: {
+    "cloudflare-workers": {
+      members: {
+        api: {
+          path: "workers/api",
+          smoke: [{ url: "https://api.example.test/health" }],
+          service: {
+            secretsStore: {
+              storeId: "BILLING_SECRETS_STORE_ID",
+              secrets: {
+                STACKRA_EVENTS_SIGNING_KEY: "tenantco_{environment}_stackra_events_signing_key",
+              },
+            },
+          },
+        },
+      },
+    },
+  },
+  vault: { identities: [{ name: "tanel-build-runway" }] },
+});
+
+/** Core's turbo cache pairs, on staging for the test: one pair in ci-build, one in ci-production. */
+const TURBO_RUNWAY: RootRunway = parseRunway("root", {
+  version: 3,
+  project: "stackra",
+  environments: { staging: {} },
+  vault: {
+    project: "ci-build",
+    runtimeFolders: false,
+    deploy: false,
+    secrets: {
+      TURBO_TOKEN: { generate: "random-32", path: "/ci/turbo", digest: "sha256" },
+      TURBO_REMOTE_CACHE_SIGNATURE_KEY: { generate: "random-32", path: "/ci/turbo" },
+      TURBO_TOKEN_TRUSTED: {
+        name: "TURBO_TOKEN",
+        project: "ci-production",
+        generate: "random-32",
+        path: "/ci/turbo",
+        digest: "sha256",
+      },
+      TURBO_TEAM_TRUSTED: {
+        name: "TURBO_TEAM",
+        project: "ci-production",
+        generate: "literal",
+        value: "stackra",
+        path: "/ci/turbo",
+      },
+    },
+  },
+});
+
+/** Runs the stage on `runway` with the world's drivers and extra options. */
+const run = (
+  w: ReturnType<typeof world>,
+  runway: RootRunway,
+  extra: { rotate?: string[]; deploy?: boolean; dryRun?: boolean } = {},
+) =>
+  deployVault(
+    {
+      runway,
+      environment: "staging",
+      dryRun: extra.dryRun ?? false,
+      env: { ...CREDENTIALS, BILLING_SECRETS_STORE_ID: STORE_ID },
+      context: context(),
+      log: (line) => w.lines.push(line),
+      ...(extra.rotate === undefined ? {} : { rotate: extra.rotate }),
+      ...(extra.deploy === undefined ? {} : { deploy: extra.deploy }),
+    },
+    () => ({
+      provisioner: w.vault,
+      store: w.store,
+      env: { ...CREDENTIALS, BILLING_SECRETS_STORE_ID: STORE_ID },
+    }),
+  );
+
+describe("deployVault, key pairs, digests, CI projects and rotation (STA-4008)", () => {
+  it("makes the bound events signing key as a key pair and prints only its public half", async () => {
+    const w = world();
+    await run(w, EVENTS_RUNWAY);
+    expect(w.vault.secretKeys("tenantco")).toEqual([
+      "staging:/runtime/STACKRA_EVENTS_SIGNING_KEY",
+      "staging:/runtime/STACKRA_EVENTS_SIGNING_KEY_PUBLIC_KEY",
+    ]);
+    const secret = (await w.valueOf("tenantco", "/runtime", "STACKRA_EVENTS_SIGNING_KEY")) ?? "";
+    const publicKey = await ed25519PublicKeyOf(secret);
+    expect(await w.valueOf("tenantco", "/runtime", "STACKRA_EVENTS_SIGNING_KEY_PUBLIC_KEY")).toBe(
+      publicKey,
+    );
+    expect(w.lines).toContain(
+      `  public-key tenantco/staging:/runtime/STACKRA_EVENTS_SIGNING_KEY_PUBLIC_KEY: created (publish in the producer's events.keys: { id: tenantco-staging-202612, publicKey: ${publicKey} })`,
+    );
+    expect(w.lines.some((line) => line.includes(secret))).toBe(false);
+    // The Worker's binding holds the private key.
+    expect(w.store.sameValue(STORE_ID, "tenantco_staging_stackra_events_signing_key", secret)).toBe(
+      true,
+    );
+    // A second run keeps both halves and prints the same public half again.
+    w.lines.length = 0;
+    await run(w, EVENTS_RUNWAY);
+    expect(await w.valueOf("tenantco", "/runtime", "STACKRA_EVENTS_SIGNING_KEY")).toBe(secret);
+    expect(
+      w.lines.some((line) => line.includes(`exists (publish`) && line.includes(publicKey)),
+    ).toBe(true);
+  });
+
+  it("derives a missing public half from a stored private key", async () => {
+    const w = world();
+    const project = w.vault.addProject("tenantco");
+    const made = await generateSecret(
+      {
+        name: "STACKRA_EVENTS_SIGNING_KEY",
+        location: { project: "tenantco", environment: "staging", path: "/runtime" },
+        generate: SecretFormat.Ed25519KeyPair,
+        scope: "product",
+        consumers: [],
+      },
+      context(),
+    );
+    w.vault.seedSecret(project, "staging", "/runtime", "STACKRA_EVENTS_SIGNING_KEY", made.value);
+    await run(w, EVENTS_RUNWAY);
+    expect(await w.valueOf("tenantco", "/runtime", "STACKRA_EVENTS_SIGNING_KEY_PUBLIC_KEY")).toBe(
+      made.publicKey,
+    );
+  });
+
+  it("makes a secret in another project and prints each token's SHA-256, never its value", async () => {
+    const w = world();
+    w.vault.addProject("ci-build");
+    w.vault.addProject("ci-production");
+    await run(w, TURBO_RUNWAY);
+    expect(w.vault.secretKeys("ci-build")).toEqual([
+      "staging:/ci/turbo/TURBO_REMOTE_CACHE_SIGNATURE_KEY",
+      "staging:/ci/turbo/TURBO_TOKEN",
+    ]);
+    expect(w.vault.secretKeys("ci-production")).toEqual([
+      "staging:/ci/turbo/TURBO_TEAM",
+      "staging:/ci/turbo/TURBO_TOKEN",
+    ]);
+    // No runtime folders in a CI project.
+    expect(w.vault.folderPaths("ci-build", "staging")).toEqual(["/ci", "/ci/turbo"]);
+    for (const project of ["ci-build", "ci-production"]) {
+      const token = (await w.valueOf(project, "/ci/turbo", "TURBO_TOKEN")) ?? "";
+      expect(w.lines).toContain(
+        `  digest ${project}/staging:/ci/turbo/TURBO_TOKEN: read (sha256 ${await sha256Hex(token)})`,
+      );
+      expect(w.lines.some((line) => line.includes(token))).toBe(false);
+    }
+    expect(await w.valueOf("ci-build", "/ci/turbo", "TURBO_TOKEN")).not.toBe(
+      await w.valueOf("ci-production", "/ci/turbo", "TURBO_TOKEN"),
+    );
+  });
+
+  it("blocks a secret whose other project does not exist", async () => {
+    const w = world();
+    w.vault.addProject("ci-build");
+    const report = await run(w, TURBO_RUNWAY);
+    expect(w.lines).toContain(
+      "  secret ci-production/staging:/ci/turbo/TURBO_TOKEN: blocked (project ci-production does not exist; create it (or run runway vault ensure in its own runway) first)",
+    );
+    expect(report.stop).toMatch(/blocked/);
+  });
+
+  it("makes a held value anew only on --rotate, and prints the new digest", async () => {
+    const w = world();
+    const build = w.vault.addProject("ci-build");
+    w.vault.addProject("ci-production");
+    w.vault.seedSecret(build, "staging", "/ci/turbo", "TURBO_TOKEN", "the-old-shared-token");
+    await run(w, TURBO_RUNWAY);
+    expect(await w.valueOf("ci-build", "/ci/turbo", "TURBO_TOKEN")).toBe("the-old-shared-token");
+    expect(w.lines).toContain(
+      `  digest ci-build/staging:/ci/turbo/TURBO_TOKEN: read (sha256 ${await sha256Hex("the-old-shared-token")})`,
+    );
+    w.lines.length = 0;
+    await run(w, TURBO_RUNWAY, { rotate: ["TURBO_TOKEN"] });
+    const fresh = (await w.valueOf("ci-build", "/ci/turbo", "TURBO_TOKEN")) ?? "";
+    expect(fresh).not.toBe("the-old-shared-token");
+    expect(fresh).toMatch(/^[A-Za-z0-9_-]{43}$/);
+    expect(w.lines).toContain(
+      "  secret ci-build/staging:/ci/turbo/TURBO_TOKEN: replaced (32 random bytes, base64url)",
+    );
+    expect(w.lines).toContain(
+      `  digest ci-build/staging:/ci/turbo/TURBO_TOKEN: read (sha256 ${await sha256Hex(fresh)})`,
+    );
+    expect(w.vault.calls).toContain("replace secret ci-build/staging:/ci/turbo/TURBO_TOKEN");
+  });
+
+  it("refuses --rotate for an undeclared, make-once or store-bound name before writing anything", async () => {
+    const w = world();
+    w.vault.addProject("ci-build");
+    await expect(run(w, TURBO_RUNWAY, { rotate: ["NOPE"] })).rejects.toThrow(
+      "--rotate NOPE is refused: NOPE is not declared for staging",
+    );
+    await expect(run(w, TURBO_RUNWAY, { rotate: ["TURBO_TEAM"] })).rejects.toThrow(
+      "a literal value is made once",
+    );
+    await expect(run(w, EVENTS_RUNWAY, { rotate: ["STACKRA_EVENTS_SIGNING_KEY"] })).rejects.toThrow(
+      "its copies (consumers or the Secrets Store) would keep the old value",
+    );
+    expect(w.vault.calls.filter((call) => call.startsWith("create secret"))).toEqual([]);
+  });
+
+  it("skips a deploy: false section when stackra deploy runs the stage", async () => {
+    const w = world();
+    const report = await run(w, TURBO_RUNWAY, { deploy: true });
+    expect(report).toEqual({ changes: [] });
+    expect(w.vault.calls).toEqual([]);
+    expect(w.lines[0]).toMatch(/skipped \(vault.deploy: false/);
   });
 });

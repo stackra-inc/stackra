@@ -1246,9 +1246,17 @@
             }
           }
         },
+        "runtimeFolders": {
+          "type": "boolean",
+          "description": "Default true. false: the project is not a product's runtime project (a CI project such as ci-build), so the default folders (`/runtime`, `/runtime/data`, `/runtime/deploy`, `/runtime/<member>`) are not made (STA-4008)."
+        },
+        "deploy": {
+          "type": "boolean",
+          "description": "Default true. false: `stackra deploy` does not run this section; only `runway vault ensure` and `runway secrets ensure` do (a CI project the deploy job cannot reach, STA-4008)."
+        },
         "secrets": {
           "type": "object",
-          "description": "Each secret, by SCREAMING_SNAKE name, with exactly one source: `generate` (made once when absent, never overwritten or printed) or `from` (copied from the owning product's vault).",
+          "description": "Each secret, by SCREAMING_SNAKE name, with exactly one source: `generate` (made once when absent, never overwritten or printed) or `from` (copied from the owning product's vault). A name a Stackra package reads (Runway's FRAMEWORK_SECRETS, such as STACKRA_EVENTS_SIGNING_KEY) is declared automatically when a Worker member binds it, and may only be declared in the format that package reads (STA-4008).",
           "propertyNames": {
             "pattern": "^[A-Z][A-Z0-9_]*$"
           },
@@ -1256,6 +1264,16 @@
             "type": "object",
             "additionalProperties": false,
             "properties": {
+              "name": {
+                "type": "string",
+                "pattern": "^[A-Z][A-Z0-9_]*$",
+                "description": "The vault name written, when it differs from the entry's key (two folders can then each hold a TURBO_TOKEN). Default: the key."
+              },
+              "project": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9-]*$",
+                "description": "Another vault project this runway makes the secret in (a CI project such as ci-production), in the same vault environment. Default: this section's project."
+              },
               "generate": {
                 "enum": [
                   "random-32",
@@ -1265,9 +1283,20 @@
                   "key-id",
                   "password",
                   "tenant-root-keys",
+                  "ed25519-key-pair",
+                  "public-id",
                   "literal"
                 ],
-                "description": "random-32, hmac-key, rotation-slot: random bytes, base64url. key-set: `count` keys, comma-separated, newest first. key-id: k<YYYY>-<MM>. password: `length` letters and digits. tenant-root-keys: r1:<32 random bytes, base64url>, the tenant root key ring (made once). literal: `value` with {environment} and {project} (configuration, not a secret)."
+                "description": "random-32, hmac-key, rotation-slot: random bytes, base64url. key-set: `count` keys, comma-separated, newest first. key-id: k<YYYY>-<MM>. password: `length` letters and digits. tenant-root-keys: r1:<32 random bytes, base64url>, the tenant root key ring (made once). ed25519-key-pair: an Ed25519 private key, PKCS#8 base64url, with its public half (raw, base64url) stored as <NAME>_PUBLIC_KEY and printed. public-id: `prefix`_ and 26 Crockford base32 characters (a UUIDv7). literal: `value` with {environment} and {project} (configuration, not a secret)."
+              },
+              "prefix": {
+                "type": "string",
+                "pattern": "^[a-z]{2,6}$",
+                "description": "A public-id's prefix (scp)."
+              },
+              "digest": {
+                "const": "sha256",
+                "description": "Print the value's SHA-256 (hex) after the run, never the value (a token a reviewed file pins by its hash)."
               },
               "bytes": {
                 "type": "integer",

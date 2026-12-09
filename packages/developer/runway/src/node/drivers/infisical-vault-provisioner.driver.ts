@@ -5,7 +5,8 @@
  *          script made by hand, now made by Runway: list and create projects (each slug tried in turn, since the vault
  *          refuses one under five characters or one held by a project pending deletion), environments and folders, add
  *          a machine identity with a built-in role (the free plan has no custom roles), list a folder's secret names,
- *          create a secret only when absent (POST, never PATCH), and pipe one stored value into a callback.
+ *          create a secret only when absent (POST), replace one only on an explicit rotation (PATCH, a new version; STA-4008),
+ *          and pipe one stored value into a callback.
  * Boundary: credentials are read by NAME from the job's environment: the provisioning identity
  *           (`INFISICAL_PROVISION_CLIENT_ID`, `INFISICAL_PROVISION_CLIENT_SECRET`, an organisation admin, since a
  *           project member cannot create projects or memberships) and its API root (`INFISICAL_PROVISION_API_URL`: on
@@ -17,7 +18,7 @@
  *           is thrown with the step and status only. The token lives in memory for the driver's life only.
  * Runtime: node
  * Governing contract: ADR 0525 (amendment of 2026-12-09); ADR 0173; the owner's ruling of 2026-12-05 (self-hosted
- *                     Infisical) and of 2026-12-09 (Runway provisions the vault end to end); STA-3858.
+ *                     Infisical) and of 2026-12-09 (Runway provisions the vault end to end); STA-3858; STA-4008.
  */
 import { Driver } from "@stackra/container";
 
@@ -256,6 +257,36 @@ export class InfisicalVaultProvisionerDriver extends Driver(VaultProvisioner) {
     // The vault answers 400 for an existing name and for other faults alike: the folder's names decide.
     if ((await this.secretNames(project, environment, path)).includes(secret.name)) return "exists";
     throw new RunwayUnresolvedError(`vault: ${what}: HTTP ${status}`);
+  }
+
+  /** Replaces the value as a new version (`PATCH`); `missing` when the folder has no such name. */
+  override async replaceSecret(
+    project: VaultProject,
+    environment: string,
+    path: string,
+    secret: {
+      readonly name: string;
+      readonly value: string;
+      readonly comment?: string | undefined;
+    },
+  ): Promise<"replaced" | "missing"> {
+    if (!(await this.secretNames(project, environment, path)).includes(secret.name))
+      return "missing";
+    await this.call(
+      `replace secret ${project.name}/${environment}:${path === "/" ? "" : path}/${secret.name}`,
+      "PATCH",
+      `/api/v3/secrets/raw/${encodeURIComponent(secret.name)}`,
+      {
+        workspaceId: project.id,
+        projectId: project.id,
+        environment,
+        secretPath: path,
+        secretValue: secret.value,
+        ...(secret.comment === undefined ? {} : { secretComment: secret.comment }),
+        type: "shared",
+      },
+    );
+    return "replaced";
   }
 
   /** Hands the stored value to `into`; false when absent or empty. */

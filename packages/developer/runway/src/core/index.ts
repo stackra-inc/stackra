@@ -50,7 +50,8 @@
  *          errors and types. The vault stage (STA-3858): the `VaultProvisioner` and
  *          `SecretsStore` ports, the generator registry (`SECRET_GENERATORS`, `SecretFormat`, `generateSecret`,
  *          `defaultGeneratorContext`), the layout (`vaultLayoutOf`, `VAULT_DEFAULTS`), the two steps (`provisionVault`,
- *          `ensureGeneratedSecrets`), the line printer (`vaultChangeLine`) and their types.
+ *          `ensureGeneratedSecrets`), the line printer (`vaultChangeLine`) and their types; STA-4008: the framework
+ *          names (`FRAMEWORK_SECRETS`), key pairs (`ed25519PublicKeyOf`) and digests (`sha256Hex`).
  * Boundary: names each re-export and declares nothing. The zod schemas, the facts reader and the dev facts path stay
  *           internal; Vite-facing helpers are `./node`'s.
  * Runtime: isomorphic
@@ -364,13 +365,16 @@ export { dataSpecsOf } from "#core/functions/data-specs-of.function";
 export { dataTargetsOf } from "#core/functions/data-targets-of.function";
 export { deployConfirmation } from "#core/functions/deploy-confirmation.function";
 // The vault stage (STA-3858): provision the project and folders, make the declared secrets exist once.
+export { FRAMEWORK_SECRETS } from "#core/constants/framework-secrets.constant";
 export { SECRET_GENERATORS } from "#core/constants/secret-generators.constant";
 export { VAULT_DEFAULTS } from "#core/constants/vault-defaults.constant";
 export { SecretFormat } from "#core/enums/secret-format.enum";
 export { SecretsStore } from "#core/ports/secrets-store.port";
 export { VaultProvisioner } from "#core/ports/vault-provisioner.port";
 export { defaultGeneratorContext } from "#core/functions/default-generator-context.function";
+export { ed25519PublicKeyOf } from "#core/functions/ed25519-public-key-of.function";
 export { generateSecret } from "#core/functions/generate-secret.function";
+export { sha256Hex } from "#core/functions/sha256-hex.function";
 export { ensureGeneratedSecrets } from "#core/functions/ensure-generated-secrets.function";
 export { provisionVault } from "#core/functions/provision-vault.function";
 export { vaultChangeLine } from "#core/functions/vault-change-line.function";
@@ -437,6 +441,8 @@ export type { SettingChange } from "#core/types/setting-change.type";
 export type { SettingsOutcome } from "#core/types/settings-outcome.type";
 export type { SwitchoverRecord } from "#core/types/switchover-record.type";
 export type { VaultTarget } from "#core/types/vault-target.type";
+export type { FrameworkSecret } from "#core/types/framework-secret.type";
+export type { GeneratedSecret } from "#core/types/generated-secret.type";
 export type { SecretGenerator } from "#core/types/secret-generator.type";
 export type { SecretGeneratorContext } from "#core/types/secret-generator-context.type";
 export type { VaultChange } from "#core/types/vault-change.type";
