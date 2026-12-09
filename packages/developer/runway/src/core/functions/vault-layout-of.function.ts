@@ -10,7 +10,9 @@
  *            `/runtime/<member>` per Worker member, `<vault path>/migrator` per Figentra Data database of this project
  *            placed in the environment, `vault.folders`, and the folder of every secret this project holds;
  *          - the machine identities with their roles (`member` by default);
- *          - the secrets that apply to the environment (no `environments` list, or one naming it), in name order;
+ *          - the secrets that apply to the environment (no `environments` list, or one naming it), in name order,
+ *            plus the tenant root key ring (`tenant-root-keys`) when the environment selects `@stackra/tenancy`'s
+ *            `secret` KeyProvider or a member binds its secret (`rootKeyRingSecretOf`, ADR 0188);
  *          - the Secrets Store copies: each declared secret a Worker member binds through `service.secretsStore`, under
  *            its store name for the environment (`secretsStoreNamesOf`).
  * Boundary: pure; names only, never a value. Consumers and `from` sources use the same vault environment, since every
@@ -22,8 +24,10 @@
  */
 import { CLOUDFLARE_WORKERS_SETTINGS_SCHEMA } from "#core/constants/cloudflare-workers-settings-schema.constant";
 import { VAULT_DEFAULTS } from "#core/constants/vault-defaults.constant";
+import { SecretFormat } from "#core/enums/secret-format.enum";
 import { parseDataDatabase } from "#core/functions/parse-data-database.function";
 import { secretsStoreNamesOf } from "#core/functions/secrets-store-names-of.function";
+import { rootKeyRingSecretOf } from "#core/functions/root-key-ring-secret-of.function";
 import type { RootRunway } from "#core/types/root-runway.type";
 import type { VaultLayout } from "#core/types/vault-layout.type";
 import type { VaultLocation } from "#core/types/vault-location.type";
@@ -78,7 +82,7 @@ export function vaultLayoutOf(root: RootRunway, environment: string): VaultLayou
   });
 
   // The secrets that apply here, each resolved to its folders.
-  const secrets: VaultSecretSpec[] = Object.entries(vault.secrets ?? {})
+  const declaredSecrets: VaultSecretSpec[] = Object.entries(vault.secrets ?? {})
     .filter(
       ([, entry]) =>
         entry.environments === undefined || entry.environments.includes(environment as never),
@@ -103,6 +107,33 @@ export function vaultLayoutOf(root: RootRunway, environment: string): VaultLayou
     root.targets?.["cloudflare-workers"],
   );
   const members = workers.success ? Object.entries(workers.data.members) : [];
+
+  // The tenant root key ring (ADR 0188, amendment of 2026-12-08): when the environment selects the `secret`
+  // KeyProvider, or a member binds its secret, it is declared here unless the section declares it already, so
+  // `runway secrets ensure` makes it once (never again: a new ring would orphan every wrapped tenant data key) and
+  // copies it into the Secrets Store like any other declared secret.
+  const bound = members.flatMap(([member, settings]) => {
+    const store = settings.service?.secretsStore;
+    return store === undefined
+      ? []
+      : secretsStoreNamesOf(store, environment, member).map(({ binding }) => binding);
+  });
+  const rootKeyRing = rootKeyRingSecretOf(root, environment, bound);
+  const secrets: VaultSecretSpec[] =
+    rootKeyRing === undefined || declaredSecrets.some((spec) => spec.name === rootKeyRing)
+      ? declaredSecrets
+      : [
+          ...declaredSecrets,
+          {
+            name: rootKeyRing,
+            location: at({ project }),
+            generate: SecretFormat.RootKeyRing,
+            comment:
+              "tenant root key ring (ADR 0188); made once by runway secrets ensure, rotate by adding r2",
+            scope: "product" as const,
+            consumers: [],
+          },
+        ].toSorted((a, b) => a.name.localeCompare(b.name));
   const declared = new Set(secrets.map((secret) => secret.name));
   const stores: VaultStoreCopy[] = members
     .toSorted(([a], [b]) => a.localeCompare(b))

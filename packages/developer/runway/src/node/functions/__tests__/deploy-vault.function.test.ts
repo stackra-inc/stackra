@@ -13,7 +13,10 @@
  *          - a `from` secret is blocked until its owner made it, then copied;
  *          - Secrets Store copies are created under their store names with the vault's value, an existing store
  *            name is kept, and a real run without the store id refuses before it writes anything;
- *          - an unknown machine identity is refused.
+ *          - an unknown machine identity is refused;
+ *          - an environment that selects the `secret` tenant-key driver gets its tenant root key ring
+ *            (`r1:<32 bytes, base64url>`) made once in the vault and copied into the Secrets Store, never printed and
+ *            never made again (ADR 0188, STA-3856).
  * Boundary: test only; memory drivers and fixed randomness, nothing leaves the process.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0525 (amendment of 2026-12-09); ADR 0173; STA-3858.
@@ -93,6 +96,38 @@ function world() {
   };
   return { vault, store, lines, stage, valueOf };
 }
+
+/** A product whose staging selects the `secret` tenant-key driver and whose Worker binds the root key ring. */
+const RING_RUNWAY: RootRunway = parseRunway("root", {
+  version: 3,
+  project: "tenantco",
+  environments: {
+    staging: {
+      defaults: {
+        service: { config: { "tenancy.tenant_keys": { driver: "secret", store: "postgres" } } },
+      },
+    },
+  },
+  targets: {
+    "cloudflare-workers": {
+      members: {
+        api: {
+          path: "workers/api",
+          smoke: [{ url: "https://api.example.test/health" }],
+          service: {
+            secretsStore: {
+              storeId: "BILLING_SECRETS_STORE_ID",
+              secrets: {
+                STACKRA_TENANT_ROOT_KEYS: "tenantco_{environment}_stackra_tenant_root_keys",
+              },
+            },
+          },
+        },
+      },
+    },
+  },
+  vault: { identities: [{ name: "tanel-build-runway" }] },
+});
 
 describe("deployVault", () => {
   it("runs nothing for a runway without a vault section", async () => {
@@ -183,6 +218,22 @@ describe("deployVault", () => {
       ),
     );
     for (const value of values) for (const line of lines) expect(line).not.toContain(value);
+  });
+
+  it("makes the tenant root key ring once, copies it into the Secrets Store, and never prints or remakes it", async () => {
+    const { stage, vault, store, lines, valueOf } = world();
+    await stage(RING_RUNWAY);
+    const ring = await valueOf("tenantco", "/runtime", "STACKRA_TENANT_ROOT_KEYS");
+    // The form @stackra/tenancy's parseTenantRootKeys reads: one version, 32 bytes of base64url.
+    expect(ring).toMatch(/^r1:[A-Za-z0-9_-]{43}$/);
+    expect([...(store.secrets.get(STORE_ID) ?? [])]).toContain(
+      "tenantco_staging_stackra_tenant_root_keys",
+    );
+    for (const line of lines) expect(line).not.toContain(ring);
+    const made = vault.calls.length;
+    await stage(RING_RUNWAY);
+    expect(vault.calls).toHaveLength(made);
+    expect(await valueOf("tenantco", "/runtime", "STACKRA_TENANT_ROOT_KEYS")).toBe(ring);
   });
 
   it("copies a platform secret into its consumer with the owner's value", async () => {
