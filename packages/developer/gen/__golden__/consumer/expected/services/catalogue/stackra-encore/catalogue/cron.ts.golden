@@ -7,7 +7,7 @@
  * Runtime: node
  */
 import "./environment";
-import { SchedulerService } from "@stackra/scheduler";
+import { SchedulerService, startInProcessScheduler } from "@stackra/scheduler";
 import { api } from "encore.dev/api";
 import { CronJob } from "encore.dev/cron";
 
@@ -29,3 +29,20 @@ export const schedulerSchedulesJob = new CronJob("catalogue-scheduler-schedules"
   schedule: "* * * * *",
   endpoint: schedulerSchedules,
 });
+
+// The self-hosted trigger: with STACKRA_SCHEDULER=in-process (Runway's Compose target) no CronJob above fires,
+// so the service's own timer ticks this member's cron actions and its stored schedules once a minute. Every
+// replica runs it; SchedulerService.tick lets one runner through and records each fire, so a run is pushed once.
+// It names this member's cron keys: other members in the same process tick their own, in their own store.
+// A process that does not host this member (STACKRA_HOSTED_SERVICES) starts no timer for it.
+if (app.hosted !== false)
+  startInProcessScheduler({
+    tick: () =>
+      app.handlers.run(
+        async (container) => {
+          await container.get(SchedulerService).tick(undefined, { crons: [] });
+        },
+        // Never shed, as the CronJobs above: a minute's tick turned away would be a run lost (STA-1467).
+        { shed: false },
+      ),
+  });

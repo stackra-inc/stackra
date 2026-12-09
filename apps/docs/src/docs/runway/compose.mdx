@@ -1,0 +1,499 @@
+---
+title: "runway compose"
+description: "Builds the app image and runs one environment of it on a Docker host: database roles, migrations, the event queue and the app."
+---
+
+Builds the app image and runs one environment of it on a Docker host: the database roles, the migrations, the event
+queue and the app. Compose on one host is Stackra's first self-hosted target, and the `compose` hosting preset is the
+default for a created app.
+
+```bash
+stackra runway compose export  [--env <env>] [--json]
+stackra runway compose build   [--env <env>] [--json]
+stackra runway compose render  [--env <env>] [--image <images>] [--json]
+stackra runway compose secrets [--env <env>] [--json]
+stackra runway compose smoke   [--env <env>] [--image <images>] [--json]
+stackra runway compose up      [--env <env>] [--image <images> | --rollback previous|<at>] [--json]
+stackra runway compose down    [--env <env>] [--volumes] [--images]
+stackra runway compose deploy  <env> [--stack <key,…>] [--names | --apply | --rollback] [--json]
+```
+
+`compose deploy` is different from the other commands: it ships a **Compose stack** of ready-made images (a server
+that cannot run on Workers, such as ZITADEL with its own Postgres) to an SSH host. See
+[Compose stacks on an SSH host](#compose-stacks-on-an-ssh-host).
+
+`--env` defaults to `production`. The environment must send its services to `compose`: the `compose` hosting preset
+does that, and so does `destinations.services: compose`.
+
+Each environment has its own folder, `.stackra/deploy/compose/<env>/`, with its own Compose file, secrets file, image
+record and Compose project, `<project>-<env>`. So staging and production can run on one host and never touch each
+other's files or data. Each also has its own default port (production 8080, staging 8180, preview 8280, any other
+8380), unless `infra.gateway.port` names one.
+
+## Before you start
+
+The image is built from the build folder, `.stackra/build/app/`. That folder is a clean export of the app's services:
+one runtime app with no link into the workspace. Its `pnpm-lock.yaml` is a subset of the workspace lockfile, and it
+covers every production package, the transitive ones too, each with its integrity hash. Its `package.json` names the
+direct dependencies at their locked versions. The install runs with `--frozen-lockfile`, so a build never resolves a
+package afresh.
+
+The export refuses:
+
+- a member whose `package.json` differs from its lockfile entry (run `pnpm install` first);
+- a git or tarball dependency, which has no integrity hash.
+
+It carries the workspace's `overrides` and the patches of the packages it keeps into the folder's own
+`pnpm-workspace.yaml`. The migrator's Postgres client is taken at the version a member resolved it to.
+
+The folder also holds:
+
+- `stackra-build.json`, which lists the services, databases, topics, crons, secret names and the package manager;
+- the migrator.
+
+`stackra runway compose export` writes the folder from every folder under `services/` that holds a `package.json`,
+through gen's exporter. It replaces the whole folder, so nothing from an earlier export or a local install reaches the
+image, and it writes nothing when it refuses (exit 1, each refusal named). It also refuses a member that depends on
+one of the project's own packages. `stackra deploy` runs the export itself, so you run it by hand only to build with
+the `compose` commands below.
+
+An app made from packed tarballs works too: each tarball its members reach is copied into the folder's `tarballs/`, and
+the lockfile points there.
+
+Members built into one image share one path space. Put them in one host app (an `encore.app` folder above them, such as
+`services/`), so one member serves `/healthz` and `/readyz` and a package with routes has one host. The export refuses
+two services that declare one route, since the image would stop at start.
+
+## One process per member
+
+The runtime's database connection is process-wide, so members sharing a process would share a database. With several
+service members, `build` runs the engine once per member (`encore build docker --services <engine service> --gateways
+api-gateway`, the engine's build-time selection) and records each image by member key. The engine trims each image's
+runtime config to its member's database and gateway, but still bundles every member's code, so each image bakes in
+`STACKRA_HOSTED_SERVICES=<member key>` and `STACKRA_HOSTING=compose`, `render` sets both again on each app service, and
+the process boots only that member (`createApp` and gen's generated files skip the others). Each member is its own
+Compose service, `app-<member key>`, with `infra.app.replicas` containers and ports following the previous member's.
+The member that serves `/readyz` is health-checked there, the others on the engine's `/__encore/healthz`.
+
+Everything Runway sets per member uses the member key: the service name, the hosted list, the queue and scheduler
+namespaces (`STACKRA_QUEUE_NAMESPACE`, `STACKRA_SCHEDULER_NAMESPACE`) and the image map. A member that adopts an engine
+service name (`defineService({ encore: { service: "orders" } })` for member `shop`) is still `app-shop`; only the
+engine's build and its service discovery use `orders`.
+
+The hosted list fails closed. Gen writes the member keys each image bundles into its server entry, and the process
+refuses to start, naming the bundle's members, when the list names anything else (a typo, or an engine service name), or
+when it is unset on a self-hosted image of several members. A container that would host nothing never comes up, so the
+smoke and `up --wait` fail. `render` refuses an app of several members whose server entries an older gen wrote with no
+member list (`compose_bundle_missing`): generate the services again, then export.
+
+An app of several members always runs one image per member. `--image` then names each one,
+`<member>=<image>,<member>=<image>`; one image for such an app is refused.
+
+## Deploy and promote
+
+`compose` is a deploy destination like the others, so `stackra deploy` and `stackra promote` ship to it. Run them on
+the Docker host, from a checkout of the commit you ship:
+
+```bash
+stackra runway compose secrets --env staging   # once per environment, before its first deploy
+stackra deploy --env staging
+stackra promote --to production --sha <sha>   # with production checked out at <sha>
+```
+
+For an environment whose services go to `compose`, the deploy:
+
+1. checks that the checked-out commit is the one it ships (`HEAD`, or `--sha`);
+2. runs `compose export`, then `compose build`;
+3. runs `compose up`, which records the commit in `deploys.jsonl`;
+4. verifies the deploy: the environment must run that commit, and every replica of the member that serves the probe
+   routes must answer `GET /healthz` and `GET /readyz` on its published port the way gen's probe routes do (status
+   200, `{"status":"up"}` and `{"status":"ready"}`, and `cache-control: no-store`). A deploy that does not verify
+   fails.
+
+`stackra deploy --env <env> --dry-run` prints these steps and runs nothing. One deploy of an environment runs at a time
+on a host, as for every destination.
+
+A promotion ships the commit the source environment runs (the commit of its last line in `deploys.jsonl`), or the one
+`--sha` names. The image holds the environment's own address, so a promotion builds that commit again for the target
+environment, with the same frozen lockfile and pinned engine, instead of moving the source environment's image. The
+target environment needs `deploy.on: promote`. When the two environments run on different hosts, the promotion needs
+`--sha`: see [Staging and production on different hosts](#staging-and-production-on-different-hosts).
+
+Compose runs one environment on one host. A deploy refuses an environment that lists `regions` or `dedicated`
+deployments: ship those to a cloud destination. Compose ships services only, so a deploy also refuses any other kind
+set to `compose`, such as `destinations.web: compose`.
+
+With `secrets.sync: on-deploy`, `stackra deploy` writes the services' secrets into Encore only when they ship to
+`encore-cloud`. A `compose` environment skips that sync and reads the secrets file you write on the host with
+`stackra runway compose secrets`.
+
+`runway deploy <target>` and `runway promote <sha>` dispatch GitHub caller workflows (`targets.compose.workflows`).
+They run nothing on the host themselves.
+
+### Staging and production on different hosts
+
+A promotion reads the source environment's record from this checkout on this host
+(`.stackra/deploy/compose/<env>/deploys.jsonl`). When staging runs on one host and production on another, the
+production host has no record of staging, so a promotion without `--sha` refuses with `staging runs no release to
+promote; name the commit`. Name the commit staging runs:
+
+1. On the staging host, read the full commit: the `sha` of the last line of
+   `.stackra/deploy/compose/staging/deploys.jsonl`. The deploy prints only its first 12 characters, and `--sha` takes
+   the full commit.
+2. On the production host, check out that commit and promote it:
+
+   ```bash
+   git checkout <sha>
+   stackra promote --to production --sha <sha>
+   ```
+
+If the production host once ran staging itself, its own staging record names an older commit. A promotion without
+`--sha` reads that record and then refuses, since the checkout is another commit. So pass `--sha` whenever the source
+environment runs on another host. An approval on production (`deploy.approval`) is still proved by the job behind it,
+as for every destination.
+
+## What each command does
+
+- **`export`** writes the build folder, as described in [Before you start](#before-you-start).
+
+- **`build`** builds the app image in four steps:
+  1. It writes the runtime config into the environment's folder. The config says where the database and the queue
+     are, and holds variable names only.
+  2. It builds a builder image, which downloads the runtime engine the app pins and checks its SHA-256 first. It then
+     runs the builder twice:
+     - the install: `pnpm install --frozen-lockfile` of the production packages. This run has no Docker socket and
+       runs as your own user, so on Linux the files it writes stay yours. The package store stays in the container's
+       `/tmp`, so it never reaches the image;
+     - the engine's image build: the build folder is mounted read-only and copied inside the container. This run has
+       no Docker socket either: it pushes the engine image to a throwaway registry that publishes no port on the
+       host. The host then pulls the image from a read-only twin of that registry (the same storage, mounted
+       read-only, on a random loopback port, which refuses every push) by the digest the push left, read in the same
+       container straight after the push, and checks the image carries it. Both registries are then removed. No
+       container ever holds the host's Docker socket.
+
+     Both runs set `DISABLE_ENCORE_TELEMETRY=1`.
+
+  3. It builds the app image in several stages. The image runs as the unprivileged `node` user and has a health check
+     on `/healthz`.
+  4. It removes the intermediate image and records the app image's tag and id in `image.json`. A new build replaces
+     any pinned image.
+
+  The engine runs only inside the builder container, never on the host.
+
+- **`render`** writes two files into the environment's folder:
+  - `compose.yaml`, with every image pinned. The app images are the `--image` you pass, else the ones pinned earlier,
+    else the last build's, one per member. Postgres and the queue are pinned by digest.
+  - `roles.sql`, which makes the database roles.
+
+  An `--image` given to `render` or `up` is recorded in `pin.json` (every member's image), and later commands keep it
+  until the next pin or build. `render` then prints the secret names the secrets file must hold. Neither file holds a secret value:
+  each one is a `${NAME}` placeholder.
+
+- **`secrets`** writes the environment's `secrets.env` with mode 0600. It takes the values from the command's own
+  environment, one value for each name:
+  - Runway's two database passwords: `STACKRA_DB_ADMIN_PASSWORD` and `STACKRA_DB_APP_PASSWORD`. Each needs at least
+    16 characters, from `A-Z`, `a-z`, `0-9` and `. _ ~ + = -`. The migration role's password is not in the file: each
+    `up` makes a new one, hands it only to the `roles` and `migrate` one-offs through Compose's environment, and
+    removes those containers once the up is done, so no copy stays on the host.
+  - Every name that a service member's `runway.yaml` lists under `secrets`. A name Runway or the runtime uses itself
+    (`STACKRA_DB_*`, `NODE_*`, `PG*` and others) is refused.
+
+  It never generates, prints or commits a value. `.stackra/deploy/` holds a `.gitignore` that ignores everything in it.
+  The admin password must stay in the file: the `roles` one-off needs it on every `up`. Postgres reads it only when it
+  first creates the data, so changing it later breaks `up`.
+
+- **`smoke`** starts the image with no network, a read-only root file system, every capability dropped and no new
+  privileges. It makes two checks:
+  1. Started without its variables, the image must refuse to start, for that reason: its log must say a variable
+     was not found.
+  2. Started with throwaway placeholder values, it must answer `/healthz` within 60 seconds.
+
+  The smoke never uses a real secret.
+
+- **`up`** does these steps in order:
+  1. It checks that the secrets file exists, has mode 0600 and holds every name.
+  2. It checks the Postgres major version and refuses four cases:
+     - an image whose tag names no major (use a tag such as `17-alpine`);
+     - a major below 16: the migration role acts as the packages' system-access role through `SET` membership, which
+       older servers lack;
+     - a change of major on data an earlier `up` wrote;
+     - a data volume with no record of what wrote it.
+
+     `down --volumes` clears that record.
+
+  3. It renders again and runs the smoke.
+  4. It starts the project, then waits until every service is healthy.
+  5. It records the run: one line in `deploys.jsonl` (when, every member's image by member key, which Postgres image)
+     and the Postgres image in `state.json`.
+
+  The services start in this order:
+  1. `postgres`, with its data on a named volume and no published port;
+  2. `roles`, a one-off that makes the two least-privilege roles and the databases;
+  3. `nsqd`, the event queue, with every capability dropped;
+  4. `migrate`, a one-off of the app image that runs as the migration role, so the migrations finish before any
+     traffic;
+  5. `app`: `infra.app.replicas` containers, one loopback port each from `infra.gateway.port`. Each is read-only and
+     non-root, and is healthy once `/readyz` answers.
+
+- **`down`** stops and removes the environment's project. It refuses if the Compose file names another project.
+  `--volumes` also deletes that environment's database and queue data. `--images` also removes the app image and the
+  builder image. It never prunes anything else.
+
+To roll back, run `up --rollback previous`, or `up --rollback <at>` with an `at` time from `deploys.jsonl`. Each
+`previous` steps one deploy further back: a rollback's record names the deploy it went back to, so a second
+`previous` never returns to the deploy just rolled away from. Every member goes back together to that record's images,
+each on its own image, hosted list and queue namespace; the images are pinned as if given with `--image`. They must
+still exist on the host. They run against the schema as the migrations left it: migrations only go forward (ADR 0159),
+so an older image must still work with the newer tables, which holds only when the newer migrations were expand-only.
+Each record holds every database's applied version after its `up`, and a rollback to code older than the database's
+schema prints a warning naming both versions. A record written before each member's image was recorded names one
+image, and is refused for an app of several members.
+
+The roles file needs Postgres 16 or later; it refuses an older server first.
+
+## Database roles
+
+| Role               | Can                                                                     | Cannot                                      |
+| ------------------ | ----------------------------------------------------------------------- | ------------------------------------------- |
+| `stackra_migrator` | Own each database and its `public` schema; create and change tables     | Create a database or role, replicate        |
+| `stackra_app`      | Connect; `SELECT`, `INSERT`, `UPDATE`, `DELETE` rows; use the sequences | Create or change a table, create a database |
+
+The app role can only read the migration history (`schema_migrations`, `schema_migrations_history`). `PUBLIC` has no
+right on any database or its `public` schema.
+
+Passing the passwords:
+
+- psql reads the two role passwords from its environment (`\getenv`), never from its arguments.
+- The session logs no statement, so a failed `ALTER ROLE` cannot put a password in the server log.
+- The roles file is safe to run again: a re-run keeps each role and database, and sets the passwords and grants again.
+
+## The migrations
+
+The migrator keeps the same bookkeeping as `stackra db migrate`: the same advisory lock, `schema_migrations` (the
+engine's shape) and `schema_migrations_history` with checksums. So a database first migrated in development or by the
+engine moves to Compose without running a file twice. It refuses a dirty version and an applied file whose checksum
+changed. Each file runs in one transaction, unless it starts with `-- stackra:transactional=false`.
+
+## The scheduler
+
+A self-hosted image fires no crons by itself. The Compose file starts the app with `STACKRA_SCHEDULER=in-process`.
+
+Gen's `cron.ts` then starts `@stackra/scheduler`'s `startInProcessScheduler` in each member. Every minute (plus
+50 ms), each replica ticks `SchedulerService` with that member's own cron keys. One image can host several members,
+each with its own store and lock, so a member never ticks another member's crons. The tick's lock and its fire records
+let one replica through, so each cron run is pushed once.
+
+`render` refuses an app with a service that has crons but never starts the scheduler.
+
+## The queue worker
+
+A self-hosted host has no worker deployment, so the jobs a tick or a call stores in the Postgres queue would never run.
+With a database, the Compose file also sets `STACKRA_QUEUE_WORKER=in-process`. Gen's `queues.ts` then starts
+`@stackra/queue`'s `startInProcessQueueWorker`, which works each of the member's queues in every replica. The Postgres
+driver hands each job to one replica (`FOR UPDATE SKIP LOCKED`). Without the variable it does nothing.
+
+As a second line of defence, each member's app service also gets `STACKRA_QUEUE_NAMESPACE=<member>`: the Postgres
+driver stores and reserves its queue names and unique keys as `<member>:<name>`, so members whose processes share one
+database never take each other's jobs.
+
+## What is proven
+
+- A Postgres integration test runs `SchedulerService` with the Postgres schedule and lock drivers, the Postgres queue
+  store built from the queue package's own migrations, and the queue worker: two members, two replicas each, each cron
+  once a minute, each job run once.
+- The Docker proof of 5 December 2026 ran a hand-written app with a stand-in scheduler.
+- A real app made by `stackra create --tarballs`, with two services in one host app, an event between them, a cron
+  and bearer auth, ran on Compose with one process per member and two replicas each: each member's image smoked clean,
+  the migrate one-off applied all 89 package and app migrations, both replicas of the notes service answered 401
+  without a token and 200 with one, an event crossed from one service's outbox to the other's listener once, and the
+  cron fired once per minute through the scheduler into the member's own Postgres queue, where its own worker ran the
+  job, which wrote one row per minute.
+
+- The deploy's check of the probe routes is tested over a real HTTP server: both routes answering as gen's do on
+  every replica pass, and a 503, a body that is not JSON, the wrong status, a missing `no-store`, a 404 or a closed
+  port each fail.
+- A promotion through the compose provider is tested on a host that runs production only: with no staging record
+  there it refuses and asks for the commit; with `--sha` it exports, builds, runs `up` and verifies; and an older
+  staging record on the host is refused at the checkout, never shipped.
+- An integration test deploys a created app through the compose provider on a real Docker host and checks
+  `/healthz` and `/readyz` on the published port. It runs only on a host that names a prepared app in
+  `STACKRA_COMPOSE_PROOF_APP` (a checkout of an app made by `stackra create`, installed and generated). It deploys
+  `preview` unless `STACKRA_COMPOSE_PROOF_ENV` names another environment, and never `production`.
+
+Not proven yet: a tenant user's call. A served call gets no scope from the token, so IAM refuses it.
+
+The roles file makes the packages' system-access role itself (`NOLOGIN`, no password, no RLS bypass), and the migration
+role may only act as it (`SET`, with no `ADMIN` and no inheritance), which the package migrations need to hand it their
+cross-tenant functions. The migration role has no `CREATEROLE`, so it can never make a role or a login, nor give the
+system-access role to one; each `up` refuses when any other role holds it. After the migrations, the migrator gives the
+app role the rights the migration role holds on what it made. An integration test runs the roles file and the migrator
+on Postgres and checks every one of these rights.
+
+The migrator refuses a migration numbered at or below the applied version that never ran. A database another runner
+migrated (no history) is adopted on its own when its applied version is one of the build's files, since the same files
+ran in the same order up to it; with a version the build does not know it refuses, naming the remedy
+(`STACKRA_MIGRATE_ADOPT=1` on the migrate one-off, once, only if every older file did run). After the files, it moves
+queued jobs that carry no member namespace into their member's namespace, or refuses while any is left when members
+share a database. It checks first, without a table lock, and takes the lock only when such a job exists. A queue name
+may not hold a `:`, which separates the member namespace from the queue.
+
+The migration role owns every migrated table, so its password is owner-level access to the data. `up` therefore never
+keeps it: see `secrets` above.
+
+## Compose stacks on an SSH host
+
+`stackra runway compose deploy <env>` ships each stack of `targets.compose.stacks` that lists `<env>` to its host over
+SSH. A stack is a set of ready-made, digest-pinned images, such as ZITADEL and its own Postgres 17. It is not built from
+the app's services. `stackra runway up` (STA-3856) calls the same entry, `deployCompose(plan, deps)` from
+`@stackra/runway/node`.
+
+```yaml
+targets:
+  compose:
+    hosts:
+      ops:
+        ssh: ssh-ops.figentra.com # the alias the deploying machine's ~/.ssh/config resolves
+        dir: /opt/stackra # default
+        sudo: true # default: each step runs as `sudo -n sh -s`
+        networks:
+          tunnel: ops_tunnel # the host's own Docker networks a stack may join
+    stacks:
+      zitadel:
+        host: ops
+        environments: [staging]
+        vault: { project: figentra-os } # names are read from figentra-os/<env>:/runtime/zitadel
+        services:
+          postgres:
+            image: postgres:17@sha256:<64 hex>
+            environment: { POSTGRES_USER: zitadel, POSTGRES_DB: zitadel }
+            secrets: { POSTGRES_PASSWORD: ZITADEL_DB_PASSWORD }
+            volumes: ["pg-data:/var/lib/postgresql/data"]
+            healthcheck:
+              { test: ["CMD-SHELL", "pg_isready -U zitadel"], intervalSeconds: 5, retries: 20 }
+          zitadel:
+            image: ghcr.io/zitadel/zitadel:<tag>@sha256:<64 hex>
+            command: ["start-from-init", "--masterkeyFromEnv", "--tlsMode", "external"]
+            environment: { ZITADEL_DATABASE_POSTGRES_HOST: postgres }
+            secrets:
+              ZITADEL_MASTERKEY: ZITADEL_MASTERKEY
+              ZITADEL_DATABASE_POSTGRES_USER_PASSWORD: ZITADEL_DB_PASSWORD
+            dependsOn: [postgres]
+            healthcheck: { test: ["CMD", "/app/zitadel", "ready"], startPeriodSeconds: 60 }
+            networks: [internal, tunnel]
+        outputs: # copied into the vault by name after the first healthy up
+          STACKRA_ZITADEL_BOOTSTRAP_TOKEN: { service: zitadel, file: /machinekey/pat }
+        ingress:
+          {
+            hostname: "id.{environment}.figentra.com",
+            service: zitadel,
+            port: 8080,
+            protocol: http2,
+          }
+        health: { timeoutSeconds: 300 } # default
+        keep: 5 # good revisions kept for a rollback (default)
+```
+
+What the runway may hold, and what it refuses:
+
+| Field         | Rule                                                                                                                                       |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| `image`       | Pinned by digest (`<repository>[:tag]@sha256:<64 hex>`), so a re-apply never pulls a different image.                                      |
+| `environment` | Plain configuration only. Every `$` is doubled in the Compose file, so Compose never reads it as a variable.                               |
+| `secrets`     | A container variable mapped to a vault name (`A-Z`, `0-9`, `_`). Names only: a value never appears in a runway.                            |
+| `volumes`     | Named volumes only. A host bind mount is refused.                                                                                          |
+| `networks`    | `internal` (the stack's own network, with no route out) or a network the host declares. The ingress service must join the ingress network. |
+| `dependsOn`   | Another service of the stack. Compose waits for its health check when it has one.                                                          |
+| `outputs`     | A vault name mapped to a service and a file inside its container, such as the token ZITADEL writes at its first start.                     |
+
+The Compose project is `stackra-<stack>-<env>`, so two environments of one stack never share a container, network or
+volume. The ingress service joins the tunnel network under the alias `<stack>-<env>`, and the tunnel reaches it as
+`http://<stack>-<env>:<port>`.
+
+### What a deploy does
+
+1. It prints the names: host and folder, revision, each image, each secret name with its vault folder, and the tunnel
+   route. With no switch, or with `--names`, it stops here. It reads no vault and reaches no host.
+2. With `--apply`, it reads every secret name from the vault (Infisical, with the job's machine identity). A missing
+   name stops the deploy before the host is touched.
+3. It stores the revision on the host: `<dir>/stackra-<stack>-<env>/revisions/<revision>/compose.yaml` and
+   `secrets.names`. The revision is the first 12 hex digits of the Compose file's SHA-256, so the same runway gives the
+   same revision.
+4. It runs `docker compose up -d --wait --remove-orphans` for that revision. This waits for every health check, up to
+   `health.timeoutSeconds`.
+5. If every service is healthy, it records the revision as live (`current`, `history`) and drops stored revisions
+   beyond `keep`. It copies each output the vault does not hold yet from its container into the stack's vault
+   folder, by name, and never prints it. An output the vault already holds is kept. It then prints the tunnel route.
+6. If a service is not healthy, it runs the previous live revision again, with that revision's own secret names. It
+   then fails, naming the services that were not healthy.
+
+The result names the outputs (`outputs`) and the ones this run wrote (`written`). `stackra runway up` passes
+`STACKRA_ZITADEL_BOOTSTRAP_TOKEN` to the identity stage this way: by name, from the vault.
+
+A second `--apply` with the same runway stores nothing new, changes no container and records the same history. It
+prints `nothing changed`.
+
+`--rollback` runs the good revision before the live one again and records it as live. Each rollback steps one revision
+further back. If that revision is not healthy, the live one is started again. A rollback runs older containers on the
+same volumes, so a stack whose newer revision migrated its data must be able to read it with the older one.
+
+### How secrets reach the containers
+
+Each step is one shell script sent on the standard input of `ssh -T -o BatchMode=yes <alias> sudo -n sh -s`. The `up`
+script exports each value in that remote shell. `docker compose` then fills the Compose file's
+`${NAME:?…}` references from it. A value is never:
+
+- an argument, on either machine;
+- in a file Runway writes (the stored Compose file and `secrets.names` hold names only);
+- in a log line or an error.
+
+Docker itself keeps each container's environment in its own state, readable only by root on the host, as it does for
+any container.
+
+### The tunnel route
+
+The tunnel route is printed, not written. On the ops host the tunnel is remotely managed, and its routes are OpenTofu
+resources of the platform repository. Add the printed route there. The DNS record is the owner's.
+
+The `TunnelIngress` port takes a driver that writes the route. Such a driver must merge the one host name and keep
+every other route.
+
+### Exit codes
+
+`compose deploy` exits 1 on a refused runway, a missing vault name, a host step that failed, or a revision that was not
+healthy. It exits 2 on a usage error, such as two of `--names`, `--apply` and `--rollback` together.
+
+## Exit codes
+
+| Code | Means                                                                                                                                |
+| ---- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| 0    | The step finished.                                                                                                                   |
+| 1    | A refusal (no build folder, an unpinned image, a missing secret, a Postgres major change), a failed smoke, or a service that failed. |
+| 2    | Usage error.                                                                                                                         |
+
+## Where it runs
+
+On the Docker host you deploy to, with Docker and Docker Compose installed. It needs no cloud account.
+
+The app is published on `127.0.0.1` only. To serve users, put a TLS reverse proxy on the host in front of it.
+
+The deploy records are local to the host, not GitHub deployments.
+
+## Examples
+
+```bash
+stackra runway compose export
+stackra runway compose build
+stackra runway compose render
+# Read each value without echoing it or keeping it in shell history, then write the file.
+read -rs STACKRA_DB_ADMIN_PASSWORD && export STACKRA_DB_ADMIN_PASSWORD   # and the other names
+stackra runway compose secrets
+stackra runway compose up
+stackra runway compose up --env staging
+stackra runway compose down --env staging --volumes --images
+```
+
+## See also
+
+[runway show](/runway/show), [0352](/adr/0352-runway-is-the-one-deployment-tool-pulumi-is-its-infrastructure-engine-gen-is-its-build-step),
+[0179](/adr/0179-on-prem-and-air-gapped-delivery), [the runway runbook](/runbooks/runway) and
+[Compose stacks](/runbooks/compose-stacks).

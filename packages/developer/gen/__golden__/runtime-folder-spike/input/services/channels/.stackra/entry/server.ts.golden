@@ -1,0 +1,12 @@
+/**
+ * Runtime-folder spike fixture (STA-3269), in the shape `stackra gen` writes: hand-written stand-in, not gen output.
+ * Purpose: stands in for gen's server entry: an `app` whose `handlers.run` runs a unit of work.
+ * Boundary: the generated engine files import it as `../../.stackra/entry/server`, as gen writes them.
+ */
+import { registered } from "#stackra/registrations";
+
+/** The server app: `handlers.run` runs one unit of work (the real one opens a container scope). */
+export const app = {
+  registered,
+  handlers: { run: <T>(work: () => Promise<T>): Promise<T> => work() },
+};

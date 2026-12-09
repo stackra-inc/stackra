@@ -1,0 +1,3 @@
+# The two service members of the runtime-folder spike (STA-3269).
+packages:
+  - services/*

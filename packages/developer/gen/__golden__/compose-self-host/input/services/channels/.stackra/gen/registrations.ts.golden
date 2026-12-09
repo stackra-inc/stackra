@@ -1,0 +1,6 @@
+/**
+ * Compose proof fixture (STA-3273, from the STA-3269 spike), in the shape `stackra gen` writes: not gen output.
+ * Purpose: stands in for gen's registrations file, reached through `#stackra/registrations`.
+ * Boundary: proves a `.stackra/gen` import resolves in the copy (renamed to `_stackra/gen`).
+ */
+export const registered: readonly string[] = ["channels"];

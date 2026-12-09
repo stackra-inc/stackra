@@ -5,15 +5,26 @@
  *          `secrets sync`, `secrets store-check` (STA-3698), `secrets ensure` and `vault ensure` (STA-3858),
  *          `env check` and `env orphans`
  *          (STA-2104), `evidence` (ADR 0533), `migrations:record` (STA-2866), `principals` (STA-3586), `identity` (the IdP bootstrap, STA-3856), `show` (the resolved
- *          configuration, plan item A42) and the image step `image:publish` / `image:verify` (STA-609,
- *          ADR 0174), `data` (Figentra Data's lifecycle, ADR 0544) and `resources` (the Cloudflare queues, R2 buckets and KV
- *          namespaces the Worker members declare, STA-3856). No passthrough command is left.
+ *          configuration, plan item A42), the image step `image:publish` / `image:verify` (STA-609, ADR 0174),
+ *          `data` (Figentra Data's lifecycle, ADR 0544), `resources` (the Cloudflare queues, R2 buckets and KV
+ *          namespaces the Worker members declare, STA-3856), the Compose target's `compose build`, `render`,
+ *          `secrets`, `smoke`, `up` and `down` (loop 1 step 10, STA-3273), and `compose deploy`, which deploys the
+ *          Compose stacks of `targets.compose.stacks` to their SSH hosts (STA-3856 gap G1). No passthrough command is
+ *          left.
  * Boundary: a frozen list of classes; the binary (`runway.ts`) runs it.
  * Runtime: node
- * Governing contract: ADR 0506 (decision 8); ADR 0352; STA-2100; ADR 0174 (STA-609); STA-3586; ADR 0544 (STA-3616); STA-3856.
+ * Governing contract: ADR 0506 (decision 8); ADR 0352; STA-2100; ADR 0174 (STA-609); STA-3586; ADR 0544 (STA-3616);
+ *                     STA-3273; STA-3856.
  */
 import type { CommandClass } from "@stackra/console";
 
+import { RunwayComposeBuildCommand } from "#node/commands/runway-compose-build.command";
+import { RunwayComposeDeployCommand } from "#node/commands/runway-compose-deploy.command";
+import { RunwayComposeDownCommand } from "#node/commands/runway-compose-down.command";
+import { RunwayComposeRenderCommand } from "#node/commands/runway-compose-render.command";
+import { RunwayComposeSecretsCommand } from "#node/commands/runway-compose-secrets.command";
+import { RunwayComposeSmokeCommand } from "#node/commands/runway-compose-smoke.command";
+import { RunwayComposeUpCommand } from "#node/commands/runway-compose-up.command";
 import { RunwayEasPreflightCommand } from "#node/commands/runway-eas-preflight.command";
 import { RunwayDataCommand } from "#node/commands/runway-data.command";
 import { RunwayCutoverChecklistCommand } from "#node/commands/runway-cutover-checklist.command";
@@ -67,4 +78,11 @@ export const RUNWAY_COMMANDS: readonly CommandClass[] = Object.freeze([
   RunwayImageVerifyCommand,
   RunwayDataCommand,
   RunwayResourcesCommand,
+  RunwayComposeBuildCommand,
+  RunwayComposeRenderCommand,
+  RunwayComposeSecretsCommand,
+  RunwayComposeSmokeCommand,
+  RunwayComposeUpCommand,
+  RunwayComposeDownCommand,
+  RunwayComposeDeployCommand,
 ]);

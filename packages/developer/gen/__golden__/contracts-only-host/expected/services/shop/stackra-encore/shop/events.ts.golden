@@ -5,6 +5,7 @@
  *           the services that import a topic from here (a relay service imports all of them).
  * Runtime: node
  */
+import { isHostedService } from "@stackra/app/server";
 import { registerBrokerTopics } from "@stackra/queue";
 import { Publisher, Topic } from "encore.dev/pubsub";
 
@@ -20,7 +21,8 @@ export const eventWorkflowServiceAckedV1 = new Topic<BrokerMessage>("shop-event-
   deliveryGuarantee: "at-least-once",
 });
 
-registerBrokerTopics([
-  { name: "shop.order.paid.v1", topic: eventShopOrderPaidV1.ref<Publisher<BrokerMessage>>() },
-  { name: "workflow.service.acked.v1", topic: eventWorkflowServiceAckedV1.ref<Publisher<BrokerMessage>>() },
-]);
+if (isHostedService("shop"))
+  registerBrokerTopics([
+    { name: "shop.order.paid.v1", topic: eventShopOrderPaidV1.ref<Publisher<BrokerMessage>>() },
+    { name: "workflow.service.acked.v1", topic: eventWorkflowServiceAckedV1.ref<Publisher<BrokerMessage>>() },
+  ]);

@@ -14,6 +14,7 @@ import * as scheduler from "#core/index";
 describe("@stackra/scheduler", () => {
   it("exports exactly its values", () => {
     expect(Object.keys(scheduler).sort()).toEqual([
+      "IN_PROCESS_SCHEDULER",
       "InvalidCronError",
       "InvalidTimeZoneError",
       "MemoryCronScopesDriver",
@@ -28,6 +29,7 @@ describe("@stackra/scheduler", () => {
       "encoreCronJobs",
       "parseCron",
       "registerScheduledJobs",
+      "startInProcessScheduler",
     ]);
   });
 

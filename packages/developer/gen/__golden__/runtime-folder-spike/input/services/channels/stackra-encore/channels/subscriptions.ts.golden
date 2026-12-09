@@ -1,0 +1,17 @@
+/**
+ * Runtime-folder spike fixture (STA-3269), in the shape `stackra gen` writes: hand-written stand-in, not gen output.
+ * Purpose: the channels service's subscription to the catalogue's event.
+ * Boundary: imports the producer's topic by the cross-member relative path gen writes; the copy rewrites it.
+ */
+import { Subscription } from "encore.dev/pubsub";
+
+import { app } from "../../.stackra/entry/server";
+import { receive } from "#modules/channels/inbox";
+import { itemPublished, type ItemPublished } from "../../../catalogue/stackra-encore/catalogue/events";
+
+/** Delivers `catalogue.item.published.v1` to the inbox. */
+export const itemPublishedSubscription = new Subscription(itemPublished, "channels-catalogue-item-published-v1", {
+  handler: async (message: ItemPublished): Promise<void> => {
+    await app.handlers.run(async () => receive(message.id, message.via));
+  },
+});

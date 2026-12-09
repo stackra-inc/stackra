@@ -4,7 +4,8 @@
  *          package's `CronTriggerPlan` (what `dispatchScheduled` reads) are the same shape both ways, a plan gen builds
  *          with `cronTriggerPlanOf` is one this package takes, and gen's `WORKER_CRON_DEFAULTS` equal this package's
  *          shipped `scheduler.workers` defaults.
- * Boundary: test only. Gen cannot import this package (it depends on gen), so the two copies are held equal here.
+ * Boundary: test only. Gen cannot import this package, and this package's runtime never imports gen (the CronJob
+ *           names come from support), so gen is a dev dependency here and the two copies are held equal in this test.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022; ADR 0269; ADR 0542 (decision 4).
  */

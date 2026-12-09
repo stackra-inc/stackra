@@ -5,6 +5,7 @@
  *           the services that import a topic from here (a relay service imports all of them).
  * Runtime: node
  */
+import { isHostedService } from "@stackra/app/server";
 import { registerBrokerTopics } from "@stackra/queue";
 import { Publisher, Topic } from "encore.dev/pubsub";
 
@@ -15,6 +16,7 @@ export const eventChannelsChannelPublishedV1 = new Topic<BrokerMessage>("channel
   deliveryGuarantee: "at-least-once",
 });
 
-registerBrokerTopics([
-  { name: "channels.channel.published.v1", topic: eventChannelsChannelPublishedV1.ref<Publisher<BrokerMessage>>() },
-]);
+if (isHostedService("channels"))
+  registerBrokerTopics([
+    { name: "channels.channel.published.v1", topic: eventChannelsChannelPublishedV1.ref<Publisher<BrokerMessage>>() },
+  ]);

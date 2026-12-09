@@ -766,6 +766,20 @@
               "type": "string",
               "minLength": 1
             },
+            "hosts": {
+              "type": "object",
+              "description": "The SSH hosts Compose stacks run on, by key: `ssh` (the alias the deploying machine's SSH config resolves), `dir` (default /opt/stackra), `sudo` (default true) and `networks` (the host's own external Docker networks a stack may join, such as `tunnel: ops_tunnel`). `runway compose deploy` checks each host's shape (STA-3856).",
+              "additionalProperties": {
+                "type": "object"
+              }
+            },
+            "stacks": {
+              "type": "object",
+              "description": "The Compose stacks `runway compose deploy <env>` ships to an SSH host, by key: `host`, `environments`, `vault` (`project`, optional `path`), `services` (pinned images, plain `environment`, `secrets` mapping a variable to a vault name, named `volumes`, `dependsOn`, `healthcheck`, `networks`), optional `ingress` (`hostname` with `{environment}`, `service`, `port`, `protocol`), `health.timeoutSeconds`, `keep` and `outputs` (a vault name mapped to a service and a file in its container, copied into the vault after the first healthy up). Secrets are names only; values are read from the vault at deploy time (STA-3856).",
+              "additionalProperties": {
+                "type": "object"
+              }
+            },
             "workflows": {
               "type": "object",
               "description": "Caller workflows `pnpm runway deploy|promote` dispatches, by member or purpose.",

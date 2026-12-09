@@ -1,0 +1,6 @@
+/**
+ * Compose proof fixture (STA-3273, from the STA-3269 spike), in the shape `stackra gen` writes: not gen output.
+ * Purpose: the member's own `#modules/shared/name`; the other member has a file at the same `#` path with another value.
+ * Boundary: X4 check 1: each member must read its own copy, never the first member's.
+ */
+export const memberName = "channels";

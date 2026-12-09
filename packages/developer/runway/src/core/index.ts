@@ -27,7 +27,8 @@
  *          (`RUNWAY_DEFAULTS`, `RunwayKeyLevel`, `compareWithDefaults`, the owner's direction of 2026-12-04), the
  *          refusal of the engine block removed in 0.34.0 (`ENGINE_BLOCK_REMOVED`, code `runway_engine_block_removed`,
  *          for the CLI's checks to share), the
- *          destinations named before their driver ships (`PLANNED_DESTINATIONS`, `plannedDestinations`), a service
+ *          destinations named before their driver ships (`PLANNED_DESTINATIONS`, `plannedDestinations`; empty
+ *          since `compose` was driven), a service
  *          member's own destination check (`checkServiceDestinations`, `plannedServiceDestinations`, ADR 0542
  *          decision 2), the service principals of `runway principals` (STA-3586: the `ServiceAccounts` port,
  *          `SERVICE_PRINCIPAL_SETTINGS`, `serviceAccountNameOf`, `servicePrincipalPlan`, `servicePrincipalRowsOf`),
@@ -41,7 +42,12 @@
  *          `deployConfirmation`), the Cloudflare account resources of `runway resources` (STA-3856: the
  *          `CloudflareResources` port, `CloudflareResourceKind`, `cloudflareResourcePlanOf` and its types), the console's mobile settings text
  *          on how a member's app reaches the stores (`WHITE_LABEL_PUBLISHING_WORDS`, ADR 0545 decision 7, STA-3734),
- *          their enums, errors and types. The vault stage (STA-3858): the `VaultProvisioner` and
+ *          the Compose target's pure planners (`composeDeployOf`, `composeMembersOf`, `databaseRolesSqlOf`,
+ *          `runtimeConfigOf`, `secretsFileOf`, `composeSecretNamesOf`, `builderDockerfileOf`, `imageDockerfileOf`,
+ *          `COMPOSE_DEPLOY`, `COMPOSE_IMAGES`, `ENGINE_RELEASES`, `BUILD_FACTS_SCHEMA`, loop 1 step 10, STA-3273), the
+ *          Compose stacks on an SSH host (STA-3856 gap G1: the `ComposeHost`, `VaultReader` and `TunnelIngress` ports,
+ *          `COMPOSE_STACK_DEFAULTS`, `composeStackSettingsOf`, `composeStackRenderOf`, `composeStacksOf`), their enums,
+ *          errors and types. The vault stage (STA-3858): the `VaultProvisioner` and
  *          `SecretsStore` ports, the generator registry (`SECRET_GENERATORS`, `SecretFormat`, `generateSecret`,
  *          `defaultGeneratorContext`), the layout (`vaultLayoutOf`, `VAULT_DEFAULTS`), the two steps (`provisionVault`,
  *          `ensureGeneratedSecrets`), the line printer (`vaultChangeLine`) and their types.
@@ -55,6 +61,11 @@ export { APPROVED_POSTGRES_EXTENSIONS } from "#core/constants/approved-postgres-
 export { REGION_PRESETS } from "#core/constants/region-presets.constant";
 export { RunwayConfig$ } from "#core/constants/runway-config-schema.constant";
 export { DEV_INFRA_KINDS } from "#core/constants/dev-infra-kinds.constant";
+export { BUILD_FACTS_SCHEMA } from "#core/constants/build-facts-schema.constant";
+export { COMPOSE_DEPLOY } from "#core/constants/compose-deploy.constant";
+export { COMPOSE_IMAGES } from "#core/constants/compose-images.constant";
+export { COMPOSE_STACK_DEFAULTS } from "#core/constants/compose-stack-defaults.constant";
+export { ENGINE_RELEASES } from "#core/constants/engine-releases.constant";
 export { ENGINE_BLOCK_REMOVED } from "#core/constants/engine-block-removed.constant";
 export { WHITE_LABEL_PUBLISHING_WORDS } from "#core/constants/white-label-publishing-words.constant";
 export { holdsEngineBlock } from "#core/functions/holds-engine-block.function";
@@ -197,6 +208,7 @@ export { RunwayInvalidError } from "#core/errors/runway-invalid.error";
 export { RunwayLockedError } from "#core/errors/runway-locked.error";
 export { RunwaySmokeFailedError } from "#core/errors/runway-smoke-failed.error";
 export { RunwayUnresolvedError } from "#core/errors/runway-unresolved.error";
+export { RunwayComposeFailedError } from "#core/errors/runway-compose-failed.error";
 export { baseUrlOf } from "#core/functions/base-url-of.function";
 export { checkActionStores } from "#core/functions/check-action-stores.function";
 export { checkPlacement } from "#core/functions/check-placement.function";
@@ -219,6 +231,17 @@ export { createExtensionsScript } from "#core/functions/create-extensions-script
 export { deploy } from "#core/functions/deploy.function";
 export { deployTargets } from "#core/functions/deploy-targets.function";
 export { devComposeOf } from "#core/functions/dev-compose-of.function";
+export { builderDockerfileOf } from "#core/functions/builder-dockerfile-of.function";
+export { composeDeployOf } from "#core/functions/compose-deploy-of.function";
+export { composeStackRenderOf } from "#core/functions/compose-stack-render-of.function";
+export { composeStackSettingsOf } from "#core/functions/compose-stack-settings-of.function";
+export { composeStacksOf } from "#core/functions/compose-stacks-of.function";
+export { composeMembersOf } from "#core/functions/compose-members-of.function";
+export { composeSecretNamesOf } from "#core/functions/compose-secret-names-of.function";
+export { databaseRolesSqlOf } from "#core/functions/database-roles-sql-of.function";
+export { imageDockerfileOf } from "#core/functions/image-dockerfile-of.function";
+export { runtimeConfigOf } from "#core/functions/runtime-config-of.function";
+export { secretsFileOf } from "#core/functions/secrets-file-of.function";
 export { devPorts } from "#core/functions/dev-ports.function";
 export { mobileIdsOf } from "#core/functions/mobile-ids-of.function";
 export { parseRunway } from "#core/functions/parse-runway.function";
@@ -246,6 +269,7 @@ export { workerSettingsOf } from "#core/functions/worker-settings-of.function";
 export { updateFeed } from "#core/functions/update-feed.function";
 export { withDeployLock } from "#core/functions/with-deploy-lock.function";
 export { AppleDeveloper } from "#core/ports/apple-developer.port";
+export { ComposeHost } from "#core/ports/compose-host.port";
 export { ExpoProjects } from "#core/ports/expo-projects.port";
 export { Firebase } from "#core/ports/firebase.port";
 export { GoogleCloud } from "#core/ports/google-cloud.port";
@@ -256,6 +280,8 @@ export { RunwayProvider } from "#core/ports/runway-provider.port";
 export { SentryProjects } from "#core/ports/sentry-projects.port";
 export { ServiceAccounts } from "#core/ports/service-accounts.port";
 export { SmokeDriver } from "#core/ports/smoke-driver.port";
+export { TunnelIngress } from "#core/ports/tunnel-ingress.port";
+export { VaultReader } from "#core/ports/vault-reader.port";
 export { VaultWriter } from "#core/ports/vault-writer.port";
 export type { AppRunway } from "#core/types/app-runway.type";
 export type { AppleBundle } from "#core/types/apple-bundle.type";
@@ -270,6 +296,22 @@ export type { DriftRow } from "#core/types/drift-row.type";
 export type { EnvironmentSizes } from "#core/types/environment-sizes.type";
 export type { WorkerDrift } from "#core/types/worker-drift.type";
 export type { ComposeDocument } from "#core/types/compose-document.type";
+export type { ComposeBuildFacts } from "#core/types/compose-build-facts.type";
+export type { ComposeMember } from "#core/types/compose-member.type";
+export type { ComposeDeployDocument } from "#core/types/compose-deploy-document.type";
+export type { ComposeDeployInput } from "#core/types/compose-deploy-input.type";
+export type { ComposeDeployPlan } from "#core/types/compose-deploy-plan.type";
+export type { ComposeHostState } from "#core/types/compose-host-state.type";
+export type { ComposeIngressRule } from "#core/types/compose-ingress-rule.type";
+export type { ComposeServiceState } from "#core/types/compose-service-state.type";
+export type { ComposeStackDocument } from "#core/types/compose-stack-document.type";
+export type { ComposeStackPlan } from "#core/types/compose-stack-plan.type";
+export type { ComposeStackRender } from "#core/types/compose-stack-render.type";
+export type { ComposeStackResult } from "#core/types/compose-stack-result.type";
+export type { ComposeStackSettings } from "#core/types/compose-stack-settings.type";
+export type { ComposeUpResult } from "#core/types/compose-up-result.type";
+export type { ComposeDeployService } from "#core/types/compose-deploy-service.type";
+export type { ComposeIssue } from "#core/types/compose-issue.type";
 export type { ComposeService } from "#core/types/compose-service.type";
 export type { DevComposeInput } from "#core/types/dev-compose-input.type";
 export type { DevComposePlan } from "#core/types/dev-compose-plan.type";

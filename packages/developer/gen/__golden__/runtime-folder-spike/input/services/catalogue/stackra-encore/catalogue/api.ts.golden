@@ -1,0 +1,54 @@
+/**
+ * Runtime-folder spike fixture (STA-3269), in the shape `stackra gen` writes: hand-written stand-in, not gen output.
+ * Purpose: the catalogue's endpoints: publish an item, report where its code came from, explode, and run the cron's tick.
+ * Boundary: every handler runs through the server app, as gen writes them; `#modules` reaches the member's own files.
+ */
+import { api } from "encore.dev/api";
+
+import { app } from "../../.stackra/entry/server";
+import { buildItem, explode, VERSION } from "#modules/catalogue/publish-item";
+import { memberName } from "#modules/shared/name";
+import { publishTick } from "./cron";
+import { itemPublished } from "./events";
+
+/** Publishes one item to the channels service. */
+export const publish = api(
+  { expose: true, method: "POST", path: "/catalogue/items" },
+  async (input: { id: string }): Promise<{ published: string }> => {
+    return app.handlers.run(async () => {
+      await itemPublished.publish({ ...buildItem(input.id), via: "api" });
+      return { published: input.id };
+    });
+  },
+);
+
+/** Which member's files answered, and the reload marker. */
+export const where = api(
+  { expose: true, method: "GET", path: "/catalogue/where" },
+  async (): Promise<{ member: string; version: string; registered: string[] }> => {
+    return { member: memberName, version: VERSION, registered: [...app.registered] };
+  },
+);
+
+/** Explodes, for the stack-trace check. */
+export const boom = api({ expose: true, method: "GET", path: "/catalogue/boom" }, async (): Promise<void> => {
+  explode();
+});
+
+/** The stack of the same throw, caught, for the stack-trace check: which file and line does the runtime name? */
+export const stack = api(
+  { expose: true, method: "GET", path: "/catalogue/stack" },
+  async (): Promise<{ stack: string }> => {
+    try {
+      explode();
+    } catch (error) {
+      return { stack: String((error as Error).stack) };
+    }
+  },
+);
+
+/** Runs the cron's tick now: the engine's local run never fires crons. */
+export const runTick = api(
+  { expose: true, method: "POST", path: "/catalogue/cron/tick" },
+  async (): Promise<{ id: string }> => publishTick(),
+);

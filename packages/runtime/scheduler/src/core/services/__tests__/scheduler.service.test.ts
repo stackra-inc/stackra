@@ -163,7 +163,11 @@ function ownedDriver(owners: Readonly<Record<string, string>>): MemoryScheduleDr
 
 /** A scheduler over memory drivers, with `values` as its configuration and `scopes` as the per-scope cron scopes. */
 function setup(
-  values: { readonly misfire?: Misfire; readonly catchUpWindow?: Duration } = {},
+  values: {
+    readonly misfire?: Misfire;
+    readonly catchUpWindow?: Duration;
+    readonly namespace?: string;
+  } = {},
   scopes: readonly ScopeRef[] = [],
   bound: readonly (readonly [AnyClass, object])[] = [],
   driver: MemoryScheduleDriver = new MemoryScheduleDriver(),
@@ -354,6 +358,40 @@ describe(SchedulerService, () => {
     });
     expect((await scheduler.tick(at("12:00:30"))).skipped).toEqual(["sch_gone"]);
     expect((await driver.watermarks()).has("sch_gone")).toBe(false);
+  });
+
+  it("takes its member's own tick lock with a namespace, so another member's tick never blocks it (R4-M3)", async () => {
+    const { scheduler, locks } = setup({ namespace: "digest" });
+    let inner: TickResult | undefined;
+    // another member (or a platform-wide runner) holds its own tick in the same lock store
+    await locks.tryWith("scheduler:tick:example", Duration.minutes(1), async () => {
+      await locks.tryWith("scheduler:tick", Duration.minutes(1), async () => {
+        inner = await scheduler.tick(at("12:00:30"));
+      });
+    });
+    expect(inner?.ran).toBe(true);
+    // and two runners of the same member still let one through
+    let same: TickResult | undefined;
+    await locks.tryWith("scheduler:tick:digest", Duration.minutes(1), async () => {
+      same = await scheduler.tick(at("12:01:30"));
+    });
+    expect(same).toEqual({ ran: false, pushed: 0, skipped: [] });
+  });
+
+  it("leaves another member's stored schedule to it with a namespace: not evaluated, not skipped (R4-M3)", async () => {
+    const { scheduler, driver } = setup({ namespace: "digest" });
+    await driver.add({
+      id: "sch_other",
+      scope: acme,
+      key: "example.thing.run@1",
+      cron: "* * * * *",
+      timeZone: "UTC",
+      input: {},
+      misfire: Misfire.CatchUp,
+      createdAt: at("11:00:00"),
+    });
+    expect(await scheduler.tick(at("12:00:30"))).toMatchObject({ ran: true, skipped: [] });
+    expect((await driver.watermarks()).has("sch_other")).toBe(false);
   });
 
   it("refuses an unregistered action, a bad cron and an unknown time zone", async () => {
