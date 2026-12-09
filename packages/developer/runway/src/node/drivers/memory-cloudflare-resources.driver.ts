@@ -25,10 +25,10 @@ export class MemoryCloudflareResourcesDriver extends Driver(CloudflareResources)
   /** The driver's name. */
   readonly driver: string = "memory";
 
-  /** Queue names. */
+  /** The names of the queues the account holds, seeded by a test or created by `createQueue`. */
   readonly queues = new Set<string>();
 
-  /** Bucket names. */
+  /** The names of the R2 buckets the account holds, seeded by a test or created by `createBucket`. */
   readonly buckets = new Set<string>();
 
   /** KV namespaces, in creation order (a title may repeat when a test seeds it so). */
@@ -59,7 +59,7 @@ export class MemoryCloudflareResourcesDriver extends Driver(CloudflareResources)
     this.buckets.add(name);
   }
 
-  /** The namespaces. */
+  /** Every KV namespace the account holds, in creation order. */
   override async listKvNamespaces(): Promise<readonly KvNamespaceRef[]> {
     return [...this.namespaces];
   }
