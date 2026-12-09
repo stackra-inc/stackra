@@ -63,7 +63,10 @@ describe("checkServiceDestinations", () => {
       "environments.preview.destinations.services",
     ]);
     expect(issues[0]?.message).toContain("No driver ships services to cloudfare-workers");
-    expect(issues[0]?.message).toContain("encore-cloud, cloudflare-workers, compose");
+    // Workers for Platforms ships services too (ADR 0542, amendment of 2026-12-08).
+    expect(issues[0]?.message).toContain(
+      "encore-cloud, cloudflare-workers, cloudflare-wfp, compose",
+    );
   });
 
   it("refuses a Workers line the root's Workers members do not ship", () => {

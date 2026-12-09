@@ -138,6 +138,8 @@ describe("PromoteCommand", () => {
       "eas",
       "mintlify",
       "cloudflare-workers",
+      // The Workers for Platforms provider (ADR 0542, amendment of 2026-12-08).
+      "cloudflare-wfp",
     ]);
     expect(result.stdout).toContain("production/docs");
     expect(result.stdout).toContain(SHA.slice(0, 12));
