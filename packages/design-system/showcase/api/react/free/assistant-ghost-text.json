@@ -1,0 +1,60 @@
+{
+  "generatedFrom": {
+    "hash": "bb7d4caddd30052c",
+    "propsFiles": ["ui/src/react/assistant-ghost-text/assistant-ghost-text.props.ts"]
+  },
+  "importLine": "import { AssistantGhostText } from \"@stackra/ui/react\";",
+  "key": "free/assistant-ghost-text",
+  "parts": [
+    {
+      "events": [
+        {
+          "description": "Called with the text plus the suggestion (Tab).",
+          "name": "onAccept",
+          "required": true,
+          "source": "stackra",
+          "type": "(next: string) => void"
+        },
+        {
+          "description": "Called when the suggestion is dismissed (Escape, or typing on).",
+          "name": "onDismiss",
+          "required": true,
+          "source": "stackra",
+          "type": "() => void"
+        }
+      ],
+      "name": "AssistantGhostText",
+      "props": [
+        {
+          "description": "The field the suggestion is drawn under.",
+          "name": "children",
+          "required": true,
+          "source": "stackra",
+          "type": "ReactNode"
+        },
+        {
+          "description": "The field's current text.",
+          "name": "value",
+          "required": true,
+          "source": "stackra",
+          "type": "string"
+        },
+        {
+          "description": "What the assistant suggests next; empty draws nothing.",
+          "name": "suggestion",
+          "required": true,
+          "source": "stackra",
+          "type": "string"
+        },
+        {
+          "description": "Classes added to the root.",
+          "name": "className",
+          "required": false,
+          "source": "stackra",
+          "type": "string"
+        }
+      ]
+    }
+  ],
+  "platform": "react"
+}

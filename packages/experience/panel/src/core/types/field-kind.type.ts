@@ -6,7 +6,7 @@
  * Boundary: a type only; `fieldKindOf` gives it. A kind's `base` is the `InputKind` kind the same field has from its zod
  *           schema, so a screen and the chat draw a field the same way (the parity test pins it).
  * Runtime: isomorphic
- * Governing contract: ADR 0307 (form keys are paths of the input); ADR 0055 (thin field adapters); Tamo spec generative-ui-tools-artifacts (G3)
+ * Governing contract: ADR 0307 (form keys are paths of the input); ADR 0055 (thin field adapters); spec generative-ui-tools-artifacts (G3)
  */
 /** A form field's control. */
 export type FieldKind =

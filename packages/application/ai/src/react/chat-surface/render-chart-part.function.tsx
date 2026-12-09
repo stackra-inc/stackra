@@ -1,13 +1,13 @@
 /**
  * Stackra file contract:
- * Purpose: `renderChartPart`, the default renderer of a `data-tamo-chart` part: the @stackra/ui chart of its kind
+ * Purpose: `renderChartPart`, the default renderer of a `data-assistant-chart` part: the @stackra/ui chart of its kind
  *          (`BarChart`, `LineChart`, `AreaChart`, `PieChart`, `DonutChart`, `ScatterChart`) over its rows, with the x
  *          field as the category and its series in legend order. A pie or donut plots the first series, one slice per
  *          row named by its x value; a scatter plots the first series against the x field.
  * Boundary: pure over the part's data, read defensively: an unknown kind, no x field, no series or no rows list draws
  *           nothing. The chart carries its numbers as a captioned data table too, named by the series' labels.
  * Runtime: browser
- * Governing contract: ADR 0504 (module UI kits); ADR 0507 (Ask Tamo); ADR 0165 (UI through @stackra/ui).
+ * Governing contract: ADR 0504 (module UI kits); ADR 0507 (Ask AI); ADR 0165 (UI through @stackra/ui).
  */
 import type { ChartDatum, ChartSeries } from "@stackra/ui/contracts";
 import {
@@ -20,7 +20,7 @@ import {
 } from "@stackra/ui/react";
 import type { ReactNode } from "react";
 
-import { TamoChartKind } from "#contracts/enums/tamo-chart-kind.enum";
+import { AssistantChartKind } from "#contracts/enums/assistant-chart-kind.enum";
 
 /** The value as an object's fields, else undefined. */
 const fieldsIn = (value: unknown): Readonly<Record<string, unknown>> | undefined =>
@@ -58,13 +58,13 @@ export function renderChartPart(data: unknown): ReactNode {
     return row === undefined ? [] : [row as ChartDatum];
   });
   const label = series.map((item) => item.label).join(", ");
-  if (kind === TamoChartKind.Bar)
+  if (kind === AssistantChartKind.Bar)
     return <BarChart data={rows} series={series} xKey={x} label={label} />;
-  if (kind === TamoChartKind.Line)
+  if (kind === AssistantChartKind.Line)
     return <LineChart data={rows} series={series} xKey={x} label={label} />;
-  if (kind === TamoChartKind.Area)
+  if (kind === AssistantChartKind.Area)
     return <AreaChart data={rows} series={series} xKey={x} label={label} />;
-  if (kind === TamoChartKind.Scatter)
+  if (kind === AssistantChartKind.Scatter)
     return (
       <ScatterChart
         data={rows}
@@ -76,7 +76,7 @@ export function renderChartPart(data: unknown): ReactNode {
         label={label}
       />
     );
-  if (kind !== TamoChartKind.Pie && kind !== TamoChartKind.Donut) return null;
+  if (kind !== AssistantChartKind.Pie && kind !== AssistantChartKind.Donut) return null;
   // a pie's series are its slices: one per row, named by its x value
   const slices = rows.map((row) => String(row[x] ?? ""));
   const pie = {
@@ -86,5 +86,5 @@ export function renderChartPart(data: unknown): ReactNode {
     valueKey: first.key,
     label: first.label,
   };
-  return kind === TamoChartKind.Pie ? <PieChart {...pie} /> : <DonutChart {...pie} />;
+  return kind === AssistantChartKind.Pie ? <PieChart {...pie} /> : <DonutChart {...pie} />;
 }

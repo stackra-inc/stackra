@@ -5,7 +5,7 @@
  *          any environment (`relay.subscribers`), so no delivery reaches the listener until the producer's runway lists
  *          it. Names the consumer, the producer and the event.
  * Boundary: pure; warnings, so gen still writes (ADR 0511 decision 17), except under `STACKRA_GEN_STRICT=1`, where each
- *           finding refuses (Leader, 2026-11-09: a warning let Tamo's erasure delivery go silent for weeks). Events compare without
+ *           finding refuses (Leader, 2026-11-09: a warning let the assistant's erasure delivery go silent for weeks). Events compare without
  *           their version (`.v<n>`): the producer relays every live version under one id and the inbox lifts an older
  *           one. Member keys compare in kebab case.
  * Runtime: isomorphic
@@ -24,7 +24,7 @@ const unversioned = (wire: string): string => wire.replace(/\.v\d+$/, "");
 /**
  * The `client_event_unsubscribed` findings of `ir`: warnings, or refusals when gen runs strict.
  *
- * @param strict - `STACKRA_GEN_STRICT=1`: each finding refuses, since the listener would never be delivered to (Tamo's
+ * @param strict - `STACKRA_GEN_STRICT=1`: each finding refuses, since the listener would never be delivered to (the assistant's
  *                 erasures went silent for weeks while this only warned).
  * @example
  * checkSubscriptions(billingIr); // [{ code: "client_event_unsubscribed", severity: "warning", ... }]

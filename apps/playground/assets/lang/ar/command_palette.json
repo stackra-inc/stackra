@@ -9,6 +9,6 @@
   "discount": "خصم جديد",
   "sales_words": "مبيعات، فواتير",
   "ran": "نفّذت: {command}",
-  "tamo_open": "افتح اللوحة واكتب سؤالًا",
-  "tamo_screen": "لوحة التحكم"
+  "assistant_open": "افتح اللوحة واكتب سؤالًا",
+  "assistant_screen": "لوحة التحكم"
 }

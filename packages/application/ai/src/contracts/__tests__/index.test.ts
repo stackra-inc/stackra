@@ -1,7 +1,7 @@
 /**
  * Stackra file contract:
  * Purpose: the consumer contract of the `./contracts` entry of @stackra/ai: the six runtime ports, the run
- *          enums, the client tool enums, the Tamo part enums, the `PageReader` port and `PageReadRefusal`, the
+ *          enums, the client tool enums, the assistant part enums, the `PageReader` port and `PageReadRefusal`, the
  *          `RemoteToolSource` port and `RemoteToolRefusal` are exported, nothing else is as a value, and the exchanged records resolve.
  * Boundary: test only; imports the stand-in barrel through its `#contracts` alias.
  * Runtime: node (vitest)
@@ -17,9 +17,9 @@ import type {
   ProductHint,
   RecordScope,
   RunRecord,
-  TamoDataPartType,
-  TamoPartData,
-  TamoPartKind,
+  AssistantDataPartType,
+  AssistantPartData,
+  AssistantPartKind,
   ToolCallRecord,
   ToolCallResult,
 } from "#contracts/index";
@@ -41,9 +41,9 @@ describe("@stackra/ai/contracts", () => {
       "RunStatus",
       "RunStore",
       "SurfaceKind",
-      "TamoChartKind",
-      "TamoMetricFormat",
-      "TamoPartKind",
+      "AssistantChartKind",
+      "AssistantMetricFormat",
+      "AssistantPartKind",
       "ToolCallOutcome",
       "ToolDispatcher",
     ]);
@@ -54,11 +54,11 @@ describe("@stackra/ai/contracts", () => {
     expectTypeOf<ClientToolRow["risk"]>().toEqualTypeOf<"L0">();
   });
 
-  it("maps every Tamo part kind to its data and its data part type", () => {
-    expectTypeOf<keyof TamoPartData>().toEqualTypeOf<TamoPartKind>();
+  it("maps every assistant part kind to its data and its data part type", () => {
+    expectTypeOf<keyof AssistantPartData>().toEqualTypeOf<AssistantPartKind>();
     expectTypeOf<
-      Extract<TamoDataPartType, "data-tamo-widget_ref">
-    >().toEqualTypeOf<"data-tamo-widget_ref">();
+      Extract<AssistantDataPartType, "data-assistant-widget_ref">
+    >().toEqualTypeOf<"data-assistant-widget_ref">();
   });
 
   it("resolves the exchanged records", () => {

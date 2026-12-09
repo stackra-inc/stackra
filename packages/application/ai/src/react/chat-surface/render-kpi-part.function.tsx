@@ -1,6 +1,6 @@
 /**
  * Stackra file contract:
- * Purpose: `renderKpiPart`, the default renderer of a `data-tamo-kpi` part: one figure as a @stackra/ui `Kpi`, several
+ * Purpose: `renderKpiPart`, the default renderer of a `data-assistant-kpi` part: one figure as a @stackra/ui `Kpi`, several
  *          as `Stat`s in a `KpiGroup`. A `number` figure is drawn by the Stat (locale digits, the previous period's
  *          line, the trend); a `money` (in its currency), `percent` or `duration` figure is written first and shows
  *          its trend against the previous figure.
@@ -8,12 +8,12 @@
  *           skipped, and a part with none draws nothing. Percentages are fractions (0.12 is 12%), money is in major
  *           units and durations are seconds, as @stackra/ui's value components read them.
  * Runtime: browser
- * Governing contract: ADR 0504 (module UI kits); ADR 0507 (Ask Tamo); ADR 0165 (UI through @stackra/ui).
+ * Governing contract: ADR 0504 (module UI kits); ADR 0507 (Ask AI); ADR 0165 (UI through @stackra/ui).
  */
 import { Kpi, KpiGroup, Stat } from "@stackra/ui/react";
 import type { ReactNode } from "react";
 
-import { TamoMetricFormat } from "#contracts/enums/tamo-metric-format.enum";
+import { AssistantMetricFormat } from "#contracts/enums/assistant-metric-format.enum";
 
 /** One figure as a Stat draws it. */
 interface Figure {
@@ -52,13 +52,13 @@ const durationOf = (seconds: number): string => {
 
 /** The figure written by its format, or undefined for a plain number (the Stat writes it). */
 const writtenOf = (value: number, format: unknown, currency: unknown): string | undefined => {
-  if (format === TamoMetricFormat.Money && typeof currency === "string")
+  if (format === AssistantMetricFormat.Money && typeof currency === "string")
     return new Intl.NumberFormat(undefined, { style: "currency", currency }).format(value);
-  if (format === TamoMetricFormat.Percent)
+  if (format === AssistantMetricFormat.Percent)
     return new Intl.NumberFormat(undefined, { style: "percent", maximumFractionDigits: 1 }).format(
       value,
     );
-  if (format === TamoMetricFormat.Duration) return durationOf(value);
+  if (format === AssistantMetricFormat.Duration) return durationOf(value);
   return undefined;
 };
 

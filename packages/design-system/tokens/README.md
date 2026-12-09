@@ -185,7 +185,7 @@ success, warning, danger, ai, loading) has a mark (its icon or dot), a text colo
 Tailwind and Uniwind colour as well. By default (`FEEDBACK_FAMILY`) success, warning and danger take HeroUI's soft
 foreground as mark and text, its soft tone as fill and the status colour as edge (what an Alert, a soft Chip and a
 toast bar paint today); neutral is the foreground on the default soft fill; `ai` has no colour of its own (the AI
-mark's `tamo-name` and Tamo's glow as edge, on the neutral fill); `loading` is neutral with a muted mark. `@stackra/ui`
+mark's `assistant-name` and the assistant's glow as edge, on the neutral fill); `loading` is neutral with a muted mark. `@stackra/ui`
 gives each status an icon and a word, so none is colour alone.
 
 A theme overrides either set with `surfaces` or `feedback`; each value is a painted name (a role, a palette entry, a

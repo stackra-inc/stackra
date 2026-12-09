@@ -148,7 +148,7 @@ test("Enter still adds a line in the text area and presses the focused button", 
   page,
 }) => {
   await open(page, "light", "en");
-  // Scoped to the live demo: the Ask Tamo demo has a Notes field too.
+  // Scoped to the live demo: the Ask AI demo has a Notes field too.
   const live = example(page, "live");
   const notes = live.getByRole("textbox", { name: "Notes" });
   await notes.fill("one");

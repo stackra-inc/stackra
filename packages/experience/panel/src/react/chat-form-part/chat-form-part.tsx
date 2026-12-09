@@ -5,13 +5,13 @@
  *          is drawn as a screen draws it (`ResourceFormField` over the schema made zod), with `fieldKindOf`'s chat
  *          refinements: long text as a text area, several codes as a multi-select, and an upload (`{ id: "upl_…" }`)
  *          through the host's `upload`.
- * Boundary: draws and checks only; the host fetches the schema (Tamo's `gateway.tool.input_schema@1`) and answers the
+ * Boundary: draws and checks only; the host fetches the schema (the assistant's `gateway.tool.input_schema@1`) and answers the
  *           turn in `onSubmit`, and the action validates the values again when it runs. While the schema loads it
  *           shows a skeleton; a missing or unreadable schema shows a line saying the form cannot be shown. A reference
  *           is entered as its public id until a picker can name the model's options query.
  * Runtime: browser
- * Governing contract: ADR 0307 (form keys are paths of the input); ADR 0055 (thin field adapters); ADR 0507 (Ask Tamo);
- *                     Tamo spec generative-ui-tools-artifacts (G3)
+ * Governing contract: ADR 0307 (form keys are paths of the input); ADR 0055 (thin field adapters); ADR 0507 (Ask AI);
+ *                     spec generative-ui-tools-artifacts (G3)
  */
 import { useTranslation } from "@stackra/i18n/react";
 import { useSchemaField, useZodFormHandle } from "@stackra/ui/form";

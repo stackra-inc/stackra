@@ -28,13 +28,13 @@ const registered: Registered[] = [];
 const REGISTRY = "111122223333.dkr.ecr.me-central-1.amazonaws.com";
 
 const PLAN: RuntimePlan = {
-  project: "tamo",
+  project: "acme",
   environment: "staging",
   queues: [],
   caches: [],
   buckets: [],
   databases: [],
-  workloads: [gotenbergWorkload("pdf", "tamo-staging-pdf", "small", "staging")],
+  workloads: [gotenbergWorkload("pdf", "acme-staging-pdf", "small", "staging")],
   cost: { items: [], monthlyUsd: 0 },
 };
 
@@ -77,7 +77,7 @@ beforeAll(async () => {
 
 describe("awsWorkloads for a gotenberg engine", () => {
   it("pulls the pinned image through the ECR registry", () => {
-    const task = resource("TaskDefinition", "tamo-staging-pdf").inputs;
+    const task = resource("TaskDefinition", "acme-staging-pdf").inputs;
     const [container] = JSON.parse(String(task["containerDefinitions"])) as {
       image: string;
       command: string[];
@@ -91,13 +91,13 @@ describe("awsWorkloads for a gotenberg engine", () => {
     expect(container?.secrets).toEqual([
       {
         name: "GOTENBERG_API_BASIC_AUTH_PASSWORD",
-        valueFrom: "/tamo/staging/workloads/pdf/GOTENBERG_API_BASIC_AUTH_PASSWORD",
+        valueFrom: "/acme/staging/workloads/pdf/GOTENBERG_API_BASIC_AUTH_PASSWORD",
       },
     ]);
   });
 
   it("gives it its own group: in on 3000 from the consumers, out on 443 only", () => {
-    const group = resource("SecurityGroup", "tamo-staging-pdf-sg").inputs;
+    const group = resource("SecurityGroup", "acme-staging-pdf-sg").inputs;
 
     expect(group["ingress"]).toEqual([
       expect.objectContaining({
@@ -115,9 +115,9 @@ describe("awsWorkloads for a gotenberg engine", () => {
   it("runs it on FARGATE_SPOT with the cluster's capacity providers", () => {
     // the ECS service, not the service-discovery entry of the same name
     const service = registered.find(
-      (entry) => entry.type === "aws:ecs/service:Service" && entry.name === "tamo-staging-pdf",
+      (entry) => entry.type === "aws:ecs/service:Service" && entry.name === "acme-staging-pdf",
     )?.inputs;
-    if (service === undefined) throw new Error("No ECS service tamo-staging-pdf was registered");
+    if (service === undefined) throw new Error("No ECS service acme-staging-pdf was registered");
 
     expect(service["capacityProviderStrategies"]).toEqual([
       expect.objectContaining({ capacityProvider: "FARGATE_SPOT", weight: 1 }),

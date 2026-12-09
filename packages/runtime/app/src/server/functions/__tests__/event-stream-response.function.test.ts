@@ -6,7 +6,7 @@
  *          `: ping` comment; and a caller that goes away cancels the source.
  * Boundary: test only; the sources are in-memory streams and the idle time is shortened.
  * Runtime: node (vitest)
- * Governing contract: ADR 0022; Tamo spec generative-ui-tools-artifacts (G1b: the SSE adapter).
+ * Governing contract: ADR 0022; spec generative-ui-tools-artifacts (G1b: the SSE adapter).
  */
 import { describe, expect, it } from "@stackra/testing";
 import { vi } from "vitest";

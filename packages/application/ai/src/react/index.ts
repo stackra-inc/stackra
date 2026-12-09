@@ -1,7 +1,7 @@
 /**
  * Stackra file contract:
  * Purpose: Stand-in barrel: the `./react` entry of @stackra/ai, the AI module UI kit (`ChatSurface` with its Props, part renderers and default renderers, and
- *          ADR 0507's Tamo provider, slot hook, settings resolver and offline mock client) until `stackra gen` writes the entry barrels (STA-339).
+ *          ADR 0507's assistant provider, slot hook, settings resolver and offline mock client) until `stackra gen` writes the entry barrels (STA-339).
  * Boundary: names each re-export and declares nothing; the block depends on
  *           @stackra/ui, never the reverse, and never reaches ./node (ADR 0504).
  * Runtime: browser
@@ -12,13 +12,13 @@ export type { ChatSurfaceProps } from "#react/chat-surface/chat-surface.props";
 export type { ChatPartRenderers } from "#react/chat-surface/chat-part-renderers.type";
 export type { ChatPartOptions } from "#react/chat-surface/chat-part-options.type";
 export { defaultChatPartRenderers } from "#react/chat-surface/default-chat-part-renderers.constant";
-export { TamoProvider } from "#react/tamo/tamo-provider";
-export type { TamoProviderProps } from "#react/tamo/tamo-provider.props";
-export { useTamoSlot } from "#react/tamo/use-tamo-slot";
-export { createMockTamoClient } from "#react/tamo/create-mock-tamo-client.function";
-export type { MockTamoClientOptions } from "#react/tamo/mock-tamo-client-options.type";
-export { resolveTamoEnabled } from "#react/tamo/resolve-tamo-enabled.function";
-export type { TamoClient } from "#react/tamo/tamo-client.type";
-export type { TamoRunContext } from "#react/tamo/tamo-run-context.type";
-export type { TamoSetting } from "#react/tamo/tamo-setting.type";
-export type { TamoSettings } from "#react/tamo/tamo-settings.type";
+export { AssistantProvider } from "#react/assistant/assistant-provider";
+export type { AssistantProviderProps } from "#react/assistant/assistant-provider.props";
+export { useAssistantSlot } from "#react/assistant/use-assistant-slot";
+export { createMockAssistantClient } from "#react/assistant/create-mock-assistant-client.function";
+export type { MockAssistantClientOptions } from "#react/assistant/mock-assistant-client-options.type";
+export { resolveAssistantEnabled } from "#react/assistant/resolve-assistant-enabled.function";
+export type { AssistantClient } from "#react/assistant/assistant-client.type";
+export type { AssistantRunContext } from "#react/assistant/assistant-run-context.type";
+export type { AssistantSetting } from "#react/assistant/assistant-setting.type";
+export type { AssistantSettings } from "#react/assistant/assistant-settings.type";

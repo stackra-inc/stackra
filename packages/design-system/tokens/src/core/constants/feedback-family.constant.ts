@@ -4,13 +4,13 @@
  *          success, warning and danger the mark and text are HeroUI's soft foreground (what an Alert's icon and title
  *          paint today), the fill its soft tone (a soft Chip's) and the edge the status colour (a toast bar's). Neutral
  *          is the default tone's foreground on the default soft fill. AI has no colour of its own: the AI mark's colour
- *          (`tamo-name`, as `AiMark` draws it) and Tamo's glow as its edge on the neutral fill. Loading is neutral with a
+ *          (`assistant-name`, as `AiMark` draws it) and the assistant's glow as its edge on the neutral fill. Loading is neutral with a
  *          muted mark, the colour a spinner reads as work in progress.
  * Boundary: data only. Every value names a colour the theme already paints, so adding the family changes no colour
  *           of an existing status; the two new statuses (`ai`, `loading`) are drawn only by the components that take
  *           them. A product theme overrides a status by setting `feedback`.
  * Runtime: isomorphic
- * Governing contract: ADR 0302 (Stackra Design System); ADR 0507 (Tamo's mark); STA-3748 (the feedback family).
+ * Governing contract: ADR 0302 (Stackra Design System); ADR 0507 (the assistant's mark); STA-3748 (the feedback family).
  */
 import type { ThemeFeedback } from "#contracts/types/theme-feedback.type";
 
@@ -35,10 +35,10 @@ export const FEEDBACK_FAMILY: ThemeFeedback = Object.freeze({
   warning: soft("warning"),
   danger: soft("danger"),
   ai: Object.freeze({
-    mark: "tamo-name",
+    mark: "assistant-name",
     text: "foreground",
     fill: "default-soft",
-    edge: "tamo-glow-mid",
+    edge: "assistant-glow-mid",
   }),
   loading: Object.freeze({
     mark: "muted",

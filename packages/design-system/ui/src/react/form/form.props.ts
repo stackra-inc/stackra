@@ -11,7 +11,7 @@ import type { KeyboardEventHandler } from "react";
 import type { FieldValues } from "react-hook-form";
 import type { FormContractProps } from "#contracts/types/form-contract-props.type";
 import type { SchemaFormHandle } from "#form/types/schema-form-handle.type";
-import type { TamoFieldHint } from "#contracts/types/tamo-field-hint.type";
+import type { AssistantFieldHint } from "#contracts/types/assistant-field-hint.type";
 
 /**
  * Props of the web Form: the shared contract, `isSubmitOnModEnter`, the schema form `T` with its `submit`, and HeroUI
@@ -39,12 +39,12 @@ export type FormProps<T extends FieldValues = FieldValues> = FormContractProps &
   /** Where a valid submit posts its values, such as a route's `useSubmit()`; needs `form`. */
   readonly submit?: ((values: Readonly<Record<string, unknown>>) => Promise<void>) | undefined;
   /**
-   * False to leave out Tamo's "Fill from text" (offered with `form`, the AI module installed and Tamo on for the
+   * False to leave out the assistant's "Fill from text" (offered with `form`, the AI module installed and the assistant on for the
    * screen, ADR 0507).
    */
   readonly ai?: boolean | undefined;
-  /** The fields Tamo may fill from text; left out, the form's plain text inputs and areas. */
-  readonly aiFields?: readonly TamoFieldHint[] | undefined;
+  /** The fields the assistant may fill from text; left out, the form's plain text inputs and areas. */
+  readonly aiFields?: readonly AssistantFieldHint[] | undefined;
 } & Omit<
     FormRootProps,
     keyof FormContractProps | "isSubmitOnModEnter" | "submitShortcut" | "onKeyDown"

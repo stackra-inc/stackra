@@ -1781,71 +1781,71 @@
     "propsCount": 16,
     "react": true
   },
-  "free/tamo-ask-box": {
+  "free/assistant-ask-box": {
     "native": true,
     "partsCount": 1,
     "propsCount": 9,
     "react": true
   },
-  "free/tamo-button": {
+  "free/assistant-button": {
     "native": true,
     "partsCount": 1,
     "propsCount": 49,
     "react": true
   },
-  "free/tamo-collection-tools": {
+  "free/assistant-collection-tools": {
     "partsCount": 1,
     "propsCount": 4,
     "react": true
   },
-  "free/tamo-draft-review": {
+  "free/assistant-draft-review": {
     "native": true,
     "partsCount": 1,
     "propsCount": 9,
     "react": true
   },
-  "free/tamo-field-assist": {
+  "free/assistant-field-assist": {
     "native": true,
     "partsCount": 1,
     "propsCount": 7
   },
-  "free/tamo-ghost-text": {
+  "free/assistant-ghost-text": {
     "native": true,
     "partsCount": 1,
     "propsCount": 6,
     "react": true
   },
-  "free/tamo-launcher": {
+  "free/assistant-launcher": {
     "native": true,
     "partsCount": 2,
     "propsCount": 4,
     "react": true
   },
-  "free/tamo-mark": {
+  "free/assistant-mark": {
     "native": true,
     "partsCount": 1,
     "propsCount": 4,
     "react": true
   },
-  "free/tamo-marker": {
+  "free/assistant-marker": {
     "native": true,
     "partsCount": 1,
     "propsCount": 3,
     "react": true
   },
-  "free/tamo-menu": {
+  "free/assistant-menu": {
     "native": true,
     "partsCount": 1,
     "propsCount": 11,
     "react": true
   },
-  "free/tamo-panel": {
+  "free/assistant-panel": {
     "native": true,
     "partsCount": 1,
     "propsCount": 1,
     "react": true
   },
-  "free/tamo-status-line": {
+  "free/assistant-status-line": {
     "native": true,
     "partsCount": 1,
     "propsCount": 6,

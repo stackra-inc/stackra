@@ -44,8 +44,8 @@ import { DateCalendar } from "#react/date-picker/date-calendar";
 import { DatePresets } from "#react/date-picker/date-presets";
 import { useUiText } from "#react/hooks/use-ui-text";
 import type { DatePickerProps } from "#react/date-picker/date-picker.props";
-import { TamoDateAsk } from "#react/date-picker/tamo-date-ask";
-import { useTamo } from "#react/hooks/use-tamo";
+import { AssistantDateAsk } from "#react/date-picker/assistant-date-ask";
+import { useAssistant } from "#react/hooks/use-assistant";
 
 /**
  * A segment and the calendar button are at least 24 CSS pixels each way: HeroUI's segment is about 20 pixels high and,
@@ -94,8 +94,8 @@ export function DatePicker({
   ...rest
 }: DatePickerProps): ReactElement {
   const t = useUiText();
-  const tamo = useTamo({ field: rest.name }, ai !== false && !isReadOnly);
-  // The picker holds its own day and open state, so a day Tamo proposes can be applied and the popover closed.
+  const assistant = useAssistant({ field: rest.name }, ai !== false && !isReadOnly);
+  // The picker holds its own day and open state, so a day the assistant proposes can be applied and the popover closed.
   const [ownValue, setOwnValue] = useState<CalendarDate | null>(defaultValue ?? null);
   const [ownOpen, setOwnOpen] = useState(defaultOpen ?? false);
   const day = value === undefined ? ownValue : value;
@@ -151,9 +151,9 @@ export function DatePicker({
         {/* A popover with no dialog inside is the dialog itself, and a dialog needs a name. */}
         <HeroDatePicker.Popover aria-label={calendarButtonLabel}>
           <div className="grid gap-3">
-            {tamo ? (
-              <TamoDateAsk
-                slot={tamo}
+            {assistant ? (
+              <AssistantDateAsk
+                slot={assistant}
                 isRange={false}
                 today={from}
                 onPick={(date) => {

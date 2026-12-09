@@ -40,10 +40,10 @@
     "placed": "Placed",
     "gift_order": "Gift order"
   },
-  "tamo": {
+  "assistant": {
     "label": "Orders",
-    "search": "Search the orders with Ask Tamo",
-    "hint": "Press Ask Tamo and write: paid orders over 500, newest first",
+    "search": "Search the orders with Ask AI",
+    "hint": "Press Ask AI and write: paid orders over 500, newest first",
     "screen": "Orders"
   }
 }

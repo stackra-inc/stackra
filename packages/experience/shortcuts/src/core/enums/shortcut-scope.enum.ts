@@ -10,7 +10,7 @@ import { Enum } from "@stackra/contracts";
 
 /** The scopes, from the widest to the narrowest. */
 export const ShortcutScope = Enum.of({
-  /** Always listening (the palette, the cheat sheet, Ask Tamo). */
+  /** Always listening (the palette, the cheat sheet, Ask AI). */
   App: "app",
   /** The current page; paused while a modal, drawer or popover is open. */
   Page: "page",

@@ -422,7 +422,7 @@ describe("the tenant of a call", () => {
       [unknown, { id: ID_A, path: platformScope.path }],
       platformScope,
     ];
-    // an agent with a tenant of its own, and one that carries only its human's (Tamo's background agent)
+    // an agent with a tenant of its own, and one that carries only its human's (the assistant's background agent)
     for (const agent of [agentOfA, agentForA])
       for (const at of cases) {
         const { driver, withTenant, withScope, transaction } = setUp();

@@ -13,6 +13,6 @@ export interface CommentRules {
   /** Whether a comment may be shared with external participants. */
   readonly sharedComments: boolean;
 
-  /** The assistant's display handle (`Tamo`); null while the assistant may not be mentioned. */
+  /** The assistant's display handle (`AI`); null while the assistant may not be mentioned. */
   readonly assistantHandle: string | null;
 }

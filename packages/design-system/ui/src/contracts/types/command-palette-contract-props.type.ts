@@ -24,6 +24,6 @@ export interface CommandPaletteContractProps extends OpenStateContractProps {
   readonly hotkey?: string | false | undefined;
   /** False leaves out the "Actions" section, which lists every action the shortcut registry holds. Defaults to true. */
   readonly hasRegisteredActions?: boolean | undefined;
-  /** False to leave out the "Ask Tamo" entry (shown with the AI module installed and on for the screen, ADR 0507). */
+  /** False to leave out the "Ask AI" entry (shown with the AI module installed and on for the screen, ADR 0507). */
   readonly ai?: boolean | undefined;
 }

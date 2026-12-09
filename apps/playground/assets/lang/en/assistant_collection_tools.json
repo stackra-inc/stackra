@@ -1,0 +1,6 @@
+{
+  "label": "Orders",
+  "screen": "Orders",
+  "hint": "Select a few rows, then press Ask AI to summarise them, fill a column or filter in words.",
+  "filled": "{count, plural, one {the assistant filled # cell.} other {the assistant filled # cells.}}"
+}

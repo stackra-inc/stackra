@@ -297,8 +297,8 @@ export const STACKRA_THEME = defineTheme({
     // A toast rising from its edge and leaving (HeroUI: 350ms in, 300ms kept mounted out).
     "toast-in": { duration: "350ms", easing: "cubic-bezier(0.32, 0.72, 0, 1)" },
     "toast-out": { duration: "300ms", easing: "cubic-bezier(0.4, 0, 1, 1)" },
-    // ADR 0507: one sweep of Tamo's working shimmer round its glow border; a loop, so linear to join seamlessly.
-    "tamo-shimmer": { duration: "1600ms", easing: "linear" },
+    // ADR 0507: one sweep of the assistant's working shimmer round its glow border; a loop, so linear to join seamlessly.
+    "assistant-shimmer": { duration: "1600ms", easing: "linear" },
   },
   // ADR 0501, the motion family: the springs keep the feel the segment thumb (snappy) and the tab indicator (bouncy)
   // already played.

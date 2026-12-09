@@ -139,6 +139,6 @@
   "grid_virtual_hint": "عشرة آلاف صف قابل للتعديل: تنقّل بالأسهم وPage Up وPage Down، ولا يُرسم إلا ما يظهر منها.",
   "list_virtual_label": "عشرة آلاف عميل",
   "list_virtual_hint": "لا يُرسم إلا ما يظهر من الصفوف، وتتنقّل الأسهم بينها جميعًا.",
-  "tamo_label": "الطلبات مع «اسأل تامو»",
-  "tamo_screen": "الطلبات"
+  "assistant_label": "الطلبات مع «اسأل المساعد»",
+  "assistant_screen": "الطلبات"
 }

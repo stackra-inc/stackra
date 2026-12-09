@@ -8,7 +8,7 @@
     "label": "Campaign dates",
     "button": "Choose the campaign dates"
   },
-  "tamo": {
+  "assistant": {
     "label": "Report period",
     "hint": "Open the calendar and write: last month",
     "screen": "Reports"

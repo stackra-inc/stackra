@@ -1,13 +1,13 @@
 /**
  * Stackra file contract:
- * Purpose: `renderQuestionPart`, the default renderer of a `data-tamo-question` part: with the turn's `onAnswer`, a
+ * Purpose: `renderQuestionPart`, the default renderer of a `data-assistant-question` part: with the turn's `onAnswer`, a
  *          @stackra/ui `QuestionnaireCard` of the one question (one choice, several, or free text when it has no
  *          choices) whose sent answer calls `onAnswer(questionId, { [questionId]: answer })`; without it, the question
  *          and its choices as read-only text.
  * Boundary: pure over the part's data, read defensively: without a string id and prompt it draws nothing, and a choice
  *           without a string value and label is skipped. It answers nothing itself: the host's `onAnswer` does.
  * Runtime: browser
- * Governing contract: ADR 0504 (module UI kits); ADR 0507 (Ask Tamo); ADR 0165 (UI through @stackra/ui).
+ * Governing contract: ADR 0504 (module UI kits); ADR 0507 (Ask AI); ADR 0165 (UI through @stackra/ui).
  */
 import type { ChoiceOption } from "@stackra/ui/contracts";
 import { QuestionnaireCard, Text } from "@stackra/ui/react";
