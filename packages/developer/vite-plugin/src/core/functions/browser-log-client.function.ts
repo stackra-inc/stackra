@@ -9,8 +9,9 @@
  *          field name before it writes the message.
  * Boundary: returns source text only. The script runs once per page, sends with `fetch` (`keepalive`, a custom header
  *           so a cross-site page cannot post the same way), swallows its own failures so it never logs about itself,
- *           and never changes what the console prints.
- * Runtime: node (the text it returns runs in the browser)
+ *           and never changes what the console prints. The function runs in the dev server (node); the text it
+ *           returns runs in the browser.
+ * Runtime: node
  * Governing contract: ADR 0282 (decision 5); STA-2889.
  */
 
