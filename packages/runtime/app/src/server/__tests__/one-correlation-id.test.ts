@@ -88,7 +88,7 @@ let logger: ChannelLoggerDriver;
 
 /** Places an order: logs one line, and refuses when asked to. */
 class PlaceOrderAction extends Action({
-  key: "orders.order.place",
+  key: "order.place",
   actors: [ActorKind.Anonymous],
   idempotency: Idempotency.Never,
 }) {
