@@ -41,6 +41,7 @@ own cursor; the inbox runs each received event once.
 | `coalesceChanges`                                                      | `.`           | one change per row of a run, a later change superseding an earlier one         |
 | `MemoryChangeFeedDriver`                                               | `.`           | the change log of a test or a single process                                   |
 | `UnknownEventError`                                                    | `.`           | `unknown_event` (retryable): a received wire name this process does not know   |
+| `ActorMismatchError`                                                   | `.`           | `actor_mismatch` (forbidden, never retried): a received event whose actor does not belong to its scope |
 | `MemoryOutboxDriver`, `MemoryInboxDriver`                              | `.`           | the stores of a test or a single process                                       |
 | `OutboxConfig`, `OutboxConfig$`, `OutboxOptions`                       | `.`           | key `outbox`: `driver`, `publisher`, `batchWindowSeconds` (0-60), retention    |
 | `OutboxDriver`, `InboxDriver`, `ChangeFeed`, `EventPublisher`          | `./contracts` | the ports                                                                      |
@@ -93,6 +94,26 @@ verified and hands it to listeners as `ctx.producer`. A generated subscription c
 (else the event runs with no producer); the cross-app inbox passes the verified signer, the in-process publisher its
 own relay's stamp. A listener that must act on one service's events only (the approval executor) checks
 `ctx.producer`, never `ctx.actor`.
+
+### Which actor a receipt runs as
+
+The envelope carries its actor (`meta.actor`) and its scope, both from the producer's body. Where `ScopeOwnership` is
+bound (`@stackra/tenancy` binds it) and a `CallIsolation` is bound, the inbox runs each receipt as that actor in that
+scope only if the actor's scope owns the envelope's. It never falls back to the platform actor (`ActorKind.System`):
+`CallIsolation` gives that actor the tenant of the scope it is handed and the policy gives it every permission, so a
+forged or buggy envelope would run its listeners as the most privileged actor of the tenant it names (STA-3981).
+
+- An actor that fails the ownership check is **refused**: `receive` throws `ActorMismatchError` (`actor_mismatch`)
+  before it claims the id, so no listener runs and nothing is recorded. It logs `outbox.inbox_actor_mismatch` at error
+  level by event id and type only, and adds one to the `outbox.inbox.actor_mismatch` counter when a `Metrics` port is
+  bound. The transport dead-letters the delivery: the cross-app inbox answers `403` (the producer dead-letters a 4xx at
+  once), the in-process relay records a failed delivery (dead letter `actor_mismatch`), and a queue broker retries
+  it up to its limit and then dead-letters it. Fix the producer, then replay the dead letter.
+- An envelope with **no actor** runs as a no-grants principal (`ActorKind.Anonymous`, id `anon_inbox`): the policy
+  denies it everything and it sets no tenant, so it matches no tenant row. A listener that needs platform power on an
+  event must be given it by the producer, whose job stamps a `job` or `system` actor.
+- Not yet bound: the envelope's scope and actor to its verified producer (which scopes a producer may act in). The
+  ownership check says the actor belongs to the scope, not that this producer may act there (STA-3982).
 
 ```ts
 relay.connect(container);

@@ -4,7 +4,7 @@
  *          answers 204 and runs nothing; `producer` is the verified sender's service whatever the body says; an
  *          unsigned or forged request answers 401, logs the reason (never the body) and records nothing; another pinned
  *          producer's key delivering this producer's event answers 403 and records nothing; a method other
- *          than POST answers 405; a body that is not JSON, an envelope that breaks its schema, data that breaks the
+ *          than POST answers 405; an actor that does not belong to its envelope's scope answers 403 (STA-3981); a body that is not JSON, an envelope that breaks its schema, data that breaks the
  *          event's schema and an unknown event answer 422 and record nothing; a newer version than this process reads
  *          answers 204 and waits; a throwing inbox propagates (the route answers a 5xx and the producer retries);
  *          header names match without case.
@@ -35,6 +35,7 @@ import { OUTBOX_LOG_EVENTS } from "#core/constants/outbox-log-events.constant";
 import { ContractInboxVerifierDriver } from "#core/drivers/contract-inbox-verifier.driver";
 import { Ed25519EventSignerDriver } from "#core/drivers/ed25519-event-signer.driver";
 import { MemoryInboxDriver } from "#core/drivers/memory-inbox.driver";
+import { ActorMismatchError } from "#core/errors/actor-mismatch.error";
 import { registerEventNames } from "#core/functions/register-event-names.function";
 import { InboxService } from "#node/services/inbox.service";
 import { RelayInboxService } from "#node/services/relay-inbox.service";
@@ -252,6 +253,15 @@ describe(RelayInboxService, () => {
       },
     });
     await expect(service.receive(await request(bodyOf()))).rejects.toThrow("listener down");
+  });
+
+  it("answers 403 to a verified envelope whose actor does not belong to its scope, which the producer dead-letters (STA-3981)", async () => {
+    const { service } = inboxOf({
+      receive: async () => {
+        throw ActorMismatchError.create({ eventId: "evt_1", type: "payments.payment.captured.v1" });
+      },
+    });
+    await expect(service.receive(await request(bodyOf()))).resolves.toBe(403);
   });
 
   it("matches header names without case and takes a raw byte body", async () => {

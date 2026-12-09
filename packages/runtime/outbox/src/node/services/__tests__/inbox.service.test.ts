@@ -10,7 +10,11 @@
  *          its change's `up` and runs the listener once with the current version, and a newer version than this
  *          process reads is left unclaimed (stackra-403). Listeners and relays see as `ctx.producer` only the producer
  *          the caller's transport verified, never the envelope's own or one its metadata claims (STA-1792); on a
- *          topic, the owner only when the publishing relay's stamp names it too.
+ *          topic, the owner only when the publishing relay's stamp names it too. An actor that fails the bound
+ *          `ScopeOwnership` is refused (`ActorMismatchError`) before the claim and never run as the platform actor: its
+ *          listeners do not run, the id is not recorded, it is logged as `outbox.inbox_actor_mismatch` and counted on a
+ *          bound `Metrics` (STA-3981); an envelope with no actor runs as a no-grants principal, never as the platform
+ *          actor.
  * Boundary: test only; the memory inbox, the real bus with a fixed clock, and a stand-in database that records the
  *           scopes it opens.
  * Runtime: node (vitest)
@@ -18,10 +22,11 @@
  */
 import { CallIsolation, ScopeOwnership } from "@stackra/actions/contracts";
 import { Driver } from "@stackra/container";
-import { ActorKind, Logger } from "@stackra/contracts";
+import { ActorKind, Logger, Metrics } from "@stackra/contracts";
 import type { Actor, Clock, ScopeRef } from "@stackra/contracts";
 import type { Database } from "@stackra/database";
 import { EventBus, IntegrationEvent, Listener, type ListenerContext } from "@stackra/events";
+import { isRefusal } from "@stackra/errors";
 import { describe, expect, it } from "@stackra/testing";
 import { registerSchemas } from "@stackra/validation";
 import { Change, registerChanges } from "@stackra/versioning";
@@ -29,6 +34,7 @@ import { z } from "zod";
 
 import type { EventEnvelope } from "#contracts/index";
 import { MemoryInboxDriver } from "#core/drivers/memory-inbox.driver";
+import { ActorMismatchError } from "#core/errors/actor-mismatch.error";
 import { UnknownEventError } from "#core/errors/unknown-event.error";
 import { registerEventNames } from "#core/functions/register-event-names.function";
 import { registerRelays } from "#core/functions/register-relays.function";
@@ -148,7 +154,7 @@ describe(InboxService, () => {
     expect(scopes).toEqual([SCOPE, []]);
   });
 
-  it("runs each receipt through a bound CallIsolation as the envelope's actor, or a platform actor", async () => {
+  it("runs each receipt through a bound CallIsolation as the envelope's actor, or a no-grants principal, never the platform actor", async () => {
     const { inbox, scopes, listener } = inboxWithListener();
     const runs: [Actor, ScopeRef | readonly ScopeRef[] | undefined, boolean][] = [];
     class Recording extends Driver(CallIsolation) {
@@ -172,8 +178,9 @@ describe(InboxService, () => {
     await inbox.receive(envelope({ id: "evt_B" }));
     expect(runs).toEqual([
       [actor, SCOPE, false],
-      [{ kind: ActorKind.System, id: "sys_inbox" }, undefined, false],
+      [{ kind: ActorKind.Anonymous, id: "anon_inbox" }, undefined, false],
     ]);
+    expect(runs.some(([ran]) => ran.kind === ActorKind.System)).toBe(false);
     expect(scopes).toEqual([]);
     expect(listener.seen).toHaveLength(2);
     inbox.disconnect();
@@ -181,8 +188,8 @@ describe(InboxService, () => {
     expect(scopes).toEqual([[]]);
   });
 
-  it("downgrades an actor whose scope does not own the envelope's to the platform actor, and logs it without values", async () => {
-    const { inbox } = inboxWithListener();
+  it("refuses an actor whose scope does not own the envelope's: nothing runs as any actor, the id is not recorded, and it is logged and counted without values (STA-3981)", async () => {
+    const { inbox, driver, listener } = inboxWithListener();
     const runs: Actor[] = [];
     class Recording extends Driver(CallIsolation) {
       run<T>(actor: Actor, _scope: unknown, work: () => Promise<T>): Promise<T> {
@@ -195,22 +202,36 @@ describe(InboxService, () => {
         return actor.scopeId === SCOPE.id;
       }
     }
-    const warnings: [string, Readonly<Record<string, unknown>> | undefined][] = [];
+    const errors: [string, Readonly<Record<string, unknown>> | undefined][] = [];
+    const warnings: string[] = [];
     class Lines extends Logger {
       debug(): void {}
 
       info(): void {}
 
-      error(): void {}
-
-      warn(event: string, fields?: Readonly<Record<string, unknown>>): void {
-        warnings.push([event, fields]);
+      error(event: string, fields?: Readonly<Record<string, unknown>>): void {
+        errors.push([event, fields]);
       }
+
+      warn(event: string): void {
+        warnings.push(event);
+      }
+    }
+    const counters: [string, number, Readonly<Record<string, unknown>> | undefined][] = [];
+    class Counting extends Driver(Metrics) {
+      counter(name: string, delta: number, attributes?: Readonly<Record<string, unknown>>): void {
+        counters.push([name, delta, attributes]);
+      }
+
+      histogram(): void {}
+
+      gauge(): void {}
     }
     const bound = new Map<unknown, object>([
       [CallIsolation, new Recording()],
       [ScopeOwnership, new OwnsAcme()],
       [Logger, new Lines()],
+      [Metrics, new Counting()],
     ]);
     inbox.connect({
       has: (type) => bound.has(type),
@@ -219,11 +240,55 @@ describe(InboxService, () => {
     const own: Actor = { kind: ActorKind.Service, id: "svc_orders", scopeId: SCOPE.id };
     const other: Actor = { kind: ActorKind.Service, id: "svc_orders", scopeId: "scp_other" };
     await inbox.receive(envelope({ scope: SCOPE, meta: { actor: own } }));
-    await inbox.receive(envelope({ id: "evt_B", scope: SCOPE, meta: { actor: other } }));
-    expect(runs).toEqual([own, { kind: ActorKind.System, id: "sys_inbox" }]);
-    expect(warnings).toEqual([
-      ["outbox.actor_downgraded", { eventId: "evt_B", type: "orders.order.paid.v1" }],
+    const forged = envelope({ id: "evt_B", scope: SCOPE, meta: { actor: other } });
+    await expect(inbox.receive(forged)).rejects.toSatisfy((error: unknown) =>
+      isRefusal(error, ActorMismatchError),
+    );
+    // only the owned actor ran, and never the platform actor
+    expect(runs).toEqual([own]);
+    expect(runs.some((actor) => actor.kind === ActorKind.System)).toBe(false);
+    expect(listener.seen).toHaveLength(1);
+    // the refused id was not recorded, so a corrected redelivery can still run
+    await expect(driver.claim("evt_B", NOON)).resolves.toBe(true);
+    expect(errors).toEqual([
+      ["outbox.inbox_actor_mismatch", { eventId: "evt_B", type: "orders.order.paid.v1" }],
     ]);
+    expect(warnings).toEqual([]);
+    expect(counters).toEqual([
+      ["outbox.inbox.actor_mismatch", 1, { type: "orders.order.paid.v1" }],
+    ]);
+  });
+
+  it("refuses a mismatched actor with no logger or metrics bound, and its refusal carries the ids only", async () => {
+    const { inbox } = inboxWithListener();
+    class Recording extends Driver(CallIsolation) {
+      run<T>(_actor: Actor, _scope: unknown, work: () => Promise<T>): Promise<T> {
+        return work();
+      }
+    }
+    class OwnsNothing extends Driver(ScopeOwnership) {
+      async holds(): Promise<boolean> {
+        return false;
+      }
+    }
+    const bound = new Map<unknown, object>([
+      [CallIsolation, new Recording()],
+      [ScopeOwnership, new OwnsNothing()],
+    ]);
+    inbox.connect({
+      has: (type) => bound.has(type),
+      get: <T extends object>(type: unknown) => bound.get(type) as T,
+    });
+    const actor: Actor = { kind: ActorKind.System, id: "sys_forged", scopeId: "scp_other" };
+    const refused = await inbox
+      .receive(envelope({ scope: SCOPE, meta: { actor } }))
+      .catch((error: unknown) => error);
+    expect(isRefusal(refused, ActorMismatchError)).toBe(true);
+    expect((refused as ActorMismatchError).code).toBe("actor_mismatch");
+    expect((refused as ActorMismatchError).details).toEqual({
+      eventId: "evt_A",
+      type: "orders.order.paid.v1",
+    });
   });
 
   it("refuses an unknown wire name before claiming the id", async () => {

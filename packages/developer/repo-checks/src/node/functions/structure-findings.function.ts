@@ -2,7 +2,8 @@
  * Stackra file contract:
  * Purpose: `structureFindings(context, options)`, the `structure` phase of `stackra check` (what `pnpm validate` ran
  *          as validate-repository.mjs, minus the config and catalogue checks): test placement and forbidden files,
- *          the runway schemas and files, member imports, raw SQL reasons, the Expo form factor and window sizing, the
+ *          the runway schemas and files, member imports, raw SQL reasons, no platform actor made as a fallback in
+ *          the runtime packages (ADR 0495, STA-3981), the Expo form factor and window sizing, the
  *          native module packages (ADR 0478), the Workers driver import closure (ADR 0542 amendment of 2026-12-09), the approval workflows' concurrency groups (STA-2953), row-security tests in the integration tier (ADR 0239), the brand NOTICE, public id prefixes across apps and services, and
  *          per member its manifest, required files and service shape, a notice listing every anonymous-callable call
  *          not in REVIEWED_ANONYMOUS_SURFACES (STA-2025), and in the Stackra repository its npm and
@@ -26,6 +27,7 @@ import { pathToFileURL } from "node:url";
 
 import { REVIEWED_ANONYMOUS_SURFACES } from "#node/constants/reviewed-anonymous-surfaces.constant";
 import { RAW_SQL_BASELINE } from "#node/constants/raw-sql-baseline.constant";
+import { SYSTEM_ACTOR_ALLOWED } from "#node/constants/system-actor-allowed.constant";
 import { TEST_FILE_PATTERN } from "#node/constants/test-file-pattern.constant";
 import { THREAT_MODEL } from "#node/constants/threat-model.constant";
 import { checkThreatModel } from "#node/functions/check-threat-model.function";
@@ -37,6 +39,7 @@ import { checkIsolationTier } from "#node/functions/check-isolation-tier.functio
 import { checkMemberFiles } from "#node/functions/check-member-files.function";
 import { checkMemberMetadata } from "#node/functions/check-member-metadata.function";
 import { checkRawSql } from "#node/functions/check-raw-sql.function";
+import { checkSystemActorFallback } from "#node/functions/check-system-actor-fallback.function";
 import { checkWorkerDriverClosure } from "#node/functions/check-worker-driver-closure.function";
 import { checkWorkerImports } from "#node/functions/check-worker-imports.function";
 import { checkForkingPeers } from "#node/functions/check-forking-peers.function";
@@ -60,6 +63,7 @@ import { fillTemplateTokens } from "#node/functions/fill-template-tokens.functio
 import { isExpoAppConfig } from "#node/functions/is-expo-app-config.function";
 import { isMemberSource } from "#node/functions/is-member-source.function";
 import { isRawSqlSource } from "#node/functions/is-raw-sql-source.function";
+import { isSystemActorSource } from "#node/functions/is-system-actor-source.function";
 import { isWranglerConfig } from "#node/functions/is-wrangler-config.function";
 import { isRunwayFile } from "#node/functions/is-runway-file.function";
 import { anonymousSurfacesOf } from "#node/functions/anonymous-surfaces-of.function";
@@ -263,6 +267,13 @@ export async function structureFindings(
   report("worker-driver-closure", "", checkWorkerDriverClosure(closure));
   for (const p of files.filter(isRawSqlSource))
     report("raw-sql", "", checkRawSql(p, text(p), RAW_SQL_BASELINE[p] ?? 0));
+  // ADR 0495 (amendment of 2026-12-09): runtime source never makes a platform actor as a fallback (STA-3981).
+  for (const p of files.filter(isSystemActorSource))
+    report(
+      "system-actor-fallback",
+      "",
+      checkSystemActorFallback(p, text(p), SYSTEM_ACTOR_ALLOWED[p]),
+    );
   for (const p of files.filter(isExpoAppConfig))
     report("ios-form-factor", "", checkIosFormFactor(p, text(p)));
   report(
