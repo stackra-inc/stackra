@@ -25,6 +25,7 @@ import type { DocsSiteInput } from "#core/types/docs-site-input.type";
 const CONFIG: DocsSiteInput["config"] = {
   name: "Handbook",
   description: "The handbook.",
+  url: "https://docs.acme.test",
   theme: "mint",
   colors: { primary: "#0B0D0F" },
   logo: { light: "logo/light.svg", dark: "logo/dark.svg", href: "/" },
@@ -266,9 +267,11 @@ describe("emitDocsSite with the fumadocs renderer", () => {
     expect(site.files.map((file) => file.path)).toEqual([
       "app/app.css",
       "app/components/footer.tsx",
+      "app/components/search-from-url.tsx",
       "app/components/search.tsx",
       "app/entry.server.tsx",
       "app/icons.ts",
+      "app/lib/head.ts",
       "app/lib/layout.tsx",
       "app/lib/source.ts",
       "app/mdx-components.tsx",
@@ -277,6 +280,7 @@ describe("emitDocsSite with the fumadocs renderer", () => {
       "app/routes/not-found.tsx",
       "app/routes/page.tsx",
       "app/routes/search.ts",
+      "app/seo.json",
       "app/site.json",
       "app/theme.css",
       "content/adr/0001-layout.mdx",
@@ -287,6 +291,9 @@ describe("emitDocsSite with the fumadocs renderer", () => {
       "public/_redirects",
       "public/llms-full.txt",
       "public/llms.txt",
+      "public/robots.txt",
+      "public/site.webmanifest",
+      "public/sitemap.xml",
       "react-router.config.ts",
       "snippets/steps.mdx",
       "tsconfig.json",
@@ -326,7 +333,9 @@ describe("emitDocsSite with the fumadocs renderer", () => {
     expect(routes).toContain('route("*", "routes/page.tsx")');
     expect(route).toContain('import NotFound from "./not-found";');
     expect(route).toContain('const NOT_FOUND_PATH = "404";');
-    expect(route).toContain('if (slugs.join("/") === NOT_FOUND_PATH) return { path: null };');
+    expect(route).toContain(
+      'if (slugs.join("/") === NOT_FOUND_PATH) return { path: null, head: [] };',
+    );
     expect(route).toContain("if (loaderData.path === null) return <NotFound />;");
     // Any other path with no page still throws a 404, so a listed page that lost its file fails the prerender.
     expect(route).toContain('throw new Response("Not found", { status: 404 });');
@@ -336,13 +345,26 @@ describe("emitDocsSite with the fumadocs renderer", () => {
     );
   });
 
-  /** "Figentra Geo · Figentra Geo": the home page's own words are the site's name, so it is titled by them alone. */
+  /**
+   * "Figentra Geo · Figentra Geo": the home page's own words are the site's name, so it is titled by them alone. Since
+   * STA-3788 the title is part of the page's head in app/seo.json, which the route's meta export writes.
+   */
   it("titles the home page by its own words and fails a build whose title repeats a part", () => {
     const site = fumadocs();
+    const heads = JSON.parse(text(site, "app/seo.json")) as Record<
+      string,
+      { tag: string; text?: string }[]
+    >;
     const route = text(site, "app/routes/page.tsx");
     const config = text(site, "react-router.config.ts");
-    expect(route).toContain("const HOME_PAGE = /^index(\\.[A-Za-z-]+)?\\.mdx?$/;");
-    expect(route).toContain('HOME_PAGE.test(path) ? page.title : page.title + " · " + site.name');
+    expect(heads["/"]?.[0]).toEqual({ tag: "title", attributes: {}, text: "Introduction" });
+    expect(heads["/quickstart"]?.[0]).toEqual({
+      tag: "title",
+      attributes: {},
+      text: "Quickstart · Handbook",
+    });
+    expect(route).toContain("export function meta(");
+    expect(route).not.toContain("<title>");
     expect(config).toContain('title.split(" · ")');
     expect(config).toContain("titles repeat a part: ");
   });
@@ -374,6 +396,8 @@ describe("emitDocsSite with the fumadocs renderer", () => {
       "description",
       "logo",
       "favicon",
+      "origin",
+      "icons",
       "links",
       "footer",
       "layout",
@@ -723,9 +747,11 @@ describe("emitDocsSite with locales", () => {
     expect(result.files.map((file) => file.path)).toEqual([
       "app/app.css",
       "app/components/footer.tsx",
+      "app/components/search-from-url.tsx",
       "app/components/search.tsx",
       "app/entry.server.tsx",
       "app/icons.ts",
+      "app/lib/head.ts",
       "app/lib/layout.tsx",
       "app/lib/locale.ts",
       "app/lib/source.ts",
@@ -735,6 +761,7 @@ describe("emitDocsSite with locales", () => {
       "app/routes/not-found.tsx",
       "app/routes/page.tsx",
       "app/routes/search.ts",
+      "app/seo.json",
       "app/site.json",
       "app/theme.css",
       "content/adr/0001-layout.mdx",
@@ -746,6 +773,9 @@ describe("emitDocsSite with locales", () => {
       "public/_redirects",
       "public/llms-full.txt",
       "public/llms.txt",
+      "public/robots.txt",
+      "public/site.webmanifest",
+      "public/sitemap.xml",
       "react-router.config.ts",
       "tsconfig.json",
       "vite.config.ts",
@@ -781,6 +811,8 @@ describe("emitDocsSite with locales", () => {
       "description",
       "logo",
       "favicon",
+      "origin",
+      "icons",
       "links",
       "footer",
       "layout",

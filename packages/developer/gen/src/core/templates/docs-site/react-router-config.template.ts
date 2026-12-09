@@ -8,16 +8,18 @@
  *          words followed by the same site name); or when any built file is 25 MiB or more, which a Worker cannot
  *          serve, so the deploy would fail with "Asset too large" (STA-3773). It deletes `api/search.data`, the copy
  *          of the search index React Router prerenders for a fetcher, which the search dialog never reads, and logs
- *          the index's size so its margin under the limit shows in every build.
+ *          the index's size so its margin under the limit shows in every build. Every page must ship its share head
+ *          (STA-3788): the build fails when a prerendered page lacks its canonical link, its description or its
+ *          og:image, or when the og:image's card file is missing from the build; it logs the cards' count and size.
  * Boundary: a constant; the emitted config reads `app/site.json`, moves one file, deletes one and reads the prerendered
  *           pages and file sizes in its build folder.
  * Runtime: isomorphic
- * Governing contract: ADR 0514 (decisions 1 and 9: prerendered static files on a Worker); ADR 0284; STA-2026; the blank root page found in Geo's docs (2026-11-08).
+ * Governing contract: ADR 0514 (decisions 1 and 9: prerendered static files on a Worker); ADR 0284; STA-2026; the blank root page found in Geo's docs (2026-11-08); STA-3788.
  */
 
 /** The emitted `react-router.config.ts`. */
-export const REACT_ROUTER_CONFIG_TEMPLATE = `import { readdirSync, readFileSync, renameSync, rmSync, statSync } from "node:fs";
-import { join } from "node:path";
+export const REACT_ROUTER_CONFIG_TEMPLATE = `import { existsSync, readdirSync, readFileSync, renameSync, rmSync, statSync } from "node:fs";
+import { join, sep } from "node:path";
 
 import type { Config } from "@react-router/dev/config";
 
@@ -30,6 +32,12 @@ const MAX_ASSET_BYTES = 25 * 1024 * 1024;
 
 /** \`bytes\` in MiB, one decimal. */
 const mib = (bytes: number): string => (bytes / 1048576).toFixed(1) + " MiB";
+
+/** The attributes of each \`<tag …>\` in \`html\`, by name, whatever order React wrote them in. */
+const tagsOf = (html: string, tag: string): Record<string, string>[] =>
+  [...html.matchAll(new RegExp("<" + tag + "\\\\b([^>]*)>", "g"))].map((match) =>
+    Object.fromEntries([...(match[1] ?? "").matchAll(/([\\w:-]+)="([^"]*)"/g)].map((pair) => [pair[1], pair[2]])),
+  );
 
 export default {
   appDirectory: "app",
@@ -72,6 +80,27 @@ export default {
       throw new Error(
         "titles repeat a part: " + repeated.map(({ path, title }) => path + " (" + title + ")").join(", "),
       );
+    // Every page ships its share head (STA-3788): a canonical link, a description and an og:image whose card is in
+    // the build. A page without one would share as a bare link and could be indexed under the wrong URL.
+    const lacking = site.paths.flatMap((path) => {
+      const html = readFileSync(join(client, path, "index.html"), "utf8");
+      const metas = tagsOf(html, "meta");
+      const lacks: string[] = [];
+      if (!tagsOf(html, "link").some((link) => link.rel === "canonical" && (link.href ?? "") !== ""))
+        lacks.push("canonical");
+      if (!metas.some((meta) => meta.name === "description" && (meta.content ?? "") !== ""))
+        lacks.push("description");
+      const image = metas.find((meta) => meta.property === "og:image")?.content;
+      if (image === undefined || image === "") lacks.push("og:image");
+      else if (!existsSync(join(client, decodeURI(new URL(image, "https://site.invalid").pathname))))
+        lacks.push("og:image file " + image);
+      return lacks.length === 0 ? [] : [path + " (" + lacks.join(", ") + ")"];
+    });
+    if (lacking.length > 0) throw new Error("pages without their share head: " + lacking.join(", "));
+    const cards = files.filter(({ path }) => path.startsWith("og" + sep) && path.endsWith(".png"));
+    console.log(
+      "share cards: " + cards.length + ", " + mib(cards.reduce((sum, { bytes }) => sum + bytes, 0)) + " in all",
+    );
   },
 } satisfies Config;
 `;

@@ -9,3 +9,4 @@
  */
 export { OgRenderer } from "#contracts/ports/og-renderer.port";
 export type { OgCard } from "#contracts/types/og-card.type";
+export type { OgFont } from "#contracts/types/og-font.type";

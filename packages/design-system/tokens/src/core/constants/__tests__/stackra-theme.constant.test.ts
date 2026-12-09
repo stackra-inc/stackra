@@ -362,6 +362,20 @@ describe("STACKRA_THEME", () => {
       expect(css).toContain(`font-family: "${family}";`);
   });
 
+  // STA-3788: renderers that read no WOFF2 (build-time share cards, PDFs) take TTF builds of the regular and bold
+  // faces; each is a real TrueType file (sfnt version 0x00010000) beside the same OFL licences.
+  it("ships TTF raster builds of the regular and bold faces", () => {
+    for (const file of [
+      "Geist-Regular.ttf",
+      "Geist-Bold.ttf",
+      "IBMPlexSansArabic-Regular.ttf",
+      "IBMPlexSansArabic-Bold.ttf",
+    ]) {
+      const bytes = readFileSync(new URL(`public/fonts/raster/${file}`, assets));
+      expect(bytes.readUInt32BE(0), file).toBe(0x00_01_00_00);
+    }
+  });
+
   // ADR 0320 decision 4: reading text on the regular and thick levels holds 4.5:1 over the worst backdrops, pure black
   // and pure white, in every mode and scheme, with liquid's sheen laid at full strength over the fill. The thin level
   // carries no reading text, so it is not held to this.

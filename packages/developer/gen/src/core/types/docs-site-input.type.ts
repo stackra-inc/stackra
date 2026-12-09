@@ -32,10 +32,11 @@ export type DocsSiteInput = {
     | "apiReference"
     | "redirects"
     | "raw"
-  > & {
-    /** The site's languages; one language (the pages as written) when absent or empty. */
-    readonly locales?: DocsConfig["locales"];
-  };
+  > &
+    Partial<Pick<DocsConfig, "url" | "organization" | "themeColor">> & {
+      /** The site's languages; one language (the pages as written) when absent or empty. */
+      readonly locales?: DocsConfig["locales"];
+    };
 
   /**
    * Every source file, by its path in the docs app layout (relative to `src/`: `docs/guides/x.mdx`, `assets/…`,
@@ -48,4 +49,16 @@ export type DocsSiteInput = {
 
   /** Where the source lives, for the messages and headers; a docs app's paths (`DOCS_APP_SOURCE`) when absent. */
   readonly source?: DocsSourcePaths;
+
+  /**
+   * The public origin when the config sets no `url`: the production domain of the member's `runway.yaml`, which
+   * `generateDocsSite` reads (STA-3788). The config's `url` wins.
+   */
+  readonly origin?: string;
+
+  /**
+   * When each source page last changed, an ISO 8601 date by its path in `files` (`docs/guides/x.mdx`): the commit date
+   * from git, else the file's modification time; the sitemap's `lastmod` and each article's `dateModified`.
+   */
+  readonly lastModified?: Readonly<Record<string, string>>;
 };

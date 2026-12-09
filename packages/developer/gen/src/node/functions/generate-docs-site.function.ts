@@ -11,13 +11,17 @@
  *          Then it reads the committed manifests of the `apiReference` services, calls the pure `emitDocsSite`, and
  *          writes the site into `.stackra/site/`: changed files written, assets copied (from `src/`, or from
  *          `content/` for a docs member), and files the run no longer produces removed. A check run reports the
- *          refusals only: the site is gitignored, so nothing in it can be stale.
+ *          refusals only: the site is gitignored, so nothing in it can be stale. For a Fumadocs site it also passes the
+ *          public origin (the config's `url`, else the production domain of `runway.yaml`) and each page's last
+ *          change (git, else the file time), and draws the share cards and icons the emitter asks for
+ *          (`renderDocsSiteImages`, STA-3788).
  * Boundary: writes only under `<member>/.stackra/site/`, never into `src/` or `content/`; a refused run writes
- *           nothing. Dotfiles (`.DS_Store`) are skipped, and the site's dot folders (Mintlify's caches, React Router's
- *           types) and the Fumadocs `build/` output are never removed.
+ *           nothing. Dotfiles (`.DS_Store`) are skipped, and the site's dot folders and files (Mintlify's caches, React
+ *           Router's types, the share card cache) and the Fumadocs `build/` output are never removed. A check run draws
+ *           nothing.
  * Runtime: node
  * Governing contract: ADR 0002 (2026-10-27 amendment); ADR 0295 (decision 5); ADR 0294 (decision 22); STA-1316;
- *                     ADR 0514 (and its amendment of 2026-11-09: the docs member); STA-2026.
+ *                     ADR 0514 (and its amendment of 2026-11-09: the docs member); STA-2026; STA-3788.
  */
 import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -31,7 +35,9 @@ import type { GenError } from "#core/types/gen-error.type";
 import { filesUnder } from "#node/functions/files-under.function";
 import { isDocsMember } from "#node/functions/is-docs-member.function";
 import { readDocsMember } from "#node/functions/read-docs-member.function";
+import { readLastModified } from "#node/functions/read-last-modified.function";
 import { readServiceManifests } from "#node/functions/read-service-manifests.function";
+import { readSiteOrigin } from "#node/functions/read-site-origin.function";
 import type { DocsMember } from "#node/types/docs-member.type";
 import type { GenerateResult } from "#node/types/generate-result.type";
 
@@ -117,9 +123,29 @@ export async function generateDocsSite(
   if ("errors" in read) return { errors: read.errors, files: [], changed: [] };
   const { config, files, resolve } = read;
   const services = readServiceManifests(root, config.apiReference);
+  const renderer = "fumadocs" in read && !read.fumadocs ? "mintlify" : "fumadocs";
+  // The search and share layer of a Fumadocs site (STA-3788): its origin and when each page last changed.
+  const origin =
+    renderer === "fumadocs" && config.url === undefined ? readSiteOrigin(root) : undefined;
+  const lastModified =
+    renderer === "fumadocs" && options.check !== true
+      ? readLastModified(
+          root,
+          files
+            .filter((file) => file.path.startsWith("docs/"))
+            .map((file) => ({ key: file.path, path: resolve(file.path) })),
+        )
+      : undefined;
   const site = emitDocsSite(
-    { config, files, services, ...("source" in read ? { source: read.source } : {}) },
-    "fumadocs" in read && !read.fumadocs ? "mintlify" : "fumadocs",
+    {
+      config,
+      files,
+      services,
+      ...("source" in read ? { source: read.source } : {}),
+      ...(origin === undefined ? {} : { origin }),
+      ...(lastModified === undefined ? {} : { lastModified }),
+    },
+    renderer,
   );
   if (site.errors.length > 0) return { errors: site.errors, files: [], changed: [] };
   const generated = site.files.map((file) => ({
@@ -127,7 +153,8 @@ export async function generateDocsSite(
     content: file.content,
   }));
   // A warning (a page not yet translated) prints beside the outcome and never blocks writing.
-  const warnings = site.warnings === undefined ? {} : { warnings: site.warnings };
+  let warnings: { warnings?: readonly GenError[] } =
+    site.warnings === undefined ? {} : { warnings: site.warnings };
   if (options.check === true) return { errors: [], files: generated, changed: [], ...warnings };
 
   const out = join(root, DOCS_SITE_DIR);
@@ -147,9 +174,21 @@ export async function generateDocsSite(
     copyFileSync(from, to);
     changed.push(`${DOCS_SITE_DIR}/${copy.to}`);
   }
+  // The share cards and icons, drawn at build time from local files only (STA-3788).
+  // Loaded on demand: the renderers bring satori and resvg's WebAssembly, which no other gen run needs.
+  const images =
+    site.renders === undefined
+      ? { drawn: [], owned: [], warnings: [] }
+      : await (
+          await import("#node/functions/render-docs-site-images.function")
+        ).renderDocsSiteImages(out, site.renders, resolve);
+  changed.push(...images.drawn.map((path) => `${DOCS_SITE_DIR}/${path}`));
+  if (images.warnings.length > 0)
+    warnings = { warnings: [...(warnings.warnings ?? []), ...images.warnings] };
   const kept = new Set([
     ...site.files.map((file) => file.path),
     ...site.copies.map((copy) => copy.to),
+    ...images.owned,
   ]);
   // The Fumadocs `build/` output is React Router's, never gen's to prune.
   for (const stale of filesUnder(out).filter(

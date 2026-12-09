@@ -22,6 +22,32 @@
       "type": "string",
       "description": "One sentence for search engines and the site header."
     },
+    "url": {
+      "type": "string",
+      "format": "uri",
+      "description": "The site's public origin (https://docs.example.com): every page's canonical link, hreflang alternates, share card URL and sitemap entry are written on it. Left out, gen takes the production domain of the member's runway.yaml."
+    },
+    "organization": {
+      "type": "object",
+      "description": "Who publishes the site, in every page's structured data; Figentra when left out.",
+      "additionalProperties": false,
+      "required": ["name", "url"],
+      "properties": {
+        "name": { "type": "string" },
+        "url": { "type": "string", "format": "uri" },
+        "sameAs": { "type": "array", "items": { "type": "string", "format": "uri" } }
+      }
+    },
+    "themeColor": {
+      "type": "object",
+      "description": "The browser chrome colour (theme-color) for light and dark and the web manifest's colours; the stackra theme's page background when left out.",
+      "additionalProperties": false,
+      "required": ["light", "dark"],
+      "properties": {
+        "light": { "type": "string" },
+        "dark": { "type": "string" }
+      }
+    },
     "colors": {
       "type": "object",
       "description": "The brand colours.",

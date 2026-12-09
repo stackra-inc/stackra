@@ -1,0 +1,5 @@
+---
+"@stackra/gen": minor
+---
+
+Every Fumadocs site gen writes now ships complete SEO and share metadata by default, built from `@stackra/seo` (STA-3788). Each page's head carries its title, description, canonical link on the site's origin, hreflang alternates when it is translated, Open Graph (locale and alternates, a 1200×630 share card with size and alt text), the X large-image card, `theme-color` for light and dark, and JSON-LD (`Organization`, `WebSite` with a `SearchAction` and `WebPage` on a home page, `TechArticle` and `BreadcrumbList` elsewhere). The build writes `sitemap.xml` with lastmod, `robots.txt`, `site.webmanifest`, `favicon.ico` and PNG icons from the brand mark, and draws a share card per page at build time in the stackra theme with its own fonts (right to left for Arabic, a fallback card when one cannot be drawn). The generated build fails when a page lacks its canonical link, description or og:image. New config fields: `url` (else the runway production domain), `organization` and `themeColor`, in `DocsConfig` and docs.yaml.

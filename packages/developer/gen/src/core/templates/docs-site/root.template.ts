@@ -4,6 +4,8 @@
  *          Fumadocs provider with the static search dialog, and the error boundary that renders the 404 page for a 404
  *          met while navigating (the prerendered 404 page itself is the page route's, STA-3395).
  * Boundary: a constant; the emitted file reads only `app/site.json` and the site's own modules.
+ *          The head links the icons drawn from the brand mark (favicon.ico, a 32 PNG, the Apple touch icon) and
+ *          the web manifest, and `?q=` opens the search dialog on that query (the home page's SearchAction, STA-3788).
  * Runtime: isomorphic
  * Governing contract: ADR 0514 (decision 1); STA-2026.
  */
@@ -16,11 +18,34 @@ import type { ReactNode } from "react";
 import { isRouteErrorResponse, Links, Meta, Outlet, Scripts, ScrollRestoration } from "react-router";
 
 import SearchDialog from "./components/search";
+import { SearchFromUrl } from "./components/search-from-url";
 import NotFound from "./routes/not-found";
 import site from "./site.json";
 
+// The favicon (SVG) for browsers that read one, favicon.ico and a 32 PNG for the rest, the Apple touch icon and the web
+// manifest; the icon files are drawn from the brand mark at build time (STA-3788).
 export function links() {
-  return site.favicon === null ? [] : [{ rel: "icon", href: site.favicon }];
+  return [
+    ...(site.icons === null
+      ? []
+      : [
+          { rel: "icon", href: site.icons.ico, sizes: "32x32" },
+          { rel: "icon", href: site.icons.png, type: "image/png", sizes: "32x32" },
+        ]),
+    ...(site.favicon === null
+      ? []
+      : [
+          site.favicon.endsWith(".svg")
+            ? { rel: "icon", href: site.favicon, type: "image/svg+xml" }
+            : { rel: "icon", href: site.favicon },
+        ]),
+    ...(site.icons === null
+      ? []
+      : [
+          { rel: "apple-touch-icon", href: site.icons.appleTouch },
+          { rel: "manifest", href: site.icons.manifest },
+        ]),
+  ];
 }
 
 export function Layout({ children }: { readonly children: ReactNode }) {
@@ -33,7 +58,10 @@ export function Layout({ children }: { readonly children: ReactNode }) {
         <Links />
       </head>
       <body className="flex min-h-screen flex-col">
-        <RootProvider search={{ SearchDialog }}>{children}</RootProvider>
+        <RootProvider search={{ SearchDialog }}>
+          <SearchFromUrl />
+          {children}
+        </RootProvider>
         <ScrollRestoration />
         <Scripts />
       </body>

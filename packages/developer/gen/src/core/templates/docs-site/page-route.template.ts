@@ -5,10 +5,14 @@
  *          gen wrote into `app/site.json`, its table of contents and the site footer. The path `/404` with no page of
  *          its own is the 404 page: the loader answers `{ path: null }` and the component renders `NotFound`, so the
  *          prerendered `404.html` and the client at any unknown path render the same route (STA-3395).
- * Boundary: a constant; the loader runs only while prerendering (`ssr: false`). Any other path with no page still
- *           throws a 404, which fails the prerender of a listed path that lost its page.
+ *          Each page's head (title, description, canonical, hreflang, Open Graph, the X card, theme colours and
+ *          JSON-LD) comes from `app/seo.json`, which gen wrote with `@stackra/seo` (STA-3788): the loader hands the
+ *          page its head and the `meta` export writes it through `<Meta />`; the 404 page is `noindex`.
+ * Boundary: a constant; the loader runs only while prerendering (`ssr: false`), so `app/seo.json` stays out of the
+ *           browser bundle. Any other path with no page still throws a 404, which fails the prerender of a listed path
+ *           that lost its page.
  * Runtime: isomorphic
- * Governing contract: ADR 0514 (decision 1); STA-2026 (the navigation comes from the DocsConfig); STA-3395.
+ * Governing contract: ADR 0514 (decision 1); STA-2026 (the navigation comes from the DocsConfig); STA-3395; STA-3788.
  */
 
 /** The emitted `app/routes/page.tsx`. */
@@ -17,14 +21,16 @@ import { DocsBody, DocsDescription, DocsPage, DocsTitle } from "fumadocs-ui/layo
 import { use } from "react";
 
 import { Footer } from "../components/footer";
+import { type HeadTag, metaOf } from "../lib/head";
 import { baseOptions } from "../lib/layout";
 import { docs, source } from "../lib/source";
 import { mdxComponents } from "../mdx-components";
+import heads from "../seo.json";
 import site from "../site.json";
 import NotFound from "./not-found";
 
-/** A home page's file: index.mdx at the root, or a language's index.<lang>.mdx. */
-const HOME_PAGE = /^index(\\.[A-Za-z-]+)?\\.mdx?$/;
+// Every page's head by its URL path, from @stackra/seo (read by the loader only, at prerender time).
+const HEADS = heads as unknown as Readonly<Record<string, readonly HeadTag[]>>;
 
 // The path the 404 page is prerendered from; react-router.config.ts moves its HTML to 404.html for the Worker.
 const NOT_FOUND_PATH = "404";
@@ -32,12 +38,25 @@ const NOT_FOUND_PATH = "404";
 export function loader({ params }: { readonly params: Readonly<Record<string, string | undefined>> }) {
   const slugs = (params["*"] ?? "").split("/").filter((slug) => slug.length > 0);
   const page = source.getPage(slugs);
-  if (page !== undefined) return { path: page.path };
+  const url = "/" + slugs.join("/");
+  if (page !== undefined) return { path: page.path, head: HEADS[url] ?? [] };
   // The 404 page is this route with no page (path null), not a route of its own: the Worker serves 404.html at every
   // unknown path, the client router matches that path to this same splat route and reuses this loader data, so the
   // hydrated tree is the prerendered one. A prerender answers 200 here; any other missing page stays a 404.
-  if (slugs.join("/") === NOT_FOUND_PATH) return { path: null };
+  if (slugs.join("/") === NOT_FOUND_PATH) return { path: null, head: [] };
   throw new Response("Not found", { status: 404 });
+}
+
+/** The page's head; the 404 page (no head) stays out of search, and its title is NotFound's own. */
+export function meta({
+  data,
+  loaderData,
+}: {
+  readonly data?: { readonly head?: readonly HeadTag[] };
+  readonly loaderData?: { readonly head?: readonly HeadTag[] };
+}) {
+  const head = (loaderData ?? data)?.head;
+  return head === undefined || head.length === 0 ? [{ name: "robots", content: "noindex" }] : metaOf(head);
 }
 
 function Content({ path }: { readonly path: string }) {
@@ -45,12 +64,8 @@ function Content({ path }: { readonly path: string }) {
   if (page === undefined) throw new Response("Not found", { status: 404 });
   const { toc } = use(page.load());
   const Body = page.body;
-  // The home page (index.mdx, or index.<lang>.mdx) is titled by its own words alone: they already name the site.
-  const title = HOME_PAGE.test(path) ? page.title : page.title + " · " + site.name;
   return (
     <DocsPage toc={toc}>
-      <title>{title}</title>
-      {page.description === undefined ? null : <meta name="description" content={page.description} />}
       <DocsTitle>{page.title}</DocsTitle>
       <DocsDescription>{page.description}</DocsDescription>
       <DocsBody>
