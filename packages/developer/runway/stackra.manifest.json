@@ -309,6 +309,21 @@
       }
     },
     {
+      "port": "IdentityProviderAdmin",
+      "key": "runway.IdentityProviderAdmin",
+      "candidates": ["memory", "zitadel"],
+      "classes": {
+        "memory": {
+          "class": "MemoryIdentityProviderAdminDriver",
+          "from": "@stackra/runway/node"
+        },
+        "zitadel": {
+          "class": "ZitadelIdentityProviderAdminDriver",
+          "from": "@stackra/runway/node"
+        }
+      }
+    },
+    {
       "port": "SentryProjects",
       "key": "runway.SentryProjects",
       "candidates": ["memory", "sentry_api_projects"],
@@ -477,6 +492,16 @@
       "bin": true,
       "class": "RunwayEvidenceCommand",
       "file": "src/node/commands/runway-evidence.command.ts",
+      "entry": "node"
+    },
+    {
+      "name": "identity",
+      "aliases": [],
+      "hidden": false,
+      "audit": false,
+      "bin": true,
+      "class": "RunwayIdentityCommand",
+      "file": "src/node/commands/runway-identity.command.ts",
       "entry": "node"
     },
     {
