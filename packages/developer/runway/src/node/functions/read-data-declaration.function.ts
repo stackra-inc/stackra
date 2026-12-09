@@ -3,8 +3,9 @@
  * Purpose: `readDataDeclaration(root, options)`, the declared side of every `runway data` command (ADR 0544 decisions 5
  *          and 6): the cluster file `<clusters>/<key>.yaml` (parsed and defaulted by `parseDataCluster`) and every
  *          root runway resource with `engine: figentra-data` (its `data` block parsed by `parseDataDatabase`), for one
- *          environment, and the vault environment its logins are written to (`vaultLayoutOf` of the root runway, so
- *          `production` is `prod` where `runway vault ensure` made the folders, STA-3858).
+ *          environment, and the vault environment its logins are written to (`vaultEnvironmentOf` of the root runway's
+ *          `vault` section, as `vaultLayoutOf` reads it, so `production` is `prod` where `runway vault ensure` made the
+ *          folders, STA-3858).
  * Boundary: reads two kinds of YAML file and nothing else (of the root it reads the `figentra-data` resources and the
  *           `vault` section, the latter checked by `VAULT_SECTION_SCHEMA`); no value read is a secret (both files hold names only). A
  *           resource whose `data` block is invalid fails here, naming its path, so a plan never runs on half a
@@ -21,7 +22,7 @@ import { VAULT_SECTION_SCHEMA } from "#core/constants/vault-section-schema.const
 import { RunwayInvalidError } from "#core/errors/runway-invalid.error";
 import { parseDataCluster } from "#core/functions/parse-data-cluster.function";
 import { parseDataDatabase } from "#core/functions/parse-data-database.function";
-import { vaultLayoutOf } from "#core/functions/vault-layout-of.function";
+import { vaultEnvironmentOf } from "#core/functions/vault-environment-of.function";
 import type { DataDatabase } from "#core/types/data-database.type";
 import type { DataDeclaration } from "#core/types/data-declaration.type";
 import type { RootRunway } from "#core/types/root-runway.type";
@@ -74,24 +75,24 @@ export function readDataDeclaration(
       databases.push(
         parseDataDatabase(resource, entry.data, `runway.yaml resources.${resource}.data`),
       );
-  // The vault environment is the layout's, as `runway vault ensure` and `runway identity apply` use it. A caller
-  // without the parsed root gets the same answer from the file's `vault` section, the only part of the root it reads.
-  let runway = options.runway;
-  if (runway === undefined && document?.vault !== undefined) {
-    const vault = VAULT_SECTION_SCHEMA.safeParse(document.vault);
-    if (!vault.success)
+  // The vault environment is the layout's (`vaultEnvironmentOf`, which `vaultLayoutOf` reads too), as `runway vault
+  // ensure` and `runway identity apply` use it. Only the `vault` section is read: the parsed root's when the caller
+  // hands one in, else the file's own, checked here. The full layout is not built, so nothing else of the root (its
+  // environments, targets or secrets) has to be present or valid for a data command.
+  let vault = options.runway?.vault;
+  if (options.runway === undefined && document?.vault !== undefined) {
+    const parsed = VAULT_SECTION_SCHEMA.safeParse(document.vault);
+    if (!parsed.success)
       throw new RunwayInvalidError(
         join(root, "runway.yaml"),
-        vault.error.issues.map((issue) => ({
+        parsed.error.issues.map((issue) => ({
           path: ["vault", ...issue.path].join("."),
           message: issue.message,
         })),
       );
-    runway = { ...document, vault: vault.data } as unknown as RootRunway;
+    vault = parsed.data;
   }
   const vaultEnvironment =
-    (runway === undefined
-      ? undefined
-      : vaultLayoutOf(runway, options.environment)?.vaultEnvironment) ?? options.environment;
+    vault === undefined ? options.environment : vaultEnvironmentOf(vault, options.environment);
   return { cluster, databases, environment: options.environment, vaultEnvironment };
 }

@@ -4,8 +4,8 @@
  *          resolved from the root `runway.yaml`'s `vault` section (STA-3858), or undefined when the runway has none:
  *          - the project: `vault.project`, else the product key, else the runway project; the slugs a create tries are
  *            `vault.slug`, then the project name when it is five characters or more, then `<project>-vault`;
- *          - the vault environment: `vault.environments.<env>`, else `VAULT_DEFAULTS.environments` (`production` →
- *            `prod`), else the environment's own name;
+ *          - the vault environment (`vaultEnvironmentOf`): `vault.environments.<env>`, else
+ *            `VAULT_DEFAULTS.environments` (`production` → `prod`), else the environment's own name;
  *          - the folders, parents first, each once: the defaults (`/runtime`, `/runtime/data`, `/runtime/deploy`),
  *            `/runtime/<member>` per Worker member, `<vault path>/migrator` per Figentra Data database of this project
  *            placed in the environment, `vault.folders`, and the folder of every secret this project holds;
@@ -28,6 +28,7 @@ import { SecretFormat } from "#core/enums/secret-format.enum";
 import { parseDataDatabase } from "#core/functions/parse-data-database.function";
 import { secretsStoreNamesOf } from "#core/functions/secrets-store-names-of.function";
 import { rootKeyRingSecretOf } from "#core/functions/root-key-ring-secret-of.function";
+import { vaultEnvironmentOf } from "#core/functions/vault-environment-of.function";
 import type { RootRunway } from "#core/types/root-runway.type";
 import type { VaultLayout } from "#core/types/vault-layout.type";
 import type { VaultLocation } from "#core/types/vault-location.type";
@@ -68,10 +69,7 @@ export function vaultLayoutOf(root: RootRunway, environment: string): VaultLayou
       ),
     ),
   ];
-  const vaultEnvironment =
-    vault.environments?.[environment as keyof typeof vault.environments] ??
-    VAULT_DEFAULTS.environments[environment] ??
-    environment;
+  const vaultEnvironment = vaultEnvironmentOf(vault, environment);
   const at = (other: {
     readonly project: string;
     readonly path?: string | undefined;
