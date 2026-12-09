@@ -1,6 +1,6 @@
 ---
 title: "Upgrade to 0.37"
-description: "Move an app from 0.36.x to 0.37.0: the tenant stores move to Postgres and a deployed environment refuses a memory store, and the mobile job's new rules for white-label apps (ADR 0545), with what changes, how to find it in your app and the exact edit, then the pins, the steps, the checks and the rollback."
+description: "Move an app from 0.36.x to 0.37.0: the tenant stores move to Postgres and a deployed environment refuses a memory store, the mobile job's new rules for white-label apps (ADR 0545), and the egress guard on chosen outbound URLs with the S3 webhook bucket grants (ADR 0546), with what changes, how to find it in your app and the exact edit, then the pins, the steps, the checks and the rollback."
 icon: "arrow-up-circle"
 ---
 
@@ -10,7 +10,7 @@ From **0.36.x** to **0.37.0** (pending). An app on 0.34 or earlier upgrades to 0
 ([Upgrade to 0.35](/customers/upgrading/0-35)); 0.36.0 asks nothing of an app. Every `@stackra/*`
 package moves together, so you move them all at once.
 
-Every package is still `0.x`, so these changes ship as a minor release. Two kinds of app have work:
+Every package is still `0.x`, so these changes ship as a minor release. Three kinds of app have work:
 
 - An app that runs `@stackra/tenancy`, `@stackra/identity` or `@stackra/iam` in a service it
   deploys: runway settings per deployed environment (six for the tenant stores, two for
@@ -19,6 +19,8 @@ Every package is still `0.x`, so these changes ship as a minor release. Two kind
 - A product whose root runway has a `mobile.<app>.whiteLabel` block, and whose code starts
   white-label builds: the platform's store accounts no longer take members' apps, and an
   own-account build needs two ports and the member's listing record.
+- An app with `s3://` webhook endpoints, or that delivers webhooks to its own private network: the
+  buckets and private receivers are granted in `WebhooksConfig` (changes 8 and 9).
 
 ## What changes
 
@@ -35,6 +37,10 @@ hit needs nothing.
 | 5   | No white-label build under the platform's Google Play account by default | products that built members' Android apps under their account   |
 | 6   | An own-account build checks the Connection, team, listing and answers    | code that starts a white-label build under a member's accounts  |
 | 7   | An own-account build waits on the Requirements Center                    | the same code                                                   |
+| 8   | An S3 webhook target writes only to a granted bucket                     | apps with `s3://` webhook endpoints                             |
+| 9   | Webhooks, page reads and tool calls refuse private addresses             | apps that deliver to or read from their own private network     |
+| 10  | Web Push goes only to the known push services                            | apps whose subscriptions name another push service              |
+| 11  | Tests that stub the global `fetch` set a fake egress runtime             | apps whose tests post webhooks or push through Stackra drivers  |
 
 ### Tenancy
 
@@ -263,6 +269,91 @@ gated too, so no own-account binary is built while items are open.
 
 **Edit.** Pass `requirements`, as in the example of change 6.
 
+### Outbound requests ([ADR 0546](/adr/0546-one-ssrf-safe-egress-guard-for-chosen-outbound-urls))
+
+Every request Stackra sends to a URL that a tenant, a user or a model chose now goes through one
+egress guard, `@stackra/egress`. It resolves the host and refuses it when any address is loopback,
+private, carrier-grade NAT, link-local or cloud metadata, or IPv6 unique-local. On Node it connects
+to the address it checked, and it checks every redirect again.
+
+#### 8. An S3 webhook target writes only to a granted bucket
+
+**What changes.** An `s3://<bucket>/<prefix>` webhook endpoint is written with the platform's own
+AWS role, so a scope may now name only a bucket your configuration grants it. Every write also sends
+`ExpectedBucketOwner`, so S3 refuses it when the bucket belongs to another account. With no grant,
+`register` refuses the target (`webhook_bucket_not_granted` on `url`), and the delivery job writes
+nothing for an existing endpoint: each attempt fails with `egress_refused` (reason `not_allowed`)
+and is retried, then dead-lettered as before.
+
+**Find it.**
+
+```sh
+git grep -n "s3://" -- services
+```
+
+Also list the `s3:` endpoints stored in each environment
+(`select scope_path, url from webhooks.webhook_endpoints where url like 's3:%'`).
+
+**Edit.** Grant each bucket to its scope in `src/config/webhooks.config.ts` of the service that runs
+`@stackra/webhooks`. A grant is `<scope path>=<bucket>@<12-digit AWS account>` and covers the scope
+and every scope under it:
+
+```ts
+import { WebhooksConfig as BaseWebhooksConfig } from "@stackra/webhooks";
+
+export class WebhooksConfig extends BaseWebhooksConfig {
+  override s3Buckets = ["platform.acme=acme-siem@123456789012"];
+}
+```
+
+Set it per environment in runway (`config.webhooks.s3Buckets`) when the buckets differ.
+
+#### 9. Webhooks, page reads and tool calls refuse private addresses
+
+**What changes.** A webhook URL is checked at registration and again at every send: `register`
+refuses a URL on a private, loopback, link-local or metadata address, or one whose name does not
+resolve (`webhook_url_refused` on `url`), and a send to a host that moved there fails with
+`egress_refused` before anything is sent. The AI page reader and remote tool source do the same
+(`egress_refused`), and so does an integration base URL a tenant's connection fills. A placeholder
+value in a base URL can no longer change its host: a host placeholder takes one DNS label (or a whole
+host name when it is the whole host), and every other one is percent-encoded.
+
+**Find it.** Only a deployment that delivers webhooks to its own private network is affected:
+
+```sh
+git grep -nE "https://[a-z0-9.-]+\.(internal|local)" -- services
+```
+
+**Edit.** Name your own private receivers, and only those, in `WebhooksConfig.trustedHosts`
+(`override trustedHosts = ["*.receivers.internal"]`). Nothing else changes for an app.
+
+#### 10. Web Push goes only to the known push services
+
+**What changes.** `NotificationsConfig.webPushHosts` lists the push services a Web Push endpoint may
+name: `fcm.googleapis.com`, `*.push.services.mozilla.com`, `*.push.apple.com` and
+`*.notify.windows.com` by default. A push to any other endpoint fails with `egress_refused` before
+anything is sent, and a redirect from a push service is not followed.
+
+**Edit.** None for browser subscriptions. A deployment with its own push service adds it with
+`override webPushHosts = [...WEB_PUSH_HOSTS, "push.acme.example"]` in its `NotificationsConfig`.
+
+#### 11. Tests that stub the global `fetch` set a fake egress runtime
+
+**What changes.** The guarded drivers resolve DNS before they send. A test that stubs the global
+`fetch` and runs a webhook post, a page read, a remote tool call, a Web Push or a tenant-chosen
+integration base URL now also sets a fake egress runtime, so it reaches no resolver; the request the
+stub receives is a `Request`.
+
+**Edit.**
+
+```ts
+import { setEgressRuntime } from "@stackra/egress";
+import { fakeEgressRuntime } from "@stackra/egress/testing";
+
+beforeEach(() => setEgressRuntime(fakeEgressRuntime({ "*": ["93.184.215.14"] })));
+afterEach(() => setEgressRuntime(undefined));
+```
+
 ## Pins
 
 Set every entry of the `stackra` catalog in `pnpm-workspace.yaml` to **`0.37.0`**, and
@@ -307,6 +398,11 @@ Run them in order, on a branch of their own.
     Pass `connections` and `requirements`, and send `member` and `listing` with the build event
     (changes 6 and 7).
   </Step>
+  <Step title="Grant the webhook buckets">
+    Before the first deploy on 0.37.0, add each `s3:` webhook endpoint's bucket to
+    `WebhooksConfig.s3Buckets`, and any private receiver of your own to `trustedHosts` (changes 8
+    and 9).
+  </Step>
 </Steps>
 
 ## Verify
@@ -325,12 +421,14 @@ Run them in order, on a branch of their own.
   restart.
 - In staging, a dry-run white-label build of a member with its own accounts runs, and the same build
   with a platform App Store account is refused with a message naming ADR 0545.
+- In staging, an `s3:` webhook delivery lands in its bucket, and registering
+  `https://169.254.169.254/` as a webhook URL is refused with `webhook_url_refused`.
 
 ## Roll back
 
 Revert the commit that moved the pins and the lockfile, together with your edits and the regenerated
 files, then run `pnpm install --frozen-lockfile`. 0.36 has no `tenancy.tenant_stores` setting, so
-take those runway lines out with the pins. The new mobile runway keys (`whiteLabel.platform`,
+take those runway lines out with the pins, and the `webhooks` config lines too. The new mobile runway keys (`whiteLabel.platform`,
 `whiteLabel.distinctness`) are refused by 0.36 too, so remove them as well.
 
 The six `tenancy` tables stay in the database. 0.36 neither reads nor drops them, so leave them in

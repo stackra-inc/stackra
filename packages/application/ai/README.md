@@ -295,16 +295,18 @@ title, language, readable text cut at the policy's limit, and `ProductHint`s fro
 `PageReadRefusal` code. It does not crawl, run scripts, send cookies or store anything.
 
 ```ts
-const pages = HttpPageReaderDriver.within(settings.pageReader, egressFetch);
+const pages = HttpPageReaderDriver.within(settings.pageReader); // sends through `egressFetch` of @stackra/egress
 const result = await pages.read("https://shop.example.com/products/abaya");
 if (result.ok) draft(result.page.products); // [{ name: "Black Abaya", price: "129.00", currency: "SAR", ... }]
 ```
 
 - Every URL and redirect target passes `checkEgress`: https, the default port, no credentials, a public host name
-  (no IP literal, `localhost`, single label or private suffix), then the policy's deny and allow lists.
+  (no IP literal, `localhost`, single label or private suffix), then the policy's deny and allow lists; then the egress
+  guard of `@stackra/egress` (ADR 0546) resolves the host and refuses it when any address is private, loopback,
+  link-local or cloud metadata (DNS rebinding), and the request goes out through `egressFetch`, pinned to the checked
+  address on Node. An injected fetch (a service's egress proxy) is still checked first.
 - `PageReaderPolicy` (`maxBytes`, `timeoutMs`, `maxRedirects`, `maxTextChars`, `userAgent`, `allowHosts`, `denyHosts`)
-  comes from settings; nothing here sets a default. The check reads the URL only, so the service passes a fetch that
-  goes through its egress proxy, which cannot reach private addresses.
+  comes from settings; nothing here sets a default.
 - A reading is untrusted: hand it to a model as data, under the guardrails.
 - `MemoryPageReaderDriver.of({ [url]: html })` serves tests and evals through the same `parsePage`.
 
@@ -318,7 +320,7 @@ allows, and `call(server, name, input)` calls one; both answer a `RemoteToolRefu
 const remote = StreamableHttpRemoteToolSourceDriver.within(settings.remoteTools, {
   // The server key is the Connection's id; the secret is read in this process, never in a sandbox.
   credentials: async (server) => (await connections.byId(LinearMcpConnection, server.key)).credentials(),
-  fetcher: egressFetch,
+  // `fetcher` defaults to `egressFetch` of @stackra/egress within the policy
 });
 const server = { key: connection.id, url: connection.url, allowTools: connection.allowTools };
 const listed = await remote.tools(server); // only the granted tools, `server` set on each
@@ -333,7 +335,8 @@ const answer = await remote.call(server, "create_issue", { title: "Broken link" 
   request and keeps none. A credential naming a protocol header (`content-type`, `accept`, `mcp-*`) is dropped.
 - The HTTP driver speaks MCP's streamable-HTTP transport: `initialize` and `notifications/initialized` once per server
   (a 404 on the session opens it once more), `tools/list` page by page up to `maxPages`, `tools/call`, with answers read
-  as JSON or as an event stream. Every URL passes `checkEgress`; redirects are refused, never followed.
+  as JSON or as an event stream. Every URL passes `checkEgress` and then the egress guard (`passesEgress`: the host
+  resolved, no private, loopback, link-local or metadata address); redirects are refused, never followed.
 - `RemoteToolPolicy` (`maxBytes`, `timeoutMs`, `maxPages`, `protocolVersion`, `clientName`, `clientVersion`,
   `allowHosts`, `denyHosts`) comes from settings; nothing here sets a default.
 - Descriptions and answers are untrusted: hand them to a model as data, under the guardrails. `readOnly` is the

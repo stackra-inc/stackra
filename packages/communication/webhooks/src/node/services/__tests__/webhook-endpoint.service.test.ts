@@ -3,20 +3,26 @@
  * Purpose: unit tests of `WebhookEndpointService`: register stores an enabled endpoint of the scope with its secret name
  *          and refuses a URL that is not https or an empty subscription; subscribedTo reads the scope's enabled
  *          endpoints and keeps those subscribed to the event; rotate keeps the replaced secret name with the rotation
- *          time; disable stops an enabled endpoint once and ignores a removed one; an `s3:` target registers and a bad
+ *          time; disable stops an enabled endpoint once and ignores a removed one; `https://127.0.0.1`,
+ *          `https://169.254.169.254`, `https://x.internal` and a name resolving to 10.0.0.1 are refused by the egress
+ *          guard, and a trusted host is not; an `s3:` target registers only with a bucket grant for its scope and a bad
  *          one is refused; a gated event is registered and delivered only with its grant, fail closed with no source.
- * Boundary: test only; a fake `Database` hands out a recording entity manager, so no database runs.
+ * Boundary: test only; a fake `Database` hands out a recording entity manager and a fake egress runtime answers
+ *           DNS, so no database runs and nothing is resolved or sent.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022; ADR 0269; ADR 0224; ADR 0308 (rule 17); ADR 0327 (decisions 3 and 9); ADR 0422
- *                     (decision 4).
+ *                     (decision 4); ADR 0546 (decision 6).
  */
 import { InputInvalidError } from "@stackra/actions";
 import type { ScopeRef } from "@stackra/contracts";
 import { Database, registerModelPartners } from "@stackra/database";
+import { setEgressRuntime } from "@stackra/egress";
+import { fakeEgressRuntime } from "@stackra/egress/testing";
 import { EntitlementRequiredError } from "@stackra/errors";
-import { afterEach, describe, expect, it } from "@stackra/testing";
+import { afterEach, beforeEach, describe, expect, it } from "@stackra/testing";
 import { vi } from "vitest";
 
+import { WebhooksConfig } from "#config/webhooks.config";
 import { MemoryWebhookEntitlementSourceDriver } from "#core/drivers/memory-webhook-entitlement-source.driver";
 import { OUTBOUND_EVENT_ENTITLEMENTS } from "#node/constants/outbound-event-entitlements.constant";
 import { WebhookEndpoint } from "#node/models/webhook-endpoint.model";
@@ -76,7 +82,25 @@ function refusalOf(
   );
 }
 
+/** The configuration of a platform that grants acme its SIEM bucket and trusts its own receiver namespace. */
+class GrantedConfig extends WebhooksConfig {
+  override s3Buckets = ["platform.acme=acme-siem@123456789012"];
+
+  override trustedHosts = ["*.receivers.internal"];
+}
+
+beforeEach(() => {
+  setEgressRuntime(
+    fakeEgressRuntime({
+      "rebind.acme.example": ["10.0.0.1"],
+      "hooks.receivers.internal": ["10.2.0.7"],
+      "*": ["93.184.215.14"],
+    }),
+  );
+});
+
 afterEach(() => {
+  setEgressRuntime(undefined);
   vi.restoreAllMocks();
 });
 
@@ -156,9 +180,55 @@ describe(WebhookEndpointService, () => {
     ).resolves.toBeUndefined();
   });
 
-  it("registers an s3 target", async () => {
+  it("refuses a private, metadata or internal host, and a name that resolves to one", async () => {
     const em = connect();
-    await new WebhookEndpointService().register({
+    for (const url of [
+      "https://127.0.0.1/in",
+      "https://169.254.169.254/latest/meta-data/",
+      "https://x.internal/in",
+      "https://rebind.acme.example/in",
+    ]) {
+      const refused = await refusalOf(url, ["orders.order.paid.v1"]);
+      expect(refused, url).toBeInstanceOf(InputInvalidError);
+      expect((refused as InputInvalidError).fieldErrors, url).toEqual({
+        url: "webhook_url_refused",
+      });
+    }
+    expect(em.create).not.toHaveBeenCalled();
+  });
+
+  it("registers a receiver the platform trusts on its private network", async () => {
+    const em = connect();
+    await new WebhookEndpointService(undefined, new GrantedConfig()).register({
+      scope: ACME,
+      url: "https://hooks.receivers.internal/in",
+      events: ["orders.order.paid.v1"],
+      secretName: "S",
+    });
+    expect(em.create).toHaveBeenCalledOnce();
+  });
+
+  it("refuses an s3 target whose bucket is not granted to the scope", async () => {
+    const em = connect();
+    for (const service of [
+      new WebhookEndpointService(),
+      new WebhookEndpointService(undefined, new GrantedConfig()),
+    ])
+      expect(
+        (
+          (await refusalOf(
+            "s3://platform-audit/x",
+            ["orders.order.paid.v1"],
+            service,
+          )) as InputInvalidError
+        ).fieldErrors,
+      ).toEqual({ url: "webhook_bucket_not_granted" });
+    expect(em.create).not.toHaveBeenCalled();
+  });
+
+  it("registers an s3 target whose bucket is granted to the scope", async () => {
+    const em = connect();
+    await new WebhookEndpointService(undefined, new GrantedConfig()).register({
       scope: ACME,
       url: "s3://acme-siem/stackra?region=me-central-1",
       events: ["orders.order.paid.v1"],

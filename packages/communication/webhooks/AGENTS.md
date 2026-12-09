@@ -68,6 +68,9 @@ Standard Webhooks signing and verification, the inbound receiver of `WebhookEven
   disable. Change delivery behaviour there, not in the job. Every body is `webhookBody`.
 - `attemptWebhook` routes by the receiver URL: `s3:` through `WebhookObjectSink`, anything else through
   `WebhookSender`; an object key is derived from the event id and its day, never the attempt's time.
+- Every outbound post goes through `egressFetch` (`@stackra/egress`, ADR 0546); never call `fetch` here (Semgrep
+  `stackra.egress-raw-fetch`). `register` runs `assertEgress` on an https URL; an `s3:` target is written only to a
+  bucket `WebhooksConfig.s3Buckets` grants to the scope, with that account as `ExpectedBucketOwner`.
 - A gated event's entitlement is registration data (`OUTBOUND_EVENT_ENTITLEMENTS`); the `model` store reads
   subscribers only through `WebhookEndpointService.subscribedTo`, which rechecks the grant; a host store applies its own
   gate.

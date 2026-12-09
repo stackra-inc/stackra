@@ -8,12 +8,14 @@
  *          for an empty allow-list without fetching; and refuses an ungranted call and an egress-bound URL without
  *          fetching, an error status, a redirect (not followed), a JSON-RPC error (its code only), an answer that is
  *          not MCP, an oversize body (declared or streamed), a timeout and an unreachable host.
- * Boundary: test only; no network.
+ * Boundary: test only; no network: a fake egress runtime answers DNS and a fake MCP server answers the requests.
  * Runtime: node (vitest)
- * Governing contract: ADR 0022 (test placement); ADR 0450 (decision 3); wave-3 plan Q14; STA-3540; MCP specification,
+ * Governing contract: ADR 0022 (test placement); ADR 0450 (decision 3); ADR 0546 (decision 6); wave-3 plan Q14; STA-3540; MCP specification,
  *                     "Transports: Streamable HTTP" (2025-06-18).
  */
-import { describe, expect, it } from "@stackra/testing";
+import { setEgressRuntime } from "@stackra/egress";
+import { fakeEgressRuntime } from "@stackra/egress/testing";
+import { afterEach, beforeEach, describe, expect, it } from "@stackra/testing";
 
 import { RemoteToolSource } from "#contracts/ports/remote-tool-source.port";
 import type { RemoteToolServer } from "#contracts/types/remote-tool-server.type";
@@ -28,6 +30,17 @@ const POLICY: RemoteToolPolicy = {
   clientName: "StackraAgents",
   clientVersion: "1.0.0",
 };
+
+/** DNS as the tests see it: every name public, except one that resolves to a private address. */
+beforeEach(() => {
+  setEgressRuntime(
+    fakeEgressRuntime({ "rebind.example.com": ["10.0.0.1"], "*": ["93.184.215.14"] }),
+  );
+});
+
+afterEach(() => {
+  setEgressRuntime(undefined);
+});
 
 const SERVER: RemoteToolServer = {
   key: "conn_1",
@@ -221,7 +234,7 @@ describe(StreamableHttpRemoteToolSourceDriver, () => {
   it("refuses an ungranted call and an egress-bound URL without fetching", async () => {
     const server = fakeServer(() => json(1, {}));
     const remote = StreamableHttpRemoteToolSourceDriver.within(
-      { ...POLICY, allowHosts: ["mcp.example.com"] },
+      { ...POLICY, allowHosts: ["mcp.example.com", "rebind.example.com"] },
       { fetcher: server },
     );
     expect(await remote.call(SERVER, "delete_repo", {})).toEqual({
@@ -232,6 +245,7 @@ describe(StreamableHttpRemoteToolSourceDriver, () => {
       "http://mcp.example.com/mcp",
       "https://10.0.0.1/mcp",
       "https://other.example.com/mcp",
+      "https://rebind.example.com/mcp",
     ]) {
       expect(await remote.tools({ ...SERVER, url })).toEqual({
         ok: false,

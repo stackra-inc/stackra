@@ -129,8 +129,13 @@ await endpoints.register({ scope, url: "https://hooks.acme.example/in", events: 
 - A non-2xx answer (a redirect included) or no answer is logged and refused as retryable: exponential backoff, about
   three days of retries, then the dead-letter queue (redrive with `QueueService.redrive`) and the endpoint is disabled.
 - `rotate(id, secretName, at)` keeps the replaced secret signing for 24 hours, so a receiver holding either verifies.
-- An endpoint stores secret names, never values. `register` accepts an https URL or an S3 target; blocking private
-  hosts is the runtime's egress policy.
+- An endpoint stores secret names, never values. `register` accepts an https URL or an S3 target.
+- Every https URL passes the egress guard (`@stackra/egress`, ADR 0546) at registration and again at every send: the
+  host must resolve, and no address may be loopback, private, carrier-grade NAT, link-local or cloud metadata, or IPv6
+  unique-local; on Node the post goes to the address that was checked. `register` refuses such a URL with
+  `webhook_url_refused` on `url`; a send to a host re-pointed since then rejects with `egress_refused` before anything
+  is sent, so no status comes back to probe with. A self-hosted deployment that delivers to its own private receivers
+  names them in `WebhooksConfig.trustedHosts`.
 
 ### Your own tables
 
@@ -172,7 +177,21 @@ An endpoint URL `s3://<bucket>/<prefix>?region=<region>` receives each delivery 
 metadata, so a SIEM that reads the bucket verifies it as a receiver would. `S3WebhookObjectSinkDriver` (`./node`)
 writes it with the AWS SDK's default credentials (the platform's role). Managed or bring your own: the bucket is the
 platform's, or the tenant's own with a bucket policy that grants that role `s3:PutObject`; no tenant credential is
-stored. A refused write is logged and retried like a failed post. `WebhookObjectSinkFake` in `./testing` keeps objects
+stored. A refused write is logged and retried like a failed post.
+
+Because the write uses the platform's own credentials, a scope may name only a bucket the platform's configuration
+grants it (ADR 0546), and every write sends that grant's account as `ExpectedBucketOwner`, so S3 refuses it when the
+bucket belongs to anyone else:
+
+```ts
+export class WebhooksConfig extends BaseWebhooksConfig {
+  // <scope path>=<bucket>@<12-digit AWS account>; the grant covers the scope and every scope under it
+  override s3Buckets = ["platform.acme=acme-siem@123456789012"];
+}
+```
+
+With no grant, `register` refuses the target (`webhook_bucket_not_granted` on `url`) and the job writes nothing for an
+existing one (the attempt fails with `egress_refused`, reason `not_allowed`). `WebhookObjectSinkFake` in `./testing` keeps objects
 in memory.
 
 ### Entitlement-gated events

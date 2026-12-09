@@ -2,17 +2,31 @@
  * Stackra file contract:
  * Purpose: unit tests of `HttpPageReaderDriver` over a stub fetch: it reads an HTML page with the policy's headers and
  *          text limit, follows a redirect and checks its target against the egress bound, stops at the redirect limit,
- *          and refuses an egress-bound URL (without fetching), an error status, a non-HTML answer, an oversize body
- *          (declared or streamed), a timeout and an unreachable host.
- * Boundary: test only; no network.
+ *          and refuses an egress-bound URL (without fetching), a name or a redirect target that resolves to a private
+ *          address (DNS rebinding), an error status, a non-HTML answer, an oversize body (declared or streamed), a
+ *          timeout and an unreachable host.
+ * Boundary: test only; no network: a fake egress runtime answers DNS and a stub fetch answers the requests.
  * Runtime: node (vitest)
- * Governing contract: ADR 0022 (test placement); ADR 0450 (decisions 1 and 3).
+ * Governing contract: ADR 0022 (test placement); ADR 0450 (decisions 1 and 3); ADR 0546 (decision 6).
  */
-import { describe, expect, it } from "@stackra/testing";
+import { setEgressRuntime } from "@stackra/egress";
+import { fakeEgressRuntime } from "@stackra/egress/testing";
+import { afterEach, beforeEach, describe, expect, it } from "@stackra/testing";
 
 import { PageReader } from "#contracts/ports/page-reader.port";
 import { HttpPageReaderDriver } from "#core/drivers/http-page-reader.driver";
 import type { PageReaderPolicy } from "#core/types/page-reader-policy.type";
+
+/** DNS as the tests see it: every name public, except one that resolves to a private address. */
+beforeEach(() => {
+  setEgressRuntime(
+    fakeEgressRuntime({ "rebind.example.com": ["10.0.0.1"], "*": ["93.184.215.14"] }),
+  );
+});
+
+afterEach(() => {
+  setEgressRuntime(undefined);
+});
 
 const POLICY: PageReaderPolicy = {
   maxBytes: 1000,
@@ -95,6 +109,25 @@ describe(HttpPageReaderDriver, () => {
       ok: false,
       refusal: "too_many_redirects",
     });
+  });
+
+  it("refuses a name or a redirect target that resolves to a private address", async () => {
+    const direct = stub(html("<p>admin</p>"));
+    expect(
+      await HttpPageReaderDriver.within(POLICY, direct).read("https://rebind.example.com/"),
+    ).toEqual({
+      ok: false,
+      refusal: "egress_refused",
+    });
+    expect(direct.calls).toHaveLength(0);
+    const bounced = stub(redirect("https://rebind.example.com/admin"));
+    expect(
+      await HttpPageReaderDriver.within(POLICY, bounced).read("https://shop.example.com/"),
+    ).toEqual({
+      ok: false,
+      refusal: "egress_refused",
+    });
+    expect(bounced.calls).toHaveLength(1);
   });
 
   it("refuses an egress-bound URL without fetching it", async () => {

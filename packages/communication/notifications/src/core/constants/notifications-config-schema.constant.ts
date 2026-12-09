@@ -5,7 +5,7 @@
  *          driver's built-in target (`messages` or `delivery`) and language source (`localeDriver`: `identity` or
  *          `default_locale`, STA-3601), the pack's mandatory categories, the unsubscribe endpoint (https or empty)
  *          and key, and the `app_services` mail driver's base address (http or https, or empty), mail kind
- *          (snake_case) and time limit (1 to 60 seconds).
+ *          (snake_case) and time limit (1 to 60 seconds), and the push services a Web Push endpoint may name.
  * Boundary: the stand-in for what gen writes for this package. Every field has a default, so `.parse({})` gives the
  *           full defaults and a host's generated `NotificationsConfig$` extends it. The defaults equal
  *           `NotificationsOptions`' initializers (tested).
@@ -16,6 +16,8 @@
  *                     driver).
  */
 import { z } from "zod";
+
+import { WEB_PUSH_HOSTS } from "#core/constants/web-push-hosts.constant";
 
 // shortcut: authored until gen compiles this package's NotificationsOptions into #stackra/schemas; replace with STA-339.
 /** The shipped `NotificationsConfig$`. */
@@ -33,6 +35,7 @@ export const NOTIFICATIONS_CONFIG_SCHEMA = z.object({
     .string()
     .regex(/^((mailto:|https:\/\/)\S+)?$/)
     .default(""),
+  webPushHosts: z.array(z.string().min(1)).default([...WEB_PUSH_HOSTS]),
   appServicesUrl: z
     .string()
     .regex(/^(https?:\/\/\S+)?$/)

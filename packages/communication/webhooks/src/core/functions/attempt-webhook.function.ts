@@ -2,15 +2,19 @@
  * Stackra file contract:
  * Purpose: `attemptWebhook`, one outbound delivery attempt: signs the body with Standard Webhooks headers, then posts
  *          it through the `WebhookSender` (an https URL) or writes it through the `WebhookObjectSink` (an `s3:` target,
- *          keyed by the event id and the body's occurrence day, the signed headers as metadata), and reports the
- *          outcome.
+ *          keyed by the event id and the body's occurrence day, the signed headers as metadata, the granted account as
+ *          `ExpectedBucketOwner`), and reports the outcome.
  * Boundary: no retry, no log and no store: `DeliverWebhookAction` (and a host's own job, a partner lead's for one)
  *           records the outcome and refuses a failed attempt so its queue retries it. A transport error becomes the
- *           outcome's cause; a malformed `s3:` URL throws before anything is sent. The secrets are signed with and
- *           dropped.
+ *           outcome's cause; a malformed `s3:` URL throws before anything is sent. An `s3:` target with no
+ *           `bucketOwner` (no grant covers its bucket for the endpoint's scope) is not written: the outcome fails with
+ *           an `EgressRefusedError` (`not_allowed`, the bucket as the host). The https sender checks its own egress.
+ *           The secrets are signed with and dropped.
  * Runtime: isomorphic
- * Governing contract: ADR 0224 (decisions 2 and 3); ADR 0422 (decision 4); ADR 0173.
+ * Governing contract: ADR 0224 (decisions 2 and 3); ADR 0422 (decision 4); ADR 0173; ADR 0546 (decision 6).
  */
+import { EgressRefusalReason, EgressRefusedError } from "@stackra/egress";
+
 import type { WebhookObjectSink, WebhookSender } from "#contracts/index";
 import { s3TargetOf } from "#core/functions/s3-target-of.function";
 import { signWebhook } from "#core/functions/sign-webhook.function";
@@ -44,8 +48,14 @@ export async function attemptWebhook(
       });
       return { status, isDelivered: status >= 200 && status < 300 };
     }
+    if (request.bucketOwner === undefined)
+      throw EgressRefusedError.create({
+        host: target.bucket,
+        reason: EgressRefusalReason.NotAllowed,
+      });
     await transports.objects.put({
       bucket: target.bucket,
+      expectedBucketOwner: request.bucketOwner,
       ...(target.region === undefined ? {} : { region: target.region }),
       key: webhookObjectKey(target, type, eventId, occurredAtOf(body, now)),
       body,

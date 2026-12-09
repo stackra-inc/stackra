@@ -11,7 +11,13 @@ import { describe, expect, it } from "@stackra/testing";
 import { WebhookObjectSink } from "#contracts/index";
 import { WebhookObjectSinkFake } from "#testing/fakes/webhook-object-sink.fake";
 
-const OBJECT = { bucket: "b", key: "k.json", body: "{}", metadata: { "webhook-id": "evt_1" } };
+const OBJECT = {
+  bucket: "b",
+  expectedBucketOwner: "123456789012",
+  key: "k.json",
+  body: "{}",
+  metadata: { "webhook-id": "evt_1" },
+};
 
 describe(WebhookObjectSinkFake, () => {
   it("keeps objects by bucket and key, a rewrite replacing the first", async () => {

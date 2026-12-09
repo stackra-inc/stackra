@@ -22,6 +22,7 @@ import { Field, Int, registerSchemas, Schema } from "@stackra/validation";
 import { z } from "zod";
 
 import { NOTIFICATIONS_CONFIG_SCHEMA } from "#core/constants/notifications-config-schema.constant";
+import { WEB_PUSH_HOSTS } from "#core/constants/web-push-hosts.constant";
 import type { RecipientLocales } from "#contracts/ports/recipient-locales.port";
 import type { Notifier } from "#core/ports/notifier.port";
 
@@ -90,6 +91,13 @@ export class NotificationsOptions extends Schema {
    * per environment in the member runway's config. Not a secret. Empty until runway sets it.
    */
   webPushVapidSubject = "";
+
+  /**
+   * The push services a Web Push endpoint may name (exact names or `*.` wildcards): FCM, Mozilla autopush, Apple web
+   * push and WNS by default. A subscription whose endpoint names any other host is refused before anything is sent
+   * (ADR 0546), so a stored endpoint cannot aim the platform at another server.
+   */
+  webPushHosts: string[] = [...WEB_PUSH_HOSTS];
 
   /**
    * The hosting platform's base address the `app_services` `MailTransport` sends through (the route is

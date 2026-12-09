@@ -10,24 +10,29 @@
  *           `WEB_PUSH_VAPID_PRIVATE_KEY`), never logged; the contact is configuration (`NotificationsConfig`
  *           `webPushVapidSubject`), read from the `WEB_PUSH_VAPID_SUBJECT` secret only while the host sets no config
  *           (STA-2162). A Web Push goes only to an https
- *           endpoint, the browser's own push service. Sends are logged by key in `SendLog`. The Expo Integration is a
+ *           endpoint on a known push service (`NotificationsConfig.webPushHosts`: FCM, Mozilla autopush, Apple web
+ *           push, WNS), through the egress guard (`egressFetch`, ADR 0546) with redirects returned, never followed; any
+ *           other endpoint is refused with `EgressRefusedError` before anything is sent. Sends are logged by key in `SendLog`. The Expo Integration is a
  *           vendor connector in the OS integrations service (R3-8): the host subclasses this abstract driver and
  *           declares it as `expo`; the constructor takes class tokens only (ADR 0294 rule 17).
  *           Each outcome (sent, revoked, or failed on a provider refusal) is recorded as `DeliveryRecorded` through
  *           the optional `EventOutbox` (stackra-207).
  * Runtime: isomorphic
- * Governing contract: ADR 0223 (decision 1: web push with VAPID); RFC 8030; RFC 8291; RFC 8292; ADR 0305 (rule 8);
+ * Governing contract: ADR 0223 (decision 1: web push with VAPID); RFC 8030; RFC 8291; RFC 8292; ADR 0305 (rule 8); ADR 0546;
  *                     owner decision R3-8 (STA-1281); stackra-207 (STA-1360).
  */
 import type { SecretStore } from "@stackra/config/contracts";
 import { Driver } from "@stackra/container";
 import type { Clock } from "@stackra/contracts";
+import { egressFetch, EgressRefusedError } from "@stackra/egress";
+import { isRefusal } from "@stackra/errors";
 import type { EventOutbox } from "@stackra/events/contracts";
 import { ProviderRefusedError, ProviderUnavailableError } from "@stackra/integrations";
 import type { IntegrationApi } from "@stackra/integrations";
 
 import type { NotificationsConfig } from "#config/notifications.config";
 import { NotificationChannel } from "#contracts/enums/notification-channel.enum";
+import { WEB_PUSH_HOSTS } from "#core/constants/web-push-hosts.constant";
 import { PushTransport } from "#contracts/ports/push-transport.port";
 import type { PushTokenStore } from "#contracts/ports/push-token-store.port";
 import type { SendLog } from "#contracts/ports/send-log.port";
@@ -201,7 +206,8 @@ export abstract class DevicePushTransportDriver extends Driver(PushTransport) {
     });
     let response: Response;
     try {
-      response = await fetch(endpoint, {
+      response = await egressFetch(endpoint, {
+        egress: { allowHosts: this.config?.webPushHosts ?? WEB_PUSH_HOSTS },
         method: "POST",
         headers: {
           authorization,
@@ -212,6 +218,8 @@ export abstract class DevicePushTransportDriver extends Driver(PushTransport) {
         body,
       });
     } catch (error) {
+      // An endpoint off the push services (or resolving to a private address) is refused, not unavailable.
+      if (isRefusal(error, EgressRefusedError)) throw error;
       throw ProviderUnavailableError.create({ provider: "web-push" }, { cause: error });
     }
     if (response.status === 404 || response.status === 410) return { status: "revoked" };

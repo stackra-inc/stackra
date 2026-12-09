@@ -11,6 +11,7 @@
  */
 import { describe, expect, it } from "@stackra/testing";
 
+import { WEB_PUSH_HOSTS } from "#core/constants/web-push-hosts.constant";
 import { NOTIFICATIONS_CONFIG_SCHEMA } from "#core/constants/notifications-config-schema.constant";
 
 describe("NOTIFICATIONS_CONFIG_SCHEMA", () => {
@@ -23,6 +24,7 @@ describe("NOTIFICATIONS_CONFIG_SCHEMA", () => {
       unsubscribeUrl: "",
       unsubscribeKey: "",
       webPushVapidSubject: "",
+      webPushHosts: [...WEB_PUSH_HOSTS],
       appServicesUrl: "",
       appServicesMailKind: "notification",
       appServicesTimeoutMs: 10_000,
@@ -38,6 +40,7 @@ describe("NOTIFICATIONS_CONFIG_SCHEMA", () => {
       unsubscribeUrl: "",
       unsubscribeKey: "",
       webPushVapidSubject: "",
+      webPushHosts: [...WEB_PUSH_HOSTS],
       appServicesUrl: "",
       appServicesMailKind: "notification",
       appServicesTimeoutMs: 10_000,
