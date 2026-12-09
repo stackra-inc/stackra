@@ -109,6 +109,7 @@
     "@stackra/events": "workspace:*",
     "@stackra/market-packs": "workspace:*",
     "@stackra/money": "workspace:*",
+    "@stackra/transport": "workspace:*",
     "@stackra/validation": "workspace:*",
     "asn1js": "catalog:",
     "pkijs": "catalog:"

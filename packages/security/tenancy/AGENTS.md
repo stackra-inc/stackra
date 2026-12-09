@@ -76,8 +76,8 @@ data, the tenancy step of the resolver chain, and the client's tenant switcher (
   key or a cell, and never let the region guard or the placement resolver pass or fall back when a placement is
   missing: both fail closed.
 - Custom hostnames (STA-3549): the provider is reached only through the `CustomHostnames` port; the driver is
-  `CustomHostnamesConfig.driver` (configuration, never code), and the Cloudflare driver uses `fetch` only, never an
-  SDK, so it runs on Workers. The API token is the `TENANCY_CLOUDFLARE_API_TOKEN` secret by name; never log it, put it
+  `CustomHostnamesConfig.driver` (configuration, never code), and the Cloudflare driver uses `outboundFetch` only (with
+  `timeoutSeconds`, ADR 0260 amendment 2026-12-09), never a raw `fetch` or an SDK, so it runs on Workers. The API token is the `TENANCY_CLOUDFLARE_API_TOKEN` secret by name; never log it, put it
   in an error or return it. A hostname's scope is its custom metadata, set from the caller's scope, never input; the
   poll action answers a tenant only its own hostnames (`NotFoundError` otherwise). Names stay scope-named, never
   tenant-named, in what is sent to Cloudflare (ADR 0323).

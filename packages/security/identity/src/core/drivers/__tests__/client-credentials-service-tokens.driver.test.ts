@@ -6,10 +6,13 @@
  *          reuses a token until the skew before expiry; an issuer refusal is `ServiceTokenRefusedError` and an outage
  *          `ServiceTokenUnavailableError`, neither carrying the secret or a token; a missing or unreadable secret and a
  *          missing issuer fail before any request, naming only the setting; an audience that is not a project id is
- *          refused.
- * Boundary: test only; the credentials are made up here, `fetch` is stubbed, the clock is fixed and moved by hand.
+ *          refused; an issuer that never answers is given up at `timeoutSeconds` as `ServiceTokenUnavailableError`
+ *          (`outboundFetch`, ADR 0260 amendment 2026-12-09).
+ * Boundary: test only; the credentials are made up here, `fetch` is stubbed (one `Request` per call, as `outboundFetch`
+ *           sends it), the clock is fixed and moved by hand, and the timeout runs on fake timers.
  * Runtime: node (vitest)
- * Governing contract: ADR 0022; ADR 0209 (decision 3); RFC 6749 (sections 2.3.1 and 4.4); STA-3567.
+ * Governing contract: ADR 0022; ADR 0209 (decision 3); RFC 6749 (sections 2.3.1 and 4.4); STA-3567; ADR 0260
+ *                     (amendment 2026-12-09, STA-3923).
  */
 import { inspect } from "node:util";
 
@@ -52,6 +55,36 @@ interface Endpoint {
   readonly authorizations: (string | null)[];
 }
 
+/** Hands `outboundFetch`'s one `Request` to `stub` as a URL and an init (method, headers, the body as text). */
+function asRequestFetch(
+  stub: (url: string, init: RequestInit) => Promise<Response>,
+): (request: Request) => Promise<Response> {
+  return async (request) => {
+    const body = request.body === null ? undefined : await request.text();
+    return stub(request.url, {
+      method: request.method,
+      headers: request.headers,
+      ...(body === undefined ? {} : { body }),
+    });
+  };
+}
+
+/** Stubs a global `fetch` that never answers and rejects, as the platform does, once its signal aborts; counts sends. */
+function stubHangingFetch(): { readonly sent: () => number } {
+  let sent = 0;
+  vi.stubGlobal(
+    "fetch",
+    (request: Request) =>
+      new Promise<Response>((_resolve, reject) => {
+        sent += 1;
+        request.signal.addEventListener("abort", () => reject(request.signal.reason), {
+          once: true,
+        });
+      }),
+  );
+  return { sent: () => sent };
+}
+
 /** Stubs `fetch` as the issuer's token endpoint, answering `answer` (a token per request by default). */
 function tokenEndpoint(
   answer: (count: number) => Promise<Response> | Response = (count) =>
@@ -60,7 +93,7 @@ function tokenEndpoint(
   const endpoint: Endpoint = { requests: [], authorizations: [] };
   vi.stubGlobal(
     "fetch",
-    vi.fn(async (_url: string, init: RequestInit) => {
+    asRequestFetch(async (_url: string, init: RequestInit) => {
       endpoint.requests.push(new URLSearchParams(String(init.body)));
       endpoint.authorizations.push(new Headers(init.headers).get("authorization"));
       return answer(endpoint.requests.length);
@@ -161,5 +194,28 @@ describe(ClientCredentialsServiceTokensDriver, () => {
       driverOf().driver.for("1 urn:zitadel:iam:org:project:id:zitadel:aud"),
     ).rejects.toThrow(TypeError);
     expect(endpoint.requests).toHaveLength(0);
+  });
+
+  it("gives up an issuer that never answers at timeoutSeconds, as ServiceTokenUnavailableError", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      const hanging = stubHangingFetch();
+      const refused = driverOf()
+        .driver.for(PAY_PROJECT)
+        .catch((error: unknown) => error);
+      let settled = false;
+      void refused.then(() => {
+        settled = true;
+      });
+      // ServiceTokensConfig.timeoutSeconds is 10 by default.
+      await vi.advanceTimersByTimeAsync(9999);
+      expect(settled).toBe(false);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(isRefusal(await refused, ServiceTokenUnavailableError)).toBe(true);
+      // A POST is sent once.
+      expect(hanging.sent()).toBe(1);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

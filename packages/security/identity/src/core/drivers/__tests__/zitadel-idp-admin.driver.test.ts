@@ -16,15 +16,18 @@
  *          passkey sign-in and registration send the v2 session and passkey calls, unwrap `publicKey` (sign-in keeps
  *          only the challenge, relying party and user verification), answer an unknown login a decoy that never
  *          verifies, and turn a refusal or an unknown user into `UnauthenticatedError`, while a 403 stays an `Error`.
- * Boundary: test only; a scripted global fetch records each request and answers from a queue.
+ *          A call ZITADEL never answers is given up at `timeoutSeconds` (`outboundFetch`, ADR 0260 amendment 2026-12-09).
+ * Boundary: test only; a scripted global fetch records each request (one `Request`, as `outboundFetch` sends it) and
+ *           answers from a queue; the timeout runs on fake timers.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022; RFC 8628; ADR 0410 (STA-834); STA-1264; STA-1263; STA-1538; STA-1543; STA-1580;
- *                     STA-1586; STA-2817.
+ *                     STA-1586; STA-2817; ADR 0260 (amendment 2026-12-09, STA-3923).
  */
 import { buildConfig } from "@stackra/config";
-import { UnauthenticatedError } from "@stackra/errors";
+import { isRefusal, UnauthenticatedError } from "@stackra/errors";
 import { SecretStore } from "@stackra/config/contracts";
 import { afterEach, describe, expect, it } from "@stackra/testing";
+import { RequestTimedOutError } from "@stackra/transport";
 import { vi } from "vitest";
 
 import { IdpAdminConfig } from "#config/idp-admin.config";
@@ -45,12 +48,13 @@ interface Sent {
 function scripted(answers: readonly (readonly [number, object | string] | Error)[]) {
   const sent: Sent[] = [];
   let next = 0;
-  const fetcher = (async (input: string, init: RequestInit) => {
+  // `outboundFetch` sends one `Request`: its URL, method, headers (lower-case names) and body as text are recorded.
+  const fetcher = (async (request: Request) => {
     sent.push({
-      url: input,
-      method: init.method ?? "GET",
-      headers: init.headers as Record<string, string>,
-      body: init.body as string | undefined,
+      url: request.url,
+      method: request.method,
+      headers: Object.fromEntries(request.headers),
+      body: request.body === null ? undefined : await request.text(),
     });
     const answer = answers[next++];
     if (answer === undefined) throw new Error("no scripted answer left");
@@ -59,6 +63,22 @@ function scripted(answers: readonly (readonly [number, object | string] | Error)
     return new Response(typeof body === "string" ? body : JSON.stringify(body), { status });
   }) as unknown as typeof fetch;
   return { fetcher, sent };
+}
+
+/** Stubs a global `fetch` that never answers and rejects, as the platform does, once its signal aborts; counts sends. */
+function stubHangingFetch(): { readonly sent: () => number } {
+  let sent = 0;
+  vi.stubGlobal(
+    "fetch",
+    (request: Request) =>
+      new Promise<Response>((_resolve, reject) => {
+        sent += 1;
+        request.signal.addEventListener("abort", () => reject(request.signal.reason), {
+          once: true,
+        });
+      }),
+  );
+  return { sent: () => sent };
 }
 
 /** Holds the admin token, a `@Secret` the config reads from the store only. */
@@ -961,5 +981,32 @@ describe(ZitadelIdpAdminDriver, () => {
       publicKeyCredential: credential,
       passkeyName: "iPhone",
     });
+  });
+
+  it("gives up a call ZITADEL never answers at the configured timeout, as IdpAdminUnavailableError", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      const hanging = stubHangingFetch();
+      const config = buildConfig(IdpAdminConfig, {
+        values: { url: "https://id.acme.example/", timeoutSeconds: 3 },
+        secrets: new AdminTokenSecrets(),
+      });
+      const refused = new ZitadelIdpAdminDriver(config)
+        .deactivateUser("u_1")
+        .catch((error: unknown) => error);
+      let settled = false;
+      void refused.then(() => {
+        settled = true;
+      });
+      await vi.advanceTimersByTimeAsync(2999);
+      expect(settled).toBe(false);
+      await vi.advanceTimersByTimeAsync(1);
+      const error = await refused;
+      expect(error).toBeInstanceOf(IdpAdminUnavailableError);
+      expect(isRefusal((error as Error).cause, RequestTimedOutError)).toBe(true);
+      expect(hanging.sent()).toBe(1);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

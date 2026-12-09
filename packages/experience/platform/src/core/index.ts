@@ -1,7 +1,7 @@
 /**
  * Stackra file contract:
  * Purpose: Stand-in barrel: the `.` entry of @stackra/platform (the capability codes and the config vocabulary, the
- *          app lock, desktop, PWA and push configurations with their shipped schemas, the memory drivers, and
+ *          app lock, captcha, desktop, PWA and push configurations with their shipped schemas, the memory drivers, and
  *          `CaptchaFailedError`, the refusal of a failed captcha check) until `stackra gen` writes the entry barrels
  *          (STA-339).
  * Boundary: names each re-export and declares nothing. `Platform` is exported from `./contracts` only (registry A3,
@@ -11,6 +11,7 @@
  */
 export { AppIconConfig } from "#config/app-icon.config";
 export { AppLockConfig } from "#config/app-lock.config";
+export { CaptchaConfig } from "#config/captcha.config";
 export { DesktopConfig } from "#config/desktop.config";
 export { KioskConfig } from "#config/kiosk.config";
 export { LiveActivityConfig } from "#config/live-activity.config";
@@ -18,6 +19,7 @@ export { PushConfig } from "#config/push.config";
 export { PwaConfig } from "#config/pwa.config";
 export { APP_ICON_CONFIG_SCHEMA as AppIconConfig$ } from "#core/constants/app-icon-config-schema.constant";
 export { APP_LOCK_CONFIG_SCHEMA as AppLockConfig$ } from "#core/constants/app-lock-config-schema.constant";
+export { CAPTCHA_CONFIG_SCHEMA as CaptchaConfig$ } from "#core/constants/captcha-config-schema.constant";
 export { DESKTOP_CONFIG_SCHEMA as DesktopConfig$ } from "#core/constants/desktop-config-schema.constant";
 export { KIOSK_CONFIG_SCHEMA as KioskConfig$ } from "#core/constants/kiosk-config-schema.constant";
 export { LIVE_ACTIVITY_CONFIG_SCHEMA as LiveActivityConfig$ } from "#core/constants/live-activity-config-schema.constant";

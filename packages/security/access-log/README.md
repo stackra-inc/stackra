@@ -72,7 +72,7 @@ or query call throws, because `RequestContext` has no actor to log.
 | `./node`      | `AuditLogEntryView`, `AuditLogEntryPermissions`                       | the page item; `read` (L1) and `export` (L2)                        |
 | `./node`      | `ExportAuditAction`, `ExportAuditInput`, `ExportAuditOutput`          | `access_log.audit_log_entry.export@1`: the audit as NDJSON          |
 | `./contracts` | `AuditExportSink`                                                     | the port the export pushes each NDJSON batch to                     |
-| `./node`      | `HttpsAuditExportSinkDriver`                                          | `https`: a `fetch` POST to `exportUrl` (a SIEM collector)           |
+| `./node`      | `HttpsAuditExportSinkDriver`                                          | `https`: a POST to `exportUrl` (a SIEM collector)                   |
 | `.`           | `AuditExportFailedError`                                              | the export sink's retryable refusal                                 |
 | `./testing`   | `AccessLogSinkFake`, `AccessLogEntryFactory`, `toHaveLoggedAccess`    | a failing-capable fake, rows, the matcher                           |
 
@@ -123,8 +123,10 @@ the run (`AuditExportFailedError`, retryable); a retry re-sends the range, so th
 
 The `https` driver POSTs each batch (`content-type: application/x-ndjson`) to `AccessLogConfig.exportUrl` (HTTPS only)
 with the `ACCESS_LOG_EXPORT_TOKEN` secret as a bearer token when set; Splunk HEC, Datadog, Elastic or a log shipper
-takes it. No S3 driver ships: this package has no S3 client; a host's own class (`@Replaces(AuditExportSink)`) over its
-object store fills that role. The driver calls only the global `fetch`, so it declares `runtimes: ["node", "worker"]`
+takes it. The POST goes through `outboundFetch` and waits at most `AccessLogConfig.exportTimeout` (10 seconds by
+default, at most 5 minutes; ADR 0260 amendment 2026-12-09); a collector slower than that fails the run like any other
+failure. No S3 driver ships: this package has no S3 client; a host's own class (`@Replaces(AuditExportSink)`) over its
+object store fills that role. The driver calls only `outboundFetch` over the global `fetch`, so it declares `runtimes: ["node", "worker"]`
 and a service sent to `cloudflare-workers` keeps it in its Workers wiring (ADR 0542 decision 5).
 
 ```ts

@@ -2,12 +2,18 @@
  * Stackra file contract:
  * Purpose: unit tests of `requestToken`: a grant authenticates the client with Basic or form fields and returns the
  *          tokens with their expiry; a refused grant is `ProviderRefusedError` with the OAuth code; a failed endpoint
- *          or an answer without a token is `ProviderUnavailableError`, with no token in either.
- * Boundary: test only; `fetch` is stubbed.
+ *          or an answer without a token is `ProviderUnavailableError`, with no token in either; an endpoint that never
+ *          answers is given up at the request's `timeout` (the auth-path 5 seconds when none is given).
+ * Boundary: test only; the global `fetch` `outboundFetch` sends through is stubbed (one `Request` per call) and the
+ *           timeout runs on fake timers.
  * Runtime: node (vitest)
- * Governing contract: ADR 0022 (test placement); ADR 0308 (rules 6, 7 and 20); RFC 6749.
+ * Governing contract: ADR 0022 (test placement); ADR 0308 (rules 6, 7 and 20); RFC 6749; ADR 0260 (amendment
+ *                     2026-12-09, STA-3923).
  */
+import { Duration } from "@stackra/contracts";
+import { isRefusal } from "@stackra/errors";
 import { afterEach, describe, expect, it } from "@stackra/testing";
+import { OUTBOUND_DEFAULTS, RequestTimedOutError } from "@stackra/transport";
 import { vi } from "vitest";
 
 import { ProviderRefusedError } from "#core/errors/provider-refused.error";
@@ -26,18 +32,41 @@ const REQUEST = {
   now: NOW,
 } as const;
 
-/** Stubs `fetch` with one answer and returns the mock. */
+/**
+ * Stubs `fetch` with one answer and returns the mock; `outboundFetch` sends one `Request`, which the stub hands the mock
+ * as its URL and an init (headers, the body as text), so each call reads as `[url, init]`.
+ */
 function answerWith(response: Response | Error) {
   const fetchMock = vi.fn(async (_url: string, _init: RequestInit) => {
     if (response instanceof Error) throw response;
     return response;
   });
-  vi.stubGlobal("fetch", fetchMock);
+  vi.stubGlobal("fetch", async (request: Request) =>
+    fetchMock(request.url, {
+      method: request.method,
+      headers: request.headers,
+      body: await request.text(),
+    }),
+  );
   return fetchMock;
+}
+
+/** Stubs `fetch` with an endpoint that never answers and rejects, as the platform does, once its signal aborts. */
+function hang() {
+  vi.stubGlobal(
+    "fetch",
+    (request: Request) =>
+      new Promise<Response>((_resolve, reject) => {
+        request.signal.addEventListener("abort", () => reject(request.signal.reason), {
+          once: true,
+        });
+      }),
+  );
 }
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  vi.useRealTimers();
 });
 
 describe("requestToken", () => {
@@ -116,5 +145,29 @@ describe("requestToken", () => {
       form: { grant_type: "refresh_token", refresh_token: "rt_5c0a77" },
     }).catch((error: unknown) => error);
     expect(ProviderRefusedError.is(refresh, { status: 400, code: "[redacted]" })).toBe(true);
+  });
+
+  it("gives up an endpoint that never answers at the request's timeout, 5 seconds by default", async () => {
+    vi.useFakeTimers();
+    for (const [timeout, wait] of [
+      [Duration.seconds(2), 2000],
+      [undefined, Duration.toMilliseconds(OUTBOUND_DEFAULTS.authTimeout)],
+    ] as const) {
+      hang();
+      const pending = requestToken({
+        ...REQUEST,
+        ...(timeout === undefined ? {} : { timeout }),
+      }).catch((error: unknown) => error);
+      let settled = false;
+      void pending.then(() => {
+        settled = true;
+      });
+      await vi.advanceTimersByTimeAsync(wait - 1);
+      expect(settled).toBe(false);
+      await vi.advanceTimersByTimeAsync(1);
+      const refused = await pending;
+      expect(refused).toBeInstanceOf(ProviderUnavailableError);
+      expect(isRefusal((refused as Error).cause, RequestTimedOutError)).toBe(true);
+    }
   });
 });

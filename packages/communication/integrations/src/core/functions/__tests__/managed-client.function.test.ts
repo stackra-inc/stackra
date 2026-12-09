@@ -8,10 +8,11 @@
  *          every status as it came and throws only when nothing came back, all without a credential in
  *          either: a provider code that echoes a connection's or the platform's secret, or the bearer sent, is
  *          redacted under every key a provider names it, and the client logs nothing; an attempt is aborted at the
- *          Integration's `timeout` (the body read included), the caller's abort stays its own, and the origin's circuit
+ *          Integration's `timeout` (the body read included; every attempt goes through `outboundFetch`, ADR 0260
+ *          amendment 2026-12-09), the caller's abort stays its own, and the origin's circuit
  *          breaker and bulkhead refuse a call without sending it, an answer counts for the circuit only once its body
  *          arrived, and a caller that gives up while queued for the bulkhead leaves the queue (STA-1467).
- * Boundary: test only; `fetch` is stubbed, the secret store answers from a map, the clock is frozen and the buckets
+ * Boundary: test only; the global `fetch` `outboundFetch` sends through is stubbed, the secret store answers from a map, the clock is frozen and the buckets
  *           are the memory driver of `@stackra/actions`.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0308 (rules 4, 6, 13 and 20); ADR 0217; STA-793; stackra-223
@@ -110,10 +111,22 @@ function clientOf(
   });
 }
 
-/** Stubs `fetch` with `answer` and returns the mock. */
+/**
+ * Stubs `fetch` with `answer` and returns the mock. `outboundFetch` sends one `Request`; the stub hands the mock its URL
+ * and an init (method, headers, the body as text, and the signal the transport aborts), so each assertion reads a call
+ * as `[url, init]`.
+ */
 function stubFetch(answer: (url: URL, init: RequestInit) => Response | Promise<Response>) {
   const fetchMock = vi.fn(async (url: URL, init: RequestInit) => answer(url, init));
-  vi.stubGlobal("fetch", fetchMock);
+  vi.stubGlobal("fetch", async (request: Request) => {
+    const body = request.body === null ? undefined : await request.text();
+    return fetchMock(new URL(request.url), {
+      method: request.method,
+      headers: request.headers,
+      signal: request.signal,
+      ...(body === undefined ? {} : { body }),
+    });
+  });
   return fetchMock;
 }
 

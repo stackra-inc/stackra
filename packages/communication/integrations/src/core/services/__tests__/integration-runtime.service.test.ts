@@ -7,16 +7,20 @@
  *          integration instance is built per class with this runtime; each Integration and origin gets one circuit
  *          breaker (5 failures, 30 s by default, its own when stated, none when turned off) shared by every connection,
  *          one per connection when it keys the circuit `by` credential, and a bulkhead when it states `concurrency`
- *          (STA-1467).
+ *          (STA-1467); a token endpoint that never answers is given up at the Integration's `auth.tokenTimeout`
+ *          (ADR 0260 amendment 2026-12-09) as `ProviderUnavailableError`, for a grant and for a revoke.
  * Boundary: test only; `fetch` is stubbed per URL, the clock is a mutable stand-in and the buckets are the memory driver
  *           of `@stackra/actions`.
  * Runtime: node (vitest)
- * Governing contract: ADR 0022 (test placement); ADR 0308 (rules 6, 7, 12, 13 and 20); STA-1467.
+ * Governing contract: ADR 0022 (test placement); ADR 0308 (rules 6, 7, 12, 13 and 20); STA-1467; ADR 0260
+ *                     (amendment 2026-12-09, STA-3923).
  */
 import { MemoryRateLimitStoreDriver } from "@stackra/actions";
 import { SecretStore } from "@stackra/config/contracts";
 import { Clock, Duration } from "@stackra/contracts";
+import { isRefusal } from "@stackra/errors";
 import { afterEach, describe, expect, it } from "@stackra/testing";
+import { RequestTimedOutError } from "@stackra/transport";
 import { vi } from "vitest";
 
 import { Connection } from "#core/bases/connection.base";
@@ -26,6 +30,7 @@ import { ConnectionLevel } from "#core/enums/connection-level.enum";
 import { IntegrationCategory } from "#core/enums/integration-category.enum";
 import { RateLimitScope } from "#core/enums/rate-limit-scope.enum";
 import { ProviderRefusedError } from "#core/errors/provider-refused.error";
+import { ProviderUnavailableError } from "#core/errors/provider-unavailable.error";
 import { encodeBase64 } from "#core/functions/encode-base64.function";
 import { hydrateConnection } from "#core/functions/hydrate-connection.function";
 import { IntegrationRuntime } from "#core/services/integration-runtime.service";
@@ -126,14 +131,24 @@ function setup() {
   };
 }
 
-/** Stubs `fetch`: token and revoke endpoints answer `tokens`, the API answers `{}`. */
+/**
+ * Stubs `fetch`: token and revoke endpoints answer `tokens`, the API answers `{}`. `outboundFetch` sends one `Request`;
+ * the stub hands the mock its URL and an init (headers, the body as text), so each call reads as `[url, init]`.
+ */
 function stubProvider(tokens: () => Record<string, unknown>) {
   const fetchMock = vi.fn(async (url: string | URL, _init: RequestInit) =>
     String(url).includes("/token") || String(url).includes("/revoke")
       ? Response.json(tokens())
       : Response.json({}),
   );
-  vi.stubGlobal("fetch", fetchMock);
+  vi.stubGlobal("fetch", async (request: Request) => {
+    const body = request.body === null ? undefined : await request.text();
+    return fetchMock(request.url, {
+      method: request.method,
+      headers: request.headers,
+      ...(body === undefined ? {} : { body }),
+    });
+  });
   const callsTo = (path: string) =>
     fetchMock.mock.calls.filter(([url]) => String(url).includes(path));
   return { fetchMock, callsTo };
@@ -195,6 +210,74 @@ describe("IntegrationRuntime", () => {
     expect(String(callsTo("/revoke")[0]?.[1].body)).toBe(
       "token=rt-1&token_type_hint=refresh_token&client_id=public-client",
     );
+  });
+
+  it("gives up a token endpoint that never answers at the Integration's tokenTimeout, for a grant and a revoke", async () => {
+    class SlowTokenIntegration extends Integration({
+      provider: "slow_token",
+      category: IntegrationCategory.Calendar,
+      levels: [ConnectionLevel.User],
+      auth: {
+        type: AuthType.OAuth2Code,
+        authorizeUrl: "https://auth.slow.example/authorize",
+        tokenUrl: "https://auth.slow.example/token",
+        revokeUrl: "https://auth.slow.example/revoke",
+        clientId: "public-client",
+        scopes: ["read"],
+        tokenTimeout: Duration.seconds(2),
+      },
+      baseUrl: "https://api.slow.example",
+    }) {}
+    class SlowTokenConnection extends Connection<SlowTokenIntegration> {
+      async check(): Promise<ConnectedAccount> {
+        return ConnectedAccount.create({ id: "me" });
+      }
+    }
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      let sent = 0;
+      // Never answers; rejects as the platform does once outboundFetch aborts the request's signal.
+      vi.stubGlobal(
+        "fetch",
+        (request: Request) =>
+          new Promise<Response>((_resolve, reject) => {
+            sent += 1;
+            request.signal.addEventListener("abort", () => reject(request.signal.reason), {
+              once: true,
+            });
+          }),
+      );
+      const { runtime, clock } = setup();
+      const integration = runtime.integration(SlowTokenIntegration);
+      const stored: OAuthTokens = {
+        accessToken: "at-old",
+        refreshToken: "rt-1",
+        expiresAt: new Date(clock.at - 1000),
+      };
+      const connection = hydrateConnection(
+        SlowTokenConnection,
+        { id: "conn_00000000000000000000000009", fields: {}, secrets: {} },
+        (built) => runtime.client(integration, built, stored),
+      );
+      const refresh = connection.api.get("/events").catch((error: unknown) => error);
+      await vi.advanceTimersByTimeAsync(1999);
+      expect(sent).toBe(1);
+      await vi.advanceTimersByTimeAsync(1);
+      const refused = await refresh;
+      expect(refused).toBeInstanceOf(ProviderUnavailableError);
+      expect(isRefusal((refused as Error).cause, RequestTimedOutError)).toBe(true);
+      // A POST without an idempotency key is sent once.
+      expect(sent).toBe(1);
+
+      const revoke = runtime.revoke(integration, connection).catch((error: unknown) => error);
+      await vi.advanceTimersByTimeAsync(2000);
+      const failed = await revoke;
+      expect(failed).toBeInstanceOf(ProviderUnavailableError);
+      expect(isRefusal((failed as Error).cause, RequestTimedOutError)).toBe(true);
+      expect(sent).toBe(2);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("asks for a new grant when no refresh token is left", async () => {

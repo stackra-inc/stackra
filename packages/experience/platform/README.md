@@ -9,7 +9,8 @@ the service-worker handlers. It absorbs the retired `network` and `pwa` packages
 
 **Tier:** `tier:lib` (`packages/experience/platform`). Entries `.`, `./contracts`, `./browser`, `./desktop`,
 `./native`, `./node`, `./react`, `./sw`, `./testing` and `./worker` (ADR 0127 2026-10-24 and 2026-10-26 notes). Depends on `@stackra/contracts`,
-`@stackra/container`, `@stackra/config`, `@stackra/errors` (`CaptchaFailedError`), `@stackra/validation`,
+`@stackra/container`, `@stackra/config`, `@stackra/errors` (`CaptchaFailedError`), `@stackra/transport`
+(`outboundFetch`), `@stackra/validation`,
 `@stackra/state` (signals), `@stackra/storage` (`OfflineStore`) and `@stackra/filesystem` (the folder picker's disk). React is a peer; Electron, the Expo modules and
 React Native, NetInfo, expo-camera and expo-haptics are optional peers of `./desktop` and `./native`.
 
@@ -19,6 +20,7 @@ React Native, NetInfo, expo-camera and expo-haptics are optional peers of `./des
 | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
 | `.`           | `PlatformCapability`                                                                                                                                                                                                            | capability codes for `platform.has(...)`; `Required`/`Optional` levels      |
 | `.`           | `DesktopConfig`, `PwaConfig`, `PushConfig` (+ `DesktopConfig$`, `PwaConfig$`, `PushConfig$`)                                                                                                                                    | the three configurations (`platform.desktop`, `.pwa`, `.push`)              |
+| `.`           | `CaptchaConfig` (+ `CaptchaConfig$`)                                                                                                                                                                                            | `platform.captcha`: the Turnstile check's `verifyTimeout`                   |
 | `.`           | `CachePreset`, `CacheStrategy`, `DesktopMode`, `FileLaunchType`, `InstallMoment`, `InstallPrompt`, `NotificationImportance`, `OverlayAnchor`, `OverlayStyle`, `PromptMoment`, `TrayClickAction`, `UpdateStrategy`, `WindowKind` | the configurations' vocabulary                                              |
 | `.`           | `MemoryPlatformDriver`, `MemoryPushTransportDriver`, `MemoryCaptchaVerifierDriver`                                                                                                                                              | the `memory` candidates: tests, server renders, local runs                  |
 | `.`           | `CaptchaFailedError`                                                                                                                                                                                                            | `captcha_failed` (403), thrown when a captcha check says no                 |
@@ -99,6 +101,11 @@ export class SupportOptions extends Schema {
 ```
 
 Gen reads the field as the port's selector, so the wiring takes the driver the config names.
+
+The `turnstile` driver calls siteverify through `outboundFetch` of `@stackra/transport` and waits at most
+`CaptchaConfig.verifyTimeout` (`platform.captcha`, a `Duration`, 5 seconds by default, `OUTBOUND_DEFAULTS.authTimeout`,
+at most 5 minutes; ADR 0260 amendment 2026-12-09), since the sign-in or sign-up that asked waits on it. Past it the
+check throws `RequestTimedOutError`, never a failed captcha.
 
 ## Kiosk mode and the second screen
 

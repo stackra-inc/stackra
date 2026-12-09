@@ -13,7 +13,7 @@
  *          the email and that user's metadata; and passkeys: sign-in as a v2 session with a `webAuthN`
  *          challenge checked by a session update, registration through the v2 user passkey endpoints.
  * Boundary: one HTTPS call per step, with the service account token of `IdpAdminConfig` as a bearer token and the
- *           configured timeout, through the global fetch. Managed or bring-your-own is the configured URL: the
+ *           configured timeout, through `outboundFetch` (one attempt: the driver's callers decide what to repeat). Managed or bring-your-own is the configured URL: the
  *           platform's ZITADEL or a tenant's own. A 409 is `IdpUserExistsError`; a timeout, a network failure, a 429 or a 5xx is `IdpAdminUnavailableError`
  *           (retryable); any other 4xx is a bug and throws an `Error` naming the method, path and status, never a body.
  *           Ending a session that is already gone (404) succeeds. A refused passkey check (400, 404, 412) or an
@@ -21,11 +21,13 @@
  *           in its associated domains. Personal data and secrets are never logged.
  * Runtime: isomorphic
  * Governing contract: ADR 0206; ADR 0207; ADR 0235 (decision 1); RFC 8628; ADR 0376; ADR 0410 (STA-834); RFC 8176; STA-1264; STA-1263;
- *                     STA-1538 (passkeys); STA-1543 (erasure); STA-1580 (session list); STA-1586 (operator bootstrap); STA-2817 (reading the login policy; the sign-in-safe write order).
+ *                     STA-1538 (passkeys); STA-1543 (erasure); STA-1580 (session list); STA-1586 (operator bootstrap); STA-2817 (reading the login policy; the sign-in-safe write order);
+ *                     ADR 0260 (amendment 2026-12-09, STA-3923).
  */
 import { Driver } from "@stackra/container";
-import { Enum } from "@stackra/contracts";
+import { Duration, Enum } from "@stackra/contracts";
 import { UnauthenticatedError } from "@stackra/errors";
+import { outboundFetch } from "@stackra/transport";
 
 import type { IdpAdminConfig } from "#config/idp-admin.config";
 import { DeviceTokenStatus, IdpAdmin, IdpSecondFactor } from "#contracts/index";
@@ -237,8 +239,8 @@ export class ZitadelIdpAdminDriver extends Driver(IdpAdmin) {
   /** The service account token. */
   private readonly token: string;
 
-  /** Milliseconds one call may take. */
-  private readonly timeoutMs: number;
+  /** How long one call may take (`IdpAdminConfig.timeoutSeconds`). */
+  private readonly timeout: Duration;
 
   /** The passkey relying party: the provider's host. */
   private readonly domain: string;
@@ -255,7 +257,7 @@ export class ZitadelIdpAdminDriver extends Driver(IdpAdmin) {
       );
     this.base = config.url.replace(/\/+$/, "");
     this.token = config.token;
-    this.timeoutMs = config.timeoutSeconds * 1000;
+    this.timeout = Duration.seconds(config.timeoutSeconds);
     this.domain = new URL(this.base).hostname;
   }
 
@@ -879,13 +881,17 @@ export class ZitadelIdpAdminDriver extends Driver(IdpAdmin) {
     }
     let response: Response;
     try {
-      response = await globalThis.fetch(`${this.base}${call.path}`, {
+      response = await outboundFetch(`${this.base}${call.path}`, {
+        name: "identity.idp_admin",
+        timeout: this.timeout,
+        // One attempt, as before: a caller that may repeat a step (a login policy write) decides itself.
+        attempts: 1,
         method: call.method,
         headers,
         ...(body === undefined ? {} : { body }),
-        signal: AbortSignal.timeout(this.timeoutMs),
       });
     } catch (error) {
+      // `request_timed_out` or `upstream_unreachable` from the transport, kept as the cause.
       throw IdpAdminUnavailableError.create({}, { cause: error });
     }
     const { status } = response;

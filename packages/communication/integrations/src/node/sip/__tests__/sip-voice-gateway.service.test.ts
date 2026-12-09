@@ -5,14 +5,17 @@
  *          hangs up by BYE, posting each status and metering its minutes; an incoming INVITE gets 100 Trying, the host's
  *          instructions, a 200 OK with the SDP answer, speaks over RTP after the ACK and ends by BYE; datagrams from
  *          another address are dropped; recording, unknown calls and bad webhook parameters are refused; `answer` and
- *          `event` round-trip.
+ *          `event` round-trip; a `play` step whose WAV never answers is skipped at the trunk's `playTimeout`
+ *          (`outboundFetch`, ADR 0260 amendment 2026-12-09).
  * Boundary: test only; the sockets, speech service, meter and host webhook are in-test fakes; the carrier side is a
  *           script of the messages a trunk sends, written from the RFC call flows, not captured from the carrier
  *           (certification pending, owner D3).
  * Runtime: node (vitest)
- * Governing contract: ADR 0022 (test placement); ADR 0376 (decision 7); RFC 3261; RFC 3665.
+ * Governing contract: ADR 0022 (test placement); ADR 0376 (decision 7); RFC 3261; RFC 3665; ADR 0260 (amendment
+ *                     2026-12-09, STA-3923).
  */
 import type { SecretStore } from "@stackra/config/contracts";
+import { Duration } from "@stackra/contracts";
 import type { Url } from "@stackra/contracts";
 import { describe, expect, it } from "@stackra/testing";
 import { vi } from "vitest";
@@ -429,5 +432,62 @@ describe("SipVoiceGateway", () => {
     expect(() => gateway.event({ CallRef: "c", Direction: "inbound", Status: "lost" })).toThrow(
       TypeError,
     );
+  });
+
+  it("skips a play step whose WAV never answers at the trunk's playTimeout", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    let sent = 0;
+    // A file host that never answers; rejects as the platform does once outboundFetch aborts the request's signal.
+    vi.stubGlobal(
+      "fetch",
+      (request: Request) =>
+        new Promise<Response>((_resolve, reject) => {
+          sent += 1;
+          request.signal.addEventListener("abort", () => reject(request.signal.reason), {
+            once: true,
+          });
+        }),
+    );
+    try {
+      const played: unknown[] = [];
+      const gateway = new (class extends SipVoiceGateway {
+        protected override readonly options = { ...OPTIONS, playTimeout: Duration.seconds(2) };
+
+        protected override readonly host = {} as SipCallHost;
+      })({ get: () => undefined } as unknown as SecretStore);
+      const dialog = {
+        device: {
+          format: { encoding: "alaw" },
+          play: async (audio: unknown) => {
+            played.push(audio);
+          },
+        },
+      };
+      // `play` is private: the test drives it alone, without a whole call.
+      const play = (
+        gateway as unknown as {
+          play: (dialog: unknown, url: Url, signal: AbortSignal) => Promise<void>;
+        }
+      ).play.bind(gateway);
+      let done = false;
+      const step = play(
+        dialog,
+        "https://files.test/hold.wav" as Url,
+        new AbortController().signal,
+      ).then(() => {
+        done = true;
+      });
+      await vi.advanceTimersByTimeAsync(1999);
+      expect(done).toBe(false);
+      // The first attempt's timeout, the GET's one retry after its backoff, and that retry's timeout.
+      await vi.advanceTimersByTimeAsync(10_000);
+      await step;
+      expect(done).toBe(true);
+      expect(sent).toBe(2);
+      expect(played).toEqual([]);
+    } finally {
+      vi.unstubAllGlobals();
+      vi.useRealTimers();
+    }
   });
 });

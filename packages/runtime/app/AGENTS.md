@@ -92,8 +92,8 @@ note).
   overrides a handler's header; never add a per-app switch for it (STA-1448).
 - Bearer tokens are verified only by `verifyBearerToken` (Web Crypto, RS256 and ES256 only; never `none` or HS*, never
   a JWT library) with keys from the bound `JsonWebKeys`; the guard and the edge Worker share it, so it and
-  `jwksKeySource` stay runtime-neutral (no `node:*`). The issuer, audience, leeway and key cache are `BearerConfig`
-  fields; public paths are the guard's getter. Verified claims reach later code only through the request's
+  `jwksKeySource` stay runtime-neutral (no `node:*`). The issuer, audience, leeway, key cache and key-set fetch timeout
+  (`keysTimeout`, through `outboundFetch`; never a raw `fetch`) are `BearerConfig` fields; public paths are the guard's getter. Verified claims reach later code only through the request's
   `VerifiedToken`; never a singleton field, never a header.
 - Server-check order: edge headers -100, origin -90, CSRF -80, bearer token -50; the guards fail closed with one refusal each and no
   detail. `CsrfGuard` compares a double-submit token in constant time.

@@ -7,7 +7,8 @@
  *          the requesting package and the app's package are `GooglePlayIntegrityConfig.packageName`, Play recognises
  *          the app (unless turned off), the device meets device integrity, and the verdict is no older than
  *          `maxAgeSeconds`.
- * Boundary: fetch and Web Crypto only, so it runs on Node and Workers alike. A standard token can be decoded only by
+ * Boundary: `outboundFetch` and Web Crypto only, so it runs on Node and Workers alike. Each call to Google is bounded by
+ *           `timeoutSeconds` through `outboundFetch` and sent once (a `POST` is never repeated). A standard token can be decoded only by
  *           Google (there is no local decryption key for standard requests), so a proof is `unverifiable` while the
  *           package or the key is not set, the key cannot be read, or Google does not answer in `timeoutSeconds`
  *           (a 429, a 5xx or a network failure); Google refusing the token (a 400) and every verdict that does not hold
@@ -16,9 +17,11 @@
  *           logged or put in an error; this driver logs nothing (the service counts outcomes).
  * Runtime: isomorphic
  * Governing contract: STA-3682; Google Play Integrity API (standard requests, "Decrypt and verify the integrity
- *                     verdict"); RFC 7523; ADR 0173 (secrets are names).
+ *                     verdict"); RFC 7523; ADR 0173 (secrets are names); ADR 0260 (amendment 2026-12-09, STA-3923).
  */
 import { Driver } from "@stackra/container";
+import { Duration } from "@stackra/contracts";
+import { outboundFetch } from "@stackra/transport";
 
 import type { GooglePlayIntegrityConfig } from "#config/google-play-integrity.config";
 import { DeviceProofOutcome } from "#contracts/enums/device-proof-outcome.enum";
@@ -296,13 +299,16 @@ export class GooglePlayIntegrityVerifierDriver extends Driver(PlayIntegrityVerif
   ): Promise<Response> {
     let response: Response;
     try {
-      response = await fetch(url, {
+      response = await outboundFetch(url, {
+        name: "identity.play_integrity",
+        // The configured wait (`GooglePlayIntegrityConfig.timeoutSeconds`), never a second field.
+        timeout: Duration.seconds(this.config.timeoutSeconds),
         method: "POST",
         headers: init.headers,
         body: init.body,
-        signal: AbortSignal.timeout(this.config.timeoutSeconds * 1000),
       });
     } catch {
+      // A timeout or a network failure: nothing is known about the device, and nothing of the call is kept.
       throw new Error("Google not reached");
     }
     if (response.status === 429 || response.status >= 500)
