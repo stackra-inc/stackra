@@ -2,7 +2,8 @@
  * Stackra file contract:
  * Purpose: unit tests of `RunwayIdentityCommand` on the console (STA-3856): `plan` reads the root runway's
  *          `providers.zitadel` and prints the plan without a call; `apply --write` bootstraps through the memory IdP,
- *          writes the issued values into the vault by name and replaces the instance's project-id references in
+ *          writes the issued values into the vault by name (the vault environments of the root runway's `vault` section,
+ *          plus a consumer's folder) and replaces the instance's project-id references in
  *          `runway.yaml`, keeping its comments and the other instance's reference; an unknown action, and `--rotate` or
  *          `--write` with `plan`, are refused.
  * Boundary: test only; a temporary repository, the memory IdP and the memory vault (names only) stand in for ZITADEL
@@ -24,6 +25,8 @@ import { MemoryVaultWriterDriver } from "#node/drivers/memory-vault-writer.drive
 /** The root runway: two instances, the bootstrap, and the retired Pulumi references. */
 const ROOT = `version: 3
 project: os
+vault:
+  project: acme-platform
 providers:
   zitadel:
     instances:
@@ -37,7 +40,7 @@ providers:
           kind: bff
           redirectUris: { staging: ["https://console.staging.acme.example/auth/callback"] }
       vault:
-        staging: [acme-platform/staging:/runtime]
+        staging: [{ project: acme-billing, names: [STACKRA_BEARER_AUDIENCE] }]
 environments:
   staging:
     defaults:
@@ -95,9 +98,15 @@ describe(RunwayIdentityCommand, () => {
     const { result, vault, output } = await run(["apply", "staging", "--write"]);
 
     expect(result.exitCode).toBe(0);
+    // The product's own /runtime in each vault environment nonprod serves (dev; staging, which preview shares), and
+    // the consumer's folder with the one name it takes.
     expect(vault.names).toEqual([
+      "acme-platform/dev:/runtime/STACKRA_BEARER_AUDIENCE",
       "acme-platform/staging:/runtime/STACKRA_BEARER_AUDIENCE",
+      "acme-billing/staging:/runtime/STACKRA_BEARER_AUDIENCE",
+      "acme-platform/dev:/runtime/IDENTITY_BFF_CLIENT_SECRET",
       "acme-platform/staging:/runtime/IDENTITY_BFF_CLIENT_SECRET",
+      "acme-platform/dev:/runtime/IDENTITY_IDP_ADMIN_TOKEN",
       "acme-platform/staging:/runtime/IDENTITY_IDP_ADMIN_TOKEN",
     ]);
     expect(output).toContain("wrote the project id into runway.yaml (1 value)");
