@@ -64,6 +64,7 @@ owner's call (a new migration setting `open-source`).
 | `GET /-/npm/v1/attestations/@scope%2fname@<version>`         | the provenance bundle                                            | scope read rule             |
 | `GET /-/stackra/v1/catalogue?kind=&scope=&q=&cursor=&limit=` | `CataloguePage`, newest publish first                            | none                        |
 | `GET /-/stackra/v1/catalogue/@scope/name`                    | one `CatalogueItem` with its versions                            | none                        |
+| `GET /-/stackra/v1/cover/@scope/name/<version>`              | the version's declared card cover or icon (open scopes only)     | none                        |
 | `GET /-/stackra/v1/entitlements`                             | `{ holder, grants, expiresAt, status }`                          | licence token               |
 | `/-/stackra/v1/licences…`                                    | the licence API (below)                                          | issuer token                |
 | `PUT /-/user/*`                                              | 403: there is no login, see the licence docs                     | —                           |
@@ -106,13 +107,25 @@ browser); npm, pnpm, Yarn, curl and agents get JSON there (`/`: the public names
   `licensed` (otherwise metadata only), and an `internal` name is a 404 unless the token may read it. Gated pages are
   `private, no-store` with `Vary: authorization`. A browser sends no token on navigation, so the full Pro page is for
   clients that send `Authorization`; there are no accounts.
+- **Cards** (STA-3826): every namespace and item card is the same size, in fixed bands: a cover on top, the body,
+  the action and a footer pinned to the bottom, in a grid whose rows are all as tall as the tallest card. An item's
+  cover is the image its package.json declares (`stackra.cover`, else `stackra.icon`: a relative path to a PNG, JPEG,
+  WebP, AVIF, GIF or SVG inside the package), served by `GET /-/stackra/v1/cover/@scope/name/<version>` from the
+  version's tarball (unpacked once, then kept in R2 under `covers/…`; immutable, `nosniff`, a sandboxing CSP; at most
+  `REGISTRY_MAX_COVER_BYTES`). Only an `open` scope's covers are served; a Pro or undeclared item, and a namespace,
+  gets a generated cover instead: an inline SVG pattern seeded by the name (the same every time, no request) in the
+  namespace's accent, with a monogram tile (or the namespace's logo). The body shows the name on one line and
+  `stackra.summary`, else the description's first sentence, clamped to three lines (the full description is on the
+  package page). The action is one install row whose command scrolls inside its own box beside an icon-only Copy
+  button with an `aria-label`; the footer holds the version, the kind, the licence ("Open", "Pro" or "Proprietary",
+  from the scope's rules and the `license` field) and the last update.
 - **Rendering**: server-rendered HTML in `src/browse/`, no client framework and no dependency. The stackra theme of
   `@stackra/tokens` (colours, radius, Latin and Arabic type scales, motion) is copied into
   `src/constants/browse-style.constant.ts`; a namespace's colours reach its page through `--scope-accent`,
   `--scope-ink` and `--scope-paper`. One inline script (`browse-script.constant.ts`, allowed by its CSP hash) adds
   in-place page swaps with a progress bar and view transitions, back and forward, search as you type, and the Copy
-  buttons; every page works without it. The CSP allows no external request; README images become links, and logos
-  are inline SVG.
+  buttons; every page works without it. The CSP allows no external request (images only from the same origin, the
+  cover route); README images become links, and logos are inline SVG.
 
 ### Namespaces
 
@@ -229,6 +242,7 @@ Every limit is a Worker var in `wrangler.jsonc` (`src/settings/read-settings.ts`
 | `REGISTRY_ALIAS_HOSTS`            | —                              | `["npm.stackra.figentra.com", "registry.figentra.com"]` |
 | `REGISTRY_MAX_TARBALL_BYTES`      | `registry.maxTarballBytes`     | 52428800 (50 MiB)                             |
 | `REGISTRY_MAX_UNPACKED_BYTES`     | —                              | 104857600 (gzip bomb guard)                   |
+| `REGISTRY_MAX_COVER_BYTES`        | —                              | 1048576 (largest declared card cover served)  |
 | `REGISTRY_PUBLISH_TOKEN_SECONDS`  | `registry.publishTokenSeconds` | 900                                           |
 | `REGISTRY_TOKEN_CACHE_SECONDS`    | `registry.tokenCacheSeconds`   | 60                                            |
 | `REGISTRY_LICENCE_GRACE_DAYS`     | `registry.licence.graceDays`   | 14                                            |

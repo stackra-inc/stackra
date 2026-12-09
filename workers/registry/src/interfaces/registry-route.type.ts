@@ -20,6 +20,8 @@ export type RegistryRoute =
   | { readonly kind: "browseScope"; readonly locale: BrowseLocale; readonly scope: string }
   | { readonly kind: "version"; readonly name: string; readonly spec: string }
   | { readonly kind: "tarball"; readonly name: string; readonly file: string }
+  /** A version's declared card cover or icon (`/-/stackra/v1/cover/@scope/name/<version>`), STA-3826. */
+  | { readonly kind: "cover"; readonly name: string; readonly version: string }
   | { readonly kind: "attestations"; readonly name: string; readonly version: string }
   | { readonly kind: "distTags"; readonly name: string; readonly tag: string | null }
   /** The licence API; `rest` is the path after `/-/stackra/v1/licences`, split on `/`. */

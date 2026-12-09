@@ -3,12 +3,14 @@
  * Purpose: `BROWSE_SCRIPT`: the registry browser's one script, inlined in every page: in-place page swaps for links on
  *          this host (fetch, parse, swap the body, with the page progress bar and a view transition), the back and
  *          forward buttons, search as you type (keeping a namespace page's hidden `kind` filter), and the Copy
- *          buttons of install commands and snippets (`button[data-copy]`, STA-3774).
+ *          buttons of install commands and snippets (`button[data-copy]`, STA-3774): a text button shows "Copied", an
+ *          icon button (`.icon`, the cards' install rows, STA-3826) shows its check glyph (`data-state="done"`) and
+ *          says "Copied" through its `aria-label`, for 1.5 s.
  * Boundary: a constant only. The pages work without it (plain links and a GET form, selectable commands); it never
  *           sends a token, never reads storage and never loads anything but this host's own pages; Copy writes to the
  *           clipboard only on the person's click. The CSP allows it by its SHA-256, computed from this text.
  * Runtime: browser
- * Governing contract: ADR 0453; STA-1608 spec FR-005; STA-3774.
+ * Governing contract: ADR 0453; STA-1608 spec FR-005; STA-3774; STA-3826.
  */
 
 /** The script's source; plain ES2020, no build step. */
@@ -69,10 +71,19 @@ export const BROWSE_SCRIPT = `(() => {
     const copy = event.target instanceof Element ? event.target.closest("button[data-copy]") : null;
     if (!copy || !navigator.clipboard) return;
     event.preventDefault();
-    const label = copy.textContent;
+    const icon = copy.classList.contains("icon");
+    const label = icon ? copy.getAttribute("aria-label") : copy.textContent;
     navigator.clipboard.writeText(copy.dataset.copy || "").then(() => {
-      copy.textContent = copy.dataset.done || label;
-      setTimeout(() => { copy.textContent = label; }, 1500);
+      if (icon) {
+        copy.dataset.state = "done";
+        copy.setAttribute("aria-label", copy.dataset.done || label);
+      } else copy.textContent = copy.dataset.done || label;
+      setTimeout(() => {
+        if (icon) {
+          delete copy.dataset.state;
+          copy.setAttribute("aria-label", label);
+        } else copy.textContent = label;
+      }, 1500);
     }, () => {});
   });
   document.addEventListener("click", (event) => {

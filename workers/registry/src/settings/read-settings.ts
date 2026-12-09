@@ -93,6 +93,7 @@ export function readSettings(env: RegistryEnv): RegistrySettings {
     readOnly: env.REGISTRY_READ_ONLY === "true",
     maxTarballBytes: count(env, "MAX_TARBALL_BYTES"),
     maxUnpackedBytes: count(env, "MAX_UNPACKED_BYTES"),
+    maxCoverBytes: count(env, "MAX_COVER_BYTES"),
     publishTokenSeconds: count(env, "PUBLISH_TOKEN_SECONDS"),
     tokenCacheSeconds: count(env, "TOKEN_CACHE_SECONDS"),
     licenceGraceDays: count(env, "LICENCE_GRACE_DAYS", 0),

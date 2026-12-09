@@ -1,8 +1,10 @@
 /**
  * Stackra file contract:
- * Purpose: `readTarball`: the files, package.json and top-level README of an npm tarball.
- * Boundary: reads bytes only; keeps no file body but package.json and the README (for the registry browser). Throws `TarballError` on a malformed archive, a
- *           missing package.json or an unpacked size over the limit.
+ * Purpose: `readTarball`: the files, package.json and top-level README of an npm tarball, and, when asked, the bytes of
+ *          one more file (`keep`: the cover route's declared cover or icon, STA-3826).
+ * Boundary: reads bytes only; keeps no file body but package.json, the README (for the registry browser) and the one
+ *           `keep` file. Throws `TarballError` on a malformed archive, a missing package.json or an unpacked size over
+ *           the limit.
  * Runtime: worker
  * Governing contract: ADR 0453 (decision 7).
  */
@@ -67,17 +69,21 @@ const paxPath = (body: Uint8Array): string | null => {
  *
  * @param bytes - the `.tgz` bytes.
  * @param maxUnpackedBytes - the largest unpacked size read.
+ * @param keep - a path inside the package (relative to its top folder) whose bytes to return as `kept`, or none.
  * @example
  * const { files, packageJson } = await readTarball(tgz, 104857600);
+ * const { kept } = await readTarball(tgz, 104857600, "assets/cover.png");
  */
 export async function readTarball(
   bytes: Bytes,
   maxUnpackedBytes: number,
+  keep?: string,
 ): Promise<TarballContents> {
   const tar = await gunzip(bytes, maxUnpackedBytes);
   const files: string[] = [];
   let packageJson: Record<string, unknown> | null = null;
   let readme: string | null = null;
+  let kept: Bytes | null = null;
   let longName: string | null = null;
   for (let at = 0; at + BLOCK <= tar.length;) {
     const header = tar.subarray(at, at + BLOCK);
@@ -104,6 +110,8 @@ export async function readTarball(
     const path = name.slice(name.indexOf("/") + 1);
     files.push(path);
     if (readme === null && /^readme(\.md|\.markdown)?$/i.test(path)) readme = decoder.decode(body);
+    // A copy, so the kept file does not hold the whole unpacked archive in memory through a subarray view.
+    if (keep !== undefined && kept === null && path === keep) kept = new Uint8Array(body);
     if (path === "package.json") {
       try {
         packageJson = JSON.parse(decoder.decode(body)) as Record<string, unknown>;
@@ -113,5 +121,10 @@ export async function readTarball(
     }
   }
   if (packageJson === null) throw new TarballError("tarball has no package.json");
-  return { files, packageJson, ...(readme === null ? {} : { readme }) };
+  return {
+    files,
+    packageJson,
+    ...(readme === null ? {} : { readme }),
+    ...(kept === null ? {} : { kept }),
+  };
 }

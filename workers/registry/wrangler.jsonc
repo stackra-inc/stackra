@@ -44,6 +44,9 @@
     "REGISTRY_MAX_TARBALL_BYTES": 52428800,
     // The unpacked size a tarball may reach while the publish checks read it (a gzip bomb guard).
     "REGISTRY_MAX_UNPACKED_BYTES": 104857600,
+    // The largest cover or icon a package may declare for its browser card (`stackra.cover`, `stackra.icon`); a
+    // bigger one is not served and the card keeps its generated cover (STA-3826). 1 MiB.
+    "REGISTRY_MAX_COVER_BYTES": 1048576,
     // registry.publishTokenSeconds: the OIDC-exchanged publish token lives 15 minutes.
     "REGISTRY_PUBLISH_TOKEN_SECONDS": 900,
     // registry.tokenCacheSeconds: a licence check is cached this long per data centre (the revocation bound).

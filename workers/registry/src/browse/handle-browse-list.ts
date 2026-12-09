@@ -3,19 +3,22 @@
  * Purpose: `handleBrowseList`: `GET /` and `GET /ar/` for a browser: the Figentra Registry home. Without a filter it
  *          shows one card per public namespace (logo, one line, item counts per kind, open, proprietary or licensed,
  *          "coming soon" when it has no item yet) and the kind chips; with `?q=` or `?kind=` it shows the matching
- *          items of every namespace, grouped by namespace. On a host whose `/` opens a namespace (`display.hosts`, such as
- *          npm.stackra.figentra.com for `@stackra`) it answers that namespace's page instead, in place (no redirect).
+ *          items of every namespace, grouped by namespace, each card with its namespace's action and colours. Every
+ *          card, namespace or item, has the same fixed bands (cover, body, footer; STA-3826). On a host whose `/`
+ *          opens a namespace (`display.hosts`, such as npm.stackra.figentra.com for `@stackra`) it answers that
+ *          namespace's page instead, in place (no redirect).
  * Boundary: reads the public scopes and the catalogue only, so it shows exactly what `/-/stackra/v1/catalogue` lists:
  *           no `internal` scope and no `name_rules` name. The namespace list is data (`scopes` rows), never code.
  *           Public metadata, publicly cached, `Vary: accept` because `/` answers JSON to a non-browser client.
  * Runtime: worker
  * Governing contract: ADR 0453 (decisions 10 to 13); ADR 0461 (decision 3); ADR 0527 (namespaces as data); STA-1608
- *                     spec FR-001, FR-002, FR-007; STA-3774.
+ *                     spec FR-001, FR-002, FR-007; STA-3774; STA-3826 (equal cards, covers).
  */
 import { accessBadge } from "#src/browse/access-badge";
 import { browsePage } from "#src/browse/browse-page";
 import { catalogueRows } from "#src/browse/catalogue-rows";
 import { countText } from "#src/browse/count-text";
+import { coverSvg } from "#src/browse/cover-svg";
 import { escapeHtml } from "#src/browse/escape-html";
 import { filtersOf } from "#src/browse/filters-of";
 import { withFilters } from "#src/browse/with-filters";
@@ -37,7 +40,12 @@ import type { CatalogueItem } from "#src/interfaces/catalogue-item.interface";
 import type { RegistryDeps } from "#src/interfaces/registry-deps.interface";
 import type { ScopeBrand } from "#src/interfaces/scope-brand.interface";
 
-/** One namespace's card on the home page. */
+/**
+ * One namespace's card on the home page, in the same four bands as an item's card (STA-3826), so every namespace card
+ * is the same size: the cover (the namespace's generated pattern in its accent, with its logo tile), the body (name,
+ * scope, a description clamped to two lines, the counts per kind), and the footer pinned to the bottom (access badge,
+ * item count, "coming soon"). The card's `style` carries the namespace's colours to its cover and accent.
+ */
 const scopeCard = (brand: ScopeBrand, locale: BrowseLocale): string => {
   const text = BROWSE_MESSAGES[locale];
   const style = scopeStyle(brand);
@@ -49,12 +57,14 @@ const scopeCard = (brand: ScopeBrand, locale: BrowseLocale): string => {
     .join("");
   const access = accessBadge(brand, locale);
   return `<li class="card scope-card"${style === "" ? "" : ` style="${escapeHtml(style)}"`}>
-${scopeLogo(brand, locale)}
+<div class="cover">${coverSvg(brand.scope)}${scopeLogo(brand, locale)}</div>
+<div class="body">
 <a class="name" href="${escapeHtml(localePath(locale, `/${brand.scope}`))}"><bdi>${escapeHtml(brand.title[locale])}</bdi></a>
 <span class="scope-id" dir="ltr">${escapeHtml(brand.scope)}</span>
-${brand.description === null ? "" : `<p>${escapeHtml(brand.description[locale])}</p>`}
-<div class="meta">${access}<span>${escapeHtml(countText(brand.items, locale))}</span>${brand.items === 0 ? `<span class="badge soon">${escapeHtml(text.comingSoon)}</span>` : ""}</div>
+<p class="summary">${brand.description === null ? "" : escapeHtml(brand.description[locale])}</p>
 ${kinds === "" ? "" : `<ul class="kind-counts">${kinds}</ul>`}
+</div>
+<div class="foot">${access}<span>${escapeHtml(countText(brand.items, locale))}</span>${brand.items === 0 ? `<span class="badge soon">${escapeHtml(text.comingSoon)}</span>` : ""}</div>
 </li>`;
 };
 
@@ -71,9 +81,11 @@ const resultSections = (
       own.sort((a, b) => a.name.localeCompare(b.name));
       if (own.length === 0) return "";
       const id = `scope-${brand.scope.slice(1)}`;
-      return `<section class="group" aria-labelledby="${escapeHtml(id)}">
+      // The namespace's colours reach its cards' covers and "use" links, as on its own page.
+      const style = scopeStyle(brand);
+      return `<section class="group" aria-labelledby="${escapeHtml(id)}"${style === "" ? "" : ` style="${escapeHtml(style)}"`}>
 <h2 id="${escapeHtml(id)}"><a href="${escapeHtml(localePath(locale, `/${brand.scope}`))}">${escapeHtml(brand.title[locale])}</a> <span>${own.length}</span></h2>
-<ul class="cards">${own.map((item) => itemCard(item, locale)).join("\n")}</ul>
+<ul class="cards">${own.map((item) => itemCard(item, locale, brand)).join("\n")}</ul>
 </section>`;
     })
     .join("\n");

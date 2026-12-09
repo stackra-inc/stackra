@@ -49,6 +49,11 @@ describe("parsePath", () => {
     ],
     ["/-/stackra/v1/catalogue/@stackra/core", { kind: "catalogueItem", name: "@stackra/core" }],
     ["/-/stackra/v1/entitlements", { kind: "entitlements" }],
+    // The cards' cover route (STA-3826): a scoped name and one version.
+    [
+      "/-/stackra/v1/cover/@stackra/core/1.0.0",
+      { kind: "cover", name: "@stackra/core", version: "1.0.0" },
+    ],
     ["/", { kind: "browseList", locale: "en" }],
     ["/ar", { kind: "browseList", locale: "ar" }],
     ["/ar/", { kind: "browseList", locale: "ar" }],
@@ -79,6 +84,10 @@ describe("parsePath", () => {
     "/@Stackra",
     "/@",
     "/ar/@stackra/core",
+    "/-/stackra/v1/cover/@stackra/core",
+    "/-/stackra/v1/cover/@stackra/core/",
+    "/-/stackra/v1/cover/@stackra/core/1.0.0/extra",
+    "/-/stackra/v1/cover/lodash/1.0.0",
   ])("refuses %s", (path) => {
     expect(parsePath(path)).toEqual({ kind: "unknown" });
   });
