@@ -5,13 +5,17 @@
  *          switch, the namespace's docs link, the content and the footer, in English (`ltr`) or Arabic (`rtl`).
  * Boundary: builds a Response only. The page is self-contained: inline CSS, SVG and script, no external request; its
  *           CSP allows only that style, that script (by hash), same-origin images (the cards' declared covers,
- *           STA-3826), same-origin fetches and a GET form back to this host. Callers escape what they pass as HTML.
+ *           STA-3826) and the inline favicon (`img-src 'self' data:`, STA-3788), same-origin fetches and a GET form
+ *           back to this host. The head's share and search tags are `pageMeta`'s (STA-3788). Callers escape what they
+ *           pass as HTML.
  * Runtime: worker
  * Governing contract: ADR 0453; ADR 0297 (decision 4: no Vary, the URL selects the locale); the stackra theme;
- *                     STA-3774 (the Figentra Registry: the company's wordmark, each namespace's own docs link).
+ *                     STA-3774 (the Figentra Registry: the company's wordmark, each namespace's own docs link);
+ *                     STA-3788 (the share and search head).
  */
 import { escapeHtml } from "#src/browse/escape-html";
 import { localePath } from "#src/browse/locale-path";
+import { pageMeta } from "#src/browse/page-meta";
 import { toBase64 } from "#src/bytes/to-base64";
 import { BROWSE_MESSAGES } from "#src/constants/browse-messages.constant";
 import { BROWSE_SCRIPT } from "#src/constants/browse-script.constant";
@@ -32,6 +36,8 @@ interface BrowsePageInput {
   readonly locale: BrowseLocale;
   /** Plain text; escaped here. */
   readonly title: string;
+  /** One sentence for search and link previews; the registry tagline when unset (STA-3788). */
+  readonly description?: string | null;
   /** HTML the caller built from escaped values. */
   readonly body: string;
   /** The search box's current text. */
@@ -85,8 +91,7 @@ export async function browsePage(input: BrowsePageInput): Promise<Response> {
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
 <meta name="view-transition" content="same-origin">
-<title>${escapeHtml(input.title)}</title>
-<link rel="alternate" hreflang="${other}" href="${escapeHtml(localePath(other, input.path))}">
+${pageMeta({ locale, title: input.title, description: input.description, path: input.path, host: input.host, status: input.status })}
 <style>${BROWSE_STYLE}</style>
 <script>${BROWSE_SCRIPT}</script>
 </head>
@@ -114,7 +119,7 @@ ${input.body}
     status: input.status,
     headers: {
       "content-type": "text/html; charset=utf-8",
-      "content-security-policy": `default-src 'none'; style-src 'unsafe-inline'; script-src ${hash}; img-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'`,
+      "content-security-policy": `default-src 'none'; style-src 'unsafe-inline'; script-src ${hash}; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'`,
       "x-content-type-options": "nosniff",
       "referrer-policy": "strict-origin-when-cross-origin",
       ...input.headers,

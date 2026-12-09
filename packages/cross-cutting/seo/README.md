@@ -4,7 +4,7 @@ How a Stackra site is found (ADR 0301): one SEO chain per route, hreflang altern
 can call, structured data that cannot break a page, canonical redirects that depend on the URL alone, robots rules per
 crawler, sitemaps paged within the protocol limits, and the Open Graph image of a site, a page or a product.
 
-**Tier:** `tier:lib` (`packages/cross-cutting/seo`). Entries `.`, `./contracts`, `./server` and `./worker` (the old
+**Tier:** `tier:lib` (`packages/cross-cutting/seo`). Entries `.`, `./contracts`, `./head`, `./server` and `./worker` (the old
 `./og`, `./robots` and `./sitemap` entries are folded in). Depends on `@stackra/config`, `@stackra/container`,
 `@stackra/contracts`, `@stackra/i18n`, `@stackra/support` (`escapeXml`), `@stackra/validation`, zod, satori and `@resvg/resvg-wasm`.
 
@@ -38,6 +38,7 @@ crawler, sitemaps paged within the protocol limits, and the Open Graph image of 
 | `.`           | `SitemapSource` (type) and its friends | what gen writes into `#stackra/sitemap`                                                  |
 | `./contracts` | `OgRenderer`, `OgCard` (type)          | the port that turns a card into PNG bytes                                                |
 | `./contracts` | `OgFont` (type)                        | a font face a build passes instead of the fetched defaults                               |
+| `./head`      | `resolveSeo`, `headTags`, …            | the page-head functions alone, for a Worker bundle that must not carry the configuration |
 | `./server`    | `renderOgImage`                        | the PNG of a card on a Node server or build, optionally in supplied faces                |
 | `./server`    | `renderIconPng`                        | a site icon (the brand mark's SVG) as a square PNG of one size                           |
 | `./worker`    | `SatoriOgRendererDriver`               | the `OgRenderer` driver of a Cloudflare Worker (`satori`)                                |

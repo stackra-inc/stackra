@@ -27,8 +27,9 @@ const release = (version: string): SchemaRelease => ({
   schemas: [schema("/mcp.json", { description: version })],
 });
 
+// planSite writes text only; the build's images (render-share-images.ts) are bytes and never reach it.
 const byPath = (files: SiteFile[]): Map<string, string> =>
-  new Map(files.map((file) => [file.path, file.body]));
+  new Map(files.map((file) => [file.path, typeof file.body === "string" ? file.body : ""]));
 
 describe("planSite", () => {
   it("builds a valid site with no schemas and no releases", () => {

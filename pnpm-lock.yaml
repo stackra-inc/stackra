@@ -10977,6 +10977,9 @@ importers:
       '@stackra/licensing':
         specifier: workspace:*
         version: link:../../packages/security/licensing
+      '@stackra/seo':
+        specifier: workspace:*
+        version: link:../../packages/cross-cutting/seo
       '@stackra/tsdown-config':
         specifier: workspace:*
         version: link:../../packages/tooling/tsdown
@@ -11009,6 +11012,13 @@ importers:
         version: 4.148.0(@types/node@26.6.4)
 
   workers/static:
+    dependencies:
+      '@stackra/seo':
+        specifier: workspace:*
+        version: link:../../packages/cross-cutting/seo
+      '@stackra/tokens':
+        specifier: workspace:*
+        version: link:../../packages/design-system/tokens
     devDependencies:
       '@stackra/cli':
         specifier: workspace:*
