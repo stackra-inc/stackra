@@ -15,10 +15,13 @@ import { SIDE_PANEL_KEYS } from "#src/demos/free/side-panel/side-panel-keys.cons
 /** The demo's keys. */
 const K = SIDE_PANEL_KEYS.side_panel;
 
+/** The states this demo moves between; it draws no `SidePanel.Strip`, so it has no strip state. */
+type DemoState = Exclude<SidePanelState, "strip">;
+
 /** The SidePanel demo: controlled. */
 export default function Controlled() {
   const t = useCatalogueText(MESSAGES.en);
-  const [state, setState] = useState<SidePanelState>("open");
+  const [state, setState] = useState<DemoState>("open");
   const names = {
     closed: t(K.state_closed),
     open: t(K.state_open),
@@ -29,7 +32,7 @@ export default function Controlled() {
       <SegmentedControl
         label={t(K.controlled_label)}
         selectedKey={state}
-        onSelectionChange={(key) => setState(key as SidePanelState)}
+        onSelectionChange={(key) => setState(key as DemoState)}
         items={[
           { id: "closed", label: names.closed },
           { id: "open", label: names.open },
@@ -40,7 +43,7 @@ export default function Controlled() {
         <SidePanel
           label={t(K.controlled_label)}
           state={state}
-          onStateChange={setState}
+          onStateChange={(next) => setState(next === "strip" ? "closed" : next)}
           defaultWidth={300}
         >
           <SidePanel.Inset className="gap-2 p-6">
