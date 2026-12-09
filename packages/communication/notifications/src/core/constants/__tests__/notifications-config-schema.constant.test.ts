@@ -26,6 +26,7 @@ describe("NOTIFICATIONS_CONFIG_SCHEMA", () => {
       appServicesUrl: "",
       appServicesMailKind: "notification",
       appServicesTimeoutMs: 10_000,
+      environment: "dev",
     });
   });
 
@@ -41,6 +42,7 @@ describe("NOTIFICATIONS_CONFIG_SCHEMA", () => {
       appServicesUrl: "",
       appServicesMailKind: "notification",
       appServicesTimeoutMs: 10_000,
+      environment: "dev",
     });
   });
 

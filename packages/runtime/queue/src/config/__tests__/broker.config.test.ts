@@ -28,6 +28,7 @@ describe("BrokerConfig", () => {
       valkeyUrl: "",
       valkey: { keyPrefix: "broker:", maxLength: 100_000 },
       cloudflareQueues: { bindingPrefix: "QUEUE_", bindings: {}, maxMessageBytes: 131_072 },
+      environment: "dev",
     });
     expect(buildConfig(BrokerConfig).driver).toBe("memory");
     expect([...BROKER_PUBLISHERS]).toEqual(["memory", "topic", "valkey", "cloudflare_queues"]);
@@ -75,5 +76,35 @@ describe("BrokerConfig", () => {
       }
     })();
     expect(buildConfig(BrokerConfig, { secrets }).valkeyUrl).toBe("redis://valkey.test");
+  });
+});
+
+/** The paths `buildConfig` refuses in `environment` with `values`, or none when it builds. */
+function refusedIn(environment: string, values: object = {}): string[] {
+  try {
+    buildConfig(BrokerConfig, { env: { STACKRA_ENVIRONMENT: environment }, values });
+    return [];
+  } catch (error) {
+    if (!(error instanceof ConfigInvalidError)) throw error;
+    return error.issues.map((issue) => issue.path);
+  }
+}
+
+describe("BrokerConfig outside dev and test (ADR 0541 amendment of 2026-12-09, STA-3944)", () => {
+  it.each(["preview", "staging", "production"])(
+    "refuses the dev-only default at boot in %s, naming the field",
+    (environment) => {
+      expect(refusedIn(environment)).toEqual(expect.arrayContaining(["driver"]));
+    },
+  );
+
+  it.each(["dev", "test"])("keeps the dev-only default in %s", (environment) => {
+    expect(refusedIn(environment)).toEqual([]);
+  });
+
+  it("boots a deployment that names a durable driver", () => {
+    expect(
+      refusedIn("production", { driver: "valkey" }).filter((path) => ["driver"].includes(path)),
+    ).toEqual([]);
   });
 });

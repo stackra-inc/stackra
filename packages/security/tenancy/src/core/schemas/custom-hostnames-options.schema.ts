@@ -14,7 +14,7 @@
  */
 import "#core/types/custom-hostnames-driver-names.type";
 
-import { Secret } from "@stackra/config";
+import { Secret, StackraEnvironment } from "@stackra/config";
 import type { DriverName } from "@stackra/container";
 import { Int, registerSchemas, Schema } from "@stackra/validation";
 
@@ -54,6 +54,14 @@ export class CustomHostnamesOptions extends Schema {
 
   /** The lowest TLS version a scope's hostname serves. */
   minTlsVersion: TlsVersion = TlsVersion.V1_2;
+
+  /**
+   * The running environment, read from `STACKRA_ENVIRONMENT` in the runtime only (never a runway or test value: the
+   * values layer refuses it, STA-2844). Only `dev` and `test` may keep `driver` `memory`; a deployed one
+   * (`isDeployedEnvironment`: `preview`, `staging`, `production`) fails boot until it names a durable driver
+   * (`refuseDevOnly`, ADR 0541 amendment of 2026-12-09).
+   */
+  environment: StackraEnvironment = StackraEnvironment.Dev;
 }
 
 registerSchemas([[CustomHostnamesOptions, CUSTOM_HOSTNAMES_CONFIG_SCHEMA]]);

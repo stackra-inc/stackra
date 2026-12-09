@@ -17,6 +17,9 @@
  *           is the closed `StackraEnvironment` list and comes only from `STACKRA_ENVIRONMENT` in the runtime (the one
  *           reader, STA-2844); this package keeps no environment list of its own. The refusal is a refinement of the
  *           object, so `.shape` stays readable. `c2pa.trustedSigners` holds public PEM certificates only (STA-2791).
+ *           A deployed environment (`environment`, from `STACKRA_ENVIRONMENT` only, STA-2844) refuses `uploader`
+ *           `memory` too through `refuseDevOnly` of @stackra/config, so boot fails with `ConfigInvalidError` naming the
+ *           field (ADR 0541 amendment of 2026-12-09, STA-3944).
  * Runtime: isomorphic
  * Governing contract: ADR 0294 (decision 26: a package ships its own `X$`); ADR 0173 (no secret values in config);
  *                     ADR 0222 (an unscanned file is never served); ADR 0266 (decision 2: a memory driver never reaches
@@ -124,6 +127,10 @@ export const MEDIA_CONFIG_SCHEMA = z
   })
   .superRefine(
     refuseDevOnly("media", {
+      uploader: {
+        why: "uploads nothing: it keeps the bytes in the client's process",
+        select: "http or tus",
+      },
       scanner: {
         why: "finds only the EICAR test file and calls every other file clean",
         select: "guard_duty or clamav",

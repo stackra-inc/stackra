@@ -392,6 +392,16 @@ selects the same driver. A platform job for the sweep and a `kms`-to-`secret` mi
 A product's own `TenantDataKeyStore` driver keeps working: `wrapsOf` and `addWrap` have defaults (no re-wraps), and
 such a store keeps the older root version until it can hold re-wraps.
 
+## Deployed environments
+
+In `preview`, `staging` and `production` (`STACKRA_ENVIRONMENT`, read from the runtime only) boot refuses the tenant
+data keys (`tenancy.tenant_keys`: `driver` `ephemeral` or `memory`, `store` `memory`) and custom hostnames
+(`tenancy.custom_hostnames.driver` `memory`) with `ConfigInvalidError`, naming the field and the runway key to set
+(`refuseDevOnly` of `@stackra/config`, ADR 0541 amendment of 2026-12-09, STA-3944). Set `driver: secret` or `kms` with
+`store: postgres`, and `driver: cloudflare` in runway for each deployed environment; `dev` and `test` keep the
+defaults. Data sealed under an `ephemeral` or `memory` key cannot be read after a restart, so this is a safety refusal
+(ADR 0541 decision 7.2).
+
 ## Testing
 
 ```ts

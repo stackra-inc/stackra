@@ -84,9 +84,11 @@ describe("MediaConfig", () => {
       const build = () => buildConfig(MediaConfig, { env: { STACKRA_ENVIRONMENT: environment } });
       expect(build).toThrow(ConfigInvalidError);
       const issues = issuesOf(build);
-      expect(issues.map(({ path }) => path)).toEqual(["scanner"]);
-      expect(issues[0]?.message).toContain(`${environment} refuses it`);
-      expect(issues[0]?.message).toContain("config.media.scanner");
+      // the uploader is refused too (STA-3944): the scanner's issue is the second
+      expect(issues.map(({ path }) => path)).toEqual(["uploader", "scanner"]);
+      expect(issues[1]?.message).toContain(`${environment} refuses it`);
+      expect(issues[1]?.message).toContain("config.media.scanner");
+      expect(issues[0]?.message).toContain("config.media.uploader");
     },
   );
 
@@ -97,7 +99,7 @@ describe("MediaConfig", () => {
   ] as const)("boots %s with the %s scanner", (environment, scanner) => {
     const config = buildConfig(MediaConfig, {
       env: { STACKRA_ENVIRONMENT: environment },
-      values: { scanner },
+      values: { uploader: "http", scanner },
     });
     expect([config.environment, config.scanner]).toEqual([environment, scanner]);
   });
@@ -136,5 +138,37 @@ describe("MediaConfig", () => {
         .set("MEDIA_C2PA_SIGNING_KEY", "KEY"),
     });
     expect([config.c2paSigningCertificate, config.c2paSigningKey]).toEqual(["CERT", "KEY"]);
+  });
+});
+
+/** The paths `buildConfig` refuses in `environment` with `values`, or none when it builds. */
+function refusedIn(environment: string, values: object = {}): string[] {
+  try {
+    buildConfig(MediaConfig, { env: { STACKRA_ENVIRONMENT: environment }, values });
+    return [];
+  } catch (error) {
+    if (!(error instanceof ConfigInvalidError)) throw error;
+    return error.issues.map((issue) => issue.path);
+  }
+}
+
+describe("MediaConfig outside dev and test (ADR 0541 amendment of 2026-12-09, STA-3944)", () => {
+  it.each(["preview", "staging", "production"])(
+    "refuses the dev-only default at boot in %s, naming the field",
+    (environment) => {
+      expect(refusedIn(environment)).toEqual(expect.arrayContaining(["uploader", "scanner"]));
+    },
+  );
+
+  it.each(["dev", "test"])("keeps the dev-only default in %s", (environment) => {
+    expect(refusedIn(environment)).toEqual([]);
+  });
+
+  it("boots a deployment that names a durable driver", () => {
+    expect(
+      refusedIn("production", { uploader: "http", scanner: "clamav" }).filter((path) =>
+        ["uploader", "scanner"].includes(path),
+      ),
+    ).toEqual([]);
   });
 });

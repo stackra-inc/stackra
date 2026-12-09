@@ -14,6 +14,7 @@
  */
 import "#core/types/tenant-data-key-store-driver-names.type";
 
+import { StackraEnvironment } from "@stackra/config";
 import type { DriverName } from "@stackra/container";
 import type { KeyProvider } from "@stackra/contracts";
 import { Int, registerSchemas, Schema } from "@stackra/validation";
@@ -68,6 +69,15 @@ export class TenantKeysOptions extends Schema {
    * `SecretStore` at boot; on the engine it is a runtime secret like any other.
    */
   rootKeysSecret = "STACKRA_TENANT_ROOT_KEYS";
+
+  /**
+   * The running environment, read from `STACKRA_ENVIRONMENT` in the runtime only (never a runway or test value: the
+   * values layer refuses it, STA-2844). Only `dev` and `test` may keep `driver` `ephemeral` (or `memory`) or `store`
+   * `memory`; a deployed one (`isDeployedEnvironment`: `preview`, `staging`, `production`) fails boot until `driver`
+   * names `secret` or `kms` and `store` names `postgres`, or sealed data would be unreadable after a restart (ADR 0541
+   * decision 7.2 and its amendment of 2026-12-09).
+   */
+  environment: StackraEnvironment = StackraEnvironment.Dev;
 }
 
 registerSchemas([[TenantKeysOptions, TENANT_KEYS_CONFIG_SCHEMA]]);

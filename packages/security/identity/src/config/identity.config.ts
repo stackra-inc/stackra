@@ -8,6 +8,8 @@
  *           `config.identity` layer sets per environment, and no secret ever lives here. A host overrides it under the
  *           same name, with this class aliased `BaseIdentityConfig`, by `override` members only; its presence mounts
  *           the session, so an app writes no session provider.
+ *           Its env map is `environment` to `STACKRA_ENVIRONMENT`, which makes the field runtime-only (STA-2844): a
+ *           deployed environment refuses the dev-only default at boot (ADR 0541 amendment of 2026-12-09, STA-3944).
  * Runtime: isomorphic
  * Governing contract: ADR 0294 (decisions 19 and 20); ADR 0295 (decision 10); ADR 0146 as amended; ADR 0206
  *                     (decision 8); ADR 0241.
@@ -27,4 +29,7 @@ import { IdentityOptions } from "#core/schemas/identity-options.schema";
  *   override idleMinutes = 30;
  * }
  */
-export class IdentityConfig extends Config({ schema: IdentityOptions }) {}
+export class IdentityConfig extends Config({
+  schema: IdentityOptions,
+  env: { environment: "STACKRA_ENVIRONMENT" },
+}) {}

@@ -61,6 +61,7 @@ describe("IDENTITY_CONFIG_SCHEMA", () => {
       appApprovalWindowMinutes: 15,
       appApprovalAssurance: "aal2",
       accountDeletionGraceDays: 30,
+      environment: "dev",
     });
   });
 
@@ -79,7 +80,7 @@ describe("IDENTITY_CONFIG_SCHEMA", () => {
   });
 
   it("extends as a member's generated override does", () => {
-    const extended = IDENTITY_CONFIG_SCHEMA.extend({
+    const extended = IDENTITY_CONFIG_SCHEMA.safeExtend({
       nativeRedirectPath: IDENTITY_CONFIG_SCHEMA.shape.nativeRedirectPath
         .unwrap()
         .default("auth/callback"),

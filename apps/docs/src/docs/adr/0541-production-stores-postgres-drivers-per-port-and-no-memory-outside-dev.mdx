@@ -3,7 +3,7 @@ title: "0541 — Production stores: a Postgres driver per port, tenant isolation
 description: "Accepted · 2026-12-06"
 ---
 
-{/* Stackra file contract. Purpose: ADR 0541 (Accepted 2026-12-06 by the owner's ruling, before the launch), the design of the production stores of tenancy, IAM and identity: one driver key per port in one config class per package, a Postgres driver per port, the migration layout, tenant isolation that fails closed, and the boot refusal of a memory store in a deployed environment; the first slice (tenancy directory and members), the second (tenancy profile, tokens, placement and shares), the identity slice (amendment of 2026-12-06) and the order of the rest. Boundary: decision text only; the code of the tenancy slices is packages/security/tenancy, of the identity slice packages/security/identity. Runtime: docs. Governing contract: ADR template; ADR 0014, 0159, 0188, 0208, 0210, 0239, 0263, 0266, 0294, 0296, 0327, 0476, 0495. */}
+{/* Stackra file contract. Purpose: ADR 0541 (Accepted 2026-12-06 by the owner's ruling, before the launch), the design of the production stores of tenancy, IAM and identity: one driver key per port in one config class per package, a Postgres driver per port, the migration layout, tenant isolation that fails closed, and the boot refusal of a memory store in a deployed environment; the first slice (tenancy directory and members), the second (tenancy profile, tokens, placement and shares), the identity slice (amendment of 2026-12-06), the order of the rest, and one refusal for every dev-only default (amendment of 2026-12-09, STA-3944). Boundary: decision text only; the code of the tenancy slices is packages/security/tenancy, of the identity slice packages/security/identity. Runtime: docs. Governing contract: ADR template; ADR 0014, 0159, 0188, 0208, 0210, 0239, 0263, 0266, 0294, 0296, 0327, 0476, 0495. */}
 
 <Note>
   Proposed on 2026-12-06, before the launch; accepted on 2026-12-06 by the owner's ruling ("Approve,
@@ -145,6 +145,36 @@ other value before a write, and a check constraint refuses it in the database. `
 driver beside `postgres`, and only `memory` is refused in a deployed environment. `ServicePrincipals` keeps its
 `config` driver (the callers runway renders, STA-3565) as the field's default, so a deployed service keeps the list gen
 bound before this field selected the driver; `postgres` is for a service that keeps its principals in the table.
+
+## Amendment 2026-12-09: one refusal for every dev-only default
+
+The owner's ruling of 2026-12-09 holds Stackra to framework standards: a rule fixed at the framework level has a
+standard, a guard, a migration and docs. Decision 5 was enforced only where a slice wrote it by hand (the tenancy,
+identity, IAM, actions and settings stores, and the media scanner); every other `memory` default booted in a deployed
+environment. This amendment makes decision 5 one rule (STA-3944):
+
+- **The standard.** `refuseDevOnly(key, fields)` of `@stackra/config` is the one way a config schema refuses a dev-only
+  value: a `superRefine` that, when `isDeployedEnvironment` is true, adds an issue per named field still on `memory`
+  (or the values it lists, such as `ephemeral`), so `buildConfig` fails with `ConfigInvalidError` naming the field,
+  what the value loses and the runway key to set. The schema carries `RUNNING_ENVIRONMENT_SCHEMA` as `environment`,
+  and the config class maps it to `STACKRA_ENVIRONMENT`, so it stays runtime-only (STA-2844). The hand-written
+  refusals move onto it.
+- **The scope.** Besides the stores already refused, the helper now refuses the tenant data keys (`driver`
+  `ephemeral` or `memory`, `store` `memory`: decision 7.2, a safety fix, since sealed data was unreadable after a
+  restart), the edge nonce store, the cache, the queue broker, realtime, the filesystem disk, the media uploader, the
+  notifier, custom hostnames and identity's approval challenges. The edge guard's `cache` nonce store is safe because
+  the cache it claims through refuses `memory` in the same deployment.
+- **The guard.** The `dev-only-defaults` rule of `@stackra/repo-checks` (run by `pnpm validate`) fails any zod
+  `.default("memory")` or `.default("ephemeral")` in member source that no `refuseDevOnly` call names. A field where
+  the value is fine in a deployment is an entry of `DEV_ONLY_DEFAULTS_ALLOWED` with its reason: client-side choices
+  (storage, the query queue leader, the analytics identity, push registration, the session store, the peripherals)
+  and values that fail closed or hold nothing (edge signing keys, sandbox egress policies, settings floors, the
+  secret store that `bootApp` replaces). `DEV_ONLY_DEFAULTS_BASELINE` is the ratchet of open gaps; it holds only
+  `SignerConfig.driver`, which every app builds whether it signs or not, so its refusal belongs where `Signer` is
+  bound (STA-3984).
+- **The migration.** The 0.37 upgrade note lists each new required value per deployed environment, and Runway's
+  Workers presets select a Workers driver where one exists (`realtime.driver: durable_object` beside the existing
+  cache, broker, nonce and tenant key presets).
 
 ## Supersedes and sources
 

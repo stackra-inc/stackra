@@ -43,6 +43,7 @@ describe("CacheOptions", () => {
       durableObject: { binding: "CACHE_OBJECTS", shards: 16 },
       encore: { member: "" },
       health: { timeout: "PT2S", critical: true },
+      environment: "dev",
     });
   });
 

@@ -769,7 +769,7 @@ describe("emitSchemas", () => {
       { ...COMMERCE_IR, shapes: [override], enums: [], classes: [] },
       "orders",
     );
-    expect(content).toContain("export const GizmoOptions$ = BaseGizmoOptions$.extend({");
+    expect(content).toContain("export const GizmoOptions$ = BaseGizmoOptions$.safeExtend({");
     expect(content).toContain("  mode: BaseGizmoOptions$.shape.mode,");
     expect(content).not.toContain("HatchGizmoOptions$");
   });
@@ -825,7 +825,7 @@ describe("emitSchemas", () => {
       "orders",
     );
     expect(content).toContain(
-      "export const NotificationsConfig$ = BaseNotificationsConfig$.extend({",
+      "export const NotificationsConfig$ = BaseNotificationsConfig$.safeExtend({",
     );
     expect(content).toContain('  target: z.enum(["delivery"]).default("delivery"),');
     expect(content).toContain("  level: z.union([z.literal(1), z.literal(2)]).default(2),");

@@ -405,6 +405,15 @@ header from `CspConfig`, permissions denied, navigation only to `bridgeSenders`,
 bridge call travels on `BRIDGE_CHANNEL` with the bridge's class name and is answered only from a trusted frame and
 only for a class the wiring binds with kind `bridge`.
 
+## Deployed environments
+
+In `preview`, `staging` and `production` (`STACKRA_ENVIRONMENT`, read from the runtime only) boot refuses the edge
+guard's nonce store (`app.edge.nonces` `memory`) with `ConfigInvalidError`, naming the field and the runway key to set
+(`refuseDevOnly` of `@stackra/config`, ADR 0541 amendment of 2026-12-09, STA-3944). Set `nonces: cache` over a shared
+`Cache` (which itself refuses `memory` there, so a nonce claimed on one instance is refused on every other) in runway
+for each deployed environment; `dev` and `test` keep the defaults. `app.edge.keys` keeps `memory`: with no key every
+edge-signed request is refused, so it fails closed.
+
 ## On Cloudflare Workers (ADR 0542)
 
 `@stackra/app/worker` also holds the Workers service runtime: `createWorkerService(wiring, options)` is the default export

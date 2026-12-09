@@ -11,16 +11,7 @@
 
 /** Open gaps, `<path>#<field>`. */
 export const DEV_ONLY_DEFAULTS_BASELINE: readonly string[] = Object.freeze([
-  "packages/communication/notifications/src/core/constants/notifications-config-schema.constant.ts#driver",
-  "packages/data/filesystem/src/core/constants/filesystem-config-schema.constant.ts#disk",
-  "packages/data/media/src/core/constants/media-config-schema.constant.ts#uploader",
+  // SignerConfig is built in every app with @stackra/config, injected or not, so a boot refusal here would fail every
+  // deployed app that never signs; the refusal belongs where `Signer` is bound (STA-3984).
   "packages/foundation/config/src/core/constants/signer-config-schema.constant.ts#driver",
-  "packages/runtime/app/src/core/constants/edge-config-schema.constant.ts#nonces",
-  "packages/runtime/cache/src/core/constants/cache-config-schema.constant.ts#driver",
-  "packages/runtime/queue/src/core/constants/broker-config-schema.constant.ts#driver",
-  "packages/runtime/realtime/src/core/constants/realtime-config-schema.constant.ts#driver",
-  "packages/security/identity/src/core/constants/identity-config-schema.constant.ts#approvalChallenges",
-  "packages/security/tenancy/src/core/constants/custom-hostnames-config-schema.constant.ts#driver",
-  "packages/security/tenancy/src/core/constants/tenant-keys-config-schema.constant.ts#driver",
-  "packages/security/tenancy/src/core/constants/tenant-keys-config-schema.constant.ts#store",
 ]);

@@ -230,6 +230,14 @@ venue's one scope. Which device hosts, and the peer list, are settings per venue
   rights change often); the member cap is exact, because one object holds the whole room; a subscribe token carries
   the session's permissions in its URL, so a session with very many permissions makes a long URL.
 
+## Deployed environments
+
+In `preview`, `staging` and `production` (`STACKRA_ENVIRONMENT`, read from the runtime only) boot refuses the `memory`
+driver (`realtime.driver`) with `ConfigInvalidError`, naming the field and the runway key to set (`refuseDevOnly` of
+`@stackra/config`, ADR 0541 amendment of 2026-12-09, STA-3944). Set `sse` or `websocket` on the engine,
+`durable_object` on Workers (Runway's Workers preset sets it for a service that installs this package) in runway for
+each deployed environment; `dev` and `test` keep the defaults.
+
 ## On Cloudflare Workers (ADR 0542)
 
 Select the Workers drivers in the environment's config and set the token key as a Worker secret:

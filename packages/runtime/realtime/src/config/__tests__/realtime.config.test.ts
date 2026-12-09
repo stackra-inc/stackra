@@ -2,7 +2,7 @@
  * Stackra file contract:
  * Purpose: unit tests of `RealtimeConfig`: a configuration over `RealtimeOptions` keyed `realtime`, built with its
  *          dev-safe defaults, the template's mobile and commerce overrides, a runway values layer, refused values,
- *          and the generated host schemas' `Base$.extend(...)` form over `RealtimeConfig$`. The mobile override was
+ *          and the generated host schemas' `Base$.safeExtend(...)` form over `RealtimeConfig$`. The mobile override was
  *          `maxBackoffSeconds = 60` before stackra-223 and is now `maxBackoff = Duration.seconds(60)`.
  * Boundary: test only; the overrides restate the template's `apps/mobile/src/config/realtime.config.ts` and
  *           `services/commerce/src/config/realtime.config.ts`, and the extends restate their generated schemas.
@@ -106,7 +106,7 @@ describe("RealtimeConfig", () => {
 
   it("is extended by the hosts' generated schemas", () => {
     const { shape } = REALTIME_CONFIG_SCHEMA;
-    const Mobile$ = REALTIME_CONFIG_SCHEMA.extend({
+    const Mobile$ = REALTIME_CONFIG_SCHEMA.safeExtend({
       reconnectOnForeground: shape.reconnectOnForeground.unwrap().default(true),
       backgroundGraceSeconds: shape.backgroundGraceSeconds.unwrap().default(30),
       maxBackoff: shape.maxBackoff.unwrap().default(Duration.seconds(60)),
@@ -118,7 +118,7 @@ describe("RealtimeConfig", () => {
       ...mobile
     } = Mobile$.parse({});
     expect(mobile).toEqual({ ...buildConfig(MobileRealtimeConfig) });
-    const Commerce$ = REALTIME_CONFIG_SCHEMA.extend({
+    const Commerce$ = REALTIME_CONFIG_SCHEMA.safeExtend({
       channelRealms: shape.channelRealms.unwrap().default(() => ["tenant" as const]),
       subscribeTokenTtl: shape.subscribeTokenTtl.unwrap().default(duration("5m")),
     });
@@ -129,5 +129,35 @@ describe("RealtimeConfig", () => {
       ...commerce
     } = Commerce$.parse({});
     expect(commerce).toEqual({ ...buildConfig(CommerceRealtimeConfig) });
+  });
+});
+
+/** The paths `buildConfig` refuses in `environment` with `values`, or none when it builds. */
+function refusedIn(environment: string, values: object = {}): string[] {
+  try {
+    buildConfig(RealtimeConfig, { env: { STACKRA_ENVIRONMENT: environment }, values });
+    return [];
+  } catch (error) {
+    if (!(error instanceof ConfigInvalidError)) throw error;
+    return error.issues.map((issue) => issue.path);
+  }
+}
+
+describe("RealtimeConfig outside dev and test (ADR 0541 amendment of 2026-12-09, STA-3944)", () => {
+  it.each(["preview", "staging", "production"])(
+    "refuses the dev-only default at boot in %s, naming the field",
+    (environment) => {
+      expect(refusedIn(environment)).toEqual(expect.arrayContaining(["driver"]));
+    },
+  );
+
+  it.each(["dev", "test"])("keeps the dev-only default in %s", (environment) => {
+    expect(refusedIn(environment)).toEqual([]);
+  });
+
+  it("boots a deployment that names a durable driver", () => {
+    expect(
+      refusedIn("production", { driver: "sse" }).filter((path) => ["driver"].includes(path)),
+    ).toEqual([]);
   });
 });

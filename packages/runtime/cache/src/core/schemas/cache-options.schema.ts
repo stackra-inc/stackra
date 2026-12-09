@@ -15,7 +15,7 @@
  */
 import "#core/types/cache-driver-names.type";
 
-import { Secret } from "@stackra/config";
+import { Secret, StackraEnvironment } from "@stackra/config";
 import type { DriverName } from "@stackra/container";
 import { Duration } from "@stackra/contracts";
 import { Field, Int, Num, registerSchemas, Schema } from "@stackra/validation";
@@ -138,6 +138,14 @@ export class CacheOptions extends Schema {
 
   /** Which `CacheMetrics` driver records hits, misses, loads and evictions: `none`, `counting` or `logger`. */
   metrics: DriverName<CacheMetrics> = "none";
+
+  /**
+   * The running environment, read from `STACKRA_ENVIRONMENT` in the runtime only (never a runway or test value: the
+   * values layer refuses it, STA-2844). Only `dev` and `test` may keep `driver` `memory`; a deployed one
+   * (`isDeployedEnvironment`: `preview`, `staging`, `production`) fails boot until it names a durable driver
+   * (`refuseDevOnly`, ADR 0541 amendment of 2026-12-09).
+   */
+  environment: StackraEnvironment = StackraEnvironment.Dev;
 }
 
 registerSchemas([[CacheOptions, CACHE_CONFIG_SCHEMA]]);

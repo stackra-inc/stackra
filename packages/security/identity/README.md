@@ -775,6 +775,14 @@ Both drivers live in the root entry and use only Web Crypto and `fetch`, so they
 where the secret is a Worker secret the secret store reads. Both keep each audience's token until `skewSeconds` before it
 expires. The config holds secret names only, never a key or a secret. The receiving side is the same for both.
 
+## Deployed environments
+
+In `preview`, `staging` and `production` (`STACKRA_ENVIRONMENT`, read from the runtime only) boot refuses the `memory`
+approval challenges (`identity.approvalChallenges`) with `ConfigInvalidError`, naming the field and the runway key to
+set (`refuseDevOnly` of `@stackra/config`, ADR 0541 amendment of 2026-12-09, STA-3944). Set the records driver your
+product registers in runway for each deployed environment; `dev` and `test` keep the defaults. `sessionStore` keeps
+`memory`: it is a client's sign-in flow, which gen picks per app, and on a service it holds no account.
+
 ## Testing
 
 ```ts

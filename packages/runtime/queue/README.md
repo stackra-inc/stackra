@@ -235,6 +235,13 @@ skips the cases that reserve (`{ skip: [...] }`).
 
 The outbox's `broker` publisher publishes each integration event to the topic of its wire name through it.
 
+## Deployed environments
+
+In `preview`, `staging` and `production` (`STACKRA_ENVIRONMENT`, read from the runtime only) boot refuses the `memory`
+broker publisher (`queue.broker.driver`) with `ConfigInvalidError`, naming the field and the runway key to set
+(`refuseDevOnly` of `@stackra/config`, ADR 0541 amendment of 2026-12-09, STA-3944). Set `valkey`, `topic` or
+`cloudflare_queues` in runway for each deployed environment; `dev` and `test` keep the defaults.
+
 ## On Cloudflare Workers (ADR 0542)
 
 `@stackra/queue/worker` runs jobs and broker messages on Cloudflare Queues for a service Runway sends to Workers. The
