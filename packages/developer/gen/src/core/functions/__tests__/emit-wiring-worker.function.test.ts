@@ -16,7 +16,9 @@
  *          available there in this release; any other port keeps the generic fix. A service on @stackra/outbox gens on
  *          Workers once `EventPublisher` has its config selector (`outbox.publisher`): the Workers wiring lists the
  *          `broker` driver with the selector and no refusal; the outbox manifest without it still refuses the narrowed
- *          choice, and a Workers environment that selects the Node-only `inbox` driver is refused (STA-3846).
+ *          choice in a service with no queue, while one that declares @stackra/queue follows the system default
+ *          `broker` on both runtimes and refuses nothing (STA-3273); a Workers environment that selects the Node-only
+ *          `inbox` driver is refused (STA-3846).
  *          Named `emit-wiring-worker.function.test.ts`, not `*.worker.test.ts`: it is a Node test of gen, and the
  *          unit tier excludes the `.worker` infix (that tier runs on workerd), so under that name CI never ran it.
  * Boundary: test only; the billing IR fixture with a hand-written locking manifest. A port is reached through a
@@ -433,8 +435,18 @@ describe("emitWiring (worker variant) on @stackra/outbox's EventPublisher (STA-3
     expect(engine).toContain("InboxEventPublisherDriver");
   });
 
-  it("refuses the narrowed choice of a manifest without the selector, as before the fix", () => {
-    const refusals = refusalsOf(onOutbox());
+  it("follows the system default broker without the selector when the service declares the queue", () => {
+    // Billing declares @stackra/queue, so the outbox's relay publishes through the queue's broker by default
+    // (`systemDriverDefaults`, STA-3273): the engine and the Worker bind the same driver, and nothing is narrowed.
+    expect(refusalsOf(onOutbox())).toEqual([]);
+  });
+
+  it("refuses the narrowed choice of a manifest without the selector in a service with no queue", () => {
+    const ir = onOutbox();
+    const refusals = refusalsOf({
+      ...ir,
+      packages: (ir.packages ?? []).filter((name) => name !== "@stackra/queue"),
+    });
     expect(refusals).toEqual([
       expect.objectContaining({
         code: "worker_driver_not_loadable",
