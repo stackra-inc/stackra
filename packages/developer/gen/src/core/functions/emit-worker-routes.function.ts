@@ -4,7 +4,9 @@
  *          `encoreAdapterTargets(ir, manifest)` (actions and queries, then controllers), with the same method, path,
  *          anonymous flag, raw flag, action and input classes and `execute` body the engine's `api.ts` prints: an action
  *          or a query runs `new ActionPipeline(container).execute(Class, input, { actor, ...requestCallOptions(request),
- *          ...call })`, a controller `container.get(Controller).handle(request)` under `method: "*"`.
+ *          ...call, callId })` (`callId`: the request's one correlation id, which `serveGuardedCall` hands the route,
+ *          ADR 0147 amendment of 2026-12-09, STA-3949), a controller `container.get(Controller).handle(request)` under
+ *          `method: "*"`.
  * Boundary: pure. The same rows feed both targets, so a call answers the same on either; typed mode (Encore's auth
  *           handler) has no Workers form, so a typed member's routes are emitted raw, as ADR 0237's note makes every
  *           adapter. A hosted entry's input class is not known here, so its query string is not coerced (the engine's
@@ -12,7 +14,8 @@
  *           naming is the engine's alone. Class names are imported once each, a clash taking a numbered alias. Header
  *           `Runtime: worker`. No row means no file.
  * Runtime: isomorphic
- * Governing contract: ADR 0542 (decision 1); ADR 0237 (STA-2577 note).
+ * Governing contract: ADR 0542 (decision 1); ADR 0237 (STA-2577 note); ADR 0147 (amendment of 2026-12-09: one
+ *                     correlation id).
  */
 import type { StackraManifest } from "@stackra/contracts";
 
@@ -63,8 +66,8 @@ export function emitWorkerRoutes(
       ...(shape === undefined
         ? []
         : [`    input: ${ref({ name: shape.name, from: shape.importPath })},`]),
-      "    execute: (container, input, actor, request, call) =>",
-      `      new ActionPipeline(container).execute(${type}, input as never, { actor, ...requestCallOptions(request), ...call }),`,
+      "    execute: (container, input, actor, request, call, callId) =>",
+      `      new ActionPipeline(container).execute(${type}, input as never, { actor, ...requestCallOptions(request), ...call, callId }),`,
       "  },",
     );
   }

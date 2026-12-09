@@ -5,9 +5,10 @@
  *          controller (any method, its `path`, a trailing `/*` as Encore's `/*rest`). By default (raw mode) each is an
  *          `api.raw()`, `expose: true` and `auth: false` to Encore, calling `answerCall` of `./http`. That helper reads
  *          the body once under the cap, runs the request guards over its exact bytes, authenticates, then runs the call
- *          as `new ActionPipeline(container).execute(<class>, input, { actor, ...requestCallOptions(request), ...call })`
- *          (an action or query; `call` is an API key's credential, origin and sandbox, or the scope a signed-in caller
- *          resolved to, `servedCallOptions`, STA-3274) or `container.get(<class>)
+ *          as `new ActionPipeline(container).execute(<class>, input, { actor, ...requestCallOptions(request), ...call,
+ *          callId })` (an action or query; `call` is an API key's credential, origin and sandbox, or the scope a
+ *          signed-in caller resolved to, `servedCallOptions`, STA-3274; `callId` is the request's one correlation id,
+ *          ADR 0147 amendment of 2026-12-09, STA-3949) or `container.get(<class>)
  *          .handle(request)` (a controller). In typed mode (`defineService({ encore: { endpoints: { mode:
  *          EncoreEndpointMode.Typed } } })`, STA-2934) each action and query is instead `api<Input, Output>({ method,
  *          path, expose: true, auth })`, typed by wire types written into this file from the manifest's JSON Schemas
@@ -178,8 +179,8 @@ export function emitEncoreApi(ir: MemberIR, manifest: StackraManifest): Generate
         `      anonymous: ${anonymous},`,
         `      action: ${type},`,
         input === undefined ? "      input: {}," : "      input,",
-        "      execute: (container, input, actor, request, call) =>",
-        `        new ActionPipeline(container).execute(${type}, input as never, { actor, ...requestCallOptions(request), ...call }),`,
+        "      execute: (container, input, actor, request, call, callId) =>",
+        `        new ActionPipeline(container).execute(${type}, input as never, { actor, ...requestCallOptions(request), ...call, callId }),`,
         "    }),",
         ");",
         "",
@@ -207,8 +208,8 @@ export function emitEncoreApi(ir: MemberIR, manifest: StackraManifest): Generate
       `      anonymous: ${anonymous},`,
       `      action: ${type},`,
       ...input,
-      "      execute: (container, input, actor, request, call) =>",
-      `        new ActionPipeline(container).execute(${type}, input as never, { actor, ...requestCallOptions(request), ...call }),`,
+      "      execute: (container, input, actor, request, call, callId) =>",
+      `        new ActionPipeline(container).execute(${type}, input as never, { actor, ...requestCallOptions(request), ...call, callId }),`,
       "    }),",
       ");",
       "",

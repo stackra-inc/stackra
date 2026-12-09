@@ -41,6 +41,7 @@ describe(emitEncoreHttp, () => {
       '        if (name === "vary") response.headers.append(name, value);',
       "      const cacheControl = apiCacheControl(request, response);",
       '      if (cacheControl !== undefined) response.headers.set("cache-control", cacheControl);',
+      '      response.headers.set("x-request-id", correlationId);',
     ])
       expect(content).toContain(line);
   });
@@ -77,7 +78,9 @@ describe(emitEncoreHttp, () => {
       "  type ServedCallOptions,",
       "    call: ServedCallOptions | undefined,",
       "      container,",
-      "      execute: (input, actor, guarded, options) => call.execute(container, input, actor, guarded, options),",
+      "      execute: (input, actor, guarded, options, callId) =>",
+      "        call.execute(container, input, actor, guarded, options, callId),",
+      "    callId: string,",
     ])
       expect(content).toContain(line);
     // the scope step lives in serveGuardedCall, the one path, so the adapter never resolves a scope itself
