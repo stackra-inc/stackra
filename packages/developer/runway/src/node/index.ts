@@ -45,6 +45,9 @@
  *          drivers of the `CloudflareResources` port, `provisionCloudflareResources` (the stage `stackra runway up`
  *          calls), `readCloudflareResourcePlan`, and the recorded ids (`writeCloudflareResourceIds`,
  *          `cloudflareResourceEnvOf`, `CLOUDFLARE_RESOURCES_FILE`).
+ *          The vault stage (STA-3858): the `infisical` and `memory` vault provisioners, the `cloudflare-api`
+ *          and `memory` Secrets Store drivers, `vaultPortsOf` and `deployVault`, the stage `stackra deploy` and
+ *          `stackra runway up` run.
  * Boundary: names each re-export and declares nothing. Node only: it reads files. Imports `.` internals one way
  *           (ADR 0294 decision 15); exports none of `.`'s symbols.
  * Runtime: node
@@ -252,6 +255,12 @@ export { PigstyDatabaseProvisionerDriver } from "#node/drivers/pigsty-database-p
 export { PostgresDatabaseProvisionerDriver } from "#node/drivers/postgres-database-provisioner.driver";
 export { dataPortsOf } from "#node/functions/data-ports-of.function";
 export { deployData } from "#node/functions/deploy-data.function";
+export { CloudflareSecretsStoreDriver } from "#node/drivers/cloudflare-secrets-store.driver";
+export { InfisicalVaultProvisionerDriver } from "#node/drivers/infisical-vault-provisioner.driver";
+export { MemorySecretsStoreDriver } from "#node/drivers/memory-secrets-store.driver";
+export { MemoryVaultProvisionerDriver } from "#node/drivers/memory-vault-provisioner.driver";
+export { deployVault } from "#node/functions/deploy-vault.function";
+export { vaultPortsOf } from "#node/functions/vault-ports-of.function";
 export { psqlConnector } from "#node/functions/psql-connector.function";
 export { readDataDeclaration } from "#node/functions/read-data-declaration.function";
 export { runData } from "#node/functions/run-data.function";
@@ -266,6 +275,8 @@ export type { DataRunOptions } from "#node/types/data-run-options.type";
 export type { DeployDataOptions } from "#node/types/deploy-data-options.type";
 export type { DeployDataOutcome } from "#node/types/deploy-data-outcome.type";
 export type { DeployDataReport } from "#node/types/deploy-data-report.type";
+export type { DeployVaultOptions } from "#node/types/deploy-vault-options.type";
+export type { DeployVaultReport } from "#node/types/deploy-vault-report.type";
 export type { SqlSession } from "#node/types/sql-session.type";
 export type { SqlConnector } from "#node/types/sql-connector.type";
 

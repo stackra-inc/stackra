@@ -5,7 +5,9 @@
  *          surfaces and mobile apps the product ships into the OS shells (`surfaces`, `mobile`), the providers
  *          and accounts (AWS and GCP among them, and the npm registry packages publish to), the regions (each with its cloud and cloud region), each environment (destinations, shared resources, defaults, topology), the deploy targets,
  *          the edge, the secret defaults with the CI and gateway secret names, the release policy, observability and
- *          `probes` (the host-app member that serves that app's health probes, `GET /healthz` and `GET /readyz`).
+ *          `probes` (the host-app member that serves that app's health probes, `GET /healthz` and `GET /readyz`), and
+ *          `vault` (what one run provisions in the self-hosted vault: project, folders, identities, generated secrets;
+ *          `VAULT_SECTION_SCHEMA`, STA-3858).
  * Boundary: internal; `parseRunway("root", …)` and `runwayJsonSchema("root")` read it, and it accepts what the
  *           canonical `tools/schemas/runway-root.schema.json` accepts. Strict at the top and in `secrets`, so a
  *           misspelt section fails; the targets Runway knows (`TARGETS_SCHEMA`, STA-1975), the edge, release,
@@ -34,7 +36,7 @@
  *                     (decisions 4 and 5: the cloud dimension and GCP), ADR 0401 (GCP projects as `{ id, number }`), ADR 0441 (decision 3: `surfaces` and `mobile`),
  *                     ADR 0453 (decision 6: `providers.npm.registry`, the Stackra registry the release workflow publishes to);
  *                     ADR 0091 (amendment of 2026-12-05: `probes.service`, STA-3274); ADR 0209 (decision 3: service
- *                     principals, STA-3586).
+ *                     principals, STA-3586); ADR 0525 (amendment of 2026-12-09: the `vault` section, STA-3858).
  */
 import { Enum } from "@stackra/contracts";
 import { z } from "zod";
@@ -52,6 +54,7 @@ import { RESOURCE_SCHEMA } from "#core/constants/resource-schema.constant";
 import { SECRET_NAMES_SCHEMA } from "#core/constants/secret-names-schema.constant";
 import { SURFACES_SCHEMA } from "#core/constants/surfaces-schema.constant";
 import { TARGETS_SCHEMA } from "#core/constants/targets-schema.constant";
+import { VAULT_SECTION_SCHEMA } from "#core/constants/vault-section-schema.constant";
 import { ZONE_SCHEMA } from "#core/constants/zone-schema.constant";
 import { WORKLOAD_SCHEMA } from "#core/constants/workload-schema.constant";
 import { HostingPreset } from "#core/enums/hosting-preset.enum";
@@ -211,6 +214,9 @@ export const ROOT_RUNWAY_SCHEMA = z
         gateway: SECRET_NAMES_SCHEMA.optional(),
       })
       .optional(),
+    // STA-3858: what one Runway run provisions in the self-hosted vault (project, folders, identities, generated and
+    // shared secrets), read by `vaultLayoutOf` for `runway vault ensure`, `runway secrets ensure` and the deploy.
+    vault: VAULT_SECTION_SCHEMA.optional(),
     release: RELEASE_SECTION_SCHEMA.optional(),
     observability: OBSERVABILITY_SECTION_SCHEMA.optional(),
     // The member of a host app that serves that app's `GET /healthz` and `GET /readyz` (a host app's members share one

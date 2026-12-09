@@ -2,7 +2,8 @@
  * Stackra file contract:
  * Purpose: `RUNWAY_COMMANDS`, the `runway` binary's commands on @stackra/console (ADR 0506 decision 8): plan, deploy,
  *          promote, rollback, status, validate, drift, `eas preflight` (STA-3701), `cutover checklist` (STA-3688),
- *          `secrets sync`, `secrets store-check` (STA-3698), `env check` and `env orphans`
+ *          `secrets sync`, `secrets store-check` (STA-3698), `secrets ensure` and `vault ensure` (STA-3858),
+ *          `env check` and `env orphans`
  *          (STA-2104), `evidence` (ADR 0533), `migrations:record` (STA-2866), `principals` (STA-3586), `identity` (the IdP bootstrap, STA-3856), `show` (the resolved
  *          configuration, plan item A42) and the image step `image:publish` / `image:verify` (STA-609,
  *          ADR 0174), `data` (Figentra Data's lifecycle, ADR 0544) and `resources` (the Cloudflare queues, R2 buckets and KV
@@ -32,10 +33,12 @@ import { RunwayResourcesCommand } from "#node/commands/runway-resources.command"
 import { RunwayRollbackCommand } from "#node/commands/runway-rollback.command";
 import { RunwaySecretsDecryptCommand } from "#node/commands/runway-secrets-decrypt.command";
 import { RunwaySecretsStoreCheckCommand } from "#node/commands/runway-secrets-store-check.command";
+import { RunwaySecretsEnsureCommand } from "#node/commands/runway-secrets-ensure.command";
 import { RunwaySecretsSyncCommand } from "#node/commands/runway-secrets-sync.command";
 import { RunwayShowCommand } from "#node/commands/runway-show.command";
 import { RunwayStatusCommand } from "#node/commands/runway-status.command";
 import { RunwayValidateCommand } from "#node/commands/runway-validate.command";
+import { RunwayVaultEnsureCommand } from "#node/commands/runway-vault-ensure.command";
 
 /** Every `runway` command. */
 export const RUNWAY_COMMANDS: readonly CommandClass[] = Object.freeze([
@@ -52,6 +55,8 @@ export const RUNWAY_COMMANDS: readonly CommandClass[] = Object.freeze([
   RunwaySecretsSyncCommand,
   RunwaySecretsStoreCheckCommand,
   RunwaySecretsDecryptCommand,
+  RunwaySecretsEnsureCommand,
+  RunwayVaultEnsureCommand,
   RunwayEnvCheckCommand,
   RunwayEnvOrphansCommand,
   RunwayEvidenceCommand,
