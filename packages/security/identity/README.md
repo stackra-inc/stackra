@@ -195,12 +195,22 @@ export class ExportOrdersController extends Controller({ path: "/orders/export" 
 | `GET session`  | `{ user }`, or 401 (`sessionOf(request)` is the same read for a host)                                                                                                                                                                          |
 | `POST logout`  | needs the CSRF header; `IdpAdmin.endSession(sid)` (a failure throws and keeps the cookie), clears the cookie, answers `{ redirectTo }`, the provider's end-session URL                                                                         |
 
-Both cookies are `__Host-…; Path=/; HttpOnly; Secure; SameSite=Lax`, sealed with AES-GCM under `BffConfig.cookieKey`
-(the cookie name is the associated data). The session cookie holds the user and the provider session id, never a
-token. `BffConfig` (key `bff`, server only, from `./node`): `redirectUri`, `returnOrigins` (the first is exact and is
-where a path resolves), `postLogoutUri`, `cookieName` (default `__Host-stackra_session`), `sessionMinutes` (480),
-`flowMinutes` (10), and the secrets `IDENTITY_BFF_CLIENT_SECRET` and `IDENTITY_BFF_COOKIE_KEY` (at least 32
-characters). The issuer, client id and scopes are `IdentityConfig`'s. The ID token comes straight from the token
+Both cookies are `__Host-…; Path=/; HttpOnly; Secure; SameSite=Lax`, sealed with AES-GCM under a key HKDF-SHA-256
+derives from `BffConfig.cookieKey` (the cookie name is the associated data). The session cookie holds the user and the
+provider session id, never a token. `BffConfig` (key `bff`, server only, from `./node`): `redirectUri`,
+`returnOrigins` (the first is exact and is where a path resolves), `postLogoutUri`, `cookieName` (default
+`__Host-stackra_session`), `sessionMinutes` (480, at most 1440), `claimsMinutes` (60), `sessionCheckSeconds` (60),
+`flowMinutes` (10), and the secrets `IDENTITY_BFF_CLIENT_SECRET`, `IDENTITY_BFF_COOKIE_KEY` (at least 32 characters;
+let runway generate it) and `IDENTITY_BFF_COOKIE_KEY_PREVIOUS` (set only during a rotation).
+
+A session is revocable (STA-3978). `sessionOf` refuses a cookie whose sealed claims (permissions, memberships,
+assurance) are older than `claimsMinutes`, so the app signs in again (silently while the provider session lives) and
+re-reads them. It also asks `IdpAdmin.sessionActive(sid)` whether the provider session still lives, trusting a yes for
+`sessionCheckSeconds` per process: sign-out on another device, `identity.session.end_user` and an administrator all end
+the provider session, so the cookie stops counting within that window. A provider that cannot answer throws (an
+outage), never passes. To rotate the cookie key, move the current key to `IDENTITY_BFF_COOKIE_KEY_PREVIOUS`, set a fresh
+`IDENTITY_BFF_COOKIE_KEY`, and clear the previous one after `sessionMinutes`: cookies sealed before keep opening until
+they lapse, and every new one uses the fresh key. The issuer, client id and scopes are `IdentityConfig`'s. The ID token comes straight from the token
 endpoint, so its signature is not checked (OpenID Connect Core 3.1.3.7).
 
 PKCE (desktop, mobile): the issuer's discovery document gives the endpoints; sign-in sends an `S256` request through

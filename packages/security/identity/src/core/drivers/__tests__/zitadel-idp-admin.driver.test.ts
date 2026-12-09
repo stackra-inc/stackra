@@ -169,6 +169,25 @@ describe(ZitadelIdpAdminDriver, () => {
     ]);
   });
 
+  it("reads whether a session is live: gone, expired or live (STA-3978)", async () => {
+    const { idp, sent } = driverWith([[404, {}]]);
+    expect(await idp.sessionActive("s_1")).toBe(false);
+    expect([sent[0]?.method, sent[0]?.url]).toEqual([
+      "GET",
+      "https://id.acme.example/v2/sessions/s_1",
+    ]);
+    expect(await driverWith([[403, {}]]).idp.sessionActive("s_1")).toBe(false);
+    expect(
+      await driverWith([
+        [200, { session: { expirationDate: "2020-01-01T00:00:00Z" } }],
+      ]).idp.sessionActive("s_1"),
+    ).toBe(false);
+    expect(await driverWith([[200, { session: { id: "s_1" } }]]).idp.sessionActive("s_1")).toBe(
+      true,
+    );
+    await expect(driverWith([[500, {}]]).idp.sessionActive("s_1")).rejects.toThrow();
+  });
+
   it("lists a user's sessions page by page with their times and device", async () => {
     const full = Array.from({ length: 100 }, (_, index) => ({
       id: `s_${index}`,

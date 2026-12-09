@@ -6,11 +6,14 @@
  *          Path=/` session cookie; a wrong state, a missing sign-in cookie, a replayed code (`invalid_grant`) and a
  *          wrong nonce set no session; the session route and `sessionOf` answer the user (and `sid`) or nothing, and refuse a forged cookie; logout
  *          needs the CSRF header, calls `IdpAdmin.endSession` with the token's `sid`, clears the cookie and answers
- *          the provider's end-session URL, and keeps the cookie when the provider fails.
+ *          the provider's end-session URL, and keeps the cookie when the provider fails. Revocation (STA-3978): a
+ *          session whose provider session ended elsewhere stops counting (at once at 0 seconds, after the trust window
+ *          otherwise), claims older than `claimsMinutes` are refused, a provider outage throws instead of passing; key
+ *          rotation: a cookie sealed under the previous key opens, a service without it refuses that cookie.
  * Boundary: test only; `fetch` is stubbed as the provider and `IdpAdmin` is the memory driver, so nothing reaches a
  *           network.
  * Runtime: node (vitest)
- * Governing contract: ADR 0022; ADR 0206 (decision 8); RFC 7636; RFC 6265bis; STA-1566.
+ * Governing contract: ADR 0022; ADR 0206 (decision 8); RFC 7636; RFC 6265bis; STA-1566; STA-3978.
  */
 import { buildConfig } from "@stackra/config";
 import { SecretStore } from "@stackra/config/contracts";
@@ -364,5 +367,107 @@ describe("BffService", () => {
   it("answers 404 for an unknown route", async () => {
     const { service } = setup();
     expect((await service.handle(get("nope"))).status).toBe(404);
+  });
+});
+
+/** A service over `idp` whose cookies are sealed under `cookieKey`, with `previous` retired, and `values` over. */
+function keyed(
+  idp: MemoryIdpAdminDriver,
+  cookieKey: string,
+  previous = "",
+  values: Record<string, unknown> = {},
+): BffService {
+  const secrets = new (class extends SecretStore {
+    get(name: string): string | undefined {
+      if (name === "IDENTITY_BFF_COOKIE_KEY") return cookieKey;
+      return name === "IDENTITY_BFF_COOKIE_KEY_PREVIOUS" && previous !== "" ? previous : undefined;
+    }
+  })();
+  return new BffService(
+    buildConfig(IdentityConfig, { values: { issuer: ISSUER, clientId: CLIENT_ID } }),
+    buildConfig(BffConfig, {
+      values: { redirectUri: `${API}/callback`, returnOrigins: [APP], ...values },
+      secrets,
+    }),
+    idp,
+  );
+}
+
+/** Signs in on `service` and answers its session cookie pair. */
+async function cookieOf(service: BffService): Promise<string> {
+  let nonce = "";
+  stubProvider(() => Response.json({ id_token: idToken(nonce) }));
+  const response = await signIn(service, (authorize) => {
+    nonce = authorize.searchParams.get("nonce") ?? "";
+    return `code=code-1&state=${authorize.searchParams.get("state") ?? ""}`;
+  });
+  return pairOf(response, "__Host-stackra_session");
+}
+
+describe("BffService revocation and key rotation (STA-3978)", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("stops counting a session whose provider session ended elsewhere", async () => {
+    const idp = new MemoryIdpAdminDriver();
+    const service = keyed(idp, "k".repeat(40), "", { sessionCheckSeconds: 0 });
+    const cookie = await cookieOf(service);
+    expect((await service.handle(get("session", cookie))).status).toBe(200);
+    // another device signs out, or an administrator ends the user's sessions
+    await idp.endSession("ses_1");
+    expect((await service.handle(get("session", cookie))).status).toBe(401);
+    expect(await service.sessionOf(get("session", cookie))).toBeUndefined();
+  });
+
+  it("trusts a live provider session for the check window, then asks again", async () => {
+    const idp = new MemoryIdpAdminDriver();
+    const service = keyed(idp, "k".repeat(40), "", { sessionCheckSeconds: 60 });
+    const cookie = await cookieOf(service);
+    const asked = vi.spyOn(idp, "sessionActive");
+    expect((await service.handle(get("session", cookie))).status).toBe(200);
+    await idp.endSession("ses_1");
+    // within the window the process does not ask again
+    expect((await service.handle(get("session", cookie))).status).toBe(200);
+    expect(asked).toHaveBeenCalledTimes(1);
+    vi.useFakeTimers({ now: Date.now() + 61_000, toFake: ["Date"] });
+    expect((await service.handle(get("session", cookie))).status).toBe(401);
+  });
+
+  it("refuses sealed claims older than claimsMinutes, so the app signs in again", async () => {
+    const service = keyed(new MemoryIdpAdminDriver(), "k".repeat(40), "", { claimsMinutes: 30 });
+    const cookie = await cookieOf(service);
+    vi.useFakeTimers({ now: Date.now() + 31 * 60_000, toFake: ["Date"] });
+    expect((await service.handle(get("session", cookie))).status).toBe(401);
+  });
+
+  it("throws on a provider outage instead of passing the session", async () => {
+    const idp = new MemoryIdpAdminDriver();
+    const service = keyed(idp, "k".repeat(40), "", { sessionCheckSeconds: 0 });
+    const cookie = await cookieOf(service);
+    vi.spyOn(idp, "sessionActive").mockRejectedValue(new Error("down"));
+    await expect(service.handle(get("session", cookie))).rejects.toThrow("down");
+  });
+
+  it("opens a cookie sealed under the previous key during a rotation, and not after it", async () => {
+    const idp = new MemoryIdpAdminDriver();
+    const old = "a".repeat(40);
+    const fresh = "b".repeat(40);
+    const cookie = await cookieOf(keyed(idp, old));
+    // rotated: the old key is kept as the previous one, so the cookie still opens
+    expect((await keyed(idp, fresh, old).handle(get("session", cookie))).status).toBe(200);
+    // rotation over: the previous key is cleared, and the cookie is refused
+    expect((await keyed(idp, fresh).handle(get("session", cookie))).status).toBe(401);
+    // a new cookie is sealed under the current key only
+    const renewed = await cookieOf(keyed(idp, fresh, old));
+    expect((await keyed(idp, fresh).handle(get("session", renewed))).status).toBe(200);
+    expect((await keyed(idp, old).handle(get("session", renewed))).status).toBe(401);
+  });
+
+  it("refuses a previous key shorter than 32 characters", async () => {
+    stubProvider(() => Response.json({}));
+    await expect(
+      keyed(new MemoryIdpAdminDriver(), "k".repeat(40), "short").handle(get("login")),
+    ).rejects.toThrow(TypeError);
   });
 });

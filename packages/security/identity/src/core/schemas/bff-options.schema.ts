@@ -34,6 +34,14 @@ export class BffOptions extends Schema {
   @Secret("IDENTITY_BFF_COOKIE_KEY")
   cookieKey = "";
 
+  /**
+   * The cookie key a rotation retired (STA-3978): a cookie sealed under it still opens until it lapses, and every new
+   * cookie is sealed under `cookieKey`. Empty when no rotation is under way. Rotate by moving the current key here and
+   * setting a fresh `IDENTITY_BFF_COOKIE_KEY`; clear it after `sessionMinutes`.
+   */
+  @Secret("IDENTITY_BFF_COOKIE_KEY_PREVIOUS")
+  previousCookieKey = "";
+
   /** The callback URL registered at the provider: `<API origin><IdentityConfig.bffEndpoint>/callback`. */
   // reason: a URL or the empty string, a union beyond `T | null`
   @Field(BFF_CONFIG_SCHEMA.shape.redirectUri)
@@ -49,12 +57,34 @@ export class BffOptions extends Schema {
   @Field(BFF_CONFIG_SCHEMA.shape.postLogoutUri)
   postLogoutUri: Url | "" = "";
 
-  /** Minutes a session cookie lasts. */
+  /** Minutes a session cookie lasts; at most a day (STA-3978). */
   @Int({
     min: 5,
-    max: 43_200,
+    max: 1440,
   })
   sessionMinutes = 480;
+
+  /**
+   * Minutes the claims sealed in a session (permissions, memberships, assurance) are trusted: older, the session
+   * answers 401 and the app signs in again, silently while the provider session lives, so a revoked permission
+   * lasts no longer than this in the cookie (STA-3978).
+   */
+  @Int({
+    min: 5,
+    max: 1440,
+  })
+  claimsMinutes = 60;
+
+  /**
+   * Seconds a session's provider session is trusted as live before `IdpAdmin.sessionActive` is asked again, per
+   * process (STA-3978): a session ended at the provider (sign-out elsewhere, `identity.session.end_user`, an
+   * administrator) stops counting within this. 0 asks on every read.
+   */
+  @Int({
+    min: 0,
+    max: 900,
+  })
+  sessionCheckSeconds = 60;
 
   /** Minutes a sign-in attempt may take before its state lapses. */
   @Int({

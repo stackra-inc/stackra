@@ -1,7 +1,7 @@
 /**
  * Stackra file contract:
  * Purpose: `ZitadelIdpAdminDriver`, the ZITADEL driver of `IdpAdmin`: human users through the v2 user service, machine
- *          users and their client secret through the management API, sessions (listed and ended) through the v2 session service, the
+ *          users and their client secret through the management API, sessions (listed, read for liveness and ended) through the v2 session service, the
  *          device flow through the OAuth endpoints (RFC 8628), and an organisation's login policy through the
  *          management API (added the first time with the default's factors and providers, updated after only when a
  *          rule changes, the settings Stackra does not manage carried over, its external providers and second factors
@@ -344,6 +344,20 @@ export class ZitadelIdpAdminDriver extends Driver(IdpAdmin) {
       }
       if (sessions.length < PAGE) return listed;
     }
+  }
+
+  /**
+   * See `IdpAdmin.sessionActive`: the v2 session read. A terminated session is gone (404, or 403 for a session the
+   * token may no longer read), and one whose `expirationDate` has passed is over; any other answer is live.
+   */
+  async sessionActive(sessionId: string): Promise<boolean> {
+    const { status, body } = await this.call(
+      { method: "GET", path: `/v2/sessions/${encodeURIComponent(sessionId)}` },
+      [403, 404],
+    );
+    if (status === 403 || status === 404) return false;
+    const expires = (body as { session?: { expirationDate?: unknown } }).session?.expirationDate;
+    return typeof expires !== "string" || Date.parse(expires) > Date.now();
   }
 
   /** Implements `IdpAdmin.endSession`, documented there. */

@@ -1679,6 +1679,15 @@
       "field": "cookieKey"
     },
     {
+      "name": "IDENTITY_BFF_COOKIE_KEY_PREVIOUS",
+      "kind": "secret",
+      "type": "string",
+      "required": false,
+      "config": "identity.bff",
+      "class": "BffConfig",
+      "field": "previousCookieKey"
+    },
+    {
       "name": "IDENTITY_IDP_ADMIN_TOKEN",
       "kind": "secret",
       "type": "string",
