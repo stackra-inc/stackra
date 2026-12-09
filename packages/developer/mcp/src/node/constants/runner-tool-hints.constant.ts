@@ -9,4 +9,11 @@
  */
 
 /** The hints of a runner tool. */
-export const RUNNER_TOOL_HINTS = { readOnly: false, destructive: false, idempotent: true } as const;
+export const RUNNER_TOOL_HINTS = {
+  /** It writes (generated files, caches, a docs build). */
+  readOnly: false,
+  /** It destroys nothing someone wrote. */
+  destructive: false,
+  /** A second run with the same input changes nothing more. */
+  idempotent: true,
+} as const;
