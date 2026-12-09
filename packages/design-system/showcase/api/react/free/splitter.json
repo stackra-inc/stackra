@@ -1,0 +1,186 @@
+{
+  "generatedFrom": {
+    "hash": "5c9c188276ee8966",
+    "propsFiles": ["ui/src/react/splitter/splitter.props.ts"]
+  },
+  "importLine": "import { Splitter } from \"@stackra/ui/react\";",
+  "key": "free/splitter",
+  "parts": [
+    {
+      "events": [
+        {
+          "description": "Called with each new size, held inside the range in whole pixels.",
+          "name": "onChange",
+          "required": true,
+          "source": "stackra",
+          "type": "(value: number) => void"
+        },
+        {
+          "description": "Called on a double-click instead of going back to `defaultValue`, for a default that is not a size (a drawer that\nopens at the full width).",
+          "name": "onResetSize",
+          "required": false,
+          "source": "stackra",
+          "type": "() => void"
+        },
+        {
+          "description": "Collapses the box: Enter calls it, and so does a drag past half the smallest size (the WAI-ARIA window splitter's\ncollapse).",
+          "name": "onCollapse",
+          "required": false,
+          "source": "stackra",
+          "type": "() => void"
+        },
+        {
+          "description": "Called when the splitter is pressed and let go without a drag, disabled or not.",
+          "name": "onPress",
+          "required": false,
+          "source": "stackra",
+          "type": "() => void"
+        },
+        {
+          "description": "Called on each drag move with the size the pointer asks for (not held inside the range) and the distance moved,\ninstead of resizing; it also reaches a disabled splitter, so a folded box can open when its edge is dragged out.",
+          "name": "onDragMove",
+          "required": false,
+          "source": "stackra",
+          "type": "(value: number, delta: number) => void"
+        }
+      ],
+      "name": "Splitter",
+      "props": [
+        {
+          "description": "The size now, in pixels, of the box the splitter resizes: its width beside it, or its height above or below it.",
+          "name": "value",
+          "required": true,
+          "source": "stackra",
+          "type": "number"
+        },
+        {
+          "description": "The smallest size, in pixels; Home goes there.",
+          "name": "minValue",
+          "required": true,
+          "source": "stackra",
+          "type": "number"
+        },
+        {
+          "description": "The largest size, in pixels; End goes there.",
+          "name": "maxValue",
+          "required": true,
+          "source": "stackra",
+          "type": "number"
+        },
+        {
+          "description": "The box's default size, in pixels, which a double-click goes back to.",
+          "name": "defaultValue",
+          "required": false,
+          "source": "stackra",
+          "type": "number"
+        },
+        {
+          "description": "The sizes the edge snaps to, in pixels, such as 200, 280, 360 and 480: a drag that comes within `snapDistance` of\none lands on it, and Shift with an arrow key goes to the next stop (the smallest size, these steps, the largest).\nA step outside the range is skipped.",
+          "name": "steps",
+          "required": false,
+          "source": "stackra",
+          "type": "readonly number[]"
+        },
+        {
+          "description": "How close a drag must come to a step to land on it, in pixels. Defaults to 8.",
+          "name": "snapDistance",
+          "required": false,
+          "source": "stackra",
+          "type": "number"
+        },
+        {
+          "description": "How far one arrow key moves the edge, in pixels. Defaults to 8.",
+          "name": "step",
+          "required": false,
+          "source": "stackra",
+          "type": "number"
+        },
+        {
+          "description": "How the splitter lies: `vertical` (the default) between boxes side by side, moved with Left and Right along the\nreading direction, so it mirrors in right-to-left; `horizontal` between stacked boxes, moved with Up and Down.",
+          "name": "orientation",
+          "required": false,
+          "source": "stackra",
+          "type": "\"horizontal\" | \"vertical\""
+        },
+        {
+          "description": "The edge of the box the splitter sits on: `end` (the default) when the box comes first, as a sidebar or the first\nof two panes, so moving the splitter towards the end (or down) grows it; `start` when the box comes after it, as a\nside panel at the end or a dock along the bottom.",
+          "name": "edge",
+          "required": false,
+          "source": "stackra",
+          "type": "\"start\" | \"end\""
+        },
+        {
+          "description": "The splitter's accessible name, such as \"Resize sidebar\". Defaults to \"Resize\" in the app's language.",
+          "name": "label",
+          "required": false,
+          "source": "stackra",
+          "type": "string"
+        },
+        {
+          "description": "True while the box can't be resized (folded, say): the splitter leaves the tab order and the accessibility tree,\nand its keys and double-click do nothing.",
+          "name": "isDisabled",
+          "required": false,
+          "source": "stackra",
+          "type": "boolean"
+        },
+        {
+          "description": "A selector of the box around the splitter that takes `data-resizing` during a drag, to turn its easing off.",
+          "name": "resizing",
+          "required": false,
+          "source": "stackra",
+          "type": "string"
+        },
+        {
+          "description": "",
+          "name": "className",
+          "required": false,
+          "source": "react-aria",
+          "type": "string"
+        },
+        {
+          "description": "",
+          "name": "id",
+          "required": false,
+          "source": "react-aria",
+          "type": "string"
+        },
+        {
+          "description": "Allows getting a ref to the component instance.\nOnce the component unmounts, React will set `ref.current` to `null`\n(or call the ref with `null` if you passed a callback ref).",
+          "name": "ref",
+          "required": false,
+          "source": "react-aria",
+          "type": "Ref<HTMLDivElement>"
+        },
+        {
+          "description": "",
+          "name": "style",
+          "required": false,
+          "source": "react-aria",
+          "type": "CSSProperties"
+        },
+        {
+          "description": "",
+          "name": "...AriaAttributes",
+          "required": false,
+          "source": "react-aria",
+          "type": "AriaAttributes"
+        },
+        {
+          "description": "",
+          "name": "...DOMAttributes",
+          "required": false,
+          "source": "react-aria",
+          "type": "DOMAttributes"
+        },
+        {
+          "description": "",
+          "name": "...HTMLAttributes",
+          "required": false,
+          "source": "react-aria",
+          "type": "HTMLAttributes"
+        }
+      ]
+    }
+  ],
+  "platform": "react"
+}

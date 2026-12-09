@@ -1000,8 +1000,8 @@
   },
   "free/modal": {
     "native": true,
-    "partsCount": 4,
-    "propsCount": 86,
+    "partsCount": 5,
+    "propsCount": 135,
     "react": true
   },
   "free/mode-switch": {
@@ -1663,6 +1663,11 @@
     "propsCount": 20,
     "react": true
   },
+  "free/splitter": {
+    "partsCount": 1,
+    "propsCount": 24,
+    "react": true
+  },
   "free/stacked-meter": {
     "native": true,
     "partsCount": 1,
@@ -1685,6 +1690,11 @@
     "native": true,
     "partsCount": 1,
     "propsCount": 22,
+    "react": true
+  },
+  "free/status-bar": {
+    "partsCount": 3,
+    "propsCount": 75,
     "react": true
   },
   "free/status-indicator": {
