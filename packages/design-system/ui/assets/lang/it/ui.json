@@ -1637,5 +1637,15 @@
       "asc_create_key": "Creiamo una chiave API nel tuo team, riservata al tuo account.",
       "check_connection": "Verifica la connessione. Ogni app deve comparire."
     }
+  },
+  "settings_page": {
+    "label": "Sezioni delle impostazioni",
+    "section": "Sezione",
+    "close": "Chiudi impostazioni",
+    "pending": "Le modifiche attendono il salvataggio",
+    "leave_title": "Annullare le modifiche non salvate?",
+    "leave_description": "Le modifiche di questa pagina non sono salvate. Se esci, andranno perse.",
+    "keep_editing": "Continua a modificare",
+    "discard": "Annulla modifiche"
   }
 }
