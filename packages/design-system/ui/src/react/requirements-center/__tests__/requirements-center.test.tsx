@@ -30,7 +30,7 @@ describe("RequirementsCenter (web)", () => {
   it("opens a requirement's drawer from its row and runs its action", async () => {
     const onRunCheck = vi.fn(() => Promise.resolve());
     render(<RequirementsCenter checklists={CHECKLISTS} onRunCheck={onRunCheck} />);
-    fireEvent.click(screen.getByRole("button", { name: "Support page" }));
+    fireEvent.click(screen.getByRole("button", { name: /^Support page/ }));
     expect(screen.getByRole("dialog", { name: "Support page" })).toBeTruthy();
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Run check" }));

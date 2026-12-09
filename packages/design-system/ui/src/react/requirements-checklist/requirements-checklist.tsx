@@ -110,7 +110,9 @@ export function RequirementsChecklist({
                   key={item.id}
                   data-requirement={item.id}
                   title={title}
-                  label={title}
+                  // No `label`: the row is named by all of its visible text (title, next step, chips), since a
+                  // name of the title alone leaves visible words out of it (WCAG 2.5.3, axe's
+                  // label-content-name-mismatch).
                   // A pressable row is a button, which holds phrasing content only: every line is a span.
                   description={
                     <>

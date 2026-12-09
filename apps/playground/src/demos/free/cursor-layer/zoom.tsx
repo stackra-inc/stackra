@@ -23,17 +23,15 @@ const CURSORS = [
 /** The CursorLayer demo: zoom. */
 export default function Zoom() {
   const t = useCatalogueText(MESSAGES.en);
+  // The caption sits under the canvas, not on it: a name tag over it would hide its words.
   return (
-    <CursorLayer
-      cursors={CURSORS}
-      viewport={{ x: 24, y: 16, zoom: 0.5 }}
-      className="h-60 w-full max-w-md"
-    >
-      <Surface className="size-full">
-        <Text type="small" tone="muted" className="p-3">
-          {t(K.zoom, { zoom: 50 })}
-        </Text>
-      </Surface>
-    </CursorLayer>
+    <div className="grid w-full max-w-md gap-2">
+      <CursorLayer cursors={CURSORS} viewport={{ x: 24, y: 16, zoom: 0.5 }} className="h-60 w-full">
+        <Surface className="size-full">{null}</Surface>
+      </CursorLayer>
+      <Text type="small" tone="muted">
+        {t(K.zoom, { zoom: 50 })}
+      </Text>
+    </div>
   );
 }

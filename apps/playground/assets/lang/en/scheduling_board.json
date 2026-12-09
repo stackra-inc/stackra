@@ -24,7 +24,7 @@
   "refused": "The move was refused, so the booking went back.",
   "coach_leaves": "Coach Faisal leaves at 20:00.",
   "rtl": {
-    "label": "جدول الأكاديمية، الأسبوع",
+    "label": "جدول الأكاديمية، الأسبوع من اليمين إلى اليسار",
     "north": "فرع الشمال",
     "south": "فرع الجنوب",
     "pitch_1": "الملعب 1",

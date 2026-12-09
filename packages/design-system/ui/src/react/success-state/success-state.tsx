@@ -109,7 +109,9 @@ export function SuccessState({
         </KpiGroup>
       ) : null}
       {failures !== undefined && failures.length > 0 ? (
-        <section aria-labelledby={failuresId} className="grid gap-2">
+        // A named group, not a `section`: a named section is a region landmark, and two success states on one page
+        // (or a drawer over a page holding one) would repeat "What failed" as a landmark (axe landmark-unique).
+        <div role="group" aria-labelledby={failuresId} className="grid gap-2">
           <Heading level={sub} type="h6" id={failuresId}>
             {t(K.failures)}
           </Heading>
@@ -123,15 +125,15 @@ export function SuccessState({
               </li>
             ))}
           </ul>
-        </section>
+        </div>
       ) : null}
       {next === undefined || next === null ? null : (
-        <section aria-labelledby={nextId} className="grid gap-1">
+        <div role="group" aria-labelledby={nextId} className="grid gap-1">
           <Heading level={sub} type="h6" id={nextId}>
             {t(K.next)}
           </Heading>
           <div className="text-sm">{next}</div>
-        </section>
+        </div>
       )}
       {links !== undefined && links.length > 0 ? (
         <ul aria-label={t(K.links)} className="flex flex-wrap gap-x-4 gap-y-1">

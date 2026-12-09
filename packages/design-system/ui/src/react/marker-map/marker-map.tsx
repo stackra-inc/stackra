@@ -2,8 +2,8 @@
  * Stackra file contract:
  * Purpose: the web `MarkerMap`: pins placed by latitude and longitude on an SVG (sized by their count, the selected one
  *          ringed and drawn on top) as the page of a `SidePanel`, and the same pins as a single-select `List` in the
- *          panel beside it. Choosing a pin on the map or in the list selects it in both; the selection is controlled
- *          (`selectedId`, `onSelect`) or kept here.
+ *          panel beside it, each row named by its visible text (the label, then the count). Choosing a pin on the map
+ *          or in the list selects it in both; the selection is controlled (`selectedId`, `onSelect`) or kept here.
  * Boundary: no map tiles and no map library: `markerPointsOf` projects the pins into a fixed box kept to its aspect,
  *           like `ChoroplethMap`, with no basemap behind them. The SVG is one image named by `label`; its pins answer
  *           the pointer only, and the list is the keyboard and screen-reader way to the same choice. A map is never
@@ -45,8 +45,6 @@ export function MarkerMap({
     onSelect?.(id);
   };
   const number = new Intl.NumberFormat(locale);
-  // A row's spoken name joins the label and the count the locale's way.
-  const spoken = new Intl.ListFormat(locale, { type: "unit", style: "narrow" });
   const most = Math.max(1, ...markers.map((marker) => marker.count ?? 0));
   const radiusOf = (count: number | undefined) =>
     count === undefined ? 8 : 6 + 10 * Math.sqrt(Math.max(0, count) / most);
@@ -105,13 +103,15 @@ export function MarkerMap({
               if (id !== undefined) select(id);
             }}
             isAnimated={false}
+            // No `label`: a row is named by its visible text, the pin's label and then its count. A separate name
+            // ("Riyadh 12") is not the visible "Riyadh" + "12" run together, which axe's label-content-name-mismatch
+            // (WCAG 2.5.3) refuses.
             items={markers.map((marker) => ({
               id: marker.id,
               title: marker.label,
               ...(marker.count === undefined
-                ? { label: marker.label }
+                ? {}
                 : {
-                    label: spoken.format([marker.label, number.format(marker.count)]),
                     endContent: (
                       <span className="text-sm text-muted tabular-nums">
                         {number.format(marker.count)}
