@@ -252,6 +252,23 @@ A store name may carry `{environment}` (`billing_{environment}_stripe_key`), or 
 block. `runway validate` fails when production would bind a name that names `dev`, `preview` or `staging`. With a vault
 folder per environment, pass `--environment <env>` to the preflight so it requires that environment's names.
 
+### Cloudflare queues, buckets and KV namespaces
+
+A Worker member binds account resources that must exist before its first deploy: the queues of a generated service
+(and the dead letter queue of each it consumes), its R2 buckets and its KV namespaces. `runway resources` creates them
+from the same settings the deploy binds (STA-3856). Hyperdrive is `runway data apply`'s.
+
+1. Export each generated service's facts: `pnpm runway workers:export --env staging --member <key>`.
+2. Check the names, with no login: `pnpm runway resources apply staging --names`.
+3. Compare with the account: `pnpm runway resources plan staging` (needs `CLOUDFLARE_ACCOUNT_ID` and
+   `CLOUDFLARE_API_TOKEN`).
+4. Create what is missing: `pnpm runway resources apply staging`. It records each bucket name and KV namespace id in
+   `.stackra/runway/cloudflare-resources.staging.json`, which `stackra runway up` hands to the Workers deploy.
+
+Running it again creates nothing. It never deletes: a resource the runway no longer declares stays until a person
+removes it. If it stops on a KV title two namespaces share, keep the one the Worker binds, remove the other in the
+dashboard, and run it again. See [runway resources](/runway/resources).
+
 ## Resources and workloads
 
 One root runway declares the runtime a product needs beside its services (ADR 0493). A managed resource first; a

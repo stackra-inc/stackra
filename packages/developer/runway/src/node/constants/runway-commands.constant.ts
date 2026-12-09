@@ -5,10 +5,11 @@
  *          `secrets sync`, `secrets store-check` (STA-3698), `env check` and `env orphans`
  *          (STA-2104), `evidence` (ADR 0533), `migrations:record` (STA-2866), `principals` (STA-3586), `show` (the resolved
  *          configuration, plan item A42) and the image step `image:publish` / `image:verify` (STA-609,
- *          ADR 0174), and `data` (Figentra Data's lifecycle, ADR 0544). No passthrough command is left.
+ *          ADR 0174), `data` (Figentra Data's lifecycle, ADR 0544) and `resources` (the Cloudflare queues, R2 buckets and KV
+ *          namespaces the Worker members declare, STA-3856). No passthrough command is left.
  * Boundary: a frozen list of classes; the binary (`runway.ts`) runs it.
  * Runtime: node
- * Governing contract: ADR 0506 (decision 8); ADR 0352; STA-2100; ADR 0174 (STA-609); STA-3586; ADR 0544 (STA-3616).
+ * Governing contract: ADR 0506 (decision 8); ADR 0352; STA-2100; ADR 0174 (STA-609); STA-3586; ADR 0544 (STA-3616); STA-3856.
  */
 import type { CommandClass } from "@stackra/console";
 
@@ -26,6 +27,7 @@ import { RunwayMigrationsRecordCommand } from "#node/commands/runway-migrations-
 import { RunwayPlanCommand } from "#node/commands/runway-plan.command";
 import { RunwayPrincipalsCommand } from "#node/commands/runway-principals.command";
 import { RunwayPromoteCommand } from "#node/commands/runway-promote.command";
+import { RunwayResourcesCommand } from "#node/commands/runway-resources.command";
 import { RunwayRollbackCommand } from "#node/commands/runway-rollback.command";
 import { RunwaySecretsDecryptCommand } from "#node/commands/runway-secrets-decrypt.command";
 import { RunwaySecretsStoreCheckCommand } from "#node/commands/runway-secrets-store-check.command";
@@ -57,4 +59,5 @@ export const RUNWAY_COMMANDS: readonly CommandClass[] = Object.freeze([
   RunwayImagePublishCommand,
   RunwayImageVerifyCommand,
   RunwayDataCommand,
+  RunwayResourcesCommand,
 ]);
