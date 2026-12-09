@@ -13,7 +13,7 @@
  *          step (STA-265), the Worker version proof (`WORKER_VERSION`, `WorkerVersionProof`, `servedVersionProblem`,
  *          STA-2786), the generated Workers service target (ADR 0542: `WORKER_BUILD_FACTS_SCHEMA`,
  *          `WORKER_SERVICE_SETTINGS_SCHEMA`, `renderWorkerBindings`, `renderWorkerServiceConfig`,
- *          `renderWorkerBuildConfig`, `workerServiceSteps`, `WORKERS_SERVICE_CONFIG`, `workerNameOf`, `queueNamePrefixOf`, `durableObjectMigrationsOf`; its
+ *          `renderWorkerBuildConfig`, `workerServiceSteps`, `WORKERS_SERVICE_CONFIG`, `WORKERS_PACKAGE_PRESETS`, `workerNameOf`, `queueNamePrefixOf`, `durableObjectMigrationsOf`; its
  *          local dev run, STA-3294 Q10: `DevServiceRuntime`, `devServiceRuntimeOf`, `WORKER_DEV_SETTINGS`,
  *          `renderWorkerDevConfig`; the product's API gateway, STA-3827: `WORKER_GATEWAY`,
  *          `WORKER_GATEWAY_SETTINGS_SCHEMA`, `GATEWAY_MOUNT_PATTERN`, `checkWorkersGateway`, `gatewayRoutesOf`,
@@ -64,6 +64,8 @@ export type { ServicePrincipalPlan } from "#core/types/service-principal-plan.ty
 export type { ServicePrincipalRow } from "#core/types/service-principal-row.type";
 export { WORKER_VERSION } from "#core/constants/worker-version.constant";
 export { WORKERS_SERVICE_CONFIG } from "#core/constants/workers-service-config.constant";
+export { WORKERS_PACKAGE_PRESETS } from "#core/constants/workers-package-presets.constant";
+export type { WorkersPackagePreset } from "#core/types/workers-package-preset.type";
 export { WORKER_BUILD_FACTS_SCHEMA } from "#core/constants/worker-build-facts-schema.constant";
 export { WORKER_SERVICE_SETTINGS_SCHEMA } from "#core/constants/worker-service-settings-schema.constant";
 export { WORKER_SERVICE_FILES } from "#core/constants/worker-service-files.constant";
