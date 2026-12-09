@@ -200,12 +200,14 @@ function forwarded(request, url, target, context) {
   headers.set("x-forwarded-host", url.host);
   headers.set("x-forwarded-proto", url.protocol.replace(":", ""));
   headers.set("x-forwarded-prefix", target.mount === "/" ? "" : target.mount);
-  const body = request.method === "GET" || request.method === "HEAD" ? undefined : request.body;
+  const body = request.method === "GET" || request.method === "HEAD" ? null : request.body;
   return new Request("https://" + target.service.member + ".gateway.internal" + target.path + url.search, {
     method: request.method,
     headers,
-    body,
     redirect: "manual",
+    // The body passes on as the stream it arrived as. The fetch standard sends a stream only with duplex "half"
+    // (Node and browsers refuse it without), so the gateway names it; workerd sends it either way.
+    ...(body ? { body, duplex: "half" } : {}),
   });
 }
 

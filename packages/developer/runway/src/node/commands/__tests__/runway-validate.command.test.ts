@@ -383,11 +383,14 @@ const workersRoot = (member: readonly string[]): string =>
     ].join("\n"),
   );
 
+/** A valid service runway (its `environments` map is required), so only the root's findings can fail a run. */
+const SERVICE_RUNWAY = "version: 3\nenvironments: {}\n";
+
 describe("runway validate (services private behind the API gateway, STA-3827)", () => {
   it("refuses a service's own Custom Domain and names the fix", async () => {
     const run = await validate(
       repository(
-        "version: 3\n",
+        SERVICE_RUNWAY,
         workersRoot(["environments:", "  staging:", "    customDomains: [api.acme.example.com]"]),
       ),
     );
@@ -402,7 +405,7 @@ describe("runway validate (services private behind the API gateway, STA-3827)", 
   it("passes the escape hatch: public: true with a reason", async () => {
     const run = await validate(
       repository(
-        "version: 3\n",
+        SERVICE_RUNWAY,
         workersRoot([
           "customDomains: [api.acme.example.com]",
           "public: true",
@@ -417,7 +420,7 @@ describe("runway validate (services private behind the API gateway, STA-3827)", 
   it("refuses public: true with no reason", async () => {
     const run = await validate(
       repository(
-        "version: 3\n",
+        SERVICE_RUNWAY,
         workersRoot(["customDomains: [api.acme.example.com]", "public: true"]),
       ),
     );
