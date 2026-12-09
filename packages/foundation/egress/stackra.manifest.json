@@ -31,5 +31,21 @@
   "passes": [],
   "entitlements": [],
   "roles": [],
-  "schemas": {}
+  "schemas": {
+    "egress.EgressRefusalReason": {
+      "type": "string",
+      "enum": [
+        "url",
+        "scheme",
+        "credentials",
+        "port",
+        "floor_host",
+        "floor_address",
+        "unresolved",
+        "denied",
+        "not_allowed",
+        "too_many_redirects"
+      ]
+    }
+  }
 }
