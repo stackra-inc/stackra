@@ -12,13 +12,13 @@
  *                     2026-12-04 item A45 (the global launcher installed once delegates to the app's pinned CLI).
  */
 import { PROCESS_IO } from "#node/constants/process-io.constant";
-import { cliPackageRoot } from "#node/front-door/functions/cli-package-root.function";
+import { findCliPackageRoot } from "#node/front-door/functions/find-cli-package-root.function";
 import { delegateToAppCli } from "#node/front-door/functions/delegate-to-app-cli.function";
 import { cliVersion } from "#node/functions/cli-version.function";
 import { runCli } from "#node/functions/run-cli.function";
 
 const args = process.argv.slice(2);
-const selfRoot = cliPackageRoot();
+const selfRoot = findCliPackageRoot();
 const delegated =
   selfRoot === undefined
     ? undefined

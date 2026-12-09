@@ -25,7 +25,7 @@ import { Argument, Command, CommandError, UsageError, type CommandIo } from "@st
 import { List } from "@stackra/validation";
 
 import { BIN_NAME } from "#node/front-door/constants/bin-name.constant";
-import { cliPackageRoot } from "#node/front-door/functions/cli-package-root.function";
+import { findCliPackageRoot } from "#node/front-door/functions/find-cli-package-root.function";
 import { findWorkspaceBin } from "#node/front-door/functions/find-workspace-bin.function";
 import { isStackraBin } from "#node/front-door/functions/is-stackra-bin.function";
 import { showCommand } from "#node/front-door/functions/show-command.function";
@@ -69,7 +69,7 @@ export class XCommand extends Command({
         // No `fix`: the package that ships a bin is often named otherwise (`tsc` comes from `typescript`).
         why: `stackra x runs only the tools in node_modules/.bin between here and the workspace root (${workspaceRoot(io.cwd)}), so it never runs a version the app does not pin; add the package that provides it with pnpm add -D, or check the name`,
       });
-    if (isStackraBin(bin, cliPackageRoot())) throw self;
+    if (isStackraBin(bin, findCliPackageRoot())) throw self;
     // The printed line names the file that runs, relative to where the command was typed.
     io.stdout.write(`${showCommand(relative(io.cwd, bin), this.args)}\n`);
     return runProcess(

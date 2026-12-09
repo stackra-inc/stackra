@@ -58,8 +58,8 @@ describe("stackra binary", () => {
   });
 
   it("skips the launcher step and still runs the command when its own package folder cannot be found", async () => {
-    vi.doMock("#node/front-door/functions/cli-package-root.function", () => ({
-      cliPackageRoot: () => undefined,
+    vi.doMock("#node/front-door/functions/find-cli-package-root.function", () => ({
+      findCliPackageRoot: () => undefined,
     }));
     const { delegateToAppCli, runCli } = await fakes();
     await import("#node/stackra");
@@ -67,6 +67,6 @@ describe("stackra binary", () => {
     // The module registry was reset for the stand-in, so this run's PROCESS_IO is a fresh copy of the constant.
     expect(runCli).toHaveBeenCalledWith(process.argv.slice(2), expect.anything());
     expect(process.exitCode).toBe(4);
-    vi.doUnmock("#node/front-door/functions/cli-package-root.function");
+    vi.doUnmock("#node/front-door/functions/find-cli-package-root.function");
   });
 });
