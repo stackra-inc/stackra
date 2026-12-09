@@ -2295,7 +2295,7 @@ export const ERROR_CODES: readonly ErrorCodeEntry[] = [
     group: "Repository rules",
     anchor: "repository-rules",
     cause:
-      "A member's `package.json`, tier tag or tsconfig breaks the member rules (name, catalog versions, forbidden or Pro dependencies).",
+      "A member's `package.json`, tier tag or tsconfig breaks the member rules (name, catalog versions, forbidden or Pro dependencies, a telemetry vendor SDK outside its driver package).",
     fix: "Fix the field the message names.",
   },
   {
@@ -2411,6 +2411,15 @@ export const ERROR_CODES: readonly ErrorCodeEntry[] = [
     cause:
       "The root `runway.yaml` still carries the engine block that 0.34.0 removed (`runway_engine_block_removed`).",
     fix: "Delete the block from `runway.yaml`.",
+  },
+  {
+    code: "refusal-catalogue",
+    tool: "check",
+    group: "Repository rules",
+    anchor: "repository-rules",
+    cause:
+      "A `Refusal` class under `packages/` has no row in the [Runtime](#runtime) section of this page, or a row there names a code no class declares.",
+    fix: "Add the row with its cause and fix (or remove the stale one), then run `pnpm --filter @figentra/docs error-codes:write` to copy it into gen's catalogue.",
   },
   {
     code: "format",
@@ -2715,5 +2724,2574 @@ export const ERROR_CODES: readonly ErrorCodeEntry[] = [
     cause:
       "A deploy image failed a step of the image supply chain: the build, the Trivy gate (a critical vulnerability with a released fix), the push, the SBOM, the signature, the attestation or the cosign verify.",
     fix: "Fix what the message names for that step (upgrade the vulnerable package, sign and attest the image), then deploy again.",
+  },
+  {
+    code: "application_fee_invalid",
+    tool: "runtime",
+    group: "Validation refusals (400)",
+    anchor: "validation-refusals-400",
+    cause:
+      "A direct-charge `applicationFee` that cannot be taken: in another currency than the payment, negative, above the amount it is taken from, or beside a destination `platform` share on one checkout.",
+    fix: "Correct the input the details or `fieldErrors` name and send it again; the same input is refused every time. Not retryable as it stands.",
+  },
+  {
+    code: "attestation_invalid",
+    tool: "runtime",
+    group: "Validation refusals (400)",
+    anchor: "validation-refusals-400",
+    cause:
+      "An attested answer that does not fit the requirement's answer kind (an empty text, a URL that is not `https:`, a confirmation that is not `yes`).",
+    fix: "Correct the input the details or `fieldErrors` name and send it again; the same input is refused every time.",
+  },
+  {
+    code: "automation_invalid",
+    tool: "runtime",
+    group: "Validation refusals (400)",
+    anchor: "validation-refusals-400",
+    cause:
+      "An automation document (or a plan) that does not fit its shape or the registry: a 400 whose field errors name each refused place by its path (`steps.1.block`).",
+    fix: "Correct the input the details or `fieldErrors` name and send it again; the same input is refused every time.",
+  },
+  {
+    code: "block_move_invalid",
+    tool: "runtime",
+    group: "Validation refusals (400)",
+    anchor: "validation-refusals-400",
+    cause:
+      "The refusal to move a block into itself or into a block nested in it, which would cut it out of the tree.",
+    fix: "Correct the input the details or `fieldErrors` name and send it again; the same input is refused every time. Not retryable: the new parent is the block or one of its descendants.",
+  },
+  {
+    code: "block_not_allowed",
+    tool: "runtime",
+    group: "Validation refusals (400)",
+    anchor: "validation-refusals-400",
+    cause:
+      "The refusal to insert a registered block that the document's kind or the editor's reviewed block kit does not allow.",
+    fix: "Correct the input the details or `fieldErrors` name and send it again; the same input is refused every time. Not retryable: the block does not fit this document's kind or kit.",
+  },
+  {
+    code: "block_not_registered",
+    tool: "runtime",
+    group: "Validation refusals (400)",
+    anchor: "validation-refusals-400",
+    cause: "The refusal to insert a block whose key no registered block has.",
+    fix: "Correct the input the details or `fieldErrors` name and send it again; the same input is refused every time. Not retryable: the key names no registered block.",
+  },
+  {
+    code: "brand_color_contrast",
+    tool: "runtime",
+    group: "Validation refusals (400)",
+    anchor: "validation-refusals-400",
+    cause:
+      "A brand colour that is too low in contrast to read: its measured ratio and the minimum its rule asks for.",
+    fix: "Correct the input the details or `fieldErrors` name and send it again; the same input is refused every time. Not retryable: the same colour is refused again.",
+  },
+  {
+    code: "catalogue_change_backdated",
+    tool: "runtime",
+    group: "Validation refusals (400)",
+    anchor: "validation-refusals-400",
+    cause:
+      "A catalogue change dated before now: a change applies to terms that start or renew from its date, never to one already running.",
+    fix: "Correct the input the details or `fieldErrors` name and send it again; the same input is refused every time.",
+  },
+  {
+    code: "checklist_invalid",
+    tool: "runtime",
+    group: "Validation refusals (400)",
+    anchor: "validation-refusals-400",
+    cause:
+      "A checklist change the template does not allow: a customization that hides or reorders a locked step (`step_locked`), names a step the template does not have (`step_unknown`) or lists one twice (`step_duplicate`), and the completion of an unknown step.",
+    fix: "Correct the input the details or `fieldErrors` name and send it again; the same input is refused every time.",
+  },
+  {
+    code: "condition_invalid",
+    tool: "runtime",
+    group: "Validation refusals (400)",
+    anchor: "validation-refusals-400",
+    cause:
+      "A condition that is not a tree of registered fields, their types' operators and fitting values: a 400 whose field errors name each refused node by its path.",
+    fix: "Correct the input the details or `fieldErrors` name and send it again; the same input is refused every time.",
+  },
+  {
+    code: "constraint_violated",
+    tool: "runtime",
+    group: "Validation refusals (400)",
+    anchor: "validation-refusals-400",
+    cause:
+      "A write a foreign key, check or not-null constraint rejects (Postgres `23503`, `23514`, `23502`): the input names a record that does not exist or breaks a column rule.",
+    fix: "Correct the input the details or `fieldErrors` name and send it again; the same input is refused every time.",
+  },
+  {
+    code: "custom_field_definition_invalid",
+    tool: "runtime",
+    group: "Validation refusals (400)",
+    anchor: "validation-refusals-400",
+    cause: "A custom field definition that is not strict data of a registered type.",
+    fix: "Correct the input the details or `fieldErrors` name and send it again; the same input is refused every time. Not retryable: the same definition is refused again.",
+  },
+  {
+    code: "custom_fields_invalid",
+    tool: "runtime",
+    group: "Validation refusals (400)",
+    anchor: "validation-refusals-400",
+    cause:
+      "A record's custom field values that the stored definitions do not accept: an unknown key, a missing required value or a value of the wrong shape.",
+    fix: "Correct the input the details or `fieldErrors` name and send it again; the same input is refused every time. Not retryable: the same values are refused again.",
+  },
+  {
+    code: "custom_hostname_invalid",
+    tool: "runtime",
+    group: "Validation refusals (400)",
+    anchor: "validation-refusals-400",
+    cause:
+      "A custom-hostname call named a value Cloudflare would refuse: a host name that is not lower-case and fully qualified, an empty scope, or a malformed zone or custom hostname id.",
+    fix: "Correct the input the details or `fieldErrors` name and send it again; the same input is refused every time.",
+  },
+  {
+    code: "document_invalid",
+    tool: "runtime",
+    group: "Validation refusals (400)",
+    anchor: "validation-refusals-400",
+    cause:
+      "A document tree that is not a tree of well-formed block instances: a 400 whose field errors name each refused node or field by its path.",
+    fix: "Correct the input the details or `fieldErrors` name and send it again; the same input is refused every time.",
+  },
+  {
+    code: "document_value",
+    tool: "runtime",
+    group: "Validation refusals (400)",
+    anchor: "validation-refusals-400",
+    cause:
+      "Render data that lacks a value a template needs, holds one of the wrong shape, or sets a key the renderer reserves.",
+    fix: "Correct the input the details or `fieldErrors` name and send it again; the same input is refused every time.",
+  },
+  {
+    code: "fiscal_document_invalid",
+    tool: "runtime",
+    group: "Validation refusals (400)",
+    anchor: "validation-refusals-400",
+    cause:
+      "A document lacks a field the chosen mandate requires (an item code, a buyer endpoint, a seller tax number).",
+    fix: "Correct the input the details or `fieldErrors` name and send it again; the same input is refused every time. Not retryable: the host completes the document and seals again.",
+  },
+  {
+    code: "fiscal_onboarding_input_missing",
+    tool: "runtime",
+    group: "Validation refusals (400)",
+    anchor: "validation-refusals-400",
+    cause: "A unit's registration answers lack an input its mandate's `FiscalOnboarding` lists.",
+    fix: "Correct the input the details or `fieldErrors` name and send it again; the same input is refused every time. Not retryable with the same answers: the operator fills the named input.",
+  },
+  {
+    code: "forecast_query_invalid",
+    tool: "runtime",
+    group: "Validation refusals (400)",
+    anchor: "validation-refusals-400",
+    cause:
+      "A forecast query that is malformed: a bad horizon, frequency, model list, series count, id, length or value, or a query the forecast service refused.",
+    fix: "Correct the input the details or `fieldErrors` name and send it again; the same input is refused every time.",
+  },
+  {
+    code: "form_invalid",
+    tool: "runtime",
+    group: "Validation refusals (400)",
+    anchor: "validation-refusals-400",
+    cause:
+      "A form document the builder cannot store: a shape `FormDocument$` refuses, or a condition that names a field the form does not have, a field of a later step, or an operator or value its type does not take.",
+    fix: "Correct the input the details or `fieldErrors` name and send it again; the same input is refused every time.",
+  },
+  {
+    code: "idempotency_key_required",
+    tool: "runtime",
+    group: "Validation refusals (400)",
+    anchor: "validation-refusals-400",
+    cause:
+      "A call to an action declared `idempotency: Idempotency.Required` that sent no Idempotency-Key.",
+    fix: "Correct the input the details or `fieldErrors` name and send it again; the same input is refused every time.",
+  },
+  {
+    code: "input_invalid",
+    tool: "runtime",
+    group: "Validation refusals (400)",
+    anchor: "validation-refusals-400",
+    cause:
+      "A call whose input breaks its schema: the envelope's `fieldErrors` name each refused path and why.",
+    fix: "Correct the input the details or `fieldErrors` name and send it again; the same input is refused every time.",
+  },
+  {
+    code: "invalid_cron",
+    tool: "runtime",
+    group: "Validation refusals (400)",
+    anchor: "validation-refusals-400",
+    cause: "A cron expression that is not five valid fields.",
+    fix: "Correct the input the details or `fieldErrors` name and send it again; the same input is refused every time.",
+  },
+  {
+    code: "invalid_document",
+    tool: "runtime",
+    group: "Validation refusals (400)",
+    anchor: "validation-refusals-400",
+    cause:
+      "A document that is not a tree of nodes, or of a node whose props its block's schema refuses.",
+    fix: "Correct the input the details or `fieldErrors` name and send it again; the same input is refused every time. Not retryable: the stored document must change.",
+  },
+  {
+    code: "invalid_document_template",
+    tool: "runtime",
+    group: "Validation refusals (400)",
+    anchor: "validation-refusals-400",
+    cause: "A template that breaks its schema or that a format or a signed form cannot use.",
+    fix: "Correct the input the details or `fieldErrors` name and send it again; the same input is refused every time.",
+  },
+  {
+    code: "invalid_theme",
+    tool: "runtime",
+    group: "Validation refusals (400)",
+    anchor: "validation-refusals-400",
+    cause:
+      "The error `defineTheme` throws when a theme misses a token or holds a value that cannot render to CSS. It carries every problem found, so a theme author fixes them in one pass.",
+    fix: "Correct the input the details or `fieldErrors` name and send it again; the same input is refused every time.",
+  },
+  {
+    code: "invalid_time_zone",
+    tool: "runtime",
+    group: "Validation refusals (400)",
+    anchor: "validation-refusals-400",
+    cause: "A schedule's time zone that the runtime does not know.",
+    fix: "Correct the input the details or `fieldErrors` name and send it again; the same input is refused every time.",
+  },
+  {
+    code: "login_policy_rejected",
+    tool: "runtime",
+    group: "Validation refusals (400)",
+    anchor: "validation-refusals-400",
+    cause:
+      "A login policy `identity.login_policy.set@1` will not push to the identity provider, with the rule it breaks as `reason`: no way left to sign in, a second factor forced while none is offered, or an external provider the deployment does not configure.",
+    fix: "Correct the input the details or `fieldErrors` name and send it again; the same input is refused every time.",
+  },
+  {
+    code: "malformed_edi",
+    tool: "runtime",
+    group: "Validation refusals (400)",
+    anchor: "validation-refusals-400",
+    cause:
+      "Interchange text the envelope cannot read (a missing or broken header, a trailer whose count or control number differs, a message outside the canonical set) or of a value it cannot write (an X12 value holding a delimiter, a party id too long).",
+    fix: "Correct the input the details or `fieldErrors` name and send it again; the same input is refused every time.",
+  },
+  {
+    code: "mention_not_allowed",
+    tool: "runtime",
+    group: "Validation refusals (400)",
+    anchor: "validation-refusals-400",
+    cause:
+      "A mention the floors forbid: an external participant on an internal comment, the assistant while it has no handle, a target with no id, or a target the directory does not know. A 400.",
+    fix: "Correct the input the details or `fieldErrors` name and send it again; the same input is refused every time.",
+  },
+  {
+    code: "metadata_invalid",
+    tool: "runtime",
+    group: "Validation refusals (400)",
+    anchor: "validation-refusals-400",
+    cause:
+      "A write that sets a `HasMetadata` record's `metadata` to something other than a bag of string keys to string values of at most 16 KB.",
+    fix: "Correct the input the details or `fieldErrors` name and send it again; the same input is refused every time.",
+  },
+  {
+    code: "model_invalid",
+    tool: "runtime",
+    group: "Validation refusals (400)",
+    anchor: "validation-refusals-400",
+    cause:
+      "A flush that would write a row of a `ValidateOnFlush` model its generated schema (`X$`) rejects: the unit of work rolls back and nothing is written.",
+    fix: "Correct the input the details or `fieldErrors` name and send it again; the same input is refused every time.",
+  },
+  {
+    code: "outcome_invalid",
+    tool: "runtime",
+    group: "Validation refusals (400)",
+    anchor: "validation-refusals-400",
+    cause:
+      "Outcomes that are not registered kinds with fitting parameters: a 400 whose field errors name each refused outcome or parameter by its path (`0`, `1.params.days`).",
+    fix: "Correct the input the details or `fieldErrors` name and send it again; the same input is refused every time.",
+  },
+  {
+    code: "payment_field_required",
+    tool: "runtime",
+    group: "Validation refusals (400)",
+    anchor: "validation-refusals-400",
+    cause:
+      "A provider needs a field the request left out (a billing country, the customer's phone for buy-now-pay-later).",
+    fix: "Correct the input the details or `fieldErrors` name and send it again; the same input is refused every time. Not retryable as it stands.",
+  },
+  {
+    code: "product_analytics_query_invalid",
+    tool: "runtime",
+    group: "Validation refusals (400)",
+    anchor: "validation-refusals-400",
+    cause:
+      "A funnel, retention or cohort query that is malformed: a bad step count, range, window, period, interval count, event name or property match.",
+    fix: "Correct the input the details or `fieldErrors` name and send it again; the same input is refused every time.",
+  },
+  {
+    code: "report_request_invalid",
+    tool: "runtime",
+    group: "Validation refusals (400)",
+    anchor: "validation-refusals-400",
+    cause:
+      "A report run whose request names a dimension, grain, measure, filter, sort key or pivot axis the report does not declare, or carries a bad limit or cursor.",
+    fix: "Correct the input the details or `fieldErrors` name and send it again; the same input is refused every time.",
+  },
+  {
+    code: "resolution_reason_required",
+    tool: "runtime",
+    group: "Validation refusals (400)",
+    anchor: "validation-refusals-400",
+    cause: "A manual resolution of an `unknown` payment that gives no reason.",
+    fix: "Correct the input the details or `fieldErrors` name and send it again; the same input is refused every time. Not retryable as it stands.",
+  },
+  {
+    code: "scope_label_invalid",
+    tool: "runtime",
+    group: "Validation refusals (400)",
+    anchor: "validation-refusals-400",
+    cause:
+      "A node whose path label breaks the label rule or, for a root, differs from `ScopeConfig.root`.",
+    fix: "Correct the input the details or `fieldErrors` name and send it again; the same input is refused every time. Not retryable: a label is 1 to 63 of `a-z`, `0-9` and `_`, and the root's is `ScopeConfig.",
+  },
+  {
+    code: "scope_level_invalid",
+    tool: "runtime",
+    group: "Validation refusals (400)",
+    anchor: "validation-refusals-400",
+    cause:
+      "A node whose level cannot sit under its parent: the level is not one `childLevelsOf` offers under the parent (its recursive level, a level whose `parents` name it, or the next declared one with no `parents`), or not the first level for a root.",
+    fix: "Correct the input the details or `fieldErrors` name and send it again; the same input is refused every time. Not retryable: the same level under the same parent is refused again.",
+  },
+  {
+    code: "scope_move_invalid",
+    tool: "runtime",
+    group: "Validation refusals (400)",
+    anchor: "validation-refusals-400",
+    cause:
+      "A subtree move whose new parent is the node itself or one of its descendants: the tree would loop.",
+    fix: "Correct the input the details or `fieldErrors` name and send it again; the same input is refused every time. Not retryable: a node never moves under itself.",
+  },
+  {
+    code: "search_cursor_invalid",
+    tool: "runtime",
+    group: "Validation refusals (400)",
+    anchor: "validation-refusals-400",
+    cause: "A search page asked for with a cursor no earlier page gave.",
+    fix: "Correct the input the details or `fieldErrors` name and send it again; the same input is refused every time. Not retryable: only a cursor from an earlier page changes the answer.",
+  },
+  {
+    code: "setting_below_floor",
+    tool: "runtime",
+    group: "Validation refusals (400)",
+    anchor: "validation-refusals-400",
+    cause:
+      "A write that crosses a legal floor of the target's market pack: a refund window under the withdrawal period the law sets, for example.",
+    fix: "Correct the input the details or `fieldErrors` name and send it again; the same input is refused every time. Not retryable: the same value crosses the same floor.",
+  },
+  {
+    code: "setting_value_invalid",
+    tool: "runtime",
+    group: "Validation refusals (400)",
+    anchor: "validation-refusals-400",
+    cause:
+      "A page write whose value breaks its key: an unknown key, the wrong type, `null` for a key that is not nullable, or a number outside its bounds.",
+    fix: "Correct the input the details or `fieldErrors` name and send it again; the same input is refused every time. Not retryable: the same values are refused again.",
+  },
+  {
+    code: "signature_signer_unreachable",
+    tool: "runtime",
+    group: "Validation refusals (400)",
+    anchor: "validation-refusals-400",
+    cause:
+      "A signer has no contact the chosen e-signature provider can reach (Documenso needs an email).",
+    fix: "Correct the input the details or `fieldErrors` name and send it again; the same input is refused every time.",
+  },
+  {
+    code: "system_field_write",
+    tool: "runtime",
+    group: "Validation refusals (400)",
+    anchor: "validation-refusals-400",
+    cause:
+      "A `CrudService` write whose data sets a field the system writes (the public id on a change, a timestamp, a user stamp, a delete-policy marker, the version): those come from the stamps, the delete policy and the optimistic lock, never from a caller.",
+    fix: "Correct the input the details or `fieldErrors` name and send it again; the same input is refused every time.",
+  },
+  {
+    code: "table_filter_invalid",
+    tool: "runtime",
+    group: "Validation refusals (400)",
+    anchor: "validation-refusals-400",
+    cause:
+      "A table read whose filter value or sort is outside the closed vocabulary (`TableFilter`): an unknown operator, an object operand, an empty range, or a named date range the read cannot resolve.",
+    fix: "Correct the input the details or `fieldErrors` name and send it again; the same input is refused every time.",
+  },
+  {
+    code: "telegram_button_invalid",
+    tool: "runtime",
+    group: "Validation refusals (400)",
+    anchor: "validation-refusals-400",
+    cause:
+      "A button Telegram would refuse: a Mini App or link URL that is not `https`, or callback data longer than 64 bytes.",
+    fix: "Correct the input the details or `fieldErrors` name and send it again; the same input is refused every time.",
+  },
+  {
+    code: "terminal_connection_required",
+    tool: "runtime",
+    group: "Validation refusals (400)",
+    anchor: "validation-refusals-400",
+    cause:
+      "A terminal payment that names no Connection when more than one Connection of the Market can serve the terminal: a terminal id belongs to one provider, so guessing could send it to another.",
+    fix: "Correct the input the details or `fieldErrors` name and send it again; the same input is refused every time.",
+  },
+  {
+    code: "transfer_limit_exceeded",
+    tool: "runtime",
+    group: "Validation refusals (400)",
+    anchor: "validation-refusals-400",
+    cause: "A file past a row, byte, column or cell-length limit the caller set from its settings.",
+    fix: "Correct the input the details or `fieldErrors` name and send it again; the same input is refused every time.",
+  },
+  {
+    code: "unbalanced_journal",
+    tool: "runtime",
+    group: "Validation refusals (400)",
+    anchor: "validation-refusals-400",
+    cause:
+      "A journal whose debits and credits differ in a currency, or that has fewer than two lines or a line that is not positive.",
+    fix: "Correct the input the details or `fieldErrors` name and send it again; the same input is refused every time.",
+  },
+  {
+    code: "unknown_block",
+    tool: "runtime",
+    group: "Validation refusals (400)",
+    anchor: "validation-refusals-400",
+    cause:
+      "A document node whose key no block registers on this target: a block removed or renamed without `@Renamed` after the document was published.",
+    fix: "Correct the input the details or `fieldErrors` name and send it again; the same input is refused every time. Not retryable: only registering the block, or renaming it with `@Renamed`, changes the answer.",
+  },
+  {
+    code: "unreadable_encoding",
+    tool: "runtime",
+    group: "Validation refusals (400)",
+    anchor: "validation-refusals-400",
+    cause:
+      "A CSV file whose encoding cannot be detected (no byte order mark, not UTF-8, no fallback given) or whose bytes do not decode in its encoding.",
+    fix: "Correct the input the details or `fieldErrors` name and send it again; the same input is refused every time.",
+  },
+  {
+    code: "unreadable_workbook",
+    tool: "runtime",
+    group: "Validation refusals (400)",
+    anchor: "validation-refusals-400",
+    cause:
+      "An XLSX upload the reader will not open: not a zip or not a workbook, an encrypted entry or an unknown compression method, an unsafe entry name, a zip bomb (too many entries, a compression ratio or an inflated size past the ceilings), a DTD, XML nested too deep, or a cell reference past the sheet's last column.",
+    fix: "Correct the input the details or `fieldErrors` name and send it again; the same input is refused every time.",
+  },
+  {
+    code: "unsupported_version",
+    tool: "runtime",
+    group: "Validation refusals (400)",
+    anchor: "validation-refusals-400",
+    cause:
+      "A request whose `Stackra-Version` header, or whose API key's or OAuth app's pin, names a version the service does not serve.",
+    fix: "Correct the input the details or `fieldErrors` name and send it again; the same input is refused every time.",
+  },
+  {
+    code: "upload_bucket_mismatch",
+    tool: "runtime",
+    group: "Validation refusals (400)",
+    anchor: "validation-refusals-400",
+    cause:
+      "What `MediaLibrary.claim` raises for a token signed for another bucket: a file meant for one place must not be claimable in another.",
+    fix: "Correct the input the details or `fieldErrors` name and send it again; the same input is refused every time.",
+  },
+  {
+    code: "upload_rejected",
+    tool: "runtime",
+    group: "Validation refusals (400)",
+    anchor: "validation-refusals-400",
+    cause:
+      "What `MediaLibrary` raises for a file its bucket does not take: a media type outside `accept`, a size of zero or above `maxBytes`, bytes that are not the media type the upload declared, or (at claim and store) a file the malware scanner found a threat in (`malware`) or could not scan (`unscannable`). Raised when an upload is asked for, and again at claim for what the store actually received; for a tus upload also when the tus server asks to start it with another size or a second time.",
+    fix: "Correct the input the details or `fieldErrors` name and send it again; the same input is refused every time.",
+  },
+  {
+    code: "view_key_unknown",
+    tool: "runtime",
+    group: "Validation refusals (400)",
+    anchor: "validation-refusals-400",
+    cause:
+      "A saved view that names a column, filter, sort, group, total or layout path the resource does not declare, or a resource with no recorded table.",
+    fix: "Correct the input the details or `fieldErrors` name and send it again; the same input is refused every time.",
+  },
+  {
+    code: "webhook_event_id_missing",
+    tool: "runtime",
+    group: "Validation refusals (400)",
+    anchor: "validation-refusals-400",
+    cause:
+      ": a verified inbound webhook lacks a part of its event id (a payload path or a header the Integration's `webhooks.eventId` names), so it cannot be deduplicated and is refused instead of sharing an empty id with every other event.",
+    fix: "Correct the input the details or `fieldErrors` name and send it again; the same input is refused every time.",
+  },
+  {
+    code: "api_key_rejected",
+    tool: "runtime",
+    group: "Unauthenticated refusals (401)",
+    anchor: "unauthenticated-refusals-401",
+    cause:
+      "An API key that is malformed, of the wrong kind, or used from an origin it is not bound to.",
+    fix: "Sign in again or send a valid credential, then retry.",
+  },
+  {
+    code: "app_approval_rejected",
+    tool: "runtime",
+    group: "Unauthenticated refusals (401)",
+    anchor: "unauthenticated-refusals-401",
+    cause:
+      "An app approval step that cannot go ahead: the challenge is unknown, lapsed, already answered or not this principal's, the approving device holds no credential bound to the principal, the QR token was already used, or the requester completes a challenge that was not approved.",
+    fix: "Sign in again or send a valid credential, then retry.",
+  },
+  {
+    code: "bearer_token_invalid",
+    tool: "runtime",
+    group: "Unauthenticated refusals (401)",
+    anchor: "unauthenticated-refusals-401",
+    cause:
+      "The bearer-token guard refuses when a request to a non-public endpoint carries no `Authorization: Bearer` token, or one whose signature, algorithm, issuer, audience or time is wrong.",
+    fix: "Sign in again or send a valid credential, then retry.",
+  },
+  {
+    code: "device_unauthorized",
+    tool: "runtime",
+    group: "Unauthenticated refusals (401)",
+    anchor: "unauthenticated-refusals-401",
+    cause:
+      "The refusal the HTTP drivers throw when the hub answers 401 or 403: the device's credential was refused, expired or revoked.",
+    fix: "Sign in again or send a valid credential, then retry.",
+  },
+  {
+    code: "edge_signature_invalid",
+    tool: "runtime",
+    group: "Unauthenticated refusals (401)",
+    anchor: "unauthenticated-refusals-401",
+    cause:
+      "The edge-header guard refuses when a request to a non-public endpoint carries no edge signature, a wrong one, one older than the validity window, or a request id already seen (a replay).",
+    fix: "Sign in again or send a valid credential, then retry.",
+  },
+  {
+    code: "invalid_signature",
+    tool: "runtime",
+    group: "Unauthenticated refusals (401)",
+    anchor: "unauthenticated-refusals-401",
+    cause:
+      "An inbound provider webhook whose signature does not verify against the secret its URL resolves (the connection's on a connection's URL, the Integration's on the platform's).",
+    fix: "Sign in again or send a valid credential, then retry.",
+  },
+  {
+    code: "session_revoked",
+    tool: "runtime",
+    group: "Unauthenticated refusals (401)",
+    anchor: "unauthenticated-refusals-401",
+    cause:
+      'A `SessionStore` refuses when the provider no longer honours the device\'s session: its refresh token was revoked from "Sessions" or outlived its lifetime.',
+    fix: "Sign in again or send a valid credential, then retry.",
+  },
+  {
+    code: "sign_in_cancelled",
+    tool: "runtime",
+    group: "Unauthenticated refusals (401)",
+    anchor: "unauthenticated-refusals-401",
+    cause:
+      "A sign-in refuses when the user closed the hosted sign-in or declined it at the provider.",
+    fix: "Sign in again or send a valid credential, then retry.",
+  },
+  {
+    code: "staff_pin_rejected",
+    tool: "runtime",
+    group: "Unauthenticated refusals (401)",
+    anchor: "unauthenticated-refusals-401",
+    cause: "A staff PIN that does not match on this device.",
+    fix: "Sign in again or send a valid credential, then retry.",
+  },
+  {
+    code: "step_up_required",
+    tool: "runtime",
+    group: "Unauthenticated refusals (401)",
+    anchor: "unauthenticated-refusals-401",
+    cause:
+      "A newer or stronger authentication is needed: the action asks for more assurance than the session's, or its last authentication is too old. The client starts `stepUpSignIn` and retries.",
+    fix: "Sign in again or send a valid credential, then retry.",
+  },
+  {
+    code: "store_review_sign_in_refused",
+    tool: "runtime",
+    group: "Unauthenticated refusals (401)",
+    anchor: "unauthenticated-refusals-401",
+    cause:
+      "A store review sign-in check: a wrong code, an address that is not the review address, the feature off, or the review code missing or malformed (the path fails closed).",
+    fix: "Sign in again or send a valid credential, then retry.",
+  },
+  {
+    code: "telegram_secret_token_invalid",
+    tool: "runtime",
+    group: "Unauthenticated refusals (401)",
+    anchor: "unauthenticated-refusals-401",
+    cause: "A webhook delivery whose `X-Telegram-Bot-Api-Secret-Token` header is missing or wrong.",
+    fix: "Sign in again or send a valid credential, then retry.",
+  },
+  {
+    code: "unauthenticated",
+    tool: "runtime",
+    group: "Unauthenticated refusals (401)",
+    anchor: "unauthenticated-refusals-401",
+    cause: "The call carries no verified caller and the endpoint is not public.",
+    fix: "Sign in again or send a valid credential, then retry.",
+  },
+  {
+    code: "entitlement_required",
+    tool: "runtime",
+    group: "Entitlement required refusals (402)",
+    anchor: "entitlement-required-refusals-402",
+    cause: "The tenant is not entitled to a runtime-gated feature.",
+    fix: "Turn the feature on for the scope (its plan or an add-on), then retry; the answer changes only when the entitlement does.",
+  },
+  {
+    code: "limit_reached",
+    tool: "runtime",
+    group: "Entitlement required refusals (402)",
+    anchor: "entitlement-required-refusals-402",
+    cause:
+      "A call that would pass a limit the plan grants: the entitlement refusal REST clients and MCP tools surface with an upgrade path.",
+    fix: "Turn the feature on for the scope (its plan or an add-on), then retry; the answer changes only when the entitlement does. Not retryable: only a plan change or fewer records alters the answer.",
+  },
+  {
+    code: "quota_exceeded",
+    tool: "runtime",
+    group: "Entitlement required refusals (402)",
+    anchor: "entitlement-required-refusals-402",
+    cause:
+      "A call whose quota entitlement's allowance for the current period is used up: the entitlement refusal REST clients and MCP tools surface with an upgrade path.",
+    fix: "Turn the feature on for the scope (its plan or an add-on), then retry; the answer changes only when the entitlement does. Not retryable: only the next period or a plan change alters the answer.",
+  },
+  {
+    code: "seat_limit_reached",
+    tool: "runtime",
+    group: "Entitlement required refusals (402)",
+    anchor: "entitlement-required-refusals-402",
+    cause:
+      "A seat assignment past the plan's allowance for that seat kind, with an upgrade path like `LimitReachedError`.",
+    fix: "Turn the feature on for the scope (its plan or an add-on), then retry; the answer changes only when the entitlement does.",
+  },
+  {
+    code: "agent_confirmation_refused",
+    tool: "runtime",
+    group: "Forbidden refusals (403)",
+    anchor: "forbidden-refusals-403",
+    cause:
+      "An agent payment the shopper did not confirm in their wallet for this cart: no confirmation (`missing`), one for another reference (`reference`), past its time (`expired`) or for less, or another currency (`amount`).",
+    fix: "Get the permission the call needs, or act on a scope you may change; retrying as the same caller does not help.",
+  },
+  {
+    code: "approval_mismatch",
+    tool: "runtime",
+    group: "Forbidden refusals (403)",
+    anchor: "forbidden-refusals-403",
+    cause:
+      "The approval id does not belong to this call: another tenant, scope, requester, action or input than the binding records, or a store row that differs from the binding (B1).",
+    fix: "Get the permission the call needs, or act on a scope you may change; retrying as the same caller does not help.",
+  },
+  {
+    code: "approver_refused",
+    tool: "runtime",
+    group: "Forbidden refusals (403)",
+    anchor: "forbidden-refusals-403",
+    cause:
+      "The memory gate's refusal of a vote, carrying the `ApproverRefusal` code (`self_approval`, `already_approved`, `approver_not_permitted`, `step_up_required`, `seat_kind`) in `refusal`.",
+    fix: "Get the permission the call needs, or act on a scope you may change; retrying as the same caller does not help.",
+  },
+  {
+    code: "automation_exceeds_publisher",
+    tool: "runtime",
+    group: "Forbidden refusals (403)",
+    anchor: "forbidden-refusals-403",
+    cause:
+      "The refusal to publish an automation that calls an action block its publisher may not call: a 403, since an automation's grants are never more than its publisher's.",
+    fix: "Get the permission the call needs, or act on a scope you may change; retrying as the same caller does not help.",
+  },
+  {
+    code: "automation_principal_mismatch",
+    tool: "runtime",
+    group: "Forbidden refusals (403)",
+    anchor: "forbidden-refusals-403",
+    cause:
+      "The refusal to publish an automation whose principal acts in a scope that does not own the automation's scope: a run would then act as that principal in another scope's isolation.",
+    fix: "Get the permission the call needs, or act on a scope you may change; retrying as the same caller does not help.",
+  },
+  {
+    code: "bridge_rejected",
+    tool: "runtime",
+    group: "Forbidden refusals (403)",
+    anchor: "forbidden-refusals-403",
+    cause: "The desktop renderer invoked a bridge key the preload does not allow.",
+    fix: "Get the permission the call needs, or act on a scope you may change; retrying as the same caller does not help.",
+  },
+  {
+    code: "captcha_failed",
+    tool: "runtime",
+    group: "Forbidden refusals (403)",
+    anchor: "forbidden-refusals-403",
+    cause:
+      "Every product refuses when a public form's captcha token does not pass `CaptchaVerifier.verify`, so every client sees the same code for the same failure instead of each product declaring its own.",
+    fix: "Get the permission the call needs, or act on a scope you may change; retrying as the same caller does not help.",
+  },
+  {
+    code: "consent_authority_missing",
+    tool: "runtime",
+    group: "Forbidden refusals (403)",
+    anchor: "forbidden-refusals-403",
+    cause:
+      "A consent given for someone the giver may not consent for: no guardian link, a custody restriction, or a purpose outside it.",
+    fix: "Get the permission the call needs, or act on a scope you may change; retrying as the same caller does not help.",
+  },
+  {
+    code: "consent_not_verified",
+    tool: "runtime",
+    group: "Forbidden refusals (403)",
+    anchor: "forbidden-refusals-403",
+    cause:
+      "A consent given for another whose verification method did not pass: the card check failed, the form is not on file, the guardian did not sign in.",
+    fix: "Get the permission the call needs, or act on a scope you may change; retrying as the same caller does not help.",
+  },
+  {
+    code: "csrf_token_invalid",
+    tool: "runtime",
+    group: "Forbidden refusals (403)",
+    anchor: "forbidden-refusals-403",
+    cause:
+      "`CsrfGuard` refuses when a cookie-authenticated, state-changing request lacks the CSRF header, or (double-submit) the header does not repeat the token cookie.",
+    fix: "Get the permission the call needs, or act on a scope you may change; retrying as the same caller does not help.",
+  },
+  {
+    code: "device_attestation_refused",
+    tool: "runtime",
+    group: "Forbidden refusals (403)",
+    anchor: "forbidden-refusals-403",
+    cause: "A native request without a verified device proof while device attestation is enforced.",
+    fix: "Get the permission the call needs, or act on a scope you may change; retrying as the same caller does not help.",
+  },
+  {
+    code: "device_revoked",
+    tool: "runtime",
+    group: "Forbidden refusals (403)",
+    anchor: "forbidden-refusals-403",
+    cause:
+      "A call that carries device order from a device the bound `DeviceStatusReader` reports revoked.",
+    fix: "Get the permission the call needs, or act on a scope you may change; retrying as the same caller does not help.",
+  },
+  {
+    code: "egress_denied",
+    tool: "runtime",
+    group: "Forbidden refusals (403)",
+    anchor: "forbidden-refusals-403",
+    cause:
+      "The egress gateway for a request its task may not send: a host on the platform floor (private, link-local and cloud metadata addresses, the platform's own control plane), a host not on the task's allow-list, a scheme other than HTTP(S), a URL it cannot read, a response past the size cap, or a reference with no policy.",
+    fix: "Get the permission the call needs, or act on a scope you may change; retrying as the same caller does not help. Not retryable: the allow-list or the floor refuses the host.",
+  },
+  {
+    code: "forbidden",
+    tool: "runtime",
+    group: "Forbidden refusals (403)",
+    anchor: "forbidden-refusals-403",
+    cause:
+      "The caller may not do this: the permission derived from the action key, or a record rule, refused it.",
+    fix: "Get the permission the call needs, or act on a scope you may change; retrying as the same caller does not help.",
+  },
+  {
+    code: "guardianship_missing",
+    tool: "runtime",
+    group: "Forbidden refusals (403)",
+    anchor: "forbidden-refusals-403",
+    cause:
+      "A guardian acting for someone they may not act for here: no link, an ended link, a restricted purpose, or a person who is of age.",
+    fix: "Get the permission the call needs, or act on a scope you may change; retrying as the same caller does not help.",
+  },
+  {
+    code: "guardrail_blocked",
+    tool: "runtime",
+    group: "Forbidden refusals (403)",
+    anchor: "forbidden-refusals-403",
+    cause:
+      "`AgentRuntime` refuses when a guardrail layer blocks a run's prompt (`input`) or its answer (`output`). A 403, code `guardrail_blocked`.",
+    fix: "Get the permission the call needs, or act on a scope you may change; retrying as the same caller does not help.",
+  },
+  {
+    code: "not_a_member",
+    tool: "runtime",
+    group: "Forbidden refusals (403)",
+    anchor: "forbidden-refusals-403",
+    cause: "A principal that is not enrolled tries to redeem.",
+    fix: "Get the permission the call needs, or act on a scope you may change; retrying as the same caller does not help. Not retryable until the principal enrolls.",
+  },
+  {
+    code: "not_own_principal",
+    tool: "runtime",
+    group: "Forbidden refusals (403)",
+    anchor: "forbidden-refusals-403",
+    cause: "A customer tries to enroll a principal other than themselves.",
+    fix: "Get the permission the call needs, or act on a scope you may change; retrying as the same caller does not help.",
+  },
+  {
+    code: "origin_not_allowed",
+    tool: "runtime",
+    group: "Forbidden refusals (403)",
+    anchor: "forbidden-refusals-403",
+    cause:
+      "`OriginGuard` refuses when a state-changing request comes from an origin that is neither the API's own nor in `CorsConfig.allowedOrigins`, or carries a cookie and no origin.",
+    fix: "Get the permission the call needs, or act on a scope you may change; retrying as the same caller does not help.",
+  },
+  {
+    code: "scope_not_platform_written",
+    tool: "runtime",
+    group: "Forbidden refusals (403)",
+    anchor: "forbidden-refusals-403",
+    cause:
+      "A push whose `scope` is not a platform `ScopeRef`: not an object with an `scp_` id and an `ltree` path, so it can only have come from somewhere other than the platform's scope types.",
+    fix: "Get the permission the call needs, or act on a scope you may change; retrying as the same caller does not help.",
+  },
+  {
+    code: "scope_unresolved",
+    tool: "runtime",
+    group: "Forbidden refusals (403)",
+    anchor: "forbidden-refusals-403",
+    cause:
+      "A request no step of the resolver chain found a scope for: no granted header, no claim, no other step's answer and no visible root.",
+    fix: "Get the permission the call needs, or act on a scope you may change; retrying as the same caller does not help. Not retryable: only a grant, a header inside one, or a claim changes the answer.",
+  },
+  {
+    code: "second_approver_required",
+    tool: "runtime",
+    group: "Forbidden refusals (403)",
+    anchor: "forbidden-refusals-403",
+    cause: "A discount approved by the person who proposed it.",
+    fix: "Get the permission the call needs, or act on a scope you may change; retrying as the same caller does not help.",
+  },
+  {
+    code: "setting_approver_role",
+    tool: "runtime",
+    group: "Forbidden refusals (403)",
+    anchor: "forbidden-refusals-403",
+    cause:
+      "An approval by someone without the role the revision's keys require: an owner-only switch approved by an admin who is not the owner.",
+    fix: "Get the permission the call needs, or act on a scope you may change; retrying as the same caller does not help. Not retryable by the same approver.",
+  },
+  {
+    code: "setting_four_eyes",
+    tool: "runtime",
+    group: "Forbidden refusals (403)",
+    anchor: "forbidden-refusals-403",
+    cause:
+      "An approval by the revision's own author: a change to a key marked `approval` needs a second person.",
+    fix: "Get the permission the call needs, or act on a scope you may change; retrying as the same caller does not help. Not retryable by the same person.",
+  },
+  {
+    code: "setting_scope_refused",
+    tool: "runtime",
+    group: "Forbidden refusals (403)",
+    anchor: "forbidden-refusals-403",
+    cause:
+      "A write of a setting at a level its `scopes` leave out: a tenant page writing a key that `@Setting({ scopes: [Platform] })` keeps to the platform.",
+    fix: "Get the permission the call needs, or act on a scope you may change; retrying as the same caller does not help. Not retryable at the same level.",
+  },
+  {
+    code: "signup_closed",
+    tool: "runtime",
+    group: "Forbidden refusals (403)",
+    anchor: "forbidden-refusals-403",
+    cause:
+      "The sign-up gate refused a new account: sign-up is `waitlist` or `invite_only` and the email holds no admitted waitlist entry or invitation.",
+    fix: "Get the permission the call needs, or act on a scope you may change; retrying as the same caller does not help.",
+  },
+  {
+    code: "telegram_not_allowed",
+    tool: "runtime",
+    group: "Forbidden refusals (403)",
+    anchor: "forbidden-refusals-403",
+    cause: "The allow-list is on and the member is not on it.",
+    fix: "Get the permission the call needs, or act on a scope you may change; retrying as the same caller does not help.",
+  },
+  {
+    code: "tenant_membership_missing",
+    tool: "runtime",
+    group: "Forbidden refusals (403)",
+    anchor: "forbidden-refusals-403",
+    cause: "A switch to a tenant the signed-in user has no membership in.",
+    fix: "Get the permission the call needs, or act on a scope you may change; retrying as the same caller does not help. Not retryable: only a new membership changes the answer.",
+  },
+  {
+    code: "tenant_scope_mismatch",
+    tool: "runtime",
+    group: "Forbidden refusals (403)",
+    anchor: "forbidden-refusals-403",
+    cause:
+      "A call whose actor acts in one tenant and whose scope belongs to another, or whose several granted scopes span tenants: neither tenant is picked.",
+    fix: "Get the permission the call needs, or act on a scope you may change; retrying as the same caller does not help.",
+  },
+  {
+    code: "transfer_refused",
+    tool: "runtime",
+    group: "Forbidden refusals (403)",
+    anchor: "forbidden-refusals-403",
+    cause: "A cross-region release the sending legal entity's data-transfer rules do not allow.",
+    fix: "Get the permission the call needs, or act on a scope you may change; retrying as the same caller does not help.",
+  },
+  {
+    code: "block_not_found",
+    tool: "runtime",
+    group: "Not found refusals (404)",
+    anchor: "not-found-refusals-404",
+    cause: "A change that names a block instance the document does not hold.",
+    fix: "Check the reference the details name: nothing the caller may see has it. Not retryable: no block in the document has this id.",
+  },
+  {
+    code: "content_not_reportable",
+    tool: "runtime",
+    group: "Not found refusals (404)",
+    anchor: "not-found-refusals-404",
+    cause:
+      "A report on an item that does not exist or whose kind the host does not let members report.",
+    fix: "Check the reference the details name: nothing the caller may see has it.",
+  },
+  {
+    code: "credit_pack_not_found",
+    tool: "runtime",
+    group: "Not found refusals (404)",
+    anchor: "not-found-refusals-404",
+    cause: "A credit pack code the catalogue does not hold.",
+    fix: "Check the reference the details name: nothing the caller may see has it.",
+  },
+  {
+    code: "file_not_found",
+    tool: "runtime",
+    group: "Not found refusals (404)",
+    anchor: "not-found-refusals-404",
+    cause: "What a `FileSystem` driver throws when `read` or `stat` finds nothing under a key.",
+    fix: "Check the reference the details name: nothing the caller may see has it.",
+  },
+  {
+    code: "import_run_not_found",
+    tool: "runtime",
+    group: "Not found refusals (404)",
+    anchor: "not-found-refusals-404",
+    cause: "The refusal to revert a run the ledger does not know.",
+    fix: "Check the reference the details name: nothing the caller may see has it.",
+  },
+  {
+    code: "moderation_case_not_found",
+    tool: "runtime",
+    group: "Not found refusals (404)",
+    anchor: "not-found-refusals-404",
+    cause: "Staff act on an item that has no case in the queue.",
+    fix: "Check the reference the details name: nothing the caller may see has it.",
+  },
+  {
+    code: "not_found",
+    tool: "runtime",
+    group: "Not found refusals (404)",
+    anchor: "not-found-refusals-404",
+    cause: "Nothing the caller may see has the reference it gave.",
+    fix: "Check the reference the details name: nothing the caller may see has it.",
+  },
+  {
+    code: "pack_not_found",
+    tool: "runtime",
+    group: "Not found refusals (404)",
+    anchor: "not-found-refusals-404",
+    cause:
+      "No loaded pack version of a market (or of a market it overlays) fits the pin and the accepted statuses.",
+    fix: "Check the reference the details name: nothing the caller may see has it.",
+  },
+  {
+    code: "pairing_code_invalid",
+    tool: "runtime",
+    group: "Not found refusals (404)",
+    anchor: "not-found-refusals-404",
+    cause:
+      "The registry when a code matches no pending pairing (unknown, used or expired), or a pairing is opened for a device that is already registered and active.",
+    fix: "Check the reference the details name: nothing the caller may see has it.",
+  },
+  {
+    code: "requirement_not_found",
+    tool: "runtime",
+    group: "Not found refusals (404)",
+    anchor: "not-found-refusals-404",
+    cause:
+      "An id names no requirement of the scope's resolved catalogue (a typo, or one the dashboard settings switched off).",
+    fix: "Check the reference the details name: nothing the caller may see has it. Not retryable: the catalogue decides which ids exist.",
+  },
+  {
+    code: "run_not_found",
+    tool: "runtime",
+    group: "Not found refusals (404)",
+    anchor: "not-found-refusals-404",
+    cause:
+      "The refusal `workflow.run.get` answers for a run that does not exist or that the caller may not see (another tenant's, or another person's), so the two cannot be told apart.",
+    fix: "Check the reference the details name: nothing the caller may see has it.",
+  },
+  {
+    code: "sandbox_host_not_found",
+    tool: "runtime",
+    group: "Not found refusals (404)",
+    anchor: "not-found-refusals-404",
+    cause:
+      "A `SandboxHost` call for a sandbox, file, folder or snapshot that does not exist, was destroyed, or belongs to another tenant.",
+    fix: "Check the reference the details name: nothing the caller may see has it. Not retryable: the thing asked for is not there.",
+  },
+  {
+    code: "sandbox_not_found",
+    tool: "runtime",
+    group: "Not found refusals (404)",
+    anchor: "not-found-refusals-404",
+    cause:
+      "An operation on a sandbox that does not exist or does not belong to the live tenant named.",
+    fix: "Check the reference the details name: nothing the caller may see has it.",
+  },
+  {
+    code: "search_model_unknown",
+    tool: "runtime",
+    group: "Not found refusals (404)",
+    anchor: "not-found-refusals-404",
+    cause: "A reindex that names a model this process has not registered as `@Searchable`.",
+    fix: "Check the reference the details name: nothing the caller may see has it. Not retryable: the model is not registered in this service.",
+  },
+  {
+    code: "signature_envelope_not_found",
+    tool: "runtime",
+    group: "Not found refusals (404)",
+    anchor: "not-found-refusals-404",
+    cause: "An e-signature provider has no envelope with this id.",
+    fix: "Check the reference the details name: nothing the caller may see has it.",
+  },
+  {
+    code: "subscription_not_found",
+    tool: "runtime",
+    group: "Not found refusals (404)",
+    anchor: "not-found-refusals-404",
+    cause: "No subscription has the id (or it is not the caller's).",
+    fix: "Check the reference the details name: nothing the caller may see has it.",
+  },
+  {
+    code: "subscription_price_not_found",
+    tool: "runtime",
+    group: "Not found refusals (404)",
+    anchor: "not-found-refusals-404",
+    cause: "A price id the catalogue does not hold.",
+    fix: "Check the reference the details name: nothing the caller may see has it.",
+  },
+  {
+    code: "account_frozen",
+    tool: "runtime",
+    group: "Conflict refusals (409)",
+    anchor: "conflict-refusals-409",
+    cause: "An account is frozen for review and a caller tries to move its points.",
+    fix: "Reload the record and act on its current state; the change does not fit the state it is in now. Not retryable for the client: it clears only once staff unfreeze the account.",
+  },
+  {
+    code: "approval_consumed",
+    tool: "runtime",
+    group: "Conflict refusals (409)",
+    anchor: "conflict-refusals-409",
+    cause:
+      "The request was already used: executed, failed or unknown, executing under another key, or an `on_grant` request resubmitted by its requester.",
+    fix: "Reload the record and act on its current state; the change does not fit the state it is in now.",
+  },
+  {
+    code: "automation_changed",
+    tool: "runtime",
+    group: "Conflict refusals (409)",
+    anchor: "conflict-refusals-409",
+    cause:
+      "A draft that lost the race for its revision number: another draft of the same automation was written first. A 409 that a retry, which takes the next number, resolves.",
+    fix: "Reload the record and act on its current state; the change does not fit the state it is in now.",
+  },
+  {
+    code: "catalogue_version_not_pending",
+    tool: "runtime",
+    group: "Conflict refusals (409)",
+    anchor: "conflict-refusals-409",
+    cause:
+      "The refusal to approve or reject a catalogue version that is not waiting for a decision, or does not exist.",
+    fix: "Reload the record and act on its current state; the change does not fit the state it is in now.",
+  },
+  {
+    code: "connection_ambiguous",
+    tool: "runtime",
+    group: "Conflict refusals (409)",
+    anchor: "conflict-refusals-409",
+    cause:
+      "`ConnectionStore#find` when the first level that holds a connection of an integration with `multiple: true` holds more than one.",
+    fix: "Reload the record and act on its current state; the change does not fit the state it is in now.",
+  },
+  {
+    code: "custom_field_taken",
+    tool: "runtime",
+    group: "Conflict refusals (409)",
+    anchor: "conflict-refusals-409",
+    cause: "A custom field whose key the model already has in the scope.",
+    fix: "Reload the record and act on its current state; the change does not fit the state it is in now. Not retryable: the key stays taken until the other field goes.",
+  },
+  {
+    code: "custom_hostname_taken",
+    tool: "runtime",
+    group: "Conflict refusals (409)",
+    anchor: "conflict-refusals-409",
+    cause: "The host name is already a custom hostname of another scope at the provider.",
+    fix: "Reload the record and act on its current state; the change does not fit the state it is in now.",
+  },
+  {
+    code: "device_sequence_out_of_order",
+    tool: "runtime",
+    group: "Conflict refusals (409)",
+    anchor: "conflict-refusals-409",
+    cause:
+      "A call replayed from a device's offline queue whose sequence is at or below the device's last acknowledged one and is not a resend the server can replay; it names that last acknowledged sequence.",
+    fix: "Reload the record and act on its current state; the change does not fit the state it is in now.",
+  },
+  {
+    code: "duplicate_record",
+    tool: "runtime",
+    group: "Conflict refusals (409)",
+    anchor: "conflict-refusals-409",
+    cause:
+      "A write a unique constraint rejects (Postgres `23505`): a record with the same unique value already exists.",
+    fix: "Reload the record and act on its current state; the change does not fit the state it is in now.",
+  },
+  {
+    code: "fiscal_chain_conflict",
+    tool: "runtime",
+    group: "Conflict refusals (409)",
+    anchor: "conflict-refusals-409",
+    cause: "Two seals on one unit raced for the same chain position.",
+    fix: "Reload the record and act on its current state; the change does not fit the state it is in now. Retryable: sealing again reads the new tail.",
+  },
+  {
+    code: "idempotency_key_in_progress",
+    tool: "runtime",
+    group: "Conflict refusals (409)",
+    anchor: "conflict-refusals-409",
+    cause:
+      "An `Idempotency-Key` was sent again, with the same body, while the first call with it is still running.",
+    fix: "Reload the record and act on its current state; the change does not fit the state it is in now.",
+  },
+  {
+    code: "idempotency_key_reused",
+    tool: "runtime",
+    group: "Conflict refusals (409)",
+    anchor: "conflict-refusals-409",
+    cause: "An `Idempotency-Key` was sent again with a different body.",
+    fix: "Reload the record and act on its current state; the change does not fit the state it is in now.",
+  },
+  {
+    code: "idp_user_exists",
+    tool: "runtime",
+    group: "Conflict refusals (409)",
+    anchor: "conflict-refusals-409",
+    cause: "The identity provider already has a user with that login name in the organisation.",
+    fix: "Reload the record and act on its current state; the change does not fit the state it is in now.",
+  },
+  {
+    code: "import_run_closed",
+    tool: "runtime",
+    group: "Conflict refusals (409)",
+    anchor: "conflict-refusals-409",
+    cause:
+      "The refusal to run a finished or reverted import again, or to revert a run that is still running or already reverted.",
+    fix: "Reload the record and act on its current state; the change does not fit the state it is in now.",
+  },
+  {
+    code: "job_settled",
+    tool: "runtime",
+    group: "Conflict refusals (409)",
+    anchor: "conflict-refusals-409",
+    cause:
+      "The refusal a delivered job meets when its row is already settled: the job ran and was removed, was dead-lettered, was rescheduled later than this delivery (its retry or release carries a message of its own), or was never committed (the push's transaction rolled back). The consumer acknowledges the message and runs nothing, so a duplicate or stale delivery of an at-least-once broker never runs a job twice.",
+    fix: "Reload the record and act on its current state; the change does not fit the state it is in now.",
+  },
+  {
+    code: "live_read_only",
+    tool: "runtime",
+    group: "Conflict refusals (409)",
+    anchor: "conflict-refusals-409",
+    cause:
+      "A write to structural configuration in a live environment: structural configuration changes only in a sandbox and reaches live by promotion.",
+    fix: "Reload the record and act on its current state; the change does not fit the state it is in now.",
+  },
+  {
+    code: "moderation_case_claimed",
+    tool: "runtime",
+    group: "Conflict refusals (409)",
+    anchor: "conflict-refusals-409",
+    cause: "Another staff member is working on the case (their claim has not lapsed).",
+    fix: "Reload the record and act on its current state; the change does not fit the state it is in now.",
+  },
+  {
+    code: "promotion_base_stale",
+    tool: "runtime",
+    group: "Conflict refusals (409)",
+    anchor: "conflict-refusals-409",
+    cause:
+      "The refusal to apply a promotion diff whose live base has changed since it was computed: someone edited live in between, so the reviewed diff no longer says what applying would do.",
+    fix: "Reload the record and act on its current state; the change does not fit the state it is in now.",
+  },
+  {
+    code: "requirement_blocked",
+    tool: "runtime",
+    group: "Conflict refusals (409)",
+    anchor: "conflict-refusals-409",
+    cause:
+      "The refusal to start or complete a requirement while requirements it depends on are not done.",
+    fix: "Reload the record and act on its current state; the change does not fit the state it is in now. Retryable once the blockers are done.",
+  },
+  {
+    code: "requirement_move_refused",
+    tool: "runtime",
+    group: "Conflict refusals (409)",
+    anchor: "conflict-refusals-409",
+    cause:
+      "A status change the requirement's state does not allow: a move `canMoveTo` refuses, completing an attested requirement with no answer, or completing an automatic one whose last check did not pass.",
+    fix: "Reload the record and act on its current state; the change does not fit the state it is in now.",
+  },
+  {
+    code: "rule_set_changed",
+    tool: "runtime",
+    group: "Conflict refusals (409)",
+    anchor: "conflict-refusals-409",
+    cause:
+      "A draft that lost the race for its revision number: another draft of the same rule set was written first. A 409 that a retry, which takes the next number, resolves.",
+    fix: "Reload the record and act on its current state; the change does not fit the state it is in now.",
+  },
+  {
+    code: "sequence_block_closed",
+    tool: "runtime",
+    group: "Conflict refusals (409)",
+    anchor: "conflict-refusals-409",
+    cause:
+      "A claim, release or void on a reserved block that was already released or voided: its remaining numbers are back in the series or recorded as voids.",
+    fix: "Reload the record and act on its current state; the change does not fit the state it is in now.",
+  },
+  {
+    code: "sequence_number_out_of_order",
+    tool: "runtime",
+    group: "Conflict refusals (409)",
+    anchor: "conflict-refusals-409",
+    cause:
+      "An offline-issued number that is not ahead of the block's last accepted number or lies outside the block: accepting it would reuse a number or take one the block does not hold.",
+    fix: "Reload the record and act on its current state; the change does not fit the state it is in now.",
+  },
+  {
+    code: "setting_revision_closed",
+    tool: "runtime",
+    group: "Conflict refusals (409)",
+    anchor: "conflict-refusals-409",
+    cause:
+      "The refusal to approve or reject a revision that is not open for it: already applied, already rejected, or (for an approval) not pending.",
+    fix: "Reload the record and act on its current state; the change does not fit the state it is in now. Not retryable: the revision has moved on.",
+  },
+  {
+    code: "settings_locked",
+    tool: "runtime",
+    group: "Conflict refusals (409)",
+    anchor: "conflict-refusals-409",
+    cause: "A write to a setting that a holder above the target locked.",
+    fix: "Reload the record and act on its current state; the change does not fit the state it is in now. Not retryable: the same write is refused until the lock is lifted above.",
+  },
+  {
+    code: "signature_envelope_closed",
+    tool: "runtime",
+    group: "Conflict refusals (409)",
+    anchor: "conflict-refusals-409",
+    cause:
+      "A change asked of an envelope that is already in a final status (signed, declined, expired or cancelled).",
+    fix: "Reload the record and act on its current state; the change does not fit the state it is in now.",
+  },
+  {
+    code: "stale_version",
+    tool: "runtime",
+    group: "Conflict refusals (409)",
+    anchor: "conflict-refusals-409",
+    cause:
+      "A write to a `Versioned` record someone else changed since the caller read it: the version the caller expected (`expectedVersion`, If-Match) or the one its unit of work loaded is no longer the row's.",
+    fix: "Reload the record and act on its current state; the change does not fit the state it is in now.",
+  },
+  {
+    code: "telegram_already_linked",
+    tool: "runtime",
+    group: "Conflict refusals (409)",
+    anchor: "conflict-refusals-409",
+    cause:
+      "The code's Telegram account is already linked to another member (one account, one member).",
+    fix: "Reload the record and act on its current state; the change does not fit the state it is in now.",
+  },
+  {
+    code: "transition_not_allowed",
+    tool: "runtime",
+    group: "Conflict refusals (409)",
+    anchor: "conflict-refusals-409",
+    cause: "A transition called on a record that is in none of its `from` states.",
+    fix: "Reload the record and act on its current state; the change does not fit the state it is in now.",
+  },
+  {
+    code: "amount_words_unavailable",
+    tool: "runtime",
+    group: "Failed precondition refusals (412)",
+    anchor: "failed-precondition-refusals-412",
+    cause:
+      "The refusal to spell an amount in a language with no speller, or for a currency whose market-pack names lack that language or its minor unit.",
+    fix: "Make the condition the details name hold first (configure, verify or finish the earlier step), then call again.",
+  },
+  {
+    code: "append_only_write",
+    tool: "runtime",
+    group: "Failed precondition refusals (412)",
+    anchor: "failed-precondition-refusals-412",
+    cause:
+      "A change to a row of an `AppendOnly` model (a ledger entry, an audit record): its rows are inserted and never updated; a correction is a new row.",
+    fix: "Make the condition the details name hold first (configure, verify or finish the earlier step), then call again.",
+  },
+  {
+    code: "approval_expired",
+    tool: "runtime",
+    group: "Failed precondition refusals (412)",
+    anchor: "failed-precondition-refusals-412",
+    cause:
+      "The approval's window passed: its `expiresAt`, or 24 hours after its grant, by the owning service's clock.",
+    fix: "Make the condition the details name hold first (configure, verify or finish the earlier step), then call again.",
+  },
+  {
+    code: "approval_not_granted",
+    tool: "runtime",
+    group: "Failed precondition refusals (412)",
+    anchor: "failed-precondition-refusals-412",
+    cause:
+      "The request is not granted: still pending, rejected or withdrawn, or granted by too few distinct people.",
+    fix: "Make the condition the details name hold first (configure, verify or finish the earlier step), then call again.",
+  },
+  {
+    code: "approval_required",
+    tool: "runtime",
+    group: "Failed precondition refusals (412)",
+    anchor: "failed-precondition-refusals-412",
+    cause:
+      "An action call that needs an approval: the gate parked a request, and the caller resubmits the same call with `approvalId` once it is granted.",
+    fix: "Make the condition the details name hold first (configure, verify or finish the earlier step), then call again.",
+  },
+  {
+    code: "automation_not_dry_run",
+    tool: "runtime",
+    group: "Failed precondition refusals (412)",
+    anchor: "failed-precondition-refusals-412",
+    cause:
+      "The refusal to publish an automation revision that has no dry run: a 412 that a dry run of that same revision resolves.",
+    fix: "Make the condition the details name hold first (configure, verify or finish the earlier step), then call again.",
+  },
+  {
+    code: "award_not_grantable",
+    tool: "runtime",
+    group: "Failed precondition refusals (412)",
+    anchor: "failed-precondition-refusals-412",
+    cause:
+      "A grant the kind does not allow for this recipient: archived, of another model, a missing, unknown or not higher level, a missing or already awarded period. A 412.",
+    fix: "Make the condition the details name hold first (configure, verify or finish the earlier step), then call again.",
+  },
+  {
+    code: "award_revoked",
+    tool: "runtime",
+    group: "Failed precondition refusals (412)",
+    anchor: "failed-precondition-refusals-412",
+    cause: "A certificate for a revoked award, or of a second revoke. A 412.",
+    fix: "Make the condition the details name hold first (configure, verify or finish the earlier step), then call again.",
+  },
+  {
+    code: "balance_exceeded",
+    tool: "runtime",
+    group: "Failed precondition refusals (412)",
+    anchor: "failed-precondition-refusals-412",
+    cause:
+      "A partial payment that would take more than is left of its balance once the open and paid parts are counted (another payer got there first), or of any part once the balance is settled.",
+    fix: "Make the condition the details name hold first (configure, verify or finish the earlier step), then call again.",
+  },
+  {
+    code: "bundled_pack_source_refused",
+    tool: "runtime",
+    group: "Failed precondition refusals (412)",
+    anchor: "failed-precondition-refusals-412",
+    cause:
+      ": the interim `bundled` pack source was configured in production without `allowBundledInProduction`. Packs served there must be signed by the platform release service; the bundled source is an interim the host has to opt into explicitly.",
+    fix: "Make the condition the details name hold first (configure, verify or finish the earlier step), then call again.",
+  },
+  {
+    code: "cannot_report_own_content",
+    tool: "runtime",
+    group: "Failed precondition refusals (412)",
+    anchor: "failed-precondition-refusals-412",
+    cause: "A report a member files on their own item.",
+    fix: "Make the condition the details name hold first (configure, verify or finish the earlier step), then call again.",
+  },
+  {
+    code: "capability_unsupported",
+    tool: "runtime",
+    group: "Failed precondition refusals (412)",
+    anchor: "failed-precondition-refusals-412",
+    cause:
+      "The provider serving a payment cannot do what was asked (a capture on a provider that only takes payment at once).",
+    fix: "Make the condition the details name hold first (configure, verify or finish the earlier step), then call again. Not retryable as it stands.",
+  },
+  {
+    code: "client_tool_not_pending",
+    tool: "runtime",
+    group: "Failed precondition refusals (412)",
+    anchor: "failed-precondition-refusals-412",
+    cause:
+      "`AgentRuntime` refuses when a surface answers a client tool call the run is not waiting on: an unknown tool call id, or one already answered or expired. A 412, code `client_tool_not_pending`.",
+    fix: "Make the condition the details name hold first (configure, verify or finish the earlier step), then call again.",
+  },
+  {
+    code: "command_audit_scope_invalid",
+    tool: "runtime",
+    group: "Failed precondition refusals (412)",
+    anchor: "failed-precondition-refusals-412",
+    cause:
+      "`STACKRA_COMMAND_AUDIT_SCOPE` is not the tenant the registry marks as the platform's operations tenant (or the registry marks none): audited commands do not run, so platform operations never land in a customer tenant's audit chain or export.",
+    fix: "Make the condition the details name hold first (configure, verify or finish the earlier step), then call again.",
+  },
+  {
+    code: "command_audit_scope_missing",
+    tool: "runtime",
+    group: "Failed precondition refusals (412)",
+    anchor: "failed-precondition-refusals-412",
+    cause:
+      "`AuditTrailCommandAuditDriver` refuses when `AccessLogConfig.commandAuditScope` is unset: the write audit is tenant-owned, so a console command entry has no chain to go in.",
+    fix: "Make the condition the details name hold first (configure, verify or finish the earlier step), then call again.",
+  },
+  {
+    code: "comment_tombstoned",
+    tool: "runtime",
+    group: "Failed precondition refusals (412)",
+    anchor: "failed-precondition-refusals-412",
+    cause: "An edit of a deleted comment. A 412.",
+    fix: "Make the condition the details name hold first (configure, verify or finish the earlier step), then call again.",
+  },
+  {
+    code: "comment_visibility_not_allowed",
+    tool: "runtime",
+    group: "Failed precondition refusals (412)",
+    anchor: "failed-precondition-refusals-412",
+    cause:
+      "A comment level the author may not use: an external author posting internal, or a shared comment while shared comments are off. A 412.",
+    fix: "Make the condition the details name hold first (configure, verify or finish the earlier step), then call again.",
+  },
+  {
+    code: "connected_account_limits_missing",
+    tool: "runtime",
+    group: "Failed precondition refusals (412)",
+    anchor: "failed-precondition-refusals-412",
+    cause:
+      "A payment or payout on a `connected-account` connection when no limits are set for it: the `none` driver runs (the product enabled connected accounts without a limits driver) or the stored-limits driver holds no row.",
+    fix: "Make the condition the details name hold first (configure, verify or finish the earlier step), then call again.",
+  },
+  {
+    code: "connection_check_failed",
+    tool: "runtime",
+    group: "Failed precondition refusals (412)",
+    anchor: "failed-precondition-refusals-412",
+    cause:
+      "A connection's `check()` refuses when the credentials work but the account cannot serve (an unverified sender domain, a missing permission).",
+    fix: "Make the condition the details name hold first (configure, verify or finish the earlier step), then call again.",
+  },
+  {
+    code: "external_role_not_allowed",
+    tool: "runtime",
+    group: "Failed precondition refusals (412)",
+    anchor: "failed-precondition-refusals-412",
+    cause: "A role an external member may not hold, or of a portal role given to staff.",
+    fix: "Make the condition the details name hold first (configure, verify or finish the earlier step), then call again.",
+  },
+  {
+    code: "file_blocked",
+    tool: "runtime",
+    group: "Failed precondition refusals (412)",
+    anchor: "failed-precondition-refusals-412",
+    cause:
+      "What `MediaLibrary.temporaryUrl` raises for a stored file the malware scanner did not clear: a threat was found (`malware`) or the scanner could not scan it (`unscannable`). A file recorded before scanning existed is scanned on its first link and refused this way when it is not clean.",
+    fix: "Make the condition the details name hold first (configure, verify or finish the earlier step), then call again.",
+  },
+  {
+    code: "file_retained",
+    tool: "runtime",
+    group: "Failed precondition refusals (412)",
+    anchor: "failed-precondition-refusals-412",
+    cause:
+      "A write, move or delete of a file kept unchangeable until a time (`WriteOptions.retainUntil`, WORM): a legal archive copy, such as a tax document, may not change before it.",
+    fix: "Make the condition the details name hold first (configure, verify or finish the earlier step), then call again.",
+  },
+  {
+    code: "fiscal_credential_missing",
+    tool: "runtime",
+    group: "Failed precondition refusals (412)",
+    anchor: "failed-precondition-refusals-412",
+    cause: "A unit has no fiscal credential, or not the stage or field a driver needs.",
+    fix: "Make the condition the details name hold first (configure, verify or finish the earlier step), then call again. Not retryable until the unit is onboarded.",
+  },
+  {
+    code: "fiscal_driver_missing",
+    tool: "runtime",
+    group: "Failed precondition refusals (412)",
+    anchor: "failed-precondition-refusals-412",
+    cause: "A market pack names a fiscal driver no registered driver has the key of.",
+    fix: "Make the condition the details name hold first (configure, verify or finish the earlier step), then call again. Not retryable until the host registers the driver or the pack changes.",
+  },
+  {
+    code: "fiscal_onboarding_refused",
+    tool: "runtime",
+    group: "Failed precondition refusals (412)",
+    anchor: "failed-precondition-refusals-412",
+    cause:
+      "An authority answered a unit's credential request with a refusal (a wrong one-time password, a malformed CSR, an unknown compliance request).",
+    fix: "Make the condition the details name hold first (configure, verify or finish the earlier step), then call again. Not retryable with the same input: the operator asks for a new OTP or a new CSR.",
+  },
+  {
+    code: "fiscal_onboarding_unsupported",
+    tool: "runtime",
+    group: "Failed precondition refusals (412)",
+    anchor: "failed-precondition-refusals-412",
+    cause: "A till mandate names a driver no registered `FiscalOnboarding` serves.",
+    fix: "Make the condition the details name hold first (configure, verify or finish the earlier step), then call again. Not retryable until the host registers an onboarding for the driver or the pack changes.",
+  },
+  {
+    code: "fiscal_options_invalid",
+    tool: "runtime",
+    group: "Failed precondition refusals (412)",
+    anchor: "failed-precondition-refusals-412",
+    cause: "A market pack's options for a driver do not fit the driver's schema.",
+    fix: "Make the condition the details name hold first (configure, verify or finish the earlier step), then call again. Not retryable: the pack must be corrected and republished.",
+  },
+  {
+    code: "fiscal_signature_unsupported",
+    tool: "runtime",
+    group: "Failed precondition refusals (412)",
+    anchor: "failed-precondition-refusals-412",
+    cause:
+      "A signer is asked for a signature format it does not make (the XAdES envelope signer asked for CAdES).",
+    fix: "Make the condition the details name hold first (configure, verify or finish the earlier step), then call again. Not retryable: the host binds a signer that makes the format the driver asks for.",
+  },
+  {
+    code: "for_each_items_invalid",
+    tool: "runtime",
+    group: "Failed precondition refusals (412)",
+    anchor: "failed-precondition-refusals-412",
+    cause:
+      "A for-each step whose list is not a list, or holds more items than `workflow.forEachLimit` allows (OS-232: up to 1,000 by default): a 412 that fails the step without a retry, so the run compensates.",
+    fix: "Make the condition the details name hold first (configure, verify or finish the earlier step), then call again.",
+  },
+  {
+    code: "import_undo_expired",
+    tool: "runtime",
+    group: "Failed precondition refusals (412)",
+    anchor: "failed-precondition-refusals-412",
+    cause:
+      "The refusal to revert a run that settled before the undo window the caller read from its settings.",
+    fix: "Make the condition the details name hold first (configure, verify or finish the earlier step), then call again.",
+  },
+  {
+    code: "insufficient_credits",
+    tool: "runtime",
+    group: "Failed precondition refusals (412)",
+    anchor: "failed-precondition-refusals-412",
+    cause: "A customer's live credits are fewer than a use needs.",
+    fix: "Make the condition the details name hold first (configure, verify or finish the earlier step), then call again.",
+  },
+  {
+    code: "insufficient_points",
+    tool: "runtime",
+    group: "Failed precondition refusals (412)",
+    anchor: "failed-precondition-refusals-412",
+    cause: "A member asks for more points than they hold.",
+    fix: "Make the condition the details name hold first (configure, verify or finish the earlier step), then call again. Not retryable: the balance changes only by an earn or an adjustment.",
+  },
+  {
+    code: "invalid_payment_transition",
+    tool: "runtime",
+    group: "Failed precondition refusals (412)",
+    anchor: "failed-precondition-refusals-412",
+    cause:
+      "An operation the payment's state does not allow: a capture of a captured payment, a refund above what was taken, a manual resolution of a payment that is not `unknown`.",
+    fix: "Make the condition the details name hold first (configure, verify or finish the earlier step), then call again. Not retryable as it stands.",
+  },
+  {
+    code: "job_isolation_missing",
+    tool: "runtime",
+    group: "Failed precondition refusals (412)",
+    anchor: "failed-precondition-refusals-412",
+    cause:
+      "The failure of a scoped job that reached a worker with no `CallIsolation` bound: there is nothing to set its tenant, so it would read zero rows of every tenant-owned table as if that were the answer.",
+    fix: "Make the condition the details name hold first (configure, verify or finish the earlier step), then call again.",
+  },
+  {
+    code: "job_row_isolation_missing",
+    tool: "runtime",
+    group: "Failed precondition refusals (412)",
+    anchor: "failed-precondition-refusals-412",
+    cause:
+      "The failure of a cross-owner caller that claimed an owned job while no `CallIsolation` is bound: nothing could set that owner, so the job would load as nothing and be skipped.",
+    fix: "Make the condition the details name hold first (configure, verify or finish the earlier step), then call again.",
+  },
+  {
+    code: "last_owner_refused",
+    tool: "runtime",
+    group: "Failed precondition refusals (412)",
+    anchor: "failed-precondition-refusals-412",
+    cause: "A role change or a removal that would leave the active tenant without an owner.",
+    fix: "Make the condition the details name hold first (configure, verify or finish the earlier step), then call again.",
+  },
+  {
+    code: "licence_file_invalid",
+    tool: "runtime",
+    group: "Failed precondition refusals (412)",
+    anchor: "failed-precondition-refusals-412",
+    cause:
+      "The refusal `verifyLicenceFile` throws for a file it cannot trust: not a licence file, an algorithm it does not know, a signature that does not verify, or an encrypted file it cannot open.",
+    fix: "Make the condition the details name hold first (configure, verify or finish the earlier step), then call again.",
+  },
+  {
+    code: "mail_feature_unsupported",
+    tool: "runtime",
+    group: "Failed precondition refusals (412)",
+    anchor: "failed-precondition-refusals-412",
+    cause:
+      "A mail uses a part (an attachment, cc, bcc, a reply address or extra headers) its chosen provider does not carry, so the mail is never sent without it.",
+    fix: "Make the condition the details name hold first (configure, verify or finish the earlier step), then call again.",
+  },
+  {
+    code: "merchant_initiated_not_allowed",
+    tool: "runtime",
+    group: "Failed precondition refusals (412)",
+    anchor: "failed-precondition-refusals-412",
+    cause: "A merchant-initiated charge on a token whose customer never agreed to one.",
+    fix: "Make the condition the details name hold first (configure, verify or finish the earlier step), then call again. Not retryable as it stands.",
+  },
+  {
+    code: "mixed_currency",
+    tool: "runtime",
+    group: "Failed precondition refusals (412)",
+    anchor: "failed-precondition-refusals-412",
+    cause:
+      "A money sum over rows in more than one currency: adding minor units of different currencies gives a meaningless number.",
+    fix: "Make the condition the details name hold first (configure, verify or finish the earlier step), then call again.",
+  },
+  {
+    code: "no_carrier",
+    tool: "runtime",
+    group: "Failed precondition refusals (412)",
+    anchor: "failed-precondition-refusals-412",
+    cause:
+      "No carrier can serve a call: the Market offers none with every capability the call needs, or a stored provider code is not a carrier connector.",
+    fix: "Make the condition the details name hold first (configure, verify or finish the earlier step), then call again. Not retryable as it stands: the Market's carriers or the tenant's connections must change first.",
+  },
+  {
+    code: "no_eligible_lines",
+    tool: "runtime",
+    group: "Failed precondition refusals (412)",
+    anchor: "failed-precondition-refusals-412",
+    cause:
+      "A restricted tender payment when nothing in the basket is eligible (or the tender's balance is zero), so there is nothing for it to pay.",
+    fix: "Make the condition the details name hold first (configure, verify or finish the earlier step), then call again.",
+  },
+  {
+    code: "no_payment_provider",
+    tool: "runtime",
+    group: "Failed precondition refusals (412)",
+    anchor: "failed-precondition-refusals-412",
+    cause:
+      "No payments provider can serve a call: the Market offers none with every capability the call needs, or a stored provider code is not one of this package's drivers.",
+    fix: "Make the condition the details name hold first (configure, verify or finish the earlier step), then call again. Not retryable as it stands.",
+  },
+  {
+    code: "no_provider",
+    tool: "runtime",
+    group: "Failed precondition refusals (412)",
+    anchor: "failed-precondition-refusals-412",
+    cause:
+      "No provider can serve a capability: the tenant has no Connection of it, the Market offers none that fits, or a stored provider code has no driver here.",
+    fix: "Make the condition the details name hold first (configure, verify or finish the earlier step), then call again.",
+  },
+  {
+    code: "no_template",
+    tool: "runtime",
+    group: "Failed precondition refusals (412)",
+    anchor: "failed-precondition-refusals-412",
+    cause:
+      "No template of a notification fits a channel, the recipient's locale chain and the variant asked for; above all when a restricted record needs a content-free template and none exists, so the full content is never sent instead.",
+    fix: "Make the condition the details name hold first (configure, verify or finish the earlier step), then call again.",
+  },
+  {
+    code: "offline_cap_reached",
+    tool: "runtime",
+    group: "Failed precondition refusals (412)",
+    anchor: "failed-precondition-refusals-412",
+    cause:
+      "A device's offline call to a capped action once its `offline.cap` (count or amount) is reached within the window.",
+    fix: "Make the condition the details name hold first (configure, verify or finish the earlier step), then call again.",
+  },
+  {
+    code: "pack_rejected",
+    tool: "runtime",
+    group: "Failed precondition refusals (412)",
+    anchor: "failed-precondition-refusals-412",
+    cause:
+      "A market pack that must not be served: a wrong shape, a content hash that does not match, an untrusted key, a bad signature, or an overlay chain that loops. A service that meets it at start-up does not start.",
+    fix: "Make the condition the details name hold first (configure, verify or finish the earlier step), then call again.",
+  },
+  {
+    code: "payment_declined",
+    tool: "runtime",
+    group: "Failed precondition refusals (412)",
+    anchor: "failed-precondition-refusals-412",
+    cause:
+      "The provider turns the customer down before any page opens (a buy-now-pay-later pre-score).",
+    fix: "Make the condition the details name hold first (configure, verify or finish the earlier step), then call again. Not retryable as it stands.",
+  },
+  {
+    code: "payment_unknown",
+    tool: "runtime",
+    group: "Failed precondition refusals (412)",
+    anchor: "failed-precondition-refusals-412",
+    cause:
+      "A payment's last answer was lost: its state is `unknown`, and nothing may retry, capture, void or refund it until a lookup at the provider (or a manager, with a reason) settles it.",
+    fix: "Make the condition the details name hold first (configure, verify or finish the earlier step), then call again. Not retryable as it stands.",
+  },
+  {
+    code: "payout_held",
+    tool: "runtime",
+    group: "Failed precondition refusals (412)",
+    anchor: "failed-precondition-refusals-412",
+    cause:
+      "A payout from a `connected-account` connection whose payouts are held (its owner is not verified yet).",
+    fix: "Make the condition the details name hold first (configure, verify or finish the earlier step), then call again.",
+  },
+  {
+    code: "pre_verification_cap_exceeded",
+    tool: "runtime",
+    group: "Failed precondition refusals (412)",
+    anchor: "failed-precondition-refusals-412",
+    cause:
+      "A payment on a `connected-account` connection whose owner is not verified yet, when the amount is above the cap the OS verification record allows.",
+    fix: "Make the condition the details name hold first (configure, verify or finish the earlier step), then call again.",
+  },
+  {
+    code: "product_analytics_scope_missing",
+    tool: "runtime",
+    group: "Failed precondition refusals (412)",
+    anchor: "failed-precondition-refusals-412",
+    cause:
+      "A product analytics query made outside a scoped call while the driver isolates by scope: with no scope to narrow to, it would read every scope's events.",
+    fix: "Make the condition the details name hold first (configure, verify or finish the earlier step), then call again.",
+  },
+  {
+    code: "promotion_release_too_old",
+    tool: "runtime",
+    group: "Failed precondition refusals (412)",
+    anchor: "failed-precondition-refusals-412",
+    cause:
+      "The refusal to apply a promotion change set on a live environment that runs an older platform release than the change set needs: the sandbox it came from ran a newer release, so its configuration may name what live does not have yet.",
+    fix: "Make the condition the details name hold first (configure, verify or finish the earlier step), then call again.",
+  },
+  {
+    code: "provider_refused",
+    tool: "runtime",
+    group: "Failed precondition refusals (412)",
+    anchor: "failed-precondition-refusals-412",
+    cause:
+      "The managed client refuses when a provider answers a call with a 4xx other than 408 and 429: the call was understood and refused, so it is not retried.",
+    fix: "Make the condition the details name hold first (configure, verify or finish the earlier step), then call again.",
+  },
+  {
+    code: "recipient_suppressed",
+    tool: "runtime",
+    group: "Failed precondition refusals (412)",
+    anchor: "failed-precondition-refusals-412",
+    cause:
+      "A mail's recipient is on the suppression list (a hard bounce, a complaint, or suppressed by hand), so the provider is never called and the sending domain's reputation is kept.",
+    fix: "Make the condition the details name hold first (configure, verify or finish the earlier step), then call again.",
+  },
+  {
+    code: "record_held",
+    tool: "runtime",
+    group: "Failed precondition refusals (412)",
+    anchor: "failed-precondition-refusals-412",
+    cause:
+      "A delete of a record under a legal hold: the flush is aborted, so nothing of the unit of work is written.",
+    fix: "Make the condition the details name hold first (configure, verify or finish the earlier step), then call again.",
+  },
+  {
+    code: "region_mismatch",
+    tool: "runtime",
+    group: "Failed precondition refusals (412)",
+    anchor: "failed-precondition-refusals-412",
+    cause:
+      "A call whose tenant is placed in another region than the deployment that received it: a misrouted request or job, refused instead of served out of region.",
+    fix: "Make the condition the details name hold first (configure, verify or finish the earlier step), then call again. Not retryable in this region.",
+  },
+  {
+    code: "restricted_field",
+    tool: "runtime",
+    group: "Failed precondition refusals (412)",
+    anchor: "failed-precondition-refusals-412",
+    cause:
+      "A content-free template that reads a field other than the record's kind and link, so a restricted record's content never reaches a message.",
+    fix: "Make the condition the details name hold first (configure, verify or finish the earlier step), then call again.",
+  },
+  {
+    code: "restricted_tender_unavailable",
+    tool: "runtime",
+    group: "Failed precondition refusals (412)",
+    anchor: "failed-precondition-refusals-412",
+    cause: "A restricted tender program the Market does not offer (not in its pack, or not live).",
+    fix: "Make the condition the details name hold first (configure, verify or finish the earlier step), then call again.",
+  },
+  {
+    code: "retention_unsupported",
+    tool: "runtime",
+    group: "Failed precondition refusals (412)",
+    anchor: "failed-precondition-refusals-412",
+    cause:
+      "A write that asks for retention (`WriteOptions.retainUntil`) on a disk that cannot keep a file unchangeable (the Encore bucket, GCS, Expo): the file is not stored at all, rather than stored without the protection the caller asked for.",
+    fix: "Make the condition the details name hold first (configure, verify or finish the earlier step), then call again.",
+  },
+  {
+    code: "root_block_locked",
+    tool: "runtime",
+    group: "Failed precondition refusals (412)",
+    anchor: "failed-precondition-refusals-412",
+    cause:
+      "The refusal to move or remove a document's root block: a document always has exactly one root.",
+    fix: "Make the condition the details name hold first (configure, verify or finish the earlier step), then call again. Not retryable: the root stays where it is.",
+  },
+  {
+    code: "row_isolation_missing",
+    tool: "runtime",
+    group: "Failed precondition refusals (412)",
+    anchor: "failed-precondition-refusals-412",
+    cause:
+      "The failure of a cross-tenant caller that claimed a tenant's row while no `CallIsolation` is bound: nothing could set that tenant, so the row would load as nothing and be skipped.",
+    fix: "Make the condition the details name hold first (configure, verify or finish the earlier step), then call again.",
+  },
+  {
+    code: "sandbox_code_failed",
+    tool: "runtime",
+    group: "Failed precondition refusals (412)",
+    anchor: "failed-precondition-refusals-412",
+    cause:
+      "`Sandbox.run` when the tenant's code did not compile, threw, or returned a value that is not JSON.",
+    fix: "Make the condition the details name hold first (configure, verify or finish the earlier step), then call again. Not retryable: the code is wrong, not the platform.",
+  },
+  {
+    code: "sandbox_host_unavailable",
+    tool: "runtime",
+    group: "Failed precondition refusals (412)",
+    anchor: "failed-precondition-refusals-412",
+    cause:
+      "Every `SandboxHost` call when the deployment binds no container sandbox provider: the `none` driver's only answer.",
+    fix: "Make the condition the details name hold first (configure, verify or finish the earlier step), then call again. Not retryable: the deployment has no provider until its config names one.",
+  },
+  {
+    code: "sandbox_limit_exceeded",
+    tool: "runtime",
+    group: "Failed precondition refusals (412)",
+    anchor: "failed-precondition-refusals-412",
+    cause:
+      "`Sandbox.run` when the run passed one of its limits: its time, its memory or its output.",
+    fix: "Make the condition the details name hold first (configure, verify or finish the earlier step), then call again. Not retryable: the plan's limit holds until the plan changes.",
+  },
+  {
+    code: "schedule_row_isolation_missing",
+    tool: "runtime",
+    group: "Failed precondition refusals (412)",
+    anchor: "failed-precondition-refusals-412",
+    cause:
+      "The failure of the tick that claimed an owned schedule while no `CallIsolation` is bound: nothing could set that owner, so the schedule would load as nothing and its runs would be skipped.",
+    fix: "Make the condition the details name hold first (configure, verify or finish the earlier step), then call again.",
+  },
+  {
+    code: "segment_kind_mismatch",
+    tool: "runtime",
+    group: "Failed precondition refusals (412)",
+    anchor: "failed-precondition-refusals-412",
+    cause:
+      "A change the segment's kind does not allow: a condition drafted or published for a manual segment, or a subject added to or removed from a dynamic one by hand. A 412.",
+    fix: "Make the condition the details name hold first (configure, verify or finish the earlier step), then call again.",
+  },
+  {
+    code: "sequence_not_reservable",
+    tool: "runtime",
+    group: "Failed precondition refusals (412)",
+    anchor: "failed-precondition-refusals-412",
+    cause:
+      "A block reservation on a sequence that declares `reserve: false`: its numbers are issued online only, in date order.",
+    fix: "Make the condition the details name hold first (configure, verify or finish the earlier step), then call again.",
+  },
+  {
+    code: "share_transition_invalid",
+    tool: "runtime",
+    group: "Failed precondition refusals (412)",
+    anchor: "failed-precondition-refusals-412",
+    cause:
+      "A share change the share's state or the acting tenant does not allow: accepting as the proposer, accepting a revoked share, releasing on a share that is not active, an item kind the share does not list.",
+    fix: "Make the condition the details name hold first (configure, verify or finish the earlier step), then call again.",
+  },
+  {
+    code: "signature_not_complete",
+    tool: "runtime",
+    group: "Failed precondition refusals (412)",
+    anchor: "failed-precondition-refusals-412",
+    cause: "The signed PDF of an envelope that is not `signed` was asked for.",
+    fix: "Make the condition the details name hold first (configure, verify or finish the earlier step), then call again.",
+  },
+  {
+    code: "soft_pos_unavailable",
+    tool: "runtime",
+    group: "Failed precondition refusals (412)",
+    anchor: "failed-precondition-refusals-412",
+    cause:
+      "This phone cannot be a tap-to-pay reader: an unsupported device, a missing entitlement, or the provider SDK refusing to connect.",
+    fix: "Make the condition the details name hold first (configure, verify or finish the earlier step), then call again.",
+  },
+  {
+    code: "subject_market_missing",
+    tool: "runtime",
+    group: "Failed precondition refusals (412)",
+    anchor: "failed-precondition-refusals-412",
+    cause:
+      "A rule kind's subject names a market the record does not carry (a sales-tax rule asked for a sale with no buyer address): the caller supplies it, never a guess.",
+    fix: "Make the condition the details name hold first (configure, verify or finish the earlier step), then call again.",
+  },
+  {
+    code: "subscription_state",
+    tool: "runtime",
+    group: "Failed precondition refusals (412)",
+    anchor: "failed-precondition-refusals-412",
+    cause:
+      "A change the subscription's state does not allow: pausing a subscription that is not active, changing the plan of a canceled one, paying one that owes nothing.",
+    fix: "Make the condition the details name hold first (configure, verify or finish the earlier step), then call again.",
+  },
+  {
+    code: "telegram_link_code_invalid",
+    tool: "runtime",
+    group: "Failed precondition refusals (412)",
+    anchor: "failed-precondition-refusals-412",
+    cause: "A link code that is unknown, expired or already used.",
+    fix: "Make the condition the details name hold first (configure, verify or finish the earlier step), then call again.",
+  },
+  {
+    code: "telegram_off",
+    tool: "runtime",
+    group: "Failed precondition refusals (412)",
+    anchor: "failed-precondition-refusals-412",
+    cause:
+      "The Telegram bot is switched off (`BotsConfig.telegramEnabled` is false or no bot token is set).",
+    fix: "Make the condition the details name hold first (configure, verify or finish the earlier step), then call again.",
+  },
+  {
+    code: "tenant_closed",
+    tool: "runtime",
+    group: "Failed precondition refusals (412)",
+    anchor: "failed-precondition-refusals-412",
+    cause:
+      "A call whose tenant is closed, for what `TenantStandingConfig.closed` blocks (by default every call).",
+    fix: "Make the condition the details name hold first (configure, verify or finish the earlier step), then call again. Not retryable: a closed tenant stays closed until its purge.",
+  },
+  {
+    code: "tenant_required",
+    tool: "runtime",
+    group: "Failed precondition refusals (412)",
+    anchor: "failed-precondition-refusals-412",
+    cause:
+      "Work that needs an active tenant when there is none: `useTenant()` without `optional` before a tenant is chosen.",
+    fix: "Make the condition the details name hold first (configure, verify or finish the earlier step), then call again. Not retryable until a tenant is active.",
+  },
+  {
+    code: "tenant_scope_unresolved",
+    tool: "runtime",
+    group: "Failed precondition refusals (412)",
+    anchor: "failed-precondition-refusals-412",
+    cause:
+      "A job or system call whose scope the scope tree does not show, or shows at another path than the reference carries: it would otherwise run with no tenant and read zero rows as if that were the answer.",
+    fix: "Make the condition the details name hold first (configure, verify or finish the earlier step), then call again.",
+  },
+  {
+    code: "tenant_suspended",
+    tool: "runtime",
+    group: "Failed precondition refusals (412)",
+    anchor: "failed-precondition-refusals-412",
+    cause:
+      "A call whose tenant is suspended, for what `TenantStandingConfig.suspended` blocks (by default its actions; its reads still run).",
+    fix: "Make the condition the details name hold first (configure, verify or finish the earlier step), then call again. Not retryable until the tenant is reinstated.",
+  },
+  {
+    code: "tenant_switch_refused",
+    tool: "runtime",
+    group: "Failed precondition refusals (412)",
+    anchor: "failed-precondition-refusals-412",
+    cause:
+      "An isolation that would change the tenant of a transaction that already runs for another: a nested call or a background unit under a different actor inside a running transaction.",
+    fix: "Make the condition the details name hold first (configure, verify or finish the earlier step), then call again.",
+  },
+  {
+    code: "unbalanced_posting",
+    tool: "runtime",
+    group: "Failed precondition refusals (412)",
+    anchor: "failed-precondition-refusals-412",
+    cause:
+      "A posting whose lines do not sum to zero, or that has fewer than two lines (double entry means every movement leaves one account and reaches another), or whose lines are in more than one currency (a posting is in one ISO 4217 currency, ADR 0220).",
+    fix: "Make the condition the details name hold first (configure, verify or finish the earlier step), then call again.",
+  },
+  {
+    code: "unmapped_account",
+    tool: "runtime",
+    group: "Failed precondition refusals (412)",
+    anchor: "failed-precondition-refusals-412",
+    cause:
+      "A journal that names an account key or a tax key the Connection's `AccountMap` does not map.",
+    fix: "Make the condition the details name hold first (configure, verify or finish the earlier step), then call again.",
+  },
+  {
+    code: "upload_expired",
+    tool: "runtime",
+    group: "Failed precondition refusals (412)",
+    anchor: "failed-precondition-refusals-412",
+    cause:
+      "What `MediaLibrary.claim` raises for a token claimed after its expiry (`media.uploadExpiresIn` after it was issued; for a tus upload `media.resumableUploadExpiresIn`, or `uploadExpiresIn` after the tus server reported it finished, whichever is later).",
+    fix: "Make the condition the details name hold first (configure, verify or finish the earlier step), then call again.",
+  },
+  {
+    code: "upload_incomplete",
+    tool: "runtime",
+    group: "Failed precondition refusals (412)",
+    anchor: "failed-precondition-refusals-412",
+    cause:
+      "What `MediaLibrary.claim` raises when nothing waits under the token: the client never finished the upload, it was already claimed, or the store swept it.",
+    fix: "Make the condition the details name hold first (configure, verify or finish the earlier step), then call again.",
+  },
+  {
+    code: "version_sunset",
+    tool: "runtime",
+    group: "Failed precondition refusals (412)",
+    anchor: "failed-precondition-refusals-412",
+    cause:
+      "A request shaped for a version whose sunset has passed: a newer version shipped more than its support window ago.",
+    fix: "Make the condition the details name hold first (configure, verify or finish the earlier step), then call again.",
+  },
+  {
+    code: "waitlist_closed",
+    tool: "runtime",
+    group: "Failed precondition refusals (412)",
+    anchor: "failed-precondition-refusals-412",
+    cause:
+      "Someone tried to join the waitlist while sign-up is not in `waitlist` mode: sign-up is open (sign up instead) or by invitation only.",
+    fix: "Make the condition the details name hold first (configure, verify or finish the earlier step), then call again.",
+  },
+  {
+    code: "app_approval_rate_limited",
+    tool: "runtime",
+    group: "Rate limited refusals (429)",
+    anchor: "rate-limited-refusals-429",
+    cause:
+      "Too many app approval requests from one device or for one target within `IdentityConfig.appApprovalWindowMinutes`.",
+    fix: "Wait for the time `Retry-After` gives, then retry.",
+  },
+  {
+    code: "approval_pending_limit",
+    tool: "runtime",
+    group: "Rate limited refusals (429)",
+    anchor: "rate-limited-refusals-429",
+    cause:
+      "The requester has too many pending requests for this action; raised by the store's `park`.",
+    fix: "Wait for the time `Retry-After` gives, then retry.",
+  },
+  {
+    code: "rate_limited",
+    tool: "runtime",
+    group: "Rate limited refusals (429)",
+    anchor: "rate-limited-refusals-429",
+    cause:
+      "The caller made too many calls in the current window, with the refusing bucket's back-off hint: `retryAfterMs`, `limit` and `remaining`.",
+    fix: "Wait for the time `Retry-After` gives, then retry. Retryable: the same call succeeds once the bucket refills.",
+  },
+  {
+    code: "room_limit_reached",
+    tool: "runtime",
+    group: "Rate limited refusals (429)",
+    anchor: "rate-limited-refusals-429",
+    cause:
+      "A room member over a cap: the room is full, a message is too large, or the member sends faster than the rate allows. The member is dropped with it, never silently.",
+    fix: "Wait for the time `Retry-After` gives, then retry.",
+  },
+  {
+    code: "staff_pin_locked",
+    tool: "runtime",
+    group: "Rate limited refusals (429)",
+    anchor: "rate-limited-refusals-429",
+    cause:
+      "Too many wrong PINs on this device for this staff member; attempts are refused until the lockout ends.",
+    fix: "Wait for the time `Retry-After` gives, then retry.",
+  },
+  {
+    code: "access_log_write_failed",
+    tool: "runtime",
+    group: "Unavailable refusals (503)",
+    anchor: "unavailable-refusals-503",
+    cause:
+      "A sink refuses when it cannot store an access record: its store is down, or its chain head kept moving under concurrent writers.",
+    fix: "Retry with backoff: the dependency is down, slow or not configured. If it lasts, check the provider's status and the driver's settings. Retryable: the record is still in hand, so a later write may succeed.",
+  },
+  {
+    code: "app_draining",
+    tool: "runtime",
+    group: "Unavailable refusals (503)",
+    anchor: "unavailable-refusals-503",
+    cause:
+      "The refusal `ServerApp.handlers.run` answers once the app drains: the instance is shutting down, so the call goes to another instance (503, retryable).",
+    fix: "Retry with backoff: the dependency is down, slow or not configured. If it lasts, check the provider's status and the driver's settings.",
+  },
+  {
+    code: "app_overloaded",
+    tool: "runtime",
+    group: "Unavailable refusals (503)",
+    anchor: "unavailable-refusals-503",
+    cause:
+      "`ServerApp.handlers.run` refuses when the instance sheds load: every place of `HttpConfig.maxConcurrentCalls` is taken and the queue (`maxQueuedCalls`) is full, or a queued call got no place within `maxQueueWaitMs`. The call never started, so it is safe to send again (503, retryable).",
+    fix: "Retry with backoff: the dependency is down, slow or not configured. If it lasts, check the provider's status and the driver's settings.",
+  },
+  {
+    code: "approval_identity_unavailable",
+    tool: "runtime",
+    group: "Unavailable refusals (503)",
+    anchor: "unavailable-refusals-503",
+    cause:
+      "Identity could not answer a person, active or delegation check of the approval stage, so the vote or the call is refused (fail closed, N5).",
+    fix: "Retry with backoff: the dependency is down, slow or not configured. If it lasts, check the provider's status and the driver's settings.",
+  },
+  {
+    code: "approval_settings_unavailable",
+    tool: "runtime",
+    group: "Unavailable refusals (503)",
+    anchor: "unavailable-refusals-503",
+    cause:
+      "An approval condition declares settings keys to read and no `ApprovalSettingsSource` is bound.",
+    fix: "Retry with backoff: the dependency is down, slow or not configured. If it lasts, check the provider's status and the driver's settings.",
+  },
+  {
+    code: "audit_export_failed",
+    tool: "runtime",
+    group: "Unavailable refusals (503)",
+    anchor: "unavailable-refusals-503",
+    cause:
+      "An `AuditExportSink` driver refuses when its receiver does not accept a batch: the endpoint is unset, not HTTPS, unreachable, or answers other than 2xx.",
+    fix: "Retry with backoff: the dependency is down, slow or not configured. If it lasts, check the provider's status and the driver's settings. Retryable: the batch is still in the table, so a later run sends it again.",
+  },
+  {
+    code: "automation_quota_unavailable",
+    tool: "runtime",
+    group: "Unavailable refusals (503)",
+    anchor: "unavailable-refusals-503",
+    cause:
+      "Thrown when a trigger's queued start finds a tenant's automation quota it cannot read on an attempt that is not its last: a 503 the queue retries, so the occurrence starts its runs once the quota answers. On the last attempt the start records `quota_unavailable` instead.",
+    fix: "Retry with backoff: the dependency is down, slow or not configured. If it lasts, check the provider's status and the driver's settings.",
+  },
+  {
+    code: "connection_pool_exhausted",
+    tool: "runtime",
+    group: "Unavailable refusals (503)",
+    anchor: "unavailable-refusals-503",
+    cause:
+      "A call that waited longer than the pool's `acquireTimeout` for a database connection: every place the connection gate keeps for its depth stayed taken, or the `pg` pool had none to hand.",
+    fix: "Retry with backoff: the dependency is down, slow or not configured. If it lasts, check the provider's status and the driver's settings.",
+  },
+  {
+    code: "consent_proof_write_failed",
+    tool: "runtime",
+    group: "Unavailable refusals (503)",
+    anchor: "unavailable-refusals-503",
+    cause:
+      "A durable `ConsentProofStore` driver refuses when it cannot append a proof because its subject's chain head kept moving under concurrent writers.",
+    fix: "Retry with backoff: the dependency is down, slow or not configured. If it lasts, check the provider's status and the driver's settings. Retryable: the proof was not stored, and a later append may succeed.",
+  },
+  {
+    code: "custom_hostnames_unavailable",
+    tool: "runtime",
+    group: "Unavailable refusals (503)",
+    anchor: "unavailable-refusals-503",
+    cause:
+      "The custom-hostname provider did not answer usefully: a timeout, a network failure, a 429 or a 5xx from Cloudflare.",
+    fix: "Retry with backoff: the dependency is down, slow or not configured. If it lasts, check the provider's status and the driver's settings.",
+  },
+  {
+    code: "device_hub_refused",
+    tool: "runtime",
+    group: "Unavailable refusals (503)",
+    anchor: "unavailable-refusals-503",
+    cause:
+      "The refusal the HTTP drivers throw when the hub answers with any failure status other than 401 or 403, after the transport's own retries ran out.",
+    fix: "Retry with backoff: the dependency is down, slow or not configured. If it lasts, check the provider's status and the driver's settings.",
+  },
+  {
+    code: "fiscal_authority_unavailable",
+    tool: "runtime",
+    group: "Unavailable refusals (503)",
+    anchor: "unavailable-refusals-503",
+    cause:
+      "An authority, ASP, access point or fiscal device did not take a submission (a server error, throttling, a refused credential).",
+    fix: "Retry with backoff: the dependency is down, slow or not configured. If it lasts, check the provider's status and the driver's settings. Retryable: the record stays sealed and the next `submitPending` tries again.",
+  },
+  {
+    code: "forecast_unavailable",
+    tool: "runtime",
+    group: "Unavailable refusals (503)",
+    anchor: "unavailable-refusals-503",
+    cause:
+      "The failure of a forecast the engine could not answer: the driver is not configured, its token name is not bound, the service is unreachable, answered an error status or a shape the driver does not read.",
+    fix: "Retry with backoff: the dependency is down, slow or not configured. If it lasts, check the provider's status and the driver's settings.",
+  },
+  {
+    code: "idp_admin_unavailable",
+    tool: "runtime",
+    group: "Unavailable refusals (503)",
+    anchor: "unavailable-refusals-503",
+    cause:
+      "The identity provider's admin API could not be reached, timed out, throttled the call or failed on its side.",
+    fix: "Retry with backoff: the dependency is down, slow or not configured. If it lasts, check the provider's status and the driver's settings.",
+  },
+  {
+    code: "job_not_due",
+    tool: "runtime",
+    group: "Unavailable refusals (503)",
+    anchor: "unavailable-refusals-503",
+    cause:
+      "The refusal a broker-delivered job meets when it arrives before its `runAt` (a delayed job or a retry waiting out its backoff): the subscription handler rejects, so the broker delivers it again later.",
+    fix: "Retry with backoff: the dependency is down, slow or not configured. If it lasts, check the provider's status and the driver's settings.",
+  },
+  {
+    code: "job_timed_out",
+    tool: "runtime",
+    group: "Unavailable refusals (503)",
+    anchor: "unavailable-refusals-503",
+    cause:
+      "The failure of a job attempt that ran past its timeout (the `job.timeout` option, five minutes when absent).",
+    fix: "Retry with backoff: the dependency is down, slow or not configured. If it lasts, check the provider's status and the driver's settings.",
+  },
+  {
+    code: "label_printer_unavailable",
+    tool: "runtime",
+    group: "Unavailable refusals (503)",
+    anchor: "unavailable-refusals-503",
+    cause:
+      "`PrintLabelBridge` refuses when the bound `LabelPrinter` refused the job, so the renderer gets an error envelope with code `label_printer_unavailable`.",
+    fix: "Retry with backoff: the dependency is down, slow or not configured. If it lasts, check the provider's status and the driver's settings.",
+  },
+  {
+    code: "licence_check_unavailable",
+    tool: "runtime",
+    group: "Unavailable refusals (503)",
+    anchor: "unavailable-refusals-503",
+    cause:
+      "`checkLicenceKey` refuses when Keygen gives no verdict: a status other than 200, or a body without `meta.valid`.",
+    fix: "Retry with backoff: the dependency is down, slow or not configured. If it lasts, check the provider's status and the driver's settings.",
+  },
+  {
+    code: "licence_issuer_unavailable",
+    tool: "runtime",
+    group: "Unavailable refusals (503)",
+    anchor: "unavailable-refusals-503",
+    cause:
+      "A `LicenceIssuer` refuses when the licence server gives no usable answer: a network failure, a status outside 2xx, or a body without the id or file it should carry.",
+    fix: "Retry with backoff: the dependency is down, slow or not configured. If it lasts, check the provider's status and the driver's settings.",
+  },
+  {
+    code: "lock_unavailable",
+    tool: "runtime",
+    group: "Unavailable refusals (503)",
+    anchor: "unavailable-refusals-503",
+    cause: "`Locks.with` when its keys stayed held for the whole wait.",
+    fix: "Retry with backoff: the dependency is down, slow or not configured. If it lasts, check the provider's status and the driver's settings. Retryable: the keys were busy, not wrong.",
+  },
+  {
+    code: "offline",
+    tool: "runtime",
+    group: "Unavailable refusals (503)",
+    anchor: "unavailable-refusals-503",
+    cause:
+      "A call the offline map does not let the queue hold: the action is online-only, so it refuses at once instead of waiting for a network that is not there.",
+    fix: "Retry with backoff: the dependency is down, slow or not configured. If it lasts, check the provider's status and the driver's settings.",
+  },
+  {
+    code: "pdf_engine_failed",
+    tool: "runtime",
+    group: "Unavailable refusals (503)",
+    anchor: "unavailable-refusals-503",
+    cause:
+      "The PDF engine could not be reached or answered an error while printing, merging or making a hybrid PDF.",
+    fix: "Retry with backoff: the dependency is down, slow or not configured. If it lasts, check the provider's status and the driver's settings.",
+  },
+  {
+    code: "printer_unavailable",
+    tool: "runtime",
+    group: "Unavailable refusals (503)",
+    anchor: "unavailable-refusals-503",
+    cause:
+      "`PrintReceiptBridge` refuses when the bound `ReceiptPrinter` refused the job, so the renderer gets an error envelope with code `printer_unavailable` instead of a print result.",
+    fix: "Retry with backoff: the dependency is down, slow or not configured. If it lasts, check the provider's status and the driver's settings.",
+  },
+  {
+    code: "product_analytics_unavailable",
+    tool: "runtime",
+    group: "Unavailable refusals (503)",
+    anchor: "unavailable-refusals-503",
+    cause:
+      "The failure of a product analytics query the store could not answer: the driver is not configured, its key secret is not bound, the store answered an error status or a shape the driver does not read.",
+    fix: "Retry with backoff: the dependency is down, slow or not configured. If it lasts, check the provider's status and the driver's settings.",
+  },
+  {
+    code: "provider_unavailable",
+    tool: "runtime",
+    group: "Unavailable refusals (503)",
+    anchor: "unavailable-refusals-503",
+    cause:
+      "The refusal the managed client throws once its retries are spent on a provider that did not answer, timed out, rate limited it or failed with a 5xx, when a rate-limit bucket stays full past the longest wait, and when it sheds the call without sending it: the provider's circuit is open (it kept failing) or its concurrency bulkhead is full.",
+    fix: "Retry with backoff: the dependency is down, slow or not configured. If it lasts, check the provider's status and the driver's settings.",
+  },
+  {
+    code: "request_timed_out",
+    tool: "runtime",
+    group: "Unavailable refusals (503)",
+    anchor: "unavailable-refusals-503",
+    cause: "`timeout` refuses when no response arrived within its duration.",
+    fix: "Retry with backoff: the dependency is down, slow or not configured. If it lasts, check the provider's status and the driver's settings.",
+  },
+  {
+    code: "sandbox_host_failed",
+    tool: "runtime",
+    group: "Unavailable refusals (503)",
+    anchor: "unavailable-refusals-503",
+    cause:
+      "A `SandboxHost` call the provider failed: an API that answered an error, a network failure, a container that would not start, or a driver that cannot force the sandbox's egress through the gateway.",
+    fix: "Retry with backoff: the dependency is down, slow or not configured. If it lasts, check the provider's status and the driver's settings. Retryable: a provider fault usually passes.",
+  },
+  {
+    code: "scan_pending",
+    tool: "runtime",
+    group: "Unavailable refusals (503)",
+    anchor: "unavailable-refusals-503",
+    cause:
+      "What `MediaLibrary` raises when the malware scanner has not decided on a file yet (an asynchronous scanner such as GuardDuty, which tags the object some time after it lands): at claim, at store, and when a private file is linked.",
+    fix: "Retry with backoff: the dependency is down, slow or not configured. If it lasts, check the provider's status and the driver's settings.",
+  },
+  {
+    code: "service_token_unavailable",
+    tool: "runtime",
+    group: "Unavailable refusals (503)",
+    anchor: "unavailable-refusals-503",
+    cause:
+      "The issuer's token endpoint could not be reached, timed out, throttled the request or failed on its side.",
+    fix: "Retry with backoff: the dependency is down, slow or not configured. If it lasts, check the provider's status and the driver's settings.",
+  },
+  {
+    code: "telegram_api",
+    tool: "runtime",
+    group: "Unavailable refusals (503)",
+    anchor: "unavailable-refusals-503",
+    cause:
+      "Telegram's Bot API answered `ok: false` or could not be reached: the method called, the HTTP status and Telegram's own description.",
+    fix: "Retry with backoff: the dependency is down, slow or not configured. If it lasts, check the provider's status and the driver's settings.",
+  },
+  {
+    code: "transaction_conflict",
+    tool: "runtime",
+    group: "Unavailable refusals (503)",
+    anchor: "unavailable-refusals-503",
+    cause:
+      "A call whose transaction lost to a concurrent one: a deadlock (`40P01`), a serialization failure (`40001`), a lock it could not take in time (`55P03`) or a statement that ran past its timeout (`57014`).",
+    fix: "Retry with backoff: the dependency is down, slow or not configured. If it lasts, check the provider's status and the driver's settings.",
+  },
+  {
+    code: "transport",
+    tool: "runtime",
+    group: "Unavailable refusals (503)",
+    anchor: "unavailable-refusals-503",
+    cause:
+      "A call refuses when no readable answer came back: the network failed, the request timed out, or the producer answered without a refusal envelope or with a body its output schema refuses.",
+    fix: "Retry with backoff: the dependency is down, slow or not configured. If it lasts, check the provider's status and the driver's settings.",
+  },
+  {
+    code: "upload_failed",
+    tool: "runtime",
+    group: "Unavailable refusals (503)",
+    anchor: "unavailable-refusals-503",
+    cause:
+      "What the `http` uploader raises on the client when the service refuses to sign an upload or the store refuses the bytes.",
+    fix: "Retry with backoff: the dependency is down, slow or not configured. If it lasts, check the provider's status and the driver's settings.",
+  },
+  {
+    code: "verification_unavailable",
+    tool: "runtime",
+    group: "Unavailable refusals (503)",
+    anchor: "unavailable-refusals-503",
+    cause: "No provider the market pack lists could answer a check now.",
+    fix: "Retry with backoff: the dependency is down, slow or not configured. If it lasts, check the provider's status and the driver's settings.",
+  },
+  {
+    code: "webhook_delivery_failed",
+    tool: "runtime",
+    group: "Unavailable refusals (503)",
+    anchor: "unavailable-refusals-503",
+    cause:
+      "One delivery attempt that the endpoint did not answer with a 2xx: the queue retries it with backoff for about three days.",
+    fix: "Retry with backoff: the dependency is down, slow or not configured. If it lasts, check the provider's status and the driver's settings.",
+  },
+  {
+    code: "workflow_timed_out",
+    tool: "runtime",
+    group: "Unavailable refusals (503)",
+    anchor: "unavailable-refusals-503",
+    cause: "A workflow waited past its step deadline and compensated what it had done.",
+    fix: "Retry with backoff: the dependency is down, slow or not configured. If it lasts, check the provider's status and the driver's settings.",
+  },
+  {
+    code: "asset_hash_mismatch",
+    tool: "runtime",
+    group: "Internal refusals (500)",
+    anchor: "internal-refusals-500",
+    cause:
+      "Why a module does not start: a shipped `data/` asset's bytes do not match the SHA-256 gen wrote into the manifest, so a rule pack or reference table was changed or truncated after the build.",
+    fix: "Report it with the `correlationId`: it is a fault in the service or its configuration, not in the call.",
+  },
+  {
+    code: "catalogue_invalid",
+    tool: "runtime",
+    group: "Internal refusals (500)",
+    anchor: "internal-refusals-500",
+    cause:
+      "The failure when a catalogue pack, a market overlay or the settings applied to them give an invalid catalogue (a missing Arabic text, an unknown dependency, a dependency cycle).",
+    fix: "Report it with the `correlationId`: it is a fault in the service or its configuration, not in the call.",
+  },
+  {
+    code: "claim_not_loaded",
+    tool: "runtime",
+    group: "Internal refusals (500)",
+    anchor: "internal-refusals-500",
+    cause:
+      "The failure of a cross-tenant caller (outbox's relays, change feed readers and operator commands, the workflow engine, privacy's hold registry) whose claimed row did not load in its claimed tenant's isolation: the row moved, or the isolation set another tenant than the claim named.",
+    fix: "Report it with the `correlationId`: it is a fault in the service or its configuration, not in the call.",
+  },
+  {
+    code: "cron_trigger_task_missing",
+    tool: "runtime",
+    group: "Internal refusals (500)",
+    anchor: "internal-refusals-500",
+    cause:
+      "What `dispatchScheduled` reports when the plan names a task (`relay`, `workflows`) the entry handed no handler for: gen planned work the entry does not bind.",
+    fix: "Report it with the `correlationId`: it is a fault in the service or its configuration, not in the call.",
+  },
+  {
+    code: "cron_trigger_unplanned",
+    tool: "runtime",
+    group: "Internal refusals (500)",
+    anchor: "internal-refusals-500",
+    cause:
+      "What `dispatchScheduled` reports when a Cron Trigger fires an expression the generated plan does not list: the deployed triggers and the bundled entry disagree (a trigger left in the dashboard, or a deploy whose wrangler `triggers.crons` was rendered from other facts).",
+    fix: "Report it with the `correlationId`: it is a fault in the service or its configuration, not in the call.",
+  },
+  {
+    code: "idempotency_store_not_transactional",
+    tool: "runtime",
+    group: "Internal refusals (500)",
+    anchor: "internal-refusals-500",
+    cause:
+      "A call with an Idempotency-Key that joined a transaction already running when the bound `IdempotencyStore` cannot join it (Valkey, memory).",
+    fix: "Report it with the `correlationId`: it is a fault in the service or its configuration, not in the call.",
+  },
+  {
+    code: "job_claim_not_loaded",
+    tool: "runtime",
+    group: "Internal refusals (500)",
+    anchor: "internal-refusals-500",
+    cause:
+      "The failure of a cross-owner caller (the worker after a reservation, the operator's dead-letter commands) whose claimed job did not load in its claimed owner's isolation: the job moved, or the isolation set another owner than the claim named.",
+    fix: "Report it with the `correlationId`: it is a fault in the service or its configuration, not in the call.",
+  },
+  {
+    code: "label_document_invalid",
+    tool: "runtime",
+    group: "Internal refusals (500)",
+    anchor: "internal-refusals-500",
+    cause:
+      "A carrier's label is not the document it claims to be: not base64, not a PDF, or not a complete ZPL format.",
+    fix: "Report it with the `correlationId`: it is a fault in the service or its configuration, not in the call. Not retryable: the same carrier answer fails the same way.",
+  },
+  {
+    code: "platform_personal_event",
+    tool: "runtime",
+    group: "Internal refusals (500)",
+    anchor: "internal-refusals-500",
+    cause:
+      "An integration event that declares a personal field (`@Classified`) written with no tenant: such a row is the platform's, which no tenant's erasure can rewrite, so the personal data in it would outlive every erasure of its subject.",
+    fix: "Report it with the `correlationId`: it is a fault in the service or its configuration, not in the call.",
+  },
+  {
+    code: "schedule_claim_not_loaded",
+    tool: "runtime",
+    group: "Internal refusals (500)",
+    anchor: "internal-refusals-500",
+    cause:
+      "The failure of the tick whose claimed schedule did not load in its claimed owner's isolation: the schedule was deleted since the claim, or the isolation set another owner than the claim named.",
+    fix: "Report it with the `correlationId`: it is a fault in the service or its configuration, not in the call.",
+  },
+  {
+    code: "server_refusal",
+    tool: "runtime",
+    group: "Internal refusals (500)",
+    anchor: "internal-refusals-500",
+    cause:
+      "A refusal the producer sent whose code no loaded refusal ref declares: it carries the envelope's code, kind (from its category), `retryable`, details and field errors.",
+    fix: "Report it with the `correlationId`: it is a fault in the service or its configuration, not in the call.",
+  },
+  {
+    code: "service_token_refused",
+    tool: "runtime",
+    group: "Internal refusals (500)",
+    anchor: "internal-refusals-500",
+    cause:
+      "The issuer refused to give this service a token, or answered one that is not a token: a wrong or revoked key, an unknown project, a misconfigured issuer.",
+    fix: "Report it with the `correlationId`: it is a fault in the service or its configuration, not in the call.",
+  },
+  {
+    code: "unknown_event",
+    tool: "runtime",
+    group: "Internal refusals (500)",
+    anchor: "internal-refusals-500",
+    cause:
+      "A received event whose wire name names no integration event this process registered: an event of a newer or older release than the consumer.",
+    fix: "Report it with the `correlationId`: it is a fault in the service or its configuration, not in the call.",
+  },
+  {
+    code: "unknown_job",
+    tool: "runtime",
+    group: "Internal refusals (500)",
+    anchor: "internal-refusals-500",
+    cause:
+      "The failure of a stored job whose key names no action this process registered: a job queued by a newer or older release than the worker that reserved it.",
+    fix: "Report it with the `correlationId`: it is a fault in the service or its configuration, not in the call.",
   },
 ];

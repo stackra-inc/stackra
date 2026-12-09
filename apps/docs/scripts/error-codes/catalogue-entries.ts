@@ -3,7 +3,7 @@
  * Purpose: `catalogueEntries(markdown)`, the rows of the error-code reference as `ErrorCodeEntry`s, the data
  *          `@stackra/gen`'s `ERROR_CODES` holds: each code row (`documentedCodes`) with its tool (the `## ` section,
  *          lower-cased), its group (the nearest heading above it) and that heading's site id (`headingAnchors`).
- * Boundary: pure; reads Markdown text only. A code under a section that is not Gen, Check or Runway throws, so a new
+ * Boundary: pure; reads Markdown text only. A code under a section that is not Gen, Check, Runway or Runtime throws, so a new
  *           section is added to `ErrorCodeEntry["tool"]` before it is listed.
  * Runtime: node
  * Governing contract: ADR 0231 (snake_case machine codes); STA-2853 (the page); STA-2891 (one catalogue for the
@@ -19,6 +19,7 @@ const TOOLS: Readonly<Record<string, ErrorCodeEntry["tool"]>> = {
   Gen: "gen",
   Check: "check",
   Runway: "runway",
+  Runtime: "runtime",
 };
 
 /**

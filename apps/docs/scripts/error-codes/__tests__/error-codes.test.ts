@@ -5,6 +5,7 @@
  *          repository checks and the CLI's phases), and Runway's issue codes and error classes; and every code the
  *          troubleshooting page names is one of them. Unit tests pin how `emittedCodes` follows a code (helpers in
  *          the file and across files, conditionals, `for … of` lists) and how `documentedCodes` reads the tables.
+ *          The Runtime section lists every `Refusal` subclass's code under `packages/` (STA-3950).
  * Boundary: test only; reads the tools' source under packages/developer and the two pages from disk, and writes
  *           fixtures only to a temporary folder.
  * Runtime: node (vitest)
@@ -22,6 +23,7 @@ import { declaredCodes } from "../declared-codes";
 import { documentedCodes } from "../documented-codes";
 import { emittedCodes } from "../emitted-codes";
 import { errorClasses } from "../error-classes";
+import { refusalCodes } from "../refusal-codes";
 import { tableCells } from "../table-cells";
 
 const ROOT = fileURLToPath(new URL("../../../../../", import.meta.url));
@@ -233,6 +235,18 @@ describe("the error-code reference", () => {
     expect(emitted).toContain("member_unplaced");
     expect(emitted).toContain("RunwayLockedError");
     expect(difference(emitted, section("Runway").keys())).toEqual({
+      undocumented: [],
+      notEmitted: [],
+    });
+  });
+
+  it("lists every runtime refusal code, and no other (STA-3950)", () => {
+    const codes = refusalCodes(join(ROOT, "packages"));
+
+    expect(codes.get("payment_unknown")?.kind).toBe("FailedPrecondition");
+    expect(codes.get("provider_unavailable")?.kind).toBe("Unavailable");
+    expect([...codes.values()].filter(({ kind }) => kind === "unknown")).toEqual([]);
+    expect(difference(codes.keys(), section("Runtime").keys())).toEqual({
       undocumented: [],
       notEmitted: [],
     });
