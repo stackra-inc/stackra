@@ -4,7 +4,7 @@ description: "The upgrade note of each breaking Stackra release, the versions to
 icon: "arrow-up-circle"
 ---
 
-{/* Stackra file contract: Purpose: the index of the upgrade notes (ADR 0013 decision 5), the pending 0.37 note included: which note covers which move, `stackra upgrade` and `stackra upgrade-notes` (STA-145), the versions to skip, and the rule that keeps a note per breaking release. Boundary: customer-facing documentation only; each note is its own page in this folder, and the per-package CHANGELOG.md files stay the full record. Runtime: docs. Governing contract: ADR 0013 (decisions 4 and 5); ADR 0025 (decision 5); ADR 0453 (decisions 4 and 7); STA-2835, STA-2851, STA-2863. */}
+{/* Stackra file contract: Purpose: the index of the upgrade notes (ADR 0013 decision 5), the pending 0.37 and 0.38 notes included: which note covers which move, `stackra upgrade` and `stackra upgrade-notes` (STA-145), the versions to skip, and the rule that keeps a note per breaking release. Boundary: customer-facing documentation only; each note is its own page in this folder, and the per-package CHANGELOG.md files stay the full record. Runtime: docs. Governing contract: ADR 0013 (decisions 4 and 5); ADR 0025 (decision 5); ADR 0453 (decisions 4 and 7); STA-2835, STA-2851, STA-2863. */}
 
 Before 1.0.0, a minor release (`0.y.0`) may change what your app must do. Each one that does has an
 upgrade note here: what changes, the pins, the steps, how to verify and how to roll back. A patch
@@ -21,6 +21,7 @@ upgrade note here: what changes, the pins, the steps, how to verify and how to r
 | 0.33.x → 0.34.0               | [Upgrade to 0.34](/customers/upgrading/0-34) | all 30 breaking changes: the engine pin and runway block, locked migrations, refused memory stores, a Worker deploy's version proof, a custom `IdempotencyStore`, renamed codes and tools; `stackra gen` in each service                                                               |
 | 0.34.x → 0.35.0               | [Upgrade to 0.35](/customers/upgrading/0-35) | bind an audit trail; a media scanner per deployed environment; commit the compiled migrations; `stackra gen` in each service; the coverage floors in `stackra verify`                                                                                                                  |
 | 0.36.x → 0.37.0 (pending)     | [Upgrade to 0.37](/customers/upgrading/0-37) | the six tenant stores set to `postgres` in each deployed environment; the six `tenancy` migrations; the token lookup grant; white-label apps: no member app under the platform's store accounts, own-account builds pass `connections`, `requirements` and the member's listing record |
+| 0.37.x → 0.38.0 (pending)     | [Upgrade to 0.38](/customers/upgrading/0-38) | `stepUp` actions a machine calls: forward the user's token or exempt the kind; BFF: every user signs in again once, `sessionMinutes` at most 1440, `sessionActive` on a custom `IdpAdmin`; access tokens only; six-digit staff PINs                                                    |
 
 A release marked pending, when there is one, is not published yet: its note is written ahead of it, from the
 changesets waiting on `main`, and is final when the release ships.

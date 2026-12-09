@@ -44,6 +44,7 @@ import { ENCORE_ERROR_CODES } from "#server/constants/encore-error-codes.constan
 import { TYPED_EDGE_REQUESTS } from "#server/constants/typed-edge-requests.constant";
 import { TYPED_KEY_FIELDS } from "#server/constants/typed-key-fields.constant";
 import { apiCacheControl } from "#server/functions/api-cache-control.function";
+import { authDataAssurance } from "#server/functions/auth-data-assurance.function";
 import { servedCallOptions } from "#server/functions/served-call-options.function";
 import { VERIFIED_EDGE_SCOPE } from "#server/constants/verified-edge-scope.constant";
 import type { TypedCallAnswer } from "#server/types/typed-call-answer.type";
@@ -171,10 +172,17 @@ export async function serveTypedCall(options: TypedCallOptions): Promise<TypedCa
 
   let output: unknown;
   try {
-    // A signed-in caller acts in its resolved scope (STA-3274); an anonymous visitor's options stay empty.
+    // A signed-in caller acts in its resolved scope (STA-3274), with the person's verified assurance from the auth
+    // data (STA-3978); an anonymous visitor's options stay empty.
     output = await options.execute(
       actor,
-      await servedCallOptions(options.container, actor, request, undefined),
+      await servedCallOptions(
+        options.container,
+        actor,
+        request,
+        undefined,
+        actor.kind === ActorKind.Anonymous ? undefined : authDataAssurance(options.authData),
+      ),
     );
   } catch (error) {
     if (!isRefusal(error)) throw error;

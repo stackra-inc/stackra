@@ -25,6 +25,11 @@
  *           its own error (an outage, not a bad token). The key source is resolved only once a token is well formed,
  *           so a malformed token is refused (401) even where no `JsonWebKeys` driver is bound (STA-2838). No token is
  *           ever logged or put in an error.
+ *           A user's call carries the assurance of its token (`amr`, `auth_time` and the level @stackra/identity's
+ *           `assuranceOf` derives under `IdentityConfig.assuranceByMethod`), and a service acting for a user carries
+ *           the forwarded user token's, so `StepUpCheck` measures the person (STA-3978, ADR 0406 amendment of
+ *           2026-12-09). It is read only from the verified claims, never from a header or input; a service, a key or a
+ *           token that names neither claim carries none, which every step-up refuses.
  *           The Workers target builds it per call too (`answerWorkerCall`, ADR 0542): it reads the environment through
  *           `runningEnvironment`, which answers the value the isolate settled at boot, and Web Crypto only.
  * Runtime: node
@@ -32,7 +37,7 @@
  *                     (decision 8: tokens verified by JWKS; amendment of 2026-11-26: the dev issuer); ADR 0098 (the actor from the credential); ADR 0278 (as
  *                     amended: the gateway path, STA-2646 B3).
  */
-import { CallOriginKind } from "@stackra/actions/contracts";
+import { type CallAssurance, CallOriginKind } from "@stackra/actions/contracts";
 import type { Container } from "@stackra/container";
 import { ActorKind } from "@stackra/contracts";
 import type { Actor } from "@stackra/contracts";
@@ -40,6 +45,7 @@ import { isRefusal, UnauthenticatedError } from "@stackra/errors";
 import {
   actorOf,
   ApiKeyKind,
+  assuranceOf,
   ApiKeyRejectedError,
   ApiKeyVerifierService,
   IdentityConfig,
@@ -90,17 +96,29 @@ export class CallAuthenticator {
     const bearer = BEARER.exec(credentials.authorization?.trim() ?? "")?.[1];
     if (bearer === undefined) throw BearerTokenInvalidError.create();
     if (this.isApiKey(bearer)) return this.keyCall(bearer, credentials);
-    const caller = await this.actorOfToken(bearer);
-    if (credentials.onBehalfOf === undefined) return { userID: caller.id, actor: caller };
+    const { actor: caller, assurance } = await this.actorOfToken(bearer);
+    if (credentials.onBehalfOf === undefined)
+      return {
+        userID: caller.id,
+        actor: caller,
+        // only a person's token speaks for a step-up; a service token's claims never do (STA-3978)
+        ...(caller.kind === ActorKind.User && assurance !== undefined ? { assurance } : {}),
+      };
     // A forwarded user token counts only beside a valid service token, and maps to a user only (ADR 0209, amendment of
     // 2026-11-07, conditions 1 and 2: same issuer, audience and leeway, never extended or refreshed).
     if (caller.kind !== ActorKind.Service) throw BearerTokenInvalidError.create();
-    const user = await this.actorOfToken(credentials.onBehalfOf.trim());
+    const forwarded = await this.actorOfToken(credentials.onBehalfOf.trim());
+    const user = forwarded.actor;
     if (user.kind !== ActorKind.User) throw BearerTokenInvalidError.create();
     // Condition 3 (a service bound to a tenant calls only for a user of that tenant) needs the scope tree, where a
     // branch stands for its tenant: CallIsolationDriver owns it.
-    // Only the derived user travels, never the forwarded token (condition 4).
-    return { userID: caller.id, actor: { ...caller, onBehalfOf: user } };
+    // Only the derived user and its assurance travel, never the forwarded token (condition 4): a step-up the
+    // service's call meets is the person's own, measured from their token (STA-3978).
+    return {
+      userID: caller.id,
+      actor: { ...caller, onBehalfOf: user },
+      ...(forwarded.assurance === undefined ? {} : { assurance: forwarded.assurance }),
+    };
   }
 
   /** Whether `bearer` is an API key by its kind's prefix; with no bound verifier nothing is, so a key fails as a token. */
@@ -152,11 +170,14 @@ export class CallAuthenticator {
   }
 
   /**
-   * The actor of a verified access token.
+   * The actor of a verified access token, with the assurance its claims carry (absent when they name neither `amr`
+   * nor `auth_time`).
    *
    * @throws BearerTokenInvalidError when the token does not verify or maps to no actor.
    */
-  private async actorOfToken(token: string): Promise<Actor> {
+  private async actorOfToken(
+    token: string,
+  ): Promise<{ readonly actor: Actor; readonly assurance: CallAssurance | undefined }> {
     const claims = await verifyCallToken(
       token,
       this.container.get(BearerConfig),
@@ -171,10 +192,27 @@ export class CallAuthenticator {
       ? this.container.get(ServicePrincipals)
       : new MemoryServicePrincipalsDriver();
     try {
-      return await actorOf(claims, principals);
+      return { actor: await actorOf(claims, principals), assurance: this.assuranceOf(claims) };
     } catch (error) {
       if (isRefusal(error, UnauthenticatedError)) throw BearerTokenInvalidError.create();
       throw error;
     }
+  }
+
+  /**
+   * The assurance of verified `claims`: their authentication methods (`amr`, RFC 8176), when the person last
+   * authenticated (`auth_time`) and the level the methods reach under `IdentityConfig.assuranceByMethod` (no level
+   * where the host binds no identity configuration). Absent when the token names neither claim.
+   */
+  private assuranceOf(claims: Readonly<Record<string, unknown>>): CallAssurance | undefined {
+    const amr = Array.isArray(claims.amr)
+      ? claims.amr.filter((method): method is string => typeof method === "string")
+      : [];
+    if (amr.length === 0 && claims.auth_time === undefined) return undefined;
+    const identity = this.container.has(IdentityConfig)
+      ? this.container.get(IdentityConfig)
+      : undefined;
+    const derived = assuranceOf(claims, identity ?? { assuranceByMethod: {} });
+    return { amr, authTime: derived.authenticatedAt, level: derived.level };
   }
 }

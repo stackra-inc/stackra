@@ -1,0 +1,190 @@
+---
+title: "Upgrade to 0.38"
+description: "Move an app from 0.37.x to 0.38.0: step-up measured on the person behind the call, revocable BFF sessions with a rotating cookie key, access tokens only of a bounded lifetime, and six-digit staff PINs (STA-3978), with what changes, how to find it in your app and the exact edit, then the pins, the steps, the checks and the rollback."
+icon: "arrow-up-circle"
+---
+
+{/* Stackra file contract: Purpose: the upgrade note of the 0.38 release line (ADR 0013 decision 5) for every app on 0.37.x, written ahead of the release from the changesets waiting on main: the authentication changes of the 9 December security audit (STA-3978): step-up from the token's claims and machine callers refused unless exempted (ADR 0406 amendment of 2026-12-09), revocable BFF sessions and a rotating cookie key (ADR 0241 amendment), access tokens only with a lifetime cap and dev sign-in kept off deploys (ADR 0206 amendment), and serial staff PIN checks with six-digit PINs (ADR 0361 amendment); with what changes, how to find it and the exact edit, then the pins, the ordered steps, the checks and the rollback. Modelled on the 0.37 note and keeps its five sections so the release-note rule holds it. Boundary: customer-facing documentation only; the per-package CHANGELOG.md files stay the full record, and a later break of the 0.38 line adds its own change here. Runtime: docs. Governing contract: ADR 0013 (decisions 4 and 5); ADR 0025 (decision 5); ADR 0406; ADR 0241; ADR 0206; ADR 0361; STA-3978. */}
+
+From **0.37.x** to **0.38.0** (pending). An app on 0.36 or earlier upgrades to 0.37 first
+([Upgrade to 0.37](/customers/upgrading/0-37)). Every `@stackra/*` package moves together, so you
+move them all at once.
+
+Every package is still `0.x`, so these changes ship as a minor release. Four kinds of app have work:
+
+- an app whose `stepUp` actions are called by services, API clients or webhooks;
+- an app that signs in through `BffService` (every user signs in again once);
+- a client that sends an ID token as its bearer, or an issuer with access tokens longer than 12 hours;
+- an app that enrols staff PINs.
+
+## What changes
+
+Each change below says what changes, how to find it in your app, and the exact edit. Run the
+`git grep` lines from your repository root; a hit means the change applies to you. A change with no
+hit needs nothing.
+
+| #   | Change                                                                   | Who has work                                                  |
+| --- | ------------------------------------------------------------------------ | ------------------------------------------------------------- |
+| 1   | Step-up measures the person behind the call; a machine alone is refused  | apps with `stepUp` actions that services or agents call       |
+| 2   | BFF sessions are revocable, last at most a day and re-read claims hourly | apps that sign in through `BffService`                        |
+| 3   | The API takes access tokens only, of a bounded lifetime                  | clients that send an ID token; issuers with long-lived tokens |
+| 4   | A new staff PIN has six digits by default                                | apps that enrol staff PINs                                    |
+
+### Step-up
+
+#### 1. Step-up measures the person behind the call; a machine alone is refused
+
+**What changes.** A call now carries the assurance of the person's token (`amr`, `auth_time` and
+its level), so a user who stepped up reaches an action declared with `stepUp`; before, every such
+call was refused. A service that calls a `stepUp` action for a user is measured on the user's
+forwarded token (`Stackra-On-Behalf-Of`). A service, API client or webhook that calls one with
+nobody behind it is refused `forbidden`, unless the action lists its kind in the new
+`stepUpExemptActors` option. An agent's call runs only through a person's approval. A job and the
+system are not asked
+([ADR 0406](/adr/0406-step-up-is-an-action-option-checked-after-the-permission-and-the-call-carries-its-assurance),
+amendment of 2026-12-09).
+
+**Find it.**
+
+```bash
+git grep -n "stepUp: AssuranceLevel" -- '*.action.ts'
+```
+
+For each hit whose `actors` list `ActorKind.Service`, `ActorKind.ApiClient` or
+`ActorKind.Webhook`, decide who stands behind the call.
+
+**Edit.** When the service acts for a user, forward the user's access token in
+`Stackra-On-Behalf-Of` (ADR 0209); nothing changes in the action. When the service acts on its own
+and the action's permission and audit are its control, list the kind with a reason:
+
+```ts
+export class ExpireKeysAction extends Action({
+  key: "api_key.expire",
+  actors: [ActorKind.User, ActorKind.Service],
+  stepUp: AssuranceLevel.Aal2,
+  // reason: the retention service expires keys past their end date, with no person behind it
+  stepUpExemptActors: [ActorKind.Service],
+}) {}
+```
+
+A typed Encore endpoint behind your own auth handler gets the assurance only when the handler
+returns `CallAuthenticator`'s answer as its auth data (its `assurance` field).
+
+### BFF sign-in
+
+#### 2. BFF sessions are revocable, last at most a day and re-read claims hourly
+
+**What changes.** `BffService` now refuses a session cookie whose provider session has ended
+(sign-out on another device, `identity.session.end_user`, an administrator), checked through the
+new `IdpAdmin.sessionActive` at most every `BffConfig.sessionCheckSeconds` (60). It refuses one
+whose sealed claims are older than `BffConfig.claimsMinutes` (60), so the app signs in again,
+silently while the provider session lives, and re-reads the user's permissions.
+`BffConfig.sessionMinutes` takes at most 1440. The cookie key is now HKDF-derived and can rotate
+through `IDENTITY_BFF_COOKIE_KEY_PREVIOUS`
+([ADR 0241](/adr/0241-identity-first-slice-central-login-app-bff-and-reference-service),
+amendment of 2026-12-09). Every BFF session ends once at the upgrade: users sign in again.
+
+**Find it.**
+
+```bash
+git grep -nE "sessionMinutes|extends Driver\(IdpAdmin\)" -- '*.ts' '*.json' '*.yaml'
+```
+
+**Edit.** Set `sessionMinutes` to 1440 or less where it is higher. A driver of your own for
+`IdpAdmin` adds `sessionActive(sessionId)`. Make sure the app's session gate sends the user to
+sign-in on a 401 from `session`, which it already does when a cookie lapses.
+
+### Tokens
+
+#### 3. The API takes access tokens only, of a bounded lifetime
+
+**What changes.** The bearer check refuses an ID token sent as an access token (a `nonce`,
+`at_hash` or `c_hash` claim, or a header `typ` other than `at+jwt` or `JWT`), any `crit` header,
+and a token that lives longer than `BearerConfig.maxLifetimeSeconds` (43,200 seconds, ZITADEL's
+default). A Worker refuses dev sign-in keys beside a public issuer, and runway refuses
+`STACKRA_DEV_ISSUER_KEYS` as a Worker var or secret. A BFF login link may add only the app's own
+scopes or an external provider's selection
+([ADR 0206](/adr/0206-zitadel-is-the-identity-provider-and-stackra-identity-is-provider-neutral),
+amendment of 2026-12-09).
+
+**Find it.**
+
+```bash
+git grep -nE "id_token|idToken" -- 'src/**/*.ts' | grep -i "authorization\|bearer"
+git grep -n "STACKRA_DEV_ISSUER_KEYS" -- runway.yaml '*.runway.yaml' 'wrangler.*'
+```
+
+**Edit.** Send the access token as the bearer, never the ID token. Remove `STACKRA_DEV_ISSUER_KEYS`
+from any deployed Worker's settings. If your issuer mints access tokens longer than 12 hours, set
+`maxLifetimeSeconds` to their lifetime (or, better, shorten the lifetime at the issuer).
+
+### Staff PINs
+
+#### 4. A new staff PIN has six digits by default
+
+**What changes.** `IdentityConfig.pinMinLength` defaults to 6 (was 4), so `StaffPinService.enrol`
+refuses a shorter new PIN; PINs already enrolled keep working. Wrong guesses on one device are now
+counted one at a time
+([ADR 0361](/adr/0361-principals-and-parties), amendment of 2026-12-09).
+
+**Find it.**
+
+```bash
+git grep -nE "StaffPinService|pinMinLength" -- 'src/**/*.ts' 'src/**/*.tsx'
+```
+
+**Edit.** Let the PIN pad take six digits. To keep four, set `pinMinLength = 4` in your
+`IdentityConfig` override, knowingly.
+
+## Pins
+
+Set every entry of the `stackra` catalog in `pnpm-workspace.yaml` to **`0.38.0`**, and
+`@stackra-pro/*` to the same version. Never mix two Stackra versions in one repository.
+
+## Steps
+
+Run them in order, on a branch of their own.
+
+<Steps>
+  <Step title="Move the pins and install">
+    Set the `stackra` catalog to `0.38.0`, then run `stackra install`.
+  </Step>
+  <Step title="Regenerate">
+    Run `stackra gen` in every service and commit what it writes (the new
+    `IDENTITY_BFF_COOKIE_KEY_PREVIOUS` secret name in the identity manifest, among others).
+  </Step>
+  <Step title="Decide who stands behind each step-up action">
+    For each `stepUp` action a machine calls, forward the user's token or list the kind in
+    `stepUpExemptActors` with a reason (change 1).
+  </Step>
+  <Step title="Check the BFF settings and drivers">
+    Keep `sessionMinutes` at 1440 or less, and add `sessionActive` to any `IdpAdmin` driver of your
+    own (change 2).
+  </Step>
+  <Step title="Check the bearer tokens">
+    Send access tokens only, remove `STACKRA_DEV_ISSUER_KEYS` from deployed Workers, and set
+    `maxLifetimeSeconds` if your issuer mints tokens longer than 12 hours (change 3).
+  </Step>
+  <Step title="Let the PIN pad take six digits">
+    Or set `pinMinLength = 4` knowingly (change 4).
+  </Step>
+</Steps>
+
+## Verify
+
+- `pnpm install --frozen-lockfile` passes, and `pnpm why @stackra/cli` shows only `0.38.0`.
+- `stackra gen --check`, `stackra validate --repository`, `stackra typecheck` and `stackra verify`
+  pass.
+- In staging, a user who just signed in with a second factor can run a `stepUp` action, and a
+  service token calling the same action with no forwarded user token is refused `forbidden`.
+- In staging, signing out on one device ends the BFF session on another within a minute.
+- In staging, a request whose bearer is an ID token is refused 401.
+
+## Roll back
+
+Revert the commit that moved the pins and the lockfile, together with your edits and the regenerated
+files, then run `pnpm install --frozen-lockfile`. 0.37 has no `stepUpExemptActors`, `claimsMinutes`,
+`sessionCheckSeconds` or `maxLifetimeSeconds`, so take those lines out with the pins. Nothing in the
+database changes. BFF cookies sealed by 0.38 do not open on 0.37, so users sign in again once more.
+
+If 0.38.0 itself is the problem, report it. The fix ships as a new release; nothing is unpublished.

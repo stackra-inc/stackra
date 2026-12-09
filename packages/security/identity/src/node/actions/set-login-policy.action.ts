@@ -60,6 +60,9 @@ export class SetLoginPolicyAction extends Action({
   // `allowUsernamePassword` flag's name as one), so a replay may answer the kept output
   idempotency: Idempotency.Optional,
   stepUp: AssuranceLevel.Aal2,
+  // reason: Runway's provisioning service applies the configured login policy with no person behind it; the
+  // permission and the audit are its control (STA-3978)
+  stepUpExemptActors: [ActorKind.Service],
   // reason: how a whole tenant signs in is an administrator's decision, never an agent's
   tool: false,
 }) {

@@ -15,7 +15,7 @@
  *                     security-tenancy-isolation-test (tenant B never reaches tenant A); STA-3274.
  */
 import { CallOriginKind } from "@stackra/actions/contracts";
-import { ActorKind, Enum } from "@stackra/contracts";
+import { ActorKind, AssuranceLevel, Enum } from "@stackra/contracts";
 import type { Actor, ScopeRef } from "@stackra/contracts";
 import { ErrorKind, isRefusal } from "@stackra/errors";
 import { ScopeUnresolvedError } from "@stackra/scope";
@@ -139,5 +139,19 @@ describe(servedCallOptions, () => {
     await expect(
       servedCallOptions(containerOf(new Map()), A_USER, requestWith(GLOBEX.path), undefined),
     ).resolves.toBeUndefined();
+  });
+
+  it("adds the verified assurance beside the scope, and alone where no chain is bound (STA-3978)", async () => {
+    const assurance = {
+      amr: ["pwd", "otp"],
+      authTime: new Date("2026-12-09T10:00:00.000Z"),
+      level: AssuranceLevel.Aal2,
+    };
+    await expect(
+      servedCallOptions(serviceContainer(), A_USER, requestWith(), undefined, assurance),
+    ).resolves.toEqual({ scope: { id: ACME.id, path: ACME.path }, assurance });
+    await expect(
+      servedCallOptions(containerOf(new Map()), A_USER, requestWith(), undefined, assurance),
+    ).resolves.toEqual({ assurance });
   });
 });

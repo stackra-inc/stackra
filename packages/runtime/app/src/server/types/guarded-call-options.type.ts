@@ -80,7 +80,7 @@ export interface GuardedCallOptions {
   /** Verifies the credential headers (`CallAuthenticator#authenticate`); throws a refusal when they are bad. */
   readonly authenticate: (
     credentials: CallCredentials,
-  ) => Promise<Pick<CallAuthData, "actor" | "call">>;
+  ) => Promise<Pick<CallAuthData, "actor" | "call" | "assurance">>;
   /**
    * Who an anonymous call's visitor is (`VisitorIdentityService#resolve`): the id its signed token names, or a new
    * visitor. Absent, every anonymous call is a new visitor.

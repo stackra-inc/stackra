@@ -11,12 +11,14 @@
  *           caller's grants. It never reads a body or a path parameter. No answer is the chain's `scope_unresolved`
  *           refusal (403), thrown inside the serve function's refusal mapping, so the call never runs with no scope by
  *           accident. An anonymous visitor, an API key and a service that binds no chain get `options` back as they
- *           were; an API key's options are never touched.
+ *           were; an API key's options are never touched. The person's verified assurance (`CallAuthenticator`'s,
+ *           STA-3978) is added as it was verified, so the pipeline's step-up check measures it.
  * Runtime: node
  * Governing contract: ADR 0327 (decision 7 and its amendment of 2026-12-05); ADR 0098 (the actor and its claim from
  *                     the verified credential); ADR 0495 (decision 1: the call's isolation); `.agents/rules/tenancy.md`
  *                     (point 4: the one client header).
  */
+import type { CallAssurance } from "@stackra/actions/contracts";
 import type { Container } from "@stackra/container";
 import type { Actor } from "@stackra/contracts";
 import { SCOPE_PATH_HEADER } from "@stackra/scope";
@@ -32,6 +34,7 @@ import type { ServedCallOptions } from "#server/types/served-call-options.type";
  * @param actor - the verified caller.
  * @param request - the request as received (only its `X-Scope-Path` header is read).
  * @param options - an API key's call options, when the caller is a key.
+ * @param assurance - the verified assurance of the person behind the call, when the credential carried one.
  * @throws ScopeUnresolvedError when the chain finds no scope inside the caller's grants (403 `scope_unresolved`).
  * @example
  * // inside serveGuardedCall, once the caller is verified
@@ -43,11 +46,17 @@ export async function servedCallOptions(
   actor: Actor,
   request: Request,
   options: KeyCallOptions | undefined,
+  assurance?: CallAssurance,
 ): Promise<ServedCallOptions | undefined> {
   const scope = await resolveCallerScope(
     container,
     actor,
     request.headers.get(SCOPE_PATH_HEADER) ?? undefined,
   );
-  return scope === undefined ? options : { ...options, scope };
+  if (scope === undefined && assurance === undefined) return options;
+  return {
+    ...options,
+    ...(scope === undefined ? {} : { scope }),
+    ...(assurance === undefined ? {} : { assurance }),
+  };
 }

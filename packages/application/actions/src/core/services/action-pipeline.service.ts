@@ -8,8 +8,9 @@
  *          in sequence order, the `offline.cap` reconciliation, the review of offline-computed documents (`accepts`),
  *          the verified device (`ctx.deviceId`) and a replica query's answer (`ctx.replica`, by the input's `cursor`);
  *          and `propose`, an action's draft-only run (the steps up to validation, then a metered draft, no effects).
- *          The permission step includes an action's step-up (`stepUp`, through `StepUpCheck`, asked of a user caller
- *          only), and the call context
+ *          The permission step includes an action's step-up (`stepUp`, through `StepUpCheck`, measured on the person
+ *          behind the call; a machine alone is refused unless exempted, an agent needs a person's approval, a job or
+ *          the system is not asked: `stepUpRoute`, STA-3978), and the call context
  *          carries the caller's verified assurance (`ctx.assurance`), the sandbox flag (`ctx.sandbox`, also on the
  *          descriptor) and the network client (`ctx.client`, never on the descriptor or the audit entry; STA-1248),
  *          the request origin (`ctx.origin`, also on the descriptor, so the audit entry carries it) and an action's
@@ -211,6 +212,7 @@ import { mergeApprovalRequirements } from "#core/functions/merge-approval-requir
 import { periodOf } from "#core/functions/period-of.function";
 import { queryCacheKey } from "#core/functions/query-cache-key.function";
 import { startOfZonedDay } from "#core/functions/start-of-zoned-day.function";
+import { stepUpRoute } from "#core/functions/step-up-route.function";
 import { verifyApproval } from "#core/functions/verify-approval.function";
 import { ReplicaFeed } from "#core/services/replica-feed.service";
 import type { ActionPublic } from "#core/types/action-public.type";
@@ -252,6 +254,7 @@ interface Recorded {
   readonly effects?: ActionEffects;
   readonly approval?: boolean | ActionApproval;
   readonly stepUp?: AssuranceLevel;
+  readonly stepUpExemptActors?: readonly ActorKind[];
   readonly public?: ActionPublic;
   readonly stream?: boolean;
   readonly timeout?: Duration;
@@ -326,6 +329,11 @@ interface CallState {
   readonly startedMs: number;
   /** `ctx.memo`'s answers by key, kept for the call only. */
   readonly memo: Map<string, Promise<unknown>>;
+  /**
+   * Set when an agent calls a `stepUp` action: only a person's approval meets the level, so the approval step refuses
+   * the call when no approval is needed or no gate is bound (STA-3978).
+   */
+  stepUpByApproval: boolean;
   /** Set when the approval stage refused the call and its request is still to be written, after the transaction ends. */
   parking: { readonly binding: ApprovalBinding; readonly draft: ApprovalDraft } | undefined;
 }
@@ -548,6 +556,7 @@ export class ActionPipeline {
       unmetered: false,
       startedMs: globalThis.performance.now(),
       memo: new Map(),
+      stepUpByApproval: false,
       parking: undefined,
     };
     const ctx = this.contextOf(descriptor, request, at, state);
@@ -769,6 +778,8 @@ export class ActionPipeline {
     if (gate === undefined) {
       if (options.approval !== undefined && options.approval !== false)
         throw new Error(`ApprovalGate is not bound: ${descriptor.key} ${APPROVALS}`);
+      // an agent's step-up is a person's approval, and with no gate there is none (STA-3978)
+      if (call.state.stepUpByApproval) throw ForbiddenError.create();
       return;
     }
     if (declaration !== undefined) {
@@ -783,7 +794,11 @@ export class ActionPipeline {
     const declared = await this.declared(call, declaration, input);
     const decided = await gate.decide(descriptor, input, declared);
     const merged = mergeApprovalRequirements(declared, decided);
-    if (merged === undefined) return;
+    if (merged === undefined) {
+      // an agent's call to a `stepUp` action runs only once a person approved it (STA-3978)
+      if (call.state.stepUpByApproval) throw ForbiddenError.create();
+      return;
+    }
     // the approver's step-up floor: an action's own `stepUp`, and every L3 or L4 action, whatever the tenant's rule says
     const floor =
       (typeof options.stepUp === "string" ? options.stepUp : undefined) ??
@@ -996,21 +1011,29 @@ export class ActionPipeline {
     )
       throw ForbiddenError.create();
     await this.required(AccessControl, IAM).require(descriptor);
-    // step-up asks a user only: a service, job, system or agent call carries no assurance (ADR 0406 as amended)
     // `{ exempt: "first-factor-enrolment" }` is no level: that action enforces its own step-up (STA-340)
     const level =
-      kind === "action" &&
-      descriptor.actor.kind === ActorKind.User &&
-      typeof options.stepUp === "string"
-        ? options.stepUp
-        : undefined;
+      kind === "action" && typeof options.stepUp === "string" ? options.stepUp : undefined;
     if (level !== undefined) {
-      // an approved call stands on the assurance its binding recorded, measured at the request (ADR 0509, FR-016)
-      const bound = await this.bindingOf(call);
-      await this.required(
-        StepUpCheck,
-        `${descriptor.key} declares stepUp; bind a StepUpCheck driver over @stackra/identity's requireAssurance`,
-      ).require(descriptor, bound?.assurance ?? call.request.assurance, level, bound?.requestedAt);
+      // who stands behind the call decides how the level is met (ADR 0406 amendment of 2026-12-09, STA-3978): a
+      // person's assurance is measured, an agent needs a person's approval, a machine with nobody behind it is refused
+      // unless the action exempts its kind, and a job or the system is not asked
+      const route = stepUpRoute(descriptor.actor, options.stepUpExemptActors ?? []);
+      if (route === "refuse") throw ForbiddenError.create();
+      if (route === "approval") call.state.stepUpByApproval = true;
+      if (route === "measure") {
+        // an approved call stands on the assurance its binding recorded, measured at the request (ADR 0509, FR-016)
+        const bound = await this.bindingOf(call);
+        await this.required(
+          StepUpCheck,
+          `${descriptor.key} declares stepUp; bind a StepUpCheck driver over @stackra/identity's requireAssurance`,
+        ).require(
+          descriptor,
+          bound?.assurance ?? call.request.assurance,
+          level,
+          bound?.requestedAt,
+        );
+      }
     }
     if (kind === "action")
       for (const type of options.preconditions ?? []) await this.resolver.get(type).check(ctx);
