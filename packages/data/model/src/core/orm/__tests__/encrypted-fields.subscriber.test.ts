@@ -10,11 +10,13 @@
  *          index written with each seal and nulled with the field, and is refused without a key provider or without
  *          its declared `<field>Bidx` property. A scope-bound model seals and opens under `<model key>.<field>@<scope id>`,
  *          so a value copied into another scope's row does not open, reseals every field when its scope changes, and
- *          is refused when the row holds no scope id.
+ *          is refused when the row holds no scope id. A row-bound model seals under `…#<row id>`, so a value copied
+ *          into another row does not open; `"migrating"` still opens a value sealed before the binding and seals new
+ *          writes bound; a row without its key, or a composite key, is refused.
  * Boundary: test only; stand-in event arguments shaped like the ORM's, and an in-test `FieldCipher` that is
  *           reversible, not a cipher.
  * Runtime: node (vitest)
- * Governing contract: ADR 0022; ADR 0269; ADR 0096 (decision 4); registry gap R-36; ADR 0476.
+ * Governing contract: ADR 0022; ADR 0269; ADR 0096 (decision 4); registry gap R-36; ADR 0476; STA-3977 (F5).
  */
 import type { EventArgs } from "@mikro-orm/core";
 import { FieldCipher, KeyProvider } from "@stackra/contracts";
@@ -451,5 +453,86 @@ describe("EncryptedFieldsSubscriber with a scope binding", () => {
     await expect(
       subscriber.beforeCreate(argsOf(message, ScopedMessage, { schema: "ai" })),
     ).rejects.toThrow(/must hold an id/);
+  });
+});
+
+class Card extends Model.with(HasEncryptedFields({ bindRow: true }, "pan")) {
+  id!: string;
+
+  pan!: string;
+}
+
+class MigratingCard extends Model.with(HasEncryptedFields({ bindRow: "migrating" }, "pan")) {
+  id!: string;
+
+  pan!: string;
+}
+
+/** Event arguments for a row-bound `entity`, whose metadata names its primary keys. */
+function boundArgsOf(
+  entity: object,
+  type: object & { name: string },
+  primaryKeys: string[] = ["id"],
+): EventArgs<object> {
+  const args = argsOf(entity, type, { schema: "pay" });
+  return { ...args, meta: { ...args.meta, primaryKeys } } as EventArgs<object>;
+}
+
+describe("EncryptedFieldsSubscriber with a row binding", () => {
+  it("binds each value to its row and opens it only in that row", async () => {
+    const subscriber = new EncryptedFieldsSubscriber(new ReversingCipher());
+    const card = Object.assign(new Card(), { id: "crd_a", pan: "4111" });
+
+    await subscriber.beforeCreate(boundArgsOf(card, Card));
+    expect(card.pan).toBe("sealed(pay.card.pan#crd_a)1114");
+    const sealed = card.pan;
+
+    const own = Object.assign(new Card(), { id: "crd_a", pan: sealed });
+    await subscriber.onLoad(boundArgsOf(own, Card));
+    expect(own.pan).toBe("4111");
+
+    // the same tenant, the same column, another row: the copied ciphertext does not open
+    const copied = Object.assign(new Card(), { id: "crd_b", pan: sealed });
+    await expect(subscriber.onLoad(boundArgsOf(copied, Card))).rejects.toThrow("Cannot open");
+  });
+
+  it("refuses a value sealed before the binding once the binding is true", async () => {
+    const subscriber = new EncryptedFieldsSubscriber(new ReversingCipher());
+    const old = Object.assign(new Card(), { id: "crd_a", pan: "sealed(pay.card.pan)1114" });
+
+    await expect(subscriber.onLoad(boundArgsOf(old, Card))).rejects.toThrow("Cannot open");
+  });
+
+  it("opens a value sealed before the binding while migrating, and seals new writes bound", async () => {
+    const subscriber = new EncryptedFieldsSubscriber(new ReversingCipher());
+    const old = Object.assign(new MigratingCard(), {
+      id: "crd_a",
+      pan: "sealed(pay.migrating_card.pan)1114",
+    });
+
+    await subscriber.onLoad(boundArgsOf(old, MigratingCard));
+    expect(old.pan).toBe("4111");
+
+    const card = Object.assign(new MigratingCard(), { id: "crd_b", pan: "4242" });
+    await subscriber.beforeCreate(boundArgsOf(card, MigratingCard));
+    expect(card.pan).toBe("sealed(pay.migrating_card.pan#crd_b)2424");
+  });
+
+  it.each([undefined, ""])("refuses a row whose primary key is %j", async (id) => {
+    const subscriber = new EncryptedFieldsSubscriber(new ReversingCipher());
+    const card = Object.assign(new Card(), { id, pan: "4111" });
+
+    await expect(subscriber.beforeCreate(boundArgsOf(card, Card))).rejects.toThrow(
+      /must hold an id/,
+    );
+  });
+
+  it("refuses a composite primary key", async () => {
+    const subscriber = new EncryptedFieldsSubscriber(new ReversingCipher());
+    const card = Object.assign(new Card(), { id: "crd_a", pan: "4111" });
+
+    await expect(subscriber.beforeCreate(boundArgsOf(card, Card, ["id", "pan"]))).rejects.toThrow(
+      /single-column primary key/,
+    );
   });
 });

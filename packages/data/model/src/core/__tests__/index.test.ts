@@ -182,6 +182,7 @@ describe("@stackra/model", () => {
       "changeCaptureOf",
       "createTrait",
       "currentRows",
+      "encryptedBindRowOf",
       "encryptedFieldsOf",
       "encryptedLookupOf",
       "encryptedScopeOf",

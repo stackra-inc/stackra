@@ -1,7 +1,8 @@
 /**
  * Stackra file contract:
  * Purpose: unit tests of `encryptedFieldContext`: `<schema>.<snake class>.<field>`, `@<scope id>` appended for a
- *          scope-bound row, and a refusal without a module schema or with an empty scope id.
+ *          scope-bound row, `#<row id>` appended last for a row-bound row, and a refusal without a module schema or with
+ *          an empty scope id or row id.
  * Boundary: test only.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0294 (decision 20); gap gov7 (stackra-312); gap gov8 (stackra-330).
@@ -30,5 +31,12 @@ describe(encryptedFieldContext, () => {
     expect(() =>
       encryptedFieldContext({ schema: "ai", className: "Message" }, "content", ""),
     ).toThrow(TypeError);
+  });
+
+  it("binds a row-bound field to its row after its scope, and refuses an empty row id", () => {
+    const meta = { schema: "pay", className: "Card" };
+    expect(encryptedFieldContext(meta, "pan", undefined, "crd_1")).toBe("pay.card.pan#crd_1");
+    expect(encryptedFieldContext(meta, "pan", "scp_1", "crd_1")).toBe("pay.card.pan@scp_1#crd_1");
+    expect(() => encryptedFieldContext(meta, "pan", undefined, "")).toThrow(/primary key/);
   });
 });
