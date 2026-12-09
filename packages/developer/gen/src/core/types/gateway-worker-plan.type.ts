@@ -11,6 +11,7 @@
 
 /** The routed services of a gateway, in member order. */
 export interface GatewayWorkerPlan {
+  /** Each routed service, in member order: what the gateway module is written from. */
   readonly services: readonly {
     /** The member key (`billing`). */
     readonly member: string;

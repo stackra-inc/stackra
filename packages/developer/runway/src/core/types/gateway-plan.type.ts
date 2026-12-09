@@ -11,6 +11,7 @@ import type { WorkerBuildFacts } from "#core/types/worker-build-facts.type";
 
 /** The routed services of a gateway, in member order. */
 export type GatewayPlan = {
+  /** Each routed service, in member order: what the gateway module is written from. */
   readonly services: readonly {
     /** The member key (`billing`). */
     readonly member: string;
