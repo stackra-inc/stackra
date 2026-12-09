@@ -211,6 +211,9 @@
     "copy": "Kopiëren",
     "copied": "Gekopieerd"
   },
+  "main_action": {
+    "done": "Klaar"
+  },
   "file_trigger": {
     "files": "Bestanden kiezen",
     "photos": "Foto’s kiezen",
