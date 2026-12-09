@@ -1,8 +1,11 @@
 // Stackra file contract:
 // Purpose: the Cloudflare Worker that serves Turborepo's remote-cache API (v8 artifacts) from an R2 bucket (ADR 0026,
 //          ADR 0289 decision 2). The script is dist/main.mjs, built by `pnpm build` (tsdown) before `wrangler deploy`.
-// Owner: release-operations · Secrets: TURBO_CACHE_TOKEN is a Worker secret that deploy-turbo-cache.yml sets from
-//        sops ci/build/turbo TURBO_TOKEN (stdin); the same job passes CLOUDFLARE_API_TOKEN from sops ci/deploy.
+// Owner: release-operations · Secrets: none here. TURBO_CACHE_TOKENS below holds only SHA-256 hashes of the cache
+//        tokens (a hash of a 256-bit random token reveals nothing), so who may write which namespace is a reviewed
+//        change of this file (STA-3969). TURBO_CACHE_TOKEN, migration only, is a Worker secret that
+//        deploy-turbo-cache.yml sets from vault ci-build /ci/turbo TURBO_TOKEN (stdin); the same job passes
+//        CLOUDFLARE_API_TOKEN from ci/deploy.
 // Carve-out (ADR 0284 decision 8): hand-written until `stackra gen` emits Workers config from runway.yaml (ADR 0168).
 // Code facts only (ADR 0519 decision 1): the compatibility date, observability, the Custom Domains (both hosts, the
 // main one first), workers_dev and preview URLs are runway.yaml's (`targets.cloudflare-workers.members.turbo-cache`),
@@ -24,11 +27,24 @@
   "vars": {
     // Largest artifact accepted, in bytes (100 MiB); a bigger upload gets 413.
     "TURBO_CACHE_MAX_ARTIFACT_BYTES": "104857600",
-    // Prefix of every R2 key, before `<team>/<hash>`.
+    // Prefix of every R2 key, before `<namespace>/<hash>` (the namespace is the token's, STA-3969).
     "TURBO_CACHE_KEY_PREFIX": "v8/",
     // Age after which an artifact is a miss, in seconds: 7 days, as turbo's cacheMaxAge and the bucket's lifecycle.
     "TURBO_CACHE_TTL_SECONDS": "604800",
     // Most hashes one `POST /v8/artifacts` query may ask about (each is one R2 head call).
     "TURBO_CACHE_MAX_QUERY_HASHES": "100",
+    // STA-3969, ADR 0026 amendment 2026-12-09: every accepted token, by hash, with the role (`read` or `readwrite`)
+    // and the namespace the server binds to it; a request's `teamId` / `slug` is ignored. The owner adds the entries
+    // (README "Owner runbook"), for example
+    //   [{ "name": "pr-ci", "sha256": "<64 hex>", "role": "readwrite", "namespace": "pr" },
+    //    { "name": "trusted-release", "sha256": "<64 hex>", "role": "readwrite", "namespace": "trusted" }]
+    // Only tokens that pull requests can never read (vault ci-production /ci/turbo) may have namespace `trusted`.
+    // A malformed entry fails the whole cache closed (503).
+    "TURBO_CACHE_TOKENS": "[]",
+    // The migration token (the secret TURBO_CACHE_TOKEN, which pull requests also hold) lives in `pr` only: it can
+    // never read or write `trusted`.
+    "TURBO_CACHE_LEGACY_NAMESPACE": "pr",
+    // The cutover: from this instant on the legacy token only reads; remove the secret once CI uses the new tokens.
+    "TURBO_CACHE_LEGACY_WRITES_UNTIL": "2026-12-23T00:00:00Z",
   },
 }

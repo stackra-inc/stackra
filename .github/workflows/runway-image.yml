@@ -13,7 +13,8 @@
 # Secrets: none in the repository. The registry login is the job's own: ECR through GitHub OIDC (`aws-role`, an ARN,
 #          not a secret), GHCR through this job's GITHUB_TOKEN. A keyless signature needs no key; a KMS key is used by
 #          reference through the job's cloud identity. A product caller reads STACKRA_REGISTRY_TOKEN from the sops
-#          scope ci/build/registry (ADR 0525); every caller reads the turbo values from ci/build/turbo.
+#          scope ci/build/registry (ADR 0525). No Turborepo remote cache (STA-3969): a deploy never reads what a pull
+#          request can write.
 # Owner: release-operations
 name: Runway image
 
@@ -159,12 +160,9 @@ jobs:
           # shellcheck disable=SC2086 # word splitting of the argument list is the point
           pnpm install $INSTALL_ARGS
 
-      # STA-1393: Turborepo remote cache. The cache only speeds the build.
-      - name: Turborepo remote cache (sops)
-        continue-on-error: true
-        uses: stackra-inc/stackra/.github/actions/secrets-decrypt@c8563c852108bb4759827e132b7e5b82b6ae33f4 # @stackra/runway@0.15.0
-        with:
-          scope: ci/build/turbo
+      # STA-3969: no Turborepo remote cache. The only cache values CI holds today (ci-build /ci/turbo) are the ones
+      # pull requests read, so an image built from them could carry a pull request's artifact; the image builds from
+      # its own commit with the local cache only (tools/scripts/__tests__/turbo-cache-trust.test.mjs).
 
       # The same build and gen the gate runs, so the deploy tree carries every member's generated app and every
       # package's build output.
