@@ -33,7 +33,7 @@ describe("CreateApiKeysMigration", () => {
     expect(sql).toContain('"id" varchar(33) not null');
     expect(sql).toContain('"key_hash" varchar(64) not null');
     expect(sql).toContain('"principal_id" varchar(33) not null');
-    expect(sql).toContain('"scopes" jsonb not null');
+    expect(sql).toContain("\"scopes\" jsonb default '[]'::jsonb not null");
     expect(sql).toContain('"last_used_at" timestamptz');
     expect(sql).not.toMatch(/"(key|secret|plain_key|key_text)" /);
   });
