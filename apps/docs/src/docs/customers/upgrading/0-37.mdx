@@ -4,13 +4,13 @@ description: "Move an app from 0.36.x to 0.37.0: the tenant stores move to Postg
 icon: "arrow-up-circle"
 ---
 
-{/* Stackra file contract: Purpose: the upgrade note of the 0.37 release line (ADR 0013 decision 5) for every app on 0.36.x, written ahead of the release from the changesets waiting on main: the change of 0.37.0 that asks something of an app (the tenant stores of @stackra/tenancy in Postgres, and boot refusing a memory tenant store in a deployed environment, ADR 0541; the mobile job's ADR 0545 checks on white-label builds, STA-3734, and the Requirements Center gate, STA-3735; boot refusing report-only CSP and an HSTS max-age under one year in a deployed environment unless a dated waiver is set, ADR 0334 rule 12, STA-3920), with what changes, how to find it and the exact edit, then the pins, the ordered steps, the checks and the rollback. Modelled on the 0.35 note and keeps its five sections so the release-note rule holds it. Boundary: customer-facing documentation only; the per-package CHANGELOG.md files stay the full record, and a later break of the 0.37 line adds its own change here. Runtime: docs. Governing contract: ADR 0013 (decisions 4 and 5); ADR 0025 (decision 5); ADR 0541; ADR 0266 (decision 2); ADR 0353 (decision 1); ADR 0343; ADR 0239; ADR 0334; STA-2835; STA-3920. */}
+{/* Stackra file contract: Purpose: the upgrade note of the 0.37 release line (ADR 0013 decision 5) for every app on 0.36.x, written ahead of the release from the changesets waiting on main: the change of 0.37.0 that asks something of an app (the tenant stores of @stackra/tenancy in Postgres, and boot refusing a memory tenant store in a deployed environment, ADR 0541; the mobile job's ADR 0545 checks on white-label builds, STA-3734, and the Requirements Center gate, STA-3735; boot refusing report-only CSP and an HSTS max-age under one year in a deployed environment unless a dated waiver is set, ADR 0334 rule 12, STA-3920), with what changes, how to find it and the exact edit, then the pins, the ordered steps, the checks and the rollback. Modelled on the 0.35 note and keeps its five sections so the release-note rule holds it. Boundary: customer-facing documentation only; the per-package CHANGELOG.md files stay the full record, and a later break of the 0.37 line adds its own change here. Runtime: docs. Governing contract: ADR 0013 (decisions 4 and 5); ADR 0025 (decision 5); ADR 0541; ADR 0266 (decision 2); ADR 0353 (decision 1); ADR 0343; ADR 0239; ADR 0334; STA-2835; STA-3920; STA-3979. */}
 
 From **0.36.x** to **0.37.0** (pending). An app on 0.34 or earlier upgrades to 0.35 first
 ([Upgrade to 0.35](/customers/upgrading/0-35)); 0.36.0 asks nothing of an app. Every `@stackra/*`
 package moves together, so you move them all at once.
 
-Every package is still `0.x`, so these changes ship as a minor release. Three kinds of app have work:
+Every package is still `0.x`, so these changes ship as a minor release. Four kinds of app have work:
 
 - An app that runs `@stackra/tenancy`, `@stackra/identity` or `@stackra/iam` in a service it
   deploys: runway settings per deployed environment (six for the tenant stores, two for
@@ -22,6 +22,9 @@ Every package is still `0.x`, so these changes ship as a minor release. Three ki
 - An app whose runway or `CspConfig` override sets `reportOnly: true` or an `hstsMaxAgeSeconds` under one year for
   `preview`, `staging` or `production`: boot now refuses it. Fix it, or set a dated waiver, **before** your first
   deploy on 0.37.0.
+- An app that serves assets to other sites from a host with `@stackra/csp`, or sends a service string longer than 4,096
+  characters in one field: a small edit each, for the input and web hardening of changes 9 to 14. Everything else in
+  that group needs nothing.
 
 ## What changes
 
@@ -314,6 +317,98 @@ environments:
         waiver: { reason: "report-only for the first week of the new policy", until: "2026-12-31" }
 ```
 
+### Input and web hardening
+
+#### 9. Every API answer carries security headers
+
+**What changes.** The generated HTTP adapter (`answerHttp`) and the Workers adapter now set six headers on every
+answer, beside the CORS headers and `Cache-Control`: `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`,
+`Content-Security-Policy: default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'`,
+`Referrer-Policy: no-referrer`, `Cross-Origin-Resource-Policy: same-site` and
+`Strict-Transport-Security: max-age=63072000; includeSubDomains`. An API answers JSON, errors, event streams and files, so
+a policy that allows nothing costs no endpoint anything. They replace what a handler set. A CORS `fetch` from an
+allowed origin is unaffected by `Cross-Origin-Resource-Policy`; only a no-cors load from another site (an `<img>` or
+`<script>` pointing at an API URL) is.
+
+**Find it.** An endpoint that returns HTML for a browser to render, or a file another site embeds:
+
+```bash
+git grep -nE "text/html|Content-Security-Policy|X-Frame-Options" -- 'services/*/src' ':!node_modules'
+```
+
+**Edit.** None for a JSON API. Serve a page or an embeddable asset from the web surface (the edge sets its own
+headers, change 10), not from a generated API route. Regenerate with `stackra gen` so the adapters carry the call.
+
+#### 10. The web headers add `Cross-Origin-Resource-Policy` and a report endpoint
+
+**What changes.** `securityHeaders` of `@stackra/csp` adds `Cross-Origin-Resource-Policy`, `same-site` by default, so
+another site cannot embed a response with a no-cors request. `CspConfig` has two new fields:
+`crossOriginResourcePolicy` (`same-origin`, `same-site` or `cross-origin`) and `reportEndpoint` (empty by default; an
+`https://` URL or an absolute path). With an endpoint set, the policy ends with `report-uri` and `report-to csp`, and
+every response carries `Reporting-Endpoints: csp="<endpoint>"`, so violations reach your collector.
+
+**Find it.** A host that serves images, fonts or scripts to other sites (a media CDN, a public widget):
+
+```bash
+git grep -nE "extraImgSrc|cdn|widget" -- '*runway.yaml' '*/src/overrides/*/csp.config.ts' ':!node_modules'
+```
+
+**Edit.** For a host that must be embedded across sites, set `crossOriginResourcePolicy: cross-origin`; to collect
+violation reports, set `reportEndpoint`:
+
+```yaml
+environments:
+  production:
+    config:
+      csp:
+        crossOriginResourcePolicy: cross-origin
+        reportEndpoint: https://csp.example.com/report
+```
+
+#### 11. A generated string field has a default maximum length of 4,096
+
+**What changes.** `stackra gen` compiles a string field of a call-carrying shape (`Schema`, `Command`, `Change`)
+with no `@Str({ max })` to `z.string().max(4096)`. Before, a caller could send a megabyte into one field (the body cap
+bounds the request, not each field). A stated `max`, however large, wins. Configs, settings, models, events and stores
+keep exactly the rules they state. The manifest's JSON Schema is unchanged.
+
+**Find it.** A field that legitimately holds more than 4,096 characters (a long description, a template body):
+
+```bash
+git grep -nE "^\s+[a-zA-Z]+(!|\?)?: string" -- 'services/*/src/**/schemas/*.schema.ts' | head -50
+```
+
+**Edit.** State the larger limit on that field: `@Str({ max: 100_000 }) body!: string;`. Then run `stackra gen`.
+
+#### 12. A DOCX over its limits, a zip bomb included, is refused before it is inflated
+
+**What changes.** `docxText` and the `document` text extractor of `@stackra/media` check the archive from its central
+directory first: at most 25 MiB, 5,000 entries and 32 MiB of inflated `word/document.xml`. Anything over is a
+`RangeError` naming the limit. `docxText(bytes, limits)` takes your own `DocxLimits`.
+
+**Find it.** `git grep -n "docxText\|TextExtractor" -- services ':!node_modules'`. Only code that extracts text from
+very large documents is affected.
+
+**Edit.** None, or pass a `limits` argument with higher ceilings.
+
+#### 13. An image over 50 megapixels is refused before it is decoded
+
+**What changes.** `SharpImageTransformerDriver` refuses an input image or layer whose header declares more than 50
+megapixels, and a requested `width` or `height` over 16,384, with a `RangeError`. sharp's own default was 268 megapixels.
+
+**Find it.** `git grep -n "ImageTransformer" -- services ':!node_modules'`. A service that transforms phone photos (up to
+about 48 MP) is unaffected.
+
+**Edit.** None; resize very large scans before upload.
+
+#### 14. The memory rate-limit store is bounded
+
+**What changes.** `MemoryRateLimitStoreDriver` drops a bucket that has refilled to capacity at the next sweep (every 256
+takes) and keeps at most 50,000 live buckets, dropping the least recently used one beyond that. Real traffic never
+reaches the cap. It is the `memory` driver of `RateLimitStore`, which a deployed environment already refuses.
+
+**Find it and edit.** Nothing to change.
+
 ## Pins
 
 Set every entry of the `stackra` catalog in `pnpm-workspace.yaml` to **`0.37.0`**, and
@@ -380,6 +475,8 @@ Run them in order, on a branch of their own.
   restart.
 - In staging, each web or desktop service boots. A leftover `reportOnly: true` or a short
   `hstsMaxAgeSeconds` fails boot here, naming the field, unless a waiver still holds.
+- In staging, an API answer carries the six security headers of change 9, and a field that holds long text accepts it
+  after you state its `max` (change 11).
 - In staging, a dry-run white-label build of a member with its own accounts runs, and the same build
   with a platform App Store account is refused with a message naming ADR 0545.
 
