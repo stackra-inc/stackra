@@ -11,7 +11,7 @@ import type { SecretFormat } from "#core/enums/secret-format.enum";
 import type { SecretGeneratorContext } from "#core/types/secret-generator-context.type";
 import type { VaultSecretSpec } from "#core/types/vault-secret-spec.type";
 
-/** One generator. */
+/** One generator: the format it makes, how it describes itself, and how it makes a value. */
 export interface SecretGenerator {
   /** The format it makes. */
   readonly format: SecretFormat;
