@@ -15,8 +15,6 @@ import type { DevLogEntry } from "@stackra/runway";
 import { Int, Str } from "@stackra/validation";
 
 import { devLogQuery } from "#node/functions/dev-log-query.function";
-import { parseSince } from "#node/functions/parse-since.function";
-import { resolveToolMember } from "#node/functions/resolve-tool-member.function";
 
 /** Reads what the pages reported. */
 export class BrowserLogsCommand extends Command({
@@ -73,13 +71,12 @@ export class BrowserLogsCommand extends Command({
 
   /** The latest matching reports. */
   handle(io: CommandIo): Record<string, unknown> {
-    const { file, entries } = devLogQuery(io.cwd, {
-      source: "browser",
+    const { entries, file } = devLogQuery(io.cwd, {
       kind: this.kind as DevLogEntry["kind"] | undefined,
+      source: "browser",
       level: this.level as DevLogEntry["level"] | undefined,
-      member:
-        this.member === undefined ? undefined : resolveToolMember(io.cwd, this.member).dir || ".",
-      since: this.since === undefined ? undefined : parseSince(this.since, new Date()),
+      member: this.member,
+      since: this.since,
       search: this.search,
     });
     const limit = this.limit ?? 50;

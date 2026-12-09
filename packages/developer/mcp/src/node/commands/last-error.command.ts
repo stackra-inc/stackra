@@ -17,8 +17,6 @@ import type { DevLogEntry } from "@stackra/runway";
 import { Int, Str } from "@stackra/validation";
 
 import { devLogQuery } from "#node/functions/dev-log-query.function";
-import { parseSince } from "#node/functions/parse-since.function";
-import { resolveToolMember } from "#node/functions/resolve-tool-member.function";
 
 /** How far apart two lines of one error may be printed, in milliseconds. */
 const SAME_ERROR_MS = 1000;
@@ -82,9 +80,8 @@ export class LastErrorCommand extends Command({
   handle(io: CommandIo): Record<string, unknown> {
     const { file, entries } = devLogQuery(io.cwd, {
       source: this.source as DevLogEntry["source"] | undefined,
-      member:
-        this.member === undefined ? undefined : resolveToolMember(io.cwd, this.member).dir || ".",
-      since: this.since === undefined ? undefined : parseSince(this.since, new Date()),
+      member: this.member,
+      since: this.since,
     });
     let end = entries.length - 1;
     while (end >= 0 && entries[end]?.level !== "error") end -= 1;
