@@ -57,7 +57,8 @@ describe("TurnstileCaptchaVerifierDriver", () => {
     const request = fetchMock.mock.calls[0]?.[0] as Request;
     expect(request.url).toBe("https://challenges.cloudflare.com/turnstile/v0/siteverify");
     expect(request.method).toBe("POST");
-    const form = await request.formData();
+    // The Workers types give `Request.formData()` a FormData without the DOM's `get`; the value is the platform's own.
+    const form = (await request.formData()) as unknown as globalThis.FormData;
     expect(form.get("response")).toBe("token-1");
     expect(form.get("secret")).toBe("test-turnstile-secret");
     expect(form.get("remoteip")).toBe("203.0.113.7");
