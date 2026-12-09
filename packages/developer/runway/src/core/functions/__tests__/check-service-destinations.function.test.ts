@@ -63,7 +63,9 @@ describe("checkServiceDestinations", () => {
       "environments.preview.destinations.services",
     ]);
     expect(issues[0]?.message).toContain("No driver ships services to cloudfare-workers");
-    expect(issues[0]?.message).toContain("encore-cloud, cloudflare-workers, compose");
+    expect(issues[0]?.message).toContain(
+      "encore-cloud, cloudflare-workers, cloudflare-wfp, compose",
+    );
   });
 
   it("refuses a Workers line the root's Workers members do not ship", () => {

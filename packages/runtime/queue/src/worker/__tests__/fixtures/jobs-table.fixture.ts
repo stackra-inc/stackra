@@ -3,9 +3,10 @@
  * Purpose: `jobsTable()`, a stand-in `Database` for the `./worker` unit tests: an in-memory `queue.jobs` and
  *          `queue.job_batches` that answers each statement the `cloudflare_queues` driver sends (its own claim and state
  *          read, and the engine target's Postgres row store it composes: insert with the unique-key conflict, load,
- *          retry, release, dead letter, delete, the dead-letter list, `queue.reserve_job`, `queue.claim_dead_jobs`,
- *          redrive and the batch counters) with the rows Postgres would, so the driver and the delivery protocol run
- *          end to end without a database. Every statement is also recorded in order (`log`), beside each publish the
+ *          retry, release, dead letter, delete, the dead-letter list, `queue.reserve_job`, `queue.claim_dead_jobs` and
+ *          their namespaced forms `queue.reserve_job_in` and `queue.claim_dead_jobs_in`, which a driver that names no
+ *          queue calls (STA-3273), redrive and the batch counters) with the rows Postgres would, so the driver and the
+ *          delivery protocol run end to end without a database. Every statement is also recorded in order (`log`), beside each publish the
  *          tests note, so a test can check what was written before what was sent.
  * Boundary: test only. It matches statements by their fixed text and keeps no tenant: row-level security, the real SQL
  *           and the system functions run in the integration tier against Postgres (`*.int.test.ts`). A statement it
@@ -59,6 +60,14 @@ function read(row: JobRow): Omit<JobRow, "locked_until"> {
 /** JSON text, or null. */
 function parsed(text: unknown): never {
   return (text === null || text === undefined ? null : JSON.parse(String(text))) as never;
+}
+
+/**
+ * Whether `queue` is in `namespace`, as `queue.reserve_job_in` and `queue.claim_dead_jobs_in` read it: its prefix
+ * (`<member>:`), or, when the namespace is empty, a bare name with no `:` (STA-3273).
+ */
+function inNamespace(queue: string, namespace: string): boolean {
+  return namespace === "" ? !queue.includes(":") : queue.startsWith(namespace);
 }
 
 /** Whether `row` is due at `at`: waiting and due, or running with its lease lapsed. */
@@ -117,10 +126,14 @@ export function jobsTable(): JobsTable {
       });
       return [{ id }];
     }
-    if (sql.includes("queue.reserve_job(")) {
+    if (sql.includes("queue.reserve_job(") || sql.includes("queue.reserve_job_in(")) {
       const [queue, at] = params as [string | null, Date];
+      // `reserve_job_in` takes a namespace, not a queue: the driver named none (STA-3273).
+      const matches = sql.includes("queue.reserve_job_in(")
+        ? (candidate: JobRow) => inNamespace(candidate.queue, queue ?? "")
+        : (candidate: JobRow) => queue === null || candidate.queue === queue;
       const [row] = [...rows.values()]
-        .filter((candidate) => (queue === null || candidate.queue === queue) && due(candidate, at))
+        .filter((candidate) => matches(candidate) && due(candidate, at))
         .toSorted((a, b) => b.priority - a.priority || a.run_at.getTime() - b.run_at.getTime());
       if (row === undefined) return [];
       Object.assign(row, {
@@ -130,15 +143,13 @@ export function jobsTable(): JobsTable {
       });
       return [{ id: row.id, tenant_id: null }];
     }
-    if (sql.includes("queue.claim_dead_jobs(")) {
+    if (sql.includes("queue.claim_dead_jobs(") || sql.includes("queue.claim_dead_jobs_in(")) {
       const [id, queue, limit] = params as [string | null, string | null, number];
+      const matches = sql.includes("queue.claim_dead_jobs_in(")
+        ? (row: JobRow) => inNamespace(row.queue, queue ?? "")
+        : (row: JobRow) => queue === null || row.queue === queue;
       return [...rows.values()]
-        .filter(
-          (row) =>
-            row.status === "dead" &&
-            (id === null || row.id === id) &&
-            (queue === null || row.queue === queue),
-        )
+        .filter((row) => row.status === "dead" && (id === null || row.id === id) && matches(row))
         .toSorted((a, b) => (a.id < b.id ? -1 : 1))
         .slice(0, limit)
         .map((row) => ({ id: row.id, tenant_id: null }));

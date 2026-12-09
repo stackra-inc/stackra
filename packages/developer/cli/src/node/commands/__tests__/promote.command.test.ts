@@ -155,6 +155,7 @@ describe("PromoteCommand", () => {
       "mintlify",
       "cloudflare-workers",
       "compose",
+      "cloudflare-wfp",
     ]);
     expect(result.stdout).toContain("production/docs");
     expect(result.stdout).toContain(SHA.slice(0, 12));
