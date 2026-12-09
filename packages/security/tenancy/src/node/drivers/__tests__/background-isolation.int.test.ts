@@ -9,7 +9,7 @@
  *          platform receipt none; each row a unit writes carries its tenant from the session, never from input. A job
  *          queued in A's call for B's scope, and a receipt from a user of B in A's scope, are refused with their
  *          handler or listener never run and nothing recorded (where `ScopeOwnership` is bound, that receipt is
- *          downgraded to the platform actor, which runs in the scope's tenant). `TenantScopeOwnershipDriver` trusts a
+ *          refused with `ActorMismatchError` and never run as the platform actor, STA-3981). `TenantScopeOwnershipDriver` trusts a
  *          tenant's user in a branch of its tenant outside every scope session and inside the branch's own, which
  *          its tree read from the root needs (it denied both before), and puts the caller's session back. After every
  *          unit, each connection it used carries no `app.*` setting and no role but its own.
@@ -43,7 +43,12 @@ import { usePostgres } from "@stackra/database/testing";
 import { isRefusal } from "@stackra/errors";
 import { EventBus, IntegrationEvent, Listener } from "@stackra/events";
 import { Locks, MemoryLockDriver } from "@stackra/locking";
-import { OutboxConfig, registerChangeConsumers, registerEventNames } from "@stackra/outbox";
+import {
+  ActorMismatchError,
+  OutboxConfig,
+  registerChangeConsumers,
+  registerEventNames,
+} from "@stackra/outbox";
 import {
   EventPublisher,
   MessageKind,
@@ -187,9 +192,11 @@ class AllowAll extends Driver(AccessControl) {
   async authorize(): Promise<void> {}
 }
 
-/** Keeps every warning, so a downgraded actor shows. */
+/** Keeps every warning and error, so a refused actor shows. */
 class RecordingLogger extends Driver(Logger) {
   readonly warnings: string[] = [];
+
+  readonly errors: string[] = [];
 
   debug(): void {}
 
@@ -199,7 +206,9 @@ class RecordingLogger extends Driver(Logger) {
     this.warnings.push(event);
   }
 
-  error(): void {}
+  error(event: string): void {
+    this.errors.push(event);
+  }
 }
 
 beforeAll(async () => {
@@ -614,13 +623,16 @@ describe("the inbox under the isolation driver", () => {
     await expectCleanBackends(service(), ROLE, used, POOL);
   });
 
-  it("downgrades that receipt to the platform actor where the scope ownership is bound, which never reads B's rows", async () => {
+  it("refuses that receipt where the scope ownership is bound: nobody runs as the platform actor and the receipt is not recorded (STA-3981)", async () => {
     const { inbox, logger } = inboxOf(true);
     const forged = envelopeOf(A1, USER_B, SCOPE_A);
-    await expect(inbox.receive(forged)).resolves.toBe(true);
-    expect(logger.warnings).toEqual(["outbox.actor_downgraded"]);
-    // the platform actor runs in the tenant of the envelope's scope (ADR 0495 note of 2026-11-01), never in B's
-    expect(heard).toEqual(new Map([[A1, [A1, A2]]]));
+    await expect(inbox.receive(forged)).rejects.toSatisfy((error: unknown) =>
+      isRefusal(error, ActorMismatchError),
+    );
+    expect(logger.errors).toEqual(["outbox.inbox_actor_mismatch"]);
+    expect(heard).toEqual(new Map());
+    expect(await received(forged.id)).toBe(false);
+    used.add(await backendOf(service()));
     await expectCleanBackends(service(), ROLE, used, POOL);
   });
 });

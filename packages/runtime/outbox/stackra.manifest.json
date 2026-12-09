@@ -16,6 +16,13 @@
   "permissions": [],
   "errors": [
     {
+      "code": "actor_mismatch",
+      "kind": "forbidden",
+      "category": "forbidden",
+      "module": "outbox",
+      "class": "ActorMismatchError"
+    },
+    {
       "code": "platform_personal_event",
       "kind": "internal",
       "category": "internal",

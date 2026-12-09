@@ -8,7 +8,9 @@
  *          when handled, already received or a newer version this process waits on; 401 when unverified (the reason is
  *          logged, never the body); 403 when the verified producer does not publish the envelope's event (any version
  *          of a wire name it lists), so one pinned producer's key can never run another producer's listeners; 405 for
- *          a method other than POST; 422 when the envelope or its data breaks its schema, or names an event this
+ *          a method other than POST; 403 also when the verified producer's envelope names an actor that does not belong
+ *          to its scope (`ActorMismatchError`, STA-3981: logged by the inbox, nothing runs, nothing is recorded, and the
+ *          producer dead-letters it at once); 422 when the envelope or its data breaks its schema, or names an event this
  *          process does not know (nothing recorded; the producer dead-letters it, replayed after the consumer learns it).
  * Boundary: a platform service over `InboxService`, the `InboxVerifier` port and `RelayInboxConfig` (each pinned
  *           producer's events). A listener that throws propagates, so
@@ -26,6 +28,7 @@ import type { RelayInboxConfig } from "#config/relay-inbox.config";
 import type { CrossAppEnvelope, InboxRequest, InboxVerifier } from "#contracts/index";
 import { CROSS_APP_ENVELOPE_SCHEMA } from "#core/constants/cross-app-envelope-schema.constant";
 import { OUTBOX_LOG_EVENTS } from "#core/constants/outbox-log-events.constant";
+import { ActorMismatchError } from "#core/errors/actor-mismatch.error";
 import { UnknownEventError } from "#core/errors/unknown-event.error";
 import type { InboxService } from "#node/services/inbox.service";
 
@@ -112,6 +115,8 @@ export class RelayInboxService extends Service {
       if (error instanceof z.ZodError) return this.invalid(envelope.producer, "data", envelope);
       if (error instanceof UnknownEventError)
         return this.invalid(envelope.producer, "unknown_event", envelope);
+      // the inbox logged and counted it; a permanent refusal, so the producer dead-letters it at once (a 4xx)
+      if (error instanceof ActorMismatchError) return 403;
       throw error;
     }
     return 204;
