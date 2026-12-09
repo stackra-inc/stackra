@@ -22,6 +22,8 @@
  *           `dir="rtl"`. The market is the bound `MarketContext`'s, read once per notification. A redelivered queued
  *           call is harmless: the target action derives its Idempotency-Key from the input. The constructor takes class
  *           tokens only (ADR 0294 rule 17), so a host target is a member, not an argument.
+ *           It lists `worker` in `runtimes` (ADR 0542 decision 5, STA-3922): its whole import closure is Workers-safe,
+ *           which the `worker-driver-closure` repository check proves.
  * Runtime: node
  * Governing contract: ADR 0223 (as amended by ADR 0294 and ADR 0270); ADR 0260 (decision 4: queued calls); ADR 0266
  *                     (decision 5: config picks the driver); ADR 0134 (no address leaves the producer); ADR 0422
@@ -73,7 +75,9 @@ const TARGETS = { messages: MESSAGES_NOTIFIER_TARGET, delivery: DELIVERY_NOTIFIE
  *   protected override readonly target = { action: SEND_NOTICE_ACTION, payload: toNotice };
  * }
  */
-export class NotificationsNotifierDriver extends Driver(Notifier) {
+export class NotificationsNotifierDriver extends Driver(Notifier, {
+  runtimes: ["node", "worker"],
+}) {
   /**
    * The action queued per recipient and its payload mappers; a host's subclass overrides it, else config
    * `notifications.target` names the built-in one (`messages` when absent).

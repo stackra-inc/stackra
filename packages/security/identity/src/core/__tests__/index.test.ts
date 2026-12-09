@@ -92,6 +92,7 @@ describe("@stackra/identity", () => {
       "MemorySessionStoreDriver",
       "MemoryStaffPinStoreDriver",
       "MemoryVerificationDriver",
+      "NoneAppApprovalChallengesDriver",
       "PkceSessionStoreDriver",
       "RETRYABLE_SIGN_IN_FAILURES",
       "SIGN_IN_FAILED",

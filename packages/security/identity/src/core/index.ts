@@ -77,6 +77,7 @@ export { MemoryAccountDeletionsDriver } from "#core/drivers/memory-account-delet
 export { MemoryApiKeyStoreDriver } from "#core/drivers/memory-api-key-store.driver";
 export { MemoryAppAttestKeysDriver } from "#core/drivers/memory-app-attest-keys.driver";
 export { MemoryAppApprovalChallengesDriver } from "#core/drivers/memory-app-approval-challenges.driver";
+export { NoneAppApprovalChallengesDriver } from "#core/drivers/none-app-approval-challenges.driver";
 export { MemoryAutomationPrincipalsDriver } from "#core/drivers/memory-automation-principals.driver";
 export { MemoryDeviceChallengesDriver } from "#core/drivers/memory-device-challenges.driver";
 export { MemoryGuardianshipDriver } from "#core/drivers/memory-guardianship.driver";

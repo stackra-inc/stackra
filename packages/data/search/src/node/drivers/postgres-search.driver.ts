@@ -27,6 +27,8 @@
  *           Ranking rules: hidden rows leave every lane, pinned rows (passing the same narrowing) rank first in their
  *           listed order, and boosts and recency multiply the fused relevance. Did-you-mean neighbours are the folded
  *           words of the rows trigram-near each word.
+ *           It lists `worker` in `runtimes` (ADR 0542 decision 5, STA-3922): its whole import closure is Workers-safe,
+ *           which the `worker-driver-closure` repository check proves.
  * Runtime: node
  * Governing contract: ADR 0221 (decisions 1, 3 and 7); ADR 0160 (raw SQL is parameterised; approved extensions);
  *                     ADR 0327 (decision 9: isolation in the database); ADR 0294 (decision 16); ADR 0333 (amendment);
@@ -269,7 +271,9 @@ function textIn(field: SearchDocument["fields"][number], locale: string | undefi
  * @example
  * await database.withScope(scope, () => search.in(Product).page("linen", { limit: 20 }));
  */
-export class PostgresSearchDriver extends Driver(SearchDriver) {
+export class PostgresSearchDriver extends Driver(SearchDriver, {
+  runtimes: ["node", "worker"],
+}) {
   /** Row-level security on the indexed table isolates scopes, so a request carries no `scopePaths`. */
   override readonly isolatesScopes = true;
 

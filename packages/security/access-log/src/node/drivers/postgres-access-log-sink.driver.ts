@@ -10,6 +10,8 @@
  *           to five times, then refuses with `AccessLogWriteFailedError`. A record of a call in no tenant cannot be
  *           stored (the tenant column is NOT NULL) and is reported by `AccessLogService`. The generated wiring loads
  *           this driver lazily, so it never reaches a browser bundle.
+ *           It lists `worker` in `runtimes` (ADR 0542 decision 5, STA-3922): its whole import closure is Workers-safe,
+ *           which the `worker-driver-closure` repository check proves.
  * Runtime: node
  * Governing contract: ADR 0212 (decisions 3 and 5); ADR 0239 (equality on `tenant_id`); ADR 0294 (decisions 15 and
  *                     16); ADR 0263.
@@ -36,7 +38,9 @@ const ATTEMPTS = 5;
  *   override sink: DriverName<AccessLogSink> = "postgres";
  * }
  */
-export class PostgresAccessLogSinkDriver extends Driver(AccessLogSink) {
+export class PostgresAccessLogSinkDriver extends Driver(AccessLogSink, {
+  runtimes: ["node", "worker"],
+}) {
   /** The access record table. */
   private readonly entries: Repository<AccessLogEntry>;
 
