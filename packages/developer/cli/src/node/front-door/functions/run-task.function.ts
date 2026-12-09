@@ -19,7 +19,7 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 
 import { CliUsageError } from "#node/errors/cli-usage.error";
-import { cliPackageRoot } from "#node/front-door/functions/cli-package-root.function";
+import { findCliPackageRoot } from "#node/front-door/functions/find-cli-package-root.function";
 import { isStackraBin } from "#node/front-door/functions/is-stackra-bin.function";
 import { resolveTask } from "#node/front-door/functions/resolve-task.function";
 import { showCommand } from "#node/front-door/functions/show-command.function";
@@ -60,7 +60,7 @@ export async function runTask(
       return 127;
     }
     // A link or shim under another name can still be the CLI; the name check in `resolveTask` cannot see that.
-    if (task.source === "app" && isStackraBin(program, cliPackageRoot()))
+    if (task.source === "app" && isStackraBin(program, findCliPackageRoot()))
       throw new CliUsageError(
         `package.json stackra.tasks.${name} names ${task.command}, which starts stackra itself: run that command by its own name`,
       );
