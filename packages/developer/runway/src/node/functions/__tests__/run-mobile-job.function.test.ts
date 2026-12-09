@@ -706,8 +706,13 @@ describe("runMobileJob", () => {
       expect(
         await refusalOf(runMobileJob(own({ connections: connected({ team: null }) }))),
       ).toContain("names no Apple team");
-      // With no platform team named anywhere, no team can be told apart: refused, pointing at the setting.
-      writeRoot({ ...APP, whiteLabel: { modes: ["bring-your-own"] } });
+      // With no platform team named anywhere (no listed team, and the app's own identity names none), no team can be
+      // told apart: refused, pointing at the setting.
+      writeRoot({
+        ...APP,
+        identity: { ...APP.identity, ios: { bundleId: APP.identity.ios.bundleId } },
+        whiteLabel: { modes: ["bring-your-own"] },
+      });
       expect(await refusalOf(runMobileJob(own()))).toContain(
         "name the platform's Apple team ids in mobile.shopper.whiteLabel.platform.appleTeams",
       );
