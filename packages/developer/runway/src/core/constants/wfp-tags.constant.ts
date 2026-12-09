@@ -11,9 +11,14 @@
 
 /** The tag prefixes. */
 export const WFP_TAGS = {
+  /** Names the tenant that owns the script, so a deploy never replaces another tenant's Worker. */
   tenant: "tenant-",
+  /** Names the app the script bundles. */
   app: "app-",
+  /** Names the Runway environment the script serves. */
   environment: "env-",
+  /** Records the commit SHA that `current` and `verify` read back. */
   sha: "sha-",
+  /** Records the bundle hash, so a repeat upload of the same bundle changes nothing. */
   bundle: "bundle-",
 } as const;

@@ -9,7 +9,7 @@
 import type { WfpModule } from "#core/types/wfp-module.type";
 import type { WfpScriptMetadata } from "#core/types/wfp-script-metadata.type";
 
-/** One upload. */
+/** Describes one user Worker upload: the metadata part and the module parts the API driver sends together. */
 export interface WfpScriptUpload {
   /** The metadata part. */
   readonly metadata: WfpScriptMetadata;
