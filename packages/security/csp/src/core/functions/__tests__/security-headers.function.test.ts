@@ -2,7 +2,8 @@
  * Stackra file contract:
  * Purpose: unit tests of `securityHeaders`: the defaults turn HSTS, nosniff, the strict referrer policy, every baseline
  *          feature off, the opener policy and the frame refusal on; a host's allowances and HSTS choices print as
- *          configured; preload needs subdomains and a year; a loosening allowance throws.
+ *          configured; preload needs subdomains and a year; a loosening allowance throws; the cross-origin resource
+ *          policy defaults to same-site and the reporting endpoint prints only when set (STA-3979).
  * Boundary: test only; builds the configuration through @stackra/config's `buildConfig`, as `createApp` does.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0269 (tests import @stackra/testing); ADR 0237; owner round 3 #34.
@@ -22,8 +23,23 @@ describe("securityHeaders", () => {
       "Permissions-Policy":
         "camera=(), microphone=(), geolocation=(), payment=(), usb=(), serial=(), hid=(), bluetooth=(), display-capture=()",
       "Cross-Origin-Opener-Policy": "same-origin",
+      "Cross-Origin-Resource-Policy": "same-site",
       "X-Frame-Options": "DENY",
     });
+  });
+
+  it("prints the resource policy a host chooses, and the reporting endpoint only when one is set (STA-3979)", () => {
+    const widened = buildConfig(CspConfig, {
+      values: { crossOriginResourcePolicy: "cross-origin" },
+    });
+    expect(securityHeaders(widened)["Cross-Origin-Resource-Policy"]).toBe("cross-origin");
+    expect(securityHeaders(buildConfig(CspConfig))).not.toHaveProperty("Reporting-Endpoints");
+    const reporting = buildConfig(CspConfig, {
+      values: { reportEndpoint: "https://csp.acme.example/r" },
+    });
+    expect(securityHeaders(reporting)["Reporting-Endpoints"]).toBe(
+      'csp="https://csp.acme.example/r"',
+    );
   });
 
   it("prints a host's allowances and HSTS choices", () => {

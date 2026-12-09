@@ -21,6 +21,8 @@ describe("CSP_OPTIONS_SCHEMA", () => {
       hstsIncludeSubDomains: true,
       hstsPreload: false,
       referrerPolicy: "strict-origin-when-cross-origin",
+      crossOriginResourcePolicy: "same-site",
+      reportEndpoint: "",
       permissionsAllow: {},
       frameAncestors: {},
       thirdPartyScripts: {},
@@ -80,5 +82,26 @@ describe("CSP_OPTIONS_SCHEMA", () => {
 
   it("refuses a report-only flag that is not a boolean", () => {
     expect(CSP_OPTIONS_SCHEMA.safeParse({ reportOnly: "true" }).success).toBe(false);
+  });
+
+  it("takes an https or same-origin report endpoint and refuses anything that could end a header value (STA-3979)", () => {
+    for (const ok of ["", "https://csp.acme.example/r", "/csp-report"])
+      expect(CSP_OPTIONS_SCHEMA.safeParse({ reportEndpoint: ok }).success).toBe(true);
+    for (const bad of [
+      "http://csp.acme.example",
+      "csp.acme.example",
+      "https://a.example/x; script-src *",
+      "/a b",
+      'https://a.example/"x',
+    ])
+      expect(CSP_OPTIONS_SCHEMA.safeParse({ reportEndpoint: bad }).success).toBe(false);
+  });
+
+  it("takes the three resource policies and refuses any other (STA-3979)", () => {
+    for (const ok of ["same-origin", "same-site", "cross-origin"])
+      expect(CSP_OPTIONS_SCHEMA.safeParse({ crossOriginResourcePolicy: ok }).success).toBe(true);
+    expect(CSP_OPTIONS_SCHEMA.safeParse({ crossOriginResourcePolicy: "anything" }).success).toBe(
+      false,
+    );
   });
 });

@@ -2,7 +2,8 @@
  * Stackra file contract:
  * Purpose: `CSP_OPTIONS_SCHEMA`, the zod schema of `CspOptions` that this package ships (its `X$`): three lists of
  *          added sources, each source matching `CSP_SOURCE_PATTERN`, the report-only switch, the HSTS fields, the
- *          referrer policy, the permissions-policy allowances and the framers per path, with the class's defaults, and
+ *          referrer policy, the `Cross-Origin-Resource-Policy` value, the violation-report endpoint, the
+ *          permissions-policy allowances and the framers per path, with the class's defaults, and
  *          the running environment with the dated waiver. A deployed environment (`isDeployedEnvironment` of
  *          @stackra/config: `preview`, `staging`, `production`) refuses `reportOnly: true` (a report-only policy
  *          enforces nothing, `frame-ancestors` included) and an HSTS max-age under one year (31,536,000 seconds), so
@@ -23,12 +24,14 @@
 import { isDeployedEnvironment, StackraEnvironment } from "@stackra/config";
 import { z } from "zod";
 
+import { CROSS_ORIGIN_RESOURCE_POLICIES } from "#core/constants/cross-origin-resource-policies.constant";
 import { CSP_SOURCE_PATTERN } from "#core/constants/csp-source-pattern.constant";
 import { FRAME_ANCESTOR_PATH_PATTERN } from "#core/constants/frame-ancestor-path-pattern.constant";
 import { FRAME_ANCESTOR_PATTERN } from "#core/constants/frame-ancestor-pattern.constant";
 import { HSTS_MIN_DEPLOYED_SECONDS } from "#core/constants/hsts-min-deployed-seconds.constant";
 import { PERMISSIONS_POLICY_BASELINE } from "#core/constants/permissions-policy-baseline.constant";
 import { REFERRER_POLICIES } from "#core/constants/referrer-policies.constant";
+import { REPORT_ENDPOINT_PATTERN } from "#core/constants/report-endpoint-pattern.constant";
 import { SCRIPT_ORIGIN_PATTERN } from "#core/constants/script-origin-pattern.constant";
 
 /** One permissions-policy source: `self` or one host source. */
@@ -61,6 +64,8 @@ export const CSP_OPTIONS_SCHEMA = z
     hstsIncludeSubDomains: z.boolean().default(true),
     hstsPreload: z.boolean().default(false),
     referrerPolicy: z.enum(REFERRER_POLICIES).default("strict-origin-when-cross-origin"),
+    crossOriginResourcePolicy: z.enum(CROSS_ORIGIN_RESOURCE_POLICIES).default("same-site"),
+    reportEndpoint: z.string().regex(REPORT_ENDPOINT_PATTERN).default(""),
     permissionsAllow: z
       .partialRecord(z.enum(PERMISSIONS_POLICY_BASELINE), z.array(ALLOW_SOURCE))
       .default(() => ({})),

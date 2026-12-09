@@ -92,6 +92,12 @@ A host tunes `hstsMaxAgeSeconds`, `hstsIncludeSubDomains`, `hstsPreload`, `refer
 `permissionsAllow` (`{ camera: ["self"] }` for a till's scanner); it can never drop nosniff, the opener policy or the
 frame refusal.
 
+`Cross-Origin-Resource-Policy` is on too (`crossOriginResourcePolicy`, `same-site` by default): another site cannot
+embed a response with a no-cors request. A host that serves assets to other sites sets `cross-origin`; `same-origin` is the
+narrowest. Violation reports are off until `reportEndpoint` names a collector (an `https://` URL or an absolute path):
+the policy then ends with `report-uri <endpoint>; report-to csp`, and every response carries
+`Reporting-Endpoints: csp="<endpoint>"` (STA-3979).
+
 ## The server middleware and the render
 
 ```ts

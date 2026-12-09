@@ -3,7 +3,8 @@
  * Purpose: unit tests of `contentSecurityPolicy`: the baseline alone, the nonce on `script-src` and `style-src` only,
  *          the runtime's and the configuration's origins on `connect-src` (a URL by its origin, each once), the
  *          `frame-src` and `img-src` additions, fixed directives that no addition reaches, and refusal of a malformed
- *          nonce or a loosening source.
+ *          nonce or a loosening source, and the `report-uri` and `report-to` directives that print only when a report
+ *          endpoint is set (STA-3979).
  * Boundary: test only; configurations are host overrides in the template's shape.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0269 (tests import @stackra/testing); ADR 0237; ADR 0251.
@@ -138,5 +139,15 @@ describe("contentSecurityPolicy", () => {
     expect(ancestors("/c/cs_unknown")).toEqual(["'none'"]);
     expect(ancestors("/settings")).toEqual(["'none'"]);
     expect(() => ancestors("/c/cs_01", ["*"])).toThrow(TypeError);
+  });
+
+  it("ends with report-uri and report-to only when a report endpoint is set (STA-3979)", () => {
+    expect(contentSecurityPolicy(new CspConfig())).not.toContain("report-");
+    class ReportingCspConfig extends CspConfig {
+      override reportEndpoint = "https://csp.acme.example/r";
+    }
+    const policy = contentSecurityPolicy(new ReportingCspConfig());
+    expect(policy.endsWith("; report-uri https://csp.acme.example/r; report-to csp")).toBe(true);
+    expect(directives(policy).get("report-to")).toEqual(["csp"]);
   });
 });

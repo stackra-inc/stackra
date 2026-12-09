@@ -69,6 +69,8 @@ describe("CspConfig", () => {
       hstsIncludeSubDomains: true,
       hstsPreload: false,
       referrerPolicy: "strict-origin-when-cross-origin",
+      crossOriginResourcePolicy: "same-site",
+      reportEndpoint: "",
       permissionsAllow: {},
       frameAncestors: {},
       thirdPartyScripts: {},

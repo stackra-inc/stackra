@@ -20,6 +20,7 @@ import { Field, Int, registerSchemas, Schema } from "@stackra/validation";
 
 import { CSP_OPTIONS_SCHEMA } from "#core/constants/csp-options-schema.constant";
 import type { CspWaiver } from "#core/types/csp-waiver.type";
+import type { CrossOriginResourcePolicy } from "#core/types/cross-origin-resource-policy.type";
 import type { PermissionsFeature } from "#core/types/permissions-feature.type";
 import type { ReferrerPolicy } from "#core/types/referrer-policy.type";
 
@@ -43,6 +44,15 @@ export class CspOptions extends Schema {
   // reason: a closed set of header tokens kept as a string-literal union, with no `X$`
   @Field(CSP_OPTIONS_SCHEMA.shape.referrerPolicy)
   referrerPolicy: ReferrerPolicy = "strict-origin-when-cross-origin";
+
+  /**
+   * The `Cross-Origin-Resource-Policy` header: who may embed a response with a no-cors request. `same-site` by default,
+   * so another site cannot pull the response into its page; `cross-origin` for a host that serves assets to other sites
+   * (a media CDN), `same-origin` for the narrowest (STA-3979).
+   */
+  // reason: a closed set of header tokens kept as a string-literal union, with no `X$`
+  @Field(CSP_OPTIONS_SCHEMA.shape.crossOriginResourcePolicy)
+  crossOriginResourcePolicy: CrossOriginResourcePolicy = "same-site";
 
   /** Baseline features the host turns back on, each with its sources (`{ camera: ["self"] }` for a till's scanner). */
   // reason: a partial record keyed by feature name; the shipped schema checks each source
@@ -92,6 +102,14 @@ export class CspOptions extends Schema {
    * included). A deployed environment refuses it unless `waiver` is set.
    */
   reportOnly = false;
+
+  /**
+   * Where browsers send CSP violation reports: an `https://` URL or an absolute path on the same origin
+   * (`/csp-report`). Empty, the default, sends none. When set, the policy ends with `report-uri` and `report-to csp`
+   * and every response carries `Reporting-Endpoints: csp="<endpoint>"`, so a violation of an enforced policy, and
+   * every one while `reportOnly`, reaches the collector (STA-3979).
+   */
+  reportEndpoint = "";
 
   /** HSTS covers every subdomain of the host too. */
   hstsIncludeSubDomains = true;
