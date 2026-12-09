@@ -33,6 +33,21 @@
       }
     },
     {
+      "port": "CloudflareResources",
+      "key": "runway.CloudflareResources",
+      "candidates": ["cloudflare_api_resources", "memory"],
+      "classes": {
+        "cloudflare_api_resources": {
+          "class": "CloudflareApiResourcesDriver",
+          "from": "@stackra/runway/node"
+        },
+        "memory": {
+          "class": "MemoryCloudflareResourcesDriver",
+          "from": "@stackra/runway/node"
+        }
+      }
+    },
+    {
       "port": "HyperdriveConfigs",
       "key": "runway.HyperdriveConfigs",
       "candidates": ["cloudflare", "memory"],
@@ -525,6 +540,16 @@
       "entry": "node"
     },
     {
+      "name": "resources",
+      "aliases": [],
+      "hidden": false,
+      "audit": false,
+      "bin": true,
+      "class": "RunwayResourcesCommand",
+      "file": "src/node/commands/runway-resources.command.ts",
+      "entry": "node"
+    },
+    {
       "name": "rollback",
       "aliases": [],
       "hidden": false,
@@ -616,6 +641,10 @@
     "runway.CacheMode": {
       "type": "string",
       "enum": ["serverless", "nodes"]
+    },
+    "runway.CloudflareResourceKind": {
+      "type": "string",
+      "enum": ["queue", "bucket", "kv"]
     },
     "runway.DataChangeKind": {
       "type": "string",
