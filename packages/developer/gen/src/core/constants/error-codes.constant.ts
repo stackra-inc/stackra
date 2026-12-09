@@ -1867,6 +1867,15 @@ export const ERROR_CODES: readonly ErrorCodeEntry[] = [
     fix: "Move it out of gen's folder, or delete it if it is a leftover.",
   },
   {
+    code: "engine_output_in_member",
+    tool: "gen",
+    group: "Apps: Expo and Encore",
+    anchor: "apps-expo-and-encore",
+    cause:
+      "A service holds engine output an older Stackra wrote there (`stackra-encore/`, the app file, the wiring suite); it lives outside the source tree now.",
+    fix: "Run `stackra gen`, delete what it names, and commit the deletion.",
+  },
+  {
     code: "docs_config_invalid",
     tool: "gen",
     group: "Docs site",
@@ -2068,8 +2077,17 @@ export const ERROR_CODES: readonly ErrorCodeEntry[] = [
     tool: "check",
     group: "Repository rules",
     anchor: "repository-rules",
-    cause: "`.gitignore` does not ignore `.stackra/`, or a service's `encore.app`.",
-    fix: "Add the lines the message names.",
+    cause: "`.gitignore` does not ignore `.stackra/`.",
+    fix: "Add the line the message names.",
+  },
+  {
+    code: "engine-output-committed",
+    tool: "check",
+    group: "Repository rules",
+    anchor: "repository-rules",
+    cause:
+      "A member holds engine output (`stackra-encore/`, an `encore.app` beside its `stackra.config.ts`): the engine tree lives outside the source tree since 0.37.",
+    fix: "Run `stackra gen`, delete what is left, and commit the deletion.",
   },
   {
     code: "ignored-goldens",

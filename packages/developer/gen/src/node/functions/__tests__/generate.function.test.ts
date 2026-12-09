@@ -24,23 +24,36 @@
  *          (STA-2866); and an app whose `src/` holds the `functions/` and `constants/` groups generates clean
  *          (STA-2937); a `@Deprecated` service and field land in the manifest's `deprecations` and the field's
  *          schema, and the action injecting the service is warned `deprecated_use` while the run still writes
- *          (STA-2836); and a service's compiled migrations and their Encore copies are committed output (STA-2788):
+ *          (STA-2836); and a service's compiled migration stream is committed output (STA-2788), its engine copy
+ *          engine-tree output written only into the engine root (ADR 0091, amendment of 2026-12-09):
  *          written deterministically, and a check fails on committed SQL edited by hand, on sources the committed SQL
  *          has not caught up with, on a missing file and on a leftover one (which a write run deletes), while a
  *          manifests pass leaves them alone; and `stackra gen`'s own order (a manifests pass, then a full run, twice)
  *          writes nothing the second time: 0.34.0's manifests pass deleted every compiled file and the full run wrote
- *          them back, so each run rewrote them all (STA-3462, R18).
+ *          them back, so each run rewrote them all (STA-3462, R18). A service's engine tree is written only with an
+ *          engine root, links the member beside it, and never lands in the member; an older Stackra's engine output
+ *          in the member is refused by a check (`engine_output_in_member`) and deleted by a write run, a file gen did
+ *          not write there kept and warned.
  * Boundary: test only; writes the shop fixture under `.cache/` and runs gen on it.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0294 (decisions 10 and 22); ADR 0295 (decision 5); ADR 0159
  *                     (2026-10-23 note: the SHA-256 lock); STA-2160; ADR 0294 (amendment of 2026-11-30, STA-2937);
- *                     STA-2877; STA-2788.
+ *                     STA-2877; STA-2788; ADR 0091 (amendment of 2026-12-09); STA-3916.
  */
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import {
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  readFileSync,
+  readlinkSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { basename, dirname, join } from "node:path";
 
 import { describe, expect, it } from "@stackra/testing";
 
+import { GENERATED_NOTICE } from "#core/constants/generated-notice.constant";
 import { generate } from "#node/functions/generate.function";
 import { SHOP_SOURCES } from "#node/__tests__/fixtures/shop-sources.fixture";
 import { writeFixtureMember } from "#node/__tests__/fixtures/write-fixture-member";
@@ -811,6 +824,12 @@ function encoreService(sideEffects: boolean | undefined): string {
   return root;
 }
 
+/**
+ * The engine root a test gives a member: outside the member, beside the fixture workspace, as `engineRootOf` puts it
+ * outside the source tree (ADR 0091, amendment of 2026-12-09).
+ */
+const engineOf = (root: string): string => join(dirname(root), ".engine", basename(root));
+
 describe("generate's Encore side effects (STA-2794)", () => {
   it('refuses a service whose package.json says "sideEffects": false, and writes nothing', async () => {
     const root = encoreService(false);
@@ -822,13 +841,83 @@ describe("generate's Encore side effects (STA-2794)", () => {
     expect(existsSync(join(root, "stackra-encore"))).toBe(false);
   });
 
-  it("writes the Encore files of a service without the field, or with it true", async () => {
+  it("writes the Encore files of a service without the field, or with it true, into its engine root", async () => {
     for (const sideEffects of [undefined, true]) {
       const root = encoreService(sideEffects);
-      const result = await generate(root);
+      const result = await generate(root, { engine: engineOf(root) });
       expect(result.errors).toEqual([]);
       expect(result.changed.some((path) => path.startsWith("stackra-encore/ledger/"))).toBe(true);
+      expect(existsSync(join(engineOf(root), "stackra-encore/ledger/encore.service.ts"))).toBe(
+        true,
+      );
+      expect(existsSync(join(root, "stackra-encore"))).toBe(false);
     }
+  });
+});
+
+describe("generate's engine tree outside the member (ADR 0091, amendment of 2026-12-09)", () => {
+  it("writes no engine file anywhere without an engine root, and none ever into the member", async () => {
+    const root = encoreService(undefined);
+    const result = await generate(root);
+    expect(result.errors).toEqual([]);
+    expect(result.changed.some((path) => path.includes("stackra-encore"))).toBe(false);
+    expect(result.changed).not.toContain("encore.app");
+    for (const path of ["stackra-encore", "encore.app", ".stackra/vitest.wiring.config.ts"])
+      expect(existsSync(join(root, path)), path).toBe(false);
+    expect((await generate(root, { check: true })).changed).toEqual([]);
+  });
+
+  it("links the member into the engine root and writes the engine files there, changing nothing twice", async () => {
+    const root = encoreService(undefined);
+    const engine = engineOf(root);
+    expect((await generate(root, { engine })).errors).toEqual([]);
+    expect(JSON.parse(readFileSync(join(engine, "encore.app"), "utf8"))).toMatchObject({
+      lang: "typescript",
+    });
+    for (const name of ["package.json", "src"])
+      expect(lstatSync(join(engine, name)).isSymbolicLink(), name).toBe(true);
+    expect(readlinkSync(join(engine, "src"))).toBe(join(root, "src"));
+    expect((await generate(root, { engine })).changed).toEqual([]);
+    // The engine's own folders in its root are kept by a later run.
+    mkdirSync(join(engine, ".encore"));
+    expect((await generate(root, { engine })).changed).toEqual([]);
+    expect(existsSync(join(engine, ".encore"))).toBe(true);
+  });
+
+  it("refuses an older Stackra's engine output in the member under --check, and deletes gen's own on a write", async () => {
+    const root = encoreService(undefined);
+    const header = `// ${GENERATED_NOTICE}\n`;
+    const legacy: Record<string, string> = {
+      "encore.app": '{ "id": "", "lang": "typescript" }\n',
+      "stackra-encore/ledger/api.ts": `${header}export const api = 1;\n`,
+      "stackra-encore/ledger/migrations/0001_ledger_0001_create.up.sql": "create table x ();\n",
+      ".stackra/vitest.wiring.config.ts": `${header}export default {};\n`,
+    };
+    for (const [path, content] of Object.entries(legacy)) {
+      mkdirSync(dirname(join(root, path)), { recursive: true });
+      writeFileSync(join(root, path), content);
+    }
+    const check = await generate(root, { check: true });
+    expect(check.errors.map((error) => error.code)).toEqual(["engine_output_in_member"]);
+    for (const path of Object.keys(legacy)) expect(existsSync(join(root, path)), path).toBe(true);
+    const written = await generate(root);
+    expect(written.errors).toEqual([]);
+    expect(written.changed).toEqual(expect.arrayContaining(Object.keys(legacy)));
+    for (const path of Object.keys(legacy)) expect(existsSync(join(root, path)), path).toBe(false);
+    expect(existsSync(join(root, "stackra-encore"))).toBe(false);
+    expect((await generate(root, { check: true })).errors).toEqual([]);
+  });
+
+  it("keeps and names a file in the member's old engine folder that gen did not write", async () => {
+    const root = encoreService(undefined);
+    mkdirSync(join(root, "stackra-encore/ledger"), { recursive: true });
+    writeFileSync(join(root, "stackra-encore/ledger/mine.ts"), "export const mine = 1;\n");
+    const result = await generate(root);
+    expect(result.errors).toEqual([]);
+    expect(result.warnings?.map((warning) => [warning.code, warning.file])).toEqual(
+      expect.arrayContaining([["generated_folder_authored_file", "stackra-encore/ledger/mine.ts"]]),
+    );
+    expect(existsSync(join(root, "stackra-encore/ledger/mine.ts"))).toBe(true);
   });
 });
 
@@ -895,35 +984,39 @@ function migratedService(first = classMigrationSource("CreateOrders", "orders"))
   return root;
 }
 
-/** The compiled stream of the fixture service and its Encore copy. */
+/** The compiled stream of the fixture service, and its engine copy (in the engine root, never committed). */
 const UP = ".stackra/migrations/0001_orders_0001_create_orders.up.sql";
 const DOWN = ".stackra/migrations/0001_orders_0001_create_orders.down.sql";
 const ENCORE_UP = "stackra-encore/orders/migrations/0001_orders_0001_create_orders.up.sql";
 
 describe("generate's committed compiled migrations (STA-2788)", () => {
-  it("writes the compiled stream and its Encore copy, then a check finds nothing to change", async () => {
+  it("writes the compiled stream and its engine copy, then a check finds nothing to change", async () => {
     const root = migratedService();
-    const first = await generate(root);
+    const engine = engineOf(root);
+    const first = await generate(root, { engine });
     expect(first.errors).toEqual([]);
     expect(first.changed).toEqual(expect.arrayContaining([UP, DOWN, ENCORE_UP]));
     expect(readFileSync(join(root, UP), "utf8")).toContain(
       'create table "orders"."orders" ("id" text primary key);',
     );
-    expect(readFileSync(join(root, ENCORE_UP), "utf8")).toBe(readFileSync(join(root, UP), "utf8"));
+    // The engine copy is derived from the committed stream, in the engine root only.
+    expect(readFileSync(join(engine, ENCORE_UP), "utf8")).toBe(
+      readFileSync(join(root, UP), "utf8"),
+    );
+    expect(existsSync(join(root, ENCORE_UP))).toBe(false);
     // Deterministic: a second run and a check change nothing.
-    expect((await generate(root)).changed).toEqual([]);
+    expect((await generate(root, { engine })).changed).toEqual([]);
     expect((await generate(root, { check: true })).changed).toEqual([]);
   });
 
   it("fails a check when the committed SQL was edited by hand, and writes nothing", async () => {
     const root = migratedService();
     expect((await generate(root)).errors).toEqual([]);
-    // A hand edit to the committed SQL (what a deploy would apply) and to its Encore copy.
+    // A hand edit to the committed SQL (what a deploy would apply).
     writeFileSync(join(root, UP), "drop table orders;\n");
-    writeFileSync(join(root, ENCORE_UP), "drop table orders;\n");
     const check = await generate(root, { check: true });
     expect(check.errors).toEqual([]);
-    expect(check.changed).toEqual(expect.arrayContaining([UP, ENCORE_UP]));
+    expect(check.changed).toEqual(expect.arrayContaining([UP]));
     expect(readFileSync(join(root, UP), "utf8")).toBe("drop table orders;\n");
   });
 
@@ -934,10 +1027,10 @@ describe("generate's committed compiled migrations (STA-2788)", () => {
     // The same service after its migration changed (a fresh member: Node caches an imported migration by path).
     const root = migratedService(classMigrationSource("CreateOrders", "purchases"));
     expect((await generate(root)).errors).toEqual([]);
-    for (const path of [UP, DOWN, ENCORE_UP])
+    for (const path of [UP, DOWN])
       writeFileSync(join(root, path), readFileSync(join(before, path), "utf8"));
     expect([...(await generate(root, { check: true })).changed].toSorted()).toEqual(
-      [UP, DOWN, ENCORE_UP].toSorted(),
+      [UP, DOWN].toSorted(),
     );
   });
 
@@ -945,40 +1038,45 @@ describe("generate's committed compiled migrations (STA-2788)", () => {
     const root = migratedService();
     expect((await generate(root)).errors).toEqual([]);
     rmSync(join(root, UP));
-    rmSync(join(root, ENCORE_UP));
     rmSync(join(root, ".stackra/gen"), { recursive: true, force: true });
     const check = await generate(root, { check: true });
-    expect([...check.changed].toSorted()).toEqual([UP, ENCORE_UP].toSorted());
+    expect([...check.changed]).toEqual([UP]);
   });
 
-  // A locked migration cannot be removed (STA-2160), so the leftovers are planted: a compiled file and its Encore copy
+  // A locked migration cannot be removed (STA-2160), so the leftovers are planted: a compiled file and its engine copy
   // that no migration produces any more, as a renumbering before the lock left them.
-  it("reports, then deletes, a compiled file and its Encore copy that no migration produces", async () => {
+  it("reports, then deletes, a compiled file and its engine copy that no migration produces", async () => {
     const root = migratedService();
-    expect((await generate(root)).errors).toEqual([]);
-    const stale = [
-      ".stackra/migrations/0002_orders_0002_create_refunds.up.sql",
-      "stackra-encore/orders/migrations/0002_orders_0002_create_refunds.up.sql",
-    ];
-    for (const path of stale)
-      writeFileSync(join(root, path), 'create table "orders"."refunds" ();\n');
-    expect((await generate(root, { check: true })).changed).toEqual(expect.arrayContaining(stale));
-    for (const path of stale) expect(existsSync(join(root, path)), path).toBe(true);
-    expect((await generate(root)).changed).toEqual(expect.arrayContaining(stale));
-    for (const path of stale) expect(existsSync(join(root, path)), path).toBe(false);
+    const engine = engineOf(root);
+    expect((await generate(root, { engine })).errors).toEqual([]);
+    const stale = ".stackra/migrations/0002_orders_0002_create_refunds.up.sql";
+    const staleCopy = "stackra-encore/orders/migrations/0002_orders_0002_create_refunds.up.sql";
+    writeFileSync(join(root, stale), 'create table "orders"."refunds" ();\n');
+    writeFileSync(join(engine, staleCopy), 'create table "orders"."refunds" ();\n');
+    expect((await generate(root, { check: true })).changed).toEqual([stale]);
+    expect(existsSync(join(root, stale))).toBe(true);
+    expect((await generate(root, { engine })).changed).toEqual(
+      expect.arrayContaining([stale, staleCopy]),
+    );
+    expect(existsSync(join(root, stale))).toBe(false);
+    expect(existsSync(join(engine, staleCopy))).toBe(false);
   });
 
   it("writes nothing on a second `stackra gen`: a manifests pass, then a full run, twice (R18)", async () => {
     const root = migratedService();
+    const engine = engineOf(root);
     // The first `stackra gen`: pass 1 writes the manifest, pass 2 the rest.
-    expect((await generate(root, { pass: "manifests" })).errors).toEqual([]);
-    expect((await generate(root)).changed).toEqual(expect.arrayContaining([UP, DOWN, ENCORE_UP]));
+    expect((await generate(root, { pass: "manifests", engine })).errors).toEqual([]);
+    expect((await generate(root, { engine })).changed).toEqual(
+      expect.arrayContaining([UP, DOWN, ENCORE_UP]),
+    );
     // The second one: neither pass deletes or rewrites a compiled migration, nor anything else.
-    const manifests = await generate(root, { pass: "manifests" });
+    const manifests = await generate(root, { pass: "manifests", engine });
     expect(manifests.errors).toEqual([]);
     expect(manifests.changed).toEqual([]);
-    expect((await generate(root)).changed).toEqual([]);
-    for (const path of [UP, DOWN, ENCORE_UP]) expect(existsSync(join(root, path)), path).toBe(true);
+    expect((await generate(root, { engine })).changed).toEqual([]);
+    for (const path of [UP, DOWN]) expect(existsSync(join(root, path)), path).toBe(true);
+    expect(existsSync(join(engine, ENCORE_UP))).toBe(true);
   });
 
   it("leaves the committed migrations alone in a manifests pass, which compiles none", async () => {
@@ -987,7 +1085,6 @@ describe("generate's committed compiled migrations (STA-2788)", () => {
     const manifests = await generate(root, { pass: "manifests" });
     expect(manifests.changed).not.toContain(UP);
     expect(existsSync(join(root, UP))).toBe(true);
-    expect(existsSync(join(root, ENCORE_UP))).toBe(true);
   });
 });
 

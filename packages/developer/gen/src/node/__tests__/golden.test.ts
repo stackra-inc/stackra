@@ -5,7 +5,9 @@
  *          runs over its members in order, and every file the runs wrote or changed (outside `node_modules`) must
  *          equal the committed tree in `<fixture>/expected/`, and the refusals and warnings must equal
  *          `<fixture>/refusals.json`. A fixture's input overlays its base's, which may overlay its own base.
- *          A clean member is also checked again (`check: true`) and must report nothing stale. With
+ *          A clean member is also checked again (`check: true`) and must report nothing stale. A service's engine tree
+ *          is written into its engine root `<workspace>/.engine/<member>` (outside the member, ADR 0091 amendment of
+ *          2026-12-09), so the expected tree records it under `.engine/` and links are never recorded. With
  *          `UPDATE_GOLDEN=1` the run rewrites `expected/` and `refusals.json` instead of comparing; that is the only
  *          way the expected output changes, and its diff is reviewed like code.
  * Boundary: test only; reads `__golden__/`, writes only `.cache/golden/` (gitignored) and, with `UPDATE_GOLDEN=1`,
@@ -17,7 +19,8 @@
  *           Absolute fixture paths are written as `<workspace>`, so the snapshots do not depend on the machine.
  * Runtime: node (vitest)
  * Governing contract: STA-1320 (freeze gen's interface: generated file set, paths and refusal codes); ADR 0294
- *                     (decisions 10 and 22); ADR 0295 (decision 5); ADR 0022 (test placement).
+ *                     (decisions 10 and 22); ADR 0295 (decision 5); ADR 0022 (test placement); ADR 0091 (amendment of
+ *                     2026-12-09); STA-3916.
  */
 import {
   cpSync,
@@ -140,13 +143,16 @@ const FIXTURES: readonly GoldenFixture[] = [
   { name: "refusal-client-unknown", base: "consumer", members: ["services/channels"] },
 ];
 
-/** Every file under `root`, relative and `/`-separated, sorted; `node_modules` is skipped. */
+/**
+ * Every file under `root`, relative and `/`-separated, sorted; `node_modules` is skipped, and so is every link (the
+ * engine tree links the member's own entries, which the snapshot already holds at their own path).
+ */
 function filesUnder(root: string): string[] {
   if (!existsSync(root)) return [];
   const found: string[] = [];
   const walk = (folder: string): void => {
     for (const entry of readdirSync(folder, { withFileTypes: true })) {
-      if (entry.name === "node_modules") continue;
+      if (entry.name === "node_modules" || entry.isSymbolicLink()) continue;
       const path = join(folder, entry.name);
       if (entry.isDirectory()) walk(path);
       else found.push(relative(root, path).split(sep).join("/"));
@@ -174,6 +180,9 @@ function copyInput(fixture: string, target: string): void {
     cpSync(join(input, path), join(target, mapped));
   }
 }
+
+/** The folder of the fixture workspace that holds each member's engine root, as `engineRootOf` mirrors members. */
+const ENGINE = ".engine";
 
 /** The workspace's files and their content, absolute paths written as `<workspace>`. */
 function snapshot(workspace: string): Map<string, string> {
@@ -212,7 +221,9 @@ describe("gen golden snapshots (STA-1320)", () => {
         const refusals: GoldenRefusal[] = [];
         for (const member of fixture.members) {
           const root = join(workspace, member);
-          const result = await generate(root);
+          // The engine tree goes to an engine root outside the member: here `<workspace>/.engine/<member>`, so the
+          // golden records it under `.engine/` and shows that nothing of it lands in the member (ADR 0091, 2026-12-09).
+          const result = await generate(root, { engine: join(workspace, ENGINE, member) });
           // A warning is recorded too, so a new one shows up here (STA-340); a refusal carries no severity.
           for (const error of [...(result.warnings ?? []), ...result.errors]) {
             refusals.push({

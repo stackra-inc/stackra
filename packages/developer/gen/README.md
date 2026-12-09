@@ -637,11 +637,34 @@ Metro config sets `babelTransformerPath` to `@stackra/gen/metro-transformer`.
 
 ## Encore jobs and queues
 
-A service's full run writes `encore.app` at the member root, `{ "id": "", "lang": "typescript" }`, gitignored; the
-Encore app root is the member, the generated services stay in `.stackra/encore/<svc>/` (ADR 0091 decision 2, amended
-2026-11-09). The id is always empty: the runtime runs locally with no hosted link and keeps its own random local
-identity in the member's gitignored `.encore/` folder, which gen never touches (plan items V13 and V2). Gen reads
-nothing from the root runway for it.
+### The engine tree, outside the source tree (ADR 0091, amendment of 2026-12-09)
+
+A service's full run produces its engine tree (`isEngineOutput`): `encore.app`, `{ "id": "", "lang": "typescript" }`,
+the generated services in `stackra-encore/<member>/` with the engine's copy of the compiled migrations, and the wiring
+suite with its config (`.stackra/tests/encore-wiring.test.ts`, `.stackra/vitest.wiring.config.ts`). Gen never writes
+it into the member, and `--check` never compares it:
+
+| Run                                                         | Engine tree                                                      |
+| ----------------------------------------------------------- | ---------------------------------------------------------------- |
+| `stackra gen`, `stackra gen --check`, `generate(root)`      | not written anywhere                                             |
+| `stackra gen --engine`, `generate(root, { engine })`        | written into the engine root (`writeEngineTree`)                 |
+| `stackra dev` of a service on the engine, `--tier wiring`   | written into the engine root, and the engine starts there        |
+| a member of an existing Encore app (below)                  | written into the member and committed, as before                 |
+
+The engine root is `engineRootOf(member)` of `@stackra/runway/node`: `<cache>/apps/<workspace hash>/<member path>`
+in the per-user engine cache (`$STACKRA_ENGINE_CACHE`, else `$XDG_CACHE_HOME/stackra/engine`, else
+`~/.cache/stackra/engine`). `writeEngineTree` makes each folder that holds an engine file real and links every other
+member entry beside it (`src`, `node_modules`, `.stackra/entry`, `package.json`, `tsconfig.json`, …), so the engine
+resolves the member's `#` imports, packages and relative imports as if it ran in the member. It writes only changed
+files, deletes an engine file a later run no longer produces and a link whose member entry is gone, and keeps the
+engine's own `.encore/` and `encore.gen/`. The app id is always empty: the runtime runs locally with no hosted link
+and keeps its own random local identity in the engine root's `.encore/` (plan items V13 and V2). Gen reads nothing
+from the root runway for it.
+
+What an older version wrote into the member (gen's files in `stackra-encore/`, its `encore.app`, the wiring suite
+and config) is deleted by a write run and refused by `--check` (`engine_output_in_member`); a file there gen did not
+write is kept and named in the warning `generated_folder_authored_file`. The repository check
+`engine-output-committed` reports the same paths when they are tracked or untracked-but-unignored.
 
 **Removed in 0.34.0 (BREAKING):** the engine block in the runway file is removed; delete `providers.encore` when
 upgrading. A root runway (the `runway.yaml` beside `pnpm-workspace.yaml`) that still carries the block, empty or
@@ -677,7 +700,8 @@ amendment of 2026-11-30; STA-2932). Its full run then:
   (`schedulesCronJobId`); a locked or adopted id (`encore.crons`) still wins. A CronJob id is unique across the app,
   and two members that host one package (`@stackra/data-maintenance`, say) run the same cron keys. HTTP paths are app-wide too: two members that host a package exposing routes declare the same path, which Encore refuses when it parses the app; gen checks routes per member only, so host such a package in one member. The Encore copy of each migration also lets a role another database of the
   app created at the same moment pass (`unique_violation`), since Encore migrates the app's databases at once.
-- treats `stackra-encore/`, `.stackra/entry/` and `.stackra/gen/` as committed output, since Encore Cloud builds the
+- treats `stackra-encore/`, `.stackra/entry/` and `.stackra/gen/` as committed output, written into the member (the
+  one exception to the engine root, amendment of 2026-12-09), since Encore Cloud builds the
   app from git and runs no gen. `stackra gen --check` fails on a missing file there as on a changed one, on a
   leftover file in `stackra-encore/`, and on a drifted tsconfig block; a write run deletes the leftover. When git
   ignores any of these files, gen warns `runtime_output_ignored`. The app's hand-written services are never touched.
