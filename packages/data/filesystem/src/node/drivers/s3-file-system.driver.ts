@@ -19,11 +19,14 @@
  *           presigned by a second client that computes no request checksum (a checksum of the empty body at signing time
  *           would refuse the browser's real bytes), so the writes keep the SDK's default checksums; the bucket's CORS
  *           rule must allow `content-type` on `PUT`. The size is not signed (a browser sets Content-Length itself): the
- *           caller checks it after the upload (media's claim does). Took over `S3MediaDiskDriver` (stackra-226).
+ *           caller checks it after the upload (media's claim does). Took over `S3MediaDiskDriver` (stackra-226). Both
+ *           clients are bounded by `awsClientOptions` with `filesystem.s3.timeout` (60 s by default: a server-side copy
+ *           of a large range is quiet before S3 answers), a 3 s connection timeout and two attempts, so a hung request
+ *           ends as a timeout instead of waiting forever.
  * Runtime: node
  * Governing contract: ADR 0222 (decision 1: S3, R2 and MinIO drivers); ADR 0234 (decision 7); ADR 0173 (secrets);
  *                     ADR 0294 (decision 16); ADR 0413 (streamed writes); ADR 0222 (decision 2: presigned uploads);
- *                     ADR 0465.
+ *                     ADR 0465; ADR 0260 (amendment 2026-12-09, STA-3923).
  */
 import {
   AbortMultipartUploadCommand,
@@ -46,6 +49,7 @@ import type {
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { Driver } from "@stackra/container";
 import { Duration } from "@stackra/contracts";
+import { awsClientOptions } from "@stackra/transport";
 
 import type { FilesystemConfig } from "#config/filesystem.config";
 import { FileSystem } from "#contracts/ports/file-system.port";
@@ -143,14 +147,20 @@ export class S3FileSystemDriver extends Driver(FileSystem) {
    */
   constructor(config: FilesystemConfig) {
     super();
-    const { bucket, region, endpoint, forcePathStyle } = config.s3;
+    const { bucket, region, endpoint, forcePathStyle, timeout } = config.s3;
     if (bucket === "")
       throw new TypeError("The s3 disk needs a bucket: set `filesystem.s3.bucket`");
     this.bucket = bucket;
     this.base = config.url;
     const options = { region, forcePathStyle, ...(endpoint === null ? {} : { endpoint }) };
-    this.client = new S3Client(options);
-    this.signer = new S3Client({ ...options, requestChecksumCalculation: "WHEN_REQUIRED" });
+    // Both clients are bounded the same way (the lint rule reads `awsClientOptions` at each constructor call). The
+    // signer only computes presigned URLs locally, but a client left unbounded would be the next one a change reuses.
+    this.client = new S3Client({ ...awsClientOptions({ timeout }), ...options });
+    this.signer = new S3Client({
+      ...awsClientOptions({ timeout }),
+      ...options,
+      requestChecksumCalculation: "WHEN_REQUIRED",
+    });
   }
 
   /** Whether an object is stored under `path` (a HEAD request). */

@@ -105,7 +105,13 @@ config:
       bucket: acme-files
       region: auto
       endpoint: https://<account>.r2.cloudflarestorage.com
+      timeout: PT60S # how long one S3 request may sit without data; default 60 s, at most five minutes
 ```
+
+`s3.timeout` bounds both clients of the S3 driver (and the `guard_duty` scanner of `@stackra/media`) through
+`awsClientOptions` of `@stackra/transport` (ADR 0260, amendment 2026-12-09), with a 3 s connection timeout and two
+attempts. It is above the 10 s of an ordinary call because a server-side copy of a large range is quiet for a while before
+S3 answers.
 
 No credential is configuration. The S3 driver uses the AWS SDK's default chain (`AWS_ACCESS_KEY_ID` and
 `AWS_SECRET_ACCESS_KEY`, which runway syncs from SOPS, or an instance role). The GCS driver reads Application

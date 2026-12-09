@@ -4,9 +4,9 @@
  *          batch at 20 events, sends what waits when `AppState` goes to `background` (not on other states), and keeps
  *          a failed batch for the next flush.
  * Boundary: test only. React Native does not load in vitest, so `react-native` is replaced by an `AppState` whose
- *           listener the test calls; `fetch` is stubbed, no network.
+ *           listener the test calls; `fetch` is stubbed (the driver's call passes it one `Request`), no network.
  * Runtime: node (vitest)
- * Governing contract: ADR 0022; ADR 0269; ADR 0298.
+ * Governing contract: ADR 0022; ADR 0269; ADR 0298; ADR 0260 (amendment 2026-12-09, STA-3923).
  */
 import { buildConfig } from "@stackra/config";
 import { afterEach, beforeEach, describe, expect, it } from "@stackra/testing";
@@ -51,9 +51,12 @@ function answer(status = 200) {
 }
 
 /** The event names of the `index`th request. */
-function sent(fetch: ReturnType<typeof answer>, index = 0): string[] {
-  const [, init] = fetch.mock.calls[index] as unknown as [string, RequestInit];
-  return JSON.parse(String(init.body)).batch.map((event: { event: string }) => event.event);
+async function sent(fetch: ReturnType<typeof answer>, index = 0): Promise<string[]> {
+  const [request] = fetch.mock.calls[index] as unknown as [Request];
+  // cloned: a body reads once, and a test asks for the same request more than once
+  return ((await request.clone().json()) as { batch: { event: string }[] }).batch.map(
+    (event) => event.event,
+  );
 }
 
 /** Moves the app to `state`, as React Native would, and lets the flush settle. */
@@ -84,8 +87,8 @@ describe("native PosthogAnalyticsDriver", () => {
     expect(fetch).not.toHaveBeenCalled();
     await driver.send(deliveries(1, 19));
     expect(fetch).toHaveBeenCalledTimes(1);
-    expect(sent(fetch)).toHaveLength(20);
-    expect(sent(fetch)[19]).toBe("e.19");
+    expect(await sent(fetch)).toHaveLength(20);
+    expect((await sent(fetch))[19]).toBe("e.19");
   });
 
   it("sends what waits when the app goes to the background, and only then", async () => {
@@ -95,7 +98,7 @@ describe("native PosthogAnalyticsDriver", () => {
     await moveTo("inactive");
     expect(fetch).not.toHaveBeenCalled();
     await moveTo("background");
-    expect(sent(fetch)).toEqual(["e.0", "e.1"]);
+    expect(await sent(fetch)).toEqual(["e.0", "e.1"]);
     await moveTo("background");
     expect(fetch).toHaveBeenCalledTimes(1);
   });
@@ -108,7 +111,7 @@ describe("native PosthogAnalyticsDriver", () => {
     const fetch = answer();
     await driver.send(deliveries(1, 2));
     await moveTo("background");
-    expect(sent(fetch)).toEqual(["e.0", "e.1", "e.2"]);
+    expect(await sent(fetch)).toEqual(["e.0", "e.1", "e.2"]);
   });
 
   it("accepts a batch of 20 even when its post fails, keeping it for the next flush", async () => {
@@ -117,7 +120,7 @@ describe("native PosthogAnalyticsDriver", () => {
     await expect(driver.send(deliveries(20))).resolves.toBeUndefined();
     const fetch = answer();
     await moveTo("background");
-    expect(sent(fetch)).toHaveLength(20);
+    expect(await sent(fetch)).toHaveLength(20);
   });
 
   it("still posts a batch when the runtime has no global crypto", async () => {

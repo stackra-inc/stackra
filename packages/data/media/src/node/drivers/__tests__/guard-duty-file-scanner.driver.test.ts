@@ -6,10 +6,11 @@
  *          the caller (STA-669); a caller that passes the size it stat'ed (a tus upload's claim) gets `clean` for a clean
  *          tag on an object of that size and `pending` for another size, with neither its read nor a GET, and the other
  *          statuses as before; an object with no version (an unversioned bucket) is refused before any tag is read;
- *          a config without a bucket is refused.
+ *          a config without a bucket is refused; the client is bounded by `awsClientOptions` with `filesystem.s3.timeout`,
+ *          a 3 s connection timeout and two attempts.
  * Boundary: test only; `S3Client.prototype.send` is replaced by an in-memory object, so no request leaves the process.
  * Runtime: node (vitest)
- * Governing contract: ADR 0022; ADR 0269; ADR 0354; ADR 0222; STA-669.
+ * Governing contract: ADR 0022; ADR 0269; ADR 0354; ADR 0222; STA-669; ADR 0260 (amendment 2026-12-09, STA-3923).
  */
 import {
   GetObjectCommand,
@@ -18,6 +19,7 @@ import {
   S3Client,
 } from "@aws-sdk/client-s3";
 import { buildConfig } from "@stackra/config";
+import { Duration } from "@stackra/contracts";
 import { FilesystemConfig } from "@stackra/filesystem";
 import { afterEach, describe, expect, it } from "@stackra/testing";
 import { vi } from "vitest";
@@ -80,7 +82,13 @@ function scanner(object: FakeObject) {
   const driver = new GuardDutyFileScannerDriver(
     buildConfig(FilesystemConfig, {
       values: {
-        s3: { bucket: "acme-files", region: "me-central-1", endpoint: null, forcePathStyle: false },
+        s3: {
+          bucket: "acme-files",
+          region: "me-central-1",
+          endpoint: null,
+          forcePathStyle: false,
+          timeout: Duration.seconds(60),
+        },
       },
     }),
   );
@@ -103,6 +111,31 @@ afterEach(() => {
 });
 
 describe("GuardDutyFileScannerDriver", () => {
+  it("bounds its client with filesystem.s3.timeout, a 3 s connection timeout and two attempts", async () => {
+    const driver = new GuardDutyFileScannerDriver(
+      buildConfig(FilesystemConfig, {
+        values: {
+          s3: {
+            bucket: "acme-files",
+            region: "us-east-1",
+            endpoint: null,
+            forcePathStyle: false,
+            timeout: Duration.seconds(9),
+          },
+        },
+      }),
+    );
+    // the SDK keeps the handler's options as a promise on the handler it builds from `awsClientOptions`
+    const handler = driver.client.config.requestHandler as unknown as {
+      configProvider: Promise<{ requestTimeout: number; connectionTimeout: number }>;
+    };
+    expect(await handler.configProvider).toMatchObject({
+      requestTimeout: 9000,
+      connectionTimeout: 3000,
+    });
+    expect(await driver.client.config.maxAttempts()).toBe(2);
+  });
+
   it("calls a file clean when the tagged version holds the caller's bytes", async () => {
     const { driver, inputs } = scanner({ status: "NO_THREATS_FOUND", version: "v2" });
     expect(await driver.scan("uploads/upl_1", reader())).toEqual({ verdict: "clean", threats: [] });

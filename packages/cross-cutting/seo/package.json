@@ -111,6 +111,7 @@
     "@stackra/contracts": "workspace:*",
     "@stackra/i18n": "workspace:*",
     "@stackra/support": "workspace:*",
+    "@stackra/transport": "workspace:*",
     "@stackra/validation": "workspace:*",
     "satori": "catalog:",
     "zod": "catalog:"

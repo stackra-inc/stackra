@@ -1,0 +1,5 @@
+---
+"@stackra/search": minor
+---
+
+The HTTP embedder, reranker and recommender go through `outboundFetch` of `@stackra/transport` (ADR 0260, amendment 2026-12-09), so a hung endpoint no longer waits forever. Each endpoint gains a `timeout` in `config.search`: `embedder.timeout` (default `PT30S`, above the ordinary 10 s because a batch of 96 passages through a self-hosted model is slow), `reranker.timeout` (default `PT10S`) and `recommender.timeout` (default `PT10S`); each is a `Duration` above zero and at most five minutes. A hang ends as `request_timed_out`, an unreachable endpoint as `upstream_unreachable`, and an error status, which used to throw a raw `Error` ("The embedder answered 503"), is now the catalogued `upstream_failed` (a 5xx or 429, retryable) or `upstream_refused` (another 4xx). Upgrade note: a host that overrides `embedder`, `reranker` or `recommender` as a whole object in its `SearchConfig` adds `timeout` (or spreads the base value); code that matched the old "answered 503" message matches the refusal codes instead (STA-3923).

@@ -2,14 +2,19 @@
  * Stackra file contract:
  * Purpose: unit tests of the `gotenberg` `PdfEngine` driver: it posts the HTML untouched as `index.html` to the
  *          Chromium route with the page in centimetres, prints a roll as a single page, sends the endpoint's headers,
- *          answers the PDF bytes, and turns an error status or an unreachable engine into `PdfEngineFailedError`.
- * Boundary: test only; `fetch` is stubbed, no engine. Arabic shaping is Chromium's and is not checked here.
+ *          answers the PDF bytes, and turns an error status, an unreachable engine and a hanging engine (refused at exactly
+ *          `gotenbergTimeoutMs`) into `PdfEngineFailedError`, keeping the transport's refusal as its cause.
+ * Boundary: test only; `fetch` is stubbed (it receives one `Request`), no engine, and the timeout test runs on fake
+ *           timers. Arabic shaping is Chromium's and is not checked here.
  * Runtime: node (vitest)
- * Governing contract: ADR 0022 (test placement); ADR 0269 (tests import @stackra/testing); ADR 0365 (decision 2).
+ * Governing contract: ADR 0022 (test placement); ADR 0269 (tests import @stackra/testing); ADR 0365 (decision 2); ADR
+ *                     0260 (amendment 2026-12-09, STA-3923).
  */
 import { buildConfig, MemorySecretStoreDriver } from "@stackra/config";
 import { kindOf } from "@stackra/container";
+import { isRefusal } from "@stackra/errors";
 import { afterEach, describe, expect, it } from "@stackra/testing";
+import { RequestTimedOutError, UpstreamFailedError } from "@stackra/transport";
 import { vi } from "vitest";
 
 import { DocumentsConfig } from "#config/documents.config";
@@ -32,13 +37,19 @@ function answer(response: () => Promise<Response>) {
   return fetch;
 }
 
-/** The URL, init and form of the first request. */
-function request(fetch: ReturnType<typeof answer>) {
-  const [url, init] = fetch.mock.calls[0] as unknown as [string, RequestInit];
-  return { url, init, form: init.body as FormData };
+/** The URL, method, headers and form of the first request. */
+async function request(fetch: ReturnType<typeof answer>) {
+  const [sent] = fetch.mock.calls[0] as unknown as [Request];
+  return {
+    url: sent.url,
+    method: sent.method,
+    authorization: sent.headers.get("authorization"),
+    form: await sent.formData(),
+  };
 }
 
 afterEach(() => {
+  vi.useRealTimers();
   vi.unstubAllGlobals();
 });
 
@@ -56,10 +67,10 @@ describe("GotenbergPdfEngineDriver", () => {
       marginMm: 10,
     });
     expect(pdf).toEqual(new Uint8Array([0x25, 0x50]));
-    const { url, init, form } = request(fetch);
+    const { url, method, authorization, form } = await request(fetch);
     expect(url).toBe("http://gotenberg:3000/forms/chromium/convert/html");
-    expect(init.method).toBe("POST");
-    expect(init.headers).toEqual({ authorization: "Basic x" });
+    expect(method).toBe("POST");
+    expect(authorization).toBe("Basic x");
     const file = form.get("files") as File;
     expect(file.name).toBe("index.html");
     expect(await file.text()).toBe(HTML);
@@ -72,7 +83,7 @@ describe("GotenbergPdfEngineDriver", () => {
   it("prints a roll as one page", async () => {
     const fetch = answer(() => Promise.resolve(new Response(new Uint8Array([1]))));
     await new GotenbergPdfEngineDriver(ENDPOINT).print(HTML, { widthMm: 80, marginMm: 2 });
-    const { form } = request(fetch);
+    const { form } = await request(fetch);
     expect(form.get("singlePage")).toBe("true");
     expect(form.get("paperHeight")).toBeNull();
     expect(form.get("marginTop")).toBe("0.2cm");
@@ -80,12 +91,41 @@ describe("GotenbergPdfEngineDriver", () => {
 
   it("refuses an error status and an unreachable engine", async () => {
     answer(() => Promise.resolve(new Response("bad", { status: 500 })));
-    await expect(
-      new GotenbergPdfEngineDriver(ENDPOINT).print(HTML, { widthMm: 80, marginMm: 2 }),
-    ).rejects.toMatchObject({ route: "/forms/chromium/convert/html", status: 500 });
+    const failed = await new GotenbergPdfEngineDriver(ENDPOINT)
+      .print(HTML, { widthMm: 80, marginMm: 2 })
+      .catch((error: unknown) => error);
+    expect(failed).toMatchObject({ route: "/forms/chromium/convert/html", status: 500 });
+    // the transport's retryable refusal is kept as the cause
+    expect(isRefusal((failed as Error).cause, UpstreamFailedError)).toBe(true);
     answer(() => Promise.reject(new TypeError("fetch failed")));
     await expect(
       new GotenbergPdfEngineDriver(ENDPOINT).print(HTML, { widthMm: 80, marginMm: 2 }),
     ).rejects.toBeInstanceOf(PdfEngineFailedError);
+  });
+
+  it("refuses a hanging engine at exactly gotenbergTimeoutMs, with the timeout as the cause", async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(
+        (sent: Request) =>
+          new Promise((_, reject) => {
+            sent.signal.addEventListener(
+              "abort",
+              () => reject(new DOMException("The operation was aborted.", "AbortError")),
+              { once: true },
+            );
+          }),
+      ),
+    );
+    // ENDPOINT is configured with gotenbergTimeoutMs: 5000
+    const pending = new GotenbergPdfEngineDriver(ENDPOINT)
+      .print(HTML, { widthMm: 80, marginMm: 2 })
+      .catch((error: unknown) => error);
+    await vi.advanceTimersByTimeAsync(5000);
+    const failed = await pending;
+    expect(failed).toBeInstanceOf(PdfEngineFailedError);
+    expect(failed).toMatchObject({ route: "/forms/chromium/convert/html", status: null });
+    expect(isRefusal((failed as Error).cause, RequestTimedOutError)).toBe(true);
   });
 });

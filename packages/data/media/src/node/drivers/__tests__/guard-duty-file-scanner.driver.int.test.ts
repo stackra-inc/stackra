@@ -21,7 +21,7 @@ import {
   S3Client,
 } from "@aws-sdk/client-s3";
 import { buildConfig } from "@stackra/config";
-import { Clock } from "@stackra/contracts";
+import { Clock, Duration } from "@stackra/contracts";
 import { FilesystemConfig } from "@stackra/filesystem";
 import { S3FileSystemDriver } from "@stackra/filesystem/node";
 import { afterAll, beforeAll, describe, expect, it } from "@stackra/testing";
@@ -78,7 +78,7 @@ function filesOf(bucket: string): FilesystemConfig {
     values: {
       disk: "s3",
       url: "https://cdn.test",
-      s3: { bucket, region: REGION, endpoint, forcePathStyle: true },
+      s3: { bucket, region: REGION, endpoint, forcePathStyle: true, timeout: Duration.seconds(60) },
     },
   });
 }

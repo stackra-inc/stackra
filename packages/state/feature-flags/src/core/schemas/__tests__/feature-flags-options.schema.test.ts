@@ -2,7 +2,8 @@
  * Stackra file contract:
  * Purpose: unit and type tests of `FeatureFlagsOptions` and its shipped schema `FEATURE_FLAGS_CONFIG_SCHEMA`: the
  *          initializers equal the schema's defaults, a value key that is not a flag key, an unknown driver, an unknown
- *          targeting and a refresh under a second are refused, and the driver field is typed by the port's names.
+ *          targeting and a refresh under a second are refused, the PostHog timeout defaults to 10 s and is bounded,
+ *          and the driver field is typed by the port's names.
  * Boundary: test only.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022; ADR 0269; ADR 0294 (decisions 4 and 26); ADR 0213 (decision 3).
@@ -26,6 +27,7 @@ describe("FeatureFlagsOptions", () => {
       refreshEvery: Duration.minutes(5),
       posthogKey: null,
       posthogHost: "https://eu.i.posthog.com",
+      posthogTimeout: Duration.seconds(10),
     });
   });
 
@@ -61,6 +63,16 @@ describe("FeatureFlagsOptions", () => {
       FEATURE_FLAGS_CONFIG_SCHEMA.safeParse({ refreshEvery: Duration.seconds(0.5) }).success,
     ).toBe(false);
     expect(FEATURE_FLAGS_CONFIG_SCHEMA.safeParse({ refreshEvery: "soon" }).success).toBe(false);
+  });
+
+  it("takes a PostHog timeout above zero and up to five minutes only", () => {
+    expect(
+      FEATURE_FLAGS_CONFIG_SCHEMA.parse({ posthogTimeout: Duration.seconds(3) }).posthogTimeout,
+    ).toBe(Duration.seconds(3));
+    for (const timeout of ["PT0S", "PT6M", "soon", 3000])
+      expect(FEATURE_FLAGS_CONFIG_SCHEMA.safeParse({ posthogTimeout: timeout }).success).toBe(
+        false,
+      );
   });
 
   it("types the driver field by the port's driver names", () => {

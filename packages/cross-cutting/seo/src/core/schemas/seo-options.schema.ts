@@ -8,10 +8,13 @@
  *           `buildConfig` validates with. Nested objects are replaced whole by an override. The site URL is env, not
  *           a field here.
  * Runtime: isomorphic
- * Governing contract: ADR 0301 (decisions 2, 3 and 7); ADR 0294 (decision 19); ADR 0305 (conventions 1).
+ * Governing contract: ADR 0301 (decisions 2, 3 and 7); ADR 0294 (decision 19); ADR 0305 (conventions 1); ADR 0260
+ *                     (amendment 2026-12-09, STA-3923).
  */
+import type { Duration } from "@stackra/contracts";
 import { Field, Int, Schema, Str } from "@stackra/validation";
 
+import { OG_FONT_TIMEOUT } from "#core/constants/og-font-timeout.constant";
 import { SeoConfig$ } from "#core/constants/seo-config-schema.constant";
 import { OgKind } from "#core/enums/og-kind.enum";
 
@@ -42,14 +45,25 @@ export class SeoOptions extends Schema {
     "*": { allow: ["/"], disallow: [] },
   };
 
-  /** The Open Graph image route: the kinds it answers, the image size and its edge lifetime in seconds. */
+  /**
+   * The Open Graph image route: the kinds it answers, the image size, its edge lifetime in seconds and how long one
+   * default-font fetch waits for its host (`fontTimeout`, `outboundFetch`, ADR 0260 amendment 2026-12-09; five
+   * seconds, because a crawler or chat app waits for the card).
+   */
   // reason: an inline object an override assigns whole; the shipped schema checks its kinds and pixel bounds
   @Field(SeoConfig$.shape.og)
-  og: { kinds: OgKind[]; width: number; height: number; cacheSeconds: number } = {
+  og: {
+    kinds: OgKind[];
+    width: number;
+    height: number;
+    cacheSeconds: number;
+    fontTimeout: Duration;
+  } = {
     kinds: [OgKind.Site, OgKind.Page, OgKind.Product],
     width: 1200,
     height: 630,
     cacheSeconds: 86_400,
+    fontTimeout: OG_FONT_TIMEOUT,
   };
 
   /**

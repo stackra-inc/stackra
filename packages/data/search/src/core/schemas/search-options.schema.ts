@@ -3,6 +3,7 @@
  * Purpose: `SearchOptions`, the shape of `SearchConfig`: which search driver runs.
  *          `reranker` and `recommender` set the in-region rerank and recommend endpoints and the co-occurrence table.
  *          `health` tunes `SearchHealthIndicatorDriver`, the `/readyz` probe.
+ *          Each HTTP endpoint has a `timeout` (ADR 0260 amendment 2026-12-09, STA-3923).
  * Boundary: a shape class; it registers this package's own schema (`SEARCH_CONFIG_SCHEMA`) for itself when the module
  *           loads, so `buildConfig(SearchConfig)` validates with no generated file. Deploy-time values only.
  * Runtime: isomorphic
@@ -13,6 +14,7 @@ import "#core/types/search-driver-names.type";
 
 import type { DriverName } from "@stackra/container";
 import { Duration } from "@stackra/contracts";
+import { OUTBOUND_DEFAULTS } from "@stackra/transport";
 import { Field, registerSchemas, Schema } from "@stackra/validation";
 
 import type { SearchDriver } from "#contracts/ports/search-driver.port";
@@ -47,6 +49,11 @@ export class SearchOptions extends Schema {
     passageCharacters: number;
     /** The most characters of a passage's end repeated at the start of the next, under `passageCharacters`. */
     passageOverlap: number;
+    /**
+     * How long one embeddings call waits for the endpoint's response (`HttpEmbedderDriver`). 30 seconds, above the 10
+     * of an ordinary call: a batch of 96 passages through a self-hosted model is the slow call of the three.
+     */
+    timeout: Duration;
   } = {
     url: null,
     model: "",
@@ -54,6 +61,7 @@ export class SearchOptions extends Schema {
     tokenSecret: null,
     passageCharacters: 2000,
     passageOverlap: 200,
+    timeout: Duration.seconds(30),
   };
 
   /**
@@ -69,7 +77,9 @@ export class SearchOptions extends Schema {
     tokenSecret: string | null;
     /** How many fused candidates one rerank takes. */
     topN: number;
-  } = { url: null, tokenSecret: null, topN: 50 };
+    /** How long one rerank call waits for the endpoint's response (`HttpRerankerDriver`); a search waits behind it. */
+    timeout: Duration;
+  } = { url: null, tokenSecret: null, topN: 50, timeout: OUTBOUND_DEFAULTS.timeout };
 
   /**
    * The recommenders: `HttpRecommenderDriver` calls the `tools-recommend` image at `url`; `PostgresRecommenderDriver`
@@ -87,7 +97,15 @@ export class SearchOptions extends Schema {
     limit: number;
     /** The co-occurrence table `schema.table`; `null` while the host keeps none, so bought-together is empty. */
     cooccurrence: string | null;
-  } = { url: null, tokenSecret: null, limit: 10, cooccurrence: null };
+    /** How long one recommend call waits for the image's response (`HttpRecommenderDriver`). */
+    timeout: Duration;
+  } = {
+    url: null,
+    tokenSecret: null,
+    limit: 10,
+    cooccurrence: null,
+    timeout: OUTBOUND_DEFAULTS.timeout,
+  };
 
   /** How `SearchHealthIndicatorDriver` probes the search engine for `/readyz`. */
   // reason: a nested option a host override replaces whole; the shipped config schema holds its rules

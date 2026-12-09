@@ -13,7 +13,7 @@ export interface GotenbergEndpoint {
   /** The engine's base URL (`http://gotenberg:3000`). */
   readonly url: string;
 
-  /** The longest a call may take before it is abandoned. */
+  /** The longest a call may wait for the engine's response before it is abandoned (the call's `outboundFetch` timeout). */
   readonly timeoutMs: number;
 
   /** Headers sent with every call (`authorization`). */

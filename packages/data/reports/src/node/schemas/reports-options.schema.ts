@@ -62,11 +62,14 @@ export class ReportsOptions extends Schema {
      * that holds a single scope's events (such as Stackra's own product analytics, ADR 0190 decision 2).
      */
     scopeProperty: string | null;
+    /** How long one query waits for PostHog's response; 30 seconds, as a query computes over a whole range. */
+    timeout: Duration;
   } = {
     host: "https://eu.posthog.com",
     projectId: null,
     keySecret: null,
     scopeProperty: "scope_id",
+    timeout: Duration.seconds(30),
   };
 
   /**
@@ -80,7 +83,9 @@ export class ReportsOptions extends Schema {
     baseUrl: string | null;
     /** The secret holding an optional bearer token, read through `SecretStore`; `null` when the service takes none. */
     tokenSecret: string | null;
-  } = { baseUrl: null, tokenSecret: null };
+    /** How long one forecast waits for the service's response; 30 seconds, as it fits models to every series sent. */
+    timeout: Duration;
+  } = { baseUrl: null, tokenSecret: null, timeout: Duration.seconds(30) };
 
   /** The `ReportEngine` driver runs execute on: `postgres`; the Pro OLAP engines join with stackra-417. */
   engine: DriverName<ReportEngine> = "postgres";

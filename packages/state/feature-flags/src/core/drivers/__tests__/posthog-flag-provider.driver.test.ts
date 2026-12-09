@@ -2,14 +2,18 @@
  * Stackra file contract:
  * Purpose: unit tests of the `posthog` `FlagProvider` driver: the request it sends (endpoint, key, subject, tenant
  *          group), the key mapping back from PostHog's hyphen, a malformed answer ignored, no request for an anonymous
- *          subject, and the errors for a missing key and an error status.
- * Boundary: test only; `fetch` is stubbed, no network.
+ *          subject, and the errors for a missing key, an error status (the catalogued, retryable `upstream_failed` for a
+ *          5xx) and an endpoint that hangs, which is refused with `RequestTimedOutError` at exactly `posthogTimeout`.
+ * Boundary: test only; `fetch` is stubbed (it receives one `Request`), no network, and the timeout test runs on fake
+ *           timers.
  * Runtime: node (vitest)
- * Governing contract: ADR 0022; ADR 0269; ADR 0213 (decision 3); ADR 0071.
+ * Governing contract: ADR 0022; ADR 0269; ADR 0213 (decision 3); ADR 0071; ADR 0260 (amendment 2026-12-09, STA-3923).
  */
 import { buildConfig } from "@stackra/config";
 import { kindOf } from "@stackra/container";
+import { Duration } from "@stackra/contracts";
 import { afterEach, describe, expect, it } from "@stackra/testing";
+import { RequestTimedOutError, UpstreamFailedError } from "@stackra/transport";
 import { vi } from "vitest";
 
 import { FeatureFlagsConfig } from "#config/feature-flags.config";
@@ -28,6 +32,7 @@ function answer(body: unknown, status = 200) {
 }
 
 afterEach(() => {
+  vi.useRealTimers();
   vi.unstubAllGlobals();
 });
 
@@ -44,10 +49,10 @@ describe("PosthogFlagProviderDriver", () => {
     const fetch = answer({ flags: {} });
     await new PosthogFlagProviderDriver(config).values({ subject: "usr_1", scope: "ten_1" });
     expect(fetch).toHaveBeenCalledTimes(1);
-    const [url, init] = fetch.mock.calls[0] as unknown as [string, RequestInit];
-    expect(url).toBe("https://eu.i.posthog.com/flags/?v=2");
-    expect(init.method).toBe("POST");
-    expect(JSON.parse(String(init.body))).toEqual({
+    const [sent] = fetch.mock.calls[0] as unknown as [Request];
+    expect(sent.url).toBe("https://eu.i.posthog.com/flags/?v=2");
+    expect(sent.method).toBe("POST");
+    expect(await sent.json()).toEqual({
       api_key: "phc_test",
       distinct_id: "usr_1",
       groups: { tenant: "ten_1" },
@@ -57,8 +62,8 @@ describe("PosthogFlagProviderDriver", () => {
   it("sends no group without a tenant", async () => {
     const fetch = answer({ flags: {} });
     await new PosthogFlagProviderDriver(config).values({ subject: "vis_1", scope: null });
-    const [, init] = fetch.mock.calls[0] as unknown as [string, RequestInit];
-    expect(JSON.parse(String(init.body)).groups).toEqual({});
+    const [sent] = fetch.mock.calls[0] as unknown as [Request];
+    expect(((await sent.json()) as { groups: unknown }).groups).toEqual({});
   });
 
   it("maps PostHog keys back to flag keys and ignores malformed entries", async () => {
@@ -92,10 +97,35 @@ describe("PosthogFlagProviderDriver", () => {
     expect(fetch).not.toHaveBeenCalled();
   });
 
-  it("throws on an error status", async () => {
+  it("throws the catalogued, retryable refusal on a 5xx", async () => {
     answer({ error: "nope" }, 503);
     await expect(
       new PosthogFlagProviderDriver(config).values({ subject: "usr_1", scope: null }),
-    ).rejects.toThrow(/HTTP 503/);
+    ).rejects.toBeInstanceOf(UpstreamFailedError);
+  });
+
+  it("is refused with RequestTimedOutError when PostHog hangs past the configured timeout", async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(
+        (sent: Request) =>
+          new Promise((_, reject) => {
+            sent.signal.addEventListener(
+              "abort",
+              () => reject(new DOMException("The operation was aborted.", "AbortError")),
+              { once: true },
+            );
+          }),
+      ),
+    );
+    const slow = buildConfig(FeatureFlagsConfig, {
+      values: { provider: "posthog", posthogKey: "phc_test", posthogTimeout: Duration.seconds(4) },
+    });
+    const pending = new PosthogFlagProviderDriver(slow)
+      .values({ subject: "usr_1", scope: null })
+      .catch((error: unknown) => error);
+    await vi.advanceTimersByTimeAsync(4000);
+    expect(await pending).toBeInstanceOf(RequestTimedOutError);
   });
 });

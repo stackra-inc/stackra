@@ -9,11 +9,13 @@
  *           WebAssembly from bytes; there the `OgRenderer` port with `SatoriOgRendererDriver` (`./worker`) renders the
  *           same card. A failed start is forgotten, so the next call tries again.
  * Runtime: node
- * Governing contract: ADR 0301 (decision 7); ADR 0127 2026-10-24 note (`./server` entry); STA-3788.
+ * Governing contract: ADR 0301 (decision 7); ADR 0127 2026-10-24 note (`./server` entry); STA-3788; ADR 0260
+ *                     (amendment 2026-12-09, STA-3923).
  */
 import { createRequire } from "node:module";
 
 import { Resvg } from "@resvg/resvg-wasm";
+import type { Duration } from "@stackra/contracts";
 import type Satori from "satori";
 
 import type { OgCard } from "#contracts/types/og-card.type";
@@ -38,12 +40,17 @@ function satori(): typeof Satori {
  * const png = await renderOgImage({ template: OgKind.Site, width: 1200, height: 630, title, siteName, dir, brand, logo });
  * return new Response(png, { headers: { "Content-Type": "image/png" } });
  * @param options.fonts - the faces to set the card in (TTF, OTF or WOFF); the defaults are fetched when left out.
+ * @param options.fontTimeout - how long one default-font fetch waits for its host (`SeoConfig.og.fontTimeout`); five
+ *                              seconds when left out.
  * @throws RangeError when the card size is not whole pixels from 200 to 4096.
  * @throws Error when resvg cannot start, a font cannot be fetched or the card cannot be laid out.
  */
 export async function renderOgImage(
   card: OgCard,
-  options: { readonly fonts?: readonly OgFont[] | undefined } = {},
+  options: {
+    readonly fonts?: readonly OgFont[] | undefined;
+    readonly fontTimeout?: Duration | undefined;
+  } = {},
 ): Promise<Uint8Array<ArrayBuffer>> {
   await startResvg();
   return renderOgCard(
@@ -58,5 +65,6 @@ export async function renderOgImage(
       }
     },
     options.fonts,
+    options.fontTimeout,
   );
 }
