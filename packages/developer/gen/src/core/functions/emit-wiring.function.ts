@@ -1253,12 +1253,14 @@ function isWorkerEntry(from: string): boolean {
  * imports `cloudflare:workers` (its typecheck failed with TS2307 on database, cache and queue, STA-2877); the Workers
  * variant decides those with `isWorkerLoadable` instead. An app loads no server entry, a `/native` one only with an
  * iOS or Android target and a `/desktop` one only with the desktop target (an app that names no target keeps both); a
- * package's own wiring, which only its tests register, loads every one.
+ * package's own wiring, which only its tests register and Node runs, loads every one but a declared package's
+ * `/worker` entry: the library preset typechecks `.stackra/gen`, where that import failed with TS2307 on
+ * `cloudflare:workers` (panel over database and filesystem, STA-1605).
  */
 function isLoadable(ir: MemberIR, from: string): boolean {
   if (ir.layout === "service") return !isClientEntry(from) && !isWorkerEntry(from);
   if (ir.layout === "worker") return !isClientEntry(from);
-  if (ir.layout !== "app") return true;
+  if (ir.layout !== "app") return !isWorkerEntry(from);
   if (isServerEntry(from)) return false;
   const targets = ir.targets ?? [];
   if (targets.length === 0) return true;
