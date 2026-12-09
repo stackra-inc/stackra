@@ -8,7 +8,10 @@
  *          And the `worker_driver_not_loadable` refusals: a follow-the-system default a Worker drops (`ServiceTokens` on
  *          `zitadel` would fall back to `memory`), a port the engine binds and the Worker cannot (`JsonWebKeys` on the
  *          `oidc` server driver without `runtimes`), a driver Runway's config of a Workers environment selects
- *          (`locking.driver: valkey`), and an open choice the filter narrows to `memory`; none for a worker-safe
+ *          (`locking.driver: valkey`), a driver the config class's own default selects where a Workers environment
+ *          leaves the field unset (the manifest's `configDefault`, as `PrivacyConfig.store: repository` was, STA-3791;
+ *          none once every Workers environment sets the field, and a host override's default counts first), and an
+ *          open choice the filter narrows to `memory`; none for a worker-safe
  *          setup, and none on the engine variant. A port of `WORKER_PORT_GAPS` says so with the reason, the tracking
  *          issue and the table's fix: `KeyProvider` runs on Workers on its `secret` driver only, `KmsClient` is not
  *          available there in this release; any other port keeps the generic fix. A service on @stackra/outbox gens on
@@ -17,7 +20,7 @@
  *          choice, and a Workers environment that selects the Node-only `inbox` driver is refused (STA-3846).
  * Boundary: test only; the billing IR fixture with a hand-written locking manifest.
  * Runtime: node (vitest)
- * Governing contract: ADR 0022 (test placement); ADR 0542 (decision 5); ADR 0294 (decision 26).
+ * Governing contract: ADR 0022 (test placement); ADR 0542 (decision 5); ADR 0294 (decision 26); STA-3791.
  */
 import { describe, expect, it } from "@stackra/testing";
 
@@ -27,6 +30,7 @@ import { WORKER_PORT_GAPS } from "#core/constants/worker-port-gaps.constant";
 import { emitWiring } from "#core/functions/emit-wiring.function";
 import type { GenError } from "#core/types/gen-error.type";
 import type { MemberIR } from "#core/types/member-ir.type";
+import type { ShapeIR } from "#core/types/shape-ir.type";
 
 /** The locking package's manifest: memory, Postgres (worker-safe), Valkey (node only), Durable Object, a test fake. */
 const LOCKING: MemberIR["dependencies"][number] = {
@@ -177,6 +181,73 @@ function configured(production: string): MemberIR {
   };
 }
 
+/** The locking IR whose `LockingConfig.driver` defaults to `driver`, as its manifest records it. */
+function defaulting(driver: string, values?: MemberIR["runwayConfig"]): MemberIR {
+  const locking: MemberIR["dependencies"][number] = {
+    ...LOCKING,
+    manifest: {
+      ...LOCKING.manifest,
+      drivers: (LOCKING.manifest.drivers ?? []).map((table) => ({
+        ...table,
+        configDefault: driver,
+      })),
+    },
+  };
+  return {
+    ...BILLING_IR,
+    dependencies: [...BILLING_IR.dependencies, locking],
+    workers: WORKER_NOTES_IR.workers,
+    ...(values === undefined ? {} : { runwayConfig: values }),
+  };
+}
+
+/** A host override of the package's `LockingConfig` whose `driver` initializer is `driver`. */
+function overriding(ir: MemberIR, driver: string): MemberIR {
+  return {
+    ...ir,
+    classes: [
+      ...ir.classes,
+      {
+        name: "LockingConfig",
+        kind: "config",
+        module: "billing",
+        file: "src/config/locking.config.ts",
+        importPath: "#config/locking.config",
+        base: { name: "LockingConfig", from: "@stackra/locking", own: false },
+        options: {},
+        deps: [],
+        facets: [],
+        methods: [],
+        refusals: [],
+        statics: {},
+        traits: [],
+      },
+    ],
+    shapes: [
+      ...ir.shapes,
+      {
+        name: "LockingConfig",
+        kind: "config",
+        module: "billing",
+        file: "src/config/locking.config.ts",
+        importPath: "#config/locking.config",
+        base: { kind: "package", name: "LockingConfig", from: "@stackra/locking" },
+        fields: [
+          {
+            name: "driver",
+            optional: false,
+            nullable: false,
+            type: { kind: "driver_name", port: "LockDriver" },
+            rules: [],
+            default: { value: driver, code: JSON.stringify(driver), imports: [] },
+          },
+        ],
+        relations: [],
+      } as unknown as ShapeIR,
+    ],
+  };
+}
+
 describe("emitWiring (worker variant) refusals", () => {
   it("refuses a follow-the-system default a Worker cannot load, naming what it would take instead", () => {
     const ir: MemberIR = {
@@ -302,6 +373,75 @@ describe("emitWiring (worker variant) refusals", () => {
       }),
     ]);
     expect(refusals[0]?.message).toContain("take `memory` instead");
+  });
+
+  describe("a config class's own default (STA-3791)", () => {
+    it("refuses a default naming a /node driver that does not list worker, when no Workers environment sets it", () => {
+      const refusals = refusalsOf(defaulting("valkey"));
+      expect(refusals).toEqual([
+        expect.objectContaining({
+          code: "worker_driver_not_loadable",
+          file: "runway.yaml",
+          subject: "locking.LockDriver",
+        }),
+      ]);
+      expect(refusals[0]?.message).toContain("`valkey` (@stackra/locking/node)");
+      expect(refusals[0]?.message).toContain("defaults to");
+      expect(refusals[0]?.message).toContain("`locking.driver`");
+      expect(refusals[0]?.message).toContain(
+        "Workers environments production, staging of runway.yaml",
+      );
+      expect(refusals[0]?.message).toContain("refuse the port at its first call on Cloudflare");
+      // the fix names the field to set and the drivers a Worker loads, before the generic advice
+      expect(refusals[0]?.fix).toContain("set `locking.driver` to a driver a Worker loads");
+      expect(refusals[0]?.fix).toContain("`durable_object`");
+      expect(refusals[0]?.fix).not.toContain("`valkey`");
+      expect(refusals[0]?.fix).toContain("a web-standard driver declares");
+      // the engine variant never refuses, and the printed Workers wiring is unchanged by the check
+      const engine: GenError[] = [];
+      emitWiring(defaulting("valkey"), "engine", engine);
+      expect(engine).toEqual([]);
+      expect(emitWiring(defaulting("valkey"), "worker", [])).toBe(
+        emitWiring(defaulting("memory"), "worker"),
+      );
+    });
+
+    it("refuses when one Workers environment leaves the field to the default", () => {
+      const refusals = refusalsOf(
+        defaulting("valkey", { staging: { locking: { driver: "durable_object" } } }),
+      );
+      expect(refusals).toEqual([
+        expect.objectContaining({
+          code: "worker_driver_not_loadable",
+          subject: "locking.LockDriver",
+        }),
+      ]);
+      expect(refusals[0]?.message).toContain(
+        "the Workers environment production of runway.yaml leaves unset",
+      );
+      expect(refusals[0]?.message).toContain("defaults to `valkey`");
+    });
+
+    it("refuses nothing when every Workers environment sets the field, or the default is worker-safe", () => {
+      const everywhere = { locking: { driver: "durable_object" } };
+      expect(
+        refusalsOf(defaulting("valkey", { production: everywhere, staging: everywhere })),
+      ).toEqual([]);
+      expect(refusalsOf(defaulting("postgres"))).toEqual([]);
+      expect(refusalsOf(defaulting("memory"))).toEqual([]);
+    });
+
+    it("takes a host override's default ahead of the package's", () => {
+      expect(refusalsOf(overriding(defaulting("valkey"), "durable_object"))).toEqual([]);
+      const refusals = refusalsOf(overriding(defaulting("memory"), "valkey"));
+      expect(refusals).toEqual([
+        expect.objectContaining({
+          code: "worker_driver_not_loadable",
+          subject: "locking.LockDriver",
+        }),
+      ]);
+      expect(refusals[0]?.message).toContain("defaults to `valkey`");
+    });
   });
 });
 

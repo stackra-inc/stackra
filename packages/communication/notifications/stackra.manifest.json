@@ -100,6 +100,7 @@
         }
       },
       "selectedBy": "config:notifications.localeDriver",
+      "configDefault": "identity",
       "config": {
         "class": "NotificationsConfig",
         "from": "@stackra/notifications"
@@ -158,6 +159,7 @@
         }
       },
       "selectedBy": "config:notifications.driver",
+      "configDefault": "memory",
       "config": {
         "class": "NotificationsConfig",
         "from": "@stackra/notifications"

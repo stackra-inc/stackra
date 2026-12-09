@@ -12,7 +12,9 @@
  *          records the package model key it hosts (`hosts`); a package's drivers carry each candidate's class, entry
  *          and constructor tokens (`classes`; the entry is the folder's own for `src/desktop` and the like, and an
  *          abstract or internal driver is no candidate) and the config class that selects one (`config`), which a
- *          host's wiring reads (STA-1297); a package lists its config classes (`config`: key, class, entry), so a
+ *          host's wiring reads (STA-1297), with the candidate that config field takes when nothing sets it
+ *          (`configDefault`, the field's constant default, recorded only when it names a listed candidate), which
+ *          the Workers wiring checks (STA-3791); a package lists its config classes (`config`: key, class, entry), so a
  *          host's wiring knows its configs without guessing from a name (STA-1308). It reports the identity checks it
  *          can see: `identity_collision`, `override_duplicate`, `permission_unknown`, `identity_missing`,
  *          `action_risk_below_write` (an action whose permission is L0 or L1, STA-2096), the public id prefix checks
@@ -1094,6 +1096,8 @@ export function buildManifest(ir: MemberIR): {
       key: string;
       candidates: string[];
       selectedBy?: string;
+      /** The candidate the selecting config field takes when nothing sets it (a published package only). */
+      configDefault?: string;
       classes?: Entry;
       config?: Entry;
     }
@@ -1201,6 +1205,14 @@ export function buildManifest(ir: MemberIR): {
       for (const entry of drivers.values())
         if (entry.port === port) {
           entry.selectedBy = `config:${configKeyOf(declared.name, ir.member)}.${field.name}`;
+          // The driver the field defaults to (`PrivacyOptions.store = "repository"`), so a host's Workers wiring can
+          // refuse a default a Worker cannot load before the app fails at boot (STA-3791). Only a driver name the
+          // table already lists: never a schema or a value beyond those names (ADR 0305 rule 34), and a default that
+          // names no candidate (or none at all) records nothing, so such a manifest stays byte for byte the same.
+          const fallback = field.default?.value;
+          if (published && typeof fallback === "string" && entry.candidates.includes(fallback))
+            entry.configDefault = fallback;
+          else delete entry.configDefault;
           if (published)
             entry.config = {
               class: declared.name,

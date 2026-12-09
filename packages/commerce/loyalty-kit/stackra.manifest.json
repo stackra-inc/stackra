@@ -728,6 +728,7 @@
         }
       },
       "selectedBy": "config:loyalty_kit.ledger",
+      "configDefault": "postgres",
       "config": {
         "class": "LoyaltyKitConfig",
         "from": "@stackra/loyalty-kit"

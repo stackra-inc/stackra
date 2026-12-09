@@ -1143,8 +1143,10 @@ Workers driver is a row there. A `./node` driver stays a Workers candidate only 
 A production driver a Worker cannot load refuses the run instead of being dropped quietly: the refusal
 `worker_driver_not_loadable` names the port and the driver when the engine's default (a follow-the-system or forced
 driver) or only driver for a port is not worker-loadable, when Runway's config of a Workers environment selects such a
-driver, when the filter narrows a choice the engine leaves open to one driver (a `memory` store in production), or when
-the engine binds a port the Worker cannot. Gen then writes nothing.
+driver, when a config field's own default selects one and a Workers environment leaves that field unset (a host
+override's default first, else the `configDefault` its package's manifest records on the driver table, STA-3791), when
+the filter narrows a choice the engine leaves open to one driver (a `memory` store in production), or when the engine
+binds a port the Worker cannot. Gen then writes nothing.
 
 Some ports name why in the refusal (`WORKER_PORT_GAPS`). `KmsClient` is not available on Workers in this release (its
 `aws_sdk` driver signs with the runtime's cloud role). `KeyProvider` runs on Workers on its `secret` driver only (ADR
