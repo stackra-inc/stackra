@@ -151,6 +151,18 @@ function stubGoogle(
   return seen;
 }
 
+/**
+ * Resolves once `sent()` reaches one, checking on each turn of the event loop. Unlike `vi.waitFor`, it never moves
+ * the fake clock, so a timeout started with the request still has its whole configured time ahead of it.
+ */
+async function untilSent(sent: () => number): Promise<void> {
+  if (sent() >= 1) return;
+  await new Promise((resolve) => {
+    setImmediate(resolve);
+  });
+  return untilSent(sent);
+}
+
 describe("GooglePlayIntegrityVerifierDriver", () => {
   afterEach(() => {
     vi.unstubAllGlobals();
@@ -329,7 +341,7 @@ describe("GooglePlayIntegrityVerifierDriver", () => {
           outcome = answer;
         });
       // Signing the assertion is real Web Crypto: wait until the token request is out before moving the clock.
-      await vi.waitFor(() => expect(hanging.sent()).toBe(1));
+      await untilSent(hanging.sent);
       // GooglePlayIntegrityConfig.timeoutSeconds is 5 by default.
       await vi.advanceTimersByTimeAsync(4999);
       expect(outcome).toBeUndefined();
