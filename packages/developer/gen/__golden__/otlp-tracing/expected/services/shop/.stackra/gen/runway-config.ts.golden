@@ -8,5 +8,5 @@
  */
 /** Runway's `config` values: environment to config key to fields. */
 export const runwayConfig: Readonly<Record<string, Readonly<Record<string, Readonly<Record<string, unknown>>>>>> = {
-  "production": {"logger.otlp":{"endpoint":"https://collector.production.example.test"}},
+  "production": {"logger.otlp":{"endpoint":"https://collector.production.example.test"},"queue.broker":{"driver":"topic"}},
 };

@@ -8,5 +8,5 @@
  */
 /** Runway's `config` values: environment to config key to fields. */
 export const runwayConfig: Readonly<Record<string, Readonly<Record<string, Readonly<Record<string, unknown>>>>>> = {
-  "production": {"cache":{"driver":"encore"}},
+  "production": {"cache":{"driver":"encore"},"queue.broker":{"driver":"topic"}},
 };
