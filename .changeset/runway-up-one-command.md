@@ -14,5 +14,5 @@ and smoke stages are wired now. Vault, secrets, compose, identity, resources and
 placeholders that answer "not available in this version" until their lanes land. New in `@stackra/runway/node`:
 `RunwayUpCommand`, `runRunwayUp`, `runwayUpStages`, `RUNWAY_UP_STAGE_NAMES`, `unavailableStage`, `dnsUpStage`,
 `workersDnsRecordsOf`, `runwayUpSummary`, the `RunwayUpStateStore` and `GatewayProbe` ports with their file, fetch
-and memory drivers, and the `RunwayUpStage` contract's types. The CLI registers `up` with the deploy stage filled in by
-`stackra deploy`.
+and memory drivers, and the `RunwayUpStage` contract's types. `stackra runway` fills the deploy stage
+with `stackra deploy` through `RunwayUpCommand.hostOverrides`.

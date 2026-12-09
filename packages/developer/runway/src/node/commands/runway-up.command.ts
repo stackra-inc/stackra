@@ -13,8 +13,8 @@
  *          `--dns-applied`).
  * Boundary: names only in every line. The command checks that `--product` is the root runway's `project`, so it never
  *           runs a product from another repository's checkout. Each stage's drivers read credentials by name from the
- *           job's environment, as the commands they come from do; DNS is planned, never applied. `stackra runway up`
- *           (the CLI) subclasses it to put the deploy in (`overrides`), since the deploy needs gen.
+ *           job's environment, as the commands they come from do; DNS is planned, never applied. `stackra runway`
+ *           (the CLI) puts the deploy in through `hostOverrides`, since the deploy needs gen.
  * Runtime: node
  * Governing contract: STA-3856; ADR 0506 (decision 8: the runway binary's commands); ADR 0529 (decision 4); ADR 0544
  *                     (decision 8); STA-3586; ADR 0525; ADR 0542 (amendment of 2026-12-09).
@@ -66,6 +66,15 @@ export class RunwayUpCommand extends Command({
     "runway up production --product os --confirm os-production",
   ],
 }) {
+  /**
+   * The stages a host puts in place of the built ones, by name, for every run: `stackra runway` sets it to put the
+   * deploy in (`stackra deploy` needs gen, which Runway never imports). A G-lane's release puts its stage in
+   * `runwayUpStages` itself.
+   */
+  static hostOverrides:
+    | ((io: CommandIo) => Partial<Record<RunwayUpStageName, RunwayUpStage>>)
+    | undefined = undefined;
+
   /** The environment the product goes live in. */
   @Argument({ description: "The environment (staging, production, …)" })
   environment!: string;
@@ -126,12 +135,9 @@ export class RunwayUpCommand extends Command({
   /** A test's answer to "is this a proved CI job"; the GitHub OIDC token answers it by default. */
   ci: boolean | undefined = undefined;
 
-  /**
-   * Stages put in place of the built ones, by name. The CLI's subclass puts the deploy in here; a G-lane's release
-   * puts its stage in `runwayUpStages` itself; a test returns fakes.
-   */
-  overrides(_io: CommandIo): Partial<Record<RunwayUpStageName, RunwayUpStage>> {
-    return {};
+  /** Stages put in place of the built ones, by name: the host's by default; a test returns fakes. */
+  overrides(io: CommandIo): Partial<Record<RunwayUpStageName, RunwayUpStage>> {
+    return RunwayUpCommand.hostOverrides?.(io) ?? {};
   }
 
   /**
@@ -164,6 +170,9 @@ export class RunwayUpCommand extends Command({
       );
     const from = stageOf("--from", this.from);
     const only = stageOf("--only", this.only);
+    // The resume file store under the repository root, unless a test gave one.
+    const fileStore = new FileRunwayUpStateStoreDriver();
+    fileStore.repository = repository;
     const stages = runwayUpStages({
       accounts: this.accounts,
       secrets: this.secrets,
@@ -173,7 +182,7 @@ export class RunwayUpCommand extends Command({
     });
     const report = await runRunwayUp({
       stages,
-      store: this.store ?? new FileRunwayUpStateStoreDriver(repository),
+      store: this.store ?? fileStore,
       plan: this.names || this.plan,
       ...(from === undefined ? {} : { from }),
       ...(only === undefined ? {} : { only }),

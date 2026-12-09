@@ -24,20 +24,13 @@ const FOLDER = join(".stackra", "runway-up");
  * Resume files on disk.
  *
  * @example
- * const store = new FileRunwayUpStateStoreDriver("/repo");
+ * const store = new FileRunwayUpStateStoreDriver();
+ * store.repository = "/repo";
  * await store.read("os", "staging"); // the state, or undefined
  */
 export class FileRunwayUpStateStoreDriver extends Driver(RunwayUpStateStore) {
-  /** The repository root the folder sits under. */
-  readonly repository: string;
-
-  /**
-   * @param repository - the repository root (the folder of the root `runway.yaml`).
-   */
-  constructor(repository: string) {
-    super();
-    this.repository = repository;
-  }
+  /** The repository root the folder sits under; the command sets it before the first read. */
+  repository = "";
 
   /** The file of `product` in `environment`. */
   fileOf(product: string, environment: string): string {

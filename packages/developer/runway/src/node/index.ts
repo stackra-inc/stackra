@@ -32,8 +32,8 @@
  *          drivers, the `infisical` vault writer, `runData` (the `runway data` body), its readers, the provisioner
  *          conformance suite (`runDatabaseProvisionerConformance`) and `deployData`, the data step of `stackra deploy`
  *          (STA-3842).
- *          `runway up` (STA-3856): the command (`RunwayUpCommand`, which `stackra runway up` subclasses to add the
- *          deploy), its orchestrator (`runRunwayUp`), stage list (`runwayUpStages`, `RUNWAY_UP_STAGE_NAMES`), the
+ *          `runway up` (STA-3856): the command (`RunwayUpCommand`, whose `hostOverrides` `stackra runway` sets to add
+ *          the deploy), its orchestrator (`runRunwayUp`), stage list (`runwayUpStages`, `RUNWAY_UP_STAGE_NAMES`), the
  *          stage helpers a lane wires its stage with (`unavailableStage`, `dnsUpStage`, `workersDnsRecordsOf`), the
  *          summary (`runwayUpSummary`), the resume file and gateway probe ports with their file, fetch and memory
  *          drivers, and the stage contract's types.

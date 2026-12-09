@@ -5,7 +5,8 @@
  *          decides. It runs @stackra/runway's `RUNWAY_COMMANDS` on their own console with the run's raw tokens, so
  *          their options, exit codes and `--json` envelopes are the `runway` binary's, byte for byte, plus the one
  *          Runway command that needs gen, `workers:export` (ADR 0542), which the CLI defines because Runway never
- *          imports gen, and `up` (STA-3856) with the deploy stage filled in by `stackra deploy`.
+ *          imports gen. `up` (STA-3856) gets its deploy stage from the CLI (`runwayUpOverrides`, set as
+ *          `RunwayUpCommand.hostOverrides`), since `stackra deploy` needs gen too.
  * Boundary: a passthrough; it parses nothing itself and writes only through the run's streams. The `runway` binary
  *           stays as an alias for one minor release (STA-2214), then goes.
  * Runtime: node
@@ -16,9 +17,9 @@ import { Command, createConsole, type CommandIo } from "@stackra/console";
 import { nodePorts } from "@stackra/console/node";
 import { RUNWAY_COMMANDS, RunwayUpCommand } from "@stackra/runway/node";
 
-import { RunwayUpWithDeployCommand } from "#node/commands/runway-up.command";
 import { RunwayWorkersExportCommand } from "#node/commands/runway-workers-export.command";
 import { cliVersion } from "#node/functions/cli-version.function";
+import { runwayUpOverrides } from "#node/runway-deploy/functions/runway-up-overrides.function";
 
 /** `stackra runway <command>`: Runway's commands under the framework command. */
 export class RunwayCommand extends Command({
@@ -36,17 +37,14 @@ export class RunwayCommand extends Command({
 }) {
   /** Runs the Runway command line in the raw tokens; the exit code is that command's own. */
   async handle(io: CommandIo): Promise<number> {
+    // `runway up` (STA-3856) ships through `stackra deploy`, which needs gen: the CLI puts that stage in.
+    RunwayUpCommand.hostOverrides = runwayUpOverrides;
     // A passthrough gets its tokens as typed (`--json` included); only `--help` stays with the outer console, so
     // Runway's own help is `stackra runway help [command]`.
     return createConsole({
       name: "stackra runway",
       version: cliVersion(),
-      // `up` is Runway's with the deploy stage the CLI fills in (STA-3856), so the CLI's class takes its place.
-      commands: [
-        ...RUNWAY_COMMANDS.filter((command) => command !== RunwayUpCommand),
-        RunwayUpWithDeployCommand,
-        RunwayWorkersExportCommand,
-      ],
+      commands: [...RUNWAY_COMMANDS, RunwayWorkersExportCommand],
       requireCommand: true,
     }).run(io.rest, {
       ...nodePorts(),

@@ -546,16 +546,6 @@
       "entry": "node"
     },
     {
-      "name": "up",
-      "aliases": [],
-      "hidden": false,
-      "audit": false,
-      "bin": true,
-      "class": "RunwayUpWithDeployCommand",
-      "file": "src/node/commands/runway-up.command.ts",
-      "entry": "node"
-    },
-    {
       "name": "workers:export",
       "aliases": [],
       "hidden": false,
