@@ -108,7 +108,11 @@ describe("outboundFetch", () => {
         fetch: upstream.fetch,
       }),
     );
-    await vi.advanceTimersByTimeAsync(2000);
+    // The first attempt is cut at its own full second, before the second one is sent.
+    await vi.advanceTimersByTimeAsync(999);
+    expect(upstream.calls()).toBe(1);
+    // Then the (zero) backoff and the second attempt's own full second run out.
+    await vi.runAllTimersAsync();
     const { error } = await pending;
     expect(isRefusal(error, RequestTimedOutError)).toBe(true);
     expect(upstream.calls()).toBe(2);
