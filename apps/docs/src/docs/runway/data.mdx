@@ -3,7 +3,7 @@ title: "runway data"
 description: "Provisions a service's Postgres database on a Figentra Data cluster from configuration: plan, apply, rotate, drift and the rest of its lifecycle."
 ---
 
-{/* Stackra file contract. Purpose: the reference page of `stackra runway data` (ADR 0544, STA-3616): the cluster file and the `figentra-data` resource it reads, every action, what is created per database, how credentials reach the vault, Hyperdrive with caching off, the job variables, the drivers and the exit codes, and the data step `stackra deploy` runs first (STA-3842). Boundary: docs only; the code is @stackra/runway's RunwayDataCommand, runData, deployData and the Figentra Data ports and drivers. Runtime: docs. Governing contract: ADR 0544 (proposed), ADR 0542 (decision 3), ADR 0473, ADR 0173. */}
+{/* Stackra file contract. Purpose: the reference page of `stackra runway data` (ADR 0544, STA-3616): the cluster file and the `figentra-data` resource it reads, every action, what is created per database, how credentials reach the vault, Hyperdrive with caching off, the job variables, the drivers and the exit codes, and the data step `stackra deploy` runs first (STA-3842), and the `zitadel` Compose recipe that runs ZITADEL on such a database (STA-3273). Boundary: docs only; the code is @stackra/runway's RunwayDataCommand, runData, deployData and the Figentra Data ports and drivers. Runtime: docs. Governing contract: ADR 0544 (proposed), ADR 0542 (decision 3), ADR 0473, ADR 0173. */}
 
 Provisions a service's Postgres database on a Figentra Data cluster, a self-hosted Postgres run by
 [Pigsty](https://pigsty.io), from configuration. You declare the cluster once and each database once; Runway
@@ -208,6 +208,66 @@ A real deploy needs both: it checks every data target first, and stops before it
 one. A refused data plan makes the dry run exit 1.
 
 The deploy job needs the [job variables](#job-variables) of `plan`, and of `apply` when it confirms.
+
+## ZITADEL on a Figentra Data database
+
+ZITADEL cannot run on Workers. It runs as a Compose stack on an SSH host (see
+[Compose stacks on an SSH host](/runway/compose)), and its database is a Figentra Data database like any other. The
+`zitadel` recipe fills the stack, so the runway declares only what is yours:
+
+```yaml
+resources:
+  zitadel-db:
+    kind: postgres
+    engine: figentra-data
+    data:
+      database: zitadel
+      cluster: { staging: eu-main }
+      region: eu
+      roles: { migrator: { connectionLimit: 30 } } # ZITADEL's pool (10 by default) must fit
+      vault: { project: figentra-os, path: /runtime/identity/db }
+
+targets:
+  compose:
+    hosts:
+      ops: { ssh: ssh-ops.figentra.com, networks: { tunnel: ops_tunnel } }
+    stacks:
+      identity:
+        recipe: zitadel
+        host: ops
+        environments: [staging] # exactly one: the database, owner role and domain are that environment's
+        zitadel:
+          domain: "id.{environment}.example.com" # your host name
+          database: zitadel-db
+```
+
+The recipe gives the stack one service, ZITADEL (a release pinned by digest), and:
+
+| What                | How                                                                                                                                                                                              |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| The database        | `ZITADEL_DATABASE_POSTGRES_DSN` is the vault name `<RESOURCE>_MIGRATOR_URL`: the migrator's direct URL that `apply` wrote, which lists every data node and requires TLS.                         |
+| Who owns its tables | Each session acts as `<db>_owner` (`PGOPTIONS=-c role=<db>_owner`), so the tables ZITADEL's setup creates belong to the owner role and still work after `rotate` swaps the `_a` and `_b` logins. |
+| How it starts       | `start-from-setup --masterkeyFromEnv --tlsMode external`. It never runs `init`, which would need an admin login: Runway already created the database and its roles.                              |
+| Secrets             | Names only. The stack's vault folder is `<data vault path>/migrator`, where `apply` writes the login, so `ZITADEL_MASTERKEY` goes there too.                                                     |
+| Health              | `zitadel ready`, with 600 seconds for a first setup.                                                                                                                                             |
+| Route               | The tunnel reaches port 8080 over HTTP/2 at the domain.                                                                                                                                          |
+| Bootstrap token     | The first instance's machine user `runway-bootstrap` writes its token to `/machinekey/pat`, which is copied into the vault as `STACKRA_ZITADEL_BOOTSTRAP_TOKEN` for `runway identity`.           |
+
+The `zitadel` block may also set `image` (pinned by digest), `maxOpenConnections`, `network` (a host network that
+routes to the data nodes, when the ingress network does not), `memory`, `loginV2`, `masterKey` and `bootstrapOutput`.
+Any value the recipe fills can be set again in the stack itself, such as `services.zitadel.memory`, and the stack's
+value wins.
+
+The recipe refuses, each at its path: a stack in more than one environment, a database that is not a
+`figentra-data` resource, a database with no cluster for the environment, and a migrator login that is disabled or
+allows fewer connections than ZITADEL's pool.
+
+The order on a new environment: `stackra runway data apply` creates the database and writes the login to the vault;
+the owner sets `ZITADEL_MASTERKEY` in the same folder; then `stackra runway compose deploy <env> --stack identity
+--apply` starts ZITADEL. The host must reach the data nodes' private addresses on the cluster's `default` port.
+
+A migrator rotation changes the vault value, not the Compose file, so the next deploy prints `nothing changed` and
+ZITADEL keeps the old login. Restart the stack's containers after `rotate`, and run `--retire` only after that.
 
 ## Examples
 
