@@ -1051,6 +1051,7 @@
         }
       },
       "selectedBy": "config:identity.sessionStore",
+      "configDefault": "memory",
       "config": {
         "class": "IdentityConfig",
         "from": "@stackra/identity"
@@ -1232,6 +1233,7 @@
         }
       },
       "selectedBy": "config:identity.approvalChallenges",
+      "configDefault": "memory",
       "config": {
         "class": "IdentityConfig",
         "from": "@stackra/identity"

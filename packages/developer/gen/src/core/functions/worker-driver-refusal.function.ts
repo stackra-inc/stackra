@@ -15,10 +15,13 @@
  *           it runs there on that driver only (`KeyProvider` on `secret`); either way the message says why and names
  *           the issue, and its fix is the table's, not the generic one. The `unset` reason (a Workers environment that
  *           does not select the port's one Workers driver) and the `other` reason (one that selects another driver the
- *           Worker loads but must not take) name the field and the environments.
+ *           Worker loads but must not take) name the field and the environments. So does the `configDefault` reason
+ *           (STA-3791): any other port whose selecting config field defaults to a driver a Worker cannot load
+ *           (`PrivacyConfig.store` was `repository`), where a Workers environment leaves that field unset; its fix
+ *           names the value to set in runway.yaml and the drivers a Worker loads, ahead of the generic advice.
  * Runtime: isomorphic
  * Governing contract: ADR 0542 (decision 5); ADR 0294 (decision 26: the driver registry); ADR 0231 (snake_case codes);
- *                     STA-3671 (the named gaps).
+ *                     STA-3671 (the named gaps); STA-3791 (a config class's default).
  */
 import { WORKER_PORT_GAPS } from "#core/constants/worker-port-gaps.constant";
 import type { GenError } from "#core/types/gen-error.type";
@@ -50,10 +53,11 @@ export function workerDriverRefusal(input: WorkerDriverRefusalInput): GenError {
     narrowed: `leaves its choice to the engine's config among drivers that include ${drivers}`,
     unbound: `is bound on the engine through ${drivers}`,
     unset: `is chosen by \`${field}\`, which ${where} leave${one ? "s" : ""} unset, so the config's default ${input.drivers.length === 0 ? "" : `among ${drivers} `}would run`,
+    configDefault: `defaults to ${drivers} through \`${field}\`, which ${where} leave${one ? "s" : ""} unset`,
     other: `is set to ${input.drivers.map((driver) => `\`${driver.name}\``).join(", ")} by \`${field}\` in ${where}`,
   }[input.reason];
   const outcome =
-    input.reason === "unset"
+    input.reason === "unset" || input.reason === "configDefault"
       ? "refuse the port at its first call on Cloudflare"
       : input.instead === undefined
         ? "leave the port unbound"
@@ -75,6 +79,13 @@ export function workerDriverRefusal(input: WorkerDriverRefusalInput): GenError {
     input.reason === "other" || input.drivers.length === 0
       ? ""
       : `, but a Worker cannot load ${input.drivers.length === 1 ? "it" : "them"}, so the Workers wiring would ${outcome}`;
+  // A config default is fixed where it is chosen: the Workers environments' config in runway.yaml names a driver the
+  // Worker loads, or the driver itself learns to run on workerd (the generic advice that follows).
+  const loadable = (input.loadable ?? []).map((name) => `\`${name}\``).join(", ");
+  const setIt =
+    input.reason === "configDefault"
+      ? `set \`${field}\` to a driver a Worker loads${loadable === "" ? "" : ` (${loadable})`} in the config of ${where} (\`defaults.service.config\`), or `
+      : "";
   return {
     code: "worker_driver_not_loadable",
     file: "runway.yaml",
@@ -84,6 +95,6 @@ export function workerDriverRefusal(input: WorkerDriverRefusalInput): GenError {
     message: `${input.port} (${input.key}) ${what}${consequence}${notAvailable}`,
     fix:
       gap?.fix ??
-      `give ${input.port} a driver a Worker loads: a web-standard driver declares \`Driver(${input.port}, { runtimes: ["node", "worker"] })\` and its package's manifest lists it, or the package adds a \`./worker\` driver; until then keep this service off \`cloudflare-workers\` in runway.yaml`,
+      `${setIt}give ${input.port} a driver a Worker loads: a web-standard driver declares \`Driver(${input.port}, { runtimes: ["node", "worker"] })\` and its package's manifest lists it, or the package adds a \`./worker\` driver; until then keep this service off \`cloudflare-workers\` in runway.yaml`,
   };
 }

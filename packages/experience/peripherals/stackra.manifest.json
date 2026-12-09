@@ -47,6 +47,7 @@
         }
       },
       "selectedBy": "config:peripherals.customerDisplay",
+      "configDefault": "memory",
       "config": {
         "class": "PeripheralsConfig",
         "from": "@stackra/peripherals"
@@ -63,6 +64,7 @@
         }
       },
       "selectedBy": "config:peripherals.accessController",
+      "configDefault": "memory",
       "config": {
         "class": "PeripheralsConfig",
         "from": "@stackra/peripherals"
@@ -79,6 +81,7 @@
         }
       },
       "selectedBy": "config:peripherals.baggingScale",
+      "configDefault": "memory",
       "config": {
         "class": "PeripheralsConfig",
         "from": "@stackra/peripherals"
@@ -125,6 +128,7 @@
         }
       },
       "selectedBy": "config:peripherals.scanner",
+      "configDefault": "memory",
       "config": {
         "class": "PeripheralsConfig",
         "from": "@stackra/peripherals"
@@ -153,6 +157,7 @@
         }
       },
       "selectedBy": "config:peripherals.bumpBar",
+      "configDefault": "memory",
       "config": {
         "class": "PeripheralsConfig",
         "from": "@stackra/peripherals"
@@ -173,6 +178,7 @@
         }
       },
       "selectedBy": "config:peripherals.cardTerminal",
+      "configDefault": "memory",
       "config": {
         "class": "PeripheralsConfig",
         "from": "@stackra/peripherals"
@@ -211,6 +217,7 @@
         }
       },
       "selectedBy": "config:peripherals.drawer",
+      "configDefault": "memory",
       "config": {
         "class": "PeripheralsConfig",
         "from": "@stackra/peripherals"
@@ -227,6 +234,7 @@
         }
       },
       "selectedBy": "config:peripherals.driveThroughLane",
+      "configDefault": "memory",
       "config": {
         "class": "PeripheralsConfig",
         "from": "@stackra/peripherals"
@@ -255,6 +263,7 @@
         }
       },
       "selectedBy": "config:peripherals.kitchenPrinter",
+      "configDefault": "memory",
       "config": {
         "class": "PeripheralsConfig",
         "from": "@stackra/peripherals"
@@ -283,6 +292,7 @@
         }
       },
       "selectedBy": "config:peripherals.labelPrinter",
+      "configDefault": "memory",
       "config": {
         "class": "PeripheralsConfig",
         "from": "@stackra/peripherals"
@@ -299,6 +309,7 @@
         }
       },
       "selectedBy": "config:peripherals.labelScale",
+      "configDefault": "memory",
       "config": {
         "class": "PeripheralsConfig",
         "from": "@stackra/peripherals"
@@ -331,6 +342,7 @@
         }
       },
       "selectedBy": "config:peripherals.printer",
+      "configDefault": "memory",
       "config": {
         "class": "PeripheralsConfig",
         "from": "@stackra/peripherals"
@@ -358,6 +370,7 @@
         }
       },
       "selectedBy": "config:peripherals.scannerScale",
+      "configDefault": "memory",
       "config": {
         "class": "PeripheralsConfig",
         "from": "@stackra/peripherals"
@@ -374,6 +387,7 @@
         }
       },
       "selectedBy": "config:peripherals.usedReceiptStore",
+      "configDefault": "memory",
       "config": {
         "class": "PeripheralsConfig",
         "from": "@stackra/peripherals"
