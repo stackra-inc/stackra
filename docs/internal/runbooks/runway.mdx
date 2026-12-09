@@ -351,7 +351,7 @@ tell the owner.
 
 Agents cannot do these (STA-605):
 
-1. Restrict the `static` environment to `main` and `schemas@*` tags, and add the required reviewers `runway.yaml` lists for `static`, `registry` and `release` (the owner's account until a second maintainer joins).
+1. Restrict the `static` environment to `main` and `schemas@*` tags. Since the owner's ruling of 9 December 2026 (ADR 0468 amendment for STA-3975) only `release` has a required reviewer (the owner's account); `static` and `registry` have none, though `runway.yaml` still declares them reviewed for `stackra deploy`.
 2. Create the `docs` environment (main only). figentra/infra's `estate/secret-callers.mjs` already grants the `docs` and `release` callers their scopes.
 3. Before the first docs Worker deploy (ADR 0514), remove the docs.stackra.figentra.com CNAME that points at Mintlify, so Cloudflare can attach the `stackra-docs` custom domain; then cancel the Mintlify project.
 4. Apply `.github/rulesets/release-tags.json` to the `release-tags` ruleset.

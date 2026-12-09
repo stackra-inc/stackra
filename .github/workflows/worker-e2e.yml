@@ -47,7 +47,9 @@ jobs:
     services:
       # The testbed's Postgres (infra-testbed's agent), trust auth on the runner's loopback only.
       postgres:
-        image: postgres:17.6-alpine
+        # Pinned by digest (STA-3975 SEC-10): a moved tag can never swap the image under CI. The digest is the
+        # multi-arch index of postgres:17.6-alpine, read from Docker Hub on 2026-12-09; change both together.
+        image: postgres:17.6-alpine@sha256:ef257d85f76e48da1c64832459b59fcaba1a4dac97bf5d7450c77753542eee94
         env:
           POSTGRES_HOST_AUTH_METHOD: trust
         ports:

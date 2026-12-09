@@ -35,28 +35,30 @@ on:
 permissions: {}
 
 jobs:
-  # ADR 0468: production waits on the owner's one approval. The `production` environment (owner: required reviewer,
-  # main and schemas@* tags only) holds no secret and grants nothing; the deploy job keeps the `static` environment,
-  # whose name figentra/infra's secret callers grant (STA-1968, ADR 0525).
+  # The `production` environment gate (ADR 0468, amendment 2026-12-09 for STA-3975): since the owner's ruling of
+  # 9 December 2026 the environment has no required reviewer, so this job no longer waits for anyone; it stays as the
+  # main-and-schemas@*-tags-only branch policy in front of the deploy. It holds no secret and grants nothing; the deploy
+  # job keeps the `static` environment, whose name figentra/infra's secret callers grant (STA-1968, ADR 0525). Only
+  # the package release (`release` environment) keeps the owner as required reviewer.
   approve:
-    name: Owner approval (production)
+    name: Production gate (main and schemas tags only)
     if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/schemas@')
     runs-on: ubuntu-latest
     timeout-minutes: 5
     environment: production
-    # A newer run supersedes one still waiting for the approval: it deploys the newer head.
+    # A newer run supersedes one still queued at the gate: it deploys the newer head.
     concurrency:
       group: deploy-static-approval
       cancel-in-progress: true
     permissions: {}
     steps:
       - name: Approved
-        run: echo "production approved for ${GITHUB_SHA}"
+        run: echo "production gate passed for ${GITHUB_SHA}"
 
   deploy:
     name: Deploy static.stackra.figentra.com
     needs: approve
-    # One deploy at a time, in order: a newer approved run waits instead of cutting one that is mid-upload.
+    # One deploy at a time, in order: a newer run waits instead of cutting one that is mid-upload.
     concurrency:
       group: deploy-static
       cancel-in-progress: false

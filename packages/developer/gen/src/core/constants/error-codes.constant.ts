@@ -2569,6 +2569,15 @@ export const ERROR_CODES: readonly ErrorCodeEntry[] = [
     fix: "Give the approval job its own group with `cancel-in-progress: true`, and each job after it its own with `cancel-in-progress: false`.",
   },
   {
+    code: "bot-lockfile-commit",
+    tool: "check",
+    group: "Repository rules",
+    anchor: "repository-rules",
+    cause:
+      "A workflow that commits a pull request's output with a write credential (`workflow_run` or `pull_request_target`) names a lockfile, so a bot could commit lockfile changes the pull request produced.",
+    fix: "Never let the bot commit a lockfile: drop it from the allow-list, refuse a patch that touches it on an `::error` line, and let the author commit it.",
+  },
+  {
     code: "threat-model",
     tool: "check",
     group: "Repository rules",
