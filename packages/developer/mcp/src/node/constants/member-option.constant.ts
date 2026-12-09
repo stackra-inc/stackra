@@ -9,5 +9,6 @@
 
 /** The options of a tool's `member` field. */
 export const MEMBER_OPTION = {
+  /** What the option's help and the tool's input schema say about it. */
   description: "A member: its key (`commerce`), package name or folder; every member when absent",
 } as const;
