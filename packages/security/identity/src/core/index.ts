@@ -22,7 +22,8 @@
  *          (STA-3684, STA-3699), the native device attestation (`DeviceAttestationService`, its configuration, memory
  *          challenge store, proof header and payload, the Apple App Attest verifier with its configuration and memory
  *          key store, the Google Play Integrity verifier with its configuration, STA-3682), the sign-up gate's
- *          refusals and its `waitlist_entry.admitted` event (STA-3546), and the refusals) until `stackra gen` writes the
+ *          refusals and its `waitlist_entry.admitted` event (STA-3546), the failed BFF sign-in's reasons, retryable
+ *          set, audit key, log event and counter (STA-3966), and the refusals) until `stackra gen` writes the
  *          entry barrels (STA-339).
  * Boundary: names each re-export and declares nothing. `SessionStore`, `SignInBrowser` and `SessionUser` are exported
  *           from `./contracts` only (ADR 0294 decision 15). The shipped schema is re-exported under its generated name
@@ -57,6 +58,10 @@ export { IDENTITY_CONFIG_SCHEMA as IdentityConfig$ } from "#core/constants/ident
 export { IDENTITY_STORES_CONFIG_SCHEMA as IdentityStoresConfig$ } from "#core/constants/identity-stores-config-schema.constant";
 export { IDP_ADMIN_CONFIG_SCHEMA as IdpAdminConfig$ } from "#core/constants/idp-admin-config-schema.constant";
 export { LOGIN_DIRECTORY_CONFIG_SCHEMA as LoginDirectoryConfig$ } from "#core/constants/login-directory-config-schema.constant";
+export { RETRYABLE_SIGN_IN_FAILURES } from "#core/constants/retryable-sign-in-failures.constant";
+export { SIGN_IN_FAILED } from "#core/constants/sign-in-failed.constant";
+export { SIGN_IN_FAILED_AUDIT_KEY } from "#core/constants/sign-in-failed-audit-key.constant";
+export { SIGN_IN_FAILED_METRIC } from "#core/constants/sign-in-failed-metric.constant";
 export { STORE_REVIEW_SIGN_IN_CONFIG_SCHEMA as StoreReviewSignInConfig$ } from "#core/constants/store-review-sign-in-config-schema.constant";
 export { STORE_REVIEW_SIGN_IN_AUDIT_KEY } from "#core/constants/store-review-sign-in-audit-key.constant";
 export { STORE_REVIEW_SIGN_IN_CODE_NOT_READY } from "#core/constants/store-review-sign-in-code-not-ready.constant";
@@ -95,6 +100,7 @@ export { ZitadelServiceTokensDriver } from "#core/drivers/zitadel-service-tokens
 export { ApiKeyKind } from "#core/enums/api-key-kind.enum";
 export { AuthFlow } from "#core/enums/auth-flow.enum";
 export { SessionStatus } from "#core/enums/session-status.enum";
+export { SignInFailureReason } from "#core/enums/sign-in-failure-reason.enum";
 export { SignInMethod } from "#core/enums/sign-in-method.enum";
 export { SocialProvider } from "#core/enums/social-provider.enum";
 export { ApiKeyRejectedError } from "#core/errors/api-key-rejected.error";

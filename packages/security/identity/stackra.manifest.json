@@ -2320,6 +2320,12 @@
             "name": "IdpAdmin",
             "from": "@stackra/identity/contracts"
           }
+        },
+        {
+          "class": {
+            "name": "Container",
+            "from": "@stackra/container"
+          }
         }
       ]
     },
@@ -2343,6 +2349,12 @@
           "class": {
             "name": "IdpAdmin",
             "from": "@stackra/identity/contracts"
+          }
+        },
+        {
+          "class": {
+            "name": "Container",
+            "from": "@stackra/container"
           }
         }
       ]
@@ -2373,6 +2385,12 @@
           "class": {
             "name": "NativeSignInCodes",
             "from": "@stackra/identity/contracts"
+          }
+        },
+        {
+          "class": {
+            "name": "Container",
+            "from": "@stackra/container"
           }
         }
       ]
@@ -2633,6 +2651,25 @@
     "identity.SessionStatus": {
       "type": "string",
       "enum": ["loading", "signed_in", "signed_out", "revoked"]
+    },
+    "identity.SignInFailureReason": {
+      "type": "string",
+      "enum": [
+        "flow_missing",
+        "state_mismatch",
+        "provider_denied",
+        "code_missing",
+        "code_refused",
+        "provider_unavailable",
+        "token_unreadable",
+        "issuer_mismatch",
+        "audience_mismatch",
+        "expired",
+        "nonce_mismatch",
+        "session_id_missing",
+        "surface_refused",
+        "completion_failed"
+      ]
     },
     "identity.SignInMethod": {
       "type": "string",

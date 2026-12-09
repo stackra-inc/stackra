@@ -1,0 +1,5 @@
+---
+"@stackra/identity": patch
+---
+
+A failed BFF sign-in callback is no longer silent (STA-3966). `BffService` (and `ConsoleBffService`, `NativeBffService`) now classify every failure with the new `SignInFailureReason` (a missing sign-in cookie, a state mismatch, a provider error or missing code, a refused code, a provider outage, an unreadable token, a wrong issuer, audience, expiry, nonce or provider session, a surface refusal, or a failed handover) and record it three ways: an `identity.sign_in.failed@1` audit entry (`refused`, code `sign_in_<reason>`), a warn log `identity_sign_in_failed` and the counter `identity.sign_in.failed` labelled `reason`. None of them holds a token, code, state or nonce. The ports are read from an optional trailing `Container` constructor argument, each only when bound, so a host without a logger, metrics or audit trail signs in as before. The browser still gets `sign_in_error=1`; a provider outage or a failed handover also gets `sign_in_retry=1`, so the app can offer "try again" instead of a refusal.

@@ -24,14 +24,23 @@
  *           value could flip (STA-3684, STA-3699): `admitLogin` admits or refuses a sign-in start and may bind a
  *           native PKCE challenge and fix the return URL; `admitClaims` refuses a verified ID token a surface does not
  *           take; `completed` hands the verified session over (the browser cookie here; a native one-time code in
- *           `NativeBffService`). `ConsoleBffService` and `NativeBffService` are the two subclasses.
+ *           `NativeBffService`). `ConsoleBffService` and `NativeBffService` are the two subclasses. Every failed
+ *           callback is classified (`SignInFailureReason`, STA-3966) and recorded three ways, each through a port read
+ *           from the optional `Container` only when it is bound, so a host without one still signs in: an
+ *           `identity.sign_in.failed@1` audit entry (`refused`, code `sign_in_<reason>`), a warn log
+ *           `identity_sign_in_failed` and the counter `identity.sign_in.failed` labelled `reason`. None carries a
+ *           token, code, state or nonce. A provider outage or a failed handover also adds `sign_in_retry=1`, so the
+ *           app can tell "try again" from a refusal; the reason itself is never answered.
  * Runtime: node
  * Governing contract: ADR 0206 (decision 8); ADR 0241 (decision 2); ADR 0237 (the BFF behind the gateway); ADR 0437
  *                     (CSRF); RFC 6749; RFC 7636; RFC 6265bis (`__Host-`); OpenID Connect Core, Discovery and
- *                     RP-Initiated Logout; launch lessons 2026-10-24 section 5 (server-side sign-out); STA-1566.
+ *                     RP-Initiated Logout; launch lessons 2026-10-24 section 5 (server-side sign-out); STA-1566;
+ *                     STA-3966 (failed sign-ins observable); ADR 0212 (audit).
  */
+import { AuditTrail } from "@stackra/actions/contracts";
 import { Service } from "@stackra/container";
-import { Duration } from "@stackra/contracts";
+import type { AnyClass, Container } from "@stackra/container";
+import { ActorKind, ApiArea, Duration, Logger, Metrics } from "@stackra/contracts";
 import { createTransport, timeout } from "@stackra/transport";
 import { url } from "@stackra/validation";
 import { z } from "zod";
@@ -40,7 +49,12 @@ import type { ZodType } from "zod";
 import type { BffConfig } from "#config/bff.config";
 import type { IdentityConfig } from "#config/identity.config";
 import type { IdpAdmin, SessionUser } from "#contracts/index";
+import { RETRYABLE_SIGN_IN_FAILURES } from "#core/constants/retryable-sign-in-failures.constant";
 import { SESSION_USER_SCHEMA } from "#core/constants/session-user-schema.constant";
+import { SIGN_IN_FAILED } from "#core/constants/sign-in-failed.constant";
+import { SIGN_IN_FAILED_AUDIT_KEY } from "#core/constants/sign-in-failed-audit-key.constant";
+import { SIGN_IN_FAILED_METRIC } from "#core/constants/sign-in-failed-metric.constant";
+import { SignInFailureReason } from "#core/enums/sign-in-failure-reason.enum";
 import { base64UrlOf } from "#core/functions/base64-url-of.function";
 import { codeChallengeOf } from "#core/functions/code-challenge-of.function";
 import { isOriginAllowed } from "#core/functions/is-origin-allowed.function";
@@ -82,6 +96,17 @@ const PASSED_ON = ["acr_values", "max_age", "prompt"] as const;
 /** The provider's endpoints. */
 type Endpoints = z.output<typeof DISCOVERY>;
 
+/** The actor id of a failed sign-in's audit entry: no one is signed in yet. */
+const SIGN_IN_ACTOR_ID = "anon_sign_in";
+
+/** The log fields of one failed sign-in beside its reason: an HTTP status or an error's class name, never a value. */
+type FailureDetail = { readonly status?: number; readonly error?: string };
+
+/** The class name of a thrown value, for the log; never its message, which may quote a request. */
+function errorNameOf(error: unknown): string {
+  return error instanceof Error ? error.name : typeof error;
+}
+
 /** Every answer is per user and never cached (http-conventions rule 22). */
 const NO_STORE = { "cache-control": "private, no-store" };
 
@@ -122,6 +147,9 @@ export class BffService extends Service {
   /** Ends the provider session on sign-out. */
   protected readonly idp: IdpAdmin;
 
+  /** Where the optional `Logger`, `Metrics` and `AuditTrail` of a failed sign-in are read from, when bound. */
+  private readonly container: Container | undefined;
+
   /** The transport every provider request goes through. */
   private readonly send = createTransport({ middleware: [timeout(Duration.seconds(30))] });
 
@@ -135,12 +163,15 @@ export class BffService extends Service {
    * @param identity - the issuer, the client id, the scopes, the BFF mount and the CSRF header.
    * @param config - the BFF's secret, cookie key and name, URLs and lifetimes.
    * @param idp - ends the provider session on sign-out.
+   * @param container - the container a failed sign-in's `Logger`, `Metrics` and `AuditTrail` are read from, each only
+   *   when bound (STA-3966); without it a failure is answered the same and recorded nowhere.
    */
-  constructor(identity: IdentityConfig, config: BffConfig, idp: IdpAdmin) {
+  constructor(identity: IdentityConfig, config: BffConfig, idp: IdpAdmin, container?: Container) {
     super();
     this.identity = identity;
     this.config = config;
     this.idp = idp;
+    this.container = container;
   }
 
   /** Answers one request under the BFF mount: `login`, `callback`, `session` or `logout`. */
@@ -197,21 +228,38 @@ export class BffService extends Service {
     ]);
   }
 
-  /** Completes the sign-in: checks the callback and the ID token, sets the session cookie and returns to the app. */
+  /**
+   * Completes the sign-in: checks the callback and the ID token, sets the session cookie and returns to the app. A
+   * failure goes back with `sign_in_error=1` (plus `sign_in_retry=1` when it is retryable) and is recorded with its
+   * `SignInFailureReason`.
+   */
   async callback(request: Request): Promise<Response> {
     const flow = await this.open(request, this.flowCookie(), FLOW);
     const clearFlow = this.clear(this.flowCookie());
     const fallback = this.returnUrl("/");
-    const failed = (): Response => {
+    const failed = async (
+      reason: SignInFailureReason,
+      detail: FailureDetail = {},
+    ): Promise<Response> => {
+      const retryable = RETRYABLE_SIGN_IN_FAILURES.has(reason);
+      // Recording never changes the answer, and never runs twice: it cannot throw into the catch below.
+      await this.signInFailed(reason, retryable, detail).catch(() => undefined);
       const back = new URL(flow?.returnTo ?? fallback ?? "/", this.config.returnOrigins[0]);
       back.searchParams.set("sign_in_error", "1");
+      if (retryable) back.searchParams.set("sign_in_retry", "1");
       return this.redirect(back.toString(), [clearFlow]);
     };
     const answer = new URL(request.url).searchParams;
     const code = answer.get("code");
-    if (flow === undefined || code === null || answer.get("state") !== flow.state) return failed();
+    // The state first: an answer that does not carry this browser's state is not trusted, error or not.
+    if (flow === undefined) return failed(SignInFailureReason.FlowMissing);
+    if (answer.get("state") !== flow.state) return failed(SignInFailureReason.StateMismatch);
+    if (answer.has("error")) return failed(SignInFailureReason.ProviderDenied);
+    if (code === null) return failed(SignInFailureReason.CodeMissing);
     const clientId = this.clientId();
     const redirectUri = this.redirectUri();
+    // What a throw means depends on how far the callback got: the provider, its token, or the handover.
+    let stage: SignInFailureReason = SignInFailureReason.ProviderUnavailable;
     try {
       const endpoints = await this.endpoints();
       const response = await this.send(
@@ -227,32 +275,33 @@ export class BffService extends Service {
           }),
         }),
       );
-      // A refused code (a replay is `invalid_grant`) or an answer without an ID token is a failed sign-in.
-      const tokens = response.ok
-        ? TOKENS.safeParse(await response.json().catch(() => undefined))
-        : undefined;
-      if (tokens?.success !== true) return failed();
+      // A server error or a throttle is an outage; any other refusal (a replay is `invalid_grant`) is the code's.
+      if (!response.ok)
+        return await failed(
+          response.status >= 500 || response.status === 429
+            ? SignInFailureReason.ProviderUnavailable
+            : SignInFailureReason.CodeRefused,
+          { status: response.status },
+        );
+      // An answer without an ID token is a refused code.
+      const tokens = TOKENS.safeParse(await response.json().catch(() => undefined));
+      if (!tokens.success) return await failed(SignInFailureReason.CodeRefused);
+      stage = SignInFailureReason.TokenUnreadable;
       const claims = jwtClaimsOf(tokens.data.id_token);
-      const audiences: unknown[] = Array.isArray(claims.aud) ? claims.aud : [claims.aud];
-      const isValid =
-        claims.iss === endpoints.issuer &&
-        audiences.includes(clientId) &&
-        typeof claims.exp === "number" &&
-        claims.exp * 1000 > Date.now() &&
-        claims.nonce === flow.nonce;
+      const invalid = this.claimsFailureOf(claims, endpoints.issuer, clientId, flow.nonce);
+      if (invalid !== undefined) return await failed(invalid);
       const { sid } = claims;
       // The provider session id is what sign-out ends; a token without one cannot be signed out server-side.
-      if (!isValid || typeof sid !== "string" || sid === "") return failed();
+      if (typeof sid !== "string" || sid === "")
+        return await failed(SignInFailureReason.SessionIdMissing);
       // A surface refuses a token it does not take (the console: no external provider) before any session exists.
-      if (!this.admitClaims(claims)) return failed();
-      return await this.completed(
-        flow,
-        { user: sessionUserOf(claims, this.identity), sid },
-        clearFlow,
-      );
-    } catch {
-      // An unreadable ID token or user claims, or a provider outage, is a failed sign-in.
-      return failed();
+      if (!this.admitClaims(claims)) return await failed(SignInFailureReason.SurfaceRefused);
+      const user = sessionUserOf(claims, this.identity);
+      stage = SignInFailureReason.CompletionFailed;
+      return await this.completed(flow, { user, sid }, clearFlow);
+    } catch (error) {
+      // An outage before the token, an unreadable token or claims, or a failed handover: classified by the stage.
+      return failed(stage, { error: errorNameOf(error) });
     }
   }
 
@@ -341,6 +390,71 @@ export class BffService extends Service {
     const headers = new Headers(NO_STORE);
     for (const cookie of cookies) headers.append("set-cookie", cookie);
     return new Response(null, { status, headers });
+  }
+
+  /**
+   * Why ID token `claims` are refused, or `undefined` when the issuer, audience, expiry and nonce are all as expected
+   * (OpenID Connect Core 3.1.3.7).
+   */
+  private claimsFailureOf(
+    claims: Readonly<Record<string, unknown>>,
+    issuer: string,
+    clientId: string,
+    nonce: string,
+  ): SignInFailureReason | undefined {
+    const audiences: unknown[] = Array.isArray(claims.aud) ? claims.aud : [claims.aud];
+    if (claims.iss !== issuer) return SignInFailureReason.IssuerMismatch;
+    if (!audiences.includes(clientId)) return SignInFailureReason.AudienceMismatch;
+    if (typeof claims.exp !== "number" || claims.exp * 1000 <= Date.now())
+      return SignInFailureReason.Expired;
+    if (claims.nonce !== nonce) return SignInFailureReason.NonceMismatch;
+    return undefined;
+  }
+
+  /**
+   * Records one failed sign-in through each bound port: the audit entry, the warn log and the counter. The reason, the
+   * retry flag and `detail` (a status or an error class name) are all it writes; a failing audit store is logged at
+   * error level and never changes the answer.
+   */
+  private async signInFailed(
+    reason: SignInFailureReason,
+    retryable: boolean,
+    detail: FailureDetail,
+  ): Promise<void> {
+    const logger = this.bound(Logger);
+    logger?.warn(SIGN_IN_FAILED, { reason, retryable, ...detail });
+    this.bound(Metrics)?.counter(SIGN_IN_FAILED_METRIC, 1, { reason });
+    const audit = this.bound(AuditTrail);
+    if (audit === undefined) return;
+    try {
+      await audit.record({
+        call: {
+          callId: `sign_in_${randomToken()}`,
+          type: BffService,
+          kind: "action",
+          key: SIGN_IN_FAILED_AUDIT_KEY,
+          actor: { kind: ActorKind.Anonymous, id: SIGN_IN_ACTOR_ID },
+          area: ApiArea.Public,
+        },
+        at: new Date(),
+        outcome: "refused",
+        code: `sign_in_${reason}`,
+        fields: { reason, retryable },
+      });
+    } catch (error) {
+      logger?.error(SIGN_IN_FAILED, { reason, audit: "failed", error: errorNameOf(error) });
+    }
+  }
+
+  /** The bound instance of `port` in the injected container, or `undefined` when there is none. */
+  private bound<T extends object>(port: AnyClass<T>): T | undefined {
+    const container = this.container;
+    if (container === undefined) return undefined;
+    try {
+      return container.has(port) ? container.get(port) : undefined;
+    } catch {
+      return undefined;
+    }
   }
 
   /** `returnTo` as an absolute URL on an allowed origin, or `undefined` when it points anywhere else. */
