@@ -1011,6 +1011,11 @@
     "expand": "Espandi il pannello",
     "close_escape": "{label}, Esc"
   },
+  "modal_window": {
+    "expand": "Espandi",
+    "restore": "Ripristina",
+    "open_outside": "Apri fuori dalla finestra"
+  },
   "route_drawer": {
     "back": "Indietro",
     "close": "Chiudi",

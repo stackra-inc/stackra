@@ -365,6 +365,35 @@ and `isKeyboardDismissDisabled` govern how it closes; `placement` is a reading-d
 
 - `Modal` and `Drawer` are one root with `Header`, `Title`, `Body`, `Footer` and `Close` parts. On native the Drawer is the
   adapted form on a bottom sheet, and `Modal.Body` does not scroll (give it a `ScrollView`).
+- `Modal size="window"` (STA-3811) is a large window centred over the app, for settings and other big pages:
+  `clamp(960px, 80vw, 1200px)` by `clamp(640px, 86vh, 860px)`, about 1152 × 774 in a 1440 × 900 viewport, with the
+  theme's modal corners and overlay shadow, over the backdrop colour at 45 % with no blur so the app stays in view.
+  Below a 1024 px viewport it is a full-screen sheet that rises from the bottom; on native, a full-screen page. The
+  dialog carries its shape as `data-window` (`window`, `expanded` or `sheet`). Put `Modal.Expand` (⤢) in the header of
+  the pages that need the room: it fills the screen, 12 px clear of the edges, and a second press restores the window.
+  It is named, and its tooltip says, "Expand" or "Restore"; the window fills the screen only while one is mounted. Own
+  the state with `isExpanded` and `onExpandedChange` to remember it on the device (the package stores nothing), or
+  start it with `defaultExpanded`. `onOpenOutside` runs on Mod+Shift+Enter (⇧⌘↵): the app opens the page outside the
+  window.
+
+  ```tsx
+  <Modal
+    size="window"
+    isOpen={isOpen}
+    onOpenChange={setOpen}
+    isExpanded={expanded}
+    onExpandedChange={rememberExpanded}
+    onOpenOutside={openAsPage}
+  >
+    <Modal.Header className="flex-row items-center pe-14">
+      <Modal.Title className="flex-1">{t("members")}</Modal.Title>
+      <Modal.Expand />
+      <Modal.Close label={t("close")} />
+    </Modal.Header>
+    <Modal.Body>{members}</Modal.Body>
+  </Modal>
+  ```
+
 - `AlertDialog` asks one decision, with focus on cancel and no press-outside dismissal by default. Mount one
   `ConfirmationProvider` inside the `DesignSystemProvider` and call `const confirm = useConfirmation()`;
   `await confirm({ ... })` resolves a boolean. `LeaveConfirmation` is router-free: the app asks it through its `ref`.

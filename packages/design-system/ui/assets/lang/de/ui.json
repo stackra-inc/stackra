@@ -1011,6 +1011,11 @@
     "expand": "Bereich vergrößern",
     "close_escape": "{label}, Esc"
   },
+  "modal_window": {
+    "expand": "Vergrößern",
+    "restore": "Wiederherstellen",
+    "open_outside": "Außerhalb des Fensters öffnen"
+  },
   "route_drawer": {
     "back": "Zurück",
     "close": "Schließen",

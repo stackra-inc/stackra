@@ -117,6 +117,7 @@ export { DrawerSize } from "#contracts/enums/drawer-size.enum";
 export { DrawerWidth } from "#contracts/enums/drawer-width.enum";
 export { RouteDrawerSize } from "#contracts/enums/route-drawer-size.enum";
 export { SheetBackdrop } from "#contracts/enums/sheet-backdrop.enum";
+export { ModalWindowShape } from "#contracts/enums/modal-window-shape.enum";
 export { Variant } from "#contracts/enums/variant.enum";
 export type { AccordionContractProps } from "#contracts/types/accordion-contract-props.type";
 export type { AccordionItem } from "#contracts/types/accordion-item.type";
