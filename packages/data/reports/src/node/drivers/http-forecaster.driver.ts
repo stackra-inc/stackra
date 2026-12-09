@@ -8,6 +8,8 @@
  *           is optional: when it names a secret, its value is read at call time from the runtime's `SecretStore` and
  *           sent as a bearer token (ADR 0173), and is never logged, kept or put in an error. A series and the service's
  *           reply body never appear in an error either.
+ *           It lists `worker` in `runtimes` (ADR 0542 decision 5, STA-3922): its whole import closure is Workers-safe,
+ *           which the `worker-driver-closure` repository check proves.
  * Runtime: node
  * Governing contract: ADR 0492 (decision 8); ADR 0173 (secrets from the runtime secret store); ADR 0142; ADR 0294
  *                     (decisions 16 and 17).
@@ -36,7 +38,9 @@ function unavailable(reason: string): never {
  * // runway.yaml: config.reports.forecast: { baseUrl: "http://forecast.gcc.tools.acme.internal:8080" }
  * // generated wiring: { port: Forecaster, selectedBy: "config:reports.forecaster", candidates: { http: … }, deps: { http: [ReportsConfig, SecretStore] } }
  */
-export class HttpForecasterDriver extends Driver(Forecaster) {
+export class HttpForecasterDriver extends Driver(Forecaster, {
+  runtimes: ["node", "worker"],
+}) {
   /** The service origin and the optional token secret name. */
   private readonly settings: ReportsConfig["forecast"];
 

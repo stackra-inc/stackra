@@ -1270,10 +1270,14 @@
     {
       "port": "AppApprovalChallenges",
       "key": "identity.AppApprovalChallenges",
-      "candidates": ["memory"],
+      "candidates": ["memory", "none"],
       "classes": {
         "memory": {
           "class": "MemoryAppApprovalChallengesDriver",
+          "from": "@stackra/identity"
+        },
+        "none": {
+          "class": "NoneAppApprovalChallengesDriver",
           "from": "@stackra/identity"
         }
       },

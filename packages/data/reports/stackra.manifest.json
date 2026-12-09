@@ -112,7 +112,8 @@
                 "from": "@stackra/config/contracts"
               }
             }
-          ]
+          ],
+          "runtimes": ["node", "worker"]
         },
         "memory": {
           "class": "MemoryForecasterDriver",
@@ -146,7 +147,8 @@
                 "from": "@stackra/reports/node"
               }
             }
-          ]
+          ],
+          "runtimes": ["node", "worker"]
         }
       },
       "selectedBy": "config:reports.engine",
@@ -182,7 +184,8 @@
                 "from": "@stackra/actions/contracts"
               }
             }
-          ]
+          ],
+          "runtimes": ["node", "worker"]
         }
       },
       "selectedBy": "config:reports.productAnalytics",

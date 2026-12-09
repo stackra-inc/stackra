@@ -538,7 +538,8 @@
                 "from": "@stackra/tenancy/node"
               }
             }
-          ]
+          ],
+          "runtimes": ["node", "worker"]
         }
       },
       "selectedBy": "config:access_log.sink",

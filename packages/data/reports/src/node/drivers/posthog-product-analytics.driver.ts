@@ -9,6 +9,8 @@
  *           `reports.posthog.scopeProperty`, ANDed with every series; outside a scoped call the query is refused,
  *           unless the scope property is `null` (a project holding one scope's events). The events must carry that
  *           property, which the analytics client sets (see README). Buckets fall in the PostHog project's time zone.
+ *           It lists `worker` in `runtimes` (ADR 0542 decision 5, STA-3922): its whole import closure is Workers-safe,
+ *           which the `worker-driver-closure` repository check proves.
  * Runtime: node
  * Governing contract: ADR 0163 (decision 5 as amended 2026-10-28: PostHog the first driver); ADR 0190 (decision 2);
  *                     ADR 0173 (secrets from the runtime secret store); ADR 0323 (scope isolation); ADR 0142; ADR 0294
@@ -46,7 +48,9 @@ function unavailable(reason: string): never {
  * // runway.yaml: config.reports.posthog: { host: https://eu.posthog.com, projectId: "12345", keySecret: REPORTS_POSTHOG_KEY }
  * // generated wiring: { port: ProductAnalytics, selectedBy: "config:reports.productAnalytics", candidates: { posthog: … }, deps: { posthog: [ReportsConfig, SecretStore, ContextStorage] } }
  */
-export class PosthogProductAnalyticsDriver extends Driver(ProductAnalytics) {
+export class PosthogProductAnalyticsDriver extends Driver(ProductAnalytics, {
+  runtimes: ["node", "worker"],
+}) {
   /** The PostHog host, project, key secret name and scope property. */
   private readonly settings: ReportsConfig["posthog"];
 

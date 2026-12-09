@@ -154,7 +154,8 @@
                 "from": "@stackra/notifications/contracts"
               }
             }
-          ]
+          ],
+          "runtimes": ["node", "worker"]
         }
       },
       "selectedBy": "config:notifications.driver",
