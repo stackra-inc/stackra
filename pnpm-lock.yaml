@@ -2885,6 +2885,9 @@ importers:
       '@stackra/money':
         specifier: workspace:*
         version: link:../../commerce/money
+      '@stackra/transport':
+        specifier: workspace:*
+        version: link:../../foundation/transport
       '@stackra/validation':
         specifier: workspace:*
         version: link:../../foundation/validation
@@ -6772,6 +6775,9 @@ importers:
       '@stackra/storage':
         specifier: workspace:*
         version: link:../../data/storage
+      '@stackra/transport':
+        specifier: workspace:*
+        version: link:../../foundation/transport
       '@stackra/validation':
         specifier: workspace:*
         version: link:../../foundation/validation
@@ -8315,6 +8321,9 @@ importers:
       '@stackra/settings':
         specifier: workspace:*
         version: link:../../state/settings
+      '@stackra/transport':
+        specifier: workspace:*
+        version: link:../../foundation/transport
       '@stackra/validation':
         specifier: workspace:*
         version: link:../../foundation/validation
@@ -9144,6 +9153,9 @@ importers:
       '@stackra/tenancy':
         specifier: workspace:*
         version: link:../tenancy
+      '@stackra/transport':
+        specifier: workspace:*
+        version: link:../../foundation/transport
       '@stackra/validation':
         specifier: workspace:*
         version: link:../../foundation/validation
@@ -9226,6 +9238,9 @@ importers:
       '@stackra/tenancy':
         specifier: workspace:*
         version: link:../tenancy
+      '@stackra/transport':
+        specifier: workspace:*
+        version: link:../../foundation/transport
       '@stackra/ui':
         specifier: workspace:*
         version: link:../../design-system/ui
@@ -9975,6 +9990,9 @@ importers:
       '@stackra/scope':
         specifier: workspace:*
         version: link:../scope
+      '@stackra/transport':
+        specifier: workspace:*
+        version: link:../../foundation/transport
       '@stackra/ui':
         specifier: workspace:*
         version: link:../../design-system/ui
