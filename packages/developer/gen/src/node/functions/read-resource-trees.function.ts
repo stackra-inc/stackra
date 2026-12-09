@@ -18,6 +18,7 @@ import { dirname, join, resolve } from "node:path";
 
 import type { Json } from "@stackra/contracts";
 
+import { codeString } from "#core/functions/code-string.function";
 import { emitI18n } from "#core/functions/emit-i18n.function";
 import type { GenError } from "#core/types/gen-error.type";
 import type { MemberIR } from "#core/types/member-ir.type";
@@ -38,7 +39,7 @@ function cacheModule(resources: readonly { file: string; name: string }[]): stri
     "const RESOURCES = [",
     ...resources.map(
       ({ file, name }) =>
-        `  [${JSON.stringify(file)}, ${JSON.stringify(name)}, () => import(${JSON.stringify(`../../${file}`)})],`,
+        `  [${codeString(file)}, ${codeString(name)}, () => import(${codeString(`../../${file}`)})],`,
     ),
     "];",
     "",

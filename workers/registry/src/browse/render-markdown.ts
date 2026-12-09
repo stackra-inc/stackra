@@ -67,10 +67,15 @@ const LIST_ITEM = /^\s*([-*+]|\d+[.)])\s+(.*)$/;
  * renderMarkdown("# Title\n\nSome `code`."); // '<h1 id="title">Title</h1>\n<p>Some <code>code</code>.</p>'
  */
 export function renderMarkdown(markdown: string): string {
-  const lines = markdown
-    .replaceAll(/<!--[\s\S]*?-->/g, "")
-    .replaceAll("\r\n", "\n")
-    .split("\n");
+  // HTML comments are dropped until none is left (one pass over `<!<!-- -->-- -->` would leave a comment behind;
+  // CodeQL js/incomplete-multi-character-sanitization, STA-3975). Every line is escaped below in any case.
+  let source = markdown;
+  let previous: string;
+  do {
+    previous = source;
+    source = source.replaceAll(/<!--[\s\S]*?-->/g, "");
+  } while (source !== previous);
+  const lines = source.replaceAll("\r\n", "\n").split("\n");
   const out: string[] = [];
   let at = 0;
   const paragraph: string[] = [];

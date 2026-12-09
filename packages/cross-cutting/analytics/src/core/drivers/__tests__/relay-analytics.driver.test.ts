@@ -109,7 +109,7 @@ describe("RelayAnalyticsDriver", () => {
     const fetch = answer();
     await relay().send([delivery("a")]);
     for (const [url, init] of fetch.mock.calls as unknown as [string, RequestInit][]) {
-      expect(url.startsWith(ORIGIN)).toBe(true);
+      expect(new URL(url).origin).toBe(ORIGIN);
       expect(String(init.body)).not.toContain("api_key");
     }
   });

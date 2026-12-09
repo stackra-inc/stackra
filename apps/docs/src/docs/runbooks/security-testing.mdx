@@ -8,15 +8,23 @@ Three scanners look for injection, SSRF, cross-site scripting and similar weakne
 [ADR 0187](/adr/0187-security-and-compliance-programme) decision 3 asks. They sit beside the dependency scan
 (OSV-Scanner, [ADR 0174](/adr/0174-supply-chain-images-signing-sbom-dependency-policy-and-rotation)) and the secret scan (gitleaks).
 
-| Scanner                       | Looks at                                            | Runs                                                                                  | Fails on                                   |
-| ----------------------------- | --------------------------------------------------- | ------------------------------------------------------------------------------------- | ------------------------------------------ |
-| CodeQL (GitHub default setup) | the source, with GitHub's standard queries          | every pull request and push to `main`, on GitHub                                      | an alert GitHub raises on the pull request |
-| Semgrep, Stackra rules        | the source, for the patterns this framework forbids | pull requests that touch code, nightly, `pnpm security:sast`                          | a finding not in the baseline              |
-| OWASP ZAP                     | a running site, over HTTP                           | nightly against our deployed hosts (passive), on the box against a local app (active) | an alert the policy marks `FAIL`           |
+| Scanner                | Looks at                                            | Runs                                                                                  | Fails on                                   |
+| ---------------------- | --------------------------------------------------- | ------------------------------------------------------------------------------------- | ------------------------------------------ |
+| CodeQL (`codeql.yml`)  | the source, with GitHub's standard queries          | every pull request and push to `main`, weekly, on GitHub                              | an alert GitHub raises on the pull request |
+| Semgrep, Stackra rules | the source, for the patterns this framework forbids | pull requests that touch code, nightly, `pnpm security:sast`                          | a finding not in the baseline              |
+| OWASP ZAP              | a running site, over HTTP                           | nightly against our deployed hosts (passive), on the box against a local app (active) | an alert the policy marks `FAIL`           |
 
 All three report to the repository's **Security → Code scanning** page (categories `semgrep-stackra` and
-`zap-<target>` next to CodeQL's). The workflow is `.github/workflows/security-scan.yml`; CodeQL is configured in the
-repository settings, not in a workflow, so it is not repeated there.
+`zap-<target>` next to CodeQL's). The Semgrep and ZAP workflow is `.github/workflows/security-scan.yml`; CodeQL runs
+from `.github/workflows/codeql.yml` with `.github/codeql/codeql-config.yml`, which leaves out tests, fixtures and
+built output (each with its reason). The repository's CodeQL default setup stays off: it cannot run beside the
+workflow, and it had stopped on 2026-11-11 without anyone noticing (STA-3975).
+
+Every open alert has a written decision. `tools/security/code-scanning-triage.yaml` records each one: fixed in code,
+accepted in the Semgrep baseline, out of scope in the ZAP policy, or open and tracked by a named issue. A test
+(`security-scan.test.mjs`) refuses an entry without a decision, a reason or an issue. An alert is never dismissed by
+hand or through the API: a Semgrep finding leaves code scanning once its baseline entry carries a reviewed reason (the
+scan uploads only findings nobody has reviewed), and a ZAP alert once its URL is out of scope in the policy.
 
 ## The Stackra Semgrep rules
 
@@ -103,10 +111,11 @@ error, a refused target or a scanner failure. A scanner that cannot run is a fai
 
 ## Enforcement status
 
-| Rule                                          | Check                                                                         | State                       |
-| --------------------------------------------- | ----------------------------------------------------------------------------- | --------------------------- |
-| Code is scanned on every pull request         | CodeQL default setup; `security-scan.yml` `SAST` job                          | Live (not a required check) |
-| A new Stackra rule finding fails the scan     | `security-scan.mjs sast` against `baseline.yaml`                              | Live                        |
-| Nightly ZAP scan (ADR 0187 decision 3)        | `security-scan.yml` `DAST` job, passive, per listed target                    | Live                        |
-| Active scans never reach a host we do not own | `resolveTarget`, `resolveApiSpec` and `-O` in `security-scan.mjs`, with tests | Live                        |
-| Accepted findings are reviewed                | each baseline entry names its issue                                           | Live                        |
+| Rule                                          | Check                                                                                                 | State                       |
+| --------------------------------------------- | ----------------------------------------------------------------------------------------------------- | --------------------------- |
+| Code is scanned on every pull request         | `codeql.yml`; `security-scan.yml` `SAST` job                                                          | Live (not a required check) |
+| Every open alert has a reviewed decision      | `code-scanning-triage.yaml` and `readBaseline`, tested in `security-scan.test.mjs`                    | Live                        |
+| A new Stackra rule finding fails the scan     | `security-scan.mjs sast` against `baseline.yaml`                                                      | Live                        |
+| Nightly ZAP scan (ADR 0187 decision 3)        | `security-scan.yml` `DAST` job, passive, per listed target                                            | Live                        |
+| Active scans never reach a host we do not own | `resolveTarget`, `resolveApiSpec` and `-O` in `security-scan.mjs`, with tests                         | Live                        |
+| Accepted findings are reviewed                | each baseline entry names its issue and a reviewed reason (`readBaseline` refuses "not yet reviewed") | Live                        |

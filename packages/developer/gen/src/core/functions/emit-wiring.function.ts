@@ -80,6 +80,7 @@ import { CONTAINER_BUILT } from "#core/constants/container-built.constant";
 import { PLATFORM_BINDINGS } from "#core/constants/platform-bindings.constant";
 import { SERVER_CONTRIBUTIONS } from "#core/constants/server-contributions.constant";
 import { clientRuntimes } from "#core/functions/client-runtimes.function";
+import { codeString } from "#core/functions/code-string.function";
 import { configKeyOf } from "#core/functions/config-key-of.function";
 import { driverName } from "#core/functions/driver-name.function";
 import { generatedHeader } from "#core/functions/generated-header.function";
@@ -1091,7 +1092,7 @@ export function emitWiring(
       "      candidates: {",
       ...candidates.map(
         (candidate) =>
-          `        ${JSON.stringify(candidate.name)}: () => import(${JSON.stringify(candidate.type.from)}).then((m) => m.${candidate.type.name}),`,
+          `        ${codeString(candidate.name)}: () => import(${codeString(candidate.type.from)}).then((m) => m.${candidate.type.name}),`,
       ),
       "      },",
       ...(deps.length > 0 ? [`      deps: { ${deps.join(", ")} },`] : []),

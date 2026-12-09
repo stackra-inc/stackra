@@ -39,9 +39,15 @@ export function richTextPlainOf(value: RichTextNode | string | undefined): strin
   if (typeof value !== "string") return textOf(value);
   // shortcut: a tag-stripping read of HTML for display text only (never rendered as HTML); a real parser comes with
   // the native TipTap editor.
-  const lines = value
+  let lines = value
     .replaceAll(/<br\s*\/?>/gi, "\n")
-    .replaceAll(/<\/(p|h[1-6]|li|blockquote|pre)>/gi, "\n")
-    .replaceAll(/<[^>]*>/g, "");
+    .replaceAll(/<\/(p|h[1-6]|li|blockquote|pre)>/gi, "\n");
+  // Tags are stripped until none is left: one pass over `<scr<b>ipt>` would leave `<script>` behind (CodeQL
+  // js/incomplete-multi-character-sanitization, STA-3975).
+  let previous: string;
+  do {
+    previous = lines;
+    lines = lines.replaceAll(/<[^>]*>/g, "");
+  } while (lines !== previous);
   return decode(lines).replace(/\n+$/, "");
 }

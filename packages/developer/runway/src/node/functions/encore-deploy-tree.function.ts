@@ -122,7 +122,9 @@ function aliasTarget(
     const rest = prefix === undefined ? "" : spec.slice(prefix.length);
     for (const target of Array.isArray(value) ? value : [value]) {
       if (typeof target !== "string") continue;
-      const path = join(root, target.replace("*", rest));
+      // Node's `imports` map has one `*` per target; every one is replaced, so a target with none or several is
+      // read the way Node reads it (CodeQL js/incomplete-sanitization, STA-3975).
+      const path = join(root, target.replaceAll("*", rest));
       if (existsSync(path) && statSync(path).isFile()) return path;
     }
   }

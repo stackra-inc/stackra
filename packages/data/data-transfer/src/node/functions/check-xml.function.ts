@@ -21,8 +21,15 @@ export function checkXml(xml: string, depth: number): string {
     throw UnreadableWorkbookError.create({ reason: "doctype" });
   let level = 0;
   // Comments and CDATA are dropped first (their text may look like tags); processing instructions (`<?`) open
-  // nothing, and a self-closed element closes at once.
-  const markup = xml.replaceAll(/<!\[CDATA\[[\s\S]*?\]\]>|<!--[\s\S]*?-->/g, "");
+  // nothing, and a self-closed element closes at once. The drop repeats until nothing changes, so a fragment such as
+  // `<!<!-- x -->-- y -->` cannot leave a new comment behind after one pass (CodeQL
+  // js/incomplete-multi-character-sanitization, STA-3975).
+  let markup = xml;
+  let previous: string;
+  do {
+    previous = markup;
+    markup = markup.replaceAll(/<!\[CDATA\[[\s\S]*?\]\]>|<!--[\s\S]*?-->/g, "");
+  } while (markup !== previous);
   for (const tag of markup.matchAll(/<(\/?)[^!?\s/>][^>]*?(\/?)>/g)) {
     if (tag[1] === "/") level--;
     else if (tag[2] !== "/" && ++level > depth)

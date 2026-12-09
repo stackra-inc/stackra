@@ -1,9 +1,10 @@
 # Stackra file contract:
-# Purpose: the application security tests beside GitHub's CodeQL default setup (which already scans every pull request
-#          and main as "Analyze (javascript-typescript)"; this workflow does not repeat it). STA-2821, ADR 0187 decision 3.
+# Purpose: the application security tests beside CodeQL (.github/workflows/codeql.yml, which scans every pull request
+#          and main; this workflow does not repeat it). STA-2821, ADR 0187 decision 3; STA-3975.
 #          - SAST: the Stackra Semgrep rules (tools/security/semgrep) on pull requests that touch code or the rules, and
 #            nightly. The rule fixtures run first; a finding not in tools/security/semgrep/baseline.yaml fails the job.
-#            Findings go to code scanning (category `semgrep-stackra`).
+#            Findings nobody has reviewed go to code scanning (category `semgrep-stackra`); an accepted one stays in
+#            the baseline with its reviewed reason (tools/security/code-scanning-triage.yaml lists every decision).
 #          - DAST: a passive ZAP baseline nightly against each host in tools/security/zap/targets.yaml, gated by
 #            tools/security/zap/policy.tsv; alerts go to code scanning (category `zap-<target>`) and the HTML report is
 #            kept 30 days. Active scans run only on the box against a local target (`pnpm security:dast --mode full`).

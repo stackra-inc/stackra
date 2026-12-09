@@ -166,6 +166,9 @@ export function ruleName(checkId) {
   return at === -1 ? checkId : checkId.slice(at);
 }
 
+/** A baseline reason that only says the finding was never reviewed; `readBaseline` refuses it. */
+const UNREVIEWED = /not yet reviewed|to be reviewed|\bunreviewed\b|\btodo\b/i;
+
 /** The baseline file's entries; an empty list when the file is missing. */
 export function readBaseline(text) {
   if (text === undefined) return [];
@@ -180,6 +183,12 @@ export function readBaseline(text) {
         );
     if (!ISSUE.test(entry.issue))
       throw new UsageError(`${BASELINE_PATH}: ${entry.issue} is not an STA key`);
+    // An accepted finding is a reviewed one (STA-3975, SEC-08): the reason says why the code is safe or which issue
+    // fixes it, never that nobody has looked yet.
+    if (UNREVIEWED.test(entry.reason))
+      throw new UsageError(
+        `${BASELINE_PATH}: ${entry.path} (${entry.fingerprint}) has no reviewed reason; say why it is safe or which issue fixes it`,
+      );
   }
   return findings;
 }
@@ -228,9 +237,14 @@ export function writeBaselineText(findings, baseline, reason, issue) {
 const SARIF_SCHEMA = "https://json.schemastore.org/sarif-2.1.0.json";
 const SEMGREP_LEVEL = { ERROR: "error", WARNING: "warning", INFO: "note" };
 
-/** SARIF 2.1.0 for code scanning: one run, a rule per Stackra rule, `baselineState` new or unchanged. */
+/**
+ * SARIF 2.1.0 for code scanning: one run, a rule per Stackra rule, a result per finding not in the baseline.
+ * An accepted finding is not uploaded: its review lives in tools/security/semgrep/baseline.yaml (reason and issue, read
+ * in review like any other change), so code scanning lists only what nobody has reviewed and closes an alert once its
+ * finding is accepted there or fixed (STA-3975, SEC-08). The run's `properties.accepted` counts the ones left out.
+ */
 export function semgrepSarif(gate, version) {
-  const all = [...gate.known.map((f) => [f, "unchanged"]), ...gate.fresh.map((f) => [f, "new"])];
+  const all = gate.fresh.map((f) => [f, "new"]);
   const rules = new Map();
   for (const [finding] of all)
     if (!rules.has(finding.rule))
@@ -258,6 +272,7 @@ export function semgrepSarif(gate, version) {
             rules: [...rules.values()],
           },
         },
+        properties: { accepted: gate.known.length },
         results: all.map(([finding, baselineState]) => ({
           ruleId: finding.rule,
           level: SEMGREP_LEVEL[finding.extra.severity] ?? "warning",
