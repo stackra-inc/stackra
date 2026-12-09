@@ -41,7 +41,10 @@ const DOCKED_CLEARANCE = "h-[calc(var(--spacing)*14+var(--safe-area-bottom))]";
 /** The root's classes by look, in the flow (`static`) and pinned to the viewport (`fixed`). */
 const ROOT = {
   floating: {
-    static: "rounded-[var(--radius-pill)] mx-auto w-fit max-w-full",
+    // `min-w-0`: in a grid or flex parent the pill's minimum is its five 88 px tabs, which sizes the parent's track
+    // to 448 px and lets `max-w-full` resolve against that; at zero the track is the room there is and the tabs
+    // shrink to fit, so the pill never runs off a 320 px phone (STA-3866).
+    static: "rounded-[var(--radius-pill)] mx-auto w-fit min-w-0 max-w-full",
     fixed: `rounded-[var(--radius-pill)] fixed inset-x-5 mx-auto w-fit z-(--z-float) md:hidden ${FLOAT_BOTTOM}`,
   },
   docked: {

@@ -2,8 +2,9 @@
  * Stackra file contract:
  * Purpose: the web `LiveCursor`: another collaborator's pointer, an arrow filled in their presence colour with a
  *          surface-coloured outline, and beside it a name tag (an optional image, the name, an optional activity line)
- *          bordered in the same colour. It glides to each new position over the theme's `fast` step and fades while
- *          idle.
+ *          bordered in the same colour. It glides to each new position over the theme's `fast` step; while idle its
+ *          arrow and the tag's border fade, never the tag's words, which keep 4.5:1 (WCAG 1.4.3; axe measured the
+ *          faded name at 2.7:1 in light, STA-3866).
  * Boundary: decorative (`aria-hidden`): who is here is said by the PresenceBar, never by a moving pointer. It is
  *           placed from the top-left of its positioned parent (the CursorLayer) with a transform, because surface
  *           coordinates are physical and a canvas is never mirrored in right-to-left; the name tag's text still takes
@@ -20,9 +21,13 @@ import type { CSSProperties, ReactElement } from "react";
 import { presenceSlotOf } from "#core/functions/presence-slot-of.function";
 import type { LiveCursorProps } from "#react/live-cursor/live-cursor.props";
 
-/** The glide between positions and the idle fade: the theme's `fast` step, none under reduced motion. */
+/** The glide between positions: the theme's `fast` step, none under reduced motion. */
 const GLIDE =
-  "transition-[transform,opacity] duration-(--duration-fast) ease-out motion-reduce:transition-none";
+  "transition-transform duration-(--duration-fast) ease-out motion-reduce:transition-none";
+
+/** The idle fade of the arrow and the tag's border: the theme's `fast` step, none under reduced motion. */
+const FADE =
+  "transition-[opacity,border-color] duration-(--duration-fast) ease-out motion-reduce:transition-none";
 
 /** A collaborator's live pointer with their name tag. */
 export function LiveCursor({
@@ -57,7 +62,6 @@ export function LiveCursor({
       className={cn(
         "pointer-events-none absolute top-0 left-0 flex items-start will-change-transform",
         GLIDE,
-        isIdle ? "opacity-40" : "opacity-100",
         className,
       )}
     >
@@ -66,11 +70,21 @@ export function LiveCursor({
         data-slot="live-cursor-pointer"
         size={20}
         strokeWidth={1.5}
-        className="-mt-0.5 -ml-0.5 shrink-0 fill-(--live-cursor-color) stroke-(--surface) drop-shadow-sm"
+        className={cn(
+          "-mt-0.5 -ml-0.5 shrink-0 fill-(--live-cursor-color) stroke-(--surface) drop-shadow-sm",
+          FADE,
+          isIdle ? "opacity-40" : "opacity-100",
+        )}
       />
       <span
         data-slot="live-cursor-tag"
-        className="mt-3.5 -ml-1 flex max-w-48 items-center gap-1.5 rounded-[var(--radius-pill)] border-2 border-(--live-cursor-color) bg-surface py-0.5 ps-0.5 pe-2 text-xs text-foreground shadow-(--floating-shadow)"
+        className={cn(
+          "mt-3.5 -ml-1 flex max-w-48 items-center gap-1.5 rounded-[var(--radius-pill)] border-2 bg-surface py-0.5 ps-0.5 pe-2 text-xs text-foreground shadow-(--floating-shadow)",
+          FADE,
+          isIdle
+            ? "border-[color-mix(in_oklab,var(--live-cursor-color)_40%,transparent)]"
+            : "border-(--live-cursor-color)",
+        )}
       >
         {src ? (
           <img

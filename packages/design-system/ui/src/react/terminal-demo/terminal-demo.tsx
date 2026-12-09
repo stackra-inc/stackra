@@ -5,8 +5,8 @@
  *          copy button; it ends on an optional result. It plays once it scrolls into view, at once, or never.
  * Boundary: a region named by `label`. The server and the edge render the last frame, so the whole session is in the
  *           HTML; a playing session hides the lines still to come (hidden from assistive tech too) without moving the
- *           layout. The log does not announce each line (`aria-live="off"`). Below the `full` motion level it never
- *           plays. Terminal text is code: left-to-right and never translated.
+ *           layout. A line's sign is painted by CSS from `data-sign`, so it is no text node. The log does not announce
+ *           each line (`aria-live="off"`). Below the `full` motion level it never plays. Terminal text is code: left-to-right and never translated.
  * Runtime: browser
  * Governing contract: ADR 0302 (decision 3); motion principles (whole lines, the `floor` motion step); WCAG 2.2 SC 2.2.2
  *          and 2.3.3; STA-2041.
@@ -104,7 +104,15 @@ export function TerminalDemo({
               {...(isHidden ? { "aria-hidden": true } : {})}
               className={cn("whitespace-pre-wrap", tone, isHidden && "invisible")}
             >
-              {sign ? <span aria-hidden="true">{sign}</span> : null}
+              {/* The sign is CSS generated content, no DOM text: a lone "✓" or "❯" leaves axe's contrast check
+                  undecided ("only non-text characters"), and it is hidden from assistive tech either way. */}
+              {sign ? (
+                <span
+                  aria-hidden="true"
+                  data-sign={sign}
+                  className="before:content-[attr(data-sign)]"
+                />
+              ) : null}
               {line.text}
             </div>
           );

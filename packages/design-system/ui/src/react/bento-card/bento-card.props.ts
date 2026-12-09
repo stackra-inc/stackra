@@ -31,7 +31,7 @@ export interface BentoCardProps {
   readonly media?: ReactNode;
   /** How the media meets the card's edge: `bottom` (the default) runs it to the bottom edge, `full` to every edge. */
   readonly mediaBleed?: "none" | "bottom" | "full" | undefined;
-  /** Dithered art behind the media. */
+  /** Dithered art under the text and behind the media, which then stands on the card's surface. */
   readonly art?: DitherArtProps | undefined;
   /** A product's theme: the card draws in that brand's tokens, as on the "Built on" strip. */
   readonly brand?: Theme | undefined;

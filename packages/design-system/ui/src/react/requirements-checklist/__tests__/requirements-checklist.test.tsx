@@ -57,7 +57,7 @@ describe("RequirementsChecklist (web)", () => {
   it("reports a row press with the requirement's id", () => {
     const onSelect = vi.fn();
     render(<RequirementsChecklist checklist={APP_STORE} onSelect={onSelect} />);
-    fireEvent.click(screen.getByRole("button", { name: "Support page" }));
+    fireEvent.click(screen.getByRole("button", { name: /^Support page/ }));
     expect(onSelect).toHaveBeenCalledWith("support_url");
   });
 

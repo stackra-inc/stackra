@@ -2,7 +2,7 @@
  * Stackra file contract:
  * Purpose: proves the web LiveCursor is hidden from assistive technology, places itself with a transform at (x, y),
  *          colours itself from its slot (or a slot hashed from the name), shows the name, the optional image and
- *          activity line, fades while idle, and passes root props through.
+ *          activity line, fades its arrow (not its words) while idle, and passes root props through.
  * Boundary: jsdom with real HeroUI helpers; the theme CSS is not loaded, so colour and fade are checked by variable
  *           and class only.
  * Runtime: browser
@@ -52,13 +52,18 @@ describe("LiveCursor (web)", () => {
     expect(container.querySelector('[data-slot="live-cursor-message"]')).toBeNull();
   });
 
-  it("fades while idle and passes root props through", () => {
+  it("fades its arrow while idle, never the name, and passes root props through", () => {
     const { container } = render(
       <LiveCursor name="Grace" x={0} y={0} isIdle className="mine" data-testid="c" />,
     );
     const root = rootOf(container);
     expect(root?.dataset["idle"]).toBe("");
-    expect(root?.className).toContain("opacity-40");
+    // The words keep their contrast (WCAG 1.4.3): only the arrow fades, and the tag's border pales.
+    expect(root?.className).not.toContain("opacity-40");
+    expect(
+      container.querySelector('[data-slot="live-cursor-pointer"]')?.getAttribute("class"),
+    ).toContain("opacity-40");
+    expect(container.querySelector('[data-slot="live-cursor-tag"]')?.className).toContain("40%");
     expect(root?.className).toContain("mine");
     expect(root?.dataset["testid"]).toBe("c");
   });

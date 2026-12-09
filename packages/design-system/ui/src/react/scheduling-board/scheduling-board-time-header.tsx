@@ -3,7 +3,10 @@
  * Purpose: `SchedulingBoardTimeHeader`, the column headers of the web SchedulingBoard, sticky at the top: in the day
  *          and week views a row of days (weekday and date, and the day's mark: a holiday's name or its status, shaded
  *          for a rest day or holiday, amber when uncertain) over a row of slots labelled on each hour; in the timeline
- *          one row with a header per day. The corner names the resource column; a marker shows now.
+ *          one row with a header per day. The corner names the resource column; a marker shows now. Every slot's
+ *          header names its time (off the hour, for screen readers only), and the now marker sits inside the header
+ *          of the column it falls in, since a row holds only cells (WAI-ARIA; axe empty-table-header and
+ *          aria-required-children, STA-3866).
  * Boundary: internal; the corner is sticky at the inline start and every width is in `--sb-col` units, so a
  *           right-to-left board mirrors.
  * Runtime: browser
@@ -12,7 +15,7 @@
  */
 import type { CalendarDate } from "@internationalized/date";
 import { cn } from "@heroui/react";
-import type { ReactElement } from "react";
+import type { ReactElement, ReactNode } from "react";
 
 import { SCHEDULING_BOARD_KEYS } from "#core/constants/scheduling-board-keys.constant";
 import type { SchedulingBoardState } from "#core/types/scheduling-board-state.type";
@@ -33,12 +36,14 @@ function DayHeader({
   length,
   label,
   hasEdge,
+  children,
 }: {
   readonly state: SchedulingBoardState;
   readonly day: CalendarDate;
   readonly length: number;
   readonly label: string;
   readonly hasEdge: boolean;
+  readonly children?: ReactNode;
 }): ReactElement {
   const mark = state.dayMarkOf(day);
   const words = mark ? (mark.label ?? state.dayStatusLabelOf(mark)) : "";
@@ -47,7 +52,7 @@ function DayHeader({
       role="columnheader"
       aria-colspan={length}
       className={cn(
-        "flex shrink-0 flex-col justify-center overflow-hidden px-2 py-1 text-xs",
+        "relative flex shrink-0 flex-col justify-center overflow-hidden px-2 py-1 text-xs",
         hasEdge && "border-s border-separator",
         (mark?.status === "rest_day" || mark?.status === "holiday") && "bg-default",
         mark?.status === "uncertain" && "bg-warning-soft text-warning-soft-foreground",
@@ -56,6 +61,7 @@ function DayHeader({
     >
       <span className="truncate font-medium">{label}</span>
       {words ? <span className="truncate text-muted">{words}</span> : null}
+      {children}
     </div>
   );
 }
@@ -67,13 +73,16 @@ export function SchedulingBoardTimeHeader({
 }: SchedulingBoardTimeHeaderProps): ReactElement {
   const t = useUiText();
   const { columns } = state;
-  const now =
-    state.nowAt === null ? null : (
+  // The column now falls in, and how far into it: the marker is drawn inside that column's header.
+  const nowColumn =
+    state.nowAt === null ? -1 : Math.min(Math.floor(state.nowAt), columns.length - 1);
+  const nowIn = (index: number): ReactElement | null =>
+    state.nowAt === null || index !== nowColumn ? null : (
       <div
         role="img"
         aria-label={t(K.now)}
         className="pointer-events-none absolute bottom-0 size-2 -translate-x-1/2 rounded-[var(--radius-pill)] bg-danger rtl:translate-x-1/2"
-        style={{ insetInlineStart: `calc(var(--sb-col) * ${state.nowAt})` }}
+        style={{ insetInlineStart: `calc(var(--sb-col) * ${state.nowAt - index})` }}
       />
     );
   if (state.view === "timeline") {
@@ -91,9 +100,10 @@ export function SchedulingBoardTimeHeader({
               length={1}
               label={state.columnLabelOf(column)}
               hasEdge={index > 0}
-            />
+            >
+              {nowIn(index)}
+            </DayHeader>
           ))}
-          {now}
         </div>
       </div>
     );
@@ -135,14 +145,16 @@ export function SchedulingBoardTimeHeader({
                 index > 0 && edges[index] === "hour" && "border-s border-separator/60",
               )}
             >
-              {edges[index] === "none" ? null : (
+              {edges[index] === "none" ? (
+                <span className="sr-only">{state.columnLabelOf(column)}</span>
+              ) : (
                 <span className="absolute start-1 top-1 text-xs whitespace-nowrap text-muted tabular-nums">
                   {state.columnLabelOf(column)}
                 </span>
               )}
+              {nowIn(index)}
             </div>
           ))}
-          {now}
         </div>
       </div>
     </>
