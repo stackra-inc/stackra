@@ -20,8 +20,7 @@ import "#core/types/notifier-driver-name.type";
 import "#core/types/recipient-locales-driver-name.type";
 import { Secret } from "@stackra/config";
 import type { DriverName } from "@stackra/container";
-import type { Duration } from "@stackra/contracts";
-import { OUTBOUND_DEFAULTS } from "@stackra/transport";
+import { Duration } from "@stackra/contracts";
 import { Field, Int, registerSchemas, Schema } from "@stackra/validation";
 import { z } from "zod";
 
@@ -67,7 +66,7 @@ export class NotificationsOptions extends Schema {
    */
   // reason: a duration in either form, stored canonical; the shipped config schema holds its rule
   @Field(NOTIFICATIONS_CONFIG_SCHEMA.shape.webPushTimeout)
-  webPushTimeout: Duration = OUTBOUND_DEFAULTS.timeout;
+  webPushTimeout: Duration = Duration.seconds(10);
 
   /**
    * The `Notifier` driver: `memory` keeps deliveries in the process for dev and tests; `notifications` (`./node`)
