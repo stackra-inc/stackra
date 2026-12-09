@@ -15,6 +15,7 @@
  * Governing contract: ADR 0453 (decisions 3, 5 and 13: open reads are public and cached); STA-3826.
  */
 import { coverPathOf } from "#src/browse/cover-path-of";
+import { listedPackage } from "#src/catalogue/listed-package";
 import { IMMUTABLE } from "#src/constants/immutable.constant";
 import { failure } from "#src/http/failure";
 import type { Bytes } from "#src/interfaces/bytes.type";
@@ -48,15 +49,7 @@ export async function handleCover(
   version: string,
 ): Promise<Response> {
   // The same listing rule as the catalogue, narrowed to `open` scopes: a Pro file is never served without a licence.
-  const pkg = await deps.store.package(name);
-  const scope = pkg === null ? null : await deps.store.scope(pkg.scope);
-  if (
-    pkg === null ||
-    scope === null ||
-    scope.read_rule !== "open" ||
-    (await deps.store.nameRule(name)) !== null
-  )
-    return failure(404, "not_found");
+  if ((await listedPackage(deps, name, ["open"])) === null) return failure(404, "not_found");
   const row = await deps.store.version(name, version);
   if (row === null) return failure(404, "not_found");
   const manifest = JSON.parse(row.manifest) as { stackra?: Record<string, unknown> };

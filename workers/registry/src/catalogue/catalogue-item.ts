@@ -7,6 +7,7 @@
  * Governing contract: ADR 0453 (decisions 11, 12 and 13); ADR 0461 (decision 3).
  */
 import { itemOf } from "#src/catalogue/item-of";
+import { listedPackage } from "#src/catalogue/listed-package";
 import { publicCache } from "#src/catalogue/public-cache";
 import { failure } from "#src/http/failure";
 import { json } from "#src/http/json";
@@ -15,15 +16,9 @@ import type { RegistryDeps } from "#src/interfaces/registry-deps.interface";
 
 /** Serves one catalogue entry with its versions, `GET /-/stackra/v1/catalogue/@scope/name`. */
 export async function catalogueItem(deps: RegistryDeps, name: string): Promise<Response> {
-  const pkg = await deps.store.package(name);
-  const scope = pkg === null ? null : await deps.store.scope(pkg.scope);
-  if (
-    pkg === null ||
-    scope === null ||
-    scope.read_rule === "internal" ||
-    (await deps.store.nameRule(name)) !== null
-  )
-    return failure(404, "not_found");
+  const listed = await listedPackage(deps, name, ["open", "licensed"]);
+  if (listed === null) return failure(404, "not_found");
+  const { pkg, scope } = listed;
   const [versions, distTags] = await Promise.all([
     deps.store.versions(name),
     deps.store.distTags(name),
