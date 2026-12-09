@@ -2257,6 +2257,15 @@ export const ERROR_CODES: readonly ErrorCodeEntry[] = [
     fix: "Add a `// raw-sql: <why>` comment on or above the call.",
   },
   {
+    code: "system-actor-fallback",
+    tool: "check",
+    group: "Repository rules",
+    anchor: "repository-rules",
+    cause:
+      "Runtime package source makes a platform actor (`ActorKind.System`) as a fallback outside `SYSTEM_ACTOR_ALLOWED`.",
+    fix: "Refuse the call or run it as the anonymous actor; list a reviewed file with its reason.",
+  },
+  {
     code: "ios-form-factor",
     tool: "check",
     group: "Repository rules",
@@ -3386,6 +3395,15 @@ export const ERROR_CODES: readonly ErrorCodeEntry[] = [
     cause:
       "A seat assignment past the plan's allowance for that seat kind, with an upgrade path like `LimitReachedError`.",
     fix: "Turn the feature on for the scope (its plan or an add-on), then retry; the answer changes only when the entitlement does.",
+  },
+  {
+    code: "actor_mismatch",
+    tool: "runtime",
+    group: "Forbidden refusals (403)",
+    anchor: "forbidden-refusals-403",
+    cause:
+      "A received event's actor does not belong to the scope its envelope claims: a forged envelope, or a producer that stamped another tenant's actor. No listener ran.",
+    fix: "Fix the producer so it stamps an actor of the scope it sends for; the delivery is dead-lettered (the cross-app inbox answers 403). Not retryable.",
   },
   {
     code: "agent_confirmation_refused",
