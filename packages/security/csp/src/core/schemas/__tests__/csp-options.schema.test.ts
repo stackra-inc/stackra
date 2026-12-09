@@ -28,6 +28,7 @@ describe("CspOptions", () => {
       permissionsAllow: {},
       frameAncestors: {},
       thirdPartyScripts: {},
+      environment: "dev",
     });
   });
 

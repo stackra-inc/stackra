@@ -20,6 +20,7 @@ export { narrowHtmlPolicy } from "#core/functions/narrow-html-policy.function";
 export { sanitizeHtml } from "#core/functions/sanitize-html.function";
 export { securityHeaders } from "#core/functions/security-headers.function";
 export type { CspAdditions } from "#core/types/csp-additions.type";
+export type { CspWaiver } from "#core/types/csp-waiver.type";
 export type { HtmlPolicy } from "#core/types/html-policy.type";
 export type { PermissionsFeature } from "#core/types/permissions-feature.type";
 export type { ReferrerPolicy } from "#core/types/referrer-policy.type";
