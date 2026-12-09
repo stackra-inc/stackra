@@ -115,8 +115,8 @@ browser); npm, pnpm, Yarn, curl and agents get JSON there (`/`: the public names
   `REGISTRY_MAX_COVER_BYTES`). Only an `open` scope's covers are served; a Pro or undeclared item, and a namespace,
   gets a generated cover instead: an inline SVG pattern seeded by the name (the same every time, no request) in the
   namespace's accent, with a monogram tile (or the namespace's logo). The body shows the name on one line and
-  `stackra.summary`, else the description's first sentence, clamped to three lines (the full description is on the
-  package page). The action is one install row whose command scrolls inside its own box beside an icon-only Copy
+  the description's first sentence, clamped to three lines (the full description is on the package page); only an
+  item with no description shows its agent-facing `stackra.summary` instead (owner ruling, 9 Dec 2026). The action is one install row whose command scrolls inside its own box beside an icon-only Copy
   button with an `aria-label`; the footer holds the version, the kind, the licence ("Open", "Pro" or "Proprietary",
   from the scope's rules and the `license` field) and the last update.
 - **Rendering**: server-rendered HTML in `src/browse/`, no client framework and no dependency. The stackra theme of

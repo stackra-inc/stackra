@@ -1,7 +1,8 @@
 /**
  * Stackra file contract:
- * Purpose: unit tests of `summaryOf`, the card summary (STA-3826): `stackra.summary` wins over the description; else
- *          the description's first sentence, not cut inside an abbreviation, an initial or a version number; long
+ * Purpose: unit tests of `summaryOf`, the card summary (STA-3826): the description's first sentence wins (cards are
+ *          for people; owner ruling of 9 Dec 2026), and the agent-facing `stackra.summary` shows only when there is no
+ *          description; the first sentence is not cut inside an abbreviation, an initial or a version number; long
  *          text is cut at a word with an ellipsis; whitespace and empty values are handled.
  * Boundary: test only; a pure function, no fixture.
  * Runtime: node (vitest)
@@ -14,17 +15,20 @@ const of = (description: string | null, stackra: Record<string, unknown> = {}) =
   summaryOf({ description, stackra: { kind: "package", ...stackra } });
 
 describe("summaryOf", () => {
-  it("uses `stackra.summary` when the package declares one", () => {
-    expect(of("Jobs and retries. Long text.", { summary: "Background jobs." })).toBe(
-      "Background jobs.",
+  it("shows the description before the agent-facing `stackra.summary`", () => {
+    expect(of("Jobs and retries. Long text.", { summary: "Use when code runs jobs." })).toBe(
+      "Jobs and retries.",
     );
-    // Its whitespace is collapsed, and it is used whole (not cut to a sentence) up to the limit.
-    expect(of(null, { summary: "  Queues.\n  Retries too. " })).toBe("Queues. Retries too.");
   });
 
-  it("falls back to the description when the summary is empty or not text", () => {
-    expect(of("Jobs. Retries.", { summary: "   " })).toBe("Jobs.");
-    expect(of("Jobs. Retries.", { summary: 42 })).toBe("Jobs.");
+  it("falls back to `stackra.summary` only when there is no description", () => {
+    expect(of(null, { summary: "Background jobs." })).toBe("Background jobs.");
+    expect(of("   ", { summary: "Background jobs." })).toBe("Background jobs.");
+    // Its whitespace is collapsed, and it is used whole (not cut to a sentence) up to the limit.
+    expect(of(null, { summary: "  Queues.\n  Retries too. " })).toBe("Queues. Retries too.");
+    // An empty or non-text summary is nothing to show.
+    expect(of(null, { summary: "   " })).toBeNull();
+    expect(of(null, { summary: 42 })).toBeNull();
   });
 
   it("keeps the first sentence of the description", () => {
