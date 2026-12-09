@@ -125,6 +125,7 @@ test("several records are tags whose buttons say whom they remove", async ({ pag
 
   await focusInView(several.getByRole("combobox", { name: "Reviewers" }));
   await page.keyboard.type("lisk");
+  await expect(page.getByRole("option")).toHaveText([/Barbara Liskov/]);
   await page.getByRole("option", { name: /Barbara Liskov/ }).click();
   await expect(tags).toHaveCount(2);
   await expect(tags.last()).toContainText("Barbara Liskov");
@@ -178,11 +179,15 @@ test("the live pickers report the owner and the followers", async ({ page }) => 
   await expect(live.getByTestId("entity-picker-owner")).toHaveText("Owner: none");
   await focusInView(live.getByRole("combobox", { name: "Owner" }));
   await page.keyboard.type("turing");
+  // The pretend server answers each search after 300 ms, and the first page of an earlier search already lists this
+  // record: a click before the answer for the whole word lands on a row that is being replaced, and picks nothing.
+  await expect(page.getByRole("option")).toHaveText([/Alan Turing/]);
   await page.getByRole("option", { name: /Alan Turing/ }).click();
   await expect(live.getByTestId("entity-picker-owner")).toHaveText("Owner: Alan Turing");
 
   await focusInView(live.getByRole("combobox", { name: "Followers" }));
   await page.keyboard.type("knuth");
+  await expect(page.getByRole("option")).toHaveText([/Donald Knuth/]);
   await page.getByRole("option", { name: /Donald Knuth/ }).click();
   await expect(live.getByTestId("entity-picker-followers")).toHaveText("Followers: Donald Knuth");
 });

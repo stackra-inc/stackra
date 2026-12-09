@@ -39,6 +39,9 @@ const open = async (page: Page, scheme: string, locale: string, material?: "soli
   await expect(
     page.getByRole("heading", { level: 1, name: pageTitle("Data table", locale) }),
   ).toBeVisible();
+  // The page mounts about 25 tables, each demo lazily. On a loaded CI runner the last ones arrive several seconds after
+  // the heading, past a single check's 5 s, so every check starts once all of them are there (as list.e2e does).
+  await expect(page.locator("[data-demo-loading]")).toHaveCount(0, { timeout: 15_000 });
 };
 
 /** The visible box of a selection checkbox inside a row or the header: the input itself is visually hidden. */
