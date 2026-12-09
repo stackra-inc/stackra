@@ -1274,6 +1274,8 @@
               },
               "value": {
                 "type": "string",
+                "minLength": 1,
+                "maxLength": 2000,
                 "description": "A literal's template over {environment} and {project}; never a secret value."
               },
               "comment": {
