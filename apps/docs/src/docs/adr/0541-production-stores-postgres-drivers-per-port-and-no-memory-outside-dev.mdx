@@ -142,7 +142,9 @@ places:
 
 The API key table keeps the SHA-256 of the key only ([0278](/adr/0278-api-key-lifecycle) decision 3). The driver refuses any
 other value before a write, and a check constraint refuses it in the database. `ApiKeyStore` keeps its `service`
-driver beside `postgres`, and only `memory` is refused in a deployed environment.
+driver beside `postgres`, and only `memory` is refused in a deployed environment. `ServicePrincipals` keeps its
+`config` driver (the callers runway renders, STA-3565) as the field's default, so a deployed service keeps the list gen
+bound before this field selected the driver; `postgres` is for a service that keeps its principals in the table.
 
 ## Supersedes and sources
 

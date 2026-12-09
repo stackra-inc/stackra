@@ -4,8 +4,9 @@
  *          (`apiKeys`), the service principals (`servicePrincipals`) and the automation principals
  *          (`automationPrincipals`), and the running environment.
  * Boundary: a shape class; it registers this package's own schema (`IDENTITY_STORES_CONFIG_SCHEMA`) for itself when
- *           the module loads. The defaults are `memory` (ADR 0266 decision 2), allowed only in `dev` and `test`: a
- *           deployed environment (`STACKRA_ENVIRONMENT` `preview`, `staging` or `production`, as the one reader
+ *           the module loads. The defaults are `memory` (ADR 0266 decision 2), allowed only in `dev` and `test`,
+ *           except `servicePrincipals`, whose default is the configured callers (`config`, STA-3565): a deployed
+ *           environment (`STACKRA_ENVIRONMENT` `preview`, `staging` or `production`, as the one reader
  *           `readEnvironment` of @stackra/config settles it) names `postgres` (or `service` for API keys) in runway, or
  *           boot fails. Each field is typed `DriverName<Port>`, which is how gen ties the field to the port's driver
  *           table (`selectedBy`). `SessionStore` and `Passkeys` are not here: they are a client's flow and a device's
@@ -43,8 +44,11 @@ export class IdentityStoresOptions extends Schema {
    */
   apiKeys: DriverName<ApiKeyStore> = "memory";
 
-  /** Where the service principals are kept: `memory` (dev and tests) or `postgres` (`identity.service_principals`). */
-  servicePrincipals: DriverName<ServicePrincipals> = "memory";
+  /**
+   * Where the service principals come from: `config` (the callers runway renders into `identity.service_principals`,
+   * STA-3565, the default), `memory` (dev and tests) or `postgres` (`identity.service_principals`).
+   */
+  servicePrincipals: DriverName<ServicePrincipals> = "config";
 
   /**
    * Where the automation principals are kept: `memory` (dev and tests) or `postgres`
