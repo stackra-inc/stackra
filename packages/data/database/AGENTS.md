@@ -208,7 +208,9 @@ VALID` plus its own `VALIDATE CONSTRAINT` step (`ColumnRecord.validateSql`); nev
   It audits every table, not a list: a table without the owner column must be named by `PLATFORM_TABLES` or the
   caller's `platform` with a reason; an unlisted one is a gap like every other finding (only the audit's own tests
   pass `strict: false` to read it back as a warning). Add a `PLATFORM_TABLES` row only with the migration that says why the
-  table is not tenant data, never to quiet the audit (ADR 0347 d5).
+  table is not tenant data, never to quiet the audit (ADR 0347 d5). A table of tenants themselves under the ancestor
+  `scope_path` policy is a `SCOPE_PATH_TABLES` row instead, which the audit holds to that policy and probes (ADR 0541,
+  2026-12-09 amendment); a tenant-owned table never goes there.
 - `ConnectionResolver` (stackra-310) names a scope's connection set and takes a `ScopeRef`; it never names a tenant
   (`@stackra/tenancy` maps a tenant's placement to it). Placement is data: never pick a connection by a hard-coded
   scope, and never open a second pool outside the routing driver (stackra-322). `DatabaseConfig.region` is runway

@@ -102,7 +102,9 @@ config:
 ```
 
 `tenancy.tenants` and `tenancy.placed_tenants` are platform tables under row security on `scope_path`: an operator
-granted at the root sees every row, a tenant session its own, and a session with no granted path none. The members,
+granted at the root sees every row, a tenant session its own, and a session with no granted path none. Gen's
+tenant-isolation test holds both to that rule (`SCOPE_PATH_TABLES` in `@stackra/database/testing`): it checks the
+forced ancestor policy and probes it as the service role (ADR 0541, 2026-12-09 amendment). The members,
 profile, token and share tables are tenant-owned under the forced `tenant_id` policy, and their drivers refuse to run
 outside a tenant's call (`tenant_required`) or for another tenant (`tenant_scope_mismatch`).
 

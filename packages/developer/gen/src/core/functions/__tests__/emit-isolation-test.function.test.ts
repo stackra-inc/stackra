@@ -2,10 +2,11 @@
  * Stackra file contract:
  * Purpose: unit tests of `emitIsolationTest`: a service with an owned model, its own or a hosted package's, and the
  *          database, tenancy and testing packages gets the row-security test over its compiled migrations, with its
- *          global models' tables and the ADR exemptions as platform tables; otherwise no file.
+ *          global models' tables and the ADR exemptions as platform tables, and never tenancy's registry tables, which
+ *          the audit holds to their scope-path rule; otherwise no file.
  * Boundary: test only; runs on the commerce IR fixture.
  * Runtime: node (vitest)
- * Governing contract: ADR 0022 (test placement); ADR 0239 (decision 1); ADR 0182.
+ * Governing contract: ADR 0022 (test placement); ADR 0239 (decision 1); ADR 0182; ADR 0541 (2026-12-09 amendment).
  */
 import { describe, expect, it } from "@stackra/testing";
 
@@ -105,6 +106,42 @@ describe("emitIsolationTest", () => {
     );
     expect(emitIsolationTest(hosting([]))).toBeUndefined();
     expect(emitIsolationTest(hosting(["BelongsToTenant"], "app"))).toBeUndefined();
+  });
+
+  it("leaves tenancy's registry tables to the audit's scope-path rule, never the platform list", () => {
+    // tenancy.tenants and tenancy.placed_tenants are global models of the hosted package; the audit holds them to the
+    // ancestor scope_path policy and probes them (ADR 0541, 2026-12-09 amendment), so the test must not exempt them.
+    const ir = hosting(["BelongsToTenant"]);
+    const withRegistry: MemberIR = {
+      ...ir,
+      dependencies: ir.dependencies.map((hosted) => ({
+        ...hosted,
+        manifest: {
+          ...hosted.manifest,
+          models: [
+            ...(hosted.manifest.models ?? []),
+            {
+              key: "tenancy.tenant",
+              table: "tenancy.tenants",
+              publicId: "tnt",
+              traits: [],
+              global: true,
+            },
+            {
+              key: "tenancy.placed_tenant",
+              table: "tenancy.placed_tenants",
+              publicId: "tpm",
+              traits: [],
+              global: true,
+            },
+          ],
+        },
+      })),
+    };
+    const test = emitIsolationTest(withRegistry) ?? "";
+    expect(test).toContain("assertRowSecurity");
+    expect(test).not.toContain("tenancy.tenants");
+    expect(test).not.toContain("tenancy.placed_tenants");
   });
 
   it("writes nothing without an owned model or a needed package", () => {

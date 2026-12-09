@@ -3,7 +3,7 @@ title: "0541 — Production stores: a Postgres driver per port, tenant isolation
 description: "Accepted · 2026-12-06"
 ---
 
-{/* Stackra file contract. Purpose: ADR 0541 (Accepted 2026-12-06 by the owner's ruling, before the launch), the design of the production stores of tenancy, IAM and identity: one driver key per port in one config class per package, a Postgres driver per port, the migration layout, tenant isolation that fails closed, and the boot refusal of a memory store in a deployed environment; the first slice (tenancy directory and members), the second (tenancy profile, tokens, placement and shares), the identity slice (amendment of 2026-12-06) and the order of the rest. Boundary: decision text only; the code of the tenancy slices is packages/security/tenancy, of the identity slice packages/security/identity. Runtime: docs. Governing contract: ADR template; ADR 0014, 0159, 0188, 0208, 0210, 0239, 0263, 0266, 0294, 0296, 0327, 0476, 0495. */}
+{/* Stackra file contract. Purpose: ADR 0541 (Accepted 2026-12-06 by the owner's ruling, before the launch), the design of the production stores of tenancy, IAM and identity: one driver key per port in one config class per package, a Postgres driver per port, the migration layout, tenant isolation that fails closed, and the boot refusal of a memory store in a deployed environment; the first slice (tenancy directory and members), the second (tenancy profile, tokens, placement and shares), the identity slice (amendment of 2026-12-06), the registry tables in the generated isolation test (amendment of 2026-12-09) and the order of the rest. Boundary: decision text only; the code of the tenancy slices is packages/security/tenancy, of the identity slice packages/security/identity. Runtime: docs. Governing contract: ADR template; ADR 0014, 0159, 0188, 0208, 0210, 0239, 0263, 0266, 0294, 0296, 0327, 0476, 0495. */}
 
 <Note>
   Proposed on 2026-12-06, before the launch; accepted on 2026-12-06 by the owner's ruling ("Approve,
@@ -115,7 +115,8 @@ its migration, so a deployed environment refuses each in memory.
   `tenant-directory-isolation.int.test.ts`, `tenant-profile-isolation.int.test.ts`,
   `tenant-tokens-isolation.int.test.ts`, `tenant-placement-isolation.int.test.ts` and
   `tenant-shares-isolation.int.test.ts`: isolation on real Postgres.
-- Gen's `.stackra/tests/tenant-isolation.int.test.ts` checks every tenant-owned table's policies.
+- Gen's `.stackra/tests/tenant-isolation.int.test.ts` checks every tenant-owned table's policies, and holds
+  `tenancy.tenants` and `tenancy.placed_tenants` to the ancestor `scope_path` rule (amendment of 2026-12-09).
 - `packages/security/identity/src/config/__tests__/identity-stores.config.test.ts` and the identity isolation tests
   `api-key-store-isolation.int.test.ts`, `service-principals-isolation.int.test.ts` and
   `automation-principals-isolation.int.test.ts` (identity slice).
@@ -145,6 +146,39 @@ other value before a write, and a check constraint refuses it in the database. `
 driver beside `postgres`, and only `memory` is refused in a deployed environment. `ServicePrincipals` keeps its
 `config` driver (the callers runway renders, STA-3565) as the field's default, so a deployed service keeps the list gen
 bound before this field selected the driver; `postgres` is for a service that keeps its principals in the table.
+
+## Amendment 2026-12-09: the registry tables in the generated isolation test
+
+Gen's `.stackra/tests/tenant-isolation.int.test.ts` failed for every service that hosts `@stackra/tenancy`
+(STA-3882). The audit (`assertRowSecurity`) found `tenancy.tenants` and `tenancy.placed_tenants` without `tenant_id`
+and grouped them as ancestor `scope_path` tables awaiting the contract step. A first fix listed both in
+`PLATFORM_TABLES`. That made the test pass, but a listed platform table is not checked at all: a looser policy on
+either table would also have passed.
+
+Two fixes were weighed:
+
+- **(a) Finish the contract step**, so both tables carry `tenant_id` under the equality policy. Rejected. These tables
+  hold the tenants themselves, not rows a tenant owns. An operator granted at the root must list every tenant
+  (decision 2), and a tenant id on the directory row would only repeat `scope_id`.
+- **(b) Treat them as the documented exception, held to their declared rule.** Chosen. `@stackra/database/testing`
+  lists them in `SCOPE_PATH_TABLES`, not `PLATFORM_TABLES`. The audit holds each to the rule of decisions 2 and 6:
+  - row-level security is enabled and forced;
+  - the table has exactly one policy, the permissive `pol_<table>_scope_path`, deparsed equal to the ancestor policy
+    `Blueprint.rowLevelSecurity` writes on `app.scope_paths`, with nothing looser and no second policy;
+  - it has no owner column (a table that gains `tenant_id` must leave the list);
+  - the audit then probes each table as the service role, with no `BYPASSRLS`. A session with no granted path sees
+    no row. A session granted one path sees only that path's row, and cannot move it to another path.
+
+The exception is by name only. Any other table without `tenant_id` under an ancestor `scope_path` policy is still a
+gap awaiting its contract step, so the test is not weakened for tenant-owned tables. `scope.scope_nodes` has the same
+policy, but stays a `PLATFORM_TABLES` row, as
+[0239](/adr/0239-rls-shape-equality-on-tenant-id-with-read-models-for-org-views) (2026-11-07 amendment, item 2)
+decided. Moving it under the same probe is left to an amendment of 0239.
+
+Enforcement: `packages/data/database/src/testing/functions/__tests__/assert-row-security.function.int.test.ts` (the
+generated shape passes strict mode and is probed; a looser policy, a second policy, unforced row-level security and an
+owner column are each refused; an unlisted ancestor table still fails), and gen's tenant-isolation test of a service
+that hosts tenancy.
 
 ## Supersedes and sources
 
