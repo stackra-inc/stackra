@@ -896,7 +896,10 @@ export function emitWiring(
     const system = systemDefaults.get(port.name);
     // A producer's deliveries and a consumer's inbox claims are Postgres rows beside the outbox (STA-1910). A service's
     // tenancy step, where `pipelinePorts` reaches one, is the region guard over a real placement map, else the standing
-    // check alone over a real standing source (STA-3545).
+    // check alone over a real standing source (STA-3545). A service's per-scope crons fan out over its tenants when it
+    // declares tenancy, the package that owns the scheduling level: the scheduler's memory driver holds no scope, so
+    // beside it the port would have two drivers and nothing to pick one, and the scheduler service (bound for the cron
+    // endpoints and the Workers Cron Triggers, STA-3765) would fail every boot (STA-3671).
     const forced =
       (producer && key === "outbox.DeliveryDriver") || (inbox && key === "outbox.InboxDriver")
         ? "postgres"
@@ -904,7 +907,9 @@ export function emitWiring(
           ? placed
             ? "region_guard"
             : "tenant_standing_check"
-          : undefined;
+          : ir.layout === "service" && key === "scheduler.CronScopes"
+            ? "tenancy"
+            : undefined;
     /** The default the wiring prints for `rows`, the same rule for the engine's list and the Worker's. */
     const fallbackOf = (rows: readonly Candidate[]): string | undefined => {
       const testing = rows.filter((candidate) => !isProduction(candidate));

@@ -18,7 +18,8 @@
  *          the isolation, unit-of-work drivers of a service that owns tenant rows from the real tenancy and database
  *          manifests (STA-2807), the scheduler service the cron endpoints and the Cron Triggers resolve, in the engine
  *          and the Workers wiring (STA-3765), a follow-the-system port defaulted unless a config field selects its
- *          driver (STA-3565, STA-3567), and the names the container really exports.
+ *          driver (STA-3565, STA-3567), the tenancy `CronScopes` driver as the default of a service that declares
+ *          tenancy beside the scheduler's memory driver (STA-3671), and the names the container really exports.
  * Boundary: test only; asserts on the generated source text and on @stackra/container's exports.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0294 (decisions 17 and 26); ADR 0263; ADR 0457; STA-1385.
@@ -403,6 +404,63 @@ describe("emitWiring", () => {
         dependencies: [{ package: "@stackra/scheduler", manifest: locked }],
       }),
     ).not.toContain("SchedulerService");
+  });
+
+  it("fans a service's per-scope crons out over its tenants when it declares tenancy, in both wirings (STA-3671)", () => {
+    const kit = buildManifest(LOYALTY_KIT_IR).manifest;
+    const scopes = (name: string, driver: string, from: string) =>
+      ({
+        ...kit,
+        package: name,
+        member: name.slice("@stackra/".length),
+        services:
+          name === "@stackra/scheduler"
+            ? [
+                {
+                  class: "SchedulerService",
+                  from: "@stackra/scheduler",
+                  deps: [{ class: { name: "CronScopes", from: "@stackra/scheduler/contracts" } }],
+                },
+              ]
+            : [],
+        drivers: [
+          {
+            port: "CronScopes",
+            key: "scheduler.CronScopes",
+            candidates: [driver],
+            classes: { [driver]: { class: `${driver}CronScopesDriver`, from } },
+          },
+        ],
+      }) as unknown as typeof kit;
+    const declaring = (tenancy: boolean): MemberIR => ({
+      ...COMMERCE_IR,
+      packages: [
+        ...(COMMERCE_IR.packages ?? []),
+        "@stackra/scheduler",
+        ...(tenancy ? ["@stackra/tenancy"] : []),
+      ],
+      dependencies: [
+        {
+          package: "@stackra/scheduler",
+          manifest: scopes("@stackra/scheduler", "memory", "@stackra/scheduler"),
+        },
+        ...(tenancy
+          ? [
+              {
+                package: "@stackra/tenancy",
+                manifest: scopes("@stackra/tenancy", "tenancy", "@stackra/tenancy"),
+              },
+            ]
+          : []),
+      ],
+    });
+    for (const variant of ["engine", "worker"] as const) {
+      const content = emitWiring(declaring(true), variant);
+      expect(content).toContain('key: "scheduler.CronScopes",');
+      expect(content).toContain('default: "tenancy",');
+    }
+    // Without tenancy the scheduler's memory driver is the only candidate: nothing to pick.
+    expect(emitWiring(declaring(false))).not.toContain('default: "tenancy"');
   });
 
   it("binds FieldCipher over a declared KeyProvider for a service with encrypted fields (STA-2664 (l))", () => {
