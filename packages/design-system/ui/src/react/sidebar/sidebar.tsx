@@ -258,7 +258,9 @@ function SidebarRoot({
           size="sm"
           label={label ?? t(UI_KEYS.ui.app_shell.navigation)}
         >
-          <Drawer.Body className={cn("flex min-h-0 p-0", hasStrip ? "flex-row" : "flex-col")}>
+          <Drawer.Body
+            className={hasStrip ? "flex min-h-0 flex-row p-0" : "flex min-h-0 flex-col p-0"}
+          >
             {/* The strip beside the panel: choosing a place there shows its pages and keeps the drawer open. */}
             {strip}
             {/* The capture phase, because React Aria's press handling stops an entry's click from bubbling. */}
