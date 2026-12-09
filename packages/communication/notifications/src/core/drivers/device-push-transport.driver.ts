@@ -10,14 +10,17 @@
  *           `WEB_PUSH_VAPID_PRIVATE_KEY`), never logged; the contact is configuration (`NotificationsConfig`
  *           `webPushVapidSubject`), read from the `WEB_PUSH_VAPID_SUBJECT` secret only while the host sets no config
  *           (STA-2162). A Web Push goes only to an https
- *           endpoint, the browser's own push service. Sends are logged by key in `SendLog`. The Expo Integration is a
+ *           endpoint, the browser's own push service, through `outboundFetch` with the configured `webPushTimeout`
+ *           (ADR 0260 amendment 2026-12-09, STA-3923): one attempt, since the delivery job owns the retries and
+ *           reads a 429 or 5xx as `ProviderUnavailableError`. Sends are logged by key in `SendLog`. The Expo Integration is a
  *           vendor connector in the OS integrations service (R3-8): the host subclasses this abstract driver and
  *           declares it as `expo`; the constructor takes class tokens only (ADR 0294 rule 17).
  *           Each outcome (sent, revoked, or failed on a provider refusal) is recorded as `DeliveryRecorded` through
  *           the optional `EventOutbox` (stackra-207).
  * Runtime: isomorphic
  * Governing contract: ADR 0223 (decision 1: web push with VAPID); RFC 8030; RFC 8291; RFC 8292; ADR 0305 (rule 8);
- *                     owner decision R3-8 (STA-1281); stackra-207 (STA-1360).
+ *                     owner decision R3-8 (STA-1281); stackra-207 (STA-1360); ADR 0260 (amendment 2026-12-09,
+ *                     STA-3923: the push service call is bounded).
  */
 import type { SecretStore } from "@stackra/config/contracts";
 import { Driver } from "@stackra/container";
@@ -25,6 +28,7 @@ import type { Clock } from "@stackra/contracts";
 import type { EventOutbox } from "@stackra/events/contracts";
 import { ProviderRefusedError, ProviderUnavailableError } from "@stackra/integrations";
 import type { IntegrationApi } from "@stackra/integrations";
+import { OUTBOUND_DEFAULTS, outboundFetch } from "@stackra/transport";
 
 import type { NotificationsConfig } from "#config/notifications.config";
 import { NotificationChannel } from "#contracts/enums/notification-channel.enum";
@@ -201,7 +205,12 @@ export abstract class DevicePushTransportDriver extends Driver(PushTransport) {
     });
     let response: Response;
     try {
-      response = await fetch(endpoint, {
+      response = await outboundFetch(endpoint, {
+        name: "notifications.web_push",
+        // The configured limit; a host that passes no config gets the framework default.
+        timeout: this.config?.webPushTimeout ?? OUTBOUND_DEFAULTS.timeout,
+        // One attempt: the delivery job retries a `ProviderUnavailableError` on its own schedule.
+        attempts: 1,
         method: "POST",
         headers: {
           authorization,

@@ -7,14 +7,24 @@
  *          origin preferred over the host, no request for an empty list, and the errors for a missing key and an
  *          error status; `erasePerson` finds the subject's persons by distinct id and deletes each with its events and
  *          recordings through the private API host, counts an already-deleted person, and rejects without the personal
- *          API key or project id and on an error status.
- * Boundary: test only; `fetch` is stubbed, no network.
+ *          API key or project id and on an error status; an error status is the catalogued `upstream_failed` (5xx) or
+ *          `upstream_refused` (another 4xx), and a hanging PostHog is refused with `RequestTimedOutError` at exactly
+ *          `posthogTimeout`, for the batch and for the erasure lookup.
+ * Boundary: test only; `fetch` is stubbed (it receives one `Request`), no network, and the timeout tests run on fake
+ *           timers.
  * Runtime: node (vitest)
- * Governing contract: ADR 0022; ADR 0269; ADR 0298; ADR 0071; ADR 0189 (decision 2); STA-1582.
+ * Governing contract: ADR 0022; ADR 0269; ADR 0298; ADR 0071; ADR 0189 (decision 2); STA-1582; ADR 0260 (amendment
+ *                     2026-12-09, STA-3923).
  */
 import { buildConfig, MemorySecretStoreDriver } from "@stackra/config";
 import { kindOf } from "@stackra/container";
+import { Duration } from "@stackra/contracts";
 import { afterEach, describe, expect, it } from "@stackra/testing";
+import {
+  RequestTimedOutError,
+  UpstreamFailedError,
+  UpstreamRefusedError,
+} from "@stackra/transport";
 import { vi } from "vitest";
 
 import { AnalyticsConfig } from "#config/analytics.config";
@@ -44,10 +54,31 @@ function answer(status = 200) {
   return fetch;
 }
 
-/** The URL and parsed body of the `index`th request. */
-function request(fetch: ReturnType<typeof answer>, index = 0) {
-  const [url, init] = fetch.mock.calls[index] as unknown as [string, RequestInit];
-  return { url, init, body: JSON.parse(String(init.body)) };
+/** The URL, method, keepalive and parsed body of the `index`th request. */
+async function request(fetch: ReturnType<typeof answer>, index = 0) {
+  const [sent] = fetch.mock.calls[index] as unknown as [Request];
+  return {
+    url: sent.url,
+    init: { method: sent.method, keepalive: sent.keepalive },
+    body: JSON.parse(await sent.text()),
+  };
+}
+
+/** A `fetch` that never answers and rejects, as the platform does, once the request's signal aborts. */
+function hang() {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(
+      (sent: Request) =>
+        new Promise((_, reject) => {
+          sent.signal.addEventListener(
+            "abort",
+            () => reject(new DOMException("The operation was aborted.", "AbortError")),
+            { once: true },
+          );
+        }),
+    ),
+  );
 }
 
 /** A config with the private API set up, the personal key from the secret store. */
@@ -62,9 +93,9 @@ const eraseConfig = buildConfig(AnalyticsConfig, {
 
 /** Stubs `fetch`: the lookup finds `ids`, each delete answers `deleteStatus`. */
 function persons(ids: string[], deleteStatus = 202, lookupStatus = 200) {
-  const fetch = vi.fn((_url: string, init?: RequestInit) =>
+  const fetch = vi.fn((sent: Request) =>
     Promise.resolve(
-      init?.method === "DELETE"
+      sent.method === "DELETE"
         ? new Response(null, { status: deleteStatus })
         : new Response(JSON.stringify({ results: ids.map((id) => ({ id })) }), {
             status: lookupStatus,
@@ -76,6 +107,7 @@ function persons(ids: string[], deleteStatus = 202, lookupStatus = 200) {
 }
 
 afterEach(() => {
+  vi.useRealTimers();
   vi.unstubAllGlobals();
 });
 
@@ -91,9 +123,11 @@ describe("PosthogAnalyticsDriver", () => {
       delivery("lead.submitted", { plan: "pro" }),
       delivery("newsletter.joined"),
     ]);
-    const { url, init, body } = request(fetch);
+    const { url, init, body } = await request(fetch);
     expect(url).toBe("https://eu.i.posthog.com/batch/");
     expect(init.method).toBe("POST");
+    // lets the last events of a closing page still arrive
+    expect(init.keepalive).toBe(true);
     expect(body.api_key).toBe("phc_test");
     expect(body.batch.map((event: { event: string }) => event.event)).toEqual([
       "lead.submitted",
@@ -114,7 +148,7 @@ describe("PosthogAnalyticsDriver", () => {
       },
       delivery("a.two"),
     ]);
-    const [first, second] = request(fetch).body.batch;
+    const [first, second] = (await request(fetch)).body.batch;
     expect(first.properties).toMatchObject({
       distinct_id: "anon_01jbadk0g0bbbbbbbbbbbbbbbb",
       $session_id: "ses_01jbadk0g0cccccccccccccccc",
@@ -138,7 +172,7 @@ describe("PosthogAnalyticsDriver", () => {
       },
       delivery("a.two"),
     ]);
-    const [first, second] = request(fetch).body.batch;
+    const [first, second] = (await request(fetch)).body.batch;
     expect(first.properties).toMatchObject({
       $app_version: "1.4.0",
       $os: "ios",
@@ -155,7 +189,7 @@ describe("PosthogAnalyticsDriver", () => {
     await new PosthogAnalyticsDriver(config).send([
       { ...delivery("a.one"), userId: "usr_1", groups: { scope: "scp_1" } },
     ]);
-    expect(request(fetch).body.batch[0].properties).toMatchObject({
+    expect((await request(fetch)).body.batch[0].properties).toMatchObject({
       distinct_id: "usr_1",
       $groups: { scope: "scp_1" },
       $process_person_profile: true,
@@ -173,7 +207,7 @@ describe("PosthogAnalyticsDriver", () => {
         groups: { scope: "scp_1" },
       },
     ]);
-    const [identify, group] = request(fetch).body.batch;
+    const [identify, group] = (await request(fetch)).body.batch;
     expect(identify).toMatchObject({
       event: "$identify",
       properties: {
@@ -215,7 +249,7 @@ describe("PosthogAnalyticsDriver", () => {
       values: { posthogKey: "phc_test", ingestOrigin: "https://www.acme.example/ingest" },
     });
     await new PosthogAnalyticsDriver(proxied).send([delivery("lead.submitted")]);
-    expect(request(fetch).url).toBe("https://www.acme.example/ingest/batch/");
+    expect((await request(fetch)).url).toBe("https://www.acme.example/ingest/batch/");
   });
 
   it("requests nothing for an empty list", async () => {
@@ -233,11 +267,28 @@ describe("PosthogAnalyticsDriver", () => {
     expect(fetch).not.toHaveBeenCalled();
   });
 
-  it("throws on an error status", async () => {
+  it("throws the catalogued refusal on an error status: retryable for a 5xx, not for another 4xx", async () => {
     answer(503);
     await expect(
       new PosthogAnalyticsDriver(config).send([delivery("lead.submitted")]),
-    ).rejects.toThrow(/HTTP 503/);
+    ).rejects.toBeInstanceOf(UpstreamFailedError);
+    answer(400);
+    await expect(
+      new PosthogAnalyticsDriver(config).send([delivery("lead.submitted")]),
+    ).rejects.toBeInstanceOf(UpstreamRefusedError);
+  });
+
+  it("is refused with RequestTimedOutError when PostHog hangs past the configured timeout", async () => {
+    vi.useFakeTimers();
+    hang();
+    const slow = buildConfig(AnalyticsConfig, {
+      values: { posthogKey: "phc_test", posthogTimeout: Duration.seconds(4) },
+    });
+    const pending = new PosthogAnalyticsDriver(slow)
+      .send([delivery("lead.submitted")])
+      .catch((error: unknown) => error);
+    await vi.advanceTimersByTimeAsync(4000);
+    expect(await pending).toBeInstanceOf(RequestTimedOutError);
   });
 
   describe("erasePerson", () => {
@@ -245,13 +296,15 @@ describe("PosthogAnalyticsDriver", () => {
       const fetch = persons(["p-1", "p-2"]);
       await expect(new PosthogAnalyticsDriver(eraseConfig).erasePerson("usr_1")).resolves.toBe(2);
       const base = "https://posthog.acme.example/api/projects/42/persons/";
-      expect(fetch.mock.calls.map(([url, init]) => [init?.method ?? "GET", url])).toEqual([
+      expect(
+        (fetch.mock.calls as unknown as [Request][]).map(([sent]) => [sent.method, sent.url]),
+      ).toEqual([
         ["GET", `${base}?distinct_id=usr_1`],
         ["DELETE", `${base}p-1/?delete_events=true&delete_recordings=true`],
         ["DELETE", `${base}p-2/?delete_events=true&delete_recordings=true`],
       ]);
-      for (const [, init] of fetch.mock.calls)
-        expect(init?.headers).toEqual({ authorization: "Bearer phx_test" });
+      for (const [sent] of fetch.mock.calls as unknown as [Request][])
+        expect(sent.headers.get("authorization")).toBe("Bearer phx_test");
     });
 
     it("answers 0 when PostHog knows no person, and counts one already deleted", async () => {
@@ -269,15 +322,38 @@ describe("PosthogAnalyticsDriver", () => {
       expect(fetch).not.toHaveBeenCalled();
     });
 
-    it("rejects on an error status", async () => {
+    it("rejects on an error status with the catalogued refusal", async () => {
       persons([], 202, 401);
-      await expect(new PosthogAnalyticsDriver(eraseConfig).erasePerson("usr_1")).rejects.toThrow(
-        "HTTP 401",
-      );
+      await expect(
+        new PosthogAnalyticsDriver(eraseConfig).erasePerson("usr_1"),
+      ).rejects.toBeInstanceOf(UpstreamRefusedError);
       persons(["p-1"], 500);
-      await expect(new PosthogAnalyticsDriver(eraseConfig).erasePerson("usr_1")).rejects.toThrow(
-        "HTTP 500",
-      );
+      await expect(
+        new PosthogAnalyticsDriver(eraseConfig).erasePerson("usr_1"),
+      ).rejects.toBeInstanceOf(UpstreamFailedError);
+    });
+
+    it("is refused with RequestTimedOutError when the person lookup hangs past the configured timeout", async () => {
+      vi.useFakeTimers();
+      hang();
+      const slow = buildConfig(AnalyticsConfig, {
+        values: {
+          driver: "posthog",
+          posthogApiHost: "https://posthog.acme.example/",
+          posthogProjectId: "42",
+          posthogTimeout: Duration.seconds(4),
+        },
+        secrets: new MemorySecretStoreDriver().set(
+          "ANALYTICS_POSTHOG_PERSONAL_API_KEY",
+          "phx_test",
+        ),
+      });
+      // the lookup is a GET, which the transport repeats once after a timeout: two waits, then the refusal
+      const pending = new PosthogAnalyticsDriver(slow)
+        .erasePerson("usr_1")
+        .catch((error: unknown) => error);
+      await vi.advanceTimersByTimeAsync(4000 + 4000 + 5000);
+      expect(await pending).toBeInstanceOf(RequestTimedOutError);
     });
   });
 });

@@ -53,16 +53,37 @@ export function egressGateway(values: Record<string, unknown> = {}) {
   return { gateway, credentials, audit };
 }
 
-/** One call the stand-in `fetch` saw. */
-export type SeenFetch = { readonly url: string; readonly init: RequestInit };
+/**
+ * One call the stand-in `fetch` saw: the URL and the parts of the `Request` the tests read (`outboundFetch` hands the
+ * platform one `Request`), with the header names lower-cased and a body of `undefined` when there was none.
+ */
+export type SeenFetch = {
+  readonly url: string;
+  readonly init: {
+    readonly method: string;
+    readonly redirect: RequestRedirect;
+    readonly headers: Record<string, string>;
+    readonly body: string | undefined;
+    readonly signal: AbortSignal;
+  };
+};
 
 /** Replaces the global `fetch` with one that records calls and answers `responses` in order. */
 export function stubFetch(responses: (() => Response)[]): SeenFetch[] {
   const seen: SeenFetch[] = [];
   vi.stubGlobal(
     "fetch",
-    vi.fn(async (url: URL | string, init: RequestInit) => {
-      seen.push({ url: String(url), init });
+    vi.fn(async (request: Request) => {
+      seen.push({
+        url: request.url,
+        init: {
+          method: request.method,
+          redirect: request.redirect,
+          headers: Object.fromEntries(request.headers),
+          body: request.body === null ? undefined : await request.clone().text(),
+          signal: request.signal,
+        },
+      });
       const next = responses.shift();
       if (next === undefined) throw new TypeError("fetch failed");
       return next();

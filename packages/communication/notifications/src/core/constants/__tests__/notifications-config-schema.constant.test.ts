@@ -4,11 +4,13 @@
  *          an unknown one is refused; the pack's mandatory categories default to none (STA-964); the unsubscribe endpoint is
  *          https or empty and the key empty by default (stackra-218); the language source defaults to `identity`, takes
  *          `default_locale` and refuses another (STA-3601); the app-services mail driver's base address is http, https
- *          or empty, its kind snake_case and its time limit 1 to 60 seconds (STA-3635).
+ *          or empty, its kind snake_case and its time limit 1 to 60 seconds (STA-3635); the Web Push timeout is a Duration up
+ *          to 5 minutes, 10 seconds by default (STA-3923).
  * Boundary: test only.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0294 (decision 26); ADR 0266 (decision 5); STA-3601; STA-3635.
  */
+import { Duration } from "@stackra/contracts";
 import { describe, expect, it } from "@stackra/testing";
 
 import { NOTIFICATIONS_CONFIG_SCHEMA } from "#core/constants/notifications-config-schema.constant";
@@ -26,6 +28,7 @@ describe("NOTIFICATIONS_CONFIG_SCHEMA", () => {
       appServicesUrl: "",
       appServicesMailKind: "notification",
       appServicesTimeoutMs: 10_000,
+      webPushTimeout: Duration.seconds(10),
     });
   });
 
@@ -41,8 +44,16 @@ describe("NOTIFICATIONS_CONFIG_SCHEMA", () => {
       appServicesUrl: "",
       appServicesMailKind: "notification",
       appServicesTimeoutMs: 10_000,
+      webPushTimeout: Duration.seconds(10),
     });
   });
+
+  it.each([Duration.minutes(6), "PT0S", "soon", 10_000])(
+    "refuses webPushTimeout %s: a Duration above zero and at most 5 minutes",
+    (webPushTimeout) => {
+      expect(NOTIFICATIONS_CONFIG_SCHEMA.safeParse({ webPushTimeout }).success).toBe(false);
+    },
+  );
 
   it("accepts the delivery target and refuses another", () => {
     expect(NOTIFICATIONS_CONFIG_SCHEMA.parse({ target: "delivery" }).target).toBe("delivery");

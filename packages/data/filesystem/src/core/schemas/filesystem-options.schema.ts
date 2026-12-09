@@ -41,7 +41,19 @@ export class FilesystemOptions extends Schema {
     endpoint: string | null;
     /** Path-style addressing (`<endpoint>/<bucket>/<key>`), which MinIO needs. */
     forcePathStyle: boolean;
-  } = { bucket: "", region: "us-east-1", endpoint: null, forcePathStyle: false };
+    /**
+     * How long one S3 request may sit without data before the client gives up (`awsClientOptions`, ADR 0260 amendment
+     * 2026-12-09); 60 seconds. It is above the 10 of an ordinary call because a server-side copy of a large range is
+     * quiet for a while before S3 answers. The `guard_duty` scanner of @stackra/media reads it too.
+     */
+    timeout: Duration;
+  } = {
+    bucket: "",
+    region: "us-east-1",
+    endpoint: null,
+    forcePathStyle: false,
+    timeout: Duration.seconds(60),
+  };
 
   /** The Google Cloud Storage bucket of the `gcs` disk (the in-country GCP environments, ADR 0354). */
   // reason: a nested driver option a host override replaces whole; the shipped config schema holds its rules

@@ -330,8 +330,8 @@ A scope can serve on its own domain (ADR 0276). The `CustomHostnames` port is th
 metadata, `get(id)` reads it back (its `CustomHostnameState` and the TXT records still to add: the ownership proof and
 the certificate validation), and `remove(id)` deletes it. `CustomHostnamesConfig` (`tenancy.custom_hostnames`) picks
 the driver: `memory` by default (tests and local runs, `settle(id, state)` moves a hostname), or `cloudflare`, which
-calls Cloudflare's API with `fetch` (so it runs on Node and on Workers) on the configured SaaS `zoneId` with the
-`TENANCY_CLOUDFLARE_API_TOKEN` secret. Creating a name Cloudflare already holds answers the same scope's hostname or
+calls Cloudflare's API through `outboundFetch` (so it runs on Node and on Workers), each call bounded by
+`timeoutSeconds` (15 by default), on the configured SaaS `zoneId` with the `TENANCY_CLOUDFLARE_API_TOKEN` secret. Creating a name Cloudflare already holds answers the same scope's hostname or
 refuses another's (`CustomHostnameTakenError`); an outage is `CustomHostnamesUnavailableError` (retryable).
 
 `PollCustomHostnameQuery` (`tenancy.custom_hostname.poll@1`, a read) reads one hostname and answers its state and records;

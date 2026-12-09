@@ -124,6 +124,7 @@
     "@stackra/errors": "workspace:*",
     "@stackra/filesystem": "workspace:*",
     "@stackra/iam": "workspace:*",
+    "@stackra/transport": "workspace:*",
     "@stackra/validation": "workspace:*",
     "fflate": "catalog:media",
     "sharp": "catalog:media",

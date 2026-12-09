@@ -90,6 +90,7 @@
     "@stackra/data-transfer": "workspace:*",
     "@stackra/errors": "workspace:*",
     "@stackra/support": "workspace:*",
+    "@stackra/transport": "workspace:*",
     "@stackra/validation": "workspace:*",
     "docx": "catalog:documents",
     "uqr": "catalog:documents",

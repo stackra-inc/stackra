@@ -13,6 +13,7 @@
  *           lags more than the cluster's `failover.rpoBytes`. `health` never throws: a failing check reports `down`.
  * Runtime: node
  * Governing contract: ADR 0544 (decisions 1, 2, 4, 5, 8, 11; Contract; proposed, STA-3616); ADR 0263; ADR 0173.
+ *                     ADR 0260 (amendment 2026-12-09, STA-3923: the call is timed by `providerFetch`).
  */
 import { Driver } from "@stackra/container";
 
@@ -33,6 +34,7 @@ import type { NodeRef } from "#core/types/node-ref.type";
 import type { SettingChange } from "#core/types/setting-change.type";
 import type { SettingsOutcome } from "#core/types/settings-outcome.type";
 import type { SwitchoverRecord } from "#core/types/switchover-record.type";
+import { providerFetch } from "#node/functions/provider-fetch.function";
 import { requestJson } from "#node/functions/request-json.function";
 import { secretOf } from "#node/functions/secret-of.function";
 
@@ -70,8 +72,8 @@ export class PigstyDatabaseClusterDriver extends Driver(DatabaseCluster) {
   /** The job's environment; a test replaces it. */
   env: Readonly<Record<string, string | undefined>> = process.env;
 
-  /** `fetch`; a test replaces it. */
-  fetch: typeof fetch = globalThis.fetch;
+  /** `fetch` with the configured provider timeout (`RunwayConfig.providerTimeout`, 30 s); a test replaces it. */
+  fetch: typeof fetch = providerFetch("runway.pigsty_database_cluster");
 
   /** The clock; a test replaces it. */
   now: () => Date = () => new Date();

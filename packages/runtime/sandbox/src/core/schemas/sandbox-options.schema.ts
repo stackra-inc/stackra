@@ -8,12 +8,14 @@
  *           provider a deployment binds is Runway configuration (ADR 0543 decision 3); size classes, allow-lists and
  *           plan caps are settings rows and plan data (decision 6). The Daytona key is a secret, never a value.
  * Runtime: isomorphic
- * Governing contract: ADR 0294 (decisions 4, 19 and 26); ADR 0305 (rule 34); ADR 0173; ADR 0543.
+ * Governing contract: ADR 0294 (decisions 4, 19 and 26); ADR 0305 (rule 34); ADR 0173; ADR 0543; ADR 0260 (amendment
+ *                     2026-12-09, STA-3923: the `daytona.timeout` of the Daytona API calls).
  */
 import "#core/types/sandbox-driver-names.type";
 
 import { Secret } from "@stackra/config";
 import type { DriverName } from "@stackra/container";
+import { Duration } from "@stackra/contracts";
 import { Field, registerSchemas, Schema } from "@stackra/validation";
 
 import type { EgressAuditSink } from "#contracts/ports/egress-audit-sink.port";
@@ -66,7 +68,14 @@ export class SandboxOptions extends Schema {
      * means unset, and the driver refuses to create a sandbox it cannot fence.
      */
     egressCidr: string;
-  } = { apiUrl: "https://app.daytona.io/api", egressCidr: "" };
+    /**
+     * How long one control call (create, find, delete, a file or the preview URL) waits for Daytona's answer: a
+     * `Duration` above zero and at most 5 minutes. 30 seconds by default, longer than a plain API call because
+     * creating a sandbox from a snapshot is slow. An `exec` waits for its command instead: its own `timeoutMs`
+     * plus 30 seconds (ADR 0260 amendment 2026-12-09, STA-3923).
+     */
+    timeout: Duration;
+  } = { apiUrl: "https://app.daytona.io/api", egressCidr: "", timeout: Duration.seconds(30) };
 
   /** The `cloudflare_containers` driver: the Durable Object binding of the sandbox class and the snapshot bucket. */
   // reason: a nested driver option a host override replaces whole; the shipped config schema holds its rules

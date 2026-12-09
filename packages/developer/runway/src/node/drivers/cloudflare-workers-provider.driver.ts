@@ -59,6 +59,7 @@
  *                     ADR 0542 (decisions 2, 3 and 4: generated service members, migrations before the upload);
  *                     STA-3722 (the first deploy, and the Custom Domain preflight); ADR 0542 (amendment of
  *                     2026-12-09: services private behind the product's API gateway, STA-3827).
+ *                     ADR 0260 (amendment 2026-12-09, STA-3923: the call is timed by `providerFetch`).
  */
 import { existsSync, readFileSync } from "node:fs";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
@@ -109,6 +110,7 @@ import type { WorkerBuildFacts } from "#core/types/worker-build-facts.type";
 import type { WorkerDrift } from "#core/types/worker-drift.type";
 import type { WorkerExporter } from "#core/types/worker-exporter.type";
 import type { WorkerSettings } from "#core/types/worker-settings.type";
+import { providerFetch } from "#node/functions/provider-fetch.function";
 import { readMemberSecrets } from "#node/functions/read-member-secrets.function";
 import { resolveHostRecords } from "#node/functions/resolve-host-records.function";
 import { runProgram } from "#node/functions/run-program.function";
@@ -268,12 +270,11 @@ export class CloudflareWorkersProviderDriver extends Driver(RunwayProvider) {
   /** A test's answer to "is this a proved CI job"; unset, the job's GitHub OIDC token proves it (STA-2100). */
   ci?: boolean;
 
-  /** The smoke request; a test replaces it. */
+  /** The smoke request, bounded by `RunwayConfig.providerTimeout` (30 s) through `providerFetch`; a test replaces it. */
   fetch: (url: string, headers?: Record<string, string>) => Promise<SmokeAnswer> = (url, headers) =>
-    globalThis.fetch(url, {
+    providerFetch("runway.cloudflare_workers_smoke")(url, {
       ...(headers ? { headers } : {}),
       redirect: "manual",
-      signal: AbortSignal.timeout(30_000),
     });
 
   /**
@@ -324,12 +325,15 @@ export class CloudflareWorkersProviderDriver extends Driver(RunwayProvider) {
       setTimeout(resolve, ms);
     });
 
-  /** A read-only Cloudflare API GET, the `result` of the answer; a test replaces it. */
+  /**
+   * A read-only Cloudflare API GET, the `result` of the answer, bounded by `RunwayConfig.providerTimeout` (30 s); a
+   * test replaces it.
+   */
   read: (path: string, token: string) => Promise<Record<string, unknown>> = async (path, token) => {
-    const response = await globalThis.fetch(`https://api.cloudflare.com/client/v4${path}`, {
-      headers: { authorization: `Bearer ${token}` },
-      signal: AbortSignal.timeout(30_000),
-    });
+    const response = await providerFetch("runway.cloudflare_workers_api")(
+      `https://api.cloudflare.com/client/v4${path}`,
+      { headers: { authorization: `Bearer ${token}` } },
+    );
     if (!response.ok)
       throw new RunwayUnresolvedError(`Cloudflare answered ${response.status} to GET ${path}`);
     return ((await response.json()) as { result: Record<string, unknown> }).result;

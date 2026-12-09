@@ -4,13 +4,17 @@
  *          Sentry envelope POSTed to the project of the DSN secret, sampled by `SentryConfig.sampleRate`, tagged with
  *          the correlation id its call answered with (`correlation_id`), when the caller gave one.
  * Boundary: no vendor SDK (ADR 0147 decision 1): web-standard `fetch` and `crypto` only, so it runs in a service, a
- *           Worker and a browser. The DSN is read once through the `SecretStore` port by the name `dsnSecret`; with
+ *           Worker and a browser. It cannot use `outboundFetch`: `@stackra/transport` depends on this package, so
+ *           importing it would be a dependency cycle. Each send is bounded here instead, by `SentryConfig.timeoutMs`
+ *           (10 seconds by default) through an `AbortController` (not `AbortSignal.timeout`, which Hermes lacks); a
+ *           send Sentry does not answer in time is dropped. The DSN is read once through the `SecretStore` port by the name `dsnSecret`; with
  *           no value, or a malformed one, nothing is sent. `report` never throws and never awaits: a failed send is
  *           dropped, so reporting cannot add a second failure. `flush()` waits for the sends in flight (call it before
  *           a process exits).
  * Runtime: isomorphic
  * Governing contract: ADR 0184 (decision 6: Sentry handles crash reports, no personal data); ADR 0147 (decision 1: no
- *                     vendor SDK in packages); ADR 0173 (secrets by name); ADR 0294 (decision 16).
+ *                     vendor SDK in packages); ADR 0173 (secrets by name); ADR 0294 (decision 16); ADR 0260
+ *                     (amendment 2026-12-09, STA-3923: the send is bounded by `timeoutMs`).
  */
 import type { SecretStore } from "@stackra/config/contracts";
 import { Driver } from "@stackra/container";
@@ -72,6 +76,11 @@ export class SentryErrorReporterDriver extends Driver(ErrorReporter) {
         release: this.config.release,
         ...(context?.correlationId === undefined ? {} : { correlationId: context.correlationId }),
       });
+      // The send's time limit: a Sentry that does not answer by then is given up on, and the report dropped.
+      const limit = new AbortController();
+      const timer = setTimeout(() => limit.abort(), this.config.timeoutMs);
+      // A pending limit must not keep a Node process alive; Workers and browsers have no `unref`.
+      (timer as { unref?: () => void }).unref?.();
       const sent = globalThis
         .fetch(target.endpoint, {
           method: "POST",
@@ -80,11 +89,13 @@ export class SentryErrorReporterDriver extends Driver(ErrorReporter) {
             "x-sentry-auth": `Sentry sentry_version=7, sentry_key=${target.key}, sentry_client=${CLIENT}`,
           },
           body,
+          signal: limit.signal,
         })
         .then(
           () => undefined,
           () => undefined,
-        );
+        )
+        .finally(() => clearTimeout(timer));
       this.inFlight.add(sent);
       void sent.finally(() => this.inFlight.delete(sent));
     } catch {

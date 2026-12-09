@@ -684,6 +684,10 @@ engine in a later change.
   belong to you, not be writable by others, and not be a symbolic link (the default `~/.cache` may be a link; its
   owner is still checked). The unpacked binary's own SHA-256 is recorded and checked again before its first use in
   each run, so a binary changed after delivery is never started: it is delivered again.
+- **Timeouts.** Every call the CLI makes to a server goes through `outboundFetch` with a time from
+  `CLI_OUTBOUND_TIMEOUTS` (ADR 0260 amendment 2026-12-09, STA-3923): the archive host has 60 s to start answering (the
+  download's own stall limit then bounds the body), the registry 10 s, the testbed's public-IP lookup 5 s and the
+  environment API of `ops bootstrap-operator` 30 s.
 - **Offline.** Run `stackra engine fetch` while connected; afterwards nothing needs the network. With an empty cache
   and no network, the command says so and names this step. `STACKRA_ENGINE_HOST` points the download at a mirror
   served over https (plain http only on this machine) with the same file names; the pinned checksums still decide
@@ -713,7 +717,7 @@ environment's bootstrap token in `STACKRA_OPS_TOKEN`, sent as a bearer token and
 it with the token in its environment; the deploys runbook says how the owner mints it). The action finds the user by email, gives the role
 (`owner` by default) at the platform node unless held, and audits the call. It prints `granted`, `already holds`
 (nothing written) or `would grant` (`--dry-run`) and exits 0; no user with the email, an error status or an unreachable
-origin exits 1.
+origin, or one that gives no answer in 30 s, exits 1.
 
 ## db diff
 

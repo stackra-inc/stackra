@@ -9,20 +9,23 @@
  * Boundary: test only; a stubbed global fetch that records every call, so no environment is touched.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022; ADR 0237; STA-1586; ADR 0506; STA-1966.
+ *                     ADR 0260 (amendment 2026-12-09, STA-3923: outbound calls are timed).
  */
 import { runCommandForTest } from "@stackra/console/testing";
+import { Duration } from "@stackra/contracts";
 import { afterEach, beforeEach, describe, expect, it } from "@stackra/testing";
 import { vi } from "vitest";
 
+import { CLI_OUTBOUND_TIMEOUTS } from "#node/constants/cli-outbound-timeouts.constant";
 import { OpsBootstrapOperatorCommand } from "#node/commands/ops-bootstrap-operator.command";
 
 const TOKEN = "ops_token_secret";
 const API = "https://api.acme.example";
 const EMAIL = "rana@acme.example";
 
-/** A fetch that answers `answer` and records every call. */
+/** A fetch that answers `answer` and records every call; `outboundFetch` hands it one `Request`. */
 function answering(answer: Response | Error) {
-  const fetcher = vi.fn(async (_url: string, _init: RequestInit) => {
+  const fetcher = vi.fn(async (_request: Request) => {
     if (answer instanceof Error) throw answer;
     return answer;
   });
@@ -54,13 +57,11 @@ describe("OpsBootstrapOperatorCommand", () => {
     const fetcher = answering(json({ outcome: "granted", role: "owner", userId: "usr_1" }));
     const result = await run("--email", EMAIL, "--role", "owner");
     expect(result.exitCode).toBe(0);
-    const [url, init] = fetcher.mock.calls[0] ?? [];
-    expect(url).toBe(`${API}/platform/operators/bootstrap`);
-    expect(init?.method).toBe("POST");
-    expect((init?.headers as Record<string, string> | undefined)?.["authorization"]).toBe(
-      `Bearer ${TOKEN}`,
-    );
-    expect(JSON.parse(String(init?.body))).toEqual({ email: EMAIL, role: "owner" });
+    const request = fetcher.mock.calls[0]?.[0];
+    expect(request?.url).toBe(`${API}/platform/operators/bootstrap`);
+    expect(request?.method).toBe("POST");
+    expect(request?.headers.get("authorization")).toBe(`Bearer ${TOKEN}`);
+    expect(await request?.json()).toEqual({ email: EMAIL, role: "owner" });
     expect(result.stdout).toContain("ops bootstrap-operator (production): granted owner to usr_1");
     expect(result.stdout + result.stderr).not.toContain(TOKEN);
     expect(result.stdout + result.stderr).not.toContain(EMAIL);
@@ -74,10 +75,7 @@ describe("OpsBootstrapOperatorCommand", () => {
     const fetcher = answering(json({ outcome: "would_grant", role: "owner", userId: "usr_1" }));
     const dry = await run("--email", EMAIL, "--dry-run", "--json");
     expect(dry.exitCode).toBe(0);
-    expect(JSON.parse(String(fetcher.mock.calls[0]?.[1]?.body))).toEqual({
-      email: EMAIL,
-      dryRun: true,
-    });
+    expect(await fetcher.mock.calls[0]?.[0].json()).toEqual({ email: EMAIL, dryRun: true });
     expect(dry.json).toEqual({
       ok: true,
       data: { outcome: "would_grant", role: "owner", userId: "usr_1" },
@@ -96,6 +94,34 @@ describe("OpsBootstrapOperatorCommand", () => {
     expect((await run("--email", EMAIL)).exitCode).toBe(1);
     answering(json({ outcome: "maybe" }));
     expect((await run("--email", EMAIL)).exitCode).toBe(1);
+  });
+
+  it("exits 1 when the environment never answers, after the configured 30 s, and sends once", async () => {
+    vi.useFakeTimers();
+    try {
+      // A hanging upstream: it settles only when the request's signal aborts.
+      const fetcher = vi.fn(
+        (request: Request) =>
+          new Promise<Response>((_resolve, reject) => {
+            request.signal.addEventListener("abort", () => {
+              reject(request.signal.reason);
+            });
+          }),
+      );
+      vi.stubGlobal("fetch", fetcher);
+      const pending = run("--email", EMAIL);
+      await vi.advanceTimersByTimeAsync(
+        Duration.toMilliseconds(CLI_OUTBOUND_TIMEOUTS.environmentApi),
+      );
+      const result = await pending;
+      expect(result.exitCode).toBe(1);
+      // The box wraps the message; the catalogued code is on its own line.
+      expect(result.stderr).toContain("request_timed_out");
+      // A POST without an Idempotency-Key is never repeated.
+      expect(fetcher).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("refuses a bad email, an empty role, an unknown environment, plain HTTP or a missing token with exit 2", async () => {

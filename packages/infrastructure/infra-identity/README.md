@@ -20,6 +20,10 @@ seed reader and the Pulumi slice). Depends on `@stackra/contracts`, `@stackra/ru
 | `./node` | `readIdentitySeed(file)`                               | read, YAML-parse and check a seed file                                                                         |
 | `./node` | `identityStack(plan)`                                  | inside the Pulumi program: create the instance's resources, export the ids                                     |
 
+**Health timeout.** The health probe is one `GET` through `outboundFetch`, sent once and bounded by `healthTimeout`
+(`config.infra_identity`, a duration, `5s` by default, above zero and at most five minutes); a target that does not answer in
+time reports `down` (ADR 0260 amendment 2026-12-09, STA-3923).
+
 ## Instances
 
 The root runway names each ZITADEL instance, its domain (the issuer's host) and the runway environments it serves. A

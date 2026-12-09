@@ -1,17 +1,19 @@
 /**
  * Stackra file contract:
  * Purpose: `MobileHealthIndicatorDriver`, this package's driver of the contracts `HealthIndicator` port (`eas`): the dependency is
- *          up when the EAS update endpoint of the app's Expo project answers, so installed apps can fetch updates. One GET, bounded by a timeout; any answer below 500 is `up` (the endpoint is reachable; an unsigned request is refused, as it should be), 429 is `degraded`, 500 and above is `down`.
+ *          up when the EAS update endpoint of the app's Expo project answers, so installed apps can fetch updates. One GET, bounded by `healthTimeout` (5 s) and sent once; any answer below 500 is `up` (the endpoint is reachable; an unsigned request is refused, as it should be), 429 is `degraded`, 500 and above is `down`.
  * Boundary: `Driver(HealthIndicator)`, so the container records the port it implements. The target is `InfraMobileConfig`, runway data the
  *           wiring injects; no credential is sent and none is read. A failure reports `down` with the host only, never a
  *           response body, and never throws.
  * Runtime: isomorphic
  * Governing contract: ADR 0294 (decisions 16 and 17: each infra package ships its dependency's driver), ADR 0180, ADR 0344,
  *                     registry gaps R-27 and R-36.
+ *                     ADR 0260 (amendment 2026-12-09, STA-3923: the health probe's `healthTimeout` is configuration).
  */
 import { Driver } from "@stackra/container";
 import { Duration, HealthIndicator, HealthStatus } from "@stackra/contracts";
 import type { HealthReport } from "@stackra/contracts";
+import { outboundFetch } from "@stackra/transport";
 
 import type { InfraMobileConfig } from "#config/infra-mobile.config";
 
@@ -30,7 +32,7 @@ export class MobileHealthIndicatorDriver extends Driver(HealthIndicator) {
 
   private readonly host: string;
 
-  private readonly timeout = Duration.seconds(5);
+  private readonly timeout: Duration;
 
   /**
    * @param config - the target, from the runway's `config.infra_mobile`.
@@ -38,6 +40,7 @@ export class MobileHealthIndicatorDriver extends Driver(HealthIndicator) {
    */
   constructor(config: InfraMobileConfig) {
     super();
+    this.timeout = config.healthTimeout;
     if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(config.projectId))
       throw new TypeError(`"${config.projectId}" is not an Expo project id (a UUID)`);
     this.url = `https://u.expo.dev/${config.projectId}`;
@@ -48,9 +51,12 @@ export class MobileHealthIndicatorDriver extends Driver(HealthIndicator) {
   override async check(): Promise<HealthReport> {
     const started = Date.now();
     try {
-      const response = await fetch(this.url, {
+      // One attempt: a health probe reports this moment, so it is never retried.
+      const response = await outboundFetch(this.url, {
+        name: "infra_mobile.health",
         method: "GET",
-        signal: AbortSignal.timeout(Duration.toMilliseconds(this.timeout)),
+        timeout: this.timeout,
+        attempts: 1,
       });
       const latency = Duration.seconds((Date.now() - started) / 1000);
       if (response.status >= 500)

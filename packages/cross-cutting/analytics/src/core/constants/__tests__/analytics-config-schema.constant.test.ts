@@ -2,12 +2,14 @@
  * Stackra file contract:
  * Purpose: unit tests of `ANALYTICS_CONFIG_SCHEMA`: the defaults that send nothing anywhere, the field rules (never
  *          gated by `necessary`, a queue of 0 to 1,000, an empty or http(s) ingest origin, known driver names,
- *          non-empty deny names, an http(s) PostHog host), and no object-level refinement, so a member's generated schema can `.extend` it in
+ *          non-empty deny names, an http(s) PostHog host, the PostHog and relay timeouts of 10 s by default and
+ *          bounded), and no object-level refinement, so a member's generated schema can `.extend` it in
  *          the template's mobile form.
  * Boundary: test only.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022; ADR 0294 (decision 26); ADR 0298 (decisions 1 and 5).
  */
+import { Duration } from "@stackra/contracts";
 import { describe, expect, it } from "@stackra/testing";
 
 import { ANALYTICS_CONFIG_SCHEMA } from "#core/constants/analytics-config-schema.constant";
@@ -30,6 +32,8 @@ describe("ANALYTICS_CONFIG_SCHEMA", () => {
       posthogApiHost: "https://eu.posthog.com",
       posthogProjectId: "",
       posthogPersonalApiKey: "",
+      posthogTimeout: Duration.seconds(10),
+      relayTimeout: Duration.seconds(10),
       identityDriver: "memory",
       identityCookieName: "stk_aid",
       identityExpiryDays: 365,
@@ -57,6 +61,19 @@ describe("ANALYTICS_CONFIG_SCHEMA", () => {
     expect(parsed.driver).toBe("posthog");
     expect(parsed.posthogKey).toBe("phc_test");
     expect(parsed.posthogHost).toBe("https://us.i.posthog.com");
+  });
+
+  it("takes the PostHog and relay timeouts above zero and up to five minutes only", () => {
+    const parsed = ANALYTICS_CONFIG_SCHEMA.parse({
+      posthogTimeout: Duration.seconds(3),
+      relayTimeout: Duration.seconds(20),
+    });
+    expect(parsed.posthogTimeout).toBe(Duration.seconds(3));
+    expect(parsed.relayTimeout).toBe(Duration.seconds(20));
+    for (const timeout of ["PT0S", "PT6M", "soon", 3000]) {
+      expect(ANALYTICS_CONFIG_SCHEMA.safeParse({ posthogTimeout: timeout }).success).toBe(false);
+      expect(ANALYTICS_CONFIG_SCHEMA.safeParse({ relayTimeout: timeout }).success).toBe(false);
+    }
   });
 
   it("accepts a reverse-proxied ingest origin and another optional category", () => {

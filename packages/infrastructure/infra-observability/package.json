@@ -95,6 +95,7 @@
     "@stackra/container": "workspace:*",
     "@stackra/contracts": "workspace:*",
     "@stackra/runway": "workspace:*",
+    "@stackra/transport": "workspace:*",
     "@stackra/validation": "workspace:*",
     "pulumi-better-uptime": "catalog:infra",
     "pulumi-logtail": "catalog:infra",

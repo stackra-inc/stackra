@@ -45,7 +45,7 @@ tool configs call so no port, origin or feed URL is typed outside a `runway.yaml
 | `.`         | `WORKER_VERSION`, `WorkerVersionProof`, `servedVersionProblem` | the Worker deploy's version proof: the `x-stackra-version` header, the `/-/version` route, the override header and the check of one answer (STA-2786) |
 | `.`         | `withDeployLock`, `DeployLock`, `RunwayLockedError`                                                                                                         | one apply per environment at a time (ADR 0435)                                                                                                                         |
 | `.`         | `RunwayProvider`                                                                                                                                            | the provider port: plan, apply, verify, rollback and current (ADR 0352 d3)                                                                                             |
-| `.`         | `RunwayConfig`, `RunwayConfig$`                                                                                                                             | what the providers need beyond the runway: the engine's working tree, the mobile and docs folders (key `runway`)                                                        |
+| `.`         | `RunwayConfig`, `RunwayConfig$`                                                                                                                             | what the providers need beyond the runway: the engine's working tree, the mobile and docs folders, the provider call timeouts (key `runway`)                                                    |
 | `./node`    | `EncoreCloudProviderDriver`, `EasProviderDriver`, `MintlifyProviderDriver`                                                                                  | the `encore-cloud`, `eas` and `mintlify` providers                                                                                                                     |
 | `./node`    | `runProgram`, `CommandRunner`                                                                                                                               | how a provider runs its CLI, with no shell                                                                                                                             |
 | `./node`    | `runMobileJob(request)`, `startWhiteLabelJob(request)` (the `white_label.build.requested.v1` starter), `whiteLabelVariantOf(event)`, `MobileJobRequest`, `MobileJobResult`, `MobileConnectionLookup`, `MobileRequirementsGate`, `WHITE_LABEL_DISTINCTNESS_DEFAULTS`                                                                                              | the mobile job: Expo config from `mobile`, capability stripping, EAS build                                                                                             |
@@ -747,6 +747,25 @@ base, architecture, SBOM file, signing) and the SBOM are the workflow's `runway-
 `reference` output is what the caller's deploy pins. A deploy job runs `stackra runway image:verify <reference>`
 before it rolls the image out. The tools are pinned in the workflow (`mise exec`): Trivy 0.76.1, syft 1.57.0, cosign
 3.1.4, encore 1.58.8.
+
+## Provider calls and their timeouts
+
+Every HTTP call a provider driver makes to a provider API (Cloudflare, Google, Apple App Store Connect, Expo, Sentry,
+ZITADEL, Infisical, the Pigsty data API, GitHub's OIDC endpoint, the Encore Cloud `/readyz` probe, a smoke check)
+goes through `outboundFetch` (ADR 0260, amendment 2026-12-09, STA-3923) by way of `providerFetch(name, timeout?)`, so a
+provider that never answers fails the step as `request_timed_out` instead of holding the deploy job. The time is
+configuration, in `RunwayConfig` (key `runway`):
+
+| Field             | Default | What it bounds                                                                                                         |
+| ----------------- | ------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `providerTimeout` | `30s`   | one provider API call or smoke request, for its response headers; 30 s, not the ordinary 10 s, because a deploy-time write (a Worker upload, a version deployment, a cluster or identity change) is slower than a read |
+| `uploadTimeout`   | `60s`   | one Workers for Platforms API call, whose Worker bundle upload carries megabytes (the 60 s the driver always allowed) |
+
+Both are checked as a duration above zero and at most five minutes. A driver built bare (`new SentryApiProjectsDriver()`)
+uses the shipped defaults (`PROVIDER_TIMEOUTS`); one built with the configuration (`EncoreCloudProviderDriver`) or a host
+that sets `driver.fetch = providerFetch("runway.<what>", config.providerTimeout)` uses the configured value. A `GET` is
+tried twice (a network failure, a timeout, a 429 or a 503); a `POST` or `PATCH` is sent once. A test replaces `driver.fetch`
+and never reaches the network.
 
 ## Deploy, promote and roll back
 

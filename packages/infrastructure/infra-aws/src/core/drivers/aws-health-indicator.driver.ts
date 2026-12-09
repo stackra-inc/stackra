@@ -1,17 +1,19 @@
 /**
  * Stackra file contract:
  * Purpose: `AwsHealthIndicatorDriver`, this package's driver of the contracts `HealthIndicator` port (`aws`): the dependency is
- *          up when the AWS region the foundation runs in: its regional STS endpoint answers. One GET, bounded by a timeout; any answer below 500 is `up` (the endpoint is reachable; an unsigned request is refused, as it should be), 429 is `degraded`, 500 and above is `down`.
+ *          up when the AWS region the foundation runs in: its regional STS endpoint answers. One GET, bounded by `healthTimeout` (5 s) and sent once; any answer below 500 is `up` (the endpoint is reachable; an unsigned request is refused, as it should be), 429 is `degraded`, 500 and above is `down`.
  * Boundary: `Driver(HealthIndicator)`, so the container records the port it implements. The target is `InfraAwsConfig`, runway data the
  *           wiring injects; no credential is sent and none is read. A failure reports `down` with the host only, never a
  *           response body, and never throws.
  * Runtime: isomorphic
  * Governing contract: ADR 0294 (decisions 16 and 17: each infra package ships its dependency's driver), ADR 0171, ADR 0172,
  *                     registry gaps R-27 and R-36.
+ *                     ADR 0260 (amendment 2026-12-09, STA-3923: the health probe's `healthTimeout` is configuration).
  */
 import { Driver } from "@stackra/container";
 import { Duration, HealthIndicator, HealthStatus } from "@stackra/contracts";
 import type { HealthReport } from "@stackra/contracts";
+import { outboundFetch } from "@stackra/transport";
 
 import type { InfraAwsConfig } from "#config/infra-aws.config";
 
@@ -30,7 +32,7 @@ export class AwsHealthIndicatorDriver extends Driver(HealthIndicator) {
 
   private readonly host: string;
 
-  private readonly timeout = Duration.seconds(5);
+  private readonly timeout: Duration;
 
   /**
    * @param config - the target, from the runway's `config.infra_aws`.
@@ -38,6 +40,7 @@ export class AwsHealthIndicatorDriver extends Driver(HealthIndicator) {
    */
   constructor(config: InfraAwsConfig) {
     super();
+    this.timeout = config.healthTimeout;
     if (!/^[a-z]{2}(-[a-z]+)+-\d$/.test(config.region))
       throw new TypeError(`"${config.region}" is not an AWS region such as me-central-1`);
     this.url = `https://sts.${config.region}.amazonaws.com/`;
@@ -48,9 +51,12 @@ export class AwsHealthIndicatorDriver extends Driver(HealthIndicator) {
   override async check(): Promise<HealthReport> {
     const started = Date.now();
     try {
-      const response = await fetch(this.url, {
+      // One attempt: a health probe reports this moment, so it is never retried.
+      const response = await outboundFetch(this.url, {
+        name: "infra_aws.health",
         method: "GET",
-        signal: AbortSignal.timeout(Duration.toMilliseconds(this.timeout)),
+        timeout: this.timeout,
+        attempts: 1,
       });
       const latency = Duration.seconds((Date.now() - started) / 1000);
       if (response.status >= 500)

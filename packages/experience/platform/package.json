@@ -176,6 +176,7 @@
     "@stackra/filesystem": "workspace:*",
     "@stackra/state": "workspace:*",
     "@stackra/storage": "workspace:*",
+    "@stackra/transport": "workspace:*",
     "@stackra/validation": "workspace:*",
     "zod": "catalog:"
   },

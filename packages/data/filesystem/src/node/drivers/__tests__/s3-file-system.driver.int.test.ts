@@ -11,6 +11,7 @@
  * Governing contract: ADR 0022 (test placement); ADR 0142 (every driver passes its port's suite); ADR 0542.
  */
 import { buildConfig } from "@stackra/config";
+import { Duration } from "@stackra/contracts";
 import { afterAll, describe, expect, it } from "@stackra/testing";
 
 import { FilesystemConfig } from "#config/filesystem.config";
@@ -34,6 +35,7 @@ function disk(): S3FileSystemDriver {
           region: "us-east-1",
           endpoint: ENDPOINT ?? null,
           forcePathStyle: true,
+          timeout: Duration.seconds(60),
         },
       },
     }),

@@ -62,7 +62,11 @@ not asked, so every flag stays at its default.
 
 - `config`: answers from `FeatureFlagsConfig.values` (build time and runway). For dev, on-prem and air-gapped installs.
 - `posthog`: `POST <posthogHost>/flags/?v=2` with the public project key. PostHog keys cannot hold a dot, so the
-  flag `web.help_centre` is named `web-help_centre` in PostHog.
+  flag `web.help_centre` is named `web-help_centre` in PostHog. The request goes through `outboundFetch` of
+  `@stackra/transport` (ADR 0260, amendment 2026-12-09) and waits `posthogTimeout` (10 s by default, a `Duration` above
+  zero and at most five minutes) for PostHog's response: a hang is `request_timed_out`, an unreachable PostHog
+  `upstream_unreachable`, an error status `upstream_failed` (5xx, 429) or `upstream_refused`; the reader keeps the last
+  values on any of them.
 
 ## Overriding
 

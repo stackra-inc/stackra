@@ -3,7 +3,7 @@
  * Purpose: unit tests of `MEDIA_CONFIG_SCHEMA` (`MediaConfig$`): full defaults from `{}` with no `disk` (ADR 0465),
  *          only this package's driver names (the tus uploader included), a signed and a resumable upload lifetime above
  *          zero and at most seven days (either duration form, stored canonical), the tus server settings, and the OCR
- *          and C2PA settings; the `memory` scanner refused in a deployed environment and kept in `dev` and `test`
+ *          and C2PA settings, and the request and upload timeouts; the `memory` scanner refused in a deployed environment and kept in `dev` and `test`
  *          (STA-669).
  * Boundary: test only.
  * Runtime: node (vitest)
@@ -22,6 +22,8 @@ describe("MEDIA_CONFIG_SCHEMA", () => {
       resumableUploadExpiresIn: "P1D",
       uploadEndpoint: "/api/uploads",
       resumableUploadEndpoint: "/api/uploads/create-resumable",
+      requestTimeout: "PT10S",
+      uploadTimeout: "PT5M",
       tus: {
         endpoint: "/files/",
         chunkBytes: 8_388_608,
@@ -90,6 +92,19 @@ describe("MEDIA_CONFIG_SCHEMA", () => {
     expect(MEDIA_CONFIG_SCHEMA.parse({ uploadExpiresIn: "1h" }).uploadExpiresIn).toBe("PT1H");
     for (const lifetime of ["PT0S", "P8D", "8d", "an hour", 3600])
       expect(MEDIA_CONFIG_SCHEMA.safeParse({ uploadExpiresIn: lifetime }).success).toBe(false);
+  });
+
+  it("takes a request timeout (10 s) and an upload timeout (5 min) above zero and up to five minutes", () => {
+    const parsed = MEDIA_CONFIG_SCHEMA.parse({});
+    expect(parsed.requestTimeout).toBe(Duration.seconds(10));
+    expect(parsed.uploadTimeout).toBe(Duration.minutes(5));
+    expect(MEDIA_CONFIG_SCHEMA.parse({ uploadTimeout: Duration.minutes(2) }).uploadTimeout).toBe(
+      Duration.minutes(2),
+    );
+    for (const timeout of ["PT0S", "PT6M", "slow", 5000]) {
+      expect(MEDIA_CONFIG_SCHEMA.safeParse({ requestTimeout: timeout }).success).toBe(false);
+      expect(MEDIA_CONFIG_SCHEMA.safeParse({ uploadTimeout: timeout }).success).toBe(false);
+    }
   });
 
   it.each(["preview", "staging", "production"])(

@@ -101,8 +101,10 @@ const response = await requireOk(
 
 Defaults (`OUTBOUND_DEFAULTS`): `timeout` 10 s, `authTimeout` 5 s for a call on the authenticated-request or sign-in
 path (JWKS, OIDC discovery, a token exchange), `attempts` 2, `connectTimeout` 3 s for AWS SDK clients, and
-`maxTimeout` 5 min, the most a configuration may set. A package's timeout field is a `Duration` defaulting to one of
-them and checked with `z.custom<Duration>(isOutboundTimeout)`.
+`maxTimeout` 5 min, the most a configuration may set. A package's timeout field is a `Duration` with one of these
+values as its default, checked with `z.custom<Duration>(isOutboundTimeout)`. The shape class writes the value as a
+literal (`keysTimeout: Duration = Duration.seconds(5)`), because `stackra gen` reads only constant defaults
+(`shape_default_not_constant`); the zod constant may name `OUTBOUND_DEFAULTS` itself.
 
 An AWS SDK v3 client is built with the same bounds: `new S3Client({ ...awsClientOptions({ timeout }), region })`
 (`stackra/aws-client-options` refuses one without it).

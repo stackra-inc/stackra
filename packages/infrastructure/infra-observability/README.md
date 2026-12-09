@@ -28,6 +28,14 @@ Pulumi program for the core stack.
 declarations name the Better Stack classes through `pulumi-better-uptime` and `pulumi-logtail`, not their `bin/` files
 (STA-1220).
 
+**Uptime API timeout.** `uptimeApi` (behind `applyUptimeMonitors`, `listUptimeMonitors` and `stackra-uptime`) sends through
+`outboundFetch` with `uptimeTimeout` (`config.infra_observability`, `10s` by default); the functions take a `timeout`
+option to pass the configured value, and a test passes a `fetch`.
+
+**Health timeout.** The health probe is one `GET` through `outboundFetch`, sent once and bounded by `healthTimeout`
+(`config.infra_observability`, a duration, `5s` by default, above zero and at most five minutes); a target that does not answer in
+time reports `down` (ADR 0260 amendment 2026-12-09, STA-3923).
+
 ## Uptime monitors without the MCP tools
 
 Three paths apply the same monitors, each built by `uptimeMonitorSpec` from the root runway's `observability.uptime`:

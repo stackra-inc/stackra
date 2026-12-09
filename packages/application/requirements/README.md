@@ -101,6 +101,11 @@ package depends on the other.
 
 ## The console page
 
+The page's calls go through `outboundFetch`: `requirementsApiOf({ base, token, timeout })` gives each call `timeout` (a
+`Duration`, `OUTBOUND_DEFAULTS.timeout`, 10 seconds, when the host passes none) for the server's response headers, and a
+timeout or an unreachable server throws the transport's `request_timed_out` or `upstream_unreachable` (ADR 0260
+amendment 2026-12-09).
+
 List the package in the product's root runway, and gen's console bundle calls its `./console` entry:
 
 ```yaml

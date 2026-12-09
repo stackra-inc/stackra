@@ -18,7 +18,8 @@
  *           `TUSD_BINARY` names when Docker is not at hand; the hook and the action are served from this process.
  * Runtime: node (vitest, int tier)
  * Governing contract: ADR 0182 (test tiers); ADR 0222 (decision 2: tus uploads, services never stream the bytes;
- *                     the scan gate); STA-669.
+ *                     the scan gate); STA-669; ADR 0260 (amendment 2026-12-09, STA-3923: the uploader's calls are
+ *                     one `Request` to `fetch`, read back here).
  */
 import { type ChildProcess, spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
@@ -267,27 +268,41 @@ describe("tus uploads through tusd", () => {
     let tusKey = "";
     let claimedEarly: unknown;
     let expiresMidway = 0;
-    vi.stubGlobal("fetch", async (url: string, init: RequestInit = {}): Promise<Response> => {
-      const headers = { ...(init.headers as Record<string, string>) };
-      if (init.method === "POST" && url === tusEndpoint)
-        // A client forging the stored type: the hook replaces tusd's metadata whole.
-        headers["upload-metadata"] = `${headers["upload-metadata"]},filetype ${btoa("text/html")}`;
-      if (init.method !== "PATCH") return real(url, { ...init, headers });
-      offsets.push(headers["upload-offset"] ?? "");
-      patches += 1;
-      if (patches !== 2) return real(url, { ...init, headers });
-      // The second chunk: half of it reaches tusd, then the connection drops.
-      const half = (init.body as Blob).slice(0, CHUNK / 2);
-      expect((await real(url, { ...init, headers, body: half })).status).toBe(204);
-      // tusd names the upload by the key the admission minted: the upload id, a dot, 32 hex digits
-      tusKey = new URL(url).pathname.split("/").pop() ?? "";
-      id = tusKey.split(".")[0] ?? "";
-      claimedEarly = await media
-        .claim({ id } as Upload<VideosBucket>, VideosBucket)
-        .catch((error: unknown) => error);
-      expiresMidway = Date.parse((await recordOf(id)).expires);
-      throw new TypeError("network dropped");
-    });
+    vi.stubGlobal(
+      "fetch",
+      async (input: RequestInfo | URL, raw?: RequestInit): Promise<Response> => {
+        // The uploader sends one `Request` (through `outboundFetch`); read it back as the URL and init the checks below use.
+        const request = new Request(input, raw);
+        const url = request.url;
+        const sent =
+          request.method === "GET" || request.method === "HEAD" ? undefined : await request.blob();
+        const init: RequestInit = {
+          method: request.method,
+          headers: Object.fromEntries(request.headers),
+          ...(sent === undefined || sent.size === 0 ? {} : { body: sent }),
+        };
+        const headers = { ...(init.headers as Record<string, string>) };
+        if (init.method === "POST" && url === tusEndpoint)
+          // A client forging the stored type: the hook replaces tusd's metadata whole.
+          headers["upload-metadata"] =
+            `${headers["upload-metadata"]},filetype ${btoa("text/html")}`;
+        if (init.method !== "PATCH") return real(url, { ...init, headers });
+        offsets.push(headers["upload-offset"] ?? "");
+        patches += 1;
+        if (patches !== 2) return real(url, { ...init, headers });
+        // The second chunk: half of it reaches tusd, then the connection drops.
+        const half = (init.body as Blob).slice(0, CHUNK / 2);
+        expect((await real(url, { ...init, headers, body: half })).status).toBe(204);
+        // tusd names the upload by the key the admission minted: the upload id, a dot, 32 hex digits
+        tusKey = new URL(url).pathname.split("/").pop() ?? "";
+        id = tusKey.split(".")[0] ?? "";
+        claimedEarly = await media
+          .claim({ id } as Upload<VideosBucket>, VideosBucket)
+          .catch((error: unknown) => error);
+        expiresMidway = Date.parse((await recordOf(id)).expires);
+        throw new TypeError("network dropped");
+      },
+    );
     let upload: Upload;
     try {
       upload = await uploader().upload(new Blob([VIDEO], { type: "video/mp4" }), "library.videos");

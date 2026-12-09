@@ -8,6 +8,7 @@
  *           access token is used for this call only. A package Play does not know answers 404, which is `null`.
  * Runtime: node
  * Governing contract: ADR 0482 (decisions 4 and 8), ADR 0480 (decisions 1 and 3), ADR 0173.
+ *                     ADR 0260 (amendment 2026-12-09, STA-3923: the call is timed by `providerFetch`).
  */
 import { createPrivateKey, sign } from "node:crypto";
 
@@ -16,6 +17,7 @@ import { Driver } from "@stackra/container";
 import { RunwayUnresolvedError } from "#core/errors/runway-unresolved.error";
 import { PlayConsole } from "#core/ports/play-console.port";
 import type { PlayApp } from "#core/types/play-app.type";
+import { providerFetch } from "#node/functions/provider-fetch.function";
 import { requestJson } from "#node/functions/request-json.function";
 import { secretOf } from "#node/functions/secret-of.function";
 
@@ -41,8 +43,8 @@ export class GooglePlayConsoleDriver extends Driver(PlayConsole) {
   /** The job's environment; a test replaces it. */
   env: Readonly<Record<string, string | undefined>> = process.env;
 
-  /** `fetch`; a test replaces it. */
-  fetch: typeof fetch = globalThis.fetch;
+  /** `fetch` with the configured provider timeout (`RunwayConfig.providerTimeout`, 30 s); a test replaces it. */
+  fetch: typeof fetch = providerFetch("runway.google_play_console");
 
   /** The clock, in milliseconds; a test replaces it. */
   now: () => number = Date.now;

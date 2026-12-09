@@ -2,12 +2,17 @@
  * Stackra file contract:
  * Purpose: unit tests of `consentSnapshotHeaders`: the endpoint is called once per decision and the token sent in the
  *          `Stackra-Consent` header, a changed decision or a near expiry fetches again, concurrent calls share one
- *          fetch, and a failed or malformed answer sends no header (or the held one for the same decision).
- * Boundary: test only; a fake fetch and clock, no network.
+ *          fetch, a failed or malformed answer sends no header (or the held one for the same decision), and an endpoint
+ *          that never answers is given up at `timeout` with no header (`outboundFetch`, ADR 0260 amendment 2026-12-09).
+ * Boundary: test only; a fake terminal fetch (one `Request` per call, as `outboundFetch` sends it) and clock, no
+ *           network; the timeout runs on fake timers.
  * Runtime: node (vitest)
- * Governing contract: ADR 0022; ADR 0472 (decisions 1, 3 and 4).
+ * Governing contract: ADR 0022; ADR 0472 (decisions 1, 3 and 4); ADR 0260 (amendment 2026-12-09, STA-3923).
  */
+import { Duration } from "@stackra/contracts";
 import { describe, expect, it } from "@stackra/testing";
+import type { Transport } from "@stackra/transport";
+import { vi } from "vitest";
 
 import type { ConsentSnapshotRequest } from "#contracts/types/consent-snapshot-request.type";
 import { consentSnapshotHeaders } from "#core/functions/consent-snapshot-headers.function";
@@ -17,12 +22,12 @@ const NOW = Date.parse("2026-10-29T10:00:00.000Z");
 /** A fetch that answers `answers` in turn and records each call's URL and body. */
 function fakeFetch(answers: (Response | Error)[]) {
   const calls: { url: string; body: string }[] = [];
-  const fetch = (async (url: string, init: RequestInit) => {
-    calls.push({ url, body: String(init.body) });
+  const fetch: Transport = async (request) => {
+    calls.push({ url: request.url, body: await request.text() });
     const next = answers.shift() ?? new Error("no answer left");
     if (next instanceof Error) throw next;
     return next;
-  }) as unknown as typeof globalThis.fetch;
+  };
   return { fetch, calls };
 }
 
@@ -97,5 +102,40 @@ describe("consentSnapshotHeaders", () => {
     ]);
     await expect(headers()).resolves.toEqual({});
     await expect(headers()).resolves.toEqual({});
+  });
+
+  it("sends no header when the endpoint does not answer within the timeout", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      let sent = 0;
+      // Never answers; rejects as the platform does once outboundFetch aborts the request's signal.
+      const hanging: Transport = (request) =>
+        new Promise((_resolve, reject) => {
+          sent += 1;
+          request.signal.addEventListener("abort", () => reject(request.signal.reason), {
+            once: true,
+          });
+        });
+      const headers = consentSnapshotHeaders({
+        baseUrl: "https://api.example.com",
+        snapshotRequest: () => ({ record: null, globalPrivacyControl: false, region: "FR" }),
+        timeout: Duration.seconds(2),
+        fetch: hanging,
+        now: () => NOW,
+      });
+      let answer: Readonly<Record<string, string>> | undefined;
+      const pending = headers().then((value) => {
+        answer = value;
+      });
+      await vi.advanceTimersByTimeAsync(1999);
+      expect(answer).toBeUndefined();
+      await vi.advanceTimersByTimeAsync(1);
+      await pending;
+      expect(answer).toEqual({});
+      // A POST is sent once.
+      expect(sent).toBe(1);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

@@ -4,14 +4,20 @@
  *          tus server with the service's headers and the file's length, sends the bytes in chunks of
  *          `media.tus.chunkBytes`, and after a failed request pauses, asks the server's offset and resumes from there;
  *          it never repeats the creation, gives up once the pauses run out without progress, and turns every refusal
- *          and malformed answer into an `UploadFailedError`.
- * Boundary: test only; `fetch` is stubbed, so no request leaves the process, and the retry pauses are 0 ms.
+ *          and malformed answer into an `UploadFailedError`; a hanging creation is refused at `requestTimeout`, and a
+ *          hanging `PATCH` chunk ends at the longer `uploadTimeout` and is resumed from the server's offset.
+ * Boundary: test only; `fetch` is stubbed (it receives one `Request`), so no request leaves the process, the retry
+ *           pauses are 0 ms, and the timeout tests run on fake timers.
  * Runtime: node (vitest)
- * Governing contract: ADR 0022; ADR 0269; ADR 0222 (decision 2: tus uploads).
+ * Governing contract: ADR 0022; ADR 0269; ADR 0222 (decision 2: tus uploads); ADR 0260 (amendment 2026-12-09,
+ *                     STA-3923).
  */
 import { buildConfig } from "@stackra/config";
 import { kindOf } from "@stackra/container";
+import { Duration } from "@stackra/contracts";
+import { isRefusal } from "@stackra/errors";
 import { afterEach, describe, expect, it } from "@stackra/testing";
+import { RequestTimedOutError, UpstreamUnreachableError } from "@stackra/transport";
 import { vi } from "vitest";
 
 import { MediaConfig } from "#config/media.config";
@@ -33,14 +39,50 @@ const RESUMABLE = {
 
 const LOCATION = "https://uploads.test/files/upl_01jb3m0000000000000000000a+mpu";
 
+/** Stands in for a `fetch` call that never answers, and rejects once the request's signal aborts. */
+const HANG = Symbol("hang");
+
+/** What a stubbed `fetch` call does: answer, fail, or hang. */
+type Step = Response | Error | typeof HANG;
+
+/** The endpoint asked for a resumable upload, absolute because a `Request` has no page to resolve against. */
+const ASK = "https://app.test/api/uploads/create-resumable";
+
+/** A recorded request, in the shape the assertions read. */
+interface Recorded {
+  readonly url: string;
+  readonly init: {
+    method: string;
+    credentials: string;
+    headers: Record<string, string>;
+    body: string;
+  };
+}
+
 /** Answers each `fetch` call with the next of `responses`, recording every call. */
-function stubFetch(...responses: (Response | Error)[]) {
-  const calls: { url: string; init: RequestInit }[] = [];
+function stubFetch(...responses: Step[]) {
+  const calls: Recorded[] = [];
   vi.stubGlobal(
     "fetch",
-    vi.fn(async (url: string, init: RequestInit) => {
-      calls.push({ url, init });
+    vi.fn(async (request: Request) => {
+      calls.push({
+        url: request.url,
+        init: {
+          method: request.method,
+          credentials: request.credentials,
+          headers: Object.fromEntries(request.headers),
+          body: await request.clone().text(),
+        },
+      });
       const next = responses.shift();
+      if (next === HANG)
+        return new Promise<Response>((_, reject) => {
+          request.signal.addEventListener(
+            "abort",
+            () => reject(new DOMException("The operation was aborted.", "AbortError")),
+            { once: true },
+          );
+        });
       if (next === undefined || next instanceof Error) throw next ?? new Error("no answer");
       return next;
     }),
@@ -55,11 +97,17 @@ const created = (location = LOCATION) => new Response(null, { status: 201, heade
 const at = (offset: number, status = 204) =>
   new Response(null, { status, headers: { "upload-offset": String(offset) } });
 
-/** A tus uploader sending chunks of `chunkBytes` with `retries` pauses of 0 ms. */
-const uploader = (chunkBytes = 4, retries = 2) =>
+/** A tus uploader sending chunks of `chunkBytes` with `retries` pauses of 0 ms, and the timeouts `timeouts` sets. */
+const uploader = (
+  chunkBytes = 4,
+  retries = 2,
+  timeouts: { requestTimeout?: Duration; uploadTimeout?: Duration } = {},
+) =>
   new TusUploaderDriver(
     buildConfig(MediaConfig, {
       values: {
+        resumableUploadEndpoint: ASK,
+        ...timeouts,
         tus: {
           endpoint: RESUMABLE.url,
           chunkBytes,
@@ -73,14 +121,14 @@ const uploader = (chunkBytes = 4, retries = 2) =>
 const FILE = new Blob(["0123456789"], { type: "video/mp4" });
 
 /** The headers of a recorded request (none when it was not made). */
-const headersOf = (init: RequestInit | undefined): Record<string, string> =>
-  (init?.headers ?? {}) as Record<string, string>;
+const headersOf = (init: Recorded["init"] | undefined): Record<string, string> =>
+  init?.headers ?? {};
 
 /** The text of a recorded request body. */
-const textOf = async (init: RequestInit | undefined): Promise<string> =>
-  init?.body instanceof Blob ? init.body.text() : String(init?.body);
+const textOf = async (init: Recorded["init"] | undefined): Promise<string> => init?.body ?? "";
 
 afterEach(() => {
+  vi.useRealTimers();
   vi.unstubAllGlobals();
 });
 
@@ -96,7 +144,7 @@ describe("TusUploaderDriver", () => {
     expect(await uploader().upload(FILE, "library.videos")).toEqual(TOKEN);
 
     const [ask, start, ...patches] = calls;
-    expect(ask?.url).toBe("/api/uploads/create-resumable");
+    expect(ask?.url).toBe(ASK);
     expect(ask?.init.method).toBe("POST");
     expect(ask?.init.credentials).toBe("include");
     expect(JSON.parse(String(ask?.init.body))).toEqual({
@@ -105,11 +153,12 @@ describe("TusUploaderDriver", () => {
       size: 10,
     });
     expect(start?.url).toBe(RESUMABLE.url);
-    expect(start?.init).toEqual({
+    expect(start?.init).toMatchObject({
       method: "POST",
       headers: { ...RESUMABLE.headers, "upload-length": "10" },
     });
-    expect(start?.init.credentials).toBeUndefined();
+    // the tus requests carry no cookie of their own: the platform's default, never `include`
+    expect(start?.init.credentials).toBe("same-origin");
     expect(
       patches.map((call) => [call.url, call.init.method, headersOf(call.init)["upload-offset"]]),
     ).toEqual([
@@ -221,6 +270,37 @@ describe("TusUploaderDriver", () => {
     expect(offline).toHaveLength(2);
   });
 
+  it("refuses a hanging creation at exactly requestTimeout, and never repeats it", async () => {
+    vi.useFakeTimers();
+    const calls = stubFetch(Response.json(RESUMABLE), HANG);
+    const failure = uploader(4, 2, { requestTimeout: Duration.seconds(3) })
+      .upload(FILE, null)
+      .catch((error: unknown) => error);
+    await vi.advanceTimersByTimeAsync(3000);
+    const refused = await failure;
+    expect(refused).toMatchObject({ code: "upload_failed", status: 0 });
+    expect(isRefusal((refused as Error).cause, RequestTimedOutError)).toBe(true);
+    expect(calls).toHaveLength(2);
+  });
+
+  it("ends a hanging PATCH chunk at uploadTimeout, then asks the server's offset and resumes", async () => {
+    // only the timers the transport uses: reading a chunk's body needs the real event loop
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
+    const calls = stubFetch(Response.json(RESUMABLE), created(), HANG, at(10, 200));
+    const uploaded = uploader(16, 2, {
+      requestTimeout: Duration.seconds(3),
+      uploadTimeout: Duration.seconds(40),
+    }).upload(FILE, null);
+    // the chunk is sent once the ask and the creation have answered (reading its body takes real event-loop turns)
+    await vi.waitFor(() => expect(calls).toHaveLength(3), { timeout: 5000, interval: 5 });
+    // still waiting well past the short timeout: a chunk gets the long one
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(calls.map((call) => call.init.method)).toEqual(["POST", "POST", "PATCH"]);
+    await vi.advanceTimersByTimeAsync(40_000);
+    expect(await uploaded).toEqual(TOKEN);
+    expect(calls.map((call) => call.init.method)).toEqual(["POST", "POST", "PATCH", "HEAD"]);
+  });
+
   it("refuses a start without a Location", async () => {
     stubFetch(Response.json(RESUMABLE), new Response(null, { status: 201 }));
     await expect(uploader().upload(FILE, null)).rejects.toMatchObject({ status: 201 });
@@ -279,6 +359,8 @@ describe("TusUploaderDriver", () => {
       .upload(FILE, null)
       .catch((error: unknown) => error);
     expect(failure).toMatchObject({ code: "upload_failed", status: 0, serviceCode: null });
-    expect((failure as Error).cause).toBe(offline);
+    // the transport's refusal is the cause, and it holds the network failure
+    expect(isRefusal((failure as Error).cause, UpstreamUnreachableError)).toBe(true);
+    expect(((failure as Error).cause as Error).cause).toBe(offline);
   });
 });

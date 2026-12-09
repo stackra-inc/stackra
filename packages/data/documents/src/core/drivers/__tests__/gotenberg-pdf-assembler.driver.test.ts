@@ -3,7 +3,7 @@
  * Purpose: unit tests of the `gotenberg` `PdfAssembler` driver: merge sends the PDFs under zero-padded names so the
  *          engine keeps their order, answers one PDF without a call and refuses none; hybrid posts the PDF, the XML
  *          and the Factur-X fields with PDF/A-3b to the factur-x route.
- * Boundary: test only; `fetch` is stubbed, no engine.
+ * Boundary: test only; `fetch` is stubbed (it receives one `Request`), no engine.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0269 (tests import @stackra/testing); ADR 0365; ADR 0364.
  */
@@ -29,9 +29,9 @@ function answer(bytes = new Uint8Array([9])) {
 }
 
 /** The URL and form of the first request. */
-function request(fetch: ReturnType<typeof answer>) {
-  const [url, init] = fetch.mock.calls[0] as unknown as [string, RequestInit];
-  return { url, form: init.body as FormData };
+async function request(fetch: ReturnType<typeof answer>) {
+  const [sent] = fetch.mock.calls[0] as unknown as [Request];
+  return { url: sent.url, form: await sent.formData() };
 }
 
 afterEach(() => {
@@ -50,7 +50,7 @@ describe("GotenbergPdfAssemblerDriver", () => {
     expect(await new GotenbergPdfAssemblerDriver(ENDPOINT).merge(pdfs)).toEqual(
       new Uint8Array([9]),
     );
-    const { url, form } = request(fetch);
+    const { url, form } = await request(fetch);
     expect(url).toBe("http://gotenberg:3000/forms/pdfengines/merge");
     const files = form.getAll("files") as File[];
     expect(files.map((file) => file.name)).toEqual(
@@ -80,7 +80,7 @@ describe("GotenbergPdfAssemblerDriver", () => {
       version: "1.0",
       documentType: "INVOICE",
     });
-    const { url, form } = request(fetch);
+    const { url, form } = await request(fetch);
     expect(url).toBe("http://gotenberg:3000/forms/pdfengines/factur-x");
     expect((form.get("files") as File).name).toBe("invoice.pdf");
     const xml = form.get("facturxXml") as File;

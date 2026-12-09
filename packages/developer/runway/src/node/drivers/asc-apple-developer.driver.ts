@@ -8,6 +8,7 @@
  *           or logged. ADR 0480's `tools/scripts/store-asc.mjs` moves onto this driver once it lands (owner Q2).
  * Runtime: node
  * Governing contract: ADR 0482 (decision 4), ADR 0480 (decisions 1 and 3), ADR 0173.
+ *                     ADR 0260 (amendment 2026-12-09, STA-3923: the call is timed by `providerFetch`).
  */
 import { createPrivateKey, sign } from "node:crypto";
 
@@ -16,6 +17,7 @@ import { Driver } from "@stackra/container";
 import type { AppleCapability } from "#core/enums/apple-capability.enum";
 import { AppleDeveloper } from "#core/ports/apple-developer.port";
 import type { AppleBundle } from "#core/types/apple-bundle.type";
+import { providerFetch } from "#node/functions/provider-fetch.function";
 import { requestJson } from "#node/functions/request-json.function";
 import { secretOf } from "#node/functions/secret-of.function";
 import type { JsonAnswer } from "#node/types/json-answer.type";
@@ -45,8 +47,8 @@ export class AscAppleDeveloperDriver extends Driver(AppleDeveloper) {
   /** The job's environment; a test replaces it. */
   env: Readonly<Record<string, string | undefined>> = process.env;
 
-  /** `fetch`; a test replaces it. */
-  fetch: typeof fetch = globalThis.fetch;
+  /** `fetch` with the configured provider timeout (`RunwayConfig.providerTimeout`, 30 s); a test replaces it. */
+  fetch: typeof fetch = providerFetch("runway.asc_apple_developer");
 
   /** The clock, in milliseconds; a test replaces it. */
   now: () => number = Date.now;

@@ -9,7 +9,9 @@
  *           allow-list (`remoteToolAllowed`, a refused call sends nothing, and an empty allow-list lists nothing
  *           unsent), then the egress bound (`checkEgress` on the server URL), then the network. Every request is a
  *           POST with `redirect: "manual"` (a redirect is an `http_error`, never followed, so credentials never reach
- *           another host), `credentials: "omit"`, the policy's time limit and byte limit. Credentials come from the
+ *           another host), `credentials: "omit"`, the policy's time limit and byte limit. The default fetch is
+ *           `outboundFetch` bounded by that `timeoutMs` (`policyFetcher`), sent once; the same limit also bounds the
+ *           answer's body, through the request's signal. Credentials come from the
  *           injected resolver per request and are neither kept nor returned. One session per server key and URL is
  *           kept in the instance; a 404 on a session opens a new one once (the server forgot it). A refusal carries
  *           the code, the HTTP status or the JSON-RPC error code, never a body, header or message. Server requests and
@@ -17,10 +19,13 @@
  *           Workers): it needs `redirect: "manual"`.
  * Runtime: node
  * Governing contract: ADR 0492 (one AI runtime); ADR 0450 (decision 3, the egress bound); ADR 0308 (rule 12); wave-3
- *                     plan Q14; STA-3540; STA-3557; MCP specification, "Transports: Streamable HTTP" (2025-06-18).
+ *                     plan Q14; STA-3540; STA-3557; MCP specification, "Transports: Streamable HTTP" (2025-06-18);
+ *                     ADR 0260 (amendment 2026-12-09, STA-3923: the default fetch is bounded by the policy).
  */
 import { Driver } from "@stackra/container";
 import type { Json } from "@stackra/contracts";
+import { isRefusal } from "@stackra/errors";
+import { RequestTimedOutError } from "@stackra/transport";
 
 import { RemoteToolRefusal } from "#contracts/enums/remote-tool-refusal.enum";
 import { RemoteToolSource } from "#contracts/ports/remote-tool-source.port";
@@ -31,6 +36,7 @@ import type { RemoteToolFailure } from "#contracts/types/remote-tool-failure.typ
 import type { RemoteToolListResult } from "#contracts/types/remote-tool-list-result.type";
 import type { RemoteToolServer } from "#contracts/types/remote-tool-server.type";
 import { checkEgress } from "#core/functions/check-egress.function";
+import { policyFetcher } from "#core/functions/policy-fetcher.function";
 import { remoteToolAllowed } from "#core/functions/remote-tool-allowed.function";
 import type { RemoteToolCredentials } from "#core/types/remote-tool-credentials.type";
 import type { RemoteToolPolicy } from "#core/types/remote-tool-policy.type";
@@ -168,9 +174,15 @@ async function readAnswer(
 
 /** The refusal of a request that threw: `timeout` for the time limit, `unreachable` for anything else. */
 function failureOf(error: unknown): RemoteToolFailure {
-  // `AbortSignal.timeout` rejects with a DOMException named TimeoutError, not always an `Error` subclass.
+  // The limit shows as `RequestTimedOutError` while the headers are awaited, and as `AbortSignal.timeout`'s
+  // DOMException named TimeoutError (not always an `Error` subclass) while the body is read or when the fetch
+  // injected by the service applies it.
   const timedOut =
-    typeof error === "object" && error !== null && "name" in error && error.name === "TimeoutError";
+    isRefusal(error, RequestTimedOutError) ||
+    (typeof error === "object" &&
+      error !== null &&
+      "name" in error &&
+      error.name === "TimeoutError");
   return {
     ok: false,
     refusal: timedOut ? RemoteToolRefusal.Timeout : RemoteToolRefusal.Unreachable,
@@ -211,8 +223,8 @@ export class StreamableHttpRemoteToolSourceDriver extends Driver(RemoteToolSourc
   /** The credentials resolver; none sends no credentials. */
   private credentials: RemoteToolCredentials = async () => ({});
 
-  /** The fetch function. */
-  private fetcher: typeof fetch = (input, init) => fetch(input, init);
+  /** The fetch function; `within` sets it, bounded by the policy's time limit unless the caller injects one. */
+  private fetcher!: typeof fetch;
 
   /** The open (or opening) session of each server key and URL. */
   private readonly sessions = new Map<string, Promise<Session | RemoteToolFailure>>();
@@ -234,7 +246,7 @@ export class StreamableHttpRemoteToolSourceDriver extends Driver(RemoteToolSourc
     const driver = new StreamableHttpRemoteToolSourceDriver();
     driver.policy = policy;
     if (options.credentials !== undefined) driver.credentials = options.credentials;
-    if (options.fetcher !== undefined) driver.fetcher = options.fetcher;
+    driver.fetcher = options.fetcher ?? policyFetcher("ai.remote_tool", policy.timeoutMs);
     return driver;
   }
 

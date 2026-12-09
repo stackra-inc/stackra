@@ -4,13 +4,19 @@
  *          the gateway range, posts the sandbox with the tenant labels, the blocked network and the proxy environment,
  *          and waits until it is started; `exec` sends one quoted line under `timeout`; files go through `base64`;
  *          another tenant's sandbox is "not found"; `snapshot` refuses; `destroy` deletes only the tenant's own.
- * Boundary: test only; the global `fetch` is replaced, so no request leaves.
+ *          A create whose call never answers fails as `SandboxHostFailedError` (caused by `RequestTimedOutError`) at
+ *          exactly `sandbox.daytona.timeout`.
+ * Boundary: test only; the global `fetch` is replaced (it receives one `Request`), so no request leaves, and fake
+ *           timers stand in for the wait.
  * Runtime: node (vitest)
- * Governing contract: ADR 0022; ADR 0543 (decisions 2 to 5).
+ * Governing contract: ADR 0022; ADR 0543 (decisions 2 to 5); ADR 0260 (amendment 2026-12-09, STA-3923).
  */
 import { buildConfig } from "@stackra/config";
 import { SecretStore } from "@stackra/config/contracts";
+import { Duration } from "@stackra/contracts";
+import { isRefusal } from "@stackra/errors";
 import { afterEach, beforeEach, describe, expect, it } from "@stackra/testing";
+import { RequestTimedOutError } from "@stackra/transport";
 import { vi } from "vitest";
 
 import type { SandboxSpec } from "#contracts/index";
@@ -47,13 +53,13 @@ beforeEach(() => {
   let polls = 0;
   vi.stubGlobal(
     "fetch",
-    vi.fn(async (url: string, init: RequestInit) => {
-      const path = url.replace("https://daytona.test/api", "");
+    // outboundFetch hands the platform one Request.
+    vi.fn(async (request: Request) => {
+      const path = request.url.replace("https://daytona.test/api", "");
+      const init = { method: request.method };
       const body =
-        init.body === undefined
-          ? undefined
-          : (JSON.parse(String(init.body)) as Record<string, unknown>);
-      seen.push({ method: init.method ?? "GET", path, body });
+        request.body === null ? undefined : ((await request.json()) as Record<string, unknown>);
+      seen.push({ method: init.method, path, body });
       if (init.method === "POST" && path === "/sandbox")
         return json({ id: "d1", state: "creating" });
       if (path === "/sandbox/d1" && init.method === "GET") {
@@ -77,6 +83,7 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  vi.useRealTimers();
 });
 
 /** The driver with the key and range set, or as `values` say. */
@@ -149,5 +156,31 @@ describe(DaytonaSandboxHostDriver, () => {
     expect(seen.some((call) => call.method === "DELETE")).toBe(false);
     await driver.destroy(ref);
     expect(seen.at(-1)).toMatchObject({ method: "DELETE", path: "/sandbox/d1" });
+  });
+  it("fails a create whose Daytona call hangs at exactly the configured daytona.timeout", async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal(
+      "fetch",
+      (request: Request) =>
+        new Promise<Response>((_resolve, reject) => {
+          request.signal.addEventListener(
+            "abort",
+            () => reject(new DOMException("The operation was aborted.", "AbortError")),
+            { once: true },
+          );
+        }),
+    );
+    const driver = host({
+      daytona: {
+        apiUrl: "https://daytona.test/api",
+        egressCidr: "203.0.113.10/32",
+        timeout: Duration.seconds(5),
+      },
+    });
+    const creating = driver.create(SPEC).catch((error: unknown) => error);
+    await vi.advanceTimersByTimeAsync(5000);
+    const error = await creating;
+    expect(error).toMatchObject({ code: "sandbox_host_failed" });
+    expect(isRefusal((error as { cause?: unknown }).cause, RequestTimedOutError)).toBe(true);
   });
 });

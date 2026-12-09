@@ -9,9 +9,10 @@
  *           environment by name; the token travels only in the `Authorization` header, never in a URL, an argument or
  *           a message. A refusal throws `RunwayUnresolvedError` with the status, the method, the path and Cloudflare's
  *           own error messages, which carry no request body. A 404 on a read or a delete answers "none". Every request
- *           times out after `timeoutMs`. The `send` function is injectable, so a test fakes the API.
+ *           times out after `RunwayConfig.uploadTimeout` (`request_timed_out`). The `send` function is injectable, so a test fakes the API.
  * Runtime: node
- * Governing contract: ADR 0542 (amendment of 2026-12-08); ADR 0263 (a driver per port); ADR 0173.
+ * Governing contract: ADR 0542 (amendment of 2026-12-08); ADR 0263 (a driver per port); ADR 0173; ADR 0260 (amendment
+ *                     2026-12-09, STA-3923).
  */
 import { Driver } from "@stackra/container";
 
@@ -19,6 +20,8 @@ import { RunwayUnresolvedError } from "#core/errors/runway-unresolved.error";
 import { WorkersForPlatforms } from "#core/ports/workers-for-platforms.port";
 import type { WfpScript } from "#core/types/wfp-script.type";
 import type { WfpScriptUpload } from "#core/types/wfp-script-upload.type";
+import { PROVIDER_TIMEOUTS } from "#node/constants/provider-timeouts.constant";
+import { providerFetch } from "#node/functions/provider-fetch.function";
 
 /** The Cloudflare API's base URL. */
 const API = "https://api.cloudflare.com/client/v4";
@@ -45,18 +48,20 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
  * await api.script("agentic-apps", "shop-42-production"); // { id, tags: ["app-shop-42", …], classes: [] }
  */
 export class CloudflareWorkersForPlatformsDriver extends Driver(WorkersForPlatforms) {
-  /** The request timeout, in milliseconds. */
-  timeoutMs = 60_000;
-
   /** The Cloudflare account id, set by `connect`. */
   private account = "";
 
   /** The API token, set by `connect`; it travels only in the `Authorization` header. */
   private token = "";
 
-  /** The HTTP call; `globalThis.fetch` unless a test fakes it through `connect`. */
-  private send: (url: string, init: RequestInit) => Promise<Response> = (url, init) =>
-    globalThis.fetch(url, init);
+  /**
+   * The HTTP call: `outboundFetch` bounded by `RunwayConfig.uploadTimeout` (60 s, a Worker bundle upload being the
+   * largest request a runway sends) unless a test fakes it through `connect`.
+   */
+  private send: (url: string, init: RequestInit) => Promise<Response> = providerFetch(
+    "runway.cloudflare_wfp_api",
+    PROVIDER_TIMEOUTS.upload,
+  );
 
   /**
    * The driver for one account. A factory, not constructor parameters: the container builds drivers with class-typed
@@ -64,7 +69,7 @@ export class CloudflareWorkersForPlatformsDriver extends Driver(WorkersForPlatfo
    *
    * @param account - the Cloudflare account id.
    * @param token - the API token, read by name from the job's environment.
-   * @param send - the HTTP call; `globalThis.fetch` unless a test fakes it.
+   * @param send - the HTTP call; the timed `outboundFetch` of `send` above unless a test fakes it.
    * @throws RunwayUnresolvedError when the account id is not 32 hex characters or the token is empty.
    */
   static connect(
@@ -198,7 +203,6 @@ export class CloudflareWorkersForPlatformsDriver extends Driver(WorkersForPlatfo
       method,
       headers,
       ...(body === undefined ? {} : { body }),
-      signal: AbortSignal.timeout(this.timeoutMs),
     });
     if (response.status === 404 && missingIsNone) return undefined;
     // A body that is not JSON (a proxy's error page) reads as an empty envelope.

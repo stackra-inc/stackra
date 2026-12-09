@@ -5,9 +5,11 @@
  *          for the tier (the platform's current Claude models, for example), holds the key, meters the call in the
  *          owner's credits and streams the answer back. `doStream` hands the stream on as it comes; `doGenerate`
  *          reads it to the end.
- * Boundary: plain `fetch`, Web Streams and `AbortController` only, so it runs on workerd. It sends no credential:
+ * Boundary: `outboundFetch` and Web Streams only, so it runs on workerd. It sends no credential:
  *           the platform adds the app's identity outside the app. Only the wait for the answer's headers is bounded
- *           (`appServicesTimeoutMs`), joined with the caller's `abortSignal`; a streamed answer may run longer. An
+ *           (`appServicesTimeoutMs`, 60 seconds by default: a model may think for a while before its first token,
+ *           so this one is longer than the 10 second default of an ordinary call), joined with the caller's
+ *           `abortSignal`; a streamed answer may run longer. A call is sent once (a retry could bill twice). An
  *           empty `appServicesUrl` is `LoadSettingError` before any call. A failed call is `APICallError` with the
  *           route's status and error code only (never the prompt or the answer body), retryable for an outage, 408,
  *           409, 429 and 5xx as the AI SDK decides; 402 (the owner's cap) is not retried. In `doGenerate` an error
@@ -16,8 +18,12 @@
  *           or `provider_refused`), never as a bare `error`.
  * Runtime: isomorphic
  * Governing contract: ADR 0156 (decision 2: provider drivers); ADR 0155 (no hosted gateway of our own: the hosting
- *                     platform's route is the app's provider); STA-3635 (P5, S13: the app-services model driver); STA-3962.
+ *                     platform's route is the app's provider); STA-3635 (P5, S13: the app-services model driver); STA-3962;
+ *                     ADR 0260 (amendment 2026-12-09, STA-3923: the call goes through `outboundFetch`).
  */
+import { Duration } from "@stackra/contracts";
+import { isRefusal } from "@stackra/errors";
+import { outboundFetch, RequestTimedOutError } from "@stackra/transport";
 import { APICallError, LoadSettingError } from "ai";
 
 import type { AiConfig } from "#config/ai.config";
@@ -62,15 +68,6 @@ async function post(
 ): Promise<Response> {
   // What the error carries about the request: the tier only, never the prompt.
   const requestBodyValues = { tier };
-  const timeout = new AbortController();
-  const timer = setTimeout(
-    () => timeout.abort(new DOMException("timed out", "TimeoutError")),
-    timeoutMs,
-  );
-  const signal =
-    options.abortSignal === undefined
-      ? timeout.signal
-      : AbortSignal.any([options.abortSignal, timeout.signal]);
   const extra = Object.fromEntries(
     Object.entries(options.headers ?? {}).filter(
       (entry): entry is [string, string] => entry[1] !== undefined,
@@ -78,7 +75,12 @@ async function post(
   );
   let response: Response;
   try {
-    response = await fetch(url, {
+    response = await outboundFetch(url, {
+      name: "ai.app_services_model",
+      // The configured wait for the answer's headers, as the `Duration` outboundFetch takes.
+      timeout: Duration.parse(`${timeoutMs}ms`),
+      // Once: a repeated generate call could be billed twice.
+      attempts: 1,
       method: "POST",
       headers: {
         ...extra,
@@ -86,13 +88,14 @@ async function post(
         "content-type": "application/json",
       },
       body: JSON.stringify(body),
-      signal,
+      // The caller's cancellation; outboundFetch combines it with the timeout.
+      ...(options.abortSignal === undefined ? {} : { signal: options.abortSignal }),
     });
   } catch (error) {
     // The caller's own abort is theirs to see as it is.
     if (options.abortSignal?.aborted === true) throw error;
     throw new APICallError({
-      message: timeout.signal.aborted
+      message: isRefusal(error, RequestTimedOutError)
         ? "The app-services AI route did not start answering in time"
         : "The app-services AI route could not be reached",
       url,
@@ -100,8 +103,6 @@ async function post(
       cause: error,
       isRetryable: true,
     });
-  } finally {
-    clearTimeout(timer);
   }
   if (!response.ok || response.body === null) {
     const code = response.ok ? "empty_answer" : await errorCodeOf(response);

@@ -6,9 +6,10 @@
  *          stops; `during(name, work)` keeps beating while one long piece of work runs. The scheduler beats after each
  *          run of a cron, the outbox relays after each poll they ran under their lock, and the queue worker after each
  *          loop pass and while a job runs.
- * Boundary: a platform service over `HeartbeatConfig`, the `Clock` and the `Logger`. A job with no URL (no secret set:
- *           dev, preview, tests) beats nothing. A beat never throws and never takes longer than `timeout`, its in-call
- *           retries included: a network error, a 408 or a 5xx is tried again up to twice after a short pause while the
+ * Boundary: a platform service over `HeartbeatConfig`, the `Clock`, the `Logger` and `outboundFetch`. A job with no URL
+ *           (no secret set: dev, preview, tests) beats nothing. A beat never throws and never takes longer than
+ *           `timeout` (`HeartbeatConfig.timeout`, the configured bound of every request here), its in-call retries
+ *           included: a network error, a 408 or a 5xx is tried again up to twice after a short pause while the
  *           timeout leaves room; a 429 or another 4xx is not. A beat that still failed is logged as
  *           `queue.heartbeat_failed` with the job name and the status code or the error's name, never the URL, which
  *           is the credential, at most once per `minInterval` per job (with the count of failures not logged since).
@@ -19,11 +20,14 @@
  * Runtime: isomorphic
  * Governing contract: ADR 0184 (decision 4: crons, relays and workers send heartbeats; enforcement: the heartbeat check
  *                     runs in the scheduler); ADR 0185 (decision 1: Better Stack runs on-call); ADR 0147 (structured log
- *                     events, no secret in a log).
+ *                     events, no secret in a log); ADR 0260 (amendment 2026-12-09, STA-3923: the request is sent through
+ *                     `outboundFetch`, bounded by `HeartbeatConfig.timeout`).
  */
 import { Service } from "@stackra/container";
 import { Duration } from "@stackra/contracts";
 import type { Clock, Logger } from "@stackra/contracts";
+import { isRefusal } from "@stackra/errors";
+import { outboundFetch, RequestTimedOutError } from "@stackra/transport";
 
 import type { HeartbeatConfig } from "#config/heartbeat.config";
 import { QUEUE_LOG_EVENTS } from "#core/constants/queue-log-events.constant";
@@ -82,6 +86,9 @@ export class HeartbeatService extends Service {
   /** How long one beat may take, in milliseconds. */
   private readonly timeout: number;
 
+  /** How long one beat may take, as the `Duration` `outboundFetch` takes. */
+  private readonly timeoutDuration: Duration;
+
   /** Reads "now" for the gap between beats. */
   private readonly clock: Clock;
 
@@ -112,6 +119,7 @@ export class HeartbeatService extends Service {
     this.minInterval = Duration.toMilliseconds(config.minInterval);
     this.retryGap = Math.min(this.minInterval, RETRY_GAP_MS);
     this.timeout = Duration.toMilliseconds(config.timeout);
+    this.timeoutDuration = config.timeout;
     this.clock = clock;
     this.logger = logger;
   }
@@ -169,14 +177,23 @@ export class HeartbeatService extends Service {
 
   /** Requests `url`, trying a retryable failure again while the timeout leaves room; `undefined` when it went through. */
   private async send(url: string): Promise<Failure | undefined> {
-    // One signal for every try: the whole beat, its retries included, ends by `timeout`.
+    // One signal for every try: the whole beat, its retries included, ends by `timeout`. It is the caller's
+    // cancellation as far as `outboundFetch` is concerned; the same `timeout` also bounds each request on its own.
     const signal = AbortSignal.timeout(this.timeout);
     for (let attempt = 0; ; attempt += 1) {
       let failure: Failure;
       let retryable: boolean;
       try {
         // oxlint-disable-next-line no-await-in-loop -- each try waits for the one before it by design
-        const response = await fetch(url, { method: "GET", redirect: "error", signal });
+        const response = await outboundFetch(url, {
+          name: "queue.heartbeat",
+          timeout: this.timeoutDuration,
+          // One request per try: this service owns the in-call retries, bounded by the one signal above.
+          attempts: 1,
+          method: "GET",
+          redirect: "error",
+          signal,
+        });
         // The body is never read: cancelling it frees the connection.
         // oxlint-disable-next-line no-await-in-loop -- part of the try above
         await response.body?.cancel();
@@ -184,8 +201,16 @@ export class HeartbeatService extends Service {
         failure = { status: response.status };
         retryable = retryableStatus(response.status);
       } catch (error) {
-        // The name only: a fetch error's message or cause may carry the URL.
-        failure = { error: error instanceof Error ? error.name : typeof error };
+        // The name only: a fetch error's message or cause may carry the URL. The beat's time limit, whether the one
+        // signal or the request's own `timeout` ended it, is `TimeoutError`, as it was before `outboundFetch`.
+        failure = {
+          error:
+            signal.aborted || isRefusal(error, RequestTimedOutError)
+              ? "TimeoutError"
+              : error instanceof Error
+                ? error.name
+                : typeof error,
+        };
         retryable = !signal.aborted;
       }
       if (!retryable || attempt >= RETRIES) return failure;

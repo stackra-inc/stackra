@@ -25,7 +25,8 @@
  *           gen (ADR 0352: gen is Runway's build step), so the exporter is passed in; apply refuses without one.
  * Runtime: node
  * Governing contract: ADR 0352 (decisions 1, 3 and 7); ADR 0294 R3 and ADR 0305 rule 3 (the `Driver(Port)` base); the
- *                     2026-12-04 loop 1 plan, step 10 and items A16, A17; ADR 0159 (migrations go forward); STA-3273.
+ *                     2026-12-04 loop 1 plan, step 10 and items A16, A17; ADR 0159 (migrations go forward); STA-3273;
+ *                     ADR 0260 (amendment 2026-12-09, STA-3923: the call is timed by `providerFetch`).
  */
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -50,6 +51,7 @@ import { readComposeContext } from "#node/functions/read-compose-context.functio
 import { runProgram } from "#node/functions/run-program.function";
 import type { CommandRunner } from "#node/types/command-runner.type";
 import type { ComposeExporter } from "#node/types/compose-exporter.type";
+import { providerFetch } from "#node/functions/provider-fetch.function";
 
 /**
  * Ships an environment's services to Compose on this Docker host.
@@ -75,7 +77,7 @@ export class ComposeProviderDriver extends Driver(RunwayProvider) {
   log: (line: string) => void = () => undefined;
 
   /** The HTTP client verify asks the probe routes with; a test may replace it. */
-  fetcher: typeof fetch = (input, init) => fetch(input, init);
+  fetcher: typeof fetch = providerFetch("runway.compose_provider");
 
   /** The clock an up is recorded at; a test replaces it. */
   now: () => Date = () => new Date();

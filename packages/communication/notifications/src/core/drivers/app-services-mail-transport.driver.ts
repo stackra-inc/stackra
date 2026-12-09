@@ -5,7 +5,8 @@
  *          hosted on a platform (a member app on Workers for Platforms) sends mail with no provider key and no vendor
  *          SDK of its own. The platform chooses the provider (Resend today, another provider later) behind the same
  *          route, so the app does not change when the provider does.
- * Boundary: plain `fetch`, `AbortSignal.timeout` and JSON only: no Node built-in, no SDK, so it runs on workerd. It
+ * Boundary: `outboundFetch` (bounded by `appServicesTimeoutMs`, ADR 0260 amendment 2026-12-09, STA-3923; one attempt,
+ *           since the delivery job owns the retries) and JSON only: no Node built-in, no SDK, so it runs on workerd. It
  *           holds no credential: the platform adds the app's identity to the call outside the app (its outbound
  *           Worker or egress proxy). Every setting is config (`NotificationsConfig`: the base address, the mail kind,
  *           the time limit); code names no host. The idempotency key goes out as `Idempotency-Key`: the platform keeps
@@ -20,10 +21,14 @@
  * Runtime: isomorphic
  * Governing contract: ADR 0294 (decisions 15, 16 and 17); ADR 0305 (rule 8: `Driver(MailTransport)`); ADR 0266
  *                     (config picks the driver); ADR 0542 (the Workers target); STA-3635 (P5, S13: app-services
- *                     drivers selected by config, so app code has no keys).
+ *                     drivers selected by config, so app code has no keys); ADR 0260 (amendment 2026-12-09,
+ *                     STA-3923: the call is bounded by `outboundFetch`).
  */
 import { Driver } from "@stackra/container";
+import { Duration } from "@stackra/contracts";
+import { isRefusal } from "@stackra/errors";
 import { ProviderRefusedError, ProviderUnavailableError } from "@stackra/integrations";
+import { outboundFetch, RequestTimedOutError } from "@stackra/transport";
 
 import type { NotificationsConfig } from "#config/notifications.config";
 import { MailTransport } from "#contracts/ports/mail-transport.port";
@@ -120,7 +125,12 @@ export class AppServicesMailTransportDriver extends Driver(MailTransport) {
 
     let response: Response;
     try {
-      response = await fetch(`${base}${APP_SERVICES_MAIL_PATH}`, {
+      response = await outboundFetch(`${base}${APP_SERVICES_MAIL_PATH}`, {
+        name: "notifications.app_services_mail",
+        // The package's own limit, in ms (`appServicesTimeoutMs`), as the `Duration` outboundFetch takes.
+        timeout: Duration.parse(`${this.config.appServicesTimeoutMs}ms`),
+        // One attempt: the delivery job retries a `ProviderUnavailableError` (with the Retry-After wait) itself.
+        attempts: 1,
         method: "POST",
         headers: {
           accept: "application/json",
@@ -136,13 +146,10 @@ export class AppServicesMailTransportDriver extends Driver(MailTransport) {
           ...(mail.html === "" ? {} : { html: mail.html }),
           ...(mail.replyTo === undefined ? {} : { replyTo: mail.replyTo }),
         }),
-        signal: AbortSignal.timeout(this.config.appServicesTimeoutMs),
       });
     } catch (error) {
       // A time-out and a lost connection are both an outage: the same send may succeed later.
-      const timedOut =
-        error instanceof DOMException &&
-        (error.name === "TimeoutError" || error.name === "AbortError");
+      const timedOut = isRefusal(error, RequestTimedOutError);
       throw ProviderUnavailableError.create(
         { provider: PROVIDER, ...(timedOut ? { reason: "timeout" as const } : {}) },
         { cause: error },

@@ -6,7 +6,8 @@
  *          where and how long the visitor's identity is kept after consent, and
  *          how the delivery engine batches, retries, samples and keeps events offline, and the destinations: named
  *          driver instances and the list of destinations, each gated by its own consent category (stackra-407), and
- *          the conversions the `ad-pixel` driver fires with its `AdPixel` driver (stackra-412).
+ *          the conversions the `ad-pixel` driver fires with its `AdPixel` driver (stackra-412), and the outbound
+ *          timeouts of the `posthog` and `relay` drivers (`posthogTimeout`, `relayTimeout`).
  * Boundary: a shape class; it registers this package's own schema (`ANALYTICS_CONFIG_SCHEMA`) for itself when the
  *           module loads, so `buildConfig(AnalyticsConfig)` validates with no generated file. The defaults send
  *           nothing anywhere: the `none` driver, gated by `analytics`, nothing captured automatically, no cookies.
@@ -16,11 +17,13 @@
  *           shape has no env map. The PostHog personal API key, which only a server erasure uses (STA-1582), is the
  *           `ANALYTICS_POSTHOG_PERSONAL_API_KEY` secret, never a value.
  * Runtime: isomorphic
- * Governing contract: ADR 0298 (decisions 1 and 5); ADR 0294 (decisions 4, 19 and 26).
+ * Governing contract: ADR 0298 (decisions 1 and 5); ADR 0294 (decisions 4, 19 and 26); ADR 0260 (amendment
+ *                     2026-12-09, STA-3923).
  */
 import { Secret } from "@stackra/config";
 import { ConsentCategory } from "@stackra/consent";
 import type { DriverName } from "@stackra/container";
+import { Duration } from "@stackra/contracts";
 import { Field, Int, Num, registerSchemas, Schema } from "@stackra/validation";
 
 import type { AdPixel } from "#contracts/ports/ad-pixel.port";
@@ -186,6 +189,19 @@ export class AnalyticsOptions extends Schema {
 
   /** The PostHog project id a server erasure deletes a person in; empty when PostHog is not used (owner value). */
   posthogProjectId = "";
+
+  /**
+   * How long the `posthog` driver waits for PostHog's response, for a batch capture and for each call of a person
+   * erasure (`outboundFetch`, ADR 0260 amendment 2026-12-09); 10 seconds. A batch that gets none in time is retried by
+   * the client's delivery engine.
+   */
+  posthogTimeout: Duration = Duration.seconds(10);
+
+  /**
+   * How long the `relay` driver waits for the analytics service's response to a batch (`outboundFetch`, ADR 0260
+   * amendment 2026-12-09); 10 seconds. A batch that gets none in time is retried by the client's delivery engine.
+   */
+  relayTimeout: Duration = Duration.seconds(10);
 
   /**
    * The registered `AnalyticsIdentity` that keeps the visitor's identity after consent: `memory` (nothing outlives the

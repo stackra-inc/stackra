@@ -17,7 +17,8 @@
  *           every bound `HealthIndicator`, 503 when one is down.
  * Runtime: node
  * Governing contract: ADR 0352 (decision 3), ADR 0289 (decision 5: Encore Cloud), STA-136 (the generated app deploys
- *                     to Encore Cloud), ADR 0400, ADR 0190 (health), STA-1385 (verify reads /readyz).
+ *                     to Encore Cloud), ADR 0400, ADR 0190 (health), STA-1385 (verify reads /readyz), ADR 0260
+ *                     (amendment 2026-12-09, STA-3923: the `/readyz` probe is timed by `providerTimeout`).
  */
 import { Driver } from "@stackra/container";
 import { HealthStatus } from "@stackra/contracts";
@@ -31,6 +32,7 @@ import type { DeployRecord } from "#core/types/deploy-record.type";
 import type { DeployStep } from "#core/types/deploy-step.type";
 import type { DeployTarget } from "#core/types/deploy-target.type";
 import { encoreDeployTree } from "#node/functions/encore-deploy-tree.function";
+import { providerFetch } from "#node/functions/provider-fetch.function";
 import { runProgram } from "#node/functions/run-program.function";
 import type { CommandRunner } from "#node/types/command-runner.type";
 
@@ -78,8 +80,11 @@ export class EncoreCloudProviderDriver extends Driver(RunwayProvider) {
   /** The command runner, `runProgram`; a test or a dry run replaces it. */
   run: CommandRunner = runProgram;
 
-  /** The HTTP client verify probes `/readyz` with; a test replaces it. */
-  fetch: typeof globalThis.fetch = (input, init) => globalThis.fetch(input, init);
+  /**
+   * The HTTP client verify probes `/readyz` with, bounded by `RunwayConfig.providerTimeout` (set in the constructor);
+   * a test replaces it.
+   */
+  fetch: typeof globalThis.fetch;
 
   /** Waits between `/readyz` polls; a test replaces it. */
   sleep: (ms: number) => Promise<void> = (ms) =>
@@ -98,7 +103,8 @@ export class EncoreCloudProviderDriver extends Driver(RunwayProvider) {
   /**
    * @param config - holds the engine-cloud app id (`encoreApp`, from `ENGINE_APP_VARIABLE`; the runway file's
    *                 engine block is removed in 0.34.0) and the git working tree that holds the commits
-   *                 (`encoreCwd`; the current folder when empty).
+   *                 (`encoreCwd`; the current folder when empty), and the time a `/readyz` read is given
+   *                 (`providerTimeout`).
    * Never throws: an unset or invalid id refuses only when this provider is used (`app`), so a bad value stops
    * an engine-cloud target and no other provider's deploy.
    */
@@ -106,6 +112,7 @@ export class EncoreCloudProviderDriver extends Driver(RunwayProvider) {
     super();
     this.configuredApp = config.encoreApp;
     this.cwd = config.encoreCwd || undefined;
+    this.fetch = providerFetch("runway.encore_readyz", config.providerTimeout);
   }
 
   /**

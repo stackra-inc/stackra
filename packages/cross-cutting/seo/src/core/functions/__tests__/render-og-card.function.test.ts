@@ -3,11 +3,13 @@
  * Purpose: unit tests of `renderOgCard`: the card's tree, size and fonts reach the layout engine, its SVG reaches the
  *          rasteriser at the card's width, the bytes come back as a fresh `Uint8Array`, and a size outside 200 to
  *          4096 whole pixels is refused before any fetch; supplied faces are used as they are, a byte view copied out
- *          to its own ArrayBuffer, and the defaults are never loaded (STA-3788).
+ *          to its own ArrayBuffer, and the defaults are never loaded (STA-3788); the font timeout it is given reaches
+ *          the loader.
  * Boundary: test only; the font loader is mocked and both engines are fakes.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022; ADR 0269; ADR 0301 (decision 7).
  */
+import { Duration } from "@stackra/contracts";
 import { describe, expect, it } from "@stackra/testing";
 import { vi } from "vitest";
 
@@ -46,6 +48,18 @@ describe("renderOgCard", () => {
     expect(rasterize).toHaveBeenCalledWith("<svg/>", 1200);
     expect(png).toEqual(new Uint8Array([137, 80, 78, 71]));
     expect(png.buffer).toBeInstanceOf(ArrayBuffer);
+  });
+
+  it("hands the font timeout it is given to the loader", async () => {
+    vi.mocked(loadOgFonts).mockClear();
+    await renderOgCard(
+      CARD,
+      vi.fn(async () => "<svg/>"),
+      () => new Uint8Array([137]),
+      undefined,
+      Duration.seconds(2),
+    );
+    expect(loadOgFonts).toHaveBeenCalledWith(Duration.seconds(2));
   });
 
   it("refuses a size outside 200 to 4096 whole pixels before fetching fonts", async () => {

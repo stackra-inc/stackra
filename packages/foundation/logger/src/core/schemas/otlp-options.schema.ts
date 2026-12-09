@@ -41,6 +41,18 @@ export class OtlpOptions extends Schema {
   @Num
   traceSampleRatio = 1;
 
+  /**
+   * How long one send waits for the collector, in milliseconds (100 to 60,000); a slower send is abandoned and its
+   * batch dropped and counted, so a hung collector never holds a connection open. 10 seconds by default. This package
+   * sits below `@stackra/transport` (which depends on `@stackra/errors`, and that on this package), so it bounds its
+   * own request instead of calling `outboundFetch`.
+   */
+  @Int({
+    min: 100,
+    max: 60_000,
+  })
+  timeoutMs = 10_000;
+
   /** How often the metrics driver exports its cumulative values, in milliseconds. */
   @Int
   metricIntervalMs = 60_000;

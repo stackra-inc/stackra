@@ -3,7 +3,8 @@
  * Purpose: `RealtimeOptions`, the shape of `RealtimeConfig`. Server fields: which `RealtimeDriver` serves sessions,
  *          which realms may hear tenant channels and how long a subscribe token lasts. Client fields: the realtime
  *          origin, whether the connection is suspended in the background and resumed on foreground, the grace before
- *          it suspends, and the longest wait between reconnect attempts. Venue fields: the local-network relay's driver,
+ *          it suspends, the longest wait between reconnect attempts, and how long the event-stream fallback waits for the server
+ *          to answer (`streamTimeout`, STA-3923). Venue fields: the local-network relay's driver,
  *          port, advertised address, the peers a device probes and how long it waits for one.
  *          `health` tunes `RealtimeHealthIndicatorDriver`, the `/readyz` probe.
  * Boundary: a shape class; it registers this package's own schema (`REALTIME_CONFIG_SCHEMA`) for itself when the
@@ -17,7 +18,8 @@
  *           selects `driver: durable_object` with `tokenSeal: hmac`; the defaults keep the engine target as it was.
  * Runtime: isomorphic
  * Governing contract: ADR 0225 (decision 1); ADR 0294 (decisions 4, 19 and 26); ADR 0295 (decision 10); owner D10
- *                     2026-10-28 (stackra-223: `maxBackoff` is a `Duration`, was `maxBackoffSeconds`).
+ *                     2026-10-28 (stackra-223: `maxBackoff` is a `Duration`, was `maxBackoffSeconds`); ADR 0260
+ *                     (amendment 2026-12-09, STA-3923: an outbound timeout is configuration).
  */
 import { Secret } from "@stackra/config";
 import type { DriverName } from "@stackra/container";
@@ -113,6 +115,16 @@ export class RealtimeOptions extends Schema {
     /** The path whose WebSocket upgrades `routeRealtimeUpgrade` forwards to the rooms. */
     path: string;
   } = { binding: "REALTIME_ROOMS", path: "/realtime" };
+
+  /**
+   * How long the event-stream fallback of the `websocket` transport waits for the server to answer (its response
+   * headers; a stream that has started is never cut). A `Duration` above zero and at most 5 minutes; 10 seconds by
+   * default (ADR 0260 amendment 2026-12-09, STA-3923). A timed-out link reports `onClose`, so the connection retries
+   * on its own backoff.
+   */
+  // reason: a duration in either form, stored canonical; the shipped config schema holds its rule
+  @Field(REALTIME_CONFIG_SCHEMA.shape.streamTimeout)
+  streamTimeout: Duration = Duration.seconds(10);
 
   /**
    * The `RealtimeDriver` a service serves sessions with: `memory` in dev, `sse` or `websocket` deployed on the engine

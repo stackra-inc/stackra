@@ -1,17 +1,25 @@
 /**
  * Stackra file contract:
  * Purpose: unit tests of `FILESYSTEM_CONFIG_SCHEMA`: full defaults from `{}`, nested defaults from `undefined`, the
- *          disk names closed to the shipped drivers, URLs checked, and the generated host form
+ *          disk names closed to the shipped drivers, URLs checked, the S3 request timeout (60 s by default, above zero and
+ *          at most five minutes), and the generated host form
  *          `Base$.shape.s3.unwrap().default(...)`.
  * Boundary: test only.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0269 (tests import @stackra/testing); ADR 0294 (decision 26).
  */
+import { Duration } from "@stackra/contracts";
 import { describe, expect, it } from "@stackra/testing";
 
 import { FILESYSTEM_CONFIG_SCHEMA } from "#core/constants/filesystem-config-schema.constant";
 
-const DEFAULT_S3 = { bucket: "", region: "us-east-1", endpoint: null, forcePathStyle: false };
+const DEFAULT_S3 = {
+  bucket: "",
+  region: "us-east-1",
+  endpoint: null,
+  forcePathStyle: false,
+  timeout: Duration.seconds(60),
+};
 
 describe("FILESYSTEM_CONFIG_SCHEMA", () => {
   it("parses {} to the full defaults", () => {
@@ -53,6 +61,14 @@ describe("FILESYSTEM_CONFIG_SCHEMA", () => {
       ...DEFAULT_S3,
       bucket: "acme-files",
     });
+  });
+
+  it("takes an S3 request timeout and refuses one that is not above zero or is past five minutes", () => {
+    expect(
+      FILESYSTEM_CONFIG_SCHEMA.parse({ s3: { timeout: Duration.seconds(20) } }).s3.timeout,
+    ).toBe(Duration.seconds(20));
+    for (const timeout of ["PT0S", "PT6M", "slow"])
+      expect(FILESYSTEM_CONFIG_SCHEMA.safeParse({ s3: { timeout } }).success).toBe(false);
   });
 
   it("takes an empty or a bucket key for the Encore bucket, and nothing else", () => {

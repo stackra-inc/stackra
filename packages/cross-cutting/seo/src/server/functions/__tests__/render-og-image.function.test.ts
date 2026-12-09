@@ -3,11 +3,12 @@
  * Purpose: unit tests of `renderOgImage`: resvg starts once per process from its packaged WebAssembly, the card goes
  *          through satori and resvg at its width, resvg's memory is freed even when rendering throws, a failed start
  *          is retried on the next call, supplied faces reach the layout (STA-3788), and the `./server` barrel exports
- *          exactly this function and `renderIconPng`.
+ *          exactly this function and `renderIconPng`; the font timeout it is given reaches the font loader.
  * Boundary: test only; satori, resvg, the WebAssembly read and the fonts are mocked, so no network or engine runs.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022; ADR 0269; ADR 0301 (decision 7).
  */
+import { Duration } from "@stackra/contracts";
 import { beforeEach, describe, expect, it } from "@stackra/testing";
 import { vi } from "vitest";
 
@@ -116,6 +117,14 @@ describe("renderOgImage", () => {
       height: 630,
       fonts: [{ name: "Geist", data, weight: 700, style: "normal" }],
     });
+  });
+
+  it("hands the font timeout to the font loader when no faces are supplied", async () => {
+    const { loadOgFonts } = await import("#core/functions/load-og-fonts.function");
+    await (
+      await load()
+    )(CARD, { fontTimeout: Duration.seconds(2) });
+    expect(loadOgFonts).toHaveBeenLastCalledWith(Duration.seconds(2));
   });
 
   it("is one of the two exports of the ./server entry", async () => {

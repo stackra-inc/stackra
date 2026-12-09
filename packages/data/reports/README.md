@@ -140,6 +140,12 @@ series, a duplicate id, fewer than three points, a non-finite value) is `Forecas
 an unconfigured service, unbound token, unreachable service, error status or misshapen reply is
 `ForecastUnavailableError` (retryable).
 
+Both HTTP drivers (this one and `PosthogProductAnalyticsDriver`) call through `outboundFetch` of `@stackra/transport`
+(ADR 0260, amendment 2026-12-09) and wait `reports.forecast.timeout` or `reports.posthog.timeout` (30 s by default,
+a `Duration` above zero and at most five minutes) for the response. A hang, an unreachable service and an error status
+are each the port's own `...UnavailableError`, with the transport's refusal (`request_timed_out`, `upstream_unreachable`,
+`upstream_failed` or `upstream_refused`) as its `cause`.
+
 | Symbol                                                      | Use                                    |
 | ----------------------------------------------------------- | -------------------------------------- |
 | `Forecaster` (`./contracts`)                                | the port                               |

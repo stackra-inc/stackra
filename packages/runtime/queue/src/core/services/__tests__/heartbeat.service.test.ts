@@ -7,10 +7,10 @@
  *          name and the status or error name, never the URL, at most once per `minInterval` (then with the count it did
  *          not log), never throws, and the next one waits the retry gap. `during` beats every `minInterval` while its
  *          work runs and stops once it settles; with no URL it only runs the work.
- * Boundary: test only; `fetch` is stubbed (no network), the clock is one the test moves and the URLs are made up. Fake
+ * Boundary: test only; `fetch` is stubbed (no network; it receives one `Request`), the clock is one the test moves and the URLs are made up. Fake
  *           timers only in the `during` tests.
  * Runtime: node (vitest)
- * Governing contract: ADR 0022; ADR 0269; ADR 0184 (decision 4); ADR 0147.
+ * Governing contract: ADR 0022; ADR 0269; ADR 0184 (decision 4); ADR 0147; ADR 0260 (amendment 2026-12-09, STA-3923).
  */
 import { buildConfig } from "@stackra/config";
 import { SecretStore } from "@stackra/config/contracts";
@@ -73,12 +73,13 @@ const URLS: Readonly<Record<string, string>> = {
 /** A sender over `urls` (`null`: no secret), a fresh clock and logger, and a stubbed `fetch` answering `answer`. */
 function setup(
   urls: Readonly<Record<string, string>> | null = URLS,
-  answer: (url: string, init: RequestInit) => Promise<Response> = async () =>
+  answer: (url: string, init: Request) => Promise<Response> = async () =>
     new Response("OK", { status: 200 }),
   values: Partial<Pick<HeartbeatConfig, "minInterval" | "timeout">> = {},
 ) {
+  // `outboundFetch` hands the platform one Request; the recorded call keeps the shape `[url, request]`.
   const fetch = vi.fn(answer);
-  vi.stubGlobal("fetch", fetch);
+  vi.stubGlobal("fetch", (request: Request) => fetch(request.url, request));
   const clock = new MovableClock();
   const logger = new RecordingLogger();
   const config = buildConfig(HeartbeatConfig, { secrets: secretsOf(urls), values });
@@ -240,7 +241,7 @@ describe(HeartbeatService, () => {
       {
         level: "warn",
         event: "queue.heartbeat_failed",
-        fields: { job: "outbox-relay", error: "TypeError" },
+        fields: { job: "outbox-relay", error: "UpstreamUnreachableError" },
       },
     ]);
     expect(JSON.stringify(logger.lines)).not.toContain("relay-token");
@@ -268,6 +269,37 @@ describe(HeartbeatService, () => {
         fields: { job: "outbox-relay", error: "TimeoutError" },
       },
     ]);
+  });
+});
+
+describe("HeartbeatService timeout", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("aborts a hanging beat's request at exactly the configured timeout, with no real waiting", async () => {
+    vi.useFakeTimers();
+    const requests: Request[] = [];
+    const { heartbeats, logger } = setup(
+      URLS,
+      (_url, request) =>
+        new Promise<Response>((_resolve, reject) => {
+          requests.push(request);
+          request.signal.addEventListener("abort", () => reject(request.signal.reason), {
+            once: true,
+          });
+        }),
+      { timeout: Duration.seconds(5) },
+    );
+    const beat = heartbeats.beat("outbox-relay");
+    await vi.advanceTimersByTimeAsync(4999);
+    expect(requests[0]?.signal.aborted).toBe(false);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(requests[0]?.signal.aborted).toBe(true);
+    // the service's own in-call retries (here also hanging) run out under fake time; the beat still never throws
+    await vi.advanceTimersByTimeAsync(20_000);
+    await expect(beat).resolves.toBeUndefined();
+    expect(logger.lines).toHaveLength(1);
   });
 });
 

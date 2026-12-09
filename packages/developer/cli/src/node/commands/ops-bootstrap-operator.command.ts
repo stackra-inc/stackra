@@ -4,18 +4,21 @@
  *          <environment>] [--api <origin>] [--dry-run]`: gives the user with that email a role at the platform node of
  *          one environment (the owner role by default), once, and says `granted`, `already granted` or `would grant`
  *          (`--json`: the outcome, the role and the user id); no user with the email, an error status, an unreachable
- *          origin or an odd answer exits 1.
+ *          or silent origin (no answer in 30 s) or an odd answer exits 1.
  * Boundary: calls the environment's own `identity.operator.bootstrap@1` (`POST /platform/operators/bootstrap` on the
  *           API origin from the root `runway.yaml`, or `--api`), so it needs no database shell and no connection; the
  *           action finds the user, checks and writes the grant through IAM and audits the call. The credential is the
  *           environment's bootstrap token from `STACKRA_OPS_TOKEN`: sent as a bearer token only, never printed or put
  *           in an argument (the one secret this CLI holds; see AGENTS.md). The email is sent, never printed.
  * Runtime: node
- * Governing contract: ADR 0282 (decision 3); ADR 0237 (the platform area); ADR 0208; STA-1586; ADR 0506; STA-1966.
+ * Governing contract: ADR 0282 (decision 3); ADR 0237 (the platform area); ADR 0208; STA-1586; ADR 0506; STA-1966;
+ *                     ADR 0260 (amendment 2026-12-09, STA-3923: the call is timed by `CLI_OUTBOUND_TIMEOUTS`).
  */
 import { Command, CommandError, Option, type CommandIo } from "@stackra/console";
+import { outboundFetch } from "@stackra/transport";
 import { Str } from "@stackra/validation";
 
+import { CLI_OUTBOUND_TIMEOUTS } from "#node/constants/cli-outbound-timeouts.constant";
 import { CliUsageError } from "#node/errors/cli-usage.error";
 import { databaseEnvironment } from "#node/functions/database-environment.function";
 import { environmentApiOrigin } from "#node/functions/environment-api-origin.function";
@@ -26,9 +29,6 @@ const BOOTSTRAP_PATH = "/platform/operators/bootstrap";
 
 /** The variable holding the environment's bootstrap credential. */
 const TOKEN_VARIABLE = "STACKRA_OPS_TOKEN";
-
-/** How long the call may take. */
-const TIMEOUT_MS = 30_000;
 
 /** The line shown for each outcome the action answers, by its code. */
 const SAID: Readonly<Record<string, (role: string, userId: string) => string>> = {
@@ -96,7 +96,10 @@ export class OpsBootstrapOperatorCommand extends Command({
     const label = `ops bootstrap-operator (${environment})`;
     let response: Response;
     try {
-      response = await fetch(`${origin}${BOOTSTRAP_PATH}`, {
+      // A POST without an Idempotency-Key is sent once, so a slow answer never grants twice.
+      response = await outboundFetch(`${origin}${BOOTSTRAP_PATH}`, {
+        name: "cli.ops_bootstrap_operator",
+        timeout: CLI_OUTBOUND_TIMEOUTS.environmentApi,
         method: "POST",
         headers: {
           authorization: `Bearer ${token}`,
@@ -108,7 +111,6 @@ export class OpsBootstrapOperatorCommand extends Command({
           ...(role === undefined ? {} : { role }),
           ...(this.dryRun ? { dryRun: true } : {}),
         }),
-        signal: AbortSignal.timeout(TIMEOUT_MS),
       });
     } catch (error) {
       throw new CommandError(`${label}: ${origin} cannot be reached`, {

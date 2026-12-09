@@ -5,11 +5,14 @@
  *          streamed write: one PUT under a part, equal 8 MiB parts then the rest and a completion above, an abort when
  *          the stream fails; a move by server-side copy and delete, above 5 GiB a multipart copy of ranges that keeps
  *          the headers and the source's ETag and is aborted on failure with the source kept, and a presigned upload
- *          `PUT` that signs the content type and carries no checksum (moved from the old `S3MediaDiskDriver` tests).
+ *          `PUT` that signs the content type and carries no checksum (moved from the old `S3MediaDiskDriver` tests); and
+ *          both clients bounded by `awsClientOptions` (the configured request timeout, a 3 s connection timeout, two
+ *          attempts).
  * Boundary: test only; `S3Client.prototype.send` is replaced, so no request leaves the process. Presigning is local
  *           computation, run with fake credentials set through the environment for the test only.
  * Runtime: node (vitest)
- * Governing contract: ADR 0022 (test placement); ADR 0269 (tests import @stackra/testing); ADR 0222 (decision 1).
+ * Governing contract: ADR 0022 (test placement); ADR 0269 (tests import @stackra/testing); ADR 0222 (decision 1);
+ *                     ADR 0260 (amendment 2026-12-09, STA-3923).
  */
 import type { GetObjectCommand, ListObjectsV2Command } from "@aws-sdk/client-s3";
 import {
@@ -44,6 +47,17 @@ function missing(name: "NoSuchKey" | "NotFound"): Error {
   return Object.assign(new Error(name), { name, $metadata: { httpStatusCode: 404 } });
 }
 
+/**
+ * The options a client's request handler was built with: the SDK keeps them as a promise on the handler it builds from
+ * `awsClientOptions`.
+ */
+const handlerOptions = async (client: S3Client) =>
+  (
+    client.config.requestHandler as unknown as {
+      configProvider: Promise<{ requestTimeout: number; connectionTimeout: number }>;
+    }
+  ).configProvider;
+
 /** Replaces `send` with `answer` and returns the spy. */
 function answer(reply: (command: unknown) => unknown) {
   return vi
@@ -64,6 +78,7 @@ function disk(s3: Partial<FilesystemConfig["s3"]> = {}): S3FileSystemDriver {
           endpoint: null,
           forcePathStyle: false,
           ...s3,
+          timeout: s3.timeout ?? Duration.seconds(60),
         },
       },
     }),
@@ -91,6 +106,26 @@ describe("S3FileSystemDriver", () => {
     expect(files.client.config.forcePathStyle).toBe(true);
     const endpoint = await files.client.config.endpoint?.();
     expect(endpoint?.hostname).toBe("acct.r2.test");
+  });
+
+  it("bounds both clients with the configured request timeout, a 3 s connection timeout and two attempts", async () => {
+    const files = disk({ timeout: Duration.seconds(7) });
+    for (const client of [files.client, (files as unknown as { signer: S3Client }).signer]) {
+      // oxlint-disable-next-line no-await-in-loop -- two clients, read one after the other
+      expect(await handlerOptions(client)).toMatchObject({
+        requestTimeout: 7000,
+        connectionTimeout: 3000,
+      });
+      // oxlint-disable-next-line no-await-in-loop -- as above
+      expect(await client.config.maxAttempts()).toBe(2);
+    }
+  });
+
+  it("gives an unset timeout the 60 s default", async () => {
+    const handler = disk().client.config.requestHandler as unknown as {
+      configProvider: Promise<{ requestTimeout: number }>;
+    };
+    expect((await handler.configProvider).requestTimeout).toBe(60_000);
   });
 
   it("puts a file with its key, body and content type", async () => {

@@ -17,13 +17,14 @@
  * Runtime: isomorphic
  * Governing contract: ADR 0308 (rules 3, 4, 6, 7, 12, 13 and 20); ADR 0173 (secrets); ADR 0294 (decision 17);
  *                     owner D10 2026-10-28 (stackra-223): the lengths are `Duration`s; STA-1467 (circuit breaker and
- *                     bulkhead).
+ *                     bulkhead); ADR 0260 (amendment 2026-12-09, STA-3923: token calls through `outboundFetch`).
  */
 import type { RateLimitStore } from "@stackra/actions/contracts";
 import type { SecretStore } from "@stackra/config/contracts";
 import { Service } from "@stackra/container";
 import type { Clock } from "@stackra/contracts";
 import { Bulkhead, CircuitBreaker, Duration } from "@stackra/contracts";
+import { OUTBOUND_DEFAULTS, outboundFetch } from "@stackra/transport";
 
 import type { Connection } from "#core/bases/connection.base";
 import type { Integration } from "#core/bases/integration.base";
@@ -158,9 +159,11 @@ export class IntegrationRuntime extends Service {
 
   /**
    * Revokes `connection`'s tokens at the Integration's revocation endpoint, when it declares one, and forgets them.
-   * A provider that refuses the token (already revoked or expired) counts as revoked.
+   * A provider that refuses the token (already revoked or expired) counts as revoked. The call waits at most the
+   * Integration's `auth.tokenTimeout` (5 seconds when it states none).
    *
-   * @throws ProviderUnavailableError when the endpoint does not answer or fails; the tokens are kept for a retry.
+   * @throws ProviderUnavailableError when the endpoint does not answer in time, cannot be reached or fails; the tokens
+   *         are kept for a retry.
    */
   async revoke(integration: Integration, connection: Connection): Promise<void> {
     const { auth, provider } = integrationOptionsOf(integration.constructor);
@@ -177,16 +180,18 @@ export class IntegrationRuntime extends Service {
       const clientSecret = auth.clientSecret === undefined ? undefined : resolve(auth.clientSecret);
       let response: Response;
       try {
-        response = await fetch(
-          auth.revokeUrl,
-          tokenEndpointInit(
+        response = await outboundFetch(auth.revokeUrl, {
+          ...tokenEndpointInit(
             form,
             resolve(auth.clientId),
             clientSecret,
             auth.clientAuthentication ?? "basic",
           ),
-        );
+          name: "integrations.oauth_revoke",
+          timeout: auth.tokenTimeout ?? OUTBOUND_DEFAULTS.authTimeout,
+        });
       } catch (error) {
+        // A timeout or a network failure (the transport's refusal is the cause): the tokens stay for a retry.
         throw ProviderUnavailableError.create({ provider }, { cause: error });
       }
       if (response.status === 408 || response.status === 429 || response.status >= 500)
@@ -323,6 +328,7 @@ export class IntegrationRuntime extends Service {
         form: { grant_type: JWT_BEARER_GRANT, assertion },
         provider,
         now,
+        timeout: auth.tokenTimeout,
       });
     }
     const client = {
@@ -332,6 +338,8 @@ export class IntegrationRuntime extends Service {
       authentication: auth.clientAuthentication ?? "basic",
       provider,
       now: this.clock.now(),
+      // The Integration's own token wait; `requestToken` falls back to the auth-path default.
+      timeout: auth.tokenTimeout,
     } as const;
     if (auth.type === AuthType.OAuth2ClientCredentials)
       return requestToken({

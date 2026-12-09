@@ -3,11 +3,12 @@
  * Purpose: unit tests of `openRoom`: it fetches a token, opens the room socket on the token's origin with the token,
  *          reports the welcome and later frames (dropping malformed ones and anything before the welcome), sends only
  *          while open, reconnects after a drop and after a refused token, and stops on close; when the socket closes
- *          unopened it streams the room over server-sent events and sends through `RoomTokens.publish` with the key.
- * Boundary: test only; `WebSocket` and `fetch` are fakes and timers are faked. The cap was `maxBackoffSeconds`
+ *          unopened it streams the room over server-sent events and sends through `RoomTokens.publish` with the key; a
+ *          stream request the server never answers is dropped at the configured `streamTimeout` and the link reconnects.
+ * Boundary: test only; `WebSocket` and `fetch` are fakes (`fetch` receives one `Request`) and timers are faked. The cap was `maxBackoffSeconds`
  *           (30 and 1) before stackra-223 and is now `maxBackoff` (`Duration.seconds(30)` and `(1)`).
  * Runtime: node (vitest)
- * Governing contract: ADR 0022; ADR 0269; ADR 0346 (decisions 1 and 5).
+ * Governing contract: ADR 0022; ADR 0269; ADR 0346 (decisions 1 and 5); ADR 0260 (amendment 2026-12-09, STA-3923).
  */
 import { Duration } from "@stackra/contracts";
 import type { RealtimeTarget } from "@stackra/realtime/contracts";
@@ -60,7 +61,7 @@ describe("openRoom", () => {
         onFrame: (frame) => events.push(["frame", frame.t]),
         onDown: () => events.push(["down"]),
       },
-      { maxBackoff: Duration.seconds(30) },
+      { maxBackoff: Duration.seconds(30), streamTimeout: Duration.seconds(10) },
     );
     await settle();
     const socket = FakeWebSocket.opened[0];
@@ -88,7 +89,7 @@ describe("openRoom", () => {
       tokens,
       { document: "pag_1" },
       { onWelcome: () => undefined, onFrame: () => undefined, onDown: () => undefined },
-      { maxBackoff: Duration.seconds(1) },
+      { maxBackoff: Duration.seconds(1), streamTimeout: Duration.seconds(10) },
     );
     await settle();
     expect(FakeWebSocket.opened).toHaveLength(0);
@@ -107,8 +108,8 @@ describe("openRoom", () => {
     const fetched: string[] = [];
     vi.stubGlobal(
       "fetch",
-      vi.fn(async (url: string) => {
-        fetched.push(url);
+      vi.fn(async (request: Request) => {
+        fetched.push(request.url);
         return new Response(
           new ReadableStream<Uint8Array>({
             start: (controller) => {
@@ -133,7 +134,7 @@ describe("openRoom", () => {
         onFrame: (frame) => events.push(["frame", frame.t]),
         onDown: () => events.push(["down"]),
       },
-      { maxBackoff: Duration.seconds(30) },
+      { maxBackoff: Duration.seconds(30), streamTimeout: Duration.seconds(10) },
     );
     await settle();
     await settle();
@@ -152,5 +153,36 @@ describe("openRoom", () => {
     link.close();
     await settle();
     expect(FakeWebSocket.opened).toHaveLength(1);
+  });
+  it("gives up on a hanging room stream at exactly streamTimeout, then reconnects on its backoff", async () => {
+    FakeWebSocket.blocked = true;
+    let requested = 0;
+    vi.stubGlobal(
+      "fetch",
+      (request: Request) =>
+        new Promise<Response>((_resolve, reject) => {
+          requested += 1;
+          request.signal.addEventListener(
+            "abort",
+            () => reject(new DOMException("The operation was aborted.", "AbortError")),
+            { once: true },
+          );
+        }),
+    );
+    const link = openRoom(
+      new Tokens(),
+      { document: "pag_1" },
+      { onWelcome: () => undefined, onFrame: () => undefined, onDown: () => undefined },
+      { maxBackoff: Duration.seconds(1), streamTimeout: Duration.seconds(4) },
+    );
+    await settle();
+    await settle();
+    expect(requested).toBe(1);
+    await vi.advanceTimersByTimeAsync(3999);
+    expect(requested).toBe(1);
+    // the request timed out at 4 s; the link's backoff (at most 1 s here) reconnects
+    await vi.advanceTimersByTimeAsync(1001);
+    expect(requested).toBe(2);
+    link.close();
   });
 });

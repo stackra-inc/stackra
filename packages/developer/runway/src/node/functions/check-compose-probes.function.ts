@@ -11,10 +11,12 @@
  *           at all is `down` too (no process serves the probe routes).
  * Runtime: node
  * Governing contract: ADR 0352 (decision 3: verify reads, it does not change); ADR 0190 (health: `/healthz` is
- *                     liveness, `/readyz` readiness); ADR 0091 (amendment of 2026-12-05); STA-3273; STA-3274.
+ *                     liveness, `/readyz` readiness); ADR 0091 (amendment of 2026-12-05); STA-3273; STA-3274;
+ *                     ADR 0260 (amendment 2026-12-09, STA-3923: the call is timed by `providerFetch`).
  */
 import { HealthStatus } from "@stackra/contracts";
 import type { HealthReport } from "@stackra/contracts";
+import { providerFetch } from "#node/functions/provider-fetch.function";
 
 /** The body `status` each probe route answers when the app is healthy. */
 const EXPECTED: Readonly<Record<"/healthz" | "/readyz", string>> = Object.freeze({
@@ -72,7 +74,7 @@ export async function checkComposeProbes(
       detail:
         "no member serves the probe routes: export the build folder again so its facts name the probe owner",
     };
-  const fetcher = options.fetch ?? fetch;
+  const fetcher = options.fetch ?? providerFetch("runway.compose_probes");
   const timeoutMs = options.timeoutMs ?? TIMEOUT_MS;
   const problems: string[] = [];
   for (const origin of origins)

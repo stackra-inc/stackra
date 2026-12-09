@@ -142,6 +142,13 @@ it a call is refused at once with `reason: "bulkhead_full"`, and a caller that a
 with its own reason. A call whose last attempt timed out carries `reason: "timeout"`; a caller's own abort is rethrown
 as it was.
 
+Every attempt goes out through `outboundFetch` of `@stackra/transport` (ADR 0260, amendment 2026-12-09), with the
+Integration's `timeout` and one transport attempt, since the client's own retries above decide what is repeated. The
+OAuth token calls (a code exchange, a refresh, a client credentials or JWT bearer grant, a revoke) go through it too,
+each waiting at most the Integration's `auth.tokenTimeout`: 5 seconds (`OUTBOUND_DEFAULTS.authTimeout`) when left out,
+at most 5 minutes, since every call of the connection waits on its token. `requestToken` takes the same wait as
+`TokenRequest.timeout`.
+
 ```ts
 Integration({
   provider: "resend",
@@ -263,7 +270,9 @@ call's RTP leg (`RtpAudioDeviceDriver`, G.711 A-law or mu-law, 20 ms packets), `
 call's codec, `handover` by REFER, `hang_up` by BYE. Instructions come from the host's own call webhooks in the shape
 `answer` writes (`{"instructions": [...]}`); statuses are posted in the parameters `event` reads (`CallRef`,
 `Direction`, `From`, `To`, `Status`, `SpeechResult`, `Confidence`); an answered call's minutes go to `VoiceMeter` when
-it ends. The carrier's platform Connection (OS connector) delegates to it.
+it ends. The carrier's platform Connection (OS connector) delegates to it. A `play` step's WAV is fetched through
+`outboundFetch` and skipped when it does not answer within the trunk's `playTimeout` (10 seconds,
+`OUTBOUND_DEFAULTS.timeout`, when left out).
 
 ```ts
 // Abstract: the host's subclass declares the trunk and the call host; the constructor takes the SecretStore only.

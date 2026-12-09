@@ -2,18 +2,24 @@
  * Stackra file contract:
  * Purpose: unit tests of `DocumensoConnection` and `DocumensoIntegration`: the key is a secret, `check` lists one
  *          document, `send` creates, uploads and sends once per reference and refuses a signer without email, Documenso's
- *          states map onto `SignatureStatus`, `download` only when signed, `cancel` only while open, a 404 is not found.
+ *          states map onto `SignatureStatus`, `download` only when signed, `cancel` only while open, a 404 is not found; a
+ *          refused or hanging presigned store is `ProviderUnavailableError`, the hang ending at `timeoutMs` with
+ *          `request_timed_out` as its cause.
  * Boundary: test only; the managed client is `fakeIntegrationApi` with recorded Documenso API v1 answers, and `fetch`
- *           (the presigned storage URLs) is stubbed. No Documenso instance is called.
+ *           (the presigned storage URLs; it receives one `Request`) is stubbed, with fake timers for the hang. No
+ *           Documenso instance is called.
  * Runtime: node (vitest)
- * Governing contract: ADR 0022 (test placement); ADR 0269; ADR 0365 (decision 5); ADR 0308.
+ * Governing contract: ADR 0022 (test placement); ADR 0269; ADR 0365 (decision 5); ADR 0308; ADR 0260 (amendment
+ *                     2026-12-09, STA-3923).
  */
 import { Secret } from "@stackra/config";
 import { kindOf } from "@stackra/container";
 import { ProviderRefusedError, ProviderUnavailableError } from "@stackra/integrations";
 import { fakeIntegrationApi, makeConnection } from "@stackra/integrations/testing";
 import type { FakeIntegrationRoutes } from "@stackra/integrations/testing";
+import { isRefusal } from "@stackra/errors";
 import { afterEach, describe, expect, it } from "@stackra/testing";
+import { RequestTimedOutError } from "@stackra/transport";
 import { vi } from "vitest";
 
 import { SignatureStatus } from "#contracts/enums/signature-status.enum";
@@ -56,6 +62,7 @@ const document =
   });
 
 afterEach(() => {
+  vi.useRealTimers();
   vi.unstubAllGlobals();
 });
 
@@ -112,10 +119,10 @@ describe("DocumensoConnection", () => {
         meta: { language: "ar", signingOrder: "SEQUENTIAL" },
       },
     ]);
-    const [url, init] = fetch.mock.calls[0] as unknown as [string, RequestInit];
-    expect(url).toBe("https://storage.example/up");
-    expect(init.method).toBe("PUT");
-    expect(init.body).toBe(request.document);
+    const [put] = fetch.mock.calls[0] as unknown as [Request];
+    expect(put.url).toBe("https://storage.example/up");
+    expect(put.method).toBe("PUT");
+    expect(new Uint8Array(await put.arrayBuffer())).toEqual(request.document);
     expect(sent).toEqual(["42"]);
   });
 
@@ -152,6 +159,37 @@ describe("DocumensoConnection", () => {
         .returns(() => ({ documentId: 42, uploadUrl: "https://storage.example/up" })),
     );
     await expect(connection.send(request)).rejects.toThrow(ProviderUnavailableError);
+  });
+
+  it("fails as unavailable, with the timeout as the cause, when the store hangs past timeoutMs", async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(
+        (sent: Request) =>
+          new Promise((_, reject) => {
+            sent.signal.addEventListener(
+              "abort",
+              () => reject(new DOMException("The operation was aborted.", "AbortError")),
+              { once: true },
+            );
+          }),
+      ),
+    );
+    const connection = connectionOf((fake) =>
+      fake
+        .get("/documents")
+        .returns(() => ({ documents: [] }))
+        .post("/documents")
+        .returns(() => ({ documentId: 42, uploadUrl: "https://storage.example/up" })),
+    );
+    // `connectionOf` sets timeoutMs: 5000; a PUT is repeated once after a timeout, so the call ends after two waits
+    const pending = connection.send(request).catch((error: unknown) => error);
+    await vi.advanceTimersByTimeAsync(5000);
+    await vi.advanceTimersByTimeAsync(5000 + 5000);
+    const failed = await pending;
+    expect(failed).toBeInstanceOf(ProviderUnavailableError);
+    expect(isRefusal((failed as Error).cause, RequestTimedOutError)).toBe(true);
   });
 
   it.each([

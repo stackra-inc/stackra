@@ -2,13 +2,22 @@
  * Stackra file contract:
  * Purpose: `requirementsApiOf(options)`, the Requirements Center's HTTP client for the console page: the list query and
  *          the six write actions of `@stackra/requirements`, on their generated routes.
- * Boundary: browser `fetch` only (the console line has no client transport for a package page yet). Every call carries
- *           the session's bearer token, which decides the scope on the server; no call names a scope. A non-2xx answer
- *           throws `Error` with the status, and the page shows its own words for it, never the server's text. The
- *           write actions are transitions, so they are `PUT`.
+ * Boundary: `outboundFetch` from `@stackra/transport` (the console line has no client transport for a package page
+ *           yet), so every call has a time limit: `options.timeout`, `OUTBOUND_DEFAULTS.timeout` (10 seconds) when the
+ *           host passes none; this browser entry has no configuration class of its own to read it from. A read is
+ *           repeated once after a transient failure; a write is a `PUT`, which is idempotent by definition, so it may
+ *           be repeated too. Every call carries the session's bearer token, which decides the scope on the server; no
+ *           call names a scope. A non-2xx answer throws `Error` with the status, and the page shows its own words for
+ *           it, never the server's text; a timeout or an unreachable server throws the transport's catalogued refusal
+ *           (`request_timed_out`, `upstream_unreachable`). The write actions are transitions, so they are `PUT`.
  * Runtime: browser
- * Governing contract: ADR 0098 (actions); `.agents/rules/http-conventions.md`; STA-3735.
+ * Governing contract: ADR 0098 (actions); `.agents/rules/http-conventions.md`; STA-3735; ADR 0260 (amendment
+ *                     2026-12-09, STA-3923: the call is bounded).
  */
+import type { Duration } from "@stackra/contracts";
+import { outboundFetch } from "@stackra/transport";
+import type { Transport } from "@stackra/transport";
+
 import type { RequirementsApi } from "#console/types/requirements-api.type";
 import type { StoreChecklist } from "#core/types/store-checklist.type";
 
@@ -25,13 +34,18 @@ const of = (id: string, action: string) => `app/requirements/${encodeURIComponen
 export function requirementsApiOf(options: {
   readonly base?: string | undefined;
   readonly token?: string | undefined;
-  readonly fetch?: typeof fetch;
+  /** The time each call gets for the server's response headers; `OUTBOUND_DEFAULTS.timeout` when absent. */
+  readonly timeout?: Duration;
+  /** The terminal fetch, for tests; the global `fetch`, read on every call, when absent. */
+  readonly fetch?: Transport;
 }): RequirementsApi {
   const base = options.base ?? "/";
-  const send = options.fetch ?? ((...args: Parameters<typeof fetch>) => fetch(...args));
   /** One call: JSON in and out, the bearer token, a thrown error for a non-2xx status. */
   const call = async (method: "GET" | "PUT", path: string, body?: object): Promise<unknown> => {
-    const response = await send(`${base}${path}`, {
+    const response = await outboundFetch(`${base}${path}`, {
+      name: "requirements.console_api",
+      ...(options.timeout === undefined ? {} : { timeout: options.timeout }),
+      ...(options.fetch === undefined ? {} : { fetch: options.fetch }),
       method,
       headers: {
         accept: "application/json",

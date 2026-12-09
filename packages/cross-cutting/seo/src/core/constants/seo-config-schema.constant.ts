@@ -8,11 +8,14 @@
  *           robots path starts with `/` and holds no line break, so a configured value cannot add a directive.
  *           `zod` is imported here only because gen does not yet compile this package's schemas.
  * Runtime: isomorphic
- * Governing contract: ADR 0294 (decision 26); ADR 0301 (decisions 2 and 3); registry v3.1 section 5 item 3.
+ * Governing contract: ADR 0294 (decision 26); ADR 0301 (decisions 2 and 3); registry v3.1 section 5 item 3; ADR 0260
+ *                     (amendment 2026-12-09, STA-3923).
  */
-import { Enum } from "@stackra/contracts";
+import { type Duration, Enum } from "@stackra/contracts";
+import { isOutboundTimeout } from "@stackra/transport";
 import { z } from "zod";
 
+import { OG_FONT_TIMEOUT } from "#core/constants/og-font-timeout.constant";
 import { OgKind } from "#core/enums/og-kind.enum";
 
 /** A robots path: rooted, one line. */
@@ -56,12 +59,18 @@ export const SeoConfig$ = z.object({
       width: PIXELS,
       height: PIXELS,
       cacheSeconds: z.int().min(0).max(31_536_000),
+      fontTimeout: z
+        .custom<Duration>(isOutboundTimeout, {
+          message: "fontTimeout is a Duration above zero and up to 5 minutes, such as PT5S",
+        })
+        .default(OG_FONT_TIMEOUT),
     })
     .default(() => ({
       kinds: Enum.values(OgKind),
       width: 1200,
       height: 630,
       cacheSeconds: 86_400,
+      fontTimeout: OG_FONT_TIMEOUT,
     })),
   securityTxt: z
     .object({

@@ -186,7 +186,8 @@ Only the token is here; the Bedrock and Anthropic drivers are the ai service's.
 
 An app hosted on a platform (a member app on Workers for Platforms) has no model key of its own. Bind
 `AppServicesModelProvidersDriver` (driver `app_services`): it lists one provider, `app_services`, whose models post
-each call to `<appServicesUrl>/api/app-services/ai/generate` with plain `fetch` (so it runs on workerd) and read the
+each call to `<appServicesUrl>/api/app-services/ai/generate` through `outboundFetch` (so it runs on workerd; one attempt,
+within `AiConfig.appServicesTimeoutMs`, 60 seconds by default because a model may think before its first token) and read the
 streamed answer back as an AI SDK v4 model. A route row names it as `{ provider: "app_services", model: "fast" }`: the
 model id is the platform's tier (`fast` or `smart`), and the platform picks the model for it (the platform's current
 Claude models, for example), holds the key and meters the call in the owner's credits (reported as
@@ -304,7 +305,9 @@ if (result.ok) draft(result.page.products); // [{ name: "Black Abaya", price: "1
   (no IP literal, `localhost`, single label or private suffix), then the policy's deny and allow lists.
 - `PageReaderPolicy` (`maxBytes`, `timeoutMs`, `maxRedirects`, `maxTextChars`, `userAgent`, `allowHosts`, `denyHosts`)
   comes from settings; nothing here sets a default. The check reads the URL only, so the service passes a fetch that
-  goes through its egress proxy, which cannot reach private addresses.
+  goes through its egress proxy, which cannot reach private addresses. With none passed, the reader fetches through
+  `outboundFetch` within `timeoutMs` (one attempt), which the same limit also applies to the body read (ADR 0260
+  amendment 2026-12-09).
 - A reading is untrusted: hand it to a model as data, under the guardrails.
 - `MemoryPageReaderDriver.of({ [url]: html })` serves tests and evals through the same `parsePage`.
 
@@ -335,7 +338,8 @@ const answer = await remote.call(server, "create_issue", { title: "Broken link" 
   (a 404 on the session opens it once more), `tools/list` page by page up to `maxPages`, `tools/call`, with answers read
   as JSON or as an event stream. Every URL passes `checkEgress`; redirects are refused, never followed.
 - `RemoteToolPolicy` (`maxBytes`, `timeoutMs`, `maxPages`, `protocolVersion`, `clientName`, `clientVersion`,
-  `allowHosts`, `denyHosts`) comes from settings; nothing here sets a default.
+  `allowHosts`, `denyHosts`) comes from settings; nothing here sets a default. With no fetch passed the driver uses
+  `outboundFetch` within `timeoutMs`, one attempt per request.
 - Descriptions and answers are untrusted: hand them to a model as data, under the guardrails. `readOnly` is the
   server's hint, never a grant; the run's approval mode decides.
 - `MemoryRemoteToolSourceDriver.of({ [serverKey]: tools })` serves tests and evals under the same allow-list.

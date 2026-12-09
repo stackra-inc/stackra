@@ -2,7 +2,8 @@
  * Stackra file contract:
  * Purpose: `AuthOptions`, an Integration's `auth` option: a discriminated union over the seven `AuthType`s, each with
  *          the options that type needs, so an OAuth integration names its endpoints and scopes and an API key
- *          integration names its header.
+ *          integration names its header, and an OAuth integration may set how long its token endpoint has to answer
+ *          (`tokenTimeout`).
  * Boundary: a type only; the members are not exported (read one with `Extract<AuthOptions, { type: ... }>`). Every
  *           string that carries a credential is a `{field}` placeholder resolved on the Connection first, then on the
  *           Integration (ADR 0308 rule 4), never a value. The word scope means an OAuth scope only here (rule 5). An
@@ -10,7 +11,8 @@
  *           (`x-amz-access-token: <token>`, `access-token: <token>`), STA-793.
  * Runtime: isomorphic
  * Governing contract: ADR 0308 (rules 4 to 8); STA-793 (token placement); RFC 6749 (OAuth 2.0); RFC 7636 (PKCE); RFC 7519 (JWT); RFC 7523 (JWT
- *                     bearer grant); owner D10 2026-10-28 (stackra-223: `Duration` replaced `Interval`).
+ *                     bearer grant); owner D10 2026-10-28 (stackra-223: `Duration` replaced `Interval`); ADR 0260
+ *                     (amendment 2026-12-09, STA-3923: `tokenTimeout`).
  */
 import type { Duration } from "@stackra/contracts";
 
@@ -52,6 +54,11 @@ interface OAuth2CodeAuth {
   readonly clientAuthentication?: ClientAuthentication;
   /** When the access token is renewed. */
   readonly refresh?: RefreshPolicy;
+  /**
+   * How long the token endpoint (a code exchange, a refresh, a revoke) may take to answer, at most five minutes;
+   * `OUTBOUND_DEFAULTS.authTimeout` (5 seconds) when left out, since a caller waits on it before its own call.
+   */
+  readonly tokenTimeout?: Duration;
   /** Where the access token is sent, for a provider that does not take a bearer header. */
   readonly token?: TokenPlacement;
 }
@@ -71,6 +78,11 @@ interface OAuth2ClientCredentialsAuth {
   readonly clientAuthentication?: ClientAuthentication;
   /** When the cached token is renewed. */
   readonly refresh?: RefreshPolicy;
+  /**
+   * How long the token endpoint may take to answer, at most five minutes; `OUTBOUND_DEFAULTS.authTimeout` (5 seconds)
+   * when left out, since a caller waits on it before its own call.
+   */
+  readonly tokenTimeout?: Duration;
   /** Where the access token is sent, for a provider that does not take a bearer header. */
   readonly token?: TokenPlacement;
 }
@@ -101,6 +113,11 @@ interface OAuth2JwtBearerAuth {
   readonly expiresIn?: Duration;
   /** When the cached token is renewed. */
   readonly refresh?: RefreshPolicy;
+  /**
+   * How long the token endpoint may take to answer, at most five minutes; `OUTBOUND_DEFAULTS.authTimeout` (5 seconds)
+   * when left out, since a caller waits on it before its own call.
+   */
+  readonly tokenTimeout?: Duration;
   /** Where the access token is sent, for a provider that does not take a bearer header. */
   readonly token?: TokenPlacement;
 }

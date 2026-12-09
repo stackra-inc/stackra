@@ -413,6 +413,23 @@ count as `SearchRequest.scopePaths`. The driver answers only documents whose sco
 d6). Outside a scope session no paths are passed (a platform read); an empty grant passes `[]`, which admits no scoped
 document.
 
+## Outbound calls and their timeouts
+
+The three HTTP drivers (`HttpEmbedderDriver`, `HttpRerankerDriver`, `HttpRecommenderDriver`) call their endpoint through
+`outboundFetch` of `@stackra/transport` (ADR 0260, amendment 2026-12-09). Each endpoint has a `timeout` in
+`config.search`, a `Duration` above zero and at most five minutes: `embedder.timeout` (30 s by default: a batch of 96
+passages through a self-hosted model is slow), `reranker.timeout` and `recommender.timeout` (10 s). A hung endpoint
+ends as `request_timed_out`; an unreachable one as `upstream_unreachable`; an error status as `upstream_failed` (a 5xx
+or 429, retryable) or `upstream_refused` (another 4xx). A call is a `POST` without an `Idempotency-Key`, so it is sent
+once. A reranker or recommender that fails leaves the fused or Postgres order standing.
+
+```yaml
+config:
+  search:
+    embedder: { url: https://embed.sa.internal/v1, model: multilingual-e5-large, dimensions: 1024, timeout: PT45S }
+    reranker: { url: https://retrieval.sa.internal, timeout: PT5S }
+```
+
 ## Reranker, Arabic quality, synonyms and the evaluation set (ADR 0492)
 
 ### Reranker

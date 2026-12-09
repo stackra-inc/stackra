@@ -4,7 +4,8 @@
  *          two snake_case parts when given (STA-1739), a provider code,
  *          a known category, known levels, a complete `auth` for its type, an http(s) base URL (or an https one with
  *          placeholders, or one `{field}` that is the whole URL), lowercase extra headers and OAuth token headers, known roles and connector kinds, well-formed
- *          rate limits, retries, timeout, circuit breaker, concurrency bulkhead, health schedule and webhooks. It returns the options to record, `multiple` defaulted.
+ *          rate limits, retries, timeout, an OAuth `auth.tokenTimeout` (a Duration up to five minutes, ADR 0260
+ *          amendment 2026-12-09), circuit breaker, concurrency bulkhead, health schedule and webhooks. It returns the options to record, `multiple` defaulted.
  * Boundary: internal. A mistake here is the author's, so it throws a `TypeError` or `RangeError` on import, never a
  *           refusal. Placeholders are not resolved here: gen fails one that names no field
  *           (`integration_placeholder_unknown`), and the managed client refuses it at call time (https, or http only on an `.internal` host).
@@ -14,6 +15,7 @@
  *                     `circuitBreaker`, `concurrency`).
  */
 import { backoffDelay, Duration, Enum } from "@stackra/contracts";
+import { isOutboundTimeout } from "@stackra/transport";
 
 import { AuthType } from "#core/enums/auth-type.enum";
 import { ConnectionLevel } from "#core/enums/connection-level.enum";
@@ -187,6 +189,13 @@ export function readIntegrationOptions(
       break;
     }
   }
+  // The token endpoint's wait, when an OAuth integration sets one: above zero and at most five minutes (ADR 0260 O2).
+  if ("tokenTimeout" in auth && auth.tokenTimeout !== undefined)
+    ensure(
+      isOutboundTimeout(auth.tokenTimeout),
+      "auth",
+      "tokenTimeout needs a Duration above zero and at most 5 minutes",
+    );
   if ("token" in auth && auth.token !== undefined)
     ensure(
       (auth.token.header === undefined || isHeaderName(auth.token.header)) &&

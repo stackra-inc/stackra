@@ -78,6 +78,7 @@
     "@stackra/runway": "workspace:*",
     "@stackra/skills": "workspace:*",
     "@stackra/support": "workspace:*",
+    "@stackra/transport": "workspace:*",
     "@stackra/validation": "workspace:*",
     "cross-spawn": "catalog:",
     "vite": "catalog:frontend",

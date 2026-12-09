@@ -9,12 +9,14 @@
  *           live run (STA-1623).
  * Runtime: node
  * Governing contract: ADR 0482 (decisions 3, 4 and 7), ADR 0062, ADR 0173.
+ *                     ADR 0260 (amendment 2026-12-09, STA-3923: the call is timed by `providerFetch`).
  */
 import { Driver } from "@stackra/container";
 
 import { RunwayUnresolvedError } from "#core/errors/runway-unresolved.error";
 import { ExpoProjects } from "#core/ports/expo-projects.port";
 import type { ExpoCredentials } from "#core/types/expo-credentials.type";
+import { providerFetch } from "#node/functions/provider-fetch.function";
 import { requestJson } from "#node/functions/request-json.function";
 import { secretOf } from "#node/functions/secret-of.function";
 
@@ -68,8 +70,8 @@ export class ExpoGraphqlProjectsDriver extends Driver(ExpoProjects) {
   /** The job's environment; a test replaces it. */
   env: Readonly<Record<string, string | undefined>> = process.env;
 
-  /** `fetch`; a test replaces it. */
-  fetch: typeof fetch = globalThis.fetch;
+  /** `fetch` with the configured provider timeout (`RunwayConfig.providerTimeout`, 30 s); a test replaces it. */
+  fetch: typeof fetch = providerFetch("runway.expo_graphql_projects");
 
   /** The project's id, or `null` when Expo has none. */
   override async findProject(owner: string, slug: string): Promise<string | null> {

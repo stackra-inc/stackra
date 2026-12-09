@@ -4,18 +4,20 @@
  *          scope's custom hostname with a TXT-validated DV certificate and the scope id in its custom metadata, read it
  *          back as a `CustomHostname` (its state through `customHostnameState`, the ownership and certificate TXT
  *          records still to add), and delete it.
- * Boundary: one HTTPS call per step through the global `fetch` (no SDK, so it runs on Node and on Workers), described by
- *           `customHostnameRequest`, with `CustomHostnamesConfig.apiToken` as a bearer token and the configured
- *           timeout. Creating a host name Cloudflare already holds (409) looks it up by name: the same scope's answers
+ * Boundary: one HTTPS call per step through `outboundFetch` (no SDK, so it runs on Node and on Workers; one attempt,
+ *           as before), described by `customHostnameRequest`, with `CustomHostnamesConfig.apiToken` as a bearer token
+ *           and the configured `timeoutSeconds`. Creating a host name Cloudflare already holds (409) looks it up by name: the same scope's answers
  *           that one, another scope's is `CustomHostnameTakenError`. A missing hostname (404) is `undefined` on read
  *           and success on delete. A timeout, a network failure, a 429 or a 5xx is `CustomHostnamesUnavailableError`
  *           (retryable); any other 4xx is a bug and throws an `Error` naming the method, path and status, never a body
  *           or the token.
  * Runtime: isomorphic
  * Governing contract: ADR 0276 (decisions 3, 4, 7 and 8); ADR 0437 (decision 10); ADR 0263 (ports and drivers);
- *                     STA-3549.
+ *                     STA-3549; ADR 0260 (amendment 2026-12-09, STA-3923).
  */
 import { Driver } from "@stackra/container";
+import { Duration } from "@stackra/contracts";
+import { outboundFetch } from "@stackra/transport";
 
 import type { CustomHostnamesConfig } from "#config/custom-hostnames.config";
 import { CustomHostnameState } from "#core/enums/custom-hostname-state.enum";
@@ -119,8 +121,8 @@ export class CloudflareCustomHostnamesDriver extends Driver(CustomHostnames) {
   /** The lowest TLS version a new hostname serves. */
   private readonly minTlsVersion: TlsVersion;
 
-  /** Milliseconds one call may take. */
-  private readonly timeoutMs: number;
+  /** How long one call may take (`CustomHostnamesConfig.timeoutSeconds`). */
+  private readonly timeout: Duration;
 
   /**
    * @param config - the zone, the token, the API base, the TLS floor and the timeout.
@@ -136,7 +138,7 @@ export class CloudflareCustomHostnamesDriver extends Driver(CustomHostnames) {
     this.zoneId = config.zoneId;
     this.token = config.apiToken;
     this.minTlsVersion = config.minTlsVersion;
-    this.timeoutMs = config.timeoutSeconds * 1000;
+    this.timeout = Duration.seconds(config.timeoutSeconds);
   }
 
   /** Implements `CustomHostnames.create`, documented there. */
@@ -207,13 +209,17 @@ export class CloudflareCustomHostnamesDriver extends Driver(CustomHostnames) {
     if (request.body !== undefined) headers["content-type"] = "application/json";
     let response: Response;
     try {
-      response = await globalThis.fetch(`${this.base}${request.path}`, {
+      response = await outboundFetch(`${this.base}${request.path}`, {
+        name: "tenancy.custom_hostnames",
+        timeout: this.timeout,
+        // One attempt, as before: the provisioning job that calls this driver decides what to repeat.
+        attempts: 1,
         method: request.method,
         headers,
         ...(request.body === undefined ? {} : { body: JSON.stringify(request.body) }),
-        signal: AbortSignal.timeout(this.timeoutMs),
       });
     } catch (error) {
+      // `request_timed_out` or `upstream_unreachable` from the transport, kept as the cause.
       throw CustomHostnamesUnavailableError.create({}, { cause: error });
     }
     const { status } = response;

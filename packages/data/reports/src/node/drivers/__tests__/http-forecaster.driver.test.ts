@@ -3,16 +3,22 @@
  * Purpose: unit tests of `HttpForecasterDriver`: a query is posted to `<baseUrl>/forecast` in the image's contract shape
  *          and its rows are returned; the bearer token is sent only when a token name is configured, read from the
  *          runtime secret store at call time; an unconfigured service, an unbound token, an unreachable service, an
- *          error status, a non-JSON or misshapen reply are unavailable; a 400 and a malformed query are invalid; the
- *          token never appears in an error.
- * Boundary: test only; `fetch` is replaced, so no request leaves the process; the token is a test value held by a
- *           stand-in `SecretStore`.
+ *          error status, a non-JSON or misshapen reply are unavailable (the error status keeping the transport's
+ *          `upstream_failed` as its cause); a hanging service is unavailable with `RequestTimedOutError` as its cause
+ *          at exactly the configured `timeout`; a 400 and a malformed query are invalid; the token never appears in an
+ *          error.
+ * Boundary: test only; `fetch` is replaced (it receives one `Request`), so no request leaves the process, and the
+ *           timeout test runs on fake timers; the token is a test value held by a stand-in `SecretStore`.
  * Runtime: node (vitest)
- * Governing contract: ADR 0022 (test placement); ADR 0492 (decision 8); ADR 0173.
+ * Governing contract: ADR 0022 (test placement); ADR 0492 (decision 8); ADR 0173; ADR 0260 (amendment 2026-12-09,
+ *                     STA-3923).
  */
 import { buildConfig } from "@stackra/config";
 import { SecretStore } from "@stackra/config/contracts";
+import { Duration } from "@stackra/contracts";
+import { isRefusal } from "@stackra/errors";
 import { afterEach, describe, expect, it } from "@stackra/testing";
+import { RequestTimedOutError, UpstreamFailedError } from "@stackra/transport";
 import { vi } from "vitest";
 
 import { Forecaster } from "#contracts/ports/forecaster.port";
@@ -35,7 +41,14 @@ function storeOf(values: Readonly<Record<string, string>>): SecretStore {
 /** A driver over the forecast settings `forecast`, with the token bound unless `bound` is false. */
 function driverWith(forecast: Record<string, unknown> = {}, bound = true): HttpForecasterDriver {
   const config = buildConfig(ReportsConfig, {
-    values: { forecast: { baseUrl: "http://forecast.test:8080/", tokenSecret: null, ...forecast } },
+    values: {
+      forecast: {
+        baseUrl: "http://forecast.test:8080/",
+        tokenSecret: null,
+        timeout: Duration.seconds(30),
+        ...forecast,
+      },
+    },
   });
   return new HttpForecasterDriver(config, storeOf(bound ? { FORECAST_TOKEN: TOKEN } : {}));
 }
@@ -64,7 +77,27 @@ function answering(reply: unknown, status = 200) {
     .mockImplementation(async () => new Response(JSON.stringify(reply), { status }));
 }
 
+/** A `fetch` that never answers and rejects, as the platform does, once the request's signal aborts. */
+function hang() {
+  return vi.spyOn(globalThis, "fetch").mockImplementation(
+    (input) =>
+      new Promise((_, reject) => {
+        (input as Request).signal.addEventListener(
+          "abort",
+          () => reject(new DOMException("The operation was aborted.", "AbortError")),
+          { once: true },
+        );
+      }),
+  );
+}
+
+/** The request the `n`th call received. */
+function sentOf(fetch: ReturnType<typeof answering>, n = 0): Request {
+  return fetch.mock.calls[n]?.[0] as Request;
+}
+
 afterEach(() => {
+  vi.useRealTimers();
   vi.restoreAllMocks();
 });
 
@@ -74,31 +107,27 @@ describe(HttpForecasterDriver, () => {
     const driver = driverWith();
     expect(driver).toBeInstanceOf(Forecaster);
     await expect(driver.forecast({ ...QUERY, models: ["AutoETS"] })).resolves.toEqual([ROW]);
-    expect(fetch).toHaveBeenCalledWith(
-      "http://forecast.test:8080/forecast",
-      expect.objectContaining({ method: "POST", headers: { "content-type": "application/json" } }),
-    );
-    expect(JSON.parse(String(fetch.mock.calls[0]?.[1]?.body))).toEqual({
-      ...QUERY,
-      models: ["AutoETS"],
-    });
+    const request = sentOf(fetch);
+    expect(request.url).toBe("http://forecast.test:8080/forecast");
+    expect(request.method).toBe("POST");
+    expect(request.headers.get("content-type")).toBe("application/json");
+    expect(await request.json()).toEqual({ ...QUERY, models: ["AutoETS"] });
   });
 
   it("leaves models out when none is named and sends no token unless one is configured", async () => {
     const fetch = answering([]);
     await driverWith().forecast(QUERY);
-    const init = fetch.mock.calls[0]?.[1];
-    expect(JSON.parse(String(init?.body))).not.toHaveProperty("models");
-    expect(init?.headers).not.toHaveProperty("authorization");
+    const request = sentOf(fetch);
+    expect(await request.json()).not.toHaveProperty("models");
+    expect(request.headers.has("authorization")).toBe(false);
   });
 
   it("sends the configured token, read from the secret store", async () => {
     const fetch = answering([ROW]);
     await driverWith({ tokenSecret: "FORECAST_TOKEN" }).forecast(QUERY);
-    expect(fetch.mock.calls[0]?.[1]?.headers).toEqual({
-      "content-type": "application/json",
-      authorization: `Bearer ${TOKEN}`,
-    });
+    const request = sentOf(fetch);
+    expect(request.headers.get("content-type")).toBe("application/json");
+    expect(request.headers.get("authorization")).toBe(`Bearer ${TOKEN}`);
   });
 
   it("is unavailable when unconfigured, unbound, unreachable, failing or misshapen", async () => {
@@ -113,7 +142,12 @@ describe(HttpForecasterDriver, () => {
     vi.restoreAllMocks();
 
     answering({ error: "boom" }, 503);
-    await expect(driverWith().forecast(QUERY)).rejects.toBeInstanceOf(ForecastUnavailableError);
+    const failed = await driverWith()
+      .forecast(QUERY)
+      .catch((error: unknown) => error);
+    expect(failed).toBeInstanceOf(ForecastUnavailableError);
+    // the transport's retryable refusal is kept as the cause
+    expect(isRefusal((failed as Error).cause, UpstreamFailedError)).toBe(true);
     vi.restoreAllMocks();
 
     answering({ not: "rows" });
@@ -134,6 +168,19 @@ describe(HttpForecasterDriver, () => {
 
     answering({ error: "invalid_request" }, 400);
     await expect(driverWith().forecast(QUERY)).rejects.toBeInstanceOf(ForecastQueryInvalidError);
+  });
+
+  it("is unavailable, with the timeout as its cause, when the service hangs past the configured timeout", async () => {
+    vi.useFakeTimers();
+    hang();
+    const pending = driverWith({ timeout: Duration.seconds(5) })
+      .forecast(QUERY)
+      .catch((error: unknown) => error);
+    await vi.advanceTimersByTimeAsync(5000);
+    const failure = await pending;
+    expect(failure).toBeInstanceOf(ForecastUnavailableError);
+    expect(failure).toMatchObject({ reason: "the forecast service did not answer in time" });
+    expect(isRefusal((failure as Error).cause, RequestTimedOutError)).toBe(true);
   });
 
   it("never puts the token in an error", async () => {
