@@ -497,20 +497,8 @@
         },
         {
           "class": {
-            "name": "Logger",
-            "from": "@stackra/contracts"
-          }
-        },
-        {
-          "class": {
-            "name": "Metrics",
-            "from": "@stackra/contracts"
-          }
-        },
-        {
-          "class": {
-            "name": "ErrorReporter",
-            "from": "@stackra/errors/contracts"
+            "name": "Container",
+            "from": "@stackra/container"
           }
         }
       ]

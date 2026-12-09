@@ -3,12 +3,15 @@
  * Purpose: unit tests of `SubscriptionService#renewDue`'s isolation (STA-3961): a renewal that throws is logged with
  *          its subscription's id, counted and reported, left as it was, and the rest of the batch still renews; one
  *          summary line is logged per sweep; a declined renewal keeps the provider's decline code on the subscription
- *          until a later renewal is paid; and the service still runs with no logger, metrics or reporter bound.
+ *          until a later renewal is paid; and the service still runs with no container, or a container that binds no
+ *          logger, metrics or reporter (the ports are read lazily from the optional `Container`, never injected, so a
+ *          host that binds none still boots).
  * Boundary: test only; the memory drivers stand in for storage, and in-test stand-ins for the payments package, the
- *           logger, the metrics and the error reporter.
+ *           container, the logger, the metrics and the error reporter.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); STA-3961; STA-3541.
  */
+import type { AnyClass, Container } from "@stackra/container";
 import { Logger, Metrics, type TraceAttributes } from "@stackra/contracts";
 import { ErrorReporter } from "@stackra/errors/contracts";
 import { Money } from "@stackra/money";
@@ -156,8 +159,20 @@ function activeSubscription(id: string, offset: number): Subscription {
   };
 }
 
+/** A container that binds `bound` (by port) and nothing else. */
+function containerOf(bound: Map<AnyClass, object>): Container {
+  return {
+    has: (port: AnyClass) => bound.has(port),
+    get: (port: AnyClass) => {
+      const value = bound.get(port);
+      if (value === undefined) throw new Error("unbound");
+      return value;
+    },
+  } as unknown as Container;
+}
+
 /** Three active subscriptions due in order (`sub_a`, `sub_b`, `sub_c`), over `payments`. */
-async function harness(payments: ScriptedPayments, observed = true) {
+async function harness(payments: ScriptedPayments, binding: "all" | "none" | "absent" = "all") {
   const plans = new MemorySubscriptionPlansDriver();
   plans.offer([monthly]);
   const store = new MemorySubscriptionsDriver();
@@ -166,9 +181,21 @@ async function harness(payments: ScriptedPayments, observed = true) {
   const logger = new KeptLogger();
   const metrics = new KeptMetrics();
   const reporter = new KeptReporter();
-  const service = observed
-    ? new SubscriptionService(store, plans, payments, logger, metrics, reporter)
-    : new SubscriptionService(store, plans, payments);
+  const bound = new Map<AnyClass, object>(
+    binding === "all"
+      ? [
+          [Logger, logger],
+          [Metrics, metrics],
+          [ErrorReporter, reporter],
+        ]
+      : [],
+  );
+  const service = new SubscriptionService(
+    store,
+    plans,
+    payments,
+    binding === "absent" ? undefined : containerOf(bound),
+  );
   return { store, logger, metrics, reporter, service };
 }
 
@@ -212,12 +239,18 @@ describe("SubscriptionService#renewDue isolation", () => {
     ]);
   });
 
-  it("keeps going with no logger, metrics or reporter bound", async () => {
-    const payments = new ScriptedPayments(new Set(["sub_a", "sub_b"]));
-    const { service } = await harness(payments, false);
-    const after = await service.renewDue(rules, new Date(t0.getTime() + 5000));
-    expect(after.map((subscription) => subscription.id)).toEqual(["sub_c"]);
-  });
+  it.each(["none", "absent"] as const)(
+    "keeps going with %s of the logger, metrics and reporter bound",
+    async (binding) => {
+      const payments = new ScriptedPayments(new Set(["sub_a", "sub_b"]));
+      const { service, logger, metrics, reporter } = await harness(payments, binding);
+      const after = await service.renewDue(rules, new Date(t0.getTime() + 5000));
+      expect(after.map((subscription) => subscription.id)).toEqual(["sub_c"]);
+      expect(logger.lines).toHaveLength(0);
+      expect(metrics.counters).toHaveLength(0);
+      expect(reporter.reported).toHaveLength(0);
+    },
+  );
 
   it("keeps the decline code on a declined renewal and clears it when a later one is paid", async () => {
     const payments = new ScriptedPayments(new Set(), {

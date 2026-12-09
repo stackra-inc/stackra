@@ -20,14 +20,16 @@
  *           (`subscriptions.renewal.failed`, labelled by error code only) and reported, left as it was so the next
  *           sweep tries it again under the same reference, and the sweep goes on; one summary line is logged per
  *           sweep. A declined renewal keeps the provider's decline code on the subscription (`declineCode`). The
- *           logger, metrics and error reporter are optional: unbound, the call is skipped.
+ *           logger, metrics and error reporter are read, one call at a time, from the optional `Container`, each only
+ *           when the host binds it (an unbound one is skipped, so a host without them still boots and renews).
  * Runtime: isomorphic
  * Governing contract: STA-3541 (recurring plans, renewals, dunning, the customer portal's actions).
  */
 import { Service } from "@stackra/container";
-import type { Logger, Metrics } from "@stackra/contracts";
+import type { AnyClass, Container } from "@stackra/container";
+import { Logger, Metrics } from "@stackra/contracts";
 import { isRefusal } from "@stackra/errors";
-import type { ErrorReporter } from "@stackra/errors/contracts";
+import { ErrorReporter } from "@stackra/errors/contracts";
 import type { SavedMethod } from "@stackra/payments/contracts";
 
 import { RenewalOutcome } from "#contracts/enums/renewal-outcome.enum";
@@ -92,38 +94,30 @@ export class SubscriptionService extends Service {
   /** Takes the money. */
   private readonly payments: SubscriptionPayments;
 
-  /** Where a renewal that threw and each sweep's summary are logged, when the host binds one. */
-  private readonly logger: Logger | undefined;
-
-  /** Counts the renewals that threw, when the host binds one. */
-  private readonly metrics: Metrics | undefined;
-
-  /** Where an unexpected renewal error is reported, when the host binds one. */
-  private readonly reporter: ErrorReporter | undefined;
+  /**
+   * Where the optional `Logger`, `Metrics` and `ErrorReporter` of a renewal sweep are read from, when bound. Read at
+   * call time, never injected as ports: an injected port nobody binds would fail the host's boot.
+   */
+  private readonly container: Container | undefined;
 
   /**
    * @param subscriptions - where subscriptions are kept.
    * @param plans - the catalogue.
    * @param payments - takes the money.
-   * @param logger - logs a renewal that threw and each sweep's summary; skipped when unbound.
-   * @param metrics - counts the renewals that threw; skipped when unbound.
-   * @param reporter - reports a renewal that threw; skipped when unbound.
+   * @param container - the container a sweep's `Logger`, `Metrics` and `ErrorReporter` are read from, each only when
+   *   bound (STA-3961); without it a sweep renews the same and records nothing.
    */
   constructor(
     subscriptions: Subscriptions,
     plans: SubscriptionPlans,
     payments: SubscriptionPayments,
-    logger?: Logger,
-    metrics?: Metrics,
-    reporter?: ErrorReporter,
+    container?: Container,
   ) {
     super();
     this.subscriptions = subscriptions;
     this.plans = plans;
     this.payments = payments;
-    this.logger = logger;
-    this.metrics = metrics;
-    this.reporter = reporter;
+    this.container = container;
   }
 
   /**
@@ -262,7 +256,7 @@ export class SubscriptionService extends Service {
     const count = (status: SubscriptionStatus): number =>
       after.filter((subscription) => subscription.status === status && !waiting(subscription))
         .length;
-    this.logger?.info("subscriptions.renewal_sweep", {
+    this.bound(Logger)?.info("subscriptions.renewal_sweep", {
       due: due.length,
       renewed: count(SubscriptionStatus.Active),
       pastDue: count(SubscriptionStatus.PastDue),
@@ -471,13 +465,25 @@ export class SubscriptionService extends Service {
    */
   private renewalThrew(subscription: Subscription, error: unknown): void {
     const code = isRefusal(error) ? error.code : UNEXPECTED;
-    this.logger?.warn("subscriptions.renewal_threw", {
+    this.bound(Logger)?.warn("subscriptions.renewal_threw", {
       subscriptionId: subscription.id,
       status: subscription.status,
       error: code,
     });
-    this.metrics?.counter(RENEWAL_FAILED_METRIC, 1, { error: code });
-    this.reporter?.report(error);
+    this.bound(Metrics)?.counter(RENEWAL_FAILED_METRIC, 1, { error: code });
+    this.bound(ErrorReporter)?.report(error);
+  }
+
+  /** The bound instance of `port` in the injected container, or `undefined` when there is none. */
+  private bound<T extends object>(port: AnyClass<T>): T | undefined {
+    const container = this.container;
+    if (container === undefined) return undefined;
+    try {
+      return container.has(port) ? container.get(port) : undefined;
+    } catch {
+      // A port that cannot be built (a request-scoped one read from a singleton) is skipped like an unbound one.
+      return undefined;
+    }
   }
 
   /** Opens a hosted payment for `price` that saves the method. */
