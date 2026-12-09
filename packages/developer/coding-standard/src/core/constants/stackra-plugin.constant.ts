@@ -13,6 +13,7 @@
  *                     13 and 15); ADR 0127 2026-10-24 note (coding-standard in developer, entry `.`); ADR 0421;
  *                     ADR 0501 (the no-literal-* token rules).
  */
+import { AWS_CLIENT_OPTIONS_RULE } from "./aws-client-options-rule.constant.ts";
 import { BASE_MATCHES_SUFFIX_RULE } from "./base-matches-suffix-rule.constant.ts";
 import { DISABLE_NEEDS_REASON_RULE } from "./disable-needs-reason-rule.constant.ts";
 import { DOCBLOCK_SHAPE_RULE } from "./docblock-shape-rule.constant.ts";
@@ -35,6 +36,7 @@ import { NO_LITERAL_SHADOW_RULE } from "./no-literal-shadow-rule.constant.ts";
 import { NO_LITERAL_Z_INDEX_RULE } from "./no-literal-z-index-rule.constant.ts";
 import { NO_PARAMETER_DECORATOR_RULE } from "./no-parameter-decorator-rule.constant.ts";
 import { NO_RAW_ENV_RULE } from "./no-raw-env-rule.constant.ts";
+import { NO_RAW_FETCH_RULE } from "./no-raw-fetch-rule.constant.ts";
 import { NO_RAW_KEY_LITERAL_RULE } from "./no-raw-key-literal-rule.constant.ts";
 import { NO_TENANT_VOCABULARY_RULE } from "./no-tenant-vocabulary-rule.constant.ts";
 import { ONE_DECLARATION_PER_FILE_RULE } from "./one-declaration-per-file-rule.constant.ts";
@@ -54,6 +56,7 @@ import type { Plugin } from "#core/types/plugin.type";
 export const STACKRA_PLUGIN: Plugin = {
   meta: { name: "stackra" },
   rules: {
+    "aws-client-options": AWS_CLIENT_OPTIONS_RULE,
     "base-matches-suffix": BASE_MATCHES_SUFFIX_RULE,
     "disable-needs-reason": DISABLE_NEEDS_REASON_RULE,
     "docblock-shape": DOCBLOCK_SHAPE_RULE,
@@ -76,6 +79,7 @@ export const STACKRA_PLUGIN: Plugin = {
     "no-literal-z-index": NO_LITERAL_Z_INDEX_RULE,
     "no-parameter-decorator": NO_PARAMETER_DECORATOR_RULE,
     "no-raw-env": NO_RAW_ENV_RULE,
+    "no-raw-fetch": NO_RAW_FETCH_RULE,
     "no-raw-key-literal": NO_RAW_KEY_LITERAL_RULE,
     "no-tenant-vocabulary": NO_TENANT_VOCABULARY_RULE,
     "one-declaration-per-file": ONE_DECLARATION_PER_FILE_RULE,
