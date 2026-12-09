@@ -71,6 +71,11 @@ describe(emitEncoreHttp, () => {
     expect(content).not.toContain("body: Readable.toWeb(req)");
   });
 
+  it("hands serveGuardedCall the socket's peer address, which anonymous rate limits key by (STA-3968)", () => {
+    const content = emitEncoreHttp(BILLING_IR)?.content ?? "";
+    expect(content).toContain("      remoteAddress: req.socket?.remoteAddress,");
+  });
+
   it("hands serveGuardedCall the container its scope step resolves over, and the served options to the call (STA-3274)", () => {
     const content = emitEncoreHttp(BILLING_IR)?.content ?? "";
     for (const line of [

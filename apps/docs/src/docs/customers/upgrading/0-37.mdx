@@ -4,13 +4,13 @@ description: "Move an app from 0.36.x to 0.37.0: the tenant stores move to Postg
 icon: "arrow-up-circle"
 ---
 
-{/* Stackra file contract: Purpose: the upgrade note of the 0.37 release line (ADR 0013 decision 5) for every app on 0.36.x, written ahead of the release from the changesets waiting on main: the change of 0.37.0 that asks something of an app (the tenant stores of @stackra/tenancy in Postgres, and boot refusing a memory tenant store in a deployed environment, ADR 0541; the mobile job's ADR 0545 checks on white-label builds, STA-3734, and the Requirements Center gate, STA-3735), with what changes, how to find it and the exact edit, then the pins, the ordered steps, the checks and the rollback. Modelled on the 0.35 note and keeps its five sections so the release-note rule holds it. Boundary: customer-facing documentation only; the per-package CHANGELOG.md files stay the full record, and a later break of the 0.37 line adds its own change here. Runtime: docs. Governing contract: ADR 0013 (decisions 4 and 5); ADR 0025 (decision 5); ADR 0541; ADR 0266 (decision 2); ADR 0353 (decision 1); ADR 0343; ADR 0239; STA-2835. */}
+{/* Stackra file contract: Purpose: the upgrade note of the 0.37 release line (ADR 0013 decision 5) for every app on 0.36.x, written ahead of the release from the changesets waiting on main: the change of 0.37.0 that asks something of an app (the tenant stores of @stackra/tenancy in Postgres, and boot refusing a memory tenant store in a deployed environment, ADR 0541; the mobile job's ADR 0545 checks on white-label builds, STA-3734, and the Requirements Center gate, STA-3735; anonymous rate limits keyed by address, STA-3968), with what changes, how to find it and the exact edit, then the pins, the ordered steps, the checks and the rollback. Modelled on the 0.35 note and keeps its five sections so the release-note rule holds it. Boundary: customer-facing documentation only; the per-package CHANGELOG.md files stay the full record, and a later break of the 0.37 line adds its own change here. Runtime: docs. Governing contract: ADR 0013 (decisions 4 and 5); ADR 0025 (decision 5); ADR 0541; ADR 0266 (decision 2); ADR 0353 (decision 1); ADR 0343; ADR 0239; STA-2835. */}
 
 From **0.36.x** to **0.37.0** (pending). An app on 0.34 or earlier upgrades to 0.35 first
 ([Upgrade to 0.35](/customers/upgrading/0-35)); 0.36.0 asks nothing of an app. Every `@stackra/*`
 package moves together, so you move them all at once.
 
-Every package is still `0.x`, so these changes ship as a minor release. Two kinds of app have work:
+Every package is still `0.x`, so these changes ship as a minor release. Three kinds of app have work:
 
 - An app that runs `@stackra/tenancy`, `@stackra/identity` or `@stackra/iam` in a service it
   deploys: runway settings per deployed environment (six for the tenant stores, two for
@@ -19,6 +19,8 @@ Every package is still `0.x`, so these changes ship as a minor release. Two kind
 - A product whose root runway has a `mobile.<app>.whiteLabel` block, and whose code starts
   white-label builds: the platform's store accounts no longer take members' apps, and an
   own-account build needs two ports and the member's listing record.
+- An app whose edge Worker calls its API with `forwardedFacts`: pass it the edge signing key, so
+  the services verify the visitor address that anonymous rate limits key by (change 8).
 
 ## What changes
 
@@ -35,6 +37,7 @@ hit needs nothing.
 | 5   | No white-label build under the platform's Google Play account by default | products that built members' Android apps under their account   |
 | 6   | An own-account build checks the Connection, team, listing and answers    | code that starts a white-label build under a member's accounts  |
 | 7   | An own-account build waits on the Requirements Center                    | the same code                                                   |
+| 8   | Anonymous callers are rate-limited by their network address              | edge Workers that call the API with `forwardedFacts`            |
 
 ### Tenancy
 
@@ -263,6 +266,46 @@ gated too, so no own-account binary is built while items are open.
 
 **Edit.** Pass `requirements`, as in the example of change 6.
 
+### Anonymous rate limits
+
+This change comes from the [0217](/adr/0217-api-surfaces-mcp-first-plus-rest-sdks-and-rate-limits)
+amendment of 2026-12-09 (STA-3968). It is a security fix.
+
+**8. Anonymous callers are rate-limited by their network address.** Before 0.37.0 an anonymous call
+with no visitor token got a new actor id every time, and its rate-limit buckets were keyed by that
+id, so a declared limit such as `rateLimit: { perMinute: 5 }` on a sign-in or waitlist action never
+refused it. Now:
+
+- The generated adapters fill the call's client address: the socket's on Node, Cloudflare's
+  `CF-Connecting-IP` on Workers, or `HttpConfig.clientAddressHeader` when you set it to the header
+  your own proxy writes (empty by default; never set it unless every request passes that proxy).
+- The action pipeline keys an anonymous caller's buckets by its network (an IPv6 `/64` counts as
+  one), never by its actor id. Its `by: "tenant"` and per-scope buckets are the tenant's for that
+  network, so one client cannot spend a storefront's whole anonymous quota. Authenticated callers
+  keep the buckets they had.
+- The signed visitor address an edge Worker forwards moves from `Stackra-Visitor`, which was the
+  visitor-token header `stackra-visitor` in another case, to `stackra-forwarded-client`. A service
+  trusts it only after its HMAC verifies under the service's edge signing keys
+  (`STACKRA_EDGE_SIGNING_KEYS`). The old name is still read for this release when it holds a signed
+  address.
+- Runway adds `STACKRA_VISITOR_SIGNING_KEY` and its `_PREVIOUS` rotation slot to every environment's
+  vault layout, so `runway vault ensure` makes them, and `runway validate` refuses a `vault`
+  declaration that leaves a deployed environment out (a warning when the root has no `vault`
+  section).
+
+**Find it.**
+
+```bash
+git grep -n "forwardedFacts" -- '*.ts'
+git grep -n "STACKRA_VISITOR_SIGNING_KEY" -- runway.yaml
+```
+
+**Edit.** Pass `forwardedFacts` the edge signing key your Worker already signs its edge headers
+with, the first of `STACKRA_EDGE_SIGNING_KEYS` (or give `GATEWAY_VISITOR_SIGNING_KEY` that value).
+A key the services do not hold leaves the forwarded address unverified, and the call is keyed by the
+address the gateway sees instead. Behind a proxy of your own on Node, set
+`HttpConfig.clientAddressHeader`. Run `stackra gen` so each Encore adapter passes the socket address.
+
 ## Pins
 
 Set every entry of the `stackra` catalog in `pnpm-workspace.yaml` to **`0.37.0`**, and
@@ -303,6 +346,10 @@ Run them in order, on a branch of their own.
     Move each member built under the platform's App Store or Play account to its own accounts or to
     the picker app (changes 4 and 5).
   </Step>
+  <Step title="Sign the forwarded address with the edge key">
+    Pass `forwardedFacts` your edge signing key, and set `HttpConfig.clientAddressHeader` only
+    behind a proxy of your own (change 8).
+  </Step>
   <Step title="Pass the ports and the member's record">
     Pass `connections` and `requirements`, and send `member` and `listing` with the build event
     (changes 6 and 7).
@@ -325,13 +372,16 @@ Run them in order, on a branch of their own.
   restart.
 - In staging, a dry-run white-label build of a member with its own accounts runs, and the same build
   with a platform App Store account is refused with a message naming ADR 0545.
+- In staging, call an anonymous action that declares `rateLimit: { perMinute: 5 }` six times in a
+  minute without a visitor token: the sixth answer is 429.
 
 ## Roll back
 
 Revert the commit that moved the pins and the lockfile, together with your edits and the regenerated
 files, then run `pnpm install --frozen-lockfile`. 0.36 has no `tenancy.tenant_stores` setting, so
 take those runway lines out with the pins. The new mobile runway keys (`whiteLabel.platform`,
-`whiteLabel.distinctness`) are refused by 0.36 too, so remove them as well.
+`whiteLabel.distinctness`) are refused by 0.36 too, so remove them as well. `HttpConfig.clientAddressHeader`
+is unknown to 0.36 too; on 0.36 anonymous callers are not limited by address again.
 
 The six `tenancy` tables stay in the database. 0.36 neither reads nor drops them, so leave them in
 place: taking 0.37.0 again finds the rows where they were. On 0.36 the stores are in memory again,

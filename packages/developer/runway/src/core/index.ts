@@ -145,6 +145,8 @@ export { secretsStoreSyncLines } from "#core/functions/secrets-store-sync-lines.
 export { secretsStoreRequirementsOf } from "#core/functions/secrets-store-requirements-of.function";
 export { secretsStoreNamesOf } from "#core/functions/secrets-store-names-of.function";
 export { checkSecretsStoreEnvironments } from "#core/functions/check-secrets-store-environments.function";
+export { checkVisitorSigningKey } from "#core/functions/check-visitor-signing-key.function";
+export { visitorSigningKeyWarnings } from "#core/functions/visitor-signing-key-warnings.function";
 export { SECRETS_STORE_NAME_PATTERN } from "#core/constants/secrets-store-name-pattern.constant";
 export { SECRETS_STORE_NAME_RULE } from "#core/constants/secrets-store-name-rule.constant";
 export type { SecretsStoreRequirement } from "#core/types/secrets-store-requirement.type";
@@ -324,6 +326,7 @@ export { deployConfirmation } from "#core/functions/deploy-confirmation.function
 // The vault stage (STA-3858): provision the project and folders, make the declared secrets exist once.
 export { SECRET_GENERATORS } from "#core/constants/secret-generators.constant";
 export { VAULT_DEFAULTS } from "#core/constants/vault-defaults.constant";
+export { VISITOR_SIGNING_SECRETS } from "#core/constants/visitor-signing-secrets.constant";
 export { SecretFormat } from "#core/enums/secret-format.enum";
 export { SecretsStore } from "#core/ports/secrets-store.port";
 export { VaultProvisioner } from "#core/ports/vault-provisioner.port";

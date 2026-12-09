@@ -7,7 +7,9 @@
  *          `serveGuardedCall` (`@stackra/app/server`) reads it under `HttpConfig.maxBodyBytes` and within
  *          `HttpConfig.bodyReadTimeoutMs` (408 past it, so a slow upload never holds a load-shedding place, STA-1467),
  *          runs the guards over the exact bytes, authenticates through `CallAuthenticator` (unless the endpoint states
- *          `credentials: "ignore"`, an inbound webhook), resolves an action's or a query's signed-in
+ *          `credentials: "ignore"`, an inbound webhook), hands it the socket's peer address (`remoteAddress`, the
+ *          client's unless an edge-signed address or the host's trusted proxy header names it, STA-3968), resolves an
+ *          action's or a query's signed-in
  *          caller's scope over the call's `container` (STA-3274) and runs the call, and the answer is written
  *          to the `ServerResponse` (STA-2577), its body piped as it is produced, so a server-sent-events answer streams. It answers an `OPTIONS` preflight with 204
  *          and `corsHeaders(request, CorsConfig)`, and adds the same CORS headers to every other answer, with
@@ -48,7 +50,8 @@
  *                     of 2026-12-05: the served call's scope, STA-3274); ADR 0140 (decisions 1 to 4: the envelope on
  *                     every error answer); ADR 0232 (decision 8: report what was not handled, once); STA-2048; STA-1467
  *                     (load shedding answers 503); ADR 0184 (decisions 1 and 3: the HTTP server
- *                     histogram), STA-2854.
+ *                     histogram), STA-2854; ADR 0217 (amendment of 2026-12-09: anonymous callers are limited by
+ *                     address, STA-3968).
  */
 import { ENCORE_APP_IMPORT } from "#core/constants/encore-app-import.constant";
 import { encoreTypedBridge } from "#core/functions/encore-typed-bridge.function";
@@ -220,6 +223,9 @@ export function emitEncoreHttp(ir: MemberIR): GeneratedFile | undefined {
       "      guard: (guarded) => app.handlers.guard(guarded, container),",
       "      authenticate: (credentials) => new CallAuthenticator(container).authenticate(credentials),",
       "      visitor: (guarded) => new VisitorIdentityService(container.get(VisitorConfig)).resolve(guarded),",
+      "      // The socket's peer: the client's address unless a verified edge signature or the host's trusted proxy",
+      "      // header names it (`HttpConfig.clientAddressHeader`); anonymous rate limits key by it (STA-3968).",
+      "      remoteAddress: req.socket?.remoteAddress,",
       "      // serveGuardedCall resolves an action's or a query's signed-in caller's scope over this container (STA-3274).",
       "      container,",
       "      execute: (input, actor, guarded, options) => call.execute(container, input, actor, guarded, options),",

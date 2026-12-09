@@ -8,7 +8,9 @@
  *          outside the transaction re-confirmed before the commit: a crash after it keeps the key held, a call that
  *          outran its lease after a retry took the key rolls back, one nobody overtook commits); the area and action rate limits (the area bucket plan-sized by `RateLimitBudget`, keyed by (app, scope), a refusal
  *          with its back-off details and a `rate_limited` usage event, the default per-scope and per-hashed-address
- *          buckets of an action with no `rateLimit`, and the window form `{ max, windowSeconds }` of STA-3604); the
+ *          buckets of an action with no `rateLimit`, and the window form `{ max, windowSeconds }` of STA-3604; an
+ *          anonymous caller keyed by its network, never its minted id, a /64 one network, and its per-scope bucket the
+ *          tenant's for its network, STA-3968); the
  *          unit of work with `afterCommit`; the audit entry; the call
  *          context (frozen clock, request facts, registered key, the call's scope, `RequestContext`); the workflow,
  *          signal and job capabilities (the dispatcher sees the scope); interceptors; a query's lighter path; and the
@@ -69,6 +71,7 @@ import {
   IdentityResolver,
   Logger,
   MeterKind,
+  mintPublicId,
   Realm,
   type PublicId,
   RateLimitCapSource,
@@ -412,6 +415,36 @@ class SubmitScopeTicketAction extends Action({
   async handle(): Promise<{ submitted: boolean }> {
     return { submitted: true };
   }
+}
+
+/** Five a minute for each caller, open to anonymous visitors: a waitlist join's shape (STA-3968). */
+class JoinListAction extends Action({
+  key: "list.join",
+  actors: [ActorKind.Anonymous],
+  rateLimit: { perMinute: 5 },
+}) {
+  async handle(): Promise<{ joined: boolean }> {
+    return { joined: true };
+  }
+}
+
+/** Open to anonymous visitors with no `rateLimit` of its own, so the configured default buckets apply (STA-3968). */
+class PeekListAction extends Action({
+  key: "list.peek",
+  actors: [ActorKind.Anonymous],
+}) {
+  async handle(): Promise<{ peeked: boolean }> {
+    return { peeked: true };
+  }
+}
+
+/** A visitor with no visitor token: the transport mints it a new id on every call (STA-3968). */
+function newVisitor(scopeId?: `${string}_${string}`): Actor {
+  return {
+    kind: ActorKind.Anonymous,
+    id: mintPublicId("anon"),
+    ...(scopeId === undefined ? {} : { scopeId }),
+  };
 }
 
 /** Hands out a secret: its output must never land in the idempotency store. */
@@ -1328,8 +1361,75 @@ describe(ActionPipeline, () => {
     await pipeline.execute(GetOrderQuery, { orderId: "ord_1" }, { actor: customer, client });
     expect(keys).toHaveLength(2);
     expect(keys[0]).toBe("action:order.get:scope:ten_1");
-    expect(keys[1]).toMatch(/^action:order\.get:address:[0-9a-f]{64}$/);
+    expect(keys[1]).toMatch(/^action:order\.get:address:net:[0-9a-f]{64}$/);
     expect(keys.join()).not.toContain("203.0.113.7");
+  });
+
+  it("refuses an anonymous caller with no visitor token after its rateLimit, though each call mints a new id (STA-3968)", async () => {
+    const { pipeline } = setup([[JoinListAction, new JoinListAction()]]);
+    const client = { address: "203.0.113.7" };
+    const answers: unknown[] = [];
+    for (let call = 0; call < 20; call += 1)
+      answers.push(
+        await pipeline
+          .execute(JoinListAction, {}, { actor: newVisitor(), client })
+          .then(() => "ok")
+          .catch((error: unknown) => (error instanceof RateLimitedError ? "limited" : error)),
+      );
+    expect(answers.filter((answer) => answer === "ok")).toHaveLength(5);
+    expect(answers.slice(5)).toEqual(Array<string>(15).fill("limited"));
+    // An anonymous call no adapter named an address for is limited too, in one shared bucket, never unlimited.
+    const unnamed = setup([[JoinListAction, new JoinListAction()]]).pipeline;
+    for (let call = 0; call < 5; call += 1)
+      await unnamed.execute(JoinListAction, {}, { actor: newVisitor() });
+    await expect(
+      unnamed.execute(JoinListAction, {}, { actor: newVisitor() }),
+    ).rejects.toBeInstanceOf(RateLimitedError);
+  });
+
+  it("gives two anonymous addresses separate buckets, and one IPv6 /64 one bucket (STA-3968)", async () => {
+    const { pipeline } = setup([[JoinListAction, new JoinListAction()]]);
+    const join = (address: string) =>
+      pipeline.execute(JoinListAction, {}, { actor: newVisitor(), client: { address } });
+    for (let call = 0; call < 5; call += 1) await join("203.0.113.7");
+    await expect(join("203.0.113.7")).rejects.toBeInstanceOf(RateLimitedError);
+    // another address has its own bucket
+    await expect(join("198.51.100.4")).resolves.toEqual({ joined: true });
+    // every address of one /64 is one network: a client cannot rotate through its prefix
+    for (let call = 0; call < 5; call += 1) await join(`2001:db8:1:2::${call + 1}`);
+    await expect(join("2001:db8:1:2:ffff::9")).rejects.toBeInstanceOf(RateLimitedError);
+    await expect(join("2001:db8:1:3::1")).resolves.toEqual({ joined: true });
+  });
+
+  it("keys an anonymous caller's per-scope bucket by the tenant and its network, never the tenant alone (STA-3968)", async () => {
+    const keys: string[] = [];
+    class Keys extends MemoryRateLimitStoreDriver {
+      override async take(key: string, bucket: RateLimitBucket, now: Date) {
+        keys.push(key);
+        return super.take(key, bucket, now);
+      }
+    }
+    const config = Object.assign(new RateLimitConfig(), {
+      areas: {},
+      actionDefault: { perScope: 1, perAddress: 100 },
+    });
+    const { pipeline } = setup([
+      [PeekListAction, new PeekListAction()],
+      [RateLimitConfig, config],
+      [RateLimitStore, new Keys()],
+    ]);
+    const peek = (address: string) =>
+      pipeline.execute(PeekListAction, {}, { actor: newVisitor("ten_1"), client: { address } });
+    await peek("203.0.113.7");
+    await expect(peek("203.0.113.7")).rejects.toBeInstanceOf(RateLimitedError);
+    // a second client of the same storefront is not refused because the first spent its quota
+    await expect(peek("198.51.100.4")).resolves.toEqual({ peeked: true });
+    expect(keys[0]).toMatch(/^action:list\.peek:scope:ten_1:net:[0-9a-f]{64}$/);
+    expect(keys.join()).not.toMatch(/anon_/);
+    // an authenticated caller's per-scope bucket stays the tenant's
+    keys.length = 0;
+    await pipeline.execute(GetOrderQuery, { orderId: "ord_1" }, { actor: customer });
+    expect(keys[0]).toBe("action:order.get:scope:ten_1");
   });
 
   it("sizes a window-form rateLimit by max and windowSeconds, with the right back-off (STA-3604)", async () => {

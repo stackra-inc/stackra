@@ -13,6 +13,8 @@ export { BUILT_IN_DATA_CLASS_PACKAGE } from "#core/constants/built-in-data-class
 export { BUILT_IN_DATA_CLASSES } from "#core/constants/built-in-data-classes.constant";
 export { DATA_CLASS_EFFECT_RANKS } from "#core/constants/data-class-effect-ranks.constant";
 export { DATA_CLASSIFICATION_EFFECTS } from "#core/constants/data-classification-effects.constant";
+export { FORWARDED_CLIENT_HEADER } from "#core/constants/forwarded-client-header.constant";
+export { LEGACY_FORWARDED_CLIENT_HEADER } from "#core/constants/legacy-forwarded-client-header.constant";
 export { Duration } from "#core/constants/duration.constant";
 export { HTTP_SERVER_DURATION } from "#core/constants/http-server-duration.constant";
 export { AesGcmFieldCipherDriver } from "#core/drivers/aes-gcm-field-cipher.driver";
@@ -60,6 +62,7 @@ export { sunsetReached } from "#core/functions/sunset-reached.function";
 export { kmsKeyContext } from "#core/functions/kms-key-context.function";
 export { loosenedEffects } from "#core/functions/loosened-effects.function";
 export { mintPublicId } from "#core/functions/mint-public-id.function";
+export { networkKeyOf } from "#core/functions/network-key-of.function";
 export { strictestEffects } from "#core/functions/strictest-effects.function";
 export { verifySignature } from "#core/functions/verify-signature.function";
 export { wrapScopeKey } from "#core/functions/wrap-scope-key.function";

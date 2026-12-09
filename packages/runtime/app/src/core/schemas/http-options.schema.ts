@@ -4,12 +4,14 @@
  *          reads before any guard runs (a larger one is answered 413), the drain deadline, in seconds: how long a
  *          stopping server waits for its calls in flight before it shuts down anyway, and the load-shedding bulkhead:
  *          how many calls run at once, how many more may queue and for how long, before a call is answered 503
- *          (`AppOverloadedError`), and how long a request body may take to arrive (a slower one is answered 408, so a
- *          slow upload never holds a bulkhead place for long).
+ *          (`AppOverloadedError`), how long a request body may take to arrive (a slower one is answered 408, so a
+ *          slow upload never holds a bulkhead place for long), and the trusted proxy header a client's address is read
+ *          from (STA-3968).
  * Boundary: a shape class; it registers this package's own schema (`HTTP_CONFIG_SCHEMA`) when the module loads.
  * Runtime: isomorphic
  * Governing contract: ADR 0294 (decisions 19 and 26); ADR 0237 (STA-2577 note: raw adapters); ADR 0143 (decision 3:
- *                     draining timeouts); ADR 0140 (`Unavailable` is 503); STA-1467 (load shedding).
+ *                     draining timeouts); ADR 0140 (`Unavailable` is 503); STA-1467 (load shedding); ADR 0217
+ *                     (amendment of 2026-12-09: the client address, STA-3968).
  */
 import { Int, registerSchemas, Schema } from "@stackra/validation";
 
@@ -81,6 +83,15 @@ export class HttpOptions extends Schema {
     max: 600_000,
   })
   bodyReadTimeoutMs = 30_000;
+
+  /**
+   * The request header the host's own proxy writes the client's address in, lower case (`x-real-ip`, or
+   * `x-forwarded-for`, whose right-most entry is read), set only when every request passes that proxy, which overwrites
+   * a client's copy; empty (the default) reads none, and the socket's peer address is the client. A Worker reads
+   * Cloudflare's `CF-Connecting-IP` without it. An edge-signed address (`stackra-forwarded-client`) wins over both.
+   * The action pipeline keys an anonymous caller's rate limits by the address (STA-3968).
+   */
+  clientAddressHeader = "";
 }
 
 registerSchemas([[HttpOptions, HTTP_CONFIG_SCHEMA]]);

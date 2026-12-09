@@ -3,7 +3,7 @@
  * Purpose: `HttpConfig`, the HTTP adapter configuration (key `app.http`): the largest request body a generated adapter
  *          reads before any guard runs, the deadline of the server `createApp`'s drain, and its load-shedding
  *          bulkhead (`maxConcurrentCalls`, `maxQueuedCalls`, `maxQueueWaitMs`) and the body read deadline
- *          (`bodyReadTimeoutMs`).
+ *          (`bodyReadTimeoutMs`), and the trusted proxy header of a client's address (`clientAddressHeader`, STA-3968).
  * Boundary: a configuration class over `HttpOptions` with no env map. A host overrides it as
  *           `class HttpConfig extends BaseHttpConfig` with `override` members only.
  * Runtime: isomorphic

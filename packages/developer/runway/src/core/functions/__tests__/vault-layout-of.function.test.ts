@@ -8,7 +8,8 @@
  *          environments is left out elsewhere; consumers and `from` sources resolve in the same vault environment;
  *          the store copies are only the declared secrets a Worker member binds, under their rendered store names.
  *          The tenant root key ring is declared when an environment selects the `secret` tenant-key driver (renamed by
- *          `rootKeysSecret`) or a member binds it, and an explicit declaration is kept as written.
+ *          `rootKeysSecret`) or a member binds it, and an explicit declaration is kept as written. The visitor
+ *          signing key and its rotation slot are added unless declared (STA-3968).
  *          The schema refuses an entry with both sources or neither, an option its format does not read, a value on
  *          a non-literal, consumers off `scope: platform`, and a short slug.
  * Boundary: test only; pure functions over parsed runways, nothing is read or written.
@@ -60,6 +61,12 @@ const keysConfig = (keys: Record<string, unknown>) => ({
 /** The root key ring specs of a layout. */
 const ringOf = (layout: ReturnType<typeof vaultLayoutOf>) =>
   layout?.secrets.filter((spec) => spec.generate === "tenant-root-keys");
+
+/** The visitor signing secrets of `layout` (STA-3968): name, format, folder and scope. */
+const visitorOf = (layout: ReturnType<typeof vaultLayoutOf>) =>
+  layout?.secrets
+    .filter((spec) => spec.name.startsWith("STACKRA_VISITOR_SIGNING_KEY"))
+    .map((spec) => [spec.name, spec.generate, spec.location.path, spec.scope]);
 
 describe("vaultLayoutOf", () => {
   it("answers no layout for a runway without a vault section", () => {
@@ -146,6 +153,8 @@ describe("vaultLayoutOf", () => {
     expect(staging?.secrets.map((secret) => secret.name)).toEqual([
       "IDENTITY_LOGIN_DIRECTORY_KEY",
       "STACKRA_EDGE_SIGNING_KEYS",
+      "STACKRA_VISITOR_SIGNING_KEY",
+      "STACKRA_VISITOR_SIGNING_KEY_PREVIOUS",
       "ZITADEL_MASTERKEY",
     ]);
     expect(staging?.secrets[0]).toMatchObject({
@@ -253,8 +262,30 @@ describe("the vault section of the root runway", () => {
       ),
       "staging",
     );
-    expect(declared?.secrets.map((spec) => [spec.name, spec.generate])).toEqual([
-      ["STACKRA_TENANT_ROOT_KEYS", "random-32"],
+    expect(
+      declared?.secrets
+        .filter((spec) => spec.name === "STACKRA_TENANT_ROOT_KEYS")
+        .map((spec) => [spec.name, spec.generate]),
+    ).toEqual([["STACKRA_TENANT_ROOT_KEYS", "random-32"]]);
+  });
+
+  it("adds the visitor signing key and its rotation slot unless the section declares them (STA-3968)", () => {
+    expect(visitorOf(vaultLayoutOf(rootWith({}), "staging"))).toEqual([
+      ["STACKRA_VISITOR_SIGNING_KEY", "hmac-key", "/runtime", "product"],
+      ["STACKRA_VISITOR_SIGNING_KEY_PREVIOUS", "rotation-slot", "/runtime", "product"],
+    ]);
+    // a declaration is kept as written, and one limited to other environments is not added back
+    const declared = rootWith({
+      secrets: {
+        STACKRA_VISITOR_SIGNING_KEY: {
+          generate: "hmac-key",
+          path: "/runtime/web",
+          environments: ["production"],
+        },
+      },
+    });
+    expect(visitorOf(vaultLayoutOf(declared, "staging"))).toEqual([
+      ["STACKRA_VISITOR_SIGNING_KEY_PREVIOUS", "rotation-slot", "/runtime", "product"],
     ]);
   });
 });
