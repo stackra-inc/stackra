@@ -40,7 +40,9 @@ warnings and errors always are.
 Before any reporter sees a line, `redact`:
 
 - masks a field whose name, lower-cased with punctuation removed, ends with a built-in credential or personal-data name
-  (`password`, `token`, `apikey`, `email`, `phone`, ...) or with one of `redaction.extraFields`;
+  (`password`, `token`, `apikey`, `secretkey`, `signingkey`, `rootkeys`, `dsn`, `connectionstring`, `databaseurl`,
+  `salt`, `credentials`, `email`, `phone`, ...) or with one of `redaction.extraFields`. A bare `key` is kept: it is the
+  action's locked key on every pipeline line, so each secret key name is listed instead (STA-3977);
 - masks the `@Classified` fields of a shape instance;
 - masks bearer tokens, JWTs, well-known API keys and URL credentials inside any string;
 - turns errors into `{ name, message, stack, cause, ...own fields }`, dates into ISO strings and bigints into strings;
