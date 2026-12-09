@@ -3919,6 +3919,55 @@
       "from": "@stackra/iam"
     },
     {
+      "port": "RoleGrants",
+      "key": "iam.RoleGrants",
+      "candidates": ["memory", "postgres"],
+      "classes": {
+        "memory": {
+          "class": "MemoryRoleGrantsDriver",
+          "from": "@stackra/iam",
+          "deps": [
+            {
+              "class": {
+                "name": "Clock",
+                "from": "@stackra/contracts"
+              }
+            }
+          ]
+        },
+        "postgres": {
+          "class": "PostgresRoleGrantsDriver",
+          "from": "@stackra/iam/node",
+          "deps": [
+            {
+              "class": {
+                "name": "Database",
+                "from": "@stackra/database"
+              }
+            },
+            {
+              "class": {
+                "name": "ScopeTree",
+                "from": "@stackra/scope/contracts"
+              }
+            },
+            {
+              "class": {
+                "name": "Clock",
+                "from": "@stackra/contracts"
+              }
+            }
+          ]
+        }
+      },
+      "selectedBy": "config:iam.iam_stores.grants",
+      "config": {
+        "class": "IamStoresConfig",
+        "from": "@stackra/iam"
+      },
+      "from": "@stackra/iam"
+    },
+    {
       "port": "VisibilityFilter",
       "key": "database.VisibilityFilter",
       "candidates": ["iam"],
@@ -5615,6 +5664,17 @@
     {
       "name": "STACKRA_ENVIRONMENT",
       "kind": "config",
+      "type": "enum",
+      "values": ["dev", "test", "preview", "staging", "production"],
+      "required": false,
+      "config": "iam.iam_stores",
+      "class": "IamStoresConfig",
+      "field": "environment",
+      "from": "@stackra/iam"
+    },
+    {
+      "name": "STACKRA_ENVIRONMENT",
+      "kind": "config",
       "type": "string",
       "required": false,
       "config": "outbox.relay_inbox",
@@ -6369,6 +6429,10 @@
     {
       "id": "notes.0001_create_notes",
       "sha256": "f7cf7e904472a970840a59b16d4eaf2bbfae01ee707830bcbf508daec626b8a3"
+    },
+    {
+      "id": "iam.0002_create_role_grants",
+      "sha256": "a05e8136716550b713e7ac8111f23a77b71186ef6186c4b21c2f232c83c5eb1e"
     }
   ]
 }
