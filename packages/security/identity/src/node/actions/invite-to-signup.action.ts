@@ -15,8 +15,9 @@ import { Action, type ActionContext, Idempotency } from "@stackra/actions";
 import { ActorKind, AssuranceLevel } from "@stackra/contracts";
 
 import { WaitlistEntryPermissions } from "#node/access/waitlist-entry.permissions";
+import { waitlistEntryOutputOf } from "#node/functions/waitlist-entry-output-of.function";
 import type { InviteToSignupInput } from "#node/schemas/invite-to-signup-input.schema";
-import { WaitlistEntryOutput } from "#node/schemas/waitlist-entry-output.schema";
+import type { WaitlistEntryOutput } from "#node/schemas/waitlist-entry-output.schema";
 import type { WaitlistService } from "#node/services/waitlist.service";
 
 /**
@@ -48,10 +49,6 @@ export class InviteToSignupAction extends Action({
   /** Invites the email at the call's instant, in the caller's owner. */
   async handle(input: InviteToSignupInput, ctx: ActionContext): Promise<WaitlistEntryOutput> {
     const entry = await this.waitlist.invite(input.email, ctx.actor.id, ctx.now());
-    return WaitlistEntryOutput.create({
-      entryId: entry.id,
-      status: entry.status,
-      invited: entry.invited,
-    });
+    return waitlistEntryOutputOf(entry);
   }
 }
