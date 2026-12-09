@@ -3,7 +3,8 @@
  * Purpose: `provisionServicePrincipals(input)`, the work of `runway principals <env>` (STA-3586) over a
  *          `ServicePrincipalPlan`: a dry run (the default) prints each principal's service account, its caller's Worker
  *          and key secret, and the principals each member accepts, and calls nothing. An applied run, only in a GitHub
- *          Actions job its OIDC token proves, finds each principal's service account through the `ServiceAccounts`
+ *          Actions job its OIDC token proves or on a runner the root runway accepts for the plan's environment
+ *          (`proveRunner`, ADR 0523 amendment of 2026-12-09), finds each principal's service account through the `ServiceAccounts`
  *          port; for a principal a member of this repository calls with, creates a missing account and, when it was
  *          just created, `rotate` is set, or its longest-lived key is missing or expires within the renewal window
  *          (`SERVICE_PRINCIPAL_SETTINGS.renewWithinDays`, at most half of `keyDays`), issues a key valid for `keyDays`
@@ -21,7 +22,8 @@
  *           refused before any call.
  * Runtime: node
  * Governing contract: ADR 0209 (decision 3); ADR 0482 (decision 7: generated keys written blind); ADR 0542 (decision
- *                     8); ADR 0173; STA-2100 (proved CI jobs); STA-3586.
+ *                     8); ADR 0173; STA-2100 (proved CI jobs); STA-3586; ADR 0523 (amendment of 2026-12-09: proved
+ *                     runners, STA-3856).
  */
 import { SERVICE_PRINCIPAL_SETTINGS } from "#core/constants/service-principal-settings.constant";
 import { RunwayUnresolvedError } from "#core/errors/runway-unresolved.error";
@@ -30,7 +32,7 @@ import type { ServiceAccounts } from "#core/ports/service-accounts.port";
 import type { VaultWriter } from "#core/ports/vault-writer.port";
 import type { RootRunway } from "#core/types/root-runway.type";
 import type { ServicePrincipalPlan } from "#core/types/service-principal-plan.type";
-import { proveGithubJob } from "#node/functions/prove-github-job.function";
+import { proveRunner } from "#node/functions/prove-runner.function";
 import type { ServicePrincipalsOutcome } from "#node/types/service-principals-outcome.type";
 
 /** A day, in milliseconds. */
@@ -41,6 +43,8 @@ const DAY = 86_400_000;
  *
  * @param input.plan - `servicePrincipalPlan`'s answer for the environment.
  * @param input.github - the root runway's `providers.github`, which the CI proof checks the job against.
+ * @param input.providers - the root runway's whole `providers` block, so `providers.runners` can prove a runner too;
+ *                          when given, its `github` wins over `input.github`.
  * @param input.accounts - the identity provider's service accounts.
  * @param input.secrets - where a key file goes: the Worker's secrets (`WranglerWorkerSecretsDriver`).
  * @param input.apply - false prints the plan and calls nothing.
@@ -58,6 +62,7 @@ const DAY = 86_400_000;
 export async function provisionServicePrincipals(input: {
   readonly plan: ServicePrincipalPlan;
   readonly github: NonNullable<RootRunway["providers"]>["github"] | undefined;
+  readonly providers?: Parameters<typeof proveRunner>[0]["providers"];
   readonly accounts: ServiceAccounts;
   readonly secrets: VaultWriter;
   readonly apply: boolean;
@@ -81,9 +86,14 @@ export async function provisionServicePrincipals(input: {
 
   if (input.ci === false)
     throw new RunwayUnresolvedError(
-      `runway principals --apply runs only in a CI job of the repository (proved by its GitHub OIDC token); run it without --apply here to see the plan`,
+      `runway principals --apply runs only in a CI job of the repository (proved by its GitHub OIDC token) or on a runner runway.yaml accepts (providers.runners); run it without --apply here to see the plan`,
     );
-  if (input.ci === undefined) await proveGithubJob({ github: input.github });
+  // A GitHub job of the repository, or a runner accepted for this plan's environment (the build box for staging).
+  if (input.ci === undefined)
+    await proveRunner({
+      providers: input.providers ?? { github: input.github },
+      touches: plan.environment,
+    });
   if (!Number.isInteger(input.keyDays) || input.keyDays < 1 || input.keyDays > 3650)
     throw new RunwayUnresolvedError(`--key-days must be a whole number from 1 to 3650`);
 
