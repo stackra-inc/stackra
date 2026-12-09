@@ -15,8 +15,8 @@ The Stackra Vite preset. It serves the generated `#stackra/*` modules, wires gen
 and turns a member's `stackra.config.ts` plus the options gen writes into one Vite config.
 
 **Tier:** `tier:lib` (`packages/developer/vite-plugin`). One entry, `.`, which runs in Node inside a Vite build.
-Depends on `@stackra/gen` (the class-component pass), `@stackra/runway` (the dev server type), `@stackra/i18n` (the
-locales of the pages), `@stackra/contracts`, and the framework plugins it wires: `@vitejs/plugin-react`,
+Depends on `@stackra/gen` (the class-component pass), `@stackra/i18n` (the locales of the pages),
+`@stackra/contracts` (the target codes and the dev server type, `DevServerOptions`; never `@stackra/runway`, STA-3931), and the framework plugins it wires: `@vitejs/plugin-react`,
 `@tailwindcss/vite`, `@react-router/dev` and `@cloudflare/vite-plugin`. `vite` is a peer, and so are
 `vite-plugin-pwa` and `@sentry/vite-plugin`, both optional: only a member that builds the PWA target adds the first
 (`pnpm add -D vite-plugin-pwa`) and only one that uploads source maps adds the second (`pnpm add -D @sentry/vite-plugin`,
