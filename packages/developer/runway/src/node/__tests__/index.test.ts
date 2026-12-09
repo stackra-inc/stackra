@@ -80,6 +80,7 @@ describe("@stackra/runway/node", () => {
       "MemoryFirebaseDriver",
       "MemoryGoogleCloudDriver",
       "MemoryHyperdriveConfigsDriver",
+      "MemoryIdentityProviderAdminDriver",
       "MemoryPlayConsoleDriver",
       "MemorySentryProjectsDriver",
       "MemoryServiceAccountsDriver",
@@ -101,7 +102,9 @@ describe("@stackra/runway/node", () => {
       "WHITE_LABEL_DISTINCTNESS_DEFAULTS",
       "WranglerEdgeKvDriver",
       "WranglerWorkerSecretsDriver",
+      "ZitadelIdentityProviderAdminDriver",
       "ZitadelServiceAccountsDriver",
+      "applyIdentity",
       "buildProduct",
       "bundleSurfaces",
       "canaryVerdict",
@@ -172,6 +175,7 @@ describe("@stackra/runway/node", () => {
       "workspacePackages",
       "writeCloudflareResourceIds",
       "writeDevFacts",
+      "writeIdentityAudience",
       "writeServicePrincipalRows",
     ]);
     for (const name of Object.keys(node)) expect(Object.keys(core)).not.toContain(name);

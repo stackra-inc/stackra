@@ -3,7 +3,7 @@
  * Purpose: `RUNWAY_COMMANDS`, the `runway` binary's commands on @stackra/console (ADR 0506 decision 8): plan, deploy,
  *          promote, rollback, status, validate, drift, `eas preflight` (STA-3701), `cutover checklist` (STA-3688),
  *          `secrets sync`, `secrets store-check` (STA-3698), `env check` and `env orphans`
- *          (STA-2104), `evidence` (ADR 0533), `migrations:record` (STA-2866), `principals` (STA-3586), `show` (the resolved
+ *          (STA-2104), `evidence` (ADR 0533), `migrations:record` (STA-2866), `principals` (STA-3586), `identity` (the IdP bootstrap, STA-3856), `show` (the resolved
  *          configuration, plan item A42) and the image step `image:publish` / `image:verify` (STA-609,
  *          ADR 0174), `data` (Figentra Data's lifecycle, ADR 0544) and `resources` (the Cloudflare queues, R2 buckets and KV
  *          namespaces the Worker members declare, STA-3856). No passthrough command is left.
@@ -21,6 +21,7 @@ import { RunwayDriftCommand } from "#node/commands/runway-drift.command";
 import { RunwayEnvCheckCommand } from "#node/commands/runway-env-check.command";
 import { RunwayEnvOrphansCommand } from "#node/commands/runway-env-orphans.command";
 import { RunwayEvidenceCommand } from "#node/commands/runway-evidence.command";
+import { RunwayIdentityCommand } from "#node/commands/runway-identity.command";
 import { RunwayImagePublishCommand } from "#node/commands/runway-image-publish.command";
 import { RunwayImageVerifyCommand } from "#node/commands/runway-image-verify.command";
 import { RunwayMigrationsRecordCommand } from "#node/commands/runway-migrations-record.command";
@@ -56,6 +57,7 @@ export const RUNWAY_COMMANDS: readonly CommandClass[] = Object.freeze([
   RunwayEvidenceCommand,
   RunwayMigrationsRecordCommand,
   RunwayPrincipalsCommand,
+  RunwayIdentityCommand,
   RunwayImagePublishCommand,
   RunwayImageVerifyCommand,
   RunwayDataCommand,

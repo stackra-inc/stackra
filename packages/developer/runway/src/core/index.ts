@@ -31,6 +31,8 @@
  *          member's own destination check (`checkServiceDestinations`, `plannedServiceDestinations`, ADR 0542
  *          decision 2), the service principals of `runway principals` (STA-3586: the `ServiceAccounts` port,
  *          `SERVICE_PRINCIPAL_SETTINGS`, `serviceAccountNameOf`, `servicePrincipalPlan`, `servicePrincipalRowsOf`),
+ *          the identity provider's bootstrap of `runway identity` (STA-3856: the `IdentityProviderAdmin` port,
+ *          `IDENTITY_BOOTSTRAP_SETTINGS`, `identityApplyPlan` and its types),
  *          the production watch (STA-3695: `prodWatchPlan`, `prodWatchUnits`, `PROD_WATCH_DEFAULTS`), Figentra Data
  *          (ADR 0544, STA-3616: the `DatabaseCluster`, `DatabaseProvisioner`, `HyperdriveConfigs` and
  *          `DatabaseBackups` ports, the cluster and database schemas and defaults, `planData`, `applyData`,
@@ -65,6 +67,12 @@ export { servicePrincipalRowsOf } from "#core/functions/service-principal-rows-o
 export type { ServiceAccountKey } from "#core/types/service-account-key.type";
 export type { PlannedServicePrincipal } from "#core/types/planned-service-principal.type";
 export type { ServicePrincipalPlan } from "#core/types/service-principal-plan.type";
+export { IDENTITY_BOOTSTRAP_SETTINGS } from "#core/constants/identity-bootstrap-settings.constant";
+export { identityApplyPlan } from "#core/functions/identity-apply-plan.function";
+export type { IdentityApplyPlan } from "#core/types/identity-apply-plan.type";
+export type { IdentityAppSpec } from "#core/types/identity-app-spec.type";
+export type { IdentityAppLive } from "#core/types/identity-app-live.type";
+export type { IdentityEventsSpec } from "#core/types/identity-events-spec.type";
 export type { ServicePrincipalRow } from "#core/types/service-principal-row.type";
 export { WORKER_VERSION } from "#core/constants/worker-version.constant";
 export { WORKERS_SERVICE_CONFIG } from "#core/constants/workers-service-config.constant";
@@ -238,6 +246,7 @@ export { AppleDeveloper } from "#core/ports/apple-developer.port";
 export { ExpoProjects } from "#core/ports/expo-projects.port";
 export { Firebase } from "#core/ports/firebase.port";
 export { GoogleCloud } from "#core/ports/google-cloud.port";
+export { IdentityProviderAdmin } from "#core/ports/identity-provider-admin.port";
 export { PlayConsole } from "#core/ports/play-console.port";
 export { PreviewDatabaseBrancher } from "#core/ports/preview-database-brancher.port";
 export { RunwayProvider } from "#core/ports/runway-provider.port";
