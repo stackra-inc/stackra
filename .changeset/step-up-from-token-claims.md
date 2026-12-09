@@ -16,4 +16,4 @@ it as `CallAuthData.assurance`; `serveGuardedCall` and `servedCallOptions` add i
 a job or the system is not asked; a service, API client, webhook or anonymous caller alone is refused `forbidden`
 unless the action lists its kind in the new `stepUpExemptActors` option (`service`, `api_client` or `webhook` only,
 beside a `stepUp` level). `identity.operator.bootstrap`, `identity.session.end_user`, `identity.login_policy.set` and
-`privacy.hold.release` list `service`. See the 0.38 upgrade note, change 1.
+`privacy.hold.release` list `service`. See the 0.38 upgrade note, "Step-up".
