@@ -68,6 +68,7 @@
     "lint": "stackra lint",
     "test": "stackra test",
     "test:int": "stackra test --tier int",
+    "test:coverage": "stackra test --coverage",
     "format": "oxfmt --write .",
     "format:check": "oxfmt --check .",
     "clean": "rm -rf dist coverage .turbo .stackra"
