@@ -3,9 +3,13 @@
  * Purpose: `PostgresSettingRevisionStoreDriver`, the server's `SettingRevisionStore`: keeps revisions in
  *          `settings.stored_setting_revisions` through `StoredSettingRevisionService` and hands each row on as a
  *          `SettingRevision` (its public id as the id, times as ISO-8601).
- * Boundary: reads and writes in the caller's transaction; the holder is the target's, never request input.
+ * Boundary: reads and writes in the caller's transaction; the holder is the target's, never request input. It lists
+ *           `worker` in `runtimes` (ADR 0542 decision 5): it reaches Postgres only through the model service
+ *           (`Database`, on Hyperdrive on Workers) and imports no Node built-in, so a Workers service that selects it
+ *           (`settings.revisions: postgres`) keeps its revisions in the same table as the engine (STA-3883).
  * Runtime: node
- * Governing contract: ADR 0213 (decision 5); ADR 0142 (drivers behind a port); ADR 0294 (decision 16).
+ * Governing contract: ADR 0213 (decision 5); ADR 0142 (drivers behind a port); ADR 0294 (decision 16); ADR 0542
+ *                     (decision 5).
  */
 import { Driver } from "@stackra/container";
 
@@ -49,7 +53,9 @@ function revisionOf(row: StoredSettingRevision): SettingRevision {
  * @example
  * const resolver = new SettingsResolver(values, floors, revisionStore, clock);
  */
-export class PostgresSettingRevisionStoreDriver extends Driver(SettingRevisionStore) {
+export class PostgresSettingRevisionStoreDriver extends Driver(SettingRevisionStore, {
+  runtimes: ["node", "worker"],
+}) {
   /** The table's service. */
   private readonly rows: StoredSettingRevisionService;
 

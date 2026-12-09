@@ -160,10 +160,12 @@ pack with one revision per group. `SettingsPromotableDriver` is settings' `Promo
 ## Choosing the drivers
 
 `SettingsConfig` (key `settings`, exported with `SettingsConfig$` and `SettingsConfigOptions` from `.`) picks them:
-`store` is the `SettingValueStore` driver (`memory` or `postgres`) and `floors` the `SettingFloorSource` driver
-(`market_pack`, `memory` or `registered_floor_guard`). Both are `memory` unless config says otherwise, so a service
-boots with no settings config; production sets `store: postgres` and `floors: registered_floor_guard` in its runway
-values.
+`store` is the `SettingValueStore` driver (`memory` or `postgres`), `revisions` the `SettingRevisionStore` driver
+(`memory` or `postgres`) and `floors` the `SettingFloorSource` driver (`market_pack`, `memory` or
+`registered_floor_guard`). All three are `memory` unless config says otherwise, so a service boots with no settings
+config; production sets `store: postgres`, `revisions: postgres` and `floors: registered_floor_guard` in its runway
+values. Both Postgres stores also load on Cloudflare Workers (through Hyperdrive), so a Workers service selects them the
+same way and gen does not refuse it.
 
 ## The stored values
 

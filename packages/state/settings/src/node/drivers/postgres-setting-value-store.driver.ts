@@ -4,10 +4,13 @@
  *          through `StoredSettingService` and hands each row on as a layer naming its holder; a write runs the shared
  *          lock check against the rows above its holder, then stores; a remove drops paths from the holder's row.
  * Boundary: reads and writes in the caller's transaction and scope session; the node chain comes from the target's
- *           node or the session's, never from request input. It adds no filter beyond the ancestor chain.
+ *           node or the session's, never from request input. It adds no filter beyond the ancestor chain. It lists
+ *           `worker` in `runtimes` (ADR 0542 decision 5): it reaches Postgres only through the model service
+ *           (`Database`, on Hyperdrive on Workers) and imports no Node built-in, so a Workers environment that selects
+ *           it (`settings.store: postgres`) is not refused by gen (STA-3883).
  * Runtime: node
  * Governing contract: ADR 0213 (decisions 1 and 2); ADR 0327 (decisions 3 and 9); ADR 0142 (drivers behind a port);
- *                     ADR 0294 (decision 16).
+ *                     ADR 0294 (decision 16); ADR 0542 (decision 5).
  */
 import { Driver } from "@stackra/container";
 
@@ -36,7 +39,9 @@ const isOwn = (row: StoredSetting, target: SettingTarget): boolean =>
  * @example
  * await database.withScope(scope, () => new SettingsReader(store).get(OrdersSettings));
  */
-export class PostgresSettingValueStoreDriver extends Driver(SettingValueStore) {
+export class PostgresSettingValueStoreDriver extends Driver(SettingValueStore, {
+  runtimes: ["node", "worker"],
+}) {
   /** The table's service. */
   private readonly settings: StoredSettingService;
 
