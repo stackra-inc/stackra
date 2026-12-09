@@ -1,6 +1,6 @@
 /**
  * Stackra file contract:
- * Purpose: `NewCommand`, the `new` tool of the local MCP: runs `stackra new <kind> <name>` with the options the CLI
+ * Purpose: `NewToolCommand`, the `new` tool of the local MCP: runs `stackra new <kind> <name>` with the options the CLI
  *          takes for it, where `kind` is one of the kinds the host says `stackra new` takes (the CLI passes its own
  *          `newKinds()`: the member, `ui-package`, `app:*` and feature kinds) and `name` is kebab-case, and returns the
  *          run with its output (the files written, or why it refused). A feature kind (`module`, `model`, `migration`,
@@ -26,7 +26,7 @@ const KEBAB = /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/;
 const KIND = /^[a-z][a-z0-9]*([:-][a-z0-9]+)*$/;
 
 /** Creates a member. */
-export class NewCommand extends Command({
+export class NewToolCommand extends Command({
   name: "new",
   description:
     "Create a member with `stackra new <kind> <name>` (a package, UI package, service, seed pack, tooling preset or " +

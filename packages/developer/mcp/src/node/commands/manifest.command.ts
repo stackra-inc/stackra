@@ -12,7 +12,7 @@ import { Command, CommandError, Option, type CommandIo } from "@stackra/console"
 import { Str } from "@stackra/validation";
 
 import { readMembers } from "#node/functions/read-members.function";
-import { resolveMember } from "#node/functions/resolve-member.function";
+import { resolveToolMember } from "#node/functions/resolve-tool-member.function";
 
 /** Reads the committed manifests. */
 export class ManifestCommand extends Command({
@@ -42,7 +42,7 @@ export class ManifestCommand extends Command({
   /** The manifests, or the one section of each. */
   handle(io: CommandIo): unknown {
     const members =
-      this.member === undefined ? readMembers(io.cwd) : [resolveMember(io.cwd, this.member)];
+      this.member === undefined ? readMembers(io.cwd) : [resolveToolMember(io.cwd, this.member)];
     const manifests = members.flatMap((member) =>
       member.manifest === undefined ? [] : [member.manifest],
     );

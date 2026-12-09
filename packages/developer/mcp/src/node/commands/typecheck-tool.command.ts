@@ -1,6 +1,6 @@
 /**
  * Stackra file contract:
- * Purpose: `TypecheckCommand`, the `typecheck` tool of the local MCP: runs `stackra typecheck` (gen first, then the
+ * Purpose: `TypecheckToolCommand`, the `typecheck` tool of the local MCP: runs `stackra typecheck` (gen first, then the
  *          member's type check; every member through Turborepo at the root) and returns the run with each TypeScript
  *          diagnostic (file, line, column, code, message) read from its output.
  * Boundary: runs through the CLI runner only; it writes what gen writes and nothing else.
@@ -16,7 +16,7 @@ import { runToolCommand } from "#node/functions/run-tool-command.function";
 import type { DevToolHost } from "#core/ports/dev-tool-host.port";
 
 /** Runs `stackra typecheck` as a tool. */
-export class TypecheckCommand extends Command({
+export class TypecheckToolCommand extends Command({
   name: "typecheck",
   description:
     "Run `stackra typecheck` (gen, then the type check) for the repository or one member; returns each diagnostic",

@@ -41,8 +41,8 @@
       "hidden": false,
       "audit": false,
       "bin": true,
-      "class": "CheckCommand",
-      "file": "src/node/commands/check.command.ts",
+      "class": "CheckToolCommand",
+      "file": "src/node/commands/check-tool.command.ts",
       "entry": "node"
     },
     {
@@ -51,8 +51,8 @@
       "hidden": false,
       "audit": false,
       "bin": true,
-      "class": "GenCommand",
-      "file": "src/node/commands/gen.command.ts",
+      "class": "GenToolCommand",
+      "file": "src/node/commands/gen-tool.command.ts",
       "entry": "node"
     },
     {
@@ -61,8 +61,8 @@
       "hidden": false,
       "audit": false,
       "bin": true,
-      "class": "LintCommand",
-      "file": "src/node/commands/lint.command.ts",
+      "class": "LintToolCommand",
+      "file": "src/node/commands/lint-tool.command.ts",
       "entry": "node"
     },
     {
@@ -81,8 +81,8 @@
       "hidden": false,
       "audit": false,
       "bin": true,
-      "class": "NewCommand",
-      "file": "src/node/commands/new.command.ts",
+      "class": "NewToolCommand",
+      "file": "src/node/commands/new-tool.command.ts",
       "entry": "node"
     },
     {
@@ -101,8 +101,8 @@
       "hidden": false,
       "audit": false,
       "bin": true,
-      "class": "TestCommand",
-      "file": "src/node/commands/test.command.ts",
+      "class": "TestToolCommand",
+      "file": "src/node/commands/test-tool.command.ts",
       "entry": "node"
     },
     {
@@ -111,8 +111,8 @@
       "hidden": false,
       "audit": false,
       "bin": true,
-      "class": "TypecheckCommand",
-      "file": "src/node/commands/typecheck.command.ts",
+      "class": "TypecheckToolCommand",
+      "file": "src/node/commands/typecheck-tool.command.ts",
       "entry": "node"
     },
     {
@@ -121,8 +121,8 @@
       "hidden": false,
       "audit": false,
       "bin": true,
-      "class": "ValidateCommand",
-      "file": "src/node/commands/validate.command.ts",
+      "class": "ValidateToolCommand",
+      "file": "src/node/commands/validate-tool.command.ts",
       "entry": "node"
     },
     {
@@ -131,8 +131,8 @@
       "hidden": false,
       "audit": false,
       "bin": true,
-      "class": "VerifyCommand",
-      "file": "src/node/commands/verify.command.ts",
+      "class": "VerifyToolCommand",
+      "file": "src/node/commands/verify-tool.command.ts",
       "entry": "node"
     }
   ],

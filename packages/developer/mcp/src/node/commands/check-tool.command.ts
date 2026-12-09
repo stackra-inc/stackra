@@ -1,6 +1,6 @@
 /**
  * Stackra file contract:
- * Purpose: `CheckCommand`, the `check` tool of the local MCP: runs `stackra check --format=json` (the quality gate),
+ * Purpose: `CheckToolCommand`, the `check` tool of the local MCP: runs `stackra check --format=json` (the quality gate),
  *          all phases or the ones picked or skipped, optionally over the changed files only, past a failed phase, or
  *          with the tests, and returns the run with its findings and their counts by phase and severity.
  * Boundary: runs through the CLI runner only and never fixes (`--fix` is not offered). `findings` is null when the
@@ -17,7 +17,7 @@ import { runToolCommand } from "#node/functions/run-tool-command.function";
 import type { DevToolHost } from "#core/ports/dev-tool-host.port";
 
 /** Runs the quality gate. */
-export class CheckCommand extends Command({
+export class CheckToolCommand extends Command({
   name: "check",
   description:
     "Run `stackra check` (config, format, spelling, secrets, structure, docs, lint, bypass, hooks, gen, " +

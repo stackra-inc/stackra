@@ -14,7 +14,7 @@ import { stripVTControlCharacters } from "node:util";
 import type { DevToolHost } from "#core/ports/dev-tool-host.port";
 import { OUTPUT_LIMIT } from "#node/constants/output-limit.constant";
 import type { ToolRunResult } from "#node/types/tool-run-result.type";
-import type { ManifestMember } from "#node/types/manifest-member.type";
+import type { ToolMember } from "#node/types/tool-member.type";
 
 /**
  * Runs `stackra <args>` and resolves with its structured result and its full plain output.
@@ -30,7 +30,7 @@ export async function toolRun(
   host: DevToolHost,
   root: string,
   args: readonly string[],
-  member?: ManifestMember,
+  member?: ToolMember,
 ): Promise<{ readonly result: ToolRunResult; readonly output: string }> {
   const started = performance.now();
   const outcome = await host.run(

@@ -12,28 +12,28 @@
 import type { CommandClass } from "@stackra/console";
 
 import { AppInfoCommand } from "#node/commands/app-info.command";
-import { CheckCommand } from "#node/commands/check.command";
-import { GenCommand } from "#node/commands/gen.command";
-import { LintCommand } from "#node/commands/lint.command";
+import { CheckToolCommand } from "#node/commands/check-tool.command";
+import { GenToolCommand } from "#node/commands/gen-tool.command";
+import { LintToolCommand } from "#node/commands/lint-tool.command";
 import { ManifestCommand } from "#node/commands/manifest.command";
-import { NewCommand } from "#node/commands/new.command";
+import { NewToolCommand } from "#node/commands/new-tool.command";
 import { RoutesCommand } from "#node/commands/routes.command";
-import { TestCommand } from "#node/commands/test.command";
-import { TypecheckCommand } from "#node/commands/typecheck.command";
-import { ValidateCommand } from "#node/commands/validate.command";
-import { VerifyCommand } from "#node/commands/verify.command";
+import { TestToolCommand } from "#node/commands/test-tool.command";
+import { TypecheckToolCommand } from "#node/commands/typecheck-tool.command";
+import { ValidateToolCommand } from "#node/commands/validate-tool.command";
+import { VerifyToolCommand } from "#node/commands/verify-tool.command";
 
 /** The local MCP's own tool commands. */
 export const DEV_TOOL_COMMANDS: readonly CommandClass[] = [
   AppInfoCommand,
   ManifestCommand,
   RoutesCommand,
-  NewCommand,
-  GenCommand,
-  ValidateCommand,
-  CheckCommand,
-  VerifyCommand,
-  TestCommand,
-  TypecheckCommand,
-  LintCommand,
+  NewToolCommand,
+  GenToolCommand,
+  ValidateToolCommand,
+  CheckToolCommand,
+  VerifyToolCommand,
+  TestToolCommand,
+  TypecheckToolCommand,
+  LintToolCommand,
 ];

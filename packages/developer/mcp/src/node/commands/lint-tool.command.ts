@@ -1,6 +1,6 @@
 /**
  * Stackra file contract:
- * Purpose: `LintCommand`, the `lint` tool of the local MCP: runs `stackra lint` (oxlint; a docs app builds its site
+ * Purpose: `LintToolCommand`, the `lint` tool of the local MCP: runs `stackra lint` (oxlint; a docs app builds its site
  *          first) for the repository or one member and returns the run with each finding (file, line, column, rule,
  *          message, severity) read from its output.
  * Boundary: runs through the CLI runner only and never fixes: no `--fix` reaches the linter. Not read-only, because a
@@ -17,7 +17,7 @@ import { runToolCommand } from "#node/functions/run-tool-command.function";
 import type { DevToolHost } from "#core/ports/dev-tool-host.port";
 
 /** Runs `stackra lint` as a tool. */
-export class LintCommand extends Command({
+export class LintToolCommand extends Command({
   name: "lint",
   description:
     "Run `stackra lint` (oxlint, no fixes) for the repository or one member; returns each finding",

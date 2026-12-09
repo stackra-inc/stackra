@@ -14,7 +14,7 @@ import { join } from "node:path";
 
 import type { StackraManifest } from "@stackra/contracts";
 
-import type { ManifestMember } from "#node/types/manifest-member.type";
+import type { ToolMember } from "#node/types/tool-member.type";
 
 /** The sub-folders of `folder` (relative to `root`), sorted; none when it is missing. */
 const folders = (root: string, folder: string): string[] =>
@@ -38,7 +38,7 @@ const json = (file: string): unknown =>
  * @example
  * readMembers(process.cwd()).flatMap((member) => member.manifest?.actions ?? []);
  */
-export function readMembers(root: string): ManifestMember[] {
+export function readMembers(root: string): ToolMember[] {
   return [
     ...folders(root, "apps"),
     ...folders(root, "packages").flatMap((category) => folders(root, category)),

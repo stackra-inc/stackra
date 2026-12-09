@@ -13,7 +13,7 @@ import { CommandError, type CommandIo } from "@stackra/console";
 
 import type { DevToolHost } from "#core/ports/dev-tool-host.port";
 
-import { resolveMember } from "#node/functions/resolve-member.function";
+import { resolveToolMember } from "#node/functions/resolve-tool-member.function";
 import { toolRun } from "#node/functions/tool-run.function";
 
 /**
@@ -39,7 +39,8 @@ export async function runToolCommand(
 ): Promise<number> {
   if (host === undefined)
     throw new CommandError("This tool runs inside the local MCP only", { fix: "stackra mcp" });
-  const member = options.member === undefined ? undefined : resolveMember(io.cwd, options.member);
+  const member =
+    options.member === undefined ? undefined : resolveToolMember(io.cwd, options.member);
   const { result, output } = await toolRun(host, io.cwd, args, member);
   io.output.json({ ...result, ...options.read?.(output) });
   return result.ok ? 0 : 1;
