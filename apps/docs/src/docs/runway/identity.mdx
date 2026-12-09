@@ -27,6 +27,8 @@ The `bootstrap` block sits beside the instances in `providers.zitadel`. Names le
 comments.
 
 ```yaml
+vault:
+  project: acme-platform # this product's vault project (runway vault ensure makes it)
 providers:
   zitadel:
     instances:
@@ -60,8 +62,7 @@ providers:
         secret: IDENTITY_IDP_EVENTS_SIGNING_KEY # default
       vault:
         staging:
-          - acme-platform/staging:/runtime
-          - path: acme-billing/staging:/runtime # a consumer takes only what it needs
+          - project: acme-billing # a consumer takes only what it needs
             names:
               - STACKRA_BEARER_AUDIENCE
               - IDENTITY_BFF_CLIENT_SECRET
@@ -70,9 +71,13 @@ providers:
 ```
 
 - Exactly one instance must serve the environment. Its apps take the callbacks of every environment it serves, and
-  its values go to the vault locations of every environment it serves.
-- A vault location is `<project>/<environment>:/<path>`. A location with `names` takes only those names. One without
-  takes every name.
+  its values go to the vault folders of every environment it serves.
+- Every value goes to this product's own `/runtime`, in the project of the root `vault` section. The vault environment
+  of each runway environment comes from that section, as `runway vault ensure` uses it. `production` is `prod`, and
+  `preview` shares `staging`.
+- `bootstrap.vault` adds other products' folders per runway environment: a `project`, a `path` (default `/runtime`)
+  and optionally the `names` it takes. It never names a vault environment. Without a root `vault` section, each entry
+  names its `project`.
 - Any secret field takes one name or a list. Each name in the list gets the same value.
 - `admin: false` skips the admin user. Leaving out `events` skips the target.
 - An app with no callback on the instance (and no device code) is left off it.

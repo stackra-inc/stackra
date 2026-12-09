@@ -5,13 +5,14 @@
  *          and the `bootstrap` block: the organisation and project names, the vault name of the project id, one OIDC
  *          app per member key with its kind and its redirect URIs per environment (and, for a BFF, the vault names of
  *          its client secret), the admin machine user, the auth-events Actions v2 target with its endpoint per
- *          instance, and the vault locations per environment each value is copied into, optionally narrowed to the
- *          names a consumer needs (a billing product takes four).
+ *          instance, and the other products' vault folders per environment each value is also copied into, optionally
+ *          narrowed to the names a consumer needs (a billing product takes four).
  * Boundary: internal; `identityApplyPlan` checks `providers.zitadel` with it, because the root runway schema keeps
  *           every provider block open for its owner. Strict, so a misspelt key fails; the cross-field rules (a vault
  *           name used for two values, a native app with a secret) are `identityApplyPlan`'s. Names only: a vault
- *           location is `<project>/<environment>:/<path>` (the `VaultWriter` path), and every secret field holds a
- *           SCREAMING_SNAKE name, never a value.
+ *           folder is a project and a path, never an environment, since `identityApplyPlan` maps each runway
+ *           environment to its vault environment through `vaultLayoutOf` (`production` is `prod`, STA-3858); every
+ *           secret field holds a SCREAMING_SNAKE name, never a value.
  * Runtime: isomorphic
  * Governing contract: ADR 0206 (decisions 4, 5 and 8); ADR 0290 (decision 8); ADR 0296 (decision 2: vendors are root
  *                     facts); ADR 0173; ADR 0544 (decision 7: the vault path); STA-3856.
@@ -44,12 +45,12 @@ const DISPLAY = z.string().trim().min(1);
 /** The URIs of one app per runway environment. */
 const URIS = z.partialRecord(ENVIRONMENT, z.array(z.string().min(1)).min(1));
 
-/** A vault location, `<project>/<environment>:/<path>`, the form the `VaultWriter` drivers take. */
-const VAULT_PATH = z
+/** An absolute vault folder (`/runtime`), as the root runway's `vault` section takes it. */
+const VAULT_FOLDER = z
   .string()
   .regex(
-    /^[a-z0-9][a-z0-9-]*\/[a-z0-9][a-z0-9-]*:\/[A-Za-z0-9/_-]*$/,
-    "Expected <project>/<environment>:/<path> (acme-platform/staging:/runtime)",
+    /^\/(?:[a-z0-9_-]+(?:\/[a-z0-9_-]+)*)?$/,
+    "Expected an absolute vault path such as /runtime",
   );
 
 /** The instance roles an admin may hold: ZITADEL's `IAM_*` member roles in snake_case. */
@@ -126,18 +127,28 @@ export const IDENTITY_BOOTSTRAP_SCHEMA = z.strictObject({
           timeoutSeconds: z.number().int().min(1).max(60).optional(),
         })
         .optional(),
-      /** Where each value goes, per environment: a location, or a location narrowed to some names. */
-      vault: z.partialRecord(
-        ENVIRONMENT,
-        z
-          .array(
-            z.union([
-              VAULT_PATH,
-              z.strictObject({ path: VAULT_PATH, names: z.array(NAME).min(1).optional() }),
-            ]),
-          )
-          .min(1),
-      ),
+      /**
+       * The folders each value is also copied into, per runway environment, beside this product's own `/runtime`
+       * (the root runway's `vault` section): a project (default this product's), a folder (default `/runtime`) and
+       * optionally the names it takes. The vault environment comes from `vaultLayoutOf`, never from here.
+       */
+      vault: z
+        .partialRecord(
+          ENVIRONMENT,
+          z
+            .array(
+              z.strictObject({
+                project: z
+                  .string()
+                  .regex(/^[a-z][a-z0-9-]*$/, "Expected a lower-case project name")
+                  .optional(),
+                path: VAULT_FOLDER.optional(),
+                names: z.array(NAME).min(1).optional(),
+              }),
+            )
+            .min(1),
+        )
+        .default({}),
     })
     .optional(),
 });

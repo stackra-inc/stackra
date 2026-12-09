@@ -1,11 +1,13 @@
 /**
  * Stackra file contract:
  * Purpose: unit tests of `identityApplyPlan` (STA-3856): staging resolves to the instance serving it, with the callbacks
- *          and vault locations of every environment that instance serves, the default names and roles filled in, a
- *          consumer location narrowed to its names, and a BFF's `http://` callback in dev mode; and every refusal names
- *          its path (no block, no bootstrap, no instance or two, a native app with a secret, one name for two values,
- *          a narrowed name no value has, no events endpoint for the instance, no vault location, a production
- *          `http://` callback, an unknown environment).
+ *          and vault locations of every environment that instance serves (this product's own `/runtime` in the vault
+ *          environment `vaultLayoutOf` maps it to: `production` is `prod`, `preview` shares `staging`), the default
+ *          names and roles filled in, a consumer folder narrowed to its names, and a BFF's `http://` callback in dev
+ *          mode; and every refusal names its path (no block, no bootstrap, no instance or two, a native app with a
+ *          secret, one name for two values, a narrowed name no value has, no events endpoint for the instance, a folder
+ *          with no project and no vault section, no vault location, a production `http://` callback, an unknown
+ *          environment).
  * Boundary: test only; the root runway is checked by `parseRunway`, as `readRunway` would.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0206 (decision 8); ADR 0290 (decision 8); STA-3856.
@@ -41,15 +43,9 @@ const BOOTSTRAP = {
     },
   },
   vault: {
-    dev: ["acme-platform/dev:/runtime"],
     staging: [
-      "acme-platform/staging:/runtime",
-      {
-        path: "acme-billing/staging:/runtime",
-        names: ["STACKRA_BEARER_AUDIENCE", "IDENTITY_BFF_CLIENT_SECRET"],
-      },
+      { project: "acme-billing", names: ["STACKRA_BEARER_AUDIENCE", "IDENTITY_BFF_CLIENT_SECRET"] },
     ],
-    production: ["acme-platform/production:/runtime"],
   },
 };
 
@@ -59,12 +55,13 @@ const INSTANCES = {
   prod: { domain: "id.acme.example", environments: ["production"] },
 };
 
-/** A root runway with `zitadel` as its block. */
-function rootWith(zitadel?: unknown): RootRunway {
+/** A root runway with `zitadel` as its block and, unless `vault` is false, the product's vault section. */
+function rootWith(zitadel?: unknown, vault = true): RootRunway {
   return parseRunway("root", {
     version: 3,
     project: "os",
     environments: {},
+    ...(vault ? { vault: { project: "acme-platform" } } : {}),
     ...(zitadel === undefined ? {} : { providers: { zitadel } }),
   });
 }
@@ -169,7 +166,8 @@ describe(identityApplyPlan, () => {
       tokenDays: 90,
     });
     expect(plan.events?.endpoint).toBe("https://identity.acme.example/idp/events");
-    expect(plan.vault).toEqual([{ path: "acme-platform/production:/runtime", names: null }]);
+    // The vault names production `prod` (vaultLayoutOf): the values land where `runway vault ensure` made the folder.
+    expect(plan.vault).toEqual([{ path: "acme-platform/prod:/runtime", names: null }]);
   });
 
   it("leaves the admin and the target out when the block turns them off", () => {
@@ -200,8 +198,8 @@ describe(identityApplyPlan, () => {
   });
 
   it("refuses an invalid block, naming the path", () => {
-    expect(pathsOf(withBootstrap({ vault: { staging: ["not a path"] } }))).toEqual([
-      "providers.zitadel.bootstrap.vault.staging.0",
+    expect(pathsOf(withBootstrap({ vault: { staging: [{ path: "runtime" }] } }))).toEqual([
+      "providers.zitadel.bootstrap.vault.staging.0.path",
     ]);
   });
 
@@ -214,7 +212,7 @@ describe(identityApplyPlan, () => {
             mobile: { ...BOOTSTRAP.apps.mobile, secret: "MOBILE_SECRET" },
           },
           events: { endpoint: { prod: "https://identity.acme.example/idp/events" } },
-          vault: { staging: [{ path: "acme-billing/staging:/runtime", names: ["NOBODY"] }] },
+          vault: { staging: [{ project: "acme-billing", names: ["NOBODY"] }] },
         }),
       ),
     ).toEqual([
@@ -225,18 +223,26 @@ describe(identityApplyPlan, () => {
     ]);
   });
 
+  it("refuses a folder with no project when the root runway has no vault section", () => {
+    const root = rootWith(
+      { instances: INSTANCES, bootstrap: { ...BOOTSTRAP, vault: { staging: [{}] } } },
+      false,
+    );
+
+    expect(pathsOf(root)).toEqual([
+      "providers.zitadel.bootstrap.vault.staging.0.project",
+      "providers.zitadel.bootstrap.vault",
+    ]);
+  });
+
   it("refuses an http:// BFF callback on an instance that serves production, and no vault location", () => {
-    expect(
-      pathsOf(
-        withBootstrap({
-          apps: {
-            desk: { kind: "bff", redirectUris: { production: ["http://desk.acme.example/cb"] } },
-          },
-          vault: { staging: ["acme-platform/staging:/runtime"] },
-        }),
-        "production",
-      ),
-    ).toEqual([
+    const desk = { kind: "bff", redirectUris: { production: ["http://desk.acme.example/cb"] } };
+    const root = rootWith(
+      { instances: INSTANCES, bootstrap: { ...BOOTSTRAP, apps: { desk } } },
+      false,
+    );
+
+    expect(pathsOf(root, "production")).toEqual([
       "providers.zitadel.bootstrap.apps.desk.redirectUris.production.0",
       "providers.zitadel.bootstrap.vault",
     ]);
