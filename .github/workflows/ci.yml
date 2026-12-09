@@ -3,7 +3,8 @@
 #          commit (merge_group, ADR 0166 CI3, STA-3376), also run on demand (workflow_dispatch) and nightly; there is
 #          no push trigger, see `on:`: workflow lint, OSV dependency and licence scan,
 #          install, Linear key check, changeset check (STA-2604), format, lint, typecheck, build, service gen
-#          (`stackra gen`, so each service's .stackra/migrations exists), committed manifests match gen (STA-2036),
+#          (`stackra gen`, so each service's .stackra/migrations exists), committed manifests match gen (STA-2036; the
+#          paths come from GENERATED_GLOBS, STA-3925),
 #          HTTP contracts (`stackra contract`, oasdiff, STA-2837), migration lint (Squawk), validate, env names
 #          (`runway env check`), boundaries, knip, secrets scan, agent sync,
 #          plus `Dependency Review` on pull requests. On a merge-queue group the gate first runs the merge-queue guard
@@ -283,9 +284,12 @@ jobs:
       # SQL, which it ships), which a deploy applies as committed, so the SQL Squawk lints below is the SQL that
       # deploys: a changed or missing (untracked) file shows in git status, and a leftover one in `stackra gen --check`
       # of each service and each package with migrations (a turbo cache hit restores gen's files but never deletes one).
+      # STA-3925: the paths are the `drift` entries of GENERATED_GLOBS (@stackra/gen), the one list of gen's output;
+      # never copy them here (tools/scripts/__tests__/generated-globs.test.mjs fails on a copy).
       - name: Committed manifests match gen
         run: |
-          paths=('*stackra.manifest.json' '*src/node/entities.gen.ts' '*/.stackra/migrations/*.sql' '*/stackra-encore/*/migrations/*.sql' '*/src/node/database/compiled-migrations/*.sql')
+          mapfile -t paths < <(node tools/scripts/generated-globs.mjs --drift)
+          if [ "${#paths[@]}" -eq 0 ]; then echo "::error title=GENERATED_GLOBS::no drift paths printed"; exit 1; fi
           stale=0
           if [ -n "$(git status --porcelain --untracked-files=all -- "${paths[@]}")" ]; then
             git status --short --untracked-files=all -- "${paths[@]}"

@@ -33,7 +33,6 @@
     "**/uniwind-types.d.ts",
     "**/coverage/**",
     "**/*.d.ts",
-    "packages/*/api-client/src/generated/**",
     // scaffold templates hold {{TOKENS}}, so they are not valid TS; the generator formats what it renders
     "tools/scaffold/templates/**",
     // lint fixtures are banned imports on purpose; their test lints them with the preset directly

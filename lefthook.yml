@@ -25,7 +25,6 @@ pre-commit:
         # gen output .oxlintrc.jsonc ignores, so a commit of only regenerated files is not refused
         - "packages/*/*/src/node/entities.gen.ts"
         - "**/encore.gen/**"
-        - "packages/*/api-client/src/generated/**"
         # Semgrep rule fixtures hold the insecure code their rules must find; .oxlintrc.jsonc ignores them too
         - "tools/security/semgrep/__tests__/__fixtures__/**"
         # lint fixtures are banned imports on purpose and .oxlintrc.jsonc ignores them, so a commit whose only

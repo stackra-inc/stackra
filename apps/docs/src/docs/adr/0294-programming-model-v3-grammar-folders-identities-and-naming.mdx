@@ -1,6 +1,6 @@
 ---
 title: "0294 — Programming model v3: grammar, group folders, derived identities and naming"
-description: "Accepted · 2026-10-22 · amended 2026-10-23 (STA-349, STA-406) and 2026-10-24 (STA-428) · amended 2026-10-24 (STA-456) · amended 2026-10-24 (STA-469) · amended 2026-10-24 (STA-479) · amended 2026-10-27 (showcase registry) · amended 2026-10-31 (STA-1730) · amended 2026-11-01 (STA-1874) · amended 2026-11-30 (STA-2937) · amended 2026-11-30 (STA-2942)"
+description: "Accepted · 2026-10-22 · amended 2026-10-23 (STA-349, STA-406) and 2026-10-24 (STA-428) · amended 2026-10-24 (STA-456) · amended 2026-10-24 (STA-469) · amended 2026-10-24 (STA-479) · amended 2026-10-27 (showcase registry) · amended 2026-10-31 (STA-1730) · amended 2026-11-01 (STA-1874) · amended 2026-11-30 (STA-2937) · amended 2026-11-30 (STA-2942) · amended 2026-12-09 (STA-3925)"
 ---
 
 <Note>
@@ -737,6 +737,27 @@ category, tier and platforms are derived from the registry entry whose `webPath`
 `showcase::` catalogue keys. The rule that a route writes its `path` once (decision 20) stands; `/<slug>` and
 `/pro-<slug>` keep their URLs. The `title` and `category` statics are removed by the WP5 route codemod; until then the
 registry wins where they differ. Product apps are unchanged.
+
+## Amendment 2026-12-09: one list of gen's output paths (STA-3925)
+
+Decision 10 commits some of gen's output and ignores the rest, but the paths were copied by hand into five files:
+`.oxlintrc.jsonc`, `.oxfmtrc.jsonc`, `lefthook.yml`, `.gitattributes` and the Quality Gate's drift step in `ci.yml`.
+The copies drifted: a `packages/*/api-client/src/generated/**` glob outlived its package in four of them, and nothing
+said which committed path the drift step left out, or why. The 2026-12-09 standards audit (section 4.2) asked for one
+source.
+
+1. **`GENERATED_GLOBS` of `@stackra/gen` is the one list.** Each row names a path gen writes (its git pathspec and its
+   glob) and the repository's policy for it: committed or not, compared by the drift step or not (a committed path
+   left out says why), ignored by oxlint and the pre-commit oxlint step, ignored by oxfmt, pushed by the `regen` bot,
+   marked `-diff linguist-generated`, and the notice its committed files open with.
+2. **The drift step reads it.** `ci.yml` takes its pathspecs from `node tools/scripts/generated-globs.mjs --drift`, never
+   a copy.
+3. **The files that cannot import it are held to it.** `tools/scripts/__tests__/generated-globs.test.mjs`, run by
+   `pnpm validate`, fails when a config file and the list disagree on a row, when the drift step hard-codes a path,
+   when `regen-push.yml`'s allow-list and the list disagree, and when a committed generated file does not open with its
+   row's notice. The manifest keeps its own upper-case notice (`MANIFEST_NOTICE`); every other committed emitter opens
+   with `GENERATED_NOTICE`.
+4. **A new gen output path is one row.** Add it to `GENERATED_GLOBS`, then the config lines the test names.
 
 ## Supersedes and sources
 
