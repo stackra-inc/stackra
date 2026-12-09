@@ -42,6 +42,18 @@ async function refuse(): Promise<Response> {
 
 const USER = { id: "usr_01j9z3k4m5n6p7q8r9s0t1v2w3", email: "rana@acme.example" };
 
+/**
+ * Resolves once `sent()` reaches one, checking on each turn of the event loop. Unlike `vi.waitFor`, it never moves
+ * the fake clock, so a timeout started with the request still has its whole configured time ahead of it.
+ */
+async function untilSent(sent: () => number): Promise<void> {
+  if (sent() >= 1) return;
+  await new Promise((resolve) => {
+    setImmediate(resolve);
+  });
+  return untilSent(sent);
+}
+
 describe("signInWithProviderNatively", () => {
   it("starts with an S256 challenge and exchanges the code with its verifier", async () => {
     session.opened.length = 0;
@@ -112,7 +124,7 @@ describe("signInWithProviderNatively", () => {
         fetch: hanging,
       }).catch((error: unknown) => error);
       // The challenge is real Web Crypto: wait until the exchange is out before moving the clock.
-      await vi.waitFor(() => expect(sent).toBe(1));
+      await untilSent(() => sent);
       let settled = false;
       void signIn.then(() => {
         settled = true;
