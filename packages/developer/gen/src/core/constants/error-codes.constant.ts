@@ -1867,6 +1867,188 @@ export const ERROR_CODES: readonly ErrorCodeEntry[] = [
     fix: "Move it out of gen's folder, or delete it if it is a leftover.",
   },
   {
+    code: "runtime_import_unresolved",
+    tool: "gen",
+    group: "Apps: Expo and Encore",
+    anchor: "apps-expo-and-encore",
+    cause:
+      "An import in a member does not name a file the runtime folder's copy of that member carries.",
+    fix: "Point it at a file under the member's `src/` or its generated output, through its `package.json` `imports`.",
+  },
+  {
+    code: "runtime_engine_version_inexact",
+    tool: "gen",
+    group: "Apps: Expo and Encore",
+    anchor: "apps-expo-and-encore",
+    cause: "`stackra.engine` in the root `package.json` is not an exact version.",
+    fix: "Set `stackra.engine` to an exact `x.y.z` version.",
+  },
+  {
+    code: "runtime_member_name_taken",
+    tool: "gen",
+    group: "Apps: Expo and Encore",
+    anchor: "apps-expo-and-encore",
+    cause:
+      "Two members would share one copy folder in the runtime folder, which names each copy after its member folder.",
+    fix: "Rename one of the two member folders.",
+  },
+  {
+    code: "runtime_service_name_taken",
+    tool: "gen",
+    group: "Apps: Expo and Encore",
+    anchor: "apps-expo-and-encore",
+    cause:
+      "Two members generate a service of the same name; service names are app-wide in the runtime app.",
+    fix: "Give each service a unique name.",
+  },
+  {
+    code: "runtime_package_conflict",
+    tool: "gen",
+    group: "Apps: Expo and Encore",
+    anchor: "apps-expo-and-encore",
+    cause:
+      "Two members resolve one package to two installed copies, and the runtime app links one copy per package name.",
+    fix: "Use one version of the package in both members (a catalog entry), then install again.",
+  },
+  {
+    code: "runtime_engine_package_missing",
+    tool: "gen",
+    group: "Apps: Expo and Encore",
+    anchor: "apps-expo-and-encore",
+    cause: "No member resolves the engine package, so the runtime app could not load it.",
+    fix: "Install the services (`pnpm install`) so each one has its engine package, then run gen again.",
+  },
+  {
+    code: "build_group_invalid",
+    tool: "gen",
+    group: "Apps: Expo and Encore",
+    anchor: "apps-expo-and-encore",
+    cause: "A topology group in `runway.yaml` is not a lower-case name.",
+    fix: "Name the group with `a-z`, `0-9` and `-`, starting with a letter.",
+  },
+  {
+    code: "build_package_manager_invalid",
+    tool: "gen",
+    group: "Apps: Expo and Encore",
+    anchor: "apps-expo-and-encore",
+    cause: "The root `package.json`'s `packageManager` is not an exact `pnpm@x.y.z`.",
+    fix: "Set `packageManager` to the exact pnpm version the workspace lockfile was written with.",
+  },
+  {
+    code: "build_patch_missing",
+    tool: "gen",
+    group: "Apps: Expo and Encore",
+    anchor: "apps-expo-and-encore",
+    cause:
+      "A patch the build folder needs is missing: the workspace names a patch file that is not there, or the lockfile patches a package that `pnpm-workspace.yaml` names no patch for.",
+    fix: "Restore the patch file or name it under `patchedDependencies` in `pnpm-workspace.yaml` (or drop the patch), install, then export again.",
+  },
+  {
+    code: "build_engine_version_mismatch",
+    tool: "gen",
+    group: "Apps: Expo and Encore",
+    anchor: "apps-expo-and-encore",
+    cause:
+      "The workspace lockfile locks the engine package at a version other than the engine version.",
+    fix: "Depend on the engine package at the engine version (`stackra.engine` in the root `package.json`), then install.",
+  },
+  {
+    code: "build_name_taken",
+    tool: "gen",
+    group: "Apps: Expo and Encore",
+    anchor: "apps-expo-and-encore",
+    cause:
+      "A topic, subscription, cron job or other named resource is declared twice in one group; such names are app-wide in one image.",
+    fix: "Give each resource one declaration.",
+  },
+  {
+    code: "build_route_taken",
+    tool: "gen",
+    group: "Apps: Expo and Encore",
+    anchor: "apps-expo-and-encore",
+    cause:
+      "Two services of one group declare the same method and path, and one image serves one path space.",
+    fix: "Put the members in one host app (an engine app folder above them), so one member serves the probes and a package with routes has one host, then generate and export again.",
+  },
+  {
+    code: "build_topic_unresolved",
+    tool: "gen",
+    group: "Apps: Expo and Encore",
+    anchor: "apps-expo-and-encore",
+    cause:
+      "A subscription subscribes to a binding that neither its file, its import nor one other file binds to a topic.",
+    fix: "Subscribe to a topic bound as `const <name> = new Topic(…)` in the same file, or import it by name, as gen writes it.",
+  },
+  {
+    code: "build_lockfile_missing",
+    tool: "gen",
+    group: "Apps: Expo and Encore",
+    anchor: "apps-expo-and-encore",
+    cause:
+      "The workspace has no `pnpm-lock.yaml` (lockfile version 9) with every member as an importer.",
+    fix: "Run `pnpm install` at the repository root, commit `pnpm-lock.yaml`, then export again.",
+  },
+  {
+    code: "build_lockfile_stale",
+    tool: "gen",
+    group: "Apps: Expo and Encore",
+    anchor: "apps-expo-and-encore",
+    cause: "A member's `package.json` declares a dependency the lockfile does not match.",
+    fix: "Run `pnpm install` at the repository root so the lockfile matches every `package.json`, then export again.",
+  },
+  {
+    code: "build_workspace_package",
+    tool: "gen",
+    group: "Apps: Expo and Encore",
+    anchor: "apps-expo-and-encore",
+    cause: "A member depends on a project package, which a build folder does not carry yet.",
+    fix: "Keep the code in the member for now; project packages in an image come with a later step.",
+  },
+  {
+    code: "build_dependency_conflict",
+    tool: "gen",
+    group: "Apps: Expo and Encore",
+    anchor: "apps-expo-and-encore",
+    cause: "Two members of one group lock one package at two versions.",
+    fix: "Use one version of the package in every member of the group (a catalog entry), then install again.",
+  },
+  {
+    code: "build_lockfile_incomplete",
+    tool: "gen",
+    group: "Apps: Expo and Encore",
+    anchor: "apps-expo-and-encore",
+    cause:
+      "The workspace lockfile has no package or snapshot entry for a package the build folder needs.",
+    fix: "Run `pnpm install` at the repository root so the lockfile is complete, then export again.",
+  },
+  {
+    code: "build_optional_peer_required",
+    tool: "gen",
+    group: "Apps: Expo and Encore",
+    anchor: "apps-expo-and-encore",
+    cause:
+      "The runtime code imports a package that only an optional peer of another package declares, and the production install leaves it out.",
+    fix: "Add the package to the dependencies of the member that imports it, install, then export again.",
+  },
+  {
+    code: "build_lockfile_extra_missing",
+    tool: "gen",
+    group: "Apps: Expo and Encore",
+    anchor: "apps-expo-and-encore",
+    cause:
+      "The build folder needs a package that no member resolves, or that the members resolve at more than one version.",
+    fix: "Add the package at one exact version to the member that owns the database, install, then export again.",
+  },
+  {
+    code: "build_package_unverified",
+    tool: "gen",
+    group: "Apps: Expo and Encore",
+    anchor: "apps-expo-and-encore",
+    cause:
+      "A locked package has no integrity hash (a git or tarball dependency), so its install cannot be checked.",
+    fix: "Depend on a registry release of the package instead.",
+  },
+  {
     code: "docs_config_invalid",
     tool: "gen",
     group: "Docs site",
@@ -2698,6 +2880,15 @@ export const ERROR_CODES: readonly ErrorCodeEntry[] = [
     cause:
       "A target did not verify after a deploy, promotion or rollback; later targets were not touched.",
     fix: "Read the provider detail in the message, fix the target, and run again.",
+  },
+  {
+    code: "RunwayComposeFailedError",
+    tool: "runway",
+    group: "Runway errors",
+    anchor: "runway-errors",
+    cause:
+      "A step of the Compose target ran and failed its check: the no-network smoke (the image did not start without its variables, or never answered `/healthz`), or `up` (a service never became healthy, or a one-off exited non-zero). The message carries the container's last log lines, never a secret value.",
+    fix: "Read the step and the log lines in the message, fix the image or the stack, then run the step again.",
   },
   {
     code: "RunwaySmokeFailedError",
