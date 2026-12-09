@@ -213,8 +213,13 @@ under `packages/`: `stackra/no-raw-fetch` refuses a call of the global `fetch` (
 refuses `new <AwsClient>(...)` whose options do not come from `awsClientOptions`. The allow-list is in the rules: the
 two transport files that call the platform (`outbound-fetch.function.ts`, and `create-transport.function.ts`, whose
 terminal it wraps), tests and their doubles, generated code and tooling. A method named `fetch` (a Worker's handler,
-a binding's `env.X.fetch`) is not the global and is not checked. The call sites that existed on 2026-12-09 are listed
-in one override of the preset (`LEGACY_OUTBOUND`) that the second pull request of STA-3923 empties; it only shrinks.
+a binding's `env.X.fetch`) is not the global and is not checked. Every call site that existed on 2026-12-09 was moved
+(STA-3923). Ten files stay in one reasoned override of the preset (`OUTBOUND_EXEMPT`): three that are not outbound calls
+(the Worker bundle's in-process fetch wrapper, a device-local file read, the dev loop's loopback cron trigger), five
+below the transport in the dependency graph (the config package's KMS, Secrets Manager and GCP secret drivers, the
+Sentry reporter, the OTLP exporter) that bound their own calls by hand with a configured timeout, and two Pulumi dynamic
+providers whose serialised closures cannot import the transport yet (a follow-up). A file joins it only with a reason
+of the same strength.
 Unit tests with a fake fetch and fake timers prove a hanging upstream times out at the configured value, the caller's
 abort is respected, a non-idempotent request is not retried, and each failure has its code.
 
