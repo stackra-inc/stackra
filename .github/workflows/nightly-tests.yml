@@ -1,0 +1,101 @@
+# Stackra file contract:
+# Purpose: the nightly integration tier and coverage floors (STA-3937, ADR 0182 amendment 2026-12-09). Before this,
+#          `test:int` (117 `.int.test.ts` files in 36 members) and `test:coverage` (the 80/80/70 floors, 90/90/80 for
+#          STRICT_COVERAGE_PACKAGES) ran only in `pnpm verify:box` on a box or in the dispatch-only testbed fallback, so
+#          no automatic lane ever ran them. Two jobs on main, on every member:
+#          - `integration`: `pnpm test:int` with a Postgres service container (trust auth, the testbed's
+#            `postgres:17.6-alpine`), named by TESTBED_POSTGRES_HOST as worker-e2e.yml names it, for the fixtures that
+#            need a Postgres but no Docker of their own; the Testcontainers fixtures use the runner's Docker.
+#          - `coverage`: `pnpm test:coverage`, every package and service against its floor.
+#          The nightly `CI` run on main calls this workflow (`workflow_call`) and its `ci-nightly` heartbeat needs both
+#          jobs, so a red integration tier or a coverage floor that fell opens an incident like a red gate does.
+# Boundary: advisory, never a required check, and not part of the Quality Gate, which runs no tests (STA-2083).
+#           Reads the repository only: no secret, no sops scope, no deploy; turbo uses its local cache. The two Uniwind
+#           Pro members stay out, as in the gate. tools/scripts/__tests__/test-tier-reach.test.mjs (in `pnpm validate`)
+#           fails when a member's `test:int` or `test:coverage` is no longer reached from an automatic workflow.
+# Secrets: none.
+# Owner: release-operations
+name: Nightly tests
+
+on:
+  # The nightly CI run on main calls it, so its result gates the `ci-nightly` heartbeat; no schedule of its own, which
+  # would run the tiers twice a night.
+  workflow_call:
+  workflow_dispatch:
+
+# ADR 0019 D2: least privilege; nothing here writes.
+permissions:
+  contents: read
+
+jobs:
+  integration:
+    name: Integration tier (test:int)
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    services:
+      # The testbed's Postgres, trust auth on the runner's loopback only (as worker-e2e.yml).
+      postgres:
+        image: postgres:17.6-alpine
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      # The fixtures' convention for a Postgres with no Docker of their own (owner-postgres.fixture.ts): user
+      # `postgres`, trust auth, port 5432. Without it those files skip.
+      TESTBED_POSTGRES_HOST: localhost
+    steps:
+      # ADR 0019 D1: every action is pinned to a full commit SHA, the version in the trailing comment.
+      - name: Checkout
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+          submodules: false # core has no submodules; stackra validate refuses an undeclared one (STA-2918)
+
+      # ADR 0027 D2: toolchains come from mise.toml, not setup actions.
+      - name: Toolchain (mise)
+        uses: jdx/mise-action@9b200bcecbfd6303e69a4a261b2e09e3757440a7 # v5.2.0
+        with:
+          version: 2026.11.4
+          install_args: node pnpm
+
+      # The two Uniwind Pro members stay out, as in the gate: their licensed download has a monthly quota.
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile --filter='!@figentra/mobile' --filter='!@figentra/playground'
+
+      # The root script (`turbo run test:int`), so the reach check reads the same entry point a box runs. turbo builds
+      # and gens what each member needs first; members without int tests define no task. Two at a time: each file may
+      # start a Testcontainers Postgres. dependencies-successful runs every suite whose builds passed, so one run names
+      # every failure.
+      - name: Integration tests
+        run: pnpm test:int --continue=dependencies-successful --concurrency=2
+
+  coverage:
+    name: Coverage floors (test:coverage)
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - name: Checkout
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+          submodules: false
+
+      - name: Toolchain (mise)
+        uses: jdx/mise-action@9b200bcecbfd6303e69a4a261b2e09e3757440a7 # v5.2.0
+        with:
+          version: 2026.11.4
+          install_args: node pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile --filter='!@figentra/mobile' --filter='!@figentra/playground'
+
+      # The root script (`turbo run test:coverage` over ./packages/** and ./services/**): every member's unit suite
+      # against its floor (@stackra/vitest-config/coverage). Two at a time, as the unit-tests workflow.
+      - name: Coverage
+        run: pnpm test:coverage --continue=dependencies-successful --concurrency=2
