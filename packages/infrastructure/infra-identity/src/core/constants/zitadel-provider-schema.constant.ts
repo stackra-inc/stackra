@@ -4,7 +4,8 @@
  *          its domain (the issuer's host) and the runway environments it serves.
  * Boundary: internal; `identityPlan` checks `providers.zitadel` with it, because the root runway schema keeps every
  *           provider block open for its owner to check. Strict, so a misspelt key fails. A domain is a lower-case DNS
- *           name with no scheme or port: a hosted instance is `https://` on 443.
+ *           name with no scheme or port: a hosted instance is `https://` on 443. `bootstrap` is the block of
+ *           `runway identity` (STA-3856): it passes here unchecked, since `@stackra/runway` checks it.
  * Runtime: isomorphic
  * Governing contract: ADR 0206 (decision 4: ZITADEL Cloud for SaaS, self-hosted on-prem), ADR 0290 (decision 8: the
  *                     non-production instance serves staging and public callbacks), ADR 0296 (decision 2: accounts
@@ -31,4 +32,6 @@ export const ZITADEL_PROVIDER_SCHEMA = z.strictObject({
       environments: z.array(ENVIRONMENT).min(1),
     }),
   ),
+  // `runway identity apply`'s bootstrap block (STA-3856); `@stackra/runway` checks it, so it passes here as is.
+  bootstrap: z.unknown().optional(),
 });
