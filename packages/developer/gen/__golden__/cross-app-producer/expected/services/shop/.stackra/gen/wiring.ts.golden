@@ -22,7 +22,7 @@ import { ShopModule } from "#stackra/module";
 import { EdgeNonceStore, EdgeSigningKeys } from "@stackra/app/contracts";
 import { CorsConfig, CsrfConfig, CsrfGuard, EdgeConfig, EdgeHeaderGuard, HttpConfig, OriginGuard } from "@stackra/app/server";
 import { SecretStore } from "@stackra/config/contracts";
-import { DiscoveryService, Lifetime, named, type Wiring } from "@stackra/container";
+import { Container, DiscoveryService, Lifetime, named, type Wiring } from "@stackra/container";
 import { Clock } from "@stackra/contracts";
 import { Database, DatabaseConfig } from "@stackra/database";
 import { DatabaseHealthIndicatorDriver } from "@stackra/database/node";

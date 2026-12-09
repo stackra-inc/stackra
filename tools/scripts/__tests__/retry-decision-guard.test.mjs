@@ -33,7 +33,11 @@ const ALLOWED = new Map([
 
 /** The tracked TypeScript sources under `paths`, tests and declaration files left out. */
 const sources = (...paths) =>
-  execFileSync("git", ["ls-files", "--", ...paths], { cwd: ROOT, encoding: "utf8" })
+  execFileSync("git", ["ls-files", "--", ...paths.map((path) => `:(glob)${path}/**/*.ts`)], {
+    cwd: ROOT,
+    encoding: "utf8",
+    maxBuffer: 64 * 1024 * 1024,
+  })
     .split("\n")
     .filter(
       (file) =>
@@ -82,7 +86,7 @@ test("violations finds each refused shape and passes the shared calls", () => {
 });
 
 test("no package retries a whole batch outside trackedBatch", () => {
-  const offenders = sources("packages")
+  const offenders = sources("packages/*/*/src")
     .filter((file) => !ALLOWED.has(file))
     .flatMap((file) =>
       violations(readFileSync(join(ROOT, file), "utf8"), { delivery: false }).map(
