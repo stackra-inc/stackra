@@ -2,7 +2,8 @@
  * Stackra file contract:
  * Purpose: unit tests of `workersTarget` (`stackra create --target workers`, ADR 0542): the root runway gets the
  *          `cloudflare` hosting preset, each deployed environment the Workers target's preset (`WORKERS_SERVICE_CONFIG`,
- *          the edge nonce store on the Durable Object cache included) as service config defaults (an
+ *          the edge nonce store on the Durable Object cache and the outbox's `broker` publisher included) as service
+ *          config defaults (an
  *          environment with its own destinations names `cloudflare-workers` there), dev names `cloudflare-workers` with
  *          the same preset (so `stackra dev` runs on local workerd with no Docker, STA-3294 Q10), each service
  *          becomes a generated service member with its Hyperdrive id named by an env var, comments are kept, and a
@@ -98,6 +99,8 @@ describe("workersTarget", () => {
       // The edge guard's nonces on the Durable Object cache, so a replay is refused in every isolate
       cache: { driver: "durable_object" },
       "app.edge": { nonces: "cache" },
+      // Integration events through the broker driver, the one EventPublisher a Worker loads (STA-3846)
+      outbox: { publisher: "broker" },
     };
     expect(dig(runway, "environments", "staging", "defaults", "service", "config")).toEqual(preset);
     // Dev takes no hosting preset, so it names Workers itself: `stackra dev` serves on local workerd, no Docker.

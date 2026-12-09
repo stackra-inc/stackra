@@ -61,6 +61,11 @@
             }
           ]
         }
+      },
+      "selectedBy": "config:outbox.publisher",
+      "config": {
+        "class": "OutboxConfig",
+        "from": "@stackra/outbox"
       }
     },
     {

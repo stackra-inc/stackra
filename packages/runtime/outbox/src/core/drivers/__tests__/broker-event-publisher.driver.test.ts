@@ -1,7 +1,8 @@
 /**
  * Stackra file contract:
  * Purpose: unit tests of `BrokerEventPublisherDriver`: it is the `EventPublisher` port and publishes each envelope to
- *          the topic of its wire name with the event id as message id, passing a broker rejection to the relay.
+ *          the topic of its wire name with the event id as message id, passing a broker rejection to the relay; an
+ *          event published again (at-least-once delivery) keeps its id, the idempotency key the inbox claims.
  * Boundary: test only; @stackra/queue's memory broker stands in for the broker.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022; ADR 0269; ADR 0142 (decision 1); ADR 0148 (decision 3).
@@ -29,6 +30,18 @@ describe(BrokerEventPublisherDriver, () => {
     await publisher.publish(ENVELOPE);
     expect(broker.published.get("orders.order.paid.v1")).toEqual([
       { id: ENVELOPE.id, body: ENVELOPE },
+    ]);
+  });
+
+  it("publishes a redelivered event under the same message id, so the inbox runs it once", async () => {
+    const broker = new MemoryBrokerPublisherDriver();
+    const publisher = new BrokerEventPublisherDriver(broker);
+    // At least once: a relay that stops after the send and before the delete publishes the same row again.
+    await publisher.publish(ENVELOPE);
+    await publisher.publish(ENVELOPE);
+    expect(broker.published.get("orders.order.paid.v1")?.map((message) => message.id)).toEqual([
+      ENVELOPE.id,
+      ENVELOPE.id,
     ]);
   });
 
