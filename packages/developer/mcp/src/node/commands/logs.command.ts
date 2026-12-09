@@ -81,7 +81,8 @@ export class LogsCommand extends Command({
     const { file, entries } = devLogQuery(io.cwd, {
       source: this.source as DevLogEntry["source"] | undefined,
       level: this.level as DevLogEntry["level"] | undefined,
-      member: this.member === undefined ? undefined : resolveToolMember(io.cwd, this.member).path,
+      member:
+        this.member === undefined ? undefined : resolveToolMember(io.cwd, this.member).dir || ".",
       since: this.since === undefined ? undefined : parseSince(this.since, new Date()),
       search: this.search,
     });
