@@ -10,7 +10,8 @@
  *          The engine files are written there (only when their content changed, so a watching engine reloads only on a
  *          real change); a file a previous run wrote that this run did not produce is deleted, and so is a link whose
  *          member entry is gone.
- * Boundary: writes only under `engine`, never in `member`. Entries the engine itself creates in its root (`.encore/`,
+ * Boundary: writes only under `engine`, never in `member`; every folder it makes is private (mode 0700), as the
+ *           engine cache's own are. Entries the engine itself creates in its root (`.encore/`,
  *           its local identity; `encore.gen/`) are kept: nothing in `engine` is deleted unless it is a stale link, or a
  *           stale engine file. The member's own `encore.app`, `stackra-encore`, `.encore` and `encore.gen` (left by an
  *           older Stackra) are never linked into the engine root.
@@ -57,11 +58,18 @@ function realFolders(files: readonly GeneratedFile[]): string[] {
   return [...folders].sort((a, b) => a.split("/").length - b.split("/").length);
 }
 
+/**
+ * The mode of every folder this writes: the engine root sits in the per-user engine cache, whose folders the CLI
+ * trusts only when neither the group nor others may write them (`secureEngineCache`), so a folder made here first
+ * (a `stackra gen --engine` before the engine is fetched) is made as private as the engine's own.
+ */
+const FOLDER_MODE = 0o700;
+
 /** Makes `path` a real folder: a link or file there is removed first. */
 function ensureFolder(path: string): void {
   const stat = lstatOf(path);
   if (stat !== undefined && !stat.isDirectory()) rmSync(path, { force: true });
-  mkdirSync(path, { recursive: true });
+  mkdirSync(path, { recursive: true, mode: FOLDER_MODE });
 }
 
 /** The real files under the real folder `path` (links not followed), relative to it with `/` separators. */
@@ -141,7 +149,7 @@ export function writeEngineTree(
     const stat = lstatOf(path);
     if (stat?.isFile() === true && readFileSync(path, "utf8") === file.content) continue;
     if (stat !== undefined) rmSync(path, { recursive: true, force: true });
-    mkdirSync(dirname(path), { recursive: true });
+    mkdirSync(dirname(path), { recursive: true, mode: FOLDER_MODE });
     writeFileSync(path, file.content);
     changed.push(file.path);
   }

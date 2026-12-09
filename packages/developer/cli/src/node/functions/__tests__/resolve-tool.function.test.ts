@@ -193,13 +193,14 @@ describe("resolveTool", () => {
     // A tree in the member is not the engine tree: the engine runs only in the engine root (ADR 0091, 2026-12-09).
     mkdirSync(join(root, "stackra-encore"), { recursive: true });
     expect(() => resolveTool("dev", member("service"), {})).toThrow(/stackra gen --engine/);
-    mkdirSync(join(engineRootOf(root), "stackra-encore"), { recursive: true });
+    // Private, as gen makes it: the engine cache trusts no folder the group or others may write.
+    mkdirSync(join(engineRootOf(root), "stackra-encore"), { recursive: true, mode: 0o700 });
     // One engine path (V6): the pinned, delivered copy from the user cache, never a program on PATH, telemetry off.
     vi.stubEnv("STACKRA_ENGINE_BINARY", undefined);
     expect(() => resolveTool("dev", member("service"), {})).toThrow(/stackra engine fetch/);
     const place = enginePlace();
     const binary = join(place.dir, ENGINE_CACHE_FILES.binary);
-    mkdirSync(dirname(binary), { recursive: true });
+    mkdirSync(dirname(binary), { recursive: true, mode: 0o700 });
     writeFileSync(binary, "");
     writeFileSync(
       join(place.dir, ENGINE_CACHE_FILES.record),

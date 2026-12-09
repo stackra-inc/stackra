@@ -874,9 +874,9 @@ describe("generate's engine tree outside the member (ADR 0091, amendment of 2026
     expect(JSON.parse(readFileSync(join(engine, "encore.app"), "utf8"))).toMatchObject({
       lang: "typescript",
     });
-    for (const name of ["package.json", "src"])
+    for (const name of ["package.json", "stackra.config.ts"])
       expect(lstatSync(join(engine, name)).isSymbolicLink(), name).toBe(true);
-    expect(readlinkSync(join(engine, "src"))).toBe(join(root, "src"));
+    expect(readlinkSync(join(engine, "stackra.config.ts"))).toBe(join(root, "stackra.config.ts"));
     expect((await generate(root, { engine })).changed).toEqual([]);
     // The engine's own folders in its root are kept by a later run.
     mkdirSync(join(engine, ".encore"));
