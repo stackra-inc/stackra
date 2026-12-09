@@ -513,9 +513,11 @@ describe("toolCommand", () => {
       { command: turbo, args: ["run", "test"], cwd: root, binsUpTo: root },
       expect.anything(),
     );
+    // `test:coverage` is a TASKS entry (ADR 0182 floors), so it runs the root's turbo like `test`; `test:contract`
+    // has none and keeps the plain fan-out above.
     await toolCommand("test", "Test").run(context({ coverage: true }));
     expect(spawn).toHaveBeenLastCalledWith(
-      { command: "turbo", args: ["run", "test:coverage"], cwd: root },
+      { command: turbo, args: ["run", "test:coverage"], cwd: root, binsUpTo: root },
       expect.anything(),
     );
     await expect(

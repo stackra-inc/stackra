@@ -34,6 +34,7 @@ import { join } from "node:path";
 
 import { afterEach, beforeEach, describe, expect, it } from "@stackra/testing";
 
+import { REGISTRY_ORIGIN_DEFAULT } from "#node/constants/registry-origin-default.constant";
 import { doctorChecks } from "#node/doctor/functions/doctor-checks.function";
 import type { DoctorWorkspace } from "#node/doctor/types/doctor-workspace.type";
 import type { HostProbe } from "#node/doctor/types/host-probe.type";
@@ -313,7 +314,8 @@ describe("doctorChecks", () => {
     for (const row of rows) {
       expect(row.status).toBe("warn");
       expect(row.detail).toBe("could not read the package manager's config");
-      expect(row.fix).toMatch(/:registry=https:\/\/npm\.stackra\.figentra\.com\/$/);
+      // The line names the default origin, read from the constant so a host move never needs this test edited.
+      expect(row.fix?.endsWith(`:registry=${REGISTRY_ORIGIN_DEFAULT}`), row.fix).toBe(true);
     }
     const fresh = await doctorChecks(root, workspace, { fresh: true }, { probe });
     expect(fresh.some((result) => result.name.endsWith(" scope mapped"))).toBe(false);

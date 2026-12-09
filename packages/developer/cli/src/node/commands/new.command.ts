@@ -171,6 +171,16 @@ export class NewCommand extends Command({
   @Str
   table?: string;
 
+  /**
+   * An action of a verb other than create, update or delete that acts on the whole collection, not one row. The body
+   * reads it, so it is declared here or the line never reaches it.
+   */
+  @Option({
+    description:
+      "An action on the whole collection, not one row (verbs other than create, update, delete)",
+  })
+  collection = false;
+
   /** Asks what the kind needs (in a terminal), then writes the member; the exit code is the body's. */
   async handle(io: CommandIo): Promise<number> {
     const answers = await askNew(
@@ -211,6 +221,7 @@ export class NewCommand extends Command({
         prefix: this.prefix,
         global: this.global,
         table: this.table,
+        collection: this.collection,
       },
       positionals: [answers.kind, answers.name].filter(
         (word): word is string => word !== undefined,

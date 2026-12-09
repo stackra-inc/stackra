@@ -38,7 +38,9 @@ export class EncorePrepareCommand extends Command({
     if (readMember(io.cwd).layout !== "service")
       throw new CommandError("this command runs in a service, and this folder is not one", {
         why: "its stackra.config.ts does not call defineService, so it has no service runtime to prepare",
-        fix: "cd services/<name> && stackra encore:prepare",
+        // The fix names the folder, never the command: it is hidden (A45), and an abbreviation such as `encore:prep`
+        // reaches this refusal too, so the text must not suggest the engine's command name.
+        fix: "run it again from a service's folder (services/<name>)",
       });
     const changed = prepareEncoreService(io.cwd, workspaceRoot(io.cwd));
     if (changed.length > 0) io.output.success(`wrote ${changed.join(", ")}`);

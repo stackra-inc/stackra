@@ -22,8 +22,16 @@ import { NewCommand } from "#node/commands/new.command";
 import { newKinds } from "#node/functions/new-kinds.function";
 import { scaffold } from "#node/scaffold/functions/scaffold.function";
 
+// The whole result `scaffold` returns (its notes, missing catalog entries and workspace line too), so the command
+// prints it as it would a real one.
 vi.mock("#node/scaffold/functions/scaffold.function", () => ({
-  scaffold: vi.fn(() => ({ rel: "apps/handbook", files: ["package.json"] })),
+  scaffold: vi.fn(() => ({
+    rel: "apps/handbook",
+    files: ["package.json"],
+    missing: [],
+    workspace: undefined,
+    notes: [],
+  })),
 }));
 
 /** The questions, as `askNew` words them. */

@@ -1,8 +1,9 @@
 /**
  * Stackra file contract:
  * Purpose: unit tests of `--list` on the check commands (`listCheckPhases`): `stackra check --list` and `stackra
- *          verify --list` print the steps of the one `CHECK_PHASES` definition (verify adds `test`, exactly as
- *          `check --with-tests`), `--format json` gives each step's name, tool, ADR and the command that runs it
+ *          verify --list` print the steps of the one `CHECK_PHASES` definition (verify adds the opt-in `test` and
+ *          `coverage`, exactly as `check --with-tests`; neither lists the gate-only `design`, which `stackra gates` and
+ *          `--only` name), `--format json` gives each step's name, tool, ADR and the command that runs it
  *          alone, `--only`/`--skip` select as a run does, and listing runs no phase. A row carries the flags that change
  *          what its step checks (`--fix` from `code:fix`, `--affected`, `--base <ref>`, quoted when a shell would split
  *          it); `--json` is `--format json`; `--format github` prints the text rows (review L5).
@@ -15,6 +16,8 @@ import { describe, expect, it } from "@stackra/testing";
 import { vi } from "vitest";
 
 import { CHECK_PHASES } from "#node/constants/check-phases.constant";
+import { GATE_ONLY_PHASES } from "#node/constants/gate-only-phases.constant";
+import { OPT_IN_PHASES } from "#node/constants/opt-in-phases.constant";
 import { captureIo } from "#node/functions/capture-io.function";
 import { checkCommand } from "#node/functions/check-command.function";
 import { runCheck } from "#node/functions/run-check.function";
@@ -48,7 +51,10 @@ describe("check --list", () => {
     const all = await list(verify, { list: true, format: "json" });
     expect(all.code).toBe(0);
     const steps = JSON.parse(all.output) as { name: string; tool: string; run: string }[];
-    expect(steps.map((step) => step.name)).toEqual(CHECK_PHASES.map((phase) => phase.name));
+    // Every phase but the gate-only ones (`design`), which run only when named (STA-3633).
+    expect(steps.map((step) => step.name)).toEqual(
+      CHECK_PHASES.map((phase) => phase.name).filter((name) => !GATE_ONLY_PHASES.includes(name)),
+    );
     expect(steps[0]).toEqual({
       name: CHECK_PHASES[0]?.name,
       tool: CHECK_PHASES[0]?.tool,
@@ -60,8 +66,11 @@ describe("check --list", () => {
     const plain = JSON.parse((await list(check, { list: true, format: "json" })).output) as {
       name: string;
     }[];
+    // A plain check also leaves out the opt-in phases (`test` and `coverage`), which --with-tests adds.
     expect(plain.map((step) => step.name)).toEqual(
-      CHECK_PHASES.map((phase) => phase.name).filter((name) => name !== "test"),
+      CHECK_PHASES.map((phase) => phase.name).filter(
+        (name) => !OPT_IN_PHASES.includes(name) && !GATE_ONLY_PHASES.includes(name),
+      ),
     );
     expect(runCheck).not.toHaveBeenCalled();
   });

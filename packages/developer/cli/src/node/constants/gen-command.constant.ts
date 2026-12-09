@@ -61,7 +61,10 @@ const finding = (member: string, error: GenError) => ({
   fix: error.fix,
 });
 
-/** The `--json` data of a run: each member's latest outcome, the findings, the skipped members and the launch files. */
+/**
+ * The `--json` data of a run: each member's outcome (its latest run's findings, and every file the run wrote), the
+ * findings, the skipped members and the launch files.
+ */
 const genData = (
   check: boolean,
   outcomes: Iterable<GenOutcome>,
@@ -141,10 +144,23 @@ export const GEN_COMMAND: CliCommand = {
       .filter((root) => !roots.includes(root))
       .map((root) => relative(cwd, root));
     for (const folder of skipped) io.out(`gen: skipped ${folder}: not installed\n`);
-    // Each member's latest outcome, for `--json`.
+    // Each member's outcome, for `--json`: the latest run decides whether it is clean, its findings and what is stale,
+    // while what it wrote adds up over the manifest pass and every round, so a file pass 1 wrote is still reported when
+    // a later round finds nothing left to write (as the text output already printed it). The runtime count adds each
+    // run's writes, as the text's count lines do: those files are counted, never named (plan item A48).
     const outcomes = new Map<string, GenOutcome>();
     const keep = (root: string) => (outcome: GenOutcome) => {
-      outcomes.set(root, outcome);
+      const earlier = outcomes.get(root);
+      outcomes.set(
+        root,
+        earlier === undefined
+          ? outcome
+          : {
+              ...outcome,
+              written: [...new Set([...earlier.written, ...outcome.written])],
+              runtimeFiles: earlier.runtimeFiles + outcome.runtimeFiles,
+            },
+      );
     };
 
     // The dev-server lists (Claude, VS Code) read only the runways, so they are settled before the members (STA-2081).

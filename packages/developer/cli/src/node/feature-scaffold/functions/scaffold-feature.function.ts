@@ -102,9 +102,13 @@ const WIRING: Readonly<Record<string, readonly string[]>> = {
 /** What gen's wiring imports for a service that runs `@stackra/tenancy` (its actions, events, queues and crons). */
 const TENANCY_WIRING: readonly string[] = [
   "@stackra/actions",
+  // `@stackra/scope` ships an entitlement (`scope.scope_depth`), which gen registers through this package.
+  "@stackra/entitlements",
   "@stackra/events",
   "@stackra/queue",
   "@stackra/scheduler",
+  // The scope tree tenancy consumes: gen wires its module and refuses it undeclared (ADR 0327).
+  "@stackra/scope",
 ];
 
 /** The test packages each kind's tests import, as dev dependencies (the database ones are `@stackra/database`'s peers). */
