@@ -237,6 +237,32 @@ When a smoke fails through the gateway:
 - A 503 `upstream_unavailable` means the service binding is missing or the service failed. Check the service Worker's
   name in the gateway's rendered config.
 
+To turn on authentication at the gateway (`gateway.auth.mode: verify`):
+
+1. Give every routed service the edge signing keys: `config.app.edge.keys: env` (or `secrets`) and the
+   `STACKRA_EDGE_SIGNING_KEYS` secret in each service's runway. Deploy the services first, on a Stackra release with
+   the gateway's admission route.
+2. Set `gateway.auth.mode: verify`. The gateway's `STACKRA_EDGE_SIGNING_KEYS` is read from the first routed service's
+   runway secrets, or from the job variable `gateway.auth.signingKeys` names. A deploy without it is refused before
+   anything ships.
+3. Deploy. A protected call with no credential is now 401 at the gateway; a public route behaves as before.
+
+When a call through a verifying gateway fails:
+
+- 401 `request_refused` from the gateway: no credential, or the verifier refused the admission. On every protected
+  call, even with a valid token, the gateway and the verifier hold different keys. Rotate by listing the new key first
+  on the services, then on the gateway.
+- 503 `upstream_unavailable` on every protected call: the gateway's log line has `reason`. `signing_key_missing` means
+  the gateway has no key; `verifier_failed` or `verifier_status_<n>` means the verifier service failed.
+- 401 from the service itself after a good admission: the forwarded service's key does not include the gateway's
+  newest one.
+
+Gateway rate limits are counted by the verifier's `RateLimitStore`. A log line with `degraded: true` means the store is
+missing or failing and the call was let through: bind a shared driver (`actions.stores.rateLimit: postgres`).
+
+The gateway sends metrics and spans only once `telemetry.endpoint` is set for the environment. Its request log lines
+are in Workers Logs under the gateway Worker, one `gateway.request` line per request.
+
 ### Secrets Store sync preflight
 
 A Worker that binds Cloudflare Secrets Store secrets (`service.secretsStore.secrets`) reads values the vault's own

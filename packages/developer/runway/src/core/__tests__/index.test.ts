@@ -163,6 +163,7 @@ describe("@stackra/runway", () => {
       "gatewayBindingOf",
       "gatewayPlanOf",
       "gatewayRoutesOf",
+      "gatewaySecretsOf",
       "gatewayWorkerNameOf",
       "holdsEngineBlock",
       "isPrivateWorkerMember",
