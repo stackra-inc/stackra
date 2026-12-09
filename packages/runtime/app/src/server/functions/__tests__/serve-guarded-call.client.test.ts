@@ -25,7 +25,11 @@ import type { ServedCallOptions } from "#server/types/served-call-options.type";
 function containerOf(header = ""): Pick<Container, "get" | "has"> {
   const keys = new MemoryEdgeSigningKeysDriver();
   keys.secrets = ["edge-key"];
-  const http = Object.assign(buildConfig(HttpConfig), { clientAddressHeader: header });
+  // a host override, as an app writes one (config instances are frozen)
+  class HostHttpConfig extends HttpConfig {
+    override clientAddressHeader = header;
+  }
+  const http = buildConfig(HostHttpConfig);
   const bound = new Map<unknown, unknown>([
     [EdgeSigningKeys, keys],
     [HttpConfig, http],
