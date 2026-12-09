@@ -8,13 +8,15 @@
  *          (from the job's environment; `--from-env` is accepted and ignored), and stops if the sync fails. The
  *          Figentra Data step (STA-3842) runs first whenever services or Workers ship, after the approval: its targets
  *          lead the summary, a step that stops ships nothing (no sync, no target), `--confirm` is taken only as
- *          `<project>-<environment>`, and a dry run plans it first and fails on a refused data plan.
- * Boundary: test only; Runway's `readRunway`, `readRunways`, `syncSecrets`, `deployData`, `deploy` and `fileDeployLock`
+ *          `<project>-<environment>`, and a dry run plans it first and fails on a refused data plan. The vault stage
+ *          (STA-3858) runs before the data step whenever services or Workers ship: a blocked copy stops the deploy
+ *          before the data step, the sync and every target, and a dry run lists it first.
+ * Boundary: test only; Runway's `readRunway`, `readRunways`, `syncSecrets`, `deployVault`, `deployData`, `deploy` and `fileDeployLock`
  *           are mocked, nothing is deployed. The lock is a stand-in, never the host's lock folder: the real one is a
  *           file shared by every run on the box (and by `stackra promote`'s tests), and a second holder of it exited 1.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0352 (decisions 1 and 3); STA-1921; STA-606; ADR 0542
- *                     (amendment of 2026-12-08).
+ *                     (amendment of 2026-12-08); STA-3858.
  */
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -24,6 +26,7 @@ import { deploy } from "@stackra/runway";
 import type { DeployLock, RootRunway } from "@stackra/runway";
 import {
   deployData,
+  deployVault,
   fileDeployLock,
   proveGithubJob,
   readRunway,
@@ -52,6 +55,7 @@ vi.mock("@stackra/runway/node", async (original) => ({
   readRunways: vi.fn(),
   syncSecrets: vi.fn(),
   deployData: vi.fn(),
+  deployVault: vi.fn(),
   proveGithubJob: vi.fn(),
   fileDeployLock: vi.fn(),
 }));
@@ -125,6 +129,7 @@ beforeEach(() => {
   vi.mocked(syncSecrets).mockReset().mockResolvedValue();
   // A root runway without figentra-data resources has no data target.
   vi.mocked(deployData).mockReset().mockResolvedValue({ outcomes: [] });
+  vi.mocked(deployVault).mockReset().mockResolvedValue({ changes: [] });
   // As on a workstation: no OIDC token proves an approval.
   vi.mocked(proveGithubJob)
     .mockReset()
@@ -519,6 +524,60 @@ describe("runRunwayDeploy", () => {
         0,
       );
       expect(deployData).not.toHaveBeenCalled();
+    });
+  });
+  describe("the vault stage (STA-3858)", () => {
+    it("runs before the data step and before anything ships", async () => {
+      expect(await run({ env: "production", sha: SHA }).code).toBe(0);
+      expect(vi.mocked(deployVault).mock.calls[0]?.[0]).toMatchObject({
+        runway: ROOT,
+        environment: "production",
+        dryRun: false,
+      });
+      const vaultAt = vi.mocked(deployVault).mock.invocationCallOrder[0] ?? Infinity;
+      expect(vaultAt).toBeLessThan(vi.mocked(deployData).mock.invocationCallOrder[0] ?? 0);
+      expect(vaultAt).toBeLessThan(vi.mocked(deploy).mock.invocationCallOrder[0] ?? 0);
+    });
+
+    it("ships nothing, not even the data step or the sync, when a copy stays blocked", async () => {
+      vi.mocked(readRunway).mockReturnValue({
+        ...ROOT,
+        secrets: { sync: "on-deploy" },
+      } as RootRunway);
+      const stop =
+        "vault: 1 secret copy(ies) blocked (billing/staging:/runtime/IDENTITY_LOGIN_DIRECTORY_KEY), so the deploy ships nothing";
+      vi.mocked(deployVault).mockResolvedValue({ project: "core", changes: [], stop });
+      const { code, output } = run({ env: "production", sha: SHA });
+      expect(await code).toBe(1);
+      expect(deployData).not.toHaveBeenCalled();
+      expect(syncSecrets).not.toHaveBeenCalled();
+      expect(deploy).not.toHaveBeenCalled();
+      expect(output().endsWith(`${stop}\n`)).toBe(true);
+    });
+
+    it("lists what it would create first on a dry run", async () => {
+      vi.mocked(deployVault).mockImplementation(async (options) => {
+        options.log("production/vault/core → vault (core/prod)");
+        return { project: "core", changes: [] };
+      });
+      const dry = run({
+        env: "production",
+        kind: "web",
+        member: "static",
+        sha: SHA,
+        "dry-run": true,
+      });
+      expect(await dry.code).toBe(0);
+      expect(dry.output()).toMatch(/^production\/vault\/core → vault \(core\/prod\)\n/);
+      expect(vi.mocked(deployVault).mock.calls[0]?.[0]).toMatchObject({ dryRun: true });
+      expect(vi.mocked(deployVault).mock.invocationCallOrder[0] ?? Infinity).toBeLessThan(
+        vi.mocked(deployData).mock.invocationCallOrder[0] ?? 0,
+      );
+    });
+
+    it("does not run when neither services nor Workers ship", async () => {
+      expect(await run({ env: "production", kind: "docs", sha: SHA }).code).toBe(0);
+      expect(deployVault).not.toHaveBeenCalled();
     });
   });
 });

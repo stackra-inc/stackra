@@ -5,7 +5,11 @@
  *          reads the root `runway.yaml` and ships the commit (the checked-out `HEAD` unless `--sha`) to every target
  *          of the environment through Runway's `deploy()` and its providers (`encore-cloud`, `eas`, `mintlify`,
  *          `cloudflare-workers`). `--kind` keeps the targets of those kinds, `--member` the named Worker members.
- *          Whenever services or Workers ship, the environment's Figentra Data targets come first (`deployData`,
+ *          Whenever services or Workers ship, a root runway with a `vault` section first runs the vault stage
+ *          (`deployVault`, STA-3858): the product's vault project, environment, folders and identity memberships, then
+ *          every declared secret made once (generated, copied from its owner, copied into consumers and into the
+ *          Secrets Store), create only and never overwriting; a real run that leaves a copy blocked ships nothing.
+ *          Then the environment's Figentra Data targets come (`deployData`,
  *          STA-3842): each is planned against its live cluster and listed with the other targets, and a data change
  *          is written only with `--confirm <project>-<environment>` (`deployConfirmation`), typed by the owner; any
  *          other `--confirm` is a usage error. Without it the deploy shows the plan, writes nothing and ships the
@@ -27,11 +31,12 @@
  *          faults are filed by the watch itself and never change the deploy's exit code, which already shipped.
  * Boundary: the CLI picks the providers and prints; every change is a provider's, or the data step's. Logins are each
  *           provider CLI's own (OIDC in CI), and Worker ids, vars and secrets, like the data clusters' credentials,
- *           are read from this process's environment. The data step runs inside the lock, after the approval and
- *           before the secret sync, so a deploy it stops has changed nothing.
+ *           are read from this process's environment. The vault stage and then the data step run inside the lock,
+ *           after the approval and before the secret sync, so a deploy the data step stops has shipped nothing (the
+ *           vault stage only adds what was missing). A dry run lists what the vault stage would create first.
  * Runtime: node
- * Governing contract: ADR 0352 (decisions 1, 3 and 6); ADR 0525; ADR 0544 (decision 8); STA-1921; STA-606; STA-3695;
- *                     STA-3842.
+ * Governing contract: ADR 0352 (decisions 1, 3 and 6); ADR 0525 (and its amendment of 2026-12-09: Runway provisions
+ *                     the vault); ADR 0544 (decision 8); STA-1921; STA-606; STA-3695; STA-3842; STA-3858.
  */
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -48,6 +53,7 @@ import {
 } from "@stackra/runway";
 import {
   deployData,
+  deployVault,
   fileDeployLock,
   readRunway,
   readRunways,
@@ -86,8 +92,8 @@ function list(value: string | boolean | undefined): string[] | undefined {
  *         `<project>-<environment>`.
  * @throws CliUsageError when the environment declares an approval the job's OIDC token does not prove.
  * @throws RunwayLockedError when another deploy of the environment holds this host's lock.
- * @throws RunwayUnresolvedError when the secret sync cannot read or write a value, or the job lacks a data cluster's
- *         admin URL; nothing has shipped then.
+ * @throws RunwayUnresolvedError when the secret sync cannot read or write a value, the job lacks a data cluster's
+ *         admin URL, or a runway with a `vault` section runs without the vault's credentials; nothing has shipped then.
  * @throws RunwayDeployFailedError at the first target that does not verify.
  * @example
  * await runRunwayDeploy({ ...context, values: { env: "production", kind: "web", member: "registry" } });
@@ -149,6 +155,17 @@ export async function runRunwayDeploy(context: CliContext): Promise<number> {
           log: (line) => io.out(`${line}\n`),
         })
       : Promise.resolve();
+  // STA-3858: services and Workers read the vault's secrets, and the data step writes logins into its folders, so the
+  // vault stage (project, folders, identities, declared secrets) runs first whenever they ship.
+  const vault = (dryRun: boolean) =>
+    only.includes(DeployKind.Services) || only.includes(DeployKind.Web)
+      ? deployVault({
+          runway: root,
+          environment,
+          dryRun,
+          log: (line) => io.out(`${line}\n`),
+        })
+      : Promise.resolve(undefined);
   // ADR 0544 decision 8 (STA-3842): services and Workers read Figentra Data, so whenever they ship, the environment's
   // data targets are planned first, and a data change is written only with the owner's --confirm.
   const data = (dryRun: boolean) =>
@@ -164,6 +181,7 @@ export async function runRunwayDeploy(context: CliContext): Promise<number> {
       : Promise.resolve(undefined);
 
   if (values["dry-run"] === true) {
+    await vault(true);
     const planned = await data(true);
     await sync(true);
     for (const target of deployTargets(root, environment as RunwayEnvironment)) {
@@ -190,7 +208,11 @@ export async function runRunwayDeploy(context: CliContext): Promise<number> {
     environment as RunwayEnvironment,
     fileDeployLock(LOCKS),
     async () => {
-      // The data step comes first, so a deploy it stops has written nothing and shipped nothing.
+      // The vault stage comes first: it only adds what is missing, and a blocked copy stops the deploy here.
+      const vaulted = await vault(false);
+      if (vaulted?.stop !== undefined)
+        return { code: 1, results: [], data: undefined, vault: vaulted };
+      // The data step comes next, so a deploy it stops has shipped nothing.
       const planned = await data(false);
       if (planned?.stop !== undefined) return { code: 1, results: [], data: planned };
       await sync(false);
@@ -207,6 +229,7 @@ export async function runRunwayDeploy(context: CliContext): Promise<number> {
   );
   printDeployResults(io, outcome.results, { sha, outcomes: outcome.data?.outcomes ?? [] });
   if (outcome.data?.stop !== undefined) io.out(`${outcome.data.stop}\n`);
+  if ("vault" in outcome && outcome.vault?.stop !== undefined) io.out(`${outcome.vault.stop}\n`);
   if (outcome.code !== 0) return outcome.code;
   if (productKinds.includes(DeployKind.Web)) {
     // Per-host serving test (STA-267): every host of the host map must answer TLS after the product publish.

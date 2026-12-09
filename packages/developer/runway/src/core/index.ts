@@ -38,7 +38,10 @@
  *          a deploy, STA-3842: its targets, `dataTargetsOf`, and the words it needs before it writes data,
  *          `deployConfirmation`), the Cloudflare account resources of `runway resources` (STA-3856: the
  *          `CloudflareResources` port, `CloudflareResourceKind`, `cloudflareResourcePlanOf` and its types), their enums,
- *          errors and types.
+ *          errors and types. The vault stage (STA-3858): the `VaultProvisioner` and
+ *          `SecretsStore` ports, the generator registry (`SECRET_GENERATORS`, `SecretFormat`, `generateSecret`,
+ *          `defaultGeneratorContext`), the layout (`vaultLayoutOf`, `VAULT_DEFAULTS`), the two steps (`provisionVault`,
+ *          `ensureGeneratedSecrets`), the line printer (`vaultChangeLine`) and their types.
  * Boundary: names each re-export and declares nothing. The zod schemas, the facts reader and the dev facts path stay
  *           internal; Vite-facing helpers are `./node`'s.
  * Runtime: isomorphic
@@ -307,6 +310,18 @@ export { dataSecretNames } from "#core/functions/data-secret-names.function";
 export { dataSpecsOf } from "#core/functions/data-specs-of.function";
 export { dataTargetsOf } from "#core/functions/data-targets-of.function";
 export { deployConfirmation } from "#core/functions/deploy-confirmation.function";
+// The vault stage (STA-3858): provision the project and folders, make the declared secrets exist once.
+export { SECRET_GENERATORS } from "#core/constants/secret-generators.constant";
+export { VAULT_DEFAULTS } from "#core/constants/vault-defaults.constant";
+export { SecretFormat } from "#core/enums/secret-format.enum";
+export { SecretsStore } from "#core/ports/secrets-store.port";
+export { VaultProvisioner } from "#core/ports/vault-provisioner.port";
+export { defaultGeneratorContext } from "#core/functions/default-generator-context.function";
+export { generateSecret } from "#core/functions/generate-secret.function";
+export { ensureGeneratedSecrets } from "#core/functions/ensure-generated-secrets.function";
+export { provisionVault } from "#core/functions/provision-vault.function";
+export { vaultChangeLine } from "#core/functions/vault-change-line.function";
+export { vaultLayoutOf } from "#core/functions/vault-layout-of.function";
 export { nextWindowStart } from "#core/functions/next-window-start.function";
 export { parseDataCluster } from "#core/functions/parse-data-cluster.function";
 export { parseDataDatabase } from "#core/functions/parse-data-database.function";
@@ -369,3 +384,15 @@ export type { SettingChange } from "#core/types/setting-change.type";
 export type { SettingsOutcome } from "#core/types/settings-outcome.type";
 export type { SwitchoverRecord } from "#core/types/switchover-record.type";
 export type { VaultTarget } from "#core/types/vault-target.type";
+export type { SecretGenerator } from "#core/types/secret-generator.type";
+export type { SecretGeneratorContext } from "#core/types/secret-generator-context.type";
+export type { VaultChange } from "#core/types/vault-change.type";
+export type { VaultIdentityGrant } from "#core/types/vault-identity-grant.type";
+export type { VaultLayout } from "#core/types/vault-layout.type";
+export type { VaultLocation } from "#core/types/vault-location.type";
+export type { VaultPorts } from "#core/types/vault-ports.type";
+export type { VaultProject } from "#core/types/vault-project.type";
+export type { VaultRunOptions } from "#core/types/vault-run-options.type";
+export type { VaultSecretSpec } from "#core/types/vault-secret-spec.type";
+export type { VaultStoreCopy } from "#core/types/vault-store-copy.type";
+export type { VaultFolderState } from "#core/types/vault-folder-state.type";

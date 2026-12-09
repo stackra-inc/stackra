@@ -1179,6 +1179,140 @@
         }
       }
     },
+    "vault": {
+      "type": "object",
+      "description": "Optional: what one Runway run provisions in the self-hosted vault for this product (STA-3858; ADR 0525 amendment of 2026-12-09): the project, its environment, its folders, the machine identities' memberships, and each secret made once or copied from its owner. `runway vault ensure <env>`, `runway secrets ensure <env>` and `stackra deploy` read it. Names only: a runway never holds a value (ADR 0173).",
+      "additionalProperties": false,
+      "properties": {
+        "project": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9-]*$",
+          "description": "The vault project's display name. Default: the product key, else the runway project. Found by slug, then by name."
+        },
+        "slug": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9-]{4,35}$",
+          "description": "The slug a create tries first (the vault refuses one under five characters). Then the project name when long enough, then `<project>-vault`."
+        },
+        "environments": {
+          "type": "object",
+          "description": "The vault environment per runway environment. Default: dev → dev, preview → staging, staging → staging, production → prod.",
+          "propertyNames": {
+            "enum": ["dev", "preview", "staging", "production"]
+          },
+          "additionalProperties": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]*$"
+          }
+        },
+        "folders": {
+          "type": "array",
+          "description": "Folders beyond the defaults: `/runtime`, `/runtime/data`, `/runtime/deploy`, `/runtime/<member>` per Worker member, `<vault path>/migrator` per Figentra Data database of this project, and each secret's folder.",
+          "items": {
+            "$ref": "#/$defs/vaultPath"
+          }
+        },
+        "identities": {
+          "type": "array",
+          "description": "Machine identities (the deploying box or job) given a built-in role on the project; added, or the role added, never removed.",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["name"],
+            "properties": {
+              "name": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]*$",
+                "description": "The identity's name in the vault organisation (`tanel-build-runway`)."
+              },
+              "role": {
+                "enum": ["member", "viewer", "admin"],
+                "description": "Default `member`: `runway data apply` writes logins, and the free plan has no folder rights."
+              }
+            }
+          }
+        },
+        "secrets": {
+          "type": "object",
+          "description": "Each secret, by SCREAMING_SNAKE name, with exactly one source: `generate` (made once when absent, never overwritten or printed) or `from` (copied from the owning product's vault).",
+          "propertyNames": {
+            "pattern": "^[A-Z][A-Z0-9_]*$"
+          },
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "generate": {
+                "enum": [
+                  "random-32",
+                  "hmac-key",
+                  "rotation-slot",
+                  "key-set",
+                  "key-id",
+                  "password",
+                  "literal"
+                ],
+                "description": "random-32, hmac-key, rotation-slot: random bytes, base64url. key-set: `count` keys, comma-separated, newest first. key-id: k<YYYY>-<MM>. password: `length` letters and digits. literal: `value` with {environment} and {project} (configuration, not a secret)."
+              },
+              "bytes": {
+                "type": "integer",
+                "minimum": 16,
+                "maximum": 128,
+                "description": "Random bytes per key (default 32); random-32, hmac-key, rotation-slot and key-set only."
+              },
+              "length": {
+                "type": "integer",
+                "minimum": 16,
+                "maximum": 128,
+                "description": "Characters of a password (default 32)."
+              },
+              "count": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 8,
+                "description": "Keys in a key-set (default 1)."
+              },
+              "value": {
+                "type": "string",
+                "description": "A literal's template over {environment} and {project}; never a secret value."
+              },
+              "comment": {
+                "type": "string",
+                "maxLength": 200,
+                "description": "The note stored beside the value in the vault."
+              },
+              "path": {
+                "$ref": "#/$defs/vaultPath",
+                "description": "The folder in this product's vault (default /runtime)."
+              },
+              "scope": {
+                "enum": ["product", "platform"],
+                "description": "platform: this product owns the secret for others and copies it into each of `consumers`. Default product."
+              },
+              "consumers": {
+                "type": "array",
+                "description": "Products that get a copy of a platform secret, each at `path` (default /runtime), in the same vault environment.",
+                "items": {
+                  "$ref": "#/$defs/vaultFolder"
+                }
+              },
+              "from": {
+                "$ref": "#/$defs/vaultFolder",
+                "description": "The owning product's folder this product copies the value from (a run is blocked until the owner made it)."
+              },
+              "environments": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "enum": ["dev", "preview", "staging", "production"]
+                },
+                "description": "The environments the secret applies to; default every one."
+              }
+            }
+          }
+        }
+      }
+    },
     "release": {
       "type": "object",
       "additionalProperties": false,
@@ -1626,6 +1760,27 @@
     }
   },
   "$defs": {
+    "vaultPath": {
+      "type": "string",
+      "pattern": "^\\/(?:[a-z0-9_-]+(?:\\/[a-z0-9_-]+)*)?$",
+      "description": "An absolute vault folder path (/runtime/platform)."
+    },
+    "vaultFolder": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["project"],
+      "properties": {
+        "project": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9-]*$",
+          "description": "The other product's vault project."
+        },
+        "path": {
+          "$ref": "#/$defs/vaultPath",
+          "description": "The folder (default /runtime)."
+        }
+      }
+    },
     "alert": {
       "type": "object",
       "description": "One metric alert; its direction against the threshold is fixed per alert.",

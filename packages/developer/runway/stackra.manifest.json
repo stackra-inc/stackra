@@ -63,6 +63,21 @@
       }
     },
     {
+      "port": "SecretsStore",
+      "key": "runway.SecretsStore",
+      "candidates": ["cloudflare", "memory"],
+      "classes": {
+        "cloudflare": {
+          "class": "CloudflareSecretsStoreDriver",
+          "from": "@stackra/runway/node"
+        },
+        "memory": {
+          "class": "MemorySecretsStoreDriver",
+          "from": "@stackra/runway/node"
+        }
+      }
+    },
+    {
       "port": "RunwayProvider",
       "key": "runway.RunwayProvider",
       "candidates": [
@@ -236,6 +251,21 @@
         },
         "memory": {
           "class": "MemoryPlayConsoleDriver",
+          "from": "@stackra/runway/node"
+        }
+      }
+    },
+    {
+      "port": "VaultProvisioner",
+      "key": "runway.VaultProvisioner",
+      "candidates": ["infisical", "memory"],
+      "classes": {
+        "infisical": {
+          "class": "InfisicalVaultProvisionerDriver",
+          "from": "@stackra/runway/node"
+        },
+        "memory": {
+          "class": "MemoryVaultProvisionerDriver",
           "from": "@stackra/runway/node"
         }
       }
@@ -570,6 +600,16 @@
       "entry": "node"
     },
     {
+      "name": "secrets:ensure",
+      "aliases": [],
+      "hidden": false,
+      "audit": false,
+      "bin": true,
+      "class": "RunwaySecretsEnsureCommand",
+      "file": "src/node/commands/runway-secrets-ensure.command.ts",
+      "entry": "node"
+    },
+    {
       "name": "secrets:store-check",
       "aliases": [],
       "hidden": false,
@@ -617,6 +657,16 @@
       "bin": true,
       "class": "RunwayValidateCommand",
       "file": "src/node/commands/runway-validate.command.ts",
+      "entry": "node"
+    },
+    {
+      "name": "vault:ensure",
+      "aliases": [],
+      "hidden": false,
+      "audit": false,
+      "bin": true,
+      "class": "RunwayVaultEnsureCommand",
+      "file": "src/node/commands/runway-vault-ensure.command.ts",
       "entry": "node"
     }
   ],
@@ -742,6 +792,10 @@
     "runway.RunwayValueSource": {
       "type": "string",
       "enum": ["built-in", "preset", "root", "member"]
+    },
+    "runway.SecretFormat": {
+      "type": "string",
+      "enum": ["random-32", "hmac-key", "rotation-slot", "key-set", "key-id", "password", "literal"]
     },
     "runway.TopologyMode": {
       "type": "string",
