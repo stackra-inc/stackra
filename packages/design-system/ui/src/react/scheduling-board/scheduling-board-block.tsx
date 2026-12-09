@@ -67,7 +67,9 @@ export function SchedulingBoardBlock({
       className="absolute p-px"
       style={{
         insetInlineStart: `calc(var(--sb-col) * ${placed.offset})`,
-        width: `calc(var(--sb-col) * ${placed.length})`,
+        // At least a 24 px target (WCAG 2.2 SC 2.5.8) plus the cell's 1 px inset each side: a short booking on a
+        // two-week timeline is 14 px at the scale, too small to press (STA-3866).
+        width: `max(calc(1.5rem + 2px), calc(var(--sb-col) * ${placed.length}))`,
         top: `${(placed.lane / placed.lanes) * 100}%`,
         height: `${100 / placed.lanes}%`,
       }}

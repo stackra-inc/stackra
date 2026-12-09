@@ -6,7 +6,8 @@
  *          one row with a header per day. The corner names the resource column; a marker shows now. Every slot's
  *          header names its time (off the hour, for screen readers only), and the now marker sits inside the header
  *          of the column it falls in, since a row holds only cells (WAI-ARIA; axe empty-table-header and
- *          aria-required-children, STA-3866).
+ *          aria-required-children, STA-3866). An hour's label runs over the next slots' headers, so it is drawn above
+ *          them (`--z-pinned`, under the sticky corner), where axe can read its background.
  * Boundary: internal; the corner is sticky at the inline start and every width is in `--sb-col` units, so a
  *           right-to-left board mirrors.
  * Runtime: browser
@@ -148,7 +149,7 @@ export function SchedulingBoardTimeHeader({
               {edges[index] === "none" ? (
                 <span className="sr-only">{state.columnLabelOf(column)}</span>
               ) : (
-                <span className="absolute start-1 top-1 text-xs whitespace-nowrap text-muted tabular-nums">
+                <span className="absolute start-1 top-1 z-(--z-pinned) text-xs whitespace-nowrap text-muted tabular-nums">
                   {state.columnLabelOf(column)}
                 </span>
               )}
