@@ -5391,6 +5391,9 @@ importers:
       '@stackra/contracts':
         specifier: workspace:*
         version: link:../../foundation/contracts
+      '@stackra/logger':
+        specifier: workspace:*
+        version: link:../../foundation/logger
       '@stackra/validation':
         specifier: workspace:*
         version: link:../../foundation/validation
@@ -5585,6 +5588,9 @@ importers:
       '@stackra/i18n':
         specifier: workspace:*
         version: link:../../foundation/i18n
+      '@stackra/logger':
+        specifier: workspace:*
+        version: link:../../foundation/logger
       '@stackra/runway':
         specifier: workspace:*
         version: link:../runway
