@@ -21,6 +21,7 @@
  *                     stackra-389); ADR 0490 (`clientToolsOf`, `emitClientTools`, STA-1631).
  */
 export { DocsConfig } from "#core/bases/docs-config.base";
+export { BUILD_MIGRATOR_SOURCE } from "#core/constants/build-migrator-source.constant";
 export { CLIENTS_SPECIFIER } from "#core/constants/clients-specifier.constant";
 export { DOCS_APP_SOURCE } from "#core/constants/docs-app-source.constant";
 export { DOCS_CONFIG_FILE } from "#core/constants/docs-config-file.constant";
@@ -65,10 +66,7 @@ export { classifyMigrationStatement } from "#core/functions/classify-migration-s
 export { classifyMigrations } from "#core/functions/classify-migrations.function";
 export { compareManifests } from "#core/functions/compare-manifests.function";
 export { configKeyOf } from "#core/functions/config-key-of.function";
-export { cronJobId } from "#core/functions/cron-job-id.function";
 export { defaultEncoreName } from "#core/functions/default-encore-name.function";
-export { memberCronJobId } from "#core/functions/member-cron-job-id.function";
-export { schedulesCronJobId } from "#core/functions/schedules-cron-job-id.function";
 export { deriveEndpoint } from "#core/functions/derive-endpoint.function";
 export { driverName } from "#core/functions/driver-name.function";
 export { egressOf } from "#core/functions/egress-of.function";
@@ -121,6 +119,7 @@ export { emitI18n } from "#core/functions/emit-i18n.function";
 export { emitQueues } from "#core/functions/emit-queues.function";
 export { emitMigrationSafety } from "#core/functions/emit-migration-safety.function";
 export { emitMigrations } from "#core/functions/emit-migrations.function";
+export { encoreMigrationSql } from "#core/functions/encore-migration-sql.function";
 export { checkMigrationLock } from "#core/functions/check-migration-lock.function";
 export { emitMemberModule } from "#core/functions/emit-member-module.function";
 export { emitPackageEntries } from "#core/functions/emit-package-entries.function";
@@ -229,3 +228,5 @@ export type { GraphNode } from "#core/types/graph-node.type";
 export type { TokenRef } from "#core/types/token-ref.type";
 export type { ToolHints } from "#core/types/tool-hints.type";
 export type { TypeDesc } from "#core/types/type-desc.type";
+// The CronJob names live in @stackra/support, so @stackra/scheduler reads them at run time without gen (STA-3273).
+export { cronJobId, memberCronJobId, schedulesCronJobId } from "@stackra/support";

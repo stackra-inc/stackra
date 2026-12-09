@@ -15,4 +15,4 @@ import { ShopModule } from "#stackra/module";
 import { wiring } from "#stackra/wiring";
 
 /** `ServerApp`: `key`, `ready()`, `drain()`, `close()` and the generated `handlers`. */
-export const app = await createApp(ShopModule, { wiring: withTracing(wiring), boot, runway: runwayConfig });
+export const app = await createApp(ShopModule, { wiring: withTracing(wiring), boot, runway: runwayConfig, bundle: ["shop"] });

@@ -1,0 +1,26 @@
+/**
+ * Runtime-folder spike fixture (STA-3269), in the shape `stackra gen` writes: hand-written stand-in, not gen output.
+ * Purpose: the one cron: every minute it publishes an item, which the channels service receives.
+ * Boundary: the endpoint is internal, as gen writes cron endpoints; the engine's local run does not fire crons, so `api.ts` calls it.
+ */
+import { api } from "encore.dev/api";
+import { CronJob } from "encore.dev/cron";
+
+import { app } from "../../.stackra/entry/server";
+import { buildItem } from "../../src/modules/catalogue/publish-item";
+import { itemPublished } from "./events";
+
+/** Publishes one item, as the cron's tick. */
+export const publishTick = api({ expose: false }, async (): Promise<{ id: string }> => {
+  return app.handlers.run(async () => {
+    const item = buildItem(`tick-${Date.now()}`);
+    await itemPublished.publish({ ...item, via: "cron" });
+    return { id: item.id };
+  });
+});
+
+export const publishTickJob = new CronJob("catalogue-publish-tick", {
+  title: "Publish a catalogue item",
+  schedule: "* * * * *",
+  endpoint: publishTick,
+});

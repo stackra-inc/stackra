@@ -28,6 +28,7 @@ import { PostgresDatabaseDriver } from "@stackra/database/node";
 import { CreateJobsMigration } from "#node/database/migrations/0001-create-jobs.migration";
 import { AddJobFairnessMigration } from "#node/database/migrations/0002-add-job-fairness.migration";
 import { ContractQueueTenancyMigration } from "#node/database/migrations/0003-contract-queue-tenancy.migration";
+import { AddNamespacedReservationMigration } from "#node/database/migrations/0004-add-namespaced-reservation.migration";
 
 /** The testbed's throwaway Postgres; unset on the Mac and in plain CI, where the files are skipped. */
 export const HOST = process.env["TESTBED_POSTGRES_HOST"];
@@ -37,6 +38,7 @@ const MIGRATIONS = [
   CreateJobsMigration,
   AddJobFairnessMigration,
   ContractQueueTenancyMigration,
+  AddNamespacedReservationMigration,
 ] as const;
 
 /** Each queue migration compiled, in apply order. */

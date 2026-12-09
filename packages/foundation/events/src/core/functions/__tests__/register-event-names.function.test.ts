@@ -2,7 +2,8 @@
  * Stackra file contract:
  * Purpose: unit tests of `registerEventNames`: a row maps an integration event to its locked wire name both ways; a
  *          later row for the class replaces its name; a class that is not an integration event, an empty name and a
- *          name another class holds are refused.
+ *          name another class holds are refused, unless one of the two is a consumed mirror (one process hosting the
+ *          producer and a consumer), which is kept beside the producer's class in either order.
  * Boundary: test only; the registry is cleared before each test.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022; ADR 0269; ADR 0141 (2026-10-23 note); ADR 0294 (decision 20); STA-1387.
@@ -24,6 +25,7 @@ describe(registerEventNames, () => {
   beforeEach(() => {
     EVENT_NAMES.byName.clear();
     EVENT_NAMES.names.clear();
+    EVENT_NAMES.mirrors.clear();
   });
 
   it("maps an integration event to its wire name both ways", () => {
@@ -48,5 +50,22 @@ describe(registerEventNames, () => {
     expect(() =>
       registerEventNames([{ type: OrderShipped, name: "orders.order.paid.v1" }]),
     ).toThrow(/share the wire name/);
+  });
+
+  it("keeps a consumed mirror beside the producer's class, in either order", () => {
+    // What gen writes in `#stackra/clients/<service>`: an integration event with its wire name and payload as statics.
+    class PaidMirror extends IntegrationEvent({ name: "order.paid" }) {
+      static readonly eventName = "orders.order.paid.v1";
+
+      static readonly payload = {};
+    }
+    registerEventNames([{ type: PaidMirror, name: "orders.order.paid.v1" }]);
+    registerEventNames([{ type: OrderPaid, name: "orders.order.paid.v1" }]);
+    expect(EVENT_NAMES.byName.get("orders.order.paid.v1")).toBe(OrderPaid);
+    expect(EVENT_NAMES.mirrors.get("orders.order.paid.v1")).toEqual([PaidMirror]);
+    registerEventNames([{ type: PaidMirror, name: "orders.order.paid.v1" }]);
+    expect(EVENT_NAMES.byName.get("orders.order.paid.v1")).toBe(OrderPaid);
+    expect(EVENT_NAMES.mirrors.get("orders.order.paid.v1")).toEqual([PaidMirror]);
+    expect(EVENT_NAMES.names.get(PaidMirror)).toBe("orders.order.paid.v1");
   });
 });

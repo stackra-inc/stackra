@@ -4,7 +4,8 @@
  *          [--member <key,…>] [--sha <sha>] [--confirm <project>-<environment>] [--dry-run]` at a repository root:
  *          reads the root `runway.yaml` and ships the commit (the checked-out `HEAD` unless `--sha`) to every target
  *          of the environment through Runway's `deploy()` and its providers (`encore-cloud`, `eas`, `mintlify`,
- *          `cloudflare-workers`). `--kind` keeps the targets of those kinds, `--member` the named Worker members.
+ *          `cloudflare-workers`, and `compose` on this Docker host, which prints its build and up through the run's
+ *          output, STA-3273). `--kind` keeps the targets of those kinds, `--member` the named Worker members.
  *          Whenever services or Workers ship, a root runway with a `vault` section first runs the vault stage
  *          (`deployVault`, STA-3858): the product's vault project, environment, folders and identity memberships, then
  *          every declared secret made once (generated, copied from its owner, copied into consumers and into the
@@ -24,6 +25,7 @@
  *          the Workers provider and the product publish does not run. A runway with `secrets.sync: on-deploy` syncs the
  *          services' secrets into Encore (`syncSecrets`, from the job's environment, where `.github/actions/
  *          secrets-decrypt` put the product's sops scope) first, inside the lock, whenever the deploy ships services,
+ *          if they ship to `encore-cloud` (a `compose` environment's secrets are the host's secrets file, STA-3273),
  *          and the Workers provider reads a Worker's declared secrets the same way; a dry run prints the sync's names
  *          and writers. `--from-env` is accepted and ignored (deprecated): the job's environment is the only source.
  *          After a deploy that verified, an environment the root runway's `observability.prodWatch` watches with
@@ -124,7 +126,8 @@ export async function runRunwayDeploy(context: CliContext): Promise<number> {
       `--confirm repeats the project and environment the data changes go to: --confirm ${confirmation}`,
     );
   const members = list(values["member"]);
-  const providers = runwayProviders(root, cwd, members);
+  // The compose provider's build and up print their progress through the run's output (STA-3273).
+  const providers = runwayProviders(root, cwd, members, (line) => io.out(`${line}\n`));
   const sha =
     typeof values["sha"] === "string"
       ? values["sha"]
@@ -144,9 +147,16 @@ export async function runRunwayDeploy(context: CliContext): Promise<number> {
     (kind) => !(productKinds as string[]).includes(kind),
   ) as DeployKind[];
   const product = productKinds.length === 0 ? undefined : productContext(context, productKinds);
-  // ADR 0173: the services' secrets reach Encore before the services that read them ship.
+  // ADR 0173: the services' secrets reach Encore before the services that read them ship. Only an environment whose
+  // services ship to `encore-cloud` has an Encore app to write to: a `compose` environment reads its secrets file on
+  // the host (`stackra runway compose secrets`), so the sync would fail there before anything shipped (STA-3273).
+  // Asked only when the sync is on and services ship, as `deploy()` reads the targets then too.
+  const servicesToEncore = () =>
+    deployTargets(root, environment as RunwayEnvironment).some(
+      (target) => target.kind === DeployKind.Services && target.destination === "encore-cloud",
+    );
   const sync = (dryRun: boolean) =>
-    root.secrets?.sync === "on-deploy" && only.includes(DeployKind.Services)
+    root.secrets?.sync === "on-deploy" && only.includes(DeployKind.Services) && servicesToEncore()
       ? syncSecrets({
           environment,
           runways: readRunways(cwd),

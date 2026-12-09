@@ -1,0 +1,26 @@
+# Compose self-host proof fixture (STA-3273, loop 1 step 10): the ROOT runway (ADR 0296).
+# Purpose: the smallest root that ships the two services to the `compose` hosting preset. Everything else is Runway's
+#          built-in default (plan item A42): the production environment, its `services: compose` destination, the
+#          Compose images (pinned by digest) and the port. Only what differs from a default is written here.
+# Boundary: names and pinned image references only, never a secret value (ADR 0173). The database passwords and the
+#           auth signing key are supplied by the operator to `stackra runway compose secrets`, never committed.
+$schema: "@stackra/runway/schema/root.json"
+version: 3
+project: compose-proof
+# Self-hosting on one Docker host; also the default when the line is absent (owner ruling of 2026-12-04).
+hosting: compose
+
+environments:
+  production:
+    infra:
+      # Overrides the built-in Postgres image with one this host already holds (still pinned by digest), so the proof
+      # pulls nothing it does not need. A product leaves this out and gets Runway's default.
+      postgres:
+        image: postgres:16-alpine@sha256:f2f98726820d0342055351c6e9d36e705f5bfffb3dd53ff556325114b08afb6d
+      # The host port the app's one HTTP listener is published on, on 127.0.0.1 only (the first of a range, one
+      # port per replica).
+      gateway:
+        port: 18080
+      # Two app containers, so the proof shows the in-process scheduler fires each minute once, not once per replica.
+      app:
+        replicas: 2

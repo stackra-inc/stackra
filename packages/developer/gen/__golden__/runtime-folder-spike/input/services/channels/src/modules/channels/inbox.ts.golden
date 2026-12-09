@@ -1,0 +1,29 @@
+/**
+ * Runtime-folder spike fixture (STA-3269), in the shape `stackra gen` writes: hand-written stand-in, not gen output.
+ * Purpose: the channels service's business logic: keeps the items it received.
+ * Boundary: imports a runtime package (`kleur`, installed only in this member) and its own `#modules/shared/name`.
+ */
+import kleur from "kleur";
+
+import { memberName } from "#modules/shared/name";
+
+/** One received item. */
+export interface ReceivedItem {
+  readonly id: string;
+  readonly via: string;
+  readonly by: string;
+}
+
+/** The items received so far, newest last (in memory: the spike needs no database). */
+const received: ReceivedItem[] = [];
+
+/** Records one delivery and prints it; `kleur` proves this member's own package resolves in the copy. */
+export function receive(id: string, via: string): void {
+  received.push({ id, via, by: memberName });
+  console.log(kleur.green(`[${memberName}] received ${id} via ${via}`));
+}
+
+/** Every item received so far. */
+export function receivedItems(): readonly ReceivedItem[] {
+  return received;
+}

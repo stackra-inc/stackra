@@ -8,14 +8,14 @@
  *          t4g or m6g cache node class, which that region does not offer.
  * Boundary: pure; returns every failure instead of throwing, for `runway validate` to print. A runway without
  *           `product` (Stackra core) is not a product estate and is skipped; an environment it does not declare is too.
- *           A self-hosted environment (every destination it names is planned, such as `compose`, as the default
- *           hosting preset gives it) is placed by whoever runs the host, not by figentra/infra, so it needs no region
- *           and no vendor account to validate (plan A42, owner ruling 2).
+ *           A self-hosted environment (every destination it names is self-hosted, `SELF_HOSTED_DESTINATIONS`: the
+ *           `compose` the default hosting preset gives it) is placed by whoever runs the host, not by figentra/infra,
+ *           so it needs no region and no vendor account to validate (plan A42, owner ruling 2).
  * Runtime: isomorphic
  * Governing contract: ADR 0524 (amendment 2026-11-27, STA-2896: any provider region); OS ADR 0001 (tenant regions);
- *                     STA-2104; plan A42.
+ *                     STA-2104; plan A42; STA-3273.
  */
-import { PLANNED_DESTINATIONS } from "#core/constants/planned-destinations.constant";
+import { SELF_HOSTED_DESTINATIONS } from "#core/constants/self-hosted-destinations.constant";
 import { RunwayCloud } from "#core/enums/runway-cloud.enum";
 import { RunwayEnvironment } from "#core/enums/runway-environment.enum";
 import { resolveRegion } from "#core/functions/resolve-region.function";
@@ -31,10 +31,10 @@ const UAE = "me-central-1";
 /** The environments a product must place in a region. */
 const PLACED = [RunwayEnvironment.Staging, RunwayEnvironment.Production] as const;
 
-/** Whether an environment ships only to self-hosted destinations (at least one, all planned such as `compose`). */
+/** Whether an environment ships only to self-hosted destinations (at least one, each such as `compose`). */
 function selfHosted(destinations: Readonly<Record<string, string>> | undefined): boolean {
   const names = Object.values(destinations ?? {});
-  return names.length > 0 && names.every((name) => PLANNED_DESTINATIONS.includes(name));
+  return names.length > 0 && names.every((name) => SELF_HOSTED_DESTINATIONS.includes(name));
 }
 
 /** The three forms a region takes, for the messages. */

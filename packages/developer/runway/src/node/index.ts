@@ -45,6 +45,15 @@
  *          drivers of the `CloudflareResources` port, `provisionCloudflareResources` (the stage `stackra runway up`
  *          calls), `readCloudflareResourcePlan`, and the recorded ids (`writeCloudflareResourceIds`,
  *          `cloudflareResourceEnvOf`, `CLOUDFLARE_RESOURCES_FILE`).
+ *          The Compose target's steps (`readComposeContext`, `composeExport` with its `ComposeExporter` type,
+ *          `composeBuild`, `composeRender`, `writeComposeSecrets`,
+ *          `checkComposeSecrets`, `composeImageOf`, `composeImagesOf` and its `--image` parser and
+ *          formatter, `composeRollbackImagesOf`, `composeSmoke`, `composeUp`, `composeDown`, loop 1 step 10, STA-3273)
+ *          and its deploy provider (`ComposeProviderDriver`, which `stackra deploy` and `stackra promote` ship through).
+ *          The Compose stacks on an SSH host (STA-3856 gap G1): `deployCompose` (the entry `stackra runway up` calls),
+ *          `rollbackCompose`, `composeStackPlanOf`, `composeStackPlansOf`, their `ComposeStackDeps` type, and the
+ *          `ssh` and `memory` drivers of the `ComposeHost` port, the `infisical` and `memory` drivers of the
+ *          `VaultReader` port and the `report` and `memory` drivers of the `TunnelIngress` port.
  *          The vault stage (STA-3858): the `infisical` and `memory` vault provisioners, the `cloudflare-api`
  *          and `memory` Secrets Store drivers, `vaultPortsOf` and `deployVault`, the stage `stackra deploy` and
  *          `stackra runway up` run.
@@ -58,6 +67,13 @@ export { AscAppleDeveloperDriver } from "#node/drivers/asc-apple-developer.drive
 export { CloudflareWfpProviderDriver } from "#node/drivers/cloudflare-wfp-provider.driver";
 export { CloudflareWorkersForPlatformsDriver } from "#node/drivers/cloudflare-workers-for-platforms.driver";
 export { CloudflareWorkersProviderDriver } from "#node/drivers/cloudflare-workers-provider.driver";
+export { ComposeProviderDriver } from "#node/drivers/compose-provider.driver";
+export { InfisicalVaultReaderDriver } from "#node/drivers/infisical-vault-reader.driver";
+export { MemoryComposeHostDriver } from "#node/drivers/memory-compose-host.driver";
+export { MemoryTunnelIngressDriver } from "#node/drivers/memory-tunnel-ingress.driver";
+export { MemoryVaultReaderDriver } from "#node/drivers/memory-vault-reader.driver";
+export { ReportTunnelIngressDriver } from "#node/drivers/report-tunnel-ingress.driver";
+export { SshComposeHostDriver } from "#node/drivers/ssh-compose-host.driver";
 export { EasProviderDriver } from "#node/drivers/eas-provider.driver";
 export { ExpoGraphqlProjectsDriver } from "#node/drivers/expo-graphql-projects.driver";
 export { FirebaseManagementDriver } from "#node/drivers/firebase-management.driver";
@@ -140,6 +156,24 @@ export { proveGithubJob } from "#node/functions/prove-github-job.function";
 export { readMemberSecrets } from "#node/functions/read-member-secrets.function";
 export { readRunway } from "#node/functions/read-runway.function";
 export { readRunways } from "#node/functions/read-runways.function";
+export { checkComposeSecrets } from "#node/functions/check-compose-secrets.function";
+export { composeBuild } from "#node/functions/compose-build.function";
+export { composeDown } from "#node/functions/compose-down.function";
+export { composeExport } from "#node/functions/compose-export.function";
+export { composeImageOf } from "#node/functions/compose-image-of.function";
+export { composeImagesOf } from "#node/functions/compose-images-of.function";
+export { composeRollbackImagesOf } from "#node/functions/compose-rollback-images-of.function";
+export { formatComposeImages } from "#node/functions/format-compose-images.function";
+export { parseComposeImages } from "#node/functions/parse-compose-images.function";
+export { composeRender } from "#node/functions/compose-render.function";
+export { composeSmoke } from "#node/functions/compose-smoke.function";
+export { composeUp } from "#node/functions/compose-up.function";
+export { readComposeContext } from "#node/functions/read-compose-context.function";
+export { composeStackPlanOf } from "#node/functions/compose-stack-plan-of.function";
+export { composeStackPlansOf } from "#node/functions/compose-stack-plans-of.function";
+export { deployCompose } from "#node/functions/deploy-compose.function";
+export { rollbackCompose } from "#node/functions/rollback-compose.function";
+export { writeComposeSecrets } from "#node/functions/write-compose-secrets.function";
 export { runtimeOnlyFieldsOf } from "#node/functions/runtime-only-fields-of.function";
 export { secretSyncPlan } from "#node/functions/secret-sync-plan.function";
 export { syncSecrets } from "#node/functions/sync-secrets.function";
@@ -167,6 +201,12 @@ export { smokePreview } from "#node/functions/smoke-preview.function";
 export { toolVersionOf } from "#node/functions/tool-version-of.function";
 export { workspacePackages } from "#node/functions/workspace-packages.function";
 export { uploadBundle } from "#node/functions/upload-bundle.function";
+export type { ComposeContext } from "#node/types/compose-context.type";
+export type { ComposeStackDeps } from "#node/types/compose-stack-deps.type";
+export type { ComposeExporter } from "#node/types/compose-exporter.type";
+export type { ComposeImage } from "#node/types/compose-image.type";
+export type { ComposeImages } from "#node/types/compose-images.type";
+export type { ComposeSmokeResult } from "#node/types/compose-smoke-result.type";
 export type { AppLinkKeys } from "#node/types/app-link-keys.type";
 export type { BundleManifest } from "#node/types/bundle-manifest.type";
 export type { CanaryPromotion } from "#node/types/canary-promotion.type";

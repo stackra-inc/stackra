@@ -2,15 +2,16 @@
  * Stackra file contract:
  * Purpose: unit tests of `checkDestinations`: driven destinations and the npm and electron-release blocks pass; an
  *          undriven destination (helm, a dev server, a desktop electron-release) and an undriven target block
- *          (helm, aws-ecs) are each one issue at their path. A planned destination (`compose`, the self-hosted
- *          default of plan A42) is not refused but warned about by `plannedDestinations`, and `providerFor` still
- *          refuses to deploy to it, so no deploy guard is loosened.
+ *          (helm, aws-ecs) are each one issue at their path. `compose`, the self-hosted default of plan A42, is
+ *          driven (STA-3273): it passes with its target block, `plannedDestinations` warns about nothing, and
+ *          `providerFor` finds a compose provider while still refusing a set of providers without one.
  * Boundary: test only; plain root runway objects.
  * Runtime: node (vitest)
- * Governing contract: ADR 0022 (test placement); ADR 0352; STA-2100.
+ * Governing contract: ADR 0022 (test placement); ADR 0352; STA-2100; STA-3273.
  */
 import { describe, expect, it } from "@stackra/testing";
 
+import { PLANNED_DESTINATIONS } from "#core/constants/planned-destinations.constant";
 import { RunwayEnvironment } from "#core/enums/runway-environment.enum";
 import { RunwayUnresolvedError } from "#core/errors/runway-unresolved.error";
 import { FakeProvider } from "#core/functions/__tests__/fixtures/fake-provider.fixture";
@@ -66,24 +67,26 @@ describe("checkDestinations", () => {
     expect(issues[0]?.message).toContain("No driver ships to helm");
   });
 
-  it("warns about the planned compose destination instead of refusing it, and no provider deploys it", () => {
+  it("passes the driven compose destination and its target block, with no planned-destination warning", () => {
     const selfHosted = root({
       environments: {
         staging: { destinations: { services: "compose" } },
         production: { destinations: { services: "compose", web: "cloudflare-workers" } },
       },
+      targets: { compose: {} },
     });
     expect(checkDestinations(selfHosted)).toEqual([]);
-    expect(plannedDestinations(selfHosted).map(({ path }) => path)).toEqual([
-      "environments.staging.destinations.services",
-      "environments.production.destinations.services",
-    ]);
-    expect(plannedDestinations(selfHosted)[0]?.message).toContain("refuses this environment");
-    // The deploy guard is unchanged: a compose target has no provider until its driver ships.
+    // compose left PLANNED_DESTINATIONS when its driver landed (STA-3273), so validate no longer warns about it.
+    expect(PLANNED_DESTINATIONS).toEqual([]);
+    expect(plannedDestinations(selfHosted)).toEqual([]);
     const target = deployTargets(selfHosted, RunwayEnvironment.Staging).find(
       ({ kind }) => kind === "services",
     );
     expect(target?.destination).toBe("compose");
+    // A compose provider serves it; the guard still refuses a set of providers without one.
+    expect(providerFor(target as DeployTarget, [new FakeProvider("compose")]).destination).toBe(
+      "compose",
+    );
     expect(() => providerFor(target as DeployTarget, [new FakeProvider("encore-cloud")])).toThrow(
       RunwayUnresolvedError,
     );

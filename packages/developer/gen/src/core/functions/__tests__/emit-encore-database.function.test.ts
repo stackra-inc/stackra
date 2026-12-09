@@ -1,6 +1,7 @@
 /**
  * Stackra file contract:
- * Purpose: unit tests of `emitEncoreDatabase`: a service with a model gets one `SQLDatabase` named after the member,
+ * Purpose: unit tests of `emitEncoreDatabase` (the connection string guarded by `isHostedService` where the member
+ *          declares @stackra/app, STA-3273): a service with a model gets one `SQLDatabase` named after the member,
  *          its migrations `./migrations` beside it (the compiled files gen copies there), providing its url to `#stackra/boot`; a package, an app or a service without a database
  *          gets no file.
  * Boundary: test only; runs on the IR fixtures.
@@ -29,6 +30,15 @@ describe("emitEncoreDatabase", () => {
     );
     expect(file?.content).toContain('import { provideDatabaseUrl } from "@stackra/database/node";');
     expect(file?.content).toContain("provideDatabaseUrl(database.connectionString);");
+  });
+
+  it("provides the connection string only where this process hosts the member, with @stackra/app (STA-3273)", () => {
+    const content =
+      emitEncoreDatabase({ ...COMMERCE_IR, packages: ["@stackra/app"] })?.content ?? "";
+    expect(content).toContain('import { isHostedService } from "@stackra/app/server";');
+    expect(content).toContain(
+      `if (isHostedService(${JSON.stringify(COMMERCE_IR.member)})) provideDatabaseUrl(database.connectionString);`,
+    );
   });
 
   it("names the database in snake case", () => {

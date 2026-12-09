@@ -1,0 +1,76 @@
+---
+title: "Compose stacks"
+description: "How Runway deploys a Compose stack such as ZITADEL to an SSH host, how to check it, roll it back and recover it, with no step done by hand on the host."
+icon: "server"
+---
+
+A Compose stack is a set of ready-made images that Runway runs on one SSH host, for a server that cannot run on
+Workers. The first one is ZITADEL with its own Postgres 17, on the ops host, behind that host's Cloudflare Tunnel
+(STA-3856). The command reference is [runway compose](/runway/compose#compose-stacks-on-an-ssh-host).
+
+Every step below is a Runway command. Nothing is copied, edited or started on the host by hand.
+
+## Before the first deploy
+
+| What                                                     | Where it comes from                                                                                                                              |
+| -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| The host's SSH alias resolves from the deploying machine | That machine's `~/.ssh/config` (for the ops host, through Cloudflare Access). `BatchMode` is on, so a missing key fails instead of asking.       |
+| The deploying user may run `sudo -n sh -s` on the host   | The host's sudoers. Set `sudo: false` on the host for a user in the `docker` group instead.                                                      |
+| The stack's secret names exist in the vault              | `<vault project>/<env>:/runtime/<stack>`, written by the step that generates them. The deploy refuses a missing name before it touches the host. |
+| The machine identity can read that folder                | `INFISICAL_API_URL`, `INFISICAL_CLIENT_ID`, `INFISICAL_CLIENT_SECRET` in the job's environment.                                                  |
+| The host network the ingress service joins exists        | The host's own stack (on the ops host, `ops_tunnel`).                                                                                            |
+| The public host name has a DNS record                    | The owner. Runway never writes DNS.                                                                                                              |
+
+## Deploy
+
+```bash
+stackra runway compose deploy staging --names                 # names only: touches nothing
+stackra runway compose deploy staging --stack zitadel --apply
+```
+
+A deploy prints the revision, each service's state after the health wait, the outputs it copied into the vault (by
+name; ZITADEL's first-instance token is `STACKRA_ZITADEL_BOOTSTRAP_TOKEN`, which the identity stage reads), and the
+tunnel route. The route on the ops
+host belongs in the platform repository's OpenTofu stack (`infra`, `eu-fsn1`).
+
+Running the same command again is safe. With an unchanged runway it prints `nothing changed`. A changed runway (a new
+image digest, a new variable) is a new revision.
+
+## When a deploy fails
+
+| Message                                                         | Meaning                                                                                                | Next step                                                                                                                        |
+| --------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------- |
+| `the vault holds no <NAME> at <folder>`                         | A secret name is missing. Nothing was touched.                                                         | Create the name in that folder, then deploy again.                                                                               |
+| `ssh … failed: Permission denied`                               | The SSH key or Access login is missing on the deploying machine.                                       | Fix the login on that machine. Do not open a port on the host.                                                                   |
+| `sudo: a password is required`                                  | The user may not run `sudo -n`.                                                                        | Grant it on the host, or set `sudo: false` with a `docker` group user.                                                           |
+| `revision <new> was not healthy (…); revision <old> runs again` | The new revision failed its health checks and the old one is back.                                     | Read the services named in the error, fix the runway, deploy again.                                                              |
+| `<service> wrote no <file> for <NAME>`                          | An output is missing: the service did not write it at its first start, and the vault does not hold it. | Check the service's first-start settings (for ZITADEL, `ZITADEL_FIRSTINSTANCE_PATPATH` on a writable volume), then deploy again. |
+| `… no earlier revision to roll back to`                         | A first deploy failed its health checks.                                                               | Fix the runway and deploy again. The failed containers are replaced.                                                             |
+
+## Roll back
+
+```bash
+stackra runway compose deploy staging --stack zitadel --rollback
+```
+
+This runs the good revision before the live one, with its own secret names read from the vault again, and records it
+as live. Each rollback goes one revision further back, up to `keep` revisions (5 by default). A rollback keeps the
+stack's volumes, so check that the older images can read data a newer revision migrated.
+
+## What is on the host
+
+```text
+<dir>/stackra-<stack>-<env>/
+  current                      the live revision
+  history                      the good revisions, oldest first
+  revisions/<revision>/
+    compose.yaml               the Compose file: names only, no value
+    secrets.names              the vault names the revision reads
+```
+
+No file holds a secret value. The values reach the containers through the SSH session's standard input and Docker's
+own container state, which only root can read.
+
+## See also
+
+[runway compose](/runway/compose), [Secrets](https://github.com/stackra-inc/stackra/blob/main/docs/internal/runbooks/secrets.mdx) and [Deploys](https://github.com/stackra-inc/stackra/blob/main/docs/internal/runbooks/deploys.mdx).

@@ -1,0 +1,11 @@
+-- Compose proof fixture (STA-3273): the channels database's second migration.
+-- Purpose: one row per cron and minute that was fired, so of the replicas that tick the same minute only the one
+--          whose insert is new fires (the fixture's stand-in for `SchedulerService.recordFire`).
+-- Boundary: run by the build's migrator as the migration role; the app role inserts through the default privileges.
+CREATE TABLE scheduler_fires (
+  job TEXT NOT NULL,
+  slot TIMESTAMPTZ NOT NULL,
+  fired_by TEXT NOT NULL,
+  fired_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  PRIMARY KEY (job, slot)
+);
