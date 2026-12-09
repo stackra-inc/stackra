@@ -3,7 +3,7 @@
  * Purpose: `SchedulingBoardLane`, one resource row's time area on the native SchedulingBoard: the past, the time
  *          outside working hours and the rest days shaded; working time as a band behind; each empty slot a button
  *          that selects it (a long press then a drag across the lane extends the range); closures across the row,
- *          translucent; the blocks in their lanes; the drag preview when a drag would land here, coloured by its
+ *          translucent (a parent's closure dotted, not faded, so its words keep 4.5:1); the blocks in their lanes; the drag preview when a drag would land here, coloured by its
  *          heaviest conflict; and the current-time line.
  * Boundary: internal; positions are `offset * width` from the inline start, so the lane mirrors in right-to-left. A
  *           selected range is reported through the shared state, which says it in the live region.
@@ -250,7 +250,7 @@ export function SchedulingBoardLane(props: SchedulingBoardLaneProps): ReactEleme
               accessibilityLabel={name}
               onPress={() => onItemPress(placed.item)}
               className={`absolute inset-y-0 justify-center bg-danger-soft/70 ${
-                placed.inherited ? "opacity-50" : ""
+                placed.inherited ? "border border-dotted border-danger" : ""
               }`}
               style={span(placed.offset, placed.length)}
             >
@@ -262,7 +262,7 @@ export function SchedulingBoardLane(props: SchedulingBoardLaneProps): ReactEleme
               accessible
               accessibilityLabel={name}
               className={`absolute inset-y-0 justify-center bg-danger-soft/70 ${
-                placed.inherited ? "opacity-50" : ""
+                placed.inherited ? "border border-dotted border-danger" : ""
               }`}
               style={span(placed.offset, placed.length)}
             >

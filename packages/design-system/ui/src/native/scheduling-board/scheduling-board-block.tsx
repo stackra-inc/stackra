@@ -250,10 +250,11 @@ export function SchedulingBoardBlock(props: SchedulingBoardBlockProps): ReactEle
   const facts = [state.timeOf(item), state.fillOf(item), state.countdownOf(item)].filter(
     (fact): fact is string => fact !== null,
   );
+  // A parent's item is dotted, not faded, so its words keep 4.5:1 (WCAG 1.4.3; a fade measured 3.04:1, STA-3866).
   const fade = isDragging
     ? "opacity-40"
     : placed.inherited
-      ? "opacity-50"
+      ? "border border-dotted border-current"
       : isPending
         ? "opacity-60"
         : "";

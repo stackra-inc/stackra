@@ -89,7 +89,9 @@ export default function Rtl() {
     { date: SUNDAY.add({ days: 6 }), status: "rest_day" },
   ];
   return (
-    <div dir="rtl" lang="ar" className="w-full">
+    // min-w-0: the board scrolls inside its own frame, as the other samples do, instead of widening the pane to its
+    // full week (about 12,700 px), where the sticky corner and the time header have nothing to stick to.
+    <div dir="rtl" lang="ar" className="w-full min-w-0">
       <SchedulingBoard
         label={t(K.label)}
         resources={resources}
