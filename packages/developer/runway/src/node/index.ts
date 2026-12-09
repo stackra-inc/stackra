@@ -39,7 +39,6 @@
  *          drivers of the `CloudflareResources` port, `provisionCloudflareResources` (the stage `stackra runway up`
  *          calls), `readCloudflareResourcePlan`, and the recorded ids (`writeCloudflareResourceIds`,
  *          `cloudflareResourceEnvOf`, `CLOUDFLARE_RESOURCES_FILE`).
- *          The Compose target's steps (`readComposeContext`, `composeBuild`, `composeRender`, `writeComposeSecrets`,
  *          The Compose target's steps (`readComposeContext`, `composeExport` with its `ComposeExporter` type,
  *          `composeBuild`, `composeRender`, `writeComposeSecrets`,
  *          `checkComposeSecrets`, `composeImageOf`, `composeImagesOf` and its `--image` parser and

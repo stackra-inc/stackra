@@ -4,17 +4,12 @@
  *          promote, rollback, status, validate, drift, `eas preflight` (STA-3701), `cutover checklist` (STA-3688),
  *          `secrets sync`, `secrets store-check` (STA-3698), `env check` and `env orphans`
  *          (STA-2104), `evidence` (ADR 0533), `migrations:record` (STA-2866), `principals` (STA-3586), `show` (the resolved
- *          configuration, plan item A42) and the image step `image:publish` / `image:verify` (STA-609,
- *          ADR 0174), `data` (Figentra Data's lifecycle, ADR 0544) and `resources` (the Cloudflare queues, R2 buckets and KV
- *          namespaces the Worker members declare, STA-3856). No passthrough command is left.
- * Boundary: a frozen list of classes; the binary (`runway.ts`) runs it.
- * Runtime: node
- * Governing contract: ADR 0506 (decision 8); ADR 0352; STA-2100; ADR 0174 (STA-609); STA-3586; ADR 0544 (STA-3616); STA-3856.
  *          configuration, plan item A42), the image step `image:publish` / `image:verify` (STA-609, ADR 0174),
- *          `data` (Figentra Data's lifecycle, ADR 0544), and the Compose target's `compose build`, `render`, `secrets`,
- *          `smoke`, `up` and `down` (loop 1 step 10, STA-3273). No passthrough command is left.
- *          `smoke`, `up` and `down` (loop 1 step 10, STA-3273), and `compose deploy`, which deploys the Compose stacks of
- *          `targets.compose.stacks` to their SSH hosts (STA-3856 gap G1). No passthrough command is left.
+ *          `data` (Figentra Data's lifecycle, ADR 0544), `resources` (the Cloudflare queues, R2 buckets and KV
+ *          namespaces the Worker members declare, STA-3856), the Compose target's `compose build`, `render`,
+ *          `secrets`, `smoke`, `up` and `down` (loop 1 step 10, STA-3273), and `compose deploy`, which deploys the
+ *          Compose stacks of `targets.compose.stacks` to their SSH hosts (STA-3856 gap G1). No passthrough command is
+ *          left.
  * Boundary: a frozen list of classes; the binary (`runway.ts`) runs it.
  * Runtime: node
  * Governing contract: ADR 0506 (decision 8); ADR 0352; STA-2100; ADR 0174 (STA-609); STA-3586; ADR 0544 (STA-3616);

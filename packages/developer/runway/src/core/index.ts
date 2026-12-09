@@ -38,16 +38,13 @@
  *          `readDataLive`, rotation, the Pigsty inventory render and import, the restore plan; and, for the data step of
  *          a deploy, STA-3842: its targets, `dataTargetsOf`, and the words it needs before it writes data,
  *          `deployConfirmation`), the Cloudflare account resources of `runway resources` (STA-3856: the
- *          `CloudflareResources` port, `CloudflareResourceKind`, `cloudflareResourcePlanOf` and its types), their enums,
+ *          `CloudflareResources` port, `CloudflareResourceKind`, `cloudflareResourcePlanOf` and its types), the Compose
+ *          target's pure planners (`composeDeployOf`, `composeMembersOf`, `databaseRolesSqlOf`, `runtimeConfigOf`,
+ *          `secretsFileOf`, `composeSecretNamesOf`, `builderDockerfileOf`, `imageDockerfileOf`, `COMPOSE_DEPLOY`,
+ *          `COMPOSE_IMAGES`, `ENGINE_RELEASES`, `BUILD_FACTS_SCHEMA`, loop 1 step 10, STA-3273), the Compose stacks on
+ *          an SSH host (STA-3856 gap G1: the `ComposeHost`, `VaultReader` and `TunnelIngress` ports,
+ *          `COMPOSE_STACK_DEFAULTS`, `composeStackSettingsOf`, `composeStackRenderOf`, `composeStacksOf`), their enums,
  *          errors and types.
- *          `deployConfirmation`), the Compose target's pure planners (`composeDeployOf`, `databaseRolesSqlOf`,
- *          `deployConfirmation`), the Compose target's pure planners (`composeDeployOf`,
- *          `composeMembersOf`, `databaseRolesSqlOf`,
- *          `runtimeConfigOf`, `secretsFileOf`, `composeSecretNamesOf`, `builderDockerfileOf`, `imageDockerfileOf`,
- *          `COMPOSE_DEPLOY`, `COMPOSE_IMAGES`, `ENGINE_RELEASES`, `BUILD_FACTS_SCHEMA`, loop 1 step 10, STA-3273),
- *          the Compose stacks on an SSH host (STA-3856 gap G1: the `ComposeHost`, `VaultReader` and `TunnelIngress`
- *          ports, `COMPOSE_STACK_DEFAULTS`, `composeStackSettingsOf`, `composeStackRenderOf`, `composeStacksOf`),
- *          their enums, errors and types.
  * Boundary: names each re-export and declares nothing. The zod schemas, the facts reader and the dev facts path stay
  *           internal; Vite-facing helpers are `./node`'s.
  * Runtime: isomorphic

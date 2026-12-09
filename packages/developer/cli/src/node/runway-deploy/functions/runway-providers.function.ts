@@ -76,12 +76,6 @@ export function runwayProviders(
       // ADR 0525: with the sync on, a Worker's declared secrets are read in a proved CI job from the decrypted scope.
       ...(root.secrets?.sync === "on-deploy" ? { runways: readRunways(cwd) } : {}),
     }),
-    // The self-hosted default needs no account: it builds and runs on this Docker host (STA-3273).
-    Object.assign(new ComposeProviderDriver(), {
-      root: cwd,
-      exportBuildFolder: experimentalExportBuildFolder,
-      log,
-    }),
     // One Worker per app in a Workers for Platforms dispatch namespace: every bundled service exported by gen first.
     Object.assign(new CloudflareWfpProviderDriver(), {
       root: cwd,
@@ -90,6 +84,12 @@ export function runwayProviders(
         err: (text) => void process.stderr.write(text),
         inherit: false,
       }),
+    }),
+    // The self-hosted default needs no account: it builds and runs on this Docker host (STA-3273).
+    Object.assign(new ComposeProviderDriver(), {
+      root: cwd,
+      exportBuildFolder: experimentalExportBuildFolder,
+      log,
     }),
   ];
 }

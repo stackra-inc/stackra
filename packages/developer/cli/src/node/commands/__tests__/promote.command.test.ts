@@ -154,6 +154,7 @@ describe("PromoteCommand", () => {
       "eas",
       "mintlify",
       "cloudflare-workers",
+      "cloudflare-wfp",
       "compose",
     ]);
     expect(result.stdout).toContain("production/docs");
