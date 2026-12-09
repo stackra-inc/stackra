@@ -80,7 +80,8 @@ process.exitCode = await execWithSecrets(argv, { secrets: ["CONTEXT7_API_KEY"] }
 `serveLocalMcp` speaks MCP over stdio (newline-delimited JSON-RPC 2.0). Every tool is a console command declared
 `tool` (`DEV_TOOL_COMMANDS`), served through `toolsOf` of `@stackra/console`, so a tool's input schema, hints and
 handler are its command's own, and its result (`structuredContent`) is the command's `--json` document as one
-diagnostic report, `{ ok, diagnostics, data?, error? }`:
+diagnostic report, `{ ok, diagnostics, data?, error? }` (the host's command tools too; the seven `design_*` tools keep
+the stackra-design kit's own result shapes):
 
 | Tool        | Hints               | Does                                                                                          |
 | ----------- | ------------------- | --------------------------------------------------------------------------------------------- |
