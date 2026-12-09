@@ -140,7 +140,8 @@ test("the folding toggle of the column narrows it to the rail", async ({ page })
   const root = nav.locator("xpath=..");
   expect((await boxOf(root)).width).toBeCloseTo(256, 0);
   await frame.getByRole("button", { name: "Collapse sidebar" }).click();
-  await expect.poll(async () => (await boxOf(root)).width).toBeCloseTo(64, 0);
+  // The 52 px rail of the owner's rail decision (STA-3811, 2026-12-09).
+  await expect.poll(async () => (await boxOf(root)).width).toBeCloseTo(52, 0);
 });
 
 test("the shell's page is inside its region, under the section's heading", async ({ page }) => {
