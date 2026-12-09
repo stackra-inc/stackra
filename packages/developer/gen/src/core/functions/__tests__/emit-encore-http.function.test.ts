@@ -180,9 +180,12 @@ describe("emitEncoreHttp in typed mode (STA-2934)", () => {
   });
 
   it("hands serveTypedCall the container and passes its served options to the typed call (STA-3274)", () => {
-    expect(content).toContain("    call: ServedCallOptions | undefined,\n  ) => Promise<unknown>;");
     expect(content).toContain(
-      "      container,\n      execute: (verified, served) => call.execute(container, input, verified, request, served),",
+      "    call: ServedCallOptions | undefined,\n    callId: string,\n  ) => Promise<unknown>;",
+    );
+    expect(content).toContain("  const callId = correlationIdOf(request, meta.trace?.traceId);");
+    expect(content).toContain(
+      "      container,\n      execute: (verified, served) => call.execute(container, input, verified, request, served, callId),",
     );
     expect(content).not.toContain("servedCallOptions(");
   });

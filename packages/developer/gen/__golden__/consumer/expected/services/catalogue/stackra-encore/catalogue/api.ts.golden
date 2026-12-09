@@ -25,8 +25,8 @@ export const catalogueCataloguePublishV1 = api.raw(
       anonymous: false,
       action: PublishCatalogueAction,
       input: PublishCatalogueInput,
-      execute: (container, input, actor, request, call) =>
-        new ActionPipeline(container).execute(PublishCatalogueAction, input as never, { actor, ...requestCallOptions(request), ...call }),
+      execute: (container, input, actor, request, call, callId) =>
+        new ActionPipeline(container).execute(PublishCatalogueAction, input as never, { actor, ...requestCallOptions(request), ...call, callId }),
     }),
 );
 

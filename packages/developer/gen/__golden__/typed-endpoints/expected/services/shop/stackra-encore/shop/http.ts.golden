@@ -67,6 +67,8 @@ export async function answerHttp(
         else response.headers.set(name, value);
       const cacheControl = apiCacheControl(request, response);
       if (cacheControl !== undefined) response.headers.set("cache-control", cacheControl);
+      // The client holds the id its call ran under (ADR 0147 amendment of 2026-12-09).
+      response.headers.set("x-request-id", correlationId);
       return response;
     }, { signal: request.signal });
   } catch (error) {
@@ -99,6 +101,7 @@ interface Call {
     actor: Actor,
     request: Request,
     call: ServedCallOptions | undefined,
+    callId: string,
   ) => Promise<unknown>;
 }
 
@@ -142,7 +145,8 @@ export async function answerCall(req: IncomingMessage, resp: ServerResponse, cal
       visitor: (guarded) => new VisitorIdentityService(container.get(VisitorConfig)).resolve(guarded),
       // serveGuardedCall resolves an action's or a query's signed-in caller's scope over this container (STA-3274).
       container,
-      execute: (input, actor, guarded, options) => call.execute(container, input, actor, guarded, options),
+      execute: (input, actor, guarded, options, callId) =>
+        call.execute(container, input, actor, guarded, options, callId),
       metrics: container.has(Metrics) ? container.get(Metrics) : undefined,
     }),
   );
@@ -167,6 +171,7 @@ interface TypedCall {
     actor: Actor,
     request: Request,
     call: ServedCallOptions | undefined,
+    callId: string,
   ) => Promise<unknown>;
 }
 
@@ -186,6 +191,8 @@ export async function answerTyped<Output>(call: TypedCall): Promise<Output> {
   const actor = auth === null || auth === undefined ? undefined : hostActorOf(auth);
   // The path wins over the input, so a caller cannot name another record than the one it addressed.
   const input = { ...(call.input as Record<string, unknown>), ...meta.pathParams };
+  // The call's one correlation id, the pipeline's callId (ADR 0147 amendment of 2026-12-09).
+  const callId = correlationIdOf(request, meta.trace?.traceId);
   const answer = await app.handlers.run((container) =>
     serveTypedCall({
       request,
@@ -196,7 +203,7 @@ export async function answerTyped<Output>(call: TypedCall): Promise<Output> {
       guard: (guarded) => app.handlers.guard(guarded, container),
       // serveTypedCall resolves a signed-in caller's scope over this container (STA-3274).
       container,
-      execute: (verified, served) => call.execute(container, input, verified, request, served),
+      execute: (verified, served) => call.execute(container, input, verified, request, served, callId),
     }),
   );
   // ADR 0325 r22: the answer's Cache-Control, which the answer type declares as an Encore header field.

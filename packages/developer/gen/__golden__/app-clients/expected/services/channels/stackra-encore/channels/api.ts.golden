@@ -29,8 +29,8 @@ export const channelsChannelsPublishV1 = api.raw(
       anonymous: false,
       action: PublishChannelsAction,
       input: PublishChannelsInput,
-      execute: (container, input, actor, request, call) =>
-        new ActionPipeline(container).execute(PublishChannelsAction, input as never, { actor, ...requestCallOptions(request), ...call }),
+      execute: (container, input, actor, request, call, callId) =>
+        new ActionPipeline(container).execute(PublishChannelsAction, input as never, { actor, ...requestCallOptions(request), ...call, callId }),
     }),
 );
 
@@ -43,8 +43,8 @@ export const channelsChannelsStatsV1 = api.raw(
       anonymous: false,
       action: ChannelStatsQuery,
       input: ChannelStatsInput,
-      execute: (container, input, actor, request, call) =>
-        new ActionPipeline(container).execute(ChannelStatsQuery, input as never, { actor, ...requestCallOptions(request), ...call }),
+      execute: (container, input, actor, request, call, callId) =>
+        new ActionPipeline(container).execute(ChannelStatsQuery, input as never, { actor, ...requestCallOptions(request), ...call, callId }),
     }),
 );
 
@@ -57,8 +57,8 @@ export const channelsChannelsPreviewV1 = api.raw(
       anonymous: false,
       action: PreviewChannelsQuery,
       input: PreviewChannelsInput,
-      execute: (container, input, actor, request, call) =>
-        new ActionPipeline(container).execute(PreviewChannelsQuery, input as never, { actor, ...requestCallOptions(request), ...call }),
+      execute: (container, input, actor, request, call, callId) =>
+        new ActionPipeline(container).execute(PreviewChannelsQuery, input as never, { actor, ...requestCallOptions(request), ...call, callId }),
     }),
 );
 

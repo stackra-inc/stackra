@@ -58,8 +58,8 @@ export const shopOrderCancelV1 = api<CancelOrderInput, CancelOrderOutputAnswer>(
       anonymous: false,
       action: CancelOrderAction,
       input,
-      execute: (container, input, actor, request, call) =>
-        new ActionPipeline(container).execute(CancelOrderAction, input as never, { actor, ...requestCallOptions(request), ...call }),
+      execute: (container, input, actor, request, call, callId) =>
+        new ActionPipeline(container).execute(CancelOrderAction, input as never, { actor, ...requestCallOptions(request), ...call, callId }),
     }),
 );
 
@@ -71,8 +71,8 @@ export const shopOrderStatusV1 = api<GetOrderStatusInput, GetOrderStatusOutputAn
       anonymous: true,
       action: GetOrderStatusQuery,
       input,
-      execute: (container, input, actor, request, call) =>
-        new ActionPipeline(container).execute(GetOrderStatusQuery, input as never, { actor, ...requestCallOptions(request), ...call }),
+      execute: (container, input, actor, request, call, callId) =>
+        new ActionPipeline(container).execute(GetOrderStatusQuery, input as never, { actor, ...requestCallOptions(request), ...call, callId }),
     }),
 );
 
