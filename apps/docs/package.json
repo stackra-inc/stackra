@@ -38,13 +38,25 @@
     "clean": "rm -rf .stackra .turbo .wrangler test-results playwright-report"
   },
   "dependencies": {
+    "@heroui/react": "catalog:frontend",
+    "@heroui/styles": "catalog:frontend",
+    "@internationalized/date": "catalog:frontend",
     "@stackra/gen": "workspace:*",
+    "@stackra/icons": "workspace:*",
+    "@stackra/tokens": "workspace:*",
+    "@stackra/ui": "workspace:*",
     "fumadocs-core": "catalog:docs",
     "fumadocs-mdx": "catalog:docs",
     "fumadocs-ui": "catalog:docs",
+    "lucide-react": "catalog:frontend",
+    "motion": "catalog:frontend",
     "react": "catalog:frontend",
+    "react-aria": "catalog:frontend",
+    "react-aria-components": "catalog:frontend",
     "react-dom": "catalog:frontend",
-    "react-router": "catalog:frontend"
+    "react-hook-form": "catalog:frontend",
+    "react-router": "catalog:frontend",
+    "recharts": "catalog:frontend"
   },
   "devDependencies": {
     "@axe-core/playwright": "catalog:e2e",

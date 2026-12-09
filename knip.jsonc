@@ -504,6 +504,21 @@
         "@tailwindcss/vite",
         "tailwindcss",
         "wrangler",
+        // The site's cards and callouts are drawn with the Stackra design system (STA-3788): the generated
+        // app/mdx-components.tsx, app/icons.ts and app/app.css import these, and the rest are the packages
+        // `@stackra/ui/react`'s built entry imports when it loads.
+        "@heroui/react",
+        "@heroui/styles",
+        "@internationalized/date",
+        "@stackra/icons",
+        "@stackra/tokens",
+        "@stackra/ui",
+        "lucide-react",
+        "motion",
+        "react-aria",
+        "react-aria-components",
+        "react-hook-form",
+        "recharts",
         // The optional peer @stackra/testing's `./e2e` entry imports for `axe()`; the accessibility suite never names
         // it, but without it `axe()` cannot load (STA-3392).
         "@axe-core/playwright",
