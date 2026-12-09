@@ -54,11 +54,14 @@ export function StatusBarButton({
         size="sm"
         // A label replaces the words as the name, so it carries the tone's word itself.
         label={label === undefined || prefix === undefined ? label : `${prefix} ${label}`}
-        className={cn(
-          // 5.5 spacing steps (22 px on the default scale), muted until hovered, the focus ring inside the item.
-          "h-5.5 min-w-6 justify-start gap-1 rounded-[var(--radius-control-inner)] px-2 text-xs font-normal text-muted hover:text-foreground data-[focus-visible]:ring-inset data-[focus-visible]:ring-offset-0",
-          className,
-        )}
+        // A string, never `undefined`: HeroUI's button takes a class or a class function, and nothing else.
+        className={
+          cn(
+            // 5.5 spacing steps (22 px on the default scale), muted until hovered, the focus ring inside the item.
+            "h-5.5 min-w-6 justify-start gap-1 rounded-[var(--radius-control-inner)] px-2 text-xs font-normal text-muted hover:text-foreground data-[focus-visible]:ring-inset data-[focus-visible]:ring-offset-0",
+            className,
+          ) ?? ""
+        }
       >
         <StatusBarContent icon={icon} tone={tone} hasDot={hasDot}>
           {children}
