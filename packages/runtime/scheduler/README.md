@@ -87,6 +87,19 @@ one runs at both instants. No run from before the schedule was made is pushed.
 - In SaaS gen's Encore CronJob calls `tick` every minute; on-prem `run({ signal })` is the timer and logs a failed tick
   (`scheduler.tick_failed`) through the `Logger` before the next one.
 
+## The in-process timer on a self-hosted target
+
+`startInProcessScheduler({ tick })` is the cron timer of an always-on self-hosted target, such as Runway's Compose
+target (STA-3273). It starts only when the environment sets `STACKRA_SCHEDULER=in-process`; elsewhere it does nothing,
+so no cron fires twice.
+
+Once started, it waits for each minute boundary (plus 50 ms) and runs `tick`. Gen's `cron.ts` passes `SchedulerService.tick()` run
+through the app's handlers, with the member's own cron keys (`tick(undefined, { crons: [keys] })`): one process can
+host several members, each with its own store and lock, so a member never ticks another's crons. Every replica runs
+the timer. The tick's lock (`scheduler:tick`, on the `postgres` lock
+driver by default) and its fire records let one runner push each run, so a cron fires once per minute, not once per
+replica. A failed tick is reported, and the timer keeps going.
+
 ## Encore CronJob in SaaS
 
 `encoreCronJobs(member)` lists the CronJobs gen emits for a SaaS service: one per registered action whose `job` option

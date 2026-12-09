@@ -4,13 +4,15 @@
  *          Runway knows (`encore-cloud`, `cloudflare-workers`, `aws-ecs`, `compose`, `helm`, `eas`, `electron-release`,
  *          `mintlify`, `npm`) are closed objects with the keys the repositories use, so a misspelt key fails; any other
  *          destination name (`vite-dev`, `expo-dev`, `mint-dev`, a new one) stays open. Every target may name the caller
- *          workflows `pnpm runway deploy|promote` dispatches (`workflows`).
+ *          workflows `pnpm runway deploy|promote` dispatches (`workflows`). `compose` also holds the SSH hosts and the
+ *          stacks `runway compose deploy` ships to them (`hosts`, `stacks`, STA-3856), open here and checked by
+ *          `COMPOSE_STACK_SETTINGS_SCHEMA`.
  * Boundary: internal; validation only. Each provider still parses its own settings with its own schema
  *           (`CLOUDFLARE_WORKERS_SETTINGS_SCHEMA` for Workers members), so this schema never adds defaults. A key typed
  *           here is not proof that something reads it: the Runway inventory of 2026-11-02 lists which are read.
  * Runtime: isomorphic
  * Governing contract: ADR 0296; ADR 0289; ADR 0517; the Runway inventory of 2026-11-02 (static/ finding 1); STA-1975;
- *                     STA-3827 (the Workers `gateway` block).
+ *                     STA-3827 (the Workers `gateway` block); STA-3856 (the Compose `hosts` and `stacks`).
  */
 import { z } from "zod";
 
@@ -76,6 +78,9 @@ export const TARGETS_SCHEMA = z
       .strictObject({
         bundled: z.array(z.string().min(1)).optional(),
         registry: z.string().min(1).optional(),
+        // The SSH hosts and the stacks deployed to them (STA-3856); `COMPOSE_STACK_SETTINGS_SCHEMA` checks their shape.
+        hosts: z.record(z.string(), OPEN_OBJECT_SCHEMA).optional(),
+        stacks: z.record(z.string(), OPEN_OBJECT_SCHEMA).optional(),
         workflows: WORKFLOWS_SCHEMA.optional(),
       })
       .optional(),

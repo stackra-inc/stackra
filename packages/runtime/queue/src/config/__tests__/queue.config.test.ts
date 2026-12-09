@@ -40,6 +40,16 @@ describe("QueueConfig", () => {
     expect(buildConfig(HostQueueConfig).driver).toBe("memory");
   });
 
+  it("reads the namespace from STACKRA_QUEUE_NAMESPACE, which a Compose target sets per member", () => {
+    expect(buildConfig(QueueConfig).namespace).toBe("");
+    expect(buildConfig(QueueConfig, { env: { STACKRA_QUEUE_NAMESPACE: "digest" } }).namespace).toBe(
+      "digest",
+    );
+    expect(() =>
+      buildConfig(QueueConfig, { env: { STACKRA_QUEUE_NAMESPACE: "Not A Key" } }),
+    ).toThrow(ConfigInvalidError);
+  });
+
   it("refuses a driver no one ships", () => {
     expect(() =>
       buildConfig(QueueConfig, { values: { driver: "valkey" as DriverName<QueueDriver> } }),

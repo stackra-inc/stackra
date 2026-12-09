@@ -1,0 +1,181 @@
+# Golden fixture (test only; compared byte for byte after this header and its blank line).
+# Purpose: the Compose file `composeDeployOf` plans for the Compose proof's facts (STA-3273): postgres,
+#          roles, migrate, nsqd, then app-catalogue and app-channels (one image and process per member,
+#          each booting only its member key), every image pinned, every secret a ${NAME} placeholder.
+# Boundary: regenerate it from the planner when its output changes on purpose; review the diff.
+
+name: compose-proof-production
+services:
+  postgres:
+    image: postgres:17-alpine@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${STACKRA_DB_ADMIN_PASSWORD}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 512
+    healthcheck:
+      test:
+        - CMD
+        - pg_isready
+        - -U
+        - postgres
+        - -d
+        - postgres
+      interval: 5s
+      timeout: 3s
+      retries: 20
+      start_period: 5s
+    restart: unless-stopped
+  roles:
+    image: postgres:17-alpine@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+    command:
+      - psql
+      - -v
+      - ON_ERROR_STOP=1
+      - -f
+      - /stackra/roles.sql
+    environment:
+      PGHOST: postgres
+      PGUSER: postgres
+      PGDATABASE: postgres
+      PGPASSWORD: ${STACKRA_DB_ADMIN_PASSWORD}
+      STACKRA_DB_APP_PASSWORD: ${STACKRA_DB_APP_PASSWORD}
+      STACKRA_DB_MIGRATOR_PASSWORD: ${STACKRA_DB_MIGRATOR_PASSWORD}
+    volumes:
+      - ./roles.sql:/stackra/roles.sql:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 512
+  migrate:
+    image: sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+    pull_policy: never
+    entrypoint:
+      - node
+      - stackra-migrate.mjs
+    environment:
+      PGHOST: postgres
+      PGPORT: "5432"
+      PGUSER: stackra_migrator
+      PGPASSWORD: ${STACKRA_DB_MIGRATOR_PASSWORD}
+      STACKRA_DB_APP_ROLE: stackra_app
+    depends_on:
+      roles:
+        condition: service_completed_successfully
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 512
+  nsqd:
+    image: nsqio/nsq:v1.3.0@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+    command:
+      - /nsqd
+      - --data-path=/data
+      - --broadcast-address=nsqd
+    volumes:
+      - nsq-data:/data
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 512
+    healthcheck:
+      test:
+        - CMD
+        - wget
+        - -q
+        - -O
+        - /dev/null
+        - http://127.0.0.1:4151/ping
+      interval: 5s
+      timeout: 3s
+      retries: 20
+      start_period: 3s
+    restart: unless-stopped
+  app-catalogue:
+    image: sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+    pull_policy: never
+    environment:
+      STACKRA_DB_APP_PASSWORD: ${STACKRA_DB_APP_PASSWORD}
+      STACKRA_AUTH_SIGNING_KEY: ${STACKRA_AUTH_SIGNING_KEY}
+      STACKRA_SCHEDULER: in-process
+      STACKRA_QUEUE_WORKER: in-process
+      STACKRA_QUEUE_NAMESPACE: catalogue
+      STACKRA_SCHEDULER_NAMESPACE: catalogue
+      STACKRA_HOSTED_SERVICES: catalogue
+      STACKRA_HOSTING: compose
+    ports:
+      - 127.0.0.1:18080:8080
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      nsqd:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - fetch('http://127.0.0.1:8080/readyz').then((r)=>process.exit(r.ok?0:1),()=>process.exit(1))
+      interval: 10s
+      timeout: 3s
+      retries: 6
+      start_period: 10s
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 512
+  app-channels:
+    image: sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+    pull_policy: never
+    environment:
+      STACKRA_DB_APP_PASSWORD: ${STACKRA_DB_APP_PASSWORD}
+      STACKRA_AUTH_SIGNING_KEY: ${STACKRA_AUTH_SIGNING_KEY}
+      STACKRA_QUEUE_WORKER: in-process
+      STACKRA_QUEUE_NAMESPACE: channels
+      STACKRA_SCHEDULER_NAMESPACE: channels
+      STACKRA_HOSTED_SERVICES: channels
+      STACKRA_HOSTING: compose
+    ports:
+      - 127.0.0.1:18081:8080
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      nsqd:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - fetch('http://127.0.0.1:8080/__encore/healthz').then((r)=>process.exit(r.ok?0:1),()=>process.exit(1))
+      interval: 10s
+      timeout: 3s
+      retries: 6
+      start_period: 10s
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 512
+volumes:
+  postgres-data: {}
+  nsq-data: {}

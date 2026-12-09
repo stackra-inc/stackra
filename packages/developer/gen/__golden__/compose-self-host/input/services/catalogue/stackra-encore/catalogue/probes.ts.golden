@@ -1,0 +1,18 @@
+/**
+ * Compose self-host proof fixture (STA-3273), in the shape `stackra gen` writes: hand-written stand-in, not gen output.
+ * Purpose: the two probe routes gen writes into one owner service (`PROBE_PATHS`: `/healthz`, `/readyz`). The image's
+ *          health check and Runway's no-network smoke call `/healthz`; it answers as soon as the process serves,
+ *          needing no database, queue or network, which is what proves the image boots on its own.
+ * Boundary: `/readyz` answers the same here; gen's real one also checks the migrations (`requireMigrations`).
+ */
+import { api } from "encore.dev/api";
+
+export const healthz = api(
+  { expose: true, method: "GET", path: "/healthz" },
+  async (): Promise<{ status: string }> => ({ status: "ok" }),
+);
+
+export const readyz = api(
+  { expose: true, method: "GET", path: "/readyz" },
+  async (): Promise<{ status: string }> => ({ status: "ok" }),
+);

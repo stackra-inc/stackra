@@ -78,4 +78,14 @@ describe("SchedulerConfig", () => {
         ConfigInvalidError,
       );
   });
+
+  it("reads the namespace from STACKRA_SCHEDULER_NAMESPACE, which a Compose target sets per member", () => {
+    expect(buildConfig(SchedulerConfig).namespace).toBe("");
+    expect(
+      buildConfig(SchedulerConfig, { env: { STACKRA_SCHEDULER_NAMESPACE: "digest" } }).namespace,
+    ).toBe("digest");
+    expect(() =>
+      buildConfig(SchedulerConfig, { env: { STACKRA_SCHEDULER_NAMESPACE: "Not A Key" } }),
+    ).toThrow(ConfigInvalidError);
+  });
 });
