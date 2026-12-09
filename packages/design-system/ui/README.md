@@ -216,6 +216,29 @@ sits in a `LucideProvider`, so a Lucide icon in a slot draws in the label's size
 
 Directional icons in a button are the caller's choice: `<Icon name="chevron-right" isMirroredInRtl />`.
 
+### The main action
+
+`isMainAction` makes a `Button` its view's one main action (ADR 0520). It draws the core variant, so `variant` may be
+left out, and with it the types refuse any other variant: a secondary, quiet or destructive button is never the main
+action. There is one per view, and a dialog or a drawer has its own; no type can count that, so it stays a review rule.
+
+- **The keycap.** On the web its `shortcut` (or its `action`'s) sits in an inset keycap at the inline end (the left in
+  Arabic), the keys left to right. The keys join the accessible name, so the button below is "Approve A". Pressed,
+  the keycap sinks: the theme's `--pressed-shadow` and 1 px of travel, with no travel under reduced motion. Without a
+  key, with hints hidden or before a keyboard is seen, it is the flat core button; the key still runs it.
+- **The route.** While its work runs (`isLoading`, or the promise `onPress` returns, which keeps the button busy until
+  it settles), a 2 px line travels along the bottom edge from the inline start, in place of the spinner. When the
+  promise resolves, the route is whole and ends in a check, said as "Done", for the theme's `hold`. A rejection, or
+  `isLoading` turning false, ends it without the check: only a resolved promise proves the work was done. Reduced
+  motion holds the line still.
+- **On a phone** there are no keys to show: the main action is the flat core button, busy while its work runs.
+
+```tsx
+<Button isMainAction shortcut="a" onPress={() => api.approve(request.id)}>
+  Approve
+</Button>
+```
+
 ## Link and the router
 
 `Link` is a text link: HeroUI v3's `Link` on web, HeroUI Native's `LinkButton` on native (which has no link of its

@@ -4,7 +4,9 @@
  *          label, orders its icons, stretches with `w-full`, blocks the press and reports `busy` while loading with a
  *          spinner in the label colour, sizes and colours its icons through a Lucide provider, maps `label` to the
  *          accessibility label, passes the press feedback props through, and hands HeroUI Native the glass look of
- *          its variant (the layer and the class that clears the fill) unless the caller brings its own background.
+ *          its variant (the layer and the class that clears the fill) unless the caller brings its own background. A
+ *          main action (`isMainAction`) is the flat core button, busy while the promise its press returned runs, and
+ *          the types refuse it on any other variant.
  * Boundary: React Native does not render in vitest, so heroui-native and lucide-react-native are replaced by recording
  *          stand-ins that render plain DOM, and the glass hook by a stand-in whose look each test sets; what reaches
  *          HeroUI Native is checked, not its rendering.
@@ -13,7 +15,7 @@
  */
 // @vitest-environment jsdom
 // @covers sta-350:FR-023 sta-350:FR-024 sta-350:P-016 sta-350:FR-053
-import { render } from "@testing-library/react";
+import { act, render } from "@testing-library/react";
 import type { ReactNode } from "react";
 
 import { ButtonVariant } from "#contracts/enums/button-variant.enum";
@@ -316,5 +318,66 @@ describe("Button (native): the core variant and the pill shape", () => {
     expect(String(propsOf("button")["className"] ?? "")).not.toContain(
       "rounded-[var(--radius-pill)]",
     );
+  });
+});
+
+/** Settles a press's work and lets the result reach the button. */
+const settle = (finish: (() => void) | undefined) =>
+  act(async () => {
+    finish?.();
+    await new Promise<void>((resolve) => {
+      setTimeout(resolve, 0);
+    });
+  });
+
+// STA-3811: the main action, option B; a phone has no keycap and no route.
+describe("Button (native): the main action", () => {
+  beforeEach(() => {
+    received.props = {};
+    glass.look = undefined;
+    glass.asked = [];
+  });
+
+  it("is the flat core button, its key drawing nothing on a phone", () => {
+    const { container } = render(
+      <Button isMainAction shortcut="a" onPress={vi.fn()}>
+        Approve
+      </Button>,
+    );
+    expect(propsOf("button")).toMatchObject({ variant: "primary" });
+    expect(String(propsOf("button")["className"])).toContain("bg-core-strong");
+    expect(glass.asked.at(-1)).toBe("core");
+    expect(order(container)).toEqual(["label"]);
+  });
+
+  it("stays busy while the promise its press returned runs, then is at rest again", async () => {
+    let finish: (() => void) | undefined;
+    const onPress = vi.fn(
+      () =>
+        new Promise<void>((resolve) => {
+          finish = resolve;
+        }),
+    );
+    const { container } = render(
+      <Button isMainAction onPress={onPress}>
+        Approve
+      </Button>,
+    );
+    act(() => {
+      (propsOf("button")["onPress"] as () => void)();
+    });
+    expect(onPress).toHaveBeenCalledOnce();
+    expect(stateOf()).toMatchObject({ busy: true, disabled: true });
+    expect(propsOf("button")["disabled"]).toBe(true);
+    expect(order(container)).toEqual(["spinner", "label"]);
+    await settle(finish);
+    expect(stateOf()).toMatchObject({ busy: false, disabled: false });
+    expect(order(container)).toEqual(["label"]);
+  });
+
+  it("is the core only: the types refuse the main action on any other variant", () => {
+    void (<Button isMainAction variant="core" />);
+    // @ts-expect-error a secondary button is never the main action
+    void (<Button isMainAction variant="secondary" />);
   });
 });

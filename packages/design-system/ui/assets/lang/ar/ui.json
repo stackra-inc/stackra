@@ -211,6 +211,9 @@
     "copy": "نسخ",
     "copied": "تم النسخ"
   },
+  "main_action": {
+    "done": "تمّ"
+  },
   "file_trigger": {
     "files": "اختيار ملفات",
     "photos": "اختيار صور",

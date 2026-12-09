@@ -2,7 +2,8 @@
  * Stackra file contract:
  * Purpose: `useActionShortcut(input)`, the one hook every shortcut-aware @stackra/ui component calls: it registers
  *          the action with the nearest `ShortcutProvider` (so the key runs the same handler the press runs) and returns
- *          what the component draws: the inline hint (visible mode), the hold-Mod badge, `aria-keyshortcuts`, and
+ *          what the component draws: the inline hint (visible mode) and the binding it draws (`inlineKeys`, which the
+ *          main action's keycap draws instead), the hold-Mod badge, `aria-keyshortcuts`, and
  *          `wrap`, which puts the element in a Tooltip showing the keys (hidden mode, or a control with no room for an
  *          inline hint, like an icon button).
  * Boundary: a disabled action registers nothing; outside a provider nothing binds and the hint still draws. The
@@ -52,6 +53,7 @@ export function useActionShortcut(input: ActionShortcutInput): ActionShortcut {
   const inline = keys !== undefined && hint.hintMode === "visible" && input.canInline !== false;
   return {
     hint: inline ? <ShortcutHint keys={keys} isDecorative className="ms-1" /> : null,
+    inlineKeys: inline ? keys : undefined,
     badge:
       keys !== undefined && hint.isRevealed && !inline ? (
         <ShortcutHint keys={keys} isBadge isDecorative />

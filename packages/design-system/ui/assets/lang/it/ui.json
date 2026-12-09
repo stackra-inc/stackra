@@ -211,6 +211,9 @@
     "copy": "Copia",
     "copied": "Copiato"
   },
+  "main_action": {
+    "done": "Fatto"
+  },
   "file_trigger": {
     "files": "Scegli file",
     "photos": "Scegli foto",

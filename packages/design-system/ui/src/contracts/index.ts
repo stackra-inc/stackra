@@ -138,6 +138,7 @@ export type { BreadcrumbItem } from "#contracts/types/breadcrumb-item.type";
 export type { BreadcrumbsContractProps } from "#contracts/types/breadcrumbs-contract-props.type";
 export type { BulkActionBarContractProps } from "#contracts/types/bulk-action-bar-contract-props.type";
 export type { ButtonContractProps } from "#contracts/types/button-contract-props.type";
+export type { MainActionContractProps } from "#contracts/types/main-action-contract-props.type";
 export type { CardContractProps } from "#contracts/types/card-contract-props.type";
 export type { CardTitleContractProps } from "#contracts/types/card-title-contract-props.type";
 export type { CheckboxContractProps } from "#contracts/types/checkbox-contract-props.type";

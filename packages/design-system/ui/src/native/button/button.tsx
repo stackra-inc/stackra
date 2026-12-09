@@ -3,7 +3,9 @@
  * Purpose: the native `Button` on HeroUI Native: maps the shared contract (`isLoading` to a blocked press, the `busy`
  *          state and a spinner in the label colour; `isFullWidth` to `w-full`; `label` to `accessibilityLabel`; a
  *          string label into `Button.Label`) and passes every other HeroUI Native prop through unchanged, the press
- *          feedback (`feedbackVariant`, `animation`, `background`) included.
+ *          feedback (`feedbackVariant`, `animation`, `background`) included. With `isMainAction` it is its view's main
+ *          action: the flat core button, busy while `isLoading` is on or the promise `onPress` returned runs (the shared
+ *          `useMainAction`); a phone shows no keycap and no route, which are the web's.
  * Boundary: no styling of its own beyond `w-full` and the glass of the quiet variants (`useGlassButton`: secondary,
  *          tertiary and outline on Liquid Glass on iOS 26 and later, solid elsewhere, while disabled and under
  *          reduced transparency or more contrast). HeroUI
@@ -19,8 +21,10 @@ import { Button as HeroButton, Spinner, cn, useThemeColor, type ThemeColor } fro
 import { LucideProvider } from "lucide-react-native";
 
 import type { ButtonVariant } from "#contracts/enums/button-variant.enum";
+import type { MainActionContractProps } from "#contracts/types/main-action-contract-props.type";
 import { ICON_SIZES } from "#core/constants/icon-sizes.constant";
 import { omitUndefined } from "#core/functions/omit-undefined.function";
+import { useMainAction } from "#react/hooks/use-main-action";
 import { useGlassButton } from "#native/glass/use-glass-button";
 import { withHaptic } from "#native/haptics/with-haptic.function";
 import { SlotIcon } from "#native/slot-icon/slot-icon";
@@ -66,13 +70,20 @@ export function Button({
   shortcut: _shortcut,
   shortcutId: _shortcutId,
   action,
+  isMainAction,
   ...rest
-}: ButtonProps): ReactElement {
-  const onPress = pressed ?? action?.run;
+}: ButtonProps & MainActionContractProps): ReactElement {
+  // A main action is the flat core button; beside `isMainAction` the types refuse any other variant.
+  const look = isMainAction === true ? "core" : variant;
+  const main = useMainAction({
+    isMainAction: isMainAction === true,
+    isLoading,
+    run: pressed ?? action?.run,
+  });
   const children = given ?? action?.label;
-  const labelColor = useThemeColor(LABEL_COLOR[variant]);
-  const glass = useGlassButton(variant, isDisabled);
-  const isBlocked = isDisabled || isLoading;
+  const labelColor = useThemeColor(LABEL_COLOR[look]);
+  const glass = useGlassButton(look, isDisabled);
+  const isBlocked = isDisabled || main.isRunning;
   // `disabled` is not on HeroUI Native's props (it owns the pressable's flag through `isDisabled`), but its pressable
   // reads it after its own, so a spread is how a loading button stops pressing without the dimming `isDisabled`
   // adds. TypeScript checks no excess property on a JSX spread.
@@ -90,27 +101,27 @@ export function Button({
       {...(glass ? { background: glass.background } : {})}
       {...rest}
       // A glass button is HeroUI Native's tertiary on Liquid Glass (`useGlassButton`), and tertiary where it is solid.
-      variant={variant === "glass" ? "tertiary" : variant === "core" ? "primary" : variant}
+      variant={look === "glass" ? "tertiary" : look === "core" ? "primary" : look}
       size={size}
       isDisabled={isDisabled}
       {...blocksPress}
       {...omitUndefined({
-        onPress: withHaptic("impact", onPress),
+        onPress: withHaptic("impact", main.press),
         className:
           cn(
             isFullWidth && "w-full",
             glass?.className,
-            variant === "core" && "bg-core-strong",
+            look === "core" && "bg-core-strong",
             shape === "pill" && "rounded-[var(--radius-pill)]",
             className,
           ) || undefined,
       })}
       {...(label ? { accessibilityLabel: label } : {})}
       // Replaces HeroUI's own state whole, so the disabled flag is written again beside `busy`.
-      accessibilityState={{ ...accessibilityState, disabled: isBlocked, busy: isLoading }}
+      accessibilityState={{ ...accessibilityState, disabled: isBlocked, busy: main.isRunning }}
     >
       <LucideProvider size={ICON_SIZES[size === "sm" ? "sm" : "md"]} color={labelColor}>
-        {isLoading ? <Spinner size="sm" color={labelColor} /> : <SlotIcon icon={startIcon} />}
+        {main.isRunning ? <Spinner size="sm" color={labelColor} /> : <SlotIcon icon={startIcon} />}
         {content}
         <SlotIcon icon={endIcon} />
       </LucideProvider>
