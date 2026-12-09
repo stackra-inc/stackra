@@ -180,6 +180,9 @@ so a token is never charged twice.
 `ConnectionPaymentGatewaysDriver` asks `MarketPaymentDefaults` for the Market's providers (market-pack data, in
 order), takes the tenant's own Connection of the first provider that has every capability the call needs, and
 otherwise the Market's platform Connection. A stored payment always goes back to the connection that served it.
+The `market-pack` driver of `MarketPaymentDefaults` (`MarketPackPaymentDefaultsDriver`) imports no Node module, so it declares
+`runtimes: ["node", "worker"]` and a service sent to `cloudflare-workers` keeps it in its Workers wiring (ADR 0542
+decision 5).
 Sandboxes use the `-sandbox` providers (their own Integrations and hosts), chosen by the same data.
 
 The connection class per provider code is every registered Connection of the `payments` category

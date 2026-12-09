@@ -2,18 +2,24 @@
  * Stackra file contract:
  * Purpose: unit tests of `MarketPackPaymentDefaultsDriver`: the Market's `payments.byo_providers` list in force on the
  *          clock's date gives live providers in order with their platform Connection (none for a BYO-only one),
- *          skips planned, malformed and repeated entries, and a Market whose pack lists none offers none.
+ *          skips planned, malformed and repeated entries, and a Market whose pack lists none offers none; the committed
+ *          manifest lists `worker` in the driver's `runtimes`, so gen keeps it in a Workers wiring (STA-3885).
  * Boundary: test only; the pack source is an in-test stand-in over a hand-made resolved pack of the made-up Market
- *           `xa`, read through the real `valueOf`.
+ *           `xa`, read through the real `valueOf`. The manifest is read from disk, not built.
  * Runtime: node (vitest)
- * Governing contract: ADR 0022; ADR 0370; R4-4.
+ * Governing contract: ADR 0022; ADR 0370; ADR 0542 (decision 5); R4-4; STA-3885.
  */
+import { readFileSync } from "node:fs";
+
 import { Clock } from "@stackra/contracts";
 import type { ResolvedPack } from "@stackra/market-packs";
 import { describe, expect, it } from "@stackra/testing";
 
 import { PaymentPackSource } from "#contracts/ports/payment-pack-source.port";
 import { MarketPackPaymentDefaultsDriver } from "#node/drivers/market-pack-payment-defaults.driver";
+
+/** The committed member manifest of `@stackra/payments`, four folders up from this test. */
+const MANIFEST = new globalThis.URL("../../../../stackra.manifest.json", import.meta.url);
 
 /** 2026-10-26. */
 class FixedClock extends Clock {
@@ -71,5 +77,17 @@ describe("MarketPackPaymentDefaultsDriver", () => {
   it("offers nothing where the pack lists nothing", async () => {
     const defaults = new MarketPackPaymentDefaultsDriver(new TestPackSource(), new FixedClock());
     expect(await defaults.providers("xb")).toEqual([]);
+  });
+
+  it("is listed as worker-loadable in the manifest, so a Workers service keeps it (STA-3885)", () => {
+    // gen's `isWorkerLoadable` reads `runtimes` from the manifest, not the class: both must say `worker`.
+    const manifest = JSON.parse(readFileSync(MANIFEST, "utf8")) as {
+      drivers: { key: string; classes: Record<string, { class: string; runtimes?: string[] }> }[];
+    };
+    const port = manifest.drivers.find((driver) => driver.key === "payments.MarketPaymentDefaults");
+    expect(port?.classes.market_pack_payment_defaults?.class).toBe(
+      "MarketPackPaymentDefaultsDriver",
+    );
+    expect(port?.classes.market_pack_payment_defaults?.runtimes).toEqual(["node", "worker"]);
   });
 });
