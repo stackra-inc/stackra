@@ -35,6 +35,10 @@
  *          drivers, the `infisical` vault writer, `runData` (the `runway data` body), its readers, the provisioner
  *          conformance suite (`runDatabaseProvisionerConformance`) and `deployData`, the data step of `stackra deploy`
  *          (STA-3842).
+ *          The Cloudflare account resources of `runway resources` (STA-3856): the `cloudflare-api` and `memory`
+ *          drivers of the `CloudflareResources` port, `provisionCloudflareResources` (the stage `stackra runway up`
+ *          calls), `readCloudflareResourcePlan`, and the recorded ids (`writeCloudflareResourceIds`,
+ *          `cloudflareResourceEnvOf`, `CLOUDFLARE_RESOURCES_FILE`).
  * Boundary: names each re-export and declares nothing. Node only: it reads files. Imports `.` internals one way
  *           (ADR 0294 decision 15); exports none of `.`'s symbols.
  * Runtime: node
@@ -241,3 +245,15 @@ export type { DeployDataOutcome } from "#node/types/deploy-data-outcome.type";
 export type { DeployDataReport } from "#node/types/deploy-data-report.type";
 export type { SqlSession } from "#node/types/sql-session.type";
 export type { SqlConnector } from "#node/types/sql-connector.type";
+
+// The Cloudflare account resources of `runway resources` and `stackra runway up` (STA-3856).
+export { CloudflareApiResourcesDriver } from "#node/drivers/cloudflare-api-resources.driver";
+export { MemoryCloudflareResourcesDriver } from "#node/drivers/memory-cloudflare-resources.driver";
+export { provisionCloudflareResources } from "#node/functions/provision-cloudflare-resources.function";
+export type { CloudflareResourcesMode } from "#node/types/cloudflare-resources-mode.type";
+export { readCloudflareResourcePlan } from "#node/functions/read-cloudflare-resource-plan.function";
+export { writeCloudflareResourceIds } from "#node/functions/write-cloudflare-resource-ids.function";
+export { cloudflareResourceEnvOf } from "#node/functions/cloudflare-resource-env-of.function";
+export { CLOUDFLARE_RESOURCES_FILE } from "#node/constants/cloudflare-resources-file.constant";
+export type { CloudflareResourceOutcome } from "#node/types/cloudflare-resource-outcome.type";
+export type { CloudflareResourcesReport } from "#node/types/cloudflare-resources-report.type";

@@ -1,0 +1,87 @@
+---
+title: "runway resources"
+description: "Creates the Cloudflare queues, R2 buckets and KV namespaces a product's Worker members declare, and never deletes one."
+---
+
+{/* Stackra file contract. Purpose: the reference page of `stackra runway resources` (STA-3856, plan gap G5): where the resources come from, the three modes (--names, plan, apply), the recorded ids, the job variables and the exit codes. Boundary: docs only; the code is @stackra/runway's RunwayResourcesCommand, cloudflareResourcePlanOf and provisionCloudflareResources. Runtime: docs. Governing contract: ADR 0542 (decisions 3 and 4), ADR 0173. */}
+
+Creates the Cloudflare queues, R2 buckets and KV namespaces a product's Worker members declare, and never deletes one.
+
+```bash
+stackra runway resources <plan|apply> <environment> [--names]
+```
+
+| Argument or option | Kind     | Meaning                                                                        |
+| ------------------ | -------- | ------------------------------------------------------------------------------ |
+| `plan`             | argument | List the account and print what is there and what is missing. Creates nothing. |
+| `apply`            | argument | Create every missing resource and record the ids.                              |
+| `environment`      | argument | preview, staging or production.                                                |
+| `--names`          | option   | Print the names the run would ensure. Calls nothing and needs no login.        |
+
+Hyperdrive is not here: [runway data](/runway/data) `apply` creates it.
+
+## What it creates
+
+It reads `targets.cloudflare-workers.members` in the root `runway.yaml`, the same settings the Workers deploy binds
+from, so the names it creates are the names the deploy binds.
+
+| Member                                           | Queues                                                                                                                                                    | R2 buckets                                                                                                                       | KV namespaces                                                                                                                     |
+| ------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| A generated service (it has a `service` key)     | Each queue in gen's facts, with the environment prefix (`staging-identity-jobs`). A queue the service consumes also gets its dead letter queue (`…-dlq`). | One per bucket binding. The name is the value of its `service.buckets` variable when the run sets it, else `<worker>-<binding>`. | One per KV binding, titled `<worker>-<binding>` (`identity-staging-login-directory`). Its id goes into its `service.kv` variable. |
+| A hand-written member (its own `wrangler.jsonc`) | Every queue it produces to, consumes and dead-letters to.                                                                                                 | Every `r2_buckets` name.                                                                                                         | Only an entry whose `id` is a placeholder in the member's `ids`. It is titled `<name>-<environment>-<binding>`.                   |
+
+A generated service needs its facts first: run `stackra runway workers:export --env <env> --member <key>`. A queue two
+members bind (a publisher and a subscriber) is created once.
+
+## What it does
+
+- `--names` prints one line per resource (`queue staging-identity-jobs: planned for identity`). It calls nothing.
+- `plan` lists the account once per kind and prints `exists` or `missing` for each resource.
+- `apply` lists the account, then creates only what is missing: queues, then buckets, then KV namespaces. A second
+  run creates nothing.
+
+It never deletes, renames or updates a resource. A queue holds undelivered messages, and buckets and namespaces hold
+data, so a resource the runway stops declaring stays until a person removes it.
+
+If two KV namespaces have the title it needs, it stops before creating anything and names the title. Keep one, remove
+the other in the dashboard, then run it again.
+
+## The recorded ids
+
+`apply` writes `.stackra/runway/cloudflare-resources.<env>.json` at the repository root. It holds each bucket
+variable with its name and each KV variable with its namespace id. None of them is a secret, and `.stackra/` is not
+committed. It also prints each one as `NAME=value`.
+
+`stackra runway up` reads the file (`cloudflareResourceEnvOf`) and hands the values to the Workers deploy, which reads
+each id from the variable the member's settings name. A value the job sets itself wins.
+
+## Job variables
+
+| Name                    | Holds                                                                          |
+| ----------------------- | ------------------------------------------------------------------------------ |
+| `CLOUDFLARE_ACCOUNT_ID` | The account the resources live in. Public.                                     |
+| `CLOUDFLARE_API_TOKEN`  | A token with Queues Edit, Workers R2 Storage Edit and Workers KV Storage Edit. |
+
+`--names` needs neither.
+
+## Exit codes
+
+| Code | Means                                                                                     |
+| ---- | ----------------------------------------------------------------------------------------- |
+| 0    | Printed the plan, or applied it.                                                          |
+| 1    | A runway or facts file is not valid, a KV title is ambiguous, a call failed, or no login. |
+| 2    | Usage error.                                                                              |
+
+## Examples
+
+```bash
+stackra runway resources apply staging --names
+stackra runway resources plan staging
+stackra runway resources apply staging
+```
+
+## See also
+
+[0542](/adr/0542-cloudflare-workers-as-a-runway-destination-workers-first),
+[runway data](/runway/data), [runway workers:export](/runway/workers-export) and the
+[Runway runbook](/runbooks/runway#cloudflare-queues-buckets-and-kv-namespaces).
