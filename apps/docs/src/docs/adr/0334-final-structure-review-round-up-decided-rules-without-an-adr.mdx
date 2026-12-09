@@ -4,6 +4,18 @@ description: "Accepted, amended by 0344 · 2026-10-24"
 ---
 
 <Note>
+  Note, 2026-12-09 (STA-3920), on rule 12: the generated security headers keep their strong defaults, and a
+  deployed environment now holds a host to them. When `STACKRA_ENVIRONMENT` is `preview`, `staging` or `production`
+  (`isDeployedEnvironment` of `@stackra/config`, the gate of
+  [0541](/adr/0541-production-stores-postgres-drivers-per-port-and-no-memory-outside-dev) decision 5), `CspConfig`
+  refuses `reportOnly: true` (a report-only `frame-ancestors` enforces nothing) and an HSTS max-age under one year
+  (31,536,000 seconds): boot fails with a `ConfigInvalidError` that names the field and the value to set. A dated
+  waiver, `waiver: { reason, until: "YYYY-MM-DD" }`, lifts both through the end of its `until` day (UTC); an expired
+  one waives nothing, so the exception is renewed in review. Dev and test take any value. The hosts' own headers
+  (registry and static) are STA-2822. The other rules stand.
+</Note>
+
+<Note>
   Amended 2026-10-24 (STA-469) by
   [0344](/adr/0344-platform-targets-form-factors-native-surfaces-and-the-tier-matrix) decision 9:
   the capability list of rule 15 is reconciled with the capability enum and the platform facets into

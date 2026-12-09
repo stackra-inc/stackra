@@ -24,6 +24,7 @@ describe("CSP_OPTIONS_SCHEMA", () => {
       permissionsAllow: {},
       frameAncestors: {},
       thirdPartyScripts: {},
+      environment: "dev",
     });
   });
 
