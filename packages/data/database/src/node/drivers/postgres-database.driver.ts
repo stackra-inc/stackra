@@ -10,6 +10,7 @@
  *          runtime handed it one, unless that replica is not fresh enough for the read (the lag guard: its replay point,
  *          read with `REPLICA_POSITION_SQL` against the primary's position read just before with
  *          `PRIMARY_POSITION_SQL`, and reused for `replicaProbe`, against the read's `maxLag` and `after`);
+ *          a deployment's primary and replicas connect with `sslmode=verify-full` (`databaseTlsUrl`, STA-3977 F8);
  *          every statement is counted for the query guard and handed to the
  *          `DatabaseOptions.observers` (`observedLogger`). The ORM's result cache is `EntityResultCacheAdapter`, the
  *          store of `Cached` models.
@@ -34,7 +35,7 @@
  *                     and the 2026-11-26 note: the gate, STA-1716);
  *                     data-layer gap mo6 (stackra-279: transaction options); gaps sc7 and sc8 (stackra-282: query
  *                     telemetry and the N+1 guard); STA-2868 (the container instance delegates); gap sc11
- *                     (stackra-307, STA-1464: the lag guard).
+ *                     (stackra-307, STA-1464: the lag guard); STA-3977 (F8: a deployment connects with verified TLS).
  */
 import { AsyncLocalStorage } from "node:async_hooks";
 
@@ -55,6 +56,7 @@ import { REPLICA_POSITION_SQL } from "#core/constants/replica-position-sql.const
 import { closeConnectedOrm } from "#core/functions/close-connected-orm.function";
 import { connectDetachedRuns } from "#core/functions/connect-detached-runs.function";
 import { contextEntityManager } from "#core/functions/context-entity-manager.function";
+import { databaseTlsUrl } from "#core/functions/database-tls-url.function";
 import { deleteFilters } from "#core/functions/delete-filters.function";
 import { poolConfig } from "#core/functions/pool-config.function";
 import { readRowSecuritySettings } from "#core/functions/read-row-security-settings.function";
@@ -119,6 +121,8 @@ export class PostgresDatabaseDriver extends Driver(Database) {
    * Connects and makes the driver `Database.current()`.
    *
    * @throws Error when Postgres refuses the connection or an entity schema is invalid.
+   * @throws TypeError when `options.environment` is deployed and a connection string turns the server check off
+   *         (`databaseTlsUrl`).
    * @throws RangeError when `options.pool` cannot serve a query (`poolConfig`), or its `nesting` is not a whole number
    *         of at least 1 (`ConnectionGate`).
    */
@@ -130,14 +134,15 @@ export class PostgresDatabaseDriver extends Driver(Database) {
       nesting ?? POOL_GATE_DEFAULTS.nesting,
       timeoutMilliseconds(acquireTimeout ?? POOL_GATE_DEFAULTS.acquireTimeout),
     );
+    // a deployment verifies the server's certificate on the primary and every replica, or fails here (STA-3977 F8)
+    const clientUrl = (url: string): string =>
+      sessionTimeoutsUrl(databaseTlsUrl(url, options.tls, options.environment), options.timeouts);
     const orm = await MikroORM.init({
-      clientUrl: sessionTimeoutsUrl(options.url, options.timeouts),
+      clientUrl: clientUrl(options.url),
       ...(options.replicas === undefined || options.replicas.length === 0
         ? {}
         : {
-            replicas: options.replicas.map((url) => ({
-              clientUrl: sessionTimeoutsUrl(url, options.timeouts),
-            })),
+            replicas: options.replicas.map((url) => ({ clientUrl: clientUrl(url) })),
           }),
       preferReadReplicas: false,
       ...(options.pool === undefined ? {} : { pool: poolConfig(options.pool) }),

@@ -32,7 +32,15 @@ export async function boot(
     // The seed entry passes the direct url (STA-1709); a server reads the one Encore provided (STA-1652).
     url: options.url ?? databaseUrl(),
     replicas,
-    ...(config === undefined ? {} : { timeouts: config.timeouts, replicaProbe: config.replicaReads.probeEvery }),
+    ...(config === undefined
+      ? {}
+      : {
+          timeouts: config.timeouts,
+          replicaProbe: config.replicaReads.probeEvery,
+          // a deployment connects with sslmode=verify-full, against the cluster CA when one is named (STA-3977)
+          tls: config.tls,
+          environment: config.environment,
+        }),
     pool: { ...config?.pool, ...(Number.isInteger(poolMax) && poolMax > 0 ? { max: poolMax } : {}) },
     subscribers: [new HoldSubscriber(), new StampSubscriber(), new AppendOnlySubscriber(), container.get(OutboxWriterService)],
   });

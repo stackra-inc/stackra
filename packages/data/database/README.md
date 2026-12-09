@@ -917,6 +917,30 @@ Runway's `config.database` layer sets them per environment. An action that runs 
 `Database.transaction(work, { timeout })`, which runs `set local statement_timeout` first, so it lasts until the
 outermost transaction ends. The migration runner keeps its own session timeouts.
 
+## TLS to the database
+
+A deployment checks the database server's certificate and host name (STA-3977, F8 of the 9 December security
+audit). `DatabaseConfig.environment` comes only from `STACKRA_ENVIRONMENT`. The boot passes it to
+`PostgresDatabaseDriver.connect({ url, tls, environment })` together with `DatabaseConfig.tls`. In `preview`, `staging`
+and `production`, the primary and each replica connection string is handled as follows:
+
+- No `sslmode` gets `sslmode=verify-full`. Without it, `pg` connects in clear.
+- `prefer`, `require` and `verify-ca` are written as `verify-full`. `pg` 8 already reads them that way, and writing it
+  out keeps that meaning when `pg` adopts libpq's weaker reading.
+- `disable`, `allow`, `no-verify`, and `uselibpqcompat=true` with anything weaker than `verify-full`, fail boot with a
+  `TypeError` that names the mode and never the connection string.
+- `tls.rootCert`, the absolute path of the cluster CA's PEM file (`/etc/pki/ca.crt` on a Pigsty node), is added as
+  `sslrootcert` unless the string names one. Left empty, the process's trust store is used (Node's own, plus
+  `NODE_EXTRA_CA_CERTS`).
+
+In `dev` and `test` the string is kept as it is, so a local Postgres without TLS still works; a configured `rootCert` is
+still added. The Workers target's `hyperdrive` driver does not take this path, because Hyperdrive holds the origin's
+TLS setting.
+
+Upgrade note: a deployed service whose `DATABASE_URL` sets `sslmode=disable` or `no-verify` now fails boot. Point it at
+a TLS endpoint and set `config.database.tls.rootCert` (or `NODE_EXTRA_CA_CERTS`) to the CA that signed the server's
+certificate. A string with no `sslmode` now uses TLS in a deployment.
+
 ## Connection pool
 
 `pool` in the same config is the connection pool of one instance (ADR 0473), passed by the boot as

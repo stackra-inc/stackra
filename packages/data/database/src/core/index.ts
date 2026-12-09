@@ -116,6 +116,7 @@ export type { CompileOptions } from "#core/types/compile-options.type";
 export type { CompiledMigration } from "#core/types/compiled-migration.type";
 export type { CompiledStep } from "#core/types/compiled-step.type";
 export type { DatabaseOptions } from "#core/types/database-options.type";
+export type { DatabaseTls } from "#core/types/database-tls.type";
 export type { NativeWrite } from "#core/types/native-write.type";
 export type { PruneReport } from "#core/types/prune-report.type";
 export type { RepathReport } from "#core/types/repath-report.type";

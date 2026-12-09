@@ -102,4 +102,18 @@ describe("DatabaseConfig", () => {
       }),
     ).toThrow(ConfigInvalidError);
   });
+
+  it("reads the environment from STACKRA_ENVIRONMENT only and takes the cluster CA path (STA-3977 F8)", () => {
+    expect(buildConfig(DatabaseConfig).environment).toBe("dev");
+    expect(buildConfig(DatabaseConfig).tls).toEqual({ rootCert: "" });
+    expect(
+      buildConfig(DatabaseConfig, { env: { STACKRA_ENVIRONMENT: "production" } }).environment,
+    ).toBe("production");
+    expect(
+      buildConfig(DatabaseConfig, { values: { tls: { rootCert: "/etc/pki/ca.crt" } } }).tls,
+    ).toEqual({ rootCert: "/etc/pki/ca.crt" });
+    expect(() => buildConfig(DatabaseConfig, { values: { tls: { rootCert: "ca.crt" } } })).toThrow(
+      ConfigInvalidError,
+    );
+  });
 });

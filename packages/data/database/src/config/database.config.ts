@@ -2,7 +2,8 @@
  * Stackra file contract:
  * Purpose: `DatabaseConfig`, the database configuration (key `database`): the `/readyz` probe's timeout and whether
  *          a failed probe fails readiness.
- * Boundary: a configuration class over `DatabaseConfigOptions` with no env map; runway's `config.database` layer sets it.
+ * Boundary: a configuration class over `DatabaseConfigOptions`; runway's `config.database` layer sets it, except
+ *           `environment`, which only `STACKRA_ENVIRONMENT` sets (STA-2844), so a deployment's connection verifies TLS.
  *           The connection URL is not here: it is the Encore database's (the boot's). A host overrides it as
  *           `class DatabaseConfig extends BaseDatabaseConfig` with `override` members only.
  * Runtime: isomorphic
@@ -23,4 +24,8 @@ import { DatabaseConfigOptions } from "#core/schemas/database-config-options.sch
  *   override health = { timeout: Duration.seconds(1), critical: true, rowSecurity: true };
  * }
  */
-export class DatabaseConfig extends Config({ schema: DatabaseConfigOptions }) {}
+export class DatabaseConfig extends Config({
+  schema: DatabaseConfigOptions,
+  // the one runtime-only field: whether this is a deployment, which then connects with verified TLS (STA-3977 F8)
+  env: { environment: "STACKRA_ENVIRONMENT" },
+}) {}
