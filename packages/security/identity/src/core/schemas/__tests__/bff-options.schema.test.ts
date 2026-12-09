@@ -24,11 +24,14 @@ describe("BffOptions", () => {
     expect(BFF_CONFIG_SCHEMA.parse({})).toEqual({
       clientSecret: "",
       cookieKey: "",
+      previousCookieKey: "",
       cookieName: "__Host-stackra_session",
       redirectUri: "",
       returnOrigins: [],
       postLogoutUri: "",
       sessionMinutes: 480,
+      claimsMinutes: 60,
+      sessionCheckSeconds: 60,
       flowMinutes: 10,
       nativeCallbackUrl: "",
       nativeCodeSeconds: 60,
@@ -46,6 +49,8 @@ describe("BffOptions", () => {
     ["a wildcard first origin", { returnOrigins: ["https://*.acme.example"] }],
     ["a relative redirect URI", { redirectUri: "/api/auth/callback" }],
     ["a session under five minutes", { sessionMinutes: 1 }],
+    ["a session over a day (STA-3978)", { sessionMinutes: 1441 }],
+    ["a provider check rarer than every 15 minutes", { sessionCheckSeconds: 901 }],
   ])("refuses %s", (_case, values) => {
     expect(BFF_CONFIG_SCHEMA.safeParse(values).success).toBe(false);
   });
@@ -54,11 +59,13 @@ describe("BffOptions", () => {
     const secrets = new (class extends SecretStore {
       get(name: string): string | undefined {
         if (name === "IDENTITY_BFF_CLIENT_SECRET") return "client-secret";
+        if (name === "IDENTITY_BFF_COOKIE_KEY_PREVIOUS") return "previous-key";
         return name === "IDENTITY_BFF_COOKIE_KEY" ? "cookie-key" : undefined;
       }
     })();
     const config = buildConfig(BffConfig, { secrets });
     expect(config.clientSecret).toBe("client-secret");
     expect(config.cookieKey).toBe("cookie-key");
+    expect(config.previousCookieKey).toBe("previous-key");
   });
 });

@@ -34,9 +34,35 @@ Every product (console, the academy product, Juristra and the rest) sends its us
 - A user signs in once for every product, and a product never sees a password.
 - The BFF is small, so a change to cross-device data does not touch the session code.
 
+## Amendment 2026-12-09 (STA-3978): BFF sessions are revocable and the cookie key rotates
+
+**Context.** The 9 December security audit (authentication lane, F2 and F6) found that a BFF session cookie could not
+be revoked: only its `exp` was checked, it sealed the user's permissions and memberships for up to 30 days, and
+sign-out cleared only the browser's copy. Its sealing key was a bare SHA-256 of one secret that could not rotate.
+
+**Decision.**
+
+1. `BffService.sessionOf` refuses a cookie whose sealed claims are older than `BffConfig.claimsMinutes` (default 60),
+   so permissions are re-read by a new sign-in (silent while the provider session lives).
+2. It asks the new `IdpAdmin.sessionActive(sid)` whether the provider session still lives, trusting a yes for
+   `BffConfig.sessionCheckSeconds` (default 60, 0 asks every time) per process. Ending the provider session (sign-out
+   anywhere, `identity.session.end_user`, an administrator) is the revocation list; no second store is kept. An outage
+   throws, never passes.
+3. `sessionMinutes` is at most 1440 (a day), down from 43 200.
+4. The sealing key is HKDF-SHA-256 of `IDENTITY_BFF_COOKIE_KEY` (fixed salt, versioned info). A cookie sealed under
+   `IDENTITY_BFF_COOKIE_KEY_PREVIOUS` still opens during a rotation; new cookies use the current key. Runway generates
+   the key.
+
+**Consequences.** The derivation change ends every BFF session once, at the upgrade: users sign in again. A host that
+implements `IdpAdmin` itself adds `sessionActive`.
+
 ## Enforcement
 
 planned — the single-sign-on test runs two products against the same login app in staging.
+
+The 2026-12-09 amendment: `packages/security/identity/src/node/services/__tests__/bff.service.test.ts` (revocation by
+the provider session, the claims window, an outage throwing, key rotation) and
+`packages/security/identity/src/core/schemas/__tests__/bff-options.schema.test.ts` (the day cap).
 
 ## Open questions
 

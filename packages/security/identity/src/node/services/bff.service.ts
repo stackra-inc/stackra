@@ -8,8 +8,16 @@
  *          raw endpoint that needs the caller); `POST logout` ends the provider session through
  *          `IdpAdmin.endSession`, clears the cookie and answers `{ redirectTo }`, the provider's end-session URL.
  * Boundary: no token leaves the server and none is kept: the session cookie holds the user and the provider session id
- *           (`sid`), sealed with AES-GCM under `BffConfig.cookieKey` (WebCrypto) with the cookie's name as associated
- *           data, so one cookie cannot stand in for the other. Both cookies are `__Host-`, `HttpOnly; Secure;
+ *           (`sid`), sealed with AES-GCM under a key HKDF-derived from `BffConfig.cookieKey` (WebCrypto) with the
+ *           cookie's name as associated data, so one cookie cannot stand in for the other. A cookie sealed under
+ *           `BffConfig.previousCookieKey` still opens while a rotation runs; every new one is sealed under the current
+ *           key (STA-3978, audit F6). A session is revocable (STA-3978, audit F2): `sessionOf` refuses one whose
+ *           sealed claims are older than `BffConfig.claimsMinutes` (the app signs in again, silently while the
+ *           provider session lives, so permissions are re-read), and one whose provider session `IdpAdmin.sessionActive`
+ *           says has ended, asked at most every `BffConfig.sessionCheckSeconds` per process; sign-out elsewhere,
+ *           `identity.session.end_user` and an administrator all end the provider session, so the cookie stops
+ *           counting within that window. A provider that cannot answer is an outage (the error propagates), never a
+ *           live session. Both cookies are `__Host-`, `HttpOnly; Secure;
  *           SameSite=Lax; Path=/`. A return URL is an in-app path (resolved on the first return origin) or a URL on
  *           a `BffConfig.returnOrigins` origin (`isOriginAllowed`); anything else is refused, never followed. A
  *           callback without the sign-in cookie, with another state, without a code, with a code the provider
@@ -35,7 +43,8 @@
  * Governing contract: ADR 0206 (decision 8); ADR 0241 (decision 2); ADR 0237 (the BFF behind the gateway); ADR 0437
  *                     (CSRF); RFC 6749; RFC 7636; RFC 6265bis (`__Host-`); OpenID Connect Core, Discovery and
  *                     RP-Initiated Logout; launch lessons 2026-10-24 section 5 (server-side sign-out); STA-1566;
- *                     STA-3966 (failed sign-ins observable); ADR 0212 (audit).
+ *                     STA-3966 (failed sign-ins observable); ADR 0212 (audit); STA-3978 (revocable sessions,
+ *                     rotating cookie key); RFC 5869 (HKDF).
  */
 import { AuditTrail } from "@stackra/actions/contracts";
 import { Service } from "@stackra/container";
@@ -87,8 +96,22 @@ const FLOW = z.object({
   exp: z.number(),
 });
 
-/** The session the session cookie seals. */
-const SESSION = z.object({ user: SESSION_USER_SCHEMA, sid: z.string().min(1), exp: z.number() });
+/** The session the session cookie seals; `iat` (when it was sealed, epoch milliseconds) bounds its claims' age. */
+const SESSION = z.object({
+  user: SESSION_USER_SCHEMA,
+  sid: z.string().min(1),
+  iat: z.number(),
+  exp: z.number(),
+});
+
+/** HKDF's salt for the cookie sealing key: fixed, so one secret always derives the same key (RFC 5869). */
+const COOKIE_KEY_SALT = new TextEncoder().encode("stackra.identity.bff.cookie");
+
+/** HKDF's info for the cookie sealing key: the derivation's version, so a later scheme derives a distinct key. */
+const COOKIE_KEY_INFO = new TextEncoder().encode("aes-256-gcm v1");
+
+/** The most provider sessions one process remembers as live; past it, lapsed entries are dropped first. */
+const LIVE_SESSIONS_CAP = 10_000;
 
 /** The sign-in request parameters a login link may pass on to the provider. */
 const PASSED_ON = ["acr_values", "max_age", "prompt"] as const;
@@ -128,6 +151,24 @@ function bytesOf(text: string): Uint8Array {
   );
 }
 
+/** The AES-GCM key HKDF derives from `secret` under the fixed salt and info. */
+async function sealingKeyOf(secret: string): Promise<CryptoKey> {
+  const material = await crypto.subtle.importKey(
+    "raw",
+    new TextEncoder().encode(secret),
+    "HKDF",
+    false,
+    ["deriveKey"],
+  );
+  return crypto.subtle.deriveKey(
+    { name: "HKDF", hash: "SHA-256", salt: COOKIE_KEY_SALT, info: COOKIE_KEY_INFO },
+    material,
+    { name: "AES-GCM", length: 256 },
+    false,
+    ["encrypt", "decrypt"],
+  );
+}
+
 /**
  * The BFF sign-in routes.
  *
@@ -156,8 +197,11 @@ export class BffService extends Service {
   /** The discovered endpoints, read once. */
   private discovered: Promise<Endpoints> | undefined;
 
-  /** The cookie sealing key, derived once. */
-  private sealing: Promise<CryptoKey> | undefined;
+  /** The cookie keys, current first then the one a rotation retired, derived once. */
+  private sealing: Promise<readonly CryptoKey[]> | undefined;
+
+  /** Provider session ids known live, each until when (epoch milliseconds) it is trusted without asking again. */
+  private readonly live = new Map<string, number>();
 
   /**
    * @param identity - the issuer, the client id, the scopes, the BFF mount and the CSRF header.
@@ -315,7 +359,12 @@ export class BffService extends Service {
     request: Request,
   ): Promise<{ readonly user: SessionUser; readonly sid: string } | undefined> {
     const session = await this.open(request, this.config.cookieName, SESSION);
-    return session === undefined ? undefined : { user: session.user, sid: session.sid };
+    if (session === undefined) return undefined;
+    // sealed claims older than the window are not trusted: the app signs in again and re-reads them (STA-3978)
+    if (Date.now() - session.iat > this.config.claimsMinutes * 60_000) return undefined;
+    // a provider session ended anywhere (sign-out, end_user, an administrator) ends this cookie too
+    if (!(await this.providerLive(session.sid))) return undefined;
+    return { user: session.user, sid: session.sid };
   }
 
   /** The signed-in user, or 401 when the cookie is missing, unreadable or expired. */
@@ -336,6 +385,8 @@ export class BffService extends Service {
     const session = await this.sessionOf(request);
     if (session === undefined) return this.status(401, [clearSession]);
     await this.idp.endSession(session.sid);
+    // this process stops trusting it at once; others within `sessionCheckSeconds`
+    this.live.delete(session.sid);
     const after =
       this.config.postLogoutUri === "" ? this.returnUrl("/") : this.config.postLogoutUri;
     const endpoints = await this.endpoints().catch(() => undefined);
@@ -409,6 +460,29 @@ export class BffService extends Service {
       return SignInFailureReason.Expired;
     if (claims.nonce !== nonce) return SignInFailureReason.NonceMismatch;
     return undefined;
+  }
+
+  /**
+   * Whether the provider session `sid` is live: trusted from this process's memory for
+   * `BffConfig.sessionCheckSeconds`, else asked of `IdpAdmin.sessionActive`; an ended one is forgotten at once.
+   *
+   * @throws IdpAdminUnavailableError when the provider cannot answer (an outage, never a live session).
+   */
+  private async providerLive(sid: string): Promise<boolean> {
+    const now = Date.now();
+    if ((this.live.get(sid) ?? 0) > now) return true;
+    this.live.delete(sid);
+    if (!(await this.idp.sessionActive(sid))) return false;
+    const seconds = this.config.sessionCheckSeconds;
+    if (seconds > 0) {
+      if (this.live.size >= LIVE_SESSIONS_CAP)
+        for (const [held, until] of this.live) if (until <= now) this.live.delete(held);
+      // still full of live entries: forget the oldest, which costs only one more provider read
+      if (this.live.size >= LIVE_SESSIONS_CAP)
+        this.live.delete(this.live.keys().next().value ?? "");
+      this.live.set(sid, now + seconds * 1000);
+    }
+    return true;
   }
 
   /**
@@ -486,13 +560,17 @@ export class BffService extends Service {
   /** The `Set-Cookie` value of `name` holding `value` sealed, lasting `maxAge` seconds. */
   private async seal(name: string, value: object, maxAge: number): Promise<string> {
     const iv = crypto.getRandomValues(new Uint8Array(12));
+    const now = Date.now();
     const plain = new TextEncoder().encode(
-      JSON.stringify({ ...value, exp: Date.now() + maxAge * 1000 }),
+      JSON.stringify({ ...value, iat: now, exp: now + maxAge * 1000 }),
     );
+    // always under the current key; the previous one only opens what it sealed before a rotation
+    const [current] = await this.keys();
+    if (current === undefined) throw new TypeError("BffConfig.cookieKey derived no key");
     const sealed = new Uint8Array(
       await crypto.subtle.encrypt(
         { name: "AES-GCM", iv, additionalData: new TextEncoder().encode(name) },
-        await this.key(),
+        current,
         plain,
       ),
     );
@@ -510,35 +588,51 @@ export class BffService extends Service {
   ): Promise<T | undefined> {
     const text = cookieValue(request.headers.get("cookie") ?? "", name);
     if (text === undefined || text === "") return undefined;
-    const key = await this.key();
+    let bytes: Uint8Array;
     try {
-      const bytes = bytesOf(text);
-      const plain = await crypto.subtle.decrypt(
-        { name: "AES-GCM", iv: bytes.slice(0, 12), additionalData: new TextEncoder().encode(name) },
-        key,
-        bytes.slice(12),
-      );
-      const parsed = schema.safeParse(JSON.parse(new TextDecoder().decode(plain)));
-      return parsed.success && parsed.data.exp > Date.now() ? parsed.data : undefined;
+      bytes = bytesOf(text);
     } catch {
       return undefined;
     }
+    // the current key first, then the one a rotation retired; a cookie neither opens is forged or too old
+    for (const key of await this.keys()) {
+      try {
+        const plain = await crypto.subtle.decrypt(
+          {
+            name: "AES-GCM",
+            iv: bytes.slice(0, 12),
+            additionalData: new TextEncoder().encode(name),
+          },
+          key,
+          bytes.slice(12),
+        );
+        const parsed = schema.safeParse(JSON.parse(new TextDecoder().decode(plain)));
+        return parsed.success && parsed.data.exp > Date.now() ? parsed.data : undefined;
+      } catch {
+        // not sealed under this key: try the next one
+      }
+    }
+    return undefined;
   }
 
   /**
-   * The AES-GCM key: SHA-256 of `BffConfig.cookieKey`.
+   * The AES-GCM keys, current first: each HKDF-SHA-256 of its secret (`BffConfig.cookieKey`, then
+   * `BffConfig.previousCookieKey` when a rotation is under way), under a fixed salt and a versioned info (RFC 5869).
    *
-   * @throws TypeError when the cookie key is shorter than 32 characters.
+   * @throws TypeError when the cookie key, or a previous key that is set, is shorter than 32 characters.
    */
-  private key(): Promise<CryptoKey> {
-    const secret = this.config.cookieKey;
-    if (secret.length < 32)
+  private keys(): Promise<readonly CryptoKey[]> {
+    const { cookieKey, previousCookieKey } = this.config;
+    if (cookieKey.length < 32)
       throw new TypeError(
         "BffConfig.cookieKey is not set: IDENTITY_BFF_COOKIE_KEY seals the cookies",
       );
-    this.sealing ??= crypto.subtle
-      .digest("SHA-256", new TextEncoder().encode(secret))
-      .then((raw) => crypto.subtle.importKey("raw", raw, "AES-GCM", false, ["encrypt", "decrypt"]));
+    if (previousCookieKey !== "" && previousCookieKey.length < 32)
+      throw new TypeError(
+        "BffConfig.previousCookieKey is shorter than 32 characters: IDENTITY_BFF_COOKIE_KEY_PREVIOUS holds a retired key",
+      );
+    const secrets = previousCookieKey === "" ? [cookieKey] : [cookieKey, previousCookieKey];
+    this.sealing ??= Promise.all(secrets.map((secret) => sealingKeyOf(secret)));
     return this.sealing;
   }
 

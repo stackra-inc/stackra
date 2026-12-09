@@ -1,7 +1,8 @@
 /**
  * Stackra file contract:
  * Purpose: the `IdpAdmin` port: run-time administration of the identity provider: create human and machine users,
- *          deactivate and remove a user, list a user's live sessions, end one session or every session of a user, run the OAuth device flow, and set
+ *          deactivate and remove a user, list a user's live sessions, say whether one session is still live (the BFF's
+ *          revocation check, STA-3978), end one session or every session of a user, run the OAuth device flow, and set
  *          and read an organisation's login policy; install the claims action that adds the Stackra claims to tokens; read which authentication methods a user has enrolled (as RFC 8176 `amr`
  *          codes, so `assuranceOf` turns them into the MFA level the security page's enrolment list needs); find the
  *          provider's user of a Stackra user id, and the Stackra user id of an email (the operator bootstrap); and the server half of passkeys (the sign-in challenge and its check
@@ -68,6 +69,14 @@ export abstract class IdpAdmin extends Port {
    * @throws IdpAdminUnavailableError when the provider cannot be reached or fails.
    */
   abstract listSessions(userId: string): Promise<readonly IdpSession[]>;
+
+  /**
+   * Whether the provider session `sessionId` is still live: `false` once it was ended (sign-out, `endSessions`, an
+   * administrator) or expired, so a BFF cookie that names it stops counting (STA-3978).
+   *
+   * @throws IdpAdminUnavailableError when the provider cannot be reached or fails (an outage, never "ended").
+   */
+  abstract sessionActive(sessionId: string): Promise<boolean>;
 
   /** Ends one session; a session already gone is not an error. */
   abstract endSession(sessionId: string): Promise<void>;

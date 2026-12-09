@@ -6,6 +6,8 @@
  *          methods and passkeys live in maps a test can read back.
  * Boundary: process-local; never a real provider. Ids and secrets are random; a device flow stays pending until the
  *           test approves or denies it with `approveDevice` / `denyDevice`. `openSession` adds a session to list and end;
+ *           `sessionActive` answers `false` only for a session ended here (any other id is live, so a test's own `sid`
+ *           counts until it signs out);
  *           `enrolAuthMethod` adds an `amr` code to a user. A user created with a `stackraUserId` is found by it, and
  *           by its email (case ignored). A
  *           passkey sign-in needs a known login name; any credential passes its check (no signature is verified), and
@@ -55,6 +57,9 @@ interface HeldUser {
 export class MemoryIdpAdminDriver extends Driver(IdpAdmin) {
   /** User id to user. */
   readonly users = new Map<string, HeldUser>();
+
+  /** The ids of the sessions ended here, which `sessionActive` answers `false` for. */
+  readonly ended = new Set<string>();
 
   /** Session id to its user id and what `listSessions` answers for it. */
   readonly sessions = new Map<string, { readonly userId: string; readonly session: IdpSession }>();
@@ -139,15 +144,24 @@ export class MemoryIdpAdminDriver extends Driver(IdpAdmin) {
       .map((held) => held.session);
   }
 
+  /** Implements `IdpAdmin.sessionActive`, documented there: live unless it was ended here. */
+  async sessionActive(sessionId: string): Promise<boolean> {
+    return !this.ended.has(sessionId);
+  }
+
   /** Implements `IdpAdmin.endSession`, documented there. */
   async endSession(sessionId: string): Promise<void> {
+    this.ended.add(sessionId);
     this.sessions.delete(sessionId);
   }
 
   /** Implements `IdpAdmin.endSessions`, documented there. */
   async endSessions(userId: string): Promise<number> {
     const ended = [...this.sessions].filter(([, held]) => held.userId === userId);
-    for (const [sessionId] of ended) this.sessions.delete(sessionId);
+    for (const [sessionId] of ended) {
+      this.ended.add(sessionId);
+      this.sessions.delete(sessionId);
+    }
     return ended.length;
   }
 

@@ -1,9 +1,11 @@
 /**
  * Stackra file contract:
  * Purpose: `BFF_CONFIG_SCHEMA`, the zod schema this package ships for `BffConfig` (exported as `BffConfig$`): the
- *          BFF's client secret and cookie key (secrets, by name), the session cookie's name, the callback URL
+ *          BFF's client secret, cookie key and the previous cookie key kept while it rotates (secrets, by name), the
+ *          session cookie's name, the callback URL
  *          registered at the provider, the app origins a sign-in may return to, where the browser goes after
- *          sign-out, how long a session and a sign-in attempt last, and the native app's verified link (an https
+ *          sign-out, how long a session, its sealed claims and a sign-in attempt last, how often a session's provider
+ *          session is checked for revocation (STA-3978), and the native app's verified link (an https
  *          Universal Link or App Link, never a custom scheme) with its one-time code's lifetime (STA-3684).
  * Boundary: the stand-in for what gen writes for this package. Every field has a default, so `.parse({})` gives the
  *           full defaults; an unset URL, origin list or key means the BFF refuses to serve. The cookie name keeps
@@ -27,6 +29,8 @@ const ORIGIN = /^https?:\/\/(\*\.)?[^/\s*?#]+$/;
 export const BFF_CONFIG_SCHEMA = z.object({
   clientSecret: z.string().default(""),
   cookieKey: z.string().default(""),
+  // the key a rotation retired: cookies sealed under it still open until they lapse, new ones never use it
+  previousCookieKey: z.string().default(""),
   cookieName: z.string().regex(COOKIE_NAME).default("__Host-stackra_session"),
   redirectUri: z.union([url(), z.literal("")]).default(""),
   returnOrigins: z
@@ -36,7 +40,10 @@ export const BFF_CONFIG_SCHEMA = z.object({
     })
     .default(() => []),
   postLogoutUri: z.union([url(), z.literal("")]).default(""),
-  sessionMinutes: z.number().int().min(5).max(43_200).default(480),
+  // at most a day: a session's claims and permissions are sealed in, so it is never trusted longer (STA-3978)
+  sessionMinutes: z.number().int().min(5).max(1440).default(480),
+  claimsMinutes: z.number().int().min(5).max(1440).default(60),
+  sessionCheckSeconds: z.number().int().min(0).max(900).default(60),
   flowMinutes: z.number().int().min(1).max(60).default(10),
   // An https link only: a custom scheme can be claimed by any app, which is the redirect hijack this closes.
   nativeCallbackUrl: z
