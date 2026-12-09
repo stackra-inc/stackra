@@ -80,7 +80,8 @@ test("every kind is an assertive alert with a level-3 heading, and none skips an
     "Something went wrong",
   ])
     await expect(kinds.getByRole("heading", { level: 3, name })).toBeVisible();
-  await expect(page.getByRole("heading", { level: 4 })).toHaveCount(0);
+  // In the examples only: the API reference has its own h3 > h4 outline ("ErrorState Props" > "Events").
+  await expect(kinds.getByRole("heading", { level: 4 })).toHaveCount(0);
 });
 
 for (const locale of LOCALES)

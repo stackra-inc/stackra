@@ -2,7 +2,7 @@
  * Stackra file contract:
  * Purpose: the sidebar route's own end-to-end checks: axe finds nothing (violations or incomplete) in light, dark,
  *          left-to-right and right-to-left; each sidebar holds one named navigation landmark; the toggle folds the
- *          sidebar from 16 rem to the 4 rem rail and back from the keyboard, keeps focus and changes its own name; the
+ *          sidebar from 16 rem to the 52 px rail and back from the keyboard, keeps focus and changes its own name; the
  *          rail keeps every label as a name and shows it in a tooltip; the outside button and the toggle drive the
  *          same state and the page reports it; a sidebar with no toggle has no button; the sidebar's border sits on
  *          its inner side and the toggle's icon turns in right-to-left; and every link and the toggle are at least 24
@@ -73,10 +73,11 @@ test("each sidebar holds one navigation landmark with its own name", async ({ pa
   expect(new Set(names).size).toBe(names.length);
 });
 
-test("the sidebar is 16 rem wide expanded and 4 rem wide as the rail", async ({ page }) => {
+test("the sidebar is 16 rem wide expanded and folds to the 52 px rail", async ({ page }) => {
   await open(page, "light", "en");
   expect((await boxOf(sidebarOf(page, "Expanded sidebar"))).width).toBeCloseTo(256, 0);
-  expect((await boxOf(sidebarOf(page, "Collapsed sidebar"))).width).toBeCloseTo(64, 0);
+  // The folded strip is 52 px since the owner's rail decision (STA-3811, 2026-12-09): a 40 px button, 6 px each side.
+  expect((await boxOf(sidebarOf(page, "Collapsed sidebar"))).width).toBeCloseTo(52, 0);
 });
 
 test("the toggle folds and unfolds the sidebar from the keyboard and keeps focus", async ({
@@ -90,7 +91,7 @@ test("the toggle folds and unfolds the sidebar from the keyboard and keeps focus
   const expand = root.getByRole("button", { name: "Expand sidebar" });
   await expect(expand).toBeFocused();
   await expect(page.getByTestId("sidebar-state")).toHaveText("Sidebar: collapsed");
-  await expect.poll(async () => (await boxOf(root)).width).toBeCloseTo(64, 0);
+  await expect.poll(async () => (await boxOf(root)).width).toBeCloseTo(52, 0);
   await page.keyboard.press("Space");
   await expect(root.getByRole("button", { name: "Collapse sidebar" })).toBeFocused();
   await expect(page.getByTestId("sidebar-state")).toHaveText("Sidebar: expanded");

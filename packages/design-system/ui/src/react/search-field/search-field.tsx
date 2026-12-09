@@ -23,6 +23,9 @@ import { useUiText } from "#react/hooks/use-ui-text";
 import { Spinner } from "#react/spinner/spinner";
 import type { SearchFieldProps } from "#react/search-field/search-field.props";
 
+/** The search glyph's class: hidden when its full-width field is squeezed under 5.5 rem. */
+const GLYPH = "@max-[5.5rem]/search-field:hidden";
+
 /**
  * A search input with a clear button. The visible `label`, `description` and `errorMessage` are tied to the input for
  * screen readers; while `isLoading` a decorative spinner replaces the search icon and the input is marked busy.
@@ -78,13 +81,26 @@ export function SearchField({
       })}
     >
       {label ? <Label>{label}</Label> : null}
-      <HeroSearchField.Group {...(keys.badge === null ? {} : { className: "relative" })}>
+      {/* A full-width field is a size container: squeezed under 5.5 rem (a phone's app header, STA-3866) it drops
+          its search glyph, so the input keeps a 24 px target (WCAG 2.2 SC 2.5.8) instead of 16. */}
+      <HeroSearchField.Group
+        {...(keys.badge === null && !isFullWidth
+          ? {}
+          : {
+              className: [
+                keys.badge === null ? "" : "relative",
+                isFullWidth ? "@container/search-field" : "",
+              ]
+                .join(" ")
+                .trim(),
+            })}
+      >
         {isLoading ? (
-          <HeroSearchField.SearchIcon>
+          <HeroSearchField.SearchIcon className={GLYPH}>
             <Spinner size="sm" tone="muted" />
           </HeroSearchField.SearchIcon>
         ) : (
-          <HeroSearchField.SearchIcon />
+          <HeroSearchField.SearchIcon className={GLYPH} />
         )}
         <HeroSearchField.Input
           ref={keys.attach(input)}
