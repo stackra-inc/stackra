@@ -19,8 +19,8 @@ export const OUTBOX_LOG_EVENTS = Object.freeze({
   consumerStalled: "outbox.consumer_stalled",
   /** A relay tick failed to read or record messages and paused. */
   relayFailed: "outbox.relay_failed",
-  /** The inbox ran a receipt as a platform call because the envelope's actor did not belong to its scope (ADR 0495). */
-  actorDowngraded: "outbox.actor_downgraded",
+  /** The inbox refused a received event whose actor does not belong to the scope its envelope claims (STA-3981). */
+  inboxActorMismatch: "outbox.inbox_actor_mismatch",
   /** A cross-app delivery failed its last attempt, or its subscriber refused it for good, and was dead-lettered. */
   deliveryDead: "outbox.delivery_dead",
   /** A cross-app relay tick failed to read, sign or record deliveries and paused. */

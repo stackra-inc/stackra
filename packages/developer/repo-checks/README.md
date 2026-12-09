@@ -36,7 +36,7 @@ The single checks stay exported (`checkMember`, `checkMemberFiles`, `checkMember
 `stackra` field and its turbo tags of ADR 0453 decision 11, run in the Stackra repository only, with the built
 `STACKRA_MANIFEST_SCHEMA` of `@stackra/skills`), `checkExports`, `checkService`,
 `checkTestPlacement`, `checkWorkflowTriggers`, `checkJsonConfigs`, `checkRunwaySchemas`, `checkRunwayFiles`, `checkYamlFlowMaps`,
-`checkImports`, `checkRawSql`, `checkIosFormFactor`, `checkWindowSizing`, `checkDocFile`, `checkCatalogues`, `checkGitignore`, `checkRepositoryLayout`, `checkSubmodules` (with `submodulesOf`, the `.gitmodules` reader), `checkIgnoredGoldens` (a file under `__golden__` that git ignores), `checkAdrNumbers`, `checkReleaseNotes`), and so
+`checkImports`, `checkRawSql`, `checkSystemActorFallback`, `checkIosFormFactor`, `checkWindowSizing`, `checkDocFile`, `checkCatalogues`, `checkGitignore`, `checkRepositoryLayout`, `checkSubmodules` (with `submodulesOf`, the `.gitmodules` reader), `checkIgnoredGoldens` (a file under `__golden__` that git ignores), `checkAdrNumbers`, `checkReleaseNotes`), and so
 do the structure tables (`CATEGORIES`, `ENTRIES`, `MODULE_GROUPS`, `APP_GROUPS`, `PACKAGE_FOLDERS`, `MEMBER_ROOT`,
 `KIND_FOLDERS`, `BANNED_FOLDERS`, `TEST_TIERS`, …) and their lookups.
 
@@ -54,6 +54,13 @@ included: Stackra ships free HeroUI and its own components only (ADR 0469).
 an `.execute(...)` with a literal statement, or a `raw(...)` imported from the ORM or `@stackra/database`, carries a
 `// raw-sql: <why>` comment on its line, inside its statement, or in the comment lines directly above the statement.
 `RAW_SQL_BASELINE` lists the calls that had no reason when the check landed, per file; it only goes down.
+
+`checkSystemActorFallback` (rule `system-actor-fallback`, ADR 0495 amendment of 2026-12-09, STA-3981) refuses a platform
+actor (`ActorKind.System`, or a `PLATFORM_ACTOR` / `SYSTEM_ACTOR` fallback) made in runtime package source
+(`packages/runtime/*/src`, not tests or the `testing` entry): the policy gives a platform actor every permission and
+`CallIsolation` gives it the tenant of the scope it is handed, so wire input that reaches one runs as the tenant's most
+privileged actor. `SYSTEM_ACTOR_ALLOWED` lists the files reviewed to make one (a scheduler tick, a queue worker, the
+relay reading its own rows), each with a line count and its reason; it only goes down.
 
 `checkThreatModel` (rule `threat-model`, constitution SEC10, STA-316) checks a member's `docs/threat-model.md`: an
 `ASVS level: L1|L2|L3` line (ADR 0207, amendment of 2026-11-26) and a `Reviewed: YYYY-MM-DD` line, then `## Assets`

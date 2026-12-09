@@ -40,6 +40,11 @@ model v3.1 shape (ADR 0294, 0305). Entries `.`, `./contracts`, `./node`.
 - The inbox hands every claimed envelope to the relays `registerRelays` named and `connect` resolved, before the bus
   runs the typed listeners; without a relay an unknown wire name is still refused before the claim (ADR 0260
   decision 4). A relay is never keyed by wire name. The generated boot calls `connect` and, on shutdown, `disconnect`.
+- The inbox never runs a receipt as `ActorKind.System`. An actor that fails the bound `ScopeOwnership` is refused with
+  `ActorMismatchError` before the claim (log `outbox.inbox_actor_mismatch`, counter `outbox.inbox.actor_mismatch`); an
+  envelope with no actor runs as the no-grants `ActorKind.Anonymous` principal (STA-3981, ADR 0495 amendment of
+  2026-12-09). Do not add a platform-actor fallback to a receive path: `stackra validate` (`system-actor-fallback`)
+  fails any in `packages/runtime/*` that `SYSTEM_ACTOR_ALLOWED` in @stackra/repo-checks does not name.
 - Event versions go through `@stackra/versioning` only (`publishedVersions`, `downgrade`, `upgrade`): the relay
   publishes every live older version under the same event id, and the inbox lifts an older one and leaves a newer one
   unclaimed. Never mint a second id for another version, and never convert a payload by hand here.
