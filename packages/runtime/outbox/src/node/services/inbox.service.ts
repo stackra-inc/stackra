@@ -31,12 +31,13 @@
  * Governing contract: ADR 0078 (decisions 2 to 4: the inbox deduplicates on the event id); ADR 0141 (decisions 2 and 3);
  *                     ADR 0260 (decision 4: the relay); ADR 0509 (decision 7) and ADR 0511 (decision 11: the
  *                     verified producer);
- *                     ADR 0327 (decision 9: the scope session).
+ *                     ADR 0327 (decision 9: the scope session); ADR 0495 (decision 2 and its amendment of 2026-12-09:
+ *                     no platform-actor fallback).
  */
 import { CallIsolation, ScopeOwnership } from "@stackra/actions/contracts";
 import { Service } from "@stackra/container";
 import type { AnyClass } from "@stackra/container";
-import { ActorKind, Logger } from "@stackra/contracts";
+import { ActorKind, Logger, Metrics } from "@stackra/contracts";
 import type { Actor, Clock } from "@stackra/contracts";
 import type { Database } from "@stackra/database";
 import { EVENT_NAMES } from "@stackra/events";
@@ -45,12 +46,18 @@ import { upgrade } from "@stackra/versioning";
 
 import type { EventEnvelope, InboxDriver } from "#contracts/index";
 import { OUTBOX_LOG_EVENTS } from "#core/constants/outbox-log-events.constant";
+import { OUTBOX_METRICS } from "#core/constants/outbox-metrics.constant";
 import { RELAYS } from "#core/constants/relays.constant";
+import { ActorMismatchError } from "#core/errors/actor-mismatch.error";
 import { UnknownEventError } from "#core/errors/unknown-event.error";
 import { wireVersionOf } from "#core/functions/wire-version-of.function";
 
-/** The platform actor of an envelope that carries none: no scope, so it matches no tenant row (ADR 0495). */
-const PLATFORM_ACTOR: Actor = Object.freeze({ kind: ActorKind.System, id: "sys_inbox" });
+/**
+ * The principal of an envelope that carries no actor: it holds no grant and claims no tenant, so the policy denies it
+ * everything and it matches no tenant row. Never the platform actor (`ActorKind.System`), which `CallIsolation` gives
+ * the claimed scope's tenant and the policy gives every permission (STA-3981).
+ */
+const NO_ACTOR: Actor = Object.freeze({ kind: ActorKind.Anonymous, id: "anon_inbox" });
 
 /**
  * Receives integration events once each.
@@ -84,6 +91,9 @@ export class InboxService extends Service {
   /** The logger `connect` found bound, if any. */
   private logger: Logger | undefined;
 
+  /** The metrics port `connect` found bound, if any. */
+  private metrics: Metrics | undefined;
+
   /**
    * @param driver - the store of received ids.
    * @param bus - the in-process bus that runs the listeners.
@@ -110,6 +120,7 @@ export class InboxService extends Service {
     this.isolation = container.has(CallIsolation) ? container.get(CallIsolation) : undefined;
     this.ownership = container.has(ScopeOwnership) ? container.get(ScopeOwnership) : undefined;
     this.logger = container.has(Logger) ? container.get(Logger) : undefined;
+    this.metrics = container.has(Metrics) ? container.get(Metrics) : undefined;
     for (const type of RELAYS)
       if (container.has(type)) {
         const relay = container.get(type);
@@ -123,6 +134,7 @@ export class InboxService extends Service {
     this.isolation = undefined;
     this.ownership = undefined;
     this.logger = undefined;
+    this.metrics = undefined;
   }
 
   /**
@@ -134,6 +146,8 @@ export class InboxService extends Service {
    * @returns `true` when this call ran it, `false` when it had been received or carries a newer version than this
    *          process reads (the producer publishes the older one too, under the same id).
    * @throws UnknownEventError when its wire name names no integration event of this process and no relay is connected.
+   * @throws ActorMismatchError when a `ScopeOwnership` is bound and says the envelope's actor does not belong to its
+   *         scope; nothing ran and the id is not recorded, so the transport dead-letters the delivery.
    * @throws ZodError when its data breaks the schema of the version it carries.
    * @throws RangeError when it carries an older version whose `Change` is not registered (its sunset passed).
    */
@@ -227,18 +241,22 @@ export class InboxService extends Service {
 
   /**
    * The actor a receipt runs as: the envelope's, trusted (the event bus is trusted for actor identity, ADR 0142) unless a
-   * bound `ScopeOwnership` says its scope does not own the envelope's, when it is downgraded to the platform actor and
-   * logged by event id and type only.
+   * bound `ScopeOwnership` says its scope does not own the envelope's; an envelope with no actor gets the no-grants
+   * principal.
+   *
+   * @throws ActorMismatchError when the stored actor fails the ownership check: logged by event id and type only and
+   *         counted, never downgraded to the platform actor (STA-3981).
    */
   private async actorOf(envelope: EventEnvelope): Promise<Actor> {
     const stored = envelope.meta.actor;
-    if (stored === undefined) return PLATFORM_ACTOR;
+    if (stored === undefined) return NO_ACTOR;
     if (this.ownership === undefined || (await this.ownership.holds(stored, envelope.scope)))
       return stored;
-    this.logger?.warn(OUTBOX_LOG_EVENTS.actorDowngraded, {
+    this.logger?.error(OUTBOX_LOG_EVENTS.inboxActorMismatch, {
       eventId: envelope.id,
       type: envelope.type,
     });
-    return PLATFORM_ACTOR;
+    this.metrics?.counter(OUTBOX_METRICS.inboxActorMismatch, 1, { type: envelope.type });
+    throw ActorMismatchError.create({ eventId: envelope.id, type: envelope.type });
   }
 }

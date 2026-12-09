@@ -36,6 +36,10 @@ The repository checks `stackra check` runs (ADR 0282 decision 3). Member at `pac
 - No test source holds an import string the `imports` check would flag; build such strings with a quote variable.
 - `RAW_SQL_BASELINE` is a ratchet: lower a file's count when its raw SQL calls get their `// raw-sql:` reasons, never
   raise one or add a file; a new call gets its reason instead (ADR 0160, stackra-288).
+- `SYSTEM_ACTOR_ALLOWED` lists the runtime source files (`packages/runtime/*`) reviewed to make a platform actor
+  (`ActorKind.System`), each with a line count and the reason that work is the platform's own; `system-actor-fallback`
+  (ADR 0495 amendment of 2026-12-09, STA-3981) fails any other. Never add a file whose actor can come from wire input;
+  an inbound envelope with no trusted actor is refused or runs as `ActorKind.Anonymous`.
 - The spec checks are retired with the spec gate (owner's ruling of 2026-12-04); do not add a spec, tier, lane or plan
   check back. `SPEC_PATTERN` is the test-placement rule for `.spec.` file names and stays.
 - One declaration per file (ADR 0305); a file opens with the Stackra file contract and every export carries TSDoc.

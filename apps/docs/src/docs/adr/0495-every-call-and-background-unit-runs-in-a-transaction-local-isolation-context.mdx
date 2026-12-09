@@ -32,8 +32,9 @@ themselves, where a session-level setting would survive into another tenant's tr
    scheduler run each job, delivery, step or run through the same port, with the actor and scope stored when the
    work was enqueued. A unit stored without an actor runs as a platform call (`app.tenant_id` = `''`), which matches
    no tenant row. The event bus is trusted for actor identity (ADR 0142), but not blindly: where `@stackra/tenancy`
-   binds `ScopeOwnership`, the inbox downgrades an envelope whose actor's tenant does not own the envelope's scope to
-   the platform actor and logs it by event id and type only, and an automation refuses a principal from another scope.
+   binds `ScopeOwnership`, the inbox refuses an envelope whose actor's tenant does not own the envelope's scope
+   (`ActorMismatchError`, logged by event id and type only; the amendment of 2026-12-09 replaced a
+   downgrade to the platform actor), and an automation refuses a principal from another scope.
    The relay and the inbox give each unit a transaction of its own, and the isolation driver refuses
    (`tenant_switch_refused`) to replace the tenant of a transaction that already runs for another, so a transaction
    never carries one actor's tenant into another's unit.
@@ -173,6 +174,33 @@ shows a session only its own subtree and hides a branch's tenant ancestor from t
 `scope_nodes` only and the call's own scope session follows it. The decision text above is unchanged. Tests:
 `call-isolation.driver.test.ts` (the rules and each refusal) and `queue-tenant-from-scope.int.test.ts` (real Postgres,
 a real worker and a tree table under the scope package's row policy).
+
+## Amendment of 2026-12-09 (STA-3981): the inbox never falls back to the platform actor
+
+Decision 2 had the inbox downgrade an envelope whose actor's tenant does not own the envelope's scope to the platform
+actor. That was a privilege escalation: rule 1 above gives a `system` actor the tenant of the scope it is given, and
+the policy decision point allows a `system` or `job` actor every permission, restricted ones included. A forged or
+buggy envelope (a wrong actor, a claimed scope) therefore ran its listeners as the most privileged actor of the
+claimed tenant, and an envelope that merely carried no actor got the same result.
+
+The rule now:
+
+1. An actor that fails `ScopeOwnership.holds` is refused, not downgraded. The inbox throws `ActorMismatchError`
+   (`actor_mismatch`, kind `forbidden`, never retryable) before it claims the id, so no listener runs and nothing is
+   recorded. It logs `outbox.inbox_actor_mismatch` at error level by event id and type only, and counts
+   `outbox.inbox.actor_mismatch` when a `Metrics` port is bound. The transport dead-letters the delivery: the
+   cross-app inbox answers 403 (the producer dead-letters a 4xx at once), the in-process relay records a failed
+   delivery, and a queue broker retries it up to its limit and then dead-letters it.
+2. An envelope with no actor runs as a no-grants principal (`ActorKind.Anonymous`): the policy denies it everything and
+   it sets no tenant, so it matches no tenant row. It never runs as `ActorKind.System`.
+3. The rule is a guard, not a habit: `stackra validate` (`system-actor-fallback`) refuses `ActorKind.System`, a
+   `PLATFORM_ACTOR` or a `SYSTEM_ACTOR` fallback in `packages/runtime/*` source, except in the files
+   `SYSTEM_ACTOR_ALLOWED` names, each with the reason its work is genuinely the platform's own (a scheduler tick, a
+   queue worker, the relay reading its own service's rows). Wire input never reaches one of them.
+
+Not settled here: binding an envelope's scope and actor to its verified producer, so that a producer can only act in
+the scopes it owns (STA-3982). Until then the ownership check is the only bound, and it says the actor belongs to the
+scope, not that this producer may act there. The decision text above is otherwise unchanged.
 
 ## Supersedes and sources
 
