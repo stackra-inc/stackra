@@ -758,14 +758,14 @@ describe("serveLocalMcp", () => {
       description: "The app's own rules",
       inputSchema: { type: "object" },
       readOnly: true,
-      invoke: async () => ({ document: { ok: true, own: true }, exitCode: 0 }),
+      invoke: async () => ({ document: { ok: true, data: { own: true } }, exitCode: 0 }),
     };
     const replaced = serve(fakeSources(root), [own]);
     const listed = (await replaced.client.request("tools/list")) as { tools: { name: string }[] };
     expect(listed.tools.filter((tool) => tool.name === "design_rules")).toHaveLength(1);
     await expect(
       replaced.client.request("tools/call", { name: "design_rules", arguments: {} }),
-    ).resolves.toMatchObject({ structuredContent: { own: true } });
+    ).resolves.toMatchObject({ structuredContent: { ok: true, data: { own: true } } });
     replaced.end();
     await replaced.served;
 
