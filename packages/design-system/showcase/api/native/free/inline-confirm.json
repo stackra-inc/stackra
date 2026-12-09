@@ -1,0 +1,88 @@
+{
+  "generatedFrom": {
+    "hash": "8987c7001b07ce38",
+    "propsFiles": ["ui/src/native/inline-confirm/inline-confirm.props.ts"]
+  },
+  "importLine": "import { InlineConfirm } from \"@stackra/ui/native\";",
+  "key": "free/inline-confirm",
+  "parts": [
+    {
+      "events": [
+        {
+          "description": "Called on confirm. Return a promise for work that takes time: the confirm button shows it is busy until it\nsettles, and the app closes the question when it resolves.",
+          "name": "onConfirm",
+          "required": false,
+          "source": "stackra",
+          "type": "() => unknown"
+        },
+        {
+          "description": "Called on cancel, and on Escape on web.",
+          "name": "onCancel",
+          "required": false,
+          "source": "stackra",
+          "type": "() => void"
+        }
+      ],
+      "name": "InlineConfirm",
+      "props": [
+        {
+          "description": "True while the question shows.",
+          "name": "isOpen",
+          "required": true,
+          "source": "stackra",
+          "type": "boolean"
+        },
+        {
+          "description": "The question, worded as a decision: \"Discard your changes?\". It names the question for assistive technology.",
+          "name": "title",
+          "required": true,
+          "source": "stackra",
+          "type": "ReactNode"
+        },
+        {
+          "description": "What confirming loses, read out with the question: \"Your edits to this order will be lost.\".",
+          "name": "description",
+          "required": false,
+          "source": "stackra",
+          "type": "ReactNode"
+        },
+        {
+          "description": "The confirm button's words, the verb again: \"Discard\".",
+          "name": "confirmLabel",
+          "required": true,
+          "source": "stackra",
+          "type": "string"
+        },
+        {
+          "description": "The cancel button's words. Defaults to the catalogue's \"Cancel\". It takes focus first.",
+          "name": "cancelLabel",
+          "required": false,
+          "source": "stackra",
+          "type": "string"
+        },
+        {
+          "description": "`danger`, the default, draws the confirm button red; `default` draws it as the primary button.",
+          "name": "tone",
+          "required": false,
+          "source": "stackra",
+          "type": "\"default\" | \"danger\""
+        },
+        {
+          "description": "True while the confirmed work runs: the confirm button shows it is busy, and nothing closes the question.",
+          "name": "isLoading",
+          "required": false,
+          "source": "stackra",
+          "type": "boolean"
+        },
+        {
+          "description": "Uniwind classes for the panel that holds the question, merged after its own.",
+          "name": "className",
+          "required": false,
+          "source": "stackra",
+          "type": "string"
+        }
+      ]
+    }
+  ],
+  "platform": "native"
+}

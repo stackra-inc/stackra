@@ -1,0 +1,249 @@
+{
+  "generatedFrom": {
+    "hash": "5894cd83d0292226",
+    "propsFiles": ["ui/src/native/hold-confirm-dialog/hold-confirm-dialog.props.ts"]
+  },
+  "importLine": "import { HoldConfirmDialog } from \"@stackra/ui/native\";",
+  "key": "free/hold-confirm-dialog",
+  "parts": [
+    {
+      "events": [
+        {
+          "description": "Called once the hold completes, with the reason when one was asked. Return a promise to keep the dialog open and\nbusy until it settles: it closes when the promise resolves and stays open when it rejects. Returning `false` keeps\nit open, as in the AlertDialog.",
+          "name": "onConfirm",
+          "required": false,
+          "source": "stackra",
+          "type": "(reason: string | undefined) => unknown"
+        },
+        {
+          "description": "Called when the person refuses: the cancel button, Escape or the Android back button.",
+          "name": "onCancel",
+          "required": false,
+          "source": "stackra",
+          "type": "() => void"
+        },
+        {
+          "description": "Called with the new state each time the overlay opens or closes, from its trigger, a dismissal or the app.",
+          "name": "onOpenChange",
+          "required": false,
+          "source": "stackra",
+          "type": "(isOpen: boolean) => void"
+        }
+      ],
+      "name": "HoldConfirmDialog",
+      "props": [
+        {
+          "description": "The question, naming the thing: \"Delete the project Acme?\". It names the dialog.",
+          "name": "title",
+          "required": true,
+          "source": "stackra",
+          "type": "ReactNode"
+        },
+        {
+          "description": "What is lost, read out with the dialog: \"Its orders and invoices are deleted for good.\".",
+          "name": "description",
+          "required": false,
+          "source": "stackra",
+          "type": "ReactNode"
+        },
+        {
+          "description": "Anything more the decision needs, shown above the fields.",
+          "name": "children",
+          "required": false,
+          "source": "stackra",
+          "type": "ReactNode"
+        },
+        {
+          "description": "The name the person must type: the thing's name, or the count of a selection.",
+          "name": "name",
+          "required": true,
+          "source": "stackra",
+          "type": "string"
+        },
+        {
+          "description": "The label of the name field. Defaults to the catalogue's `Type \"{name}\" to confirm`.",
+          "name": "nameLabel",
+          "required": false,
+          "source": "stackra",
+          "type": "string"
+        },
+        {
+          "description": "The words on the hold button, the verb again: \"Delete project\".",
+          "name": "confirmLabel",
+          "required": true,
+          "source": "stackra",
+          "type": "string"
+        },
+        {
+          "description": "The cancel button's words. Defaults to the catalogue's \"Cancel\". It takes focus first.",
+          "name": "cancelLabel",
+          "required": false,
+          "source": "stackra",
+          "type": "string"
+        },
+        {
+          "description": "How long the button is held, in milliseconds. Defaults to 1500.",
+          "name": "holdDuration",
+          "required": false,
+          "source": "stackra",
+          "type": "number"
+        },
+        {
+          "description": "Asks why as well, with the reason handed to `onConfirm`; left out, no reason is asked.",
+          "name": "reason",
+          "required": false,
+          "source": "stackra",
+          "type": "ReasonRule"
+        },
+        {
+          "description": "True while the confirmed work runs: the hold button shows it is busy, and nothing closes the dialog.",
+          "name": "isLoading",
+          "required": false,
+          "source": "stackra",
+          "type": "boolean"
+        },
+        {
+          "description": "True, the default, to close the overlay on a press outside it (the backdrop on a modal, a drawer and a dialog).\nSet false for a step the user must finish, and give the content its own close control.",
+          "name": "isDismissable",
+          "required": false,
+          "source": "stackra",
+          "type": "boolean"
+        },
+        {
+          "description": "True to keep the Escape key from closing the overlay. It is for a flow with unsaved work or a nested overlay\nopen, so set it only with `isDismissable` false or a close control in reach. Native has no Escape key, so it\nstays unread there unless a component's own page says it maps to the Android back button.",
+          "name": "isKeyboardDismissDisabled",
+          "required": false,
+          "source": "stackra",
+          "type": "boolean"
+        },
+        {
+          "description": "The open state, for a controlled overlay; pair it with `onOpenChange`.",
+          "name": "isOpen",
+          "required": false,
+          "source": "stackra",
+          "type": "boolean"
+        },
+        {
+          "description": "The starting open state, for an uncontrolled overlay. Native's own name for it is `isDefaultOpen`.",
+          "name": "defaultOpen",
+          "required": false,
+          "source": "stackra",
+          "type": "boolean"
+        },
+        {
+          "description": "Animation configuration for content\n- `false` or `\"disabled\"`: Disable all animations\n- `true` or `undefined`: Use default animations\n- `object`: Custom animation configuration",
+          "name": "animation",
+          "required": false,
+          "source": "heroui",
+          "type": "PopupDialogContentAnimation"
+        },
+        {
+          "description": "Additional CSS class for the content container",
+          "name": "className",
+          "required": false,
+          "source": "heroui",
+          "type": "string"
+        },
+        {
+          "description": "Whether to force mount the component in the DOM\nUseful for animation purposes when component needs to be present but hidden",
+          "name": "forceMount",
+          "required": false,
+          "source": "heroui",
+          "type": "true"
+        },
+        {
+          "description": "Used to reference react managed views from native code.",
+          "name": "id",
+          "required": false,
+          "source": "heroui",
+          "type": "string"
+        },
+        {
+          "description": "",
+          "name": "style",
+          "required": false,
+          "source": "heroui",
+          "type": "StyleProp<ViewStyle>"
+        },
+        {
+          "description": "Used to locate this view in end-to-end tests.",
+          "name": "testID",
+          "required": false,
+          "source": "heroui",
+          "type": "string"
+        },
+        {
+          "description": "",
+          "name": "...AccessibilityProps",
+          "required": false,
+          "source": "heroui",
+          "type": "AccessibilityProps"
+        },
+        {
+          "description": "",
+          "name": "...AccessibilityPropsAndroid",
+          "required": false,
+          "source": "heroui",
+          "type": "AccessibilityPropsAndroid"
+        },
+        {
+          "description": "",
+          "name": "...AccessibilityPropsIOS",
+          "required": false,
+          "source": "heroui",
+          "type": "AccessibilityPropsIOS"
+        },
+        {
+          "description": "",
+          "name": "...GestureResponderHandlers",
+          "required": false,
+          "source": "heroui",
+          "type": "GestureResponderHandlers"
+        },
+        {
+          "description": "",
+          "name": "...PointerEvents",
+          "required": false,
+          "source": "heroui",
+          "type": "PointerEvents"
+        },
+        {
+          "description": "",
+          "name": "...Touchable",
+          "required": false,
+          "source": "heroui",
+          "type": "Touchable"
+        },
+        {
+          "description": "",
+          "name": "...TVViewPropsIOS",
+          "required": false,
+          "source": "heroui",
+          "type": "TVViewPropsIOS"
+        },
+        {
+          "description": "",
+          "name": "...ViewProps",
+          "required": false,
+          "source": "heroui",
+          "type": "ViewProps"
+        },
+        {
+          "description": "",
+          "name": "...ViewPropsAndroid",
+          "required": false,
+          "source": "heroui",
+          "type": "ViewPropsAndroid"
+        },
+        {
+          "description": "",
+          "name": "...ViewPropsIOS",
+          "required": false,
+          "source": "heroui",
+          "type": "ViewPropsIOS"
+        }
+      ]
+    }
+  ],
+  "platform": "native"
+}

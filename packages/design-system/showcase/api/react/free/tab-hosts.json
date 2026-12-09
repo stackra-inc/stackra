@@ -1,0 +1,39 @@
+{
+  "generatedFrom": {
+    "hash": "f4696d7adceecf71",
+    "propsFiles": ["ui/src/react/tab-hosts/tab-hosts.props.ts"]
+  },
+  "importLine": "import { TabHosts } from \"@stackra/ui/react\";",
+  "key": "free/tab-hosts",
+  "parts": [
+    {
+      "events": [
+        {
+          "description": "Called when a tab moves to another host. The app moves it in its own state (`moveTab`, from `.`, does it for a\nrecord of each host's tab ids), selects it there, and picks the selection of the host it left.",
+          "name": "onMove",
+          "required": true,
+          "source": "stackra",
+          "type": "(move: TabMove) => void"
+        }
+      ],
+      "name": "TabHosts",
+      "props": [
+        {
+          "description": "Every host tabs can live in, in the order a tab's \"Move to\" menu lists them.",
+          "name": "hosts",
+          "required": true,
+          "source": "stackra",
+          "type": "readonly TabHost[]"
+        },
+        {
+          "description": "The layout that holds the hosts' strips.",
+          "name": "children",
+          "required": false,
+          "source": "stackra",
+          "type": "ReactNode"
+        }
+      ]
+    }
+  ],
+  "platform": "react"
+}
