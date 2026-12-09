@@ -2601,7 +2601,7 @@
   {
     "category": "inputs_and_forms",
     "description": "Collects fields, validates them and submits.",
-    "headings": ["Label", "Description", "Field error", "Try it", "Ask Tamo"],
+    "headings": ["Label", "Description", "Field error", "Try it", "Ask AI"],
     "key": "free/form",
     "keywords": ["form", "submit", "validation"],
     "lang": "en",
@@ -2648,7 +2648,7 @@
   {
     "category": "inputs_and_forms",
     "description": "يجمع الحقول ويتحقق منها ويرسلها.",
-    "headings": ["التسمية", "الوصف", "خطأ الحقل", "جرّبه", "اسأل تامو"],
+    "headings": ["التسمية", "الوصف", "خطأ الحقل", "جرّبه", "اسأل المساعد"],
     "key": "free/form",
     "keywords": ["نموذج", "إرسال", "تحقق"],
     "lang": "ar",
@@ -4492,7 +4492,7 @@
   {
     "category": "inputs_and_forms",
     "description": "A field for several lines of text.",
-    "headings": ["Variants", "Parts", "Lines", "States", "Width", "Try it", "Ask Tamo"],
+    "headings": ["Variants", "Parts", "Lines", "States", "Width", "Try it", "Ask AI"],
     "key": "free/text-area",
     "keywords": ["multiline", "textarea", "comment"],
     "lang": "en",
@@ -4568,7 +4568,7 @@
   {
     "category": "inputs_and_forms",
     "description": "حقل لعدة أسطر من النص.",
-    "headings": ["الأنماط", "الأجزاء", "الخطوط", "الحالات", "العرض", "جرّبه", "اسأل تامو"],
+    "headings": ["الأنماط", "الأجزاء", "الخطوط", "الحالات", "العرض", "جرّبه", "اسأل المساعد"],
     "key": "free/text-area",
     "keywords": ["نص متعدد الأسطر", "تعليق"],
     "lang": "ar",
@@ -4786,7 +4786,7 @@
   {
     "category": "inputs_and_forms",
     "description": "A field for one line of text.",
-    "headings": ["Variants", "Parts", "States", "Kinds of text", "Width", "Try it", "Ask Tamo"],
+    "headings": ["Variants", "Parts", "States", "Kinds of text", "Width", "Try it", "Ask AI"],
     "key": "free/text-field",
     "keywords": ["input", "text", "field"],
     "lang": "en",
@@ -4865,7 +4865,7 @@
   {
     "category": "inputs_and_forms",
     "description": "حقل لسطر واحد من النص.",
-    "headings": ["الأنماط", "الأجزاء", "الحالات", "أنواع النص", "العرض", "جرّبه", "اسأل تامو"],
+    "headings": ["الأنماط", "الأجزاء", "الحالات", "أنواع النص", "العرض", "جرّبه", "اسأل المساعد"],
     "key": "free/text-field",
     "keywords": ["إدخال", "نص", "حقل"],
     "lang": "ar",
@@ -7149,7 +7149,7 @@
       "Opened from outside",
       "Hijri calendar",
       "Quick dates",
-      "Ask Tamo"
+      "Ask AI"
     ],
     "key": "free/date-picker",
     "keywords": ["calendar", "date", "picker"],
@@ -7228,7 +7228,7 @@
       "يُفتح من الخارج",
       "التقويم الهجري",
       "تواريخ سريعة",
-      "اسأل تامو"
+      "اسأل المساعد"
     ],
     "key": "free/date-picker",
     "keywords": ["تقويم", "تاريخ", "منتقي"],
@@ -7298,7 +7298,7 @@
   {
     "category": "date_and_time",
     "description": "A field over a range of days, with ready ranges like the last 7 days.",
-    "headings": ["Basics", "Hijri calendar", "Ask Tamo"],
+    "headings": ["Basics", "Hijri calendar", "Ask AI"],
     "key": "free/date-range-picker",
     "keywords": ["date range", "presets", "period", "report"],
     "lang": "en",
@@ -7337,7 +7337,7 @@
   {
     "category": "date_and_time",
     "description": "حقل لفترة من الأيام، مع فترات جاهزة مثل الأيام السبعة الأخيرة.",
-    "headings": ["الأساسيات", "التقويم الهجري", "اسأل تامو"],
+    "headings": ["الأساسيات", "التقويم الهجري", "اسأل المساعد"],
     "key": "free/date-range-picker",
     "keywords": ["فترة", "تاريخ", "تقرير"],
     "lang": "ar",
@@ -10643,7 +10643,7 @@
       "Ten thousand rows",
       "Rows per page, remembered",
       "Search, filters, sort and page in the address",
-      "Ask Tamo"
+      "Ask AI"
     ],
     "key": "free/data-table",
     "keywords": [
@@ -10770,7 +10770,7 @@
       "عشرة آلاف صف",
       "عدد الصفوف في الصفحة، محفوظًا",
       "البحث والتصفية والترتيب والصفحة في العنوان",
-      "اسأل تامو"
+      "اسأل المساعد"
     ],
     "key": "free/data-table",
     "keywords": ["جدول", "صفوف", "ترتيب"],
@@ -10863,7 +10863,7 @@
       "Board",
       "Cards on a narrow screen",
       "Orders on a phone",
-      "Ask Tamo"
+      "Ask AI"
     ],
     "key": "free/data-view",
     "keywords": [
@@ -10947,7 +10947,7 @@
       "لوحة",
       "بطاقات على شاشة ضيقة",
       "الطلبات على الجوال",
-      "اسأل تامو"
+      "اسأل المساعد"
     ],
     "key": "free/data-view",
     "keywords": [
@@ -11133,7 +11133,7 @@
       "Try it",
       "Applied from the start",
       "A refused filter",
-      "Ask Tamo"
+      "Ask AI"
     ],
     "key": "free/filter-bar",
     "keywords": ["filters", "facets", "search"],
@@ -11169,7 +11169,7 @@
       "جرّبه",
       "مطبَّق من البداية",
       "مرشِّح مرفوض",
-      "اسأل تامو"
+      "اسأل المساعد"
     ],
     "key": "free/filter-bar",
     "keywords": ["مرشِّحات", "بحث"],
@@ -16064,7 +16064,7 @@
   {
     "category": "overlays",
     "description": "Jump anywhere and do anything from one search box: press Cmd+K and type.",
-    "headings": ["Go to and create", "Ask Tamo"],
+    "headings": ["Go to and create", "Ask AI"],
     "key": "free/command-palette",
     "keywords": ["command palette", "cmd k", "quick search", "launcher", "spotlight"],
     "lang": "en",
@@ -16087,7 +16087,7 @@
   {
     "category": "overlays",
     "description": "انتقل إلى أي مكان ونفّذ أي أمر من مربع بحث واحد: اضغط Cmd+K واكتب.",
-    "headings": ["انتقل وأنشئ", "اسأل تامو"],
+    "headings": ["انتقل وأنشئ", "اسأل المساعد"],
     "key": "free/command-palette",
     "keywords": ["لوحة أوامر", "بحث سريع"],
     "lang": "ar",
@@ -20684,10 +20684,10 @@
   },
   {
     "category": "ai",
-    "description": "Ask in words, get a structured proposal: the person writes what they want, Tamo proposes, Apply or Discard.",
+    "description": "Ask in words, get a structured proposal: the person writes what they want, the assistant proposes, Apply or Discard.",
     "headings": ["Dates in words"],
-    "key": "free/tamo-ask-box",
-    "keywords": ["ai", "tamo", "natural language", "ask in words", "proposal"],
+    "key": "free/assistant-ask-box",
+    "keywords": ["ai", "assistant", "natural language", "ask in words", "proposal"],
     "lang": "en",
     "platforms": ["react", "native"],
     "propNames": [
@@ -20702,14 +20702,14 @@
       "renderProposal"
     ],
     "tier": "free",
-    "title": "Tamo ask box"
+    "title": "Assistant ask box"
   },
   {
     "category": "ai",
-    "description": "اسأل بكلماتك واحصل على اقتراح منظَّم: يكتب الشخص ما يريد، ويقترح تامو، ثم التطبيق أو التجاهل.",
+    "description": "اسأل بكلماتك واحصل على اقتراح منظَّم: يكتب الشخص ما يريد، ويقترح المساعد، ثم التطبيق أو التجاهل.",
     "headings": ["تواريخ بالكلمات"],
-    "key": "free/tamo-ask-box",
-    "keywords": ["ai", "tamo", "natural language", "ask in words", "proposal"],
+    "key": "free/assistant-ask-box",
+    "keywords": ["ai", "assistant", "natural language", "ask in words", "proposal"],
     "lang": "ar",
     "platforms": ["react", "native"],
     "propNames": [
@@ -20724,14 +20724,14 @@
       "renderProposal"
     ],
     "tier": "free",
-    "title": "مربع سؤال تامو"
+    "title": "مربع سؤال المساعد"
   },
   {
     "category": "ai",
-    "description": "The Ask Tamo action button: a brand-gradient glow border, a shimmer while Tamo works, three sizes and an icon-only form for fields.",
+    "description": "The Ask AI action button: a brand-gradient glow border, a shimmer while the assistant works, three sizes and an icon-only form for fields.",
     "headings": ["States"],
-    "key": "free/tamo-button",
-    "keywords": ["ai", "tamo", "ask tamo", "assistant", "glow", "button"],
+    "key": "free/assistant-button",
+    "keywords": ["ai", "assistant", "ask assistant", "assistant", "glow", "button"],
     "lang": "en",
     "platforms": ["react", "native"],
     "propNames": [
@@ -20785,14 +20785,14 @@
       "value"
     ],
     "tier": "free",
-    "title": "Tamo button"
+    "title": "Assistant button"
   },
   {
     "category": "ai",
-    "description": "زر «اسأل تامو»: إطار متوهج بتدرّج العلامة، ولمعان أثناء عمل تامو، وثلاثة مقاسات، وشكل أيقونة فقط داخل الحقول.",
+    "description": "زر «اسأل المساعد»: إطار متوهج بتدرّج العلامة، ولمعان أثناء عمل المساعد، وثلاثة مقاسات، وشكل أيقونة فقط داخل الحقول.",
     "headings": ["الحالات"],
-    "key": "free/tamo-button",
-    "keywords": ["ai", "tamo", "ask tamo", "assistant", "glow", "button"],
+    "key": "free/assistant-button",
+    "keywords": ["ai", "assistant", "ask assistant", "assistant", "glow", "button"],
     "lang": "ar",
     "platforms": ["react", "native"],
     "propNames": [
@@ -20846,38 +20846,38 @@
       "value"
     ],
     "tier": "free",
-    "title": "زر تامو"
+    "title": "زر المساعد"
   },
   {
     "category": "ai",
-    "description": "Tamo on a table: filter and sort in words, summarise the selected rows, fill a column, each previewed before it applies.",
+    "description": "The assistant on a table: filter and sort in words, summarise the selected rows, fill a column, each previewed before it applies.",
     "headings": ["Orders"],
-    "key": "free/tamo-collection-tools",
-    "keywords": ["ai", "tamo", "table", "summarise", "fill column", "filter in words"],
+    "key": "free/assistant-collection-tools",
+    "keywords": ["ai", "assistant", "table", "summarise", "fill column", "filter in words"],
     "lang": "en",
     "platforms": ["react"],
     "propNames": ["collection", "label", "onCellEdit", "onFill"],
     "tier": "free",
-    "title": "Tamo collection tools"
+    "title": "Assistant collection tools"
   },
   {
     "category": "ai",
-    "description": "تامو على الجدول: صفِّ ورتّب بكلماتك، ولخّص الصفوف المحددة، وعبّئ عمودًا، مع معاينة كل نتيجة قبل تطبيقها.",
+    "description": "المساعد على الجدول: صفِّ ورتّب بكلماتك، ولخّص الصفوف المحددة، وعبّئ عمودًا، مع معاينة كل نتيجة قبل تطبيقها.",
     "headings": ["الطلبات"],
-    "key": "free/tamo-collection-tools",
-    "keywords": ["ai", "tamo", "table", "summarise", "fill column", "filter in words"],
+    "key": "free/assistant-collection-tools",
+    "keywords": ["ai", "assistant", "table", "summarise", "fill column", "filter in words"],
     "lang": "ar",
     "platforms": ["react"],
     "propNames": ["collection", "label", "onCellEdit", "onFill"],
     "tier": "free",
-    "title": "أدوات تامو للبيانات"
+    "title": "أدوات المساعد للبيانات"
   },
   {
     "category": "ai",
-    "description": "The text before and Tamo's draft after, with Accept, Edit and Discard; nothing changes until the person accepts.",
+    "description": "The text before and the assistant's draft after, with Accept, Edit and Discard; nothing changes until the person accepts.",
     "headings": ["Review"],
-    "key": "free/tamo-draft-review",
-    "keywords": ["ai", "tamo", "draft", "review", "accept", "diff"],
+    "key": "free/assistant-draft-review",
+    "keywords": ["ai", "assistant", "draft", "review", "accept", "diff"],
     "lang": "en",
     "platforms": ["react", "native"],
     "propNames": [
@@ -20892,14 +20892,14 @@
       "title"
     ],
     "tier": "free",
-    "title": "Tamo draft review"
+    "title": "Assistant draft review"
   },
   {
     "category": "ai",
-    "description": "النص قبل ومسودة تامو بعده، مع القبول والتعديل والتجاهل؛ لا يتغير شيء حتى يقبل الشخص.",
+    "description": "النص قبل ومسودة المساعد بعده، مع القبول والتعديل والتجاهل؛ لا يتغير شيء حتى يقبل الشخص.",
     "headings": ["المراجعة"],
-    "key": "free/tamo-draft-review",
-    "keywords": ["ai", "tamo", "draft", "review", "accept", "diff"],
+    "key": "free/assistant-draft-review",
+    "keywords": ["ai", "assistant", "draft", "review", "accept", "diff"],
     "lang": "ar",
     "platforms": ["react", "native"],
     "propNames": [
@@ -20914,86 +20914,86 @@
       "title"
     ],
     "tier": "free",
-    "title": "مراجعة مسودة تامو"
+    "title": "مراجعة مسودة المساعد"
   },
   {
     "category": "ai",
-    "description": "Tamo's suggestion drawn under the field: Tab accepts it, Escape dismisses it; on a phone, Accept and Dismiss.",
+    "description": "The assistant's suggestion drawn under the field: Tab accepts it, Escape dismisses it; on a phone, Accept and Dismiss.",
     "headings": ["Continue writing"],
-    "key": "free/tamo-ghost-text",
-    "keywords": ["ai", "tamo", "autocomplete", "suggestion", "ghost text", "continue writing"],
+    "key": "free/assistant-ghost-text",
+    "keywords": ["ai", "assistant", "autocomplete", "suggestion", "ghost text", "continue writing"],
     "lang": "en",
     "platforms": ["react", "native"],
     "propNames": ["children", "className", "onAccept", "onDismiss", "suggestion", "value"],
     "tier": "free",
-    "title": "Tamo ghost text"
+    "title": "Assistant ghost text"
   },
   {
     "category": "ai",
-    "description": "اقتراح تامو يظهر تحت الحقل: Tab للقبول وEscape للتجاهل، وعلى الهاتف زرا القبول والتجاهل.",
+    "description": "اقتراح المساعد يظهر تحت الحقل: Tab للقبول وEscape للتجاهل، وعلى الهاتف زرا القبول والتجاهل.",
     "headings": ["أكمل الكتابة"],
-    "key": "free/tamo-ghost-text",
-    "keywords": ["ai", "tamo", "autocomplete", "suggestion", "ghost text", "continue writing"],
+    "key": "free/assistant-ghost-text",
+    "keywords": ["ai", "assistant", "autocomplete", "suggestion", "ghost text", "continue writing"],
     "lang": "ar",
     "platforms": ["react", "native"],
     "propNames": ["children", "className", "onAccept", "onDismiss", "suggestion", "value"],
     "tier": "free",
-    "title": "نص تامو الشبحي"
+    "title": "نص المساعد الشبحي"
   },
   {
     "category": "ai",
-    "description": "The Ask Tamo button with its shortcut, and the side panel that knows the screen you are on.",
+    "description": "The Ask AI button with its shortcut, and the side panel that knows the screen you are on.",
     "headings": ["Panel"],
-    "key": "free/tamo-launcher",
-    "keywords": ["ai", "tamo", "assistant", "side panel", "copilot", "shortcut"],
+    "key": "free/assistant-launcher",
+    "keywords": ["ai", "assistant", "assistant", "side panel", "copilot", "shortcut"],
     "lang": "en",
     "platforms": ["react", "native"],
     "propNames": ["className", "isIconOnly", "label", "shortcut"],
     "tier": "free",
-    "title": "Tamo launcher"
+    "title": "Assistant launcher"
   },
   {
     "category": "ai",
-    "description": "زر «اسأل تامو» مع اختصاره، واللوحة الجانبية التي تعرف الشاشة التي أنت فيها.",
+    "description": "زر «اسأل المساعد» مع اختصاره، واللوحة الجانبية التي تعرف الشاشة التي أنت فيها.",
     "headings": ["اللوحة"],
-    "key": "free/tamo-launcher",
-    "keywords": ["ai", "tamo", "assistant", "side panel", "copilot", "shortcut"],
+    "key": "free/assistant-launcher",
+    "keywords": ["ai", "assistant", "assistant", "side panel", "copilot", "shortcut"],
     "lang": "ar",
     "platforms": ["react", "native"],
     "propNames": ["className", "isIconOnly", "label", "shortcut"],
     "tier": "free",
-    "title": "مُشغّل تامو"
+    "title": "مُشغّل المساعد"
   },
   {
     "category": "ai",
-    "description": "The AI-made marker: Made with Tamo on content, or Filled by Tamo, check it on a field awaiting the person's check.",
+    "description": "The AI-made marker: Made with the assistant on content, or Filled by the assistant, check it on a field awaiting the person's check.",
     "headings": ["Kinds"],
-    "key": "free/tamo-marker",
-    "keywords": ["ai", "tamo", "provenance", "generated", "review", "label"],
+    "key": "free/assistant-marker",
+    "keywords": ["ai", "assistant", "provenance", "generated", "review", "label"],
     "lang": "en",
     "platforms": ["react", "native"],
     "propNames": ["className", "label", "needsReview"],
     "tier": "free",
-    "title": "Tamo marker"
+    "title": "Assistant marker"
   },
   {
     "category": "ai",
-    "description": "علامة ما أعدّه الذكاء الاصطناعي: «من إعداد تامو» على المحتوى، أو «عبّأه تامو، راجعه» على حقل ينتظر المراجعة.",
+    "description": "علامة ما أعدّه الذكاء الاصطناعي: «من إعداد المساعد» على المحتوى، أو «عبّأه المساعد، راجعه» على حقل ينتظر المراجعة.",
     "headings": ["الأنواع"],
-    "key": "free/tamo-marker",
-    "keywords": ["ai", "tamo", "provenance", "generated", "review", "label"],
+    "key": "free/assistant-marker",
+    "keywords": ["ai", "assistant", "provenance", "generated", "review", "label"],
     "lang": "ar",
     "platforms": ["react", "native"],
     "propNames": ["className", "label", "needsReview"],
     "tier": "free",
-    "title": "علامة تامو"
+    "title": "علامة المساعد"
   },
   {
     "category": "ai",
-    "description": "Tamo's text actions: rewrite, shorten, expand, fix grammar, translate between English and Arabic, tone, and the actions modules add.",
+    "description": "The assistant's text actions: rewrite, shorten, expand, fix grammar, translate between English and Arabic, tone, and the actions modules add.",
     "headings": ["Actions"],
-    "key": "free/tamo-menu",
-    "keywords": ["ai", "tamo", "rewrite", "translate", "tone", "grammar"],
+    "key": "free/assistant-menu",
+    "keywords": ["ai", "assistant", "rewrite", "translate", "tone", "grammar"],
     "lang": "en",
     "platforms": ["react", "native"],
     "propNames": [
@@ -21010,14 +21010,14 @@
       "text"
     ],
     "tier": "free",
-    "title": "Tamo menu"
+    "title": "Assistant menu"
   },
   {
     "category": "ai",
-    "description": "إجراءات تامو على النص: إعادة الصياغة والاختصار والتوسيع وتصحيح القواعد والترجمة بين العربية والإنجليزية والأسلوب، وما تضيفه الوحدات.",
+    "description": "إجراءات المساعد على النص: إعادة الصياغة والاختصار والتوسيع وتصحيح القواعد والترجمة بين العربية والإنجليزية والأسلوب، وما تضيفه الوحدات.",
     "headings": ["الإجراءات"],
-    "key": "free/tamo-menu",
-    "keywords": ["ai", "tamo", "rewrite", "translate", "tone", "grammar"],
+    "key": "free/assistant-menu",
+    "keywords": ["ai", "assistant", "rewrite", "translate", "tone", "grammar"],
     "lang": "ar",
     "platforms": ["react", "native"],
     "propNames": [
@@ -21034,55 +21034,55 @@
       "text"
     ],
     "tier": "free",
-    "title": "قائمة تامو"
+    "title": "قائمة المساعد"
   },
   {
     "category": "ai",
-    "description": "The AI kit's Tamo provider: it fills every Tamo part on a screen through a client, with per-workspace settings and an offline mock.",
+    "description": "The AI kit's assistant provider: it fills every assistant part on a screen through a client, with per-workspace settings and an offline mock.",
     "headings": ["Settings"],
-    "key": "free/tamo-provider",
-    "keywords": ["ai", "tamo", "provider", "settings", "kit", "mock"],
+    "key": "free/assistant-provider",
+    "keywords": ["ai", "assistant", "provider", "settings", "kit", "mock"],
     "lang": "en",
     "platforms": ["react"],
     "propNames": [],
     "tier": "free",
-    "title": "Tamo provider"
+    "title": "Assistant provider"
   },
   {
     "category": "ai",
-    "description": "موفّر تامو في عُدّة الذكاء الاصطناعي: يملأ كل أجزاء تامو في الشاشة عبر عميل، مع إعدادات لكل مساحة عمل ومحاكاة دون اتصال.",
+    "description": "موفّر المساعد في عُدّة الذكاء الاصطناعي: يملأ كل أجزاء المساعد في الشاشة عبر عميل، مع إعدادات لكل مساحة عمل ومحاكاة دون اتصال.",
     "headings": ["الإعدادات"],
-    "key": "free/tamo-provider",
-    "keywords": ["ai", "tamo", "provider", "settings", "kit", "mock"],
+    "key": "free/assistant-provider",
+    "keywords": ["ai", "assistant", "provider", "settings", "kit", "mock"],
     "lang": "ar",
     "platforms": ["react"],
     "propNames": [],
     "tier": "free",
-    "title": "موفّر تامو"
+    "title": "موفّر المساعد"
   },
   {
     "category": "ai",
-    "description": "The one working, Stop, error and Try again line every Tamo part shares, read out politely.",
+    "description": "The one working, Stop, error and Try again line every assistant part shares, read out politely.",
     "headings": ["States"],
-    "key": "free/tamo-status-line",
-    "keywords": ["ai", "tamo", "loading", "stop", "retry", "error"],
+    "key": "free/assistant-status-line",
+    "keywords": ["ai", "assistant", "loading", "stop", "retry", "error"],
     "lang": "en",
     "platforms": ["react", "native"],
     "propNames": ["className", "errorMessage", "onRetry", "onStop", "status", "workingLabel"],
     "tier": "free",
-    "title": "Tamo status"
+    "title": "Assistant status"
   },
   {
     "category": "ai",
-    "description": "سطر الحالة الواحد لكل أجزاء تامو: يعمل، أوقف، خطأ، أعد المحاولة، ويُقرأ بهدوء.",
+    "description": "سطر الحالة الواحد لكل أجزاء المساعد: يعمل، أوقف، خطأ، أعد المحاولة، ويُقرأ بهدوء.",
     "headings": ["الحالات"],
-    "key": "free/tamo-status-line",
-    "keywords": ["ai", "tamo", "loading", "stop", "retry", "error"],
+    "key": "free/assistant-status-line",
+    "keywords": ["ai", "assistant", "loading", "stop", "retry", "error"],
     "lang": "ar",
     "platforms": ["react", "native"],
     "propNames": ["className", "errorMessage", "onRetry", "onStop", "status", "workingLabel"],
     "tier": "free",
-    "title": "حالة تامو"
+    "title": "حالة المساعد"
   },
   {
     "category": "ai",

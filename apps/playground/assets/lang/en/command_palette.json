@@ -9,6 +9,6 @@
   "discount": "New discount",
   "sales_words": "sales, invoices",
   "ran": "Ran: {command}",
-  "tamo_open": "Open the palette and type a question",
-  "tamo_screen": "Dashboard"
+  "assistant_open": "Open the palette and type a question",
+  "assistant_screen": "Dashboard"
 }

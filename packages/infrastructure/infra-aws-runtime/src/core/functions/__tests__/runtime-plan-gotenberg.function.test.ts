@@ -18,7 +18,7 @@ import { runtimePlan } from "#core/functions/runtime-plan.function";
 /** A runway whose one resource is the PDF engine `pdf`. */
 const ROOT = parseRunway("root", {
   version: 3,
-  project: "tamo",
+  project: "acme",
   environments: { staging: {}, production: {} },
   resources: { pdf: { kind: "gotenberg" } },
 });
@@ -35,7 +35,7 @@ describe("runtimePlan for a gotenberg resource", () => {
       expect.objectContaining({
         key: "resources.pdf",
         workload: "pdf",
-        name: "tamo-staging-pdf",
+        name: "acme-staging-pdf",
         image: GOTENBERG_SETTINGS.image,
         port: 3000,
         command: [...GOTENBERG_SETTINGS.command],

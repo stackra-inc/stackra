@@ -23,8 +23,8 @@ export interface TextFieldContractProps extends FieldContractProps<string> {
   /** True to fill the parent's width, false to size to the content. Defaults to true. */
   readonly isFullWidth?: boolean | undefined;
   /**
-   * False to leave Tamo out of this field. Tamo's actions show (on hover or focus) only on a plain `text` field, with
-   * the AI module installed and Tamo on for the screen and the field (ADR 0507); never on a password, phone or email.
+   * False to leave the assistant out of this field. The assistant's actions show (on hover or focus) only on a plain `text` field, with
+   * the AI module installed and the assistant on for the screen and the field (ADR 0507); never on a password, phone or email.
    */
   readonly ai?: boolean | undefined;
 }

@@ -1,0 +1,21 @@
+{
+  "slug": "assistant-provider",
+  "tier": "free",
+  "category": "ai",
+  "platforms": ["react"],
+  "packageName": "@stackra/ai",
+  "exportName": "AssistantProvider",
+  "parts": ["AssistantProvider"],
+  "hero": {},
+  "examples": [
+    {
+      "id": "settings",
+      "card": true,
+      "minHeight": 360
+    }
+  ],
+  "related": ["free/assistant-launcher", "free/assistant-menu"],
+  "tokens": ["color.assistant-mark", "color.assistant-glow-mid"],
+  "keywords": ["ai", "assistant", "provider", "settings", "kit", "mock"],
+  "status": "new"
+}

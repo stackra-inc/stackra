@@ -234,7 +234,7 @@ export const UI_KEYS = keys({
       "save",
       "cancel",
       "hold_hint",
-      "ask_tamo",
+      "ask_assistant",
       "confirm",
       "select_all",
       "edit",

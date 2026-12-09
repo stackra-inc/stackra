@@ -3396,6 +3396,56 @@
       "file": "src/routes/aspect-ratio/aspect-ratio.route.ts"
     },
     {
+      "key": "assistant_ask_box",
+      "class": "AssistantAskBoxRoute",
+      "file": "src/routes/assistant-ask-box/assistant-ask-box.route.ts"
+    },
+    {
+      "key": "assistant_button",
+      "class": "AssistantButtonRoute",
+      "file": "src/routes/assistant-button/assistant-button.route.ts"
+    },
+    {
+      "key": "assistant_collection_tools",
+      "class": "AssistantCollectionToolsRoute",
+      "file": "src/routes/assistant-collection-tools/assistant-collection-tools.route.ts"
+    },
+    {
+      "key": "assistant_draft_review",
+      "class": "AssistantDraftReviewRoute",
+      "file": "src/routes/assistant-draft-review/assistant-draft-review.route.ts"
+    },
+    {
+      "key": "assistant_ghost_text",
+      "class": "AssistantGhostTextRoute",
+      "file": "src/routes/assistant-ghost-text/assistant-ghost-text.route.ts"
+    },
+    {
+      "key": "assistant_launcher",
+      "class": "AssistantLauncherRoute",
+      "file": "src/routes/assistant-launcher/assistant-launcher.route.ts"
+    },
+    {
+      "key": "assistant_marker",
+      "class": "AssistantMarkerRoute",
+      "file": "src/routes/assistant-marker/assistant-marker.route.ts"
+    },
+    {
+      "key": "assistant_menu",
+      "class": "AssistantMenuRoute",
+      "file": "src/routes/assistant-menu/assistant-menu.route.ts"
+    },
+    {
+      "key": "assistant_provider",
+      "class": "AssistantProviderRoute",
+      "file": "src/routes/assistant-provider/assistant-provider.route.ts"
+    },
+    {
+      "key": "assistant_status_line",
+      "class": "AssistantStatusLineRoute",
+      "file": "src/routes/assistant-status-line/assistant-status-line.route.ts"
+    },
+    {
       "key": "attachment_card",
       "class": "AttachmentCardRoute",
       "file": "src/routes/attachment-card/attachment-card.route.ts"
@@ -4694,56 +4744,6 @@
       "key": "tag_input",
       "class": "TagInputRoute",
       "file": "src/routes/tag-input/tag-input.route.ts"
-    },
-    {
-      "key": "tamo_ask_box",
-      "class": "TamoAskBoxRoute",
-      "file": "src/routes/tamo-ask-box/tamo-ask-box.route.ts"
-    },
-    {
-      "key": "tamo_button",
-      "class": "TamoButtonRoute",
-      "file": "src/routes/tamo-button/tamo-button.route.ts"
-    },
-    {
-      "key": "tamo_collection_tools",
-      "class": "TamoCollectionToolsRoute",
-      "file": "src/routes/tamo-collection-tools/tamo-collection-tools.route.ts"
-    },
-    {
-      "key": "tamo_draft_review",
-      "class": "TamoDraftReviewRoute",
-      "file": "src/routes/tamo-draft-review/tamo-draft-review.route.ts"
-    },
-    {
-      "key": "tamo_ghost_text",
-      "class": "TamoGhostTextRoute",
-      "file": "src/routes/tamo-ghost-text/tamo-ghost-text.route.ts"
-    },
-    {
-      "key": "tamo_launcher",
-      "class": "TamoLauncherRoute",
-      "file": "src/routes/tamo-launcher/tamo-launcher.route.ts"
-    },
-    {
-      "key": "tamo_marker",
-      "class": "TamoMarkerRoute",
-      "file": "src/routes/tamo-marker/tamo-marker.route.ts"
-    },
-    {
-      "key": "tamo_menu",
-      "class": "TamoMenuRoute",
-      "file": "src/routes/tamo-menu/tamo-menu.route.ts"
-    },
-    {
-      "key": "tamo_provider",
-      "class": "TamoProviderRoute",
-      "file": "src/routes/tamo-provider/tamo-provider.route.ts"
-    },
-    {
-      "key": "tamo_status_line",
-      "class": "TamoStatusLineRoute",
-      "file": "src/routes/tamo-status-line/tamo-status-line.route.ts"
     },
     {
       "key": "task_tray",

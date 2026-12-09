@@ -135,7 +135,7 @@ test("each bar is a named search landmark with a named search box", async ({ pag
   const live = liveBar(page);
   await expect(live).toBeVisible();
   await expect(live.getByRole("searchbox", { name: "Search the live orders" })).toBeVisible();
-  // Six bars plus the Ask Tamo demo's, each named on its own.
+  // Six bars plus the Ask AI demo's, each named on its own.
   await expect(page.getByRole("search")).toHaveCount(7);
 });
 

@@ -2,7 +2,10 @@
   "generatedFrom": {
     "hash": "f631b9993c0ce19a",
     "heroDoc": "vendor/heroui/react/form.json",
-    "propsFiles": ["ui/src/react/form/form.props.ts", "ui/src/react/form/tamo-form-fill.props.ts"]
+    "propsFiles": [
+      "ui/src/react/form/form.props.ts",
+      "ui/src/react/form/assistant-form-fill.props.ts"
+    ]
   },
   "importLine": "import { Form } from \"@stackra/ui/react\";",
   "key": "free/form",
@@ -78,18 +81,18 @@
           "type": "(values: Readonly<Record<string, unknown>>) => Promise<void>"
         },
         {
-          "description": "False to leave out Tamo's \"Fill from text\" (offered with `form`, the AI module installed and Tamo on for the\nscreen, ADR 0507).",
+          "description": "False to leave out the assistant's \"Fill from text\" (offered with `form`, the AI module installed and the assistant on for the\nscreen, ADR 0507).",
           "name": "ai",
           "required": false,
           "source": "stackra",
           "type": "boolean"
         },
         {
-          "description": "The fields Tamo may fill from text; left out, the form's plain text inputs and areas.",
+          "description": "The fields the assistant may fill from text; left out, the form's plain text inputs and areas.",
           "name": "aiFields",
           "required": false,
           "source": "stackra",
-          "type": "readonly TamoFieldHint[]"
+          "type": "readonly AssistantFieldHint[]"
         },
         {
           "description": "The URL to submit the form data to.",
@@ -238,35 +241,35 @@
     {
       "events": [
         {
-          "description": "Called with the names Tamo filled, or an empty list once the person kept or undid them.",
+          "description": "Called with the names the assistant filled, or an empty list once the person kept or undid them.",
           "name": "onReview",
           "required": true,
           "source": "stackra",
           "type": "(names: readonly string[]) => void"
         }
       ],
-      "name": "TamoFormFill",
+      "name": "AssistantFormFill",
       "props": [
         {
-          "description": "The slot `useTamo` returned for the form.",
+          "description": "The slot `useAssistant` returned for the form.",
           "name": "slot",
           "required": true,
           "source": "stackra",
-          "type": "TamoSlot"
+          "type": "AssistantSlot"
         },
         {
-          "description": "The form whose fields Tamo fills from the text.",
+          "description": "The form whose fields the assistant fills from the text.",
           "name": "form",
           "required": true,
           "source": "stackra",
           "type": "SchemaFormHandle<T>"
         },
         {
-          "description": "The fields Tamo may fill; left out, the form's plain text inputs and areas, named by their labels.",
+          "description": "The fields the assistant may fill; left out, the form's plain text inputs and areas, named by their labels.",
           "name": "fields",
           "required": false,
           "source": "stackra",
-          "type": "readonly TamoFieldHint[]"
+          "type": "readonly AssistantFieldHint[]"
         },
         {
           "description": "The names awaiting the person's check.",

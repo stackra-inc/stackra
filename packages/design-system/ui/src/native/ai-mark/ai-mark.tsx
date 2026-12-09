@@ -1,6 +1,6 @@
 /**
  * Stackra file contract:
- * Purpose: the native `AiMark`: Tamo's mark (`TamoMark`, ADR 0507 decision 4) beside an AI-capable action, on a record an agent changed, or on
+ * Purpose: the native `AiMark`: the assistant's mark (`AssistantMark`, ADR 0507 decision 4) beside an AI-capable action, on a record an agent changed, or on
  *          AI-generated content, with its label read out, and shown when asked.
  * Boundary: draws a mark only; whether to draw it is derived by the caller (ADR 0360 decision 11). With the label
  *           hidden the mark carries it as its accessible name; shown, the mark is decorative and the `Text` is read.
@@ -10,7 +10,7 @@
 import { View } from "react-native";
 import type { ReactElement } from "react";
 
-import { TamoMark } from "#native/tamo-mark/tamo-mark";
+import { AssistantMark } from "#native/assistant-mark/assistant-mark";
 import { Text } from "#native/text/text";
 import type { AiMarkProps } from "#native/ai-mark/ai-mark.props";
 
@@ -18,7 +18,7 @@ import type { AiMarkProps } from "#native/ai-mark/ai-mark.props";
 export function AiMark({ kind, label, isLabelVisible, size = "sm" }: AiMarkProps): ReactElement {
   return (
     <View testID={`ai-mark-${kind}`} className="flex-row items-center gap-1">
-      <TamoMark size={size} {...(isLabelVisible ? {} : { label })} />
+      <AssistantMark size={size} {...(isLabelVisible ? {} : { label })} />
       {isLabelVisible ? (
         <Text type="caption" tone="accent">
           {label}

@@ -1,6 +1,6 @@
 /**
  * Stackra file contract:
- * Purpose: proves the web AiMark draws Tamo's mark (ADR 0507) named by its label when the label is hidden, shows the label
+ * Purpose: proves the web AiMark draws the assistant's mark (ADR 0507) named by its label when the label is hidden, shows the label
  *          as text with a decorative icon when asked, and records its kind.
  * Boundary: jsdom; the mark is the package's own SVG.
  * Runtime: browser
@@ -15,7 +15,7 @@ describe("AiMark (web)", () => {
   it("names the icon with the label when the label is hidden", () => {
     const { container } = render(<AiMark kind="capable" label="Your assistant can do this" />);
     const icon = screen.getByRole("img", { name: "Your assistant can do this" });
-    expect(icon.getAttribute("data-slot")).toBe("tamo-mark");
+    expect(icon.getAttribute("data-slot")).toBe("assistant-mark");
     expect(container.querySelector('[data-slot="ai-mark"]')?.getAttribute("data-kind")).toBe(
       "capable",
     );

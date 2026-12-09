@@ -131,7 +131,7 @@ export const STRATA_THEME = defineTheme({
     "action-foreground": color("oklch(0.985 0.002 100)", "oklch(0 0 0)"),
     // ADR 0520 (brand rules §39): the six core roles are never retuned; `core` is for large display text and art only.
     ...SHARED.corePalette,
-    // The signal, the amber and warning steps, the banners, the chart set and Tamo keep the stackra theme's values.
+    // The signal, the amber and warning steps, the banners, the chart set and the assistant keep the stackra theme's values.
     ...SHARED.paletteRoles,
   },
   fontFamily: SHARED.fontFamily,
@@ -359,7 +359,7 @@ export const STRATA_THEME = defineTheme({
     "overlay-out": { duration: "120ms", easing: "ease-out" },
     "toast-in": { duration: "160ms", easing: "ease-out" },
     "toast-out": { duration: "120ms", easing: "ease-out" },
-    "tamo-shimmer": { duration: "1600ms", easing: "linear" },
+    "assistant-shimmer": { duration: "1600ms", easing: "linear" },
   },
   // Every easing is `ease-out` and every spring is critically damped, so nothing overshoots; `pressScale` 1 means no
   // shrink on press.

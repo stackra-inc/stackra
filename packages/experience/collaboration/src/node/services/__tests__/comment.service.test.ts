@@ -46,7 +46,7 @@ const ACME: ScopeRef = {
 };
 const AT = new Date("2026-10-26T09:00:00Z");
 const MATTER = { model: "legal.matter", id: "mat_01j9z3k4m5n6p7q8r9s0t1v2w4" };
-const RULES = { sharedComments: true, assistantHandle: "Tamo" };
+const RULES = { sharedComments: true, assistantHandle: "AI" };
 const MONA = { kind: MentionKind.Member, id: "usr_mona" };
 const OMAR = { kind: MentionKind.Member, id: "usr_omar" };
 const CLIENT = { kind: MentionKind.ExternalParticipant, id: "prt_client" };

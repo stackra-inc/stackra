@@ -162,14 +162,14 @@ describe("ChatSurface", () => {
             text: "",
             parts: [
               {
-                type: "data-tamo-question",
+                type: "data-assistant-question",
                 data: {
                   id: "q1",
                   prompt: "Which branch?",
                   choices: [{ value: "olaya", label: "Olaya" }],
                 },
               },
-              { type: "data-tamo-suggestions", data: { items: ["Show last month"] } },
+              { type: "data-assistant-suggestions", data: { items: ["Show last month"] } },
             ],
           },
         ]}

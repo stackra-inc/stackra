@@ -1,8 +1,8 @@
 /**
  * Stackra file contract:
- * Purpose: proves the native AiMark hands Tamo's mark the label as its accessible name when the
+ * Purpose: proves the native AiMark hands the assistant's mark the label as its accessible name when the
  *          label is hidden, and a decorative mark plus the label as `Text` when it is shown.
- * Boundary: React Native does not render in vitest: react-native and the package's native TamoMark and Text are replaced
+ * Boundary: React Native does not render in vitest: react-native and the package's native AssistantMark and Text are replaced
  *           by recording stand-ins.
  * Runtime: node
  * Governing contract: ADR 0360 (decision 11); ADR 0022 (test placement).
@@ -22,8 +22,8 @@ vi.mock("react-native", async () => {
       createElement("div", { "data-testid": props["testID"] }, props["children"] as ReactNode),
   };
 });
-vi.mock("#native/tamo-mark/tamo-mark", () => ({
-  TamoMark: (props: Record<string, unknown>) => {
+vi.mock("#native/assistant-mark/assistant-mark", () => ({
+  AssistantMark: (props: Record<string, unknown>) => {
     received.props["icon"] = props;
     return null;
   },

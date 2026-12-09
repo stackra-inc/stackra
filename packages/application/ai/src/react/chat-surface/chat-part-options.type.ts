@@ -11,7 +11,7 @@ import type { ChatPartRenderers } from "#react/chat-surface/chat-part-renderers.
 
 /** The context one turn's parts are drawn in. */
 export interface ChatPartOptions {
-  /** How each Tamo data part kind is drawn; a kind left out falls back to `defaultChatPartRenderers`. */
+  /** How each assistant data part kind is drawn; a kind left out falls back to `defaultChatPartRenderers`. */
   readonly renderers?: ChatPartRenderers | undefined;
   /** Called with a tool call's approval id and the person's answer. */
   readonly onApprovalResponse?: ((approvalId: string, approved: boolean) => void) | undefined;

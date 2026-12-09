@@ -153,7 +153,7 @@
           "type": "boolean"
         },
         {
-          "description": "False to leave Tamo out here; Tamo shows only with the AI module installed and on for the screen (ADR 0507).",
+          "description": "False to leave the assistant out here; the assistant shows only with the AI module installed and on for the screen (ADR 0507).",
           "name": "ai",
           "required": false,
           "source": "stackra",

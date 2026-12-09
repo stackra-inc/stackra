@@ -3,7 +3,7 @@
  * Purpose: `PdfPreviewProps`, the props of the web PdfPreview: the link to the PDF, its name and the download.
  * Boundary: props only.
  * Runtime: browser
- * Governing contract: ADR 0302 (decision 3); Tamo spec generative-ui-tools-artifacts (G4)
+ * Governing contract: ADR 0302 (decision 3); spec generative-ui-tools-artifacts (G4)
  */
 
 /** Props of `PdfPreview`. */

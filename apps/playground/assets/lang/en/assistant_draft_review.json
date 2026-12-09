@@ -1,0 +1,10 @@
+{
+  "before": "thanks for your order, we will send it asap",
+  "after": "Thank you for your order. We will send it as soon as possible.",
+  "accepted": "In the field: {text}",
+  "again": "Show the draft again",
+  "working": "While the assistant works",
+  "working_title": "The assistant's draft, in progress",
+  "error": "When it fails",
+  "error_title": "The assistant's draft, not made"
+}

@@ -85,8 +85,8 @@ import { EmptyState } from "#react/empty-state/empty-state";
 import { ErrorState } from "#react/error-state/error-state";
 import { PageSkeleton } from "#react/page-skeleton/page-skeleton";
 import { Table } from "#react/table/table";
-import { TamoCollectionTools } from "#react/tamo-collection-tools/tamo-collection-tools";
-import { useTamo } from "#react/hooks/use-tamo";
+import { AssistantCollectionTools } from "#react/assistant-collection-tools/assistant-collection-tools";
+import { useAssistant } from "#react/hooks/use-assistant";
 import type { DataTableProps } from "#react/data-table/data-table.props";
 
 /** The id of the row menus' column: the app's columns never use it. */
@@ -170,7 +170,7 @@ export function DataTable<TItem extends CollectionItem = CollectionItem>({
   ...rest
 }: DataTableProps<TItem>): ReactElement {
   const t = useUiText();
-  const tamo = useTamo({}, ai !== false);
+  const assistant = useAssistant({}, ai !== false);
   const { locale } = useLocale();
 
   const isPagerOwned = useContext(CollectionPagerContext);
@@ -578,9 +578,13 @@ export function DataTable<TItem extends CollectionItem = CollectionItem>({
         className={cn("grid min-w-0 gap-3 outline-none", className) ?? ""}
       >
         {filterBar}
-        {tamo ? (
+        {assistant ? (
           <div className="flex justify-end">
-            <TamoCollectionTools collection={collection} label={label} onCellEdit={onCellEdit} />
+            <AssistantCollectionTools
+              collection={collection}
+              label={label}
+              onCellEdit={onCellEdit}
+            />
           </div>
         ) : null}
         {selectionMode === "multiple" ? (

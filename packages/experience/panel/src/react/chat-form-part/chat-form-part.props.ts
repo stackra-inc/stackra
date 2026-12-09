@@ -2,11 +2,10 @@
  * Stackra file contract:
  * Purpose: `ChatFormPartProps`, the props of the chat's action form: the action key, its JSON Schema input as the
  *          product's tool table holds it, the prefilled values, the field labels, the host's upload and the send.
- * Boundary: props only. The schema comes from the host (Tamo's `gateway.tool.input_schema@1`), never from the model; the
- *           panel takes no dependency on @stackra/ai, so the host maps a `data-tamo-form` part onto these props.
+ * Boundary: props only. The schema comes from the host (the assistant's `gateway.tool.input_schema@1`), never from the model; the
+ *           panel takes no dependency on @stackra/ai, so the host maps a `data-assistant-form` part onto these props.
  * Runtime: browser
- * Governing contract: ADR 0307 (form keys are paths of the input); ADR 0507 (Ask Tamo); Tamo spec
- *                     generative-ui-tools-artifacts (G3)
+ * Governing contract: ADR 0307 (form keys are paths of the input); ADR 0507 (Ask AI); spec *                     generative-ui-tools-artifacts (G3)
  */
 
 /** Props of `ChatFormPart`. */

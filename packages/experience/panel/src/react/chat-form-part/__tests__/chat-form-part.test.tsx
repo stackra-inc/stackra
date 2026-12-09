@@ -8,8 +8,7 @@
  * Boundary: unit tier, jsdom; the web kit, the form engine and `ResourceFormField` are stand-ins, translation returns
  *           the key.
  * Runtime: node (vitest)
- * Governing contract: ADR 0022 (test placement); ADR 0307 (form keys are input paths); Tamo spec
- *                     generative-ui-tools-artifacts (G3)
+ * Governing contract: ADR 0022 (test placement); ADR 0307 (form keys are input paths); spec *                     generative-ui-tools-artifacts (G3)
  */
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from "@stackra/testing";

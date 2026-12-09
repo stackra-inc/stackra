@@ -18,17 +18,17 @@ import { Autocomplete } from "react-aria-components";
 import { UI_KEYS } from "#core/constants/ui-keys.constant";
 import { filterCommands } from "#core/functions/filter-commands.function";
 import type { CommandPaletteProps } from "#react/command-palette/command-palette.props";
-import { useUiText } from "#react/hooks/use-ui-text";
+import { useAssistantText } from "#react/hooks/use-assistant-text";
 import { Icon } from "#react/icon/icon";
 import { Modal } from "#react/modal/modal";
 import { SearchField } from "#react/search-field/search-field";
 import { ShortcutHint } from "#react/shortcut-hint/shortcut-hint";
-import { TAMO_KEYS } from "#core/constants/tamo-keys.constant";
-import { useTamo } from "#react/hooks/use-tamo";
-import { TamoMark } from "#react/tamo-mark/tamo-mark";
+import { ASSISTANT_KEYS } from "#core/constants/assistant-keys.constant";
+import { useAssistant } from "#react/hooks/use-assistant";
+import { AssistantMark } from "#react/assistant-mark/assistant-mark";
 
-/** The key of the "Ask Tamo" entry. */
-const TAMO_ITEM = "tamo:ask";
+/** The key of the "Ask AI" entry. */
+const ASSISTANT_ITEM = "assistant:ask";
 
 /** K: the palette's words. */
 const K = UI_KEYS.ui.command_palette;
@@ -48,8 +48,8 @@ export function CommandPalette({
   onOpenChange,
   ai,
 }: CommandPaletteProps): ReactElement {
-  const t = useUiText();
-  const tamo = useTamo({}, ai !== false);
+  const t = useAssistantText();
+  const assistant = useAssistant({}, ai !== false);
   const [own, setOwn] = useState(defaultOpen);
   const [query, setQuery] = useState("");
   const open = isOpen ?? own;
@@ -119,7 +119,8 @@ export function CommandPalette({
               const question = query.trim();
               setOpen(false);
               const id = String(key);
-              if (id === TAMO_ITEM) tamo?.panel.open(question === "" ? undefined : question);
+              if (id === ASSISTANT_ITEM)
+                assistant?.panel.open(question === "" ? undefined : question);
               else if (id.startsWith(REGISTERED)) registry.run(id.slice(REGISTERED.length));
               else onAction(id);
             }}
@@ -127,24 +128,24 @@ export function CommandPalette({
               <p className="m-0 p-6 text-center text-sm text-muted">{t(K.empty)}</p>
             )}
           >
-            {tamo ? (
-              <ListBox.Section id="tamo">
+            {assistant ? (
+              <ListBox.Section id="assistant">
                 <Header className="px-2 pt-2 pb-1 text-xs font-medium text-muted">
-                  {t(TAMO_KEYS.ui.tamo.name)}
+                  {t(ASSISTANT_KEYS.ui.assistant.name)}
                 </Header>
                 <ListBox.Item
-                  id={TAMO_ITEM}
+                  id={ASSISTANT_ITEM}
                   textValue={
                     query.trim() === ""
-                      ? t(TAMO_KEYS.ui.tamo.palette_open)
-                      : t(TAMO_KEYS.ui.tamo.palette_ask, { query: query.trim() })
+                      ? t(ASSISTANT_KEYS.ui.assistant.palette_open)
+                      : t(ASSISTANT_KEYS.ui.assistant.palette_ask, { query: query.trim() })
                   }
                 >
-                  <TamoMark size="sm" />
+                  <AssistantMark size="sm" />
                   <span className="truncate">
                     {query.trim() === ""
-                      ? t(TAMO_KEYS.ui.tamo.palette_open)
-                      : t(TAMO_KEYS.ui.tamo.palette_ask, { query: query.trim() })}
+                      ? t(ASSISTANT_KEYS.ui.assistant.palette_open)
+                      : t(ASSISTANT_KEYS.ui.assistant.palette_ask, { query: query.trim() })}
                   </span>
                 </ListBox.Item>
               </ListBox.Section>

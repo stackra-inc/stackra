@@ -4,7 +4,7 @@
     "propsFiles": [
       "ui/src/react/filter-bar/filter-bar.props.ts",
       "ui/src/react/filter-bar/filter-editor.props.ts",
-      "ui/src/react/filter-bar/tamo-filter-ask.props.ts"
+      "ui/src/react/filter-bar/assistant-filter-ask.props.ts"
     ]
   },
   "importLine": "import { FilterBar } from \"@stackra/ui/react\";",
@@ -42,7 +42,7 @@
           "type": "readonly string[]"
         },
         {
-          "description": "False to leave Tamo out here; Tamo shows only with the AI module installed and on for the screen (ADR 0507).",
+          "description": "False to leave the assistant out here; the assistant shows only with the AI module installed and on for the screen (ADR 0507).",
           "name": "ai",
           "required": false,
           "source": "stackra",
@@ -137,14 +137,14 @@
           "type": "() => void"
         }
       ],
-      "name": "TamoFilterAsk",
+      "name": "AssistantFilterAsk",
       "props": [
         {
-          "description": "The slot `useTamo` returned for the filter box.",
+          "description": "The slot `useAssistant` returned for the filter box.",
           "name": "slot",
           "required": true,
           "source": "stackra",
-          "type": "TamoSlot"
+          "type": "AssistantSlot"
         },
         {
           "description": "The collection whose filters the proposal sets.",

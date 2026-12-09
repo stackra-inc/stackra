@@ -26,7 +26,7 @@
       "name": "ApprovalCard",
       "props": [
         {
-          "description": "What will run, for example the action's label; defaults to \"Tamo wants to run this\".",
+          "description": "What will run, for example the action's label; defaults to \"The assistant wants to run this\".",
           "name": "title",
           "required": false,
           "source": "stackra",

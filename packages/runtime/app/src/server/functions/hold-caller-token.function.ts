@@ -15,7 +15,7 @@
  *           cancels it, so the loop that writes the stream forwards it while the caller listens and never after.
  * Runtime: node
  * Governing contract: ADR 0209 (decision 3 and its 2026-11-07 amendment, conditions 4 and 5); ADR 0098 (the actor from
- *                     the credential); Tamo spec generative-ui-tools-artifacts (G1b: a streamed call's end).
+ *                     the credential); spec generative-ui-tools-artifacts (G1b: a streamed call's end).
  */
 import { kindOf } from "@stackra/container";
 import { ActorKind } from "@stackra/contracts";

@@ -8,7 +8,7 @@
  *           so the frame cannot reach the host. A same-origin link gets no scripts, so it can never lift its sandbox.
  *           The link is the caller's, minted per open; this component stores nothing.
  * Runtime: browser
- * Governing contract: ADR 0302 (decision 3); WCAG 2.2 SC 1.1.1 and 4.1.2; Tamo spec generative-ui-tools-artifacts (G4)
+ * Governing contract: ADR 0302 (decision 3); WCAG 2.2 SC 1.1.1 and 4.1.2; spec generative-ui-tools-artifacts (G4)
  */
 import { cn } from "@heroui/react";
 import type { ReactElement } from "react";

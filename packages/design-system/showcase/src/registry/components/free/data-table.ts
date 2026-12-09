@@ -43,7 +43,7 @@ export const FREE_DATA_TABLE: ComponentEntry = {
     { id: "virtual", platforms: ["react"] },
     { id: "page-size-memory", platforms: ["react"] },
     { id: "url-state", platforms: ["react"] },
-    { id: "tamo", platforms: ["react"] },
+    { id: "assistant", platforms: ["react"] },
   ],
   related: ["free/data-view", "free/collection-engine", "free/data-grid"],
   tokens: ["color.surface", "radius.base", "color.border"],

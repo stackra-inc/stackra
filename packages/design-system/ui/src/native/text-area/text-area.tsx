@@ -23,8 +23,8 @@ import {
 } from "heroui-native";
 
 import { omitUndefined } from "#core/functions/omit-undefined.function";
-import { useTamo } from "#react/hooks/use-tamo";
-import { TamoFieldAssist } from "#native/tamo-field-assist/tamo-field-assist";
+import { useAssistant } from "#react/hooks/use-assistant";
+import { AssistantFieldAssist } from "#native/assistant-field-assist/assistant-field-assist";
 import type { TextAreaProps } from "#native/text-area/text-area.props";
 
 /**
@@ -46,15 +46,15 @@ export function TextArea({
   value,
   defaultValue,
   onChange,
-  // `name` is the form adapter's key; a native text input has no form to submit under it. It keys Tamo's setting.
+  // `name` is the form adapter's key; a native text input has no form to submit under it. It keys the assistant's setting.
   name,
   ai,
   className,
   accessibilityLabel,
   ...rest
 }: TextAreaProps): ReactElement {
-  // Tamo only where it can change the text (ADR 0507 decision 1).
-  const tamo = useTamo({ field: name }, ai !== false && !isReadOnly && !isDisabled);
+  // The assistant only where it can change the text (ADR 0507 decision 1).
+  const assistant = useAssistant({ field: name }, ai !== false && !isReadOnly && !isDisabled);
   const [own, setOwn] = useState(defaultValue ?? "");
   // shortcut: shown from the first focus on (touch has no hover); hide on blur once a tap on the menu cannot blur first.
   const [hasFocused, setHasFocused] = useState(false);
@@ -63,7 +63,7 @@ export function TextArea({
     setOwn(next);
     onChange?.(next);
   };
-  const tamoInput = tamo
+  const assistantInput = assistant
     ? {
         value: text,
         onChangeText: change,
@@ -81,7 +81,7 @@ export function TextArea({
       variant={variant}
       readOnly={isReadOnly}
       {...rest}
-      {...tamoInput}
+      {...assistantInput}
     />
   );
   return (
@@ -90,9 +90,9 @@ export function TextArea({
       className={[isFullWidth ? "" : "self-start", className].filter(Boolean).join(" ")}
     >
       {label == null ? null : <Label>{label}</Label>}
-      {tamo ? (
-        <TamoFieldAssist
-          slot={tamo}
+      {assistant ? (
+        <AssistantFieldAssist
+          slot={assistant}
           field={name}
           text={text}
           onAccept={change}
@@ -100,7 +100,7 @@ export function TextArea({
           hasContinue
         >
           {input}
-        </TamoFieldAssist>
+        </AssistantFieldAssist>
       ) : (
         input
       )}

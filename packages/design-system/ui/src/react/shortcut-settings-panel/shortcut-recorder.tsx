@@ -16,7 +16,7 @@ import { UI_KEYS } from "#core/constants/ui-keys.constant";
 import { recordedShortcutStep } from "#core/functions/recorded-shortcut-step.function";
 import { Alert } from "#react/alert/alert";
 import { Button } from "#react/button/button";
-import { useUiText } from "#react/hooks/use-ui-text";
+import { useAssistantText } from "#react/hooks/use-assistant-text";
 import { ShortcutHint } from "#react/shortcut-hint/shortcut-hint";
 
 /** K: the shortcut words. */
@@ -26,7 +26,7 @@ const K = UI_KEYS.ui.shortcuts;
 const STANDARD_WORDS: Readonly<Record<string, I18nKey>> = {
   "palette.open": UI_KEYS.ui.command_palette.label,
   "shortcuts.cheat_sheet": K.cheat_sheet,
-  "ai.ask": K.ask_tamo,
+  "ai.ask": K.ask_assistant,
   "form.submit": K.submit,
   "overlay.confirm": K.confirm,
   "overlay.close": K.close,
@@ -61,7 +61,7 @@ export function ShortcutRecorder({
   /** `undefined` resets to the default, `null` removes the binding. */
   readonly onSave: (keys: string | null | undefined) => void;
 }): ReactElement {
-  const t = useUiText();
+  const t = useAssistantText();
   const [isRecording, setRecording] = useState(false);
   const [recorded, setRecorded] = useState<string | undefined>();
   const conflicts = recorded === undefined ? [] : registry.conflictsOf(action.id, recorded);

@@ -60,7 +60,7 @@ so a conversation with a run could not be deleted on its own. `RunStore.forget(p
 for the principal elsewhere: as the actor, or the person in `onBehalfOf` up to two delegations deep. Both run under the
 caller's scope, so row-level security limits them to what the caller sees; a row a legal hold covers stays (`purge`
 skips it), and so does what it references. This package cannot import @stackra/privacy (privacy depends on it through
-workflow and rules), so the host's erasure listener calls both (Tamo's on `erasure.requested`).
+workflow and rules), so the host's erasure listener calls both (an AI service's listener on `erasure.requested`).
 
 ## Retrieval for Facts
 
@@ -365,6 +365,28 @@ and a bad one reaches the model as `client_result_invalid`. No answer in time: `
 `resolvePageContext(context, { provide, allowList, budgetTokens })` turns the `PageContext` a turn carries (public ids and
 declared keys only) into what the model sees: each id the caller can read loaded through its `Facts` class and cut to the
 data class's allow-list, any other id dropped, the records held to the token budget (ADR 0490 decision 6).
+
+## The assistant kit (`./react`)
+
+`AssistantProvider` fills `@stackra/ui`'s `AssistantContext` for a screen (the client, the workspace's settings, the
+screen and page, the actions modules add) and draws the Ask AI panel once, so every assistant part below it works: the
+ask box, the launcher and its button, the ghost text, the action menu, the draft review, the field assist, the
+collection tools, the status line and the made-with marker. Without it, no assistant part draws. `resolveAssistantEnabled`
+reads the workspace, screen and field switches; `createMockAssistantClient()` answers every task offline and the same
+way each time, for demos and tests.
+
+The parts are neutral: they say "Ask AI", draw a neutral mark and use the `--assistant-*` colours. A product gives its
+assistant its own name, mark and words with `mark` and `text` on `AssistantProvider`, or once at the app root with
+`@stackra/ui`'s `AssistantIdentityProvider` (what a provider leaves out comes from the one above it):
+
+```tsx
+<AssistantProvider client={client} screen="orders" screenLabel="Orders" mark={<ProductTile />} text={productWords}>
+  <OrdersScreen />
+</AssistantProvider>
+```
+
+A chat turn's typed data parts travel as `data-assistant-<kind>` (`AssistantPartKind`: table, chart, KPI, form,
+question, report, artifact, widget reference, suggestions, answer); `ChatSurface` draws each with its default renderer.
 
 ## Events
 

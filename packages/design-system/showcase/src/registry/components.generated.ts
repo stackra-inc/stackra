@@ -272,15 +272,15 @@ import { FREE_TABS } from "#src/registry/components/free/tabs";
 import { FREE_TAB_BAR } from "#src/registry/components/free/tab-bar";
 import { FREE_TAG_GROUP } from "#src/registry/components/free/tag-group";
 import { FREE_TAG_INPUT } from "#src/registry/components/free/tag-input";
-import { FREE_TAMO_ASK_BOX } from "#src/registry/components/free/tamo-ask-box";
-import { FREE_TAMO_BUTTON } from "#src/registry/components/free/tamo-button";
-import { FREE_TAMO_COLLECTION_TOOLS } from "#src/registry/components/free/tamo-collection-tools";
-import { FREE_TAMO_DRAFT_REVIEW } from "#src/registry/components/free/tamo-draft-review";
-import { FREE_TAMO_GHOST_TEXT } from "#src/registry/components/free/tamo-ghost-text";
-import { FREE_TAMO_LAUNCHER } from "#src/registry/components/free/tamo-launcher";
-import { FREE_TAMO_MARKER } from "#src/registry/components/free/tamo-marker";
-import { FREE_TAMO_MENU } from "#src/registry/components/free/tamo-menu";
-import { FREE_TAMO_STATUS_LINE } from "#src/registry/components/free/tamo-status-line";
+import { FREE_ASSISTANT_ASK_BOX } from "#src/registry/components/free/assistant-ask-box";
+import { FREE_ASSISTANT_BUTTON } from "#src/registry/components/free/assistant-button";
+import { FREE_ASSISTANT_COLLECTION_TOOLS } from "#src/registry/components/free/assistant-collection-tools";
+import { FREE_ASSISTANT_DRAFT_REVIEW } from "#src/registry/components/free/assistant-draft-review";
+import { FREE_ASSISTANT_GHOST_TEXT } from "#src/registry/components/free/assistant-ghost-text";
+import { FREE_ASSISTANT_LAUNCHER } from "#src/registry/components/free/assistant-launcher";
+import { FREE_ASSISTANT_MARKER } from "#src/registry/components/free/assistant-marker";
+import { FREE_ASSISTANT_MENU } from "#src/registry/components/free/assistant-menu";
+import { FREE_ASSISTANT_STATUS_LINE } from "#src/registry/components/free/assistant-status-line";
 import { FREE_TASK_TRAY } from "#src/registry/components/free/task-tray";
 import { FREE_TERMINAL_DEMO } from "#src/registry/components/free/terminal-demo";
 import { FREE_TEXT_AREA } from "#src/registry/components/free/text-area";
@@ -1512,30 +1512,30 @@ export const COMPONENTS: readonly ComponentEntry[] = Object.freeze([
   FREE_REASONING,
   FREE_SHIMMER,
   FREE_SOURCES,
-  FREE_TAMO_ASK_BOX,
-  FREE_TAMO_BUTTON,
-  FREE_TAMO_COLLECTION_TOOLS,
-  FREE_TAMO_DRAFT_REVIEW,
-  FREE_TAMO_GHOST_TEXT,
-  FREE_TAMO_LAUNCHER,
-  FREE_TAMO_MARKER,
-  FREE_TAMO_MENU,
-  // KIT_TAMO_PROVIDER: @stackra/ai, from its showcase/tamo-provider.json
+  FREE_ASSISTANT_ASK_BOX,
+  FREE_ASSISTANT_BUTTON,
+  FREE_ASSISTANT_COLLECTION_TOOLS,
+  FREE_ASSISTANT_DRAFT_REVIEW,
+  FREE_ASSISTANT_GHOST_TEXT,
+  FREE_ASSISTANT_LAUNCHER,
+  FREE_ASSISTANT_MARKER,
+  FREE_ASSISTANT_MENU,
+  // KIT_ASSISTANT_PROVIDER: @stackra/ai, from its showcase/assistant-provider.json
   {
-    slug: "tamo-provider",
+    slug: "assistant-provider",
     tier: "free",
     category: "ai",
     platforms: ["react"],
     packageName: "@stackra/ai",
-    exportName: "TamoProvider",
-    parts: ["TamoProvider"],
+    exportName: "AssistantProvider",
+    parts: ["AssistantProvider"],
     hero: {},
     examples: [{ id: "settings", card: true, minHeight: 360 }],
-    related: ["free/tamo-launcher", "free/tamo-menu"],
-    tokens: ["color.tamo-mark", "color.tamo-glow-mid"],
-    keywords: ["ai", "tamo", "provider", "settings", "kit", "mock"],
+    related: ["free/assistant-launcher", "free/assistant-menu"],
+    tokens: ["color.assistant-mark", "color.assistant-glow-mid"],
+    keywords: ["ai", "assistant", "provider", "settings", "kit", "mock"],
     status: "new",
   },
-  FREE_TAMO_STATUS_LINE,
+  FREE_ASSISTANT_STATUS_LINE,
   FREE_VOICE_INPUT,
 ]);

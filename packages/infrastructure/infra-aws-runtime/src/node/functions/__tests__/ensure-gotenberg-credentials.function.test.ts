@@ -24,16 +24,16 @@ class RecordingVault extends VaultWriter {
   }
 }
 
-/** Tamo's staging plan with the engine `pdf`, or with none. */
+/** A product's staging plan with the engine `pdf`, or with none. */
 function plan(withEngine: boolean): RuntimePlan {
   return {
-    project: "tamo",
+    project: "acme",
     environment: "staging",
     queues: [],
     caches: [],
     buckets: [],
     databases: [],
-    workloads: withEngine ? [gotenbergWorkload("pdf", "tamo-staging-pdf", "small", "staging")] : [],
+    workloads: withEngine ? [gotenbergWorkload("pdf", "acme-staging-pdf", "small", "staging")] : [],
     cost: { items: [], monthlyUsd: 0 },
   };
 }
@@ -56,7 +56,7 @@ describe("ensureGotenbergCredentials", () => {
     expect(vault.writes).toContainEqual({
       path: "staging:/runtime/pdf",
       name: "DOCUMENTS_GOTENBERG_URL",
-      value: "http://pdf.staging.workloads.tamo.internal:3000",
+      value: "http://pdf.staging.workloads.acme.internal:3000",
     });
     expect(vault.writes).toContainEqual({
       path: "staging:/runtime/pdf",

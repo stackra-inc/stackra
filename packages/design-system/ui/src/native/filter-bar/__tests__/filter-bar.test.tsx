@@ -175,8 +175,8 @@ vi.mock("#native/icon-button/icon-button", async () => {
   };
 });
 
-vi.mock("#native/tamo-button/tamo-button", () => ({ TamoButton: () => null }));
-vi.mock("#native/tamo-ask-box/tamo-ask-box", () => ({ TamoAskBox: () => null }));
+vi.mock("#native/assistant-button/assistant-button", () => ({ AssistantButton: () => null }));
+vi.mock("#native/assistant-ask-box/assistant-ask-box", () => ({ AssistantAskBox: () => null }));
 vi.mock("#native/rule-builder/rule-builder", async () => {
   const { createElement } = await import("react");
   return {

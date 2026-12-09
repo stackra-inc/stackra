@@ -1,7 +1,7 @@
 /**
  * Stackra file contract:
  * Purpose: proves `renderChatParts` draws text and reasoning in order, turns a tool call that waits for approval into
- *          an ApprovalCard whose buttons answer with the approval id, draws a `data-tamo-<kind>` part through the
+ *          an ApprovalCard whose buttons answer with the approval id, draws a `data-assistant-<kind>` part through the
  *          registered renderer (over the default) with the turn's options, and draws nothing for an unknown or
  *          malformed part.
  * Boundary: unit tier, jsdom, the real @stackra/ui ApprovalCard and Text; Reasoning and Sources are DOM stand-ins, as in
@@ -116,12 +116,12 @@ describe("renderChatParts", () => {
     expect(screen.queryByRole("button", { name: "Approve" })).toBeNull();
   });
 
-  it("draws a Tamo table through its registered renderer", () => {
+  it("draws an assistant table through its registered renderer", () => {
     const table = vi.fn((data: { readonly rows: readonly unknown[] }) => (
       <p>{`${data.rows.length} rows`}</p>
     ));
     const part = {
-      type: "data-tamo-table" as const,
+      type: "data-assistant-table" as const,
       data: { columns: [{ id: "id", label: "Order" }], rows: [{ id: "2048" }, { id: "2049" }] },
     };
     render(<>{renderChatParts([part], { renderers: { table }, isWriting: false })}</>);
@@ -137,9 +137,9 @@ describe("renderChatParts", () => {
 
   it("draws nothing for an unknown, unregistered or malformed part", () => {
     const parts = [
-      { type: "data-tamo-chart", data: {} },
+      { type: "data-assistant-chart", data: {} },
       { type: "data-other", data: { a: 1 } },
-      { type: "data-tamo-constructor", data: {} },
+      { type: "data-assistant-constructor", data: {} },
       { type: "tool-x", toolCallId: "c", state: "approval-requested", input: null },
       { type: "file", mediaType: "image/png", url: "https://example.com/a.png" },
       { nope: true },

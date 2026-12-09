@@ -1,18 +1,18 @@
 /**
  * Stackra file contract:
- * Purpose: `renderTablePart`, the default renderer of a `data-tamo-table` part: a @stackra/ui `Table` with the part's
+ * Purpose: `renderTablePart`, the default renderer of a `data-assistant-table` part: a @stackra/ui `Table` with the part's
  *          columns and every row it holds, each number written by its column type (`money`, `percent`, other numbers)
  *          and a `date` column as a `DateLabel`; any other value is shown as is.
  * Boundary: pure over the part's data, read defensively: without a column (an id and a label each) it draws nothing,
  *           and a row that is not an object is skipped. It never pages or sorts: the rows are what the part holds.
  * Runtime: browser
- * Governing contract: ADR 0504 (module UI kits); ADR 0507 (Ask Tamo); ADR 0165 (UI through @stackra/ui).
+ * Governing contract: ADR 0504 (module UI kits); ADR 0507 (Ask AI); ADR 0165 (UI through @stackra/ui).
  */
 import type { TableColumn } from "@stackra/ui/contracts";
 import { DateLabel, NumberValue, PercentValue, Table } from "@stackra/ui/react";
 import type { ReactNode } from "react";
 
-import type { TamoTableColumn } from "#contracts/types/tamo-table-column.type";
+import type { AssistantTableColumn } from "#contracts/types/assistant-table-column.type";
 
 /** One row as the table keys it: its position, and the part's row. */
 interface Row {
@@ -30,7 +30,7 @@ const fieldsIn = (value: unknown): Readonly<Record<string, unknown>> | undefined
     : undefined;
 
 /** The part's columns that carry a string id and label. */
-const columnsOf = (value: unknown): TamoTableColumn[] =>
+const columnsOf = (value: unknown): AssistantTableColumn[] =>
   Array.isArray(value)
     ? value.flatMap((entry: unknown) => {
         const column = fieldsIn(entry);

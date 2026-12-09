@@ -39,7 +39,7 @@ export const DEPLOY_COMMAND: CliCommand = {
     sha: { type: "string" },
     // The owner's `<project>-<environment>` before the deploy writes Figentra Data changes (STA-3842).
     confirm: { type: "string" },
-    // Deprecated and ignored: the secret sync always reads the job's environment (ADR 0525). figentra/tamo still
+    // Deprecated and ignored: the secret sync always reads the job's environment (ADR 0525). A product repository still
     // passes it; it goes in the next minor release.
     "from-env": { type: "boolean" },
     "dry-run": { type: "boolean" },

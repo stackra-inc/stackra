@@ -1,11 +1,11 @@
 /**
  * Stackra file contract:
- * Purpose: `renderSuggestionsPart`, the default renderer of a `data-tamo-suggestions` part: the follow-up prompts as
+ * Purpose: `renderSuggestionsPart`, the default renderer of a `data-assistant-suggestions` part: the follow-up prompts as
  *          @stackra/ui `PromptSuggestions`; picking one sends its text through the turn's `onSend`.
  * Boundary: pure over the part's data, read defensively: entries that are not text are skipped, and a part with none
  *           draws nothing. The suggestions refuse picking while the turn is being written or without `onSend`.
  * Runtime: browser
- * Governing contract: ADR 0504 (module UI kits); ADR 0507 (Ask Tamo); ADR 0165 (UI through @stackra/ui).
+ * Governing contract: ADR 0504 (module UI kits); ADR 0507 (Ask AI); ADR 0165 (UI through @stackra/ui).
  */
 import { PromptSuggestions } from "@stackra/ui/react";
 import type { ReactNode } from "react";

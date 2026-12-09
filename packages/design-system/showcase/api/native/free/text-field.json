@@ -52,7 +52,7 @@
           "type": "boolean"
         },
         {
-          "description": "False to leave Tamo out of this field. Tamo's actions show (on hover or focus) only on a plain `text` field, with\nthe AI module installed and Tamo on for the screen and the field (ADR 0507); never on a password, phone or email.",
+          "description": "False to leave the assistant out of this field. The assistant's actions show (on hover or focus) only on a plain `text` field, with\nthe AI module installed and the assistant on for the screen and the field (ADR 0507); never on a password, phone or email.",
           "name": "ai",
           "required": false,
           "source": "stackra",

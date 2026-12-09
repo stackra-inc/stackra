@@ -1639,55 +1639,55 @@
         "description": "Every action carries its keys: a hint beside it or in its tooltip, a ? cheat sheet, and remapping for each person.",
         "keywords": "keyboard shortcuts, hotkeys, kbd, cheat sheet, remap"
       },
-      "tamo_button": {
-        "title": "Tamo button",
-        "description": "The Ask Tamo action button: a brand-gradient glow border, a shimmer while Tamo works, three sizes and an icon-only form for fields.",
-        "keywords": "ai, tamo, ask tamo, assistant, glow, button"
+      "assistant_button": {
+        "title": "Assistant button",
+        "description": "The Ask AI action button: a brand-gradient glow border, a shimmer while the assistant works, three sizes and an icon-only form for fields.",
+        "keywords": "ai, assistant, ask assistant, assistant, glow, button"
       },
-      "tamo_menu": {
-        "title": "Tamo menu",
-        "description": "Tamo's text actions: rewrite, shorten, expand, fix grammar, translate between English and Arabic, tone, and the actions modules add.",
-        "keywords": "ai, tamo, rewrite, translate, tone, grammar"
+      "assistant_menu": {
+        "title": "Assistant menu",
+        "description": "The assistant's text actions: rewrite, shorten, expand, fix grammar, translate between English and Arabic, tone, and the actions modules add.",
+        "keywords": "ai, assistant, rewrite, translate, tone, grammar"
       },
-      "tamo_ghost_text": {
-        "title": "Tamo ghost text",
-        "description": "Tamo's suggestion drawn under the field: Tab accepts it, Escape dismisses it; on a phone, Accept and Dismiss.",
-        "keywords": "ai, tamo, autocomplete, suggestion, ghost text, continue writing"
+      "assistant_ghost_text": {
+        "title": "Assistant ghost text",
+        "description": "The assistant's suggestion drawn under the field: Tab accepts it, Escape dismisses it; on a phone, Accept and Dismiss.",
+        "keywords": "ai, assistant, autocomplete, suggestion, ghost text, continue writing"
       },
-      "tamo_draft_review": {
-        "title": "Tamo draft review",
-        "description": "The text before and Tamo's draft after, with Accept, Edit and Discard; nothing changes until the person accepts.",
-        "keywords": "ai, tamo, draft, review, accept, diff"
+      "assistant_draft_review": {
+        "title": "Assistant draft review",
+        "description": "The text before and the assistant's draft after, with Accept, Edit and Discard; nothing changes until the person accepts.",
+        "keywords": "ai, assistant, draft, review, accept, diff"
       },
-      "tamo_ask_box": {
-        "title": "Tamo ask box",
-        "description": "Ask in words, get a structured proposal: the person writes what they want, Tamo proposes, Apply or Discard.",
-        "keywords": "ai, tamo, natural language, ask in words, proposal"
+      "assistant_ask_box": {
+        "title": "Assistant ask box",
+        "description": "Ask in words, get a structured proposal: the person writes what they want, the assistant proposes, Apply or Discard.",
+        "keywords": "ai, assistant, natural language, ask in words, proposal"
       },
-      "tamo_marker": {
-        "title": "Tamo marker",
-        "description": "The AI-made marker: Made with Tamo on content, or Filled by Tamo, check it on a field awaiting the person's check.",
-        "keywords": "ai, tamo, provenance, generated, review, label"
+      "assistant_marker": {
+        "title": "Assistant marker",
+        "description": "The AI-made marker: Made with the assistant on content, or Filled by the assistant, check it on a field awaiting the person's check.",
+        "keywords": "ai, assistant, provenance, generated, review, label"
       },
-      "tamo_status_line": {
-        "title": "Tamo status",
-        "description": "The one working, Stop, error and Try again line every Tamo part shares, read out politely.",
-        "keywords": "ai, tamo, loading, stop, retry, error"
+      "assistant_status_line": {
+        "title": "Assistant status",
+        "description": "The one working, Stop, error and Try again line every assistant part shares, read out politely.",
+        "keywords": "ai, assistant, loading, stop, retry, error"
       },
-      "tamo_launcher": {
-        "title": "Tamo launcher",
-        "description": "The Ask Tamo button with its shortcut, and the side panel that knows the screen you are on.",
-        "keywords": "ai, tamo, assistant, side panel, copilot, shortcut"
+      "assistant_launcher": {
+        "title": "Assistant launcher",
+        "description": "The Ask AI button with its shortcut, and the side panel that knows the screen you are on.",
+        "keywords": "ai, assistant, assistant, side panel, copilot, shortcut"
       },
-      "tamo_collection_tools": {
-        "title": "Tamo collection tools",
-        "description": "Tamo on a table: filter and sort in words, summarise the selected rows, fill a column, each previewed before it applies.",
-        "keywords": "ai, tamo, table, summarise, fill column, filter in words"
+      "assistant_collection_tools": {
+        "title": "Assistant collection tools",
+        "description": "The assistant on a table: filter and sort in words, summarise the selected rows, fill a column, each previewed before it applies.",
+        "keywords": "ai, assistant, table, summarise, fill column, filter in words"
       },
-      "tamo_provider": {
-        "title": "Tamo provider",
-        "description": "The AI kit's Tamo provider: it fills every Tamo part on a screen through a client, with per-workspace settings and an offline mock.",
-        "keywords": "ai, tamo, provider, settings, kit, mock"
+      "assistant_provider": {
+        "title": "Assistant provider",
+        "description": "The AI kit's assistant provider: it fills every assistant part on a screen through a client, with per-workspace settings and an offline mock.",
+        "keywords": "ai, assistant, provider, settings, kit, mock"
       },
       "can": {
         "title": "Can",
@@ -2182,8 +2182,8 @@
         "live": {
           "title": "Try it"
         },
-        "tamo": {
-          "title": "Ask Tamo"
+        "assistant": {
+          "title": "Ask AI"
         }
       },
       "form_field": {
@@ -2292,8 +2292,8 @@
         "live": {
           "title": "Try it"
         },
-        "tamo": {
-          "title": "Ask Tamo"
+        "assistant": {
+          "title": "Ask AI"
         }
       },
       "text_field": {
@@ -2315,8 +2315,8 @@
         "live": {
           "title": "Try it"
         },
-        "tamo": {
-          "title": "Ask Tamo"
+        "assistant": {
+          "title": "Ask AI"
         }
       },
       "checkbox": {
@@ -2500,8 +2500,8 @@
         "presets": {
           "title": "Quick dates"
         },
-        "tamo": {
-          "title": "Ask Tamo"
+        "assistant": {
+          "title": "Ask AI"
         }
       },
       "accordion": {
@@ -2703,8 +2703,8 @@
         "url_state": {
           "title": "Search, filters, sort and page in the address"
         },
-        "tamo": {
-          "title": "Ask Tamo"
+        "assistant": {
+          "title": "Ask AI"
         }
       },
       "filter_bar": {
@@ -2726,8 +2726,8 @@
         "refused": {
           "title": "A refused filter"
         },
-        "tamo": {
-          "title": "Ask Tamo"
+        "assistant": {
+          "title": "Ask AI"
         }
       },
       "list": {
@@ -4490,8 +4490,8 @@
         "launcher": {
           "title": "Go to and create"
         },
-        "tamo": {
-          "title": "Ask Tamo"
+        "assistant": {
+          "title": "Ask AI"
         }
       },
       "toc_rail": {
@@ -4553,8 +4553,8 @@
         "hijri": {
           "title": "Hijri calendar"
         },
-        "tamo": {
-          "title": "Ask Tamo"
+        "assistant": {
+          "title": "Ask AI"
         }
       },
       "year_picker": {
@@ -5056,8 +5056,8 @@
         "mobile_cards": {
           "title": "Cards on a narrow screen"
         },
-        "tamo": {
-          "title": "Ask Tamo"
+        "assistant": {
+          "title": "Ask AI"
         }
       },
       "period_picker": {
@@ -5611,52 +5611,52 @@
           "title": "Shortcut settings"
         }
       },
-      "tamo_button": {
+      "assistant_button": {
         "states": {
           "title": "States"
         }
       },
-      "tamo_menu": {
+      "assistant_menu": {
         "actions": {
           "title": "Actions"
         }
       },
-      "tamo_ghost_text": {
+      "assistant_ghost_text": {
         "continue": {
           "title": "Continue writing"
         }
       },
-      "tamo_draft_review": {
+      "assistant_draft_review": {
         "review": {
           "title": "Review"
         }
       },
-      "tamo_ask_box": {
+      "assistant_ask_box": {
         "dates": {
           "title": "Dates in words"
         }
       },
-      "tamo_marker": {
+      "assistant_marker": {
         "kinds": {
           "title": "Kinds"
         }
       },
-      "tamo_status_line": {
+      "assistant_status_line": {
         "states": {
           "title": "States"
         }
       },
-      "tamo_launcher": {
+      "assistant_launcher": {
         "panel": {
           "title": "Panel"
         }
       },
-      "tamo_collection_tools": {
+      "assistant_collection_tools": {
         "orders": {
           "title": "Orders"
         }
       },
-      "tamo_provider": {
+      "assistant_provider": {
         "settings": {
           "title": "Settings"
         }
@@ -6342,7 +6342,7 @@
         "tags": "Transparency · Prompts · Approvals",
         "what": "Components for working with AI assistants.",
         "when": "Use them wherever an assistant writes, suggests or acts.",
-        "how": "Generated content is always labelled, streaming text is announced politely and Arabic replies render with full shaping."
+        "how": "Generated content is always labelled, streaming text is announced politely and Arabic replies render with full shaping. A product gives the assistant its own name, mark and words; by default they are neutral."
       }
     },
     "component": {
@@ -9550,85 +9550,85 @@
           "when": "Use it on any action people repeat: saving, creating, moving between records, filtering.",
           "rtl": "Keys stay Latin and read left to right in Arabic; next and previous arrows swap sides."
         },
-        "tamo_button": {
-          "headline": "Tamo's button, in Tamo's colours.",
-          "intro": "One button for every AI action: the brand gradient glows round it, and a shimmer runs while Tamo works.",
+        "assistant_button": {
+          "headline": "The assistant's button, in the assistant's colours.",
+          "intro": "One button for every AI action: the brand gradient glows round it, and a shimmer runs while the assistant works.",
           "tags": "AI · Brand gradient · Shimmer",
-          "what": "Part of the Ask Tamo layer: the design system draws it, and the AI module fills it.",
-          "when": "Wherever Tamo saves real work: text, tables, forms, dates, never on passwords, money or numbers.",
-          "rtl": "Mirrors in Arabic; Tamo's mark keeps its shape, and Arabic drafts keep their direction."
+          "what": "Part of the Ask AI layer: the design system draws it, and the AI module fills it.",
+          "when": "Wherever the assistant saves real work: text, tables, forms, dates, never on passwords, money or numbers.",
+          "rtl": "Mirrors in Arabic; the assistant's mark keeps its shape, and Arabic drafts keep their direction."
         },
-        "tamo_menu": {
+        "assistant_menu": {
           "headline": "Better words, one menu away.",
           "intro": "Rewrite, shorten, expand, fix the grammar, translate or change the tone; each result comes back as a draft to review.",
           "tags": "AI · Text actions · English and Arabic",
-          "what": "Part of the Ask Tamo layer: the design system draws it, and the AI module fills it.",
-          "when": "Wherever Tamo saves real work: text, tables, forms, dates, never on passwords, money or numbers.",
-          "rtl": "Mirrors in Arabic; Tamo's mark keeps its shape, and Arabic drafts keep their direction."
+          "what": "Part of the Ask AI layer: the design system draws it, and the AI module fills it.",
+          "when": "Wherever the assistant saves real work: text, tables, forms, dates, never on passwords, money or numbers.",
+          "rtl": "Mirrors in Arabic; the assistant's mark keeps its shape, and Arabic drafts keep their direction."
         },
-        "tamo_ghost_text": {
-          "headline": "Tamo finishes the thought; you decide.",
+        "assistant_ghost_text": {
+          "headline": "The assistant finishes the thought; you decide.",
           "intro": "The suggestion waits under the field in a muted colour. Tab takes it, Escape or typing on drops it.",
           "tags": "AI · Autocomplete · Keyboard",
-          "what": "Part of the Ask Tamo layer: the design system draws it, and the AI module fills it.",
-          "when": "Wherever Tamo saves real work: text, tables, forms, dates, never on passwords, money or numbers.",
-          "rtl": "Mirrors in Arabic; Tamo's mark keeps its shape, and Arabic drafts keep their direction."
+          "what": "Part of the Ask AI layer: the design system draws it, and the AI module fills it.",
+          "when": "Wherever the assistant saves real work: text, tables, forms, dates, never on passwords, money or numbers.",
+          "rtl": "Mirrors in Arabic; the assistant's mark keeps its shape, and Arabic drafts keep their direction."
         },
-        "tamo_draft_review": {
+        "assistant_draft_review": {
           "headline": "See the change before it lands.",
-          "intro": "The text before and Tamo's draft side by side; accept it, edit it first, or discard it.",
+          "intro": "The text before and the assistant's draft side by side; accept it, edit it first, or discard it.",
           "tags": "AI · Review · Undo",
-          "what": "Part of the Ask Tamo layer: the design system draws it, and the AI module fills it.",
-          "when": "Wherever Tamo saves real work: text, tables, forms, dates, never on passwords, money or numbers.",
-          "rtl": "Mirrors in Arabic; Tamo's mark keeps its shape, and Arabic drafts keep their direction."
+          "what": "Part of the Ask AI layer: the design system draws it, and the AI module fills it.",
+          "when": "Wherever the assistant saves real work: text, tables, forms, dates, never on passwords, money or numbers.",
+          "rtl": "Mirrors in Arabic; the assistant's mark keeps its shape, and Arabic drafts keep their direction."
         },
-        "tamo_ask_box": {
+        "assistant_ask_box": {
           "headline": "Say it in words; review the result.",
-          "intro": "People write what they want, Tamo turns it into chips, values or a date, and nothing applies until they press Apply.",
+          "intro": "People write what they want, the assistant turns it into chips, values or a date, and nothing applies until they press Apply.",
           "tags": "AI · Natural language · Proposal",
-          "what": "Part of the Ask Tamo layer: the design system draws it, and the AI module fills it.",
-          "when": "Wherever Tamo saves real work: text, tables, forms, dates, never on passwords, money or numbers.",
-          "rtl": "Mirrors in Arabic; Tamo's mark keeps its shape, and Arabic drafts keep their direction."
+          "what": "Part of the Ask AI layer: the design system draws it, and the AI module fills it.",
+          "when": "Wherever the assistant saves real work: text, tables, forms, dates, never on passwords, money or numbers.",
+          "rtl": "Mirrors in Arabic; the assistant's mark keeps its shape, and Arabic drafts keep their direction."
         },
-        "tamo_marker": {
-          "headline": "Always clear what Tamo made.",
-          "intro": "Content Tamo wrote carries Tamo's mark, and a field Tamo filled asks for a check until the person keeps it.",
+        "assistant_marker": {
+          "headline": "Always clear what the assistant made.",
+          "intro": "Content the assistant wrote carries the assistant's mark, and a field the assistant filled asks for a check until the person keeps it.",
           "tags": "AI · Provenance · Review",
-          "what": "Part of the Ask Tamo layer: the design system draws it, and the AI module fills it.",
-          "when": "Wherever Tamo saves real work: text, tables, forms, dates, never on passwords, money or numbers.",
-          "rtl": "Mirrors in Arabic; Tamo's mark keeps its shape, and Arabic drafts keep their direction."
+          "what": "Part of the Ask AI layer: the design system draws it, and the AI module fills it.",
+          "when": "Wherever the assistant saves real work: text, tables, forms, dates, never on passwords, money or numbers.",
+          "rtl": "Mirrors in Arabic; the assistant's mark keeps its shape, and Arabic drafts keep their direction."
         },
-        "tamo_status_line": {
+        "assistant_status_line": {
           "headline": "One way to wait, stop and retry.",
-          "intro": "Every Tamo part says it is working the same way, offers Stop, and offers Try again when something fails.",
+          "intro": "Every assistant part says it is working the same way, offers Stop, and offers Try again when something fails.",
           "tags": "AI · Status · Live region",
-          "what": "Part of the Ask Tamo layer: the design system draws it, and the AI module fills it.",
-          "when": "Wherever Tamo saves real work: text, tables, forms, dates, never on passwords, money or numbers.",
-          "rtl": "Mirrors in Arabic; Tamo's mark keeps its shape, and Arabic drafts keep their direction."
+          "what": "Part of the Ask AI layer: the design system draws it, and the AI module fills it.",
+          "when": "Wherever the assistant saves real work: text, tables, forms, dates, never on passwords, money or numbers.",
+          "rtl": "Mirrors in Arabic; the assistant's mark keeps its shape, and Arabic drafts keep their direction."
         },
-        "tamo_launcher": {
-          "headline": "Ask Tamo about the screen you are on.",
+        "assistant_launcher": {
+          "headline": "Ask AI about the screen you are on.",
           "intro": "The launcher opens a side panel that knows the current screen; the command palette can open it with a question.",
           "tags": "AI · Side panel · Mod+J",
-          "what": "Part of the Ask Tamo layer: the design system draws it, and the AI module fills it.",
-          "when": "Wherever Tamo saves real work: text, tables, forms, dates, never on passwords, money or numbers.",
-          "rtl": "Mirrors in Arabic; Tamo's mark keeps its shape, and Arabic drafts keep their direction."
+          "what": "Part of the Ask AI layer: the design system draws it, and the AI module fills it.",
+          "when": "Wherever the assistant saves real work: text, tables, forms, dates, never on passwords, money or numbers.",
+          "rtl": "Mirrors in Arabic; the assistant's mark keeps its shape, and Arabic drafts keep their direction."
         },
-        "tamo_collection_tools": {
+        "assistant_collection_tools": {
           "headline": "Ask your table in plain words.",
           "intro": "Filter and sort by saying it, summarise what you selected, or fill a column; every result is previewed first.",
           "tags": "AI · Data · Preview first",
-          "what": "Part of the Ask Tamo layer: the design system draws it, and the AI module fills it.",
-          "when": "Wherever Tamo saves real work: text, tables, forms, dates, never on passwords, money or numbers.",
-          "rtl": "Mirrors in Arabic; Tamo's mark keeps its shape, and Arabic drafts keep their direction."
+          "what": "Part of the Ask AI layer: the design system draws it, and the AI module fills it.",
+          "when": "Wherever the assistant saves real work: text, tables, forms, dates, never on passwords, money or numbers.",
+          "rtl": "Mirrors in Arabic; the assistant's mark keeps its shape, and Arabic drafts keep their direction."
         },
-        "tamo_provider": {
-          "headline": "Tamo for a whole screen, switched by settings.",
-          "intro": "The AI module's provider fills every Tamo part on the screen; whether Tamo is on is the workspace's setting, not code.",
+        "assistant_provider": {
+          "headline": "The assistant for a whole screen, switched by settings.",
+          "intro": "The AI module's provider fills every assistant part on the screen; whether the assistant is on is the workspace's setting, not code.",
           "tags": "AI kit · Provider · Settings",
-          "what": "Part of the Ask Tamo layer: the design system draws it, and the AI module fills it.",
-          "when": "Wherever Tamo saves real work: text, tables, forms, dates, never on passwords, money or numbers.",
-          "rtl": "Mirrors in Arabic; Tamo's mark keeps its shape, and Arabic drafts keep their direction."
+          "what": "Part of the Ask AI layer: the design system draws it, and the AI module fills it.",
+          "when": "Wherever the assistant saves real work: text, tables, forms, dates, never on passwords, money or numbers.",
+          "rtl": "Mirrors in Arabic; the assistant's mark keeps its shape, and Arabic drafts keep their direction."
         },
         "can": {
           "headline": "Show it only to those who may use it.",

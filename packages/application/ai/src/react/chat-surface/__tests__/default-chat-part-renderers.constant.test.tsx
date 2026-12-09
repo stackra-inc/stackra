@@ -1,6 +1,6 @@
 /**
  * Stackra file contract:
- * Purpose: proves the default Tamo part renderers through `renderChatParts`: a table draws its headers and cells, a KPI
+ * Purpose: proves the default assistant part renderers through `renderChatParts`: a table draws its headers and cells, a KPI
  *          its value, a question answers through `onAnswer` (and is read-only without it), suggestions send through
  *          `onSend`, each chart kind draws its captioned data table, an artifact is a file card that opens and
  *          downloads through the host with its id and version, a host renderer wins over the default, and a malformed
@@ -22,11 +22,11 @@ import { renderChatParts } from "#react/chat-surface/render-chat-parts.function"
 /** One turn's parts, as the AI SDK types them. */
 type Parts = readonly UIMessagePart<UIDataTypes, UITools>[];
 
-/** Draws one Tamo data part of `kind` with `data`. */
+/** Draws one assistant data part of `kind` with `data`. */
 const draw = (kind: string, data: unknown, options: Partial<ChatPartOptions> = {}) =>
   render(
     <>
-      {renderChatParts([{ type: `data-tamo-${kind}`, data }] as unknown as Parts, {
+      {renderChatParts([{ type: `data-assistant-${kind}`, data }] as unknown as Parts, {
         isWriting: false,
         ...options,
       })}
@@ -136,21 +136,21 @@ describe("defaultChatPartRenderers", () => {
 
   it("draws nothing for a malformed part and never throws", () => {
     const parts = [
-      { type: "data-tamo-table", data: { columns: "Order", rows: [] } },
-      { type: "data-tamo-table", data: { columns: [{ id: 1 }], rows: [{}] } },
+      { type: "data-assistant-table", data: { columns: "Order", rows: [] } },
+      { type: "data-assistant-table", data: { columns: [{ id: 1 }], rows: [{}] } },
       {
-        type: "data-tamo-chart",
+        type: "data-assistant-chart",
         data: { kind: "radar", x: "m", series: [{ field: "s", label: "S" }], rows: [] },
       },
-      { type: "data-tamo-kpi", data: { metrics: [{ label: 1, value: "x" }] } },
-      { type: "data-tamo-question", data: { id: "q1" } },
-      { type: "data-tamo-suggestions", data: { items: [1, null] } },
-      { type: "data-tamo-widget_ref", data: { widgetKey: "orders.kpis" } },
-      { type: "data-tamo-form", data: { actionKey: "orders.order.create", values: {} } },
-      { type: "data-tamo-artifact", data: { artifactId: "art_1", name: "x", version: 0 } },
-      { type: "data-tamo-artifact", data: { name: "x", kind: "csv", version: 1 } },
-      { type: "data-tamo-kpi", data: null },
-      { type: "data-tamo-question" },
+      { type: "data-assistant-kpi", data: { metrics: [{ label: 1, value: "x" }] } },
+      { type: "data-assistant-question", data: { id: "q1" } },
+      { type: "data-assistant-suggestions", data: { items: [1, null] } },
+      { type: "data-assistant-widget_ref", data: { widgetKey: "orders.kpis" } },
+      { type: "data-assistant-form", data: { actionKey: "orders.order.create", values: {} } },
+      { type: "data-assistant-artifact", data: { artifactId: "art_1", name: "x", version: 0 } },
+      { type: "data-assistant-artifact", data: { name: "x", kind: "csv", version: 1 } },
+      { type: "data-assistant-kpi", data: null },
+      { type: "data-assistant-question" },
     ] as unknown as Parts;
     const { container } = render(<>{renderChatParts(parts, { isWriting: false })}</>);
     expect(container.innerHTML).toBe("");

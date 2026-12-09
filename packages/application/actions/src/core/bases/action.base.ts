@@ -11,8 +11,7 @@
  *                     unit); ADR 0136; ADR 0138 (as amended); ADR 0338 (decision 5: `offline.cap`); ADR 0337
  *                     (decisions 4 and 5: `accepts`); ADR 0360 (decision 4: the tool default); ADR 0099 (decision 2:
  *                     `effects`); STA-813 (`approval`; ADR 0509 for the declared stage); ADR 0406 (`stepUp`);
- *                     ADR 0098 (`credentials: "ignore"`, on an anonymous-only action only); Tamo spec
- *                     generative-ui-tools-artifacts (G1b: `stream`, `stream_not_replayable`); STA-3604 (`rateLimit`
+ *                     ADR 0098 (`credentials: "ignore"`, on an anonymous-only action only); spec *                     generative-ui-tools-artifacts (G1b: `stream`, `stream_not_replayable`); STA-3604 (`rateLimit`
  *                     takes `{ perMinute }` or `{ max, windowSeconds }`).
  */
 import { createKind } from "@stackra/container";

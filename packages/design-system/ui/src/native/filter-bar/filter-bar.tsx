@@ -28,7 +28,7 @@ import { ScrollView, View } from "react-native";
 
 import { UI_KEYS } from "#core/constants/ui-keys.constant";
 import { useQuickFilters } from "#react/hooks/use-quick-filters";
-import { useUiText } from "#react/hooks/use-ui-text";
+import { useAssistantText } from "#react/hooks/use-assistant-text";
 import type { CollectionItem } from "#contracts/types/collection-item.type";
 import type { FilterDefinition } from "#contracts/types/filter-definition.type";
 import { collectionRuleFieldsOf } from "#core/functions/collection-rule-fields-of.function";
@@ -36,9 +36,9 @@ import { filterChipTextOf } from "#core/functions/filter-chip-text-of.function";
 import { filterChipWordsOf } from "#core/functions/filter-chip-words-of.function";
 import { quickFilterIdOf } from "#core/functions/quick-filter-id-of.function";
 import { conditionChipTextOf } from "#core/functions/condition-chip-text-of.function";
-import { TAMO_KEYS } from "#core/constants/tamo-keys.constant";
-import { useTamo } from "#react/hooks/use-tamo";
-import type { TamoTasks } from "#contracts/types/tamo-tasks.type";
+import { ASSISTANT_KEYS } from "#core/constants/assistant-keys.constant";
+import { useAssistant } from "#react/hooks/use-assistant";
+import type { AssistantTasks } from "#contracts/types/assistant-tasks.type";
 import { Button } from "#native/button/button";
 import { CloseButton } from "#native/close-button/close-button";
 import { useDesignSystem } from "#native/design-system-provider/use-design-system";
@@ -48,8 +48,8 @@ import { FilterEditor } from "#native/filter-bar/filter-editor";
 import { IconButton } from "#native/icon-button/icon-button";
 import { RuleBuilder } from "#native/rule-builder/rule-builder";
 import { SearchField } from "#native/search-field/search-field";
-import { TamoAskBox } from "#native/tamo-ask-box/tamo-ask-box";
-import { TamoButton } from "#native/tamo-button/tamo-button";
+import { AssistantAskBox } from "#native/assistant-ask-box/assistant-ask-box";
+import { AssistantButton } from "#native/assistant-button/assistant-button";
 import { Text } from "#native/text/text";
 import { Tooltip } from "#native/tooltip/tooltip";
 import type { FilterBarProps } from "#native/filter-bar/filter-bar.props";
@@ -59,7 +59,7 @@ type Sheet =
   | { readonly mode: "add" }
   | { readonly mode: "advanced" }
   | { readonly mode: "edit"; readonly id: string }
-  | { readonly mode: "tamo" }
+  | { readonly mode: "assistant" }
   | null;
 
 /** The hit area added around a small button, so a touch target is at least 24 points (WCAG 2.5.8). */
@@ -101,7 +101,7 @@ export function FilterBar<TItem extends CollectionItem = CollectionItem>({
   accessibilityLabel,
   ...rest
 }: FilterBarProps<TItem>): ReactElement {
-  const t = useUiText();
+  const t = useAssistantText();
   const { locale } = useDesignSystem();
   const [sheet, setSheet] = useState<Sheet>(null);
   const {
@@ -124,18 +124,18 @@ export function FilterBar<TItem extends CollectionItem = CollectionItem>({
   const editing = editingId === null ? undefined : definitionOf(editingId);
 
   const close = () => setSheet(null);
-  const tamo = useTamo();
+  const assistant = useAssistant();
   const title =
-    sheet?.mode === "tamo"
-      ? t(TAMO_KEYS.ui.tamo.ask)
+    sheet?.mode === "assistant"
+      ? t(ASSISTANT_KEYS.ui.assistant.ask)
       : sheet?.mode === "advanced"
         ? t(UI_KEYS.ui.filter_bar.advanced)
         : (editing?.label ?? t(UI_KEYS.ui.filter_bar.add));
-  const conditionText = (condition: TamoTasks["filter"]["output"]["conditions"][number]) =>
+  const conditionText = (condition: AssistantTasks["filter"]["output"]["conditions"][number]) =>
     conditionChipTextOf(condition, collection.columns, (operator) =>
       t(UI_KEYS.ui.rule_operator[operator]),
     );
-  const applyProposal = ({ conditions, sort }: TamoTasks["filter"]["output"]) => {
+  const applyProposal = ({ conditions, sort }: AssistantTasks["filter"]["output"]) => {
     const ids = new Set(conditions.map((condition) => condition.id));
     collection.setFilter({
       ...topFilter,
@@ -202,7 +202,9 @@ export function FilterBar<TItem extends CollectionItem = CollectionItem>({
         showsHorizontalScrollIndicator={false}
         contentContainerClassName="items-center gap-2"
       >
-        {tamo ? <TamoButton size="sm" onPress={() => setSheet({ mode: "tamo" })} /> : null}
+        {assistant ? (
+          <AssistantButton size="sm" onPress={() => setSheet({ mode: "assistant" })} />
+        ) : null}
         <Button
           variant="outline"
           size="sm"
@@ -266,12 +268,12 @@ export function FilterBar<TItem extends CollectionItem = CollectionItem>({
           <Drawer.Title>{title}</Drawer.Title>
         </Drawer.Header>
         <Drawer.Body>
-          {sheet?.mode === "tamo" && tamo ? (
-            <TamoAskBox
-              placeholder={t(TAMO_KEYS.ui.tamo.filter_placeholder)}
+          {sheet?.mode === "assistant" && assistant ? (
+            <AssistantAskBox
+              placeholder={t(ASSISTANT_KEYS.ui.assistant.filter_placeholder)}
               isAutoFocus
               onAsk={(text, signal) =>
-                tamo
+                assistant
                   .run(
                     "filter",
                     {
@@ -301,14 +303,14 @@ export function FilterBar<TItem extends CollectionItem = CollectionItem>({
                   ))}
                   {proposal.sort.map((key) => (
                     <Chip key={`sort:${key.column}`} variant="secondary">
-                      {t(TAMO_KEYS.ui.tamo.sort_by, {
+                      {t(ASSISTANT_KEYS.ui.assistant.sort_by, {
                         label:
                           collection.columns.find((column) => column.id === key.column)?.label ??
                           key.column,
                         direction: t(
                           key.direction === "descending"
-                            ? TAMO_KEYS.ui.tamo.descending
-                            : TAMO_KEYS.ui.tamo.ascending,
+                            ? ASSISTANT_KEYS.ui.assistant.descending
+                            : ASSISTANT_KEYS.ui.assistant.ascending,
                         ),
                       })}
                     </Chip>
