@@ -7,11 +7,16 @@
  *          unreadable URL are denied with one `denied` entry and nothing sent; a response past the size cap is denied
  *          as `too_large`; an upstream failure is audited with status 0; a failing audit rejects the request; a CONNECT
  *          tunnel is checked and audited when it closes; a reference with no policy is denied as `no_policy`.
- * Boundary: test only; the global `fetch` is replaced, so nothing leaves the process.
+ *          A server that never answers, or that stops sending its body, is cut off at exactly
+ *          `sandbox.egress.timeoutMs` as `RequestTimedOutError`, and still audited with status 0 or the answered one.
+ * Boundary: test only; the global `fetch` is replaced (it receives one `Request`), so nothing leaves the process, and
+ *           fake timers stand in for the wait.
  * Runtime: node (vitest)
- * Governing contract: ADR 0022; ADR 0543 (decisions 4 and 8).
+ * Governing contract: ADR 0022; ADR 0543 (decisions 4 and 8); ADR 0260 (amendment 2026-12-09, STA-3923).
  */
+import { isRefusal } from "@stackra/errors";
 import { afterEach, describe, expect, it } from "@stackra/testing";
+import { RequestTimedOutError } from "@stackra/transport";
 import { vi } from "vitest";
 
 import { EgressDeniedError } from "#core/errors/egress-denied.error";
@@ -20,6 +25,7 @@ import { POLICY, egressGateway, stubFetch } from "#core/__tests__/fixtures/egres
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  vi.useRealTimers();
 });
 
 describe(EgressGateway, () => {
@@ -84,7 +90,8 @@ describe(EgressGateway, () => {
       POLICY,
     );
     expect(seen[0]?.url).toBe("https://api.github.com/user");
-    expect(seen[0]?.init.headers).toEqual({ authorization: "Bearer secret-token" });
+    // the Request adds a content-type for a string body, as the platform did on the wire
+    expect(seen[0]?.init.headers).toMatchObject({ authorization: "Bearer secret-token" });
     expect(seen[0]?.init.body).toBe("{}");
     expect(audit.entries[0]).toMatchObject({ credential: true, bytesOut: 2, status: 200 });
     expect(JSON.stringify(audit.entries)).not.toContain("secret-token");
@@ -127,7 +134,7 @@ describe(EgressGateway, () => {
     ).rejects.toMatchObject({ reason: "too_large" });
     await expect(
       gateway.send({ url: "https://registry.npmjs.org/down", method: "GET", headers: {} }, POLICY),
-    ).rejects.toThrow("fetch failed");
+    ).rejects.toMatchObject({ code: "upstream_unreachable" });
     expect(audit.entries.map((entry) => [entry.decision, entry.reason, entry.status])).toEqual([
       ["denied", "too_large", 200],
       ["allowed", undefined, 0],
@@ -185,6 +192,44 @@ describe(EgressGateway, () => {
     ).toEqual([
       ["task_x", "", "api.github.com", "no_policy"],
       ["task_7", "ten_42", "rebind.example", "floor"],
+    ]);
+  });
+  it("cuts off a server that never answers at exactly the configured timeoutMs, and audits it", async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal(
+      "fetch",
+      (request: Request) =>
+        new Promise<Response>((_resolve, reject) => {
+          request.signal.addEventListener(
+            "abort",
+            () => reject(new DOMException("The operation was aborted.", "AbortError")),
+            { once: true },
+          );
+        }),
+    );
+    const { gateway, audit } = egressGateway({ egress: { timeoutMs: 4000 } });
+    const sending = gateway
+      .send({ url: "https://registry.npmjs.org/slow", method: "GET", headers: {} }, POLICY)
+      .catch((error: unknown) => error);
+    await vi.advanceTimersByTimeAsync(4000);
+    expect(isRefusal(await sending, RequestTimedOutError)).toBe(true);
+    expect(audit.entries.map((entry) => [entry.decision, entry.status])).toEqual([["allowed", 0]]);
+  });
+
+  it("cuts off a body that stops arriving at the configured timeoutMs, keeping the answered status", async () => {
+    vi.useFakeTimers();
+    stubFetch([
+      () =>
+        new Response(new ReadableStream<Uint8Array>({ start: () => undefined }), { status: 200 }),
+    ]);
+    const { gateway, audit } = egressGateway({ egress: { timeoutMs: 3000 } });
+    const sending = gateway
+      .send({ url: "https://registry.npmjs.org/drip", method: "GET", headers: {} }, POLICY)
+      .catch((error: unknown) => error);
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(isRefusal(await sending, RequestTimedOutError)).toBe(true);
+    expect(audit.entries.map((entry) => [entry.decision, entry.status])).toEqual([
+      ["allowed", 200],
     ]);
   });
 });

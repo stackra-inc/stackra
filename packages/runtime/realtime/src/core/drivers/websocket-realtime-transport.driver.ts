@@ -3,16 +3,20 @@
  * Purpose: the `websocket` driver of the `RealtimeTransport` port: each link opens a `WebSocket` to `REALTIME_PATH`
  *          and, when the socket closes before it ever opened (a network or proxy that blocks sockets, or a service on
  *          the `sse` driver), falls back to a server-sent-events stream over `fetch` with the same one-time token.
- * Boundary: uses the platform's global `WebSocket` and `fetch` (browsers, React Native, Node 22+), so one driver
- *           serves web, desktop and mobile; the stream is read with `@stackra/transport`'s `readServerSentEvents`.
+ * Boundary: uses the platform's global `WebSocket` and `@stackra/transport`'s `outboundFetch` (browsers, React Native,
+ *           Node 22+), so one driver serves web, desktop and mobile; the fallback waits `RealtimeConfig.streamTimeout`
+ *           (10 seconds by default) for the server's response headers, once (the connection's own backoff retries),
+ *           and a stream that has started is never cut by it. The stream is read with `readServerSentEvents`.
  *           Malformed frames and events other than `refresh` are dropped. The fallback is decided per link, so a
  *           passing network glitch never pins a client to SSE. A link the caller closes reports nothing.
  * Runtime: isomorphic
- * Governing contract: ADR 0225 (decision 1: WebSocket with an SSE fallback); ADR 0260 (transport helpers).
+ * Governing contract: ADR 0225 (decision 1: WebSocket with an SSE fallback); ADR 0260 (transport helpers; amendment
+ *                     2026-12-09, STA-3923: the fallback request is bounded by configuration).
  */
 import { Driver } from "@stackra/container";
-import { readServerSentEvents } from "@stackra/transport";
+import { outboundFetch, readServerSentEvents } from "@stackra/transport";
 
+import type { RealtimeConfig } from "#config/realtime.config";
 import { RealtimeTransport } from "#contracts/ports/realtime-transport.port";
 import type { RealtimeLink } from "#contracts/types/realtime-link.type";
 import type { RealtimeLinkHandlers } from "#contracts/types/realtime-link-handlers.type";
@@ -27,6 +31,17 @@ import { realtimeUrl } from "#core/functions/realtime-url.function";
  * const link = transport.open({ origin: "https://api.acme.example", token }, handlers);
  */
 export class WebsocketRealtimeTransportDriver extends Driver(RealtimeTransport) {
+  /** The configuration holding the fallback's timeout. */
+  private readonly config: RealtimeConfig;
+
+  /**
+   * @param config - the realtime configuration; its `streamTimeout` bounds the event-stream fallback's first answer.
+   */
+  constructor(config: RealtimeConfig) {
+    super();
+    this.config = config;
+  }
+
   /**
    * Opens a socket to `target`; falls back to the event stream when it closes unopened.
    *
@@ -69,7 +84,12 @@ export class WebsocketRealtimeTransportDriver extends Driver(RealtimeTransport) 
     let closed = false;
     const run = async (): Promise<void> => {
       try {
-        const response = await fetch(realtimeUrl(target, "http"), {
+        const response = await outboundFetch(realtimeUrl(target, "http"), {
+          name: "realtime.stream",
+          // The wait for the response headers only: outboundFetch never cuts a stream that has started.
+          timeout: this.config.streamTimeout,
+          // Once: a failed link reports `onClose` and the connection reconnects on its own backoff.
+          attempts: 1,
           headers: { accept: "text/event-stream" },
           signal: abort.signal,
         });

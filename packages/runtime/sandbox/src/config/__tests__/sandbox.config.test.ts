@@ -13,6 +13,7 @@ import { readFileSync } from "node:fs";
 
 import { buildConfig } from "@stackra/config";
 import { SecretStore } from "@stackra/config/contracts";
+import { Duration } from "@stackra/contracts";
 import { describe, expect, it } from "@stackra/testing";
 
 import { SandboxConfig } from "#config/sandbox.config";
@@ -47,14 +48,25 @@ describe(SandboxConfig, () => {
     const config = buildConfig(SandboxConfig, {
       values: {
         host: "daytona",
-        daytona: { apiUrl: "https://daytona.example/api", egressCidr: "203.0.113.10/32" },
+        daytona: {
+          apiUrl: "https://daytona.example/api",
+          egressCidr: "203.0.113.10/32",
+          timeout: Duration.seconds(45),
+        },
       },
       secrets: secretsOf({ SANDBOX_DAYTONA_API_KEY: "dk", SANDBOX_EGRESS_TOKEN_KEY: "tk" }),
     });
     expect(config.host).toBe("daytona");
     expect(config.daytona.egressCidr).toBe("203.0.113.10/32");
+    expect(config.daytona.timeout).toBe(Duration.seconds(45));
     expect(config.daytonaApiKey).toBe("dk");
     expect(config.egressTokenKey).toBe("tk");
+  });
+
+  it("defaults the Daytona control-call timeout to 30 seconds and refuses one past 5 minutes or not a duration", () => {
+    expect(SANDBOX_CONFIG_SCHEMA.parse({}).daytona.timeout).toBe(Duration.seconds(30));
+    for (const timeout of [Duration.minutes(6), "PT0S", "slow", 30_000])
+      expect(SANDBOX_CONFIG_SCHEMA.safeParse({ daytona: { timeout } }).success).toBe(false);
   });
 
   it("refuses an unknown driver, a plain-HTTP Daytona API and a bad binding", () => {

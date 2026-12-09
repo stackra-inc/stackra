@@ -3,17 +3,27 @@
  * Purpose: unit tests of the `websocket` `RealtimeTransport`: a driver of the port that opens a socket on the
  *          realtime URL, reports open, decoded messages and a far-side close, drops malformed frames, reports nothing
  *          on a caller's close, and falls back to the event stream (same token, `refresh` events only) when the socket
- *          closes unopened, reporting `onClose` when the stream ends or is refused.
- * Boundary: test only; the global `WebSocket` and `fetch` are stubbed with small stand-ins.
+ *          closes unopened, reporting `onClose` when the stream ends or is refused, or when the server does not answer
+ *          within the configured `streamTimeout`.
+ * Boundary: test only; the global `WebSocket` and `fetch` are stubbed with small stand-ins (`fetch` receives one
+ *           `Request`, as `outboundFetch` passes it), and fake timers stand in for the wait of the timeout test.
  * Runtime: node (vitest)
- * Governing contract: ADR 0022; ADR 0269; ADR 0225 (decision 1: WebSocket with an SSE fallback).
+ * Governing contract: ADR 0022; ADR 0269; ADR 0225 (decision 1: WebSocket with an SSE fallback); ADR 0260 (amendment
+ *                     2026-12-09, STA-3923).
  */
+import { buildConfig } from "@stackra/config";
 import { kindOf } from "@stackra/container";
+import { Duration } from "@stackra/contracts";
 import { afterEach, beforeEach, describe, expect, it } from "@stackra/testing";
 import { vi } from "vitest";
 
+import { RealtimeConfig } from "#config/realtime.config";
 import { RealtimeTransport } from "#contracts/ports/realtime-transport.port";
 import { WebsocketRealtimeTransportDriver } from "#core/drivers/websocket-realtime-transport.driver";
+
+/** The driver over the default configuration, or over `values`. */
+const driverOf = (values: Record<string, unknown> = {}): WebsocketRealtimeTransportDriver =>
+  new WebsocketRealtimeTransportDriver(buildConfig(RealtimeConfig, { values }));
 
 const TARGET = { origin: "https://api.acme.example", token: "t1" };
 
@@ -86,7 +96,7 @@ afterEach(() => {
 
 describe("WebsocketRealtimeTransportDriver", () => {
   it("is a driver of RealtimeTransport", () => {
-    expect(new WebsocketRealtimeTransportDriver()).toBeInstanceOf(RealtimeTransport);
+    expect(driverOf()).toBeInstanceOf(RealtimeTransport);
     expect(kindOf(WebsocketRealtimeTransportDriver)).toEqual({
       kind: "driver",
       options: { port: RealtimeTransport },
@@ -95,7 +105,7 @@ describe("WebsocketRealtimeTransportDriver", () => {
 
   it("opens a socket and reports open, messages and a far-side close", () => {
     const reported = handlers();
-    new WebsocketRealtimeTransportDriver().open(TARGET, reported);
+    driverOf().open(TARGET, reported);
     const [socket] = FakeSocket.opened;
     expect(socket?.url).toBe("wss://api.acme.example/realtime?token=t1");
     socket?.accept();
@@ -111,7 +121,7 @@ describe("WebsocketRealtimeTransportDriver", () => {
 
   it("reports nothing after the caller closes", () => {
     const reported = handlers();
-    const link = new WebsocketRealtimeTransportDriver().open(TARGET, reported);
+    const link = driverOf().open(TARGET, reported);
     const [socket] = FakeSocket.opened;
     socket?.accept();
     link.close();
@@ -124,16 +134,16 @@ describe("WebsocketRealtimeTransportDriver", () => {
 
   it("falls back to the event stream when the socket closes unopened", async () => {
     const stream = streamResponse();
-    const fetch = vi.fn(() => Promise.resolve(stream.response));
+    const fetch = vi.fn((_request: Request) => Promise.resolve(stream.response));
     vi.stubGlobal("fetch", fetch);
     const reported = handlers();
-    new WebsocketRealtimeTransportDriver().open(TARGET, reported);
+    driverOf().open(TARGET, reported);
     FakeSocket.opened[0]?.lose();
     await settle();
-    expect(fetch).toHaveBeenCalledWith(
-      "https://api.acme.example/realtime?token=t1",
-      expect.objectContaining({ headers: { accept: "text/event-stream" } }),
-    );
+    // outboundFetch hands the platform one Request.
+    const request = (fetch.mock.calls as unknown as [Request][])[0]?.[0];
+    expect(request?.url).toBe("https://api.acme.example/realtime?token=t1");
+    expect(request?.headers.get("accept")).toBe("text/event-stream");
     expect(reported.onOpen).toHaveBeenCalledOnce();
     stream.write(": open\n\n");
     stream.write(`event: ping\ndata: {}\n\n`);
@@ -149,7 +159,7 @@ describe("WebsocketRealtimeTransportDriver", () => {
   it("reports onClose when the fallback is refused", async () => {
     vi.stubGlobal("fetch", () => Promise.resolve(new Response(null, { status: 401 })));
     const reported = handlers();
-    new WebsocketRealtimeTransportDriver().open(TARGET, reported);
+    driverOf().open(TARGET, reported);
     FakeSocket.opened[0]?.lose();
     await settle();
     expect(reported.onOpen).not.toHaveBeenCalled();
@@ -158,16 +168,42 @@ describe("WebsocketRealtimeTransportDriver", () => {
 
   it("aborts the fallback stream when the caller closes", async () => {
     let signal: AbortSignal | undefined;
-    vi.stubGlobal("fetch", (_url: string, init: RequestInit) => {
-      signal = init.signal ?? undefined;
+    vi.stubGlobal("fetch", (request: Request) => {
+      signal = request.signal;
       return new Promise<Response>(() => {});
     });
     const reported = handlers();
-    const link = new WebsocketRealtimeTransportDriver().open(TARGET, reported);
+    const link = driverOf().open(TARGET, reported);
     FakeSocket.opened[0]?.lose();
     await settle();
     link.close();
     expect(signal?.aborted).toBe(true);
     expect(reported.onClose).not.toHaveBeenCalled();
+  });
+  it("gives up on a hanging fallback at exactly streamTimeout and reports onClose", async () => {
+    vi.useFakeTimers();
+    try {
+      vi.stubGlobal(
+        "fetch",
+        (request: Request) =>
+          new Promise<Response>((_resolve, reject) => {
+            request.signal.addEventListener(
+              "abort",
+              () => reject(new DOMException("The operation was aborted.", "AbortError")),
+              { once: true },
+            );
+          }),
+      );
+      const reported = handlers();
+      driverOf({ streamTimeout: Duration.seconds(6) }).open(TARGET, reported);
+      FakeSocket.opened[0]?.lose();
+      await vi.advanceTimersByTimeAsync(5999);
+      expect(reported.onClose).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(1);
+      expect(reported.onClose).toHaveBeenCalledOnce();
+      expect(reported.onOpen).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

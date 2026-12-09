@@ -10,8 +10,10 @@
  *           (`SANDBOX_EGRESS_TOKEN_KEY`) are secrets, empty when unset.
  * Runtime: isomorphic
  * Governing contract: ADR 0294 (decision 26: a package ships its own `X$`); ADR 0173 (no secret values in config);
- *                     ADR 0543 (decisions 3, 4 and 6).
+ *                     ADR 0543 (decisions 3, 4 and 6); ADR 0260 (amendment 2026-12-09, STA-3923: `daytona.timeout`).
  */
+import { Duration } from "@stackra/contracts";
+import { isOutboundTimeout } from "@stackra/transport";
 import { z } from "zod";
 
 import { EGRESS_AUDIT_SINK_DRIVERS } from "#core/constants/egress-audit-sink-drivers.constant";
@@ -23,8 +25,12 @@ import { SANDBOX_HOST_DRIVERS } from "#core/constants/sandbox-host-drivers.const
 /** The `docker` driver's defaults. */
 const DOCKER = { binary: "docker", network: "stackra-sandbox-egress", workdir: "/workspace" };
 
-/** The `daytona` driver's defaults. */
-const DAYTONA = { apiUrl: "https://app.daytona.io/api", egressCidr: "" };
+/** The `daytona` driver's defaults; a control call (create, find, delete, files) gets 30 seconds, creating being slow. */
+const DAYTONA = {
+  apiUrl: "https://app.daytona.io/api",
+  egressCidr: "",
+  timeout: Duration.seconds(30),
+};
 
 /** The `cloudflare_containers` driver's defaults. */
 const CLOUDFLARE = {
@@ -60,6 +66,11 @@ export const SANDBOX_CONFIG_SCHEMA = z.object({
     .object({
       apiUrl: z.url({ protocol: /^https$/ }).default(DAYTONA.apiUrl),
       egressCidr: z.string().default(DAYTONA.egressCidr),
+      timeout: z
+        .custom<Duration>(isOutboundTimeout, {
+          message: "daytona.timeout is a Duration above zero, at most 5 minutes",
+        })
+        .default(DAYTONA.timeout),
     })
     .default(() => ({ ...DAYTONA })),
   cloudflare: z

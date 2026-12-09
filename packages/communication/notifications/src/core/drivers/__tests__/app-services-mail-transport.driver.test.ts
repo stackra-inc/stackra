@@ -7,10 +7,13 @@
  *          attachments and other headers are refused before any call; a held address is `RecipientSuppressedError`;
  *          408, 429 and 5xx (with `Retry-After`) and a lost connection are `ProviderUnavailableError`; another 4xx is
  *          `ProviderRefusedError` with the platform's code only; an unreadable answer is refused; an empty base address
- *          fails closed without a call.
- * Boundary: test only; `fetch` is a stub that records each request and answers what the test says; no network.
+ *          fails closed without a call; a platform that never answers is `ProviderUnavailableError` (reason `timeout`) at
+ *          exactly `appServicesTimeoutMs`.
+ * Boundary: test only; `fetch` is a stub that receives one `Request`, records it and answers what the test says; no
+ *           network, and fake timers stand in for the wait of the timeout test.
  * Runtime: node (vitest)
- * Governing contract: ADR 0022 (test placement); ADR 0269 (tests import @stackra/testing); STA-3635.
+ * Governing contract: ADR 0022 (test placement); ADR 0269 (tests import @stackra/testing); STA-3635; ADR 0260
+ *                     (amendment 2026-12-09, STA-3923).
  */
 import { buildConfig } from "@stackra/config";
 import { ProviderRefusedError, ProviderUnavailableError } from "@stackra/integrations";
@@ -45,11 +48,12 @@ interface Seen {
 /** Stubs `fetch` with `answer`, recording each request in the returned list. */
 function stubFetch(answer: () => Response | Promise<Response>): Seen[] {
   const seen: Seen[] = [];
-  vi.stubGlobal("fetch", async (input: string | URL | Request, init?: RequestInit) => {
+  // outboundFetch hands the platform one Request.
+  vi.stubGlobal("fetch", async (request: Request) => {
     seen.push({
-      url: String(input),
-      headers: new Headers(init?.headers),
-      body: JSON.parse(String(init?.body)) as Record<string, unknown>,
+      url: request.url,
+      headers: request.headers,
+      body: (await request.json()) as Record<string, unknown>,
     });
     return answer();
   });
@@ -80,6 +84,7 @@ const refusalOf = async (promise: Promise<unknown>): Promise<unknown> =>
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  vi.useRealTimers();
 });
 
 describe("AppServicesMailTransportDriver", () => {
@@ -190,5 +195,24 @@ describe("AppServicesMailTransportDriver", () => {
     const transport = new AppServicesMailTransportDriver(buildConfig(NotificationsConfig));
     await expect(transport.send(MAIL, "delivery-9")).rejects.toThrow(/appServicesUrl is not set/);
     expect(seen).toHaveLength(0);
+  });
+  it("is unavailable with reason timeout when the platform never answers, at exactly appServicesTimeoutMs", async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal(
+      "fetch",
+      (request: Request) =>
+        new Promise((_resolve, reject) => {
+          request.signal.addEventListener(
+            "abort",
+            () => reject(new DOMException("The operation was aborted.", "AbortError")),
+            { once: true },
+          );
+        }),
+    );
+    const pending = refusalOf(transportOf({ appServicesTimeoutMs: 5000 }).send(MAIL, "delivery-t"));
+    await vi.advanceTimersByTimeAsync(5000);
+    const error = await pending;
+    expect(error).toBeInstanceOf(ProviderUnavailableError);
+    expect((error as ProviderUnavailableError).reason).toBe("timeout");
   });
 });

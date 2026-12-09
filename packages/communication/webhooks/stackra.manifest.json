@@ -300,7 +300,15 @@
       "classes": {
         "http": {
           "class": "HttpWebhookSenderDriver",
-          "from": "@stackra/webhooks"
+          "from": "@stackra/webhooks",
+          "deps": [
+            {
+              "class": {
+                "name": "WebhooksConfig",
+                "from": "@stackra/webhooks"
+              }
+            }
+          ]
         }
       }
     },
@@ -366,7 +374,15 @@
       "classes": {
         "s3": {
           "class": "S3WebhookObjectSinkDriver",
-          "from": "@stackra/webhooks/node"
+          "from": "@stackra/webhooks/node",
+          "deps": [
+            {
+              "class": {
+                "name": "WebhooksConfig",
+                "from": "@stackra/webhooks"
+              }
+            }
+          ]
         }
       }
     }
@@ -378,6 +394,13 @@
   "passes": [],
   "entitlements": [],
   "roles": [],
+  "config": [
+    {
+      "key": "webhooks",
+      "class": "WebhooksConfig",
+      "from": "@stackra/webhooks"
+    }
+  ],
   "services": [
     {
       "class": "WebhookReceiver",

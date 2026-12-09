@@ -6,18 +6,22 @@
  *          caller closes it. When the socket closes before it ever opened (a proxy or network that blocks WebSockets),
  *          the link falls back to a server-sent-events stream of the same path for the rest of its life, and sends
  *          through `RoomTokens.publish` (the `collaboration.room.publish` action) with the welcome's publish key.
- * Boundary: web-standard `WebSocket`, `fetch` and `URL` only. Frames that do not parse are dropped. A refused token
+ * Boundary: web-standard `WebSocket` and `URL`, and `outboundFetch` for the stream. The stream waits `streamTimeout` for
+ *           the server's response headers (the caller passes `RealtimeConfig.streamTimeout`; a stream that has
+ *           started is never cut) and is requested once per link, since the link's own backoff reconnects. Frames
+ *           that do not parse are dropped. A refused token
  *           request is retried like a dropped link, so a revoked right stops working at the next connect and never
  *           sooner. On the stream a send is fire-and-forget: a publish the host cannot make, or that is refused, is
  *           dropped as a send on a closed socket is.
  * Runtime: isomorphic
  * Governing contract: ADR 0346 (decisions 1, 3 and 5); ADR 0225 (decision 1: WebSocket with an SSE fallback); owner
- *                     D10 2026-10-28 (stackra-223: the contracts `backoffDelay`, `maxBackoff` as a `Duration`).
+ *                     D10 2026-10-28 (stackra-223: the contracts `backoffDelay`, `maxBackoff` as a `Duration`); ADR 0260
+ *                     (amendment 2026-12-09, STA-3923: the stream request is bounded by `streamTimeout`).
  */
 import { backoffDelay, Duration, Jitter } from "@stackra/contracts";
 import { REALTIME_ROOM_PATH } from "@stackra/realtime";
 import type { RoomFrame } from "@stackra/realtime/contracts";
-import { readServerSentEvents } from "@stackra/transport";
+import { outboundFetch, readServerSentEvents } from "@stackra/transport";
 
 import type { RoomTokens } from "#contracts/ports/room-tokens.port";
 import type { CollaborationRoom } from "#contracts/types/collaboration-room.type";
@@ -35,14 +39,14 @@ const OPEN = 1;
  *
  * @throws TypeError (on connect) when the token's origin is empty and there is no page origin.
  * @example
- * const link = openRoom(tokens, { document: page.id }, { onWelcome, onFrame, onDown }, { maxBackoff: Duration.seconds(30) });
+ * const link = openRoom(tokens, { document: page.id }, { onWelcome, onFrame, onDown }, { maxBackoff: Duration.seconds(30), streamTimeout: Duration.seconds(10) });
  * link.send({ t: "presence", data: {} });
  */
 export function openRoom(
   tokens: RoomTokens,
   room: CollaborationRoom,
   handlers: RoomHandlers,
-  options: { readonly maxBackoff: Duration },
+  options: { readonly maxBackoff: Duration; readonly streamTimeout: Duration },
 ): RoomLink {
   let closed = false;
   let attempt = 0;
@@ -85,7 +89,11 @@ export function openRoom(
     stream = abort;
     let welcomed = false;
     try {
-      const response = await fetch(url.toString(), {
+      const response = await outboundFetch(url.toString(), {
+        name: "collaboration.room_stream",
+        // The wait for the response headers only; the link's own backoff reconnects, so one attempt.
+        timeout: options.streamTimeout,
+        attempts: 1,
         headers: { accept: "text/event-stream" },
         signal: abort.signal,
       });

@@ -8,7 +8,10 @@
  *          argument vector as one quoted line through the toolbox's process API under `timeout -s KILL`; files go
  *          through `base64` and `sh` inside the sandbox; `expose` answers the sandbox's preview URL for the platform's
  *          proxy; `destroy` deletes it.
- * Boundary: web-standard (`fetch` only), so it runs on Node and on the Workers target (`runtimes`). Server only: it
+ * Boundary: web-standard (`outboundFetch` only), so it runs on Node and on the Workers target (`runtimes`). Every call
+ *           is bounded: `sandbox.daytona.timeout` (30 seconds by default) for a control call, and a command's own
+ *           `timeoutMs` plus 30 seconds for `exec`, which waits for the command (ADR 0260 amendment 2026-12-09,
+ *           STA-3923). A `POST` is sent once; a `GET` or `DELETE` is repeated once after a transient failure. Server only: it
  *           holds the API key, which goes in the `authorization` header and never in an error. `create` refuses when
  *           the key or the gateway range is unset (it cannot fence the sandbox) and waits until the sandbox is started.
  *           Every call checks the sandbox's `stackra.scope` label against the ref. Output is not streamed: Daytona's
@@ -17,9 +20,12 @@
  *           filesystem snapshot of a running sandbox in this API, so the conformance suite skips `host.snapshot` for
  *           this driver. A non-2xx answer or a network failure is `SandboxHostFailedError` (retryable).
  * Runtime: node
- * Governing contract: ADR 0543 (decisions 2 to 5 and 7); ADR 0542 (decision 5: drivers that also run on Workers).
+ * Governing contract: ADR 0543 (decisions 2 to 5 and 7); ADR 0542 (decision 5: drivers that also run on Workers);
+ *                     ADR 0260 (amendment 2026-12-09, STA-3923: the calls are bounded by configuration).
  */
 import { Driver } from "@stackra/container";
+import { Duration } from "@stackra/contracts";
+import { outboundFetch } from "@stackra/transport";
 
 import {
   SandboxHost,
@@ -45,6 +51,9 @@ import { writeFileCommands } from "#core/functions/write-file-commands.function"
 /** How long `create` waits for a sandbox to start, and how often it asks. */
 const START_MS = 180_000;
 const POLL_MS = 1000;
+
+/** Seconds a command's API call waits beyond the command's own limit, for Daytona to answer after the kill. */
+const EXEC_MARGIN_SECONDS = 30;
 
 /** The time limit of a file command. */
 const FILE_MS = 120_000;
@@ -220,11 +229,18 @@ export class DaytonaSandboxHostDriver extends Driver(SandboxHost, {
     cwd: string | undefined,
     timeoutSeconds: number,
   ): Promise<{ readonly exitCode: number; readonly output: string }> {
-    const answer = (await this.call("exec", "POST", `/toolbox/${ref.id}/toolbox/process/execute`, {
-      command,
-      timeout: timeoutSeconds,
-      ...(cwd === undefined ? {} : { cwd }),
-    })) as { readonly exitCode?: number; readonly result?: string };
+    const answer = (await this.call(
+      "exec",
+      "POST",
+      `/toolbox/${ref.id}/toolbox/process/execute`,
+      {
+        command,
+        timeout: timeoutSeconds,
+        ...(cwd === undefined ? {} : { cwd }),
+      },
+      // The call waits for the command, which `timeout -s KILL` ends at `timeoutSeconds`; the margin is the API's own.
+      Duration.seconds(timeoutSeconds + EXEC_MARGIN_SECONDS),
+    )) as { readonly exitCode?: number; readonly result?: string };
     return { exitCode: answer.exitCode ?? 1, output: answer.result ?? "" };
   }
 
@@ -250,17 +266,21 @@ export class DaytonaSandboxHostDriver extends Driver(SandboxHost, {
   }
 
   /**
-   * One API call; a 404 is `SandboxHostNotFoundError`, any other non-2xx or a network failure `SandboxHostFailedError`.
+   * One API call, bounded by `timeout` (the configured `daytona.timeout` unless the caller waits on a command); a 404
+   * is `SandboxHostNotFoundError`, any other non-2xx, a timeout or a network failure `SandboxHostFailedError`.
    */
   private async call(
     operation: string,
     method: string,
     path: string,
     body?: unknown,
+    timeout: Duration = this.config.daytona.timeout,
   ): Promise<unknown> {
     let response: Response;
     try {
-      response = await fetch(`${this.config.daytona.apiUrl.replace(/\/$/, "")}${path}`, {
+      response = await outboundFetch(`${this.config.daytona.apiUrl.replace(/\/$/, "")}${path}`, {
+        name: `sandbox.daytona_${operation}`,
+        timeout,
         method,
         headers: {
           authorization: `Bearer ${this.config.daytonaApiKey}`,

@@ -22,7 +22,7 @@ on `@stackra/contracts`, `@stackra/container`, `@stackra/validation`, `@stackra/
 
 | Entry         | Symbol                                                                                                | Use                                                                           |
 | ------------- | ----------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
-| `.`           | `RealtimeConfig`, `RealtimeConfig$`, `RealtimeOptions`                                                | key `realtime`: server driver, realms, token lifetime, origin, reconnecting   |
+| `.`           | `RealtimeConfig`, `RealtimeConfig$`, `RealtimeOptions`                                                | key `realtime`: server driver, realms, token lifetime, origin, reconnecting, `streamTimeout` |
 | `.`           | `RealtimeStatus`                                                                                      | `connected`, `connecting`, `disconnected`                                     |
 | `.`           | `RealtimeHub`                                                                                         | server channel hub: one-time subscribe tokens, joins, permission fan-out      |
 | `.`           | `RealtimeBroadcaster`                                                                                 | server: turns a committed event into a refresh on its derived channel         |
@@ -103,7 +103,10 @@ const status = useRealtimeConnection()?.status ?? RealtimeStatus.Disconnected;
 The `websocket` transport opens a socket. When the socket closes before it ever opened, the transport uses a
 server-sent-events stream with the same token. With `reconnectOnForeground`, the connection is suspended after
 `backgroundGraceSeconds` in the background and reconnects as soon as the app is in the foreground again; the host
-calls `connection.background()` and `connection.foreground()`.
+calls `connection.background()` and `connection.foreground()`. The fallback request goes through `outboundFetch` and
+waits `RealtimeConfig.streamTimeout` (`PT10S` by default, a `Duration` up to five minutes) for the server's response
+headers, once: a server that does not answer reports `onClose` and the connection reconnects on its own backoff. A
+stream that has started is never cut by it. `@stackra/collaboration`'s room links use the same field.
 
 ## Overriding
 
@@ -197,7 +200,7 @@ Off, each instance counts its own members.
 
 `RealtimeLocalRelay` (`./contracts`) keeps the devices of one venue (tills, floor tablets, kitchen displays) exchanging
 refreshes while the internet link is down. The `lan` driver (`LanRealtimeLocalRelayDriver`, `./node`) serves it over
-node:http:
+node:http; its probe of a peer goes through `outboundFetch` within `localRelayProbeMs`, once per peer:
 
 ```ts
 const relay = (await localRelay.discover()) ?? (await localRelay.host());

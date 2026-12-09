@@ -10,7 +10,8 @@
  *           probe. The relay keeps nothing: a message reaches the devices linked at that moment, and a device that was
  *           away refetches, as with any refresh (ADR 0225 decision 2). Every linked device is in the venue's one scope;
  *           the relay does not filter channels. Discovery is the configured peer list (`localRelayPeers`), probed in
- *           order with `HEAD`; there is no multicast discovery. A message body over 64 KiB or not a refresh is refused.
+ *           order with `HEAD` through `outboundFetch`, each within `localRelayProbeMs` and sent once (ADR 0260 amendment
+ *           2026-12-09, STA-3923); there is no multicast discovery. A message body over 64 KiB or not a refresh is refused.
  * Runtime: node
  * Governing contract: ADR 0225 (decision 1: WebSocket with an SSE fallback; decision 2: data-free refreshes); ADR 0294
  *                     (decisions 4, 15 and 16); ADR 0173 (secrets by name).
@@ -21,6 +22,8 @@ import type { IncomingMessage, Server, ServerResponse } from "node:http";
 import { networkInterfaces } from "node:os";
 
 import { Driver } from "@stackra/container";
+import { Duration } from "@stackra/contracts";
+import { outboundFetch } from "@stackra/transport";
 
 import type { RealtimeConfig } from "#config/realtime.config";
 import { RealtimeLocalRelay } from "#contracts/ports/realtime-local-relay.port";
@@ -92,10 +95,14 @@ export class LanRealtimeLocalRelayDriver extends Driver(RealtimeLocalRelay) {
     for (const origin of this.config.localRelayPeers) {
       try {
         // oxlint-disable-next-line no-await-in-loop -- peers are probed in their configured order
-        const answer = await fetch(`${origin}${REALTIME_PATH}`, {
+        const answer = await outboundFetch(`${origin}${REALTIME_PATH}`, {
+          name: "realtime.local_relay_probe",
+          // The package's own limit, in ms (`localRelayProbeMs`), as the `Duration` outboundFetch takes.
+          timeout: Duration.parse(`${this.config.localRelayProbeMs}ms`),
+          // Once per peer: a slow peer is skipped for the next, not retried, so discovery stays quick.
+          attempts: 1,
           method: "HEAD",
           headers: { authorization: `Bearer ${key}` },
-          signal: AbortSignal.timeout(this.config.localRelayProbeMs),
         });
         if (answer.ok) return { origin, token: key };
       } catch {

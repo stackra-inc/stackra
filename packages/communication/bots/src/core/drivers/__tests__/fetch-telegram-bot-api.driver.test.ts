@@ -2,10 +2,12 @@
  * Stackra file contract:
  * Purpose: unit tests of `FetchTelegramBotApiDriver`: each method posts to the Bot API URL with Telegram's field names
  *          (buttons as an inline keyboard, a Mini App as `web_app`), reads the webhook info, and turns a refusal or
- *          an unreachable Telegram into `TelegramApiError` that never carries the token.
- * Boundary: test only; `fetch` is replaced with a recording stand-in.
+ *          an unreachable Telegram into `TelegramApiError` that never carries the token, and a hanging Telegram into the
+ *          same refusal at exactly `telegramTimeoutMs`.
+ * Boundary: test only; `fetch` is replaced with a recording stand-in (it receives one `Request`, as `outboundFetch`
+ *           passes it) and fake timers stand in for the wait.
  * Runtime: node (vitest)
- * Governing contract: ADR 0022 (test placement); STA-3700.
+ * Governing contract: ADR 0022 (test placement); STA-3700; ADR 0260 (amendment 2026-12-09, STA-3923).
  */
 import { afterEach, describe, expect, it } from "@stackra/testing";
 import { vi } from "vitest";
@@ -24,8 +26,9 @@ function stubFetch(...answers: (object | Error)[]): { url: string; body: unknown
   const calls: { url: string; body: unknown }[] = [];
   vi.stubGlobal(
     "fetch",
-    vi.fn(async (url: string, init: RequestInit) => {
-      calls.push({ url, body: JSON.parse(String(init.body)) });
+    vi.fn(async (request: Request) => {
+      // outboundFetch hands the platform one Request.
+      calls.push({ url: request.url, body: await request.json() });
       const answer = answers.shift() ?? { ok: true, result: true };
       if (answer instanceof Error) throw answer;
       const status = (answer as { ok?: boolean }).ok === false ? 400 : 200;
@@ -37,6 +40,7 @@ function stubFetch(...answers: (object | Error)[]): { url: string; body: unknown
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  vi.useRealTimers();
 });
 
 describe("FetchTelegramBotApiDriver", () => {
@@ -135,5 +139,38 @@ describe("FetchTelegramBotApiDriver", () => {
     expect(JSON.stringify(refused)).not.toContain("SECRET");
     const unreachable = await driver.getWebhookInfo().catch((error: unknown) => error);
     expect(unreachable).toMatchObject({ method: "getWebhookInfo", status: 0 });
+  });
+
+  it("gives up on a hanging Telegram at exactly telegramTimeoutMs, with status 0 and no token", async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal(
+      "fetch",
+      (request: Request) =>
+        new Promise((_, reject) => {
+          request.signal.addEventListener(
+            "abort",
+            () => reject(new DOMException("The operation was aborted.", "AbortError")),
+            { once: true },
+          );
+        }),
+    );
+    class SlowConfig extends TokenConfig {
+      override telegramTimeoutMs = 2500;
+    }
+    const pending = new FetchTelegramBotApiDriver(new SlowConfig())
+      .sendMessage({ chatId: "1", text: "x" })
+      .catch((error: unknown) => error);
+    await vi.advanceTimersByTimeAsync(2499);
+    let settled = false;
+    void pending.then(() => {
+      settled = true;
+    });
+    await Promise.resolve();
+    expect(settled).toBe(false);
+    await vi.advanceTimersByTimeAsync(1);
+    const error = await pending;
+    expect(error).toBeInstanceOf(TelegramApiError);
+    expect(error).toMatchObject({ method: "sendMessage", status: 0 });
+    expect(JSON.stringify(error)).not.toContain("SECRET");
   });
 });

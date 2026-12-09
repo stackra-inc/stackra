@@ -32,7 +32,7 @@ optional peer, needed by `./node`, `./react` and `./testing` only.
 | `.`           | `MailMessage` (type)                                                           | what `mail(data, mail)` returns: `mail.subject(key, values)`                                       |
 | `.`           | `Notifier`                                                                     | the port gen's listener calls: `notify(notification, event)`                                       |
 | `.`           | `MemoryNotifierDriver`                                                         | the `memory` driver: keeps deliveries for tests and dev                                            |
-| `.`           | `NotificationsConfig`, `NotificationsConfig$`, `NotificationsOptions`          | key `notifications`: `driver`, `target`, `localeDriver`, `mandatoryCategories`, `unsubscribeUrl`, `unsubscribeKey`, `webPushVapidSubject` |
+| `.`           | `NotificationsConfig`, `NotificationsConfig$`, `NotificationsOptions`          | key `notifications`: `driver`, `target`, `localeDriver`, `mandatoryCategories`, `unsubscribeUrl`, `unsubscribeKey`, `webPushVapidSubject`, `webPushTimeout` |
 | `.`           | `NotificationDelivery`, `NotificationOptions`, `NotifierDriverName`, `RecipientLocalesDriverName` | types                                                                                              |
 | `./contracts` | `RecipientLocales`                                                             | where the `notifications` driver reads each recipient's language: `localeOf(principalId)`          |
 | `.`           | `IdentityRecipientLocalesDriver`, `DefaultLocaleRecipientLocalesDriver`        | its `identity` driver (over the host's `IdentityResolver`) and `default_locale` (no lookup)        |
@@ -287,6 +287,9 @@ export class OsSmsTransportDriver extends ConnectionSmsTransportDriver {
   configuration, `NotificationsConfig.webPushVapidSubject` (a `mailto:` or `https://` URL set in the member runway's
   config), passed to the driver as its last constructor argument; while a host passes none or leaves it empty, the
   driver still reads the `WEB_PUSH_VAPID_SUBJECT` secret (STA-2162, until os moves to config).
+- A Web Push goes through `outboundFetch`, once, within `NotificationsConfig.webPushTimeout` (a `Duration` up to five
+  minutes, `PT10S` by default; a driver built with no config gets the same 10 seconds). A push service that does not
+  answer in time is `ProviderUnavailableError`, which the delivery job retries (ADR 0260 amendment 2026-12-09).
 
 ### Mail parts (stackra-218)
 
@@ -362,7 +365,7 @@ const sms = new OsSmsTransportDriver(resolver, log, outbox, clock);
 
 An app hosted on a platform (a member app on Workers for Platforms) sends mail through the platform's app-services
 route instead of a provider of its own: `AppServicesMailTransportDriver` posts each mail to
-`<appServicesUrl>/api/app-services/email/send`. It uses plain `fetch` only, so it runs on workerd, and it holds no key:
+`<appServicesUrl>/api/app-services/email/send`. It uses `outboundFetch` only, so it runs on workerd, and it holds no key:
 the platform adds the app's identity outside the app and chooses the provider (Resend today, another provider later)
 behind the same route.
 
@@ -373,6 +376,9 @@ Everything is config (runway `config.notifications`):
 | `appServicesUrl`       | `""`             | the platform's base address (`https://`, or `http://` for a local preview) |
 | `appServicesMailKind`  | `"notification"` | the kind the platform files the mail under (limits and footer)             |
 | `appServicesTimeoutMs` | `10000`          | how long to wait for the platform's answer (1 to 60 seconds)               |
+
+The call goes through `outboundFetch` once (the delivery job owns the retries); a platform that does not answer within
+`appServicesTimeoutMs` is `ProviderUnavailableError` with reason `timeout`.
 
 The idempotency key goes out as `Idempotency-Key` and the platform replays the first answer, so a retried job never
 sends twice. The platform sends from its shared domain and adds the one-click unsubscribe headers, so `from` is not

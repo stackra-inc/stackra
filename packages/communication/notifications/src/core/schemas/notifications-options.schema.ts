@@ -4,7 +4,8 @@
  *          target the `notifications` driver queues on (`messages` or `delivery`), where it reads each recipient's
  *          language (`localeDriver`: `identity` or `default_locale`, STA-3601), and the categories a recipient cannot
  *          mute and quiet hours never hold (`mandatoryCategories`); and where the `app_services` `MailTransport`
- *          sends (`appServicesUrl`, `appServicesMailKind`, `appServicesTimeoutMs`, STA-3635).
+ *          sends (`appServicesUrl`, `appServicesMailKind`, `appServicesTimeoutMs`, STA-3635); and how long the `device`
+ *          push driver waits for a browser's push service (`webPushTimeout`, STA-3923).
  * Boundary: a shape class; it registers this package's own schema (`NOTIFICATIONS_CONFIG_SCHEMA`) for itself when the
  *           module loads, so `buildConfig(NotificationsConfig)` validates with no generated file. Runway sets the
  *           driver per environment (`notifications.driver`); code never names a production driver (ADR 0266).
@@ -12,12 +13,15 @@
  * Governing contract: ADR 0294 (decisions 4, 19 and 26); ADR 0266 (decisions 1 and 5); ADR 0422 (as
  *                     amended by STA-1235); ACA-539, STA-964 (mandatory categories); stackra-218 (unsubscribe);
  *                     ADR 0414 (decision 1), STA-3601 (the recipient's language without hosting identity);
- *                     STA-3635 (P5, S13: the app-services mail driver).
+ *                     STA-3635 (P5, S13: the app-services mail driver); ADR 0260 (amendment 2026-12-09,
+ *                     STA-3923: outbound timeouts are configuration).
  */
 import "#core/types/notifier-driver-name.type";
 import "#core/types/recipient-locales-driver-name.type";
 import { Secret } from "@stackra/config";
 import type { DriverName } from "@stackra/container";
+import type { Duration } from "@stackra/contracts";
+import { OUTBOUND_DEFAULTS } from "@stackra/transport";
 import { Field, Int, registerSchemas, Schema } from "@stackra/validation";
 import { z } from "zod";
 
@@ -56,6 +60,14 @@ export class NotificationsOptions extends Schema {
     max: 60_000,
   })
   appServicesTimeoutMs = 10_000;
+
+  /**
+   * How long the `device` push driver waits for a browser's push service to answer a Web Push (the response headers;
+   * ADR 0260 amendment 2026-12-09, STA-3923). A `Duration` above zero and at most 5 minutes; 10 seconds by default.
+   */
+  // reason: a duration in either form, stored canonical; the shipped config schema holds its rule
+  @Field(NOTIFICATIONS_CONFIG_SCHEMA.shape.webPushTimeout)
+  webPushTimeout: Duration = OUTBOUND_DEFAULTS.timeout;
 
   /**
    * The `Notifier` driver: `memory` keeps deliveries in the process for dev and tests; `notifications` (`./node`)

@@ -33,7 +33,8 @@ on `@stackra/actions`, `@stackra/config`, `@stackra/container`, `@stackra/contra
 | `registerWebhookEvents`, `WebhookEventRegistration`                | `.`           | gen's entry routes each `WebhookEvent<I>` class by its Integration and event type              |
 | `WebhookReceiver`, `InboundWebhook`                                | `.`           | verifies, routes and writes one inbound webhook to the outbox; the generated route calls it    |
 | `attemptWebhook`, `webhookBody`                                    | `.`           | one signed delivery attempt (https post or S3 object) and the `{ type, timestamp, data }` body |
-| `HttpWebhookSenderDriver`                                          | `.`           | the `http` `WebhookSender`: one `POST` with `fetch`, no redirect followed                      |
+| `HttpWebhookSenderDriver`                                          | `.`           | the `http` `WebhookSender`: one `POST` through `outboundFetch`, no redirect followed           |
+| `WebhooksConfig`, `WEBHOOKS_CONFIG_SCHEMA`                         | `.`           | key `webhooks`: `deliveryTimeout` (`PT15S`) and `objectTimeout` (`PT10S`), each up to 5 minutes |
 | `WebhookDeliveryFailedError`                                       | `.`           | `webhook_delivery_failed` (retryable): the endpoint did not answer 2xx                         |
 | `WebhookPayloadInvalidError`                                       | `.`           | `webhook_payload_invalid` (400, never retried): a verified inbound body that does not parse    |
 | `WebhookSender`, `WebhookRequest`                                  | `./contracts` | the port an outbound transport implements                                                      |
@@ -171,6 +172,10 @@ await queue.push(
 ```
 
 A host with its own job (another retry policy) calls `attemptWebhook` for one attempt and records the outcome itself.
+
+Every outbound call has a time limit from `WebhooksConfig` (ADR 0260 amendment 2026-12-09): the `http` sender waits
+`deliveryTimeout` (15 seconds by default, a stranger's server) for the receiver's response headers, and the `s3` sink
+`objectTimeout` (10 seconds) for the bucket. Each is sent once; the delivery job's queue owns the retries.
 
 ### S3 targets (ADR 0422)
 

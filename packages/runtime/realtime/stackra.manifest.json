@@ -68,7 +68,15 @@
         },
         "websocket": {
           "class": "WebsocketRealtimeTransportDriver",
-          "from": "@stackra/realtime"
+          "from": "@stackra/realtime",
+          "deps": [
+            {
+              "class": {
+                "name": "RealtimeConfig",
+                "from": "@stackra/realtime"
+              }
+            }
+          ]
         }
       }
     },

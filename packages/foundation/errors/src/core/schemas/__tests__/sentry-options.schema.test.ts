@@ -25,6 +25,7 @@ describe("SentryOptions", () => {
       environment: "",
       release: "",
       sampleRate: 1,
+      timeoutMs: 10_000,
     });
   });
 });

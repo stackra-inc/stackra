@@ -83,7 +83,9 @@ no logging config; a deployment that ships to a collector sets `reporter: otlp` 
 `OtlpLogReporterDriver` (driver name `otlp`, the production choice of ADR 0147) batches redacted records and POSTs
 them as OTLP/JSON to `<endpoint>/v1/logs`. `OtlpConfig` (key `logger.otlp`) sets the collector, the `service.name`, the
 batch size, the flush interval and the queue bound; the collector's headers are one secret in the OpenTelemetry form
-(`OTEL_EXPORTER_OTLP_HEADERS`, `k=v,k2=v2`). A failed send drops its batch and the oldest records go first past
+(`OTEL_EXPORTER_OTLP_HEADERS`, `k=v,k2=v2`). Each send waits the collector at most `timeoutMs` (10 s by default); this
+package sits below `@stackra/transport` in the dependency graph, so it bounds its own request instead of calling
+`outboundFetch`. A failed or timed-out send drops its batch and the oldest records go first past
 `maxQueue`; both are counted in `dropped`. Call `flush()` before a process or a Worker request ends; shutdown flushes.
 
 The collector is runway's `config.logger.otlp.endpoint` of the running environment. When runway sets none,

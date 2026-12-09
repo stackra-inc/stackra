@@ -4,17 +4,26 @@
  *          the token; a Web Push goes encrypted with a VAPID header to the endpoint and a 410 revokes the subscription;
  *          a non-https endpoint is refused; a logged key sends nothing; Expo receipts revoke gone devices; with an outbox
  *          each sent, revoked or refused push records one `DeliveryRecorded` (stackra-207); an Expo push names its
- *          Android channel when it has one.
- * Boundary: test only; the Expo client is `fakeIntegrationApi` over a test Integration, `fetch` is stubbed, the VAPID
- *           keys are generated here.
+ *          Android channel when it has one; a push service that never answers is `ProviderUnavailableError` at exactly
+ *          the configured `webPushTimeout`.
+ * Boundary: test only; the Expo client is `fakeIntegrationApi` over a test Integration, `fetch` is stubbed (it receives
+ *           one `Request`), the VAPID keys are generated here, and fake timers stand in for the wait of the timeout
+ *           test.
  * Runtime: node (vitest)
- * Governing contract: ADR 0022; ADR 0269; RFC 8030; RFC 8292; stackra-207 (STA-1360).
+ * Governing contract: ADR 0022; ADR 0269; RFC 8030; RFC 8292; stackra-207 (STA-1360); ADR 0260 (amendment
+ *                     2026-12-09, STA-3923).
  */
 import { buildConfig } from "@stackra/config";
 import { SecretStore } from "@stackra/config/contracts";
-import { Clock } from "@stackra/contracts";
+import { Clock, Duration } from "@stackra/contracts";
 import { OutboxFake } from "@stackra/events/testing";
-import { AuthType, Integration, IntegrationCategory, IntegrationRole } from "@stackra/integrations";
+import {
+  AuthType,
+  Integration,
+  IntegrationCategory,
+  IntegrationRole,
+  ProviderUnavailableError,
+} from "@stackra/integrations";
 import { fakeIntegrationApi } from "@stackra/integrations/testing";
 import { afterEach, describe, expect, it } from "@stackra/testing";
 import { vi } from "vitest";
@@ -133,6 +142,7 @@ async function driverWith(
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  vi.useRealTimers();
 });
 
 describe("DevicePushTransportDriver", () => {
@@ -226,8 +236,9 @@ describe("DevicePushTransportDriver", () => {
       status: "sent",
       providerId: "https://push.example/m/1",
     });
-    const init = (fetchMock.mock.calls[0] as unknown as [URL, RequestInit])[1];
-    const headers = new Headers(init.headers);
+    // outboundFetch hands the platform one Request.
+    const sentRequest = (fetchMock.mock.calls[0] as unknown as [Request])[0];
+    const headers = sentRequest.headers;
     expect(headers.get("content-encoding")).toBe("aes128gcm");
     expect(headers.get("authorization")).toMatch(/^vapid t=.+, k=.+$/);
     fetchMock.mockResolvedValueOnce(new Response(null, { status: 410 }));
@@ -258,10 +269,8 @@ describe("DevicePushTransportDriver", () => {
     vi.stubGlobal("fetch", fetchMock);
     const target = { kind: "web", endpoint: "https://push.example/sub/9", p256dh, auth } as const;
     await driver.send({ target, title: "T", body: "B", ttlSeconds: 60 }, "s1");
-    const init = (fetchMock.mock.calls[0] as unknown as [URL, RequestInit])[1];
-    const token = /^vapid t=([^,]+),/.exec(
-      new Headers(init.headers).get("authorization") ?? "",
-    )?.[1];
+    const sentRequest = (fetchMock.mock.calls[0] as unknown as [Request])[0];
+    const token = /^vapid t=([^,]+),/.exec(sentRequest.headers.get("authorization") ?? "")?.[1];
     const claims = JSON.parse(
       new TextDecoder().decode(base64url.decode(token?.split(".")[1] ?? "")),
     ) as { sub: string };
@@ -331,5 +340,41 @@ describe("DevicePushTransportDriver", () => {
         at,
       }),
     ]);
+  });
+  it("is unavailable when the push service never answers, at exactly the configured webPushTimeout", async () => {
+    // The request is built after real async crypto, so the stub says when it was sent, and only then does time move.
+    let sent: ((value?: undefined) => void) | undefined;
+    const requested = new Promise<undefined>((resolve) => {
+      sent = resolve;
+    });
+    vi.stubGlobal(
+      "fetch",
+      (request: Request) =>
+        new Promise((_resolve, reject) => {
+          sent?.();
+          request.signal.addEventListener(
+            "abort",
+            () => reject(new DOMException("The operation was aborted.", "AbortError")),
+            { once: true },
+          );
+        }),
+    );
+    const settings = buildConfig(NotificationsConfig, {
+      values: {
+        webPushVapidSubject: "mailto:ops@acme.example",
+        webPushTimeout: Duration.seconds(6),
+      },
+    });
+    const { driver, p256dh, auth } = await driverWith({}, undefined, settings);
+    const target = { kind: "web", endpoint: "https://push.example/sub/1", p256dh, auth } as const;
+    vi.useFakeTimers();
+    const pending = driver
+      .send({ target, title: "T", body: "B", ttlSeconds: 60 }, "w-timeout")
+      .catch((error: unknown) => error);
+    await requested;
+    await vi.advanceTimersByTimeAsync(5999);
+    expect(await Promise.race([pending, Promise.resolve("still waiting")])).toBe("still waiting");
+    await vi.advanceTimersByTimeAsync(1);
+    expect(await pending).toBeInstanceOf(ProviderUnavailableError);
   });
 });

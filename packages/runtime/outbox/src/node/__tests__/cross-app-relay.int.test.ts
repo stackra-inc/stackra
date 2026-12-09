@@ -185,6 +185,7 @@ describe.skipIf(HOST === undefined)("cross-app relay end to end", () => {
         new Ed25519EventSignerDriver(secretsOf({ STACKRA_EVENTS_SIGNING_KEY: secret }), config),
         new Locks(new MemoryLockDriver(clock), clock),
         clock,
+        config,
       );
     state.relay = relayWith(pay.secret);
     // signs under pay's listed key id with a key the consumer never saw

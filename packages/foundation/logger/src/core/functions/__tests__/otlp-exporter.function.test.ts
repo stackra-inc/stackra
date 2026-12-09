@@ -2,12 +2,12 @@
  * Stackra file contract:
  * Purpose: unit tests of `otlpExporter`: it POSTs a full batch at once to `<endpoint>/v1/<signal>` with the secret's
  *          headers, a partial batch after the interval, the rest on flush; with no endpoint it sends nothing; and it
- *          counts what it drops (queue overflow, a rejected fetch, a non-2xx answer, a throwing encoder) without ever
- *          throwing.
+ *          counts what it drops (queue overflow, a rejected fetch, a non-2xx answer, a throwing encoder, a send the
+ *          collector does not answer within `timeoutMs`) without ever throwing.
  * Boundary: test only; `fetch` is stubbed and timers are faked, so nothing leaves the process. The header value is
  *           made up.
  * Runtime: node (vitest)
- * Governing contract: ADR 0022; ADR 0269; ADR 0184 (decisions 1 and 2).
+ * Governing contract: ADR 0022; ADR 0269; ADR 0184 (decisions 1 and 2); ADR 0260 (amendment 2026-12-09, STA-3923).
  */
 import { buildConfig } from "@stackra/config";
 import { SecretStore } from "@stackra/config/contracts";
@@ -101,5 +101,29 @@ describe("otlpExporter", () => {
     });
     expect(() => broken.push(1)).not.toThrow();
     expect(broken.dropped).toBe(1);
+  });
+  it("abandons a send the collector never answers at exactly the configured timeoutMs, and counts it dropped", async () => {
+    fetch.mockImplementation(
+      (_url: string, init: RequestInit) =>
+        new Promise((_resolve, reject) => {
+          init.signal?.addEventListener(
+            "abort",
+            () => reject(new DOMException("The operation was aborted.", "AbortError")),
+            { once: true },
+          );
+        }),
+    );
+    const out = exporter({
+      endpoint: "https://otlp.example.test",
+      batchSize: 1,
+      timeoutMs: 3000,
+    });
+    out.push(1);
+    const flushed = out.flush();
+    await vi.advanceTimersByTimeAsync(2999);
+    expect(out.dropped).toBe(0);
+    await vi.advanceTimersByTimeAsync(1);
+    await flushed;
+    expect(out.dropped).toBe(1);
   });
 });
