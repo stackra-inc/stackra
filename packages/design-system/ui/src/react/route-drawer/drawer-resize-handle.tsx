@@ -11,9 +11,10 @@
  *           menu; a full drawer has no resize edge.
  * Runtime: browser
  * Governing contract: ADR 0302 (decision 3); ADR 0060 (right-to-left); WAI-ARIA window splitter pattern; WCAG 2.2 SC
- *          2.1.1 and 2.5.7; STA-3051 (resize to 1280 px, a 40 px snap); owner ruling 2026-12-08 (snap points and Home
- *          follow the 400, 640 and 960 scale, STA-3811); STA-3811 (the shared Splitter: arrows by 8, Shift by the next
- *          step).
+ *          2.1.1 and 2.5.7; STA-3051 (resize to 1280 px, a 40 px snap); owner ruling 2026-12-08 (snap points, arrows,
+ *          Home and End follow the 400, 640 and 960 scale, STA-3811), whose rule for the arrows the Splitter rule
+ *          replaced on 2026-12-09: on every separator, the URL drawers' too, the arrows move the edge 8 px and Shift
+ *          with them goes to the next step (board P-G.3, STA-3811).
  */
 import type { ReactElement } from "react";
 

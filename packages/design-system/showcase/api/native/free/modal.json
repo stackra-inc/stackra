@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "2e42891146b1e5a2",
+    "hash": "011cdae229545e09",
     "heroDoc": "vendor/heroui/native/dialog.json",
     "propsFiles": [
       "ui/src/native/modal/modal-close.props.ts",
@@ -14,6 +14,20 @@
   "parts": [
     {
       "events": [
+        {
+          "description": "Called with the new state when `Modal.Expand` is pressed. Keep it to remember the person's choice on the device;\nthe package stores nothing. Web only.",
+          "name": "onExpandedChange",
+          "required": false,
+          "source": "stackra",
+          "type": "(isExpanded: boolean) => void"
+        },
+        {
+          "description": "Opens the page outside the window, as a page of its own: run by Mod+Shift+Enter (⇧⌘↵) while this is the topmost\noverlay, and listed in the shortcut cheat sheet. The app wires it, usually by closing the modal and going to the\npage's own address. Web only, as the other keys are (ADR 0508).",
+          "name": "onOpenOutside",
+          "required": false,
+          "source": "stackra",
+          "type": "() => void"
+        },
         {
           "description": "The modal's primary action, run by `confirmShortcut` (Mod+Enter by default) while this is the topmost overlay, so\na person confirms without reaching for the mouse. Page shortcuts pause while any modal is open (ADR 0508).",
           "name": "onConfirm",
@@ -48,11 +62,25 @@
         },
         {
           "default": "md",
-          "description": "The dialog's width: `sm`, `md` or `lg` cap it, and `full` fills the screen for a full-screen presentation.\nDefaults to `md`.",
+          "description": "The dialog's width: `sm`, `md` or `lg` cap it, and `full` fills the screen for a full-screen presentation.\n`window` is a large window centred over the app, for settings and other big pages: `clamp(960px, 80vw, 1200px)`\nwide and `clamp(640px, 86vh, 860px)` tall (about 1152 × 774 in a 1440 × 900 viewport), over the theme's backdrop\ncolour at 45 % with no blur, so the app stays in view around it. `Modal.Expand` fills the screen with it; below a\n1024 px viewport it is a full-screen sheet, and on native a full-screen page. Defaults to `md`.",
           "name": "size",
           "required": false,
           "source": "stackra",
-          "type": "\"sm\" | \"md\" | \"lg\" | \"full\""
+          "type": "\"sm\" | \"md\" | \"lg\" | \"full\" | \"window\""
+        },
+        {
+          "description": "With `size=\"window\"`: true while the window fills the screen, for a window the app owns (pair it with\n`onExpandedChange`). It fills the screen only while its page offers Expand, a mounted `Modal.Expand`, so a page\nwithout one never stays filled with no way back. Web only.",
+          "name": "isExpanded",
+          "required": false,
+          "source": "stackra",
+          "type": "boolean"
+        },
+        {
+          "description": "With `size=\"window\"`: whether a window the modal owns starts expanded. Defaults to false. Web only.",
+          "name": "defaultExpanded",
+          "required": false,
+          "source": "stackra",
+          "type": "boolean"
         },
         {
           "description": "The dialog's vertical place on the screen. `auto`, the default, is the runtime's choice (centred, or at the bottom\non a narrow web screen). It is `position` and not `placement`, which ADR 0312 keeps for `Placement`.",

@@ -5,8 +5,9 @@
 One drawer width scale, and the drawer's width menu, notice band, layer strips and drawer area (STA-3811). `DrawerWidth`
 is the one scale for every side drawer: `narrow` 400 px, `standard` 640 px (the default), `wide` 960 px and `full`.
 The plain `Drawer` (web and native) and the drawers addressed by the URL (`RouteDrawer`, `StackedDrawer`,
-`OverlayDrawer`) take it as `width`; the resize edge snaps to 400, 640 and 960, the arrows step between them, Home goes
-to 400, and a width remembered on an old step reads as the nearest new one. `ResourceDrawer`'s head is 56 px with a
+`OverlayDrawer`) take it as `width`; the resize edge snaps to 400, 640 and 960, Shift with the arrows steps between
+them (the arrows alone move the edge 8 px, the Splitter's rule), Home goes to 400, and a width remembered on an old
+step reads as the nearest new one. `ResourceDrawer`'s head is 56 px with a
 16 px title and gains the width menu (Narrow, Standard, Wide, Full, the width now checked; W opens it), which sets and
 remembers the width as the edge does, `full` included; its foot is 56 px, and `notice` puts one `Alert` in a polite
 live region under the head. A layer under the top one is drawn at the top width plus 28 px per layer between, dimmed
