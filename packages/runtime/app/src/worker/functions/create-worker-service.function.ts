@@ -14,6 +14,9 @@
  *          - Per invocation: a request container (`container.forRequest()`), the invocation scopes around the work
  *            (outermost first: the Hyperdrive connection of the invocation), and, when a `Tracer` is bound, the work
  *            inside `Tracer.continueTrace` with a carrier the request guards fill (`WORKER_TRACE_CARRIERS`).
+ *          - The product API gateway's admission (`POST GATEWAY_CALL.admitRoute`, STA-3827) is answered by
+ *            `answerGatewayAdmit` in a request container, before the route table: the gateway's signed request to
+ *            verify a caller once and take its rate-limit tokens.
  *          - The correlation id of a request: the edge's request id, else the `traceparent`'s trace id, else `cf-ray`,
  *            else a minted `req_` id (`correlationIdOf`); a batch or a firing gets a minted id.
  *          - After every invocation, the buffering telemetry drivers the isolate bound (the `Tracer`, the `Metrics`,
@@ -38,7 +41,8 @@
  * Runtime: worker
  * Governing contract: ADR 0542 (decisions 1, 2, 4 and 5); ADR 0297; ADR 0140; ADR 0437 (server-check order); ADR 0296
  *                     (Runway's values, the environment from the runtime only); ADR 0206 (amendment of 2026-11-26: the
- *                     dev issuer never boots in a deployed environment); ADR 0184 (decision 1); ADR 0536 (gate 2).
+ *                     dev issuer never boots in a deployed environment); ADR 0184 (decision 1); ADR 0536 (gate 2); ADR 0209
+ *                     (amendment of 2026-12-09: the gateway's admission); STA-3827.
  */
 import { ENVIRONMENT_VARIABLE, readEnvironment } from "@stackra/config";
 import type { PlatformEnvironment, StackraEnvironment } from "@stackra/config";
@@ -49,6 +53,7 @@ import { ErrorKind, isRefusal, RateLimitedError } from "@stackra/errors";
 import type { ErrorReporter } from "@stackra/errors/contracts";
 
 import { BearerConfig } from "#config/bearer.config";
+import { GATEWAY_CALL } from "#core/constants/gateway-call.constant";
 import { ConsoleErrorReporterDriver } from "#core/drivers/console-error-reporter.driver";
 import { bootApp } from "#core/functions/boot-app.function";
 import type { AppSections } from "#core/types/app-sections.type";
@@ -56,6 +61,7 @@ import type { BootedApp } from "#core/types/booted-app.type";
 import { PLATFORM_ENVIRONMENT_HOST } from "#server/constants/platform-environment-host.constant";
 import { NotReadyError } from "#server/errors/not-ready.error";
 import { answerFailure } from "#server/functions/answer-failure.function";
+import { answerGatewayAdmit } from "#server/functions/answer-gateway-admit.function";
 import { answerProbe } from "#server/functions/answer-probe.function";
 import { answerRefusal } from "#server/functions/answer-refusal.function";
 import { correlationIdOf } from "#server/functions/correlation-id-of.function";
@@ -340,6 +346,10 @@ export function createWorkerService(
           headers: { "cache-control": "no-store" },
         });
     }
+    // The product API gateway's admission (STA-3827): verify a caller once and take its rate-limit tokens. Signed by
+    // the gateway, so a call that reached a public service directly is refused; unguarded, like the probes.
+    if (method === "POST" && url.pathname === GATEWAY_CALL.admitRoute)
+      return invoke(isolate, (container) => answerGatewayAdmit(request, container));
     return invoke(isolate, async (container) => {
       if (options.upgrade !== undefined && isUpgrade(request)) {
         try {

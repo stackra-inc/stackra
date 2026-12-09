@@ -11,7 +11,8 @@
  *          `apiCacheControl`, `corsHeaders`, the error answers (`answerRefusal`, `answerFailure`, `correlationIdOf`),
  *          `nodeBodyStream` (the adapter's request body), `providePlatformEnvironment`
  *          (STA-2844), `runningEnvironment` (the one reader a generated boot asks before it seeds under `stackra dev`,
- *          V7) and the dev sign-in's `devIssuerKeys`, `devSignInUser`, `devSignInScope` and `verifyCallToken` are exported, nothing else is, and
+ *          V7), the dev sign-in's `devIssuerKeys`, `devSignInUser`, `devSignInScope` and `verifyCallToken`, and the
+ *          product API gateway's `answerGatewayAdmit` and `verifyGatewayMessage` (STA-3827) are exported, nothing else is, and
  *          `createApp` resolves to a `ServerApp` carrying its `ErrorReporter`.
  * Boundary: test only; imports the stand-in barrel through its `#server` alias.
  * Runtime: node (vitest)
@@ -61,6 +62,7 @@ describe("@stackra/app/server", () => {
       "VisitorConfig",
       "VisitorIdentityService",
       "answerFailure",
+      "answerGatewayAdmit",
       "answerRefusal",
       "apiCacheControl",
       "correlationIdOf",
@@ -77,6 +79,7 @@ describe("@stackra/app/server", () => {
       "serveTypedCall",
       "servedCallOptions",
       "verifyCallToken",
+      "verifyGatewayMessage",
     ]);
   });
 

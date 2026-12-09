@@ -14,6 +14,8 @@ export { EdgeKvPrefix } from "#contracts/enums/edge-kv-prefix.enum";
 export { EdgeKvWriter } from "#contracts/ports/edge-kv-writer.port";
 export { EdgeNonceStore } from "#contracts/ports/edge-nonce-store.port";
 export { EdgeSigningKeys } from "#contracts/ports/edge-signing-keys.port";
+export { GatewayHeader } from "#contracts/enums/gateway-header.enum";
 export { JsonWebKeys } from "#contracts/ports/json-web-keys.port";
 export type { EdgeHeaderSignatureInput } from "#contracts/types/edge-header-signature-input.type";
 export type { EdgeSignatureInput } from "#contracts/types/edge-signature-input.type";
+export type { GatewaySignatureInput } from "#contracts/types/gateway-signature-input.type";

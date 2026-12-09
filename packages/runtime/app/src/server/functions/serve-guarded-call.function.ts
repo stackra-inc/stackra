@@ -8,7 +8,9 @@
  *          the adapter states it for (an inbound webhook), reads no credential and runs anonymous; an anonymous actor is the visitor its signed token names, and an answer to
  *          a new or re-signed visitor carries the token back in a header and an httpOnly cookie; an API key's call
  *          carries its key's call options to the call; an anonymous call acts in the tenant the edge signed, and a
- *          credential whose tenant differs from it is 403), parse the input (JSON body, or the query string for
+ *          credential whose tenant differs from it is 403; a caller the product's API gateway verified once and signed,
+ *          recorded by the edge guard in `GATEWAY_VOUCHED_CALLS`, is that call's actor and API key options with no
+ *          second verification, under the same tenant check, STA-3827), parse the input (JSON body, or the query string for
  *          GET and DELETE typed by the input schema, then the path parameters), resolve a signed-in caller's scope for an
  *          action or a query (`servedCallOptions` over the shared `resolveCallerScope`, STA-3274; a raw controller takes
  *          none), run the call, and answer: output as 200 JSON, a refusal as its kind's status with its envelope and the
@@ -32,13 +34,15 @@
  * Governing contract: ADR 0237 (STA-2577 note: every generated adapter is raw); ADR 0437 (server-check order and the
  *                     signed body hash); ADR 0457 (request guards); ADR 0140 (error envelope); ADR 0098; ADR 0327
  *                     (amendment of 2026-12-05: the served call's scope); ADR 0308 (rule 16: the inbound webhook
- *                     route); STA-1955; STA-1467.
+ *                     route); STA-1955; STA-1467; ADR 0209 (amendment of 2026-12-09: the gateway verifies once);
+ *                     STA-3827.
  */
 import { kindOf } from "@stackra/container";
 import { ActorKind, actingScopeId, mintPublicId } from "@stackra/contracts";
 import type { Actor } from "@stackra/contracts";
 import { ErrorKind, isRefusal, RateLimitedError } from "@stackra/errors";
 
+import { GATEWAY_VOUCHED_CALLS } from "#server/constants/gateway-vouched-calls.constant";
 import { SCOPE_RESPONSE_HEADER } from "#server/constants/scope-response-header.constant";
 import { VERIFIED_EDGE_SCOPE } from "#server/constants/verified-edge-scope.constant";
 import { answerRefusal } from "#server/functions/answer-refusal.function";
@@ -172,10 +176,18 @@ export async function serveGuardedCall(options: GuardedCallOptions): Promise<Res
     (options.action !== undefined && kindOf(options.action)?.options["credentials"] === "ignore");
   // Set by the edge guard above only for a verified signature; a raw tenant header never counts.
   const signedScope = VERIFIED_EDGE_SCOPE.get(guarded);
+  // Set by the edge guard above only for a valid gateway signature (STA-3827): the gateway verified the credential once.
+  const vouched = GATEWAY_VOUCHED_CALLS.get(guarded);
   let actor: Actor;
   let call: KeyCallOptions | undefined;
   let visitor: VisitorIdentity | undefined;
-  if (!ignored && (authorization !== null || onBehalfOf !== null)) {
+  if (!ignored && vouched !== undefined) {
+    ({ actor, call } = vouched);
+    // The same tenant rule as a credential verified here: a signed host tenant that differs is another tenant's host.
+    const tokenScope = actingScopeId(actor);
+    if (signedScope !== undefined && tokenScope !== undefined && tokenScope !== signedScope)
+      return refused(403);
+  } else if (!ignored && (authorization !== null || onBehalfOf !== null)) {
     try {
       ({ actor, call } = await options.authenticate({
         ...(authorization === null ? {} : { authorization }),
