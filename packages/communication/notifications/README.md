@@ -491,6 +491,13 @@ if (target)
 The token does not expire: it can only mute a mutable category, which the person can turn back on. An empty key is
 refused rather than signing with nothing.
 
+## Deployed environments
+
+In `preview`, `staging` and `production` (`STACKRA_ENVIRONMENT`, read from the runtime only) boot refuses the `memory`
+Notifier (`notifications.driver`) with `ConfigInvalidError`, naming the field and the runway key to set
+(`refuseDevOnly` of `@stackra/config`, ADR 0541 amendment of 2026-12-09, STA-3944). Set `notifications` in runway for
+each deployed environment; `dev` and `test` keep the defaults. There is no Workers Notifier in core yet (STA-3922).
+
 ## Testing
 
 ```ts

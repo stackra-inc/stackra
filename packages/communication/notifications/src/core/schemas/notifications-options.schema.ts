@@ -16,7 +16,7 @@
  */
 import "#core/types/notifier-driver-name.type";
 import "#core/types/recipient-locales-driver-name.type";
-import { Secret } from "@stackra/config";
+import { Secret, StackraEnvironment } from "@stackra/config";
 import type { DriverName } from "@stackra/container";
 import { Field, Int, registerSchemas, Schema } from "@stackra/validation";
 import { z } from "zod";
@@ -105,6 +105,14 @@ export class NotificationsOptions extends Schema {
    * footer, not the content.
    */
   appServicesMailKind = "notification";
+
+  /**
+   * The running environment, read from `STACKRA_ENVIRONMENT` in the runtime only (never a runway or test value: the
+   * values layer refuses it, STA-2844). Only `dev` and `test` may keep `driver` `memory`; a deployed one
+   * (`isDeployedEnvironment`: `preview`, `staging`, `production`) fails boot until it names a durable driver
+   * (`refuseDevOnly`, ADR 0541 amendment of 2026-12-09).
+   */
+  environment: StackraEnvironment = StackraEnvironment.Dev;
 }
 
 registerSchemas([[NotificationsOptions, NOTIFICATIONS_CONFIG_SCHEMA]]);

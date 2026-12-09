@@ -18,6 +18,7 @@
  */
 import "#core/types/session-store-driver-names.type";
 
+import { StackraEnvironment } from "@stackra/config";
 import type { DriverName } from "@stackra/container";
 import { AssuranceLevel, Target, type Url } from "@stackra/contracts";
 import { Field, Int, registerSchemas, Schema } from "@stackra/validation";
@@ -260,6 +261,14 @@ export class IdentityOptions extends Schema {
 
   /** The assurance an app approval reaches (a bound device plus the app's biometric check). */
   appApprovalAssurance: AssuranceLevel = AssuranceLevel.Aal2;
+
+  /**
+   * The running environment, read from `STACKRA_ENVIRONMENT` in the runtime only (never a runway or test value: the
+   * values layer refuses it, STA-2844). Only `dev` and `test` may keep `approvalChallenges` `memory`; a deployed one
+   * (`isDeployedEnvironment`: `preview`, `staging`, `production`) fails boot until it names a durable driver
+   * (`refuseDevOnly`, ADR 0541 amendment of 2026-12-09).
+   */
+  environment: StackraEnvironment = StackraEnvironment.Dev;
 }
 
 registerSchemas([[IdentityOptions, IDENTITY_CONFIG_SCHEMA]]);

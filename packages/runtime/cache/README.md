@@ -260,6 +260,13 @@ A service on Encore that needs a shared cache uses the `valkey` driver, or `post
 
 A failed probe never throws; its detail names the error type only.
 
+## Deployed environments
+
+In `preview`, `staging` and `production` (`STACKRA_ENVIRONMENT`, read from the runtime only) boot refuses the `memory`
+driver (`cache.driver`) with `ConfigInvalidError`, naming the field and the runway key to set (`refuseDevOnly` of
+`@stackra/config`, ADR 0541 amendment of 2026-12-09, STA-3944). Set `valkey`, `postgres`, `durable_object` or `encore`
+in runway for each deployed environment; `dev` and `test` keep the defaults.
+
 ## On Cloudflare Workers (ADR 0542)
 
 A Workers service picks between two drivers per environment in Runway:

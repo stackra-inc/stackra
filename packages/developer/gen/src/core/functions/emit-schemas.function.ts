@@ -8,7 +8,7 @@
  * Boundary: pure. Names are qualified by the file (one file per module), so a class name used in two modules never
  *           collides; zod is imported only when the file builds a schema. A `@Hidden` field is left out of `X$` and of `X$Check` (stackra-260); `@Lowercase` compiles to
  *           `.toLowerCase()` after `.trim()`. A settings section field is `.prefault(() => ({}))` (STA-1826). `?:` compiles to `.exactOptional()`, `Date` to the ISO 8601 codec, `Money` to its codec, an enum
- *           to its codes in source order; a member base is `.extend`ed and a package base's shipped `X$` gets only new
+ *           to its codes in source order; a member base is `.extend`ed and a package base's shipped `X$` is `.safeExtend`ed (it may refine its object) with only new
  *           defaults, except a field a config override narrows to fewer literals, which gets its own schema (STA-3603). A field naming a shape declared later in the file (itself, or a cycle) is a zod getter, so a
  *           cycle still loads and its type is inferred (STA-1683). A
  *           `Translated` field is a locale map decoded through `Translated.of` (`TranslatedStrings` to `{ values }`),
@@ -335,7 +335,9 @@ function shapeOf(context: Context, shape: ShapeIR): string[] {
       if (field.default === undefined) return `  ${field.name}: ${alias}.shape.${field.name},`;
       return `  ${field.name}: ${defaulted(context, `${alias}.shape.${field.name}`, field.default)},`;
     });
-    lines.push(`export const ${shape.name}$ = ${alias}.extend({`, ...overrides, "});");
+    // `safeExtend`, not `extend`: a package schema may refine its object (`refuseDevOnly`, ADR 0541 amendment of
+    // 2026-12-09), and zod refuses to overwrite keys of a refined object with `extend`; `safeExtend` keeps the check.
+    lines.push(`export const ${shape.name}$ = ${alias}.safeExtend({`, ...overrides, "});");
   } else if (base?.kind === "member") {
     const parent = reference(context, base.module, base.name).replace(
       /^z\.lazy\(\(\) => (.*)\)$/,

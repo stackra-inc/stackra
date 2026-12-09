@@ -67,3 +67,35 @@ describe("TenantKeysConfig", () => {
     );
   });
 });
+
+/** The paths `buildConfig` refuses in `environment` with `values`, or none when it builds. */
+function refusedIn(environment: string, values: object = {}): string[] {
+  try {
+    buildConfig(TenantKeysConfig, { env: { STACKRA_ENVIRONMENT: environment }, values });
+    return [];
+  } catch (error) {
+    if (!(error instanceof ConfigInvalidError)) throw error;
+    return error.issues.map((issue) => issue.path);
+  }
+}
+
+describe("TenantKeysConfig outside dev and test (ADR 0541 amendment of 2026-12-09, STA-3944)", () => {
+  it.each(["preview", "staging", "production"])(
+    "refuses the dev-only default at boot in %s, naming the field",
+    (environment) => {
+      expect(refusedIn(environment)).toEqual(expect.arrayContaining(["driver", "store"]));
+    },
+  );
+
+  it.each(["dev", "test"])("keeps the dev-only default in %s", (environment) => {
+    expect(refusedIn(environment)).toEqual([]);
+  });
+
+  it("boots a deployment that names a durable driver", () => {
+    expect(
+      refusedIn("production", { driver: "secret", store: "postgres" }).filter((path) =>
+        ["driver", "store"].includes(path),
+      ),
+    ).toEqual([]);
+  });
+});

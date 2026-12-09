@@ -165,6 +165,23 @@ describe("workersTarget", () => {
     });
   });
 
+  it("puts realtime on the durable_object driver for a service that installs it, with no secret (STA-3944)", () => {
+    const realtime = new Map(STARTER);
+    realtime.set(
+      "services/notes-api/package.json",
+      encoder.encode(JSON.stringify({ dependencies: { "@stackra/realtime": "catalog:stackra" } })),
+    );
+    const runway: unknown = parse(decoder.decode(workersTarget(realtime).get("runway.yaml")));
+    // A deployed environment refuses the per-process memory driver (ADR 0541 amendment of 2026-12-09).
+    for (const environment of ["dev", "staging", "production"])
+      expect(
+        dig(runway, "environments", environment, "defaults", "service", "config", "realtime"),
+      ).toEqual({ driver: "durable_object" });
+    expect(dig(runway, "targets", "cloudflare-workers", "members", "notes-api", "service")).toEqual(
+      { hyperdrive: { id: "NOTES_API_HYPERDRIVE_ID" } },
+    );
+  });
+
   it("gives each service the local Workers runtime and the Postgres socket server as devDependencies", () => {
     const files = workersTarget(STARTER);
     const example = JSON.parse(decoder.decode(files.get("services/example/package.json"))) as {

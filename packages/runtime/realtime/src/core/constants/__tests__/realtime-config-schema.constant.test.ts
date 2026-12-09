@@ -1,7 +1,7 @@
 /**
  * Stackra file contract:
  * Purpose: unit tests of `REALTIME_CONFIG_SCHEMA`: every field defaults so `.parse({})` is complete, each field
- *          unwraps for a host's `.extend(...)`, and the rules refuse a pathful origin, an unknown realm, a short token
+ *          unwraps for a host's `.safeExtend(...)`, and the rules refuse a pathful origin, an unknown realm, a short token
  *          lifetime, out-of-range seconds and a `maxBackoff` under a second. `maxBackoff` replaced `maxBackoffSeconds`
  *          in stackra-223; its default stays 30 seconds.
  * Boundary: test only.
@@ -43,6 +43,7 @@ describe("REALTIME_CONFIG_SCHEMA", () => {
       localRelayProbeMs: 1500,
       durableObject: { binding: "REALTIME_ROOMS", path: "/realtime" },
       health: { timeout: Duration.seconds(2), critical: true },
+      environment: "dev",
     });
   });
 

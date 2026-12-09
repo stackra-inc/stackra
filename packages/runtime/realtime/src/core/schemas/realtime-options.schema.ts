@@ -19,7 +19,7 @@
  * Governing contract: ADR 0225 (decision 1); ADR 0294 (decisions 4, 19 and 26); ADR 0295 (decision 10); owner D10
  *                     2026-10-28 (stackra-223: `maxBackoff` is a `Duration`, was `maxBackoffSeconds`).
  */
-import { Secret } from "@stackra/config";
+import { Secret, StackraEnvironment } from "@stackra/config";
 import type { DriverName } from "@stackra/container";
 import { Duration, Realm } from "@stackra/contracts";
 import { Field, Int, registerSchemas, Schema } from "@stackra/validation";
@@ -156,6 +156,14 @@ export class RealtimeOptions extends Schema {
 
   /** The relays a device probes, in order (`http://192.168.1.20:4790`): the venue's hosting devices. */
   localRelayPeers: string[] = [];
+
+  /**
+   * The running environment, read from `STACKRA_ENVIRONMENT` in the runtime only (never a runway or test value: the
+   * values layer refuses it, STA-2844). Only `dev` and `test` may keep `driver` `memory`; a deployed one
+   * (`isDeployedEnvironment`: `preview`, `staging`, `production`) fails boot until it names a durable driver
+   * (`refuseDevOnly`, ADR 0541 amendment of 2026-12-09).
+   */
+  environment: StackraEnvironment = StackraEnvironment.Dev;
 }
 
 registerSchemas([[RealtimeOptions, REALTIME_CONFIG_SCHEMA]]);

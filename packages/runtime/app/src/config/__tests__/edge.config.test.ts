@@ -7,7 +7,7 @@
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0294 (decisions 19, 20 and 26); ADR 0437.
  */
-import { buildConfig, configKey } from "@stackra/config";
+import { buildConfig, ConfigInvalidError, configKey } from "@stackra/config";
 import { describe, expect, it } from "@stackra/testing";
 
 import { EdgeConfig as BaseEdgeConfig } from "#config/edge.config";
@@ -40,5 +40,35 @@ describe("EdgeConfig", () => {
 
   it("ships schema defaults equal to the shape's initializers", () => {
     expect(EDGE_CONFIG_SCHEMA.parse({})).toEqual({ ...new EdgeOptions() });
+  });
+});
+
+/** The paths `buildConfig` refuses in `environment` with `values`, or none when it builds. */
+function refusedIn(environment: string, values: object = {}): string[] {
+  try {
+    buildConfig(BaseEdgeConfig, { env: { STACKRA_ENVIRONMENT: environment }, values });
+    return [];
+  } catch (error) {
+    if (!(error instanceof ConfigInvalidError)) throw error;
+    return error.issues.map((issue) => issue.path);
+  }
+}
+
+describe("EdgeConfig outside dev and test (ADR 0541 amendment of 2026-12-09, STA-3944)", () => {
+  it.each(["preview", "staging", "production"])(
+    "refuses the dev-only default at boot in %s, naming the field",
+    (environment) => {
+      expect(refusedIn(environment)).toEqual(expect.arrayContaining(["nonces"]));
+    },
+  );
+
+  it.each(["dev", "test"])("keeps the dev-only default in %s", (environment) => {
+    expect(refusedIn(environment)).toEqual([]);
+  });
+
+  it("boots a deployment that names a durable driver", () => {
+    expect(
+      refusedIn("production", { nonces: "cache" }).filter((path) => ["nonces"].includes(path)),
+    ).toEqual([]);
   });
 });
