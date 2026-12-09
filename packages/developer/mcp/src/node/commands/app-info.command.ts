@@ -20,7 +20,7 @@ import { readRunway } from "@stackra/runway/node";
 import { LOCAL_ENVIRONMENTS } from "#node/constants/local-environments.constant";
 import { readMembers } from "#node/functions/read-members.function";
 import type { DevToolHost } from "#core/ports/dev-tool-host.port";
-import type { ManifestMember } from "#node/types/manifest-member.type";
+import type { ToolMember } from "#node/types/tool-member.type";
 
 /** The dev facts file `stackra dev` writes, from the root. */
 const DEV_FACTS = ".stackra/dev/ports.json";
@@ -43,7 +43,7 @@ function readJson(file: string): Record<string, unknown> | undefined {
 }
 
 /** The kind of a member, from its manifest and folder. */
-function kindOf(member: ManifestMember): string {
+function kindOf(member: ToolMember): string {
   if (member.manifest?.kind === "app" || member.dir.startsWith("apps/")) return "app";
   if (member.dir.startsWith("services/")) return "service";
   if (member.dir.startsWith("workers/")) return "worker";

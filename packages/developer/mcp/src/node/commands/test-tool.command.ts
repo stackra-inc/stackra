@@ -1,6 +1,6 @@
 /**
  * Stackra file contract:
- * Purpose: `TestCommand`, the `test` tool of the local MCP: runs `stackra test` (gen first, then the member's tests;
+ * Purpose: `TestToolCommand`, the `test` tool of the local MCP: runs `stackra test` (gen first, then the member's tests;
  *          every member through Turborepo at the root) in the repository or one member, at a tier, and returns the run
  *          with the Vitest counts and each failure (file, test path, first error line) read from its output.
  * Boundary: runs through the CLI runner only, so the CLI's command applies; it writes what gen writes and nothing
@@ -16,7 +16,7 @@ import { runToolCommand } from "#node/functions/run-tool-command.function";
 import type { DevToolHost } from "#core/ports/dev-tool-host.port";
 
 /** Runs the tests. */
-export class TestCommand extends Command({
+export class TestToolCommand extends Command({
   name: "test",
   description:
     "Run `stackra test` (gen, then the tests) for the repository or one member; returns the counts and each failure",

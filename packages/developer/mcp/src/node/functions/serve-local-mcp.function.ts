@@ -82,7 +82,7 @@ const annotationsOf = (tool: LocalTool) =>
 
 /**
  * The JSON Schema of the `new` tool with `kind` listed as an enum of `kinds`: the command holds no copy of the CLI's
- * kinds (STA-3659), so what is listed is what the host passed and what `NewCommand` accepts. No kinds keep the schema.
+ * kinds (STA-3659), so what is listed is what the host passed and what `NewToolCommand` accepts. No kinds keep the schema.
  */
 const withKinds = (
   schema: Readonly<Record<string, unknown>>,

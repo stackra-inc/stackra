@@ -1,6 +1,6 @@
 /**
  * Stackra file contract:
- * Purpose: `resolveMember(root, given)`, the member a tool call names: by its manifest key (`commerce`), its package
+ * Purpose: `resolveToolMember(root, given)`, the member a tool call names: by its manifest key (`commerce`), its package
  *          name (`@acme/service-commerce`) or its folder from the root (`services/commerce`).
  * Boundary: reads the member folders only (`readMembers`). An unknown name is a `CommandError` that lists the members,
  *           so an assistant can correct its call.
@@ -10,7 +10,7 @@
 import { CommandError } from "@stackra/console";
 
 import { readMembers } from "#node/functions/read-members.function";
-import type { ManifestMember } from "#node/types/manifest-member.type";
+import type { ToolMember } from "#node/types/tool-member.type";
 
 /**
  * The member `given` names.
@@ -19,9 +19,9 @@ import type { ManifestMember } from "#node/types/manifest-member.type";
  * @param given - a manifest key, a package name or a folder from the root.
  * @throws CommandError when no member answers to `given`.
  * @example
- * resolveMember("/repo", "commerce").dir; // "services/commerce"
+ * resolveToolMember("/repo", "commerce").dir; // "services/commerce"
  */
-export function resolveMember(root: string, given: string): ManifestMember {
+export function resolveToolMember(root: string, given: string): ToolMember {
   const path = given.replaceAll("\\", "/").replace(/^\.\//, "").replace(/\/+$/, "");
   const members = readMembers(root);
   const found = members.find(

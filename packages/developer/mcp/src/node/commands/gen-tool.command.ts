@@ -1,6 +1,6 @@
 /**
  * Stackra file contract:
- * Purpose: `GenCommand`, the `gen` tool of the local MCP: runs `stackra gen` for the repository or one member,
+ * Purpose: `GenToolCommand`, the `gen` tool of the local MCP: runs `stackra gen` for the repository or one member,
  *          `--check` to fail on drift without writing, `--manifests` to write the manifests alone, and returns the run
  *          with each refusal and warning (file, place, code, message, fix) read from its output.
  * Boundary: runs through the CLI runner only, so gen's own gates apply; gen writes only generated files.
@@ -16,7 +16,7 @@ import { runToolCommand } from "#node/functions/run-tool-command.function";
 import type { DevToolHost } from "#core/ports/dev-tool-host.port";
 
 /** Runs `stackra gen` as a tool. */
-export class GenCommand extends Command({
+export class GenToolCommand extends Command({
   name: "gen",
   description:
     "Run `stackra gen` for the repository or one member (check: fail on drift, write nothing); returns each refusal",

@@ -1,6 +1,6 @@
 /**
  * Stackra file contract:
- * Purpose: `ManifestMember`, one member folder the local MCP serves: `@stackra/repo-checks`'s `WorkspaceMember`
+ * Purpose: `ToolMember`, one member folder the local MCP serves: `@stackra/repo-checks`'s `WorkspaceMember`
  *          (package name, folder from the root, absolute folder) with its committed `stackra.manifest.json` when gen
  *          has written one.
  * Boundary: type only. The member shape is `@stackra/repo-checks`'s, imported, never copied.
@@ -11,7 +11,7 @@ import type { StackraManifest } from "@stackra/contracts";
 import type { WorkspaceMember } from "@stackra/repo-checks/node";
 
 /** A workspace member, with its manifest when it has one. */
-export type ManifestMember = WorkspaceMember & {
+export type ToolMember = WorkspaceMember & {
   /** Its committed manifest; absent until `stackra gen` writes one. */
   readonly manifest?: StackraManifest;
 };

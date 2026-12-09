@@ -1,6 +1,6 @@
 /**
  * Stackra file contract:
- * Purpose: unit tests of `readMembers` and `resolveMember`: member folders of apps, category packages, services and
+ * Purpose: unit tests of `readMembers` and `resolveToolMember`: member folders of apps, category packages, services and
  *          workers are read in path order with their package name and manifest; a folder with neither is not a
  *          member; a member resolves by key, package name or folder, and an unknown one is refused listing them.
  * Boundary: test only; writes throwaway files in the OS temp directory.
@@ -14,7 +14,7 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "@stackra/testing";
 
 import { readMembers } from "#node/functions/read-members.function";
-import { resolveMember } from "#node/functions/resolve-member.function";
+import { resolveToolMember } from "#node/functions/resolve-tool-member.function";
 
 let root: string;
 
@@ -64,7 +64,7 @@ describe("readMembers", () => {
   });
 });
 
-describe("resolveMember", () => {
+describe("resolveToolMember", () => {
   it("finds a member by key, package name or folder, and refuses an unknown one", () => {
     writeJson("services/commerce/package.json", { name: "@acme/service-commerce" });
     writeJson("services/commerce/stackra.manifest.json", { member: "commerce" });
@@ -76,8 +76,8 @@ describe("resolveMember", () => {
       "services/commerce",
       "./services/commerce/",
     ])
-      expect(resolveMember(root, given).dir).toBe("services/commerce");
-    expect(() => resolveMember(root, "billing")).toThrow(
+      expect(resolveToolMember(root, given).dir).toBe("services/commerce");
+    expect(() => resolveToolMember(root, "billing")).toThrow(
       expect.objectContaining({
         message: 'No member named "billing"',
         fix: "name one of: apps/web, commerce",

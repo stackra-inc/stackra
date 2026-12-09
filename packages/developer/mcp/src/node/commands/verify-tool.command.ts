@@ -1,6 +1,6 @@
 /**
  * Stackra file contract:
- * Purpose: `VerifyCommand`, the `verify` tool of the local MCP: runs `stackra verify --format=json` (every check
+ * Purpose: `VerifyToolCommand`, the `verify` tool of the local MCP: runs `stackra verify --format=json` (every check
  *          phase, tests included), optionally over the changed files only or past a failed phase, and returns the run
  *          with its findings and their counts by phase and severity.
  * Boundary: runs through the CLI runner only and never fixes. `findings` is null when the run printed no report.
@@ -14,7 +14,7 @@ import { runToolCommand } from "#node/functions/run-tool-command.function";
 import type { DevToolHost } from "#core/ports/dev-tool-host.port";
 
 /** Runs the full gate. */
-export class VerifyCommand extends Command({
+export class VerifyToolCommand extends Command({
   name: "verify",
   description: "Run `stackra verify` (every check phase, tests included); returns each finding",
   bin: true,
