@@ -65,6 +65,8 @@ const PORT_CONSUMERS = [
   "packages/developer/gen/src/core/functions/system-driver-defaults.function.ts",
   "packages/security/iam/src/core/drivers/iam-access-control.driver.ts",
   "packages/security/iam/src/core/functions/seed-dev-owner.function.ts",
+  // the durable role grants store checks the node a grant names (STA-2796, ADR 0239's row of 2026-12-09)
+  "packages/security/iam/src/node/drivers/postgres-role-grants.driver.ts",
   EXCEPTION,
   "packages/runtime/app/src/server/functions/resolve-caller-scope.function.ts",
   "packages/security/tenancy/src/core/drivers/region-guard.driver.ts",
