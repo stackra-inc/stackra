@@ -87,8 +87,13 @@ describe("itemCard", () => {
     const html = itemCard(ITEM, "en", BRAND);
     expect(html).toContain(">The kernel every module boots on.</p>");
     expect(html).not.toContain("It wires config");
-    const declared = itemCard({ ...ITEM, stackra: { kind: "package", summary: "Boot." } }, "en");
-    expect(declared).toContain(">Boot.</p>");
+    // The agent-facing `stackra.summary` never replaces the description; it fills in only when there is none.
+    const agentText = { kind: "package", summary: "Use when a module boots." } as const;
+    const both = itemCard({ ...ITEM, stackra: agentText }, "en");
+    expect(both).toContain(">The kernel every module boots on.</p>");
+    expect(both).not.toContain("Use when a module boots.");
+    const onlySummary = itemCard({ ...ITEM, description: null, stackra: agentText }, "en");
+    expect(onlySummary).toContain(">Use when a module boots.</p>");
   });
 
   it("gives the install row an icon Copy button with an accessible name", () => {

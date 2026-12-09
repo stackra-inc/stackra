@@ -1,8 +1,10 @@
 /**
  * Stackra file contract:
- * Purpose: `summaryOf`: the short line on an item's card (STA-3826): the package's own `stackra.summary` when it
- *          declares one, else the first sentence of its package.json description, else null. The page CSS clamps it
- *          to three lines; the full description stays on the package page.
+ * Purpose: `summaryOf`: the short line on an item's card (STA-3826): the first sentence of the package.json
+ *          `description`, written for people; only when there is no description, the package's `stackra.summary`;
+ *          else null. The page CSS clamps it to three lines; the full description stays on the package page.
+ *          `stackra.summary` is agent-facing text (when to use the package, read by MCP and agents), so the owner's
+ *          ruling of 9 Dec 2026 puts it second on the cards; it is never changed here.
  * Boundary: pure; plain text out (callers escape it). Whitespace is collapsed, and a text longer than `MAX_SUMMARY`
  *           characters is cut at a word boundary with an ellipsis, so no card carries a 20-line description in its
  *           HTML. A sentence ends at `.`, `!`, `?` or the Arabic `؟` followed by a space or the end, never inside a
@@ -44,20 +46,21 @@ const clamped = (text: string): string => {
 };
 
 /**
- * The card summary of an item: `stackra.summary` wins, else the description's first sentence.
+ * The card summary of an item: the description's first sentence, else `stackra.summary`.
  *
  * @param item - the item's description and its `stackra` manifest field.
  * @example
- * summaryOf({ description: "Jobs. Retries too.", stackra: { kind: "package" } }); // "Jobs."
- * summaryOf({ description: "Jobs.", stackra: { kind: "package", summary: "Queues." } }); // "Queues."
+ * summaryOf({ description: "Jobs. Retries too.", stackra: { kind: "package", summary: "Use when…" } }); // "Jobs."
+ * summaryOf({ description: null, stackra: { kind: "package", summary: "Queues." } }); // "Queues."
  */
 export function summaryOf(item: {
   readonly description: string | null;
   readonly stackra: Readonly<Record<string, unknown>>;
 }): string | null {
+  // People first: the description, cut to its first sentence.
+  const text = item.description === null ? "" : collapsed(item.description);
+  if (text !== "") return clamped(firstSentence(text));
+  // No description: the agent-facing summary, used whole up to the limit.
   const own = item.stackra.summary;
-  if (typeof own === "string" && collapsed(own) !== "") return clamped(collapsed(own));
-  if (item.description === null) return null;
-  const text = collapsed(item.description);
-  return text === "" ? null : clamped(firstSentence(text));
+  return typeof own === "string" && collapsed(own) !== "" ? clamped(collapsed(own)) : null;
 }
