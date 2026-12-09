@@ -39,9 +39,10 @@
  *          `readDataLive`, rotation, the Pigsty inventory render and import, the restore plan; and, for the data step of
  *          a deploy, STA-3842: its targets, `dataTargetsOf`, and the words it needs before it writes data,
  *          `deployConfirmation`), the Cloudflare account resources of `runway resources` (STA-3856: the
- *          `CloudflareResources` port, `CloudflareResourceKind`, `cloudflareResourcePlanOf` and its types), the console's mobile settings text
- *          on how a member's app reaches the stores (`WHITE_LABEL_PUBLISHING_WORDS`, ADR 0545 decision 7, STA-3734),
- *          their enums, errors and types. The vault stage (STA-3858): the `VaultProvisioner` and
+ *          `CloudflareResources` port, `CloudflareResourceKind`, `cloudflareResourcePlanOf` and its types), the console's
+ *          mobile settings text on how a member's app reaches the stores (`WHITE_LABEL_PUBLISHING_WORDS`, ADR 0545
+ *          decision 7, STA-3734), the dev log's path and entry (`DEV_LOG_PATH`, `DevLogEntry`, STA-2889), their enums,
+ *          errors and types. The vault stage (STA-3858): the `VaultProvisioner` and
  *          `SecretsStore` ports, the generator registry (`SECRET_GENERATORS`, `SecretFormat`, `generateSecret`,
  *          `defaultGeneratorContext`), the layout (`vaultLayoutOf`, `VAULT_DEFAULTS`), the two steps (`provisionVault`,
  *          `ensureGeneratedSecrets`), the line printer (`vaultChangeLine`) and their types.
@@ -297,6 +298,8 @@ export type { RootRunway } from "#core/types/root-runway.type";
 export type { RunwayDefault } from "#core/types/runway-default.type";
 export type { RunwayDocument } from "#core/types/runway-document.type";
 export type { RunwayFacts } from "#core/types/runway-facts.type";
+export { DEV_LOG_PATH } from "#core/constants/dev-log-path.constant";
+export type { DevLogEntry } from "#core/types/dev-log-entry.type";
 export type { RunwayIssue } from "#core/types/runway-issue.type";
 export type { RuntimeOnlyField } from "#core/types/runtime-only-field.type";
 export type { RunwayRegion } from "#core/types/runway-region.type";

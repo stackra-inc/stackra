@@ -7,11 +7,13 @@
  *          flag) shows the tool's raw output (A48). Where a service runs is read from runway.yaml, not a flag: when the
  *          dev environment sends services to `cloudflare-workers` the body serves it on local workerd with no Docker
  *          (`runDevWorker`), so `--target` stays an app's target and `--opt-in` is refused there (STA-3294 Q10).
+ *          A member's dev copies its tool's output into the dev log the local MCP reads; `--no-log` keeps the terminal
+ *          alone and writes none (STA-2889).
  * Boundary: parses nothing itself; a surface flag without its mode is refused by the body (exit 2).
  * Runtime: node
  * Governing contract: ADR 0436 (decision 6); ADR 0282 (decision 3); ADR 0290 (decisions 4 and 5); ADR 0506; ADR 0500
  *                     (decision 7); STA-1952 spec FR-019; STA-2883; amendment 2026-12-04 items A45 and A48; ADR 0542;
- *                     STA-3294 (Q10).
+ *                     STA-3294 (Q10); STA-2889 (`--no-log`).
  */
 import { Argument, Command, Option, type CommandIo } from "@stackra/console";
 import { List, Str } from "@stackra/validation";
@@ -96,6 +98,12 @@ export class DevCommand extends Command({
   @Option({ description: "Start no dev compose (Valkey, SeaweedFS, Mailpit, …) for this run" })
   noInfra = false;
 
+  /** Run the tool with the terminal alone: no dev log (STA-2889). */
+  @Option({
+    description: "Write no dev log: the dev tool keeps the terminal alone (a member's dev only)",
+  })
+  noLog = false;
+
   /** The words after `--`, handed to the tool after its default arguments at the workspace root (A45). */
   @Argument({ description: "Arguments for the tool at the workspace root, written after --" })
   @List
@@ -117,6 +125,7 @@ export class DevCommand extends Command({
         tunnel: this.tunnel,
         "opt-in": this.optIn,
         "no-infra": this.noInfra,
+        "no-log": this.noLog,
         // `--verbose` is the console's own flag; the body shows the tool's raw output with it (A48).
         verbose: io.verbose,
       },

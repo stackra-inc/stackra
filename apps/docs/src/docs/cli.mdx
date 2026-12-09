@@ -31,6 +31,7 @@ walk-through, every option and what works today are in [Create your first app](/
 | `stackra gen [--check]`                   | derive and write `.stackra/`; `--check` fails when a committed manifest no longer matches                                                  |
 | `stackra gen --adopt-existing-migrations` | once, on a 0.33 app's first 0.34 run: locks each service's committed migrations as already applied                                         |
 | `stackra dev`                             | gen, then serve: Vite (web), Expo (phones), Wrangler (Workers), Encore (services); local workerd, no Docker, when dev is on Workers        |
+| `stackra dev --no-log`                    | the same, with the terminal alone: nothing is copied into the dev log                                                                      |
 | `stackra dev --surface <s> --os <c>`      | a product surface in its real OS shell, with hot reload                                                                                    |
 | `stackra dev token`                       | a dev access token that services under `stackra dev` accept, never a deployed one                                                          |
 | `stackra dev secrets init`                | dev values for every secret the workspace's members declare, in `.stackra/dev-secrets.json`; `--rotate` makes new ones                     |
@@ -126,7 +127,9 @@ systemd timer.
 ## Agents
 
 `stackra mcp` serves the local developer MCP over stdio, so an assistant inside the repository reads the app's
-facts, manifests and routes and runs `new`, `gen`, `validate`, `check`, `verify`, `test`, `typecheck` and `lint`
+facts, manifests and routes, reads the dev log `stackra dev` writes (`logs`, `last_error`, and `browser_logs` for
+what the pages reported; Expo and Wrangler keep the terminal for their QR code, key menu and hotkeys, so only their
+stderr reaches that log) and runs `new`, `gen`, `validate`, `check`, `verify`, `test`, `typecheck` and `lint`
 through the CLI's own gates, with structured results, asks the seven `design_*` tools about the installed design system
 and checks a board with `design_check`, and reads the conventions and recipes it serves as resources and prompts;
 `stackra mcp sync` renders `.mcp.json` from `.mcp.yaml`, and `stackra mcp exec --` starts a server with its secrets

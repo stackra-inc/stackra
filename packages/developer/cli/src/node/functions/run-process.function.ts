@@ -3,9 +3,13 @@
  * Purpose: `runProcess(run, io)`, starts one tool process and resolves with its exit code: with the terminal when
  *          `io.inherit`, otherwise with its output piped into `io`. A run with a `filter` has its standard output and
  *          error piped through it line by line (`filterLines`) in either case, standard input staying the terminal's
- *          when `io.inherit`, so `stackra dev` can drop the service runtime's banner and keep everything else. Every
- *          `node_modules/.bin` from the tool's directory up (to `run.binsUpTo` when set) goes first on `PATH`
- *          (`toolEnv`), so the member's own pinned tools win.
+ *          when `io.inherit`, so `stackra dev` can drop the service runtime's banner and keep everything else. A run
+ *          with a `tee` always pipes its output, hands each chunk (each kept line, with a filter) to the io and to the
+ *          tee, and keeps the terminal's input (and colour, through `FORCE_COLOR`, when this process writes to a
+ *          terminal); a teed `screen` run on the terminal keeps the terminal's stdout too, so the tool still draws its
+ *          interactive screen, and only its stderr is piped and teed. Every `node_modules/.bin` from the tool's
+ *          directory up (to `run.binsUpTo` when set) goes first on `PATH` (`toolEnv`), so the member's own pinned tools
+ *          win.
  * Boundary: starts the tool through cross-spawn: elsewhere that is `child_process.spawn` with no shell; on Windows it
  *           finds the `.cmd` shim a package manager writes (`pnpm.cmd`, `node_modules/.bin/vitest.cmd`) and runs it
  *           through cmd.exe with every argument escaped, so no argument is parsed as shell syntax on any system. Never
@@ -35,25 +39,47 @@ import type { ToolRun } from "#node/types/tool-run.type";
 export function runProcess(run: ToolRun, io: CliIo): Promise<number> {
   // The name the CLI's own messages use: a label keeps the program's (a vendor's) name out of them.
   const name = run.label ?? run.command;
+  const tee = run.tee;
+  // A teed tool on a terminal still prints in colour, as it would with the terminal itself.
+  const colour =
+    tee !== undefined &&
+    io.inherit &&
+    process.stdout.isTTY === true &&
+    process.env["FORCE_COLOR"] === undefined &&
+    process.env["NO_COLOR"] === undefined
+      ? { FORCE_COLOR: "1" }
+      : {};
   return new Promise((resolve) => {
     const child = crossSpawn(run.command, [...run.args], {
       cwd: run.cwd,
-      env: toolEnv(run.cwd, run.env, process.env, run.binsUpTo),
-      // A filtered run reads the terminal's input (prompts still get their answers) but its output passes the filter.
+      env: toolEnv(run.cwd, { ...colour, ...run.env }, process.env, run.binsUpTo),
+      // A filtered or teed run reads the terminal's input (prompts still get their answers) but its output is piped.
       stdio:
-        run.filter !== undefined
-          ? [io.inherit ? "inherit" : "ignore", "pipe", "pipe"]
-          : io.inherit
+        run.filter === undefined && tee === undefined
+          ? io.inherit
             ? "inherit"
-            : ["ignore", "pipe", "pipe"],
+            : ["ignore", "pipe", "pipe"]
+          : // A screen tool (Expo, Wrangler) on a terminal keeps its stdout there, or it drops its interactive screen.
+            io.inherit && run.screen === true
+            ? ["inherit", "inherit", "pipe"]
+            : [io.inherit ? "inherit" : "ignore", "pipe", "pipe"],
     });
+    // What reaches the io reaches the tee too: with a filter, the dev log keeps the lines the terminal shows.
+    const toOut = (text: string): void => {
+      io.out(text);
+      tee?.("stdout", text);
+    };
+    const toErr = (text: string): void => {
+      io.err(text);
+      tee?.("stderr", text);
+    };
     if (run.filter === undefined) {
-      child.stdout?.setEncoding("utf8").on("data", io.out);
-      child.stderr?.setEncoding("utf8").on("data", io.err);
+      child.stdout?.setEncoding("utf8").on("data", toOut);
+      child.stderr?.setEncoding("utf8").on("data", toErr);
     } else {
       // One filter per stream: each keeps its own state, and lines of the two streams never mix mid-line.
-      const out = filterLines(io.out, run.filter());
-      const err = filterLines(io.err, run.filter());
+      const out = filterLines(toOut, run.filter());
+      const err = filterLines(toErr, run.filter());
       child.stdout?.setEncoding("utf8").on("data", out.push).on("end", out.end);
       child.stderr?.setEncoding("utf8").on("data", err.push).on("end", err.end);
     }
