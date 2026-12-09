@@ -237,6 +237,17 @@ const selector = (kind: string): string => `{slo_service="proof-checkout",slo="$
 
 const CALLER: Actor = { kind: ActorKind.Service, id: "svc_01H2J3K4L5M6N7P8Q9R0S1T2U3" as never };
 
+/**
+ * The served call's container: it binds no scope resolver chain, so `serveGuardedCall`'s scope step (STA-3274) leaves
+ * the call as it is.
+ */
+const NO_CHAIN = {
+  has: () => false,
+  get: () => {
+    throw new Error("this proof binds nothing");
+  },
+} as unknown as Parameters<typeof serveGuardedCall>[0]["container"];
+
 describe("the runtime's HTTP histogram through a collector into Prometheus and these rules", () => {
   let stack: SloStack;
 
@@ -272,6 +283,7 @@ describe("the runtime's HTTP histogram through a collector into Prometheus and t
     /** One call through the server runtime's guarded path: fast, slow (300 ms, over the 250 ms threshold) or failing. */
     const serve = (outcome: "fast" | "slow" | "fail") =>
       serveGuardedCall({
+        container: NO_CHAIN,
         request: new Request("http://encore/orders/ord_1", {
           method: "POST",
           headers: { authorization: "Bearer t" },
