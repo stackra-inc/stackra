@@ -222,7 +222,9 @@ catalogs:
   # Expo SDK 57 app (apps/mobile). Pins match the first product's mobile app; react stays on 19.2.3 because
   # react-native 0.86 renders with that exact renderer version. Bump with `expo install --check`.
   mobile:
-    expo: 57.0.30
+    # STA-1177 (owner 2026-11-06): below 57.0.30 until the trust-evidence change pnpm flagged on 57.0.30 and 57.0.31
+    # is explained. The expo family pins below already meet 57.0.29's bundled ranges.
+    expo: 57.0.29
     # The iOS scene lifecycle the iOS 27 SDK and resizable windows need (ios.enableSceneSupport, STA-461);
     # SDK 58 builds it in, so the entry and its plugin go with the SDK 58 bump (STA-460).
     expo-build-properties: 57.0.22
