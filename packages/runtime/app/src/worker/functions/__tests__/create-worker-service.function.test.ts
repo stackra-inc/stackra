@@ -11,7 +11,9 @@
  *          the upgrade hook after the guards (a refused guard is the generic 401) and falling through to the routes;
  *          `queue` handing a batch to its handler, retrying it on a throw or an unknown queue; `scheduled` running its
  *          handler, dropping an unknown expression with `noRetry` and rethrowing a handler's throw after reporting it;
- *          the correlation id from `cf-ray`.
+ *          the correlation id from `cf-ray`; the one correlation id (STA-3949): echoed in `x-request-id` on every
+ *          answer, handed to a route as its `callId` and laid in the telemetry context, and a batch run under the id
+ *          its messages share (a minted one when they do not).
  * Boundary: test only; in-memory bindings and a hand-written wiring stand in for gen's Workers wiring.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0542 (decisions 1, 2 and 4); ADR 0140; ADR 0296; STA-2844.
@@ -19,7 +21,13 @@
 import { Config } from "@stackra/config";
 import { Driver, Module } from "@stackra/container";
 import type { Container, Wiring } from "@stackra/container";
-import { HealthIndicator, HealthStatus, Logger, Tracer } from "@stackra/contracts";
+import {
+  currentTelemetryContext,
+  HealthIndicator,
+  HealthStatus,
+  Logger,
+  Tracer,
+} from "@stackra/contracts";
 import type { HealthReport, TraceAttributes, TraceCarrier, TraceSpan } from "@stackra/contracts";
 import { UnauthenticatedError } from "@stackra/errors";
 import { ErrorReporter } from "@stackra/errors/contracts";
@@ -158,6 +166,16 @@ const ROUTES: WorkerRoute[] = [
 /** A batch whose ack and retry are spies. */
 function batchOf(queue: string): WorkerMessageBatch {
   return { queue, messages: [], ackAll: vi.fn(), retryAll: vi.fn() };
+}
+
+/** A queue message carrying `body`, its ack and retry spies. */
+function message(body: unknown): WorkerMessageBatch["messages"][number] {
+  return { id: "m", timestamp: new Date(0), body, attempts: 1, ack: vi.fn(), retry: vi.fn() };
+}
+
+/** An integration event message whose envelope names `correlationId`. */
+function event(correlationId: string): WorkerMessageBatch["messages"][number] {
+  return message({ id: "evt", body: { id: "evt_1", meta: { correlationId } } });
 }
 
 /** A firing of `cron` whose `noRetry` is a spy. */
@@ -584,5 +602,61 @@ describe("createWorkerService", () => {
       expect.any(WorkerHandlerMissingError),
       expect.objectContaining({ message: "tick failed" }),
     ]);
+  });
+
+  it("echoes the request's one correlation id, hands it to the route as callId and lays it in the context", async () => {
+    const seen: { callId: string; context: string | undefined }[] = [];
+    const service = createWorkerService(wiringOf(), {
+      routes: [
+        {
+          method: "GET",
+          path: "/ids",
+          anonymous: true,
+          execute: (_container, _input, _actor, _request, _call, callId) => {
+            seen.push({ callId, context: currentTelemetryContext().correlationId });
+            return Promise.resolve({ ok: true });
+          },
+        },
+      ],
+    });
+    const given = await service.fetch(
+      new Request("https://api.test/ids", { headers: { "x-request-id": "req_from_gateway" } }),
+      ENV,
+      ctx,
+    );
+    expect(given.headers.get("x-request-id")).toBe("req_from_gateway");
+    expect(seen).toEqual([{ callId: "req_from_gateway", context: "req_from_gateway" }]);
+    const missing = await service.fetch(
+      new Request("https://api.test/nothing", { headers: { "cf-ray": "8f1e2d3c4b5a6978-AMS" } }),
+      ENV,
+      ctx,
+    );
+    expect(missing.headers.get("x-request-id")).toBe("8f1e2d3c4b5a6978-AMS");
+  });
+
+  it("runs a batch under the correlation id its messages share, and mints one when they differ", async () => {
+    const ids: (string | undefined)[] = [];
+    const service = createWorkerService(wiringOf(), {
+      routes: [],
+      queues: {
+        "notes-events": (_batch, _container, invocation) => {
+          ids.push(invocation.correlationId, currentTelemetryContext().correlationId);
+          return Promise.resolve();
+        },
+      },
+    });
+    const shared: WorkerMessageBatch = {
+      ...batchOf("notes-events"),
+      messages: [event("req_one"), message({ causedBy: "req_one" })],
+    };
+    await service.queue(shared, ENV, ctx);
+    expect(ids).toEqual(["req_one", "req_one"]);
+    const mixed: WorkerMessageBatch = {
+      ...batchOf("notes-events"),
+      messages: [event("req_one"), event("req_two")],
+    };
+    await service.queue(mixed, ENV, ctx);
+    expect(ids[2]).toMatch(/^req_[0-9a-z]{26}$/);
+    expect(ids[3]).toBe(ids[2]);
   });
 });

@@ -1,6 +1,6 @@
 ---
 title: "0147 — Logger and runtime telemetry defaults"
-description: "Accepted · 2026-10-20"
+description: "Accepted · 2026-10-20 · amended 2026-12-09 (STA-3949)"
 ---
 
 <Note>
@@ -37,6 +37,41 @@ CloudWatch and Sentry reach logs through OTLP or a collector. Packages carry no 
 ## Enforcement
 
 planned — the boundaries rule bans vendor logging SDKs in packages, and the pipeline test checks that span attributes carry no values.
+
+## Amendment of 2026-12-09: one correlation id from the edge to the outbox
+
+The owner's observability standard of 9 December 2026 (STA-3949, audit theme T1) found three unrelated ids per request: the
+product API gateway set `x-request-id`, the runtime read the edge's `x-figentra-request-id`, and the action pipeline minted
+a random call id. Log lines carried no trace, span, request or scope id at all. Decisions 1 and 3 are amended so the id a
+customer gives support leads to the span, the log line, the error report, the audit row and the event of their request.
+
+1. **One header.** A request id travels in `x-request-id` only (`REQUEST_ID_HEADER` in `@stackra/contracts`), both ways.
+   The edge Worker regenerates it on public ingress (a client's own value is stripped, never trusted), forwards it and
+   echoes it on the answer. The product API gateway keeps a well-formed inbound id, else mints one, and echoes it. A Workers
+   service echoes it on every answer. Alone, `x-request-id` does not make a request edge traffic: the edge header guard
+   verifies a request only when it carries one of the other edge headers.
+2. **One value.** The request id is the call's correlation id: the error envelope's `correlationId` (ADR 0140), the
+   action pipeline's `callId` (the generated route passes it), the span's `correlationId` and `requestId`, the log
+   record's `requestId`, the error report's `correlationId`, the audit entry's `callId` and the outbox row's
+   `meta.correlationId`. A call id is therefore not unique per pipeline call: a nested call and a job queued by the call
+   carry the same id.
+3. **Added automatically.** The runtime runs each call inside `withTelemetryContext` (`@stackra/contracts`), which carries
+   the correlation id, the trace and span ids, the scope id and the actor id across `await`. `ChannelLoggerDriver` adds
+   them to every `LogRecord`, the OTLP tracer lays each span's ids into it, and the Sentry reporter fills a report's ids
+   from it. No caller passes them. OTLP log records carry `traceId` and `spanId`, and every OTLP resource names
+   `service.version` and `deployment.environment` when `OtlpConfig` sets them. The `Tracer` port gains `current()` and
+   `flush()`.
+4. **Async hops keep the id.** A Workers queue invocation runs under the one id its messages carry (an event's
+   `meta.correlationId`, a job's `causedBy`); each inbox receipt runs under its envelope's id; a job pushed without a
+   cause takes the running work's id; a Cron Trigger firing mints one id that the jobs it queues carry on. Carrying the
+   trace context (`traceparent`) across an async hop is STA-3951, not this amendment.
+5. **One release of overlap.** The legacy `x-figentra-request-id` is still sent by the edge beside `x-request-id`, and still
+   read when `x-request-id` is absent, until 0.38.0. Only `LEGACY_REQUEST_ID_HEADERS` in `@stackra/contracts` names it.
+
+**Enforcement.** A contract test in `@stackra/app` follows one request through the gateway gen writes, the guarded call,
+the action pipeline, the log record, the span, the error envelope and the outbox row, and pins one id; a second does the same
+for an edge-signed request. Gen goldens show the generated `callId` wiring. The repo check `legacy-request-id-headers`
+refuses the legacy name in any member source but the contracts constant and tests, and everywhere from 0.38.0.
 
 ## Alternatives
 

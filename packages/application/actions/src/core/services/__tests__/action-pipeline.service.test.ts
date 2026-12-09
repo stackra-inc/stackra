@@ -79,6 +79,7 @@ import {
   type TraceSpan,
   Tracer,
   type VerifiedPrincipal,
+  withTelemetryContext,
 } from "@stackra/contracts";
 import {
   ErrorKind,
@@ -2556,6 +2557,22 @@ describe("ActionPipeline ctx.publish (ADR 0456)", () => {
       actor: customer,
       correlationId: "call_alert",
     });
+  });
+
+  it("takes the running work's correlation id as callId when none is passed (ADR 0147 amendment of 2026-12-09)", async () => {
+    const outbox = new Outbox();
+    const { pipeline } = setup([
+      [EventOutbox, outbox],
+      [AlertAction, new AlertAction()],
+    ]);
+    await withTelemetryContext({ correlationId: "req_from_message" }, () =>
+      pipeline.execute(AlertAction, {}, { actor: customer }),
+    );
+    await pipeline.execute(AlertAction, {}, { actor: customer, callId: "req_given" });
+    expect(outbox.written.map((row) => row.meta.correlationId)).toEqual([
+      "req_from_message",
+      "req_given",
+    ]);
   });
 
   it("rolls back with a refused call, refuses a domain event and needs an outbox", async () => {

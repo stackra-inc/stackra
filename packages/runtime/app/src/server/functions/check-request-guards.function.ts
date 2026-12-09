@@ -3,7 +3,7 @@
  * Purpose: `checkRequestGuards(request, container, carrier)`, the guard step both targets run on an inbound request:
  *          every `RequestGuard` the request container resolves, lowest `order` first (wiring order for equal orders),
  *          each `check`ed on `request`; once all pass, the call's trace carrier takes the request's `traceparent` and
- *          the edge's request id. The engine target's `handlers.guard` and the Workers target's `runRequestGuards`
+ *          its request id (`requestIdOf`: `x-request-id`, else the legacy edge name until 0.38.0). The engine target's `handlers.guard` and the Workers target's `runRequestGuards`
  *          both call it, so the order and the carrier fill can never drift apart.
  * Boundary: a guard's refusal propagates unchanged and the later guards do not run; the carrier is filled only after
  *           every guard passed, and only when the call has one (a `Tracer` is bound). Marks nothing: each caller keeps
@@ -13,9 +13,9 @@
  *                     (decision 1).
  */
 import type { Container } from "@stackra/container";
+import { requestIdOf } from "@stackra/contracts";
 import type { TraceCarrier } from "@stackra/contracts";
 
-import { EdgeHeader } from "#contracts/enums/edge-header.enum";
 import { RequestGuard } from "#server/bases/request-guard.base";
 
 /**
@@ -36,7 +36,9 @@ export async function checkRequestGuards(
   for (const guard of guards) await guard.check(request);
   if (carrier === undefined) return;
   const traceparent = request.headers.get("traceparent");
-  const requestId = request.headers.get(EdgeHeader.RequestId);
+  const tracestate = request.headers.get("tracestate");
+  const requestId = requestIdOf(request.headers);
   if (traceparent !== null) carrier.traceparent = traceparent;
-  if (requestId !== null) carrier.requestId = requestId;
+  if (traceparent !== null && tracestate !== null) carrier.tracestate = tracestate;
+  if (requestId !== undefined) carrier.requestId = requestId;
 }

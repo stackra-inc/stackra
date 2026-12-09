@@ -53,7 +53,10 @@ export interface CallOptions {
   /** The request's market code. */
   readonly market?: string;
 
-  /** The call id, when the transport already has one (a trace id). */
+  /**
+   * The call id: the request's correlation id the generated adapter passes. Absent, the correlation id of the running
+   * work (`currentTelemetryContext`) is taken, and one is minted only outside every request, message and firing.
+   */
   readonly callId?: string;
 
   /** Aborted when the caller goes away. */

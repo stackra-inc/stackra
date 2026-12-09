@@ -1,11 +1,13 @@
 /**
  * Stackra file contract:
- * Purpose: unit tests of `correlationIdOf`: the edge's request id wins, then the `traceparent`'s trace id, then the
+ * Purpose: unit tests of `correlationIdOf`: the request id wins (`x-request-id`, else the legacy
+ *          `x-figentra-request-id` an edge before 0.37 sends), then the `traceparent`'s trace id, then the
  *          runtime's trace id, then a fresh `req_` id; a header that is not a plain id (spaces, quotes, too long) and
  *          an all-zero or malformed trace id are skipped, never echoed.
  * Boundary: test only.
  * Runtime: node (vitest)
- * Governing contract: ADR 0022 (test placement); ADR 0140 (decision 1: `correlationId`); W3C Trace Context.
+ * Governing contract: ADR 0022 (test placement); ADR 0140 (decision 1: `correlationId`); ADR 0147 (amendment of
+ *                     2026-12-09: one correlation id); W3C Trace Context.
  */
 import { describe, expect, it } from "@stackra/testing";
 
@@ -28,6 +30,17 @@ describe(correlationIdOf, () => {
         "encore-trace",
       ),
     ).toBe("req-7f3a");
+  });
+
+  it("reads the one x-request-id header, and the legacy edge name only without it", () => {
+    expect(EdgeHeader.RequestId).toBe("x-request-id");
+    expect(correlationIdOf(request({ "x-request-id": "req-new" }))).toBe("req-new");
+    expect(correlationIdOf(request({ [EdgeHeader.LegacyRequestId]: "req-old" }))).toBe("req-old");
+    expect(
+      correlationIdOf(
+        request({ "x-request-id": "req-new", [EdgeHeader.LegacyRequestId]: "req-old" }),
+      ),
+    ).toBe("req-new");
   });
 
   it("takes the traceparent's trace id, then the runtime's trace id", () => {

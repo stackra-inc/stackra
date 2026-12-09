@@ -84,6 +84,7 @@ export { checkEncoreService } from "#node/functions/check-encore-service.functio
 export { pathsOfImports } from "#node/functions/paths-of-imports.function";
 export { checkMember } from "#node/functions/check-member.function";
 export { checkNativeModules } from "#node/functions/check-native-modules.function";
+export { checkLegacyRequestIdHeaders } from "#node/functions/check-legacy-request-id-headers.function";
 export { checkPublicIdPrefixes } from "#node/functions/check-public-id-prefixes.function";
 export { checkRawSql } from "#node/functions/check-raw-sql.function";
 export { checkWorkerImports } from "#node/functions/check-worker-imports.function";

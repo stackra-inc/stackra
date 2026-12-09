@@ -88,14 +88,17 @@ export interface GuardedCallOptions {
   readonly visitor?: (request: Request) => Promise<VisitorIdentity>;
 
   /**
-   * Runs the call with its parsed input (`{}` when raw), the verified actor and its served call options (an API key's
-   * options, a signed-in caller's resolved scope); a raw call gets the guarded request and an API key's options only.
+   * Runs the call with its parsed input (`{}` when raw), the verified actor, its served call options (an API key's
+   * options, a signed-in caller's resolved scope; a raw call gets the guarded request and an API key's options only)
+   * and the request's one correlation id, which the generated adapter passes the action pipeline as its `callId`
+   * (ADR 0147 amendment of 2026-12-09).
    */
   readonly execute: (
     input: unknown,
     actor: Actor,
     request: Request,
     call: ServedCallOptions | undefined,
+    callId: string,
   ) => Promise<unknown>;
 
   /**

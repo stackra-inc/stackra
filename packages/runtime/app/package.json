@@ -168,6 +168,7 @@
     "@stackra/gen": "workspace:*",
     "@stackra/iam": "workspace:*",
     "@stackra/locking": "workspace:*",
+    "@stackra/logger": "workspace:*",
     "@stackra/model": "workspace:*",
     "@stackra/queue": "workspace:*",
     "@stackra/scheduler": "workspace:*",

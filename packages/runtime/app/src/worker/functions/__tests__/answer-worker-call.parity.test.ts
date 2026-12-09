@@ -163,8 +163,8 @@ async function engineAnswer(
           visitor: (guarded) =>
             new VisitorIdentityService(container.get(VisitorConfig)).resolve(guarded),
           container,
-          execute: (input, actor, guarded, options) =>
-            call.execute(container, input, actor, guarded, options),
+          execute: (input, actor, guarded, options, callId) =>
+            call.execute(container, input, actor, guarded, options, callId),
         });
       } catch (error) {
         answered = answerFailure(error, { correlationId, reporter: app.reporter });

@@ -14,8 +14,12 @@
  *          - Per invocation: a request container (`container.forRequest()`), the invocation scopes around the work
  *            (outermost first: the Hyperdrive connection of the invocation), and, when a `Tracer` is bound, the work
  *            inside `Tracer.continueTrace` with a carrier the request guards fill (`WORKER_TRACE_CARRIERS`).
- *          - The correlation id of a request: the edge's request id, else the `traceparent`'s trace id, else `cf-ray`,
- *            else a minted `req_` id (`correlationIdOf`); a batch or a firing gets a minted id.
+ *          - The correlation id of a request: its request id (`x-request-id`, else the legacy edge name until 0.38.0),
+ *            else the `traceparent`'s trace id, else `cf-ray`, else a minted `req_` id (`correlationIdOf`); every
+ *            answer echoes it in `x-request-id`. A batch runs under the one id its messages carry from the request
+ *            that produced them (`correlationIdOfBatch`), else a minted one; a firing mints one, which the jobs it
+ *            queues carry on. Each invocation runs inside `withTelemetryContext` with its id, so every log line, span,
+ *            report and outbox row of it names the id (ADR 0147 amendment of 2026-12-09).
  *          - After every invocation, the buffering telemetry drivers the isolate bound (the `Tracer`, the `Metrics`,
  *            the `Logger` and the `ErrorReporter`, each only when it has `flush()`, as the OTLP and Sentry drivers
  *            and the channel logger over the OTLP log reporter do) are flushed
@@ -43,7 +47,16 @@
 import { ENVIRONMENT_VARIABLE, readEnvironment } from "@stackra/config";
 import type { PlatformEnvironment, StackraEnvironment } from "@stackra/config";
 import type { Container, Wiring } from "@stackra/container";
-import { Enum, HealthIndicator, Logger, Metrics, mintPublicId, Tracer } from "@stackra/contracts";
+import {
+  Enum,
+  HealthIndicator,
+  Logger,
+  Metrics,
+  mintPublicId,
+  REQUEST_ID_HEADER,
+  Tracer,
+  withTelemetryContext,
+} from "@stackra/contracts";
 import type { TraceCarrier } from "@stackra/contracts";
 import { ErrorKind, isRefusal, RateLimitedError } from "@stackra/errors";
 import type { ErrorReporter } from "@stackra/errors/contracts";
@@ -67,6 +80,7 @@ import { WORKER_TRACE_CARRIERS } from "#worker/constants/worker-trace-carriers.c
 import { WorkerHandlerMissingError } from "#worker/errors/worker-handler-missing.error";
 import { answerWorkerCall } from "#worker/functions/answer-worker-call.function";
 import { answerWorkerVersion } from "#worker/functions/answer-worker-version.function";
+import { correlationIdOfBatch } from "#worker/functions/correlation-id-of-batch.function";
 import { matchWorkerRoute } from "#worker/functions/match-worker-route.function";
 import { resolveWorkerEnv } from "#worker/functions/resolve-worker-env.function";
 import { runRequestGuards } from "#worker/functions/run-request-guards.function";
@@ -151,6 +165,24 @@ function settleEnvironment(env: Readonly<Record<string, string>>): StackraEnviro
   PLATFORM_ENVIRONMENT_HOST.current = platform;
   PLATFORM_ENVIRONMENT_HOST.settled = environment;
   return environment;
+}
+
+/**
+ * `response` with the request's correlation id in `x-request-id`, so the client holds the id its support request
+ * names; a 101 upgrade whose headers the runtime fixed keeps them as they are.
+ */
+function echoed(response: Response, correlationId: string): Response {
+  if (response.headers.get(REQUEST_ID_HEADER) === correlationId) return response;
+  try {
+    response.headers.set(REQUEST_ID_HEADER, correlationId);
+    return response;
+  } catch {
+    if (response.status === 101) return response;
+    // A fetched answer's headers are immutable: copy it once.
+    const answer = new Response(response.body, response);
+    answer.headers.set(REQUEST_ID_HEADER, correlationId);
+    return answer;
+  }
 }
 
 /** `response` carrying the version header; a 101 upgrade is returned as it is (its headers may be fixed). */
@@ -361,14 +393,17 @@ export function createWorkerService(
       const invocation: WorkerInvocation = { kind: "fetch", env, ctx, correlationId };
       let response: Response;
       try {
-        response = await serve(request, invocation);
+        response = await withTelemetryContext({ correlationId }, () => serve(request, invocation));
       } catch (error) {
         // A failed boot or a throw around the call: the booted reporter when there is one, else the console.
         const reporter = (await booting?.catch(() => undefined))?.booted.reporter ?? fallback;
         response = answerFailure(error, { correlationId, reporter });
       }
       flushAfter(ctx);
-      return stamped(response, version.header, workerVersionOf(env, version.binding));
+      return echoed(
+        stamped(response, version.header, workerVersionOf(env, version.binding)),
+        correlationId,
+      );
     },
 
     async queue(batch, raw, ctx): Promise<void> {
@@ -376,7 +411,8 @@ export function createWorkerService(
         kind: "queue",
         env: bindingsOf(raw),
         ctx,
-        correlationId: mintPublicId("req"),
+        // the id the batch's messages carry from the request that produced them; minted only when they do not agree
+        correlationId: correlationIdOfBatch(batch) ?? mintPublicId("req"),
       };
       let reporter = fallback;
       try {
@@ -390,7 +426,9 @@ export function createWorkerService(
           batch.retryAll();
           return;
         }
-        await invoke(isolate, (container) => handler(batch, container, invocation));
+        await withTelemetryContext({ correlationId: invocation.correlationId }, () =>
+          invoke(isolate, (container) => handler(batch, container, invocation)),
+        );
       } catch (error) {
         // Every message the handler did not ack or retry itself is retried; none is lost.
         reporter.report(error, { correlationId: invocation.correlationId });
@@ -420,7 +458,10 @@ export function createWorkerService(
           });
           return;
         }
-        await invoke(isolate, (container) => handler(controller, container, invocation));
+        // the firing's id: every job it queues carries it on (`causedBy`), so their runs join it
+        await withTelemetryContext({ correlationId: invocation.correlationId }, () =>
+          invoke(isolate, (container) => handler(controller, container, invocation)),
+        );
       } catch (error) {
         reporter.report(error, { correlationId: invocation.correlationId });
         throw error;
