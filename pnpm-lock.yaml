@@ -5158,9 +5158,15 @@ importers:
       '@stackra/money':
         specifier: workspace:*
         version: link:../../commerce/money
+      '@stackra/seo':
+        specifier: workspace:*
+        version: link:../../cross-cutting/seo
       '@stackra/support':
         specifier: workspace:*
         version: link:../../foundation/support
+      '@stackra/tokens':
+        specifier: workspace:*
+        version: link:../../design-system/tokens
       typescript:
         specifier: catalog:build
         version: 7.0.2

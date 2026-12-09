@@ -10,7 +10,9 @@
  *          Mintlify snippet import becomes an `<include>`), `app/site.json` (the navigation as a Fumadocs page tree,
  *          the page paths, the logo, links, footer and `raw` layout options), `app/theme.css` from the colours, the
  *          site shell from `#core/templates/docs-site`, and under `public/` the assets, `llms.txt`, `llms-full.txt`,
- *          `_redirects` and each service's OpenAPI document with a generated page listing its operations.
+ *          `_redirects` and each service's OpenAPI document with a generated page listing its operations; and the
+ *          search and share layer (`docsSiteSeo`, STA-3788): `app/seo.json` (every page's head from `@stackra/seo`),
+ *          `sitemap.xml`, `robots.txt`, `site.webmanifest`, and the share cards and icons gen draws at build time.
  *          Both refuse a `docs.json` or `README.md` under `src/` and any stray file there (`docs_source_misplaced`),
  *          a page outside `src/docs` (`docs_page_outside`), a navigation entry with no page (`docs_page_missing`), a
  *          page no entry lists (`docs_page_unlisted`), a logo or favicon with no asset (`docs_asset_missing`), a media
@@ -40,17 +42,21 @@
  *                     STA-2026.
  */
 import { kebabCase } from "@stackra/support";
+import { STACKRA_THEME } from "@stackra/tokens";
 
 import { DOCS_APP_SOURCE } from "#core/constants/docs-app-source.constant";
 import { DOCS_LOCALE_UI } from "#core/constants/docs-locale-ui.constant";
+import { DOCS_ORGANIZATION } from "#core/constants/docs-organization.constant";
 import { DOCS_OWNED_KEYS } from "#core/constants/docs-owned-keys.constant";
 import { GENERATED_NOTICE } from "#core/constants/generated-notice.constant";
 import { byIndexThenPath } from "#core/functions/by-index-then-path.function";
 import { docsIconsModule } from "#core/functions/docs-icons-module.function";
+import { docsSiteSeo } from "#core/functions/docs-site-seo.function";
 import { openApiOf } from "#core/functions/open-api-of.function";
 import { APP_CSS_TEMPLATE } from "#core/templates/docs-site/app-css.template";
 import { ENTRY_SERVER_TEMPLATE } from "#core/templates/docs-site/entry-server.template";
 import { FOOTER_TEMPLATE } from "#core/templates/docs-site/footer.template";
+import { HEAD_LIB_TEMPLATE } from "#core/templates/docs-site/head-lib.template";
 import { I18N_LAYOUT_TEMPLATE } from "#core/templates/docs-site/i18n-layout.template";
 import { I18N_PAGE_ROUTE_TEMPLATE } from "#core/templates/docs-site/i18n-page-route.template";
 import { I18N_ROOT_TEMPLATE } from "#core/templates/docs-site/i18n-root.template";
@@ -63,12 +69,14 @@ import { REACT_ROUTER_CONFIG_TEMPLATE } from "#core/templates/docs-site/react-ro
 import { ROOT_TEMPLATE } from "#core/templates/docs-site/root.template";
 import { ROUTES_TEMPLATE } from "#core/templates/docs-site/routes.template";
 import { SEARCH_DIALOG_TEMPLATE } from "#core/templates/docs-site/search-dialog.template";
+import { SEARCH_FROM_URL_TEMPLATE } from "#core/templates/docs-site/search-from-url.template";
 import { SEARCH_ROUTE_TEMPLATE } from "#core/templates/docs-site/search-route.template";
 import { SOURCE_TEMPLATE } from "#core/templates/docs-site/source.template";
 import { TSCONFIG_TEMPLATE } from "#core/templates/docs-site/tsconfig.template";
 import { VITE_CONFIG_TEMPLATE } from "#core/templates/docs-site/vite-config.template";
 import type { DocsGroup } from "#core/types/docs-group.type";
 import type { DocsLocale } from "#core/types/docs-locale.type";
+import type { DocsSeoPage } from "#core/types/docs-seo-page.type";
 import type { DocsSiteInput } from "#core/types/docs-site-input.type";
 import type { DocsSite } from "#core/types/docs-site.type";
 import type { GenError } from "#core/types/gen-error.type";
@@ -123,7 +131,9 @@ const FUMADOCS_SHELL: readonly (readonly [string, string])[] = [
   ["app/app.css", APP_CSS_TEMPLATE],
   ["app/components/footer.tsx", FOOTER_TEMPLATE],
   ["app/components/search.tsx", SEARCH_DIALOG_TEMPLATE],
+  ["app/components/search-from-url.tsx", SEARCH_FROM_URL_TEMPLATE],
   ["app/entry.server.tsx", ENTRY_SERVER_TEMPLATE],
+  ["app/lib/head.ts", HEAD_LIB_TEMPLATE],
   ["app/lib/layout.tsx", LAYOUT_TEMPLATE],
   ["app/lib/source.ts", SOURCE_TEMPLATE],
   ["app/mdx-components.tsx", MDX_COMPONENTS_TEMPLATE],
@@ -284,6 +294,10 @@ function apiReferencePage(service: Service): string {
   ].join("\n");
 }
 
+/** The source path of an SVG asset (`assets/<path>`), or undefined for none or another format. */
+const svgAsset = (path: string | undefined): string | undefined =>
+  path !== undefined && path.endsWith(".svg") ? `assets/${path}` : undefined;
+
 /** `text` under the generated-file notice naming `from`, in the comment syntax of `path`'s kind. */
 function noticed(path: string, text: string, from: string): string {
   if (path.endsWith(".css")) return `/* ${GENERATED_NOTICE}; from ${from} */\n${text}`;
@@ -358,6 +372,8 @@ export function emitDocsSite(
   );
   // A translated page: `<page>.<code>.mdx`, served as the page `<code>/<page>`.
   const translations = new Map<string, Page & { readonly base: string; readonly source: string }>();
+  // Each page's path in `input.files`, by page id (a translation by `<code>/<page>`): the key of its lastmod.
+  const inputs = new Map<string, string>();
 
   // Placement: src/ holds docs/, assets/, snippets/ and config/ only.
   const pages = new Map<string, Page>();
@@ -391,9 +407,11 @@ export function emitDocsSite(
           base,
           source: where,
         });
-      } else if (PAGE.test(file.path))
+        inputs.set(`${code}/${base}`, file.path);
+      } else if (PAGE.test(file.path)) {
         pages.set(id, { path: relative, content: file.content ?? "" });
-      else
+        inputs.set(id, file.path);
+      } else
         refuse(
           "docs_source_misplaced",
           where,
@@ -672,9 +690,32 @@ export function emitDocsSite(
   }
 
   if (errors.length > 0) return { errors, files: [], copies: [] };
-  const site = fumadocsSite(input, tabs, pages, content, snippets, assets, services, llms, order, [
-    ...translations.keys(),
-  ]);
+  // The SEO head, sitemap and share cards name absolute URLs on the site's origin (STA-3788).
+  if ((config.url ?? input.origin ?? "") === "")
+    warnings.push({
+      code: "docs_site_url_missing",
+      file: source.config,
+      line: 0,
+      column: 0,
+      subject: "url",
+      message:
+        "the site has no public origin, so its canonical links, share card URLs and sitemap are site-relative",
+      fix: `set \`url\` in ${source.config} (https://docs.example.com), or a production domain in runway.yaml`,
+      severity: "warning",
+    });
+  const site = fumadocsSite(
+    input,
+    tabs,
+    pages,
+    content,
+    snippets,
+    assets,
+    services,
+    llms,
+    order,
+    [...translations.keys()],
+    inputs,
+  );
   return warnings.length === 0 ? site : { ...site, warnings };
 }
 
@@ -764,6 +805,7 @@ function fumadocsSite(
   llms: readonly string[],
   order: readonly string[],
   translated: readonly string[] = [],
+  inputs: ReadonlyMap<string, string> = new Map(),
 ): DocsSite {
   const { config } = input;
   const from = (input.source ?? DOCS_APP_SOURCE).config;
@@ -828,6 +870,97 @@ function fumadocsSite(
           ),
         };
 
+  // The search and share layer (STA-3788): every prerendered page with its language, section and translations, then
+  // its head, the sitemap, robots.txt, the manifest and the cards and icons to draw.
+  const defaultLocale = locales.find((locale) => locale.default === true)?.code ?? "en";
+  const localeOf = (id: string) => {
+    const code = id.split("/")[0] ?? "";
+    const locale = locales.find((entry) => entry.default !== true && entry.code === code);
+    return locale === undefined
+      ? {
+          code: defaultLocale,
+          dir: locales.find((entry) => entry.code === defaultLocale)?.dir ?? "ltr",
+          base: id,
+        }
+      : { code: locale.code, dir: locale.dir ?? "ltr", base: id.slice(code.length + 1), locale };
+  };
+  // The innermost group that lists a page, in the language of `locale`.
+  const sectionOf = (base: string, locale?: DocsLocale): string | undefined => {
+    const find = (group: Group): string | undefined => {
+      for (const entry of group.pages) {
+        if (entry === base) return group.group;
+        if (typeof entry !== "string") {
+          const inner = find(entry);
+          if (inner !== undefined) return inner;
+        }
+      }
+      return undefined;
+    };
+    for (const tab of tabs)
+      for (const group of tab.groups) {
+        const name = find(group);
+        if (name !== undefined)
+          return locale === undefined
+            ? name
+            : (locale.labels?.[name] ?? uiOf(locale)?.labels[name] ?? name);
+      }
+    return undefined;
+  };
+  const languagesOf = (base: string): Record<string, string> => {
+    const codes = [
+      defaultLocale,
+      ...locales
+        .filter((locale) => locale.default !== true && has.has(`${locale.code}/${base}`))
+        .map((locale) => locale.code),
+    ];
+    return codes.length < 2
+      ? {}
+      : Object.fromEntries(
+          codes.map((code) => [code, urlOf(code === defaultLocale ? base : `${code}/${base}`)]),
+        );
+  };
+  const seoPages: DocsSeoPage[] = [...new Set([...order, ...generated.keys(), ...translated])].map(
+    (id) => {
+      const language = localeOf(id);
+      const text = pages.get(id)?.content ?? generated.get(id) ?? "";
+      const source = inputs.get(id);
+      const lastmod = source === undefined ? undefined : input.lastModified?.[source];
+      return {
+        url: urlOf(id),
+        title: frontmatter(text, "title") ?? id,
+        description: frontmatter(text, "description"),
+        section: sectionOf(language.base, "locale" in language ? language.locale : undefined),
+        locale: language.code,
+        dir: language.dir,
+        home: language.base === "index",
+        languages: languagesOf(language.base),
+        homeUrl: language.code === defaultLocale ? "/" : `/${language.code}`,
+        ...(lastmod === undefined ? {} : { lastmod }),
+      };
+    },
+  );
+  const mark = svgAsset(config.favicon);
+  const seo = docsSiteSeo(
+    {
+      name: config.name,
+      description: config.description,
+      origin: (config.url ?? input.origin ?? "").replace(/\/+$/, ""),
+      organization: config.organization ?? DOCS_ORGANIZATION,
+      defaultLocale,
+      locales:
+        locales.length === 0
+          ? [{ code: defaultLocale, dir: "ltr" }]
+          : locales.map((locale) => ({ code: locale.code, dir: locale.dir ?? "ltr" })),
+      themeColor: config.themeColor ?? {
+        light: STACKRA_THEME.colors.background.hexLight,
+        dark: STACKRA_THEME.colors.background.hexDark,
+      },
+      mark,
+      wordmark: svgAsset(config.logo?.dark),
+    },
+    seoPages,
+  );
+
   const site = {
     name: config.name,
     description: config.description ?? null,
@@ -840,6 +973,17 @@ function fumadocsSite(
             href: config.logo.href ?? "/",
           },
     favicon: config.favicon === undefined ? null : `/assets/${config.favicon}`,
+    // The site's public origin and the icon files drawn from its brand mark, for the root's links (STA-3788).
+    origin: (config.url ?? input.origin ?? "").replace(/\/+$/, ""),
+    icons:
+      mark === undefined
+        ? null
+        : {
+            ico: "/favicon.ico",
+            png: "/icon-32.png",
+            appleTouch: "/apple-touch-icon.png",
+            manifest: "/site.webmanifest",
+          },
     links: [
       ...(config.navbar?.links ?? []).map((link) => ({ text: link.label, url: link.href })),
       ...(config.navbar?.primary === undefined
@@ -910,6 +1054,7 @@ function fumadocsSite(
       snippet.content === undefined ? [] : [{ path: snippet.path, content: snippet.content }],
     ),
     ...services.map((service) => ({ path: `public/${service.path}`, content: service.content })),
+    ...seo.files,
   ];
   // The Lucide icons the pages and snippets name, for the Stackra cards of the MDX map (STA-3788).
   files.push({
@@ -934,5 +1079,6 @@ function fumadocsSite(
     files: files.sort(byPath((file) => file.path)),
     // oxlint-disable-next-line unicorn/no-array-sort -- sorts an array built here, which nothing else holds; toSorted is ES2023 and the base lib is ES2022
     copies: copies.sort(byPath((copy) => copy.to)),
+    renders: seo.renders,
   };
 }

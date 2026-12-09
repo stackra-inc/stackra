@@ -299,6 +299,31 @@ tab, `---Label---` starts a group, a subfolder is a nested group and `...` is th
 refusals: `docs_meta_invalid`, `docs_meta_entry_invalid` (`!name`, `z...a`, links, an entry naming nothing) and
 `docs_meta_root_nested`.
 
+A Fumadocs site ships its search and share layer by default (STA-3788), built from `@stackra/seo` (ADR 0301), never
+hand-written tags:
+
+- **Every page's head** (`app/seo.json`, read by the page route's loader at prerender time and written by its `meta`
+  export): title, description (the site's when the page has none), a canonical link on the site's origin, hreflang
+  alternates for a translated page, Open Graph (`og:locale` and its alternates, the 1200×630 card with its size, type
+  and alt text), the X large-image card, `theme-color` for light and dark, and JSON-LD: the publisher's
+  `Organization` (Figentra unless `organization` says otherwise) on every page, `WebSite` with its `SearchAction`
+  (`/?q=` opens the search dialog on that query) and a `WebPage` on a home page, `TechArticle` and `BreadcrumbList`
+  on every other page.
+- **Build files**: `sitemap.xml` (each page's last commit date, its alternates and its card; a sitemap index past
+  50,000 URLs), `robots.txt` (everything allowed, the sitemap named; `llms.txt` stays), `site.webmanifest`, and
+  `favicon.ico` (16, 32, 48) with PNG icons at 32, 180 (Apple touch), 192 and 512 drawn from an SVG `favicon`.
+- **Share cards**: one 1200×630 PNG per page at `/og/<path>.png`, drawn at build time in the stackra theme (ink card,
+  paper text, the site's dark wordmark, the page's section and title) in the theme's own faces from
+  `@stackra/tokens/fonts/raster/`, right to left for an Arabic page; nothing is fetched. `/og/site.png` is the
+  fallback a page gets when its card cannot be drawn (`docs_share_card_fallback`). Unchanged cards are not drawn again
+  (`.stackra/site/.og-cache.json`).
+- **The origin** is the config's `url` (docs.yaml `url`), else the production domain of the member's `runway.yaml`;
+  with neither, gen warns `docs_site_url_missing` and the URLs are site-relative. `themeColor` overrides the theme's
+  page background for `theme-color` and the manifest.
+- **The build check**: the generated `react-router.config.ts` fails the build when a prerendered page lacks its
+  canonical link, its description or its `og:image`, or when that card file is missing, and logs the cards' count and
+  size beside the search index's.
+
 ## Tools, effects, listings and replacements
 
 - **Tools by default (ADR 0360 decision 4).** A query, or an action whose `actors` include `user`, gets a `tool`

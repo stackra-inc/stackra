@@ -2,7 +2,9 @@
  * Stackra file contract:
  * Purpose: unit tests of `ogCardTree`: the site's accent colours on the root, the default colours for a missing or
  *          non-hex colour, the logo as a base64 SVG data URL, the picture beside the text only for `https:`, the
- *          mirrored rows of a right-to-left site, and a long title cut with an ellipsis.
+ *          mirrored rows of a right-to-left site, and a long title cut with an ellipsis; the section line above the
+ *          title, the wordmark drawn alone at its own proportions, and the typeface the supplied fonts name, Arabic
+ *          first on a right-to-left card (STA-3788).
  * Boundary: test only.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022; ADR 0269; ADR 0301 (decision 7).
@@ -86,5 +88,62 @@ describe("ogCardTree", () => {
     const title = texts.find((child) => typeof child === "string" && child.startsWith("aaa"));
     expect(title).toHaveLength(200);
     expect(String(title).endsWith("…")).toBe(true);
+  });
+
+  it("shows the section above the title, cut at 80 characters", () => {
+    const texts = nodes(ogCardTree({ ...CARD, section: "Get started" })).map(
+      (node) => node.props["children"],
+    );
+    expect(texts.indexOf("Get started")).toBeGreaterThan(-1);
+    expect(texts.indexOf("Get started")).toBeLessThan(texts.indexOf(CARD.title));
+    const long = nodes(ogCardTree({ ...CARD, section: "s".repeat(100) })).find(
+      (node) =>
+        typeof node.props["children"] === "string" &&
+        String(node.props["children"]).startsWith("sss"),
+    );
+    expect(String(long?.props["children"])).toHaveLength(80);
+  });
+
+  it("draws the wordmark alone, at its own proportions", () => {
+    const wordmark = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 100"/>';
+    const tree = nodes(ogCardTree({ ...CARD, wordmark }));
+    const images = tree.filter((node) => node.type === "img");
+    expect(images).toHaveLength(1);
+    expect(images[0]?.props["width"]).toBe(224);
+    expect(images[0]?.props["height"]).toBe(56);
+    expect(tree.some((node) => node.props["children"] === CARD.siteName)).toBe(false);
+  });
+
+  it("sets the text in the supplied typeface, Arabic first on a right-to-left card", () => {
+    const typeface = { latin: "Geist", arabic: "IBM Plex Sans Arabic" };
+    expect(rootStyle({ ...CARD, typeface })).toMatchObject({
+      fontFamily: "Geist, IBM Plex Sans Arabic",
+    });
+    expect(rootStyle({ ...CARD, typeface, dir: "rtl" })).toMatchObject({
+      fontFamily: "IBM Plex Sans Arabic, Geist",
+    });
+    expect(rootStyle(CARD)).toMatchObject({ fontFamily: "Inter, Noto Sans Arabic" });
+  });
+
+  it("lays right-to-left text out from the right, each Arabic word apart and Latin words together", () => {
+    const tree = nodes(
+      ogCardTree({
+        ...CARD,
+        dir: "rtl",
+        title: "نظام التصميم في Stackra UI",
+        section: "The framework",
+      }),
+    );
+    const rows = tree.filter(
+      (node) =>
+        (node.props["style"] as Record<string, unknown>)["flexDirection"] === "row-reverse" &&
+        (node.props["style"] as Record<string, unknown>)["flexWrap"] === "wrap",
+    );
+    const items = rows.map((row) =>
+      (row.props["children"] as { props: { children: string } }[]).map(
+        (child) => child.props.children,
+      ),
+    );
+    expect(items).toEqual([["The framework"], ["نظام", "التصميم", "في", "Stackra UI"]]);
   });
 });

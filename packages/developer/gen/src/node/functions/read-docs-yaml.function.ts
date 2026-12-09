@@ -43,6 +43,13 @@ const DOCS_YAML: Shape = {
     $schema: "string",
     name: "string",
     description: "string",
+    // The public origin and the publisher of the site's SEO head, and its browser chrome colours (STA-3788).
+    url: "string",
+    organization: {
+      fields: { name: "string", url: "string", sameAs: { list: "string" } },
+      required: ["name", "url"],
+    },
+    themeColor: { fields: { light: "string", dark: "string" }, required: ["light", "dark"] },
     colors: {
       fields: { primary: "string", light: "string", dark: "string" },
       required: ["primary"],
