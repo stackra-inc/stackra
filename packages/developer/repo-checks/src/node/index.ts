@@ -109,6 +109,7 @@ export { checkSubmodules } from "#node/functions/check-submodules.function";
 export { checkToolPins } from "#node/functions/check-tool-pins.function";
 export { checkVitestPair } from "#node/functions/check-vitest-pair.function";
 export { checkGenStrictEnv } from "#node/functions/check-gen-strict-env.function";
+export { checkGenWorkspaceOutputs } from "#node/functions/check-gen-workspace-outputs.function";
 export { checkWindowSizing } from "#node/functions/check-window-sizing.function";
 export { checkWorkflowTriggers } from "#node/functions/check-workflow-triggers.function";
 export { checkMiseActionVersion } from "#node/functions/check-mise-action-version.function";

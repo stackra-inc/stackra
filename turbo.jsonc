@@ -185,10 +185,20 @@
         "!packages/*/*/src/node/database/compiled-migrations/**",
         "packages/*/*/{stackra.config.ts,package.json,tsconfig.json,*.config.ts,*.extend.ts,stackra.manifest.json}",
       ],
+      // Every member-root file gen writes, as the per-member `gen` task lists them (the repo check
+      // `gen-workspace-outputs` holds the two lists together). A member with no `gen` script (services/health) is
+      // generated only here, so a cache hit that restored .stackra/ alone left its wiring suite
+      // (.stackra/tests/encore-wiring.test.ts) importing a stackra-encore/ tree that was never restored, and knip
+      // failed on a pull request whose change hashed the same as main (STA-4012).
       "outputs": [
         "{apps,services,workers}/*/.stackra/**",
+        "{apps,services,workers}/*/stackra-encore/**",
+        "{apps,services,workers}/*/encore.app",
         "{apps,services,workers}/*/stackra.manifest.json",
+        "{apps,services,workers}/*/vitest.config.ts",
+        "{apps,services,workers}/*/app.config.ts",
         "packages/*/*/.stackra/**",
+        "packages/*/*/vitest.config.ts",
         "packages/*/*/stackra.manifest.json",
         // a package's committed entity list (STA-1874): gen writes it, so it is an output, not a hashed input
         "packages/*/*/src/node/entities.gen.ts",
