@@ -65,6 +65,13 @@
       "category": "forbidden",
       "module": "app",
       "class": "OriginNotAllowedError"
+    },
+    {
+      "code": "service_not_hosted",
+      "kind": "unavailable",
+      "category": "unavailable",
+      "module": "app",
+      "class": "ServiceNotHostedError"
     }
   ],
   "models": [],

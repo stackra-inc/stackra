@@ -1,0 +1,27 @@
+/**
+ * Compose proof fixture (STA-3273, from the STA-3269 spike), in the shape `stackra gen` writes: not gen output.
+ * Purpose: the channels service's subscription to the catalogue's event: each delivered item is logged and stored in
+ *          the `channels` database, so the proof can show the delivery from a table, not only from a log line.
+ * Boundary: imports the producer's topic by the cross-member relative path gen writes; the copy rewrites it. The
+ *           insert ignores a second delivery of one id (at-least-once delivery).
+ */
+import { Subscription } from "encore.dev/pubsub";
+
+import { app } from "../../.stackra/entry/server";
+import { receive } from "#modules/channels/inbox";
+import { memberName } from "#modules/shared/name";
+import { itemPublished, type ItemPublished } from "../../../catalogue/stackra-encore/catalogue/events";
+import { db } from "./database";
+
+export const itemPublishedSubscription = new Subscription(itemPublished, "channels-catalogue-item-published-v1", {
+  handler: async (message: ItemPublished): Promise<void> => {
+    await app.handlers.run(async () => {
+      receive(message.id, message.via);
+      await db.exec`
+        INSERT INTO received_items (id, via, received_by)
+        VALUES (${message.id}, ${message.via}, ${memberName})
+        ON CONFLICT (id) DO NOTHING
+      `;
+    });
+  },
+});

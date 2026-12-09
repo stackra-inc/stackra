@@ -3,7 +3,10 @@
  * Purpose: `emitEncoreQueues`, a service's broker-delivered queues (`stackra-encore/<member>/queues.ts`): one Encore
  *          Pub/Sub `Topic` per queue its job actions name, registered with `registerBrokerTopics` as `queue.<name>`
  *          so a broker-delivered queue driver publishes each job to it, and one `Subscription` per topic that runs each
- *          delivered job through `QueueWorkerService.process` in the server app.
+ *          delivered job through `QueueWorkerService.process` in the server app. It also starts the in-process
+ *          worker (`startInProcessQueueWorker`), which with `STACKRA_QUEUE_WORKER=in-process` (Runway's Compose
+ *          target) works each of those queues' stored jobs with `QueueWorkerService.work` in every replica, since a
+ *          self-hosted host has no separate worker deployment (STA-3273, round 4); without the switch it does nothing.
  * Boundary: pure; reads the manifest's job actions, the hosted packages' included; a job without a queue runs on
  *           `default`, the queue package's default. Written only for a service with a job action. Topic and
  *           subscription names carry the member key (or are the ones the manifest locks or adopts, STA-2933), so two services' `default` queues never share a topic. Delivery
@@ -17,7 +20,8 @@
  * Runtime: isomorphic
  * Governing contract: ADR 0148 (decisions 1, 3 and 6: Encore Pub/Sub in SaaS); ADR 0266 (decision 4.3:
  *                     encore-pubsub); ADR 0136 (decision 3: jobs derive their Idempotency-Keys); ADR 0091 and 0124;
- *                     ADR 0296 (a member's runway sizes its own queues, STA-2050).
+ *                     ADR 0296 (a member's runway sizes its own queues, STA-2050); the 2026-12-04 loop 1 plan,
+ *                     step 10, item A3 (STA-3273).
  */
 import type { StackraManifest } from "@stackra/contracts";
 import { camelCase } from "@stackra/support";
@@ -69,7 +73,7 @@ export function emitEncoreQueues(
     content: [
       header,
       ...encoreSetupImports(ir),
-      'import { registerBrokerTopics } from "@stackra/queue";',
+      'import { registerBrokerTopics, startInProcessQueueWorker } from "@stackra/queue";',
       'import type { QueuedJob } from "@stackra/queue/contracts";',
       'import { QueueWorkerService } from "@stackra/queue/node";',
       'import { Publisher, Subscription, Topic } from "encore.dev/pubsub";',
@@ -101,12 +105,27 @@ export function emitEncoreQueues(
         "",
       ]),
       // Encore refuses a bare topic handed around as a value ("invalid topic usage"); a publisher ref is how it may go.
-      "registerBrokerTopics([",
+      // Only a process that hosts this member registers them (STA-3273).
+      "if (app.hosted !== false)",
+      "  registerBrokerTopics([",
       ...rows.map(
         ({ queue, topic }) =>
-          `  { name: ${JSON.stringify(`queue.${queue}`)}, topic: ${topic}.ref<Publisher<BrokerMessage>>() },`,
+          `    { name: ${JSON.stringify(`queue.${queue}`)}, topic: ${topic}.ref<Publisher<BrokerMessage>>() },`,
       ),
-      "]);",
+      "  ]);",
+      "",
+      "// The self-hosted worker: with STACKRA_QUEUE_WORKER=in-process (Runway's Compose target) no worker deployment",
+      "// exists, so every replica works this member's stored jobs of each queue; the Postgres driver hands each job",
+      "// to one worker (FOR UPDATE SKIP LOCKED). Without the switch it does nothing; a process that does not host this",
+      "// member (STACKRA_HOSTED_SERVICES) starts no worker for it.",
+      "if (app.hosted !== false)",
+      "  startInProcessQueueWorker({",
+      `    queues: ${JSON.stringify(queues)},`,
+      "    work: async (queue, signal) => {",
+      "      const worker = await app.handlers.run((container) => container.get(QueueWorkerService));",
+      "      await worker.work(queue, { signal });",
+      "    },",
+      "  });",
       "",
     ].join("\n"),
   };

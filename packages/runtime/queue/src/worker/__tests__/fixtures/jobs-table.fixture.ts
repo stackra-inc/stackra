@@ -3,7 +3,8 @@
  * Purpose: `jobsTable()`, a stand-in `Database` for the `./worker` unit tests: an in-memory `queue.jobs` and
  *          `queue.job_batches` that answers each statement the `cloudflare_queues` driver sends (its own claim and state
  *          read, and the engine target's Postgres row store it composes: insert with the unique-key conflict, load,
- *          retry, release, dead letter, delete, the dead-letter list, `queue.reserve_job`, `queue.claim_dead_jobs`,
+ *          retry, release, dead letter, delete, the dead-letter list, `queue.reserve_job`, `queue.claim_dead_jobs` and
+ *          their namespaced forms `queue.reserve_job_in` and `queue.claim_dead_jobs_in` (STA-3273),
  *          redrive and the batch counters) with the rows Postgres would, so the driver and the delivery protocol run
  *          end to end without a database. Every statement is also recorded in order (`log`), beside each publish the
  *          tests note, so a test can check what was written before what was sent.
@@ -72,6 +73,27 @@ function due(row: JobRow, at: Date): boolean {
 }
 
 /**
+ * The rows `queue.reserve_job` and `queue.claim_dead_jobs` consider: those of `queue`, or every row when it is null.
+ *
+ * @param queue - the stored queue name the statement names, or null for any queue.
+ * @returns whether a row is in that queue.
+ */
+function isQueue(queue: string | null): (row: JobRow) => boolean {
+  return (row) => queue === null || row.queue === queue;
+}
+
+/**
+ * The rows the namespaced functions consider, as migration 0004's SQL does: a queue whose name starts with
+ * `namespace` (`<member>:`), or, with an empty namespace, a bare queue name with no `:` at all.
+ *
+ * @param namespace - the driver's namespace prefix, or "" for none.
+ * @returns whether a row is in that namespace.
+ */
+function inNamespace(namespace: string): (row: JobRow) => boolean {
+  return (row) => (namespace === "" ? !row.queue.includes(":") : row.queue.startsWith(namespace));
+}
+
+/**
  * A fresh, empty stand-in database.
  *
  * @example
@@ -117,10 +139,14 @@ export function jobsTable(): JobsTable {
       });
       return [{ id }];
     }
-    if (sql.includes("queue.reserve_job(")) {
+    if (sql.includes("queue.reserve_job(") || sql.includes("queue.reserve_job_in(")) {
       const [queue, at] = params as [string | null, Date];
+      // The namespaced form takes a namespace (`<member>:`, or "" for bare names), the other one queue name.
+      const named = sql.includes("queue.reserve_job_in(")
+        ? inNamespace(queue ?? "")
+        : isQueue(queue);
       const [row] = [...rows.values()]
-        .filter((candidate) => (queue === null || candidate.queue === queue) && due(candidate, at))
+        .filter((candidate) => named(candidate) && due(candidate, at))
         .toSorted((a, b) => b.priority - a.priority || a.run_at.getTime() - b.run_at.getTime());
       if (row === undefined) return [];
       Object.assign(row, {
@@ -130,15 +156,13 @@ export function jobsTable(): JobsTable {
       });
       return [{ id: row.id, tenant_id: null }];
     }
-    if (sql.includes("queue.claim_dead_jobs(")) {
+    if (sql.includes("queue.claim_dead_jobs(") || sql.includes("queue.claim_dead_jobs_in(")) {
       const [id, queue, limit] = params as [string | null, string | null, number];
+      const named = sql.includes("queue.claim_dead_jobs_in(")
+        ? inNamespace(queue ?? "")
+        : isQueue(queue);
       return [...rows.values()]
-        .filter(
-          (row) =>
-            row.status === "dead" &&
-            (id === null || row.id === id) &&
-            (queue === null || row.queue === queue),
-        )
+        .filter((row) => row.status === "dead" && (id === null || row.id === id) && named(row))
         .toSorted((a, b) => (a.id < b.id ? -1 : 1))
         .slice(0, limit)
         .map((row) => ({ id: row.id, tenant_id: null }));

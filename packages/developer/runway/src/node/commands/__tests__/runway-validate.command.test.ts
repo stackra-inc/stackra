@@ -7,11 +7,11 @@
  *          committed manifest binds the action stores fails, one line per environment and field, while a deployed
  *          environment keeps them in memory, and passes once the root's defaults select durable stores; a service with
  *          no manifest is not checked, and a runway block that names the stores' environment is refused as runtime-only.
- *          The self-hosted default (plan A42): a root that names no environment passes with no vendor account, one
- *          warning per environment that ships to the planned `compose` destination; a root that still holds the
+ *          The self-hosted default (plan A42): a root that names no environment passes with no vendor account and no
+ *          warning, since `compose` is driven (STA-3273); a root that still holds the
  *          engine block removed in 0.34.0 fails with `runway_engine_block_removed`. A service's own destination (ADR
  *          0542 decision 2): a misspelt one and a Workers one the root does not ship fail with the file and the path,
- *          and a planned `compose` one is a warning. Per-environment Secrets Store names (STA-3796): a Worker whose
+ *          and an own `compose` one passes with no warning. Per-environment Secrets Store names (STA-3796): a Worker whose
  *          production would bind a `staging` store name fails with the path, and passes with `{environment}`. The gateway
  *          rule (STA-3827): a service's own Custom Domain fails with the fix in the message, `public: true` with a reason
  *          passes, and `public: true` without one fails.
@@ -263,16 +263,14 @@ describe("runway validate (action stores, STA-2798)", () => {
 });
 
 describe("runway validate (the self-hosted default, plan A42)", () => {
-  it("passes a root with no environment and no vendor account, warning about compose", async () => {
+  it("passes a root with no environment and no vendor account, with no warning about compose", async () => {
     const { exitCode, output } = await runStores(
       "version: 3\nproject: acme-platform\nproduct:\n  key: acme\nenvironments: {}\n",
     );
 
     expect(exitCode).toBe(0);
-    for (const environment of ["preview", "staging", "production"])
-      expect(output).toContain(
-        `runway.yaml: environments.${environment}.destinations.services: compose is self-hosting on one Docker host`,
-      );
+    // compose is driven now (STA-3273): no planned-destination warning, and a self-hosted environment needs no region.
+    expect(output).not.toContain("destinations.services");
     expect(output).not.toContain(".region");
   });
 
@@ -315,11 +313,9 @@ describe("runway validate (a service's own destination, ADR 0542 decision 2)", (
     expect(run.stderr).toContain("targets.cloudflare-workers.members has no entry for it");
   });
 
-  it("warns about a planned destination and passes", async () => {
+  it("passes an own compose destination with no warning, now that compose is driven (STA-3273)", async () => {
     const run = await validate(repository(sendingTo("compose")));
-    expect(run.stdout + run.stderr).toContain(
-      "services/api/runway.yaml: environments.staging.destinations.services: compose is self-hosting",
-    );
+    expect(run.stdout + run.stderr).not.toContain("compose is self-hosting");
     expect(run.exitCode).toBe(0);
   });
 });

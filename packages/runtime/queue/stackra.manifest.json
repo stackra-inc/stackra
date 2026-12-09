@@ -154,6 +154,12 @@
                 "name": "Database",
                 "from": "@stackra/database"
               }
+            },
+            {
+              "class": {
+                "name": "QueueConfig",
+                "from": "@stackra/queue"
+              }
             }
           ]
         },
@@ -281,6 +287,15 @@
       "config": "queue.heartbeat",
       "class": "HeartbeatConfig",
       "field": "urls"
+    },
+    {
+      "name": "STACKRA_QUEUE_NAMESPACE",
+      "kind": "config",
+      "type": "string",
+      "required": false,
+      "config": "queue",
+      "class": "QueueConfig",
+      "field": "namespace"
     }
   ],
   "services": [

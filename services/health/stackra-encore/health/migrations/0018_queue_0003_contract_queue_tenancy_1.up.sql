@@ -24,7 +24,9 @@ create policy "pol_jobs_tenant_id_write_delete" on "queue"."jobs" as restrictive
 -- stackra:system-access queue.jobs select=id,tenant_id,queue,scope_id,status,attempts,run_at,locked_until,lease,priority,scope_concurrency,unique_key update=status,attempts,locked_until the worker leases due jobs and the operator claims dead letters across tenants; a redrive checks unique keys;
 do $$
 begin
-  create role "stackra_system_access" nologin nobypassrls;
+  if not exists (select from pg_roles where rolname = 'stackra_system_access') then
+    create role "stackra_system_access" nologin nobypassrls;
+  end if;
 exception when duplicate_object or unique_violation then null; -- another database of the app may create it at the same moment
 end
 $$;
@@ -36,7 +38,9 @@ create policy "pol_jobs_system_access_update" on "queue"."jobs" for update to "s
 -- stackra:system-function queue.reserve_job the worker leases the next due job of every tenant fairly, then loads and settles it in its tenant;
 do $$
 begin
-  create role "stackra_system_access" nologin nobypassrls;
+  if not exists (select from pg_roles where rolname = 'stackra_system_access') then
+    create role "stackra_system_access" nologin nobypassrls;
+  end if;
 exception when duplicate_object or unique_violation then null; -- another database of the app may create it at the same moment
 end
 $$;
@@ -58,16 +62,34 @@ where leased.id = (select job.id from queue.jobs as job cross join lateral
 returning leased.id, leased.tenant_id
 $stackra$;
 revoke all on function "queue"."reserve_job"(varchar(63), timestamptz) from public;
-grant "stackra_system_access" to current_user;
+do $grant$ begin
+  if current_setting('server_version_num')::int >= 160000 then
+    if not pg_has_role(current_user, 'stackra_system_access', 'SET') then grant "stackra_system_access" to current_user; end if;
+  elsif not pg_has_role(current_user, 'stackra_system_access', 'MEMBER') then grant "stackra_system_access" to current_user;
+  end if;
+end $grant$;
 grant create on schema "queue" to "stackra_system_access";
 alter function "queue"."reserve_job"(varchar(63), timestamptz) owner to "stackra_system_access";
 revoke create on schema "queue" from "stackra_system_access";
-grant execute on function "queue"."reserve_job"(varchar(63), timestamptz) to current_user;
-revoke "stackra_system_access" from current_user;
+do $execute$ declare me text := current_user; owner text; begin
+  select pg_get_userbyid(proowner) into owner from pg_proc where oid = '"queue"."reserve_job"(varchar(63), timestamptz)'::regprocedure;
+  if owner <> me and pg_has_role(me, owner, 'MEMBER') then execute format('set role %I', owner); end if;
+  execute format('grant execute on function "queue"."reserve_job"(varchar(63), timestamptz) to %I', me);
+  reset role;
+end $execute$;
+do $revoke$ begin
+  if exists (select from pg_auth_members m join pg_roles r on r.oid = m.roleid
+      join pg_roles self on self.oid = m.member and self.oid = m.grantor
+      where r.rolname = 'stackra_system_access' and self.rolname = current_user) then
+    revoke "stackra_system_access" from current_user;
+  end if;
+end $revoke$;
 -- stackra:system-function queue.claim_dead_jobs the platform operator's queue commands list and redrive dead letters of every tenant, each in its tenant;
 do $$
 begin
-  create role "stackra_system_access" nologin nobypassrls;
+  if not exists (select from pg_roles where rolname = 'stackra_system_access') then
+    create role "stackra_system_access" nologin nobypassrls;
+  end if;
 exception when duplicate_object or unique_violation then null; -- another database of the app may create it at the same moment
 end
 $$;
@@ -80,16 +102,34 @@ and (only_queue is null or job.queue = only_queue)
 order by job.id limit max_jobs
 $stackra$;
 revoke all on function "queue"."claim_dead_jobs"(varchar(33), varchar(63), integer) from public;
-grant "stackra_system_access" to current_user;
+do $grant$ begin
+  if current_setting('server_version_num')::int >= 160000 then
+    if not pg_has_role(current_user, 'stackra_system_access', 'SET') then grant "stackra_system_access" to current_user; end if;
+  elsif not pg_has_role(current_user, 'stackra_system_access', 'MEMBER') then grant "stackra_system_access" to current_user;
+  end if;
+end $grant$;
 grant create on schema "queue" to "stackra_system_access";
 alter function "queue"."claim_dead_jobs"(varchar(33), varchar(63), integer) owner to "stackra_system_access";
 revoke create on schema "queue" from "stackra_system_access";
-grant execute on function "queue"."claim_dead_jobs"(varchar(33), varchar(63), integer) to current_user;
-revoke "stackra_system_access" from current_user;
+do $execute$ declare me text := current_user; owner text; begin
+  select pg_get_userbyid(proowner) into owner from pg_proc where oid = '"queue"."claim_dead_jobs"(varchar(33), varchar(63), integer)'::regprocedure;
+  if owner <> me and pg_has_role(me, owner, 'MEMBER') then execute format('set role %I', owner); end if;
+  execute format('grant execute on function "queue"."claim_dead_jobs"(varchar(33), varchar(63), integer) to %I', me);
+  reset role;
+end $execute$;
+do $revoke$ begin
+  if exists (select from pg_auth_members m join pg_roles r on r.oid = m.roleid
+      join pg_roles self on self.oid = m.member and self.oid = m.grantor
+      where r.rolname = 'stackra_system_access' and self.rolname = current_user) then
+    revoke "stackra_system_access" from current_user;
+  end if;
+end $revoke$;
 -- stackra:system-function queue.unique_key_holders a redrive must not revive a unique job while a live job of any tenant holds its key (the index is global);
 do $$
 begin
-  create role "stackra_system_access" nologin nobypassrls;
+  if not exists (select from pg_roles where rolname = 'stackra_system_access') then
+    create role "stackra_system_access" nologin nobypassrls;
+  end if;
 exception when duplicate_object or unique_violation then null; -- another database of the app may create it at the same moment
 end
 $$;
@@ -100,9 +140,25 @@ select job.id from queue.jobs as job
 where job.unique_key = held_key and job.status in ('waiting', 'running')
 $stackra$;
 revoke all on function "queue"."unique_key_holders"(text) from public;
-grant "stackra_system_access" to current_user;
+do $grant$ begin
+  if current_setting('server_version_num')::int >= 160000 then
+    if not pg_has_role(current_user, 'stackra_system_access', 'SET') then grant "stackra_system_access" to current_user; end if;
+  elsif not pg_has_role(current_user, 'stackra_system_access', 'MEMBER') then grant "stackra_system_access" to current_user;
+  end if;
+end $grant$;
 grant create on schema "queue" to "stackra_system_access";
 alter function "queue"."unique_key_holders"(text) owner to "stackra_system_access";
 revoke create on schema "queue" from "stackra_system_access";
-grant execute on function "queue"."unique_key_holders"(text) to current_user;
-revoke "stackra_system_access" from current_user;
+do $execute$ declare me text := current_user; owner text; begin
+  select pg_get_userbyid(proowner) into owner from pg_proc where oid = '"queue"."unique_key_holders"(text)'::regprocedure;
+  if owner <> me and pg_has_role(me, owner, 'MEMBER') then execute format('set role %I', owner); end if;
+  execute format('grant execute on function "queue"."unique_key_holders"(text) to %I', me);
+  reset role;
+end $execute$;
+do $revoke$ begin
+  if exists (select from pg_auth_members m join pg_roles r on r.oid = m.roleid
+      join pg_roles self on self.oid = m.member and self.oid = m.grantor
+      where r.rolname = 'stackra_system_access' and self.rolname = current_user) then
+    revoke "stackra_system_access" from current_user;
+  end if;
+end $revoke$;

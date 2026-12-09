@@ -80,7 +80,14 @@
     {
       "port": "RunwayProvider",
       "key": "runway.RunwayProvider",
-      "candidates": ["cloudflare_wfp", "cloudflare_workers", "eas", "encore_cloud", "mintlify"],
+      "candidates": [
+        "cloudflare_wfp",
+        "cloudflare_workers",
+        "compose",
+        "eas",
+        "encore_cloud",
+        "mintlify"
+      ],
       "classes": {
         "cloudflare_wfp": {
           "class": "CloudflareWfpProviderDriver",
@@ -88,6 +95,10 @@
         },
         "cloudflare_workers": {
           "class": "CloudflareWorkersProviderDriver",
+          "from": "@stackra/runway/node"
+        },
+        "compose": {
+          "class": "ComposeProviderDriver",
           "from": "@stackra/runway/node"
         },
         "eas": {
@@ -265,6 +276,21 @@
       }
     },
     {
+      "port": "VaultReader",
+      "key": "runway.VaultReader",
+      "candidates": ["infisical", "memory"],
+      "classes": {
+        "infisical": {
+          "class": "InfisicalVaultReaderDriver",
+          "from": "@stackra/runway/node"
+        },
+        "memory": {
+          "class": "MemoryVaultReaderDriver",
+          "from": "@stackra/runway/node"
+        }
+      }
+    },
+    {
       "port": "VaultWriter",
       "key": "runway.VaultWriter",
       "candidates": ["infisical", "memory", "wrangler_worker_secrets"],
@@ -279,6 +305,21 @@
         },
         "wrangler_worker_secrets": {
           "class": "WranglerWorkerSecretsDriver",
+          "from": "@stackra/runway/node"
+        }
+      }
+    },
+    {
+      "port": "ComposeHost",
+      "key": "runway.ComposeHost",
+      "candidates": ["memory", "ssh"],
+      "classes": {
+        "memory": {
+          "class": "MemoryComposeHostDriver",
+          "from": "@stackra/runway/node"
+        },
+        "ssh": {
+          "class": "SshComposeHostDriver",
           "from": "@stackra/runway/node"
         }
       }
@@ -378,6 +419,21 @@
       }
     },
     {
+      "port": "TunnelIngress",
+      "key": "runway.TunnelIngress",
+      "candidates": ["memory", "report"],
+      "classes": {
+        "memory": {
+          "class": "MemoryTunnelIngressDriver",
+          "from": "@stackra/runway/node"
+        },
+        "report": {
+          "class": "ReportTunnelIngressDriver",
+          "from": "@stackra/runway/node"
+        }
+      }
+    },
+    {
       "port": "PreviewDatabaseBrancher",
       "key": "runway.PreviewDatabaseBrancher",
       "candidates": ["neon_preview_database"],
@@ -438,6 +494,76 @@
     }
   ],
   "commands": [
+    {
+      "name": "compose:build",
+      "aliases": [],
+      "hidden": false,
+      "audit": false,
+      "bin": true,
+      "class": "RunwayComposeBuildCommand",
+      "file": "src/node/commands/runway-compose-build.command.ts",
+      "entry": "node"
+    },
+    {
+      "name": "compose:deploy",
+      "aliases": [],
+      "hidden": false,
+      "audit": false,
+      "bin": true,
+      "class": "RunwayComposeDeployCommand",
+      "file": "src/node/commands/runway-compose-deploy.command.ts",
+      "entry": "node"
+    },
+    {
+      "name": "compose:down",
+      "aliases": [],
+      "hidden": false,
+      "audit": false,
+      "bin": true,
+      "class": "RunwayComposeDownCommand",
+      "file": "src/node/commands/runway-compose-down.command.ts",
+      "entry": "node"
+    },
+    {
+      "name": "compose:render",
+      "aliases": [],
+      "hidden": false,
+      "audit": false,
+      "bin": true,
+      "class": "RunwayComposeRenderCommand",
+      "file": "src/node/commands/runway-compose-render.command.ts",
+      "entry": "node"
+    },
+    {
+      "name": "compose:secrets",
+      "aliases": [],
+      "hidden": false,
+      "audit": false,
+      "bin": true,
+      "class": "RunwayComposeSecretsCommand",
+      "file": "src/node/commands/runway-compose-secrets.command.ts",
+      "entry": "node"
+    },
+    {
+      "name": "compose:smoke",
+      "aliases": [],
+      "hidden": false,
+      "audit": false,
+      "bin": true,
+      "class": "RunwayComposeSmokeCommand",
+      "file": "src/node/commands/runway-compose-smoke.command.ts",
+      "entry": "node"
+    },
+    {
+      "name": "compose:up",
+      "aliases": [],
+      "hidden": false,
+      "audit": false,
+      "bin": true,
+      "class": "RunwayComposeUpCommand",
+      "file": "src/node/commands/runway-compose-up.command.ts",
+      "entry": "node"
+    },
     {
       "name": "cutover:checklist",
       "aliases": [],
