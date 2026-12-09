@@ -1,10 +1,16 @@
 /**
  * Stackra file contract:
  * Purpose: `runRunwayDeploy(context)`, the run of `stackra deploy --env <environment> [--kind <kind,…>]
- *          [--member <key,…>] [--sha <sha>] [--dry-run]` at a repository root: reads the root `runway.yaml` and ships
- *          the commit (the checked-out `HEAD` unless `--sha`) to every target of the environment through Runway's
- *          `deploy()` and its providers (`encore-cloud`, `eas`, `mintlify`, `cloudflare-workers`). `--kind` keeps the
- *          targets of those kinds, `--member` the named Worker members. A dry run prints each target's plan. An
+ *          [--member <key,…>] [--sha <sha>] [--confirm <project>-<environment>] [--dry-run]` at a repository root:
+ *          reads the root `runway.yaml` and ships the commit (the checked-out `HEAD` unless `--sha`) to every target
+ *          of the environment through Runway's `deploy()` and its providers (`encore-cloud`, `eas`, `mintlify`,
+ *          `cloudflare-workers`). `--kind` keeps the targets of those kinds, `--member` the named Worker members.
+ *          Whenever services or Workers ship, the environment's Figentra Data targets come first (`deployData`,
+ *          STA-3842): each is planned against its live cluster and listed with the other targets, and a data change
+ *          is written only with `--confirm <project>-<environment>` (`deployConfirmation`), typed by the owner; any
+ *          other `--confirm` is a usage error. Without it the deploy shows the plan, writes nothing and ships the
+ *          rest only when the data plan is empty; a refused plan ships nothing either way. A dry run prints each
+ *          target's plan, the data targets' first, and exits 1 on a refused data plan. An
  *          environment whose runway declares `deploy.approval` ships only from the job behind it, proved by its
  *          GitHub OIDC token (`proveApproval`; `--approved` proves nothing, ADR 0468, STA-2100), and one deploy
  *          of an environment runs at a time on a host (`withDeployLock` over `fileDeployLock`). In a product
@@ -19,16 +25,20 @@
  *          After a deploy that verified, an environment the root runway's `observability.prodWatch` watches with
  *          `afterDeploy` (the default) gets one run of the read-only production watch (`runProdWatch`, STA-3695); its
  *          faults are filed by the watch itself and never change the deploy's exit code, which already shipped.
- * Boundary: the CLI picks the providers and prints; every change is a provider's. Logins are each provider CLI's own
- *           (OIDC in CI), and Worker ids, vars and secrets are read by the provider from this process's environment.
+ * Boundary: the CLI picks the providers and prints; every change is a provider's, or the data step's. Logins are each
+ *           provider CLI's own (OIDC in CI), and Worker ids, vars and secrets, like the data clusters' credentials,
+ *           are read from this process's environment. The data step runs inside the lock, after the approval and
+ *           before the secret sync, so a deploy it stops has changed nothing.
  * Runtime: node
- * Governing contract: ADR 0352 (decisions 1, 3 and 6); ADR 0525; STA-1921; STA-606; STA-3695.
+ * Governing contract: ADR 0352 (decisions 1, 3 and 6); ADR 0525; ADR 0544 (decision 8); STA-1921; STA-606; STA-3695;
+ *                     STA-3842.
  */
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import {
   deploy,
+  deployConfirmation,
   deployTargets,
   DeployKind,
   prodWatchPlan,
@@ -37,6 +47,7 @@ import {
   withDeployLock,
 } from "@stackra/runway";
 import {
+  deployData,
   fileDeployLock,
   readRunway,
   readRunways,
@@ -71,13 +82,16 @@ function list(value: string | boolean | undefined): string[] | undefined {
 /**
  * Deploys the commit to the environment's targets and resolves with the exit code.
  *
- * @throws CliUsageError when the environment or a kind is missing or unknown.
+ * @throws CliUsageError when the environment or a kind is missing or unknown, or `--confirm` is not
+ *         `<project>-<environment>`.
  * @throws CliUsageError when the environment declares an approval the job's OIDC token does not prove.
  * @throws RunwayLockedError when another deploy of the environment holds this host's lock.
- * @throws RunwayUnresolvedError when the secret sync cannot read or write a value; nothing has shipped then.
+ * @throws RunwayUnresolvedError when the secret sync cannot read or write a value, or the job lacks a data cluster's
+ *         admin URL; nothing has shipped then.
  * @throws RunwayDeployFailedError at the first target that does not verify.
  * @example
  * await runRunwayDeploy({ ...context, values: { env: "production", kind: "web", member: "registry" } });
+ * await runRunwayDeploy({ ...context, values: { env: "staging", confirm: "pay-staging" } }); // applies data changes
  */
 export async function runRunwayDeploy(context: CliContext): Promise<number> {
   const { cwd, io, values } = context;
@@ -96,6 +110,13 @@ export async function runRunwayDeploy(context: CliContext): Promise<number> {
       "--from-env is deprecated and ignored: the secret sync always reads the job's environment\n",
     );
   const root = readRunway(join(cwd, "runway.yaml"), "root");
+  // STA-3842: the owner's words before the deploy writes Figentra Data changes, checked before anything runs.
+  const confirmation = deployConfirmation(root, environment);
+  const confirm = values["confirm"];
+  if (confirm !== undefined && confirm !== confirmation)
+    throw new CliUsageError(
+      `--confirm repeats the project and environment the data changes go to: --confirm ${confirmation}`,
+    );
   const members = list(values["member"]);
   const providers = runwayProviders(root, cwd, members);
   const sha =
@@ -128,8 +149,22 @@ export async function runRunwayDeploy(context: CliContext): Promise<number> {
           log: (line) => io.out(`${line}\n`),
         })
       : Promise.resolve();
+  // ADR 0544 decision 8 (STA-3842): services and Workers read Figentra Data, so whenever they ship, the environment's
+  // data targets are planned first, and a data change is written only with the owner's --confirm.
+  const data = (dryRun: boolean) =>
+    only.includes(DeployKind.Services) || only.includes(DeployKind.Web)
+      ? deployData({
+          repository: cwd,
+          runway: root,
+          environment,
+          confirmed: confirm === confirmation,
+          dryRun,
+          log: (line) => io.out(`${line}\n`),
+        })
+      : Promise.resolve(undefined);
 
   if (values["dry-run"] === true) {
+    const planned = await data(true);
     await sync(true);
     for (const target of deployTargets(root, environment as RunwayEnvironment)) {
       if (!only.includes(target.kind)) continue;
@@ -140,7 +175,11 @@ export async function runRunwayDeploy(context: CliContext): Promise<number> {
       for (const step of provider?.plan(target, sha) ?? [])
         io.out(`  ${step.cwd ?? "."}$ ${[step.command, ...step.args].join(" ")}\n`);
     }
-    return product === undefined ? 0 : runDeployProduct(product);
+    const code = product === undefined ? 0 : await runDeployProduct(product);
+    // A refused data plan stops the deploy itself, so its dry run fails too.
+    if (planned?.stop === undefined) return code;
+    io.out(`${planned.stop}\n`);
+    return 1;
   }
 
   // ADR 0468: an environment with an approval ships only from the job behind it, proved by its OIDC token.
@@ -151,19 +190,23 @@ export async function runRunwayDeploy(context: CliContext): Promise<number> {
     environment as RunwayEnvironment,
     fileDeployLock(LOCKS),
     async () => {
+      // The data step comes first, so a deploy it stops has written nothing and shipped nothing.
+      const planned = await data(false);
+      if (planned?.stop !== undefined) return { code: 1, results: [], data: planned };
       await sync(false);
       if (product !== undefined) {
         const code = await runDeployProduct(product);
-        if (code !== 0) return { code, results: [] };
+        if (code !== 0) return { code, results: [], data: planned };
       }
       const results =
         only.length === 0
           ? []
           : await deploy(root, environment as RunwayEnvironment, sha, providers, only);
-      return { code: 0, results };
+      return { code: 0, results, data: planned };
     },
   );
-  printDeployResults(io, outcome.results);
+  printDeployResults(io, outcome.results, { sha, outcomes: outcome.data?.outcomes ?? [] });
+  if (outcome.data?.stop !== undefined) io.out(`${outcome.data.stop}\n`);
   if (outcome.code !== 0) return outcome.code;
   if (productKinds.includes(DeployKind.Web)) {
     // Per-host serving test (STA-267): every host of the host map must answer TLS after the product publish.

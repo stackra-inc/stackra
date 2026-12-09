@@ -29,8 +29,9 @@
  *          `VaultWriter` port, STA-3586).
  *          Figentra Data (ADR 0544, STA-3616): the `postgres`, `pigsty` and `memory` provisioners, the `pigsty` and
  *          `memory` cluster layers, the `pgbackrest` and `memory` backups, the `cloudflare-api` and `memory` Hyperdrive
- *          drivers, the `infisical` vault writer, `runData` (the `runway data` body), its readers and the provisioner
- *          conformance suite (`runDatabaseProvisionerConformance`).
+ *          drivers, the `infisical` vault writer, `runData` (the `runway data` body), its readers, the provisioner
+ *          conformance suite (`runDatabaseProvisionerConformance`) and `deployData`, the data step of `stackra deploy`
+ *          (STA-3842).
  * Boundary: names each re-export and declares nothing. Node only: it reads files. Imports `.` internals one way
  *           (ADR 0294 decision 15); exports none of `.`'s symbols.
  * Runtime: node
@@ -217,6 +218,7 @@ export { PigstyDatabaseClusterDriver } from "#node/drivers/pigsty-database-clust
 export { PigstyDatabaseProvisionerDriver } from "#node/drivers/pigsty-database-provisioner.driver";
 export { PostgresDatabaseProvisionerDriver } from "#node/drivers/postgres-database-provisioner.driver";
 export { dataPortsOf } from "#node/functions/data-ports-of.function";
+export { deployData } from "#node/functions/deploy-data.function";
 export { psqlConnector } from "#node/functions/psql-connector.function";
 export { readDataDeclaration } from "#node/functions/read-data-declaration.function";
 export { runData } from "#node/functions/run-data.function";
@@ -228,5 +230,8 @@ export type { ConformanceResult } from "#node/types/conformance-result.type";
 export type { DataRunPorts } from "#node/types/data-run-ports.type";
 export type { DataAction } from "#node/types/data-action.type";
 export type { DataRunOptions } from "#node/types/data-run-options.type";
+export type { DeployDataOptions } from "#node/types/deploy-data-options.type";
+export type { DeployDataOutcome } from "#node/types/deploy-data-outcome.type";
+export type { DeployDataReport } from "#node/types/deploy-data-report.type";
 export type { SqlSession } from "#node/types/sql-session.type";
 export type { SqlConnector } from "#node/types/sql-connector.type";

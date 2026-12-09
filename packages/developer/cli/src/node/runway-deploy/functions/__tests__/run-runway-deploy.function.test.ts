@@ -4,10 +4,13 @@
  *          prints each target's plan on a dry run (with the Worker members `--member` names), and hands Runway's
  *          `deploy()` the commit, every provider and the kind filter, then reports each record; named Worker members
  *          skip the product publish. With `secrets.sync: on-deploy` it syncs the secrets first when services ship
- *          (from the job's environment; `--from-env` is accepted and ignored), and stops if the sync fails.
- * Boundary: test only; Runway's `readRunway`, `readRunways`, `syncSecrets`, `deploy` and `fileDeployLock` are mocked,
- *           nothing is deployed. The lock is a stand-in, never the host's lock folder: the real one is a file shared by
- *           every run on the box (and by `stackra promote`'s tests), and a second holder of it exited 1.
+ *          (from the job's environment; `--from-env` is accepted and ignored), and stops if the sync fails. The
+ *          Figentra Data step (STA-3842) runs first whenever services or Workers ship, after the approval: its targets
+ *          lead the summary, a step that stops ships nothing (no sync, no target), `--confirm` is taken only as
+ *          `<project>-<environment>`, and a dry run plans it first and fails on a refused data plan.
+ * Boundary: test only; Runway's `readRunway`, `readRunways`, `syncSecrets`, `deployData`, `deploy` and `fileDeployLock`
+ *           are mocked, nothing is deployed. The lock is a stand-in, never the host's lock folder: the real one is a
+ *           file shared by every run on the box (and by `stackra promote`'s tests), and a second holder of it exited 1.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0352 (decisions 1 and 3); STA-1921; STA-606.
  */
@@ -18,12 +21,14 @@ import { afterEach, beforeEach, describe, expect, it } from "@stackra/testing";
 import { deploy } from "@stackra/runway";
 import type { DeployLock, RootRunway } from "@stackra/runway";
 import {
+  deployData,
   fileDeployLock,
   proveGithubJob,
   readRunway,
   readRunways,
   syncSecrets,
 } from "@stackra/runway/node";
+import type { DeployDataOutcome } from "@stackra/runway/node";
 import { vi } from "vitest";
 
 import { CliUsageError } from "#node/errors/cli-usage.error";
@@ -44,6 +49,7 @@ vi.mock("@stackra/runway/node", async (original) => ({
   readRunway: vi.fn(),
   readRunways: vi.fn(),
   syncSecrets: vi.fn(),
+  deployData: vi.fn(),
   proveGithubJob: vi.fn(),
   fileDeployLock: vi.fn(),
 }));
@@ -88,6 +94,15 @@ const run = (values: CliContext["values"]) => {
 const watched = (prodWatch: Record<string, unknown>) =>
   ({ ...ROOT, observability: { prodWatch } }) as unknown as RootRunway;
 
+/** One data target's outcome, as the data step answers it. */
+const dataOutcome = (status: DeployDataOutcome["status"], detail: string): DeployDataOutcome => ({
+  target: "production/data/eu-main",
+  cluster: "eu-main",
+  resources: ["main-db"],
+  status,
+  detail,
+});
+
 /** A deploy lock nobody holds: it runs the work. */
 const FREE: DeployLock = {
   tryWith: async (_key, _ttl, work) => {
@@ -106,6 +121,8 @@ beforeEach(() => {
     .mockReset()
     .mockReturnValue({ root: ROOT, members: [] } as never);
   vi.mocked(syncSecrets).mockReset().mockResolvedValue();
+  // A root runway without figentra-data resources has no data target.
+  vi.mocked(deployData).mockReset().mockResolvedValue({ outcomes: [] });
   // As on a workstation: no OIDC token proves an approval.
   vi.mocked(proveGithubJob)
     .mockReset()
@@ -377,6 +394,127 @@ describe("runRunwayDeploy", () => {
         "did not verify",
       );
       expect(runProdWatch).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("the Figentra Data step (STA-3842)", () => {
+    const short = SHA.slice(0, 12);
+
+    it("plans the data targets before anything ships and prints them first in the summary", async () => {
+      vi.mocked(deployData).mockResolvedValue({
+        outcomes: [dataOutcome("unchanged", "no changes")],
+      });
+      const { code, output } = run({ env: "production", sha: SHA });
+      expect(await code).toBe(0);
+      expect(vi.mocked(deployData).mock.calls[0]?.[0]).toMatchObject({
+        repository: ".",
+        runway: ROOT,
+        environment: "production",
+        confirmed: false,
+        dryRun: false,
+      });
+      expect(vi.mocked(deployData).mock.invocationCallOrder[0]).toBeLessThan(
+        vi.mocked(deploy).mock.invocationCallOrder[0] ?? 0,
+      );
+      expect(output()).toBe(
+        [
+          `production/data/eu-main ${short} unchanged (figentra-data: no changes)`,
+          `production/web ${short} up (static=v1)`,
+          "",
+        ].join("\n"),
+      );
+    });
+
+    it("ships nothing, not even the secret sync, when the data step stops the deploy", async () => {
+      vi.mocked(readRunway).mockReturnValue({
+        ...ROOT,
+        secrets: { sync: "on-deploy" },
+      } as RootRunway);
+      const stop =
+        "data: 3 change(s) on production/data/eu-main wait for --confirm core-production, so the deploy writes and ships nothing";
+      vi.mocked(deployData).mockResolvedValue({
+        outcomes: [dataOutcome("waiting", "3 change(s) wait for --confirm core-production")],
+        stop,
+      });
+      const { code, output } = run({ env: "production", sha: SHA });
+      expect(await code).toBe(1);
+      expect(syncSecrets).not.toHaveBeenCalled();
+      expect(deploy).not.toHaveBeenCalled();
+      expect(output()).toBe(
+        [
+          `production/data/eu-main ${short} waiting (figentra-data: 3 change(s) wait for --confirm core-production)`,
+          stop,
+          "",
+        ].join("\n"),
+      );
+    });
+
+    it("takes --confirm only as <project>-<environment>, checked before anything runs", async () => {
+      expect(await run({ env: "production", sha: SHA, confirm: "core-production" }).code).toBe(0);
+      expect(vi.mocked(deployData).mock.calls[0]?.[0]).toMatchObject({ confirmed: true });
+      await expect(run({ env: "production", sha: SHA, confirm: "yes" }).code).rejects.toThrow(
+        "--confirm repeats the project and environment the data changes go to: --confirm core-production",
+      );
+      await expect(
+        run({ env: "production", sha: SHA, confirm: "core-staging", "dry-run": true }).code,
+      ).rejects.toThrow(CliUsageError);
+      expect(deployData).toHaveBeenCalledTimes(1);
+      expect(deploy).toHaveBeenCalledTimes(1);
+    });
+
+    it("plans no data before the environment's approval is proved", async () => {
+      vi.mocked(readRunway).mockReturnValue({
+        ...ROOT,
+        environments: {
+          production: {
+            ...ROOT.environments.production,
+            deploy: { on: "merge-to-main", approval: "github-environment" },
+          },
+        },
+      } as RootRunway);
+      await expect(run({ env: "production", sha: SHA }).code).rejects.toThrow(
+        "production deploys only after its approval (github-environment)",
+      );
+      expect(deployData).not.toHaveBeenCalled();
+    });
+
+    it("plans the data first on a dry run, and fails the dry run on a refused data plan", async () => {
+      vi.mocked(deployData).mockImplementation(async (options) => {
+        options.log("production/data/eu-main → figentra-data");
+        options.log("  no changes: live matches the declaration");
+        return { outcomes: [dataOutcome("unchanged", "no changes")] };
+      });
+      const dry = run({
+        env: "production",
+        kind: "web",
+        member: "static",
+        sha: SHA,
+        "dry-run": true,
+      });
+      expect(await dry.code).toBe(0);
+      expect(dry.output()).toMatch(
+        /^production\/data\/eu-main → figentra-data\n {2}no changes: live matches the declaration\nproduction\/web → cloudflare-workers\n/,
+      );
+      expect(vi.mocked(deployData).mock.calls[0]?.[0]).toMatchObject({ dryRun: true });
+
+      const stop =
+        "data: the plan of production/data/eu-main is refused, so the deploy writes and ships nothing";
+      vi.mocked(deployData).mockResolvedValue({
+        outcomes: [dataOutcome("refused", "1 problem(s)")],
+        stop,
+      });
+      const refused = run({ env: "production", sha: SHA, "dry-run": true });
+      expect(await refused.code).toBe(1);
+      expect(refused.output().endsWith(`${stop}\n`)).toBe(true);
+      expect(deploy).not.toHaveBeenCalled();
+    });
+
+    it("runs no data step when neither services nor Workers ship", async () => {
+      expect(await run({ env: "production", kind: "docs", sha: SHA }).code).toBe(0);
+      expect(await run({ env: "production", kind: "mobile", sha: SHA, "dry-run": true }).code).toBe(
+        0,
+      );
+      expect(deployData).not.toHaveBeenCalled();
     });
   });
 });

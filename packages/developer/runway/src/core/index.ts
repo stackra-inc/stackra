@@ -31,8 +31,9 @@
  *          the production watch (STA-3695: `prodWatchPlan`, `prodWatchUnits`, `PROD_WATCH_DEFAULTS`), Figentra Data
  *          (ADR 0544, STA-3616: the `DatabaseCluster`, `DatabaseProvisioner`, `HyperdriveConfigs` and
  *          `DatabaseBackups` ports, the cluster and database schemas and defaults, `planData`, `applyData`,
- *          `readDataLive`, rotation, the Pigsty inventory render and import, the restore plan), their enums, errors
- *          and types.
+ *          `readDataLive`, rotation, the Pigsty inventory render and import, the restore plan; and, for the data step of
+ *          a deploy, STA-3842: its targets, `dataTargetsOf`, and the words it needs before it writes data,
+ *          `deployConfirmation`), their enums, errors and types.
  * Boundary: names each re-export and declares nothing. The zod schemas, the facts reader and the dev facts path stay
  *           internal; Vite-facing helpers are `./node`'s.
  * Runtime: isomorphic
@@ -269,6 +270,8 @@ export { dataDatabaseName } from "#core/functions/data-database-name.function";
 export { dataRestorePlan } from "#core/functions/data-restore-plan.function";
 export { dataSecretNames } from "#core/functions/data-secret-names.function";
 export { dataSpecsOf } from "#core/functions/data-specs-of.function";
+export { dataTargetsOf } from "#core/functions/data-targets-of.function";
+export { deployConfirmation } from "#core/functions/deploy-confirmation.function";
 export { nextWindowStart } from "#core/functions/next-window-start.function";
 export { parseDataCluster } from "#core/functions/parse-data-cluster.function";
 export { parseDataDatabase } from "#core/functions/parse-data-database.function";
@@ -298,6 +301,7 @@ export type { DataPlanLine } from "#core/types/data-plan-line.type";
 export type { DataPorts } from "#core/types/data-ports.type";
 export type { DataSecretNames } from "#core/types/data-secret-names.type";
 export type { DataSpecs } from "#core/types/data-specs.type";
+export type { DataTarget } from "#core/types/data-target.type";
 export type { DatabaseRef } from "#core/types/database-ref.type";
 export type { DatabaseSpec } from "#core/types/database-spec.type";
 export type { DatabaseState } from "#core/types/database-state.type";

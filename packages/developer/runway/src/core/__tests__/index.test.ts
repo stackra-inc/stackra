@@ -4,7 +4,8 @@
  *          (`baseUrlOf`, `devPorts`, `updateFeed`) and the registry row's schemas check, JSON Schema derivation,
  *          placement and dev port checks, enums and errors are exported, nothing else is (the zod schemas and the facts reader stay
  *          internal), and the public types resolve.
- *          Figentra Data's ports, schemas, enums and functions (ADR 0544, STA-3616) are part of that list.
+ *          Figentra Data's ports, schemas, enums and functions (ADR 0544, STA-3616), and the deploy's data targets and
+ *          confirmation words (`dataTargetsOf`, `deployConfirmation`, STA-3842), are part of that list.
  * Boundary: test only; imports the stand-in barrel through its `#core` alias.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0269 (tests import @stackra/testing); ADR 0294 (decision 15).
@@ -135,7 +136,9 @@ describe("@stackra/runway", () => {
       "dataRestorePlan",
       "dataSecretNames",
       "dataSpecsOf",
+      "dataTargetsOf",
       "deploy",
+      "deployConfirmation",
       "deployTargets",
       "deprecatedFields",
       "devComposeOf",
