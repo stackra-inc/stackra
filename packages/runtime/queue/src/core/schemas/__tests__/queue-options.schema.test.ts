@@ -29,6 +29,7 @@ describe("QueueOptions", () => {
         sweepAfter: Duration.minutes(5),
         sweepLimit: 100,
       },
+      namespace: "",
     });
   });
 

@@ -1,6 +1,6 @@
 ---
 title: "0091 — The Encore app is generated into .stackra/encore; services hold no Encore files"
-description: "Accepted, amended by 0158, 0268, 0294, 0295, 0542 and its own amendments of 2026-11-09, 2026-11-10, 2026-11-30 and 2026-12-05 · 2026-10-19"
+description: "Accepted, amended by 0158, 0268, 0294, 0295, 0542 and its own amendments of 2026-11-09, 2026-11-10, 2026-11-30, 2026-12-05 (the probe routes; the runtime-folder spike; the build folder) and 2026-12-06 (the build-folder export is a CLI step) · 2026-10-19"
 ---
 
 <Note>
@@ -48,8 +48,20 @@ description: "Accepted, amended by 0158, 0268, 0294, 0295, 0542 and its own amen
 </Note>
 
 <Note>
-  Amended 2026-12-07 (below): a service adds a readiness check as a `HealthIndicator` driver, which
-  gen binds as a contribution; no service serves the probe paths itself.
+  Amended 2026-12-05 (below, second amendment of the day): the `.stackra/runtime` spike (STA-3269)
+  passed checks 1 to 3 of its list on Encore 1.58.10. One engine app in `.stackra/runtime/` is the
+  chosen layout for created apps, experimental until the remaining checks pass; nothing changes for
+  an existing app until then.
+</Note>
+
+<Note>
+  Amended 2026-12-06 (below), by the owner's ruling "Yes, deploy drives Compose": the build-folder
+  export is a normal CLI step. `stackra runway compose export` calls gen's exporter, and so does the
+  compose provider that `stackra deploy` and `stackra promote` ship through (ADR 0179).
+
+Amended 2026-12-07 (below): a service adds a readiness check as a `HealthIndicator` driver, which
+gen binds as a contribution; no service serves the probe paths itself.
+
 </Note>
 
 ## Context
@@ -251,6 +263,191 @@ recommendations (2026-12-04) and the review of 2026-12-05.
 6. **The paths stay the runtime's and runway's.** `/readyz` is the exact path runway's verify polls; gen keeps the two
    paths in `PROBE_PATHS` and adds none on its own.
 
+## Amendment 2026-12-05: the runtime-folder spike
+
+Loop 1 step 7 (the plan of 2026-12-04, STA-3269) asked whether the engine app can live in one hidden build folder,
+`.stackra/runtime/`, as `.next` does for Next (owner ruling of 2026-12-04: `.stackra/` is the build folder; the
+layout Academorix runs is the fallback). The checks were section Z of the stackra-example questionnaire, with the
+time box rule "checks 1 to 3 pass, or host mode is chosen": (1) packages resolve through links with no second
+install and no rewrite of any `package.json`; (2) a stack trace and a breakpoint land in the real source file;
+(3) a save reloads the running service in under two seconds, and a renamed or deleted file leaves no stale copy.
+The spike ran a two-service fixture (`__golden__/runtime-folder-spike`: one event and one cron between the services,
+both members using `#modules/*` for different files) in an isolated Linux container with Encore 1.58.10.
+
+**Result: checks 1 to 3 passed.** No package file or lockfile changed and no install ran (sha256 before and after);
+the runtime's stack named `services/catalogue/src/modules/catalogue/publish-item.ts:27`, the real file and line;
+eleven saves in the first member, one in the second and one in generated wiring each reached a response in 186 to
+369 ms, and new, renamed, deleted and nested files left no copy behind. The event and the cron's endpoint reached
+the second service, each member read its own `#modules/shared/name` (questionnaire X4, check 1), `encore check` and
+`encore gen client` worked from the folder, and the local identity in `.encore/` survived every sync (Z, check 7).
+The fixture is a stand-in in gen's output shape, not gen output; evidence and limits are in
+`stackra-example/reports/stackra-runtime-spike-2026-12-05.md`.
+
+1. **The runtime folder is the target layout for created apps.** `.stackra/runtime/` at the repository root holds
+   `encore.app` with an empty id, a `package.json` that pins only the engine package to the exact engine version, a
+   `tsconfig.json` with no `paths`, each service's generated engine files in `services/<service>/` and a copy of
+   each member in `src/<member>/` (its `src/`, and its `.stackra/entry` and `.stackra/gen` renamed `_stackra/`,
+   since the engine's watcher skips dot folders). The app root itself may sit inside a dot folder: discovery and
+   watching skip dot folders only below the root.
+2. **Copies, not `paths`.** Each copied code file has every `#` import (through its own member's package.json
+   `imports`) and every relative import rewritten to a relative path between the copies, inside its own line, and
+   ends with a line-for-line inline source map to the real file. The engine's bundler composes these maps (its
+   `main.mjs.map` names the real files) and runs the app with `--enable-source-maps`, so errors name the real file
+   and line. This retires the `paths` rules of the amendments of 2026-11-09 (rule 4) and 2026-11-30 (rule 2) for an
+   app on the runtime folder, and with them the first-member-wins collision of `#` paths.
+3. **Packages are links.** `node_modules/` holds one link per package the members depend on, to the folder the
+   workspace install made. Two members that resolve one package name to two folders are refused
+   (`runtime_package_conflict`): one version per package name in one runtime app.
+4. **`stackra dev` watches the members** with one non-recursive watcher per folder (Node's recursive mode lost
+   events on Linux after files were replaced, in the spike's first run) and rewrites only changed copies; the
+   engine reloads from its own watcher. The engine's own entries (`.encore/`, `encore.gen/`, `.gitignore`) are never
+   deleted.
+5. **Experimental until the rest passes.** Gen's writer and watcher are exported as
+   `experimentalAssembleRuntimeFolder` and `experimentalWatchRuntimeFolder` from `@stackra/gen/node`; no default
+   gen run and no CLI command calls them, so the member-root layout (amendments of 2026-11-09 and 2026-11-10) stays
+   what gen writes. The default flips when the runtime folder also passes on a created app with real gen output
+   (Stackra packages and a database), Z checks 4 to 6 and 8, and X4 checks 2, 5, 7 and 9 to 12; `encore build
+docker` from the production tree (`.stackra/build/<group>/`) is step 10's (STA-3273). Host-app mode (amendment of
+   2026-11-30) stays for Academorix whatever the default.
+
+## Amendment 2026-12-05: the build folder
+
+Loop 1 step 10 (STA-3273) built the image for the Compose target from the layout of the runtime-folder spike. Two
+rules change, and one fix lands:
+
+1. **The build folder is a clean export.** `.stackra/build/<group>/` holds the plan of the runtime folder for the
+   group's members, with these differences from the dev folder:
+   - It has no package links. Its `pnpm-lock.yaml` is a subset of the workspace lockfile. It holds one importer, the
+     members' production dependencies at their locked versions, and every package they reach, each with its integrity
+     hash. Its `package.json` names the direct dependencies at those versions. The image's install runs
+     `pnpm install --frozen-lockfile` against it, so a build never resolves a package afresh. The dev folder's links
+     point into the workspace store, which an image build would copy whole.
+   - A local tarball package (an app made from packed tarballs, as the release gate makes one) is copied into the
+     folder's `tarballs/`, and every lockfile reference to it points there, so the frozen install checks the same
+     file by its integrity hash. An npm alias is followed to its target's entry.
+   - The export refuses:
+     - a member with no lockfile entry;
+     - a project package (`link:`, `workspace:`);
+     - two services that declare one HTTP route (`build_route_taken`): paths are app-wide in one image, and the
+       engine aborts at start on an overlap. Members built into one image share a host app (amendment of
+       2026-11-30), which gives the probes one owner and a package with routes one host;
+     - two locked versions of one package;
+     - an engine package locked at a version other than `stackra.engine`;
+     - a `packageManager` that is not an exact `pnpm@x.y.z`.
+   - It holds the build facts, `stackra-build.json`. They list:
+     - the services, the databases with their migrations folders, and the topics with their subscriptions;
+     - the crons, and the secret names the code reads;
+     - the package manager;
+     - whether the code starts the in-process scheduler.
+
+     The facts are scanned from the engine files. A subscription's topic is found in its own file, then through that
+     file's import of the name, so two services' same-named bindings never cross.
+
+   - With a database, it also holds a migrator, `stackra-migrate.mjs`, which takes its Postgres client from the
+     lockfile. The migrator keeps `stackra db migrate`'s bookkeeping:
+     - the same advisory lock;
+     - `schema_migrations(version, dirty)`;
+     - `schema_migrations_history`, with the same checksums.
+
+     So a database first migrated in development or by the engine is never migrated twice. Gen writes every hosted
+     package's migrations into the service database's folder before the app's own, so the one run applies both, each
+     file under its `-- stackra:timeout` header (five minutes otherwise), as `stackra db migrate` does.
+
+   Copies keep their source maps, computed from the build folder's depth. The exporter is
+   `experimentalExportBuildFolder` from `@stackra/gen/node`. Like the runtime folder's writer, no CLI command calls it
+   yet (replaced by the amendment of 2026-12-06, below: the CLI calls it now).
+
+2. **The engine's own path is the runtime tsconfig's one `paths` entry.** The runtime folder's `tsconfig.json` maps
+   `~encore/*` to `./encore.gen/*`. Rule 1 of the spike amendment ("a `tsconfig.json` with no `paths`") is narrowed:
+   no member alias is a path. Without the entry, the proof image of a service that reads its auth data stopped at
+   start with `Cannot find package '~encore'`. The engine's bundler resolves `~encore/auth` only through a tsconfig
+   path, which `check-encore-endpoints` already asks a member for.
+3. **The self-hosted cron trigger is gen's.** Gen's `cron.ts` now ends with `startInProcessScheduler` from
+   `@stackra/scheduler`. It starts only under `STACKRA_SCHEDULER=in-process` (Runway's Compose target).
+   - Each minute it ticks `SchedulerService` with that member's own cron keys
+     (`tick(undefined, { crons: [keys] })`). One image hosts several members, each with its own store and lock, so a
+     member never ticks another member's crons.
+   - The tick's lock and fire records let one replica through.
+   - A Compose plan with a service whose crons are never started this way is refused.
+   - The jobs a tick or a call stores need a worker, and a self-hosted host has no worker deployment. Gen's
+     `queues.ts` therefore also starts `startInProcessQueueWorker` from `@stackra/queue`, which works each of the
+     member's queues with `QueueWorkerService.work` under `STACKRA_QUEUE_WORKER=in-process`, set by the Compose
+     target when the group has a database. The Postgres driver hands each job to one replica.
+   - Gen keeps model factories out of the server wiring. A factory's base comes from `@stackra/database/testing`,
+     which needs the test runner, so the partner row stopped the production image at start.
+4. **What the proof showed, and what it did not.** The proof ran the hand-written two-service fixture
+   `__golden__/compose-self-host`: the spike's app, plus a signed-in route, a database, the probes and a stand-in of
+   the in-process scheduler. It ran from one image, with two app replicas, on one Docker host. The image booted with no
+   network, read-only and non-root. A signed-in call was answered. The event reached the other service and its table.
+   The cron fired once a minute, not once per replica.
+
+   The fixture is not gen output, and its scheduler is a stand-in. So the shipped path (`startInProcessScheduler`
+   with `SchedulerService` and its Postgres schedule and lock drivers, two members with two replicas each, and the queue
+   worker) is proven by a Postgres integration test, not on Compose with a gen-built app.
+
+   The build folder also refuses a member `package.json` that differs from its lockfile entry, and a package with no
+   integrity hash. It carries the workspace's overrides and the patches of the packages it keeps. The evidence is in
+   `stackra-example/reports/compose-self-host-2026-12-05.md`.
+
+5. **Round 4: a real gen-built two-service app.** An app made by `stackra create --tarballs` from this branch, with a
+   second service (`digest`) that hears the example service's `notes.note.created.v1` and runs a cron every minute,
+   bearer auth from an issuer the root runway names, and both services in one host app, was exported and built:
+   - the export carried the 57 `@stackra/*` tarballs its members reach, and the frozen install of the folder passed;
+   - the engine built the two-service image, and the image refused to start without its variables;
+   - the in-process scheduler on the Postgres queue store, with the packages' own migrations, passes the integration
+     test (two members, two replicas each, every job run once by the worker).
+
+   The image found three faults on the way (the factory import, the overlapping routes, the package store copied into
+   the image), each fixed above.
+
+6. **Round 4b: the same app on Compose, two replicas.** Each run found the next fault, and each is fixed: the outbox's
+   ports and `SchedulerService` had no binding in a service, a producer and its consumer's generated mirror shared a
+   wire name in one process, two members registered one broker topic name, the migration role could not make or
+   grant the packages' system-access role, and the app role had none of the rights the package migrations grant to
+   `current_user`. Proven, from clean volumes: the smoke; the roles and migrate one-offs applying all 87 package and
+   app migrations as the migration role; a signed-in call on both replicas (401 without a token, 200 with a bearer
+   from an OIDC issuer, through the real IAM decision); an event from the example service's outbox to the digest
+   service's listener through the relay, NSQ, the subscription and the inbox, once; and one cron fire per minute
+   across both replicas into the Postgres queue.
+
+   **Not proven, and why.** A tenant user's call is refused: no transport step gives a served call its scope from
+   the token, so IAM cannot read the caller's node under row security. And members built into one image share one
+   database (`provideDatabaseUrl` and `ACTIVE_DATABASE` are process-wide), so the digest cron's job landed in the
+   example database, where the example member's worker took it and failed. One process per member (the engine's
+   `hosted_services`) or a database per container is the next step. The image is about 920 MB, since
+   `@stackra/scheduler` imports gen's cron-name helpers at run time.
+
+7. **Round 5: one process per member.** The Compose target builds one image per service member with the engine's
+   build-time selection (`encore build docker --services <member>`), which trims the runtime config and gateway to that
+   member but still bundles every member's code. So each process is told which member it hosts
+   (`STACKRA_HOSTED_SERVICES`): `createApp` boots only that member, and gen's `database.ts`, `cron.ts` and `queues.ts`
+   leave the others alone. Each member's queue names carry its key (`STACKRA_QUEUE_NAMESPACE`) as a second line of
+   defence. The cron-name helpers moved to `@stackra/support`, and the lockfile subset leaves out unreached optional
+   peers, so the image no longer carries gen, a compiler or a test runner: 725 MB per member, down from 919 MB. On
+   Compose with two replicas per member, the digest cron fired once per minute, its own worker ran each job, and each
+   run wrote one row (the proof report has the minutes). A tenant user's call is still refused (a served call gets no
+   scope from the token).
+
+## Amendment 2026-12-06: the build-folder export is a CLI step
+
+The owner ruled on 6 Dec: "Yes, deploy drives Compose". Runway's deploy and promote now drive the Compose target
+(ADR 0179, amendment of 2026-12-06), and the build-folder export becomes a normal CLI step (STA-3273). This replaces
+the last sentence of point 1 of the build-folder amendment ("no CLI command calls it yet").
+
+1. **The CLI calls the exporter.** `stackra runway compose export` writes `.stackra/build/app/` from every folder
+   under `services/` that holds a `package.json`, through `experimentalExportBuildFolder`. It replaces the whole
+   folder, or writes nothing and names each refusal (exit 1). The compose provider that `stackra deploy --env <env>`
+   and `stackra promote` ship through runs the same export before it builds, so an operator runs the command by hand
+   only to build with the `stackra runway compose` commands.
+2. **The CLI is where gen and Runway meet.** Runway never imports gen (ADR 0352: gen is Runway's build step). The
+   export command lives in the CLI, beside Runway's own compose commands, and the CLI hands gen's exporter to the
+   compose provider. The `runway` alias binary, which is Runway's alone, has no `compose export`.
+3. **What stays.** A default gen run still never writes a build folder. The exporter keeps its `experimental` prefix
+   until the build folder's shape is settled for the targets after Compose (the Helm and Zarf artefacts of ADR 0179).
+   The CLI step itself is not experimental: its command, its refusals and its exit codes are the contract. The
+   runtime folder's writer and watcher (point 5 of the runtime-folder amendment) are unchanged: no default gen run and
+   no CLI command calls them.
+
 ## Amendment 2026-12-07: a service's own readiness checks
 
 The reference health service (`services/health`) answered `/healthz` and `/readyz` with its own raw controllers, so
@@ -271,4 +468,5 @@ Supersedes: [0041](/adr/0041-decorated-controllers-and-build-time-generator) (de
 and 4, and [0042](/adr/0042-di-first-with-one-container-per-service) decision 5. Sources: owner decision in chat, 2026-10-19
 (Round 9 G3). Amended by [0098](/adr/0098-actions-are-the-unit) (decision 7). Evidence: spike `stackra-spike-gen/FINDINGS.md` (local
 throwaway repository, Encore CLI 1.58.6), all six cases passed; hot-reload spike in the same repository (`tools/dev.mjs`), about
-0.6 s from edit to response.
+0.6 s from edit to response. The amendment of 2026-12-06: the owner's ruling in chat on 2026-12-06 ("Yes, deploy drives
+Compose"), built by STA-3273.

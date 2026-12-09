@@ -1,0 +1,19 @@
+/**
+ * Compose proof fixture (STA-3273, from the STA-3269 spike), in the shape `stackra gen` writes: not gen output.
+ * Purpose: the one integration event topic between the two services.
+ * Boundary: the channels service subscribes to it through `../../../catalogue/stackra-encore/catalogue/events`, as gen writes it.
+ */
+import { Topic } from "encore.dev/pubsub";
+
+/** The message the topic carries. */
+export interface ItemPublished {
+  id: string;
+  from: string;
+  ttlMs: number;
+  via: string;
+}
+
+/** The `catalogue.item.published.v1` event. */
+export const itemPublished = new Topic<ItemPublished>("catalogue-event-item-published-v1", {
+  deliveryGuarantee: "at-least-once",
+});

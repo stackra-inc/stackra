@@ -91,6 +91,16 @@ export const wiring = {
       deps: { "stripe": [ShopConfig] },
     },
     {
+      port: InboxDriver,
+      key: "outbox.InboxDriver",
+      default: "postgres",
+      candidates: {
+        "memory": () => import("@stackra/outbox").then((m) => m.MemoryInboxDriver),
+        "postgres": () => import("@stackra/outbox/node").then((m) => m.PostgresInboxDriver),
+      },
+      deps: { "postgres": [Database] },
+    },
+    {
       port: SubscriberSource,
       key: "outbox.SubscriberSource",
       candidates: {
@@ -115,15 +125,6 @@ export const wiring = {
         "ed25519": () => import("@stackra/outbox").then((m) => m.Ed25519EventSignerDriver),
       },
       deps: { "ed25519": [SecretStore, BaseEventsRelayConfig] },
-    },
-    {
-      port: InboxDriver,
-      key: "outbox.InboxDriver",
-      candidates: {
-        "memory": () => import("@stackra/outbox").then((m) => m.MemoryInboxDriver),
-        "postgres": () => import("@stackra/outbox/node").then((m) => m.PostgresInboxDriver),
-      },
-      deps: { "postgres": [Database] },
     },
   ],
   replaces: [

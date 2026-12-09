@@ -63,14 +63,6 @@ export const wiring = {
   ],
   drivers: [
     {
-      port: InboxVerifier,
-      key: "outbox.InboxVerifier",
-      candidates: {
-        "contract": () => import("@stackra/outbox").then((m) => m.ContractInboxVerifierDriver),
-      },
-      deps: { "contract": [BaseRelayInboxConfig, Clock] },
-    },
-    {
       port: InboxDriver,
       key: "outbox.InboxDriver",
       default: "postgres",
@@ -79,6 +71,14 @@ export const wiring = {
         "postgres": () => import("@stackra/outbox/node").then((m) => m.PostgresInboxDriver),
       },
       deps: { "postgres": [Database] },
+    },
+    {
+      port: InboxVerifier,
+      key: "outbox.InboxVerifier",
+      candidates: {
+        "contract": () => import("@stackra/outbox").then((m) => m.ContractInboxVerifierDriver),
+      },
+      deps: { "contract": [BaseRelayInboxConfig, Clock] },
     },
   ],
   replaces: [

@@ -286,6 +286,14 @@
       "from": "@stackra/app"
     },
     {
+      "code": "service_not_hosted",
+      "kind": "unavailable",
+      "category": "unavailable",
+      "module": "app",
+      "class": "ServiceNotHostedError",
+      "from": "@stackra/app"
+    },
+    {
       "code": "append_only_write",
       "kind": "failed_precondition",
       "category": "precondition_failed",
@@ -2017,6 +2025,12 @@
                 "name": "Database",
                 "from": "@stackra/database"
               }
+            },
+            {
+              "class": {
+                "name": "QueueConfig",
+                "from": "@stackra/queue"
+              }
             }
           ]
         },
@@ -2295,6 +2309,16 @@
       "from": "@stackra/queue"
     },
     {
+      "name": "STACKRA_QUEUE_NAMESPACE",
+      "kind": "config",
+      "type": "string",
+      "required": false,
+      "config": "queue",
+      "class": "QueueConfig",
+      "field": "namespace",
+      "from": "@stackra/queue"
+    },
+    {
       "name": "STACKRA_VISITOR_SIGNING_KEY",
       "kind": "secret",
       "type": "string",
@@ -2515,6 +2539,10 @@
     {
       "id": "iam.0002_create_role_grants",
       "sha256": "a05e8136716550b713e7ac8111f23a77b71186ef6186c4b21c2f232c83c5eb1e"
+    },
+    {
+      "id": "queue.0004_add_namespaced_reservation",
+      "sha256": "d47ededb0373144cfc2506c9408606f4260181bd6d7626ea19ae2b932c92a063"
     }
   ]
 }

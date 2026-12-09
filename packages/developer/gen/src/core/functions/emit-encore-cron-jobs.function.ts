@@ -7,7 +7,12 @@
  *          (`tick(undefined, { crons: false })`). Every derived id is named after the member
  *          (`defaultEncoreName`: `memberCronJobId`, `schedulesCronJobId`): a CronJob id is unique across an Encore
  *          app that may hold several members, and two members that host one package run the same cron keys
- *          (STA-2932).
+ *          (STA-2932). It ends with the self-hosted trigger: `startInProcessScheduler` with a tick that runs
+ *          `SchedulerService.tick(undefined, { crons: [this member's cron keys] })` (its own cron actions and its stored
+ *          schedules, never another member's, re-review R-H1) through the app's handlers. It starts
+ *          only when the environment sets `STACKRA_SCHEDULER=in-process` (Runway's Compose target), where no engine
+ *          CronJob fires; every replica runs it and the tick's lock lets one through per minute (STA-3273). Like the
+ *          CronJobs, its tick runs outside the load-shedding bulkhead (`{ shed: false }`, STA-1467).
  * Boundary: pure; reads the manifest's actions, the hosted packages' included (`cronJobsOf`); each CronJob id is
  *           `encoreNameOf`'s, so an id the manifest locks or adopts is the one Encore gets (STA-2933). Written only for a service that has a
  *           cron action or runs `@stackra/scheduler`. Each endpoint is internal (`expose: false`) and reaches the
@@ -18,13 +23,13 @@
  * Runtime: isomorphic
  * Governing contract: ADR 0148 (decisions 4 and 6); ADR 0266 (decision 4.6: the Encore CronJob in SaaS); ADR 0091 and
  *                     0124 (Encore is generated); ADR 0295 (decision 8: the adapters reach the member through
- *                     `handlers`); STA-1467 (cron runs skip load shedding).
+ *                     `handlers`); STA-1467 (cron runs skip load shedding); the 2026-12-04 loop 1 plan, step 10,
+ *                     item A3 (the service's own timer).
  */
 import type { StackraManifest } from "@stackra/contracts";
-import { camelCase } from "@stackra/support";
+import { camelCase, cronJobId } from "@stackra/support";
 
 import { ENCORE_APP_IMPORT } from "#core/constants/encore-app-import.constant";
-import { cronJobId } from "#core/functions/cron-job-id.function";
 import { cronJobsOf } from "#core/functions/cron-jobs-of.function";
 import { encoreNameOf } from "#core/functions/encore-name-of.function";
 import { encoreSetupImports } from "#core/functions/encore-setup-imports.function";
@@ -77,6 +82,27 @@ export function emitEncoreCronJobs(
     "});",
     "",
   ]);
+  // Only this member's own cron keys: one process may host several members, each with its own store and lock.
+  const keys = rows.flatMap((row) => (row.key === undefined ? [] : [row.key]));
+  const inProcess = [
+    "// The self-hosted trigger: with STACKRA_SCHEDULER=in-process (Runway's Compose target) no CronJob above fires,",
+    "// so the service's own timer ticks this member's cron actions and its stored schedules once a minute. Every",
+    "// replica runs it; SchedulerService.tick lets one runner through and records each fire, so a run is pushed once.",
+    "// It names this member's cron keys: other members in the same process tick their own, in their own store.",
+    "// A process that does not host this member (STACKRA_HOSTED_SERVICES) starts no timer for it.",
+    "if (app.hosted !== false)",
+    "  startInProcessScheduler({",
+    "    tick: () =>",
+    "      app.handlers.run(",
+    "        async (container) => {",
+    `          await container.get(SchedulerService).tick(undefined, { crons: ${JSON.stringify(keys)} });`,
+    "        },",
+    "        // Never shed, as the CronJobs above: a minute's tick turned away would be a run lost (STA-1467).",
+    "        { shed: false },",
+    "      ),",
+    "  });",
+    "",
+  ];
   const header = generatedHeader({
     from: "stackra.manifest.json (the actions whose job has a cron)",
     purpose: `the Encore CronJobs of ${ir.package}: one per cron action and the stored schedules' minute tick.`,
@@ -90,13 +116,14 @@ export function emitEncoreCronJobs(
     content: [
       header,
       ...encoreSetupImports(ir),
-      'import { SchedulerService } from "@stackra/scheduler";',
+      'import { SchedulerService, startInProcessScheduler } from "@stackra/scheduler";',
       'import { api } from "encore.dev/api";',
       'import { CronJob } from "encore.dev/cron";',
       "",
       ENCORE_APP_IMPORT,
       "",
       ...body,
+      ...inProcess,
     ]
       .join("\n")
       .replace(/\n+$/, "\n"),

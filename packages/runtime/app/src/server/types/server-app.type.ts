@@ -19,6 +19,12 @@ export interface ServerApp {
   /** The member key (`commerce`). */
   readonly key: string;
 
+  /**
+   * Whether this process hosts the member (`STACKRA_HOSTED_SERVICES`, STA-3273): false for a member whose module code
+   * is bundled into the process but which another process hosts, whose app boots nothing. Absent means hosted.
+   */
+  readonly hosted?: boolean;
+
   /** True from boot until a drain starts: the readiness probe. */
   ready: () => boolean;
 

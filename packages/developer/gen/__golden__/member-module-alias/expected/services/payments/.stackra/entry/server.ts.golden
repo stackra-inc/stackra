@@ -12,4 +12,4 @@ import { PaymentsModule } from "#stackra/module";
 import { wiring } from "#stackra/wiring";
 
 /** `ServerApp`: `key`, `ready()`, `drain()`, `close()` and the generated `handlers`. */
-export const app = await createApp(PaymentsModule, { wiring, boot });
+export const app = await createApp(PaymentsModule, { wiring, boot, bundle: ["payments"] });

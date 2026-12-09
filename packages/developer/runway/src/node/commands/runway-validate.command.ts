@@ -13,8 +13,8 @@
  *          gateway rule (`checkWorkersGateway`, STA-3827: a private service with a public hostname, `public: true` with
  *          no `publicReason`, a bad gateway route). Each finding is one line,
  *          `<file>: <path>: <message>`; it exits 1 on any, the engine block removed in 0.34.0 among them
- *          (`runway_engine_block_removed`, from `parseRunway`). Deprecated keys, unused cloud opt-ins and destinations whose driver is planned but not released (`plannedDestinations`:
- *          the self-hosted `compose` default, plan A42) are warnings, not findings. `stackra validate --repository`
+ *          (`runway_engine_block_removed`, from `parseRunway`). Deprecated keys, unused cloud opt-ins and destinations whose driver is planned but not released (`plannedDestinations`;
+ *          none since the self-hosted `compose` default was driven, STA-3273) are warnings, not findings. `stackra validate --repository`
  *          runs the same checks.
  * Boundary: reads the runway files and the `stackra.manifest.json` files they configure; changes nothing.
  * Runtime: node
