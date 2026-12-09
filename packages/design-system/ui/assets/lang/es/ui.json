@@ -920,6 +920,20 @@
     "label": "Código de verificación",
     "digit": "Dígito {index} de {total}"
   },
+  "step_up_dialog": {
+    "title": "Confirma que eres tú",
+    "passkey": "Usar tu llave de acceso",
+    "send_code": "Enviarme un código por correo",
+    "code_label": "Código",
+    "code_sent": "Te enviamos un código.",
+    "code_sent_to": "Enviamos un código a {destination}.",
+    "resend": "Enviar un código nuevo",
+    "confirm": "Confirmar",
+    "cancel": "Cancelar",
+    "passkey_failed": "Tu llave de acceso no lo confirmó. Inténtalo de nuevo o usa un código.",
+    "code_wrong": "Ese código no es correcto. Inténtalo de nuevo.",
+    "send_failed": "No se pudo enviar el código. Inténtalo de nuevo."
+  },
   "phone_field": {
     "country": "Prefijo del país",
     "number": "Número de teléfono",

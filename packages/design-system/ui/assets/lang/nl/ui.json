@@ -920,6 +920,20 @@
     "label": "Verificatiecode",
     "digit": "Cijfer {index} van {total}"
   },
+  "step_up_dialog": {
+    "title": "Bevestig dat u het bent",
+    "passkey": "Uw passkey gebruiken",
+    "send_code": "Stuur mij een code per e-mail",
+    "code_label": "Code",
+    "code_sent": "We hebben u een code gestuurd.",
+    "code_sent_to": "We hebben een code gestuurd naar {destination}.",
+    "resend": "Nieuwe code sturen",
+    "confirm": "Bevestigen",
+    "cancel": "Annuleren",
+    "passkey_failed": "Uw passkey heeft het niet bevestigd. Probeer het opnieuw of gebruik een code.",
+    "code_wrong": "Die code klopt niet. Probeer het opnieuw.",
+    "send_failed": "De code kon niet worden verstuurd. Probeer het opnieuw."
+  },
   "phone_field": {
     "country": "Landcode",
     "number": "Telefoonnummer",

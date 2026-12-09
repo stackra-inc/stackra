@@ -920,6 +920,20 @@
     "label": "Codice di verifica",
     "digit": "Cifra {index} di {total}"
   },
+  "step_up_dialog": {
+    "title": "Conferma che sei tu",
+    "passkey": "Usa la tua passkey",
+    "send_code": "Inviami un codice via email",
+    "code_label": "Codice",
+    "code_sent": "Ti abbiamo inviato un codice.",
+    "code_sent_to": "Abbiamo inviato un codice a {destination}.",
+    "resend": "Invia un nuovo codice",
+    "confirm": "Conferma",
+    "cancel": "Annulla",
+    "passkey_failed": "La passkey non l’ha confermato. Riprova o usa un codice.",
+    "code_wrong": "Il codice non è corretto. Riprova.",
+    "send_failed": "Impossibile inviare il codice. Riprova."
+  },
   "phone_field": {
     "country": "Prefisso internazionale",
     "number": "Numero di telefono",
