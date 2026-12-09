@@ -11,6 +11,7 @@
 import { Command, Option, type CommandIo } from "@stackra/console";
 import { List } from "@stackra/validation";
 
+import { RUNNER_TOOL_HINTS } from "#node/constants/runner-tool-hints.constant";
 import { CHECK_PHASE_NAMES } from "#node/constants/check-phase-names.constant";
 import { checkReport } from "#node/functions/check-report.function";
 import { runToolCommand } from "#node/functions/run-tool-command.function";
@@ -23,7 +24,7 @@ export class CheckToolCommand extends Command({
     "Run `stackra check` (config, format, spelling, secrets, structure, docs, lint, bypass, hooks, gen, " +
     "typecheck, design, catalogues; test and coverage on request); returns each finding",
   bin: true,
-  tool: { readOnly: false, destructive: false, idempotent: true },
+  tool: RUNNER_TOOL_HINTS,
 }) {
   /** Only these phases. */
   @Option({
@@ -53,12 +54,9 @@ export class CheckToolCommand extends Command({
   @Option({ description: "Run the test phase too" })
   withTests = false;
 
-  /** The server's runner and environment; absent when the kernel builds the command to read its fields. */
-  private readonly host: DevToolHost | undefined;
-
-  constructor(host: DevToolHost) {
+  /** Built with the server's runner and environment; without them when the kernel builds it to read its fields. */
+  constructor(private readonly host?: DevToolHost) {
     super();
-    this.host = host;
   }
 
   /** Runs `stackra check --format=json` and reads its report. */

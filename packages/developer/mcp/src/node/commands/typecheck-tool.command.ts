@@ -10,9 +10,9 @@
 import { Command, Option, type CommandIo } from "@stackra/console";
 import { Str } from "@stackra/validation";
 
-import { diagnosticsOf } from "#node/functions/diagnostics-of.function";
-import { parseDiagnostics } from "#node/functions/parse-diagnostics.function";
-import { runToolCommand } from "#node/functions/run-tool-command.function";
+import { MEMBER_OPTION } from "#node/constants/member-option.constant";
+import { RUNNER_TOOL_HINTS } from "#node/constants/runner-tool-hints.constant";
+import { runDiagnosticsTool } from "#node/functions/run-diagnostics-tool.function";
 import type { DevToolHost } from "#core/ports/dev-tool-host.port";
 
 /** Runs `stackra typecheck` as a tool. */
@@ -20,29 +20,21 @@ export class TypecheckToolCommand extends Command({
   name: "typecheck",
   description:
     "Run `stackra typecheck` (gen, then the type check) for the repository or one member; returns each diagnostic",
+  tool: RUNNER_TOOL_HINTS,
   bin: true,
-  tool: { readOnly: false, destructive: false, idempotent: true },
 }) {
   /** The member to run in; every member when absent. */
-  @Option({
-    description: "A member: its key (`commerce`), package name or folder; every member when absent",
-  })
+  @Option(MEMBER_OPTION)
   @Str
   member?: string;
 
-  /** The server's runner and environment; absent when the kernel builds the command to read its fields. */
-  private readonly host: DevToolHost | undefined;
-
-  constructor(host: DevToolHost) {
+  /** Built with the server's runner and environment; without them when the kernel builds it to read its fields. */
+  constructor(private readonly host?: DevToolHost) {
     super();
-    this.host = host;
   }
 
-  /** Runs `stackra typecheck` and reads its diagnostics. */
+  /** Runs `stackra typecheck` and reads its findings. */
   handle(io: CommandIo): Promise<number> {
-    return runToolCommand(io, this.host, ["typecheck"], {
-      member: this.member,
-      read: (output) => diagnosticsOf(parseDiagnostics(output)),
-    });
+    return runDiagnosticsTool(io, "typecheck", this.host, this.member);
   }
 }

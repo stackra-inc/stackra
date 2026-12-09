@@ -11,8 +11,7 @@
 import { Command, CommandError, Option, type CommandIo } from "@stackra/console";
 import { Str } from "@stackra/validation";
 
-import { readMembers } from "#node/functions/read-members.function";
-import { resolveToolMember } from "#node/functions/resolve-tool-member.function";
+import { manifestsOf } from "#node/functions/manifests-of.function";
 
 /** Reads the committed manifests. */
 export class ManifestCommand extends Command({
@@ -41,11 +40,7 @@ export class ManifestCommand extends Command({
 
   /** The manifests, or the one section of each. */
   handle(io: CommandIo): unknown {
-    const members =
-      this.member === undefined ? readMembers(io.cwd) : [resolveToolMember(io.cwd, this.member)];
-    const manifests = members.flatMap((member) =>
-      member.manifest === undefined ? [] : [member.manifest],
-    );
+    const manifests = manifestsOf(io.cwd, this.member);
     if (manifests.length === 0)
       throw new CommandError(
         this.member === undefined
