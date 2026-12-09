@@ -32,6 +32,7 @@ export class TestCommand extends Command({
     "stackra test",
     "stackra test --tier int",
     "stackra test --tier load",
+    "stackra test --coverage",
     "stackra test --json",
   ],
 }) {
@@ -55,6 +56,15 @@ export class TestCommand extends Command({
   @Str
   target?: string;
 
+  /**
+   * Measure coverage: the unit tier runs `test:coverage` instead of `test`, with the ADR 0182 floors. The body
+   * (`toolCommand`) reads it and refuses it with another tier, so it is declared here or the line never reaches it.
+   */
+  @Option({
+    description: "Measure coverage of the unit tier (runs test:coverage, with its floors)",
+  })
+  coverage = false;
+
   /** The words after `--`, handed to the tool after its default arguments at the workspace root (A45). */
   @Argument({ description: "Arguments for the tool at the workspace root, written after --" })
   @List
@@ -63,7 +73,7 @@ export class TestCommand extends Command({
   /** Runs the tool; the exit code is its own. */
   handle(io: CommandIo): Promise<number> {
     return runBody(io, TEST_BODY, {
-      values: { tier: this.tier, target: this.target },
+      values: { tier: this.tier, target: this.target, coverage: this.coverage },
       rest: this.args,
     });
   }

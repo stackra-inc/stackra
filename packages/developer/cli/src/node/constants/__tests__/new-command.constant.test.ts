@@ -256,8 +256,10 @@ describe("NEW_COMMAND", () => {
         "services/demo/package.json",
       ]),
     );
+    // The `stackra` catalog is sorted, so `@stackra/app` follows whatever sorts before it (`@stackra/actions`, the
+    // wiring packages gen imports): match it anywhere inside that catalog, pinned to an exact version.
     expect(readFileSync(join(fresh, "pnpm-workspace.yaml"), "utf8")).toMatch(
-      /stackra:\n\s+"@stackra\/app": \d+\.\d+\.\d+/,
+      /stackra:\n(?:\s+"@stackra\/[a-z-]+": \d+\.\d+\.\d+\n)*\s+"@stackra\/app": \d+\.\d+\.\d+/,
     );
     expect(readFileSync(join(fresh, ".npmrc"), "utf8")).toBe(
       "@stackra:registry=https://npm.figentra.com/\n@stackra-pro:registry=https://npm.figentra.com/\n",
@@ -381,7 +383,9 @@ describe("NEW_COMMAND", () => {
     expect(pkg.output()).toContain("  packages/data/loyalty-kit/LICENSE\n");
     const service = run(["service", "orders"], { area: "app", data: true, "dry-run": true });
     expect(await service.code).toBe(0);
-    expect(service.output()).toContain("  services/orders/src/orders.module.ts\n");
+    // gen writes the root module; the scaffold writes only its test (`src/<name>.module.ts` is an opt-in override).
+    expect(service.output()).toContain("  services/orders/src/__tests__/orders.module.test.ts\n");
+    expect(service.output()).not.toContain("  services/orders/src/orders.module.ts\n");
     expect(service.output()).toContain(
       "  services/orders/src/modules/notes/models/note.model.ts\n",
     );
