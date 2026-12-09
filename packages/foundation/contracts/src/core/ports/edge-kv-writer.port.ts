@@ -7,10 +7,12 @@
  *           for tests) implements it with `extends Driver(EdgeKvWriter)`. Rows are durable text (JSON or a file
  *           body) under the exact key given: no namespace prefix and no expiry unless `put` is given one, unlike the `Cache` port. The account,
  *           namespace id and token are configuration.
+ * Moved: from `@stackra/app/contracts` (STA-3917), which still re-exports it; the key stays `app.EdgeKvWriter`, so a
+ *        driver bound before the move resolves the same way.
  * Runtime: isomorphic
  * Governing contract: ADR 0437 (not yet landed; app-shells 5.3); ADR 0294 (decisions 4, 15 and 16); ADR 0263 (ports resolve by type).
  */
-import { Port } from "@stackra/contracts";
+import { Port } from "#core/bases/port.base";
 
 /**
  * Writes the edge KV copy.

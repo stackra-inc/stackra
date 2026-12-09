@@ -10,8 +10,9 @@
  *                     decision 4: two keys, replay refusal).
  */
 export { EdgeHeader } from "#contracts/enums/edge-header.enum";
-export { EdgeKvPrefix } from "#contracts/enums/edge-kv-prefix.enum";
-export { EdgeKvWriter } from "#contracts/ports/edge-kv-writer.port";
+// The KV prefixes and writer port live in @stackra/contracts since STA-3917 (so Runway need not install the app
+// runtime); re-exported here so existing imports keep working.
+export { EdgeKvPrefix, EdgeKvWriter } from "@stackra/contracts";
 export { EdgeNonceStore } from "#contracts/ports/edge-nonce-store.port";
 export { EdgeSigningKeys } from "#contracts/ports/edge-signing-keys.port";
 export { JsonWebKeys } from "#contracts/ports/json-web-keys.port";

@@ -13,7 +13,7 @@
 import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
-import { createDevIssuerKey } from "@stackra/app";
+import { createDevIssuerKey } from "#node/dev-issuer/functions/create-dev-issuer-key.function";
 import { mintPublicId } from "@stackra/contracts";
 import { publicId } from "@stackra/validation";
 

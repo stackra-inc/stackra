@@ -6,7 +6,7 @@
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0437 (the KV copy).
  */
-import { EdgeKvWriter } from "@stackra/app/contracts";
+import { EdgeKvWriter } from "@stackra/contracts";
 import { Driver } from "@stackra/container";
 
 /** One recorded call. */

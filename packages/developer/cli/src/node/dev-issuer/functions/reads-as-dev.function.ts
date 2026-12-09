@@ -8,7 +8,7 @@
  * Governing contract: ADR 0206 (amendment of 2026-11-26: the dev issuer); ADR 0296 (amendment 2026-11-26: the
  *                     environment comes from the runtime only); ADR 0515 (decision 5); STA-2844.
  */
-import { DEV_ISSUER } from "@stackra/app";
+import { DEV_ISSUER } from "#node/dev-issuer/constants/dev-issuer.constant";
 import { ConfigInvalidError, readEnvironment } from "@stackra/config";
 
 /**

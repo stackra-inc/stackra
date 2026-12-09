@@ -13,7 +13,7 @@
  */
 import { join } from "node:path";
 
-import { EdgeKvPrefix } from "@stackra/app/contracts";
+import { EdgeKvPrefix } from "@stackra/contracts";
 
 import { RunwayEnvironment } from "#core/enums/runway-environment.enum";
 import { RunwayInvalidError } from "#core/errors/runway-invalid.error";

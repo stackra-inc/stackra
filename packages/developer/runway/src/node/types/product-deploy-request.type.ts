@@ -9,7 +9,7 @@
  * Runtime: node
  * Governing contract: ADR 0436 (decisions 4, 10 and 13); ADR 0437; ADR 0439 (decision 7); ADR 0170 (approvals).
  */
-import type { EdgeKvWriter } from "@stackra/app/contracts";
+import type { EdgeKvWriter } from "@stackra/contracts";
 
 import type { RunwayEnvironment } from "#core/enums/runway-environment.enum";
 import type { PlayConsole } from "#core/ports/play-console.port";

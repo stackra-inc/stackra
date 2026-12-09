@@ -5,11 +5,13 @@
  *          `wellknown:<hostname>:<file>` and `shell:<surface>:<line>`.
  * Boundary: an `Enum.of` value plus the type of the same name; the prefix without its colon. Who writes which rows
  *           (Runway the platform rows, the edge projector the tenant rows) is the app-shells 5.3 table, not code.
+ * Moved: from `@stackra/app/contracts` (STA-3917), which still re-exports it, so @stackra/runway, which writes
+ *        these rows, depends on this package alone and not on the app runtime.
  * Runtime: isomorphic
  * Governing contract: ADR 0437 (not yet landed; app-shells 5.3: the KV copy and who writes it, 16 point 3: shell canary); ADR 0294
  *                     (decision 16).
  */
-import { Enum } from "@stackra/contracts";
+import { Enum } from "#core/bases/enum.base";
 
 /** The edge KV key prefixes. */
 export const EdgeKvPrefix = Enum.of({

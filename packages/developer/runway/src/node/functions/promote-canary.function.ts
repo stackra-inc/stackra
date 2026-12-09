@@ -10,7 +10,7 @@
  * Runtime: node
  * Governing contract: owner decision D6; app-shells 5.3 and 16 (points 3 and 4); ADR 0437 (the KV copy).
  */
-import { EdgeKvPrefix } from "@stackra/app/contracts";
+import { EdgeKvPrefix } from "@stackra/contracts";
 
 import { EDGE_PUBLISH_SETTINGS } from "#node/constants/edge-publish-settings.constant";
 import { canaryVerdict } from "#node/functions/canary-verdict.function";
