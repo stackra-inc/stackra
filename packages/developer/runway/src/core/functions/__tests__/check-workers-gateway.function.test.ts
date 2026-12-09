@@ -153,7 +153,8 @@ describe("checkWorkersGateway", () => {
         gateway: { routes: { api: { mount: "billing" } } },
       }),
     ).toEqual([
-      "targets.cloudflare-workers.gateway.routes.api",
+      // The route is an object, not `false`, so zod reports the bad mount at its own key.
+      "targets.cloudflare-workers.gateway.routes.api.mount",
       "targets.cloudflare-workers.members.api.public",
     ]);
   });

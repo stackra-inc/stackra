@@ -1612,6 +1612,8 @@ describe("CloudflareWorkersProviderDriver (a generated service member, ADR 0542)
       customDomains: _domains,
       ...example
     } = settings.members.example;
+    // The gateway is off here, so only the service ships: what is proved is the private member's own config, whatever
+    // reaches it. With the gateway on, the gateway ships first and its smoke needs its API host (the gateway tests).
     const closed = {
       ...TARGET,
       settings: {
@@ -1619,6 +1621,7 @@ describe("CloudflareWorkersProviderDriver (a generated service member, ADR 0542)
         members: {
           example: { ...example, smoke: [{ url: "https://api.acme.example.com/example/healthz" }] },
         },
+        gateway: { enabled: false },
       },
     };
     const root = serviceRepository();
