@@ -7,8 +7,9 @@
  *          opens `@stackra` (in place, never a redirect) and the hosts that show the home, JSON for every client that
  *          is not a browser, a namespace added by configuration alone, internal scopes never shown, and Arabic. Also
  *          Tanel's confirmed settings (migration 0020): proprietary (never "Open"), its colours, gallery link,
- *          "Workflow templates" tab and "Use in Tanel" links, and the migration applied twice leaving the same row.
- * Boundary: test only; D1 is node:sqlite with the real migrations (0019 seeds the display rows, 0020 sets Tanel's),
+ *          "Workflow templates" tab and "Use in Tanel" links, the deep links of migration 0021 (a template opens the new-app
+ *          page, a teammate its team page), and the migrations applied twice leaving the same row.
+ * Boundary: test only; D1 is node:sqlite with the real migrations (0019 seeds the display rows, 0020 and 0021 set Tanel's),
  *           everything else in memory.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0453 (decisions 4, 10 to 13); ADR 0527; STA-3774.
@@ -127,6 +128,14 @@ const insertScope = (
     );
   if (item !== undefined) insertItem(registry, scope, item);
 };
+
+/** Tanel's `scopes` row as a migration leaves it: the rules and the `display` JSON text. */
+const readTanelRow = (registry: Registry): unknown =>
+  registry.sqlite
+    .prepare(
+      "SELECT read_rule, licence_rule, commercial_licence, display FROM scopes WHERE scope = '@tanel'",
+    )
+    .get();
 
 describe("the Figentra Registry's namespaces (STA-3774)", () => {
   let registry: Registry;
@@ -344,15 +353,39 @@ describe("the Figentra Registry's namespaces (STA-3774)", () => {
       expect(html).toContain(
         '<a class="use" href="https://app.tanel.figentra.com/workflows/new?template=invoice-chase">Use in Tanel</a>',
       );
-      // App templates and teammates open the gallery until Tanel sends deep links.
-      expect(
-        html.split('<a class="use" href="https://app.tanel.figentra.com/gallery">Use in Tanel</a>'),
-      ).toHaveLength(3);
+      // App templates and teammates open their own Tanel pages (migration 0021), `{short}` filled.
+      expect(html).toContain(
+        '<a class="use" href="https://app.tanel.figentra.com/new?template=crm">Use in Tanel</a>',
+      );
+      expect(html).toContain(
+        '<a class="use" href="https://app.tanel.figentra.com/team/sara">Use in Tanel</a>',
+      );
+      expect(html).not.toContain('https://app.tanel.figentra.com/gallery">Use in Tanel');
       expect(html).not.toContain("pnpm add @tanel/");
       const arabic = await get(registry, "/ar/@tanel");
       expect(arabic.html).toContain(">استخدمه في Tanel</a>");
       expect(arabic.html).toContain(">قوالب سير العمل <span");
       expect(arabic.html).toContain('<span class="badge">ملكية خاصة</span>');
+    });
+
+    it("URL-encodes the short name in Tanel's template and teammate links", async () => {
+      insertItem(registry, "@tanel", {
+        name: "@tanel/template-crm+pro",
+        kind: "template",
+        description: "A CRM app with a plus sign",
+      });
+      insertItem(registry, "@tanel", {
+        name: "@tanel/agent-sales&care",
+        kind: "agent",
+        description: "A sales teammate with an ampersand",
+      });
+      const { html } = await get(registry, "/@tanel");
+      expect(html).toContain(
+        '<a class="use" href="https://app.tanel.figentra.com/new?template=crm%2Bpro">Use in Tanel</a>',
+      );
+      expect(html).toContain(
+        '<a class="use" href="https://app.tanel.figentra.com/team/sales%26care">Use in Tanel</a>',
+      );
     });
 
     it("shows a Tanel package as proprietary, all rights reserved, never Pro or open source", async () => {
@@ -376,14 +409,8 @@ describe("the Figentra Registry's namespaces (STA-3774)", () => {
       expect(arabic.html).toContain("ملكية خاصة، وجميع الحقوق محفوظة.");
     });
 
-    it("leaves Tanel's row unchanged when migration 0020 runs again", () => {
-      const read = (): unknown =>
-        registry.sqlite
-          .prepare(
-            "SELECT read_rule, licence_rule, commercial_licence, display FROM scopes WHERE scope = '@tanel'",
-          )
-          .get();
-      const before = read() as { licence_rule: string; display: string };
+    it("leaves Tanel's row unchanged when migrations 0020 and 0021 run again", () => {
+      const before = readTanelRow(registry) as { licence_rule: string; display: string };
       expect(before.licence_rule).toBe("commercial");
       const display = JSON.parse(before.display) as {
         colors: unknown;
@@ -393,6 +420,20 @@ describe("the Figentra Registry's namespaces (STA-3774)", () => {
       };
       expect(display.colors).toEqual({ accent: "#FF5F1F", ink: "#070707", paper: "#FAFAFA" });
       expect(display.links).toEqual({ gallery: "https://app.tanel.figentra.com/gallery" });
+      // 0021's deep links, with 0020's labels and 0019's Teammates tab label kept.
+      expect(display.kinds.template).toEqual({
+        use: {
+          url: "https://app.tanel.figentra.com/new?template={short}",
+          label: { en: "Use in Tanel", ar: "استخدمه في Tanel" },
+        },
+      });
+      expect(display.kinds.agent).toEqual({
+        label: { en: "Teammates", ar: "الزملاء" },
+        use: {
+          url: "https://app.tanel.figentra.com/team/{short}",
+          label: { en: "Use in Tanel", ar: "استخدمه في Tanel" },
+        },
+      });
       expect(display.logo.svg).toContain('aria-label="Tanel"');
       expect(Object.keys(display.kinds)).toEqual([
         "package",
@@ -402,13 +443,21 @@ describe("the Figentra Registry's namespaces (STA-3774)", () => {
         "mcp",
         "workflow",
       ]);
-      registry.sqlite.exec(
-        readFileSync(
-          new URL("../../../migrations/0020_tanel_namespace_config.sql", import.meta.url),
-          "utf8",
-        ),
-      );
-      expect(read()).toEqual(before);
+      // 0020 resets the two links to the gallery, so a re-run applies 0020 and then 0021, as `migrations apply` would.
+      for (const file of ["0020_tanel_namespace_config.sql", "0021_tanel_deep_links.sql"])
+        registry.sqlite.exec(
+          readFileSync(new URL(`../../../migrations/${file}`, import.meta.url), "utf8"),
+        );
+      expect(readTanelRow(registry)).toEqual(before);
+      // 0021 alone, run twice more, leaves the same row too.
+      for (let run = 0; run < 2; run += 1)
+        registry.sqlite.exec(
+          readFileSync(
+            new URL("../../../migrations/0021_tanel_deep_links.sql", import.meta.url),
+            "utf8",
+          ),
+        );
+      expect(readTanelRow(registry)).toEqual(before);
     });
 
     it("asks for the licence token in a licensed namespace's .npmrc", async () => {

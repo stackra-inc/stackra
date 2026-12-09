@@ -42,7 +42,8 @@ it will carry the Tanel CLI and SDK, its MCP server, teammate skill packs and te
 the first Tanel release workflow that publishes to it. Migration `0020` makes it proprietary, all rights reserved: the
 `commercial` licence rule, so anyone may install with no token, but a publish must name `SEE LICENSE IN LICENSE`, ship
 a LICENSE file and no `src/` or source map, and the browser labels it "Proprietary", never "Open". Opening it is the
-owner's call (a new migration setting `open-source`).
+owner's call (a new migration setting `open-source`). Migration `0021` points an app template's "Use in Tanel" link at
+`app.tanel.figentra.com/new?template={short}` and a teammate's at `/team/{short}` (the gallery link stays on the page).
 
 ## Routes
 
