@@ -3,8 +3,8 @@
  * Purpose: unit tests of `writeEngineTree`: the engine root links each member entry beside the engine files, makes
  *          the folders that hold an engine file real (their other entries linked), writes only changed files, deletes
  *          an engine file a later run no longer produces and a link whose member entry is gone, keeps the engine's
- *          own folders, never links an older Stackra's engine output from the member, and writes nothing in the
- *          member.
+ *          own folders, never links an older Stackra's engine output or the member's `.gitignore` from the member,
+ *          and writes nothing in the member.
  * Boundary: test only; writes a temporary member and engine root under the OS temp folder.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0091 (amendment of 2026-12-09); STA-3916.
@@ -87,12 +87,15 @@ describe("writeEngineTree", () => {
     expect(writeEngineTree(member, engine, later)).toEqual(["stackra-encore/shop/gone.ts"]);
   });
 
-  it("never links an older Stackra's engine output from the member", () => {
+  it("never links an older Stackra's engine output or the member's .gitignore", () => {
     mkdirSync(join(member, "stackra-encore/shop"), { recursive: true });
     writeFileSync(join(member, "stackra-encore/shop/old.ts"), "export {};\n");
     writeFileSync(join(member, "encore.app"), "{}\n");
+    writeFileSync(join(member, ".gitignore"), "/encore.gen\n");
     writeEngineTree(member, engine, FILES);
     expect(existsSync(join(engine, "stackra-encore/shop/old.ts"))).toBe(false);
     expect(lstatSync(join(engine, "encore.app")).isFile()).toBe(true);
+    // The engine writes its own .gitignore in its app root; a link would carry that write into the member.
+    expect(existsSync(join(engine, ".gitignore"))).toBe(false);
   });
 });

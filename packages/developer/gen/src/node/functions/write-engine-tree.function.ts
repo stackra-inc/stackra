@@ -14,7 +14,7 @@
  *           engine cache's own are. Entries the engine itself creates in its root (`.encore/`,
  *           its local identity; `encore.gen/`) are kept: nothing in `engine` is deleted unless it is a stale link, or a
  *           stale engine file. The member's own `encore.app`, `stackra-encore`, `.encore` and `encore.gen` (left by an
- *           older Stackra) are never linked into the engine root.
+ *           older Stackra) and its `.gitignore` (which the engine appends to) are never linked into the engine root.
  * Runtime: node
  * Governing contract: ADR 0091 (amendment of 2026-12-09); STA-3916.
  */
@@ -34,8 +34,18 @@ import { dirname, join } from "node:path";
 import { isEngineOutput } from "#core/functions/is-engine-output.function";
 import type { GeneratedFile } from "#core/types/generated-file.type";
 
-/** Root entries of the member that are never linked: an older Stackra's engine output, and the engine's own folders. */
-const NEVER_LINKED = new Set(["encore.app", "stackra-encore", ".encore", "encore.gen"]);
+/**
+ * Root entries of the member that are never linked: an older Stackra's engine output, the engine's own folders, and
+ * the member's `.gitignore`, which the engine appends its own names to in its app root (a link would carry that write
+ * into the member and leave git status dirty); the engine writes its own there instead.
+ */
+const NEVER_LINKED = new Set([
+  "encore.app",
+  "stackra-encore",
+  ".encore",
+  "encore.gen",
+  ".gitignore",
+]);
 
 /** The `lstat` of `path`, or undefined when nothing is there (a broken link included is something). */
 function lstatOf(path: string): ReturnType<typeof lstatSync> | undefined {
