@@ -2,13 +2,18 @@
  * Stackra file contract:
  * Purpose: unit tests of `PaymentsSubscriptionPaymentsDriver`: a hosted page goes through `PaymentService#checkout`
  *          with the Market, and a renewal is a merchant-initiated `PaymentService#charge` whose state maps onto paid,
- *          failed or pending (a lost answer pending, a decline failed).
+ *          failed or pending (a lost answer pending, a decline failed with its decline code kept, STA-3961).
  * Boundary: test only; `PaymentService` is a stand-in that records its calls.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); STA-3541.
  */
 import { Money } from "@stackra/money";
-import { PaymentDeclinedError, type PaymentService, PaymentUnknownError } from "@stackra/payments";
+import {
+  MerchantInitiatedNotAllowedError,
+  PaymentDeclinedError,
+  type PaymentService,
+  PaymentUnknownError,
+} from "@stackra/payments";
 import { ChargeInitiator, PaymentStatus, type SavedMethod } from "@stackra/payments/contracts";
 import { describe, expect, it } from "@stackra/testing";
 
@@ -101,6 +106,42 @@ describe("PaymentsSubscriptionPaymentsDriver", () => {
         initiator: ChargeInitiator.Merchant,
         reference: "sub_1:1:0",
       });
+    }
+  });
+
+  it("keeps the provider's decline code on a declined renewal, and the refusal's code without one", async () => {
+    const cases: [() => Promise<never>, string][] = [
+      [
+        async () => {
+          throw PaymentDeclinedError.create({
+            provider: "stripe",
+            providerCode: "insufficient_funds",
+          });
+        },
+        "insufficient_funds",
+      ],
+      [
+        async () => {
+          throw PaymentDeclinedError.create({ provider: "stripe" });
+        },
+        "payment_declined",
+      ],
+      [
+        async () => {
+          throw MerchantInitiatedNotAllowedError.create({ reference: "sub_1:1:0" });
+        },
+        "merchant_initiated_not_allowed",
+      ],
+    ];
+    for (const [answer, declineCode] of cases) {
+      const { driver } = stand(answer);
+      const result = await driver.renew({
+        reference: "sub_1:1:0",
+        amount,
+        method: card,
+        description: "pro",
+      });
+      expect(result).toEqual({ outcome: RenewalOutcome.Failed, declineCode });
     }
   });
 
