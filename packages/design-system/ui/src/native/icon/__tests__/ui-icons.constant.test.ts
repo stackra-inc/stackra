@@ -38,6 +38,8 @@ vi.mock("@stackra/icons/native/lucide-icons", () => {
     ChevronDown: mark,
     ChevronLeft: mark,
     ChevronRight: mark,
+    // The record pager's previous button (STA-3747).
+    ChevronUp: mark,
     CircleAlert: mark,
     CircleCheck: mark,
     CircleDashed: mark,
@@ -73,6 +75,8 @@ vi.mock("@stackra/icons/native/lucide-icons", () => {
     RefreshCw: mark,
     RotateCcw: mark,
     Share2: mark,
+    // The AttachmentCard's mark for a file the virus check blocked (STA-3799).
+    ShieldAlert: mark,
     SlidersHorizontal: mark,
     Sparkles: mark,
     Table2: mark,
