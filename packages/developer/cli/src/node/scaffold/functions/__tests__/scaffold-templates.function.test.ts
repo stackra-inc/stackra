@@ -254,8 +254,12 @@ describe("the build", () => {
   it("copies core's templates to the shipped path, inside the published files", async () => {
     const PACKAGE = join(import.meta.dirname, "../../../../..");
     const config = await buildConfig();
-    expect(config.copy).toHaveLength(1);
-    const [entry] = config.copy ?? [];
+    // The build copies more than the templates (the upgrade notes, STA-145); exactly one entry ships them.
+    const entries = (config.copy ?? []).filter(
+      (candidate) => join(candidate.to, candidate.rename) === SCAFFOLD_TEMPLATE_PATHS.shipped,
+    );
+    expect(entries).toHaveLength(1);
+    const [entry] = entries;
     expect(join(PACKAGE, entry?.from ?? "")).toBe(AUTHORED);
     expect(existsSync(AUTHORED)).toBe(true);
     expect(join(entry?.to ?? "", entry?.rename ?? "")).toBe(SCAFFOLD_TEMPLATE_PATHS.shipped);
