@@ -20,7 +20,6 @@ import { readFileSync } from "node:fs";
 const IGNORED = [
   "packages/*/*/src/node/entities.gen.ts",
   "**/encore.gen/**",
-  "packages/*/api-client/src/generated/**",
   "**/__tests__/fixtures/**",
   "tools/security/semgrep/__tests__/__fixtures__/**",
 ];

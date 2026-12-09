@@ -35,6 +35,7 @@ export { ENCORE_WIRING_TEST } from "#core/constants/encore-wiring-test.constant"
 export { GRAPH_NOTICE } from "#core/constants/graph-notice.constant";
 export { GENERATED_NOTICE } from "#core/constants/generated-notice.constant";
 export { INTEGRATION_ROLES } from "#core/constants/integration-roles.constant";
+export { GENERATED_GLOBS } from "#core/constants/generated-globs.constant";
 export { MANIFEST_NOTICE } from "#core/constants/manifest-notice.constant";
 export { MIGRATION_SAFETY_FILE } from "#core/constants/migration-safety-file.constant";
 export { MIGRATIONS_DIR } from "#core/constants/migrations-dir.constant";
@@ -176,6 +177,7 @@ export { toolHints } from "#core/functions/tool-hints.function";
 export { toolName } from "#core/functions/tool-name.function";
 export { webhookPath } from "#core/functions/webhook-path.function";
 export type { AdditionEntry } from "#core/types/addition-entry.type";
+export type { GeneratedGlob } from "#core/types/generated-glob.type";
 export type { AnchorIR } from "#core/types/anchor-ir.type";
 export type { ClassRef } from "#core/types/class-ref.type";
 export type { ClientToolIR } from "#core/types/client-tool-ir.type";

@@ -9,7 +9,6 @@
 pnpm-lock.yaml -diff
 **/CHANGELOG.md merge=union
 **/encore.gen/** -diff linguist-generated
-packages/*/api-client/src/generated/** -diff linguist-generated
 
 # Binary
 *.png binary
