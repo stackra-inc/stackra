@@ -168,7 +168,8 @@ approval.
 ## In a deploy
 
 `stackra deploy --env <environment>` runs `plan` and, when the owner confirms, `apply` itself. It does this first,
-whenever the deploy ships services or Workers. Each cluster that the environment's `figentra-data` resources name is a
+whenever the deploy ships services or Workers, right after [the vault stage](/runway/vault-ensure), which makes sure the
+vault project and the folders the logins go to exist. Each cluster that the environment's `figentra-data` resources name is a
 data target, read from its file in the default folder (`data/<cluster>.yaml`). The deploy lists it with the other
 targets, then prints one line per change:
 
