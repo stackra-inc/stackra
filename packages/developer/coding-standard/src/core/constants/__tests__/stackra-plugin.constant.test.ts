@@ -22,6 +22,7 @@ describe("STACKRA_PLUGIN", () => {
 
   it("registers every house rule", () => {
     expect(Object.keys(STACKRA_PLUGIN.rules).sort()).toEqual([
+      "aws-client-options",
       "base-matches-suffix",
       "disable-needs-reason",
       "docblock-shape",
@@ -44,6 +45,7 @@ describe("STACKRA_PLUGIN", () => {
       "no-literal-z-index",
       "no-parameter-decorator",
       "no-raw-env",
+      "no-raw-fetch",
       "no-raw-key-literal",
       "no-tenant-vocabulary",
       "one-declaration-per-file",
