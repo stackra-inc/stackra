@@ -23,7 +23,7 @@ export class RunwayVaultEnsureCommand extends Command({
     "Create the product's vault project, environment, folders and machine identity memberships from runway.yaml's vault section (idempotent, names only)",
   examples: ["runway vault ensure staging --names", "runway vault ensure staging"],
 }) {
-  /** The environment. */
+  /** The environment whose vault layout is ensured. */
   @Argument({ description: "The environment (dev, preview, staging, production)" })
   environment!: string;
 

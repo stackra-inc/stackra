@@ -25,7 +25,7 @@ export class RunwaySecretsEnsureCommand extends Command({
     "Create every missing secret runway.yaml's vault section declares (generated, copied from an owner, copied to consumers and the Secrets Store); never overwrites or prints a value",
   examples: ["runway secrets ensure staging --names", "runway secrets ensure staging"],
 }) {
-  /** The environment. */
+  /** The environment whose secrets are ensured. */
   @Argument({ description: "The environment (dev, preview, staging, production)" })
   environment!: string;
 
