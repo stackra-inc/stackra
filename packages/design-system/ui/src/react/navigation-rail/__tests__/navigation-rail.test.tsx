@@ -41,6 +41,12 @@ const PLACES: readonly NavigationItem[] = [
   },
 ];
 
+/**
+ * The Inbox place's name: its label, then its count. jsdom trims the badge's spoken " (5)" to "(5)" and has no layout
+ * to space the two parts, so it reads "Inbox(5)" where a browser reads "Inbox (5)"; the order is what is proved.
+ */
+const INBOX = /^Inbox ?\(5\)$/u;
+
 /** A physical side or edge in a class list, which right-to-left would not mirror. */
 const PHYSICAL =
   /(^|\s)-?(m|p)(l|r)-|(^|\s)-?(left|right)-|(^|\s)(border|rounded)-(l|r|tl|tr|bl|br)(\s|-|$)|(^|\s)text-(left|right)(\s|$)/u;
@@ -64,7 +70,7 @@ describe("NavigationRail (web)", () => {
     const home = screen.getByRole("link", { name: "Home" });
     expect(home.getAttribute("href")).toBe("/");
     expect(home.className).toContain("size-10");
-    expect(screen.getByRole("link", { name: "Inbox (5)" }).getAttribute("href")).toBe("/inbox");
+    expect(screen.getByRole("link", { name: INBOX }).getAttribute("href")).toBe("/inbox");
     expect(home.hasAttribute("data-navigation-item")).toBe(true);
   });
 
@@ -101,7 +107,7 @@ describe("NavigationRail (web)", () => {
   it("shows the label and the keys in a tooltip on keyboard focus", () => {
     render(<NavigationRail items={PLACES} />);
     expect(screen.queryByRole("tooltip")).toBeNull();
-    focusByKeyboard(screen.getByRole("link", { name: "Inbox (5)" }));
+    focusByKeyboard(screen.getByRole("link", { name: INBOX }));
     expect(screen.getByRole("tooltip").textContent).toBe("InboxGI");
   });
 

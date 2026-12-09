@@ -255,7 +255,9 @@ describe("Sidebar layouts and fold states (web)", () => {
       </Sidebar.Content>
     );
     const { rerender } = render(<Sidebar density="compact">{row}</Sidebar>);
-    const link = screen.getByRole("link", { name: /Garden plan\s+Running/u });
+    // The status word follows the label. jsdom trims its spoken " Running" and has no flex layout to space the row's
+    // parts, so the name runs them together ("GDNGarden planRunning3") where a browser spaces them.
+    const link = screen.getByRole("link", { name: /Garden plan\s*Running/u });
     expect(link.className).toContain("min-h-7.5");
     const code = link.querySelector('[data-slot="sidebar-menu-code"]');
     expect(code?.tagName).toBe("BDI");
