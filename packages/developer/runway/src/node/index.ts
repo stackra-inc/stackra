@@ -30,6 +30,9 @@
  *          The service principals of `runway principals` (`provisionServicePrincipals`, `writeServicePrincipalRows`,
  *          the ZITADEL and memory drivers of the `ServiceAccounts` port and the wrangler Worker-secret driver of the
  *          `VaultWriter` port, STA-3586).
+ *          The identity provider's bootstrap of `runway identity` (`applyIdentity`, the stage `stackra runway up`
+ *          calls; `writeIdentityAudience`; the ZITADEL and memory drivers of the `IdentityProviderAdmin` port,
+ *          STA-3856).
  *          Figentra Data (ADR 0544, STA-3616): the `postgres`, `pigsty` and `memory` provisioners, the `pigsty` and
  *          `memory` cluster layers, the `pgbackrest` and `memory` backups, the `cloudflare-api` and `memory` Hyperdrive
  *          drivers, the `infisical` vault writer, `runData` (the `runway data` body), its readers, the provisioner
@@ -130,6 +133,10 @@ export { secretSyncPlan } from "#node/functions/secret-sync-plan.function";
 export { syncSecrets } from "#node/functions/sync-secrets.function";
 export { provisionServicePrincipals } from "#node/functions/provision-service-principals.function";
 export { writeServicePrincipalRows } from "#node/functions/write-service-principal-rows.function";
+export { applyIdentity } from "#node/functions/apply-identity.function";
+export { writeIdentityAudience } from "#node/functions/write-identity-audience.function";
+export { ZitadelIdentityProviderAdminDriver } from "#node/drivers/zitadel-identity-provider-admin.driver";
+export { MemoryIdentityProviderAdminDriver } from "#node/drivers/memory-identity-provider-admin.driver";
 export { releaseOf } from "#node/functions/release-of.function";
 export { renderShellPage } from "#node/functions/render-shell-page.function";
 export { runProgram } from "#node/functions/run-program.function";
@@ -182,6 +189,8 @@ export type { DeployRunways } from "#node/types/deploy-runways.type";
 export type { SecretSyncEntry } from "#node/types/secret-sync-entry.type";
 export type { DryRunCommand } from "#node/types/dry-run-command.type";
 export type { ServicePrincipalsOutcome } from "#node/types/service-principals-outcome.type";
+export type { ApplyIdentityOptions } from "#node/types/apply-identity-options.type";
+export type { IdentityApplyOutcome } from "#node/types/identity-apply-outcome.type";
 export type { DevServerOptions } from "#node/types/dev-server-options.type";
 export type { LineCheckout } from "#node/types/line-checkout.type";
 export type { LineCheckoutRequest } from "#node/types/line-checkout-request.type";

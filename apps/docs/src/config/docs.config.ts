@@ -233,6 +233,7 @@ export class StackraDocsConfig extends DocsConfig {
           group: "Operations",
           pages: [
             "runbooks/cross-app-event-relay",
+            "runbooks/identity-bootstrap",
             "runbooks/incident-response",
             "runbooks/on-call",
             "runbooks/postmortem",
@@ -259,6 +260,7 @@ export class StackraDocsConfig extends DocsConfig {
             "runway/secrets-store-check",
             "runway/secrets-decrypt",
             "runway/principals",
+            "runway/identity",
             "runway/data",
             "runway/resources",
             "runway/env-check",

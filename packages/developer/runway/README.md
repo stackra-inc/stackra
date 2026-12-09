@@ -190,6 +190,19 @@ placeholder KV ids. The plan is `cloudflareResourcePlanOf` (pure); `provisionClo
 records each bucket name and KV namespace id in `.stackra/runway/cloudflare-resources.<env>.json`, which
 `cloudflareResourceEnvOf` reads back as the Workers deploy's variables.
 
+### Identity bootstrap
+
+`runway identity <plan|apply> <env>` (STA-3856) bootstraps the ZITADEL instance that serves `<env>` from the root
+runway's `providers.zitadel.bootstrap` block: the organisation, the project (its id is the bearer audience), one OIDC
+app per member key (`bff`: a confidential web client; `native`: PKCE), the admin machine user with its instance roles and
+token, and the auth-events Actions v2 target. `plan` calls nothing. `apply`, in a CI job only, goes through the
+`IdentityProviderAdmin` port (`ZitadelIdentityProviderAdminDriver`, or the memory driver in tests) and writes each
+issued value blind through the `VaultWriter` port (`InfisicalVaultWriterDriver`) to every `vault` location of the
+instance's environments that takes its name: `STACKRA_BEARER_AUDIENCE`, `IDENTITY_BFF_CLIENT_SECRET`,
+`IDENTITY_IDP_ADMIN_TOKEN` and `IDENTITY_IDP_EVENTS_SIGNING_KEY` by default. A re-run issues nothing, unless `--rotate`
+or an admin token runs out; `--write` replaces `ref:identity.projectId.<instance>` in `runway.yaml` with the project id.
+`stackra runway up` calls the same stage, `applyIdentity(plan)`.
+
 ## Template lines
 
 A root runway names each surface's shell and each mobile app's template as a line, `<owner>/<name>@<major>`. A line is
@@ -615,6 +628,7 @@ GitHub, where each run sits behind its environment's protection (and, in a priva
 | `runway image:publish --image <registry>/<path> --base <image>@sha256:<d> --sha <sha> [--arch] [--key <kms>] [--signing-config <f>] [--trusted-root <f>] [--repository o/r] [--ref <ref>] [--out <d>]` | CI only (a deploy or release job, ADR 0168 decision 2): builds the generated Encore app as one image from its deploy commit, Trivy gate before the push, push, syft CycloneDX SBOM, cosign signature and SBOM attestation of the digest (keyless, or a KMS key with no transparency log), verify, and the record `runway-image-<name>.json` ([The image step](#the-image-step)); keyless, a job whose `GITHUB_REF` is not `--ref` (default `refs/heads/main`) is refused first | 0; 1 when a step refuses the image; 2 on a usage error |
 | `runway image:verify <image>@sha256:<d> [--key <kms>] [--repository o/r] [--ref <ref>] [--identity <re>] [--trusted-root <f>]` | The check a deploy runs before it uses an image: the cosign signature and the CycloneDX attestation against the KMS key (log check skipped unless `--trusted-root`) or the keyless signer called from `--ref` (default `refs/heads/main`); a tag is refused | 0; 1 when refused |
 | `runway env orphans <env> [--dir <d>]` | CI only: warns on each name in `<env>`'s sops scope (its ciphertext file names under `<d>`, default `.secrets`) that no code declares; decrypts nothing | 0 |
+| `runway identity <plan\|apply> <env> [--rotate] [--token-days N] [--write]` | The identity provider's bootstrap of `<env>`'s instance ([Identity bootstrap](#identity-bootstrap)): the plan anywhere; with `apply`, CI only, the ZITADEL organisation, project, apps, admin token and events target, each issued value written into the vault by name | 0 |
 | `runway principals <env> [--apply] [--rotate] [--key-days N] [--write]` | The `service_principal` resources of `<env>` ([Service principals](#service-principals)): the plan anywhere; with `--apply`, CI only, the ZITADEL accounts, each new key written as the caller's Worker secret, and each receiver's `identity.service_principals` rows (`--write` puts them in its runway.yaml) | 0 |
 
 Approvals and "CI only" are proved by the job's GitHub OIDC token (`proveGithubJob`, audience `stackra-runway`), never

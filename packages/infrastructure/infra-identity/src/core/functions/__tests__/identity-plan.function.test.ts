@@ -4,11 +4,11 @@
  *          (a BFF's `http://` dev callback in dev mode), the production instance only production's, an app with no
  *          callback there is left off unless it uses the device code, and every refusal (no `providers.zitadel`, an
  *          invalid block, an unknown instance, a callback the instance cannot hold) names its path; Sign in with Apple
- *          comes from the seed and is off without it.
+ *          comes from the seed and is off without it; `runway identity`'s `bootstrap` block passes through.
  * Boundary: test only; the root runway is checked by `@stackra/runway`'s `parseRunway`, as `readRunway` would.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0206 (decision 8); ADR 0277 (decisions 1 and 2); ADR 0290
- *                     (decision 8); STA-1578.
+ *                     (decision 8); STA-1578; STA-3856.
  */
 import { parseRunway } from "@stackra/runway";
 import type { RootRunway } from "@stackra/runway";
@@ -157,6 +157,15 @@ describe("identityPlan", () => {
     const seed = parseIdentitySeed({ ...SEED, branding: { light: palette, dark: palette } });
 
     expect(identityPlan(ROOT, seed, "prod").branding).toEqual({ light: palette, dark: palette });
+  });
+
+  it("passes runway identity's bootstrap block through unchecked (STA-3856)", () => {
+    const root = rootWith({
+      instances: { prod: { domain: "id.acme.example", environments: ["production"] } },
+      bootstrap: { org: "Acme", project: "acme-platform", vault: {} },
+    });
+
+    expect(identityPlan(root, SEED, "prod").domain).toBe("id.acme.example");
   });
 
   it("refuses a root runway without providers.zitadel", () => {
