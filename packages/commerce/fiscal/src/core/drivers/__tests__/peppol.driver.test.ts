@@ -1,7 +1,8 @@
 /**
  * Stackra file contract:
  * Purpose: unit tests of `PeppolDriver`: the UBL invoice and credit note under the pack's ids, both electronic
- *          addresses, the refusals, the hand-over to the access point, and the export.
+ *          addresses, the refusals, the hand-over to the access point, an unreachable access point as a retryable
+ *          refusal with its cause, and the export.
  * Boundary: test only; the transport is a fake and the options are samples (ADR 0363 decision 9).
  * Runtime: node (vitest)
  * Governing contract: ADR 0022; ADR 0269; ADR 0364.
@@ -14,6 +15,7 @@ import { FiscalRecordStatus } from "#contracts/enums/fiscal-record-status.enum";
 import type { FiscalParty } from "#contracts/types/fiscal-party.type";
 import type { TransportRequest } from "#contracts/types/transport-request.type";
 import { PeppolDriver } from "#core/drivers/peppol.driver";
+import { FiscalAuthorityUnavailableError } from "#core/errors/fiscal-authority-unavailable.error";
 import { FiscalDocumentInvalidError } from "#core/errors/fiscal-document-invalid.error";
 import { FiscalOptionsInvalidError } from "#core/errors/fiscal-options-invalid.error";
 import { sha256 } from "#core/functions/sha256.function";
@@ -126,6 +128,20 @@ describe("PeppolDriver#submit", () => {
       options: OPTIONS,
     });
     expect([outcome.status, outcome.message]).toEqual([FiscalRecordStatus.Rejected, "bad party"]);
+  });
+
+  it("turns a network failure into a retryable unavailable refusal with the cause", async () => {
+    // The fake throws when nothing is queued, as a binding does when nothing comes back.
+    const transport = FiscalTransportFake.answering();
+    try {
+      await driver(transport).submit(fiscalRecord(), { unitId: "unit_1", options: OPTIONS });
+      expect.unreachable();
+    } catch (error) {
+      expect(isRefusal(error, FiscalAuthorityUnavailableError)).toBe(true);
+      const refusal = error as FiscalAuthorityUnavailableError;
+      expect(refusal.details).toEqual({ driver: "peppol", status: 0 });
+      expect((refusal.cause as Error).message).toMatch(/no response queued/);
+    }
   });
 });
 

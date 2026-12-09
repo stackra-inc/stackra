@@ -27,6 +27,7 @@ import { FiscalCredentialMissingError } from "#core/errors/fiscal-credential-mis
 import { FiscalOnboardingRefusedError } from "#core/errors/fiscal-onboarding-refused.error";
 import { onboardingAnswers } from "#core/functions/onboarding-answers.function";
 import { parseOptions } from "#core/functions/parse-options.function";
+import { sendToAuthority } from "#core/functions/send-to-authority.function";
 
 /** The driver key the options and refusals name. */
 // The till mandate is the B2C e-receipt; the `eta` key is the invoice driver, which needs no POS registration.
@@ -122,22 +123,26 @@ export class EtaOnboardingDriver extends Driver(FiscalOnboarding) {
 
   /** Asks for an access token with the POS's values; returns only when one is issued. */
   private async prove(unitId: string, tokenUrl: string, registration: Registration): Promise<void> {
-    const response = await this.transport.send({
-      method: "POST",
-      url: tokenUrl,
-      credential: null,
-      headers: {
-        "Content-Type": "application/x-www-form-urlencoded",
-        posserial: registration.device_serial,
-        pososversion: registration.device_os_version,
-        presharedkey: registration.preshared_key,
+    const response = await sendToAuthority(
+      this.transport,
+      {
+        method: "POST",
+        url: tokenUrl,
+        credential: null,
+        headers: {
+          "Content-Type": "application/x-www-form-urlencoded",
+          posserial: registration.device_serial,
+          pososversion: registration.device_os_version,
+          presharedkey: registration.preshared_key,
+        },
+        body: new URLSearchParams({
+          grant_type: "client_credentials",
+          client_id: registration.client_id,
+          client_secret: registration.client_secret,
+        }).toString(),
       },
-      body: new URLSearchParams({
-        grant_type: "client_credentials",
-        client_id: registration.client_id,
-        client_secret: registration.client_secret,
-      }).toString(),
-    });
+      DRIVER,
+    );
     if (response.status >= 500 || NOT_TAKEN.has(response.status))
       throw FiscalAuthorityUnavailableError.create({ driver: DRIVER, status: response.status });
     let json: unknown;

@@ -68,7 +68,13 @@ const status = await fiscal.offlineStatus({ market, channel: FiscalChannel.Till,
 
 - `seal` reads the pack in force on the issue date; `null` means the market asks nothing in that channel.
 - Sealing a document twice on one unit returns the stored record, so a retry never signs twice.
-- `submitPending` stops at the first record the authority does not take, keeping order.
+- `submitPending` stops at the first record the authority does not take, keeping order. A transport that throws (the
+  network failed) is the same retryable `FiscalAuthorityUnavailableError` (status 0, the original as `cause`).
+- Pass the host's `Logger` and `Metrics` as the last two arguments (both optional): a run that stops logs
+  `fiscal.submit_stopped` (or `fiscal.poll_stopped`) with the driver, the unit, how many records are left and the code;
+  each submit run sets `fiscal.pending.oldest_age{driver}` (seconds since the oldest still-sealed record was sealed;
+  alert on the pack's reporting window, 24 hours for ZATCA) and `fiscal.submit.heartbeat` (epoch seconds of the last
+  completed run).
 - A CSID per till comes from `ZatcaOnboardingDriver` (`compliance`, `check`, `production`), called by device pairing.
 
 ## Validity polling

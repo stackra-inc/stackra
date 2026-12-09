@@ -38,6 +38,7 @@ import { canonicalEta } from "#core/functions/canonical-eta.function";
 import { etaVerdict } from "#core/functions/eta-verdict.function";
 import { jsonLinesExport } from "#core/functions/json-lines-export.function";
 import { parseOptions } from "#core/functions/parse-options.function";
+import { sendToAuthority } from "#core/functions/send-to-authority.function";
 import { sha256 } from "#core/functions/sha256.function";
 import { toBase64 } from "#core/functions/to-base64.function";
 
@@ -215,13 +216,17 @@ export class EtaDriver extends Driver(FiscalDriver) {
   async submit(record: FiscalRecord, context: DriverContext): Promise<SubmissionOutcome> {
     const options = parseOptions(ETA_OPTIONS, context.options, this.key);
     const response = assertAnswered(
-      await this.transport.send({
-        method: "POST",
-        url: options.submitUrl,
-        credential: context.unitId,
-        headers: { "Content-Type": "application/json" },
-        body: `{"documents":[${record.payload}]}`,
-      }),
+      await sendToAuthority(
+        this.transport,
+        {
+          method: "POST",
+          url: options.submitUrl,
+          credential: context.unitId,
+          headers: { "Content-Type": "application/json" },
+          body: `{"documents":[${record.payload}]}`,
+        },
+        this.key,
+      ),
       this.key,
     );
     let json: unknown;
@@ -272,13 +277,17 @@ export class EtaDriver extends Driver(FiscalDriver) {
     const reference = record.authorityReference;
     if (!reference) return null;
     const response = assertAnswered(
-      await this.transport.send({
-        method: "GET",
-        url: options.statusUrl.replace("{uuid}", encodeURIComponent(reference)),
-        credential: context.unitId,
-        headers: {},
-        body: null,
-      }),
+      await sendToAuthority(
+        this.transport,
+        {
+          method: "GET",
+          url: options.statusUrl.replace("{uuid}", encodeURIComponent(reference)),
+          credential: context.unitId,
+          headers: {},
+          body: null,
+        },
+        this.key,
+      ),
       this.key,
     );
     return etaVerdict(response, reference);

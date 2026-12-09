@@ -40,6 +40,7 @@ import { fromBase64 } from "#core/functions/from-base64.function";
 import { jsonLinesExport } from "#core/functions/json-lines-export.function";
 import { parseOptions } from "#core/functions/parse-options.function";
 import { renderXml } from "#core/functions/render-xml.function";
+import { sendToAuthority } from "#core/functions/send-to-authority.function";
 import { sha256 } from "#core/functions/sha256.function";
 import { taxBreakdown } from "#core/functions/tax-breakdown.function";
 import { toBase64 } from "#core/functions/to-base64.function";
@@ -194,8 +195,10 @@ export class ZatcaDriver extends Driver(FiscalDriver) {
     const options = parseOptions(ZATCA_OPTIONS, context.options, this.key);
     const simplified = record.marks.simplified === "true";
     const url = simplified ? options.reportingUrl : options.clearanceUrl;
-    const response = await this.transport.send(
+    const response = await sendToAuthority(
+      this.transport,
       zatcaRequest(record, url, options.apiVersion, !simplified),
+      this.key,
     );
     return zatcaOutcome(assertAnswered(response, this.key));
   }
