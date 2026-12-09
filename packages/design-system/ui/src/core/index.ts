@@ -38,6 +38,8 @@ export { formatChartNumber } from "#core/functions/format-chart-number.function"
 export { initialsOf } from "#core/functions/initials-of.function";
 export { isFilterValueEmpty } from "#core/functions/is-filter-value-empty.function";
 export { isolateText } from "#core/functions/isolate-text.function";
+export { retryAfterStepUp } from "#core/functions/retry-after-step-up.function";
+export { isStepUpRefusal } from "#core/functions/is-step-up-refusal.function";
 export { isDirectionalIcon } from "#core/functions/is-directional-icon.function";
 export { markCurrentItems } from "#core/functions/mark-current-items.function";
 export { warnUnknownIcon } from "#core/functions/warn-unknown-icon.function";
