@@ -75,7 +75,7 @@ crypto-shredding). Member at `packages/security/privacy` (`tier:lib`), in the pr
 
 | Data                        | Where                                 | Handling                                                                     |
 | --------------------------- | ------------------------------------- | ---------------------------------------------------------------------------- |
-| A subject's declared fields | DSAR zips on the host disk            | random file name; signed link for `exportTtlDays`; purged nightly after that |
+| A subject's declared fields | DSAR zips on the host disk            | tenant folder, random file name; signed link for `exportTtlHours` (24); purged hourly after that |
 | Subject public id           | `EraseSubjectInput`, receipts, events | pseudonymous id only, kept as the proof the request was honoured             |
 | Subject salt                | `privacy.subject_salts` or the host's | read only to derive the subject key; destroyed on erasure; never logged      |
 

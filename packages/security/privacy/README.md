@@ -61,7 +61,7 @@ const receipt = await pipeline.execute(
 // a host's config override: same name, package class aliased
 import { PrivacyConfig as BasePrivacyConfig } from "@stackra/privacy";
 export class PrivacyConfig extends BasePrivacyConfig {
-  override exportTtlDays = 3;
+  override exportTtlHours = 48;
 }
 ```
 
@@ -94,16 +94,23 @@ export class PrivacyConfig extends BasePrivacyConfig {
 
 - Every registered model is searched, empty ones too; only declared fields are copied.
 - The zip holds `manifest.json` and one `data/<Model>.json` per declaration, under a random name in
-  `PrivacyConfig.exportFolder`, so neither the path nor the link names the subject.
-- The link lives `exportTtlDays` (7 by default, 1 to 30). `PurgeSubjectExportsAction` deletes older zips nightly.
+  `<PrivacyConfig.exportFolder>/<tenant id>/` (`platform/` for a call in no tenant), so neither the path nor the link
+  names the subject, and a disk policy or a listing can be held to one tenant.
+- The link lives `exportTtlHours` (24 by default, 1 to 72; STA-3977). `PurgeSubjectExportsAction` runs hourly in each
+  tenant and deletes that tenant's older zips; a run in no tenant covers the whole folder.
+
+Upgrading from `exportTtlDays`: the setting is now `exportTtlHours` (24 by default, 72 at most). An override of
+`exportTtlDays` is no longer read; set `exportTtlHours` instead (a three-day window is `72`). Zips written before the
+upgrade sit at the folder root, not under a tenant folder; a run in no tenant purges them, or delete
+`<exportFolder>/*.zip` once, since every one is past its new window.
 
 ## What is here
 
 | Entry         | Symbol                                                                                                             | Use                                                                    |
 | ------------- | ------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------- |
 | `.`           | `PersonalData`, `registerPersonalData`, `personalDataDeclarations`, `looserErasureFields`                          | the kind, its registration, the resolved declarations, the class check |
-| `.`           | `SubjectExportService`                                                                                             | `collect(subject, at)` and `archive(export)`                           |
-| `.`           | `PrivacyConfig`, `PrivacyOptions`, `PrivacyConfig$`                                                                | `store` (`repository`, `memory`), `exportTtlDays` (7), `exportFolder`  |
+| `.`           | `SubjectExportService`                                                                                             | `collect(subject, at)` and `archive(export, tenant)`                   |
+| `.`           | `PrivacyConfig`, `PrivacyOptions`, `PrivacyConfig$`                                                                | `store` (`repository`, `memory`), `exportTtlHours` (24), `exportFolder` |
 | `.`           | `MemoryPersonalDataStoreDriver`, `MemorySubjectSaltStoreDriver`                                                    | memory drivers for tests and previews; seed them with `put`            |
 | `.`           | `SubjectErased`, `ErasedRecordsLine`, `PERSONAL_DATA_STORE_DRIVERS`                                                | the receipt event and its line shape; the store driver names           |
 | `./contracts` | `ErasureMethod`, `PersonalDataStore`, `SubjectSaltStore`                                                           | the enum and the ports                                                 |
