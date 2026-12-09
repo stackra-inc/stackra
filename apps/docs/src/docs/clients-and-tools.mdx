@@ -77,9 +77,10 @@ declared and who runs the call after the last vote is on [Approvals](/build/appr
 ## The developer MCP
 
 Inside a repository, `stackra mcp` serves a local MCP over stdio for an assistant: `app_info`, `manifest`, `routes`
-and `ls` read the repository's facts, committed manifests and HTTP routes, and `new`, `gen`, `validate`, `check`,
-`verify`, `test`, `typecheck` and `lint` run the CLI's own commands through its gates. Every one of these tools
-answers `{ ok, diagnostics }`: each failing test, type error, lint finding, gen refusal or check finding is one
+and `ls` read the repository's facts, committed manifests and HTTP routes; `logs`, `last_error` and `browser_logs`
+read the dev log `stackra dev` writes to `.stackra/logs/dev.ndjson` (each member's server output and what its pages
+reported, redacted); and `new`, `gen`, `validate`, `check`, `verify`, `test`, `typecheck` and `lint` run the CLI's
+own commands through its gates. Every one of these tools answers `{ ok, diagnostics }`: each failing test, type error, lint finding, gen refusal or check finding is one
 diagnostic with its phase, code, severity, file, line, column, message, fix and docs link, the code being one
 `stackra explain` takes. The full log of a tool's last run, redacted, is in `.stackra/logs/last-<tool>.log`.
 `explain` explains an error code, and `db_schema`, `db_query` and `db_migrations_status` read the local database the

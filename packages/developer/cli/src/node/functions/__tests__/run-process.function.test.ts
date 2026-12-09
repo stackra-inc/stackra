@@ -8,13 +8,15 @@
  *          start of a real run (recorded 2026-12-04) leaves its progress lines, Stackra's API line and the logs
  *          (A48 step C, review L4). Every tool starts through cross-spawn with one `PATH` key; on Windows a `.cmd`
  *          shim in `node_modules/.bin` starts by its bare name with its arguments intact (the Windows smoke job runs
- *          that case).
+ *          that case); a tee gets every chunk by stream while the io still gets the output, even when the io inherits
+ *          the terminal, and a teed `screen` run on the terminal keeps the terminal's stdout (the same open file as
+ *          this process's) and tees its stderr only (STA-2889).
  * Boundary: test only; starts `node` and throwaway scripts in the OS temp directory.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0295 (decision 5); plan item A48 (2026-12-04 amendment);
  *                     STA-2899.
  */
-import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, fstatSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -59,6 +61,66 @@ describe("runProcess", () => {
     expect(code).toBe(3);
     expect(output()).toContain("out;");
     expect(output()).toContain("err;");
+  });
+
+  it("hands every chunk to the tee by stream and still to the io", async () => {
+    const { io, output } = captureIo();
+    const teed: [string, string][] = [];
+    const code = await runProcess(
+      {
+        command: process.execPath,
+        args: [
+          "-e",
+          "process.stdout.write('ready\\n'); process.stderr.write('TypeError: boom\\n')",
+        ],
+        cwd: root,
+        tee: (stream, text) => teed.push([stream, text]),
+      },
+      // An io that inherits the terminal: the tee still sees the output, so it is piped, and the io still prints it.
+      { ...io, inherit: true },
+    );
+    expect(code).toBe(0);
+    expect(
+      teed
+        .filter(([stream]) => stream === "stdout")
+        .map(([, text]) => text)
+        .join(""),
+    ).toBe("ready\n");
+    expect(
+      teed
+        .filter(([stream]) => stream === "stderr")
+        .map(([, text]) => text)
+        .join(""),
+    ).toBe("TypeError: boom\n");
+    expect(output()).toContain("ready");
+    expect(output()).toContain("TypeError: boom");
+  });
+
+  it("keeps a teed screen tool's stdout on the terminal and tees its stderr only", async () => {
+    // The child names the file behind its stdout on stderr; inherited, it is the very file this process writes to.
+    const probe =
+      "const s = require('node:fs').fstatSync(1); process.stderr.write(`${s.dev}:${s.ino}\\n`)";
+    const own = fstatSync(1);
+    const stdoutOf = async (screen: boolean) => {
+      const { io, output } = captureIo();
+      const teed: [string, string][] = [];
+      const code = await runProcess(
+        {
+          command: process.execPath,
+          args: ["-e", probe],
+          cwd: root,
+          tee: (stream, text) => teed.push([stream, text]),
+          screen,
+        },
+        { ...io, inherit: true },
+      );
+      expect(code).toBe(0);
+      expect(teed.map(([stream]) => stream)).toEqual(["stderr"]);
+      return output().trim();
+    };
+    // Expo and Wrangler draw their interactive screen only when this is a terminal, so it must not become a pipe.
+    expect(await stdoutOf(true)).toBe(`${own.dev}:${own.ino}`);
+    expect(await stdoutOf(false)).not.toBe(`${own.dev}:${own.ino}`);
   });
 
   it("passes arguments without a shell", async () => {

@@ -22,7 +22,9 @@
  *          member-root config it finds itself. A service's dev run never opens the runtime's dashboard in a browser
  *          (`--browser=never`), serves on the gateway port of the dev facts `stackra dev` wrote (`--port`, so a lane
  *          above 0 gets its shifted port), is called `the service runtime` in the CLI's messages and has the runtime's
- *          start banner filtered from its output (`runtimeBannerFilter`; plan item A48).
+ *          start banner filtered from its output (`runtimeBannerFilter`; plan item A48). Wrangler's and Expo's dev
+ *          servers are marked `screen`: they draw an interactive screen on a terminal, so a teed run keeps their stdout
+ *          there.
  * Boundary: pure apart from checking which generated configs exist, whether a Fumadocs site's dependencies are
  *           installed, reading a docs app's dev port from its `runway.yaml` (`environments.dev.port`, the one place
  *           a port is written), reading the gateway port from the workspace's dev facts, and reading the engine cache's
@@ -258,7 +260,9 @@ export function resolveTool(
       return refuse("the app declares no targets");
     }
     case "dev": {
-      if (layout === "worker") return at("wrangler", ["dev", ...config("wrangler.jsonc")]);
+      // Wrangler and Expo draw an interactive screen (hotkeys, the QR code and key menu) on a terminal stdout.
+      if (layout === "worker")
+        return { ...at("wrangler", ["dev", ...config("wrangler.jsonc")]), screen: true };
       if (layout === "service") {
         // The engine's `run` in the member root, where encore.app is; it discovers the services gen wrote beside it.
         // Always the delivered, pinned engine with telemetry off, never a program on PATH (`engineRun`, V6). The
@@ -283,7 +287,7 @@ export function resolveTool(
       }
       if (layout !== "app") return refuse(`a ${layout} has nothing to serve`);
       if (web) return at("vite", [...config("vite.config.ts")]);
-      if (native) return at("expo", ["start", ...platform]);
+      if (native) return { ...at("expo", ["start", ...platform]), screen: true };
       return refuse(
         target === "desktop"
           ? "the desktop target has no dev tool yet"

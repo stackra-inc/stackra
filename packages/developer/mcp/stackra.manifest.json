@@ -35,6 +35,16 @@
       "entry": "node"
     },
     {
+      "name": "browser:logs",
+      "aliases": [],
+      "hidden": false,
+      "audit": false,
+      "bin": true,
+      "class": "BrowserLogsCommand",
+      "file": "src/node/commands/browser-logs.command.ts",
+      "entry": "node"
+    },
+    {
       "name": "check",
       "aliases": [],
       "hidden": false,
@@ -55,6 +65,16 @@
       "entry": "node"
     },
     {
+      "name": "last:error",
+      "aliases": [],
+      "hidden": false,
+      "audit": false,
+      "bin": true,
+      "class": "LastErrorCommand",
+      "file": "src/node/commands/last-error.command.ts",
+      "entry": "node"
+    },
+    {
       "name": "lint",
       "aliases": [],
       "hidden": false,
@@ -62,6 +82,16 @@
       "bin": true,
       "class": "LintToolCommand",
       "file": "src/node/commands/lint-tool.command.ts",
+      "entry": "node"
+    },
+    {
+      "name": "logs",
+      "aliases": [],
+      "hidden": false,
+      "audit": false,
+      "bin": true,
+      "class": "LogsCommand",
+      "file": "src/node/commands/logs.command.ts",
       "entry": "node"
     },
     {

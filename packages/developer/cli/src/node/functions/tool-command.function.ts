@@ -29,6 +29,11 @@
  *          second one, and a test run that exits 0 without the inner run having started the suite
  *          (`WIRING_RAN_MARKER`) fails. The outer test run runs the app local-only (`withLocalEngineApp`), so it needs
  *          no login to the engine vendor's cloud.
+ *          A member's `dev` (a docs site's too) copies the tool's output into the repository's dev log (`devLogTee` into
+ *          `.stackra/logs/dev.ndjson`, redacted), still printing everything (the lines the output filter keeps, unless
+ *          `--verbose`), so the local MCP's `logs` and `last_error` tools can read what the server said (STA-2889). A
+ *          tool that draws an interactive screen (Expo, Wrangler) keeps the terminal's stdout, so only its stderr reaches
+ *          the log; `--no-log` runs the tool with the terminal alone and writes no dev log.
  * Boundary: starts at most one tool (two in sequence for a Mintlify docs app's `lint`); a gen refusal stops before
  *           the tool and exits 1.
  * Runtime: node
@@ -38,10 +43,11 @@
  *                     root).
  */
 import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { dirname, join, relative } from "node:path";
 
 import { DOCS_CONFIG_FILE, formatGenError } from "@stackra/gen";
 import { watchDocsSite } from "@stackra/gen/node";
+import { devLogFile } from "@stackra/runway/node";
 
 import { TEST_TIER_VARIABLE } from "#node/constants/test-tier-variable.constant";
 import { WIRING_RAN_MARKER } from "#node/constants/wiring-ran-marker.constant";
@@ -55,6 +61,7 @@ import { CliUsageError } from "#node/errors/cli-usage.error";
 import { resolveTask } from "#node/front-door/functions/resolve-task.function";
 import { runTask } from "#node/front-door/functions/run-task.function";
 import { checkDocsLinks } from "#node/functions/check-docs-links.function";
+import { devLogTee } from "#node/functions/dev-log-tee.function";
 import { insideEngineTest } from "#node/functions/inside-engine-test.function";
 import { withLocalEngineApp } from "#node/functions/local-engine-app.function";
 import { readMember } from "#node/functions/read-member.function";
@@ -95,7 +102,11 @@ const VERBOSE_VARIABLE = "STACKRA_VERBOSE";
 /** The options each task accepts. */
 const OPTIONS: Readonly<Record<ToolTask, CliCommand["options"]>> = {
   // `--verbose` is the console's global flag by name; `dev` parses its own line, so it declares the flag itself.
-  dev: { target: { type: "string" }, verbose: { type: "boolean", short: "v" } },
+  dev: {
+    target: { type: "string" },
+    verbose: { type: "boolean", short: "v" },
+    "no-log": { type: "boolean" },
+  },
   build: { target: { type: "string" } },
   start: {},
   typecheck: {},
@@ -184,10 +195,13 @@ export function toolCommand(task: ToolTask, summary: string): CliCommand {
       const verbose =
         values["verbose"] === true || ["1", "true"].includes(process.env[VERBOSE_VARIABLE] ?? "");
       const coverage = values["coverage"] === true;
+      const log = values["no-log"] !== true;
 
       if (existsSync(join(cwd, "pnpm-workspace.yaml"))) {
         if (target !== undefined)
           throw new CliUsageError("--target picks one app's target; run it in the app");
+        if (!log)
+          throw new CliUsageError("--no-log applies to one member's dev; run it in the member");
         // Every tier a member takes through turbo fans out at the root too: `int` runs the `test:int` task (each
         // member's `test:int` script), as `stackra test:int` does (F-04 of the 0.34.0 CLI test matrix: it used to be
         // refused). `worker` stays a member tier: it starts one member's Miniflare run, never a turbo task.
@@ -272,35 +286,49 @@ export function toolCommand(task: ToolTask, summary: string): CliCommand {
         io.out("every internal link resolves\n");
         return 0;
       }
-      if (docs && task === "dev") {
-        const watcher = watchDocsSite(
-          cwd,
-          ({ errors, changed }) => {
-            for (const error of errors) io.err(`${formatGenError(error)}\n`);
-            for (const path of changed) io.out(`wrote ${path}\n`);
-          },
-          (error) => io.err(`gen: ${error instanceof Error ? error.message : String(error)}\n`),
-        );
-        try {
-          return await runProcess(tool, io);
-        } finally {
-          watcher.close();
-        }
-      }
-      // A local run gets the dev compose's addresses (STA-2664), then the workspace's generated dev values for the
-      // secrets this member declares (STA-2679), which win over them. The compose sees the run's whole environment,
-      // so its placeholder AWS keys stay out when the run has a credential of its own. In a service it also gets the
-      // dev sign-in: the dev issuer's public key and STACKRA_ENVIRONMENT=dev (STA-2795).
+      // A docs site regenerates as its pages change. A member's local run gets the dev compose's addresses (STA-2664),
+      // then the workspace's generated dev values for the secrets this member declares (STA-2679), which win over them.
+      // The compose sees the run's whole environment, so its placeholder AWS keys stay out when the run has a
+      // credential of its own. In a service it also gets the dev sign-in: the dev issuer's public key and
+      // STACKRA_ENVIRONMENT=dev (STA-2795). Either way the output is copied into the dev log the local MCP reads
+      // (STA-2889), unless `--no-log` asks for the terminal alone.
       if (task === "dev") {
-        const secrets = devSecretEnv(cwd);
-        const infra = devInfraEnv(cwd, { ...process.env, ...tool.env, ...secrets });
-        const issuer = await devIssuerEnv(cwd, member.layout, { ...process.env, ...tool.env });
-        // The engine's own variables (telemetry off) go last, so no dev value can switch them back.
-        const engine = member.layout === "service" ? ENGINE_ENV : {};
-        return runProcess(
-          { ...tool, env: { ...tool.env, ...infra, ...secrets, ...issuer, ...engine } },
-          io,
-        );
+        const watcher = docs
+          ? watchDocsSite(
+              cwd,
+              ({ errors, changed }) => {
+                for (const error of errors) io.err(`${formatGenError(error)}\n`);
+                for (const path of changed) io.out(`wrote ${path}\n`);
+              },
+              (error) => io.err(`gen: ${error instanceof Error ? error.message : String(error)}\n`),
+            )
+          : undefined;
+        const tee = log
+          ? devLogTee(
+              devLogFile(cwd),
+              relative(workspaceRoot(cwd), cwd) || ".",
+              // A labelled run is named by its label, so the log never names the program's vendor (plan item A48).
+              tool.label ?? [tool.command, ...tool.args].join(" "),
+              (error) => io.err(`stackra: the dev log is not written: ${error.message}\n`),
+            )
+          : undefined;
+        let code: number | undefined;
+        try {
+          let run = tool;
+          if (!docs) {
+            const secrets = devSecretEnv(cwd);
+            const infra = devInfraEnv(cwd, { ...process.env, ...tool.env, ...secrets });
+            const issuer = await devIssuerEnv(cwd, member.layout, { ...process.env, ...tool.env });
+            // The engine's own variables (telemetry off) go last, so no dev value can switch them back.
+            const engine = member.layout === "service" ? ENGINE_ENV : {};
+            run = { ...tool, env: { ...tool.env, ...infra, ...secrets, ...issuer, ...engine } };
+          }
+          code = await runProcess(tee === undefined ? run : { ...run, tee: tee.write }, io);
+          return code;
+        } finally {
+          tee?.end(code);
+          watcher?.close();
+        }
       }
       return runProcess(tool, io);
     },

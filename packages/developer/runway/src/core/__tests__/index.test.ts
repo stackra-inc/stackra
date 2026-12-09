@@ -52,6 +52,7 @@ describe("@stackra/runway", () => {
       "DATA_DEFAULTS",
       "DATA_SERVER_PARAMETERS",
       "DEV_INFRA_KINDS",
+      "DEV_LOG_PATH",
       "DIRECT_DATABASE_URL_VARIABLE",
       "DataChangeKind",
       "DataRoleKind",
