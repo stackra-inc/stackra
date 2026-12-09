@@ -7,19 +7,24 @@
  */
 import { keys } from "@stackra/i18n";
 
-/** The frame namespace's keys. */
+/** The frame namespace's keys; `arabic` holds the right-to-left demo's words, Arabic in every locale. */
 export const FRAME_KEYS = keys({
-  frame: [
-    "invoices",
-    "starter",
-    "growth",
-    "scale",
-    "paid",
-    "due",
-    "subscription",
-    "plan",
-    "active",
-    "renews",
-    "manage",
-  ],
+  frame: {
+    _: [
+      "invoices",
+      "starter",
+      "growth",
+      "scale",
+      "paid",
+      "due",
+      "subscription",
+      "plan",
+      "active",
+      "renews",
+      "manage",
+      "revenue",
+      "revenue_change",
+    ],
+    arabic: ["subscription", "plan", "active", "renews", "invoices", "growth", "due"],
+  },
 });

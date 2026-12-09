@@ -18030,7 +18030,7 @@
   {
     "category": "layout",
     "description": "A window, schematic, phone or plain frame around a screenshot or a live widget.",
-    "headings": ["Window", "Schematic", "Phone"],
+    "headings": ["Window", "Schematic", "Phone", "Plain", "Arabic"],
     "key": "free/frame",
     "keywords": [
       "frame",
@@ -18040,7 +18040,10 @@
       "mockup",
       "screenshot",
       "browser chrome",
-      "device frame"
+      "device frame",
+      "iphone",
+      "status bar",
+      "dynamic island"
     ],
     "lang": "en",
     "platforms": ["react"],
@@ -18051,7 +18054,7 @@
   {
     "category": "layout",
     "description": "إطار نافذة أو مخطط أو هاتف أو إطار بسيط حول لقطة شاشة أو أداة حيّة.",
-    "headings": ["نافذة", "مخطط", "هاتف"],
+    "headings": ["نافذة", "مخطط", "هاتف", "بسيط", "العربية"],
     "key": "free/frame",
     "keywords": ["إطار", "نافذة", "هاتف", "نموذج", "لقطة شاشة"],
     "lang": "ar",
