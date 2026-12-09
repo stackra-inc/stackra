@@ -9,11 +9,16 @@
  *           because the driver is chosen per call from pack data rather than bound once. The constructor takes class
  *           tokens only (ADR 0294 rule 17). It names no market and holds no value of its own: windows and options
  *           are pack data, the time is the `Clock`'s. A pack with no mandate in a channel means nothing is sealed.
+ *           Telemetry is optional (trailing `Logger` and `Metrics`; unbound means silent): a submit or poll run that
+ *           stops at an unreachable authority logs a warning, and each submit run sets the oldest-pending-age gauge per
+ *           driver and the submit heartbeat gauge. The host's cron that calls `submitPending` also gets its liveness
+ *           heartbeat from `@stackra/scheduler` (ADR 0184 decision 4); the gauge says a run completed, not only that
+ *           one was queued.
  * Runtime: isomorphic
- * Governing contract: ADR 0364 (decisions 1, 2, 3 and 7); ADR 0363 (decisions 3 and 4).
+ * Governing contract: ADR 0364 (decisions 1, 2, 3 and 7); ADR 0363 (decisions 3 and 4); ADR 0184 (decisions 1 and 4).
  */
 import { Service } from "@stackra/container";
-import type { Clock } from "@stackra/contracts";
+import type { Clock, Logger, Metrics } from "@stackra/contracts";
 
 import type { FiscalDriver } from "#contracts/ports/fiscal-driver.port";
 import type { FiscalJournal } from "#contracts/ports/fiscal-journal.port";
@@ -26,6 +31,8 @@ import type { FiscalTarget } from "#contracts/types/fiscal-target.type";
 import type { JournalExport } from "#contracts/types/journal-export.type";
 import type { OfflineStatus } from "#contracts/types/offline-status.type";
 import type { SubmissionOutcome } from "#contracts/types/submission-outcome.type";
+import { FISCAL_LOG_EVENTS } from "#core/constants/fiscal-log-events.constant";
+import { FISCAL_METRICS } from "#core/constants/fiscal-metrics.constant";
 import { FiscalAuthorityUnavailableError } from "#core/errors/fiscal-authority-unavailable.error";
 import { FiscalChainConflictError } from "#core/errors/fiscal-chain-conflict.error";
 import { FiscalDriverMissingError } from "#core/errors/fiscal-driver-missing.error";
@@ -35,6 +42,9 @@ import { optionsOf } from "#core/functions/options-of.function";
 
 /** Milliseconds in an hour. */
 const HOUR = 3_600_000;
+
+/** Milliseconds in a second. */
+const SECOND = 1000;
 
 /**
  * Seals, submits and exports fiscal records for any market a pack covers.
@@ -59,16 +69,32 @@ export abstract class FiscalService extends Service {
   /** Tells the time. */
   private readonly clock: Clock;
 
+  /** Where a stopped run is reported, when the host binds a logger. */
+  private readonly logger: Logger | undefined;
+
+  /** Where the backlog age and the submit heartbeat go, when the host binds metrics. */
+  private readonly metrics: Metrics | undefined;
+
   /**
    * @param packs - the market-pack source.
    * @param journal - the journal.
    * @param clock - the clock.
+   * @param logger - the host's logger, for a run that stops at an unreachable authority; optional.
+   * @param metrics - the host's metrics, for the backlog age and the submit heartbeat; optional.
    */
-  constructor(packs: FiscalPackSource, journal: FiscalJournal, clock: Clock) {
+  constructor(
+    packs: FiscalPackSource,
+    journal: FiscalJournal,
+    clock: Clock,
+    logger?: Logger,
+    metrics?: Metrics,
+  ) {
     super();
     this.packs = packs;
     this.journal = journal;
     this.clock = clock;
+    this.logger = logger;
+    this.metrics = metrics;
   }
 
   /**
@@ -77,16 +103,20 @@ export abstract class FiscalService extends Service {
    * @param packs - the market-pack source.
    * @param journal - the journal.
    * @param clock - the clock.
+   * @param logger - the host's logger; optional.
+   * @param metrics - the host's metrics; optional.
    */
   static with(
     drivers: readonly FiscalDriver[],
     packs: FiscalPackSource,
     journal: FiscalJournal,
     clock: Clock,
+    logger?: Logger,
+    metrics?: Metrics,
   ): FiscalService {
     return new (class extends FiscalService {
       protected override readonly drivers = drivers;
-    })(packs, journal, clock);
+    })(packs, journal, clock, logger, metrics);
   }
 
   /**
@@ -141,14 +171,17 @@ export abstract class FiscalService extends Service {
 
   /**
    * Submits up to `limit` sealed records of the unit, lowest sequence first, under the pack in force when each was
-   * sealed. Stops at the first record the authority does not take, so order is kept and the rest wait.
+   * sealed. Stops at the first record the authority does not take, so order is kept and the rest wait; the stop is
+   * logged as `fiscal.submit_stopped`. Once the run completes it sets, through the bound `Metrics`, the age of each
+   * driver's oldest record still sealed (`fiscal.pending.oldest_age`) and the submit heartbeat.
    *
    * @returns the records that got an answer, as updated in the journal.
    * @throws FiscalDriverMissingError when a record's driver is no longer registered.
    */
   async submitPending(target: FiscalTarget, limit: number): Promise<FiscalRecord[]> {
     const answered: FiscalRecord[] = [];
-    for (const record of await this.journal.pending(target.unitId, limit)) {
+    const batch = await this.journal.pending(target.unitId, limit);
+    for (const [index, record] of batch.entries()) {
       const mandate = await this.mandate(
         { ...target, market: record.market, channel: record.channel },
         record.sealedAt,
@@ -161,8 +194,9 @@ export abstract class FiscalService extends Service {
           options: optionsOf(mandate, target),
         });
       } catch (error) {
-        if (error instanceof FiscalAuthorityUnavailableError) break;
-        throw error;
+        if (!(error instanceof FiscalAuthorityUnavailableError)) throw error;
+        this.stopped(FISCAL_LOG_EVENTS.submitStopped, target, record, batch.length - index, error);
+        break;
       }
       const updated: FiscalRecord = {
         ...record,
@@ -175,6 +209,7 @@ export abstract class FiscalService extends Service {
       await this.journal.update(updated);
       answered.push(updated);
     }
+    await this.measureBacklog(target, limit, batch);
     return answered;
   }
 
@@ -182,14 +217,15 @@ export abstract class FiscalService extends Service {
    * Asks the authority for its verdict on up to `limit` of the unit's `submitted` records, lowest sequence first, under
    * the pack in force when each was sealed (validity polling, ADR 0364 open question 2). The host schedules the call
    * (a cron or workflow step); records whose driver has no `poll`, and records still undecided, are left as they are.
-   * Stops at an unreachable authority.
+   * Stops at an unreachable authority, logged as `fiscal.poll_stopped`.
    *
    * @returns the records that got a verdict, as updated in the journal.
    * @throws FiscalDriverMissingError when a record's driver is no longer registered.
    */
   async pollSubmitted(target: FiscalTarget, limit: number): Promise<FiscalRecord[]> {
     const answered: FiscalRecord[] = [];
-    for (const record of await this.journal.submitted(target.unitId, limit)) {
+    const batch = await this.journal.submitted(target.unitId, limit);
+    for (const [index, record] of batch.entries()) {
       const driver = this.driver(target, record.driver);
       if (!driver.poll) continue;
       const mandate = await this.mandate(
@@ -203,8 +239,9 @@ export abstract class FiscalService extends Service {
           options: optionsOf(mandate, target),
         });
       } catch (error) {
-        if (error instanceof FiscalAuthorityUnavailableError) break;
-        throw error;
+        if (!(error instanceof FiscalAuthorityUnavailableError)) throw error;
+        this.stopped(FISCAL_LOG_EVENTS.pollStopped, target, record, batch.length - index, error);
+        break;
       }
       if (!outcome) continue;
       const updated: FiscalRecord = {
@@ -284,6 +321,52 @@ export abstract class FiscalService extends Service {
       unitId: target.unitId,
       options: optionsOf(mandate, target),
     });
+  }
+
+  /**
+   * Logs a run that stopped at `record` because its authority was unreachable: the driver, the unit, how many records of
+   * the run are left (that one included), and the refusal's code and status. Never the payload.
+   */
+  private stopped(
+    event: string,
+    target: FiscalTarget,
+    record: FiscalRecord,
+    left: number,
+    error: FiscalAuthorityUnavailableError,
+  ): void {
+    this.logger?.warn(event, {
+      driver: record.driver,
+      unitId: target.unitId,
+      sequence: record.sequence,
+      left,
+      code: error.code,
+      status: error.status,
+    });
+  }
+
+  /**
+   * Sets the backlog gauges after a submit run: for each driver of the run's batch or of what is still sealed, the
+   * seconds since its oldest still-sealed record was sealed (0 when none is left), then the submit heartbeat.
+   */
+  private async measureBacklog(
+    target: FiscalTarget,
+    limit: number,
+    batch: readonly FiscalRecord[],
+  ): Promise<void> {
+    const metrics = this.metrics;
+    if (!metrics) return;
+    const now = this.clock.now().getTime();
+    // Lowest sequence first, so the first record of a driver is its oldest.
+    const oldest = new Map<string, Date>();
+    for (const record of await this.journal.pending(target.unitId, limit))
+      if (!oldest.has(record.driver)) oldest.set(record.driver, record.sealedAt);
+    const drivers = new Set([...batch.map((record) => record.driver), ...oldest.keys()]);
+    for (const driver of drivers) {
+      const sealedAt = oldest.get(driver);
+      const age = sealedAt ? Math.max(0, Math.floor((now - sealedAt.getTime()) / SECOND)) : 0;
+      metrics.gauge(FISCAL_METRICS.pendingOldestAge, age, { driver });
+    }
+    metrics.gauge(FISCAL_METRICS.submitHeartbeat, Math.floor(now / SECOND));
   }
 
   /** The pack's mandate for the target's channel on a date. */

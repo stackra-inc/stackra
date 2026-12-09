@@ -27,6 +27,7 @@ import { FiscalOnboardingRefusedError } from "#core/errors/fiscal-onboarding-ref
 import { assertAnswered } from "#core/functions/assert-answered.function";
 import { onboardingAnswers } from "#core/functions/onboarding-answers.function";
 import { parseOptions } from "#core/functions/parse-options.function";
+import { sendToAuthority } from "#core/functions/send-to-authority.function";
 import { zatcaOutcome } from "#core/functions/zatca-outcome.function";
 import { zatcaRequest } from "#core/functions/zatca-request.function";
 
@@ -129,8 +130,10 @@ export class ZatcaOnboardingDriver extends Driver(FiscalOnboarding) {
    */
   async check(unitId: string, record: FiscalRecord, options: unknown): Promise<SubmissionOutcome> {
     const parsed = parseOptions(ZATCA_OPTIONS, options, DRIVER);
-    const response = await this.transport.send(
+    const response = await sendToAuthority(
+      this.transport,
       zatcaRequest({ ...record, unitId }, parsed.complianceInvoicesUrl, parsed.apiVersion, false),
+      DRIVER,
     );
     return zatcaOutcome(assertAnswered(response, DRIVER));
   }
@@ -162,7 +165,7 @@ export class ZatcaOnboardingDriver extends Driver(FiscalOnboarding) {
     stage: TillCredential["stage"],
     request: Parameters<FiscalTransport["send"]>[0],
   ): Promise<OnboardingStep> {
-    const response = assertAnswered(await this.transport.send(request), DRIVER);
+    const response = assertAnswered(await sendToAuthority(this.transport, request, DRIVER), DRIVER);
     let json: unknown;
     try {
       json = JSON.parse(response.body);

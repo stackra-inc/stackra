@@ -32,6 +32,7 @@ import { assertAnswered } from "#core/functions/assert-answered.function";
 import { jsonLinesExport } from "#core/functions/json-lines-export.function";
 import { parseOptions } from "#core/functions/parse-options.function";
 import { renderXml } from "#core/functions/render-xml.function";
+import { sendToAuthority } from "#core/functions/send-to-authority.function";
 import { sha256 } from "#core/functions/sha256.function";
 import { taxBreakdown } from "#core/functions/tax-breakdown.function";
 import { toHex } from "#core/functions/to-hex.function";
@@ -257,13 +258,17 @@ export class VerifactuDriver extends Driver(FiscalDriver) {
   async submit(record: FiscalRecord, context: DriverContext): Promise<SubmissionOutcome> {
     const options = parseOptions(VERIFACTU_OPTIONS, context.options, this.key);
     const response = assertAnswered(
-      await this.transport.send({
-        method: "POST",
-        url: options.submitUrl,
-        credential: context.unitId,
-        headers: { "Content-Type": "text/xml; charset=utf-8" },
-        body: record.payload,
-      }),
+      await sendToAuthority(
+        this.transport,
+        {
+          method: "POST",
+          url: options.submitUrl,
+          credential: context.unitId,
+          headers: { "Content-Type": "text/xml; charset=utf-8" },
+          body: record.payload,
+        },
+        this.key,
+      ),
       this.key,
     );
     const state = tagText(response.body, "EstadoRegistro");
