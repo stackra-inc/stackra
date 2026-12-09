@@ -68,13 +68,21 @@ components:
     row: 0
     col: 3
     size: *a1
+  - id: templates-landing
+    type: frontend
+    label: stackra-landing
+    sublabel: browser, node
+    tag: "@stackra/stackra-landing"
+    row: 1
+    col: 0
+    size: *a1
   - id: templates-mobile
     type: frontend
     label: stackra-mobile
     sublabel: react-native
     tag: "@stackra/stackra-mobile"
     row: 1
-    col: 0
+    col: 1
     size: *a1
   - id: workers-edge
     type: cloud
@@ -82,7 +90,7 @@ components:
     sublabel: worker
     tag: "@figentra/worker-edge"
     row: 1
-    col: 1
+    col: 2
     size: *a1
   - id: workers-registry
     type: cloud
@@ -90,15 +98,15 @@ components:
     sublabel: worker
     tag: "@figentra/worker-registry"
     row: 1
-    col: 2
+    col: 3
     size: *a1
   - id: workers-static
     type: cloud
     label: worker-static
     sublabel: node
     tag: "@figentra/worker-static"
-    row: 1
-    col: 3
+    row: 2
+    col: 0
     size: *a1
   - id: workers-turbo-cache
     type: cloud
@@ -106,7 +114,7 @@ components:
     sublabel: worker
     tag: "@figentra/worker-turbo-cache"
     row: 2
-    col: 0
+    col: 1
     size: *a1
   - id: services-example
     type: backend
@@ -244,6 +252,7 @@ boundaries:
       - apps-mobile
       - apps-playground
       - templates-console
+      - templates-landing
       - templates-mobile
       - workers-edge
       - workers-registry
@@ -283,6 +292,7 @@ cards:
       - "@figentra/mobile"
       - "@figentra/playground"
       - "@stackra/stackra-console"
+      - "@stackra/stackra-landing"
       - "@stackra/stackra-mobile"
       - "@figentra/worker-edge"
       - "@figentra/worker-registry"
