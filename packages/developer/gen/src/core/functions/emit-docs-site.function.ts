@@ -46,6 +46,7 @@ import { DOCS_LOCALE_UI } from "#core/constants/docs-locale-ui.constant";
 import { DOCS_OWNED_KEYS } from "#core/constants/docs-owned-keys.constant";
 import { GENERATED_NOTICE } from "#core/constants/generated-notice.constant";
 import { byIndexThenPath } from "#core/functions/by-index-then-path.function";
+import { docsIconsModule } from "#core/functions/docs-icons-module.function";
 import { openApiOf } from "#core/functions/open-api-of.function";
 import { APP_CSS_TEMPLATE } from "#core/templates/docs-site/app-css.template";
 import { ENTRY_SERVER_TEMPLATE } from "#core/templates/docs-site/entry-server.template";
@@ -105,6 +106,7 @@ const MDX_COMPONENTS: ReadonlySet<string> = new Set([
   "CodeBlockTabsList",
   "CodeBlockTabsTrigger",
   "CodeGroup",
+  "Danger",
   "Frame",
   "Info",
   "Note",
@@ -909,6 +911,17 @@ function fumadocsSite(
     ),
     ...services.map((service) => ({ path: `public/${service.path}`, content: service.content })),
   ];
+  // The Lucide icons the pages and snippets name, for the Stackra cards of the MDX map (STA-3788).
+  files.push({
+    path: "app/icons.ts",
+    content: noticed(
+      "app/icons.ts",
+      docsIconsModule(
+        [...content.values(), ...snippets.map((snippet) => snippet.content ?? "")].map(proseOf),
+      ),
+      from,
+    ),
+  });
   const copies = [
     ...assets.map((asset) => ({ from: `assets/${asset}`, to: `public/assets/${asset}` })),
     ...snippets.flatMap((snippet) =>
