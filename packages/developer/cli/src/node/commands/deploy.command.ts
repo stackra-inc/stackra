@@ -2,10 +2,12 @@
  * Stackra file contract:
  * Purpose: `DeployCommand`, `stackra deploy --env <environment>`: deploys a commit to the environment's runway targets, or
  *          with `--product` a built product's surfaces and mobile builds. The body is `DEPLOY_COMMAND`, unchanged.
- * Boundary: the environment's approval, lock and secret sync are the body's; no secret value passes through an argument.
+ *          `--confirm <project>-<environment>` lets it write the environment's Figentra Data changes (STA-3842).
+ * Boundary: the environment's approval, lock, data step and secret sync are the body's; no secret value passes through
+ *           an argument (`--confirm` holds the project and environment names only).
  * Runtime: node
  * Governing contract: ADR 0482; ADR 0525; ADR 0282 (decision 3); ADR 0506; ADR 0500 (decision 7); STA-2883; ADR 0468
- *                     (`--approved` proves nothing); STA-3462.
+ *                     (`--approved` proves nothing); STA-3462; ADR 0544 (decision 8).
  */
 import { Command, Option, type CommandIo } from "@stackra/console";
 import { Str } from "@stackra/validation";
@@ -53,6 +55,14 @@ export class DeployCommand extends Command({
   @Option({ description: "The commit to deploy (default: HEAD)" })
   @Str
   sha?: string;
+
+  /** The owner's <project>-<environment>: write the environment's Figentra Data changes (STA-3842) */
+  @Option({
+    description:
+      "Write the environment's Figentra Data changes: the owner types <project>-<environment>, such as pay-staging",
+  })
+  @Str
+  confirm?: string;
 
   /** Deprecated and ignored: the secret sync always reads the job's environment (ADR 0525) */
   @Option({
@@ -134,6 +144,7 @@ export class DeployCommand extends Command({
         kind: this.kind,
         member: this.member,
         sha: this.sha,
+        confirm: this.confirm,
         "from-env": this.fromEnv,
         "dry-run": this.dryRun,
         "surfaces-only": this.surfacesOnly,

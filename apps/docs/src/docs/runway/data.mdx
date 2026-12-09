@@ -3,7 +3,7 @@ title: "runway data"
 description: "Provisions a service's Postgres database on a Figentra Data cluster from configuration: plan, apply, rotate, drift and the rest of its lifecycle."
 ---
 
-{/* Stackra file contract. Purpose: the reference page of `stackra runway data` (ADR 0544, STA-3616): the cluster file and the `figentra-data` resource it reads, every action, what is created per database, how credentials reach the vault, Hyperdrive with caching off, the job variables, the drivers and the exit codes. Boundary: docs only; the code is @stackra/runway's RunwayDataCommand, runData and the Figentra Data ports and drivers. Runtime: docs. Governing contract: ADR 0544 (proposed), ADR 0542 (decision 3), ADR 0473, ADR 0173. */}
+{/* Stackra file contract. Purpose: the reference page of `stackra runway data` (ADR 0544, STA-3616): the cluster file and the `figentra-data` resource it reads, every action, what is created per database, how credentials reach the vault, Hyperdrive with caching off, the job variables, the drivers and the exit codes, and the data step `stackra deploy` runs first (STA-3842). Boundary: docs only; the code is @stackra/runway's RunwayDataCommand, runData, deployData and the Figentra Data ports and drivers. Runtime: docs. Governing contract: ADR 0544 (proposed), ADR 0542 (decision 3), ADR 0473, ADR 0173. */}
 
 Provisions a service's Postgres database on a Figentra Data cluster, a self-hosted Postgres run by
 [Pigsty](https://pigsty.io), from configuration. You declare the cluster once and each database once; Runway
@@ -164,6 +164,50 @@ live name starts with another's (`pay_production` and `pay_production_eu`) never
 On the cluster's admin node, or in a deploy job that reaches the admin endpoint through its tunnel. Never from a
 laptop against production. `archive`, `drop` and `switchover` in production also wait for the owner's environment
 approval.
+
+## In a deploy
+
+`stackra deploy --env <environment>` runs `plan` and, when the owner confirms, `apply` itself. It does this first,
+whenever the deploy ships services or Workers. Each cluster that the environment's `figentra-data` resources name is a
+data target, read from its file in the default folder (`data/<cluster>.yaml`). The deploy lists it with the other
+targets, then prints one line per change:
+
+```text
+staging/data/eu-main → figentra-data
+  create           database pay_staging: owner pay_staging_owner
+  create           role pay_staging_app: app, no login
+```
+
+What happens next depends on the plan:
+
+| Plan       | Without `--confirm`               | With `--confirm <project>-<environment>`  |
+| ---------- | --------------------------------- | ----------------------------------------- |
+| No changes | Ships the rest.                   | Ships the rest.                           |
+| Changes    | Writes nothing and ships nothing. | Applies the changes, then ships the rest. |
+| Refused    | Writes nothing and ships nothing. | Writes nothing and ships nothing.         |
+
+`--confirm` takes the root runway's project and the environment, typed by the owner (`--confirm pay-staging`). Any
+other value is a usage error. When the environment declares an approval (production), the deploy proves it before it
+reads the cluster; a dry run proves no approval, as for the other targets.
+Every data target is planned before anything is written, and the data step runs inside the deploy lock, before the
+secret sync and every other target.
+
+The summary after the deploy starts with one line per data target, in the same shape as the other targets:
+
+```text
+staging/data/eu-main 4f1c2a9e0b7d applied (figentra-data: 14 change(s), 4 credential write(s), 1 Hyperdrive configuration(s))
+staging/services 4f1c2a9e0b7d up (payments=7a41…02)
+```
+
+The status is `unchanged`, `applied`, `waiting` (changes wait for `--confirm`) or `refused`.
+
+A dry run (`--dry-run`) plans the data targets too and writes nothing. When the job has the cluster's admin URL, it
+reads the live cluster. When it does not, it lists each declared database with its roles and extensions instead.
+Without `CLOUDFLARE_API_TOKEN` it cannot read Hyperdrive, so it says so and lists each declared configuration as new.
+A real deploy needs both: it checks every data target first, and stops before it reads any cluster when the job lacks
+one. A refused data plan makes the dry run exit 1.
+
+The deploy job needs the [job variables](#job-variables) of `plan`, and of `apply` when it confirms.
 
 ## Examples
 

@@ -44,6 +44,7 @@ import type { DataCluster } from "#core/types/data-cluster.type";
 import type { DataPlan } from "#core/types/data-plan.type";
 import type { DataSpecs } from "#core/types/data-specs.type";
 import { DATA_CLUSTERS_FOLDER } from "#node/constants/data-clusters-folder.constant";
+import { dataPlanLines } from "#node/functions/data-plan-lines.function";
 import { dataPortsOf } from "#node/functions/data-ports-of.function";
 import type { DataRunPorts } from "#node/types/data-run-ports.type";
 import { readDataDeclaration } from "#node/functions/read-data-declaration.function";
@@ -52,13 +53,7 @@ import type { DataRunOptions } from "#node/types/data-run-options.type";
 
 /** Prints a plan; answers whether it has changes. */
 function printPlan(plan: DataPlan, log: (line: string) => void): boolean {
-  for (const line of plan.lines)
-    log(
-      `${line.kind.padEnd(16)} ${line.target}: ${line.detail}${line.runbook === undefined ? "" : ` (runbook: ${line.runbook})`}`,
-    );
-  for (const problem of plan.problems) log(`refused: ${problem}`);
-  if (plan.lines.length === 0 && plan.problems.length === 0)
-    log("no changes: live matches the declaration");
+  for (const line of dataPlanLines(plan)) log(line);
   return plan.lines.length > 0;
 }
 

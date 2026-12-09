@@ -165,6 +165,8 @@ pnpm runway promote <sha>
 - `promote <sha>` needs a commit on `origin/main`; it dispatches every production caller that takes a `sha` input. That is also the rollback: promote the last good release's SHA. A caller with a `message` input (`deploy-static.yml`) gets `rollback to <sha>`, which `wrangler deploy --message` records on Cloudflare beside GitHub's deployment record; the script prints it as `record: rollback to <sha>`. A caller with no `sha` input is listed as skipped.
 - `--dry-run` prints the `gh` commands instead of running them. An agent's `deploy` or `promote` without it asks the owner (the guard's `runway-deploy` rule).
 
+When the root runway declares Figentra Data databases (`engine: figentra-data`), `stackra deploy --env <env>` plans them before it ships services or Workers, lists each cluster as a data target beside the other targets, and writes a data change only with the owner's `--confirm <project>-<environment>`; without it, the deploy ships only when the data plan is empty ([runway data, In a deploy](/runway/data#in-a-deploy)).
+
 ## Secrets and vars sync
 
 `pnpm runway secrets sync <env>` is the secret half of this design (STA-606). It prints each member's secret names,
