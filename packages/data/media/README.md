@@ -266,6 +266,14 @@ uploads after the same time, which drops tus uploads nobody finished.
 - Uploads signed before the change carry no `uploads/<id>.json` record, so their claim is refused as incomplete; they
   expire within `uploadExpiresIn` anyway. Ship the change between upload windows or let the client retry.
 
+## Deployed environments
+
+In `preview`, `staging` and `production` (`STACKRA_ENVIRONMENT`, read from the runtime only) boot refuses the `memory`
+uploader (`media.uploader`) and scanner (`media.scanner`) with `ConfigInvalidError`, naming the field and the runway
+key to set (`refuseDevOnly` of `@stackra/config`, ADR 0541 amendment of 2026-12-09, STA-3944). Set `uploader: http` or
+`tus`, and `scanner: guard_duty` or `clamav` in runway for each deployed environment; `dev` and `test` keep the
+defaults.
+
 ## Scanning and processing
 
 `FileScanner` (`./contracts`) scans every file before `MediaLibrary` places or links it (the scan gate above):

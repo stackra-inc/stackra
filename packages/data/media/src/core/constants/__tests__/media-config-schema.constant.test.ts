@@ -97,8 +97,9 @@ describe("MEDIA_CONFIG_SCHEMA", () => {
     (environment) => {
       const result = MEDIA_CONFIG_SCHEMA.safeParse({ environment });
       expect(result.success).toBe(false);
-      expect(result.error?.issues.map(({ path }) => path)).toEqual([["scanner"]]);
-      expect(result.error?.issues[0]?.message).toContain(`${environment} refuses it`);
+      // the uploader is refused too (STA-3944)
+      expect(result.error?.issues.map(({ path }) => path)).toEqual([["uploader"], ["scanner"]]);
+      expect(result.error?.issues[1]?.message).toContain(`${environment} refuses it`);
     },
   );
 
@@ -108,9 +109,9 @@ describe("MEDIA_CONFIG_SCHEMA", () => {
 
   it("keeps a real scanner in production and refuses a name outside the closed list", () => {
     for (const scanner of ["clamav", "guard_duty"])
-      expect(MEDIA_CONFIG_SCHEMA.parse({ environment: "production", scanner }).scanner).toBe(
-        scanner,
-      );
+      expect(
+        MEDIA_CONFIG_SCHEMA.parse({ environment: "production", uploader: "http", scanner }).scanner,
+      ).toBe(scanner);
     expect(MEDIA_CONFIG_SCHEMA.safeParse({ environment: "prod" }).success).toBe(false);
   });
 

@@ -28,6 +28,7 @@ describe("FILESYSTEM_CONFIG_SCHEMA", () => {
         credentials: { accessKeyId: "AWS_ACCESS_KEY_ID", secretAccessKey: "AWS_SECRET_ACCESS_KEY" },
       },
       health: { timeout: "PT2S", critical: true, path: ".health" },
+      environment: "dev",
     });
   });
 
@@ -80,7 +81,7 @@ describe("FILESYSTEM_CONFIG_SCHEMA", () => {
   });
 
   it("is extended by a host's generated schema", () => {
-    const Host$ = FILESYSTEM_CONFIG_SCHEMA.extend({
+    const Host$ = FILESYSTEM_CONFIG_SCHEMA.safeExtend({
       s3: FILESYSTEM_CONFIG_SCHEMA.shape.s3.unwrap().default(() => ({
         ...FILESYSTEM_CONFIG_SCHEMA.shape.s3.parse(undefined),
         bucket: "acme-files",

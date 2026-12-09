@@ -13,7 +13,8 @@
  *           a config key belongs to the package whose config class reads it, and a service that does not install the
  *           package has no use for it. Names and driver names only, never a value.
  * Runtime: isomorphic
- * Governing contract: ADR 0542 (decisions 4, 5, 8 and 9); ADR 0188 (amendment of 2026-12-08); ADR 0173; STA-3671.
+ * Governing contract: ADR 0542 (decisions 4, 5, 8 and 9); ADR 0188 (amendment of 2026-12-08); ADR 0173; STA-3671;
+ *                     ADR 0541 (amendment of 2026-12-09); STA-3944.
  */
 import type { WorkersPackagePreset } from "#core/types/workers-package-preset.type";
 
@@ -27,5 +28,11 @@ export const WORKERS_PACKAGE_PRESETS: Readonly<Record<string, WorkersPackagePres
       }),
       // the `secret` KeyProvider's root key, one version; gen refuses it outside the Secrets Store refs
       secrets: Object.freeze({ STACKRA_TENANT_ROOT_KEYS: "r1:{random}" }),
+    }),
+    "@stackra/realtime": Object.freeze({
+      // the per-isolate `memory` driver is refused outside dev and test (ADR 0541 amendment of 2026-12-09, STA-3944);
+      // gen's Workers entry exports `RealtimeRoomObject` for this driver (WORKER_DURABLE_OBJECT_CLASSES)
+      config: Object.freeze({ realtime: Object.freeze({ driver: "durable_object" }) }),
+      secrets: Object.freeze({}),
     }),
   });

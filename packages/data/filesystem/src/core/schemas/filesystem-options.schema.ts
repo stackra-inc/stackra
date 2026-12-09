@@ -12,6 +12,7 @@
  */
 import "#core/types/file-system-driver-names.type";
 
+import { StackraEnvironment } from "@stackra/config";
 import type { DriverName } from "@stackra/container";
 import { Duration } from "@stackra/contracts";
 import { Field, registerSchemas, Schema } from "@stackra/validation";
@@ -103,6 +104,14 @@ export class FilesystemOptions extends Schema {
 
   /** The base URL public files are served from (a CDN or the static route); `null` when the disk is private. */
   url: string | null = null;
+
+  /**
+   * The running environment, read from `STACKRA_ENVIRONMENT` in the runtime only (never a runway or test value: the
+   * values layer refuses it, STA-2844). Only `dev` and `test` may keep `disk` `memory`; a deployed one
+   * (`isDeployedEnvironment`: `preview`, `staging`, `production`) fails boot until it names a durable driver
+   * (`refuseDevOnly`, ADR 0541 amendment of 2026-12-09).
+   */
+  environment: StackraEnvironment = StackraEnvironment.Dev;
 }
 
 registerSchemas([[FilesystemOptions, FILESYSTEM_CONFIG_SCHEMA]]);

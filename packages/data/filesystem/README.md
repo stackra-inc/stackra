@@ -148,6 +148,13 @@ A failed probe never throws; its detail names the error type only.
   `@stackra/media` (ADR 0222).
 - Module assets (`<module>::<path>`): `@stackra/assets`, which reads through this port (ADR 0234).
 
+## Deployed environments
+
+In `preview`, `staging` and `production` (`STACKRA_ENVIRONMENT`, read from the runtime only) boot refuses the `memory`
+disk (`filesystem.disk`) with `ConfigInvalidError`, naming the field and the runway key to set (`refuseDevOnly` of
+`@stackra/config`, ADR 0541 amendment of 2026-12-09, STA-3944). Set `s3`, `gcs`, `r2`, `local` or `encore_bucket` in
+runway for each deployed environment; `dev` and `test` keep the defaults.
+
 ## On Cloudflare Workers (ADR 0542)
 
 `@stackra/filesystem/worker` adds the `r2` disk. `R2FileSystemDriver` reads and writes the R2 bucket bound as
