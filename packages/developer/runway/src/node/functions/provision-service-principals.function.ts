@@ -14,14 +14,17 @@
  *           `VaultWriter.write` and is dropped. An existing account with a key that outlives the renewal window keeps
  *           it unless `rotate` is set, so a re-run changes nothing; a run that stopped between creating an account
  *           and issuing its key, or a key that is running out, is mended by the next run. A key issued whose write
- *           failed is refused naming `--rotate`, since the account then holds a key the Worker does not. An issued
- *           key never revokes the older ones: they stay valid until they expire. A principal owned by another
+ *           failed is refused naming `--rotate`, since the account then holds a key the Worker does not. Once the
+ *           newest key of a caller's account is `SERVICE_PRINCIPAL_SETTINGS.revokeReplacedAfterHours` old, an applied
+ *           run revokes every older key (STA-3977 F9): the Worker has had the grace period to pick up the new one,
+ *           and a leaked old key does not stay valid for the rest of its life. A run inside the grace period only
+ *           says when the older keys go. A principal owned by another
  *           repository is only looked up; one whose account does not
  *           exist yet fails the rows naming it (`RunwayUnresolvedError`). An applied run outside a proved CI job is
  *           refused before any call.
  * Runtime: node
  * Governing contract: ADR 0209 (decision 3); ADR 0482 (decision 7: generated keys written blind); ADR 0542 (decision
- *                     8); ADR 0173; STA-2100 (proved CI jobs); STA-3586.
+ *                     8); ADR 0173; STA-2100 (proved CI jobs); STA-3586; STA-3977 (F9: replaced keys are revoked).
  */
 import { SERVICE_PRINCIPAL_SETTINGS } from "#core/constants/service-principal-settings.constant";
 import { RunwayUnresolvedError } from "#core/errors/runway-unresolved.error";
@@ -35,6 +38,39 @@ import type { ServicePrincipalsOutcome } from "#node/types/service-principals-ou
 
 /** A day, in milliseconds. */
 const DAY = 86_400_000;
+
+/** An hour, in milliseconds. */
+const HOUR = 3_600_000;
+
+/**
+ * Revokes every key of `subject` but the newest once the newest is past the grace period; inside it, says when the
+ * older keys go. Names, ids and dates only.
+ */
+async function revokeReplacedKeys(
+  accounts: ServiceAccounts,
+  subject: string,
+  account: string,
+  now: Date,
+  log: (line: string) => void,
+): Promise<void> {
+  const keys = await accounts.listKeys(subject);
+  if (keys.length < 2) return;
+  const newest = keys.reduce((latest, key) => (key.createdAt > latest.createdAt ? key : latest));
+  const revokeAt =
+    newest.createdAt.getTime() + SERVICE_PRINCIPAL_SETTINGS.revokeReplacedAfterHours * HOUR;
+  const older = keys.filter((key) => key !== newest);
+  if (now.getTime() < revokeAt) {
+    log(
+      `${account}: ${older.length} older key(s) stay valid until ${new Date(revokeAt).toISOString()}, then the next run revokes them`,
+    );
+    return;
+  }
+  for (const key of older) {
+    // oxlint-disable-next-line no-await-in-loop -- reason: one key at a time, so a failure stops the rest and names it
+    await accounts.revokeKey(subject, key.id);
+    log(`revoked key ${key.id} of ${account}, replaced by ${newest.id}`);
+  }
+}
 
 /**
  * Provisions the plan's service principals, or prints what it would do.
@@ -119,6 +155,8 @@ export async function provisionServicePrincipals(input: {
         log(
           `${principal.account} exists (${subject}): ${caller.worker} keeps its key, valid until ${current.toISOString().slice(0, 10)}; --rotate issues a new one`,
         );
+        // oxlint-disable-next-line no-await-in-loop -- reason: as above
+        await revokeReplacedKeys(input.accounts, subject, principal.account, now(), log);
         continue;
       }
       log(
@@ -144,6 +182,8 @@ export async function provisionServicePrincipals(input: {
     log(
       `wrote key ${key.id} of ${principal.account} into ${caller.worker} as ${caller.secret}, valid until ${expiresAt.toISOString().slice(0, 10)}`,
     );
+    // oxlint-disable-next-line no-await-in-loop -- reason: as above
+    await revokeReplacedKeys(input.accounts, subject, principal.account, now(), log);
   }
   return { subjects, rows: servicePrincipalRowsOf(plan, subjects) };
 }

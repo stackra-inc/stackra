@@ -79,6 +79,7 @@ export { serviceAccountNameOf } from "#core/functions/service-account-name-of.fu
 export { servicePrincipalPlan } from "#core/functions/service-principal-plan.function";
 export { servicePrincipalRowsOf } from "#core/functions/service-principal-rows-of.function";
 export type { ServiceAccountKey } from "#core/types/service-account-key.type";
+export type { ServiceAccountKeyInfo } from "#core/types/service-account-key-info.type";
 export type { PlannedServicePrincipal } from "#core/types/planned-service-principal.type";
 export type { ServicePrincipalPlan } from "#core/types/service-principal-plan.type";
 export { IDENTITY_BOOTSTRAP_SETTINGS } from "#core/constants/identity-bootstrap-settings.constant";

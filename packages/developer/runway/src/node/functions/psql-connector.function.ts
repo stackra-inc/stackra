@@ -8,9 +8,13 @@
  *           argument (a process list shows arguments): its parts reach psql as `PG*` variables of the child only, and
  *           SQL goes in on standard input. Errors are terse (`VERBOSITY=terse`) and cut to psql's own `ERROR:` lines,
  *           so a failed statement's text, which may hold a SCRAM verifier, is never quoted back; the URL never is.
- *           `.psqlrc` is skipped (`-X`).
+ *           `.psqlrc` is skipped (`-X`). TLS verifies the server (STA-3977 F8): `PGSSLMODE` is `verify-full`
+ *           (a URL's `require` or `verify-ca` is raised to it), and `PGSSLROOTCERT` is the URL's `sslrootcert` or
+ *           Pigsty's cluster CA, `/etc/pki/ca.crt`, present on every Pigsty node and the admin node. A URL that turns
+ *           the check off (`disable`, `allow`, `prefer`) is refused, naming the mode, never the URL.
  * Runtime: node
- * Governing contract: ADR 0544 (decisions 7, 8, 9; proposed, STA-3616); ADR 0173 (no secret is an argument).
+ * Governing contract: ADR 0544 (decisions 7, 8, 9; proposed, STA-3616); ADR 0173 (no secret is an argument);
+ *                     STA-3977 (F8: verified TLS).
  */
 import { RunwayInvalidError } from "#core/errors/runway-invalid.error";
 import { RunwayUnresolvedError } from "#core/errors/runway-unresolved.error";
@@ -18,6 +22,12 @@ import { runProgram } from "#node/functions/run-program.function";
 import type { CommandRunner } from "#node/types/command-runner.type";
 import type { SqlSession } from "#node/types/sql-session.type";
 import type { SqlConnector } from "#node/types/sql-connector.type";
+
+/** Pigsty's cluster CA on its nodes and the admin node, which signed every server certificate of the cluster. */
+const PIGSTY_CA = "/etc/pki/ca.crt";
+
+/** libpq modes that may skip the server check: refused. */
+const UNVERIFIED = new Set(["disable", "allow", "prefer"]);
 
 /** psql's flags: no .psqlrc, quiet, unaligned tuples only, stop on the first error, terse errors. */
 const FLAGS = ["-X", "-q", "-A", "-t", "-v", "ON_ERROR_STOP=1", "-v", "VERBOSITY=terse"] as const;
@@ -37,13 +47,22 @@ function connectionEnv(adminUrl: string): Record<string, string> {
     throw new RunwayInvalidError("admin url", [
       { path: "", message: "is not a postgresql:// URL" },
     ]);
-  const sslmode = url.searchParams.get("sslmode") ?? "require";
+  const sslmode = url.searchParams.get("sslmode");
+  if (sslmode !== null && UNVERIFIED.has(sslmode))
+    throw new RunwayInvalidError("admin url", [
+      {
+        path: "sslmode",
+        message: `is ${sslmode}, which does not verify the server: use verify-full`,
+      },
+    ]);
   return {
     PGHOST: url.hostname,
     PGPORT: url.port === "" ? "5432" : url.port,
     PGUSER: decodeURIComponent(url.username),
     PGPASSWORD: decodeURIComponent(url.password),
-    PGSSLMODE: sslmode,
+    // verify-full whatever weaker verifying mode the URL names: libpq's `require` checks nothing
+    PGSSLMODE: "verify-full",
+    PGSSLROOTCERT: url.searchParams.get("sslrootcert") ?? PIGSTY_CA,
     PGAPPNAME: "runway-data",
     PGCONNECT_TIMEOUT: "10",
   };
