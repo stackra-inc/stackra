@@ -129,7 +129,7 @@ new code in the v3 shape where the member already allows it.
 ## Generated Output
 
 - `stackra gen` writes real typed files to `.stackra/gen/` (`routes`, `navigation`, `i18n`, `resources`, `assets`, `clients`, `services`, `permissions`, `settings`, `capabilities`, `wiring`, `hooks`, `schemas`). Code imports them only as `#stackra/<name>`, through the member's `imports` map (ADR 0261, 0233); a package's entity list is the exception, the committed `src/node/entities.gen.ts` imported as `#node/entities.gen` (STA-1874)
-- Target: `.stackra/` is fully gitignored, and the committed contracts are `stackra.manifest.json` at the member root and a package's `src/node/entities.gen.ts` (ADR 0294 rule R10, amended 2026-11-01). Today `.gitignore` still re-includes `.stackra/app-manifest.json`; STA-339 removes the exception
+- `.stackra/` is gitignored but for a service's compiled `.stackra/migrations/`; the committed contracts are `stackra.manifest.json` at the member root and a package's `src/node/entities.gen.ts` (ADR 0294 rule R10, amended 2026-11-01). Every committed gen path and its check is a row of `GENERATED_GLOBS` in `@stackra/gen` (ADR 0294, amended 2026-12-09)
 - DI wiring is generated into `.stackra/gen/wiring.ts`; a module is a folder, classes are the only tokens, and authors write no provider lists (ADR 0263 as amended by 0294)
 
 ## Forbidden Paths

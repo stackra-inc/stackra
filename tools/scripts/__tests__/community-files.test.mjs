@@ -5,10 +5,11 @@
  *          requires, every relative link in the contributor-facing pages resolves (anchors included), SECURITY.md
  *          states which versions get fixes, CONTRIBUTING.md gives the same install command the Quality Gate runs, and
  *          its pull request and maintainer steps match what the Linear key check (prCarriesKey) and the CI triggers do.
+ *          The root `llms.txt` is held to the same link check (STA-3924).
  * Boundary: reads repository files as text and YAML and calls the pure prCarriesKey; nothing reaches GitHub or Linear.
  * Runtime: node
  * Governing contract: ADR 0022 (tests live in tests folders); ADR 0187 (security programme: the reporting policy);
- *                     STA-314.
+ *                     STA-314; STA-3924 (llms.txt).
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -23,6 +24,8 @@ const PAGES = [
   "SECURITY.md",
   ".github/CODE_OF_CONDUCT.md",
   ".github/SUPPORT.md",
+  // The hand-written map an AI tool reads first (llmstxt.org); a link that moved left agents a dead path (STA-3924).
+  "llms.txt",
 ];
 
 /** The folder GitHub reads issue forms and the chooser config from. */
