@@ -23,6 +23,7 @@ import type {
 describe("@stackra/errors", () => {
   it("exports exactly its values", () => {
     expect(Object.keys(errors).sort()).toEqual([
+      "BootError",
       "BridgeRejectedError",
       "CoreRefusals",
       "EntitlementRequiredError",

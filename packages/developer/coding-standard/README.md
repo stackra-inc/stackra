@@ -26,6 +26,14 @@ Run `oxlint --fix` to apply the autofixes. The rules take no options.
 In this repository the oxlint base preset (`@stackra/oxlint-config`) loads the plugin from its source file and turns
 every rule on at `error` (ADR 0421), so lint needs no built dist. Other repositories load the built package as above.
 
+Two rules are the declared exceptions: `no-raw-throw` and `no-silent-catch` are off in the preset, because the
+repository still held 2,305 raw throws and 197 silent catches when the guard landed. `stackra error-ratchet`, a step of
+`pnpm validate`, runs both over every workspace member and holds each member to its number in
+`tools/scripts/error-ratchet.baseline.yaml`: a new site fails, a fixed one fails until the same change lowers the
+number with `stackra error-ratchet --write`, and the numbers never rise (ADR 0232 amendment of 2026-12-09, STA-3950;
+the burn-down is STA-3959). Each rule moves to `error` in the preset when its baseline is empty. Gen's emitted code is
+checked by gen's `emitted-lint.test.ts`, because the rules exempt generated code.
+
 ## Entry points
 
 | Import                     | Holds                                                          |
@@ -63,6 +71,8 @@ The package has the one entry `.` (ADR 0127, 2026-10-24 note). Until `stackra ge
 | `no-literal-length`           | No arbitrary `[<n>px]` or `[<n>rem]` utility, nor a numeric `fontSize`, `lineHeight`, `letterSpacing` or `borderWidth`                                                                                        | no  | ADR 0501             |
 | `no-raw-env` | No named read of `process.env` or `import.meta.env` (`.X`, `["X"]`, computed, destructure); declare the name in a `Config({ schema, env })` class or with `@Secret` (configuration classes and tool configs, generated code, tooling and tests are exempt; at warn while reads migrate) | no | ADR 0173 (amendment 2026-11-04), STA-2104 |
 | `no-raw-key-literal`          | No string literal in an `icon`, `columnKey`, `routeKey` or `permission(s)` property; use the generated constant (generated files and a `*.constant.*` file's exported SCREAMING_SNAKE definitions are exempt) | no  | owner R-56, ADR 0322 |
+| `no-raw-throw` | No thrown raw `Error`, `TypeError` or `RangeError` (with or without `new`), no thrown string or template, no `Promise.reject` with either, in runtime source; throw a `Refusal` or `BootError.create(...)` (tests, fixtures, stories, tooling, tool configs and generated code are exempt) | no | ADR 0232 (amendment 2026-12-09), STA-3950 |
+| `no-silent-catch` | No empty `catch` block (comment-only included) and no do-nothing `.catch` handler (`() => {}`, `() => undefined`, `() => null`, `() => false`, `() => void x`); rethrow, report, log or count, or write `// stackra-allow-silent-catch: <reason>` inside it or on the line above (same exemptions) | no | ADR 0232 (amendment 2026-12-09), STA-3950 |
 
 ### What the rules do not check
 

@@ -6,7 +6,9 @@
  *          apps/services; no deep src imports), and that base.jsonc carries the rule-gap cheap set (stackra-229)
  *          and the B group rows B-1, B-2 and B-5 with no warn level left (stackra-230), plus B-3 (stackra-231)
  *          B-4 (stackra-232), B-6 and B-8 (stackra-233) and B-7 (stackra-234), and that the `.claude/hooks` links of
- *          agent hooks get their source's N-1 and N-10 exemptions (STA-2829).
+ *          agent hooks get their source's N-1 and N-10 exemptions (STA-2829); that the two error-ratchet rules are the
+ *          declared offs, the boundary preset bans the telemetry vendor SDKs outside their homes, and
+ *          preserve-caught-error stays on (STA-3950).
  * Boundary: test only; reads the preset files and the plugin's source as text, imports no workspace package.
  * Runtime: node (vitest)
  * Governing contract: ADR 0129; ADR 0421; docs/constitution/boundaries.md; rule-gap list N-1 to N-10, B-1 to B-8.
@@ -44,7 +46,7 @@ describe("@stackra/oxlint-config presets", () => {
     expect(text).toContain('"feature-flags/no-plan-targeting": "error"');
   });
 
-  it("base.jsonc turns on every rule @stackra/coding-standard registers, at error (no-raw-env at warn)", () => {
+  it("base.jsonc lists every rule @stackra/coding-standard registers, at error (no-raw-env at warn; the two error-ratchet rules off)", () => {
     const text = readFileSync(join(root, "src", "base.jsonc"), "utf8");
     const plugin = readFileSync(
       join(
@@ -63,9 +65,14 @@ describe("@stackra/oxlint-config presets", () => {
     const registered = [...plugin.matchAll(/^ {4}"([a-z-]+)": [A-Z_]+_RULE,$/gm)].map(
       (match) => match[1],
     );
-    const enabled = [...text.matchAll(/"stackra\/([a-z-]+)": "(?:error|warn)"/g)].map(
+    const enabled = [...text.matchAll(/^ {4}"stackra\/([a-z-]+)": "(?:error|warn|off)"/gm)].map(
       (match) => match[1],
     );
+    // The two declared offs: the error rules run per member through `stackra error-ratchet` and its baseline until
+    // the debt reaches zero (ADR 0232 enforcement amendment 2026-12-09, STA-3950).
+    expect(
+      [...text.matchAll(/^ {4}"stackra\/([a-z-]+)": "off"/gm)].map((match) => match[1]).sort(),
+    ).toEqual(["no-raw-throw", "no-silent-catch"]);
     // The one warn: no-raw-env, until the raw env reads are migrated (ADR 0173 amendment 2026-11-04).
     expect([...text.matchAll(/"stackra\/([a-z-]+)": "warn"/g)].map((match) => match[1])).toEqual([
       "no-raw-env",
@@ -82,6 +89,27 @@ describe("@stackra/oxlint-config presets", () => {
     expect(manifest.files).toContain("src/plugins/*.mjs");
     expect(manifest.peerDependencies?.["@stackra/coding-standard"]).toBeDefined();
     expect(manifest.peerDependencies?.["@stackra/feature-flags"]).toBeDefined();
+  });
+
+  it("boundaries.jsonc bans the telemetry vendor SDKs in every pattern list but the homes' drivers (STA-3950)", () => {
+    const text = readFileSync(join(root, "src", "boundaries.jsonc"), "utf8");
+    const lists = text.split('"patterns": [').slice(1);
+    const banned = lists.filter((list) => list.includes('"@opentelemetry/sdk-*"'));
+    // The three exemption blocks at the end (core, node and native drivers of the homes) leave the ban out.
+    expect(lists.length - banned.length).toBe(3);
+    expect(banned.length).toBeGreaterThan(20);
+    for (const vendor of ["@sentry/*", "pino", "winston", "dd-trace", "posthog-*"])
+      expect(banned.every((list) => list.includes(`"${vendor}"`))).toBe(true);
+    expect(text).toContain('"**/packages/foundation/errors/src/core/drivers/**/*.ts"');
+  });
+
+  it("base.jsonc keeps preserve-caught-error on through the suspicious category (STA-3950)", () => {
+    const text = readFileSync(join(root, "src", "base.jsonc"), "utf8");
+    expect(text).toContain('"suspicious": "error"');
+    for (const preset of ["base", "node", "boundaries", "decorators", "react"])
+      expect(readFileSync(join(root, "src", `${preset}.jsonc`), "utf8")).not.toContain(
+        "preserve-caught-error",
+      );
   });
 
   it("boundaries.jsonc keeps the tier rule", () => {

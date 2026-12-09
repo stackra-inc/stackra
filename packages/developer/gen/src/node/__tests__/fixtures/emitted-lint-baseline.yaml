@@ -1,0 +1,14 @@
+# Stackra file contract:
+# Purpose: the baseline of gen's emitted-code error lint (emitted-lint.test.ts, STA-3950): per rule, the distinct
+#          trimmed lines of gen's golden output that still throw a raw Error, swallow a caught error or drop its cause. A new line
+#          fails the test, and so does a line here that the templates no longer emit: remove it with the fix. Never
+#          add one (ADR 0232 enforcement amendment of 2026-12-09; the burn-down is STA-3959).
+# Owner: release-operations · Secrets: forbidden
+no-raw-throw:
+  - if (answer === undefined) throw new Error(`no probe answers GET ${path}`);
+  - if (meta?.type !== "api-call") throw new Error("answerTyped runs only inside
+    an Encore API call");
+  - 'throw new Error("the shop.invoices bucket is private: read its files
+    through a signed download URL");'
+no-silent-catch: []
+preserve-caught-error: []

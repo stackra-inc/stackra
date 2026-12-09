@@ -1,17 +1,20 @@
 /**
  * Stackra file contract:
  * Purpose: `checkMember(member)`, the manifest findings of one member: its name by placement, catalog-only versions,
- *          forbidden dependencies, no `@stackra-pro/*` dependency at all, no HeroUI Pro anywhere, one tier tag
- *          matching its directory and a @stackra/typescript-config preset; a `"kind": "docs"` member only its place,
+ *          forbidden dependencies, telemetry vendor SDKs only in their driver packages (Stackra repository only: the
+ *          homes are its member directories), no `@stackra-pro/*` dependency at all, no HeroUI Pro anywhere, one tier
+ *          tag matching its directory and a @stackra/typescript-config preset; a `"kind": "docs"` member only its place,
  *          the repository's `docs/` (ADR 0514).
  * Boundary: pure: the caller passes the parsed package.json, turbo.jsonc and tsconfig.json (undefined when absent).
  * Runtime: node
- * Governing contract: ADR 0011; ADR 0514 (decision 10); ADR 0019; ADR 0310; ADR 0461 (decision 3); ADR 0469; ADR 0003 (tiers).
+ * Governing contract: ADR 0011; ADR 0514 (decision 10); ADR 0019; ADR 0310; ADR 0461 (decision 3); ADR 0469; ADR 0003 (tiers);
+ *                     ADR 0020 and ADR 0147 (vendor SDKs, STA-3950).
  */
 import { DEPENDENCY_FIELDS } from "#node/constants/dependency-fields.constant";
 import { FORBIDDEN_DEPENDENCIES } from "#node/constants/forbidden-dependencies.constant";
 import { PRO_DEPENDENCIES } from "#node/constants/pro-dependencies.constant";
 import { PRO_SCOPE } from "#node/constants/pro-scope.constant";
+import { VENDOR_SDK_HOMES } from "#node/constants/vendor-sdk-homes.constant";
 import { expectedName } from "#node/functions/expected-name.function";
 import { tierFor } from "#node/functions/tier-for.function";
 import type { PackageManifest } from "#node/types/package-manifest.type";
@@ -42,6 +45,17 @@ export function checkMember(member: {
     for (const [dep, version] of Object.entries(pkg[field] ?? {})) {
       if (FORBIDDEN_DEPENDENCIES.includes(dep))
         out.push(`${field}.${dep} is a forbidden dependency`);
+      // ADR 0020 and 0147: a telemetry vendor SDK lives only in its driver package. The homes are this repository's
+      // member directories, so a product repository (`stackra: false`) is not held to them.
+      for (const [pattern, homes] of stackra ? Object.entries(VENDOR_SDK_HOMES) : []) {
+        const matches = pattern.endsWith("*")
+          ? dep.startsWith(pattern.slice(0, -1))
+          : dep === pattern;
+        if (matches && !homes.includes(dir))
+          out.push(
+            `${field}.${dep} is a vendor SDK: only ${homes.join(", ")} may depend on it; go through the port (ADR 0020, ADR 0147)`,
+          );
+      }
       const isApp = dir.startsWith("apps/");
       if (dep.startsWith(PRO_SCOPE))
         out.push(

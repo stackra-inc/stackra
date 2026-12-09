@@ -11,7 +11,7 @@
  * Runtime: isomorphic
  * Governing contract: ADR 0129 (decisions 1 and 5); ADR 0294 (Enforcement, STA-338 and STA-340); ADR 0305 (rules
  *                     13 and 15); ADR 0127 2026-10-24 note (coding-standard in developer, entry `.`); ADR 0421;
- *                     ADR 0501 (the no-literal-* token rules).
+ *                     ADR 0501 (the no-literal-* token rules); ADR 0232 (no-raw-throw and no-silent-catch, STA-3950).
  */
 import { BASE_MATCHES_SUFFIX_RULE } from "./base-matches-suffix-rule.constant.ts";
 import { DISABLE_NEEDS_REASON_RULE } from "./disable-needs-reason-rule.constant.ts";
@@ -36,6 +36,8 @@ import { NO_LITERAL_Z_INDEX_RULE } from "./no-literal-z-index-rule.constant.ts";
 import { NO_PARAMETER_DECORATOR_RULE } from "./no-parameter-decorator-rule.constant.ts";
 import { NO_RAW_ENV_RULE } from "./no-raw-env-rule.constant.ts";
 import { NO_RAW_KEY_LITERAL_RULE } from "./no-raw-key-literal-rule.constant.ts";
+import { NO_RAW_THROW_RULE } from "./no-raw-throw-rule.constant.ts";
+import { NO_SILENT_CATCH_RULE } from "./no-silent-catch-rule.constant.ts";
 import { NO_TENANT_VOCABULARY_RULE } from "./no-tenant-vocabulary-rule.constant.ts";
 import { ONE_DECLARATION_PER_FILE_RULE } from "./one-declaration-per-file-rule.constant.ts";
 import type { Plugin } from "#core/types/plugin.type";
@@ -77,6 +79,8 @@ export const STACKRA_PLUGIN: Plugin = {
     "no-parameter-decorator": NO_PARAMETER_DECORATOR_RULE,
     "no-raw-env": NO_RAW_ENV_RULE,
     "no-raw-key-literal": NO_RAW_KEY_LITERAL_RULE,
+    "no-raw-throw": NO_RAW_THROW_RULE,
+    "no-silent-catch": NO_SILENT_CATCH_RULE,
     "no-tenant-vocabulary": NO_TENANT_VOCABULARY_RULE,
     "one-declaration-per-file": ONE_DECLARATION_PER_FILE_RULE,
   },

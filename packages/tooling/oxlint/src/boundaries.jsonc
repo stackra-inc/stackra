@@ -10,6 +10,8 @@
 //          oxlint does not merge one rule across overrides: the LAST matching override's options replace the
 //          earlier ones. So the no-restricted-imports overrides run general → specific and each one repeats the
 //          patterns of the broader ones it narrows (STA-167). Keep that when adding a pattern.
+//          The telemetry vendor SDK ban (ADR 0020 decision 1, ADR 0147, STA-3950) heads every pattern list; the blocks
+//          at the end exempt the vendor homes' driver folders.
 //          The ORM ban (ADR 0097 decision 2, amended 2026-10-29, stackra-288): no file imports @mikro-orm/* except
 //          @stackra/database; @stackra/model takes Collection, Ref and Reference from @mikro-orm/core, and its ORM
 //          adapters (src/core/orm, whereEncrypted, the re-seal job) the rest. The exemption blocks at the end repeat
@@ -26,6 +28,19 @@
           "error",
           {
             "patterns": [
+              {
+                "group": [
+                  "@sentry/*",
+                  "pino",
+                  "pino-*",
+                  "winston",
+                  "dd-trace",
+                  "@opentelemetry/sdk-*",
+                  "posthog-*",
+                ],
+                "allowTypeImports": true,
+                "message": "A telemetry vendor SDK lives only in its driver package (ADR 0020 decision 1, ADR 0147): report through ErrorReporter, log through Logger, trace and count through Tracer and Metrics. The homes are VENDOR_SDK_HOMES in @stackra/repo-checks.",
+              },
               {
                 "group": ["@stackra/*/src/*"],
                 "message": "Deep imports into a package's src/ bypass its public exports. Import the package or one of its declared subpaths.",
@@ -58,6 +73,19 @@
           "error",
           {
             "patterns": [
+              {
+                "group": [
+                  "@sentry/*",
+                  "pino",
+                  "pino-*",
+                  "winston",
+                  "dd-trace",
+                  "@opentelemetry/sdk-*",
+                  "posthog-*",
+                ],
+                "allowTypeImports": true,
+                "message": "A telemetry vendor SDK lives only in its driver package (ADR 0020 decision 1, ADR 0147): report through ErrorReporter, log through Logger, trace and count through Tracer and Metrics. The homes are VENDOR_SDK_HOMES in @stackra/repo-checks.",
+              },
               {
                 "group": ["@stackra/*/src/*"],
                 "message": "Deep imports into a package's src/ bypass its public exports. Import the package or one of its declared subpaths.",
@@ -105,6 +133,19 @@
           {
             "patterns": [
               {
+                "group": [
+                  "@sentry/*",
+                  "pino",
+                  "pino-*",
+                  "winston",
+                  "dd-trace",
+                  "@opentelemetry/sdk-*",
+                  "posthog-*",
+                ],
+                "allowTypeImports": true,
+                "message": "A telemetry vendor SDK lives only in its driver package (ADR 0020 decision 1, ADR 0147): report through ErrorReporter, log through Logger, trace and count through Tracer and Metrics. The homes are VENDOR_SDK_HOMES in @stackra/repo-checks.",
+              },
+              {
                 "group": ["@stackra/*/src/*"],
                 "message": "Deep imports into a package's src/ bypass its public exports. Import the package or one of its declared subpaths.",
               },
@@ -146,6 +187,19 @@
           "error",
           {
             "patterns": [
+              {
+                "group": [
+                  "@sentry/*",
+                  "pino",
+                  "pino-*",
+                  "winston",
+                  "dd-trace",
+                  "@opentelemetry/sdk-*",
+                  "posthog-*",
+                ],
+                "allowTypeImports": true,
+                "message": "A telemetry vendor SDK lives only in its driver package (ADR 0020 decision 1, ADR 0147): report through ErrorReporter, log through Logger, trace and count through Tracer and Metrics. The homes are VENDOR_SDK_HOMES in @stackra/repo-checks.",
+              },
               {
                 "group": ["@stackra/*/src/*"],
                 "message": "Deep imports into a package's src/ bypass its public exports. Import the package or one of its declared subpaths.",
@@ -190,6 +244,19 @@
           "error",
           {
             "patterns": [
+              {
+                "group": [
+                  "@sentry/*",
+                  "pino",
+                  "pino-*",
+                  "winston",
+                  "dd-trace",
+                  "@opentelemetry/sdk-*",
+                  "posthog-*",
+                ],
+                "allowTypeImports": true,
+                "message": "A telemetry vendor SDK lives only in its driver package (ADR 0020 decision 1, ADR 0147): report through ErrorReporter, log through Logger, trace and count through Tracer and Metrics. The homes are VENDOR_SDK_HOMES in @stackra/repo-checks.",
+              },
               {
                 "group": ["@stackra/*/src/*"],
                 "message": "Deep imports into a package's src/ bypass its public exports. Import the package or one of its declared subpaths.",
@@ -254,6 +321,19 @@
           "error",
           {
             "patterns": [
+              {
+                "group": [
+                  "@sentry/*",
+                  "pino",
+                  "pino-*",
+                  "winston",
+                  "dd-trace",
+                  "@opentelemetry/sdk-*",
+                  "posthog-*",
+                ],
+                "allowTypeImports": true,
+                "message": "A telemetry vendor SDK lives only in its driver package (ADR 0020 decision 1, ADR 0147): report through ErrorReporter, log through Logger, trace and count through Tracer and Metrics. The homes are VENDOR_SDK_HOMES in @stackra/repo-checks.",
+              },
               {
                 "group": ["@stackra/*/src/*"],
                 "message": "Deep imports into a package's src/ bypass its public exports. Import the package or one of its declared subpaths.",
@@ -324,6 +404,19 @@
           {
             "patterns": [
               {
+                "group": [
+                  "@sentry/*",
+                  "pino",
+                  "pino-*",
+                  "winston",
+                  "dd-trace",
+                  "@opentelemetry/sdk-*",
+                  "posthog-*",
+                ],
+                "allowTypeImports": true,
+                "message": "A telemetry vendor SDK lives only in its driver package (ADR 0020 decision 1, ADR 0147): report through ErrorReporter, log through Logger, trace and count through Tracer and Metrics. The homes are VENDOR_SDK_HOMES in @stackra/repo-checks.",
+              },
+              {
                 "group": ["@stackra/*/src/*"],
                 "message": "Deep imports into a package's src/ bypass its public exports. Import the package or one of its declared subpaths.",
               },
@@ -381,6 +474,19 @@
           {
             "patterns": [
               {
+                "group": [
+                  "@sentry/*",
+                  "pino",
+                  "pino-*",
+                  "winston",
+                  "dd-trace",
+                  "@opentelemetry/sdk-*",
+                  "posthog-*",
+                ],
+                "allowTypeImports": true,
+                "message": "A telemetry vendor SDK lives only in its driver package (ADR 0020 decision 1, ADR 0147): report through ErrorReporter, log through Logger, trace and count through Tracer and Metrics. The homes are VENDOR_SDK_HOMES in @stackra/repo-checks.",
+              },
+              {
                 "group": ["@stackra/*/src/*"],
                 "message": "Deep imports into a package's src/ bypass its public exports. Import the package or one of its declared subpaths.",
               },
@@ -429,6 +535,19 @@
           "error",
           {
             "patterns": [
+              {
+                "group": [
+                  "@sentry/*",
+                  "pino",
+                  "pino-*",
+                  "winston",
+                  "dd-trace",
+                  "@opentelemetry/sdk-*",
+                  "posthog-*",
+                ],
+                "allowTypeImports": true,
+                "message": "A telemetry vendor SDK lives only in its driver package (ADR 0020 decision 1, ADR 0147): report through ErrorReporter, log through Logger, trace and count through Tracer and Metrics. The homes are VENDOR_SDK_HOMES in @stackra/repo-checks.",
+              },
               {
                 "group": ["@stackra/*/src/*"],
                 "message": "Deep imports into a package's src/ bypass its public exports. Import the package or one of its declared subpaths.",
@@ -480,6 +599,19 @@
           {
             "patterns": [
               {
+                "group": [
+                  "@sentry/*",
+                  "pino",
+                  "pino-*",
+                  "winston",
+                  "dd-trace",
+                  "@opentelemetry/sdk-*",
+                  "posthog-*",
+                ],
+                "allowTypeImports": true,
+                "message": "A telemetry vendor SDK lives only in its driver package (ADR 0020 decision 1, ADR 0147): report through ErrorReporter, log through Logger, trace and count through Tracer and Metrics. The homes are VENDOR_SDK_HOMES in @stackra/repo-checks.",
+              },
+              {
                 "group": ["@stackra/*/src/*"],
                 "message": "Deep imports into a package's src/ bypass its public exports. Import the package or one of its declared subpaths.",
               },
@@ -526,6 +658,19 @@
           {
             "patterns": [
               {
+                "group": [
+                  "@sentry/*",
+                  "pino",
+                  "pino-*",
+                  "winston",
+                  "dd-trace",
+                  "@opentelemetry/sdk-*",
+                  "posthog-*",
+                ],
+                "allowTypeImports": true,
+                "message": "A telemetry vendor SDK lives only in its driver package (ADR 0020 decision 1, ADR 0147): report through ErrorReporter, log through Logger, trace and count through Tracer and Metrics. The homes are VENDOR_SDK_HOMES in @stackra/repo-checks.",
+              },
+              {
                 "group": ["@stackra/*/src/*"],
                 "message": "Deep imports into a package's src/ bypass its public exports. Import the package or one of its declared subpaths.",
               },
@@ -571,6 +716,19 @@
           "error",
           {
             "patterns": [
+              {
+                "group": [
+                  "@sentry/*",
+                  "pino",
+                  "pino-*",
+                  "winston",
+                  "dd-trace",
+                  "@opentelemetry/sdk-*",
+                  "posthog-*",
+                ],
+                "allowTypeImports": true,
+                "message": "A telemetry vendor SDK lives only in its driver package (ADR 0020 decision 1, ADR 0147): report through ErrorReporter, log through Logger, trace and count through Tracer and Metrics. The homes are VENDOR_SDK_HOMES in @stackra/repo-checks.",
+              },
               {
                 "group": ["@stackra/*/src/*"],
                 "message": "Deep imports into a package's src/ bypass its public exports. Import the package or one of its declared subpaths.",
@@ -624,6 +782,19 @@
           {
             "patterns": [
               {
+                "group": [
+                  "@sentry/*",
+                  "pino",
+                  "pino-*",
+                  "winston",
+                  "dd-trace",
+                  "@opentelemetry/sdk-*",
+                  "posthog-*",
+                ],
+                "allowTypeImports": true,
+                "message": "A telemetry vendor SDK lives only in its driver package (ADR 0020 decision 1, ADR 0147): report through ErrorReporter, log through Logger, trace and count through Tracer and Metrics. The homes are VENDOR_SDK_HOMES in @stackra/repo-checks.",
+              },
+              {
                 "group": ["@stackra/*/src/*"],
                 "message": "Deep imports into a package's src/ bypass its public exports. Import the package or one of its declared subpaths.",
               },
@@ -669,6 +840,19 @@
           "error",
           {
             "patterns": [
+              {
+                "group": [
+                  "@sentry/*",
+                  "pino",
+                  "pino-*",
+                  "winston",
+                  "dd-trace",
+                  "@opentelemetry/sdk-*",
+                  "posthog-*",
+                ],
+                "allowTypeImports": true,
+                "message": "A telemetry vendor SDK lives only in its driver package (ADR 0020 decision 1, ADR 0147): report through ErrorReporter, log through Logger, trace and count through Tracer and Metrics. The homes are VENDOR_SDK_HOMES in @stackra/repo-checks.",
+              },
               {
                 "group": ["@stackra/*/src/*"],
                 "message": "Deep imports into a package's src/ bypass its public exports. Import the package or one of its declared subpaths.",
@@ -734,6 +918,19 @@
           {
             "patterns": [
               {
+                "group": [
+                  "@sentry/*",
+                  "pino",
+                  "pino-*",
+                  "winston",
+                  "dd-trace",
+                  "@opentelemetry/sdk-*",
+                  "posthog-*",
+                ],
+                "allowTypeImports": true,
+                "message": "A telemetry vendor SDK lives only in its driver package (ADR 0020 decision 1, ADR 0147): report through ErrorReporter, log through Logger, trace and count through Tracer and Metrics. The homes are VENDOR_SDK_HOMES in @stackra/repo-checks.",
+              },
+              {
                 "group": ["@stackra/*/src/*"],
                 "message": "Deep imports into a package's src/ bypass its public exports. Import the package or one of its declared subpaths.",
               },
@@ -798,6 +995,19 @@
           {
             "patterns": [
               {
+                "group": [
+                  "@sentry/*",
+                  "pino",
+                  "pino-*",
+                  "winston",
+                  "dd-trace",
+                  "@opentelemetry/sdk-*",
+                  "posthog-*",
+                ],
+                "allowTypeImports": true,
+                "message": "A telemetry vendor SDK lives only in its driver package (ADR 0020 decision 1, ADR 0147): report through ErrorReporter, log through Logger, trace and count through Tracer and Metrics. The homes are VENDOR_SDK_HOMES in @stackra/repo-checks.",
+              },
+              {
                 "group": ["@stackra/*/src/*"],
                 "message": "Deep imports into a package's src/ bypass its public exports. Import the package or one of its declared subpaths.",
               },
@@ -843,6 +1053,19 @@
           "error",
           {
             "patterns": [
+              {
+                "group": [
+                  "@sentry/*",
+                  "pino",
+                  "pino-*",
+                  "winston",
+                  "dd-trace",
+                  "@opentelemetry/sdk-*",
+                  "posthog-*",
+                ],
+                "allowTypeImports": true,
+                "message": "A telemetry vendor SDK lives only in its driver package (ADR 0020 decision 1, ADR 0147): report through ErrorReporter, log through Logger, trace and count through Tracer and Metrics. The homes are VENDOR_SDK_HOMES in @stackra/repo-checks.",
+              },
               {
                 "group": ["@stackra/*/src/*"],
                 "message": "Deep imports into a package's src/ bypass its public exports. Import the package or one of its declared subpaths.",
@@ -890,6 +1113,19 @@
           {
             "patterns": [
               {
+                "group": [
+                  "@sentry/*",
+                  "pino",
+                  "pino-*",
+                  "winston",
+                  "dd-trace",
+                  "@opentelemetry/sdk-*",
+                  "posthog-*",
+                ],
+                "allowTypeImports": true,
+                "message": "A telemetry vendor SDK lives only in its driver package (ADR 0020 decision 1, ADR 0147): report through ErrorReporter, log through Logger, trace and count through Tracer and Metrics. The homes are VENDOR_SDK_HOMES in @stackra/repo-checks.",
+              },
+              {
                 "group": ["@stackra/*/src/*"],
                 "message": "Deep imports into a package's src/ bypass its public exports. Import the package or one of its declared subpaths.",
               },
@@ -931,6 +1167,19 @@
           "error",
           {
             "patterns": [
+              {
+                "group": [
+                  "@sentry/*",
+                  "pino",
+                  "pino-*",
+                  "winston",
+                  "dd-trace",
+                  "@opentelemetry/sdk-*",
+                  "posthog-*",
+                ],
+                "allowTypeImports": true,
+                "message": "A telemetry vendor SDK lives only in its driver package (ADR 0020 decision 1, ADR 0147): report through ErrorReporter, log through Logger, trace and count through Tracer and Metrics. The homes are VENDOR_SDK_HOMES in @stackra/repo-checks.",
+              },
               {
                 "group": ["@stackra/*/src/*"],
                 "message": "Deep imports into a package's src/ bypass its public exports. Import the package or one of its declared subpaths.",
@@ -980,6 +1229,19 @@
               },
             ],
             "patterns": [
+              {
+                "group": [
+                  "@sentry/*",
+                  "pino",
+                  "pino-*",
+                  "winston",
+                  "dd-trace",
+                  "@opentelemetry/sdk-*",
+                  "posthog-*",
+                ],
+                "allowTypeImports": true,
+                "message": "A telemetry vendor SDK lives only in its driver package (ADR 0020 decision 1, ADR 0147): report through ErrorReporter, log through Logger, trace and count through Tracer and Metrics. The homes are VENDOR_SDK_HOMES in @stackra/repo-checks.",
+              },
               {
                 "group": ["@stackra/*/src/*"],
                 "message": "Deep imports into a package's src/ bypass its public exports. Import the package or one of its declared subpaths.",
@@ -1049,6 +1311,19 @@
           "error",
           {
             "patterns": [
+              {
+                "group": [
+                  "@sentry/*",
+                  "pino",
+                  "pino-*",
+                  "winston",
+                  "dd-trace",
+                  "@opentelemetry/sdk-*",
+                  "posthog-*",
+                ],
+                "allowTypeImports": true,
+                "message": "A telemetry vendor SDK lives only in its driver package (ADR 0020 decision 1, ADR 0147): report through ErrorReporter, log through Logger, trace and count through Tracer and Metrics. The homes are VENDOR_SDK_HOMES in @stackra/repo-checks.",
+              },
               {
                 "group": ["@stackra/*/src/*"],
                 "message": "Deep imports into a package's src/ bypass its public exports. Import the package or one of its declared subpaths.",
@@ -1121,6 +1396,19 @@
             ],
             "patterns": [
               {
+                "group": [
+                  "@sentry/*",
+                  "pino",
+                  "pino-*",
+                  "winston",
+                  "dd-trace",
+                  "@opentelemetry/sdk-*",
+                  "posthog-*",
+                ],
+                "allowTypeImports": true,
+                "message": "A telemetry vendor SDK lives only in its driver package (ADR 0020 decision 1, ADR 0147): report through ErrorReporter, log through Logger, trace and count through Tracer and Metrics. The homes are VENDOR_SDK_HOMES in @stackra/repo-checks.",
+              },
+              {
                 "group": ["@stackra/*/src/*"],
                 "message": "Deep imports into a package's src/ bypass its public exports. Import the package or one of its declared subpaths.",
               },
@@ -1167,6 +1455,19 @@
           "error",
           {
             "patterns": [
+              {
+                "group": [
+                  "@sentry/*",
+                  "pino",
+                  "pino-*",
+                  "winston",
+                  "dd-trace",
+                  "@opentelemetry/sdk-*",
+                  "posthog-*",
+                ],
+                "allowTypeImports": true,
+                "message": "A telemetry vendor SDK lives only in its driver package (ADR 0020 decision 1, ADR 0147): report through ErrorReporter, log through Logger, trace and count through Tracer and Metrics. The homes are VENDOR_SDK_HOMES in @stackra/repo-checks.",
+              },
               {
                 "group": ["@stackra/*/src/*"],
                 "message": "Deep imports into a package's src/ bypass its public exports. Import the package or one of its declared subpaths.",
@@ -1261,6 +1562,185 @@
         "**/apps/**/__tests__/**/*.tsx",
       ],
       "rules": { "typescript/no-extraneous-class": "off" },
+    },
+    // Vendor SDK homes (ADR 0020 decision 1, ADR 0147, STA-3950): every no-restricted-imports block above bans the
+    // telemetry vendor SDKs; a driver folder of a home package (VENDOR_SDK_HOMES in @stackra/repo-checks, which also
+    // holds the manifests) imports its vendor. Each block repeats its layer's patterns without the vendor ban, because
+    // the last matching override wins. Tests stay under the test rule.
+    {
+      // core-layer drivers of the homes, and the Vite plugin's Sentry source-map step.
+      "files": [
+        "**/packages/foundation/errors/src/core/drivers/**/*.ts",
+        "**/packages/foundation/logger/src/core/drivers/**/*.ts",
+        "**/packages/infrastructure/infra-observability/src/core/drivers/**/*.ts",
+        "**/packages/cross-cutting/analytics/src/core/drivers/**/*.ts",
+        "**/packages/state/feature-flags/src/core/drivers/**/*.ts",
+        "**/packages/developer/vite-plugin/src/core/functions/sentry-plugin.function.ts",
+      ],
+      "excludeFiles": ["**/__tests__/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": ["@stackra/*/src/*"],
+                "message": "Deep imports into a package's src/ bypass its public exports. Import the package or one of its declared subpaths.",
+              },
+              {
+                "group": ["@mikro-orm/*", "@mikro-orm/*/*"],
+                "message": "Only @stackra/database imports the ORM (ADR 0097 decision 2). @stackra/model takes Collection, Ref and Reference from @mikro-orm/core, and its ORM adapters the rest (ADR 0097 amendment of 2026-10-29); anything else goes through @stackra/database or a structural type.",
+              },
+              {
+                "group": [
+                  "**/apps/**",
+                  ".*/**/services/**",
+                  "**/workers/**",
+                  "encore.dev",
+                  "encore.dev/*",
+                  "~encore/*",
+                ],
+                "message": "A package never imports an app, a service or encore.dev. Move the dependency the other way or publish a contract in @stackra/contracts; talk to services through the generated api-client.",
+              },
+              {
+                "group": [
+                  "#application",
+                  "#application/*",
+                  "#infrastructure",
+                  "#infrastructure/*",
+                  "#presentation",
+                  "#presentation/*",
+                  "#node",
+                  "#node/*",
+                  "#react",
+                  "#react/*",
+                  "#native",
+                  "#native/*",
+                  "#testing",
+                  "#testing/*",
+                  "react",
+                  "react-dom",
+                  "react-native",
+                ],
+                "message": "core is isomorphic domain meaning: it imports no other layer, no runtime entry (node/, react/, native/, testing/) and no host library (ADR-0004 \u00a71, ADR 0117).",
+              },
+              {
+                "group": ["@stackra/*", "@stackra/*/*"],
+                "importNames": [
+                  "defineConfig",
+                  "defineToken",
+                  "defineDriver",
+                  "Injectable",
+                  "Inject",
+                ],
+                "message": "Retired: no @Injectable/@Inject (a class is a provider by its kind; the parameter type names the dependency) and define* only for defineApp/Service/Package/Worker (ADR 0294 R6, ADR 0305 r3).",
+              },
+            ],
+          },
+        ],
+      },
+    },
+    {
+      // node-layer drivers of the homes.
+      "files": [
+        "**/packages/cross-cutting/analytics/src/node/drivers/**/*.ts",
+        "**/packages/foundation/logger/src/node/drivers/**/*.ts",
+      ],
+      "excludeFiles": ["**/__tests__/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": ["@stackra/*/src/*"],
+                "message": "Deep imports into a package's src/ bypass its public exports. Import the package or one of its declared subpaths.",
+              },
+              {
+                "group": ["@mikro-orm/*", "@mikro-orm/*/*"],
+                "message": "Only @stackra/database imports the ORM (ADR 0097 decision 2). @stackra/model takes Collection, Ref and Reference from @mikro-orm/core, and its ORM adapters the rest (ADR 0097 amendment of 2026-10-29); anything else goes through @stackra/database or a structural type.",
+              },
+              {
+                "group": [
+                  "**/apps/**",
+                  ".*/**/services/**",
+                  "**/workers/**",
+                  "encore.dev",
+                  "encore.dev/*",
+                  "~encore/*",
+                ],
+                "message": "A package never imports an app, a service or encore.dev. Move the dependency the other way or publish a contract in @stackra/contracts; talk to services through the generated api-client.",
+              },
+              {
+                "group": ["#react", "#react/*", "#native", "#native/*", "#testing", "#testing/*"],
+                "message": "node/ is a runtime entry beside react/ and native/: it imports contracts, core and config, never a sibling runtime entry or testing/ (ADR 0117, ADR 0294).",
+              },
+              {
+                "group": ["@stackra/*", "@stackra/*/*"],
+                "importNames": [
+                  "defineConfig",
+                  "defineToken",
+                  "defineDriver",
+                  "Injectable",
+                  "Inject",
+                ],
+                "message": "Retired: no @Injectable/@Inject (a class is a provider by its kind; the parameter type names the dependency) and define* only for defineApp/Service/Package/Worker (ADR 0294 R6, ADR 0305 r3).",
+              },
+            ],
+          },
+        ],
+      },
+    },
+    {
+      // native-layer drivers of the homes.
+      "files": [
+        "**/packages/cross-cutting/analytics/src/native/drivers/**/*.ts",
+        "**/packages/cross-cutting/analytics/src/native/drivers/**/*.tsx",
+      ],
+      "excludeFiles": ["**/__tests__/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": ["@stackra/*/src/*"],
+                "message": "Deep imports into a package's src/ bypass its public exports. Import the package or one of its declared subpaths.",
+              },
+              {
+                "group": ["@mikro-orm/*", "@mikro-orm/*/*"],
+                "message": "Only @stackra/database imports the ORM (ADR 0097 decision 2). @stackra/model takes Collection, Ref and Reference from @mikro-orm/core, and its ORM adapters the rest (ADR 0097 amendment of 2026-10-29); anything else goes through @stackra/database or a structural type.",
+              },
+              {
+                "group": [
+                  "**/apps/**",
+                  ".*/**/services/**",
+                  "**/workers/**",
+                  "encore.dev",
+                  "encore.dev/*",
+                  "~encore/*",
+                ],
+                "message": "A package never imports an app, a service or encore.dev. Move the dependency the other way or publish a contract in @stackra/contracts; talk to services through the generated api-client.",
+              },
+              {
+                "group": ["#node", "#node/*", "#testing", "#testing/*", "react-dom", "react-dom/*"],
+                "message": "native/ composes react, never node/, testing/ or react-dom (ADR 0004, ADR 0117).",
+              },
+              {
+                "group": ["@stackra/*", "@stackra/*/*"],
+                "importNames": [
+                  "defineConfig",
+                  "defineToken",
+                  "defineDriver",
+                  "Injectable",
+                  "Inject",
+                ],
+                "message": "Retired: no @Injectable/@Inject (a class is a provider by its kind; the parameter type names the dependency) and define* only for defineApp/Service/Package/Worker (ADR 0294 R6, ADR 0305 r3).",
+              },
+            ],
+          },
+        ],
+      },
     },
   ],
 }

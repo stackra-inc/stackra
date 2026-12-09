@@ -395,6 +395,16 @@
       "entry": "node"
     },
     {
+      "name": "error-ratchet",
+      "aliases": [],
+      "hidden": false,
+      "audit": false,
+      "bin": true,
+      "class": "ErrorRatchetCommand",
+      "file": "src/node/commands/error-ratchet.command.ts",
+      "entry": "node"
+    },
+    {
       "name": "explain",
       "aliases": [],
       "hidden": false,

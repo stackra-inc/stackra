@@ -1,7 +1,8 @@
 // Stackra file contract:
 // Purpose: shared oxlint base — correctness and suspicious are errors (rule-gap B-1, stackra-230), `any` and unused code are errors;
 //          house rules shipped as JS plugins are errors: every rule of @stackra/coding-standard (`stackra/*`, ADR 0129,
-//          0294, 0305) and feature-flags/no-plan-targeting (ADR 0213 d7). Files are kebab-case (ADR 0006 d1); the
+//          0294, 0305; no-raw-throw and no-silent-catch are the two declared offs, held by `stackra error-ratchet`,
+//          STA-3950) and feature-flags/no-plan-targeting (ADR 0213 d7). Files are kebab-case (ADR 0006 d1); the
 //          retired kind decorators and define* helpers are banned at the import (ADR 0294 R6, ADR 0305 r3).
 //          The cheap set of rule-gap N-4, N-7 to N-10 (stackra-229, owner D11): ts-comment bans (ts-expect-error only
 //          in tests, with a description), the small bug-catchers and autofixes at error, no-console in packages
@@ -135,6 +136,13 @@
     // raw env reads migrate to configuration classes; it moves to error with the last one.
     "stackra/no-raw-env": "warn",
     "stackra/no-raw-key-literal": "error",
+    // ADR 0232 enforcement amendment 2026-12-09 (STA-3950): the two declared "off" rows. The existing raw throws and
+    // silent catches (2,305 and 197 when the guard landed) are debt held per member by `stackra error-ratchet`
+    // in `pnpm validate`, against tools/scripts/error-ratchet.baseline.yaml, which may only shrink (STA-3959 burns it
+    // down). Turning them on here would fail every member's `oxlint .` on that debt; each moves to "error" once its
+    // baseline reaches zero.
+    "stackra/no-raw-throw": "off",
+    "stackra/no-silent-catch": "off",
     "stackra/no-tenant-vocabulary": "error",
     "stackra/one-declaration-per-file": "error",
     // Files under src/ are kebab-case (ADR 0006 d1, ADR 0231); directories are a validator check.

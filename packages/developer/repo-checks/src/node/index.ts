@@ -25,6 +25,7 @@ export { ENTRIES } from "#node/constants/entries.constant";
 export { ENTRY_NAMES } from "#node/constants/entry-names.constant";
 export { EXPLORER } from "#node/constants/explorer.constant";
 export { FORBIDDEN_DEPENDENCIES } from "#node/constants/forbidden-dependencies.constant";
+export { VENDOR_SDK_HOMES } from "#node/constants/vendor-sdk-homes.constant";
 export { FORBIDDEN_FILES } from "#node/constants/forbidden-files.constant";
 export { KIND_FOLDERS } from "#node/constants/kind-folders.constant";
 export { LANG_FILE_PATTERN } from "#node/constants/lang-file-pattern.constant";
