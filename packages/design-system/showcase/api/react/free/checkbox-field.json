@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "b972ec605739ff55",
+    "hash": "3c8d421569b59af7",
     "propsFiles": ["ui/src/react/checkbox-field/checkbox-field.props.ts"]
   },
   "importLine": "import { CheckboxField } from \"@stackra/ui/react\";",
@@ -131,6 +131,13 @@
           "type": "boolean"
         },
         {
+          "description": "The name the value is submitted under in a form, and the key a form adapter binds.",
+          "name": "name",
+          "required": false,
+          "source": "stackra",
+          "type": "string"
+        },
+        {
           "description": "What is wrong, shown under the field while `isInvalid` is true, and read out with the field.",
           "name": "errorMessage",
           "required": false,
@@ -157,13 +164,6 @@
           "required": false,
           "source": "stackra",
           "type": "boolean"
-        },
-        {
-          "description": "The name the value is submitted under in a form, and the key a form adapter binds.",
-          "name": "name",
-          "required": false,
-          "source": "stackra",
-          "type": "string"
         },
         {
           "description": "True to show the dash of a parent whose children are partly checked; a press still reports the new `value`.",

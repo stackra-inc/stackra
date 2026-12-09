@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "7813533117b55e57",
+    "hash": "cd57ba723ea6ab0c",
     "heroDoc": "vendor/heroui/react/modal.json",
     "propsFiles": [
       "ui/src/react/modal/modal-close.props.ts",
@@ -415,7 +415,7 @@
           "name": "aria-haspopup",
           "required": false,
           "source": "react-aria",
-          "type": "boolean | \"dialog\" | \"menu\" | \"true\" | \"false\" | \"grid\" | \"listbox\" | \"tree\""
+          "type": "boolean | \"dialog\" | \"menu\" | \"true\" | \"false\" | \"listbox\" | \"tree\" | \"grid\""
         },
         {
           "description": "Identifies the element (or elements) that labels the current element.",
@@ -842,7 +842,7 @@
           "name": "aria-haspopup",
           "required": false,
           "source": "react-aria",
-          "type": "boolean | \"dialog\" | \"menu\" | \"true\" | \"false\" | \"grid\" | \"listbox\" | \"tree\""
+          "type": "boolean | \"dialog\" | \"menu\" | \"true\" | \"false\" | \"listbox\" | \"tree\" | \"grid\""
         },
         {
           "description": "Identifies the element (or elements) that labels the current element.",

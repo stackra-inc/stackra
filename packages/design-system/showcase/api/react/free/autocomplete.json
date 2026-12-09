@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "42018cf9c6dc7739",
+    "hash": "29eb9ffeb6a18d92",
     "heroDoc": "vendor/heroui/react/autocomplete.json",
     "propsFiles": ["ui/src/react/autocomplete/autocomplete.props.ts"]
   },
@@ -141,6 +141,13 @@
           "type": "string | null"
         },
         {
+          "description": "The name the value is submitted under in a form, and the key a form adapter binds.",
+          "name": "name",
+          "required": false,
+          "source": "stackra",
+          "type": "string"
+        },
+        {
           "description": "Text shown while the field is empty; it hints at what to pick and never replaces the label.",
           "name": "placeholder",
           "required": false,
@@ -210,13 +217,6 @@
           "required": false,
           "source": "stackra",
           "type": "boolean"
-        },
-        {
-          "description": "The name the value is submitted under in a form, and the key a form adapter binds.",
-          "name": "name",
-          "required": false,
-          "source": "stackra",
-          "type": "string"
         },
         {
           "description": "The words of the search box in the list and of the clear button; each defaults to the package's own.",

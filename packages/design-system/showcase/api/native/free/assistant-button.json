@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "0acddf34b605d372",
+    "hash": "e1514a0e430bfe0d",
     "propsFiles": ["ui/src/native/assistant-button/assistant-button.props.ts"]
   },
   "importLine": "import { AssistantButton } from \"@stackra/ui/native\";",
@@ -45,7 +45,7 @@
           "name": "status",
           "required": false,
           "source": "stackra",
-          "type": "\"error\" | \"idle\" | \"ready\" | \"working\""
+          "type": "\"idle\" | \"working\" | \"ready\" | \"error\""
         },
         {
           "description": "True to refuse presses.",

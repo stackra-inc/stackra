@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "4b356ed1b2503398",
+    "hash": "6c0ac6cd9b70dda3",
     "propsFiles": ["ui/src/native/inline-loading/inline-loading.props.ts"]
   },
   "importLine": "import { InlineLoading } from \"@stackra/ui/native\";",
@@ -14,7 +14,7 @@
           "name": "status",
           "required": true,
           "source": "stackra",
-          "type": "\"success\" | \"loading\" | \"error\" | \"idle\""
+          "type": "\"success\" | \"loading\" | \"idle\" | \"error\""
         },
         {
           "description": "The text beside the spinner, for example \"Charging card\". Defaults to the `ui` catalogue's \"Loading\".",

@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "6a23561518c27903",
+    "hash": "905523d3ec706adc",
     "propsFiles": ["ui/src/native/assistant-field-assist/assistant-field-assist.props.ts"]
   },
   "importLine": "import { AssistantFieldAssist } from \"@stackra/ui/native\";",

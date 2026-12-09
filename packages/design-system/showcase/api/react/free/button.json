@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "ee94156b789432d4",
+    "hash": "c88bbc51e34a717c",
     "heroDoc": "vendor/heroui/react/button.json",
     "propsFiles": ["ui/src/react/button/button.props.ts"]
   },
@@ -284,7 +284,7 @@
           "name": "aria-haspopup",
           "required": false,
           "source": "react-aria",
-          "type": "boolean | \"dialog\" | \"menu\" | \"true\" | \"false\" | \"grid\" | \"listbox\" | \"tree\""
+          "type": "boolean | \"dialog\" | \"menu\" | \"true\" | \"false\" | \"listbox\" | \"tree\" | \"grid\""
         },
         {
           "description": "Identifies the element (or elements) that labels the current element.",

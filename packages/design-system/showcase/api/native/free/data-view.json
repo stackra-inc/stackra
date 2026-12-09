@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "ad4b0fbe67d37d8e",
+    "hash": "fa0a68d2c56cdcae",
     "propsFiles": ["ui/src/native/data-view/data-view.props.ts"]
   },
   "importLine": "import { DataView } from \"@stackra/ui/native\";",

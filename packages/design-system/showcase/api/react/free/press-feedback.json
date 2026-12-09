@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "e4708594976acd1b",
+    "hash": "f3eb289d21f21d79",
     "propsFiles": ["ui/src/react/press-feedback/press-feedback.props.ts"]
   },
   "importLine": "import { PressFeedback } from \"@stackra/ui/react\";",
@@ -186,7 +186,7 @@
           "name": "aria-haspopup",
           "required": false,
           "source": "react-aria",
-          "type": "boolean | \"dialog\" | \"menu\" | \"true\" | \"false\" | \"grid\" | \"listbox\" | \"tree\""
+          "type": "boolean | \"dialog\" | \"menu\" | \"true\" | \"false\" | \"listbox\" | \"tree\" | \"grid\""
         },
         {
           "description": "Identifies the element (or elements) that labels the current element.",

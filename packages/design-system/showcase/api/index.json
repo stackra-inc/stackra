@@ -76,6 +76,76 @@
     "propsCount": 3,
     "react": true
   },
+  "free/assistant-ask-box": {
+    "native": true,
+    "partsCount": 1,
+    "propsCount": 9,
+    "react": true
+  },
+  "free/assistant-button": {
+    "native": true,
+    "partsCount": 1,
+    "propsCount": 49,
+    "react": true
+  },
+  "free/assistant-collection-tools": {
+    "partsCount": 1,
+    "propsCount": 4,
+    "react": true
+  },
+  "free/assistant-draft-review": {
+    "native": true,
+    "partsCount": 1,
+    "propsCount": 9,
+    "react": true
+  },
+  "free/assistant-field-assist": {
+    "native": true,
+    "partsCount": 1,
+    "propsCount": 7
+  },
+  "free/assistant-ghost-text": {
+    "native": true,
+    "partsCount": 1,
+    "propsCount": 6,
+    "react": true
+  },
+  "free/assistant-launcher": {
+    "native": true,
+    "partsCount": 2,
+    "propsCount": 4,
+    "react": true
+  },
+  "free/assistant-mark": {
+    "native": true,
+    "partsCount": 1,
+    "propsCount": 5,
+    "react": true
+  },
+  "free/assistant-marker": {
+    "native": true,
+    "partsCount": 1,
+    "propsCount": 3,
+    "react": true
+  },
+  "free/assistant-menu": {
+    "native": true,
+    "partsCount": 1,
+    "propsCount": 11,
+    "react": true
+  },
+  "free/assistant-panel": {
+    "native": true,
+    "partsCount": 1,
+    "propsCount": 1,
+    "react": true
+  },
+  "free/assistant-status-line": {
+    "native": true,
+    "partsCount": 1,
+    "propsCount": 6,
+    "react": true
+  },
   "free/attachment-card": {
     "native": true,
     "partsCount": 1,
@@ -757,8 +827,8 @@
     "react": true
   },
   "free/hooks": {
-    "partsCount": 1,
-    "propsCount": 2,
+    "partsCount": 2,
+    "propsCount": 5,
     "react": true
   },
   "free/hover-card": {
@@ -1789,76 +1859,6 @@
     "native": true,
     "partsCount": 1,
     "propsCount": 16,
-    "react": true
-  },
-  "free/assistant-ask-box": {
-    "native": true,
-    "partsCount": 1,
-    "propsCount": 9,
-    "react": true
-  },
-  "free/assistant-button": {
-    "native": true,
-    "partsCount": 1,
-    "propsCount": 49,
-    "react": true
-  },
-  "free/assistant-collection-tools": {
-    "partsCount": 1,
-    "propsCount": 4,
-    "react": true
-  },
-  "free/assistant-draft-review": {
-    "native": true,
-    "partsCount": 1,
-    "propsCount": 9,
-    "react": true
-  },
-  "free/assistant-field-assist": {
-    "native": true,
-    "partsCount": 1,
-    "propsCount": 7
-  },
-  "free/assistant-ghost-text": {
-    "native": true,
-    "partsCount": 1,
-    "propsCount": 6,
-    "react": true
-  },
-  "free/assistant-launcher": {
-    "native": true,
-    "partsCount": 2,
-    "propsCount": 4,
-    "react": true
-  },
-  "free/assistant-mark": {
-    "native": true,
-    "partsCount": 1,
-    "propsCount": 4,
-    "react": true
-  },
-  "free/assistant-marker": {
-    "native": true,
-    "partsCount": 1,
-    "propsCount": 3,
-    "react": true
-  },
-  "free/assistant-menu": {
-    "native": true,
-    "partsCount": 1,
-    "propsCount": 11,
-    "react": true
-  },
-  "free/assistant-panel": {
-    "native": true,
-    "partsCount": 1,
-    "propsCount": 1,
-    "react": true
-  },
-  "free/assistant-status-line": {
-    "native": true,
-    "partsCount": 1,
-    "propsCount": 6,
     "react": true
   },
   "free/task-tray": {

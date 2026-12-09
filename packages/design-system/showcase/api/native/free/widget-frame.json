@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "99bc25e1c8bb4497",
+    "hash": "cbfb07cf813f0f4f",
     "propsFiles": ["ui/src/native/widget-frame/widget-frame.props.ts"]
   },
   "importLine": "import { WidgetFrame } from \"@stackra/ui/native\";",
@@ -86,7 +86,7 @@
           "name": "state",
           "required": false,
           "source": "stackra",
-          "type": "\"loading\" | \"error\" | \"ready\" | \"empty\""
+          "type": "\"loading\" | \"ready\" | \"error\" | \"empty\""
         },
         {
           "description": "The empty note; \"No data for this range yet\" by default.",

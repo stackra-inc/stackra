@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "7434b0dc41fa8d16",
+    "hash": "d4158a62caadb70a",
     "propsFiles": ["ui/src/native/assistant-launcher/assistant-launcher.props.ts"]
   },
   "importLine": "import { AssistantLauncher } from \"@stackra/ui/native\";",

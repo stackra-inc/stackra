@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "1c0c555175d410e9",
+    "hash": "a65303b1889c80ea",
     "propsFiles": ["ui/src/native/morph-button/morph-button.props.ts"]
   },
   "importLine": "import { MorphButton } from \"@stackra/ui/native\";",
@@ -31,7 +31,7 @@
           "name": "state",
           "required": false,
           "source": "stackra",
-          "type": "\"success\" | \"loading\" | \"error\" | \"idle\""
+          "type": "\"success\" | \"loading\" | \"idle\" | \"error\""
         },
         {
           "description": "The words of each state; `idle` is required, the others fall back to it (and are read aloud while shown).",

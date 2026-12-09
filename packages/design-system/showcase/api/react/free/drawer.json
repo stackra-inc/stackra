@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "9088c39dd7002090",
+    "hash": "da9194d3a1a3c550",
     "heroDoc": "vendor/heroui/react/drawer.json",
     "propsFiles": [
       "ui/src/react/drawer/drawer-back.props.ts",
@@ -603,7 +603,7 @@
           "name": "aria-haspopup",
           "required": false,
           "source": "react-aria",
-          "type": "boolean | \"dialog\" | \"menu\" | \"true\" | \"false\" | \"grid\" | \"listbox\" | \"tree\""
+          "type": "boolean | \"dialog\" | \"menu\" | \"true\" | \"false\" | \"listbox\" | \"tree\" | \"grid\""
         },
         {
           "description": "Identifies the element (or elements) that labels the current element.",

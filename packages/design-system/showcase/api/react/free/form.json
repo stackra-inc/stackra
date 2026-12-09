@@ -1,10 +1,10 @@
 {
   "generatedFrom": {
-    "hash": "f631b9993c0ce19a",
+    "hash": "6a1e8a0884cc309c",
     "heroDoc": "vendor/heroui/react/form.json",
     "propsFiles": [
-      "ui/src/react/form/form.props.ts",
-      "ui/src/react/form/assistant-form-fill.props.ts"
+      "ui/src/react/form/assistant-form-fill.props.ts",
+      "ui/src/react/form/form.props.ts"
     ]
   },
   "importLine": "import { Form } from \"@stackra/ui/react\";",

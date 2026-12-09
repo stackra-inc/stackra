@@ -1,10 +1,10 @@
 {
   "generatedFrom": {
-    "hash": "583be13e5a9611f1",
+    "hash": "23e4bcb39b5c1f82",
     "propsFiles": [
+      "ui/src/react/filter-bar/assistant-filter-ask.props.ts",
       "ui/src/react/filter-bar/filter-bar.props.ts",
-      "ui/src/react/filter-bar/filter-editor.props.ts",
-      "ui/src/react/filter-bar/assistant-filter-ask.props.ts"
+      "ui/src/react/filter-bar/filter-editor.props.ts"
     ]
   },
   "importLine": "import { FilterBar } from \"@stackra/ui/react\";",
@@ -102,34 +102,6 @@
     {
       "events": [
         {
-          "description": "Called with the whole next value, or `undefined` to drop the filter.",
-          "name": "onChange",
-          "required": true,
-          "source": "stackra",
-          "type": "(value: FilterValue | undefined) => void"
-        }
-      ],
-      "name": "FilterEditor",
-      "props": [
-        {
-          "description": "The filter being edited; its kind picks the editor.",
-          "name": "definition",
-          "required": true,
-          "source": "stackra",
-          "type": "FilterDefinition"
-        },
-        {
-          "description": "What the query holds for the filter, or `undefined` when it holds nothing.",
-          "name": "value",
-          "required": true,
-          "source": "stackra",
-          "type": "FilterValue | undefined"
-        }
-      ]
-    },
-    {
-      "events": [
-        {
           "description": "Called once the proposal is applied or discarded (a popover closes).",
           "name": "onDone",
           "required": false,
@@ -152,6 +124,34 @@
           "required": true,
           "source": "stackra",
           "type": "CollectionController<TItem>"
+        }
+      ]
+    },
+    {
+      "events": [
+        {
+          "description": "Called with the whole next value, or `undefined` to drop the filter.",
+          "name": "onChange",
+          "required": true,
+          "source": "stackra",
+          "type": "(value: FilterValue | undefined) => void"
+        }
+      ],
+      "name": "FilterEditor",
+      "props": [
+        {
+          "description": "The filter being edited; its kind picks the editor.",
+          "name": "definition",
+          "required": true,
+          "source": "stackra",
+          "type": "FilterDefinition"
+        },
+        {
+          "description": "What the query holds for the filter, or `undefined` when it holds nothing.",
+          "name": "value",
+          "required": true,
+          "source": "stackra",
+          "type": "FilterValue | undefined"
         }
       ]
     }

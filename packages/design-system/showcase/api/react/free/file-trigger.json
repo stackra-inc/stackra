@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "ef3a3f11972929e3",
+    "hash": "8ac33e18c02fd7fd",
     "propsFiles": [
       "ui/src/react/file-trigger/file-trigger.props.ts",
       "ui/src/react/file-trigger/upload-list.props.ts"
@@ -290,7 +290,7 @@
           "name": "aria-haspopup",
           "required": false,
           "source": "react-aria",
-          "type": "boolean | \"dialog\" | \"menu\" | \"true\" | \"false\" | \"grid\" | \"listbox\" | \"tree\""
+          "type": "boolean | \"dialog\" | \"menu\" | \"true\" | \"false\" | \"listbox\" | \"tree\" | \"grid\""
         },
         {
           "description": "Identifies the element (or elements) that labels the current element.",

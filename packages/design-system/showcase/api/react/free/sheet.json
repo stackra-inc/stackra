@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "42547c9b802ca0ee",
+    "hash": "4177e7235a99e4a4",
     "heroDoc": "vendor/heroui/react/sheet.json",
     "propsFiles": [
       "ui/src/react/sheet/sheet-close.props.ts",
@@ -479,7 +479,7 @@
           "name": "aria-haspopup",
           "required": false,
           "source": "react-aria",
-          "type": "boolean | \"dialog\" | \"menu\" | \"true\" | \"false\" | \"grid\" | \"listbox\" | \"tree\""
+          "type": "boolean | \"dialog\" | \"menu\" | \"true\" | \"false\" | \"listbox\" | \"tree\" | \"grid\""
         },
         {
           "description": "Identifies the element (or elements) that labels the current element.",

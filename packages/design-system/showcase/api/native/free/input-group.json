@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "74394c38144a3472",
+    "hash": "56b846ee5b50f636",
     "heroDoc": "vendor/heroui/native/input-group.json",
     "propsFiles": ["ui/src/native/input-group/input-group.props.ts"]
   },

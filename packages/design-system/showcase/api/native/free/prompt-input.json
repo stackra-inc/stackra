@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "8d9d2c9794e5ff17",
+    "hash": "5fd3b1091694b4ce",
     "propsFiles": ["ui/src/native/prompt-input/prompt-input.props.ts"]
   },
   "importLine": "import { PromptInput } from \"@stackra/ui/native\";",
@@ -51,7 +51,7 @@
           "name": "status",
           "required": false,
           "source": "stackra",
-          "type": "\"error\" | \"ready\" | \"submitted\" | \"streaming\""
+          "type": "\"ready\" | \"error\" | \"submitted\" | \"streaming\""
         },
         {
           "description": "The hint in the empty box. Defaults to the catalogue's \"Ask anything…\".",

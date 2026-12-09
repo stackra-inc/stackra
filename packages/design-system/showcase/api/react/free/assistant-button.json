@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "56c200918c5ea272",
+    "hash": "79013894cb0454fd",
     "propsFiles": ["ui/src/react/assistant-button/assistant-button.props.ts"]
   },
   "importLine": "import { AssistantButton } from \"@stackra/ui/react\";",
@@ -136,7 +136,7 @@
           "name": "status",
           "required": false,
           "source": "stackra",
-          "type": "\"error\" | \"idle\" | \"ready\" | \"working\""
+          "type": "\"idle\" | \"working\" | \"ready\" | \"error\""
         },
         {
           "description": "True to refuse presses.",
@@ -206,7 +206,7 @@
           "name": "aria-haspopup",
           "required": false,
           "source": "react-aria",
-          "type": "boolean | \"dialog\" | \"menu\" | \"true\" | \"false\" | \"grid\" | \"listbox\" | \"tree\""
+          "type": "boolean | \"dialog\" | \"menu\" | \"true\" | \"false\" | \"listbox\" | \"tree\" | \"grid\""
         },
         {
           "description": "Defines a string value that labels the current element.",

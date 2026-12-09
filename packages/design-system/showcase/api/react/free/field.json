@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "e9be5a324c7a3050",
+    "hash": "de5b7400650ee70c",
     "propsFiles": [
       "ui/src/react/field/field-combo-box.props.ts",
       "ui/src/react/field/field-select.props.ts",
@@ -101,6 +101,13 @@
           "type": "boolean"
         },
         {
+          "description": "The field's path in the schema form, such as `lines.0.quantity`.",
+          "name": "name",
+          "required": true,
+          "source": "stackra",
+          "type": "string"
+        },
+        {
           "description": "Text shown while the field is empty; it hints at what to pick and never replaces the label.",
           "name": "placeholder",
           "required": false,
@@ -155,13 +162,6 @@
           "required": false,
           "source": "stackra",
           "type": "boolean"
-        },
-        {
-          "description": "The field's path in the schema form, such as `lines.0.quantity`.",
-          "name": "name",
-          "required": true,
-          "source": "stackra",
-          "type": "string"
         },
         {
           "description": "The choices, such as the rows of a search.",
@@ -459,6 +459,13 @@
           "type": "ReactNode"
         },
         {
+          "description": "The field's path in the schema form, such as `lines.0.quantity`.",
+          "name": "name",
+          "required": true,
+          "source": "stackra",
+          "type": "string"
+        },
+        {
           "description": "Text shown while nothing is chosen; it hints at what to pick and never replaces the label.",
           "name": "placeholder",
           "required": false,
@@ -485,13 +492,6 @@
           "required": false,
           "source": "stackra",
           "type": "boolean"
-        },
-        {
-          "description": "The field's path in the schema form, such as `lines.0.quantity`.",
-          "name": "name",
-          "required": true,
-          "source": "stackra",
-          "type": "string"
         },
         {
           "description": "The choices, in order.",

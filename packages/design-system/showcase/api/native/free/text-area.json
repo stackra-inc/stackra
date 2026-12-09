@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "bb48500bd1680cb8",
+    "hash": "59a359123610fe8f",
     "heroDoc": "vendor/heroui/native/text-area.json",
     "propsFiles": ["ui/src/native/text-area/text-area.props.ts"]
   },
@@ -78,6 +78,13 @@
           "type": "boolean"
         },
         {
+          "description": "The name the value is submitted under in a form, and the key a form adapter binds.",
+          "name": "name",
+          "required": false,
+          "source": "stackra",
+          "type": "string"
+        },
+        {
           "description": "Hint text drawn inside the empty input. It never replaces the label: it is gone once the user types.",
           "name": "placeholder",
           "required": false,
@@ -119,13 +126,6 @@
           "required": false,
           "source": "stackra",
           "type": "boolean"
-        },
-        {
-          "description": "The name the value is submitted under in a form, and the key a form adapter binds.",
-          "name": "name",
-          "required": false,
-          "source": "stackra",
-          "type": "string"
         },
         {
           "description": "Background layer rendered behind the text input.\n- `undefined` (default): renders `Input.Background` when the active\n  library theme registers default background content (e.g. `glass`);\n  the fallback color follows the variant (primary → field token,\n  secondary → default token); otherwise no layer and no wrapper\n- custom node: replaces the default layer entirely and wraps the text\n  input (wrap content in `Input.Background` to keep absolute-fill and\n  clipping)\n- `null`: removes the background layer (bare text input root)",

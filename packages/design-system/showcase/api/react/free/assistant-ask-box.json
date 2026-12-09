@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "e056fb6f657ecbbc",
+    "hash": "e61bff27be7f8fd7",
     "propsFiles": ["ui/src/react/assistant-ask-box/assistant-ask-box.props.ts"]
   },
   "importLine": "import { AssistantAskBox } from \"@stackra/ui/react\";",

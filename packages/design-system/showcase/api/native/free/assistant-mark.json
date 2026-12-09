@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "756e4758031002c0",
+    "hash": "eebcd0538157c7b2",
     "propsFiles": ["ui/src/native/assistant-mark/assistant-mark.props.ts"]
   },
   "importLine": "import { AssistantMark } from \"@stackra/ui/native\";",
@@ -17,12 +17,19 @@
           "type": "string"
         },
         {
+          "description": "This mark's own drawing, in place of the nearest `AssistantIdentityProvider`'s: an element that fills the square, or a\nfunction of its side and state. Left out, the provider's mark is drawn, else the neutral tile.",
+          "name": "mark",
+          "required": false,
+          "source": "stackra",
+          "type": "AssistantMarkSlot"
+        },
+        {
           "default": "idle",
-          "description": "`working` scans the eyes (still under reduced motion), `error` flattens them. Defaults to `idle`.",
+          "description": "`working` pulses the spark (still under reduced motion), `error` flattens it to a bar. Defaults to `idle`.",
           "name": "status",
           "required": false,
           "source": "stackra",
-          "type": "\"error\" | \"idle\" | \"ready\" | \"working\""
+          "type": "\"idle\" | \"working\" | \"ready\" | \"error\""
         },
         {
           "description": "`sm` 16, `md` 20 (the default), `lg` 28.",
