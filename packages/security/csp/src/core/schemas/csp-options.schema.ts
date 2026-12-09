@@ -2,17 +2,24 @@
  * Stackra file contract:
  * Purpose: `CspOptions`, the fields of `CspConfig`: the sources a host adds to `connect-src`, `frame-src` and
  *          `img-src`, whether the policy is sent report-only, and the other security headers every response carries
- *          (HSTS, the referrer policy and the features the permissions policy allows), and who may frame which path.
+ *          (HSTS, the referrer policy and the features the permissions policy allows), who may frame which path, the
+ *          running environment and the dated waiver of the deployed-environment refusals (STA-3920).
  * Boundary: a plain shape class with defaults (no additions, enforcing, HSTS on for two years with subdomains, a strict
  *           referrer policy, every baseline feature off). Additions only: there is no field for `script-src` or
  *           `style-src` (both are nonce-based) or for any fixed directive or header. It registers this package's own
- *           schema for itself when the module loads.
+ *           schema for itself when the module loads. Dev and test take any value; a deployed environment
+ *           (`STACKRA_ENVIRONMENT` `preview`, `staging` or `production`, as `readEnvironment` of @stackra/config
+ *           settles it) refuses `reportOnly: true` and an HSTS max-age under one year at boot, unless `waiver` is set
+ *           and its `until` day has not passed.
  * Runtime: isomorphic
- * Governing contract: ADR 0294 (decisions 19 and 26); ADR 0237 (edge headers); owner round 3 #34.
+ * Governing contract: ADR 0294 (decisions 19 and 26); ADR 0237 (edge headers); ADR 0334 (rule 12, note of
+ *                     2026-12-09); ADR 0296 (amendment 2026-11-26); owner round 3 #34; STA-2844; STA-3920.
  */
+import { StackraEnvironment } from "@stackra/config";
 import { Field, Int, registerSchemas, Schema } from "@stackra/validation";
 
 import { CSP_OPTIONS_SCHEMA } from "#core/constants/csp-options-schema.constant";
+import type { CspWaiver } from "#core/types/csp-waiver.type";
 import type { PermissionsFeature } from "#core/types/permissions-feature.type";
 import type { ReferrerPolicy } from "#core/types/referrer-policy.type";
 
@@ -23,7 +30,10 @@ import type { ReferrerPolicy } from "#core/types/referrer-policy.type";
  * export class CspConfig extends Config({ schema: CspOptions }) {}
  */
 export class CspOptions extends Schema {
-  /** `Strict-Transport-Security` max-age in seconds; `0` tells browsers to forget an earlier HSTS answer. */
+  /**
+   * `Strict-Transport-Security` max-age in seconds; `0` tells browsers to forget an earlier HSTS answer. Dev and test
+   * take any value; a deployed environment refuses less than one year (31,536,000) unless `waiver` is set.
+   */
   @Int({
     min: 0,
   })
@@ -59,6 +69,15 @@ export class CspOptions extends Schema {
   @Field(CSP_OPTIONS_SCHEMA.shape.thirdPartyScripts)
   thirdPartyScripts: Record<string, string> = {};
 
+  /**
+   * A dated waiver of the two deployed-environment refusals: `{ reason: "why", until: "2026-12-31" }`. It holds
+   * through the end of `until` (UTC); after that day the refusals apply again, so a rollout that runs report-only for
+   * a while has to renew it in review. Unset by default.
+   */
+  // reason: a nested options object with no shape class; the package's own shipped schema says it
+  @Field(CSP_OPTIONS_SCHEMA.shape.waiver)
+  waiver?: CspWaiver;
+
   /** `connect-src` additions beyond the origins the runtime passes (the API gateway, realtime). */
   extraConnectSrc: string[] = [];
 
@@ -68,7 +87,10 @@ export class CspOptions extends Schema {
   /** `img-src` additions, such as the media CDN; the document head also preconnects to them. */
   extraImgSrc: string[] = [];
 
-  /** Send `Content-Security-Policy-Report-Only`: violations are reported and nothing is blocked. */
+  /**
+   * Send `Content-Security-Policy-Report-Only`: violations are reported and nothing is blocked (`frame-ancestors`
+   * included). A deployed environment refuses it unless `waiver` is set.
+   */
   reportOnly = false;
 
   /** HSTS covers every subdomain of the host too. */
@@ -76,6 +98,13 @@ export class CspOptions extends Schema {
 
   /** Ask to be in the browsers' HSTS preload list; only once every subdomain serves HTTPS. */
   hstsPreload = false;
+
+  /**
+   * The running environment, read from `STACKRA_ENVIRONMENT` in the runtime only (never a runway or test value: the
+   * values layer refuses it, STA-2844). Outside dev and test (`isDeployedEnvironment`) `reportOnly` and a short HSTS
+   * max-age fail boot.
+   */
+  environment: StackraEnvironment = StackraEnvironment.Dev;
 }
 
 registerSchemas([[CspOptions, CSP_OPTIONS_SCHEMA]]);
