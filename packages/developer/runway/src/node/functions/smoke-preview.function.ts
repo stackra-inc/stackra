@@ -12,7 +12,7 @@
  */
 import { join } from "node:path";
 
-import { EdgeKvPrefix } from "@stackra/app/contracts";
+import { EdgeKvPrefix } from "@stackra/contracts";
 
 import { RunwayInvalidError } from "#core/errors/runway-invalid.error";
 import { RunwaySmokeFailedError } from "#core/errors/runway-smoke-failed.error";

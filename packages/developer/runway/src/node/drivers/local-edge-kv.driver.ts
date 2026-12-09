@@ -11,7 +11,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 
-import { EdgeKvWriter } from "@stackra/app/contracts";
+import { EdgeKvWriter } from "@stackra/contracts";
 import { Driver } from "@stackra/container";
 
 import { PREVIEW_SERVE_SETTINGS } from "#node/constants/preview-serve-settings.constant";

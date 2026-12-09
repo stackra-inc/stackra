@@ -7,7 +7,7 @@
  * Runtime: node
  * Governing contract: owner decision D6; app-shells 16 (points 3 and 4).
  */
-import type { EdgeKvWriter } from "@stackra/app/contracts";
+import type { EdgeKvWriter } from "@stackra/contracts";
 
 import type { CanaryPromotion } from "#node/types/canary-promotion.type";
 import type { CanarySample } from "#node/types/canary-sample.type";

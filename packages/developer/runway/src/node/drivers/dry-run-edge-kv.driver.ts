@@ -7,7 +7,7 @@
  * Runtime: node
  * Governing contract: ADR 0437 (the KV copy); ADR 0481 (dry runs).
  */
-import { EdgeKvWriter } from "@stackra/app/contracts";
+import { EdgeKvWriter } from "@stackra/contracts";
 import { Driver } from "@stackra/container";
 
 /** One recorded call. */

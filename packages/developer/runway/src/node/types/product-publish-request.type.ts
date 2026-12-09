@@ -9,7 +9,7 @@
  * Governing contract: ADR 0436 (decisions 4 and 10); ADR 0437; app-shells 4.2, 5.3, 8.3, 15 (point 7) and 16
  *                     (points 4 and 7); owner decisions D2, D6 and D9; ADR 0323 and R-59 (scope).
  */
-import type { EdgeKvWriter } from "@stackra/app/contracts";
+import type { EdgeKvWriter } from "@stackra/contracts";
 
 import type { RunwayEnvironment } from "#core/enums/runway-environment.enum";
 import type { AppLinkKeys } from "#node/types/app-link-keys.type";

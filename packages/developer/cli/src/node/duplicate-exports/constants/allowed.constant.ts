@@ -133,4 +133,16 @@ export const ALLOWED: Readonly<Record<string, string>> = Object.freeze({
     "@stackra/gen writes worker-facts.json and @stackra/runway parses it with its own zod schema; neither package depends on the other, and a shared test parses gen's fixture with runway's schema so the shapes stay equal",
   WorkerVersionProof:
     "@stackra/app's interface of the version binding, header and route a Worker answers with vs @stackra/runway's enum of the proofs a deploy checks (header, route); different things",
+  // The dev token signer (STA-3917): the CLI keeps its own copy of @stackra/app's, so `pnpm dlx @stackra/cli` does not
+  // install the app runtime.
+  createDevIssuerKey:
+    "the CLI signs dev tokens without installing the @stackra/app runtime (STA-3917, slim CLI); the app keeps the verifier, and the CLI's dev-issuer.constant.test.ts holds the copy equal to the app's",
+  DEV_ISSUER:
+    "the CLI signs dev tokens without installing the @stackra/app runtime (STA-3917, slim CLI); the app keeps the verifier, and the CLI's dev-issuer.constant.test.ts holds the copy equal to the app's",
+  DevIssuerKey:
+    "the CLI signs dev tokens without installing the @stackra/app runtime (STA-3917, slim CLI); the app keeps the verifier, and the CLI's dev-issuer.constant.test.ts holds the copy equal to the app's",
+  DevTokenClaims:
+    "the CLI signs dev tokens without installing the @stackra/app runtime (STA-3917, slim CLI); the app keeps the verifier, and the CLI's dev-issuer.constant.test.ts holds the copy equal to the app's",
+  mintDevToken:
+    "the CLI signs dev tokens without installing the @stackra/app runtime (STA-3917, slim CLI); the app keeps the verifier, and the CLI's dev-issuer.constant.test.ts holds the copy equal to the app's",
 });

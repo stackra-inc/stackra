@@ -10,7 +10,7 @@
  * Runtime: node
  * Governing contract: ADR 0515 (decisions 4 and 5); ADR 0206 (amendment of 2026-11-26: the dev issuer); ADR 0437.
  */
-import { mintDevToken } from "@stackra/app";
+import { mintDevToken } from "#node/dev-issuer/functions/mint-dev-token.function";
 import { Realm } from "@stackra/contracts";
 import { RunwayEnvironment, STACKRA_LINE_OWNER } from "@stackra/runway";
 import { buildProduct, previewServe } from "@stackra/runway/node";

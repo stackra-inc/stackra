@@ -6,7 +6,8 @@
   "extends": ["//"],
   "tags": ["tier:lib", "category:developer", "runtime:node"],
   // The consumer-gate tests read the committed matrix and allow-list; the build ships core's scaffold templates
-  // (dist/scaffold-templates) and the scaffold tests render them, so a template change rebuilds and retests.
+  // (dist/scaffold-templates) and the scaffold tests render them, so a template change rebuilds and retests. The install
+  // guard (install-closure.function.test.ts, STA-3917) reads the lockfile, so a lockfile change retests too.
   "tasks": {
     "build": {
       "inputs": ["$TURBO_DEFAULT$", "../../../tools/scaffold/templates/**"],
@@ -16,6 +17,7 @@
         "$TURBO_DEFAULT$",
         "../../../tools/consumer-gate/*.yaml",
         "../../../tools/scaffold/templates/**",
+        "../../../pnpm-lock.yaml",
       ],
     },
   },

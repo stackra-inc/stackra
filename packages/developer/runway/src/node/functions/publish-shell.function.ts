@@ -10,7 +10,7 @@
  * Governing contract: app-shells 4.1 (step 4), 5.3 and 16 (point 3: the shells get their own canary); owner
  *                     decision D6; ADR 0323 and R-59 (scope).
  */
-import { EdgeKvPrefix } from "@stackra/app/contracts";
+import { EdgeKvPrefix } from "@stackra/contracts";
 
 import { RunwayInvalidError } from "#core/errors/runway-invalid.error";
 import type { RunwayIssue } from "#core/types/runway-issue.type";

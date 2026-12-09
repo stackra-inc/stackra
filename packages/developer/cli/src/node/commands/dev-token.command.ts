@@ -22,7 +22,8 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 
-import { DEV_ISSUER, mintDevToken } from "@stackra/app";
+import { DEV_ISSUER } from "#node/dev-issuer/constants/dev-issuer.constant";
+import { mintDevToken } from "#node/dev-issuer/functions/mint-dev-token.function";
 import { Command, Option, type CommandIo } from "@stackra/console";
 import { Realm } from "@stackra/contracts";
 import { Int, List, Str } from "@stackra/validation";

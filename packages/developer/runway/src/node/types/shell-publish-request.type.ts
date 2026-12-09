@@ -7,7 +7,7 @@
  * Runtime: node
  * Governing contract: app-shells 4.1 (step 4), 15 (point 7) and 16 (point 3); owner decision D6.
  */
-import type { EdgeKvWriter } from "@stackra/app/contracts";
+import type { EdgeKvWriter } from "@stackra/contracts";
 
 import type { EdgeShellRelease } from "#node/types/edge-shell-release.type";
 

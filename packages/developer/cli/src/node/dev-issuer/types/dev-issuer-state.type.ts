@@ -6,7 +6,7 @@
  * Runtime: node
  * Governing contract: ADR 0206 (amendment of 2026-11-26: the dev issuer); STA-2795.
  */
-import type { DevIssuerKey } from "@stackra/app";
+import type { DevIssuerKey } from "#node/dev-issuer/types/dev-issuer-key.type";
 
 /** A workspace's dev sign-in. */
 export interface DevIssuerState {

@@ -17,7 +17,7 @@
  *                     environment comes from the runtime only); ADR 0170 (decision 5: `dev` is a developer machine);
  *                     STA-2795; STA-2844; STA-2810; STA-2829.
  */
-import { DEV_ISSUER } from "@stackra/app";
+import { DEV_ISSUER } from "#node/dev-issuer/constants/dev-issuer.constant";
 import { ENVIRONMENT_VARIABLE } from "@stackra/config";
 
 import { devScopeIdOf } from "#node/dev-issuer/functions/dev-scope-id-of.function";

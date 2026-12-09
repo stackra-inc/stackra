@@ -11,7 +11,7 @@
  * Governing contract: ADR 0437 (the KV copy); app-shells 5.3 and 16 (point 10); ADR 0352 (decision 3: a provider
  *                     runs the destination's own CLI).
  */
-import { EdgeKvWriter } from "@stackra/app/contracts";
+import { EdgeKvWriter } from "@stackra/contracts";
 import { Driver } from "@stackra/container";
 
 import { EDGE_PUBLISH_SETTINGS } from "#node/constants/edge-publish-settings.constant";
