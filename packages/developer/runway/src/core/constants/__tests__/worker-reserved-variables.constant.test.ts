@@ -26,7 +26,13 @@ describe("WORKER_RESERVED_VARIABLES", () => {
     expect(WORKER_RESERVED_VARIABLES).toEqual([
       "STACKRA_WORKER_PLATFORM",
       "STACKRA_WORKER_DEV_RUN",
+      "STACKRA_DEV_ISSUER_KEYS",
     ]);
+  });
+
+  it("refuses the dev issuer's key set as a plain var or a secret (STA-3978)", () => {
+    expect(parse({ vars: ["STACKRA_DEV_ISSUER_KEYS"] }).success).toBe(false);
+    expect(parse({ secrets: ["STACKRA_DEV_ISSUER_KEYS"] }).success).toBe(false);
   });
 
   it("refuses the dev run marker as a plain var or a secret, so a deployed Worker never seeds (STA-3793)", () => {

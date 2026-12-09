@@ -292,7 +292,10 @@ config:
 `BearerTokenGuard` (order -50, after rate limits and before tenant state, ADR 0437 decision 8) lets a request through
 only with `Authorization: Bearer <jwt>` that `verifyBearerToken` accepts: RS256 or ES256 (Web Crypto; `none`, HS* and
 a key whose type does not fit are refused), `iss` equal to `BearerConfig.issuer`, `aud` naming `BearerConfig.audience`,
-`exp` and `nbf` within `leewaySeconds` (60). The keys come from the bound `JsonWebKeys` port: the `oidc` driver reads
+`exp` and `nbf` within `leewaySeconds` (60), a lifetime (`exp` minus `iat`) of at most `maxLifetimeSeconds` (43,200,
+ZITADEL's default; set it to the issuer's access-token lifetime), and an access token only: a header `typ` other than
+`at+jwt` or `JWT`, any `crit` header, and the ID-token claims `nonce`, `at_hash` and `c_hash` are refused (STA-3978).
+The keys come from the bound `JsonWebKeys` port: the `oidc` driver reads
 the issuer's discovery document and key set, caches it for `keysSeconds` (3600) and refetches once on an unknown `kid`
 (at most every 30 seconds). A request with no token passes only on one of `publicPaths` (a getter, none by default);
 any failure is `BearerTokenInvalidError` (401, no detail). An issuer that cannot be reached throws its own error.

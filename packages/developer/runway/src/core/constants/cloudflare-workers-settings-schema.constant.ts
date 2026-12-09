@@ -17,7 +17,7 @@
  *          its own public host. Which settings a private member may not have is `checkWorkersGateway`'s, not this
  *          schema's, so a runway written before the gateway still parses for `stackra dev` and the Workers export.
  * Boundary: internal; names only. Values (ids, vars, secrets) come from the deploy job's environment, never runway.yaml.
- *           A var or secret named in `WORKER_RESERVED_VARIABLES` (`STACKRA_WORKER_PLATFORM`, `STACKRA_WORKER_DEV_RUN`)
+ *           A var or secret named in `WORKER_RESERVED_VARIABLES` (`STACKRA_WORKER_PLATFORM`, `STACKRA_WORKER_DEV_RUN`, `STACKRA_DEV_ISSUER_KEYS`)
  *           is refused.
  * Runtime: isomorphic
  * Governing contract: ADR 0352 (decision 1), ADR 0284 (Workers members), ADR 0173 (names in git, values never), ADR 0519; STA-1988;
@@ -56,7 +56,7 @@ const noReserved = (names: readonly string[]): boolean =>
   !names.some((name) => WORKER_RESERVED_VARIABLES.includes(name));
 
 /** The refusal of a reserved name, naming the names and why. */
-const RESERVED_MESSAGE = `${WORKER_RESERVED_VARIABLES.join(", ")} are set only by a local tool: a deployed Worker given one would read as a developer machine or a local dev run`;
+const RESERVED_MESSAGE = `${WORKER_RESERVED_VARIABLES.join(", ")} are set only by a local tool: a deployed Worker given one would read as a developer machine or a local dev run, or take dev sign-in tokens`;
 
 /** One smoke check: an HTTPS URL that must answer 2xx, with an optional bearer read from a variable. */
 const SMOKE_SCHEMA = z.strictObject({

@@ -6,7 +6,8 @@
  *          Path=/` session cookie; a wrong state, a missing sign-in cookie, a replayed code (`invalid_grant`) and a
  *          wrong nonce set no session; the session route and `sessionOf` answer the user (and `sid`) or nothing, and refuse a forged cookie; logout
  *          needs the CSRF header, calls `IdpAdmin.endSession` with the token's `sid`, clears the cookie and answers
- *          the provider's end-session URL, and keeps the cookie when the provider fails.
+ *          the provider's end-session URL, and keeps the cookie when the provider fails. A login link adds only the
+ *          app's own scopes or an external provider's selection (STA-3978).
  * Boundary: test only; `fetch` is stubbed as the provider and `IdpAdmin` is the memory driver, so nothing reaches a
  *           network.
  * Runtime: node (vitest)
@@ -208,6 +209,21 @@ describe("BffService", () => {
     const response = await service.handle(get(`login?returnTo=${encodeURIComponent(returnTo)}`));
     expect(response.status).toBe(400);
     expect(response.headers.get("location")).toBeNull();
+  });
+
+  it("refuses a login link that adds a scope this app never asks for (STA-3978)", async () => {
+    stubProvider(() => new Response(null, { status: 500 }));
+    const { service } = setup();
+    for (const scope of [
+      "urn:zitadel:iam:org:project:id:zitadel:aud",
+      "urn:zitadel:iam:org:idp:id:9 urn:zitadel:iam:user:resourceowner",
+      "urn:zitadel:iam:org:idp:id:9/../x",
+    ])
+      expect((await service.handle(get(`login?scope=${encodeURIComponent(scope)}`))).status).toBe(
+        400,
+      );
+    // a scope the app asks for anyway passes
+    expect((await service.handle(get("login?scope=openid%20email"))).status).toBe(302);
   });
 
   it("accepts a return URL on a wildcard origin", async () => {

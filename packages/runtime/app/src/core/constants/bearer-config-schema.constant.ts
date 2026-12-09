@@ -21,5 +21,7 @@ export const BEARER_CONFIG_SCHEMA = z.object({
   audience: z.string().default(""),
   leewaySeconds: z.number().int().min(0).max(300).default(60),
   keysSeconds: z.number().int().min(60).max(86_400).default(3600),
+  // the longest an access token may live (exp minus iat); ZITADEL's own default is 12 hours (STA-3978)
+  maxLifetimeSeconds: z.number().int().min(60).max(86_400).default(43_200),
   devKeys: z.string().default(""),
 });

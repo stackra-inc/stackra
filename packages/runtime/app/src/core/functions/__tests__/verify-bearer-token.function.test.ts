@@ -4,7 +4,9 @@
  *          key with the right issuer and audience (string or array) inside its times, the leeway included; it refuses
  *          an expired token, a token not valid yet, a wrong audience, a wrong issuer, an unknown `kid`, `alg: none`,
  *          HS256, a key whose type does not fit the algorithm, a tampered payload, a malformed token, and every token
- *          while the issuer or audience is not configured.
+ *          while the issuer or audience is not configured. Access tokens only (STA-3978): a header `typ` other than
+ *          `at+jwt` or `JWT` and any `crit` header are refused, `at+jwt` and no `typ` pass, an ID token's `nonce`,
+ *          `at_hash` or `c_hash` is refused, and a lifetime over `maxLifetimeSeconds` is refused when one is set.
  * Boundary: test only; real Web Crypto key pairs generated per run, and a key source over them.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022; ADR 0269; ADR 0206 (decision 8); RFC 7515; RFC 8725.
@@ -51,9 +53,13 @@ const jwks: Record<string, JsonWebKey> = {
 /** A token signed with the RSA (RS256) or EC (ES256) key, `kid` naming the key. */
 async function token(
   claims: Record<string, unknown>,
-  { alg = "RS256", kid = alg === "ES256" ? "ec" : "rsa" }: { alg?: string; kid?: string } = {},
+  {
+    alg = "RS256",
+    kid = alg === "ES256" ? "ec" : "rsa",
+    header = { typ: "JWT" },
+  }: { alg?: string; kid?: string; header?: Record<string, unknown> } = {},
 ): Promise<string> {
-  const signing = `${b64({ alg, kid, typ: "JWT" })}.${b64(claims)}`;
+  const signing = `${b64({ alg, kid, ...header })}.${b64(claims)}`;
   const data = new TextEncoder().encode(signing);
   const signature =
     alg === "ES256"
@@ -64,7 +70,10 @@ async function token(
 
 const valid = { iss: ISSUER, aud: AUDIENCE, sub: "u1", exp: SECONDS + 300, iat: SECONDS };
 
-const verify = (jwt: string, overrides: Partial<{ issuer: string; audience: string }> = {}) =>
+const verify = (
+  jwt: string,
+  overrides: Partial<{ issuer: string; audience: string; maxLifetimeSeconds: number }> = {},
+) =>
   verifyBearerToken(jwt, {
     issuer: ISSUER,
     audience: AUDIENCE,
@@ -73,6 +82,35 @@ const verify = (jwt: string, overrides: Partial<{ issuer: string; audience: stri
     keys: async (kid) => jwks[kid] ?? null,
     ...overrides,
   });
+
+describe("verifyBearerToken access tokens only (STA-3978)", () => {
+  it("accepts typ at+jwt, its media type, JWT, and no typ", async () => {
+    for (const header of [{ typ: "at+jwt" }, { typ: "application/at+jwt" }, { typ: "jwt" }, {}])
+      expect(await verify(await token(valid, { header }))).toEqual(valid);
+  });
+
+  it("refuses any other typ, and a typ that is not a string", async () => {
+    for (const header of [{ typ: "id_token+jwt" }, { typ: "dpop+jwt" }, { typ: 1 }])
+      expect(await verify(await token(valid, { header }))).toBeUndefined();
+  });
+
+  it("refuses a header that names a crit extension", async () => {
+    const header = { typ: "JWT", crit: ["exp"], exp: SECONDS + 300 };
+    expect(await verify(await token(valid, { header }))).toBeUndefined();
+  });
+
+  it("refuses an ID token passed as an access token", async () => {
+    for (const marker of [{ nonce: "n-1" }, { at_hash: "h" }, { c_hash: "h" }])
+      expect(await verify(await token({ ...valid, ...marker }))).toBeUndefined();
+  });
+
+  it("refuses a token that lives longer than maxLifetimeSeconds, when one is set", async () => {
+    const long = { ...valid, iat: SECONDS - 3600, exp: SECONDS + 3600 };
+    expect(await verify(await token(long))).toEqual(long);
+    expect(await verify(await token(long), { maxLifetimeSeconds: 7200 })).toEqual(long);
+    expect(await verify(await token(long), { maxLifetimeSeconds: 900 })).toBeUndefined();
+  });
+});
 
 describe("verifyBearerToken", () => {
   it("returns the claims of a valid RS256 token", async () => {

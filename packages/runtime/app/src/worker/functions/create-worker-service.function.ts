@@ -68,6 +68,7 @@ import { WorkerHandlerMissingError } from "#worker/errors/worker-handler-missing
 import { answerWorkerCall } from "#worker/functions/answer-worker-call.function";
 import { answerWorkerVersion } from "#worker/functions/answer-worker-version.function";
 import { matchWorkerRoute } from "#worker/functions/match-worker-route.function";
+import { refuseDeployedDevSignIn } from "#worker/functions/refuse-deployed-dev-sign-in.function";
 import { resolveWorkerEnv } from "#worker/functions/resolve-worker-env.function";
 import { runRequestGuards } from "#worker/functions/run-request-guards.function";
 import { workerVersionOf } from "#worker/functions/worker-version-of.function";
@@ -267,7 +268,11 @@ export function createWorkerService(
       const { container } = booted;
       try {
         // Dev sign-in keys outside dev fail the boot, judged by the reader's answer (STA-2795), as on the engine.
-        if (container.has(BearerConfig)) devIssuerKeys(container.get(BearerConfig), environment);
+        if (container.has(BearerConfig)) {
+          devIssuerKeys(container.get(BearerConfig), environment);
+          // and never beside a deployed issuer: a Worker's environment is a binding a deploy could carry (STA-3978)
+          refuseDeployedDevSignIn(container.get(BearerConfig));
+        }
         await options.boot?.(container, invocation);
       } catch (error) {
         await container.close();
