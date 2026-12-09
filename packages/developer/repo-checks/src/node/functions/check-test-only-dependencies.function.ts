@@ -31,7 +31,9 @@ function packageOf(specifier: string): string {
 
 /** A source of the member: its path from the repository root and its text. */
 interface MemberSource {
+  /** The file's path from the repository root (`packages/data/search/src/x.ts`). */
   readonly path: string;
+  /** The file's whole text, which the import specifiers are read from. */
   readonly text: string;
 }
 
