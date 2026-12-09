@@ -2,15 +2,17 @@
  * Stackra file contract:
  * Purpose: proves `scope.scope_nodes` is a platform table with one reader outside its owner (ADR 0239, amendment of
  *          2026-11-07, item 2 and its allowed system readers): no source file under `packages/` names the table, its
- *          model, its service or its Postgres driver, except the scope package that owns it, `CallIsolationDriver` and
- *          the audit's `PLATFORM_TABLES` row, which names it with its reason and reads nothing;
+ *          model, its service or its Postgres driver, except the scope package that owns it, `CallIsolationDriver`,
+ *          the audit's `PLATFORM_TABLES` row, which names it with its reason and reads nothing, and the tenant
+ *          directory's files (ADR 0541, decision 2), which name only the scope package's own service;
  *          the `ScopeTree` port, which that driver reads through, has exactly the readers the amendment names, so a new
  *          one fails here until the ADR names it; and no file in an `actions/`, `queries/` or `listeners/` folder names
  *          the port, except the one exception the amendment names.
  * Boundary: test only; reads the repository's `packages/` sources with node:fs (no `node_modules`, `dist`, `.stackra`,
  *           `.cache`, `__tests__` or `*.test.*` file), never a database.
  * Runtime: node (vitest)
- * Governing contract: ADR 0239 (amendment of 2026-11-07); ADR 0327 (decision 8); ADR 0022 (test placement).
+ * Governing contract: ADR 0239 (amendment of 2026-11-07); ADR 0541 (decision 2); ADR 0327 (decision 8); ADR 0022
+ *                     (test placement).
  */
 import { readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
@@ -24,6 +26,20 @@ const OWNER = "packages/security/scope/";
 const DRIVER = "packages/security/tenancy/src/node/drivers/call-isolation.driver.ts";
 /** The audit's platform list, which names the table with its reason and reads nothing (ADR 0239 amendment, item 2). */
 const AUDIT = "packages/data/database/src/testing/constants/platform-tables.constant.ts";
+/**
+ * The tenant directory's files (ADR 0541, decision 2; STA-2796): creating a tenant adds its scope node and its
+ * directory row in one transaction, and placing a tenant reads its node, both through @stackra/scope's own
+ * `ScopeNodeService` in the caller's transaction, so the scope package still writes the table; `tenantLabelOf` names
+ * the service only in its docblock (the label it makes is one the service never refuses). None names the table, its
+ * model or its Postgres driver.
+ */
+const DIRECTORY = [
+  "packages/security/tenancy/src/core/functions/tenant-label-of.function.ts",
+  "packages/security/tenancy/src/node/services/placed-tenant.service.ts",
+  "packages/security/tenancy/src/node/services/tenant-registry.service.ts",
+];
+/** The table, its model and its Postgres driver: what nothing outside the owner names but the driver and the audit. */
+const TABLE_ITSELF = /\bscope_nodes\b|\bScopeNodeModel\b|\bPostgresScopeTreeDriver\b/;
 // `.cache` holds generated output (gen's golden cache), not source; another package's test rewrites it while this
 // scan runs, so reading it raced (ENOENT) under parallel turbo runs.
 const SKIPPED = new Set(["node_modules", "dist", ".stackra", "__tests__", ".turbo", ".cache"]);
@@ -90,8 +106,12 @@ describe("scope.scope_nodes readers", () => {
     expect(files).toContain(DRIVER);
   });
 
-  it("is named outside the scope package only by the isolation driver and the audit's platform list", () => {
-    expect(namingFiles(files, TABLE)).toEqual([AUDIT, DRIVER].sort());
+  it("is named outside its package only by the isolation driver, the audit and the tenant directory", () => {
+    expect(namingFiles(files, TABLE)).toEqual([AUDIT, DRIVER, ...DIRECTORY].sort());
+  });
+
+  it("is reached by the tenant directory only through the scope package's own service", () => {
+    expect(namingFiles(DIRECTORY, TABLE_ITSELF)).toEqual([]);
   });
 
   it("is read through the ScopeTree port only by the consumers the ADR names", () => {

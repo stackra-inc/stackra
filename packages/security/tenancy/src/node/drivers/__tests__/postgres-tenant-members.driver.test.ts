@@ -28,7 +28,8 @@ import type { MembershipService } from "#node/services/membership.service";
 
 const TENANT = "scp_01j9z3k4m5n6p7q8r9s0t1v2a1" as PublicId<"scp">;
 const MEMBER = "mbr_01j9z3k4m5n6p7q8r9s0t1v2m1" as PublicId<"mbr">;
-const INVITE = "inv_01j9z3k4m5n6p7q8r9s0t1v2i1" as PublicId<"inv">;
+// A well-formed id: the driver reads a cursor only in Crockford's base32, which has no "i", "l", "o" or "u".
+const INVITE = "inv_01j9z3k4m5n6p7q8r9s0t1v2n1" as PublicId<"inv">;
 const NOW = new Date("2026-12-06T10:00:00.000Z");
 
 /** A clock stopped at `NOW`. */
