@@ -4,7 +4,7 @@
  *          the shape compiler, wiring, the member module, entries, the entity files, registrations, boot, the inbound
  *          webhook route, a service's HTTP adapter (`emitEncoreHttp`, STA-1385) and Encore database (`emitEncoreDatabase`, stackra-250), prefixes, an app's route tables and
  *          blocks (with `registerResources` and the resource label keys), a service's Encore wiring suite and the config
- *          that runs it (`emitEncoreWiringTest`, `ENCORE_WIRING_TEST`, `ENCORE_WIRING_CONFIG`, STA-2838), the generated service clients, the setting keys
+ *          that runs it (`emitEncoreWiringTest`, `ENCORE_WIRING_TEST`, `ENCORE_WIRING_CONFIG`, STA-2838), which files are engine output (`isEngineOutput`, ADR 0091 amendment of 2026-12-09), the generated service clients, the setting keys
  *          (`#stackra/settings`, stackra-209), the class-component facade (`#stackra/ui`, STA-2069), the tool configs,
  *          the product's API gateway Worker (`emitGatewayWorker`, `GATEWAY_FILES`, STA-3827),
  *          the openapi projection, the docs-site target, its `DocsConfig` base and the docs member's `navigationOfMeta`, the public id prefix registry and
@@ -99,6 +99,7 @@ export { GATEWAY_FILES } from "#core/constants/gateway-files.constant";
 export { emitGatewayWorker } from "#core/functions/emit-gateway-worker.function";
 export type { GatewayWorkerPlan } from "#core/types/gateway-worker-plan.type";
 export { emitWorkerRoutes } from "#core/functions/emit-worker-routes.function";
+export { isEngineOutput } from "#core/functions/is-engine-output.function";
 export { isWorkerLoadable } from "#core/functions/is-worker-loadable.function";
 export { workerConfigValues } from "#core/functions/worker-config-values.function";
 export { WORKER_CRON_DEFAULTS } from "#core/constants/worker-cron-defaults.constant";

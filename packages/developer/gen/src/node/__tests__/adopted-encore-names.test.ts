@@ -24,8 +24,8 @@ const FIXTURE = fileURLToPath(
   new URL("../../../__golden__/adopted-encore-names/", import.meta.url),
 );
 
-/** The generated Encore service folder of the converted shop, in the expected tree. */
-const GENERATED = join(FIXTURE, "expected/services/shop/stackra-encore/shop");
+/** The generated Encore service folder of the converted shop, in the expected engine root (ADR 0091, 2026-12-09). */
+const GENERATED = join(FIXTURE, "expected/.engine/services/shop/stackra-encore/shop");
 
 /** Each Encore declaration's name, as `<kind> <name>`, and each route, as `route <method> <path>`. */
 const DECLARATIONS: readonly (readonly [string, RegExp])[] = [

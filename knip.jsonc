@@ -476,14 +476,13 @@
       "project": ["src/**/*.ts"],
     },
     "services/*": {
-      // gen finds the root module by name (ADR 0294 R12); a v2 service still names it in `stackra.module`.
-      // stackra-encore/: the Encore services gen writes outside .stackra (ADR 0091, amendment of 2026-11-10), the
-      // service's only encore.dev imports.
-      "entry": ["src/*.module.ts", ".stackra/**/*.{ts,tsx}", "stackra-encore/**/*.ts"],
+      // gen finds the root module by name (ADR 0294 R12); a v2 service still names it in `stackra.module`. The
+      // engine tree (the service's encore.dev imports) is written outside the source tree (ADR 0091, amendment of
+      // 2026-12-09), so knip never sees it.
+      "entry": ["src/*.module.ts", ".stackra/**/*.{ts,tsx}"],
       "project": ["src/**/*.ts"],
-      // encore.dev: only the generated stackra-encore/ files import it, and they exist only after `stackra gen`, so a
-      // checkout where gen has not run (a fresh clone, knip before the build) sees no import. The generated service
-      // needs it at run time; it is never unused.
+      // encore.dev: only the engine tree imports it, and gen writes that outside the source tree (ADR 0091, amendment
+      // of 2026-12-09), so knip sees no import. The generated service needs it at run time; it is never unused.
       "ignoreDependencies": [
         "encore.dev",
         // The test peers the service template declares for a member with data (STA-2877): `usePostgres` and the

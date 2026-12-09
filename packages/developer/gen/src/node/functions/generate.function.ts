@@ -21,10 +21,17 @@
  *           not checked, since gen does not apply hatches yet. A docs app (`src/config/docs.config.ts`) and, since
  *           ADR 0514 amendment of 2026-11-09, a docs member (`"stackra": { "kind": "docs" }`, the second input) take
  *           the docs-site run instead (`generateDocsSite`, STA-1316): it has no module graph, writes only
- *           `.stackra/site/`, and its manifest pass writes nothing. A service's full run also writes
- *           `encore.app` at the member root with an empty id (a root runway that still carries the engine block
- *           removed in 0.34.0 is `runway_engine_block_removed`, V13), and any run refuses an `encore.app` at the
- *           repository root (`service_app_stray`, STA-1322).
+ *           `.stackra/site/`, and its manifest pass writes nothing. A service's full run also produces its engine
+ *           tree (`isEngineOutput`: `encore.app` with an empty id, `stackra-encore/<member>/` with the engine's copy of
+ *           the compiled migrations, the wiring suite and its config; a root runway that still carries the engine
+ *           block removed in 0.34.0 is `runway_engine_block_removed`, V13), and any run refuses an `encore.app` at the
+ *           repository root (`service_app_stray`, STA-1322). The engine tree is never written into the member and
+ *           never compared by `--check` (ADR 0091, amendment of 2026-12-09): with `engine` it is written into that
+ *           engine root outside the source tree (`writeEngineTree`, links to the member beside it), and without it
+ *           it is dropped. What an older Stackra left in the member (gen's files in `stackra-encore/`, its
+ *           `encore.app`, the wiring suite and config under `.stackra/`) is deleted by a write run and refused by
+ *           `--check` (`engine_output_in_member`), so a commit that still carries it fails the Quality Gate; a file
+ *           there gen did not write is kept and named in the warning `generated_folder_authored_file`.
  *           A service inside an existing Encore app (an `encore.app` between it and the repository root, STA-2932) is
  *           that app's service: it gets no `encore.app` (a leftover one of gen's is deleted, any other is refused as
  *           `service_app_nested`), it writes the app's tsconfig.json `paths` block of every Stackra member's `#`
@@ -46,9 +53,9 @@
  *           host app on a probe path (`probe_path_taken`, `probePathsInHost`; its own routes are `checkProbePaths`'),
  *           STA-3274.
  *           A service's full run also writes its compiled migrations to `.stackra/migrations` (`compileMigrations`,
- *           stackra-248) and their copies to `stackra-encore/<member>/migrations`, and removes any `.sql` file in
- *           either it did not produce; both are committed (STA-2788), so `--check` reports a stale, missing or
- *           leftover one, as it does the manifest. A package with migrations of its own also writes and commits their
+ *           stackra-248), committed (STA-2788), and removes any `.sql` file there it did not produce, so `--check`
+ *           reports a stale, missing or leftover one, as it does the manifest; their engine copies go to the engine
+ *           tree (`stackra-encore/<member>/migrations`), derived from the committed stream, never committed. A package with migrations of its own also writes and commits their
  *           compiled SQL to `src/node/database/compiled-migrations` (`emitPackageMigrations`), checked the same way.
  *           It locks a service's migrations in the `migrations` section of `stackra.manifest.json` (each id and
  *           SHA-256, in apply order); a migration the committed lock names is frozen: changed, gone or out of place,
@@ -85,7 +92,8 @@
  *                     an existing Encore app) and ADR 0029 (the Encore app file); ADR 0159
  *                     (the compiled migrations, and the 2026-10-23 note: the SHA-256 lock); ADR 0514 (amendment of
  *                     2026-11-09: the docs member); STA-2160 (frozen migrations); STA-2877 (a 0.33 app adopts its
- *                     applied migrations once); STA-2788 (the compiled migrations are committed).
+ *                     applied migrations once); STA-2788 (the compiled migrations are committed); ADR 0091
+ *                     (amendment of 2026-12-09: the engine tree outside the member) and STA-3916.
  */
 import {
   closeSync,
@@ -106,6 +114,8 @@ import type { StackraManifest } from "@stackra/contracts";
 import { DOCS_CONFIG_FILE } from "#core/constants/docs-config-file.constant";
 import { ENCORE_HOST_COMMITTED } from "#core/constants/encore-host-committed.constant";
 import { ENCORE_SERVICES_DIR } from "#core/constants/encore-services-dir.constant";
+import { ENCORE_WIRING_CONFIG } from "#core/constants/encore-wiring-config.constant";
+import { ENCORE_WIRING_TEST } from "#core/constants/encore-wiring-test.constant";
 import { GENERATED_NOTICE } from "#core/constants/generated-notice.constant";
 import { MIGRATIONS_DIR } from "#core/constants/migrations-dir.constant";
 import { PACKAGE_MIGRATIONS_DIR } from "#core/constants/package-migrations-dir.constant";
@@ -126,6 +136,7 @@ import { formatJson } from "#core/functions/format-json.function";
 import { generateMember } from "#core/functions/generate-member.function";
 import { migrationLockOf } from "#core/functions/migration-lock-of.function";
 import { isCommittedMigration } from "#core/functions/is-committed-migration.function";
+import { isEngineOutput } from "#core/functions/is-engine-output.function";
 import type { GenError } from "#core/types/gen-error.type";
 import type { GeneratedFile } from "#core/types/generated-file.type";
 import { compileMigrations } from "#node/functions/compile-migrations.function";
@@ -143,6 +154,7 @@ import { hasLoadTests } from "#node/functions/has-load-tests.function";
 import { hasTierTests } from "#node/functions/has-tier-tests.function";
 import { readResourceTrees } from "#node/functions/read-resource-trees.function";
 import { runwayQueues } from "#node/functions/runway-queues.function";
+import { writeEngineTree } from "#node/functions/write-engine-tree.function";
 import type { GenerateResult } from "#node/types/generate-result.type";
 import type { ModuleLoader } from "#node/types/module-loader.type";
 
@@ -264,8 +276,8 @@ const sqlFilesOf = (root: string, folder: string): string[] =>
     : [];
 
 /**
- * The `.sql` files in `.stackra/migrations`, in the Encore copy (`stackra-encore/<member>/migrations`) and in a
- * package's committed `src/node/database/compiled-migrations` this run did not produce (a renumbered or removed
+ * The `.sql` files in `.stackra/migrations`, in a host-app member's Encore copy (`stackra-encore/<member>/migrations`,
+ * committed there) and in a package's committed `src/node/database/compiled-migrations` this run did not produce (a renumbered or removed
  * migration), deleted unless `check`, so no runner applies a stale file and none is left committed; with `compiled`
  * (a service's full run, where the migrations ran), also a leftover `.stackra/gen/blueprint.ts`, which would import a
  * deleted macro. `--check` reports them as changed. A manifests pass compiles no migrations, so it leaves them alone
@@ -275,15 +287,20 @@ function staleMigrations(
   root: string,
   files: readonly GeneratedFile[],
   check: boolean,
-  run: { readonly full: boolean; readonly compiled: boolean; readonly member: string },
+  run: {
+    readonly full: boolean;
+    readonly compiled: boolean;
+    readonly member: string;
+    readonly host: boolean;
+  },
 ): string[] {
-  const { full, compiled, member } = run;
+  const { full, compiled, member, host } = run;
   if (!full) return [];
   const kept = new Set(files.map((file) => file.path));
   const stale = [
     ...sqlFilesOf(root, MIGRATIONS_DIR),
     ...sqlFilesOf(root, PACKAGE_MIGRATIONS_DIR),
-    ...(compiled ? sqlFilesOf(root, `${encoreServiceFolder(member)}/migrations`) : []),
+    ...(compiled && host ? sqlFilesOf(root, `${encoreServiceFolder(member)}/migrations`) : []),
   ].filter((path) => !kept.has(path));
   if (compiled && !kept.has(BLUEPRINT_FILE) && existsSync(join(root, BLUEPRINT_FILE)))
     stale.push(BLUEPRINT_FILE);
@@ -344,6 +361,53 @@ function writtenByGen(path: string): boolean {
   }
 }
 
+/** A compiled migration's engine copy, `stackra-encore/<member>/migrations/<name>.sql`. */
+const ENGINE_MIGRATION_COPY = new RegExp(`^${ENCORE_SERVICES_DIR}/[^/]+/migrations/[^/]+\\.sql$`);
+
+/** The engine files outside `stackra-encore/` an older Stackra wrote into the member (the wiring suite, its config). */
+const LEGACY_ENGINE_FILES = [ENCORE_WIRING_TEST, ENCORE_WIRING_CONFIG] as const;
+
+/**
+ * The engine output an older Stackra wrote into a standalone service (ADR 0091, amendment of 2026-12-09): gen's files
+ * in `stackra-encore/` and its `encore.app` (`staleEncore` with nothing kept), and the wiring suite and its config under
+ * `.stackra/`. A write run deletes them, and the folder once empty; a check run refuses them
+ * (`engine_output_in_member`), so a commit that carries them fails `stackra gen --check`. A file there gen did not
+ * write is kept and warned, as in a host member.
+ */
+function legacyEngineOutput(
+  root: string,
+  check: boolean,
+): { readonly stale: string[]; readonly warnings: GenError[]; readonly errors: GenError[] } {
+  const { stale, warnings } = staleEncore(root, [], check);
+  for (const path of LEGACY_ENGINE_FILES)
+    if (isRegularFile(join(root, path))) {
+      stale.push(path);
+      if (!check) rmSync(join(root, path));
+    }
+  if (!check) pruneEmptyFolders(join(root, ENCORE_SERVICES_DIR));
+  const [first] = stale;
+  const errors: GenError[] =
+    check && first !== undefined
+      ? [
+          refusal(
+            "engine_output_in_member",
+            first,
+            `the member holds ${stale.length} engine file(s) an older Stackra wrote here (${first}); the engine tree lives only outside the source tree now`,
+            "run `stackra gen` (it deletes the files gen wrote), delete the rest, and commit the deletion; `stackra upgrade` does both",
+          ),
+        ]
+      : [];
+  return { stale: check ? [] : stale, warnings, errors };
+}
+
+/** Deletes `folder` and every folder under it that holds nothing (after the files in it were deleted). */
+function pruneEmptyFolders(folder: string): void {
+  if (!existsSync(folder) || !lstatSync(folder).isDirectory()) return;
+  for (const entry of readdirSync(folder, { withFileTypes: true }))
+    if (entry.isDirectory()) pruneEmptyFolders(join(folder, entry.name));
+  if (readdirSync(folder).length === 0) rmSync(folder, { recursive: true, force: true });
+}
+
 /**
  * The generated files a member of an existing Encore app no longer has, deleted unless `check`: a file in
  * `stackra-encore/` this run did not produce whose header says gen wrote it, and the member-root `encore.app` an
@@ -361,9 +425,12 @@ function staleEncore(
   const leftovers = filesUnder(join(root, ENCORE_SERVICES_DIR), root).filter(
     (path) => !kept.has(path),
   );
-  // `lstat` first: a link or another non-regular entry is the person's, kept and warned, and never read (M4).
+  // `lstat` first: a link or another non-regular entry is the person's, kept and warned, and never read (M4). The
+  // compiled SQL copies carry no notice, but only gen writes a `.sql` file into a service's `migrations` folder there.
   const stale = leftovers.filter(
-    (path) => isRegularFile(join(root, path)) && writtenByGen(join(root, path)),
+    (path) =>
+      isRegularFile(join(root, path)) &&
+      (writtenByGen(join(root, path)) || ENGINE_MIGRATION_COPY.test(path)),
   );
   const app = join(root, "encore.app");
   if (isRegularFile(app) && isGeneratedApp(readFileSync(app, "utf8"))) stale.push("encore.app");
@@ -410,6 +477,12 @@ export async function generate(
      * authoring rule included (marked `grandfathered`). Ignored once a lock exists and under `check`.
      */
     readonly adoptExistingMigrations?: boolean;
+    /**
+     * The engine root of this member, absolute and outside the source tree (ADR 0091, amendment of 2026-12-09): a
+     * service's full write run writes its engine tree there (`writeEngineTree`). Absent, the engine tree is not
+     * written; a member of an existing Encore app ignores it, since its output stays in the member.
+     */
+    readonly engine?: string;
   } = {},
 ): Promise<GenerateResult> {
   const strict = options.strict ?? process.env["STACKRA_GEN_STRICT"] === "1";
@@ -717,8 +790,31 @@ export async function generate(
   if (strict && unsubscribed.length > 0)
     return { errors: unsubscribed, warnings: compiledWarnings, files: [], changed: partial };
   result = { ...result, files };
-  // The host member's leftovers: gen's own are deleted (unless `check`), anything else is kept and warned (V2).
-  const leftovers = host ? staleEncore(root, result.files, check) : { stale: [], warnings: [] };
+  // A standalone service's engine tree goes to the engine root, never into the member (ADR 0091, amendment of
+  // 2026-12-09); a host-app member keeps its output in the member, where its app builds from git.
+  const standalone = encoreService && !host;
+  const memberFiles = standalone
+    ? result.files.filter((file) => !isEngineOutput(file.path))
+    : result.files;
+  const engineFiles = standalone ? result.files.filter((file) => isEngineOutput(file.path)) : [];
+  // The host member's leftovers: gen's own are deleted (unless `check`), anything else is kept and warned (V2). A
+  // standalone service's whole engine tree in the member is a leftover of an older Stackra.
+  const leftovers = host
+    ? { ...staleEncore(root, result.files, check), errors: [] }
+    : standalone
+      ? legacyEngineOutput(root, check)
+      : { stale: [], warnings: [], errors: [] };
+  if (leftovers.errors.length > 0)
+    return {
+      errors: leftovers.errors,
+      warnings: [...compiledWarnings, ...leftovers.warnings],
+      files: [],
+      changed: partial,
+    };
+  const engineWritten =
+    options.engine !== undefined && !check && engineFiles.length > 0
+      ? writeEngineTree(root, options.engine, engineFiles)
+      : [];
   // A runway `dlq: false` an Encore subscription cannot honour (STA-2050).
   const queueWarnings = options.pass === undefined ? checkQueueSettings(ir, result.manifest) : [];
   const reported = [
@@ -740,12 +836,14 @@ export async function generate(
     changed: [
       ...new Set([
         ...partial,
-        ...write(root, result.files, check, committedIn(host)),
+        ...write(root, memberFiles, check, committedIn(host)),
         ...leftovers.stale,
+        ...engineWritten,
         ...staleMigrations(root, result.files, check, {
           full: options.pass === undefined,
           compiled: ir.layout === "service" && options.pass === undefined,
           member: ir.member,
+          host,
         }),
       ]),
     ],

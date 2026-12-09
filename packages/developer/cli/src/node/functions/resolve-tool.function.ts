@@ -19,7 +19,9 @@
  *          Workers builds with `wrangler deploy --dry-run` on the id-free config `stackra runway workers:export` writes
  *          (`.stackra/worker/wrangler.jsonc`). Each tool reads the config gen wrote into `.stackra/` when there is
  *          one, otherwise the
- *          member-root config it finds itself. A service's dev run never opens the runtime's dashboard in a browser
+ *          member-root config it finds itself. A service's dev run and its outer wiring run start the engine in the
+ *          service's engine root outside the source tree (`engineRootOf`, where gen wrote the engine tree; ADR 0091,
+ *          amendment of 2026-12-09), never in the member. A service's dev run never opens the runtime's dashboard in a browser
  *          (`--browser=never`), serves on the gateway port of the dev facts `stackra dev` wrote (`--port`, so a lane
  *          above 0 gets its shifted port), is called `the service runtime` in the CLI's messages and has the runtime's
  *          start banner filtered from its output (`runtimeBannerFilter`; plan item A48).
@@ -34,7 +36,8 @@
  * Governing contract: ADR 0295 (decisions 2 and 5: targets pick the outputs; tool configs live in `.stackra/`); ADR
  *                     0091 and 0124 (Encore is generated into `stackra-encore`); ADR 0182 (test tiers); ADR 0284
  *                     (workers on Wrangler); ADR 0296 (decision 1: the dev facts); plan item A48 (2026-12-04
- *                     amendment, steps A to C); ADR 0542 (decisions 1 and 11: the Workers build and the `worker` tier).
+ *                     amendment, steps A to C); ADR 0542 (decisions 1 and 11: the Workers build and the `worker` tier); ADR 0091 (amendment
+ *                     of 2026-12-09: the engine root); STA-3916.
  */
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -46,6 +49,7 @@ import {
   ENCORE_WIRING_CONFIG,
   TYPECHECK_TSCONFIG,
 } from "@stackra/gen";
+import { engineRootOf } from "@stackra/runway/node";
 import { parse } from "yaml";
 
 import { TEST_TIER_VARIABLE } from "#node/constants/test-tier-variable.constant";
@@ -208,9 +212,11 @@ export function resolveTool(
         return at("vitest", ["run", ...config("vitest.config.ts"), ...coverage]);
       }
       if (tier === "wiring") {
-        // Gen writes the suite and this config for a service that runs as a generated app; nobody authors one.
+        // Gen writes the suite and this config into the engine tree of a service that runs as a generated app; nobody
+        // authors one. Inside the engine's test run the working folder is already the engine root.
         if (layout !== "service") return refuse("the wiring suite runs in a service");
-        if (!existsSync(join(root, ENCORE_WIRING_CONFIG)))
+        const engineRoot = options.engineTest === true ? root : engineRootOf(root);
+        if (!existsSync(join(engineRoot, ENCORE_WIRING_CONFIG)))
           return refuse(
             `gen wrote no ${ENCORE_WIRING_CONFIG}: the service needs a generated app, vitest and @stackra/vitest-config`,
           );
@@ -219,7 +225,7 @@ export function resolveTool(
           return at("vitest", ["run", "--config", ENCORE_WIRING_CONFIG]);
         // Outside: the delivered engine's test run (V6) runs the member's `test` script (`stackra test`) inside, and
         // the tier travels with it. The engine's own variables (telemetry off) stay beside it.
-        const engine = engineRun(["test"], root);
+        const engine = engineRun(["test"], engineRoot);
         return { ...engine, env: { ...engine.env, [TEST_TIER_VARIABLE]: "wiring" } };
       }
       if (tier === "int" || tier === "contract" || tier === "worker") {
@@ -260,11 +266,15 @@ export function resolveTool(
     case "dev": {
       if (layout === "worker") return at("wrangler", ["dev", ...config("wrangler.jsonc")]);
       if (layout === "service") {
-        // The engine's `run` in the member root, where encore.app is; it discovers the services gen wrote beside it.
-        // Always the delivered, pinned engine with telemetry off, never a program on PATH (`engineRun`, V6). The
-        // refusal names no folder: the generated folder's name is the runtime vendor's, which the CLI never prints.
-        if (!existsSync(join(root, ENCORE_SERVICES_DIR)))
-          return refuse(`gen has not written ${SERVICE_RUNTIME} yet: run \`stackra gen\` first`);
+        // The engine's `run` in the service's engine root, outside the source tree, where gen wrote the engine tree
+        // (ADR 0091, amendment of 2026-12-09); the engine discovers the services there. Always the delivered, pinned
+        // engine with telemetry off, never a program on PATH (`engineRun`, V6). The refusal names no folder: the
+        // generated folder's name is the runtime vendor's, which the CLI never prints.
+        const engineRoot = engineRootOf(root);
+        if (!existsSync(join(engineRoot, ENCORE_SERVICES_DIR)))
+          return refuse(
+            `gen has not written ${SERVICE_RUNTIME} yet: run \`stackra gen --engine\` first`,
+          );
         const port = gatewayPort(root);
         return {
           ...engineRun(
@@ -275,7 +285,7 @@ export function resolveTool(
               // A lane above 0 shifts the gateway port in the dev facts; without this the runtime keeps its default.
               ...(port === undefined ? [] : [`--port=${port}`]),
             ],
-            root,
+            engineRoot,
           ),
           label: SERVICE_RUNTIME,
           filter: runtimeBannerFilter,

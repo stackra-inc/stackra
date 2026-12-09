@@ -1,10 +1,11 @@
 /**
  * Stackra file contract:
  * Purpose: unit tests of `checkGitignore`: `.stackra/`, `.stackra/*`, `/.stackra` and the every-member double-star form
- *          pass; a missing file or a file without the line is one finding.
+ *          pass; a missing file or a file without the line is one finding; a service's `encore.app` is no longer asked
+ *          for (ADR 0091, amendment of 2026-12-09: gen writes no engine file into a member).
  * Boundary: test only.
  * Runtime: node (vitest)
- * Governing contract: ADR 0295 (decision 5); ADR 0022 (test placement).
+ * Governing contract: ADR 0295 (decision 5); ADR 0022 (test placement); STA-3916.
  */
 import { describe, expect, it } from "@stackra/testing";
 
@@ -28,10 +29,7 @@ describe("checkGitignore", () => {
     expect(checkGitignore("node_modules\n.stackra-old/\n")).toHaveLength(1);
   });
 
-  it("asks a repository with services to ignore the encore.app gen writes at a service root", () => {
-    expect(checkGitignore(".stackra/*\n", true)).toHaveLength(1);
-    expect(checkGitignore(".stackra/*\nservices/*/encore.app\n", true)).toEqual([]);
-    expect(checkGitignore(".stackra/*\n**/encore.app\n", true)).toEqual([]);
-    expect(checkGitignore(".stackra/*\n", false)).toEqual([]);
+  it("asks nothing about a service's engine app file", () => {
+    expect(checkGitignore(".stackra/*\n")).toEqual([]);
   });
 });

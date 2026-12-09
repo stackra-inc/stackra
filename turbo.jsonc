@@ -216,13 +216,11 @@
         "runway.yaml",
       ],
       // the gitignored root shims too (ROOT_VITEST_SHIM, the Expo shim): a cache hit that restored only .stackra/
-      // left `vitest run` with no config in a member that has no authored one (@stackra/console). A service's Encore
-      // app file and services sit outside .stackra (ADR 0091, 2026-11-10): a hit that left them out hid the service's
-      // only encore.dev imports from knip.
+      // left `vitest run` with no config in a member that has no authored one (@stackra/console). A service's engine
+      // tree is not an output: `gen` writes none (ADR 0091, amendment of 2026-12-09); `stackra gen --engine` writes it
+      // outside the source tree, where no task caches it.
       "outputs": [
         ".stackra/**",
-        "stackra-encore/**",
-        "encore.app",
         "stackra.manifest.json",
         "src/node/entities.gen.ts",
         "vitest.config.ts",

@@ -271,21 +271,21 @@ jobs:
             pnpm exec turbo run build --filter='!@figentra/mobile' --filter='!@figentra/playground'
           fi
 
-      # STA-1403: gen compiles each reference service's migrations into its .stackra/migrations (and their Encore
-      # copy), which are committed (STA-2788); the next step fails when they differ. Typecheck's gen tasks are cache
+      # STA-1403: gen compiles each reference service's migrations into its .stackra/migrations, which are
+      # committed (STA-2788); the next step fails when they differ. Typecheck's gen tasks are cache
       # hits here; services it skipped as unaffected run gen now.
       - name: Service gen (stackra gen)
         run: pnpm exec turbo run gen --filter='./services/*'
 
       # STA-2036: typecheck and the step above ran gen, so a committed contract that differs from what gen writes now
       # is stale: the member's hosts would read old identities from it (and from the package it is published in).
-      # STA-2788: so are the committed compiled migrations (a service's stream and its Encore copy, a package's own
-      # SQL, which it ships), which a deploy applies as committed, so the SQL Squawk lints below is the SQL that
+      # STA-2788: so are the committed compiled migrations (a service's stream, a package's own SQL, which it ships;
+      # the engine copy is engine-tree output outside the source tree since ADR 0091's amendment of 2026-12-09), which a deploy applies as committed, so the SQL Squawk lints below is the SQL that
       # deploys: a changed or missing (untracked) file shows in git status, and a leftover one in `stackra gen --check`
       # of each service and each package with migrations (a turbo cache hit restores gen's files but never deletes one).
       - name: Committed manifests match gen
         run: |
-          paths=('*stackra.manifest.json' '*src/node/entities.gen.ts' '*/.stackra/migrations/*.sql' '*/stackra-encore/*/migrations/*.sql' '*/src/node/database/compiled-migrations/*.sql')
+          paths=('*stackra.manifest.json' '*src/node/entities.gen.ts' '*/.stackra/migrations/*.sql' '*/src/node/database/compiled-migrations/*.sql')
           stale=0
           if [ -n "$(git status --porcelain --untracked-files=all -- "${paths[@]}")" ]; then
             git status --short --untracked-files=all -- "${paths[@]}"

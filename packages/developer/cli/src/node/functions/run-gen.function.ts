@@ -4,7 +4,8 @@
  *          two-line form, each warning (`warning: `, never a failure) and each info notice (`info: `, not counted as a
  *          warning), then the files written, or with `check` the files that are stale; `pass: "manifests"` runs
  *          gen's manifest pass alone; `adoptExistingMigrations` is `stackra gen --adopt-existing-migrations`, passed to
- *          gen as it is (STA-2877). It resolves true when the member is clean: no refusal, and with `check` nothing
+ *          gen as it is (STA-2877); `engine` also writes a service's engine tree into its engine root outside the
+ *          source tree (`engineRootOf`, ADR 0091 amendment of 2026-12-09). It resolves true when the member is clean: no refusal, and with `check` nothing
  *          stale. The service runtime's generated files (their paths carry the runtime vendor's name) are written as
  *          one count line, `wrote <member>: <n> service runtime file(s)`, never path by path (plan item A48).
  *          `onOutcome` gets the same run as data (`GenOutcome`), for `stackra gen --json`: the written list follows the
@@ -22,6 +23,7 @@ import { relative } from "node:path";
 
 import { formatGenError } from "@stackra/gen";
 import { generate } from "@stackra/gen/node";
+import { engineRootOf } from "@stackra/runway/node";
 
 import { loadWithVite } from "#node/functions/load-with-vite.function";
 import type { CliIo } from "#node/types/cli-io.type";
@@ -69,6 +71,11 @@ export async function runGen(
     readonly base?: string;
     readonly pass?: "manifests";
     readonly adoptExistingMigrations?: boolean;
+    /**
+     * Also write a service's engine tree into its engine root outside the source tree (`engineRootOf`; ADR 0091,
+     * amendment of 2026-12-09): `stackra gen --engine`, and the engine's own commands.
+     */
+    readonly engine?: boolean;
   },
   io: CliIo,
   onOutcome?: (outcome: GenOutcome) => void,
@@ -83,6 +90,7 @@ export async function runGen(
     ...(options.backend === undefined ? {} : { backend: options.backend }),
     ...(options.pass === undefined ? {} : { pass: options.pass }),
     ...(options.adoptExistingMigrations === true ? { adoptExistingMigrations: true } : {}),
+    ...(options.engine === true && options.check !== true ? { engine: engineRootOf(root) } : {}),
     loader: loadWithVite,
   });
   const done = (clean: boolean, written: readonly string[], stale: readonly string[]): boolean => {

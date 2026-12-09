@@ -9,7 +9,8 @@
  *          `cloudflare` and `memory` drivers of its `WorkersForPlatforms` port (ADR 0542 amendment of 2026-12-08,
  *          STA-3622),
  *          the `neon` driver of the `PreviewDatabaseBrancher` port (ADR 0238 decision 1), the Workers export of a
- *          generated service (`exportWorkerBuilds`, behind `stackra runway workers:export`, ADR 0542),
+ *          generated service (`exportWorkerBuilds`, behind `stackra runway workers:export`, ADR 0542), where a service's engine
+ *          tree lives outside the source tree (`engineRootOf`, ADR 0091 amendment of 2026-12-09),
  *          and the mobile job (`runMobileJob`, `capabilityConfig`, ADR 0439; the purpose string check it runs before a build,
  *          `checkPurposeStrings` with `purposeStringsOf`, `LINKED_PURPOSE_STRINGS` and `linkedNativeModules`, STA-3692; `startWhiteLabelJob` for the OS event; the ADR 0545
  *          checks with their store-connection port `MobileConnectionLookup` and `WHITE_LABEL_DISTINCTNESS_DEFAULTS`,
@@ -134,6 +135,7 @@ export { pullRequestPreviewHost } from "#node/functions/pull-request-preview-hos
 export { publishShell } from "#node/functions/publish-shell.function";
 export { readBundles } from "#node/functions/read-bundles.function";
 export { exportWorkerBuilds } from "#node/functions/export-worker-builds.function";
+export { engineRootOf } from "#node/functions/engine-root-of.function";
 export type { ExportedWorkerBuild } from "#node/types/exported-worker-build.type";
 export { launchCheckJob } from "#node/functions/launch-check-job.function";
 export { proveGithubJob } from "#node/functions/prove-github-job.function";

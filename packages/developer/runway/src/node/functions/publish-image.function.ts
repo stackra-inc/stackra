@@ -105,10 +105,16 @@ export async function publishImage(request: ImagePublishRequest): Promise<ImageP
   imageTrustArguments(request, "sign");
 
   // A self-hosted image is not an engine-cloud app: unless the caller names one, encore.app carries an empty id.
-  const tree = await encoreDeployTree({ repository, sha, app: request.app ?? "", run });
+  const tree = await encoreDeployTree({
+    repository,
+    sha,
+    app: request.app ?? "",
+    run,
+    ...(request.engineRoot === undefined ? {} : { engineRoot: request.engineRoot }),
+  });
   if (tree === undefined)
     throw new RunwayUnresolvedError(
-      "no generated Encore app under services/: run stackra gen before the image step",
+      "no service's engine tree is written: run `stackra gen --engine` before the image step",
     );
   // One tag per architecture: an arm64 run of the same commit never moves the amd64 tag. Nothing after the push names
   // the tag (the digest is what is signed and pinned); a multi-arch index is not built yet.

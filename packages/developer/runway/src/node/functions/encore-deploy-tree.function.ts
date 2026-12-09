@@ -4,26 +4,30 @@
  *          the generated app is gitignored, so the source commit alone has no app. The repository root is the Encore
  *          app root, holding every service member of the product as one app (Pub/Sub topics and subscriptions only
  *          work inside one app, and a relay imports its producers' topics). In a temporary checkout of the source
- *          commit it adds each service member's generated outputs (`.stackra/` and the Encore services in `stackra-encore/`) and every workspace package's build
+ *          commit it adds each service member's generated outputs (`.stackra/`), its engine tree's generated services
+ *          (`stackra-encore/`, from the member's engine root outside the source tree, `engineRootOf`, where
+ *          `stackra gen --engine` wrote them: ADR 0091, amendment of 2026-12-09) and every workspace package's build
  *          output (`dist/`, `.stackra/`), rewrites each service member's `#` imports (package.json `imports`) to
  *          relative paths through that member's own map, since Encore resolves neither `imports` nor a per-member
  *          tsconfig, drops the members' `__tests__` folders (Encore parses every TypeScript file under the root),
- *          writes the generated `encore.app` at the root with the configured app id (`request.app`, from
+ *          writes the engine tree's `encore.app` at the root with the configured app id (`request.app`, from
  *          `RunwayConfig.encoreApp`, never from the runway file or the generated files' own `id`), and commits that
  *          tree as the deploy commit: a parentless commit whose message names the source commit, so a shallow CI
  *          checkout pushes it whole.
- *          The compiled migrations are the one generated output it never copies: a service commits them
- *          (`.stackra/migrations` and the Encore copy Encore applies, `stackra-encore/<service>/migrations`), so the
- *          deploy commit carries the source commit's files, byte for byte, and what the pull request showed and Squawk
- *          linted is what Encore applies. A working tree whose gen wrote other SQL (a missing, extra or different file)
- *          is refused before anything is committed, never deployed in its place (STA-2788).
- * Boundary: reads the repository and writes only the temporary checkout (`git worktree add`), removed by `dispose`;
- *           runs `git` through the given runner. A repository with no generated service app gets `undefined`, and the
- *           caller pushes the source commit as it is.
+ *          The compiled migration stream is the one member output it never copies: a service commits it
+ *          (`.stackra/migrations`), so the deploy commit carries the source commit's files, byte for byte, and what the
+ *          pull request showed and Squawk linted is what deploys. A working tree whose gen wrote other SQL (a missing,
+ *          extra or different file) is refused before anything is committed, never deployed in its place (STA-2788).
+ *          The engine's copy Encore applies (`stackra-encore/<service>/migrations`) comes with the engine tree: gen
+ *          derives it from that same stream, so it matches the commit once the stream does.
+ * Boundary: reads the repository and the engine roots, and writes only the temporary checkout (`git worktree add`),
+ *           removed by `dispose`; runs `git` through the given runner. A repository with no service whose engine tree
+ *           is written gets `undefined`, and the caller pushes the source commit as it is.
  * Runtime: node
  * Governing contract: ADR 0091 (decision 2: the generated Encore app), ADR 0289 (decision 5: Encore Cloud), ADR 0233
  *                     (package.json imports), ADR 0159 (decision 3: the compiled migrations Squawk lints), STA-136,
- *                     STA-2155, STA-2194, STA-2788 (the committed compiled migrations are what deploys).
+ *                     STA-2155, STA-2194, STA-2788 (the committed compiled migrations are what deploys),
+ *                     ADR 0091 (amendment of 2026-12-09: the engine tree outside the member), STA-3916.
  */
 import {
   cpSync,
@@ -40,11 +44,12 @@ import { dirname, join, relative, sep } from "node:path";
 
 import { RunwayUnresolvedError } from "#core/errors/runway-unresolved.error";
 import { LINE_CHECKOUT_SETTINGS } from "#node/constants/line-checkout-settings.constant";
+import { engineRootOf } from "#node/functions/engine-root-of.function";
 import { workspacePackages } from "#node/functions/workspace-packages.function";
 import type { EncoreDeployTree } from "#node/types/encore-deploy-tree.type";
 import type { EncoreDeployTreeRequest } from "#node/types/encore-deploy-tree-request.type";
 
-/** The generated Encore app file of a service member, at the member root (ADR 0091, decision 2 as amended 2026-11-09). */
+/** The generated Encore app file of a service, at its engine root (ADR 0091, amendments of 2026-11-09 and 2026-12-09). */
 const GENERATED_APP = "encore.app";
 
 /**
@@ -54,15 +59,10 @@ const GENERATED_APP = "encore.app";
 const ENCORE_SERVICES = "stackra-encore";
 
 /** The build outputs a deploy tree carries from each workspace package and service member. */
-const OUTPUTS = ["dist", ".stackra", ENCORE_SERVICES] as const;
+const OUTPUTS = ["dist", ".stackra"] as const;
 
 /** A member's compiled migration stream (`@stackra/gen`'s `MIGRATIONS_DIR`), committed (STA-2788). */
 const MIGRATIONS = ".stackra/migrations";
-
-/** A member-relative folder that holds committed compiled migrations: the stream, or an Encore service's copy. */
-const MIGRATION_FOLDER = new RegExp(
-  `^(?:${MIGRATIONS.replaceAll(".", "\\.")}|${ENCORE_SERVICES}/[^/]+/migrations)$`,
-);
 
 /** The folders of a service member whose TypeScript files may import through `#` aliases. */
 const SOURCES = ["src", ".stackra", ENCORE_SERVICES] as const;
@@ -70,36 +70,28 @@ const SOURCES = ["src", ".stackra", ENCORE_SERVICES] as const;
 /** A static, re-exported, side-effect or dynamic import of a `#` alias: lead, quote, specifier. */
 const ALIAS_IMPORT = /(from\s+|import\s*\(\s*|import\s+)(["'])(#[^"']+)\2/g;
 
-/** The service members with a generated Encore app, relative to the repository. */
-function serviceApps(repository: string): string[] {
+/** The service members whose engine tree is written, relative to the repository. */
+function serviceApps(repository: string, engineRoot: (member: string) => string): string[] {
   const services = join(repository, "services");
   if (!existsSync(services)) return [];
   return readdirSync(services, { withFileTypes: true })
-    .filter((entry) => entry.isDirectory() && existsSync(join(services, entry.name, GENERATED_APP)))
+    .filter(
+      (entry) =>
+        entry.isDirectory() &&
+        existsSync(join(engineRoot(join(services, entry.name)), GENERATED_APP)),
+    )
     .map((entry) => join("services", entry.name))
     .toSorted();
 }
 
-/**
- * The committed compiled migrations of the member at `root`: each `.sql` file of `.stackra/migrations` and of every
- * `stackra-encore/<service>/migrations`, by member-relative path, with its content.
- */
+/** The committed compiled migrations of the member at `root`: each `.sql` file of `.stackra/migrations`, by path. */
 function compiledMigrations(root: string): Map<string, string> {
-  const encore = join(root, ENCORE_SERVICES);
-  const folders = [
-    MIGRATIONS,
-    ...(existsSync(encore) ? readdirSync(encore, { withFileTypes: true }) : [])
-      .filter((entry) => entry.isDirectory())
-      .map((entry) => `${ENCORE_SERVICES}/${entry.name}/migrations`),
-  ];
   const files = new Map<string, string>();
-  for (const folder of folders) {
-    const dir = join(root, folder);
-    if (!existsSync(dir)) continue;
-    for (const entry of readdirSync(dir, { withFileTypes: true }))
-      if (entry.isFile() && entry.name.endsWith(".sql"))
-        files.set(`${folder}/${entry.name}`, readFileSync(join(dir, entry.name), "utf8"));
-  }
+  const dir = join(root, MIGRATIONS);
+  if (!existsSync(dir)) return files;
+  for (const entry of readdirSync(dir, { withFileTypes: true }))
+    if (entry.isFile() && entry.name.endsWith(".sql"))
+      files.set(`${MIGRATIONS}/${entry.name}`, readFileSync(join(dir, entry.name), "utf8"));
   return files;
 }
 
@@ -188,7 +180,8 @@ export async function encoreDeployTree(
   request: EncoreDeployTreeRequest,
 ): Promise<EncoreDeployTree | undefined> {
   const { repository, sha, app, run } = request;
-  const members = serviceApps(repository);
+  const engineRoot = request.engineRoot ?? ((member: string) => engineRootOf(member));
+  const members = serviceApps(repository, engineRoot);
   if (members.length === 0) return undefined;
   const tree = mkdtempSync(join(tmpdir(), "stackra-encore-"));
   await run("git", ["worktree", "add", "--detach", tree, sha], { cwd: repository });
@@ -222,10 +215,17 @@ export async function encoreDeployTree(
           // The commit's compiled migrations stay as committed; none is copied over them (STA-2788).
           filter: (path) =>
             !path.split(/[\\/]/).includes("node_modules") &&
-            !MIGRATION_FOLDER.test(relative(join(repository, folder), path).split(sep).join("/")),
+            relative(join(repository, folder), path).split(sep).join("/") !== MIGRATIONS,
         });
         added.push(join(folder, output));
       }
+    // Each member's engine services, from its engine root outside the source tree (ADR 0091, 2026-12-09).
+    for (const member of members) {
+      const from = join(engineRoot(join(repository, member)), ENCORE_SERVICES);
+      if (!existsSync(from)) continue;
+      cpSync(from, join(tree, member, ENCORE_SERVICES), { recursive: true });
+      added.push(join(member, ENCORE_SERVICES));
+    }
 
     const unresolved = members.flatMap((member) =>
       rewriteMember(join(tree, member)).map((line) => `${member}/${line}`),
@@ -234,10 +234,10 @@ export async function encoreDeployTree(
       throw new RunwayUnresolvedError(
         `${unresolved.length} \`#\` import(s) resolve through no package.json imports entry: ${unresolved.slice(0, 5).join("; ")}`,
       );
-    // The member root's encore.app is gitignored and outside the copied outputs, so it comes from the repository;
+    // The engine tree's encore.app is outside the copied outputs, so it comes from the first member's engine root;
     // its `id` is replaced by the configured one, so the pushed app is the one the environment names.
     const generated = JSON.parse(
-      readFileSync(join(repository, members[0] as string, GENERATED_APP), "utf8"),
+      readFileSync(join(engineRoot(join(repository, members[0] as string)), GENERATED_APP), "utf8"),
     ) as Record<string, unknown>;
     writeFileSync(
       join(tree, "encore.app"),

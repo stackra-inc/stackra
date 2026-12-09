@@ -1,7 +1,14 @@
 ---
 title: "0091 — The Encore app is generated into .stackra/encore; services hold no Encore files"
-description: "Accepted, amended by 0158, 0268, 0294, 0295, 0542 and its own amendments of 2026-11-09, 2026-11-10, 2026-11-30 and 2026-12-05 · 2026-10-19"
+description: "Accepted, amended by 0158, 0268, 0294, 0295, 0542 and its own amendments of 2026-11-09, 2026-11-10, 2026-11-30, 2026-12-05, 2026-12-07 and 2026-12-09 · 2026-10-19"
 ---
+
+<Note>
+  Amended 2026-12-09 (below): the engine tree (`encore.app`, `stackra-encore/`, the wiring suite)
+  leaves the service folder. Gen writes it only when the node engine needs it, into an engine root
+  outside the source tree, and nothing Encore-specific is committed. A member of an existing Encore
+  app keeps the amendment of 2026-11-30.
+</Note>
 
 <Note>
   Amended by [0542](/adr/0542-cloudflare-workers-as-a-runway-destination-workers-first) on
@@ -263,6 +270,59 @@ service does not serve the probes; it adds checks to the one `/readyz` gen write
    beside the packages' indicators and `readinessOf` runs it under the same timeout, cache and bare body. A
    package's own `HealthIndicator` driver stays a candidate of its table; a service binds it through
    `SERVER_CONTRIBUTIONS`. No service is exempt from rule 4 (STA-2877).
+
+## Amendment 2026-12-09: the engine tree leaves the service folder
+
+The amendments of 2026-11-09 and 2026-11-10 put `encore.app` and `stackra-encore/<svc>/` at the member root, and
+STA-2788 committed each Encore service's `migrations/` copy, because Encore Cloud built from git and ran no gen. The
+owner has since hidden Encore and dropped Encore Cloud deploys: self-host first, and Runway deploys
+([rulings of 2026-12-04](/adr/0542-cloudflare-workers-as-a-runway-destination-workers-first)). So the reason to keep
+the engine's files in the member, or in a commit, is gone, while every service still carried a root `encore.app` and a
+`stackra-encore/` folder, and a Workers-only service never runs Encore at all. The owner ruled on 2026-12-09: "do all
+enhancements and make all thing standards and right call … we are a full framework and foundation" (STA-3916).
+
+1. **The engine tree is the engine's, not the member's.** `isEngineOutput` of `@stackra/gen` names it: the app file
+   (`encore.app`), the generated services (`stackra-encore/<member>/**`, their copies of the compiled migrations
+   included), and the wiring suite with the config that runs it (`.stackra/tests/encore-wiring.test.ts`,
+   `.stackra/vitest.wiring.config.ts`), which import those services. Gen never writes it into a member folder.
+2. **It is written on demand, into an engine root outside the source tree.** `engineRootOf` of `@stackra/runway/node`
+   places a member's engine root in the per-user engine cache, the folder the CLI delivers the pinned engine into:
+   `<cache>/apps/<workspace hash>/<member path>`, where `<cache>` is `$STACKRA_ENGINE_CACHE`, else
+   `$XDG_CACHE_HOME/stackra/engine`, else `~/.cache/stackra/engine`. The members of one workspace are siblings there,
+   so the generated services' relative imports between members still resolve. `generate` with `engine` writes the tree
+   there (`writeEngineTree`): every folder that holds an engine file is real, and every other entry of the member
+   beside them (`src`, `node_modules`, `.stackra/entry`, `package.json`, `tsconfig.json` and the rest) is a link to the
+   member's own. Encore therefore resolves the member's `#` imports through its tsconfig `paths`, its packages through
+   `node_modules`, and `../../.stackra/entry/server` exactly as it did in the member (spike on the build box, Encore
+   1.58.10: `encore check` built the graph, migrated and started `services/health` from such a root). The engine's
+   own `.encore/` and `encore.gen/` are created there too, never in the member.
+3. **Only the engine's commands write it.** `stackra dev` of a service on the node engine and
+   `stackra test --tier wiring` generate with the engine root and start the engine there; `stackra gen --engine`
+   writes it before a runway image or compose build, which reads it (`encoreDeployTree` copies each member's
+   `stackra-encore/` and `encore.app` from its engine root). `stackra gen` alone writes none, so a Workers-only service
+   never gets one.
+4. **Nothing Encore-specific is committed.** The engine copy of the compiled migrations is derived from the committed
+   stream (`.stackra/migrations`), byte for byte or in its plain form, so it is no longer committed: STA-2788's
+   guarantee holds through the stream, which the deploy tree still refuses to replace. `isCommittedMigration` no longer
+   names the copy, and the Quality Gate's committed-SQL list drops it.
+5. **`.stackra/entry/` and `.stackra/gen/` stay gitignored.** Nothing outside Encore Cloud needed them in git: the
+   Workers build (`stackra build`, `stackra runway workers:export`), the self-hosted image and every CI job run gen
+   first. Only a member of an existing Encore app commits them (rule 7).
+6. **The guard.** `stackra gen --check` refuses a service that still holds engine output (`engine_output_in_member`),
+   and a write run deletes the files gen wrote there (a file it did not write is kept and named,
+   `generated_folder_authored_file`). The repository check `engine-output-committed` (`checkEngineOutput` of
+   `@stackra/repo-checks`) reports a member's `stackra-encore/` file or an `encore.app` beside its `stackra.config.ts`,
+   gen's golden trees excepted. The `.gitignore` no longer hides these paths, so a leftover is reported, not silently
+   kept; `gitignore-stackra` asks only for `.stackra/`.
+7. **A member of an existing Encore app is unchanged.** Its host app builds from git (amendment of 2026-11-30), so its
+   `stackra-encore/`, `.stackra/entry/` and `.stackra/gen/` stay in the member and committed, and the guard exempts
+   it.
+8. **Migration.** `stackra gen` of 0.37 deletes the old files, and the upgrade note of 0.37 asks the app to commit the
+   deletion, drop the `.gitignore` lines and add `stackra gen --engine` before an image step; `stackra upgrade` runs
+   that gen as the release's codemod.
+
+This replaces rules 1 and 4 of the amendment of 2026-11-10 and rule 1 of the amendment of 2026-11-09 for every
+member but a host-app member: the app root is the member's engine root, not the member root.
 
 ## Supersedes and sources
 

@@ -1,22 +1,24 @@
 /**
  * Stackra file contract:
  * Purpose: unit tests of `encoreDeployTree`: a product with two service members gets one parentless deploy commit at
- *          the repository root that carries every member's gitignored generated outputs and the workspace build
- *          outputs, rewrites each member's `#` imports to relative paths through its own map (the cross-member topic
+ *          the repository root that carries every member's gitignored generated outputs, its engine tree's services
+ *          (from the member's engine root outside the source tree, ADR 0091 amendment of 2026-12-09) and the workspace
+ *          build outputs, rewrites each member's `#` imports to relative paths through its own map (the cross-member topic
  *          import of the relay stays), drops `__tests__` folders, writes `encore.app` at the root, and leaves the
  *          working tree untouched; no generated app gives none; an unresolvable alias is refused. The root
  *          `encore.app` carries the configured app id (`request.app`, from `RunwayConfig.encoreApp`), never the id a
  *          generated file or the runway file names (the runway file's engine block is removed in 0.34.0). The
- *          compiled migrations deploy as the source commit holds them (STA-2788): the deploy commit's SQL is the
+ *          compiled migration stream deploys as the source commit holds it (STA-2788): the deploy commit's SQL is the
  *          commit's blobs, and a working tree whose gen wrote a different, extra or missing compiled file is refused
- *          before anything is committed.
+ *          before anything is committed; the engine copy comes from the engine tree.
  * Boundary: test only; a temporary git repository and the real `git` (`runProgram`), nothing pushed.
  * Runtime: node (vitest)
- * Governing contract: ADR 0022 (test placement); ADR 0091 (decision 2); STA-2155; STA-2194.
+ * Governing contract: ADR 0022 (test placement); ADR 0091 (decision 2; amendment of 2026-12-09);
+ *                     STA-2155; STA-2194; STA-3916.
  */
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 
 import { afterEach, beforeEach, describe, expect, it } from "@stackra/testing";
 
@@ -25,7 +27,18 @@ import { encoreDeployTree } from "#node/functions/encore-deploy-tree.function";
 import { runProgram } from "#node/functions/run-program.function";
 
 let repository: string;
+let engines: string;
 let sha: string;
+
+/** A member's engine root in the test: `<engines>/<member folder name>`. */
+const engineRoot = (member: string): string => join(engines, basename(member));
+
+/** Writes `content` at `path` under the engine root of the service `name`, creating its folders. */
+function writeEngine(name: string, path: string, content: string): void {
+  const file = join(engines, name, path);
+  mkdirSync(join(file, ".."), { recursive: true });
+  writeFileSync(file, content);
+}
 
 /** Runs git in the test repository. */
 const git = (...args: string[]): Promise<string> => runProgram("git", args, { cwd: repository });
@@ -66,22 +79,12 @@ const up = (levels: number) => "../".repeat(levels);
 
 beforeEach(async () => {
   repository = mkdtempSync(join(tmpdir(), "stackra-encore-tree-"));
-  // As the repository's: gen's Encore app file and services sit outside .stackra (ADR 0091, 2026-11-10); the compiled
-  // migrations and their Encore copies are committed (STA-2788).
+  engines = mkdtempSync(join(tmpdir(), "stackra-engine-roots-"));
+  // As the repository's: the compiled migration stream is committed (STA-2788); the engine tree is not in the
+  // repository at all (ADR 0091, amendment of 2026-12-09).
   write(
     ".gitignore",
-    [
-      "**/.stackra/*",
-      "!**/.stackra/migrations/",
-      "dist/",
-      "node_modules/",
-      "services/*/encore.app",
-      "**/stackra-encore/*",
-      "!**/stackra-encore/*/",
-      "**/stackra-encore/*/*",
-      "!**/stackra-encore/*/migrations/",
-      "",
-    ].join("\n"),
+    ["**/.stackra/*", "!**/.stackra/migrations/", "dist/", "node_modules/", ""].join("\n"),
   );
   for (const name of ["billing", "usage"]) {
     write(`services/${name}/package.json`, member(name));
@@ -93,7 +96,6 @@ beforeEach(async () => {
     write(`services/${name}/src/modules/plans/__tests__/plan.test.ts`, 'import "vitest";\n');
     // The compiled migrations gen wrote and the author committed.
     write(`services/${name}/${UP}`, SQL);
-    write(`services/${name}/stackra-encore/${name}/migrations/${UP_NAME}`, SQL);
   }
   write(
     "packages/core/money/package.json",
@@ -112,31 +114,43 @@ beforeEach(async () => {
     "source",
   );
   sha = (await git("rev-parse", "HEAD")).trim();
-  // What gen and the build leave behind, gitignored.
+  // What gen and the build leave behind: gitignored output in the member, the engine tree in its engine root.
   for (const name of ["billing", "usage"]) {
-    write(`services/${name}/encore.app`, APP);
+    writeEngine(name, "encore.app", APP);
     write(`services/${name}/.stackra/gen/wiring.ts`, "export type Wiring = {};\n");
-    write(
-      `services/${name}/stackra-encore/${name}/api.ts`,
+    writeEngine(
+      name,
+      `stackra-encore/${name}/api.ts`,
       'import { plan } from "#modules/plans/plan.service";\nexport const api = plan;\n',
     );
-    write(`services/${name}/stackra-encore/${name}/events.ts`, "export const topic = 1;\n");
+    writeEngine(name, `stackra-encore/${name}/events.ts`, "export const topic = 1;\n");
+    writeEngine(name, `stackra-encore/${name}/migrations/${UP_NAME}`, SQL);
   }
   // The relay imports its producer's topic across members, by a relative path that must survive.
-  write(
-    "services/usage/stackra-encore/usage/relay.ts",
+  writeEngine(
+    "usage",
+    "stackra-encore/usage/relay.ts",
     `import { topic } from "${up(3)}billing/stackra-encore/billing/events";\nexport const relay = topic;\n`,
   );
   write("packages/core/money/dist/index.js", "export {};\n");
   write("services/usage/node_modules/x/index.js", "skip\n");
 });
 
-afterEach(() => rmSync(repository, { recursive: true, force: true }));
+afterEach(() => {
+  rmSync(repository, { recursive: true, force: true });
+  rmSync(engines, { recursive: true, force: true });
+});
 
 describe("encoreDeployTree", () => {
   /** Two members become one app at the root, with every alias rewritten and the tests gone. */
   it("commits every service member as one app at the root, aliases rewritten, tests dropped", async () => {
-    const tree = await encoreDeployTree({ repository, sha, app: CONFIGURED, run: runProgram });
+    const tree = await encoreDeployTree({
+      repository,
+      sha,
+      app: CONFIGURED,
+      run: runProgram,
+      engineRoot,
+    });
     expect(tree?.members).toEqual(["services/billing", "services/usage"]);
     const deploy = tree?.sha as string;
     // Parentless, so a shallow checkout can push it; the message names the source commit.
@@ -178,18 +192,24 @@ describe("encoreDeployTree", () => {
 
   /** Without a generated app the caller pushes the source commit itself. */
   it("builds nothing when no service has a generated app", async () => {
-    rmSync(join(repository, "services/billing/encore.app"));
-    rmSync(join(repository, "services/usage/encore.app"));
+    rmSync(join(engines, "billing", "encore.app"));
+    rmSync(join(engines, "usage", "encore.app"));
     expect(
-      await encoreDeployTree({ repository, sha, app: CONFIGURED, run: runProgram }),
+      await encoreDeployTree({ repository, sha, app: CONFIGURED, run: runProgram, engineRoot }),
     ).toBeUndefined();
   });
 
   /** The app id is configuration: whatever the generated files name, the commit carries the configured one. */
   it("writes the configured app id whatever the generated apps name", async () => {
-    write("services/billing/encore.app", '{ "id": "from-gen", "lang": "typescript" }\n');
-    write("services/usage/encore.app", '{ "id": "acme-other" }\n');
-    const tree = await encoreDeployTree({ repository, sha, app: CONFIGURED, run: runProgram });
+    writeEngine("billing", "encore.app", '{ "id": "from-gen", "lang": "typescript" }\n');
+    writeEngine("usage", "encore.app", '{ "id": "acme-other" }\n');
+    const tree = await encoreDeployTree({
+      repository,
+      sha,
+      app: CONFIGURED,
+      run: runProgram,
+      engineRoot,
+    });
     expect(tree).toBeDefined();
     const deploy = tree?.sha ?? "";
     expect(JSON.parse(await git("show", `${deploy}:encore.app`))).toEqual({
@@ -201,40 +221,45 @@ describe("encoreDeployTree", () => {
 
   /** An alias that resolves nowhere would fail Encore's build later; it fails here, and the checkout is removed. */
   it("refuses an alias no imports entry resolves, and removes the checkout", async () => {
-    write(
-      "services/billing/stackra-encore/billing/api.ts",
+    writeEngine(
+      "billing",
+      "stackra-encore/billing/api.ts",
       'import { missing } from "#modules/nowhere/missing";\nexport const api = missing;\n',
     );
     await expect(
-      encoreDeployTree({ repository, sha, app: CONFIGURED, run: runProgram }),
+      encoreDeployTree({ repository, sha, app: CONFIGURED, run: runProgram, engineRoot }),
     ).rejects.toThrow(RunwayUnresolvedError);
     expect((await git("worktree", "list")).trim().split("\n")).toHaveLength(1);
   });
 
   /** What deploys is the commit's SQL: the deploy commit holds the source commit's own blobs. */
   it("ships the committed compiled migrations as the source commit holds them", async () => {
-    const tree = await encoreDeployTree({ repository, sha, app: CONFIGURED, run: runProgram });
+    const tree = await encoreDeployTree({
+      repository,
+      sha,
+      app: CONFIGURED,
+      run: runProgram,
+      engineRoot,
+    });
     const deploy = tree?.sha as string;
-    for (const path of [
-      `services/billing/${UP}`,
-      `services/billing/stackra-encore/billing/migrations/${UP_NAME}`,
-      `services/usage/${UP}`,
-      `services/usage/stackra-encore/usage/migrations/${UP_NAME}`,
-    ])
+    for (const path of [`services/billing/${UP}`, `services/usage/${UP}`])
       expect(await git("rev-parse", `${deploy}:${path}`), path).toBe(
         await git("rev-parse", `${sha}:${path}`),
       );
+    // The engine copy Encore applies comes from the engine tree, which gen derived from that stream.
+    for (const name of ["billing", "usage"])
+      expect(
+        await git(
+          "show",
+          `${deploy}:services/${name}/stackra-encore/${name}/migrations/${UP_NAME}`,
+        ),
+      ).toBe(SQL);
     await tree?.dispose();
   });
 
   /** SQL gen wrote at deploy that the commit does not hold is refused, never deployed, and the checkout is removed. */
   it.each([
     ["a changed file", () => write(`services/billing/${UP}`, "drop table plans;\n")],
-    [
-      "a changed Encore copy",
-      () =>
-        write(`services/usage/stackra-encore/usage/migrations/${UP_NAME}`, "drop table plans;\n"),
-    ],
     [
       "an extra file",
       () =>
@@ -249,10 +274,10 @@ describe("encoreDeployTree", () => {
     async (_, change) => {
       change();
       await expect(
-        encoreDeployTree({ repository, sha, app: CONFIGURED, run: runProgram }),
+        encoreDeployTree({ repository, sha, app: CONFIGURED, run: runProgram, engineRoot }),
       ).rejects.toThrow(/compiled migration file\(s\) in the working tree differ from commit/);
       await expect(
-        encoreDeployTree({ repository, sha, app: CONFIGURED, run: runProgram }),
+        encoreDeployTree({ repository, sha, app: CONFIGURED, run: runProgram, engineRoot }),
       ).rejects.toThrow(RunwayUnresolvedError);
       expect((await git("worktree", "list")).trim().split("\n")).toHaveLength(1);
     },

@@ -38,7 +38,7 @@ action or query refuses a call without a credential and one with a bearer token 
 401 `request_refused`, the same refusal as 403 from a request guard, or 429 from a rate-limiting guard). A typed
 endpoint (STA-2934) is checked as an export only: the gateway and the app's auth handler answer it. No call carries a
 valid credential, so it changes no data. It needs Docker, and no login to the engine vendor's cloud: the run is
-local-only (the id `""` in `encore.app` while it runs).
+local-only (the id `""` in the engine root's `encore.app` while it runs; ADR 0091, amendment of 2026-12-09).
 
 ### Fault injection
 
