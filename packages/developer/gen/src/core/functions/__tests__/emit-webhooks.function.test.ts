@@ -3,10 +3,11 @@
  * Purpose: unit tests of `emitWebhooks`: a service with an Integration that receives webhooks gets the inbound route
  *          `InboundWebhooksController` on `/webhooks/*`, which finds the Integration by its `<module>/<name>` segment
  *          (its own and a hosted package's) and hands the raw body and the decoded query to
- *          `WebhookReceiver.receive`; no file for a service, package or app that receives none.
+ *          `WebhookReceiver.receive`, after its constructor checks every routed Integration at boot
+ *          (`assertRouted`); no file for a service, package or app that receives none.
  * Boundary: test only; runs on the IR fixtures.
  * Runtime: node (vitest)
- * Governing contract: ADR 0022 (test placement); ADR 0308 (rules 15 and 16); ADR 0224 as amended.
+ * Governing contract: ADR 0022 (test placement); ADR 0308 (rules 15 and 16); ADR 0224 as amended; STA-3960.
  */
 import { describe, expect, it } from "@stackra/testing";
 
@@ -69,6 +70,16 @@ describe("emitWebhooks", () => {
     expect(route).toContain('import { Controller } from "@stackra/app/server";');
     expect(route).toContain('import type { IntegrationClass } from "@stackra/integrations";');
     expect(route).toContain('import { WebhookReceiver } from "@stackra/webhooks";');
+  });
+
+  it("checks at boot that every Integration of a path has a registered webhook event (STA-3960)", () => {
+    expect(route).toContain(
+      [
+        "    this.receiver = receiver;",
+        "    receiver.assertRouted(Object.values(INTEGRATIONS));",
+        "  }",
+      ].join("\n"),
+    );
   });
 
   it("passes the decoded query parameters as InboundWebhook.query", () => {

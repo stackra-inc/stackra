@@ -44,6 +44,10 @@ Standard Webhooks signing and verification, the inbound receiver of `WebhookEven
 - Verify before parsing: `WebhookReceiver` never reads a field of a body whose signature failed. A connection's URL
   resolves its secret on the connection only, the platform's URL on the Integration's `@Secret` field only; never add a
   fallback between the two.
+- A refusal of an inbound webhook is a typed refusal with the right status, never a raw throw that answers 500 (a
+  provider retries a 500 forever): a body that does not parse is `WebhookPayloadInvalidError` (400). The receiver's
+  counters (`WEBHOOK_METRICS`) carry `provider` only; event types, ids and bodies never become labels, and a log line
+  never carries a body. A wiring mistake fails at boot (`assertRouted`), not per delivery (STA-3960).
 - Compare signatures only through `crypto.subtle.verify` (constant time); never compare signature strings. A token,
   shared value or plain digest is compared through `sameBytes` (MACs both under a one-call random key, then verifies).
 - The regional gateway schemes (`body_token`, `aes_gcm_body`, `ordered_field_hmac`, `labelled_field_hmac`,

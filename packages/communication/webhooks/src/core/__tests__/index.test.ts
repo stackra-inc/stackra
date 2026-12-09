@@ -20,6 +20,7 @@ describe("@stackra/webhooks", () => {
       "MemoryWebhookEntitlementSourceDriver",
       "SignatureScheme",
       "WebhookDeliveryFailedError",
+      "WebhookPayloadInvalidError",
       "WebhookReceiver",
       "attemptWebhook",
       "decryptAesGcmBody",

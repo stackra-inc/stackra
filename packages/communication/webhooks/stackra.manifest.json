@@ -54,6 +54,13 @@
       "category": "unavailable",
       "module": "webhooks",
       "class": "WebhookDeliveryFailedError"
+    },
+    {
+      "code": "webhook_payload_invalid",
+      "kind": "validation",
+      "category": "validation",
+      "module": "webhooks",
+      "class": "WebhookPayloadInvalidError"
     }
   ],
   "models": [
@@ -397,6 +404,18 @@
         {
           "class": {
             "name": "Clock",
+            "from": "@stackra/contracts"
+          }
+        },
+        {
+          "class": {
+            "name": "Logger",
+            "from": "@stackra/contracts"
+          }
+        },
+        {
+          "class": {
+            "name": "Metrics",
             "from": "@stackra/contracts"
           }
         }

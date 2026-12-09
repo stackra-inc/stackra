@@ -16,16 +16,22 @@
  *           is the payload's `eventId` path and the event occurred when it was received). An `eventId` of several
  *           parts (payload paths and headers) is joined with `:`; an event whose id header and id parts are missing
  *           (or whose Integration names neither) is refused before its class is built or anything is written. The verified body is parsed as JSON, or as an
- *           `application/x-www-form-urlencoded` body when the recipe's `bodyFormat` is `form`.
+ *           `application/x-www-form-urlencoded` body when the recipe's `bodyFormat` is `form`; a verified body that
+ *           does not parse is refused as `WebhookPayloadInvalidError` (400, never retried), never a 500 the provider
+ *           retries forever. A failed signature, an unreadable body and an unrouted event type are counted
+ *           (`WEBHOOK_METRICS`, labelled by provider only) and logged without the body when the host binds `Metrics`
+ *           and `Logger`. `assertRouted` refuses, at boot, a route Integration with no registered webhook event; the
+ *           request path answers such an Integration 404 rather than throwing a `TypeError`.
  * Runtime: isomorphic
  * Governing contract: ADR 0308 (rules 15, 16 and 20); ADR 0224 (decision 4, as amended); ADR 0078 (decision 4: inbox
  *                     dedup); ADR 0173 (secrets read blind); STA-1357 (the regional gateway schemes); STA-2647 (a
- *                     composite event id).
+ *                     composite event id); STA-3960 (a malformed body is a 400, refusals are counted, the route
+ *                     check runs at boot).
  */
 import { Secret } from "@stackra/config";
 import type { SecretStore } from "@stackra/config/contracts";
-import { Service } from "@stackra/container";
-import type { Clock } from "@stackra/contracts";
+import { kindOf, Service } from "@stackra/container";
+import type { Clock, Logger, Metrics } from "@stackra/contracts";
 import { NotFoundError } from "@stackra/errors";
 import type { Event } from "@stackra/events";
 import type { EventOutbox } from "@stackra/events/contracts";
@@ -34,10 +40,14 @@ import {
   resolvePlaceholders,
   WebhookEventIdMissingError,
   type ConnectionStore,
+  type IntegrationClass,
 } from "@stackra/integrations";
 
 import { WEBHOOK_EVENTS } from "#core/constants/webhook-events.constant";
+import { WEBHOOK_LOG_EVENTS } from "#core/constants/webhook-log-events.constant";
+import { WEBHOOK_METRICS } from "#core/constants/webhook-metrics.constant";
 import { SignatureScheme } from "#core/enums/signature-scheme.enum";
+import { WebhookPayloadInvalidError } from "#core/errors/webhook-payload-invalid.error";
 import { authenticBody } from "#core/functions/authentic-body.function";
 import { valueAt } from "#core/functions/value-at.function";
 import type { InboundWebhook } from "#core/types/inbound-webhook.type";
@@ -45,6 +55,15 @@ import type { InboundWebhook } from "#core/types/inbound-webhook.type";
 /** A string worth verifying with: not empty. */
 const textOf = (value: unknown): string | undefined =>
   typeof value === "string" && value !== "" ? value : undefined;
+
+/** The longest event type a log line carries; a provider's codes are far shorter, a hostile payload need not be. */
+const EVENT_TYPE_MAX = 128;
+
+/** The Integration's provider code (`stripe`), the one label the receiver's counters carry. */
+const providerOf = (integration: IntegrationClass): string => {
+  const provider = kindOf(integration)?.options["provider"];
+  return typeof provider === "string" ? provider : integration.name;
+};
 
 /**
  * Verifies, routes and records inbound webhooks.
@@ -65,23 +84,55 @@ export class WebhookReceiver extends Service {
   /** The tolerance window's now. */
   private readonly clock: Clock;
 
+  /** Where a refused or dropped delivery is logged, when the host binds a logger. */
+  private readonly logger: Logger | undefined;
+
+  /** Where a refused or dropped delivery is counted, when the host binds metrics. */
+  private readonly metrics: Metrics | undefined;
+
   /**
    * @param connections - the connection store.
    * @param secrets - the secret store.
    * @param outbox - the event outbox.
    * @param clock - the clock.
+   * @param logger - the host's logger, for refused and dropped deliveries (never their body); optional.
+   * @param metrics - the host's metrics, for the refusal and drop counters; optional.
    */
   constructor(
     connections: ConnectionStore,
     secrets: SecretStore,
     outbox: EventOutbox,
     clock: Clock,
+    logger?: Logger,
+    metrics?: Metrics,
   ) {
     super();
     this.connections = connections;
     this.secrets = secrets;
     this.outbox = outbox;
     this.clock = clock;
+    this.logger = logger;
+    this.metrics = metrics;
+  }
+
+  /**
+   * Refuses, at boot, every Integration a webhook route names that no `registerWebhookEvents` row routes, so a
+   * wiring mistake stops the service from starting instead of failing each delivery. The generated route calls it
+   * from its constructor, after `#stackra/registrations` has run.
+   *
+   * @param integrations - the Integrations the route receives webhooks for.
+   * @throws TypeError naming every Integration with no registered webhook event.
+   * @example
+   * receiver.assertRouted([StripeIntegration, ResendIntegration]);
+   */
+  assertRouted(integrations: Iterable<IntegrationClass>): void {
+    const missing = [...integrations]
+      .filter((integration) => !WEBHOOK_EVENTS.byIntegration.has(integration))
+      .map((integration) => integration.name);
+    if (missing.length > 0)
+      throw new TypeError(
+        `${missing.join(", ")} ${missing.length === 1 ? "has" : "have"} no registered webhook event: gen's entry calls registerWebhookEvents`,
+      );
   }
 
   /**
@@ -89,17 +140,25 @@ export class WebhookReceiver extends Service {
    *
    * @returns the event written, or `undefined` when no class handles the payload's type.
    * @throws InvalidSignatureError when the signature, the id or the timestamp does not verify.
+   * @throws WebhookPayloadInvalidError when the verified body does not parse.
    * @throws WebhookEventIdMissingError when a part of the event id the Integration names is missing.
-   * @throws NotFoundError when the URL names a connection that does not exist, or the Integration has none.
-   * @throws TypeError when the Integration has no registered webhook event or its secret placeholder has no value.
+   * @throws NotFoundError when the URL names a connection that does not exist, the Integration has none, or the
+   *         Integration has no registered webhook event (a wiring mistake `assertRouted` refuses at boot).
+   * @throws TypeError when the Integration's secret placeholder has no value.
    */
   async receive(request: InboundWebhook): Promise<Event | undefined> {
     const { integration, connectionId, headers } = request;
+    const provider = providerOf(integration);
     const route = WEBHOOK_EVENTS.byIntegration.get(integration);
-    if (route === undefined)
-      throw new TypeError(
-        `${integration.name} has no registered webhook event: gen's entry calls registerWebhookEvents`,
-      );
+    if (route === undefined) {
+      // why: the boot check refuses this; should a route skip it, a 404 is answered rather than a 500 retried forever
+      this.metrics?.counter(WEBHOOK_METRICS.routeMissing, 1, { provider });
+      this.logger?.error(WEBHOOK_LOG_EVENTS.routeMissing, {
+        provider,
+        integration: integration.name,
+      });
+      throw NotFoundError.create();
+    }
     let lookup: (field: string) => string | undefined;
     if (connectionId === undefined) {
       const names = Secret.members(integration);
@@ -116,15 +175,43 @@ export class WebhookReceiver extends Service {
     const secret = resolvePlaceholders(webhooks.secret, lookup);
     const now = this.clock.now();
     const text = await authenticBody(request, webhooks, [secret], now);
-    if (text === undefined) throw InvalidSignatureError.create();
-    // a form body is parsed as its verifier read it: keys to percent-decoded string values
-    const payload: unknown =
-      webhooks.recipe?.bodyFormat === "form"
-        ? Object.fromEntries(new URLSearchParams(text))
-        : JSON.parse(text);
+    if (text === undefined) {
+      this.metrics?.counter(WEBHOOK_METRICS.signatureFailed, 1, { provider });
+      this.logger?.info(WEBHOOK_LOG_EVENTS.signatureFailed, {
+        provider,
+        ...(connectionId === undefined ? {} : { connectionId }),
+      });
+      throw InvalidSignatureError.create();
+    }
+    let payload: unknown;
+    try {
+      // a form body is parsed as its verifier read it: keys to percent-decoded string values
+      payload =
+        webhooks.recipe?.bodyFormat === "form"
+          ? Object.fromEntries(new URLSearchParams(text))
+          : JSON.parse(text);
+    } catch (error) {
+      // why: a raw SyntaxError answers 500 and the provider retries a body that can never parse; the parse error
+      // stays the refusal's cause, and nothing of the body reaches the log line or the refusal's message
+      this.metrics?.counter(WEBHOOK_METRICS.payloadInvalid, 1, { provider });
+      this.logger?.warn(WEBHOOK_LOG_EVENTS.payloadInvalid, {
+        provider,
+        ...(connectionId === undefined ? {} : { connectionId }),
+      });
+      throw WebhookPayloadInvalidError.create({}, { cause: error });
+    }
     const type = valueAt(payload, webhooks.eventType.path);
     const eventClass = typeof type === "string" ? route.types.get(type) : undefined;
-    if (eventClass === undefined) return undefined;
+    if (eventClass === undefined) {
+      // the event type is a log field, never a label: a hostile payload could name any number of them
+      this.metrics?.counter(WEBHOOK_METRICS.eventUnrouted, 1, { provider });
+      this.logger?.info(WEBHOOK_LOG_EVENTS.eventUnrouted, {
+        provider,
+        eventType: typeof type === "string" ? type.slice(0, EVENT_TYPE_MAX) : null,
+        ...(connectionId === undefined ? {} : { connectionId }),
+      });
+      return undefined;
+    }
     let id: string;
     let occurredAt: Date;
     if (webhooks.scheme === SignatureScheme.StandardWebhooks) {
