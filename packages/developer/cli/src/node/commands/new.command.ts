@@ -3,7 +3,7 @@
  * Purpose: `NewCommand`, `stackra new <kind> <name>`: writes a new member in the v3 shape (a package, service or seed
  *          pack from the CLI's own templates, a tooling preset or an app from `tools/scaffold/templates`), or regenerates
  *          one with `--over`; inside a service it adds a module, model, migration, action or query instead
- *          (`--module`, `--model`, `--fields`, `--prefix`, `--global`, `--table`, `--member`). The body is
+ *          (`--module`, `--model`, `--fields`, `--prefix`, `--global`, `--table`, `--collection`, `--member`). The body is
  *          `NEW_COMMAND`, unchanged; every option it reads is a field here. In a
  *          terminal, what the kind needs and the line left out is asked first (`askNew`): the kind, the name, a
  *          service's area, a package's category, a template's description and summary.
@@ -171,6 +171,13 @@ export class NewCommand extends Command({
   @Str
   table?: string;
 
+  /**
+   * An action of a verb other than create, update or delete that acts on the collection, not one row (STA-3474). The
+   * body reads it, so it must be declared here or the console refuses the flag before the body runs.
+   */
+  @Option({ description: "An action that acts on the collection, not one row" })
+  collection = false;
+
   /** Asks what the kind needs (in a terminal), then writes the member; the exit code is the body's. */
   async handle(io: CommandIo): Promise<number> {
     const answers = await askNew(
@@ -211,6 +218,7 @@ export class NewCommand extends Command({
         prefix: this.prefix,
         global: this.global,
         table: this.table,
+        collection: this.collection,
       },
       positionals: [answers.kind, answers.name].filter(
         (word): word is string => word !== undefined,

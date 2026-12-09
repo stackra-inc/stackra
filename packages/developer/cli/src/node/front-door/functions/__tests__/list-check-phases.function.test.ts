@@ -15,6 +15,7 @@ import { describe, expect, it } from "@stackra/testing";
 import { vi } from "vitest";
 
 import { CHECK_PHASES } from "#node/constants/check-phases.constant";
+import { GATE_ONLY_PHASES } from "#node/constants/gate-only-phases.constant";
 import { OPT_IN_PHASES } from "#node/constants/opt-in-phases.constant";
 import { captureIo } from "#node/functions/capture-io.function";
 import { checkCommand } from "#node/functions/check-command.function";
@@ -49,7 +50,10 @@ describe("check --list", () => {
     const all = await list(verify, { list: true, format: "json" });
     expect(all.code).toBe(0);
     const steps = JSON.parse(all.output) as { name: string; tool: string; run: string }[];
-    expect(steps.map((step) => step.name)).toEqual(CHECK_PHASES.map((phase) => phase.name));
+    // Every phase but the gate-only ones (`design`, GATE_ONLY_PHASES): only `--only` or `stackra gates` runs them.
+    expect(steps.map((step) => step.name)).toEqual(
+      CHECK_PHASES.map((phase) => phase.name).filter((name) => !GATE_ONLY_PHASES.includes(name)),
+    );
     expect(steps[0]).toEqual({
       name: CHECK_PHASES[0]?.name,
       tool: CHECK_PHASES[0]?.tool,
@@ -61,9 +65,12 @@ describe("check --list", () => {
     const plain = JSON.parse((await list(check, { list: true, format: "json" })).output) as {
       name: string;
     }[];
-    // A plain check leaves out every opt-in phase (`test` and `coverage`, OPT_IN_PHASES): they run with --with-tests.
+    // A plain check leaves out every opt-in phase (`test` and `coverage`, OPT_IN_PHASES), which run with --with-tests,
+    // and every gate-only phase (`design`, GATE_ONLY_PHASES), which runs only when `--only` or `stackra gates` names it.
     expect(plain.map((step) => step.name)).toEqual(
-      CHECK_PHASES.map((phase) => phase.name).filter((name) => !OPT_IN_PHASES.includes(name)),
+      CHECK_PHASES.map((phase) => phase.name).filter(
+        (name) => !OPT_IN_PHASES.includes(name) && !GATE_ONLY_PHASES.includes(name),
+      ),
     );
     expect(runCheck).not.toHaveBeenCalled();
   });

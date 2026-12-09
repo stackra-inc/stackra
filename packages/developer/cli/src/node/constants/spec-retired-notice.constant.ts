@@ -11,7 +11,7 @@
  * Governing contract: the owner's ruling of 2026-12-04 that Flow is retired everywhere, and the spec gate with it; the
  *                     rule "no code without an answered questionnaire and a plan" stays as a written rule, with no hook
  *                     (loop 1 amendment, item A4: a removed command keeps its old call working for one release);
- *                     STA-3462.
+ *                     the 0.34.0 CLI test matrix (F-13). A `spec-*` file is published, so it names no Linear key.
  */
 
 /** The retirement notice; `{command}` is the retired command's name. */
