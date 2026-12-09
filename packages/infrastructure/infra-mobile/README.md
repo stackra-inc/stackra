@@ -140,6 +140,11 @@ when they differ from `<project>-<app>` and the entry's account); Runway writes 
 The OS fills `eas` from the scope's own record, never from text the tenant types: the build runs with the platform's
 Expo token, so a tenant-chosen project id could reach another tenant's project.
 
+Runway checks an own-account build against ADR 0545 (the Connection is in the vault, its Apple team is not the
+platform's, the listing names the member, the distinctness answers are recorded) through its own `connections` port.
+Pass that port as `connectionFacts` (`MobileConnectionLookup`); `startScopeMobileJob` hands it on, and keeps its own
+`connections` for the scope's `ConnectionStore`. Without `connectionFacts`, Runway refuses an own-account build.
+
 Setting a tenant up, once:
 
 1. The tenant creates its app records (App Store Connect, Play Console) under its own ids, and an EAS project in its
@@ -148,9 +153,9 @@ Setting a tenant up, once:
    is stored.
 3. Its builds then start from the OS event with `accounts: "own"`.
 
-A tenant without its own accounts publishes under the platform's accounts (managed). Before the first such iOS build,
-the Apple guideline 4.2.6 and 4.3 checks must be recorded as passed (ADR 0439 decision 8, `apple-guidelines.json`
-beside the app's store listing); the white-label job refuses until then. Nothing here submits to a store: the store
+A tenant without its own accounts does not get its own branded binary under the platform's accounts: the white-label
+job refuses it under the platform's App Store account always, and under its Google Play account unless the product
+turns on `whiteLabel.platform.playMemberBinaries` (ADR 0545). Such a tenant joins the product's picker app instead. Nothing here submits to a store: the store
 workflow does, and only in a live run.
 
 ## Invite-first store accounts

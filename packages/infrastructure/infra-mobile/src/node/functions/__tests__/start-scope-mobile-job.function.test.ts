@@ -4,17 +4,19 @@
  *          store accounts, falls back to the platform's only where allowed, refuses an `own` job without the scope's
  *          own account for a store the app targets (and after that account is revoked), never uses another tenant's
  *          accounts, and refuses an app the root runway lacks; the white-label job is handed the event, its own
- *          bundle ids and EAS project untouched.
+ *          bundle ids and EAS project untouched; the ADR 0545 store-connection facts (`connectionFacts`) reach the
+ *          white-label job as its `connections`, and the scope's connection store never does.
  * Boundary: test only; a temporary root runway, the per-tenant fake connection store and a fake white-label starter,
  *           so nothing is built or submitted.
  * Runtime: node (vitest)
- * Governing contract: ADR 0022 (test placement); ADR 0439 (decision 8); STA-3666.
+ * Governing contract: ADR 0022 (test placement); ADR 0439 (decision 8); STA-3666; ADR 0545 (decision 6); STA-3734.
  */
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import type {
+  MobileConnectionLookup,
   MobileJobResult,
   WhiteLabelBuildRequested,
   WhiteLabelJobRequest,
@@ -27,6 +29,9 @@ import { startScopeMobileJob } from "#node/functions/start-scope-mobile-job.func
 
 let repository: string;
 let started: WhiteLabelJobRequest[];
+
+/** ADR 0545 connection facts that find every Connection in the member's own Apple team. */
+const connectionFacts: MobileConnectionLookup = async () => ({ team: "ACME000001" });
 
 /** A white-label starter that records the request instead of building. */
 const start = async (request: WhiteLabelJobRequest): Promise<MobileJobResult> => {
@@ -122,6 +127,24 @@ describe("startScopeMobileJob", () => {
     connections.revoke("acme", "google_play");
     await expect(jobOf("acme", connections, "own")).rejects.toBeInstanceOf(MobileInfraInvalidError);
     expect(started).toHaveLength(1);
+  });
+
+  it("hands the ADR 0545 connection facts to the white-label job as its connections, never the store", async () => {
+    const connections = scopeConnections({ acme: ["app_store", "google_play"] });
+    await jobOf("acme", connections);
+    // Without facts, the white-label job gets no connections port, so an own-account build is refused there.
+    expect(started[0]).not.toHaveProperty("connections");
+
+    await startScopeMobileJob({
+      event: eventOf("acme"),
+      connections: connections.storeOf("acme"),
+      connectionFacts,
+      repository,
+      templateDir: join(repository, ".stackra", "mobile", "shopper"),
+      environment: "production",
+      start,
+    });
+    expect(started[1]?.connections).toBe(connectionFacts);
   });
 
   it("refuses an app the root runway does not have", async () => {

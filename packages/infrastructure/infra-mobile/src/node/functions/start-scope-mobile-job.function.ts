@@ -9,10 +9,12 @@
  * Boundary: reads the root runway and the scope's connections (ids only, never a key); runs no command itself. The
  *           connection store answers only the event's scope, so another tenant's accounts are never used, and a
  *           disconnected (revoked) account is not found by the next job. The white-label job's own checks still run
- *           (the entitlement, the offered modes, the Apple guideline record before a build under the platform's Apple
- *           account). No store submission happens here: the store workflow submits, and only in a live run.
+ *           (the entitlement, the offered modes, and ADR 0545: never a member's binary under the platform's App Store
+ *           account, and an own-account build only with `connectionFacts`, its team, listing and Requirements Center
+ *           checks). No store submission happens here: the store workflow submits, and only in a live run.
  * Runtime: node
- * Governing contract: ADR 0439 (decision 8 and enforcement); ADR 0308; app-shells D14; STA-3666.
+ * Governing contract: ADR 0439 (decision 8 and enforcement); ADR 0308; app-shells D14; STA-3666; ADR 0545
+ *                     (decision 6); STA-3734.
  */
 import { join } from "node:path";
 
@@ -35,7 +37,13 @@ import type { ScopeMobileJobRequest } from "#node/types/scope-mobile-job-request
 export async function startScopeMobileJob(
   request: ScopeMobileJobRequest,
 ): Promise<MobileJobResult> {
-  const { connections, accounts = "own-or-managed", start = startWhiteLabelJob, ...job } = request;
+  const {
+    connections,
+    connectionFacts,
+    accounts = "own-or-managed",
+    start = startWhiteLabelJob,
+    ...job
+  } = request;
   const { event } = job;
   const entry = readRunway(join(job.repository, "runway.yaml"), "root").mobile?.[event.app];
   if (entry === undefined)
@@ -64,5 +72,10 @@ export async function startScopeMobileJob(
         })),
       );
   }
-  return start({ ...job, stores: storeAccountsOf({ ...entry, identity }, connected) });
+  return start({
+    ...job,
+    // Runway's ADR 0545 port is named `connections` there; this job's own `connections` is the scope's store.
+    ...(connectionFacts === undefined ? {} : { connections: connectionFacts }),
+    stores: storeAccountsOf({ ...entry, identity }, connected),
+  });
 }
