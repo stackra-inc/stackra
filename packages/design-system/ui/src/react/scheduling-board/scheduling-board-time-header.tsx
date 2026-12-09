@@ -3,11 +3,11 @@
  * Purpose: `SchedulingBoardTimeHeader`, the column headers of the web SchedulingBoard, sticky at the top: in the day
  *          and week views a row of days (weekday and date, and the day's mark: a holiday's name or its status, shaded
  *          for a rest day or holiday, amber when uncertain) over a row of slots labelled on each hour; in the timeline
- *          one row with a header per day. The corner names the resource column; a marker shows now. Every slot's
- *          header names its time (off the hour, for screen readers only), and the now marker sits inside the header
- *          of the column it falls in, since a row holds only cells (WAI-ARIA; axe empty-table-header and
- *          aria-required-children, STA-3866). An hour's label runs over the next slots' headers, so it is drawn above
- *          them (`--z-pinned`, under the sticky corner), where axe can read its background.
+ *          one row with a header per day. The corner names the resource column; a marker shows now. The slot row has
+ *          one header per hour, spanning its slots (`aria-colspan`), with the hour's label truncated to that cell, so
+ *          no label lies over a neighbour or under the pinned corner (owner ruling "clip labels", STA-3866); a run
+ *          that starts mid-hour names its first slot for screen readers only. The now marker sits inside the header
+ *          of the hour it falls in, since a row holds only cells (WAI-ARIA; axe aria-required-children).
  * Boundary: internal; the corner is sticky at the inline start and every width is in `--sb-col` units, so a
  *           right-to-left board mirrors.
  * Runtime: browser
@@ -78,7 +78,7 @@ export function SchedulingBoardTimeHeader({
   const nowColumn =
     state.nowAt === null ? -1 : Math.min(Math.floor(state.nowAt), columns.length - 1);
   const nowIn = (index: number): ReactElement | null =>
-    state.nowAt === null || index !== nowColumn ? null : (
+    state.nowAt === null || nowColumn < index ? null : (
       <div
         role="img"
         aria-label={t(K.now)}
@@ -102,12 +102,20 @@ export function SchedulingBoardTimeHeader({
               label={state.columnLabelOf(column)}
               hasEdge={index > 0}
             >
-              {nowIn(index)}
+              {index === nowColumn ? nowIn(index) : null}
             </DayHeader>
           ))}
         </div>
       </div>
     );
+  }
+  // The slot row's headers: one per hour (or per day edge), spanning that hour's slots, so an hour's label stays in
+  // its own cell and never lies over a neighbour (owner ruling "clip labels", STA-3866; axe elmPartiallyObscuring).
+  const hours: { from: number; length: number }[] = [];
+  for (const index of columns.keys()) {
+    const last = hours.at(-1);
+    if (last && edges[index] === "none") last.length += 1;
+    else hours.push({ from: index, length: 1 });
   }
   const days: { day: CalendarDate; length: number; from: number }[] = [];
   for (const [index, column] of columns.entries()) {
@@ -136,26 +144,36 @@ export function SchedulingBoardTimeHeader({
         {/* The corner under the resource column's header names nothing, so it is drawing only. */}
         <div aria-hidden="true" className={CORNER} />
         <div className="relative flex">
-          {columns.map((column, index) => (
-            <div
-              key={column.start.getTime()}
-              role="columnheader"
-              className={cn(
-                "relative h-6 w-(--sb-col) shrink-0",
-                index > 0 && edges[index] === "day" && "border-s border-separator",
-                index > 0 && edges[index] === "hour" && "border-s border-separator/60",
-              )}
-            >
-              {edges[index] === "none" ? (
-                <span className="sr-only">{state.columnLabelOf(column)}</span>
-              ) : (
-                <span className="absolute start-1 top-1 z-(--z-pinned) text-xs whitespace-nowrap text-muted tabular-nums">
+          {hours.map(({ from, length }) => {
+            const column = columns[from];
+            if (column === undefined) return null;
+            const isLabelled = edges[from] !== "none";
+            return (
+              <div
+                key={column.start.getTime()}
+                role="columnheader"
+                aria-colspan={length}
+                className={cn(
+                  "relative h-6 shrink-0",
+                  from > 0 && edges[from] === "day" && "border-s border-separator",
+                  from > 0 && edges[from] === "hour" && "border-s border-separator/60",
+                )}
+                style={{ width: `calc(var(--sb-col) * ${length})` }}
+              >
+                {/* An hour's label, clipped to its hour; a run that starts mid-hour names its first slot. */}
+                <span
+                  className={
+                    isLabelled
+                      ? "block truncate ps-1 pt-1 text-xs whitespace-nowrap text-muted tabular-nums"
+                      : "sr-only"
+                  }
+                >
                   {state.columnLabelOf(column)}
                 </span>
-              )}
-              {nowIn(index)}
-            </div>
-          ))}
+                {nowColumn >= from && nowColumn < from + length ? nowIn(from) : null}
+              </div>
+            );
+          })}
         </div>
       </div>
     </>
