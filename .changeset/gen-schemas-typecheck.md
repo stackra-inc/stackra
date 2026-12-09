@@ -13,6 +13,7 @@
 "@stackra/runway": minor
 "@stackra/platform": minor
 "@stackra/fiscal": minor
+"@stackra/query": patch
 ---
 
 **Generated code now typechecks, and every library member checks it.** The `library` preset of `@stackra/typescript-config` includes `.stackra/gen` and `.stackra/entry`, so a type error in what `stackra gen` writes (a schema, its `X$Check`, the wiring) fails the member's own `typecheck` instead of hiding until a consumer builds it. Every member of this repo passes with it (STA-1605).
