@@ -198,8 +198,9 @@ runway's `providers.zitadel.bootstrap` block: the organisation, the project (its
 app per member key (`bff`: a confidential web client; `native`: PKCE), the admin machine user with its instance roles and
 token, and the auth-events Actions v2 target. `plan` calls nothing. `apply`, in a CI job only, goes through the
 `IdentityProviderAdmin` port (`ZitadelIdentityProviderAdminDriver`, or the memory driver in tests) and writes each
-issued value blind through the `VaultWriter` port (`InfisicalVaultWriterDriver`) to every `vault` location of the
-instance's environments that takes its name: `STACKRA_BEARER_AUDIENCE`, `IDENTITY_BFF_CLIENT_SECRET`,
+issued value blind through the `VaultWriter` port (`InfisicalVaultWriterDriver`) to this product's own `/runtime` in
+each vault environment the instance serves (`vaultLayoutOf`: `production` is `prod`), and to each consumer folder
+`bootstrap.vault` lists that takes its name: `STACKRA_BEARER_AUDIENCE`, `IDENTITY_BFF_CLIENT_SECRET`,
 `IDENTITY_IDP_ADMIN_TOKEN` and `IDENTITY_IDP_EVENTS_SIGNING_KEY` by default. A re-run issues nothing, unless `--rotate`
 or an admin token runs out; `--write` replaces `ref:identity.projectId.<instance>` in `runway.yaml` with the project id.
 `stackra runway up` calls the same stage, `applyIdentity(plan)`.

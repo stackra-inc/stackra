@@ -44,8 +44,9 @@ its event executions. Every line names what it made or kept, with ids only.
 | The admin token          | `IDENTITY_IDP_ADMIN_TOKEN`        | yes    |                                                           |
 | The events signing key   | `IDENTITY_IDP_EVENTS_SIGNING_KEY` | yes    |                                                           |
 
-Each value goes to every `vault` location of the environments the instance serves that takes its name. A consumer
-product, such as a billing product, lists its own location with the names it needs, so it gets its copies in the same run. Then
+Each value goes to this product's own `/runtime` in every vault environment the instance serves (`production` is
+`prod`, `preview` shares `staging`, as `runway vault ensure` lays them out). A consumer product, such as a billing
+product, is listed in `bootstrap.vault` with the names it needs, so it gets its copies in the same run. Then
 `runway secrets sync` moves them into the Workers.
 
 ## Running it again

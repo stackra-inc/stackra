@@ -4,19 +4,24 @@
  *          instance serving the environment (from `providers.zitadel.instances`), and from `providers.zitadel.bootstrap`
  *          the organisation, the project and the vault names of its id, each app with the callbacks of every
  *          environment the instance serves, the admin machine user, the auth-events target with the instance's
- *          endpoint, and the vault locations of every environment the instance serves, each narrowed to the names it
- *          takes. Every name left out takes `IDENTITY_BOOTSTRAP_SETTINGS`'s default.
+ *          endpoint, and the vault locations of every environment the instance serves: this product's own `/runtime`
+ *          (the root runway's `vault` section, taking every name) and each folder `bootstrap.vault` adds, narrowed to
+ *          the names it takes. Each runway environment's vault environment is `vaultLayoutOf`'s (`production` is
+ *          `prod`, `preview` shares `staging`, STA-3858). Every name left out takes `IDENTITY_BOOTSTRAP_SETTINGS`'s
+ *          default.
  * Boundary: pure: a parsed root runway in, a plan out; reads no file and calls nothing. Reports every failure at once
  *           (`RunwayInvalidError`, paths prefixed `providers.zitadel`): the block is missing or invalid, no instance or
  *           two serve the environment, no `bootstrap` block, a callback the instance may not hold (a pattern such as
  *           `${pr}`, a relative or fragment URI, a BFF callback that is not `http(s)://`, an `http://` BFF callback on
  *           an instance that serves production, a native `http://` callback off loopback), a native app with a secret
  *           name, one name given to two values, a location narrowed to a name no value has, the events block without an
- *           endpoint for the instance, or no vault location for any environment the instance serves. An app with no
+ *           endpoint for the instance, a folder with no project when the root runway has no `vault` section, or no
+ *           vault location for any environment the instance serves. An app with no
  *           callback on the instance (and no device code) is left off it, as `@stackra/infra-identity`'s plan does.
  * Runtime: isomorphic
  * Governing contract: ADR 0206 (decisions 4, 5 and 8); ADR 0277 (decisions 1 and 2); ADR 0290 (decision 8); ADR 0296
- *                     (decision 2); ADR 0173; STA-3856.
+ *                     (decision 2); ADR 0173; ADR 0525 (amendment of 2026-12-09: the `vault` section); STA-3856;
+ *                     STA-3858.
  */
 import { Enum } from "@stackra/contracts";
 
@@ -24,6 +29,7 @@ import { IDENTITY_BOOTSTRAP_SCHEMA } from "#core/constants/identity-bootstrap-sc
 import { IDENTITY_BOOTSTRAP_SETTINGS } from "#core/constants/identity-bootstrap-settings.constant";
 import { RunwayEnvironment } from "#core/enums/runway-environment.enum";
 import { RunwayInvalidError } from "#core/errors/runway-invalid.error";
+import { vaultLayoutOf } from "#core/functions/vault-layout-of.function";
 import type { IdentityAppSpec } from "#core/types/identity-app-spec.type";
 import type { IdentityApplyPlan } from "#core/types/identity-apply-plan.type";
 import type { RootRunway } from "#core/types/root-runway.type";
@@ -215,12 +221,25 @@ export function identityApplyPlan(root: RootRunway, environment: string): Identi
   }
 
   // The locations of every environment the instance serves, merged by path: a location listed twice takes the union
-  // of its names, and one listed without names takes every name.
+  // of its names, and one listed without names takes every name. The vault environment is the layout's, so production
+  // writes to `prod` and preview to `staging`, exactly where `runway vault ensure` made the folders.
   const vault = new Map<string, Set<string> | null>();
-  for (const name of environments)
+  for (const name of environments) {
+    const layout = vaultLayoutOf(root, name);
+    const at = (project: string, folder: string): string =>
+      `${project}/${layout?.vaultEnvironment ?? name}:${folder}`;
+    if (layout !== undefined) vault.set(at(layout.project, "/runtime"), null);
     (bootstrap.vault[name] ?? []).forEach((entry, index) => {
-      const path = typeof entry === "string" ? entry : entry.path;
-      const names = typeof entry === "string" ? undefined : entry.names;
+      const project = entry.project ?? layout?.project;
+      if (project === undefined) {
+        issues.push({
+          path: `providers.zitadel.bootstrap.vault.${name}.${index}.project`,
+          message: "Name the project: the root runway has no vault section to default it from",
+        });
+        return;
+      }
+      const path = at(project, entry.path ?? "/runtime");
+      const names = entry.names;
       for (const wanted of names ?? [])
         if (!owners.has(wanted))
           issues.push({
@@ -231,10 +250,11 @@ export function identityApplyPlan(root: RootRunway, environment: string): Identi
       if (names === undefined || held === null) vault.set(path, null);
       else vault.set(path, new Set([...(held ?? []), ...names]));
     });
+  }
   if (vault.size === 0)
     issues.push({
       path: "providers.zitadel.bootstrap.vault",
-      message: `No vault location for ${environments.join(", ")}: the issued values would go nowhere`,
+      message: `No vault location for ${environments.join(", ")}: add the root runway's vault section or bootstrap.vault folders`,
     });
 
   if (issues.length > 0) fail(issues);
