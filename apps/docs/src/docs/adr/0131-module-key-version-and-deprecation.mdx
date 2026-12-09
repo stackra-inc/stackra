@@ -1,7 +1,19 @@
 ---
 title: "0131 — Module key, version and deprecation"
-description: "Accepted, amended by 0264, 0349, 0350 · 2026-10-20"
+description: "Accepted, amended by 0264, 0349, 0350 and 2026-12-09 · 2026-10-20"
 ---
+
+<Note>
+  Amended 2026-12-09 (STA-3928, standards audit 7.2): decision 4 also governs the hand-written
+  `@deprecated` TSDoc tag on a TypeScript export that `@Deprecated` cannot mark (a type, a prop, a
+  hook alias, an enum). The tag states the same three terms, in this order:
+  `@deprecated Since <release>. Use <replacement> (or No replacement). Removed in <release>.` The
+  removal keeps the window of [0136](/adr/0136-action-runtime-contract) decision 4 and
+  [0177](/adr/0177-package-distribution-npmjs-and-keygen) decision 6 (before 1.0.0 the next minor
+  release at the earliest, from 1.0.0 the next major), and a package whose version reaches the
+  removal release must delete the API in that release. `@Renamed(old)` (ADR 0294) records an
+  identity rename, not a deprecation, and carries no terms. Decisions 1 to 3 stand.
+</Note>
 
 <Note>
   Amended 2026-10-24 (STA-478) by
@@ -58,6 +70,12 @@ consumer's generated client, and warns `deprecated_use` where a member injects, 
 deprecated thing and `deprecation_past_sunset` when the member's version reaches its own sunset
 (`checkDeprecations`). The authoring rule is stated in the programming model and the policy on
 [Deprecation policy](/customers/deprecation), not in `guides/structure.mdx`, which covers the repository layout.
+
+Amendment 2026-12-09 (STA-3928): `tools/scripts/__tests__/deprecation-tags.test.mjs`, in `pnpm validate` and so in the
+Quality Gate, reads every tracked hand-written source under `packages`, `apps`, `services`, `templates` and `tools`
+(tests, fixtures and generated files aside) and fails on a `@deprecated` tag that lacks `Since <release>`, a `Use …` or
+`No replacement`, or `Removed in <release>`, whose removal is inside the window, or whose package version has reached
+its removal release. Gen's own client lines come from the `@Deprecated` terms it already checks.
 
 planned — gen failing on a duplicate module `key` across the manifest (decision 1), and metering deprecated use at
 runtime and showing it to app owners (0136 decision 4).

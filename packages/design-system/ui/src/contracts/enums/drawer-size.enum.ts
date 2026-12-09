@@ -13,7 +13,8 @@
 /**
  * The old drawer sizes.
  *
- * @deprecated Use `DrawerWidth` and the drawer's `width`: `sm` is `narrow`, `md` and `lg` are `standard`.
+ * @deprecated Since 0.37.0. Use `DrawerWidth` and the drawer's `width`: `sm` is `narrow`, `md` and `lg` are
+ * `standard`. Removed in 0.38.0.
  */
 // shortcut: a frozen tuple until @stackra/contracts ships Enum.of (ADR 0128); the sizes carry no labels.
 export const DrawerSize = Object.freeze(["sm", "md", "lg", "full"] as const);
@@ -21,6 +22,6 @@ export const DrawerSize = Object.freeze(["sm", "md", "lg", "full"] as const);
 /**
  * One old drawer size.
  *
- * @deprecated Use `DrawerWidth`: `sm` is `narrow`, `md` and `lg` are `standard`.
+ * @deprecated Since 0.37.0. Use `DrawerWidth`: `sm` is `narrow`, `md` and `lg` are `standard`. Removed in 0.38.0.
  */
 export type DrawerSize = (typeof DrawerSize)[number];

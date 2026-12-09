@@ -19,7 +19,7 @@ export interface RouteDrawerLayer {
   /**
    * The width it opened at, on the new scale; the third layer is always `full`.
    *
-   * @deprecated Use `width`, the step the layer is on now. Removed in the next minor release.
+   * @deprecated Since 0.37.0. Use `width`, the step the layer is on now. Removed in 0.38.0.
    */
   readonly size: RouteDrawerSize;
   /**

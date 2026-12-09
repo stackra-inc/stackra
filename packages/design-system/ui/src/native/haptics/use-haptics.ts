@@ -9,6 +9,7 @@ import { useHaptic } from "#native/haptics/use-haptic";
 
 /**
  * The earlier name of `useHaptic()`.
- * @deprecated Use `useHaptic()`; this alias goes once the apps call it.
+ *
+ * @deprecated Since 0.1.0. Use `useHaptic()`; the apps move to it before the alias goes. Removed in 0.38.0.
  */
 export const useHaptics = useHaptic;

@@ -4,7 +4,7 @@ description: "How long a deprecated Stackra API keeps working, how it is marked,
 icon: "calendar-clock"
 ---
 
-{/* Stackra file contract: Purpose: the one deprecation policy page: the windows, what can be deprecated, how it is marked (`@Deprecated`, a trait's `deprecated` option), what gen records and warns, and how removal runs. Boundary: customer-facing documentation only; it gathers decided rules (ADR 0131 decision 4, ADR 0136 decision 4, ADR 0177 decision 6) and the behaviour STA-2836 built, and invents no support term. Runtime: docs. Governing contract: ADR 0131 (decision 4); ADR 0136 (decision 4); ADR 0177 (decision 6); ADR 0013 (decision 5); STA-2836; STA-1576. */}
+{/* Stackra file contract: Purpose: the one deprecation policy page: the windows, what can be deprecated, how it is marked (`@Deprecated`, a trait's `deprecated` option), what gen records and warns, and how removal runs. Boundary: customer-facing documentation only; it gathers decided rules (ADR 0131 decision 4, ADR 0136 decision 4, ADR 0177 decision 6) and the behaviour STA-2836 built, and invents no support term. Runtime: docs. Governing contract: ADR 0131 (decision 4, amendment 2026-12-09); ADR 0136 (decision 4); ADR 0177 (decision 6); ADR 0013 (decision 5); STA-2836; STA-1576. */}
 
 A deprecated API keeps working until its **sunset**, the release (or, for a public wire API, the date) that removes it.
 Before then, every place that uses it is told, with what to use instead. This page gathers the rules of
@@ -71,6 +71,22 @@ export const Discontinued = createTrait("discontinued", (base) => class extends 
 
 `replacement` says what to use instead, as a reader would write it; leave it out when nothing replaces the API.
 `@Deprecated` records only: the API behaves exactly as before until it is removed.
+
+A TypeScript export that `@Deprecated` cannot mark (a type, a component prop, a hook alias, an enum) carries a
+`@deprecated` TSDoc tag with the same three terms, so your editor strikes it through and says when it goes:
+
+```ts
+/**
+ * The old width of a side drawer.
+ *
+ * @deprecated Since 0.37.0. Use `width`: `sm` is `narrow`, `md` and `lg` are `standard`. Removed in 0.38.0.
+ */
+readonly size?: DrawerSize | undefined;
+```
+
+Write `No replacement.` when nothing replaces it. The removal keeps the window above, and the Stackra repository's
+`pnpm validate` refuses a tag without the three terms, one inside the window, and one whose package has reached its
+removal release ([0131](/adr/0131-module-key-version-and-deprecation), amendment 2026-12-09).
 
 ## What gen does with it
 
