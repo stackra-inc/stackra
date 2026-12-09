@@ -5,7 +5,8 @@
  *          placement and dev port checks, enums and errors are exported, nothing else is (the zod schemas and the facts reader stay
  *          internal), and the public types resolve.
  *          Figentra Data's ports, schemas, enums and functions (ADR 0544, STA-3616), and the deploy's data targets and
- *          confirmation words (`dataTargetsOf`, `deployConfirmation`, STA-3842), are part of that list.
+ *          confirmation words (`dataTargetsOf`, `deployConfirmation`, STA-3842), and the vault stage's ports, generators,
+ *          layout and steps (STA-3858), are part of that list.
  * Boundary: test only; imports the stand-in barrel through its `#core` alias.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0269 (tests import @stackra/testing); ADR 0294 (decision 15).
@@ -98,14 +99,19 @@ describe("@stackra/runway", () => {
       "RunwayValueSource",
       "SECRETS_STORE_NAME_PATTERN",
       "SECRETS_STORE_NAME_RULE",
+      "SECRET_GENERATORS",
       "SERVICE_PRINCIPAL_SETTINGS",
       "STACKRA_LINE_OWNER",
+      "SecretFormat",
+      "SecretsStore",
       "SentryProjects",
       "ServiceAccounts",
       "SmokeDriver",
       "TIER_SIZES",
       "TRANSIENT_PLATFORM_ERRORS",
       "TopologyMode",
+      "VAULT_DEFAULTS",
+      "VaultProvisioner",
       "VaultWriter",
       "WFP_TAGS",
       "WHITE_LABEL_PUBLISHING_WORDS",
@@ -151,6 +157,7 @@ describe("@stackra/runway", () => {
       "dataSecretNames",
       "dataSpecsOf",
       "dataTargetsOf",
+      "defaultGeneratorContext",
       "deploy",
       "deployConfirmation",
       "deployTargets",
@@ -162,11 +169,13 @@ describe("@stackra/runway", () => {
       "durableObjectMigrationsOf",
       "durableObjectTag",
       "easPreflight",
+      "ensureGeneratedSecrets",
       "environmentSizesOf",
       "gatewayBindingOf",
       "gatewayPlanOf",
       "gatewayRoutesOf",
       "gatewayWorkerNameOf",
+      "generateSecret",
       "holdsEngineBlock",
       "identityApplyPlan",
       "isPrivateWorkerMember",
@@ -188,6 +197,7 @@ describe("@stackra/runway", () => {
       "prodWatchUnits",
       "productOf",
       "promote",
+      "provisionVault",
       "queueNamePrefixOf",
       "readDataLive",
       "regionsOf",
@@ -223,6 +233,8 @@ describe("@stackra/runway", () => {
       "transientReasonOf",
       "unusedCloudOptIns",
       "updateFeed",
+      "vaultChangeLine",
+      "vaultLayoutOf",
       "wfpOwnerIssuesOf",
       "wfpScriptIdsOf",
       "wfpSecretNamesOf",
