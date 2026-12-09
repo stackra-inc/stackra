@@ -23,6 +23,8 @@ import { fileURLToPath } from "node:url";
 import {
   apiOrigin,
   deployEnvironmentOf,
+  FIRST_RUN_BUDGET_SECONDS,
+  judgeFirstRun,
   judgeReadyz,
   listPackages,
   readOptions,
@@ -553,4 +555,44 @@ test("times create to a running app only when both passed", () => {
     undefined,
   );
   assert.equal(timeToRunning([stepRow("pack", "passed", 1000)]), undefined);
+});
+
+test("the first-run budget is 300 s on workers and 600 s on the engine (compose) target (STA-3942)", () => {
+  assert.deepEqual({ ...FIRST_RUN_BUDGET_SECONDS }, { engine: 600, workers: 300 });
+  // The default target is the engine path; --budget overrides, and a bad value is a usage error.
+  const base = ["--core", "c", "--template", "t", "--out", "o"];
+  assert.equal(readOptions(base).budgetSeconds, 600);
+  assert.equal(readOptions([...base, "--target", "workers"]).budgetSeconds, 300);
+  assert.equal(readOptions([...base, "--budget", "900"]).budgetSeconds, 900);
+  assert.match(readOptions([...base, "--budget", "soon"]).error, /--budget is a whole number/);
+});
+
+test("judges a first run over its budget, and leaves a run within it or never timed alone", () => {
+  const timed = (seconds) => [
+    stepRow("create", "passed", (seconds - 10) * 1000),
+    stepRow("start", "passed", 10_000),
+  ];
+  assert.equal(judgeFirstRun(timed(300), 300), undefined, "exactly on the budget passes");
+  assert.match(judgeFirstRun(timed(301), 300), /took 301 s, over the first-run budget of 300 s/);
+  assert.equal(judgeFirstRun([stepRow("pack", "passed", 1000)], 300), undefined);
+});
+
+/** Runs with a clock that moves on 200 s at each read, so create and start together pass 300 s but not 600 s. */
+async function runSlow(options) {
+  const world = fakeWorld({ workerd: true });
+  let now = 0;
+  world.deps.now = () => (now += 200_000);
+  return runCreateSmoke({ ...OPTIONS, target: "workers", ...options }, world.deps);
+}
+
+test("a run that passes every step but is slower than its budget fails at a budget row", async () => {
+  const over = await runSlow({ budgetSeconds: 300 });
+  assert.equal(over.status, "failed");
+  assert.equal(over.failed, "budget");
+  assert.match(over.reason ?? "", /over the first-run budget of 300 s/);
+  assert.equal(over.steps.at(-1).name, "budget");
+  assert.match(renderSummary(over), /failed at `budget`/);
+  // The same clock inside a larger budget passes.
+  const roomy = await runSlow({ budgetSeconds: 100_000 });
+  assert.equal(roomy.status, "passed", JSON.stringify(roomy, null, 2));
 });

@@ -5,7 +5,8 @@
 #          its Postgres in Docker), then its health probes, a dev sign-in (`stackra dev token`), the refusal of a
 #          missing and a forged token, and an authenticated list, create, idempotent replay and read-back of a note.
 #          Runs on each pull request and push to main that touches a package or the script, and by dispatch; the
-#          template repository runs the same script on its own changes (its create-smoke.yml).
+#          template repository runs the same script on its own changes (its create-smoke.yml). The script fails a
+#          first run slower than its budget (600 s here, on the engine target; 300 s on `--target workers`, STA-3942).
 # Boundary: read-only: `contents: read`, and `id-token: write` only for the sops decrypt of the turbo cache scope; no
 #           write token, no secret value. The dev token is minted and used inside the job and never logged. Advisory,
 #           not a required check (ADR 0166; owner decision 2026-11-03: nothing waits on tests before it lands). The

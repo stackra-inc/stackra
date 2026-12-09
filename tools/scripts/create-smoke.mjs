@@ -3,7 +3,7 @@
  * Stackra file contract:
  * Purpose: `node tools/scripts/create-smoke.mjs --core <dir> --template <dir> --out <dir> [--tarballs <dir>]
  *          [--service <path>] [--notes <path>] [--lane <n>] [--start-timeout <s>] [--keep-running]
- *          [--target engine|workers]` (STA-2829), the create-to-authenticated-call smoke test: makes an app the way a
+ *          [--target engine|workers] [--budget <s>]` (STA-2829), the create-to-authenticated-call smoke test: makes an app the way a
  *          user does and proves one signed-in feature works end to end. Steps, in order, each one a pass or a named
  *          failure:
  *          `pack` (every publishable `@stackra/*` package of the built core, `pnpm pack`; skipped with `--tarballs`:
@@ -31,6 +31,10 @@
  *          above on the self-hosted engine. `--lane` sets `STACKRA_LANE` (the dev facts' lane);
  *          the API is the address `stackra dev` prints, so one run per host at a time. It writes `create-smoke.json` and
  *          `create-smoke.md` (one row per step) and each step's log to `<out>/logs/<step>.log`.
+ *          First-run budget (STA-3942, standards audit 9 Dec 2026): the time from `create` to a running app may not pass
+ *          300 s on `--target workers` or 600 s on the default `engine` target (the compose path); a slower run fails
+ *          with a closing `budget` row that names the time and the budget, so a slow first run is a red build, not a
+ *          number nobody reads. `--budget <s>` sets another number for a slower host.
  * Boundary: writes only under `--out`, which must be missing or empty, and never into the core or template trees (the
  *           caller builds core first: no CLI build is exit 2). Reads no secret and prints none: the dev token goes to
  *           the API only, never to a log or the summary. Runs on the testbed or a CI runner, never a workstation
@@ -80,6 +84,13 @@ export const WORKERS_STEPS = Object.freeze([...STEPS.slice(0, -1), "bundle", "pl
 
 /** The targets `--target` takes: the self-hosted engine (the default) and Cloudflare Workers (ADR 0542). */
 export const TARGETS = Object.freeze(["engine", "workers"]);
+
+/**
+ * The longest a first run may take, in seconds, from `create` to a running app (the `create` and `start` steps), per
+ * target (STA-3942): 300 s on Workers (the golden path, local workerd and PGlite, no Docker), 600 s on the self-hosted
+ * engine (the compose path, which pulls and starts Postgres). Over the budget the run fails with a `budget` row.
+ */
+export const FIRST_RUN_BUDGET_SECONDS = Object.freeze({ engine: 600, workers: 300 });
 
 // oxlint-disable-next-line no-control-regex -- reason: matching the ANSI escape is the point of the pattern
 const ANSI = /\u001B\[[0-9;?]*[ -/]*[@-~]/g;
@@ -140,6 +151,18 @@ export function timeToRunning(steps) {
   const rows = ["create", "start"].map((name) => steps.find((row) => row.name === name));
   if (rows.some((row) => row?.status !== "passed")) return undefined;
   return Math.ceil(rows.reduce((total, row) => total + row.ms, 0) / 1000);
+}
+
+/**
+ * Why a first run took too long, or undefined when it is within its budget (or was not timed: a step failed first).
+ * @param steps - the summary's rows.
+ * @param budgetSeconds - the most seconds `create` to a running app may take.
+ * @returns the reason, naming the time and the budget.
+ */
+export function judgeFirstRun(steps, budgetSeconds) {
+  const seconds = timeToRunning(steps);
+  if (seconds === undefined || seconds <= budgetSeconds) return undefined;
+  return `create to a running app took ${seconds} s, over the first-run budget of ${budgetSeconds} s`;
 }
 
 /**
@@ -307,6 +330,7 @@ export function readOptions(argv) {
         "start-timeout": { type: "string", default: "900" },
         "keep-running": { type: "boolean", default: false },
         target: { type: "string", default: "engine" },
+        budget: { type: "string" },
       },
       strict: true,
     }));
@@ -324,6 +348,10 @@ export function readOptions(argv) {
     return { error: "--notes is an absolute API path such as /app/notes" };
   if (!TARGETS.includes(values.target))
     return { error: `--target is one of ${TARGETS.join(", ")}` };
+  // The first-run budget: the target's own unless `--budget` names one (a slower host).
+  const budget = values.budget === undefined ? undefined : Number(values.budget);
+  if (budget !== undefined && (!Number.isInteger(budget) || budget < 1))
+    return { error: "--budget is a whole number of seconds" };
   return {
     core: resolve(values.core),
     template: resolve(values.template),
@@ -335,6 +363,7 @@ export function readOptions(argv) {
     startTimeoutMs: startTimeout * 1000,
     keepRunning: values["keep-running"],
     target: values.target,
+    budgetSeconds: budget ?? FIRST_RUN_BUDGET_SECONDS[values.target],
   };
 }
 
@@ -344,7 +373,8 @@ export function readOptions(argv) {
  * @param options - the read options (`readOptions`).
  * @param deps - the side effects: `run` (a command to its end), `start` (a long-lived command: `output()`,
  *               `exitCode()`, `stop()`), `request` (one HTTP call; a network failure is status 0), `sleep`, `packages`
- *               (`listPackages`) and `log` (one progress line).
+ *               (`listPackages`), `log` (one progress line) and `now` (the clock the step times are read from, default
+ *               `Date.now`).
  * @returns the summary: `status` passed or failed, the `failed` step and its `reason`, and one row per step run.
  */
 export async function runCreateSmoke(options, deps) {
@@ -372,9 +402,12 @@ export async function runCreateSmoke(options, deps) {
     return deployEnvironmentOf(existsSync(file) ? readFileSync(file, "utf8") : undefined);
   };
 
+  /** The clock the step rows are timed with: `deps.now` when given (a test moves it), else the real one. */
+  const clock = deps.now ?? Date.now;
+
   /** Runs one step: a reason it returns, or an error it throws, fails it; "skipped" skips it. */
   const step = async (name, body) => {
-    const started = Date.now();
+    const started = clock();
     let outcome;
     try {
       outcome = await body();
@@ -385,7 +418,7 @@ export async function runCreateSmoke(options, deps) {
     steps.push({
       name,
       status,
-      ms: Date.now() - started,
+      ms: clock() - started,
       ...(status === "failed" ? { reason: outcome } : {}),
     });
     deps.log(`${status.toUpperCase()} ${name}${status === "failed" ? `: ${outcome}` : ""}`);
@@ -597,6 +630,18 @@ export async function runCreateSmoke(options, deps) {
     });
     if (!stopped && failed === undefined) failed = "stop";
   }
+  // The first-run budget (STA-3942): a run that passed every step but took too long is a failure, named `budget`.
+  if (failed === undefined) {
+    const over = judgeFirstRun(
+      steps,
+      options.budgetSeconds ?? FIRST_RUN_BUDGET_SECONDS[options.target ?? "engine"],
+    );
+    if (over !== undefined) {
+      steps.push({ name: "budget", status: "failed", ms: 0, reason: over });
+      deps.log(`FAILED budget: ${over}`);
+      failed = "budget";
+    }
+  }
   return {
     ...(workers ? { target: "workers" } : {}),
     status: failed === undefined ? "passed" : "failed",
@@ -732,7 +777,7 @@ async function main(argv) {
   if (options.error !== undefined) {
     console.error(`create-smoke: ${options.error}`);
     console.error(
-      "usage: create-smoke.mjs --core <dir> --template <dir> --out <dir> [--tarballs <dir>] [--service <path>] [--notes <path>] [--lane <n>] [--start-timeout <s>] [--keep-running] [--target engine|workers]",
+      "usage: create-smoke.mjs --core <dir> --template <dir> --out <dir> [--tarballs <dir>] [--service <path>] [--notes <path>] [--lane <n>] [--start-timeout <s>] [--keep-running] [--target engine|workers] [--budget <s>]",
     );
     return 2;
   }
