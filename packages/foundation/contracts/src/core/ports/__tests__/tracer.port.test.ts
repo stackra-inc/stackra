@@ -1,14 +1,16 @@
 /**
  * Stackra file contract:
  * Purpose: unit tests of the `Tracer` port: a port an implementation extends, whose span runs the work, passes its
- *          result and its rejection through unchanged, and lets the work set attributes and record a failure.
+ *          result and its rejection through unchanged, and lets the work set attributes and record a failure; its
+ *          default `current()` reads the span ids of the telemetry context and its default `flush()` resolves.
  * Boundary: test only; a recording tracer stands in for the OTLP driver.
  * Runtime: node (vitest)
- * Governing contract: ADR 0022; ADR 0269; ADR 0147 (decision 3).
+ * Governing contract: ADR 0022; ADR 0269; ADR 0147 (decision 3; amendment of 2026-12-09: one correlation id).
  */
 import { describe, expect, it } from "@stackra/testing";
 
 import { Port } from "#core/bases/port.base";
+import { withTelemetryContext } from "#core/functions/with-telemetry-context.function";
 import { Tracer } from "#core/ports/tracer.port";
 import type { TraceAttributes } from "#core/types/trace-attributes.type";
 import type { TraceCarrier } from "#core/types/trace-carrier.type";
@@ -70,5 +72,14 @@ describe("Tracer", () => {
       },
       { name: "job", attributes: {}, failed: true },
     ]);
+  });
+
+  it("defaults current() to the telemetry context's span ids and flush() to nothing to send", async () => {
+    const tracer = new RecordingTracer();
+    expect(tracer.current()).toBeUndefined();
+    const ids = { traceId: "a".repeat(32), spanId: "b".repeat(16) };
+    expect(withTelemetryContext(ids, () => tracer.current())).toEqual(ids);
+    expect(withTelemetryContext({ traceId: ids.traceId }, () => tracer.current())).toBeUndefined();
+    await expect(tracer.flush()).resolves.toBeUndefined();
   });
 });

@@ -8,7 +8,9 @@
  *          passes to the API. With typed-route signing on, the forwarded headers carry the lower-cased public host and
  *          a header-only signature (spoofed ones stripped) that `serveTypedCall` accepts on a body-less typed request,
  *          while the body signature still passes raw mode; with it off neither header is sent and a typed POST is the
- *          generic 401 (STA-2946).
+ *          generic 401 (STA-2946). A client's own request id is never trusted: the edge mints one, sends it as
+ *          `x-request-id` and, until 0.38.0, as the legacy `x-figentra-request-id`, and echoes it on the answer
+ *          (STA-3949).
  * Boundary: test only; real Web Crypto (an RS256 key pair per run), a recording origin fetch, and the real
  *           `EdgeHeaderGuard` with its memory drivers from `@stackra/app/server`.
  * Runtime: node (vitest)
@@ -175,6 +177,24 @@ describe("handleRequest", () => {
     expect(out.headers.get(EdgeHeader.Realm)).toBe("staff");
     expect(out.headers.get(EdgeHeader.Signature)).not.toBe("forged");
     expect(await out.clone().text()).toBe('{"total":5}');
+    await expect(apiGuard().check(out)).resolves.toBeUndefined();
+  });
+
+  it("mints the request id on public ingress, sends it under both names and echoes it to the client", async () => {
+    const { deps, forwarded } = edge();
+    const answered = await handleRequest(
+      new Request("https://app.acme.example/api/orders", {
+        headers: { "x-request-id": "client-chosen", [EdgeHeader.LegacyRequestId]: "spoofed" },
+      }),
+      deps,
+    );
+    const [out] = forwarded;
+    if (out === undefined) throw new Error("nothing forwarded");
+    const minted = out.headers.get(EdgeHeader.RequestId);
+    expect(EdgeHeader.RequestId).toBe("x-request-id");
+    expect(minted).toMatch(/^req-\d+$/);
+    expect(out.headers.get(EdgeHeader.LegacyRequestId)).toBe(minted);
+    expect(answered.headers.get("x-request-id")).toBe(minted);
     await expect(apiGuard().check(out)).resolves.toBeUndefined();
   });
 

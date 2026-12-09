@@ -23,7 +23,11 @@ import type { CallPublic } from "#contracts/types/call-public.type";
 
 /** One call of an action or a query, as every pipeline port sees it. */
 export interface CallDescriptor {
-  /** The call's id, shared by its audit entry, its log lines and `RequestContext.current()`. */
+  /**
+   * The call's id, shared by its audit entry, its log lines and `RequestContext.current()`: the request's one
+   * correlation id (`x-request-id`, the error envelope's `correlationId`), so every call of one request, a nested
+   * call or a queued job's included, carries the same id (ADR 0147 amendment of 2026-12-09). Not unique per call.
+   */
   readonly callId: string;
 
   /** The action or query class. */

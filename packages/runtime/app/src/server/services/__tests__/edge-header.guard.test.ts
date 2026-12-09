@@ -2,8 +2,9 @@
  * Stackra file contract:
  * Purpose: unit tests of `EdgeHeaderGuard`: it runs first (order -100); it lets through a request signed with
  *          either active key, a platform host's request without a scope, and a request with no edge header at all (not
- *          edge traffic: authentication decides); it refuses any edge header without a signature (an identity header,
- *          or only a request id or timestamp), an unknown key, a tampered body or path, a timestamp outside the window
+ *          edge traffic: authentication decides), a lone `x-request-id` among them (the gateway and every hop send it);
+ *          it verifies a request signed under the legacy request id header (an edge before 0.37); it refuses any edge
+ *          header without a signature (an identity header, or only a legacy request id or timestamp), an unknown key, a tampered body or path, a timestamp outside the window
  *          either side (on a pinned clock, both edges accepted), a missing identity header, a replayed request id, and
  *          every signature when no key is active. It records a request's signed tenant only once the signature and
  *          the request id verified: never for a platform host, a request with no edge header or a refused one; a
@@ -238,13 +239,38 @@ describe("EdgeHeaderGuard", () => {
     }
   });
 
-  it("refuses a lone request id or timestamp without a signature", async () => {
-    for (const name of [EdgeHeader.RequestId, EdgeHeader.Timestamp]) {
+  it("refuses a lone legacy request id or timestamp without a signature", async () => {
+    for (const name of [EdgeHeader.LegacyRequestId, EdgeHeader.Timestamp]) {
       const partial = new Request("https://api.example.test/api/orders", {
         headers: { [name]: "1" },
       });
       expect(await refuses(guard(), partial)).toBe(true);
     }
+  });
+
+  it("lets a lone x-request-id through: the API gateway and every hop send it, so it is not edge traffic", async () => {
+    expect(EdgeHeader.RequestId).toBe("x-request-id");
+    const hop = new Request("https://api.example.test/api/orders", {
+      headers: { [EdgeHeader.RequestId]: "req_from_gateway" },
+    });
+    await expect(guard().check(hop)).resolves.toBeUndefined();
+  });
+
+  it("verifies a request an edge Worker before 0.37 signed under the legacy request id header", async () => {
+    const current = await forwarded({ requestId: "req-legacy-1" });
+    const headers = new Headers(current.headers);
+    headers.delete(EdgeHeader.RequestId);
+    headers.set(EdgeHeader.LegacyRequestId, "req-legacy-1");
+    const legacy = new Request(current.url, { method: "POST", headers, body: '{"total":10}' });
+    await expect(guard().check(legacy)).resolves.toBeUndefined();
+    const unsigned = new Headers(headers);
+    unsigned.delete(EdgeHeader.LegacyRequestId);
+    const missing = new Request(current.url, {
+      method: "POST",
+      headers: unsigned,
+      body: '{"total":10}',
+    });
+    expect(await refuses(guard(), missing)).toBe(true);
   });
 
   it("records the signed tenant of a verified request, for the call to act in", async () => {

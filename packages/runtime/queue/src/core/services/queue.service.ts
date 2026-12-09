@@ -10,16 +10,19 @@
  *           unique per scope: the scope's id, else the scope the caller acts in, else platform-wide. A `scope` is
  *           platform-written (ADR 0098), so every entry point refuses one that is not shaped like a `ScopeRef`
  *           (`ScopeNotPlatformWrittenError`), as does one outside the running call's own scope; whether the node exists is
- *           checked when the job runs.
+ *           checked when the job runs. A job pushed with no `causedBy` takes the correlation id of the running work
+ *           (`currentTelemetryContext`: the request, message or firing that queued it), so its run joins that id.
  * Runtime: isomorphic
  * Governing contract: ADR 0148 (decisions 1 and 2: unique jobs, batches, chains, priority, the dead-letter queue with
  *                     replay); ADR 0305 (rule 28);
- *                     ADR 0260 (decision 4: queued calls); ADR 0098; ADR 0327 and ADR 0323 (`ScopeRef`).
+ *                     ADR 0260 (decision 4: queued calls); ADR 0098; ADR 0327 and ADR 0323 (`ScopeRef`); ADR 0147
+ *                     (amendment of 2026-12-09: one correlation id).
  */
 import type { Action, CallInput } from "@stackra/actions";
 import type { ContextStorage } from "@stackra/actions/contracts";
 import { Service } from "@stackra/container";
 import type { AnyClass } from "@stackra/container";
+import { currentTelemetryContext } from "@stackra/contracts";
 import type { Clock, PublicId } from "@stackra/contracts";
 
 import type { JobBatch, QueuedJob, QueueDriver } from "#contracts/index";
@@ -31,6 +34,13 @@ import { readJob } from "#core/functions/read-job.function";
 import type { JobLink } from "#core/types/job-link.type";
 import type { JobPlan } from "#core/types/job-plan.type";
 import type { PushOptions } from "#core/types/push-options.type";
+
+/** `options` with the running work's correlation id as `causedBy` when the caller named no cause. */
+function caused(options: PushOptions): PushOptions {
+  if (options.causedBy !== undefined) return options;
+  const { correlationId } = currentTelemetryContext();
+  return correlationId === undefined ? options : { ...options, causedBy: correlationId };
+}
 
 /**
  * Queues jobs and redrives dead letters.
@@ -75,7 +85,7 @@ export class QueueService extends Service {
   ): Promise<PublicId<"job"> | undefined> {
     const plan = this.planOf({ type, input }, options);
     this.checkOptions(options);
-    const job = buildJob(plan, input, options, this.clock.now());
+    const job = buildJob(plan, input, caused(options), this.clock.now());
     return (await this.driver.push(job)) ? job.id : undefined;
   }
 
@@ -96,7 +106,7 @@ export class QueueService extends Service {
     const plan = this.planOf(first, options);
     const chain = rest.map((link) => ({ key: this.planOf(link, options).key, input: link.input }));
     this.checkOptions(options);
-    const job = buildJob(plan, first.input, options, this.clock.now(), { chain });
+    const job = buildJob(plan, first.input, caused(options), this.clock.now(), { chain });
     return (await this.driver.push(job)) ? job.id : undefined;
   }
 
@@ -119,7 +129,7 @@ export class QueueService extends Service {
     const now = this.clock.now();
     const jobs: (PublicId<"job"> | undefined)[] = [];
     for (const { link, plan } of planned) {
-      const job = buildJob(plan, link.input, options, now, { batchId: id });
+      const job = buildJob(plan, link.input, caused(options), now, { batchId: id });
       if (await this.driver.push(job)) jobs.push(job.id);
       else {
         jobs.push(undefined);

@@ -24,7 +24,9 @@
  *           verified producer only when the publishing relay's stamp names it too, since another service's relay can
  *           reach the owner's topic (its event class is importable from `#stackra/clients`, and importing the
  *           owner's topics registers their publishers) and stamps its own service; on a mismatch the event is
- *           delivered with no producer.
+ *           delivered with no producer. A receipt runs inside `withTelemetryContext` with the envelope's correlation id,
+ *           scope and actor, so everything it causes names the request that produced the event (ADR 0147 amendment of
+ *           2026-12-09).
  * Runtime: node
  * Governing contract: ADR 0078 (decisions 2 to 4: the inbox deduplicates on the event id); ADR 0141 (decisions 2 and 3);
  *                     ADR 0260 (decision 4: the relay); ADR 0509 (decision 7) and ADR 0511 (decision 11: the
@@ -34,7 +36,7 @@
 import { CallIsolation, ScopeOwnership } from "@stackra/actions/contracts";
 import { Service } from "@stackra/container";
 import type { AnyClass } from "@stackra/container";
-import { ActorKind, Logger } from "@stackra/contracts";
+import { ActorKind, Logger, withTelemetryContext } from "@stackra/contracts";
 import type { Actor, Clock } from "@stackra/contracts";
 import type { Database } from "@stackra/database";
 import type { Event, EventBus, Listener, ListenerContext } from "@stackra/events";
@@ -172,9 +174,19 @@ export class InboxService extends Service {
       }
       return true;
     };
-    return this.isolation === undefined
-      ? this.database.withScope(envelope.scope ?? [], receive)
-      : this.receiveIsolated(this.isolation, await this.actorOf(envelope), envelope, receive);
+    // the receipt runs under the correlation id its producer's request stamped (ADR 0147 amendment of 2026-12-09), so
+    // its listeners' log lines, calls (`callId`), reports and the events they write join that request
+    return withTelemetryContext(
+      {
+        correlationId: envelope.meta.correlationId,
+        scopeId: envelope.scope?.id,
+        actorId: envelope.meta.actor?.id,
+      },
+      async () =>
+        this.isolation === undefined
+          ? this.database.withScope(envelope.scope ?? [], receive)
+          : this.receiveIsolated(this.isolation, await this.actorOf(envelope), envelope, receive),
+    );
   }
 
   /**

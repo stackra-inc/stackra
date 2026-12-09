@@ -42,7 +42,13 @@
  *                     objectives read).
  */
 import { kindOf } from "@stackra/container";
-import { ActorKind, actingScopeId, HTTP_SERVER_DURATION, mintPublicId } from "@stackra/contracts";
+import {
+  ActorKind,
+  actingScopeId,
+  HTTP_SERVER_DURATION,
+  mintPublicId,
+  withTelemetryContext,
+} from "@stackra/contracts";
 import type { Actor, Metrics } from "@stackra/contracts";
 import { ErrorKind, isRefusal, RateLimitedError } from "@stackra/errors";
 
@@ -178,7 +184,15 @@ function record(
  * @example
  * return serveGuardedCall({ request, path: "/orders/:orderId", maxBodyBytes, anonymous: false, guard, authenticate, execute, metrics });
  */
-export async function serveGuardedCall(options: GuardedCallOptions): Promise<Response> {
+export function serveGuardedCall(options: GuardedCallOptions): Promise<Response> {
+  // The call's one correlation id (ADR 0147 amendment of 2026-12-09): every log line, span, report and outbox row
+  // written while it runs names it, and the pipeline runs under it as its `callId`.
+  const correlationId = options.correlationId ?? correlationIdOf(options.request);
+  return withTelemetryContext({ correlationId }, () => measured({ ...options, correlationId }));
+}
+
+/** `serveGuardedCall` inside the call's telemetry context: the answer, recorded in `options.metrics` when given. */
+async function measured(options: GuardedCallOptions): Promise<Response> {
   const { metrics } = options;
   if (metrics === undefined) return respond(options);
   const started = performance.now();
@@ -300,7 +314,13 @@ async function respond(options: GuardedCallOptions): Promise<Response> {
           ? call
           : await servedCallOptions(options.container, actor, guarded, call);
       ranIn = served?.scope?.path;
-      return options.execute(input, actor, guarded, served);
+      return options.execute(
+        input,
+        actor,
+        guarded,
+        served,
+        options.correlationId ?? correlationIdOf(guarded),
+      );
     });
   } catch (error) {
     if (!isRefusal(error)) throw error;
