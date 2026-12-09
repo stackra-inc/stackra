@@ -41,15 +41,16 @@ export function RecordPager({
   const pager = useRecordPager({ list, recordId, onMove, isDirty, confirmLeave: ask });
   const position =
     pager === null ? "" : t(K.position, { index: format(pager.index), total: format(pager.total) });
-  // The place is said after a move, never when the pager first shows.
-  const isFirst = useRef(true);
+  // The place is said when it changes from one shown place to another (a move), never when the pager first shows. The
+  // list's order usually arrives a render after the pager mounts, so the first place shown is not a move either.
+  const shown = pager === null || pager.total < 2 ? "" : position;
+  const said = useRef("");
   useEffect(() => {
-    if (isFirst.current) {
-      isFirst.current = false;
-      return;
-    }
-    if (position !== "") AccessibilityInfo.announceForAccessibility(position);
-  }, [position]);
+    const before = said.current;
+    said.current = shown;
+    if (before !== "" && shown !== "" && shown !== before)
+      AccessibilityInfo.announceForAccessibility(shown);
+  }, [shown]);
   if (pager === null || pager.total < 2) return null;
   return (
     <View
