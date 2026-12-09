@@ -39,6 +39,7 @@ import { correlationIdOf } from "#server/functions/correlation-id-of.function";
 import { WORKER_BUNDLE_DEFAULTS } from "#worker/constants/worker-bundle-defaults.constant";
 import { WORKER_SERVICE_DEFAULTS } from "#worker/constants/worker-service-defaults.constant";
 import { WorkerHandlerMissingError } from "#worker/errors/worker-handler-missing.error";
+import { answerWorkerVersion } from "#worker/functions/answer-worker-version.function";
 import type { WorkerBundleMember } from "#worker/types/worker-bundle-member.type";
 import type { WorkerBundleOptions } from "#worker/types/worker-bundle-options.type";
 import type { WorkerExecutionContext } from "#worker/types/worker-execution-context.type";
@@ -91,16 +92,6 @@ function equalText(left: string, right: string): boolean {
 /** The raw bindings as a record; a runtime that hands none gives an empty one. */
 function bindingsOf(raw: unknown): Readonly<Record<string, unknown>> {
   return typeof raw === "object" && raw !== null ? (raw as Readonly<Record<string, unknown>>) : {};
-}
-
-/** The version id the `version_metadata` binding holds, when it holds one. */
-function versionOf(env: Readonly<Record<string, unknown>>, binding: string): string | undefined {
-  const metadata = env[binding];
-  const id =
-    typeof metadata === "object" && metadata !== null
-      ? (metadata as { readonly id?: unknown }).id
-      : undefined;
-  return typeof id === "string" && id !== "" ? id : undefined;
 }
 
 /** The ADR 0140 envelope of `kind` at its own status, naming no member; `retryable` overrides the kind's. */
@@ -349,10 +340,7 @@ export function createWorkerBundle(options: WorkerBundleOptions): WorkerService 
     const url = new URL(request.url);
     const method = request.method.toUpperCase();
     if (method === "GET" && url.pathname === version.route)
-      return Response.json(
-        { version: versionOf(env, version.binding) ?? null },
-        { headers: { "cache-control": "no-store" } },
-      );
+      return answerWorkerVersion(env, version.binding);
     if (method === "GET" && url.pathname === probes.health)
       return Response.json({ status: "up" }, { headers: { "cache-control": "no-store" } });
     if (method === "GET" && url.pathname === probes.ready) {
