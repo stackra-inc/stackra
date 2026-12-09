@@ -973,6 +973,11 @@
     "expand": "Paneel vergroten",
     "close_escape": "{label}, Esc"
   },
+  "modal_window": {
+    "expand": "Vergroten",
+    "restore": "Herstellen",
+    "open_outside": "Buiten het venster openen"
+  },
   "route_drawer": {
     "back": "Terug",
     "close": "Sluiten",

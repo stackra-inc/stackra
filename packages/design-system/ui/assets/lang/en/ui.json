@@ -973,6 +973,11 @@
     "expand": "Expand panel",
     "close_escape": "{label}, Esc"
   },
+  "modal_window": {
+    "expand": "Expand",
+    "restore": "Restore",
+    "open_outside": "Open outside the window"
+  },
   "route_drawer": {
     "back": "Back",
     "close": "Close",

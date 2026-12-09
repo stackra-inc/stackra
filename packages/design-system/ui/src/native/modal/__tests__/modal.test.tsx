@@ -3,8 +3,9 @@
  * Purpose: proves the native Modal hands HeroUI Native's Dialog the open state under its own names (`isDefaultOpen`),
  *          turns `isDismissable` into both the overlay's `isCloseOnPress` and the content's `isSwipeable`, wraps the
  *          `trigger` in the dialog trigger, maps `size` and `position` onto classes on the content and the portal (a
- *          full-screen dialog dropping the portal's padding), names the content by `label`, passes the other content
- *          props through, asks VoiceOver to stay inside, swallows the Android back button only while
+ *          full-screen dialog dropping the portal's padding, and a window drawn as a full-screen page), keeps a
+ *          window's web-only props off the content, names the content by `label`, passes the other content props
+ *          through, asks VoiceOver to stay inside, swallows the Android back button only while
  *          `isKeyboardDismissDisabled`, exposes the contract's five parts, and refuses the raw HeroUI Native names the
  *          contract replaces.
  * Boundary: React Native does not render in vitest, so heroui-native, react-native, Text and the icon slot are
@@ -158,10 +159,28 @@ describe("Modal (native)", () => {
     ["md", "w-full max-w-dialog-md self-center"],
     ["lg", "w-full max-w-dialog-lg self-center"],
     ["full", "flex-1 self-stretch rounded-none"],
+    ["window", "flex-1 self-stretch rounded-none"],
   ] as const)("maps the %s size onto the content's classes", (size, expected) => {
     render(<Modal size={size}>x</Modal>);
     expect(propsOf("content")["className"]).toBe(expected);
-    expect(propsOf("portal")["className"]).toBe(size === "full" ? "p-0" : "");
+    expect(propsOf("portal")["className"]).toBe(size === "full" || size === "window" ? "p-0" : "");
+  });
+
+  it("draws a window as a full-screen page and keeps its web-only props off the content", () => {
+    render(
+      <Modal
+        size="window"
+        isExpanded
+        defaultExpanded
+        onExpandedChange={() => undefined}
+        onOpenOutside={() => undefined}
+      >
+        x
+      </Modal>,
+    );
+    for (const key of ["isExpanded", "defaultExpanded", "onExpandedChange", "onOpenOutside"])
+      expect(propsOf("content"), key).not.toHaveProperty(key);
+    expect(propsOf("content")["className"]).toBe("flex-1 self-stretch rounded-none");
   });
 
   it.each([

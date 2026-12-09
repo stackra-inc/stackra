@@ -973,6 +973,11 @@
     "expand": "توسيع اللوحة",
     "close_escape": "{label}، Esc"
   },
+  "modal_window": {
+    "expand": "توسيع",
+    "restore": "استعادة",
+    "open_outside": "افتح خارج النافذة"
+  },
   "route_drawer": {
     "back": "رجوع",
     "close": "إغلاق",

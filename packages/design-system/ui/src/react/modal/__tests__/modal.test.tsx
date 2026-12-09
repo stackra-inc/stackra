@@ -256,7 +256,9 @@ describe("Modal (web)", () => {
     expectTypeOf<ModalProps>().not.toHaveProperty("placement");
     expectTypeOf<ModalProps>().not.toHaveProperty("isDefaultOpen");
     expectTypeOf<ModalProps>().not.toHaveProperty("isCloseOnPress");
-    expectTypeOf<ModalProps["size"]>().toEqualTypeOf<"sm" | "md" | "lg" | "full" | undefined>();
+    expectTypeOf<ModalProps["size"]>().toEqualTypeOf<
+      "sm" | "md" | "lg" | "full" | "window" | undefined
+    >();
   });
 
   it("enters by its motion: a side panel slides from the inline end at the top of the screen", () => {

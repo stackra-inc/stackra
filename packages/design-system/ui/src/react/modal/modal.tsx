@@ -7,6 +7,11 @@
  *          other HeroUI dialog prop through unchanged. `motion` picks the entrance: `slide-up` rises from the bottom
  *          edge, `stick-top` drops from the top and stays flush with it, `slide-side` slides in from the inline-end side
  *          as a full-height panel (logical `end`, so it is the left in right-to-left).
+ *          `size="window"` is the large window over the app: `MODAL_WINDOW_SIZE` (through the `--modal-window-width`
+ *          and `--modal-window-height` variables) on HeroUI's `cover`, over the theme's backdrop colour at 45 % with no
+ *          blur. `Modal.Expand` fills the screen with it, 12 px clear of the edges; below the desktop breakpoint
+ *          (1024 px) it is HeroUI's `full` screen, rising from the bottom as a sheet. The dialog carries the shape as
+ *          `data-window`, and `onOpenOutside` runs on Mod+Shift+Enter.
  * Boundary: no styling of its own beyond the motion classes (tw-animate's, which HeroUI's styles already ship); at the
  *           `reduced` motion level a motion becomes a fade, at `none` nothing plays; the look is HeroUI's, themed by `@stackra/tokens`. React Aria traps focus in the
  *           dialog, hides the page behind it from assistive technology and returns focus to the element that opened
@@ -15,23 +20,29 @@
  *           While open it is the topmost shortcut scope (page shortcuts pause) and `onConfirm` runs on Mod+Enter (ADR 0508).
  * Runtime: browser
  * Governing contract: ADR 0302 (decision 3); ADR 0303 (decision 7); ADR 0312; ADR 0165 (HeroUI v3 on web); owner
- *          decision 6 of STA-350 (thin wrappers); WCAG 2.2 SC 2.1.2, 2.4.3 and 4.1.2.
+ *          decision 6 of STA-350 (thin wrappers); WCAG 2.2 SC 2.1.2, 2.4.3 and 4.1.2; STA-3811 (the Settings window).
  */
 /* oxlint-disable react/only-export-components -- the compound is Object.assign(Root, parts), so the export is the
    root function, which React Refresh takes as a component; the boundary holds (rule-gap B-6). */
 import { Modal as HeroModal } from "@heroui/react";
-import type { ReactElement } from "react";
+import type { CSSProperties, ReactElement } from "react";
 
+import type { ModalWindowShape } from "#contracts/enums/modal-window-shape.enum";
 import type { MotionLevel } from "#contracts/enums/motion-level.enum";
 import type { OverlayMotion } from "#contracts/enums/overlay-motion.enum";
 
+import { MODAL_WINDOW_SIZE } from "#core/constants/modal-window-size.constant";
 import { omitUndefined } from "#core/functions/omit-undefined.function";
+import { useModalWindow } from "#react/hooks/use-modal-window";
 import { ModalClose } from "#react/modal/modal-close";
+import { ModalExpand } from "#react/modal/modal-expand";
 import { ModalTitle } from "#react/modal/modal-title";
 import type { ModalProps } from "#react/modal/modal.props";
 import { useMotion } from "#react/design-system-provider/use-motion";
 import { ModalEscapeContext } from "#react/modal/modal-escape-context";
 import { ModalShortcuts } from "#react/modal/modal-shortcuts";
+import { ModalWindowContext } from "#react/modal/modal-window-context";
+import { useBreakpoint } from "#react/use-breakpoint/use-breakpoint";
 
 /** Where each motion sits: HeroUI's placement, and the container's and the dialog's classes. */
 const LAYOUT: Readonly<
@@ -68,6 +79,26 @@ function motionClassName(motion: OverlayMotion, level: MotionLevel): string {
   return SLIDE[motion];
 }
 
+/**
+ * Each shape of a window: HeroUI's size under it, and the container's and the dialog's classes. The window sits at
+ * its own size, never closer than 16 px to the screen's edges; expanded, it fills the screen less 12 px a side and
+ * keeps its corners and shadow; the sheet is HeroUI's full screen, with neither.
+ */
+const WINDOW: Readonly<
+  Record<ModalWindowShape, { size: "cover" | "full"; container: string; dialog: string }>
+> = {
+  window: {
+    size: "cover",
+    container: "p-4 sm:p-4",
+    dialog: "h-(--modal-window-height) min-h-0 w-(--modal-window-width) max-w-full",
+  },
+  expanded: { size: "cover", container: "p-3 sm:p-3", dialog: "" },
+  sheet: { size: "full", container: "", dialog: "" },
+};
+
+/** A window's scrim: the theme's backdrop colour at 45 % with no blur, so the app stays in view around it. */
+const WINDOW_SCRIM = "bg-[color:oklch(from_var(--backdrop)_l_c_h_/_0.45)]";
+
 /** The modal root: HeroUI's root, backdrop, container and dialog in one, holding the caller's parts. */
 function ModalRoot({
   children,
@@ -82,34 +113,76 @@ function ModalRoot({
   motion,
   label,
   className,
+  style,
   onConfirm,
   confirmShortcut,
+  isExpanded,
+  defaultExpanded,
+  onExpandedChange,
+  onOpenOutside,
   ...rest
 }: ModalProps): ReactElement {
   const level = useMotion();
-  const layout = motion ? LAYOUT[motion] : undefined;
+  const { sizeClass } = useBreakpoint();
+  const windowState = useModalWindow({
+    size,
+    isExpanded,
+    defaultExpanded,
+    onExpandedChange,
+    isCompact: sizeClass !== "desktop",
+  });
+  const fit = windowState ? WINDOW[windowState.shape] : undefined;
+  // The sheet rises from the bottom, unless the caller picked an entrance.
+  const entrance = motion ?? (windowState?.shape === "sheet" ? "slide-up" : undefined);
+  const layout = entrance ? LAYOUT[entrance] : undefined;
+  const containerClassName = [
+    layout?.container,
+    entrance ? motionClassName(entrance, level) : "",
+    fit?.container,
+  ]
+    .filter(Boolean)
+    .join(" ");
+  const dialogClassName = [layout?.dialog, fit?.dialog, className].filter(Boolean).join(" ");
+  // A window's size reaches the dialog's classes through two variables, inert until a class reads them.
+  const dialogStyle = windowState
+    ? ({
+        ...(typeof style === "object" ? style : {}),
+        "--modal-window-width": MODAL_WINDOW_SIZE.width,
+        "--modal-window-height": MODAL_WINDOW_SIZE.height,
+      } as CSSProperties)
+    : style;
   return (
     <HeroModal.Root {...omitUndefined({ isOpen, defaultOpen, onOpenChange })}>
       {trigger}
-      <HeroModal.Backdrop {...omitUndefined({ isDismissable, isKeyboardDismissDisabled })}>
+      <HeroModal.Backdrop
+        {...omitUndefined({ isDismissable, isKeyboardDismissDisabled })}
+        {...(windowState ? { className: WINDOW_SCRIM } : {})}
+      >
         <HeroModal.Container
-          {...omitUndefined({ size, placement: layout?.placement ?? position })}
-          {...(motion && layout
-            ? { className: `${layout.container} ${motionClassName(motion, level)}` }
-            : {})}
+          {...omitUndefined({
+            size: size === "window" ? fit?.size : size,
+            placement: layout?.placement ?? position,
+          })}
+          {...(containerClassName ? { className: containerClassName } : {})}
         >
           <HeroModal.Dialog
             {...rest}
-            {...(layout || className
-              ? { className: [layout?.dialog, className].filter(Boolean).join(" ") }
-              : {})}
+            {...(dialogClassName ? { className: dialogClassName } : {})}
+            {...omitUndefined({ style: dialogStyle })}
+            data-window={windowState?.shape}
             {...(label ? { "aria-label": label } : {})}
           >
-            <ModalEscapeContext value={!isKeyboardDismissDisabled}>
-              <ModalShortcuts onConfirm={onConfirm} confirmShortcut={confirmShortcut}>
-                {children}
-              </ModalShortcuts>
-            </ModalEscapeContext>
+            <ModalWindowContext value={windowState}>
+              <ModalEscapeContext value={!isKeyboardDismissDisabled}>
+                <ModalShortcuts
+                  onConfirm={onConfirm}
+                  confirmShortcut={confirmShortcut}
+                  onOpenOutside={onOpenOutside}
+                >
+                  {children}
+                </ModalShortcuts>
+              </ModalEscapeContext>
+            </ModalWindowContext>
           </HeroModal.Dialog>
         </HeroModal.Container>
       </HeroModal.Backdrop>
@@ -129,12 +202,14 @@ interface ModalParts {
   readonly Footer: typeof HeroModal.Footer;
   /** The close button in the corner, named by its required `label`. */
   readonly Close: typeof ModalClose;
+  /** The Expand button of a `size="window"` modal: fills the screen with the window, then restores it. */
+  readonly Expand: typeof ModalExpand;
 }
 
 /**
  * A modal dialog: a centred panel over a backdrop that blocks the page until it closes. Open it from a `trigger`, or
  * drive it with `isOpen` and `onOpenChange`; fill it with `Modal.Header`, `Modal.Title`, `Modal.Body`, `Modal.Footer`
- * and `Modal.Close`.
+ * and `Modal.Close`, and a `size="window"` page that needs the room with `Modal.Expand`.
  */
 export const Modal: typeof ModalRoot & ModalParts = Object.assign(ModalRoot, {
   Header: HeroModal.Header,
@@ -142,4 +217,5 @@ export const Modal: typeof ModalRoot & ModalParts = Object.assign(ModalRoot, {
   Body: HeroModal.Body,
   Footer: HeroModal.Footer,
   Close: ModalClose,
+  Expand: ModalExpand,
 });

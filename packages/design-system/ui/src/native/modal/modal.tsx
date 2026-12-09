@@ -7,17 +7,20 @@
  *          through. `motion` picks the entrance, on Reanimated's layout animations: `slide-up` rises from the bottom
  *          edge, `stick-top` drops from the top flush with it, `slide-side` slides in a full-height panel from the
  *          inline-end side (the left in right-to-left). At the `reduced` and `none` motion levels the provider's
- *          `ReducedMotionConfig` stills them.
- * Boundary: no styling beyond those classes; the look is HeroUI Native's. Header, Body and Footer are the adapted
- *           forms in `modal-section`; Title and Close are HeroUI Native's, with the contract's props. A string child
- *           of those sections is wrapped in `Text`. The Android back button is the phone's Escape key: with
+ *          `ReducedMotionConfig` stills them. `size="window"`, the web's large window, is a full-screen page here.
+ * Boundary: no styling beyond those classes; the look is HeroUI Native's. A window has no Expand and no keys on a
+ *           phone, so `isExpanded`, `defaultExpanded`, `onExpandedChange` and `onOpenOutside` do nothing and never
+ *           reach the dialog's content. Header, Body and Footer are the adapted forms in `modal-section`; Title and
+ *           Close are HeroUI Native's, with the contract's props. A string child of those sections is wrapped in
+ *           `Text`. The Android back button is the phone's Escape key: with
  *           `isKeyboardDismissDisabled` it is swallowed (see `back-button-block`); iOS has none. The portal asks iOS
  *           VoiceOver to stay inside the dialog (`unstable_accessibilityContainerViewIsModal`, which HeroUI Native
  *           marks unstable). The classes are literal strings so the app's Tailwind scan finds them; the app's CSS
  *           must include this package as a source. Needs the app's `HeroUINativeProvider` (the portal host).
  * Runtime: react-native
  * Governing contract: ADR 0302 (decision 3); ADR 0303 (decision 7); ADR 0312; ADR 0165 (HeroUI Native on native);
- *          owner decision 6 of STA-350 (thin wrappers); WCAG 2.2 SC 2.1.2, 2.4.3 and 4.1.2.
+ *          owner decision 6 of STA-350 (thin wrappers); WCAG 2.2 SC 2.1.2, 2.4.3 and 4.1.2; STA-3811 (on a phone, the
+ *          Settings window is a full-screen page).
  */
 /* oxlint-disable react/only-export-components -- the compound is Object.assign(Root, parts), so the export is the
    root function, which React Refresh takes as a component; the boundary holds (rule-gap B-6). */
@@ -46,12 +49,13 @@ import { ModalTitle } from "#native/modal/modal-title";
 import type { ModalProps } from "#native/modal/modal.props";
 import { DesignSystemContext } from "#native/design-system-provider/design-system-context";
 
-/** The dialog's width by `size`: a cap and centring, or the whole screen. */
+/** The dialog's width by `size`: a cap and centring, or the whole screen (a window is a full-screen page). */
 const SIZE_CLASS_NAME = {
   sm: "w-full max-w-dialog-sm self-center",
   md: "w-full max-w-dialog-md self-center",
   lg: "w-full max-w-dialog-lg self-center",
   full: "flex-1 self-stretch rounded-none",
+  window: "flex-1 self-stretch rounded-none",
 } as const;
 
 /** The portal's vertical alignment by `position`; the portal centres its content unless told otherwise. */
@@ -95,6 +99,11 @@ function ModalRoot({
   motion,
   label,
   className,
+  // A window is a full-screen page on a phone, with no Expand; its keys need a hardware keyboard (ADR 0508).
+  isExpanded: _isExpanded,
+  defaultExpanded: _defaultExpanded,
+  onExpandedChange: _onExpandedChange,
+  onOpenOutside: _onOpenOutside,
   ...rest
 }: ModalProps): ReactElement {
   const isRtl = use(DesignSystemContext)?.direction === "rtl";
@@ -102,7 +111,7 @@ function ModalRoot({
   // A full-screen dialog drops the portal's padding along with its radius.
   const portalClassName = [
     motionClassName?.portal ?? POSITION_CLASS_NAME[position],
-    size === "full" ? "p-0" : "",
+    size === "full" || size === "window" ? "p-0" : "",
   ]
     .filter(Boolean)
     .join(" ");

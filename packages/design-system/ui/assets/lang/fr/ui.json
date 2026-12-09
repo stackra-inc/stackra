@@ -973,6 +973,11 @@
     "expand": "Agrandir le panneau",
     "close_escape": "{label}, Esc"
   },
+  "modal_window": {
+    "expand": "Agrandir",
+    "restore": "Restaurer",
+    "open_outside": "Ouvrir hors de la fenêtre"
+  },
   "route_drawer": {
     "back": "Retour",
     "close": "Fermer",

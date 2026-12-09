@@ -186,6 +186,7 @@ export type { MenuProps } from "#react/menu/menu.props";
 export { Modal } from "#react/modal/modal";
 export type { ModalProps } from "#react/modal/modal.props";
 export type { ModalCloseProps } from "#react/modal/modal-close.props";
+export type { ModalExpandProps } from "#react/modal/modal-expand.props";
 export type { ModalTitleProps } from "#react/modal/modal-title.props";
 export { ModeSwitch } from "#react/mode-switch/mode-switch";
 export type { ModeSwitchProps } from "#react/mode-switch/mode-switch.props";
