@@ -468,6 +468,7 @@
         }
       },
       "selectedBy": "config:tenancy.custom_hostnames.driver",
+      "configDefault": "memory",
       "config": {
         "class": "CustomHostnamesConfig",
         "from": "@stackra/tenancy"
@@ -518,6 +519,7 @@
         }
       },
       "selectedBy": "config:tenancy.tenant_keys.store",
+      "configDefault": "memory",
       "config": {
         "class": "TenantKeysConfig",
         "from": "@stackra/tenancy"
@@ -806,6 +808,7 @@
         }
       },
       "selectedBy": "config:tenancy.tenant_keys.driver",
+      "configDefault": "ephemeral",
       "config": {
         "class": "TenantKeysConfig",
         "from": "@stackra/tenancy"

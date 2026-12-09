@@ -242,6 +242,7 @@
         }
       },
       "selectedBy": "config:actions.stores.idempotency",
+      "configDefault": "memory",
       "config": {
         "class": "StoresConfig",
         "from": "@stackra/actions"
@@ -281,6 +282,7 @@
         }
       },
       "selectedBy": "config:actions.stores.rateLimit",
+      "configDefault": "memory",
       "config": {
         "class": "StoresConfig",
         "from": "@stackra/actions"

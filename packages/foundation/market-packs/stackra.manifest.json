@@ -94,6 +94,7 @@
         }
       },
       "selectedBy": "config:market_packs.source",
+      "configDefault": "store",
       "config": {
         "class": "MarketPacksConfig",
         "from": "@stackra/market-packs"

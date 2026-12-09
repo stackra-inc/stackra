@@ -68,6 +68,7 @@
         }
       },
       "selectedBy": "config:config.secrets.store",
+      "configDefault": "memory",
       "config": {
         "class": "SecretsConfig",
         "from": "@stackra/config"
@@ -128,6 +129,7 @@
         }
       },
       "selectedBy": "config:config.signer.driver",
+      "configDefault": "ephemeral",
       "config": {
         "class": "SignerConfig",
         "from": "@stackra/config"

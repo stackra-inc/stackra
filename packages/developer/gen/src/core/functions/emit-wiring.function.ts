@@ -50,11 +50,13 @@
  *           engine wiring is unchanged by it. Given a `refusals` list, it also fails loudly where that filter would
  *           change a production choice: a port whose engine default (a follow-the-system or forced driver) or only
  *           driver a Worker cannot load, a driver Runway's config of a Workers environment selects that a Worker cannot
- *           load (`workerConfigValues`), a choice the engine leaves open that the filter narrows to one driver (a
+ *           load (`workerConfigValues`), a driver a config class's own default selects where a Workers environment
+ *           leaves that field unset (the member's own initializer, a host override's, else the package manifest's
+ *           `configDefault`; STA-3791), a choice the engine leaves open that the filter narrows to one driver (a
  *           `memory` store taken without a word), or a port the engine binds and the Worker cannot, each a
  *           `worker_driver_not_loadable` refusal naming the port and the driver (`workerDriverRefusal`).
  * Runtime: isomorphic
- * Governing contract: ADR 0294 (decisions 17 and 26); ADR 0263 (gen writes the wiring); ADR 0542 (decision 5); ADR 0227 2026-10-24 note
+ * Governing contract: ADR 0294 (decisions 17 and 26); ADR 0263 (gen writes the wiring); ADR 0542 (decision 5; STA-3791); ADR 0227 2026-10-24 note
  *                     (build-time wiring from constructor types); registry v3.1 section 5 item 4; ADR 0308; ADR 0224;
  *                     ADR 0260 (decisions 3 and 6: an injected client over the transport the topology picks); ADR 0266
  *                     (memory first: a test's `useDrivers("memory")` finds the packages' memory candidates).
@@ -230,12 +232,16 @@ interface PortTable {
   readonly candidates: Candidate[];
   readonly own: string[];
   selectedBy?: string | undefined;
+  /** The candidate the package's selecting config field defaults to (its manifest's `configDefault`, STA-3791). */
+  configDefault?: string | undefined;
 }
 
 /** A package's driver table as its manifest records it (STA-1297). */
 interface PackageTable {
   readonly candidates: Candidate[];
   selectedBy?: string | undefined;
+  /** The candidate the selecting config field takes when nothing sets it, as the manifest records it (STA-3791). */
+  configDefault?: string | undefined;
   config?: ClassRef | undefined;
 }
 
@@ -347,6 +353,9 @@ function dependencyDriverTables(ir: MemberIR): Map<string, PackageTable> {
       }
       const selectedBy = driver["selectedBy"];
       if (typeof selectedBy === "string") table.selectedBy ??= selectedBy;
+      // A manifest that predates `configDefault` gives none, and the Workers wiring then checks no config default.
+      const configDefault = driver["configDefault"];
+      if (typeof configDefault === "string") table.configDefault ??= configDefault;
       const { class: configClass, from: configFrom } = (driver["config"] ?? {}) as Record<
         string,
         unknown
@@ -585,6 +594,36 @@ export function emitWiring(
     const member = memberOf(from);
     return packageConfigs.get(`${member}#${name}`) ?? configKeyOf(name, member);
   };
+  /**
+   * The driver a `config:<key>.<field>` selector takes when no Runway value sets the field (STA-3791): the member's own
+   * constant initializer for it (in its own config class's schema, or in a host override of a package config, whose
+   * shape holds the most derived initializer), else the package's default as its manifest records it; undefined when
+   * neither names one, so nothing is guessed.
+   */
+  const configDefaultOf = (
+    select: string,
+    packageDefault: string | undefined,
+  ): string | undefined => {
+    const reference = select.slice("config:".length);
+    const dot = reference.lastIndexOf(".");
+    const key = reference.slice(0, dot);
+    const name = reference.slice(dot + 1);
+    for (const declared of ir.classes) {
+      if (declared.kind !== "config" || configKeyFor(declared) !== key) continue;
+      const schema = declared.options["schema"];
+      const shape =
+        declared.base !== undefined && !declared.base.own
+          ? declared.name
+          : isClassValue(schema)
+            ? schema.$class
+            : undefined;
+      const value = ir.shapes
+        .find((candidate) => candidate.name === shape)
+        ?.fields.find((field) => field.name === name)?.default?.value;
+      if (typeof value === "string") return value;
+    }
+    return packageDefault;
+  };
 
   // Config classes and their host overrides.
   const configLines: string[] = [];
@@ -732,6 +771,7 @@ export function emitWiring(
         brought.push(...candidate.deps);
       }
     entry.selectedBy ??= table.selectedBy;
+    entry.configDefault ??= table.configDefault;
     if (table.config !== undefined) brought.push({ class: table.config });
     ports.set(key, entry);
     return brought;
@@ -847,7 +887,14 @@ export function emitWiring(
   const driverLines: string[] = [];
   const registry: string[] = [];
   const portRegistry: string[] = [];
-  for (const { port, key, candidates: listed, own: owned, selectedBy } of ports.values()) {
+  for (const {
+    port,
+    key,
+    candidates: listed,
+    own: owned,
+    selectedBy,
+    configDefault,
+  } of ports.values()) {
     // The member's own drivers are listed for every runtime of the engine wiring; the Workers wiring keeps only the
     // ones a Worker loads, and a port left with none stays out of it.
     const candidates = variant === "worker" ? listed.filter(loads) : listed;
@@ -918,13 +965,26 @@ export function emitWiring(
       const pickedLost = lost.find((candidate) => candidate.name === enginePick);
       // The driver Runway's config of a Workers environment selects (`locking.driver: valkey`), when a Worker drops it:
       // the container would refuse it only at the first resolve, on Cloudflare.
-      const configured =
-        select?.startsWith("config:") === true
-          ? workerConfigValues(ir, select.slice("config:".length)).filter(
-              (value): value is string => typeof value === "string",
-            )
-          : [];
-      const configuredLost = lost.filter((candidate) => configured.includes(candidate.name));
+      const reference =
+        select?.startsWith("config:") === true ? select.slice("config:".length) : undefined;
+      const values = reference === undefined ? [] : workerConfigValues(ir, reference);
+      const configured = new Set(
+        values.filter((value): value is string => typeof value === "string"),
+      );
+      const configuredLost = lost.filter((candidate) => configured.has(candidate.name));
+      // The config class's own default, where a Workers environment leaves the field unset (or none is known): the
+      // container takes it at the first resolve and finds no such candidate on Workers, so every request fails at
+      // boot (`PrivacyConfig.store` is `repository`, STA-3791). `workerConfigValues` gives one value per environment
+      // that sets the field, so fewer values than environments means one falls back to the default. The package's
+      // default counts only for the package's own selector, never for one the member's config puts in its place.
+      const environments = ir.workers?.environments ?? [];
+      const defaulted =
+        select !== undefined &&
+        reference !== undefined &&
+        (environments.length === 0 || values.length < environments.length)
+          ? configDefaultOf(select, select === selectedBy ? configDefault : undefined)
+          : undefined;
+      const defaultLost = lost.find((candidate) => candidate.name === defaulted);
       if (configuredLost.length > 0)
         refusals?.push(
           workerDriverRefusal({
@@ -942,6 +1002,19 @@ export function emitWiring(
             reason: fallbackOf(engine) === undefined ? "only" : "default",
             drivers: named([pickedLost]),
             instead: workerPick,
+          }),
+        );
+      else if (defaultLost !== undefined)
+        refusals?.push(
+          workerDriverRefusal({
+            port: port.name,
+            key,
+            reason: "configDefault",
+            drivers: named([defaultLost]),
+            config: reference,
+            loadable: candidates
+              .filter((candidate) => isProduction(candidate))
+              .map((candidate) => candidate.name),
           }),
         );
       else if (enginePick === undefined && select === undefined && workerPick !== undefined)

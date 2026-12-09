@@ -155,6 +155,7 @@
         }
       },
       "selectedBy": "config:search.driver",
+      "configDefault": "postgres",
       "config": {
         "class": "SearchConfig",
         "from": "@stackra/search"

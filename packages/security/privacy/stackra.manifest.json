@@ -238,6 +238,7 @@
         }
       },
       "selectedBy": "config:privacy.store",
+      "configDefault": "repository",
       "config": {
         "class": "PrivacyConfig",
         "from": "@stackra/privacy"

@@ -14,7 +14,8 @@
  *          Integration roles and listing with `integration_role_unknown`, `webhook_event_id_undeclared` (webhooks
  *          that name no event id outside Standard Webhooks), the `@Replaces` section, and a replica
  *          query's `ReplicaPage` output schema (ADR 0338); a package's drivers with each candidate's class, entry and
- *          tokens and the selecting config class (STA-1297); a package's `config` section (STA-1308); the `agents`,
+ *          tokens and the selecting config class (STA-1297), and its config default only where it names a listed
+ *          candidate in a package (STA-3791); a package's `config` section (STA-1308); the `agents`,
  *          `passes` and `entitlements` sections with derived entitlement keys and gates (STA-903); `cron_job_collision`
  *          without the runtime vendor's name (plan item A48).
  * Boundary: test only; runs on the commerce IR fixture.
@@ -1210,6 +1211,7 @@ describe("buildManifest's package drivers (STA-1297)", () => {
         key: "loyalty_kit.LoyaltyLedger",
         candidates: ["memory"],
         selectedBy: "config:loyalty_kit.ledger",
+        configDefault: "memory",
         classes: {
           memory: {
             class: "MemoryLoyaltyLedgerDriver",
@@ -1222,6 +1224,28 @@ describe("buildManifest's package drivers (STA-1297)", () => {
         },
         config: { class: "LoyaltyKitConfig", from: "@acme/loyalty-kit" },
       },
+    ]);
+  });
+
+  it("records the config default only when it names a listed candidate (STA-3791)", () => {
+    // The ledger field defaults to a driver the package does not ship: nothing beyond the listed names is recorded.
+    const elsewhere: MemberIR = {
+      ...LOYALTY_KIT_IR,
+      shapes: LOYALTY_KIT_IR.shapes.map((shape) => ({
+        ...shape,
+        fields: shape.fields.map((field) =>
+          field.name === "ledger"
+            ? { ...field, default: { value: "postgres", code: '"postgres"', imports: [] } }
+            : field,
+        ),
+      })),
+    };
+    expect(buildManifest(elsewhere).manifest.drivers).toEqual([
+      expect.not.objectContaining({ configDefault: expect.anything() }),
+    ]);
+    // A service lists no `classes`, so no host reads its table, and it records no default either.
+    expect(buildManifest(COMMERCE_IR).manifest.drivers).toEqual([
+      expect.not.objectContaining({ configDefault: expect.anything() }),
     ]);
   });
 

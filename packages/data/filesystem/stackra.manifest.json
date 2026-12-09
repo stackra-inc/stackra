@@ -179,6 +179,7 @@
         }
       },
       "selectedBy": "config:filesystem.disk",
+      "configDefault": "memory",
       "config": {
         "class": "FilesystemConfig",
         "from": "@stackra/filesystem"

@@ -732,6 +732,7 @@
         }
       },
       "selectedBy": "config:workflow.journal",
+      "configDefault": "postgres",
       "config": {
         "class": "WorkflowConfig",
         "from": "@stackra/workflow"

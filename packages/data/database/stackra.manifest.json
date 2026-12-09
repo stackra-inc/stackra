@@ -274,6 +274,7 @@
         }
       },
       "selectedBy": "config:database.driver",
+      "configDefault": "postgres",
       "config": {
         "class": "DatabaseConfig",
         "from": "@stackra/database"

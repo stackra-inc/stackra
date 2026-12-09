@@ -120,6 +120,7 @@
         }
       },
       "selectedBy": "config:reports.forecaster",
+      "configDefault": "http",
       "config": {
         "class": "ReportsConfig",
         "from": "@stackra/reports/node"
@@ -150,6 +151,7 @@
         }
       },
       "selectedBy": "config:reports.engine",
+      "configDefault": "postgres",
       "config": {
         "class": "ReportsConfig",
         "from": "@stackra/reports/node"
@@ -186,6 +188,7 @@
         }
       },
       "selectedBy": "config:reports.productAnalytics",
+      "configDefault": "posthog",
       "config": {
         "class": "ReportsConfig",
         "from": "@stackra/reports/node"

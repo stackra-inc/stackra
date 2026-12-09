@@ -129,6 +129,7 @@
         }
       },
       "selectedBy": "config:shop.gateway",
+      "configDefault": "stripe",
       "config": {
         "class": "ShopConfig",
         "from": "@golden/shop"

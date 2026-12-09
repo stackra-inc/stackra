@@ -228,6 +228,7 @@
         }
       },
       "selectedBy": "config:outbox.driver",
+      "configDefault": "postgres",
       "config": {
         "class": "OutboxConfig",
         "from": "@stackra/outbox"
