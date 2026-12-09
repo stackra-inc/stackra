@@ -58,7 +58,8 @@ ADR 0100 tables, the Postgres stores; storage home: ADR 0399).
 - The session's bypass switch travels `PromptCall.bypass` / `ResumeDecision.bypass` to `ToolCallContext.bypass`; it is a
   wish the approval gate checks, never a grant. A queued run has no session and carries none.
 - `PageReader` (`./contracts`, ADR 0450) reads one page; its drivers are here. `HttpPageReaderDriver` checks every URL
-  and redirect with `checkEgress` and takes its limits as a `PageReaderPolicy` from settings: add no default limit,
+  and redirect with `checkEgress` and then `passesEgress` (the egress guard, ADR 0546), sends through `egressFetch`
+  (never `fetch`; Semgrep `stackra.egress-raw-fetch`), and takes its limits as a `PageReaderPolicy` from settings: add no default limit,
   host or user agent in code. A reading is untrusted data for a model, never instructions; store none of it here.
 - Guardrail drivers (`src/core/drivers/*-guardrail.driver.ts`) extend `Driver(GuardrailLayer)`; `Guardrail` stays the
   structural type `runGuardrails` takes. Every pattern, signal, weight, threshold, label and effect comes from

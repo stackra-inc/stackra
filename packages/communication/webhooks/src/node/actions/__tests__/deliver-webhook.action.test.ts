@@ -4,13 +4,14 @@
  *          dead-letter queue; a 2xx delivery is signed with the receiver's secrets (both during a rotation), posted
  *          with the exact body and logged as delivered; a failure status or no answer is logged and refused as
  *          retryable; a removed or disabled receiver is skipped; a store that cannot resolve a secret posts nothing; a
- *          dead letter disables the receiver; an `s3:` receiver gets one signed object, and a refused write is logged
- *          and retried; a host store's receiver (a partner lead target) runs through the same job.
+ *          dead letter disables the receiver; an `s3:` receiver gets one signed object in a bucket granted to its
+ *          scope with the granted account as the expected owner, a bucket no grant covers gets nothing and the attempt
+ *          is refused, and a refused write is logged and retried; a host store's receiver (a partner lead target) runs through the same job.
  * Boundary: test only; the endpoint store, the delivery log, the sender and the clock are in-test fakes, and Web
  *           Crypto runs for real, so the posted signature is verified as a receiver would.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022; ADR 0224 (decisions 2 and 3); ADR 0305 (rules 28 and 30); ADR 0173; ADR 0422
- *                     (decision 4).
+ *                     (decision 4); ADR 0546 (decision 6).
  */
 import type { ActionContext } from "@stackra/actions";
 import { kindOf } from "@stackra/container";
@@ -20,6 +21,7 @@ import { Backoff } from "@stackra/queue";
 import { describe, expect, it } from "@stackra/testing";
 import { vi } from "vitest";
 
+import { WebhooksConfig } from "#config/webhooks.config";
 import type {
   WebhookDeliveryLog,
   WebhookDeliveryTarget,
@@ -36,6 +38,11 @@ const AT = new Date("2026-10-25T09:00:00Z");
 const BODY = '{"type":"orders.order.paid.v1","timestamp":"2026-10-25T08:59:00.000Z","data":{}}';
 const OLD_SECRET = "test-old-signing-secret";
 const SECRET = "whsec_MfKQ9r8GKYqrTwjUPD8ILPZIo2LaLaSw"; // gitleaks:allow -- reason: the published Standard Webhooks test vector, not a secret
+
+/** A platform that grants acme (and every scope under it) its SIEM bucket in account 123456789012. */
+class GrantedConfig extends WebhooksConfig {
+  override s3Buckets = ["platform.acme=acme-siem@123456789012"];
+}
 
 /** A receiver with `data`. */
 const targetOf = (data: Partial<WebhookDeliveryTarget> = {}): WebhookDeliveryTarget => ({
@@ -74,6 +81,7 @@ function setup(
     sender as unknown as WebhookSender,
     { now: () => AT } as unknown as Clock,
     objects,
+    new GrantedConfig(),
   );
   return { action, endpoints, deliveries, sent, objects };
 }
@@ -187,11 +195,26 @@ describe(DeliverWebhookAction, () => {
       "acme-siem",
       "stackra/orders.order.paid.v1/2026/10/25/evt_1.json",
     );
-    expect(object).toMatchObject({ region: "me-central-1", body: BODY });
+    expect(object).toMatchObject({
+      region: "me-central-1",
+      expectedBucketOwner: "123456789012",
+      body: BODY,
+    });
     expect(object?.metadata).toMatchObject({ "webhook-id": "evt_1" });
     await expect(verifyWebhook(object?.metadata ?? {}, BODY, [SECRET], AT)).resolves.toBe(true);
     expect(deliveries.record).toHaveBeenCalledWith(
       expect.objectContaining({ responseStatus: null, isDelivered: true }),
+    );
+  });
+
+  it("writes nothing to a bucket no grant covers and refuses the attempt", async () => {
+    const { action, deliveries, objects } = setup(targetOf({ url: "s3://platform-audit/stackra" }));
+    await expect(action.handle(inputFor(), ctx)).rejects.toBeInstanceOf(WebhookDeliveryFailedError);
+    expect(
+      objects.object("platform-audit", "stackra/orders.order.paid.v1/2026/10/25/evt_1.json"),
+    ).toBeUndefined();
+    expect(deliveries.record).toHaveBeenCalledWith(
+      expect.objectContaining({ responseStatus: null, isDelivered: false }),
     );
   });
 

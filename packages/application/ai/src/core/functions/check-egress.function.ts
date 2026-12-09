@@ -3,11 +3,12 @@
  * Purpose: `checkEgress`, whether a page reader may fetch a URL: https on the default port, no credentials in the URL,
  *          a public host name (never an IP literal, `localhost`, a single label, or a `.local`, `.internal`,
  *          `.localhost` or `.home.arpa` name), not denied by the policy, and allowed by it when it lists hosts.
- * Boundary: pure; checks the URL text only. It cannot see what a public name resolves to, so a name pointing at a
- *           private address passes here: the service runs the HTTP driver on a network path that cannot reach
- *           private addresses (ADR 0450 decision 3).
+ * Boundary: pure; checks the URL text only, so it can answer at once. It cannot see what a public name resolves to:
+ *           the drivers run `passesEgress` (the egress guard of `@stackra/egress`, ADR 0546) after it, which resolves
+ *           the host and refuses any private, loopback, link-local or metadata address, and send through `egressFetch`,
+ *           which pins the socket to the checked address on Node.
  * Runtime: isomorphic
- * Governing contract: ADR 0450 (decision 3); ADR 0308 (rule 19); STA-904 (page reader).
+ * Governing contract: ADR 0450 (decision 3); ADR 0546 (decision 6); ADR 0308 (rule 19); STA-904 (page reader).
  */
 import { PageReadRefusal } from "#contracts/enums/page-read-refusal.enum";
 

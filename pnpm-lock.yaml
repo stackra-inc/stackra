@@ -1640,6 +1640,9 @@ importers:
       '@stackra/database':
         specifier: workspace:*
         version: link:../../data/database
+      '@stackra/egress':
+        specifier: workspace:*
+        version: link:../../foundation/egress
       '@stackra/errors':
         specifier: workspace:*
         version: link:../../foundation/errors
@@ -2864,6 +2867,9 @@ importers:
       '@stackra/data-transfer':
         specifier: workspace:*
         version: link:../../data/data-transfer
+      '@stackra/egress':
+        specifier: workspace:*
+        version: link:../../foundation/egress
       '@stackra/errors':
         specifier: workspace:*
         version: link:../../foundation/errors
@@ -2904,6 +2910,9 @@ importers:
       '@vitest/coverage-v8':
         specifier: catalog:quality
         version: 5.0.5(vitest@5.0.5)
+      fast-check:
+        specifier: catalog:quality
+        version: 4.10.2
       oxfmt:
         specifier: catalog:quality
         version: 0.71.0
@@ -2946,6 +2955,9 @@ importers:
       '@stackra/database':
         specifier: workspace:*
         version: link:../../data/database
+      '@stackra/egress':
+        specifier: workspace:*
+        version: link:../../foundation/egress
       '@stackra/errors':
         specifier: workspace:*
         version: link:../../foundation/errors
@@ -3113,6 +3125,9 @@ importers:
       '@stackra/database':
         specifier: workspace:*
         version: link:../../data/database
+      '@stackra/egress':
+        specifier: workspace:*
+        version: link:../../foundation/egress
       '@stackra/errors':
         specifier: workspace:*
         version: link:../../foundation/errors

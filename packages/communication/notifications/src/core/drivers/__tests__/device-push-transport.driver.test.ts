@@ -2,13 +2,14 @@
  * Stackra file contract:
  * Purpose: unit tests of `DevicePushTransportDriver`: an Expo push returns its ticket id; `DeviceNotRegistered` revokes
  *          the token; a Web Push goes encrypted with a VAPID header to the endpoint and a 410 revokes the subscription;
- *          a non-https endpoint is refused; a logged key sends nothing; Expo receipts revoke gone devices; with an outbox
+ *          a non-https endpoint and an endpoint off the known push services are refused before sending, and a redirect
+ *          is never followed (ADR 0546); a logged key sends nothing; Expo receipts revoke gone devices; with an outbox
  *          each sent, revoked or refused push records one `DeliveryRecorded` (stackra-207); an Expo push names its
  *          Android channel when it has one.
- * Boundary: test only; the Expo client is `fakeIntegrationApi` over a test Integration, `fetch` is stubbed, the VAPID
- *           keys are generated here.
+ * Boundary: test only; the Expo client is `fakeIntegrationApi` over a test Integration, a fake egress runtime answers
+ *           DNS and hands each request to the stubbed `fetch`, the VAPID keys are generated here.
  * Runtime: node (vitest)
- * Governing contract: ADR 0022; ADR 0269; RFC 8030; RFC 8292; stackra-207 (STA-1360).
+ * Governing contract: ADR 0022; ADR 0269; RFC 8030; RFC 8292; stackra-207 (STA-1360); ADR 0546.
  */
 import { buildConfig } from "@stackra/config";
 import { SecretStore } from "@stackra/config/contracts";
@@ -16,7 +17,9 @@ import { Clock } from "@stackra/contracts";
 import { OutboxFake } from "@stackra/events/testing";
 import { AuthType, Integration, IntegrationCategory, IntegrationRole } from "@stackra/integrations";
 import { fakeIntegrationApi } from "@stackra/integrations/testing";
-import { afterEach, describe, expect, it } from "@stackra/testing";
+import { setEgressRuntime } from "@stackra/egress";
+import { fakeEgressRuntime } from "@stackra/egress/testing";
+import { afterEach, beforeEach, describe, expect, it } from "@stackra/testing";
 import { vi } from "vitest";
 import { base64url } from "@stackra/support";
 
@@ -131,7 +134,12 @@ async function driverWith(
   };
 }
 
+beforeEach(() => {
+  setEgressRuntime(fakeEgressRuntime({ "*": ["142.250.180.10"] }));
+});
+
 afterEach(() => {
+  setEgressRuntime(undefined);
   vi.unstubAllGlobals();
 });
 
@@ -216,18 +224,28 @@ describe("DevicePushTransportDriver", () => {
     const { driver, tokens, p256dh, auth } = await driverWith({});
     const fetchMock = vi.fn(
       async () =>
-        new Response(null, { status: 201, headers: { location: "https://push.example/m/1" } }),
+        new Response(null, {
+          status: 201,
+          headers: { location: "https://fcm.googleapis.com/m/1" },
+        }),
     );
     vi.stubGlobal("fetch", fetchMock);
-    const target = { kind: "web", endpoint: "https://push.example/sub/1", p256dh, auth } as const;
+    const target = {
+      kind: "web",
+      endpoint: "https://fcm.googleapis.com/fcm/send/1",
+      p256dh,
+      auth,
+    } as const;
     await expect(
       driver.send({ target, title: "T", body: "B", ttlSeconds: 60 }, "w1"),
     ).resolves.toEqual({
       status: "sent",
-      providerId: "https://push.example/m/1",
+      providerId: "https://fcm.googleapis.com/m/1",
     });
-    const init = (fetchMock.mock.calls[0] as unknown as [URL, RequestInit])[1];
-    const headers = new Headers(init.headers);
+    const sent = (fetchMock.mock.calls[0] as unknown as [Request])[0];
+    expect(sent.url).toBe("https://fcm.googleapis.com/fcm/send/1");
+    expect(sent.redirect).toBe("manual");
+    const { headers } = sent;
     expect(headers.get("content-encoding")).toBe("aes128gcm");
     expect(headers.get("authorization")).toMatch(/^vapid t=.+, k=.+$/);
     fetchMock.mockResolvedValueOnce(new Response(null, { status: 410 }));
@@ -238,7 +256,7 @@ describe("DevicePushTransportDriver", () => {
     await expect(
       driver.send(
         {
-          target: { ...target, endpoint: "http://push.example/x" },
+          target: { ...target, endpoint: "http://fcm.googleapis.com/x" },
           title: "T",
           body: "B",
           ttlSeconds: 60,
@@ -256,23 +274,68 @@ describe("DevicePushTransportDriver", () => {
     const { driver, p256dh, auth } = await driverWith({}, undefined, settings, secret);
     const fetchMock = vi.fn(async () => new Response(null, { status: 201 }));
     vi.stubGlobal("fetch", fetchMock);
-    const target = { kind: "web", endpoint: "https://push.example/sub/9", p256dh, auth } as const;
+    const target = {
+      kind: "web",
+      endpoint: "https://fcm.googleapis.com/fcm/send/9",
+      p256dh,
+      auth,
+    } as const;
     await driver.send({ target, title: "T", body: "B", ttlSeconds: 60 }, "s1");
-    const init = (fetchMock.mock.calls[0] as unknown as [URL, RequestInit])[1];
-    const token = /^vapid t=([^,]+),/.exec(
-      new Headers(init.headers).get("authorization") ?? "",
-    )?.[1];
+    const sent = (fetchMock.mock.calls[0] as unknown as [Request])[0];
+    const token = /^vapid t=([^,]+),/.exec(sent.headers.get("authorization") ?? "")?.[1];
     const claims = JSON.parse(
       new TextDecoder().decode(base64url.decode(token?.split(".")[1] ?? "")),
     ) as { sub: string };
     expect(claims.sub).toBe(config || secret);
   });
 
+  it("refuses a Web Push endpoint off the known push services before sending, and follows no redirect", async () => {
+    const { driver, p256dh, auth } = await driverWith({});
+    const fetchMock = vi.fn(
+      async () =>
+        new Response(null, { status: 307, headers: { location: "https://169.254.169.254/" } }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    for (const endpoint of [
+      "https://push.attacker.example/sub/1",
+      "https://169.254.169.254/latest/meta-data/",
+      "https://fcm.googleapis.com.attacker.example/x",
+    ])
+      await expect(
+        driver.send(
+          {
+            target: { kind: "web", endpoint, p256dh, auth },
+            title: "T",
+            body: "B",
+            ttlSeconds: 60,
+          },
+          "r1",
+        ),
+        endpoint,
+      ).rejects.toMatchObject({ code: "egress_refused" });
+    expect(fetchMock).not.toHaveBeenCalled();
+    const target = {
+      kind: "web",
+      endpoint: "https://fcm.googleapis.com/fcm/send/7",
+      p256dh,
+      auth,
+    } as const;
+    await expect(
+      driver.send({ target, title: "T", body: "B", ttlSeconds: 60 }, "r2"),
+    ).rejects.toMatchObject({ code: "provider_refused" });
+    expect(fetchMock).toHaveBeenCalledOnce();
+  });
+
   it("refuses a Web Push when neither config nor the secret holds the contact", async () => {
     const settings = buildConfig(NotificationsConfig);
     const { driver, p256dh, auth } = await driverWith({}, undefined, settings, undefined);
     vi.stubGlobal("fetch", vi.fn());
-    const target = { kind: "web", endpoint: "https://push.example/sub/9", p256dh, auth } as const;
+    const target = {
+      kind: "web",
+      endpoint: "https://fcm.googleapis.com/fcm/send/9",
+      p256dh,
+      auth,
+    } as const;
     await expect(
       driver.send({ target, title: "T", body: "B", ttlSeconds: 60 }, "s2"),
     ).rejects.toThrow("WEB_PUSH_VAPID_SUBJECT is not set");

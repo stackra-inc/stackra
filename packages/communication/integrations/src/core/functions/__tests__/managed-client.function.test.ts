@@ -10,9 +10,12 @@
  *          redacted under every key a provider names it, and the client logs nothing; an attempt is aborted at the
  *          Integration's `timeout` (the body read included), the caller's abort stays its own, and the origin's circuit
  *          breaker and bulkhead refuse a call without sending it, an answer counts for the circuit only once its body
- *          arrived, and a caller that gives up while queued for the bulkhead leaves the queue (STA-1467).
- * Boundary: test only; `fetch` is stubbed, the secret store answers from a map, the clock is frozen and the buckets
- *           are the memory driver of `@stackra/actions`.
+ *          arrived, and a caller that gives up while queued for the bulkhead leaves the queue (STA-1467); a base URL a
+ *          tenant's connection fills goes through the egress guard (a host resolving to 10.0.0.1 or an internal name is
+ *          refused without sending, never retried) and a placeholder value that would move the host, such as
+ *          `x@svc.internal/#`, is refused before any credential is attached (ADR 0546).
+ * Boundary: test only; `fetch` is stubbed, a fake egress runtime answers DNS for the tenant-chosen bases, the secret
+ *           store answers from a map, the clock is frozen and the buckets are the memory driver of `@stackra/actions`.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0308 (rules 4, 6, 13 and 20); ADR 0217; STA-793; stackra-223
  *                     (`retry.base` was `retry.backoff: "1ms"`; the default 200 ms doubling to 30 s is pinned in the
@@ -24,6 +27,8 @@ import { MemoryRateLimitStoreDriver } from "@stackra/actions";
 import { Secret } from "@stackra/config";
 import { SecretStore } from "@stackra/config/contracts";
 import { Bulkhead, CircuitBreaker, Clock, Duration, HttpMethod } from "@stackra/contracts";
+import { setEgressRuntime } from "@stackra/egress";
+import { fakeEgressRuntime } from "@stackra/egress/testing";
 import { afterEach, beforeEach, describe, expect, it } from "@stackra/testing";
 import { type MockInstance, vi } from "vitest";
 
@@ -836,5 +841,90 @@ describe("managedClient with a slow or failing provider (STA-1467)", () => {
     expect(bulkhead.active).toBe(0);
     stubFetch(() => json({ id: "m_2" }));
     await expect(api.post("/messages", {})).resolves.toEqual({ id: "m_2" });
+  });
+
+  describe("a base URL a tenant's connection chose", () => {
+    class SelfHostedIntegration extends Integration({
+      ...BASE,
+      provider: "self-hosted",
+      baseUrl: "https://{host}/api/v1",
+      auth: { type: AuthType.ApiKey, header: "Authorization", format: "Bearer {apiKey}" },
+    }) {
+      @Secret("MAIL_API_KEY")
+      apiKey!: string;
+
+      host = "sign.platform.example";
+    }
+
+    class SelfHostedConnection extends Connection<SelfHostedIntegration> {
+      host?: string;
+
+      apiKey?: string;
+
+      async check(): Promise<ConnectedAccount> {
+        return ConnectedAccount.create({ id: "self-hosted" });
+      }
+    }
+
+    /** The client of a connection whose own `host` field fills the base URL. */
+    const connectionClient = (host: string) =>
+      hydrateConnection(
+        SelfHostedConnection,
+        {
+          id: "conn_00000000000000000000000002",
+          fields: { host, apiKey: "tenant-key" },
+          secrets: {},
+        },
+        (built) => clientOf(new SelfHostedIntegration(), { connection: built }),
+      ).api;
+
+    beforeEach(() => {
+      setEgressRuntime(
+        fakeEgressRuntime({
+          "sign.acme.example": ["93.184.215.14"],
+          "rebind.acme.example": ["10.0.0.1"],
+        }),
+      );
+    });
+
+    afterEach(() => {
+      setEgressRuntime(undefined);
+    });
+
+    it("sends through the egress guard to the checked host", async () => {
+      const fetchMock = stubFetch(() => json({ ok: true }));
+      await expect(connectionClient("sign.acme.example").get("/documents")).resolves.toEqual({
+        ok: true,
+      });
+      const [sent] = fetchMock.mock.calls[0] ?? [];
+      expect(sent).toBeInstanceOf(Request);
+      expect((sent as unknown as Request).url).toBe("https://sign.acme.example/api/v1/documents");
+      expect((sent as unknown as Request).headers.get("authorization")).toBe("Bearer tenant-key");
+    });
+
+    it("refuses a host that resolves to the floor, or an internal name, without sending or retrying", async () => {
+      const fetchMock = stubFetch(() => json({}));
+      for (const host of ["rebind.acme.example", "metadata.google.internal", "gone.acme.example"])
+        await expect(connectionClient(host).get("/documents"), host).rejects.toMatchObject({
+          code: "egress_refused",
+        });
+      expect(fetchMock).not.toHaveBeenCalled();
+    });
+
+    it("refuses a value that would move the host before attaching a credential", async () => {
+      const fetchMock = stubFetch(() => json({}));
+      await expect(connectionClient("x@svc.internal/#").get("/documents")).rejects.toThrow(
+        /\{host\} in the baseUrl must be a host name/,
+      );
+      expect(fetchMock).not.toHaveBeenCalled();
+    });
+
+    it("sends a base the platform declared as declared", async () => {
+      const fetchMock = stubFetch(() => json({}));
+      await clientOf(new SelfHostedIntegration()).get("/documents");
+      expect(String(fetchMock.mock.calls[0]?.[0])).toBe(
+        "https://sign.platform.example/api/v1/documents",
+      );
+    });
   });
 });

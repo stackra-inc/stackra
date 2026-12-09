@@ -2,15 +2,17 @@
  * Stackra file contract:
  * Purpose: the `s3` `WebhookObjectSink`: one `PutObject` per delivery to the endpoint's bucket, the signed body as
  *          `application/json` and the Standard Webhooks headers as the object's metadata, for a SIEM that reads a bucket
- *          (OS-288).
+ *          (OS-288), with `ExpectedBucketOwner` set to the granted account, so S3 refuses the write when the bucket
+ *          belongs to anyone else.
  * Boundary: writes once; never retries, signs or reads a secret. Holds no credential: the AWS SDK reads its default
  *           chain (the platform's role, which runway grants). A managed target is the platform's bucket; a tenant's own
  *           bucket grants that role `s3:PutObject` on its prefix by its bucket policy, so nothing of the tenant's is
- *           stored here. One client per region, made on first use; a target without a region uses the SDK's default
+ *           stored here. Which bucket a scope may name, and in which account, is `WebhooksConfig.s3Buckets`, checked
+ *           at registration and again before each write (ADR 0546); an object without an owner is never written. One client per region, made on first use; a target without a region uses the SDK's default
  *           region. The job's signal aborts the write.
  * Runtime: node
  * Governing contract: ADR 0224 (decision 3); ADR 0422 (decision 4); ADR 0173 (secrets); ADR 0142 (transport behind
- *                     drivers).
+ *                     drivers); ADR 0546 (decision 6).
  */
 import { PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
 import { Driver } from "@stackra/container";
@@ -33,6 +35,7 @@ export class S3WebhookObjectSinkDriver extends Driver(WebhookObjectSink) {
     await this.clientFor(object.region ?? "").send(
       new PutObjectCommand({
         Bucket: object.bucket,
+        ExpectedBucketOwner: object.expectedBucketOwner,
         Key: object.key,
         Body: object.body,
         ContentType: "application/json",

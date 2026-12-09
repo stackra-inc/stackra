@@ -7,7 +7,8 @@
  * Boundary: built by `within(policy, options?)`; its constructor takes nothing so gen can name it, and a driver built
  *           without a policy is unusable (the policy comes from settings, never a default). Order of checks: the
  *           allow-list (`remoteToolAllowed`, a refused call sends nothing, and an empty allow-list lists nothing
- *           unsent), then the egress bound (`checkEgress` on the server URL), then the network. Every request is a
+ *           unsent), then the egress bound (`checkEgress` on the server URL, then the egress guard's `passesEgress`:
+ *           the host resolved and every address off the platform floor, ADR 0546), then the network. Every request is a
  *           POST with `redirect: "manual"` (a redirect is an `http_error`, never followed, so credentials never reach
  *           another host), `credentials: "omit"`, the policy's time limit and byte limit. Credentials come from the
  *           injected resolver per request and are neither kept nor returned. One session per server key and URL is
@@ -16,11 +17,12 @@
  *           notifications inside an event stream are skipped: the client declares no capabilities. Server only (Node,
  *           Workers): it needs `redirect: "manual"`.
  * Runtime: node
- * Governing contract: ADR 0492 (one AI runtime); ADR 0450 (decision 3, the egress bound); ADR 0308 (rule 12); wave-3
+ * Governing contract: ADR 0492 (one AI runtime); ADR 0450 (decision 3, the egress bound); ADR 0546; ADR 0308 (rule 12); wave-3
  *                     plan Q14; STA-3540; STA-3557; MCP specification, "Transports: Streamable HTTP" (2025-06-18).
  */
 import { Driver } from "@stackra/container";
 import type { Json } from "@stackra/contracts";
+import { egressFetch } from "@stackra/egress";
 
 import { RemoteToolRefusal } from "#contracts/enums/remote-tool-refusal.enum";
 import { RemoteToolSource } from "#contracts/ports/remote-tool-source.port";
@@ -31,6 +33,8 @@ import type { RemoteToolFailure } from "#contracts/types/remote-tool-failure.typ
 import type { RemoteToolListResult } from "#contracts/types/remote-tool-list-result.type";
 import type { RemoteToolServer } from "#contracts/types/remote-tool-server.type";
 import { checkEgress } from "#core/functions/check-egress.function";
+import { aiEgressPolicy } from "#core/functions/ai-egress-policy.function";
+import { passesEgress } from "#core/functions/passes-egress.function";
 import { remoteToolAllowed } from "#core/functions/remote-tool-allowed.function";
 import type { RemoteToolCredentials } from "#core/types/remote-tool-credentials.type";
 import type { RemoteToolPolicy } from "#core/types/remote-tool-policy.type";
@@ -211,8 +215,9 @@ export class StreamableHttpRemoteToolSourceDriver extends Driver(RemoteToolSourc
   /** The credentials resolver; none sends no credentials. */
   private credentials: RemoteToolCredentials = async () => ({});
 
-  /** The fetch function. */
-  private fetcher: typeof fetch = (input, init) => fetch(input, init);
+  /** The fetch function: the egress guard's, bound to the policy, unless one is injected. */
+  private fetcher: typeof fetch = (input, init) =>
+    egressFetch(input, { ...init, egress: aiEgressPolicy(this.policy) });
 
   /** The open (or opening) session of each server key and URL. */
   private readonly sessions = new Map<string, Promise<Session | RemoteToolFailure>>();
@@ -244,7 +249,10 @@ export class StreamableHttpRemoteToolSourceDriver extends Driver(RemoteToolSourc
    */
   async tools(server: RemoteToolServer): Promise<RemoteToolListResult> {
     if (server.allowTools.length === 0) return { ok: true, tools: Object.freeze([]) };
-    if (checkEgress(server.url, this.policy) !== undefined)
+    if (
+      checkEgress(server.url, this.policy) !== undefined ||
+      !(await passesEgress(server.url, this.policy))
+    )
       return { ok: false, refusal: RemoteToolRefusal.EgressRefused };
     const tools: RemoteTool[] = [];
     let cursor: string | undefined;
@@ -276,7 +284,10 @@ export class StreamableHttpRemoteToolSourceDriver extends Driver(RemoteToolSourc
   ): Promise<RemoteToolCallResult> {
     if (!remoteToolAllowed(server, name))
       return { ok: false, refusal: RemoteToolRefusal.NotAllowed };
-    if (checkEgress(server.url, this.policy) !== undefined)
+    if (
+      checkEgress(server.url, this.policy) !== undefined ||
+      !(await passesEgress(server.url, this.policy))
+    )
       return { ok: false, refusal: RemoteToolRefusal.EgressRefused };
     const answer = await this.request(server, "tools/call", { name, arguments: input });
     if (!answer.ok) return answer;

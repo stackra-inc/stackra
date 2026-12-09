@@ -1,11 +1,11 @@
 /**
  * Stackra file contract:
- * Purpose: unit tests of `S3WebhookObjectSinkDriver`: one `PutObject` with the bucket, the key, the exact body as JSON
- *          and the signed headers as metadata, the job's signal passed on, one client per region, and a store error
- *          rejected as it is.
+ * Purpose: unit tests of `S3WebhookObjectSinkDriver`: one `PutObject` with the bucket, the expected bucket owner, the
+ *          key, the exact body as JSON and the signed headers as metadata, the job's signal passed on, one client per
+ *          region, and a store error rejected as it is.
  * Boundary: test only; `S3Client.prototype.send` is replaced, so no AWS call is made.
  * Runtime: node (vitest)
- * Governing contract: ADR 0022; ADR 0269; ADR 0422 (decision 4).
+ * Governing contract: ADR 0022; ADR 0269; ADR 0422 (decision 4); ADR 0546 (decision 6).
  */
 import { PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
 import { afterEach, describe, expect, it } from "@stackra/testing";
@@ -16,6 +16,7 @@ import { S3WebhookObjectSinkDriver } from "#node/drivers/s3-webhook-object-sink.
 
 const OBJECT = {
   bucket: "acme-siem",
+  expectedBucketOwner: "123456789012",
   region: "me-central-1",
   key: "siem/records.audit_record.appended.v1/2026/10/26/evt_1.json",
   body: '{"type":"records.audit_record.appended.v1"}',
@@ -54,6 +55,7 @@ describe(S3WebhookObjectSinkDriver, () => {
     expect(first?.command).toBeInstanceOf(PutObjectCommand);
     expect((first?.command as PutObjectCommand | undefined)?.input).toEqual({
       Bucket: "acme-siem",
+      ExpectedBucketOwner: "123456789012",
       Key: OBJECT.key,
       Body: OBJECT.body,
       ContentType: "application/json",

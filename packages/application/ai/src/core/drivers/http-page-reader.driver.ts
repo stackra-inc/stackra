@@ -1,24 +1,31 @@
 /**
  * Stackra file contract:
  * Purpose: `HttpPageReaderDriver`, the `PageReader` that fetches a page over https within a `PageReaderPolicy`: every
- *          URL and every redirect target passes `checkEgress` first; redirects are followed by hand up to the limit;
+ *          URL and every redirect target passes `checkEgress` and then the egress guard (`passesEgress`: the host
+ *          resolved, every address off the platform floor, ADR 0546); redirects are followed by hand up to the limit;
  *          only an HTML response is read, up to the byte limit, within the time limit; the body is decoded by its
  *          declared charset and read with `parsePage`.
  * Boundary: built by `within(policy, fetcher?)`; its constructor takes nothing so gen can name it, and a reader built
  *           without a policy is unusable (the policy comes from settings, never a default). GET only, no cookies, no credentials, no script run, nothing stored or logged. A refusal carries the code
- *           and, for an error answer, the status; never a body or header. The fetch function is injected (the
- *           platform `fetch` by default) so the service can pass its egress-proxied client and tests a stub. Server
- *           only (Node, Workers): it needs `redirect: "manual"` to return the 3xx answer, which a browser hides.
+ *           and, for an error answer, the status; never a body or header. The fetch function is injected
+ *           (`egressFetch` by default, which checks the hop once more and pins the socket to the checked address on
+ *           Node) so the service can pass its egress-proxied client and tests a stub; the guard's check runs before
+ *           it either way. Server only (Node, Workers): it needs `redirect: "manual"` to return the 3xx answer, which a
+ *           browser hides.
  * Runtime: node
- * Governing contract: ADR 0450 (decisions 1 and 3); ADR 0308 (rule 19); STA-904 (page reader).
+ * Governing contract: ADR 0450 (decisions 1 and 3); ADR 0308 (rule 19); ADR 0546 (decision 6); STA-904 (page reader).
  */
 import { Driver } from "@stackra/container";
+import { egressFetch, EgressRefusedError } from "@stackra/egress";
+import { isRefusal } from "@stackra/errors";
 
 import { PageReadRefusal } from "#contracts/enums/page-read-refusal.enum";
 import { PageReader } from "#contracts/ports/page-reader.port";
 import type { PageReadResult } from "#contracts/types/page-read-result.type";
 import { checkEgress } from "#core/functions/check-egress.function";
 import { parsePage } from "#core/functions/parse-page.function";
+import { aiEgressPolicy } from "#core/functions/ai-egress-policy.function";
+import { passesEgress } from "#core/functions/passes-egress.function";
 import type { PageReaderPolicy } from "#core/types/page-reader-policy.type";
 
 /** The content types read as HTML. */
@@ -70,14 +77,15 @@ export class HttpPageReaderDriver extends Driver(PageReader) {
   /** The egress bound and limits; set by `within`. */
   private policy!: PageReaderPolicy;
 
-  /** The fetch function. */
-  private fetcher: typeof fetch = (input, init) => fetch(input, init);
+  /** The fetch function: the egress guard's, bound to the policy, unless one is injected. */
+  private fetcher: typeof fetch = (input, init) =>
+    egressFetch(input, { ...init, egress: aiEgressPolicy(this.policy) });
 
   /**
    * A reader bound by `policy`.
    *
    * @param policy - the egress bound and limits, from settings.
-   * @param fetcher - the fetch function; the platform `fetch` when left out.
+   * @param fetcher - the fetch function; `egressFetch` within the policy when left out.
    * @returns the driver.
    */
   static within(policy: PageReaderPolicy, fetcher?: typeof fetch): HttpPageReaderDriver {
@@ -93,6 +101,8 @@ export class HttpPageReaderDriver extends Driver(PageReader) {
     for (let hop = 0; hop <= this.policy.maxRedirects; hop += 1) {
       const refused = checkEgress(target, this.policy);
       if (refused !== undefined) return { ok: false, refusal: refused };
+      if (!(await passesEgress(target, this.policy)))
+        return { ok: false, refusal: PageReadRefusal.EgressRefused };
       try {
         const response = await this.fetcher(target, {
           method: "GET",
@@ -137,6 +147,9 @@ export class HttpPageReaderDriver extends Driver(PageReader) {
           }),
         };
       } catch (error) {
+        // The guard refused the hop as it connected (its address changed since the check).
+        if (isRefusal(error, EgressRefusedError))
+          return { ok: false, refusal: PageReadRefusal.EgressRefused };
         // `AbortSignal.timeout` rejects with a DOMException named TimeoutError, not always an `Error` subclass.
         const timedOut =
           typeof error === "object" &&

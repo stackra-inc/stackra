@@ -293,7 +293,15 @@
       "classes": {
         "http": {
           "class": "HttpWebhookSenderDriver",
-          "from": "@stackra/webhooks"
+          "from": "@stackra/webhooks",
+          "deps": [
+            {
+              "class": {
+                "name": "WebhooksConfig",
+                "from": "@stackra/webhooks"
+              }
+            }
+          ]
         }
       }
     },
@@ -371,6 +379,13 @@
   "passes": [],
   "entitlements": [],
   "roles": [],
+  "config": [
+    {
+      "key": "webhooks",
+      "class": "WebhooksConfig",
+      "from": "@stackra/webhooks"
+    }
+  ],
   "services": [
     {
       "class": "WebhookReceiver",
@@ -435,6 +450,12 @@
             "name": "WebhookObjectSink",
             "from": "@stackra/webhooks/contracts"
           }
+        },
+        {
+          "class": {
+            "name": "WebhooksConfig",
+            "from": "@stackra/webhooks"
+          }
         }
       ]
     },
@@ -454,6 +475,12 @@
           "class": {
             "name": "WebhookEntitlementSource",
             "from": "@stackra/webhooks/contracts"
+          }
+        },
+        {
+          "class": {
+            "name": "WebhooksConfig",
+            "from": "@stackra/webhooks"
           }
         }
       ],

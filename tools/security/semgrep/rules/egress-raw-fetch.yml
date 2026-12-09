@@ -1,0 +1,56 @@
+# Stackra file contract:
+# Purpose: Semgrep rule `stackra.egress-raw-fetch`: a `fetch(` (bare, or on `globalThis`, `window` or `self`) in the
+#          communication or AI packages is an error; an outbound request there goes through the egress guard
+#          (`egressFetch` or `egressTransport` of @stackra/egress, ADR 0546), which resolves the host, refuses the
+#          platform floor, pins the socket on Node and re-checks redirects.
+#          Fixture: ../__tests__/__fixtures__/egress-raw-fetch.ts (`pnpm security:sast --test`).
+# Scope: packages/communication/** and packages/application/ai/**, tests excluded. The excluded source files below call
+#        only a host the platform itself declares (in code or platform configuration), never one a tenant, a user or a
+#        model chose; adding a file here needs that reason in its own file contract and a reviewer.
+# Owner: release-operations
+# Secrets: forbidden
+rules:
+  - id: stackra.egress-raw-fetch
+    languages: [typescript]
+    severity: ERROR
+    message: >-
+      An outbound request in a communication or AI package skips the egress guard. Send it with `egressFetch` (or
+      `egressTransport` under `outboundFetch`) from @stackra/egress, so a chosen URL cannot reach a private, loopback,
+      link-local or metadata address (ADR 0546).
+    metadata:
+      category: security
+      cwe: ["CWE-918: Server-Side Request Forgery (SSRF)"]
+      owasp: ["A10:2021 - Server-Side Request Forgery (SSRF)"]
+      confidence: HIGH
+      likelihood: MEDIUM
+      impact: HIGH
+      references:
+        [
+          "https://cheatsheetseries.owasp.org/cheatsheets/Server_Side_Request_Forgery_Prevention_Cheat_Sheet.html",
+        ]
+    paths:
+      include:
+        - "/packages/communication/**"
+        - "/packages/application/ai/**"
+        - "/tools/security/semgrep/__tests__/__fixtures__/egress-raw-fetch.ts"
+      exclude:
+        - "**/__tests__/**/*.test.ts"
+        - "**/*.test.ts"
+        - "**/e2e/**"
+        # The hosting platform's own AI route (`appServicesUrl`, platform configuration).
+        - "/packages/application/ai/src/core/functions/app-services-model.function.ts"
+        # The Telegram Bot API origin (`telegramApiOrigin`, platform configuration).
+        - "/packages/communication/bots/src/core/drivers/fetch-telegram-bot-api.driver.ts"
+        # The hosting platform's own mail route (`appServicesUrl`, platform configuration).
+        - "/packages/communication/notifications/src/core/drivers/app-services-mail-transport.driver.ts"
+        # An Integration's declared token and revoke URLs (code, no placeholder allowed by readIntegrationOptions).
+        - "/packages/communication/integrations/src/core/functions/request-token.function.ts"
+        - "/packages/communication/integrations/src/core/services/integration-runtime.service.ts"
+        # The managed client sends a base URL a tenant's connection chose through `egressFetch`; only a base the
+        # platform declared (in code or on the Integration) is sent with the platform fetch.
+        - "/packages/communication/integrations/src/core/functions/managed-client.function.ts"
+    pattern-either:
+      - pattern: fetch(...)
+      - pattern: globalThis.fetch(...)
+      - pattern: window.fetch(...)
+      - pattern: self.fetch(...)

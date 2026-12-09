@@ -12,24 +12,40 @@
  *           is the attempt's. An endpoint removed or disabled since the job was queued is skipped. The attempt is logged
  *           in its own transaction before the refusal, so the log keeps it when the attempt rolls back. An object is keyed
  *           by the event id and the body's occurrence day, so a retry rewrites it; its metadata is the signed headers,
- *           and its log row has no HTTP status.
+ *           and its log row has no HTTP status. An object is written only to a bucket `WebhooksConfig.s3Buckets` grants
+ *           to the receiver's scope, with that grant's account as `ExpectedBucketOwner` (ADR 0546).
  * Runtime: node
  * Governing contract: ADR 0224 (decisions 2 and 3); ADR 0305 (rules 28 and 30); ADR 0148 (decision 1); ADR 0173; ADR
- *                     0422 (decision 4); ADR 0306 (rule 9).
+ *                     0422 (decision 4); ADR 0306 (rule 9); ADR 0546 (decision 6).
  */
 import { Action, type ActionContext } from "@stackra/actions";
 import { ActorKind } from "@stackra/contracts";
 import type { Clock } from "@stackra/contracts";
 import { Backoff } from "@stackra/queue";
 
+import type { WebhooksConfig } from "#config/webhooks.config";
 import type {
   WebhookDeliveryLog,
   WebhookEndpointStore,
   WebhookObjectSink,
   WebhookSender,
 } from "#contracts/index";
-import { attemptWebhook, WebhookDeliveryFailedError } from "#core/index";
+import {
+  attemptWebhook,
+  s3BucketOwnerOf,
+  s3TargetOf,
+  WebhookDeliveryFailedError,
+} from "#core/index";
 import type { DeliverWebhookInput } from "#node/schemas/deliver-webhook-input.schema";
+
+/** The S3 target of `url`, or undefined when it is malformed (`attemptWebhook` refuses it then). */
+function safeS3TargetOf(url: string): ReturnType<typeof s3TargetOf> {
+  try {
+    return s3TargetOf(url);
+  } catch {
+    return undefined;
+  }
+}
 
 /** Delivers one event to one receiver. */
 export class DeliverWebhookAction extends Action({
@@ -59,12 +75,16 @@ export class DeliverWebhookAction extends Action({
   /** The disable time of a dead letter. */
   private readonly clock: Clock;
 
+  /** The S3 bucket grants; none bound grants no bucket. */
+  private readonly config: WebhooksConfig | undefined;
+
   /**
    * @param endpoints - the endpoint store.
    * @param deliveries - the delivery log.
    * @param sender - the webhook sender.
    * @param clock - the clock.
    * @param objects - the object sink of S3 receivers.
+   * @param config - the webhooks configuration, whose `s3Buckets` grant an S3 receiver's bucket to its scope.
    */
   constructor(
     endpoints: WebhookEndpointStore,
@@ -72,6 +92,7 @@ export class DeliverWebhookAction extends Action({
     sender: WebhookSender,
     clock: Clock,
     objects: WebhookObjectSink,
+    config?: WebhooksConfig,
   ) {
     super();
     this.endpoints = endpoints;
@@ -79,6 +100,7 @@ export class DeliverWebhookAction extends Action({
     this.sender = sender;
     this.objects = objects;
     this.clock = clock;
+    this.config = config;
   }
 
   /**
@@ -92,6 +114,12 @@ export class DeliverWebhookAction extends Action({
     const now = ctx.now();
     const target = await this.endpoints.target(input.endpointId, now);
     if (target === null) return;
+    // A malformed `s3:` URL throws in `attemptWebhook` as before; an ungranted bucket gets no owner and is not written.
+    const s3 = target.url.startsWith("s3://") ? safeS3TargetOf(target.url) : undefined;
+    const bucketOwner =
+      s3 === undefined
+        ? undefined
+        : s3BucketOwnerOf(this.config?.s3Buckets ?? [], target.scope.path, s3);
     const outcome = await attemptWebhook(
       {
         url: target.url,
@@ -100,6 +128,7 @@ export class DeliverWebhookAction extends Action({
         body: input.body,
         secrets: target.secrets,
         now,
+        ...(bucketOwner === undefined ? {} : { bucketOwner }),
         signal: ctx.abortSignal,
       },
       { sender: this.sender, objects: this.objects },

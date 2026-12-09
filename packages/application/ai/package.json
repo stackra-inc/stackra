@@ -112,6 +112,7 @@
     "@stackra/container": "workspace:*",
     "@stackra/contracts": "workspace:*",
     "@stackra/database": "workspace:*",
+    "@stackra/egress": "workspace:*",
     "@stackra/errors": "workspace:*",
     "@stackra/events": "workspace:*",
     "@stackra/model": "workspace:*",

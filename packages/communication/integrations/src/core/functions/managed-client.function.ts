@@ -9,9 +9,14 @@
  *           Integration's `requestBody` asks, or a raw body with its own media type when the call gives one (`body`);
  *           raw bytes or text out when the call asks (`bytes`, `text`); `send` returns the answer as it came, at
  *           any status, and throws only when nothing came back (STA-2607). A
- *           `{field}` placeholder in the base URL (a per-region host) is filled from the credential set and must
- *           resolve to an https origin, or an http one on an `.internal` host (the private tools namespace, STA-1653);
- *           a whole-URL `{field}` is filled the same way. A `GET`, `HEAD`, `PUT` or `DELETE`
+ *           `{field}` placeholder in the base URL (a per-region host) is filled from the credential set by
+ *           `resolveBaseUrl`, so no value can move the host (a host placeholder is one DNS label, or a whole host name,
+ *           and every other one is percent-encoded), and must resolve to an https origin, or an http one on an
+ *           `.internal` host (the private tools namespace, STA-1653); a whole-URL `{field}` is filled the same way.
+ *           When a tenant's connection fills a base URL placeholder, every attempt goes through the egress guard
+ *           (`egressFetch`, ADR 0546): https only, the host resolved and refused on the platform floor, the socket
+ *           pinned to the checked address, and an `EgressRefusedError` is thrown at once, never retried. A base the
+ *           platform declared (in code or on the Integration) is sent as declared. A `GET`, `HEAD`, `PUT` or `DELETE`
  *           retries on no answer, 408, 429 or 5xx; a `POST` or `PATCH` only with an idempotency key the provider
  *           deduplicates on. Each attempt is aborted at the Integration's `timeout` (30 s by default, the body read
  *           included) and goes through the circuit breaker and bulkhead the runtime keeps for its origin (`guardsOf`):
@@ -24,7 +29,7 @@
  *           `@Secret` values and the key, password or token sent) before the refusal is built. A bucket key names the
  *           connection id (or `platform`), never a credential.
  * Runtime: isomorphic
- * Governing contract: ADR 0308 (rules 4, 6, 13 and 20); ADR 0217 (token buckets); ADR 0140 (refusals); STA-793;
+ * Governing contract: ADR 0308 (rules 4, 6, 13 and 20); ADR 0217 (token buckets); ADR 0140 (refusals); ADR 0546; STA-793;
  *                     owner D10 2026-10-28 (stackra-223): the waits are the contracts `backoffDelay`; STA-1467
  *                     (per-attempt timeout, circuit breaker and bulkhead).
  */
@@ -32,6 +37,8 @@ import { Secret } from "@stackra/config";
 import type { AnyClass } from "@stackra/container";
 import { backoffDelay, Duration } from "@stackra/contracts";
 import type { CircuitTicket } from "@stackra/contracts";
+import { EgressRefusedError, egressFetch } from "@stackra/egress";
+import { isRefusal } from "@stackra/errors";
 
 import type { Connection } from "#core/bases/connection.base";
 import { AuthType } from "#core/enums/auth-type.enum";
@@ -43,6 +50,7 @@ import { integrationOptionsOf } from "#core/functions/integration-options-of.fun
 import { placeholderLookup } from "#core/functions/placeholder-lookup.function";
 import { providerCodeOf } from "#core/functions/provider-code-of.function";
 import { redactSecrets } from "#core/functions/redact-secrets.function";
+import { resolveBaseUrl } from "#core/functions/resolve-base-url.function";
 import { resolvePlaceholders } from "#core/functions/resolve-placeholders.function";
 import { signJwt } from "#core/functions/sign-jwt.function";
 import type { IntegrationApi } from "#core/types/integration-api.type";
@@ -163,11 +171,23 @@ export function managedClient(options: ManagedClientOptions): IntegrationApi {
     ];
   }
 
+  /**
+   * Whether a tenant chose this client's base URL: a placeholder of `baseUrl` is filled from the connection's own
+   * fields (read at call time, as the lookup reads them). Such a base goes through the egress guard.
+   */
+  const connectionChosenBase = (): boolean =>
+    connection !== undefined &&
+    declared.baseUrl !== undefined &&
+    [...declared.baseUrl.matchAll(/\{([A-Za-z_$][\w$]*)\}/g)].some(([, field = ""]) => {
+      const value: unknown = Reflect.get(connection, field);
+      return typeof value === "string" && value !== "";
+    });
+
   /** The full URL of `path`: always joined under the base URL, so even an absolute URL stays on its origin. */
   function urlOf(path: string, query: RequestOptions["query"]): URL {
     if (declared.baseUrl === undefined)
       throw new TypeError(`${name} declares no baseUrl, so it has no API to call`);
-    const base = resolve(declared.baseUrl).replace(/\/+$/, "");
+    const base = resolveBaseUrl(declared.baseUrl, lookup).replace(/\/+$/, "");
     if (base !== declared.baseUrl.replace(/\/+$/, "")) {
       // http is allowed only on the private tools namespace until TLS there (STA-1653)
       const { protocol, hostname } = URL.canParse(base) ? new URL(base) : new URL("x:");
@@ -308,13 +328,16 @@ export function managedClient(options: ManagedClientOptions): IntegrationApi {
       ticket?.release();
     };
     try {
-      const response = await fetch(url, { ...init, signal: controller.signal });
+      const response = connectionChosenBase()
+        ? await egressFetch(url, { ...init, signal: controller.signal, egress: {} })
+        : await fetch(url, { ...init, signal: controller.signal });
       if (response.status === 408 || response.status >= 500) ticket?.fail(clock.now().getTime());
       else if (response.status === 429) ticket?.release();
       return { response, failure: undefined, timedOut: () => timedOut, ticket, finish };
     } catch (error) {
       // Settle the ticket before `finish`, which frees an unsettled one without counting it.
-      if (caller?.aborted === true) {
+      // A refused egress sent nothing: no failure for the circuit, and never retried.
+      if (caller?.aborted === true || isRefusal(error, EgressRefusedError)) {
         ticket?.release();
         finish();
         throw error;

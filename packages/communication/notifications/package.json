@@ -138,6 +138,7 @@
     "@stackra/contracts": "workspace:*",
     "@stackra/csp": "workspace:*",
     "@stackra/database": "workspace:*",
+    "@stackra/egress": "workspace:*",
     "@stackra/errors": "workspace:*",
     "@stackra/events": "workspace:*",
     "@stackra/i18n": "workspace:*",
