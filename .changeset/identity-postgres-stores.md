@@ -13,5 +13,6 @@ and boot fails when a deployed environment (`preview`, `staging`, `production`) 
 
 Upgrade: run the three new migrations (`identity.0003` to `0005`; the migrating role needs `CREATEROLE` for the
 system functions), then set `config.identity.identity_stores.apiKeys` (`postgres`, or `service` in a service that
-reads keys from identity), `.servicePrincipals` and `.automationPrincipals` to `postgres` in runway for every deployed
-environment.
+reads keys from identity) and `.automationPrincipals` to `postgres` in runway for every deployed environment.
+`.servicePrincipals` defaults to `config`, the configured callers (STA-3565), and takes `postgres` only in a service
+that keeps its principals in the table.
