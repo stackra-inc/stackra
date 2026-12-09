@@ -243,7 +243,8 @@ export type { DryRunCommand } from "#node/types/dry-run-command.type";
 export type { ServicePrincipalsOutcome } from "#node/types/service-principals-outcome.type";
 export type { ApplyIdentityOptions } from "#node/types/apply-identity-options.type";
 export type { IdentityApplyOutcome } from "#node/types/identity-apply-outcome.type";
-export type { DevServerOptions } from "#node/types/dev-server-options.type";
+/** Moved to `@stackra/contracts` (STA-3931); re-exported here so `@stackra/runway/node` callers keep compiling. */
+export type { DevServerOptions } from "@stackra/contracts";
 export type { LineCheckout } from "#node/types/line-checkout.type";
 export type { LineCheckoutRequest } from "#node/types/line-checkout-request.type";
 export type { MemberCheckoutRequest } from "#node/types/member-checkout-request.type";

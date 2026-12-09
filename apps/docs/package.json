@@ -44,6 +44,7 @@
     "@internationalized/date": "catalog:frontend",
     "@stackra/gen": "workspace:*",
     "@stackra/icons": "workspace:*",
+    "@stackra/seo": "workspace:*",
     "@stackra/tokens": "workspace:*",
     "@stackra/ui": "workspace:*",
     "fumadocs-core": "catalog:docs",

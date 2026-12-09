@@ -11,6 +11,7 @@ export { Port } from "#core/bases/port.base";
 export { AUDIT_HOT_RETENTION } from "#core/constants/audit-hot-retention.constant";
 export { BUILT_IN_DATA_CLASS_PACKAGE } from "#core/constants/built-in-data-class-package.constant";
 export { BUILT_IN_DATA_CLASSES } from "#core/constants/built-in-data-classes.constant";
+export { CURRENCY_EXPONENTS } from "#core/constants/currency-exponents.constant";
 export { DATA_CLASS_EFFECT_RANKS } from "#core/constants/data-class-effect-ranks.constant";
 export { DATA_CLASSIFICATION_EFFECTS } from "#core/constants/data-classification-effects.constant";
 export { Duration } from "#core/constants/duration.constant";
@@ -95,6 +96,7 @@ export type { CircuitBreakerOptions } from "#core/types/circuit-breaker-options.
 export type { CircuitTicket } from "#core/types/circuit-ticket.type";
 export type { DataClassEffects } from "#core/types/data-class-effects.type";
 export type { DataKey } from "#core/types/data-key.type";
+export type { DevServerOptions } from "#core/types/dev-server-options.type";
 export type { Deprecation } from "#core/types/deprecation.type";
 export type { DeprecationProblem } from "#core/types/deprecation-problem.type";
 export type { Email } from "#core/types/email.type";

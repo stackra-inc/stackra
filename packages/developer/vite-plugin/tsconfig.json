@@ -1,6 +1,6 @@
 // TypeScript project for this member: extends exactly one @stackra/typescript-config preset and sets nothing else
 // (pnpm validate checks the preset). tsc reads tsconfig.json as JSONC, so the name stays .json.
-// `decorators`: no TSX; it typechecks the source of @stackra/i18n and @stackra/runway, whose config shapes
-// carry legacy field decorators (ADR 0005). Node only: a Vite plugin runs in the build.
+// `decorators`: no TSX; it typechecks the source of @stackra/i18n, whose config shapes carry legacy field
+// decorators (ADR 0005). It no longer depends on @stackra/runway (STA-3931: the dev server type is in contracts). Node only: a Vite plugin runs in the build.
 // Owner: release-operations · Secrets: forbidden
 { "extends": "@stackra/typescript-config/decorators" }

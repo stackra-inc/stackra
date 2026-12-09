@@ -11,9 +11,8 @@
  * Governing contract: ADR 0295 (decision 5: generated tool configs), ADR 0255 (the PWA build), ADR 0297 (web on
  *                     Workers, locale URLs), ADR 0296 (decision 1: the dev server from runway), ADR 0261 (decision 4).
  */
-import type { Target } from "@stackra/contracts";
+import type { DevServerOptions, Target } from "@stackra/contracts";
 import type { Locale } from "@stackra/i18n";
-import type { DevServerOptions } from "@stackra/runway/node";
 import type { PluginOption, UserConfig } from "vite";
 
 /** The options of `stackra.viteConfig`. */
@@ -41,7 +40,10 @@ export type ViteConfigOptions = {
   >;
   /** The generated browser entry, the build input when there are no pages (`.stackra/entry/browser.ts`). */
   readonly entry?: string;
-  /** The dev server block, `devServer(member)` from `@stackra/runway/node`. */
+  /**
+   * The dev server block, `devServer(member)` from `@stackra/runway/node`. Its type is `@stackra/contracts`', so this
+   * package names it without installing runway (STA-3931).
+   */
   readonly server?: DevServerOptions;
   /** The bundler `define` map, `definesFor(member, environment)` from `@stackra/runway/node`. */
   readonly define?: Readonly<Record<string, string>>;

@@ -13,8 +13,11 @@
 
 /** The CLI's install budget. */
 export const CLI_INSTALL_BUDGET = Object.freeze({
-  /** The most packages the production closure may hold (244 when the guard landed, 450 before STA-3917). */
-  packages: 250,
+  /**
+   * The most packages the production closure may hold: 214 since gen dropped `@stackra/seo` and `@stackra/money`
+   * (STA-3932, STA-3967); 244 when the guard landed, 450 before STA-3917.
+   */
+  packages: 220,
   /** The `stackra.category` values no package in the closure may have. */
   forbiddenCategories: Object.freeze(["runtime"]),
 } as const);

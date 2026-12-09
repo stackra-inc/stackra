@@ -112,6 +112,7 @@ describe("@stackra/contracts", () => {
       "BUILT_IN_DATA_CLASS_PACKAGE",
       "Backoff",
       "Bulkhead",
+      "CURRENCY_EXPONENTS",
       "CircuitBreaker",
       "CircuitState",
       "Clock",

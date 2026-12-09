@@ -13,6 +13,7 @@
 import type { StackraManifest } from "@stackra/contracts";
 
 import type { DocsConfig } from "#core/bases/docs-config.base";
+import type { DocsSiteSeoKit } from "#core/types/docs-site-seo-kit.type";
 import type { DocsSourcePaths } from "#core/types/docs-source-paths.type";
 
 /** The input of one docs-site run. */
@@ -61,4 +62,11 @@ export type DocsSiteInput = {
    * from git, else the file's modification time; the sitemap's `lastmod` and each article's `dateModified`.
    */
   readonly lastModified?: Readonly<Record<string, string>>;
+
+  /**
+   * `@stackra/seo`'s functions for the Fumadocs site's search and share layer, loaded by `generateDocsSite`
+   * (`loadDocsSiteSeo`): `@stackra/seo` is an optional peer of gen (STA-3932), so the core never imports it. Required
+   * for the Fumadocs renderer; the Mintlify root needs none.
+   */
+  readonly seo?: DocsSiteSeoKit;
 };

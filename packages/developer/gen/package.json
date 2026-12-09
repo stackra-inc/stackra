@@ -103,8 +103,6 @@
     "@babel/core": "catalog:build",
     "@stackra/contracts": "workspace:*",
     "@stackra/errors": "workspace:*",
-    "@stackra/money": "workspace:*",
-    "@stackra/seo": "workspace:*",
     "@stackra/support": "workspace:*",
     "@stackra/tokens": "workspace:*",
     "typescript": "catalog:build",
@@ -114,6 +112,8 @@
   "devDependencies": {
     "@stackra/config": "workspace:*",
     "@stackra/container": "workspace:*",
+    "@stackra/money": "workspace:*",
+    "@stackra/seo": "workspace:*",
     "@stackra/testing": "workspace:*",
     "@stackra/tsdown-config": "workspace:*",
     "@stackra/typescript-config": "workspace:*",
@@ -125,6 +125,14 @@
     "oxlint": "catalog:quality",
     "tsdown": "catalog:build",
     "vitest": "catalog:quality"
+  },
+  "peerDependencies": {
+    "@stackra/seo": "workspace:*"
+  },
+  "peerDependenciesMeta": {
+    "@stackra/seo": {
+      "optional": true
+    }
   },
   "engines": {
     "node": ">=24.0.0"
