@@ -820,7 +820,16 @@
     },
     "runway.SecretFormat": {
       "type": "string",
-      "enum": ["random-32", "hmac-key", "rotation-slot", "key-set", "key-id", "password", "literal"]
+      "enum": [
+        "random-32",
+        "hmac-key",
+        "rotation-slot",
+        "key-set",
+        "key-id",
+        "password",
+        "tenant-root-keys",
+        "literal"
+      ]
     },
     "runway.TopologyMode": {
       "type": "string",

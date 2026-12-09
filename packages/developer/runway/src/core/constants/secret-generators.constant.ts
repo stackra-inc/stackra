@@ -8,13 +8,16 @@
  *          - `key-id`: `k<YYYY>-<MM>` of the current month in UTC (`LoginDirectoryKey.kid`);
  *          - `password`: `length` (32) letters and digits, drawn without modulo bias (a server master key needs exactly
  *            32 characters, a database password must survive a URL);
+ *          - `tenant-root-keys`: `r1:<32 random bytes, base64url>`, the first version of `@stackra/tenancy`'s root key
+ *            ring (`parseTenantRootKeys`), made once and never regenerated;
  *          - `literal`: `value` with `{environment}` and `{project}` replaced (configuration such as `STACKRA_ENVIRONMENT`).
  *          Adding a format is one enum case and one entry here.
  * Boundary: each generator answers its value to the caller only, which writes it to the vault and drops it; nothing
  *           here logs, stores or caches a value. Randomness comes from `context.random` (a cryptographic source).
  * Runtime: isomorphic
  * Governing contract: ADR 0525 (amendment of 2026-12-09); ADR 0173; ADR 0437 (decision 4: edge keys); ADR 0451
- *                     (decision 6: the login directory key); STA-3858.
+ *                     (decision 6: the login directory key); ADR 0188 (amendment of 2026-12-08: the tenant root
+ *                     key ring); STA-3858.
  */
 import { VAULT_DEFAULTS } from "#core/constants/vault-defaults.constant";
 import { SecretFormat } from "#core/enums/secret-format.enum";
@@ -93,6 +96,12 @@ export const SECRET_GENERATORS: Readonly<Record<SecretFormat, SecretGenerator>> 
         }
       return password;
     },
+  },
+  [SecretFormat.RootKeyRing]: {
+    format: SecretFormat.RootKeyRing,
+    describe: () => "tenant root key ring, r1:<32 random bytes, base64url>",
+    // Always 32 bytes: the ring's AES-256 wrapping key; `bytes` is refused for this format by the vault schema.
+    generate: (_spec, context) => `r1:${base64url(context.random(32))}`,
   },
   [SecretFormat.Literal]: {
     format: SecretFormat.Literal,
