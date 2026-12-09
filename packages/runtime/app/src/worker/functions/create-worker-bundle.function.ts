@@ -29,8 +29,8 @@
  */
 import { AsyncLocalStorage } from "node:async_hooks";
 
-import { Enum, mintPublicId } from "@stackra/contracts";
-import { ErrorKind } from "@stackra/errors";
+import { mintPublicId } from "@stackra/contracts";
+import { ErrorKind, problemOf, problemResponse, TransportCode } from "@stackra/errors";
 import type { ErrorReporter } from "@stackra/errors/contracts";
 
 import { ConsoleErrorReporterDriver } from "#core/drivers/console-error-reporter.driver";
@@ -94,17 +94,13 @@ function bindingsOf(raw: unknown): Readonly<Record<string, unknown>> {
   return typeof raw === "object" && raw !== null ? (raw as Readonly<Record<string, unknown>>) : {};
 }
 
-/** The ADR 0140 envelope of `kind` at its own status, naming no member; `retryable` overrides the kind's. */
+/**
+ * The problem details of `kind` at its own status, naming no member; `retryable` overrides the kind's. The status,
+ * title and docs link come from the one error table (`problemOf`, ADR 0232 amendment of 2026-12-09).
+ */
 function envelope(kind: ErrorKind, correlationId: string, retryable?: boolean): Response {
-  const meta = Enum.meta(ErrorKind, kind);
-  return Response.json(
-    {
-      code: kind,
-      category: meta.category,
-      retryable: retryable ?? meta.retryable,
-      correlationId,
-    },
-    { status: meta.httpStatus },
+  return problemResponse(
+    problemOf({ kind, ...(retryable === undefined ? {} : { retryable }) }, { correlationId }),
   );
 }
 
@@ -293,10 +289,9 @@ export function createWorkerBundle(options: WorkerBundleOptions): WorkerService 
     if (typeof expected !== "string" || expected === "")
       return envelope(ErrorKind.NotFound, correlationId);
     if (request.method.toUpperCase() !== "POST")
-      return Response.json(
-        { code: "method_not_allowed", category: "validation", retryable: false, correlationId },
-        { status: 405, headers: { allow: "POST" } },
-      );
+      return problemResponse(problemOf(TransportCode.MethodNotAllowed, { correlationId }), {
+        headers: { allow: "POST" },
+      });
     const token = BEARER.exec(request.headers.get("authorization") ?? "")?.[1] ?? "";
     if (!equalText(token, expected)) return envelope(ErrorKind.Unauthenticated, correlationId);
     let body: unknown;

@@ -1,14 +1,15 @@
 /**
  * Stackra file contract:
  * Purpose: unit tests of `answerFailure`: a refusal answers its kind's status and envelope and is never reported; any
- *          other thrown value is reported once with the correlation id and answered 500 with the `internal` envelope,
+ *          other thrown value is reported once with the correlation id and answered 500 with the `internal` problem,
  *          which says nothing of the error; a refusal whose envelope cannot be written is reported and answered 500; a
  *          throwing reporter still gets the client its answer.
  * Boundary: test only; the memory `ErrorReporter` of @stackra/errors.
  * Runtime: node (vitest)
- * Governing contract: ADR 0022 (test placement); ADR 0140 (decisions 1 to 3); ADR 0232 (decision 8).
+ * Governing contract: ADR 0022 (test placement); ADR 0140 (decisions 1 to 3); ADR 0232 (decision 8; amendment of
+ *                     2026-12-09).
  */
-import { ErrorKind, MemoryErrorReporterDriver, Refusal } from "@stackra/errors";
+import { ErrorKind, MemoryErrorReporterDriver, problemOf, Refusal } from "@stackra/errors";
 import { ErrorReporter } from "@stackra/errors/contracts";
 import { describe, expect, it } from "@stackra/testing";
 
@@ -21,24 +22,18 @@ class LedgerRefusedError extends Refusal({ kind: ErrorKind.Conflict }) {
   total!: bigint;
 }
 
-const INTERNAL = {
-  code: "internal",
-  category: "internal",
-  retryable: false,
-  correlationId: "req-1",
-};
+/** The `internal` problem of the one error table (ADR 0232 amendment of 2026-12-09), with the call's id. */
+const INTERNAL = problemOf({ kind: ErrorKind.Internal }, { correlationId: "req-1" });
 
 describe(answerFailure, () => {
   it("answers a refusal with its kind's status and envelope, unreported", async () => {
     const reporter = new MemoryErrorReporterDriver();
     const locked = answerFailure(OrderLockedError.create(), { correlationId: "req-1", reporter });
     expect(locked.status).toBe(409);
-    expect(await locked.json()).toEqual({
-      code: "order_locked",
-      category: "conflict",
-      retryable: false,
-      correlationId: "req-1",
-    });
+    expect(locked.headers.get("content-type")).toBe("application/problem+json");
+    expect(await locked.json()).toEqual(
+      problemOf(OrderLockedError.create(), { correlationId: "req-1" }),
+    );
     const draining = answerFailure(AppDrainingError.create(), { correlationId: "req-1", reporter });
     expect(draining.status).toBe(503);
     expect(await draining.json()).toMatchObject({ code: "app_draining", retryable: true });

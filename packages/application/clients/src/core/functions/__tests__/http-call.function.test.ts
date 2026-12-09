@@ -2,13 +2,15 @@
  * Stackra file contract:
  * Purpose: unit tests of `httpCall`: the HTTP request built from a `ClientRequest` (route params, query string, JSON
  *          body, headers, Idempotency-Key, device order, queued call), the decoded answer, the decoded refusal, and each transport
- *          failure (network, timeout, an answer without an envelope, a body the output schema refuses).
+ *          failure (network, timeout, an answer without an envelope, a body the output schema refuses); the client
+ *          decode guard of STA-3952: RFC 9457 problem details and Encore's typed error body decode to the same refusal
+ *          with its `problem` (docs link, status, correlation id), and a non-JSON 502 is a transport error.
  * Boundary: test only; the transport is a function standing in for `fetch`, so nothing reaches a network.
  * Runtime: node (vitest)
- * Governing contract: ADR 0022; ADR 0140 (envelope); ADR 0142; ADR 0138; the HTTP conventions rule.
+ * Governing contract: ADR 0022; ADR 0140 (envelope); ADR 0232 (amendment of 2026-12-09); ADR 0142; ADR 0138; the HTTP conventions rule.
  */
 import { Duration, HttpMethod } from "@stackra/contracts";
-import { ErrorKind, isRefusal } from "@stackra/errors";
+import { ErrorKind, isRefusal, problemOf, problemResponse } from "@stackra/errors";
 import { describe, expect, it } from "@stackra/testing";
 import { RequestTimedOutError } from "@stackra/transport";
 import type { Transport } from "@stackra/transport";
@@ -19,6 +21,7 @@ import type { ClientRequest } from "#contracts/types/client-request.type";
 import { TransportError } from "#core/errors/transport.error";
 import { httpCall } from "#core/functions/http-call.function";
 import { refusalRef } from "#core/functions/refusal-ref.function";
+import type { ClientError } from "#core/types/client-error.type";
 
 class VariantNotFoundError extends refusalRef("catalogue.variant_not_found") {}
 
@@ -169,6 +172,36 @@ describe("httpCall", () => {
     const error = await rejection(httpCall(lookup, { baseUrl: API, transport, headers: {} }));
     expect(isRefusal(error, VariantNotFoundError)).toBe(true);
     expect((error as VariantNotFoundError).kind).toBe(ErrorKind.NotFound);
+  });
+
+  it("decodes RFC 9457 problem details, keeping the docs link and correlation id (STA-3952)", async () => {
+    const problem = problemOf(
+      { kind: ErrorKind.NotFound, code: "variant_not_found" },
+      { correlationId: "req_7" },
+    );
+    const { transport } = answering(() => problemResponse(problem));
+    const error = await rejection(httpCall(lookup, { baseUrl: API, transport, headers: {} }));
+    expect(isRefusal(error, VariantNotFoundError)).toBe(true);
+    const decoded = error as ClientError;
+    expect([decoded.kind, decoded.retryable]).toEqual([ErrorKind.NotFound, false]);
+    expect(decoded.problem).toMatchObject({
+      type: problem.type,
+      status: 404,
+      correlationId: "req_7",
+      action: lookup.key,
+    });
+  });
+
+  it("decodes the problem Encore's typed endpoint carries in its details (STA-3952)", async () => {
+    const problem = problemOf({ kind: ErrorKind.NotFound, code: "variant_not_found" });
+    const { transport } = answering(() =>
+      Response.json(
+        { code: "not_found", message: "variant_not_found", details: problem },
+        { status: 404 },
+      ),
+    );
+    const error = await rejection(httpCall(lookup, { baseUrl: API, transport, headers: {} }));
+    expect(isRefusal(error, VariantNotFoundError)).toBe(true);
   });
 
   it("rejects with a transport error for an answer without an envelope", async () => {

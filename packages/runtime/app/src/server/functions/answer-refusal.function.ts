@@ -1,20 +1,23 @@
 /**
  * Stackra file contract:
- * Purpose: `answerRefusal(refusal, correlationId?)`, the HTTP answer of a refusal: its kind's status from
- *          `Enum.meta(ErrorKind, kind).httpStatus` (the one mapping table, ADR 0140 decision 3) and its envelope with the
- *          call's correlation id; a `RateLimitedError` also carries `rateLimitHeaders` (`Retry-After`, `RateLimit-*`)
- *          and an `IdempotencyKeyInProgressError` `Retry-After: 1`.
- * Boundary: pure. It never reports: a refusal is an answer, not a fault. The envelope says only what the refusal's
- *           class declares (code, category, retry flag, details, field errors), never a message or a stack.
+ * Purpose: `answerRefusal(refusal, correlationId?)`, the HTTP answer of a refusal: RFC 9457 problem details
+ *          (`application/problem+json`) from the one error table (`problemOf`: its kind's status and title, the docs
+ *          link of its code as `type`, its ADR 0140 envelope with the call's correlation id as extension members); a
+ *          `RateLimitedError` also carries `rateLimitHeaders` (`Retry-After`, `RateLimit-*`) and an
+ *          `IdempotencyKeyInProgressError` `Retry-After: 1`.
+ * Boundary: pure. It never reports: a refusal is an answer, not a fault. The body says only what the refusal's
+ *           class declares (code, kind, category, retry flag, details, field errors) and the kind's fixed title,
+ *           never a message or a stack.
  * Runtime: node
- * Governing contract: ADR 0140 (decisions 1 to 3); ADR 0217 (decision 2: the `RateLimit-*` headers); ADR 0138 (the
- *                     idempotency key in progress).
+ * Governing contract: ADR 0232 (amendment of 2026-12-09: problem details from one table); ADR 0140 (decisions 1 to
+ *                     3); ADR 0217 (decision 2: the `RateLimit-*` headers); ADR 0138 (the idempotency key in
+ *                     progress).
  */
-import { Enum } from "@stackra/contracts";
 import {
-  ErrorKind,
   IdempotencyKeyInProgressError,
   isRefusal,
+  problemOf,
+  problemResponse,
   RateLimitedError,
   rateLimitHeaders,
 } from "@stackra/errors";
@@ -32,11 +35,12 @@ function retryHeaders(refusal: Refusal): Record<string, string> {
  * The answer of `refusal`.
  *
  * @example
- * answerRefusal(OrderLockedError.create(), "req-7f3a"); // 409 { code: "order_locked", category: "conflict", retryable: false, correlationId: "req-7f3a" }
+ * answerRefusal(OrderLockedError.create(), "req-7f3a");
+ * // 409 application/problem+json { type: ".../customers/problems#order_locked", title: "Conflict", status: 409,
+ * //   code: "order_locked", kind: "conflict", category: "conflict", retryable: false, correlationId: "req-7f3a" }
  */
 export function answerRefusal(refusal: Refusal, correlationId?: string): Response {
-  return Response.json(refusal.toEnvelope(correlationId === undefined ? {} : { correlationId }), {
-    status: Enum.meta(ErrorKind, refusal.kind).httpStatus,
+  return problemResponse(problemOf(refusal, correlationId === undefined ? {} : { correlationId }), {
     headers: retryHeaders(refusal),
   });
 }

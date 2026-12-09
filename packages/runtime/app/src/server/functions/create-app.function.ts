@@ -49,7 +49,7 @@ import { buildConfig, ENVIRONMENT_VARIABLE } from "@stackra/config";
 import type { AnyClass, ModuleClass } from "@stackra/container";
 import { Bulkhead, HealthIndicator, Metrics, Tracer } from "@stackra/contracts";
 import type { TraceCarrier } from "@stackra/contracts";
-import { isRefusal } from "@stackra/errors";
+import { isRefusal, problemOf, problemResponse } from "@stackra/errors";
 
 import { BearerConfig } from "#config/bearer.config";
 import { CorsConfig } from "#config/cors.config";
@@ -189,10 +189,11 @@ export async function createApp(root: ModuleClass, options: ServerAppOptions): P
       const retryAfterMs = "retryAfterMs" in error ? error.retryAfterMs : undefined;
       if (retryAfterMs !== undefined)
         headers.set("retry-after", String(Math.max(0, Math.ceil(retryAfterMs / 1000))));
-      return Response.json(error.toEnvelope(correlationId === undefined ? {} : { correlationId }), {
-        status: 503,
-        headers,
-      });
+      // The problem details of the refusal (an `unavailable` kind: 503, retryable), ADR 0232 amendment of 2026-12-09.
+      return problemResponse(
+        problemOf(error, correlationId === undefined ? {} : { correlationId }),
+        { headers },
+      );
     },
   };
 

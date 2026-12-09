@@ -1,7 +1,8 @@
 /**
  * Stackra file contract:
  * Purpose: `GATEWAY_WORKER_SOURCE`, the code of a product's API gateway Worker (STA-3827), written by
- *          `emitGatewayWorker` below the route table it reads (`const TABLE = …`). Modelled on the API gateway Encore runs
+ *          `emitGatewayWorker` below the route table and the error table it reads (`const TABLE = …`,
+ *          `const PROBLEMS = …`). Modelled on the API gateway Encore runs
  *          for the Node target: one public host, every service behind it. Per request, in order:
  *          1. the request id (a well-formed inbound `x-request-id`, else a new `req_…`) and the W3C trace context (an
  *             inbound `traceparent` continued with a new span id for the gateway's hop, else a new trace);
@@ -20,15 +21,20 @@
  *             `Cloudflare-Workers-Version-Overrides` header is forwarded, so a deploy smoke reaches the service version
  *             under test; the service's answer, its `x-stackra-version` included, comes back as it is, with the request
  *             id added. A binding that throws is a 503 `upstream_unavailable`.
- *          Every error answer is the Stackra error envelope (`code`, `category`, `retryable`, `correlationId`) with
- *          `Cache-Control: no-store`, and every answer the gateway writes names its version in `x-stackra-version`.
+ *          Every error answer is RFC 9457 problem details (`application/problem+json`): the row of its code in
+ *          `PROBLEMS` (written by `emitGatewayWorker` from `@stackra/errors`' one error table: `type`, `title`,
+ *          `status`, `code`, `kind`, `category`, `retryable`) plus the request id as `correlationId`, with
+ *          `Cache-Control: no-store`; every answer the gateway writes names its version in `x-stackra-version`.
+ *          `not_found` is the kind's own row; `method_not_allowed` and `upstream_unavailable` are `TransportCode`s
+ *          (kinds `validation` and `unavailable`), so no gateway code exists outside the table.
  * Boundary: plain JavaScript (an ES module with no import), so wrangler bundles it as it is and a test imports it
- *           directly. Holds no secret and reads only its bindings: one per service, and `CF_VERSION_METADATA`.
+ *           directly; the error table arrives as the `PROBLEMS` constant above it, never written here. Holds no secret and reads only its bindings: one per service, and `CF_VERSION_METADATA`.
  * Runtime: worker
- * Governing contract: ADR 0542 (amendment of 2026-12-09); ADR 0140 (the error envelope); STA-3827; STA-3622 (mounts).
+ * Governing contract: ADR 0542 (amendment of 2026-12-09); ADR 0140 (the error envelope); ADR 0232 (amendment of
+ *                     2026-12-09: problem details from one table); STA-3827; STA-3622 (mounts).
  */
 
-/** The gateway's code, after `const TABLE = { services: [...] };`. */
+/** The gateway's code, after `const TABLE = { services: [...] };` and `const PROBLEMS = { <code>: { ... } };`. */
 export const GATEWAY_WORKER_SOURCE = String.raw`
 /** The header every Stackra Worker names its running version in, and the gateway's version route. */
 const VERSION_HEADER = "x-stackra-version";
@@ -132,9 +138,13 @@ function json(context, status, body, extra) {
   return new Response(context.method === "HEAD" ? null : JSON.stringify(body), { status, headers });
 }
 
-/** The Stackra error envelope (ADR 0140) of one gateway refusal. */
-function refuse(context, status, code, category, retryable, extra) {
-  return json(context, status, { code, category, retryable, correlationId: context.requestId }, extra);
+/** The problem details of one gateway refusal: its code's row of the one error table, plus the request id. */
+function refuse(context, code, extra) {
+  const problem = { ...PROBLEMS[code], correlationId: context.requestId };
+  const headers = ownHeaders(context, extra);
+  headers.set("content-type", "application/problem+json");
+  const body = context.method === "HEAD" ? null : JSON.stringify(problem);
+  return new Response(body, { status: problem.status, headers });
 }
 
 /** One service's probe at path, through its binding: { status, ok }. */
@@ -227,19 +237,17 @@ async function handle(request, env) {
       : request.method === "OPTIONS"
         ? preflight(mounted)
         : routeFor(mounted.services, request.method, mounted.path);
-  if (found === undefined) return refuse(context, 404, "not_found", "not_found", false);
-  if (found.allow !== undefined)
-    return refuse(context, 405, "method_not_allowed", "validation", false, { allow: found.allow.join(", ") });
+  if (found === undefined) return refuse(context, "not_found");
+  if (found.allow !== undefined) return refuse(context, "method_not_allowed", { allow: found.allow.join(", ") });
   const binding = env[found.service.binding];
-  if (binding === undefined || typeof binding.fetch !== "function")
-    return refuse(context, 503, "upstream_unavailable", "unavailable", true);
+  if (binding === undefined || typeof binding.fetch !== "function") return refuse(context, "upstream_unavailable");
   let answer;
   try {
     answer = await binding.fetch(
       forwarded(request, url, { service: found.service, mount: mounted.mount, path: mounted.path }, context),
     );
   } catch {
-    return refuse(context, 503, "upstream_unavailable", "unavailable", true);
+    return refuse(context, "upstream_unavailable");
   }
   const headers = new Headers(answer.headers);
   headers.set("x-request-id", context.requestId);

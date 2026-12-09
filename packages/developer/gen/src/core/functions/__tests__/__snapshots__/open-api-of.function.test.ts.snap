@@ -1,0 +1,196 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`openApiOf > snapshots the problem schema and the per-kind responses (STA-3952) 1`] = `
+{
+  "responses": {
+    "Conflict": {
+      "content": {
+        "application/problem+json": {
+          "schema": {
+            "$ref": "#/components/schemas/StackraProblem",
+          },
+        },
+      },
+      "description": "Conflict: a refusal of kind \`conflict\`.",
+    },
+    "EntitlementRequired": {
+      "content": {
+        "application/problem+json": {
+          "schema": {
+            "$ref": "#/components/schemas/StackraProblem",
+          },
+        },
+      },
+      "description": "Entitlement required: a refusal of kind \`entitlement_required\`.",
+    },
+    "FailedPrecondition": {
+      "content": {
+        "application/problem+json": {
+          "schema": {
+            "$ref": "#/components/schemas/StackraProblem",
+          },
+        },
+      },
+      "description": "Precondition failed: a refusal of kind \`failed_precondition\`.",
+    },
+    "Forbidden": {
+      "content": {
+        "application/problem+json": {
+          "schema": {
+            "$ref": "#/components/schemas/StackraProblem",
+          },
+        },
+      },
+      "description": "Forbidden: a refusal of kind \`forbidden\`.",
+    },
+    "Internal": {
+      "content": {
+        "application/problem+json": {
+          "schema": {
+            "$ref": "#/components/schemas/StackraProblem",
+          },
+        },
+      },
+      "description": "Internal error: a refusal of kind \`internal\`.",
+    },
+    "NotFound": {
+      "content": {
+        "application/problem+json": {
+          "schema": {
+            "$ref": "#/components/schemas/StackraProblem",
+          },
+        },
+      },
+      "description": "Not found: a refusal of kind \`not_found\`.",
+    },
+    "RateLimited": {
+      "content": {
+        "application/problem+json": {
+          "schema": {
+            "$ref": "#/components/schemas/StackraProblem",
+          },
+        },
+      },
+      "description": "Too many requests: a refusal of kind \`rate_limited\`.",
+    },
+    "Unauthenticated": {
+      "content": {
+        "application/problem+json": {
+          "schema": {
+            "$ref": "#/components/schemas/StackraProblem",
+          },
+        },
+      },
+      "description": "Authentication required: a refusal of kind \`unauthenticated\`.",
+    },
+    "Unavailable": {
+      "content": {
+        "application/problem+json": {
+          "schema": {
+            "$ref": "#/components/schemas/StackraProblem",
+          },
+        },
+      },
+      "description": "Service unavailable: a refusal of kind \`unavailable\`.",
+    },
+    "Validation": {
+      "content": {
+        "application/problem+json": {
+          "schema": {
+            "$ref": "#/components/schemas/StackraProblem",
+          },
+        },
+      },
+      "description": "Invalid input: a refusal of kind \`validation\`.",
+    },
+  },
+  "schema": {
+    "description": "RFC 9457 problem details of a refused call. \`code\`, \`kind\`, \`category\`, \`retryable\` and \`correlationId\` are extension members; branch on \`kind\` or \`category\` and \`retryable\`, never on \`title\` or \`detail\`.",
+    "properties": {
+      "action": {
+        "type": "string",
+      },
+      "category": {
+        "enum": [
+          "validation",
+          "unauthenticated",
+          "entitlement_required",
+          "forbidden",
+          "not_found",
+          "conflict",
+          "precondition_failed",
+          "rate_limited",
+          "unavailable",
+          "internal",
+        ],
+        "type": "string",
+      },
+      "code": {
+        "description": "The snake_case refusal code.",
+        "type": "string",
+      },
+      "correlationId": {
+        "description": "The call's id, also in the \`x-request-id\` header.",
+        "type": "string",
+      },
+      "detail": {
+        "type": "string",
+      },
+      "details": {
+        "type": "object",
+      },
+      "fieldErrors": {
+        "additionalProperties": {
+          "type": "string",
+        },
+        "type": "object",
+      },
+      "instance": {
+        "description": "The request path the refusal answered.",
+        "type": "string",
+      },
+      "kind": {
+        "enum": [
+          "validation",
+          "unauthenticated",
+          "entitlement_required",
+          "forbidden",
+          "not_found",
+          "conflict",
+          "failed_precondition",
+          "rate_limited",
+          "unavailable",
+          "internal",
+        ],
+        "type": "string",
+      },
+      "retryable": {
+        "type": "boolean",
+      },
+      "status": {
+        "description": "The HTTP status of the answer.",
+        "type": "integer",
+      },
+      "title": {
+        "description": "The kind's fixed short summary.",
+        "type": "string",
+      },
+      "type": {
+        "description": "The docs link of the code: https://docs.stackra.figentra.com/customers/problems#<code>.",
+        "format": "uri",
+        "type": "string",
+      },
+    },
+    "required": [
+      "type",
+      "title",
+      "status",
+      "code",
+      "kind",
+      "category",
+      "retryable",
+    ],
+    "type": "object",
+  },
+}
+`;

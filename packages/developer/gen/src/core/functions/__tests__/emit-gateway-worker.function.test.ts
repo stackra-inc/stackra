@@ -2,7 +2,8 @@
  * Stackra file contract:
  * Purpose: unit tests of `emitGatewayWorker` (STA-3827), running the module it writes against fake service bindings:
  *          a call reaches its service by mount, method and path with the mount stripped; an unknown path or mount is a
- *          404 and a wrong method a 405 with `Allow`, both in the Stackra error envelope; `/healthz` and `/readyz`
+ *          404 and a wrong method a 405 with `Allow`, both as RFC 9457 problem details equal to `problemOf`'s row of
+ *          the one error table (STA-3952); `/healthz` and `/readyz`
  *          aggregate every service (503 when one is down); the caller's `Authorization` passes untouched, none is
  *          added, and a caller's `x-stackra-internal-*` and `x-stackra-gateway-*` headers are dropped; the request id
  *          is kept or minted and the trace continued with a new span; the service's `x-stackra-version` comes back and
@@ -11,13 +12,15 @@
  *          plan where two services on one mount claim one route is refused.
  * Boundary: test only; the module is written to a temporary folder and imported, bindings are plain objects.
  * Runtime: node (vitest)
- * Governing contract: ADR 0022 (test placement); ADR 0542 (amendment of 2026-12-09); STA-3827; STA-3622.
+ * Governing contract: ADR 0022 (test placement); ADR 0542 (amendment of 2026-12-09); ADR 0232 (amendment of
+ *                     2026-12-09); STA-3827; STA-3622.
  */
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 
+import { ErrorKind, problemOf, TransportCode } from "@stackra/errors";
 import { describe, expect, it } from "@stackra/testing";
 
 import { emitGatewayWorker } from "#core/functions/emit-gateway-worker.function";
@@ -159,7 +162,7 @@ describe("emitGatewayWorker", () => {
     expect(await bindings.SVC_BILLING.calls[1]?.text()).toBe('{"plan":"p"}');
   });
 
-  it("answers an unknown path with 404 and a wrong method with 405, in the error envelope", async () => {
+  it("answers an unknown path with 404 and a wrong method with 405, as problem details", async () => {
     const worker = await gateway();
     const bindings = env();
     const missing = await worker.fetch(
@@ -167,10 +170,10 @@ describe("emitGatewayWorker", () => {
       bindings,
     );
     expect(missing.status).toBe(404);
+    // The row of the one error table (`problemOf`), so the gateway and every service answer the same body.
+    expect(missing.headers.get("content-type")).toBe("application/problem+json");
     expect(await missing.json()).toEqual({
-      code: "not_found",
-      category: "not_found",
-      retryable: false,
+      ...problemOf({ kind: ErrorKind.NotFound }),
       correlationId: missing.headers.get("x-request-id"),
     });
     expect(missing.headers.get("x-stackra-version")).toBe("gateway-v3");
@@ -180,9 +183,9 @@ describe("emitGatewayWorker", () => {
     );
     expect(wrong.status).toBe(405);
     expect(wrong.headers.get("allow")).toBe("GET");
-    expect(await wrong.json()).toMatchObject({
-      code: "method_not_allowed",
-      category: "validation",
+    expect(await wrong.json()).toEqual({
+      ...problemOf(TransportCode.MethodNotAllowed),
+      correlationId: wrong.headers.get("x-request-id"),
     });
     expect([...bindings.SVC_BILLING.calls, ...bindings.SVC_USAGE.calls]).toEqual([]);
   });
@@ -289,7 +292,10 @@ describe("emitGatewayWorker", () => {
       },
     });
     expect(broken.status).toBe(503);
-    expect(await broken.json()).toMatchObject({ code: "upstream_unavailable", retryable: true });
+    expect(await broken.json()).toEqual({
+      ...problemOf(TransportCode.UpstreamUnavailable),
+      correlationId: broken.headers.get("x-request-id"),
+    });
   });
 
   it("matches mounts as bundle mode does: longest prefix, stripped, / as the root", async () => {

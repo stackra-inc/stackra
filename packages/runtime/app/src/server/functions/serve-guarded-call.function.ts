@@ -11,9 +11,10 @@
  *          credential whose tenant differs from it is 403), parse the input (JSON body, or the query string for
  *          GET and DELETE typed by the input schema, then the path parameters), resolve a signed-in caller's scope for an
  *          action or a query (`servedCallOptions` over the shared `resolveCallerScope`, STA-3274; a raw controller takes
- *          none), run the call, and answer: output as 200 JSON, a refusal as its kind's status with its envelope and the
- *          call's `correlationId` (`answerRefusal`), and a `stream: true` action's stream as server-sent events
- *          (`eventStreamResponse`), which still carries the visitor's token. Given `metrics`, every answer is recorded
+ *          none), run the call, and answer: output as 200 JSON, a refusal as its kind's status with its problem
+ *          details (the envelope plus the RFC 9457 members) and the call's `correlationId` (`answerRefusal`), and
+ *          a `stream: true` action's stream as server-sent events (`eventStreamResponse`), which still carries the
+ *          visitor's token. Given `metrics`, every answer is recorded
  *          in the stable `http.server.request.duration` histogram (`HTTP_SERVER_DURATION`: seconds, the advised
  *          bounds) with `http.request.method`, `http.route` (the route template) and `http.response.status_code`;
  *          a propagated error counts as 500, what the adapter's `answerFailure` answers it. The
@@ -36,9 +37,10 @@
  *           `@stackra/database` and `@stackra/scope/node`, which a Worker bundles under `nodejs_compat`.
  * Runtime: node
  * Governing contract: ADR 0237 (STA-2577 note: every generated adapter is raw); ADR 0437 (server-check order and the
- *                     signed body hash); ADR 0457 (request guards); ADR 0140 (error envelope); ADR 0098; ADR 0327
- *                     (amendment of 2026-12-05: the served call's scope); ADR 0308 (rule 16: the inbound webhook
- *                     route); STA-1955; STA-1467; ADR 0184 (decisions 1 and 3: the HTTP server histogram the
+ *                     signed body hash); ADR 0457 (request guards); ADR 0140 (error envelope); ADR 0232
+ *                     (amendment of 2026-12-09: problem details); ADR 0098; ADR 0327 (amendment of 2026-12-05:
+ *                     the served call's scope); ADR 0308 (rule 16: the inbound webhook route); STA-1955; STA-1467;
+ *                     ADR 0184 (decisions 1 and 3: the HTTP server histogram the
  *                     objectives read).
  */
 import { kindOf } from "@stackra/container";
@@ -50,7 +52,14 @@ import {
   withTelemetryContext,
 } from "@stackra/contracts";
 import type { Actor, Metrics } from "@stackra/contracts";
-import { ErrorKind, isRefusal, RateLimitedError } from "@stackra/errors";
+import {
+  ErrorKind,
+  isRefusal,
+  problemOf,
+  problemResponse,
+  RateLimitedError,
+  TransportCode,
+} from "@stackra/errors";
 
 import { SCOPE_RESPONSE_HEADER } from "#server/constants/scope-response-header.constant";
 import { VERIFIED_EDGE_SCOPE } from "#server/constants/verified-edge-scope.constant";
@@ -83,16 +92,12 @@ const KNOWN_METHODS: ReadonlySet<string> = new Set([
 /** Methods whose input is the body; every other method's input is the query string. */
 const BODY_METHODS: ReadonlySet<string> = new Set(["POST", "PUT", "PATCH"]);
 
-/** The one answer of a refused call: no detail on which check failed. */
-function refused(status: 401 | 403): Response {
-  return Response.json(
-    {
-      code: "request_refused",
-      category: status === 401 ? "unauthenticated" : "forbidden",
-      retryable: false,
-    },
-    { status },
-  );
+/**
+ * The one answer of a refused call: no detail on which check failed. The kind gives the status (401 or 403) and the
+ * title from the one error table (ADR 0232 amendment of 2026-12-09).
+ */
+function refused(kind: typeof ErrorKind.Unauthenticated | typeof ErrorKind.Forbidden): Response {
+  return problemResponse(problemOf({ kind, code: "request_refused", retryable: false }));
 }
 
 /**
@@ -100,10 +105,9 @@ function refused(status: 401 | 403): Response {
  * slow upload is not read.
  */
 function bodyTimedOut(): Response {
-  return Response.json(
-    { code: "request_timeout", category: "unavailable", retryable: true },
-    { status: 408, headers: { connection: "close" } },
-  );
+  return problemResponse(problemOf(TransportCode.RequestTimeout), {
+    headers: { connection: "close" },
+  });
 }
 
 /** Reads `request`'s body under `max` bytes and within `timeoutMs` (no deadline when 0 or absent). */
@@ -131,10 +135,7 @@ async function readBody(
 
 /** A 400 for a body that is not a JSON object. */
 function invalidBody(): Response {
-  return Response.json(
-    { code: "invalid_body", category: "validation", retryable: false },
-    { status: 400 },
-  );
+  return problemResponse(problemOf(TransportCode.InvalidBody));
 }
 
 /** `response` naming the scope the call ran in (`Stackra-Scope`), or as it is when the call resolved none. */
@@ -214,11 +215,7 @@ async function respond(options: GuardedCallOptions): Promise<Response> {
   const method = request.method.toUpperCase();
   const bytes = await readBody(request, options.maxBodyBytes, options.bodyReadTimeoutMs);
   if (bytes === "timed_out") return bodyTimedOut();
-  if (bytes === "too_large")
-    return Response.json(
-      { code: "payload_too_large", category: "validation", retryable: false },
-      { status: 413 },
-    );
+  if (bytes === "too_large") return problemResponse(problemOf(TransportCode.PayloadTooLarge));
 
   const init: RequestInit = { method, headers: request.headers };
   if (bytes.byteLength > 0 && method !== "GET" && method !== "HEAD")
@@ -231,7 +228,9 @@ async function respond(options: GuardedCallOptions): Promise<Response> {
     // a guard's rate limit is no secret: answer it with its back-off headers, so the client waits
     if (isRefusal(error, RateLimitedError))
       return answerRefusal(error, options.correlationId ?? correlationIdOf(guarded));
-    return refused(error.kind === ErrorKind.Unauthenticated ? 401 : 403);
+    return refused(
+      error.kind === ErrorKind.Unauthenticated ? ErrorKind.Unauthenticated : ErrorKind.Forbidden,
+    );
   }
 
   const authorization = guarded.headers.get("authorization");
@@ -255,13 +254,14 @@ async function respond(options: GuardedCallOptions): Promise<Response> {
         ...(origin === null ? {} : { origin }),
       }));
     } catch (error) {
-      if (isRefusal(error) && error.kind === ErrorKind.Unauthenticated) return refused(401);
+      if (isRefusal(error) && error.kind === ErrorKind.Unauthenticated)
+        return refused(ErrorKind.Unauthenticated);
       throw error;
     }
     // The token's tenant wins; a signed host tenant that differs means the token was sent to another tenant's host.
     const tokenScope = actingScopeId(actor);
     if (signedScope !== undefined && tokenScope !== undefined && tokenScope !== signedScope)
-      return refused(403);
+      return refused(ErrorKind.Forbidden);
   } else if (options.anonymous) {
     // One visitor across requests, so a record keyed to it (a guest cart) stays its own (STA-2025, 2026-11-09).
     visitor = await options.visitor?.(guarded);
@@ -272,7 +272,7 @@ async function respond(options: GuardedCallOptions): Promise<Response> {
       ...(signedScope === undefined ? {} : { scopeId: signedScope }),
     };
   } else {
-    return refused(401);
+    return refused(ErrorKind.Unauthenticated);
   }
 
   let input: unknown = {};

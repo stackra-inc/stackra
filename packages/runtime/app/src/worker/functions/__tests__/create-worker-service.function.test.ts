@@ -237,7 +237,7 @@ describe("createWorkerService", () => {
       ctx,
     );
     expect(missing.status).toBe(404);
-    expect(await missing.json()).toEqual({
+    expect(await missing.json()).toMatchObject({
       code: "not_found",
       category: "not_found",
       retryable: false,
@@ -512,7 +512,7 @@ describe("createWorkerService", () => {
       ctx,
     );
     expect(refused.status).toBe(401);
-    expect(await refused.json()).toEqual({
+    expect(await refused.json()).toMatchObject({
       code: "request_refused",
       category: "unauthenticated",
       retryable: false,

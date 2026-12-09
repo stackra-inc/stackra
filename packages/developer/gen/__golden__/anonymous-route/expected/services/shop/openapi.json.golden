@@ -50,8 +50,35 @@
               }
             }
           },
-          "default": {
-            "$ref": "#/components/responses/Refusal"
+          "400": {
+            "$ref": "#/components/responses/Validation"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "402": {
+            "$ref": "#/components/responses/EntitlementRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "412": {
+            "$ref": "#/components/responses/FailedPrecondition"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
           }
         }
       }
@@ -148,39 +175,185 @@
             "format": "date-time"
           }
         }
+      },
+      "StackraProblem": {
+        "type": "object",
+        "description": "RFC 9457 problem details of a refused call. `code`, `kind`, `category`, `retryable` and `correlationId` are extension members; branch on `kind` or `category` and `retryable`, never on `title` or `detail`.",
+        "required": ["type", "title", "status", "code", "kind", "category", "retryable"],
+        "properties": {
+          "type": {
+            "type": "string",
+            "format": "uri",
+            "description": "The docs link of the code: https://docs.stackra.figentra.com/customers/problems#<code>."
+          },
+          "title": {
+            "type": "string",
+            "description": "The kind's fixed short summary."
+          },
+          "status": {
+            "type": "integer",
+            "description": "The HTTP status of the answer."
+          },
+          "detail": {
+            "type": "string"
+          },
+          "instance": {
+            "type": "string",
+            "description": "The request path the refusal answered."
+          },
+          "code": {
+            "type": "string",
+            "description": "The snake_case refusal code."
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "validation",
+              "unauthenticated",
+              "entitlement_required",
+              "forbidden",
+              "not_found",
+              "conflict",
+              "failed_precondition",
+              "rate_limited",
+              "unavailable",
+              "internal"
+            ]
+          },
+          "category": {
+            "type": "string",
+            "enum": [
+              "validation",
+              "unauthenticated",
+              "entitlement_required",
+              "forbidden",
+              "not_found",
+              "conflict",
+              "precondition_failed",
+              "rate_limited",
+              "unavailable",
+              "internal"
+            ]
+          },
+          "retryable": {
+            "type": "boolean"
+          },
+          "details": {
+            "type": "object"
+          },
+          "fieldErrors": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "correlationId": {
+            "type": "string",
+            "description": "The call's id, also in the `x-request-id` header."
+          },
+          "action": {
+            "type": "string"
+          }
+        }
       }
     },
     "responses": {
-      "Refusal": {
-        "description": "The call was refused; `code` names the refusal and `category` its kind.",
+      "Validation": {
+        "description": "Invalid input: a refusal of kind `validation`.",
         "content": {
-          "application/json": {
+          "application/problem+json": {
             "schema": {
-              "type": "object",
-              "required": ["code", "category", "retryable"],
-              "properties": {
-                "code": {
-                  "type": "string"
-                },
-                "category": {
-                  "type": "string"
-                },
-                "retryable": {
-                  "type": "boolean"
-                },
-                "details": {
-                  "type": "object"
-                },
-                "fieldErrors": {
-                  "type": "object"
-                },
-                "correlationId": {
-                  "type": "string"
-                },
-                "action": {
-                  "type": "string"
-                }
-              }
+              "$ref": "#/components/schemas/StackraProblem"
+            }
+          }
+        }
+      },
+      "Unauthenticated": {
+        "description": "Authentication required: a refusal of kind `unauthenticated`.",
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/StackraProblem"
+            }
+          }
+        }
+      },
+      "EntitlementRequired": {
+        "description": "Entitlement required: a refusal of kind `entitlement_required`.",
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/StackraProblem"
+            }
+          }
+        }
+      },
+      "Forbidden": {
+        "description": "Forbidden: a refusal of kind `forbidden`.",
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/StackraProblem"
+            }
+          }
+        }
+      },
+      "NotFound": {
+        "description": "Not found: a refusal of kind `not_found`.",
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/StackraProblem"
+            }
+          }
+        }
+      },
+      "Conflict": {
+        "description": "Conflict: a refusal of kind `conflict`.",
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/StackraProblem"
+            }
+          }
+        }
+      },
+      "FailedPrecondition": {
+        "description": "Precondition failed: a refusal of kind `failed_precondition`.",
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/StackraProblem"
+            }
+          }
+        }
+      },
+      "RateLimited": {
+        "description": "Too many requests: a refusal of kind `rate_limited`.",
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/StackraProblem"
+            }
+          }
+        }
+      },
+      "Unavailable": {
+        "description": "Service unavailable: a refusal of kind `unavailable`.",
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/StackraProblem"
+            }
+          }
+        }
+      },
+      "Internal": {
+        "description": "Internal error: a refusal of kind `internal`.",
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/StackraProblem"
             }
           }
         }

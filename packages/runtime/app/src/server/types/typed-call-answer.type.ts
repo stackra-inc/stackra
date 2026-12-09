@@ -1,13 +1,15 @@
 /**
  * Stackra file contract:
  * Purpose: `TypedCallAnswer`, what `serveTypedCall` answers: the call's output as JSON data with its `Cache-Control`
- *          value, or a refusal as the Encore
- *          error code, the HTTP status a raw adapter would send and the error envelope, which the generated adapter
- *          throws as Encore's `APIError` (the envelope as its details).
+ *          value, or a refusal as the Encore error code, the HTTP status a raw adapter would send and the refusal's
+ *          RFC 9457 problem details (a superset of the ADR 0140 envelope), which the generated adapter throws as
+ *          Encore's `APIError` (the problem as its details, which `fromProblem` lifts back out on the client).
  * Boundary: a type only; no Encore type, so the library never imports Encore.
  * Runtime: node
- * Governing contract: ADR 0237 (STA-2934 note); ADR 0140 (the error envelope).
+ * Governing contract: ADR 0237 (STA-2934 note); ADR 0140 (the error envelope); ADR 0232 (amendment of 2026-12-09:
+ *                     problem details).
  */
+import type { ProblemDetails } from "@stackra/errors";
 
 /** One answer of a typed call. */
 export type TypedCallAnswer =
@@ -29,6 +31,9 @@ export type TypedCallAnswer =
       readonly code: string;
       /** The status a raw adapter answers for the same refusal. */
       readonly status: number;
-      /** The error envelope; for a guard or a missing actor only `request_refused`, naming no check. */
-      readonly envelope: Readonly<Record<string, unknown>>;
+      /**
+       * The problem details (the envelope plus `type`, `title`, `status` and `kind`); for a guard or a missing actor
+       * only `request_refused`, naming no check. The field keeps its `envelope` name, since the problem is a superset.
+       */
+      readonly envelope: ProblemDetails;
     };

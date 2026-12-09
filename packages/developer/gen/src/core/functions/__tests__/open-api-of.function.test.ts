@@ -4,11 +4,12 @@
  *          refusal reference and `x-stackra-*` extensions, `auth: false` as an empty security list, the manifest's
  *          shapes as components with rewritten references, a stream action as `text/event-stream`, an object query
  *          field of a two-argument read as one JSON parameter, a deterministic projection, and a `@Deprecated` action
- *          and field as OpenAPI's `deprecated` with their sunset (STA-2836).
+ *          and field as OpenAPI's `deprecated` with their sunset (STA-2836), and a snapshot of the RFC 9457 problem
+ *          schema and the per-kind refusal responses read from the one error table (STA-3952).
  * Boundary: test only; projects the manifest built from the commerce IR fixture.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0294 (decision 10); ADR 0158; ADR 0140; ADR 0131 (decision 4);
- *                     ADR 0260 (decision 4, amendment of 2026-11-30).
+ *                     ADR 0260 (decision 4, amendment of 2026-11-30); ADR 0232 (amendment of 2026-12-09).
  */
 import type { StackraManifest } from "@stackra/contracts";
 import { describe, expect, it } from "@stackra/testing";
@@ -41,7 +42,15 @@ describe("openApiOf", () => {
         items: { type: "array", items: { $ref: "#/components/schemas/orders.OrderView" } },
       },
     });
-    expect(document.components.responses["Refusal"]).toBeDefined();
+    expect(Object.keys(document.components.responses)).toHaveLength(10);
+  });
+
+  it("snapshots the problem schema and the per-kind responses (STA-3952)", () => {
+    // The OpenAPI side of the one error table: a change to a kind's status, title or the problem's members shows here.
+    expect({
+      schema: document.components.schemas["StackraProblem"],
+      responses: document.components.responses,
+    }).toMatchSnapshot();
   });
 
   it("sends an object query field of a two-argument read as one JSON parameter", () => {
@@ -126,7 +135,16 @@ describe("openApiOf", () => {
             },
           },
         },
-        default: { $ref: "#/components/responses/Refusal" },
+        "400": { $ref: "#/components/responses/Validation" },
+        "401": { $ref: "#/components/responses/Unauthenticated" },
+        "402": { $ref: "#/components/responses/EntitlementRequired" },
+        "403": { $ref: "#/components/responses/Forbidden" },
+        "404": { $ref: "#/components/responses/NotFound" },
+        "409": { $ref: "#/components/responses/Conflict" },
+        "412": { $ref: "#/components/responses/FailedPrecondition" },
+        "429": { $ref: "#/components/responses/RateLimited" },
+        "503": { $ref: "#/components/responses/Unavailable" },
+        "500": { $ref: "#/components/responses/Internal" },
       },
     });
   });
