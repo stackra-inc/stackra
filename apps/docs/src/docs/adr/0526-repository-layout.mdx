@@ -1,9 +1,16 @@
 ---
 title: "0526 — Repository layout: members only, docs at the root, one tools folder, checked against a template"
 description: "Accepted · 2026-11-06"
+status: accepted
 ---
 
 {/* Stackra file contract. Purpose: ADR 0526 (Accepted 2026-11-06, STA-2197), the owner's repository-layout rules for every Stackra and Figentra repository: no root src, docs at the root, apps only where an app is the product, the template first and then one layout check, and scripts in the CLIs or one tools folder. Boundary: decision text only; the check is STA-2203 and the rollout STA-2212. Runtime: documentation. Governing contract: ADR template (apps/docs/src/docs/adr/template.mdx); ADR 0001, 0010, 0500, 0528. */}
+
+<Note>
+  **Ruling note 2026-12-09.** Figentra Flow (`fflow`) is retired everywhere (the owner's ruling of
+  2026-12-04, recorded in ADR 0547): no `.flow/` folder, no Flow commands, a plain `git worktree`.
+  The mentions of Flow below are the decision as it was written.
+</Note>
 
 <Note>
   Accepted 2026-11-06, recording the owner's "agree all" to the repo-standards decisions of that

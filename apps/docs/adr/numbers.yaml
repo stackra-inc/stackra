@@ -865,7 +865,7 @@
   status: accepted
 "0286":
   slug: vellum-as-the-sdlc-spike-bar-approvals-evidence-and-distribution
-  status: accepted
+  status: superseded
 "0287":
   slug: agent-sandboxes-and-the-remote-runner
   status: accepted
@@ -1312,7 +1312,7 @@
   status: proposed
 "0435":
   slug: encore-cloud-roles-on-gcp-and-one-apply-per-environment
-  status: proposed
+  status: rejected
 "0436":
   slug: products-ship-packages-and-figentra-os-ships-the-shells
   status: accepted
@@ -1487,12 +1487,12 @@
   owner: c6 design system (feat/c6-adr-accept)
 "0502":
   slug: spec-tiers-and-approval-stops
-  status: accepted
+  status: superseded
   owner: spec tiers (figentra/sta-1721-spec-tiers)
   issue: STA-1721
 "0503":
   slug: figentra-flow-runs-the-development-workflow
-  status: accepted
+  status: superseded
   owner: Figentra Flow (figentra/sta-1729-vellum-workflow-adr)
   issue: STA-1729
 "0504":
@@ -1523,7 +1523,7 @@
   issue: STA-1724
 "0510":
   slug: flow-replaces-spec-kit
-  status: accepted
+  status: superseded
   issue: STA-1729
 "0511":
   slug: cross-repo-service-contracts-and-cross-app-events
@@ -1531,7 +1531,7 @@
   issue: STA-1821
 "0512":
   slug: one-infisical-layout-projects-by-reader-agents-and-product-runtimes
-  status: proposed
+  status: accepted
   owner: claude
   issue: STA-1867
 "0513":
@@ -1690,3 +1690,8 @@
   status: accepted
   owner: claude
   issue: STA-3667
+"0547":
+  slug: flow-and-the-spec-gate-are-retired-and-adr-status-is-machine-readable
+  status: accepted
+  owner: claude
+  issue: STA-3946

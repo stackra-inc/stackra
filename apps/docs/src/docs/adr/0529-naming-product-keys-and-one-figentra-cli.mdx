@@ -1,9 +1,16 @@
 ---
 title: "0529 — Naming: bare product keys, figentra-<key> only for global names, and one figentra CLI with product groups"
 description: "Accepted, amended 2026-11-06 (decision 4: runway folds into stackra) · 2026-11-06"
+status: accepted
 ---
 
 {/* Stackra file contract. Purpose: ADR 0529 (Accepted 2026-11-06, STA-2200), the owner's naming rules for products (one short lowercase key everywhere, figentra-<key> only where a name is global, no f- prefix except fflow), one figentra CLI that discovers product command groups from installed packages, the Flow package rename with a ban on the old name, and Pulumi's own file names. Boundary: decision text only; the CLI work is STA-2209 and the runway fold STA-2214, the rename STA-2106, the checks STA-2203 and STA-2212. Runtime: documentation. Governing contract: ADR template (apps/docs/src/docs/adr/template.mdx); ADR 0083, 0171, 0231, 0500, 0526. */}
+
+<Note>
+  **Ruling note 2026-12-09.** Figentra Flow (`fflow`) is retired everywhere (the owner's ruling of
+  2026-12-04, recorded in ADR 0547): no `.flow/` folder, no Flow commands, a plain `git worktree`.
+  The mentions of Flow below are the decision as it was written.
+</Note>
 
 <Note>
   Accepted 2026-11-06, recording the owner's "agree all" to the repo-standards decisions of that

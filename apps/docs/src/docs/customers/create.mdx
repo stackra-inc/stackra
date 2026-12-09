@@ -50,7 +50,7 @@ the service engine: `stackra dev` downloads the version the app pins the first t
 Leave about 5 GB of free disk for the install and the Postgres image. The machine must reach
 `npm.stackra.figentra.com` (the Stackra registry) and your usual npm registry.
 
-You do not need a Stackra account or a token for the free edition, and you do not need an Encore Cloud account or
+You do not need a Stackra account or a token for the free edition, and you do not need a hosting account or
 a secret store to run the app locally.
 
 ## Create the app
@@ -133,7 +133,7 @@ The service runs under `encore run`, which picks its own ports and prints them: 
 | The service's API  | `http://localhost:4000`, as Encore prints it | `curl -i http://localhost:4000/app/notes` answers 401    |
 | Encore's dashboard | `http://localhost:9400/<app-id>`             | the `example` service, its requests, traces and database |
 
-Encore runs local-only: no Encore Cloud login and no secret is needed. The 401 is the answer to expect, and it shows the
+Encore runs local-only: no hosting login and no secret is needed. The 401 is the answer to expect, and it shows the
 service is up: the notes endpoints need a signed-in caller, and there is no development sign-in yet, so an authenticated
 call needs your own OIDC issuer for now. The service serves no `/healthz` under `pnpm dev`: that path answers 404.
 

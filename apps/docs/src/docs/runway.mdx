@@ -35,8 +35,8 @@ unplaced, a `valkey` requirement no environment's cache serves, and two members 
 
 Four environment names, in every tool: `dev` runs locally (`stackra dev`); `preview` is one environment per pull
 request with synthetic data and a TTL; `staging` and `production` are the managed ones. Each names its destinations
-by kind (`services`, `web`, `mobile`, `docs`), and each kind has a provider: Encore Cloud for services, Cloudflare
-Workers for the web and the docs, EAS for mobile.
+by kind (`services`, `web`, `mobile`, `docs`), and each kind has a provider: Runway deploys services (to Compose on your own
+host, or to Cloudflare Workers), Cloudflare Workers serve the web and the docs, and EAS builds mobile.
 
 ## Deploys, previews and the approval gate
 

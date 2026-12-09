@@ -1,0 +1,137 @@
+---
+title: "0547 — Figentra Flow and the spec gate are retired, and every ADR states its status in frontmatter"
+description: "Accepted 2026-12-09 by the owner · 2026-12-09"
+status: accepted
+supersedes: ["0067", "0286", "0502", "0503", "0510"]
+---
+
+{/* Stackra file contract. Purpose: ADR 0547 (Accepted 2026-12-09 by the owner, STA-3943, STA-3945, STA-3946 and STA-3947, under the epic STA-3929), the one ADR that records the owner's ruling of 2026-12-04 that Figentra Flow and the spec gate are retired, supersedes the ADRs that decided them (0067, 0286, 0502, 0503 and 0510), amends the two that carry other live decisions (0282 and 0500) and the one that moved the gate (0536), and sets the machine-readable ADR status (`status`, `supersedes` and `supersededBy` in frontmatter) with the dated ruling notes and the retired-terms lint that keep an Accepted ADR from describing a retired decision. Boundary: decision text only; the guards are `checkAdrFrontmatter` and `checkRetiredTerms` in `@stackra/repo-checks` (config phase rules `adr-frontmatter` and `retired-terms`), the register `apps/docs/adr/retired-terms.yaml` and the script `tools/scripts/adr-frontmatter.mjs`; the removal of `stackra spec gate` and `stackra spec trace` is scheduled here and happens in 0.37.0. Runtime: documentation. Governing contract: ADR template (apps/docs/src/docs/adr/template.mdx); the owner's ruling of 2026-12-04; the 2026-12-09 standards audit (dimensions 9 and 10). */}
+
+<Note>
+  **Ruling note 2026-12-09.** This ADR is the ruling. Accepted on 2026-12-09 under the owner's
+  standing approval ("keep working on all issues and complete all"). The retirement itself was the
+  owner's ruling of 2026-12-04 and is already in the code (0.34.0); this ADR is the record that was
+  missing. The only trace until now was a comment in `spec-gate.command.ts`, while 22 Accepted ADRs
+  still read as if Flow and the spec gate were in force.
+</Note>
+
+## Context
+
+On 2026-12-04 the owner retired Figentra Flow everywhere and removed the spec gate with it: no `fflow`, no `.flow/`,
+no `flow.config.json`, no Flow hooks, a plain `git worktree`. Release 0.34.0 shipped the code side: the gate and the
+trace left `@stackra/agents`, and `stackra spec gate` and `stackra spec trace` stayed one release as hidden commands that
+print a notice and exit 0. The rule the gate used to enforce, "no code without an answered questionnaire and a plan",
+stays, written in `AGENTS.md` and checked by people, with no hook.
+
+The ADRs that decided Flow and the gate were never touched. The 2026-12-09 standards audit found 22 Accepted ADRs that
+mention Flow or the spec gate, 23 that mention Encore Cloud (also retired as a target, 0542 and 0544), and no way for a
+tool to tell an ADR in force from one that is not: status is free text in the `description` (535 pages; "Accepted,",
+"Accepted", "Proposed", "Superseded by NNNN" and variants). A reader, an agent or a lint cannot answer "is this
+decision in force?" without reading prose.
+
+## Decision
+
+### Figentra Flow and the spec gate are retired
+
+1. **Supersede the ADRs that only decided Flow or the spec gate.** These are `Superseded by 0547`, each with a note
+   pointing here:
+   - [0067](/adr/0067-spec-kit-is-the-sdlc), spec-kit as the SDLC (already superseded by 0510; it now also names this ADR).
+   - [0286](/adr/0286-vellum-as-the-sdlc-spike-bar-approvals-evidence-and-distribution), Flow as the SDLC: spike bar,
+     approvals, evidence, distribution. Its approvals and merge rules live on in
+     [0230](/adr/0230-reviewer-identity-separate-from-builder) and
+     [0523](/adr/0523-humans-approve-policy-not-instances).
+   - [0502](/adr/0502-spec-tiers-and-approval-stops), spec tiers and approval stops: the tiers, the diff floor and the
+     plan-gate hook go. The surviving rule is the written one above.
+   - [0503](/adr/0503-figentra-flow-runs-the-development-workflow), Flow runs the workflow. The required check on
+     `main` is the repository's CI gate ([0523](/adr/0523-humans-approve-policy-not-instances)), not `fflow/gate`.
+   - [0510](/adr/0510-flow-replaces-spec-kit), Flow replaces spec-kit.
+2. **Amend, not supersede, the two ADRs that carry other live decisions.**
+   - [0282](/adr/0282-developer-experience-skills-cli-mcp-and-vellum-as-the-sdlc) stays Accepted. Decisions 1 to 10
+     (the three developer packages, the skills source, the CLI, the MCP, the three layers) and the slim-CLI amendment of
+     2026-12-09 are in force. Decisions 11 to 16 (Flow as the SDLC, spec-kit conditions, the `figentra/sdlc` plugin,
+     where SDLC pieces go, Flow continued) and the amendment of 2026-10-31 are retired.
+   - [0500](/adr/0500-four-clis-stackra-runway-vellum-and-figentra) stays Accepted. The script map and how a command
+     moves (decisions 4 to 8) stand, as amended by 0529 (one `figentra` CLI) and by 0526 and 0529 (Runway folds into
+     `stackra`). The Flow decisions (9 to 12), `fflow` as one of the four CLIs and the amendment of 2026-11-04 are retired.
+3. **Amend [0536](/adr/0536-stackra-agents-owns-the-spec-gate-and-agent-sync).** The gate and the trace are no longer
+   Stackra's either; `stackra agents sync` and `.agents/` as the one source stand. 0536 stays Proposed until its own
+   questions are closed, with a ruling note.
+4. **Schedule the removal of the retired commands.** `stackra spec gate` and `stackra spec trace` (`spec:gate` and
+   `spec:trace`) are removed in **0.37.0**, with an entry in its upgrade note. Until then they keep printing the notice
+   and exiting 0, as 0.34.0 promised; nothing new may call them (the `flow-retired` test refuses it).
+5. **The written rule stays.** No code without an answered questionnaire and a plan, in `AGENTS.md`. Nothing here
+   brings back a hook or a gate for it.
+
+### Every ADR states its status in frontmatter
+
+6. **Three frontmatter keys.** Every ADR page states `status` (`proposed`, `accepted`, `deferred`, `rejected` or
+   `superseded`), and, where it applies, `supersedes` (the numbers this ADR replaces) and `supersededBy` (the numbers that
+   replace it), as quoted four-digit strings in a list. The `description` keeps opening with the same status word for
+   readers; the two must agree.
+7. **A replaced ADR is superseded on both sides.** A is in B's `supersedes` exactly when B is in A's `supersededBy`, and
+   A's status is `superseded`. A decision that only partly changes is amended (a ruling note and the index row's
+   "amended by"), not superseded.
+8. **The index and the register read the same status.** The index row's status cell and `apps/docs/adr/numbers.yaml`
+   keep agreeing with the page, as `adr-index` already checks; now the page's frontmatter is the source and the
+   description is its human-readable twin.
+9. **Backfill by script.** `node tools/scripts/adr-frontmatter.mjs --write` adds the three keys to every ADR that lacks
+   them, from the description (and the inverse of every `supersededBy`); it never overwrites a key already written.
+10. **Ruling notes.** An Accepted ADR is not rewritten, but a decision that a later ruling retired gets a dated
+    "Ruling note YYYY-MM-DD" at the top saying what replaced it. `node tools/scripts/adr-frontmatter.mjs --rulings --write`
+    adds the standard note for each retired term the page names; a note about more than the register's sentence is
+    written by hand.
+11. **The retired-terms lint.** `apps/docs/adr/retired-terms.yaml` lists the retired terms (Encore Cloud, Figentra Flow,
+    the spec gate) with a pattern and the ruling sentence. `stackra check` (config phase, rule `retired-terms`) refuses
+    an Accepted ADR that names one without a ruling note, and a user-doc page outside `adr/` and `customers/upgrading/`
+    that names one on a line that does not say it is retired. A term is added to the register in the pull request that
+    retires it.
+
+### Rulings made with this ADR (2026-12-09)
+
+12. **0435 is Rejected.** Encore Cloud roles on GCP and one apply per environment (Proposed since 2026-10-26) is
+    decided against: Runway deploys services ([0542](/adr/0542-cloudflare-workers-as-a-runway-destination-workers-first),
+    [0544](/adr/0544-figentra-data-self-hosted-managed-postgres-with-runway-provisioning)).
+13. **0512 is Accepted.** The one Infisical layout was approved by the owner with the vault layout on 2026-12-05 and is
+    live on the self-hosted vault ([0525](/adr/0525-secrets-sops-and-cloud-kms-replace-infisical), amendment 2026-12-05).
+14. **0525 is retitled.** Its title said SOPS files and Google Cloud KMS replace Infisical; its amendment of 2026-12-05
+    keeps self-hosted Infisical as the vault. The page keeps its number and file name; the title and the index row now
+    say what is in force.
+15. **0352 (Pulumi) and 0354 (AWS and GCP) are amended** by [0542](/adr/0542-cloudflare-workers-as-a-runway-destination-workers-first)
+    (Workers first) and [0544](/adr/0544-figentra-data-self-hosted-managed-postgres-with-runway-provisioning)
+    (self-hosted Postgres, Runway provisions), each with a ruling note; the RDS-through-Pulumi offer in 0544 carries one
+    too.
+
+## Consequences
+
+- A tool or an agent can ask "is this ADR in force?" by reading one key, and the index can be generated from it.
+- Adding an ADR costs one more line of frontmatter; a supersession costs one on each side, and the validator says which
+  side is missing.
+- The 23 Encore Cloud and 22 Flow and spec-gate ADRs each gain a note at the top. They stay as history; nobody has to
+  guess.
+- A new retirement is a register entry plus the notes the script writes, so the next one (Pulumi, AWS-first) is cheap.
+- `spec:gate` and `spec:trace` stay one more release than planned (0.34.0 to 0.37.0); a CI job that still calls them
+  keeps its green run with the notice, and the upgrade note says to drop the call.
+
+## Enforcement
+
+- `packages/developer/repo-checks/src/node/functions/check-adr-frontmatter.function.ts` (rule `adr-frontmatter`) refuses
+  a page with no or an unknown `status`, a status that differs from the description, a superseded page with no
+  `supersededBy`, a number with no page, and a one-sided supersession; its test is in `__tests__`.
+- `packages/developer/repo-checks/src/node/functions/check-retired-terms.function.ts` (rule `retired-terms`) with the
+  register `apps/docs/adr/retired-terms.yaml`; its test is in `__tests__`.
+- `tools/scripts/adr-frontmatter.mjs` backfills and writes the notes; `tools/scripts/__tests__/adr-frontmatter.test.mjs`
+  checks it, and this repository's own ADR pages are checked by `stackra check` in the Quality Gate.
+- `tools/scripts/__tests__/flow-retired.test.mjs` keeps Flow and the spec gate from coming back.
+- planned — removal of the `spec:gate` and `spec:trace` commands in 0.37.0 (tracked in Linear under STA-3946).
+
+## Supersedes and sources
+
+Supersedes: [0067](/adr/0067-spec-kit-is-the-sdlc), [0286](/adr/0286-vellum-as-the-sdlc-spike-bar-approvals-evidence-and-distribution),
+[0502](/adr/0502-spec-tiers-and-approval-stops), [0503](/adr/0503-figentra-flow-runs-the-development-workflow) and
+[0510](/adr/0510-flow-replaces-spec-kit). Amends
+[0282](/adr/0282-developer-experience-skills-cli-mcp-and-vellum-as-the-sdlc) (decisions 11 to 16),
+[0500](/adr/0500-four-clis-stackra-runway-vellum-and-figentra) (the Flow decisions),
+[0536](/adr/0536-stackra-agents-owns-the-spec-gate-and-agent-sync), 0352, 0354 and 0544 (ruling notes) and 0525 (title).
+Sources: the owner's ruling of 2026-12-04 (Flow retired everywhere, spec gate removed; loop 1 amendment, item A4);
+`spec-gate.command.ts` and `spec-retired-notice.constant.ts`; the standards audit of 2026-12-09 (9.3, 10.1 to 10.4);
+STA-3943, STA-3945, STA-3946, STA-3947 and the epic STA-3929.

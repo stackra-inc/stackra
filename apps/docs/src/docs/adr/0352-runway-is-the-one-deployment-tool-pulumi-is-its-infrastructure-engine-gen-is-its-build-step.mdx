@@ -1,7 +1,18 @@
 ---
 title: "0352 — Runway is the one deployment tool: Pulumi is its infrastructure engine, gen is its build step"
-description: "Accepted, amended by 0354 and 0532 · 2026-10-25"
+description: "Accepted, amended by 0354, 0532, 0542 and 0544 · 2026-10-25"
+status: accepted
 ---
+
+<Note>
+  **Ruling note 2026-12-09.** Amended by
+  [0542](/adr/0542-cloudflare-workers-as-a-runway-destination-workers-first) (Runway picks the
+  runtime target per service and environment: Compose, the first and reference target, or Workers)
+  and [0544](/adr/0544-figentra-data-self-hosted-managed-postgres-with-runway-provisioning)
+  (self-hosted Postgres, provisioned by Runway through OpenTofu). Pulumi as Runway's infrastructure
+  engine for the product runtime no longer holds; the owner no longer uses AWS. Where this page says
+  Pulumi provisions the product runtime, those two ADRs govern.
+</Note>
 
 <Note>
   Amended 2026-11-07 by [0532](/adr/0532-infrastructure-ownership) (owner and leader, STA-2104):

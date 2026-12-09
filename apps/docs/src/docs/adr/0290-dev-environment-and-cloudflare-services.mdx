@@ -1,9 +1,16 @@
 ---
 title: "0290 — Dev environment and Cloudflare services: zones, tunnels, Access, Turnstile, email and npm names"
 description: "Accepted, amended by 0453 and on 2026-11-05 (npflared retired) · 2026-10-22"
+status: accepted
 ---
 
 {/* Stackra file contract. Purpose: ADR 0290, Dev environment and Cloudflare services: zones, tunnels, Access, Turnstile, email and npm names. Boundary: decision text only; later decisions reach it as amendment notes, newest first. Runtime: documentation. Governing contract: ADR template (apps/docs/src/docs/adr/template.mdx); ADR 0453 (amendment note added by stackra-90, 2026-10-28). */}
+
+<Note>
+  **Ruling note 2026-12-09.** Figentra Flow (`fflow`) is retired everywhere (the owner's ruling of
+  2026-12-04, recorded in ADR 0547): no `.flow/` folder, no Flow commands, a plain `git worktree`.
+  The mentions of Flow below are the decision as it was written.
+</Note>
 
 <Note>
   Decision 16 (CF8) closed by the owner on 2026-11-05 (STA-2113): the npflared Worker `npm-registry`

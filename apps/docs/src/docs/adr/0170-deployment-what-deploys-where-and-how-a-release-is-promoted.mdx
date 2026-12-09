@@ -1,9 +1,18 @@
 ---
 title: "0170 — Deployment: what deploys where, and how a release is promoted"
 description: "Accepted, amended by 0289 and 0468 · 2026-10-20 · amended 2026-10-24 (STA-456) and 2026-10-28 (STA-1395)"
+status: accepted
+supersedes: ["0030"]
 ---
 
 {/* Stackra file contract. Purpose: ADR 0170, what deploys where and how a release is promoted. Boundary: decision text; the 2026-10-28 note records the deploy model of ADR 0468 (stackra-244, STA-1395). Runtime: documentation. Governing contract: ADR template (apps/docs/src/docs/adr/template.mdx); ADR 0468. */}
+
+<Note>
+  **Ruling note 2026-12-09.** Encore Cloud is no longer a Stackra hosting target. Since the owner's
+  rulings of 2026-12-04 Encore stays hidden behind Runway and self-hosting comes first, and Runway
+  deploys services (ADR 0542, ADR 0544). The mentions of Encore Cloud below are the decision as it
+  was written.
+</Note>
 
 <Note>
   Amended 2026-10-28 (STA-1395) by [0468](/adr/0468-agents-deploy-dev-and-staging-production-waits-on-one-environment-approval), owner decision of that date. DP6 stands: production

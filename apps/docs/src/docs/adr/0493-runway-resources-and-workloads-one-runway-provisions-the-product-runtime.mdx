@@ -1,9 +1,17 @@
 ---
 title: "0493 — Runway resources and workloads: one runway provisions a product's runtime"
 description: "Accepted · 2026-10-30"
+status: accepted
 ---
 
 {/* Stackra file contract: Purpose: the decision record that a product's root runway declares named managed `resources:` (postgres, and the existing queues, topics, caches and buckets) and generic container `workloads:` (ECS Fargate), sized and capped per environment, that Runway provisions them in the product's AWS account through @stackra/infra-aws-runtime, that their connection secrets go to Infisical and reach only the consumers that declare them, and that a workload is allowed only when no managed option fits. Boundary: decision text only; the code is @stackra/runway (schema) and @stackra/infra-aws-runtime (plan and Pulumi), STA-1640. Runtime: docs. Governing contract: ADR template; ADR 0296, 0238, 0473, 0172, 0173, 0227, 0352, 0444, 0206, 0482. */}
+
+<Note>
+  **Ruling note 2026-12-09.** Encore Cloud is no longer a Stackra hosting target. Since the owner's
+  rulings of 2026-12-04 Encore stays hidden behind Runway and self-hosting comes first, and Runway
+  deploys services (ADR 0542, ADR 0544). The mentions of Encore Cloud below are the decision as it
+  was written.
+</Note>
 
 <Note>
   Accepted (epic STA-1640): owner answers of 2026-10-30 to the spec

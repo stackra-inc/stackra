@@ -2313,6 +2313,24 @@ export const ERROR_CODES: readonly ErrorCodeEntry[] = [
     fix: "Give each ADR one index row with the page's status, and keep the page and the register in step.",
   },
   {
+    code: "adr-frontmatter",
+    tool: "check",
+    group: "Repository rules",
+    anchor: "repository-rules",
+    cause:
+      "An ADR page has no `status` in its frontmatter, an unknown one, or one that differs from the description's leading word; a superseded ADR names no `supersededBy`; a `supersedes` or `supersededBy` number has no page; or only one side of a supersession is written.",
+    fix: "Add `status`, `supersedes` and `supersededBy` to the page (`node tools/scripts/adr-frontmatter.mjs --write` backfills them) and write a supersession on both pages.",
+  },
+  {
+    code: "retired-terms",
+    tool: "check",
+    group: "Repository rules",
+    anchor: "repository-rules",
+    cause:
+      "An Accepted ADR names a retired term (Encore Cloud, Figentra Flow, the spec gate) and carries no dated ruling note, or a user-doc page names one on a line that does not say it is retired.",
+    fix: "Add a `Ruling note YYYY-MM-DD` to the ADR (`node tools/scripts/adr-frontmatter.mjs --rulings --write`), or reword the docs page to say what Stackra does today.",
+  },
+  {
     code: "customer-adr-links",
     tool: "check",
     group: "Repository rules",

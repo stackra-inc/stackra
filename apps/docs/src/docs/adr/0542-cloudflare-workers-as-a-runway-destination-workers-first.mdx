@@ -1,6 +1,7 @@
 ---
 title: "0542 — Cloudflare Workers is a Runway destination for services, Workers first"
 description: "Accepted 2026-12-06 by the owner · 2026-12-06"
+status: accepted
 ---
 
 {/* Stackra file contract. Purpose: ADR 0542 (accepted 2026-12-06 by the owner, STA-3397 under STA-3394), the decision to add Cloudflare Workers as a second generated runtime target for Stackra services, chosen per service and environment in Runway configuration, with Postgres through Hyperdrive, Cloudflare Queues, Cron Triggers and Durable Objects behind the existing ports; it records where the Workers code lives, the driver names and config keys, the gen and Runway contract, the shared conformance suites and the test tier that proves an app end to end on workerd. It amends ADR 0124, ADR 0091 and ADR 0519. Boundary: decision text only; the code is the contract commit of STA-3397 and its seven lanes (router, queue, scheduler, cache-locks, realtime, data, runway); the research and the owner's answers are in the platform report stackra-cloudflare-runtime-design-2026-12-06. Runtime: docs. Governing contract: ADR template (apps/docs/src/docs/adr/template.mdx); ADR 0091, 0124, 0142, 0148, 0151, 0206, 0284, 0297, 0511, 0519, 0532. */}

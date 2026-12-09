@@ -1,9 +1,19 @@
 ---
 title: "0524 — Cloud estate: one AWS Organization and a GCP project per product"
 description: "Accepted, amended 2026-11-06 (one AWS account per product) and 2026-11-27 (an environment's region is any provider region, proposed); D4 superseded by 0525 · 2026-11-05"
+status: accepted
 ---
 
 {/* Stackra file contract. Purpose: ADR 0524, the owner's decisions of 2026-11-05 on the cloud and secrets estate: an AWS Organization under a new management account with one account per product (amended 2026-11-06) and the existing account as tooling, people through Identity Center; GCP under an Organization on figentra.com with one project per product and region and Encore Cloud running KSA there with ENCORE_ROLES; Encore with one app per product linked to the account of each environment; Infisical on the Free plan with four machine identities (superseded by ADR 0525); and the dated `figentra-agents` IAM user exception. Boundary: decision text only; the inventory, target and migration plan live in stackra-notes `plans/infra-structure-2026-11-05/`, and every cloud change there is the owner's. Runtime: documentation. Governing contract: ADR template; ADR 0172, 0173, 0186, 0289, 0354, 0371, 0401, 0435, 0468, 0484, 0512, 0516, 0517, 0523. */}
+
+<Note>
+  **Ruling note 2026-12-09.** Encore Cloud is no longer a Stackra hosting target. Since the owner's
+  rulings of 2026-12-04 Encore stays hidden behind Runway and self-hosting comes first, and Runway
+  deploys services (ADR 0542, ADR 0544). The mentions of Encore Cloud below are the decision as it
+  was written. Figentra Flow (`fflow`) is retired everywhere (the owner's ruling of 2026-12-04,
+  recorded in ADR 0547): no `.flow/` folder, no Flow commands, a plain `git worktree`. The mentions
+  of Flow below are the decision as it was written.
+</Note>
 
 <Note>
   Accepted 2026-11-05 (STA-2115), recording the owner's decisions of that date. It amends

@@ -1,9 +1,17 @@
 ---
 title: "0532 — Infrastructure ownership: figentra/infra builds the estate, Encore its app resources, Runway only deploys"
 description: "Accepted · 2026-11-07"
+status: accepted
 ---
 
 {/* Stackra file contract. Purpose: ADR 0532 (Accepted 2026-11-07, STA-2104), who owns which part of the cloud estate: Pulumi in figentra/infra (accounts, networks, KMS, DNS), Encore (the app resources a service declares in code) and Runway (deploy and promote only); `stackra runway infra` is retired. Boundary: decision text only. Runtime: documentation. Governing contract: ADR template (apps/docs/src/docs/adr/template.mdx); ADR 0030, 0352, 0354, 0435, 0524. */}
+
+<Note>
+  **Ruling note 2026-12-09.** Encore Cloud is no longer a Stackra hosting target. Since the owner's
+  rulings of 2026-12-04 Encore stays hidden behind Runway and self-hosting comes first, and Runway
+  deploys services (ADR 0542, ADR 0544). The mentions of Encore Cloud below are the decision as it
+  was written.
+</Note>
 
 <Note>
   Accepted 2026-11-07, recording the owner's and the leader's ruling on Runway at 100% (step 5). It

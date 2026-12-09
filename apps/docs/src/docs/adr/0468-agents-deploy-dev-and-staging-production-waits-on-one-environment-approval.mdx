@@ -1,9 +1,17 @@
 ---
 title: "0468 — Agents deploy dev and staging end to end; production waits on one Environment approval"
 description: "Accepted · 2026-10-28"
+status: accepted
 ---
 
 {/* Stackra file contract. Purpose: ADR 0468 (Accepted 2026-10-28, owner decision of that date, "Yes, apply it", then "everywhere"), the deploy model: agents develop and deploy end to end, dev and staging deploy and publish without asking, production waits on one owner GitHub Environment approval, secret values stay with the owner; it lists every ADR it retires or amends. Boundary: decision text; the code is batch stackra-244 (STA-1395) in .github/workflows/release.yml and .agents/rules; the guard (.agents/hooks/_rules.mjs) and the settings and opencode.jsonc permission entries are owner steps listed here; the ADR index row and docs nav belong to stackra-90; the other repositories are stackra-245 (STA-1394). Runtime: documentation. Governing contract: ADR template (apps/docs/src/docs/adr/template.mdx); ADR 0012, 0013, 0017, 0025, 0030, 0119, 0170, 0193, 0230, 0293, 0325, 0453. */}
+
+<Note>
+  **Ruling note 2026-12-09.** Encore Cloud is no longer a Stackra hosting target. Since the owner's
+  rulings of 2026-12-04 Encore stays hidden behind Runway and self-hosting comes first, and Runway
+  deploys services (ADR 0542, ADR 0544). The mentions of Encore Cloud below are the decision as it
+  was written.
+</Note>
 
 <Note>
   Reserved number: 0468, the next free on every branch and worktree of stackra/core on 2026-10-28

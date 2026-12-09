@@ -1,9 +1,19 @@
 ---
 title: "0544 — Figentra Data: self-hosted managed Postgres with Runway provisioning"
 description: "Accepted 2026-12-08 by the owner · 2026-12-08"
+status: accepted
 ---
 
 {/* Stackra file contract. Purpose: ADR 0544 (Accepted 2026-12-08 by the owner, epic STA-3615), the decision that Figentra's products keep their data on Figentra Data, our own managed Postgres, instead of AWS RDS. Each region gets one Postgres 18 cluster on Hetzner, run by the open-source Pigsty bundle: Patroni and etcd for automatic failover, HAProxy services, PgBouncer, pgBackRest to Cloudflare R2, the exporters and Pigsty's extension repository. Workers reach it through Hyperdrive with caching off. Runway owns the whole database lifecycle as configuration, for the cluster (the "master") and for each app, and renders Pigsty's declarative inventory as the one source of truth. The page records the provisioning contract the build lanes implement: four ports (DatabaseCluster, DatabaseProvisioner, HyperdriveConfigs, DatabaseBackups) beside the existing VaultWriter, their drivers, the two runway.yaml schemas and the `runway data` commands. It also covers failure, backup and restore, region pinning later, and what replaces each RDS part. It amends ADR 0160 decision 2, 0186 decision 4, 0238 decision 1, 0473 decision 1, 0493 decisions 2 and 4, and 0532 decision 3. Boundary: decision text only; no code ships with it. The build is STA-3616 to STA-3620 with the research issues STA-3627 to STA-3658 (STA-3621 is the later GCC region). Runtime: docs. Governing contract: ADR template (apps/docs/src/docs/adr/template.mdx); ADR 0160, 0186, 0238, 0259, 0353, 0468, 0473, 0493, 0517, 0523, 0525, 0532, 0541, 0542. */}
+
+<Note>
+  **Ruling note 2026-12-09.** The context below lists RDS through Pulumi
+  ([0493](/adr/0493-runway-resources-and-workloads-one-runway-provisions-the-product-runtime)) and
+  Encore Cloud creating the database in our AWS account
+  ([0517](/adr/0517-where-services-and-their-resources-run)) as the paths this ADR replaces. They
+  are history, not options: the owner no longer uses AWS, and Encore Cloud is not a Stackra hosting
+  target. Runway provisions the database on Figentra Data through OpenTofu.
+</Note>
 
 <Note>
   Proposed and accepted on 2026-12-08 (epic STA-3615) from three owner orders of that day. The first: "go 100% with

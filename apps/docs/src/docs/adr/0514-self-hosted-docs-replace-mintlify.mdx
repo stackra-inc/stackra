@@ -1,6 +1,8 @@
 ---
 title: "0514 — Self-hosted open-source docs: Fumadocs on a Cloudflare Worker replaces Mintlify"
 description: "Accepted, amended by 0521 · 2026-11-02; amended 2026-11-09"
+status: accepted
+supersedes: ["0002", "0299"]
 ---
 
 {/* Stackra file contract. Purpose: ADR 0514, the owner's decision that every Figentra docs site is self-hosted Fumadocs on a Cloudflare Worker with static assets, deployed through Runway; each repository writes its docs in `docs/`, each product release publishes a `@figentra/<product>-docs` package, the API reference comes from the ADR 0511 contract packages, and the docs.figentra.com hub depends on every docs package. Boundary: decision text only; the hub, the Runway provider and the per-repository migrations are built by their own issues. Runtime: documentation. Governing contract: ADR template; ADR 0002, 0039, 0165, 0284, 0289, 0299, 0453, 0468, 0511. */}

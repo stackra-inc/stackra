@@ -1,6 +1,7 @@
 ---
 title: "0472 — Server-side consent: a signed, short-lived consent snapshot travels with server calls"
 description: "Accepted · 2026-10-28"
+status: accepted
 ---
 
 {/* Stackra file contract. Purpose: ADR 0472 (Accepted 2026-10-28, owner decision 3 of the data-layer questionnaire), amending ADR 0298 decision 6 so that a signed, short-lived `ConsentSnapshot` of the visitor's decision travels with API calls and analytics ingest batches, and every server-side analytics, conversion or audience send checks it. Boundary: decision text only, as a new ADR file; the code is batch stackra-404 (`@stackra/consent`, `@stackra/actions`), and the senders that depend on it are stackra-410, stackra-412, stackra-415 and stackra-419; the forward Note on ADR 0298, the ADR index row and the docs nav belong to the integration batch. Runtime: documentation. Governing contract: ADR template (apps/docs/src/docs/adr/template.mdx); ADR 0134, 0138, 0141, 0189, 0297, 0298; notes handover/gap-analysis/data-layer (analytics-tracking.md gap 4, DECISIONS.md 3). */}

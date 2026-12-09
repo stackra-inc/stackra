@@ -137,7 +137,7 @@ the control today and the open work, and the package's ASVS level.
 
 - **Your own services and their data.** A service you build keeps its own `docs/threat-model.md` in the same template
   (constitution, threat model template) for what it adds.
-- **The hosting accounts.** Encore Cloud, AWS, GCP and Cloudflare accounts, their IAM and network rules are the
+- **The hosting accounts.** The AWS, GCP and Cloudflare accounts (and the Compose hosts Runway deploys to), their IAM and network rules are the
   deployment's. The infrastructure packages (`@stackra/infra-*`) declare them; operator access is break-glass only
   ([0188](/adr/0188-operator-access-and-the-encryption-key-hierarchy)).
 - **How a package version reaches you.** Provenance, signatures and the SBOM are on the [security overview](/customers/security).

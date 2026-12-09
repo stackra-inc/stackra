@@ -1,9 +1,16 @@
 ---
 title: "0453 — The Stackra registry: one npm-compatible store on Cloudflare for packages, skills, agents, MCP servers and plugins, with our own licence engine"
 description: "Accepted, amended by 0461, 0514, 0522, 0527 · 2026-10-27 · amended 2026-11-26 (registry.figentra.com, packs)"
+status: accepted
 ---
 
 {/* Stackra file contract. Purpose: ADR 0453, the Stackra registry: its host, the workers/registry member, the R2, D1 and KV split, the npm protocol surface, CI-only publish through GitHub OIDC, integrity and registry signatures, the read rules of the @stackra and @stackra-pro scopes, the `stackra.kind` values and the catalogue API, the licence model and the OS billing hook, the optional npmjs mirror and the retirement of npm.figentra.com. Boundary: decision text only; the Worker is built by stackra-182, the licence engine by stackra-183, the CLI kinds by stackra-184, the release and template switch by stackra-185. Runtime: documentation. Governing contract: ADR template (apps/docs/src/docs/adr/template.mdx); ADR 0024, 0077, 0173, 0177, 0178, 0284, 0316, 0349; STA-1333. Amendment note from ADR 0461 added by stackra-90 (2026-10-28). */}
+
+<Note>
+  **Ruling note 2026-12-09.** Figentra Flow (`fflow`) is retired everywhere (the owner's ruling of
+  2026-12-04, recorded in ADR 0547): no `.flow/` folder, no Flow commands, a plain `git worktree`.
+  The mentions of Flow below are the decision as it was written.
+</Note>
 
 <Note>
   Amended 2026-11-06 by [0527](/adr/0527-operated-workers-and-namespaces-as-data) (repo standards):

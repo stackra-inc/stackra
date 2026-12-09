@@ -1,7 +1,7 @@
 /**
  * Stackra file contract:
  * Purpose: `configFindings(context)`, the `config` phase of `stackra check`: JSON versus JSONC versus YAML, YAML flow
- *          mappings (each file must also parse), `.stackra/` in `.gitignore`, golden files git would ignore (STA-1807), the ADR number register (STA-1732), the ADR index and the ADR links of customer pages (STA-2851), mise npm pins that match the catalogs (STA-1865), gen tasks that carry STACKRA_GEN_STRICT, a current `.agents/constitution.md`, the skill and agent source rules (STA-2098 H6), and an upgrade note for every breaking `@stackra/*` release (STA-2835).
+ *          mappings (each file must also parse), `.stackra/` in `.gitignore`, golden files git would ignore (STA-1807), the ADR number register (STA-1732), the ADR index, the ADR frontmatter status (STA-3943), the ADR links of customer pages (STA-2851) and the retired-terms lint (STA-3945, STA-3947), mise npm pins that match the catalogs (STA-1865), gen tasks that carry STACKRA_GEN_STRICT, a current `.agents/constitution.md`, the skill and agent source rules (STA-2098 H6), and an upgrade note for every breaking `@stackra/*` release (STA-2835).
  * Boundary: reads the listed files; returns findings and never prints.
  * Runtime: node
  * Governing contract: the YAML standard (STA-299); ADR 0295 (decision 5); STA-1732; ADR 0013 (decision 5); STA-2851.
@@ -11,12 +11,16 @@ import { join } from "node:path";
 
 import { ADR_INDEX_PATH } from "#node/constants/adr-index-path.constant";
 import { ADR_PAGE_PATH } from "#node/constants/adr-page-path.constant";
+import { RETIRED_TERMS_PATH } from "#node/constants/retired-terms-path.constant";
+import { USER_DOC_PAGE } from "#node/constants/user-doc-page.constant";
 import { agentSourceFindings } from "#node/functions/agent-source-findings.function";
+import { checkAdrFrontmatter } from "#node/functions/check-adr-frontmatter.function";
 import { checkAdrIndex } from "#node/functions/check-adr-index.function";
 import { checkAdrNumbers } from "#node/functions/check-adr-numbers.function";
 import { checkCustomerAdrLinks } from "#node/functions/check-customer-adr-links.function";
 import { checkGenStrictEnv } from "#node/functions/check-gen-strict-env.function";
 import { checkGitignore } from "#node/functions/check-gitignore.function";
+import { checkRetiredTerms } from "#node/functions/check-retired-terms.function";
 import { checkJsonConfigs } from "#node/functions/check-json-configs.function";
 import { checkToolPins } from "#node/functions/check-tool-pins.function";
 import { checkVitestPair } from "#node/functions/check-vitest-pair.function";
@@ -55,6 +59,10 @@ export function configFindings(context: RepoContext): RawFinding[] {
   const docs: TextFile[] = files
     .filter((path) => ADR_PAGE_PATH.test(path) || CUSTOMER_PAGE.test(path))
     .map((path) => ({ path, text: readFileSync(join(root, path), "utf8") }));
+  // The retired-terms lint also reads the user-doc pages (a docs page outside `adr/`).
+  const userDocs: TextFile[] = files
+    .filter((path) => USER_DOC_PAGE.test(path))
+    .map((path) => ({ path, text: readFileSync(join(root, path), "utf8") }));
   return [
     ...of("json-configs", checkJsonConfigs(files)),
     ...files
@@ -80,7 +88,12 @@ export function configFindings(context: RepoContext): RawFinding[] {
       checkAdrNumbers(files, existsSync(numbers) ? readFileSync(numbers, "utf8") : undefined),
     ),
     ...of("adr-index", checkAdrIndex(docs, readIf(join(root, ADR_INDEX_PATH)), readIf(numbers))),
+    ...of("adr-frontmatter", checkAdrFrontmatter(docs)),
     ...of("customer-adr-links", checkCustomerAdrLinks(docs)),
+    ...of(
+      "retired-terms",
+      checkRetiredTerms([...docs, ...userDocs], readIf(join(root, RETIRED_TERMS_PATH))),
+    ),
     ...of(
       "tool-pins",
       checkToolPins(readIf(join(root, "mise.toml")), readIf(join(root, "pnpm-workspace.yaml"))),

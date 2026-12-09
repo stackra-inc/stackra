@@ -1,9 +1,19 @@
 ---
 title: "0502 — Spec tiers and approval stops"
-description: "Accepted · 2026-10-31"
+description: "Superseded by 0547 · 2026-12-09 (was Accepted · 2026-10-31)"
+status: superseded
+supersededBy: ["0547"]
 ---
 
 {/* Stackra file contract: Purpose: the decision record that every change takes one of four spec tiers (trivial, small, feature, big), that the lane check computes a minimum tier from the diff and refuses a lower declared one, and that feature and big specs stop for an approval recorded in their Status. Boundary: decision text only; the code is @stackra/repo-checks' spec checks, core's plan-gate hook and Vellum's gate (STA-1721). Runtime: docs. Governing contract: ADR template; ADR 0120, 0362, 0282, 0421. */}
+
+<Note>
+  **Ruling note 2026-12-09.** Superseded by
+  [0547](/adr/0547-flow-and-the-spec-gate-are-retired-and-adr-status-is-machine-readable): The spec
+  gate and the tiers are retired, with no hook. The rule stays written in `AGENTS.md`: no code
+  without an answered questionnaire and a plan
+  ([0362](/adr/0362-no-code-without-an-answered-questionnaire-and-a-plan)). This page is history.
+</Note>
 
 <Note>
   Accepted (STA-1721); the owner approved it on 2026-10-31. Amends

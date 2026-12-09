@@ -1,0 +1,37 @@
+# Stackra file contract:
+# Purpose: the register of retired terms (STA-3945, STA-3947): each term an Accepted ADR or a user-doc page may no
+#          longer name as if it were in force, the pattern that finds it, and the sentence a ruling note on an Accepted
+#          ADR says about it. `stackra check` (config phase, rule `retired-terms`) refuses an Accepted ADR that names
+#          one without a "Ruling note YYYY-MM-DD", and a user-doc page outside `adr/` and `customers/upgrading/` that
+#          names one on a line that does not say it is retired, removed, replaced or no longer.
+#          `node tools/scripts/adr-frontmatter.mjs --rulings --write` writes the standard note from `ruling`.
+# Boundary: data only. A term is added in the pull request that retires it. `pattern` is a JavaScript regular
+#           expression, `flags` its optional flags (`g` and `y` are ignored). The word ADR texts use for the thing is
+#           matched, not the thing: "Encore" alone is not retired (the framework stays, ADR 0542 and 0544).
+# Runtime: repository data
+# Governing contract: ADR 0547; STA-3945; STA-3947.
+
+- id: encore-cloud
+  label: Encore Cloud
+  pattern: "Encore Cloud"
+  ruling: >-
+    Encore Cloud is no longer a Stackra hosting target. Since the owner's rulings of 2026-12-04 Encore stays hidden
+    behind Runway and self-hosting comes first, and Runway deploys services (ADR 0542, ADR 0544). The mentions of
+    Encore Cloud below are the decision as it was written.
+
+- id: figentra-flow
+  label: Figentra Flow
+  pattern: 'Figentra Flow|fflow|figentra-flow|\.flow/|flow\.config\.json'
+  ruling: >-
+    Figentra Flow (`fflow`) is retired everywhere (the owner's ruling of 2026-12-04, recorded in ADR 0547): no `.flow/`
+    folder, no Flow commands, a plain `git worktree`. The mentions of Flow below are the decision as it was written.
+
+- id: spec-gate
+  label: the spec gate
+  pattern: "spec[ -]gate|spec:gate|spec:trace"
+  flags: i
+  ruling: >-
+    The spec gate is retired (the owner's ruling of 2026-12-04, recorded in ADR 0547): `stackra spec gate` and
+    `stackra spec trace` print a notice and check nothing until they are removed in 0.37.0. The written rule, no code
+    without an answered questionnaire and a plan, stays. The mentions of the gate below are the decision as it was
+    written.

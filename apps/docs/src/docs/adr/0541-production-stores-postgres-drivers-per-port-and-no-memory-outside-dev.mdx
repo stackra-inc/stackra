@@ -1,6 +1,7 @@
 ---
 title: "0541 — Production stores: a Postgres driver per port, tenant isolation that fails closed, and no memory store outside dev"
 description: "Accepted · 2026-12-06"
+status: accepted
 ---
 
 {/* Stackra file contract. Purpose: ADR 0541 (Accepted 2026-12-06 by the owner's ruling, before the launch), the design of the production stores of tenancy, IAM and identity: one driver key per port in one config class per package, a Postgres driver per port, the migration layout, tenant isolation that fails closed, and the boot refusal of a memory store in a deployed environment; the first slice (tenancy directory and members), the second (tenancy profile, tokens, placement and shares), the identity slice (amendment of 2026-12-06) and the order of the rest. Boundary: decision text only; the code of the tenancy slices is packages/security/tenancy, of the identity slice packages/security/identity. Runtime: docs. Governing contract: ADR template; ADR 0014, 0159, 0188, 0208, 0210, 0239, 0263, 0266, 0294, 0296, 0327, 0476, 0495. */}

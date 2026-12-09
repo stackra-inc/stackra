@@ -46,7 +46,8 @@ describe("phase runners", () => {
       ".gitignore": "node_modules\n",
       "tools/x.json": "{}",
       "lefthook.yml": "a: { b: c }\n",
-      "apps/docs/src/docs/adr/0001-first.mdx": '---\ndescription: "Accepted · 2026-10-19"\n---\n',
+      "apps/docs/src/docs/adr/0001-first.mdx":
+        '---\ndescription: "Accepted · 2026-10-19"\nstatus: accepted\n---\n',
       "apps/docs/adr/numbers.yaml": '"0002":\n  slug: second\n  status: accepted\n',
       "apps/docs/src/docs/customers/support.mdx": "See [0009](/adr/0009-ghost).\n",
     });

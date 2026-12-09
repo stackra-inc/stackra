@@ -1,9 +1,16 @@
 ---
 title: "0523 — Humans approve policy, not instances: automated delivery end to end"
 description: "Accepted · 2026-11-03"
+status: accepted
 ---
 
 {/* Stackra file contract. Purpose: ADR 0523 (Accepted 2026-11-03), the owner's decision to take themselves out of each merge, deploy, release and secret sync: agents and pipelines act inside an owner-approved policy, and the owner approves the policy, the code that enforces it and a short list of real-world acts. Boundary: decision text only; the build is the autonomy plan (stackra-notes src/plans/autonomy-2026-11-03/PLAN.md), phases P0 to P7. Runtime: documentation. Governing contract: ADR template (apps/docs/src/docs/adr/template.mdx); ADR 0468, 0293, 0360, 0362, 0257, 0516, 0503. */}
+
+<Note>
+  **Ruling note 2026-12-09.** Figentra Flow (`fflow`) is retired everywhere (the owner's ruling of
+  2026-12-04, recorded in ADR 0547): no `.flow/` folder, no Flow commands, a plain `git worktree`.
+  The mentions of Flow below are the decision as it was written.
+</Note>
 
 <Note>
   Accepted 2026-11-03, recording the owner's decisions of that date (stackra-notes

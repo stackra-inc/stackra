@@ -1,6 +1,7 @@
 ---
 title: "0518 — An owner-row policy lets a user read their own rows across tenants under row-level security"
 description: "Accepted · 2026-11-02"
+status: accepted
 ---
 
 {/* Stackra file contract. Purpose: ADR 0518, a second row-level security policy that a tenant-owned table may opt into, letting a signed-in user read the rows about themselves in every tenant they belong to (their memberships first), through queries that declare an owner-row read, run read-only and with no tenant, while every write stays tenant-scoped. Boundary: decision text only; the build is STA-1964. Runtime: documentation. Governing contract: ADR template (apps/docs/src/docs/adr/template.mdx); ADR 0239, 0495, 0210, 0211, 0212, 0098. */}

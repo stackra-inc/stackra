@@ -1,9 +1,18 @@
 ---
 title: "0536 — @stackra/agents owns the spec gate, the trace and the agent sync; Figentra Flow keeps the workflow commands"
 description: "Proposed · 2026-11-30"
+status: proposed
 ---
 
 {/* Stackra file contract: Purpose: ADR 0536 (Proposed 2026-11-30, STA-2941), the decision that `@stackra/agents` holds ADR 0502's spec gate and trace and writes every AI tool's files from `.agents/`, replacing Figentra Flow for those three jobs, while Figentra Flow stays a pinned dev dependency for the development workflow commands until they are ported. Boundary: decision text only; the code is packages/developer/agents and packages/developer/cli. Runtime: docs. Governing contract: ADR template; ADR 0016, 0282, 0502, 0503, 0510. */}
+
+<Note>
+  **Ruling note 2026-12-09.** Amended by
+  [0547](/adr/0547-flow-and-the-spec-gate-are-retired-and-adr-status-is-machine-readable). The gate
+  and the trace are retired with Figentra Flow (the owner's ruling of 2026-12-04), so decision 1 no
+  longer holds for them. `.agents/` as the one source and `stackra agents sync` (decisions 2 and 3)
+  stand. This page stays Proposed until its remaining questions are closed.
+</Note>
 
 <Note>
   Proposed on 2026-11-30 (STA-2941, the Stackra production-readiness drive, item CL.3); the CTO

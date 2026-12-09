@@ -1,6 +1,7 @@
 ---
 title: "0465 — One store per job: storage, vectors and Sentry merged; audit and column encryption kept apart"
 description: "Accepted · 2026-10-28"
+status: accepted
 ---
 
 {/* Stackra file contract. Purpose: ADR 0465 (Accepted 2026-10-28, owner decision D10, the gap-analysis redundancy cleanup), recording which overlapping stores were merged (media's MediaDisk into FileSystem, ai.embeddings into search's VectorIndex, logger's Sentry DSN and error rate into SentryConfig), which stay separate and why (the action AuditTrail and the access log; model EncryptedFields and ai ScopeKeyCast), and two naming rules (test doubles, lint-rule homes). Boundary: decision text; the code is batch stackra-226 (STA-1384) in packages/data/{filesystem,media,search}, packages/application/ai, packages/foundation/{errors,logger}; the ADR index row belongs to stackra-90, which on 2026-10-28 restated the gen consequence once gen's MediaLibrary binding named FileSystem (the Consequences no longer name MediaDisk). Runtime: documentation. Governing contract: ADR template (apps/docs/src/docs/adr/template.mdx); ADR 0100, 0160, 0184, 0188, 0212, 0222, 0234, 0266, 0269, 0300, 0409; notes handover/gap-analysis (data R2 and R5, security-identity redundancy 1, devx-ops R1, R4 and R6, cross-redundancy 19). */}

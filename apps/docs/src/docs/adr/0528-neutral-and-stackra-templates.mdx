@@ -1,9 +1,16 @@
 ---
 title: "0528 — Two templates named after Flow's presets: neutral and stackra"
 description: "Accepted · 2026-11-06"
+status: accepted
 ---
 
 {/* Stackra file contract. Purpose: ADR 0528 (Accepted 2026-11-06, STA-2199), the owner's decision that there are two repository templates, named after Figentra Flow's presets: figentra/neutral-template (layout only) and the Stackra template (a Stackra product), that fflow init clones the template its preset names, and that every repository is checked against one of them. Boundary: decision text only; the template work is STA-2202 and STA-2205, Flow's part STA-2210. Runtime: documentation. Governing contract: ADR template (apps/docs/src/docs/adr/template.mdx); ADR 0126, 0503, 0526. */}
+
+<Note>
+  **Ruling note 2026-12-09.** Figentra Flow (`fflow`) is retired everywhere (the owner's ruling of
+  2026-12-04, recorded in ADR 0547): no `.flow/` folder, no Flow commands, a plain `git worktree`.
+  The mentions of Flow below are the decision as it was written.
+</Note>
 
 <Note>
   Accepted 2026-11-06, recording the owner's "agree all" to the repo-standards decisions of that

@@ -1,9 +1,16 @@
 ---
 title: "0534 — GitHub repository metadata is a standard, kept as code"
 description: "Accepted · 2026-11-09"
+status: accepted
 ---
 
 {/* Stackra file contract. Purpose: ADR 0534 (Accepted 2026-11-09, STA-2115), the owner's standard for every figentra repository's GitHub metadata (description, topics, homepage, default branch, license, visibility) and where it is kept as code. Boundary: decision text only; the rows live in figentra/infra estate/repos.mjs and the github stack. Runtime: documentation. Governing contract: ADR template (apps/docs/src/docs/adr/template.mdx); ADR 0514, 0522, 0525, 0532. */}
+
+<Note>
+  **Ruling note 2026-12-09.** Figentra Flow (`fflow`) is retired everywhere (the owner's ruling of
+  2026-12-04, recorded in ADR 0547): no `.flow/` folder, no Flow commands, a plain `git worktree`.
+  The mentions of Flow below are the decision as it was written.
+</Note>
 
 ## Context
 

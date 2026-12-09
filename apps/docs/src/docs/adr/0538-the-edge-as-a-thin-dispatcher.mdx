@@ -1,6 +1,7 @@
 ---
 title: "0538 — The edge as a thin dispatcher: Cloudflare-native perimeter, Workers for Platforms and asymmetric identity tokens"
 description: "Proposed · 2026-11-25"
+status: proposed
 ---
 
 {/* Stackra file contract. Purpose: ADR 0538 (Proposed 2026-11-25, STA-2793), the proposal that the edge becomes a thin dispatcher: Cloudflare configuration applied by Runway does every request-only check, the host lookup stays KV first, one platform dispatch Worker with no product code routes to app Workers per product and surface in a Workers for Platforms dispatch namespace, releases are script names that Runway rolls out and back, identity to the API is a short-lived asymmetric token, the origin lock stays, and residency is region-first; it amends ADR 0437 decisions 2.5, 2.6, 2.7, 4 and 9 and the host lookup by a Note there. Boundary: decision text only; nothing may rely on it until it is Accepted, and no code ships with it. Runtime: docs. Governing contract: ADR template (apps/docs/src/docs/adr/template.mdx); ADR 0276, 0284, 0297, 0436, 0437. */}

@@ -1,9 +1,19 @@
 ---
 title: "0503 — Figentra Flow runs the development workflow"
-description: "Accepted, amended by 0522, 0536 · 2026-11-01"
+description: "Superseded by 0547 · 2026-12-09 (was Accepted, amended by 0522, 0536 · 2026-11-01)"
+status: superseded
+supersededBy: ["0547"]
 ---
 
 {/* Stackra file contract: Purpose: the decision record that Figentra Flow moves every change from spec to release (spec, approval, worktree, gate, land, release, ship, status, clean), that stackra testbed runs the checks on the CI boxes, that runway deploys and only the owner promotes, that GitHub keeps the Release workflow and one required check posted by the gate bot, that land squashes, and that worktrees live only inside their repository. Boundary: decision text only; the code is figentra/flow (STA-1729). Runtime: docs. Governing contract: ADR template; ADR 0282, 0502, 0453, 0293. */}
+
+<Note>
+  **Ruling note 2026-12-09.** Superseded by
+  [0547](/adr/0547-flow-and-the-spec-gate-are-retired-and-adr-status-is-machine-readable): Figentra
+  Flow is retired, and plain `git worktree` replaces `figentra-flow start`. The one required check
+  on `main` is the repository CI gate, as decision 3 of its amendment of 2026-11-04 and
+  [0523](/adr/0523-humans-approve-policy-not-instances) say. This page is history.
+</Note>
 
 <Note>Vellum is now Figentra Flow (renamed 2026-11-01).</Note>
 

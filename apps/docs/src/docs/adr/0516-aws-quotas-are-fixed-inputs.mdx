@@ -1,6 +1,7 @@
 ---
 title: "0516 — AWS quotas are fixed inputs: every footprint fits them, and no quota increase without the owner"
 description: "Accepted · 2026-11-02"
+status: accepted
 ---
 
 {/* Stackra file contract. Purpose: ADR 0516, the owner's rule that AWS service quotas are fixed inputs: every AWS footprint (the testbed, the ci-boxes, deploys, image builds) is designed to fit the quotas as they stand, plans read the quotas read-only and size to them, and no agent requests or suggests a quota increase without the owner's explicit confirmation. Boundary: decision text only; the testbed resize and the checks are built by their own issues. Runtime: documentation. Governing contract: ADR template; ADR 0484, 0468, 0171. */}

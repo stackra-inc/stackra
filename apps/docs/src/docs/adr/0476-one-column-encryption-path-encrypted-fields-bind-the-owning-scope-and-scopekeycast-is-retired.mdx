@@ -1,6 +1,7 @@
 ---
 title: "0476 — One column-encryption path: EncryptedFields bind the owning scope, and ScopeKeyCast is retired"
 description: "Accepted · 2026-10-29"
+status: accepted
 ---
 
 {/* Stackra file contract. Purpose: ADR 0476 (Accepted 2026-10-29, owner decision 12 of the data-layer questionnaire, "merge encryption paths"), under ADR 0465 decision 5: `HasEncryptedFields({ scope })` binds each sealed value to the scope that owns its row, the ai tables move onto it, and `ScopeKeyCast` of `@stackra/ai` is removed. Boundary: decision text only; the code is batch stackra-330 (STA-1466) in packages/data/model and packages/application/ai; the ADR index row belongs to the docs owner. Runtime: documentation. Governing contract: ADR template (apps/docs/src/docs/adr/template.mdx); ADR 0465, 0188, 0100, 0173, 0212; notes handover/gap-analysis/data-layer (governance.md gap 8, DECISIONS.md 12). */}

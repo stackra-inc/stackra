@@ -1,9 +1,17 @@
 ---
 title: "0473 — Connection pooling: a managed proxy per cloud, a pool budget per service, and a direct URL for session tools"
 description: "Accepted · 2026-10-28"
+status: accepted
 ---
 
 {/* Stackra file contract. Purpose: ADR 0473 (Accepted 2026-10-28, owner decision 5 of the data-layer questionnaire), closing ADR 0238 implementation notes 2 and 3: the connection proxy per cloud, how a service's runway pool budget becomes the pool of each instance, and the direct URL the session-mode tools use; the note of 2026-11-26 (STA-1716) adds the connection gate and a share of at least two. Boundary: decision text only; the code is batch stackra-254 (`@stackra/database`, `@stackra/gen`, `@stackra/runway`, the infra READMEs). Runtime: documentation. Governing contract: ADR template (apps/docs/src/docs/adr/template.mdx); ADR 0238, 0159, 0136, 0168, 0296; notes handover/gap-analysis/data-layer (database-migrations.md gap 11, scale-performance.md gap 6, DECISIONS.md 5). */}
+
+<Note>
+  **Ruling note 2026-12-09.** Encore Cloud is no longer a Stackra hosting target. Since the owner's
+  rulings of 2026-12-04 Encore stays hidden behind Runway and self-hosting comes first, and Runway
+  deploys services (ADR 0542, ADR 0544). The mentions of Encore Cloud below are the decision as it
+  was written.
+</Note>
 
 <Note>
   Reserved number: 0473, assigned to batch stackra-254 (STA-1409) for the data-layer wave 3 round of

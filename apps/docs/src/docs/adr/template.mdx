@@ -20,8 +20,23 @@ product took by mistake is `external` in the register and has no page here.
 | Rejected           | Decided against. A Revival trigger says what would change that.                |
 | Superseded by NNNN | Replaced. The page stays, points forward, and the replacement points back.     |
 
-Supersession happens in the same commit: the new ADR lists `Supersedes: NNNN`, the old ADR's status becomes
-`Superseded by NNNN`, and the index row changes. A decision is never silently reversed.
+Supersession happens in the same commit: the new ADR lists `Supersedes: NNNN` and `supersedes: ["NNNN"]` in its
+frontmatter, the old ADR's status becomes `Superseded by NNNN` with `status: superseded` and `supersededBy: ["NNNN"]`,
+and the index row changes. A decision is never silently reversed.
+
+## Machine-readable status
+
+Every page states its status in frontmatter as well as in the description (ADR 0547): `status` is one of `proposed`,
+`accepted`, `deferred`, `rejected` or `superseded`, in lower case, and must match the word the description opens with;
+`supersedes` and `supersededBy` are lists of quoted four-digit numbers, written on both sides of a supersession
+(`stackra check`, rule `adr-frontmatter`). `node tools/scripts/adr-frontmatter.mjs --write` backfills a page that lacks
+them. A decision that only partly changes is amended, not superseded: keep it `accepted`, add a dated note, and name
+the amending ADR in the index row.
+
+A later ruling that retires something an Accepted ADR names (Encore Cloud, Figentra Flow, the spec gate;
+`apps/docs/adr/retired-terms.yaml`) is recorded on that page as a `Ruling note YYYY-MM-DD` at the top (rule
+`retired-terms`; `node tools/scripts/adr-frontmatter.mjs --rulings --write` writes the standard one). The page is not
+otherwise rewritten.
 
 ## The template
 
@@ -29,6 +44,8 @@ Supersession happens in the same commit: the new ADR lists `Supersedes: NNNN`, t
 ---
 title: "NNNN — Title"
 description: "Accepted · YYYY-MM-DD"
+status: accepted
+supersedes: ["NNNN"] # only when it replaces an ADR; the replaced page gets supersededBy
 ---
 
 ## Context

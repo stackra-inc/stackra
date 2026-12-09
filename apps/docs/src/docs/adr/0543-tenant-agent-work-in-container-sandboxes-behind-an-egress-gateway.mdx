@@ -1,6 +1,7 @@
 ---
 title: "0543 — Tenant agent work runs in container sandboxes, behind an egress gateway"
 description: "Proposed · 2026-12-07"
+status: proposed
 ---
 
 {/* Stackra file contract. Purpose: ADR 0543 (Proposed 2026-12-07, STA-3538 and STA-3539), the proposal that an agent acting for a tenant may run its work in a container sandbox: one SandboxHost port in @stackra/sandbox with Cloudflare Containers first, Daytona as the fallback and Docker for local runs and tests, every tenant sandbox behind the egress gateway (allow-list, credentials added outside the sandbox, one access-log entry per request), limits and plans as data; it amends ADR 0154 decisions 1 and 3, ADR 0287 decisions 1, 2 and 6 and the microVM row of ADR 0227. Boundary: decision text only; nothing may rely on it until it is Accepted, and no code ships with it. Runtime: docs. Governing contract: ADR template (apps/docs/src/docs/adr/template.mdx); ADR 0154, 0227, 0287, 0308, 0492. */}

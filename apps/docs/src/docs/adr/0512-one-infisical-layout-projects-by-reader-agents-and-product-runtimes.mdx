@@ -1,9 +1,17 @@
 ---
 title: "0512 — One Infisical layout: projects by reader, one agents vault, product runtimes"
-description: "Proposed · 2026-11-01"
+description: "Accepted · 2026-12-09 (was Proposed · 2026-11-01)"
+status: accepted
 ---
 
 {/* Stackra file contract. Purpose: ADR 0512, the one Infisical layout every Figentra repository follows: a project per reader for shared CI, deploy, registry and gate secrets, one `agents` vault for agents and developers, and a project per product holding only `/runtime/<member>`; names, environments, folders, bindings and the writers' project targeting. Boundary: decision text only; the values are the owner's, moved by hand. Runtime: documentation. Governing contract: ADR template; ADR 0009, 0173, 0257, 0371, 0484, 0493. */}
+
+<Note>
+  **Ruling note 2026-12-09.** Accepted. The owner approved the vault layout on 2026-12-05 and the
+  reader projects, the `agents` vault and the product runtime projects are live on the self-hosted
+  vault (see the 2026-12-05 note below and
+  [0525](/adr/0525-secrets-sops-and-cloud-kms-replace-infisical), amendment 2026-12-05).
+</Note>
 
 <Note>
   Proposed 2026-11-01 (STA-1867), from the owner's audit of the Figentra Technologies org on

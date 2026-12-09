@@ -1,9 +1,17 @@
 ---
 title: "0517 — Where services and their resources run"
 description: "Accepted · 2026-11-02"
+status: accepted
 ---
 
 {/* Stackra file contract. Purpose: ADR 0517, where a Stackra service and the resources it needs run in each kind of environment: Encore locally with Docker, Encore Cloud's hosted dev environment, Encore Cloud into our own AWS or GCP accounts for staging and production, a self-hosted Encore fallback built and placed by Runway, the resources Encore does not provide declared per service and placed by Runway beside Encore's, connection details as secret references, one environment as one account, region and network, Runway as the one deploy tool, and the branded surface users see. Boundary: decision text only; what is built today is in the Runway inventory of 2026-11-02 (stackra-notes plans/runway-inventory-2026-11-02), and the build follows its completion plan. Runtime: documentation. Governing contract: ADR template; ADR 0091, 0124, 0171, 0173, 0186, 0227, 0289, 0296, 0352, 0468, 0516. */}
+
+<Note>
+  **Ruling note 2026-12-09.** Encore Cloud is no longer a Stackra hosting target. Since the owner's
+  rulings of 2026-12-04 Encore stays hidden behind Runway and self-hosting comes first, and Runway
+  deploys services (ADR 0542, ADR 0544). The mentions of Encore Cloud below are the decision as it
+  was written.
+</Note>
 
 <Note>
   Accepted by the owner on 2026-11-02 (STA-1965), with the branded surface (decisions 11 to 14). The

@@ -1,6 +1,7 @@
 ---
 title: "0496 — Settings is a foundation package, each module declares its own group, a device level, and every UI configuration is a runtime setting"
 description: "Accepted · 2026-10-31"
+status: accepted
 ---
 
 {/* Stackra file contract: Purpose: the decision record that @stackra/settings moves to the foundation category with no ui or icons dependency, that its forms move to a new @stackra/settings-ui, that each module declares its own settings group (identity owns `account`, theming owns `appearance`, `motion` and `accessibility`, panel owns `layout` and `help`, shortcuts owns `shortcuts`), that a device level and client-side resolution are added, that the identity service stores every person-preference group, that every UI configuration is a runtime setting editable from the dashboard, and that themes built in Theme Studio are tenant or platform records. Boundary: decision text only; the code is @stackra/settings, @stackra/settings-ui, @stackra/identity, @stackra/theming, @stackra/panel, @stackra/shortcuts and gen (STA-1371). Runtime: docs. Governing contract: ADR template; ADR 0003, 0044, 0077, 0080, 0108, 0127, 0146, 0192, 0213, 0294, 0302, 0307, 0320, 0359, 0370, 0420. */}

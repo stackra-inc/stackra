@@ -1,6 +1,7 @@
 ---
 title: "0495 — Every call and background unit runs in a transaction-local isolation context; session-level settings are forbidden"
 description: "Proposed · 2026-10-31"
+status: proposed
 ---
 
 {/* Stackra file contract: Purpose: the decision record that every action and query call, and every background unit (queue job, outbox relay and inbox delivery, workflow step, scheduled run), runs inside a transaction whose app.scope_* and app.tenant_id settings are set transaction-locally from the verified actor through the CallIsolation port, that session-level settings of app.* are forbidden, and what RDS Proxy does with transaction-local set_config. Boundary: decision text only; the code is STA-1699. Runtime: docs. Governing contract: ADR template; ADR 0239, 0347, 0210, 0327, 0473, 0098, 0138. */}
