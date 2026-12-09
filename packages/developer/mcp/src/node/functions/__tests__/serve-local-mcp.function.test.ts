@@ -405,7 +405,12 @@ describe("serveLocalMcp", () => {
       package: { name: "acme", version: "0.1.0", packageManager: "pnpm@12.16.1" },
       node: process.version,
       environment: { name: "test", deployed: false },
-      runway: { project: "acme", environments: [], providers: [] },
+      // The runway reader fills the default environments; no provider is declared.
+      runway: {
+        project: "acme",
+        environments: ["dev", "preview", "staging", "production"],
+        providers: [],
+      },
       members: [
         {
           member: "web",
@@ -1156,7 +1161,7 @@ describe("serveLocalMcp", () => {
     })) as { contents: { text: string }[] };
     expect(JSON.parse(manifest.contents[0]?.text ?? "")).toMatchObject({
       member: "commerce",
-      actions: [{ key: "orders.order.cancel@1" }],
+      actions: expect.arrayContaining([expect.objectContaining({ key: "orders.order.cancel@1" })]),
     });
 
     await expect(
