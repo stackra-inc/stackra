@@ -96,6 +96,7 @@
     "@stackra/database": "workspace:*",
     "@stackra/errors": "workspace:*",
     "@stackra/iam": "workspace:*",
+    "@stackra/transport": "workspace:*",
     "@stackra/validation": "workspace:*",
     "zod": "catalog:"
   },

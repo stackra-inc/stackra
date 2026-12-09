@@ -3,7 +3,8 @@
  * Purpose: `MEDIA_CONFIG_SCHEMA`, the zod schema this package ships for `MediaConfig` (exported as `MediaConfig$`): the
  *          client's uploader, how long a signed upload and a resumable (tus) upload stay valid, where the HTTP and tus
  *          uploaders ask for one, the tus server with its chunk size and retry pauses, the tus hook password slot, the
- *          malware scanner, the in-region OCR service, the C2PA signing slot and the running environment. A
+ *          malware scanner, the in-region OCR service, the C2PA signing slot and the running environment, and the two
+ *          timeouts of the client's upload calls (`requestTimeout`, `uploadTimeout`, ADR 0260 amendment 2026-12-09). A
  *          deployed environment (`isDeployedEnvironment` of @stackra/config: `preview`, `staging`, `production`)
  *          refuses the `memory` scanner, which calls every file but the EICAR test file clean, so `buildConfig` (and
  *          with it boot) fails with `ConfigInvalidError` naming `scanner` (STA-669).
@@ -21,10 +22,11 @@
  * Governing contract: ADR 0294 (decision 26: a package ships its own `X$`); ADR 0173 (no secret values in config);
  *                     ADR 0222 (an unscanned file is never served); ADR 0266 (decision 2: a memory driver never reaches
  *                     a deployment); ADR 0296 (amendment 2026-11-26: the environment comes from the runtime only);
- *                     STA-2844; STA-669.
+ *                     STA-2844; STA-669; ADR 0260 (amendment 2026-12-09, STA-3923).
  */
 import { isDeployedEnvironment, StackraEnvironment } from "@stackra/config";
 import { Duration, Enum } from "@stackra/contracts";
+import { isOutboundTimeout, OUTBOUND_DEFAULTS } from "@stackra/transport";
 import { z } from "zod";
 
 import { C2PA_ALGORITHMS } from "#core/constants/c2pa-algorithms.constant";
@@ -51,6 +53,25 @@ const UPLOAD_LIFETIME = z.string().transform((text, context): Duration => {
   return z.NEVER;
 });
 
+/**
+ * How long a request that carries file bytes waits for its response headers: 5 minutes, the longest a configuration
+ * may set (`OUTBOUND_DEFAULTS.maxTimeout`). A response comes only after the whole body has been sent, so the wait is
+ * the upload itself: 5 minutes admits a 100 MB file at about 3 Mbit/s, and a stalled upload still ends. It is the
+ * ceiling of one signed `PUT` (the `http` uploader sends the file in one) and of one tus `PATCH` chunk.
+ */
+const UPLOAD_TIMEOUT = OUTBOUND_DEFAULTS.maxTimeout;
+
+/**
+ * A call timeout: a `Duration` above zero and at most five minutes (`isOutboundTimeout`), so a wrong value fails at
+ * boot.
+ */
+const timeout = (fallback: Duration) =>
+  z
+    .custom<Duration>(isOutboundTimeout, {
+      message: "a timeout is a Duration above zero and up to 5 minutes, such as PT10S",
+    })
+    .default(fallback);
+
 /** The shipped `MediaConfig$`. */
 export const MEDIA_CONFIG_SCHEMA = z
   .object({
@@ -59,6 +80,8 @@ export const MEDIA_CONFIG_SCHEMA = z
     resumableUploadExpiresIn: UPLOAD_LIFETIME.default(Duration.days(1)),
     uploadEndpoint: z.string().min(1).default("/api/uploads"),
     resumableUploadEndpoint: z.string().min(1).default("/api/uploads/create-resumable"),
+    requestTimeout: timeout(OUTBOUND_DEFAULTS.timeout),
+    uploadTimeout: timeout(UPLOAD_TIMEOUT),
     tus: z
       .object({
         endpoint: z.string().min(1).default("/files/"),

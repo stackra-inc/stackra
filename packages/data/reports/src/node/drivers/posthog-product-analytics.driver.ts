@@ -3,20 +3,26 @@
  * Purpose: `PosthogProductAnalyticsDriver`, the `posthog` driver of the `ProductAnalytics` port: it checks a funnel,
  *          retention or cohort query, posts it as a structured query to PostHog's query API
  *          (`POST <host>/api/projects/<projectId>/query/`) narrowed to the caller's scope, and returns counts of people.
- * Boundary: implements the port only; plain `fetch`, no vendor SDK. The personal API key is read at call time from the
+ * Boundary: implements the port only; `outboundFetch`, no vendor SDK. The personal API key is read at call time from the
  *           runtime's `SecretStore` under `reports.posthog.keySecret` (ADR 0173) and is never logged, kept or put in an
  *           error. Scope isolation: the call's `scopeId` (`ContextStorage`) is an exact filter on the event property
  *           `reports.posthog.scopeProperty`, ANDed with every series; outside a scoped call the query is refused,
  *           unless the scope property is `null` (a project holding one scope's events). The events must carry that
  *           property, which the analytics client sets (see README). Buckets fall in the PostHog project's time zone.
+ *           The query waits `reports.posthog.timeout` (30 s by default) for PostHog's response; a hang, an unreachable
+ *           PostHog and an error status are all `ProductAnalyticsUnavailableError` (the port's documented refusal),
+ *           keeping the transport's refusal (`request_timed_out`, `upstream_unreachable`, `upstream_failed` or
+ *           `upstream_refused`) as its cause. A `POST` without an `Idempotency-Key` is sent once.
  * Runtime: node
  * Governing contract: ADR 0163 (decision 5 as amended 2026-10-28: PostHog the first driver); ADR 0190 (decision 2);
  *                     ADR 0173 (secrets from the runtime secret store); ADR 0323 (scope isolation); ADR 0142; ADR 0294
- *                     (decisions 16 and 17).
+ *                     (decisions 16 and 17); ADR 0260 (amendment 2026-12-09, STA-3923).
  */
 import type { ContextStorage } from "@stackra/actions/contracts";
 import type { SecretStore } from "@stackra/config/contracts";
 import { Driver } from "@stackra/container";
+import { isRefusal } from "@stackra/errors";
+import { outboundFetch, RequestTimedOutError, requireOk } from "@stackra/transport";
 
 import { ProductAnalytics } from "#contracts/ports/product-analytics.port";
 import type { CohortQuery } from "#contracts/types/cohort-query.type";
@@ -34,9 +40,9 @@ import { posthogResultOf } from "#node/functions/posthog-result-of.function";
 import type { PosthogScope } from "#node/types/posthog-scope.type";
 import type { ProductAnalyticsCall } from "#node/types/product-analytics-call.type";
 
-/** Throws the refusal of an unanswerable query for `reason`. */
-function unavailable(reason: string): never {
-  throw ProductAnalyticsUnavailableError.create({ driver: "posthog", reason });
+/** Throws the refusal of an unanswerable query for `reason`, keeping the failure that caused it, if any. */
+function unavailable(reason: string, cause?: unknown): never {
+  throw ProductAnalyticsUnavailableError.create({ driver: "posthog", reason }, { cause });
 }
 
 /**
@@ -73,7 +79,7 @@ export class PosthogProductAnalyticsDriver extends Driver(ProductAnalytics) {
    *
    * @throws ProductAnalyticsQueryInvalidError for a malformed query.
    * @throws ProductAnalyticsScopeMissingError outside a scoped call while isolating by scope.
-   * @throws ProductAnalyticsUnavailableError when PostHog is not configured or does not answer.
+   * @throws ProductAnalyticsUnavailableError when PostHog is not configured, or does not answer in time.
    */
   async funnel(query: FunnelQuery): Promise<FunnelResult> {
     const call = { kind: "funnel", query } as const;
@@ -122,18 +128,30 @@ export class PosthogProductAnalyticsDriver extends Driver(ProductAnalytics) {
   private async ask(call: ProductAnalyticsCall): Promise<unknown> {
     checkProductAnalyticsQuery(call, this.settings.scopeProperty);
     const query = posthogQueryOf(call, this.scope());
-    const { host, projectId, keySecret } = this.settings;
+    const { host, projectId, keySecret, timeout } = this.settings;
     if (projectId === null || keySecret === null)
       unavailable("reports.posthog.projectId and reports.posthog.keySecret are not configured");
     const key = this.secrets.get(keySecret);
     if (key === undefined || key === "") unavailable(`the key secret ${keySecret} is not bound`);
     const url = `${host.replace(/\/+$/, "")}/api/projects/${projectId}/query/`;
-    const response = await fetch(url, {
+    const response = await outboundFetch(url, {
+      name: "reports.posthog",
+      timeout,
       method: "POST",
       headers: { "content-type": "application/json", authorization: `Bearer ${key}` },
       body: JSON.stringify({ query }),
-    }).catch(() => unavailable("PostHog could not be reached"));
-    if (!response.ok) unavailable(`PostHog answered ${response.status}`);
+    }).catch((error: unknown) =>
+      unavailable(
+        isRefusal(error, RequestTimedOutError)
+          ? "PostHog did not answer in time"
+          : "PostHog could not be reached",
+        error,
+      ),
+    );
+    // an error status: the transport's catalogued refusal is kept as the cause of the port's own
+    await requireOk(response).catch((error: unknown) =>
+      unavailable(`PostHog answered ${response.status}`, error),
+    );
     return (await response.json().catch(() => unavailable("PostHog answered no JSON"))) as unknown;
   }
 }

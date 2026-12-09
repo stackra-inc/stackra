@@ -3,23 +3,29 @@
  * Purpose: `DocumensoConnection`, one scope's Documenso instance and API key, and the e-signature calls on it: open an
  *          envelope (create, upload the PDF, send), read its status, download the signed PDF, cancel it.
  * Boundary: JSON calls go through the managed client (`api`); the PDF upload and the signed download use the
- *           presigned storage URLs Documenso answers, through plain `fetch` bounded by `timeoutMs`, because the
- *           managed client only speaks JSON. Documenso's states map onto `SignatureStatus`: `COMPLETED` is signed, a
+ *           presigned storage URLs Documenso answers, through `outboundFetch` bounded by `timeoutMs` (the connection's
+ *           own field, passed on as the call's timeout), because the managed client only speaks JSON. A hang, an
+ *           unreachable store and an error status are all `ProviderUnavailableError`, keeping the transport's refusal
+ *           (`request_timed_out`, `upstream_unreachable`, `upstream_failed` or `upstream_refused`) as its cause; the
+ *           `PUT` and `GET` are idempotent, so the transport repeats one once after a transient failure. Documenso's states map onto `SignatureStatus`: `COMPLETED` is signed, a
  *           rejection is declined, an opened recipient is viewed, anything else is sent; it has no expiry. A cancelled
  *           envelope is deleted at Documenso, so a later `status` of it is not found. `send` is idempotent on
  *           `reference` through Documenso's `externalId`. Every signer needs an email (Documenso signs by email link).
  *           Envelope ids are Documenso's document ids. The content hash has no field at Documenso and is not sent.
  *           Certification pending: written from the public API v1 documentation, not yet run against an instance.
  * Runtime: isomorphic
- * Governing contract: ADR 0365 (decision 5); ADR 0308 (rules 2, 3, 13 and 14); ADR 0356; owner decision R2-6.
+ * Governing contract: ADR 0365 (decision 5); ADR 0308 (rules 2, 3, 13 and 14); ADR 0356; owner decision R2-6; ADR 0260
+ *                     (amendment 2026-12-09, STA-3923).
  */
 import { Secret } from "@stackra/config";
+import { Duration } from "@stackra/contracts";
 import {
   Connection,
   ConnectedAccount,
   ProviderRefusedError,
   ProviderUnavailableError,
 } from "@stackra/integrations";
+import { outboundFetch, requireOk } from "@stackra/transport";
 
 import { SignatureStatus } from "#contracts/enums/signature-status.enum";
 import type { SignatureEnvelope } from "#contracts/types/signature-envelope.type";
@@ -66,7 +72,7 @@ export class DocumensoConnection
   /** The instance's host name (`sign.acme.example`), filled into the Integration's base URL. */
   host!: string;
 
-  /** The longest a PDF upload or download may take, in milliseconds. */
+  /** The longest a PDF upload or download may wait for the store's response, in milliseconds. */
   timeoutMs!: number;
 
   /** Proves the key works by listing one document. */
@@ -194,17 +200,25 @@ export class DocumensoConnection
   /**
    * One call to a presigned storage URL Documenso answered.
    *
-   * @throws ProviderUnavailableError when it cannot be reached, times out or answers an error status.
+   * @throws ProviderUnavailableError when it cannot be reached, times out or answers an error status; the
+   *         transport's refusal is its cause.
    */
   private async transfer(url: string, init: RequestInit): Promise<Response> {
     let response: Response;
     try {
-      response = await fetch(url, { ...init, signal: AbortSignal.timeout(this.timeoutMs) });
-    } catch {
-      throw ProviderUnavailableError.create({ provider: "documenso" });
+      response = await outboundFetch(url, {
+        ...init,
+        name: "documents.documenso_storage",
+        timeout: Duration.parse(`${this.timeoutMs}ms`),
+      });
+    } catch (error) {
+      throw ProviderUnavailableError.create({ provider: "documenso" }, { cause: error });
     }
-    if (!response.ok)
-      throw ProviderUnavailableError.create({ provider: "documenso", status: response.status });
-    return response;
+    return requireOk(response).catch((error: unknown) => {
+      throw ProviderUnavailableError.create(
+        { provider: "documenso", status: response.status },
+        { cause: error },
+      );
+    });
   }
 }

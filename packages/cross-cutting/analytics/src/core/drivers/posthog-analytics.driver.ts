@@ -2,7 +2,7 @@
  * Stackra file contract:
  * Purpose: the `posthog` driver of the `AnalyticsDriver` port: posts the deliveries it is handed, in order, to
  *          PostHog's batch capture endpoint (`POST <ingestOrigin or posthogHost>/batch/`) with the project key.
- * Boundary: plain `fetch`, no vendor SDK, no cookie and no storage. `AnalyticsClient` keeps the consent gate and the
+ * Boundary: `outboundFetch`, no vendor SDK, no cookie and no storage. `AnalyticsClient` keeps the consent gate and the
  *           bounded queue and calls `send` only once the category is granted. The driver makes no id of its own: the
  *           delivery's `userId` (once identified) or else `anonymousId` is the `distinct_id`, its `sessionId` the
  *           `$session_id`, its `eventId` the `$insert_id`, its page path the `$pathname`, its groups `$groups`, its
@@ -11,8 +11,12 @@
  *           address is the service's; an `identify` delivery is PostHog's `$identify` (with `$anon_distinct_id`, which merges the two) and a `group`
  *           delivery its `$groupidentify`. Only an identified visitor's events build a person profile
  *           (`$process_person_profile`). Each delivery's capture time is its `timestamp`. A missing
- *           key or an error status rejects, and the client's delivery engine retries the batch (the driver never
- *           does). `beacon` sends the same body through `navigator.sendBeacon` when the page closes. `erasePerson`
+ *           key rejects, and so does a call that fails: every call waits `AnalyticsConfig.posthogTimeout` (10 s by
+ *           default) and a hang is `request_timed_out`, an unreachable PostHog `upstream_unreachable`, an error status
+ *           `upstream_failed` (a 5xx or 429, retryable) or `upstream_refused` (another 4xx), through `requireOk`. The
+ *           client's delivery engine retries the batch (the driver's batch `POST` is sent once; the lookup `GET` and
+ *           delete `DELETE` of an erasure are idempotent, so the transport repeats one once after a transient
+ *           failure). `beacon` sends the same body through `navigator.sendBeacon` when the page closes. `erasePerson`
  *           (server, STA-1582) finds the persons whose distinct id is the subject through the private API
  *           (`GET <posthogApiHost>/api/projects/<posthogProjectId>/persons/?distinct_id=`) and deletes each with its
  *           events and recordings (`DELETE .../persons/<id>/?delete_events=true&delete_recordings=true`), authorised
@@ -21,9 +25,10 @@
  * Runtime: isomorphic
  * Governing contract: ADR 0298 (decisions 1 and 5); ADR 0483 (decision 6); ADR 0071 (no identifier before consent); ADR 0294 (decisions 16
  *                     and 17); ADR 0266 (one option, one driver); ADR 0189 (decision 2:
- *                     erasure reaches every copy).
+ *                     erasure reaches every copy); ADR 0260 (amendment 2026-12-09, STA-3923).
  */
 import { Driver } from "@stackra/container";
+import { outboundFetch, requireOk } from "@stackra/transport";
 
 import type { AnalyticsConfig } from "#config/analytics.config";
 import { AnalyticsDriver } from "#contracts/ports/analytics-driver.port";
@@ -117,7 +122,10 @@ export class PosthogAnalyticsDriver extends Driver(AnalyticsDriver) {
   /**
    * Posts `deliveries` to PostHog in the order given.
    *
-   * @throws Error when no PostHog key is configured, the request fails or PostHog answers with an error status.
+   * @throws Error when no PostHog key is configured.
+   * @throws RequestTimedOutError when PostHog does not answer within `posthogTimeout`.
+   * @throws UpstreamUnreachableError when PostHog cannot be reached.
+   * @throws UpstreamFailedError when PostHog answers a 5xx or 429 (retryable), `UpstreamRefusedError` for any other 4xx.
    */
   send(deliveries: readonly AnalyticsDelivery[]): Promise<void> {
     return this.post(deliveries);
@@ -142,10 +150,12 @@ export class PosthogAnalyticsDriver extends Driver(AnalyticsDriver) {
   /**
    * Deletes every PostHog person whose distinct id is `subject`, with its events and recordings; the number found.
    *
-   * @throws Error when the personal API key or the project id is not configured, or PostHog answers with an error.
+   * @throws Error when the personal API key or the project id is not configured.
+   * @throws RequestTimedOutError, UpstreamUnreachableError, UpstreamFailedError or UpstreamRefusedError as `send`
+   *         does, for the lookup and for each delete (a 404 on a delete is a person already gone, not an error).
    */
   override async erasePerson(subject: string): Promise<number> {
-    const { posthogPersonalApiKey, posthogProjectId, posthogApiHost } = this.config;
+    const { posthogPersonalApiKey, posthogProjectId, posthogApiHost, posthogTimeout } = this.config;
     if (posthogPersonalApiKey === "" || posthogProjectId === "")
       throw new Error(
         "AnalyticsConfig.posthogPersonalApiKey (secret ANALYTICS_POSTHOG_PERSONAL_API_KEY) and posthogProjectId " +
@@ -153,17 +163,26 @@ export class PosthogAnalyticsDriver extends Driver(AnalyticsDriver) {
       );
     const persons = `${posthogApiHost.replace(/\/+$/, "")}/api/projects/${encodeURIComponent(posthogProjectId)}/persons/`;
     const headers = { authorization: `Bearer ${posthogPersonalApiKey}` };
-    const found = await fetch(`${persons}?distinct_id=${encodeURIComponent(subject)}`, { headers });
-    if (!found.ok) throw new Error(`PostHog answered the person lookup with HTTP ${found.status}`);
+    const found = await requireOk(
+      await outboundFetch(`${persons}?distinct_id=${encodeURIComponent(subject)}`, {
+        name: "analytics.posthog_person_lookup",
+        timeout: posthogTimeout,
+        headers,
+      }),
+    );
     const { results = [] } = (await found.json()) as { results?: { id: string }[] };
     for (const { id } of results) {
-      const removed = await fetch(
+      const removed = await outboundFetch(
         `${persons}${encodeURIComponent(id)}/?delete_events=true&delete_recordings=true`,
-        { method: "DELETE", headers },
+        {
+          name: "analytics.posthog_person_delete",
+          timeout: posthogTimeout,
+          method: "DELETE",
+          headers,
+        },
       );
       // 404: a redelivery after a partial run already deleted this one.
-      if (!removed.ok && removed.status !== 404)
-        throw new Error(`PostHog answered the person delete with HTTP ${removed.status}`);
+      if (removed.status !== 404) await requireOk(removed);
     }
     return results.length;
   }
@@ -171,20 +190,25 @@ export class PosthogAnalyticsDriver extends Driver(AnalyticsDriver) {
   /**
    * One batch capture request for `deliveries`; nothing is requested for an empty list.
    *
-   * @throws Error when no PostHog key is configured, the request fails or PostHog answers with an error status.
+   * @throws Error when no PostHog key is configured.
+   * @throws RequestTimedOutError when PostHog does not answer within `posthogTimeout`.
+   * @throws UpstreamUnreachableError when PostHog cannot be reached.
+   * @throws UpstreamFailedError when PostHog answers a 5xx or 429 (retryable), `UpstreamRefusedError` for any other 4xx.
    */
   protected async post(deliveries: readonly AnalyticsDelivery[]): Promise<void> {
     if (deliveries.length === 0) return;
     const { url, body } = this.requestOf(deliveries);
-    const response = await fetch(url, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      // Lets the last events of a closing page still arrive.
-      keepalive: true,
-      body,
-    });
-    if (!response.ok)
-      throw new Error(`PostHog answered the batch capture with HTTP ${response.status}`);
+    await requireOk(
+      await outboundFetch(url, {
+        name: "analytics.posthog_batch",
+        timeout: this.config.posthogTimeout,
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        // Lets the last events of a closing page still arrive.
+        keepalive: true,
+        body,
+      }),
+    );
   }
 
   /**

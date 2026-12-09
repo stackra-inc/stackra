@@ -2,14 +2,24 @@
  * Stackra file contract:
  * Purpose: unit tests of `PaddleOcrTextExtractorDriver`: the request it posts (base64 file, fileType, endpoint), the
  *          recorded Arabic reply read in logical order with the languages found, and every refusal (media type, size,
- *          a language the service does not read, a service error).
- * Boundary: test only; `fetch` is stubbed with the recorded fixture, so no request leaves the process.
+ *          a language the service does not read, a service error: the catalogued `upstream_failed` for a 5xx and
+ *          `upstream_refused` for another 4xx, never carrying the file, and the service's own message for a 2xx that
+ *          reports an error code); a hanging service is refused with `RequestTimedOutError` at exactly
+ *          `media.ocr.timeoutMs`.
+ * Boundary: test only; `fetch` is stubbed with the recorded fixture (it receives one `Request`), so no request
+ *           leaves the process, and the timeout test runs on fake timers.
  * Runtime: node (vitest)
- * Governing contract: ADR 0022; ADR 0192; R3-SO-13; STA-789.
+ * Governing contract: ADR 0022; ADR 0192; R3-SO-13; STA-789; ADR 0260 (amendment 2026-12-09, STA-3923).
  */
 import { buildConfig } from "@stackra/config";
 import { kindOf } from "@stackra/container";
+import { isRefusal } from "@stackra/errors";
 import { afterEach, describe, expect, it } from "@stackra/testing";
+import {
+  RequestTimedOutError,
+  UpstreamFailedError,
+  UpstreamRefusedError,
+} from "@stackra/transport";
 import { vi } from "vitest";
 
 import { MediaConfig } from "#config/media.config";
@@ -36,6 +46,7 @@ function serve(body: unknown, status = 200) {
 }
 
 afterEach(() => {
+  vi.useRealTimers();
   vi.unstubAllGlobals();
 });
 
@@ -52,9 +63,9 @@ describe("PaddleOcrTextExtractorDriver", () => {
     const fetch = serve(PADDLE_OCR_INVOICE);
     const result = await extractor().extract(new Uint8Array([1, 2, 3]), "image/JPEG", ["ar", "en"]);
     expect(result).toEqual({ text: "فاتورة ضريبية\nالإجمالي 1,150.00", languages: ["ar"] });
-    const [url, init] = fetch.mock.calls[0] as unknown as [string, RequestInit];
-    expect(url).toBe(ENDPOINT);
-    expect(JSON.parse(init.body as string)).toEqual({
+    const request = fetch.mock.calls[0] as unknown as [Request];
+    expect(request[0].url).toBe(ENDPOINT);
+    expect(await request[0].json()).toEqual({
       file: "AQID",
       fileType: 1,
       visualize: false,
@@ -64,8 +75,8 @@ describe("PaddleOcrTextExtractorDriver", () => {
   it("sends a PDF as fileType 0", async () => {
     const fetch = serve(PADDLE_OCR_INVOICE);
     await extractor().extract(new Uint8Array(1), "application/pdf", ["ar"]);
-    const [, init] = fetch.mock.calls[0] as unknown as [string, RequestInit];
-    expect(JSON.parse(init.body as string)).toMatchObject({ fileType: 0 });
+    const [request] = fetch.mock.calls[0] as unknown as [Request];
+    expect(await request.json()).toMatchObject({ fileType: 0 });
   });
 
   it("refuses what the service does not read, without calling it", async () => {
@@ -81,10 +92,52 @@ describe("PaddleOcrTextExtractorDriver", () => {
     expect(fetch).not.toHaveBeenCalled();
   });
 
-  it("throws the service's error", async () => {
+  it("refuses a 5xx as upstream_failed and another 4xx as upstream_refused, without the file", async () => {
     serve({ logId: "x", errorCode: 500, errorMsg: "Internal Server Error" }, 500);
+    const failed = await extractor()
+      .extract(new Uint8Array(1), "image/png", ["ar"])
+      .catch((error: unknown) => error);
+    expect(isRefusal(failed, UpstreamFailedError)).toBe(true);
+    expect(JSON.stringify(failed)).not.toContain("AQ");
+    vi.unstubAllGlobals();
+    serve({ logId: "x", errorCode: 422, errorMsg: "Unsupported" }, 422);
+    expect(
+      isRefusal(
+        await extractor()
+          .extract(new Uint8Array(1), "image/png", ["ar"])
+          .catch((error: unknown) => error),
+        UpstreamRefusedError,
+      ),
+    ).toBe(true);
+  });
+
+  it("throws the service's own message when it reports an error code in a 2xx reply", async () => {
+    serve({ logId: "x", errorCode: 500, errorMsg: "model not loaded" });
     await expect(extractor().extract(new Uint8Array(1), "image/png", ["ar"])).rejects.toThrow(
-      /Internal Server Error/,
+      /model not loaded/,
     );
+  });
+
+  it("is refused with RequestTimedOutError when the service hangs past media.ocr.timeoutMs", async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(
+        (request: Request) =>
+          new Promise((_, reject) => {
+            request.signal.addEventListener(
+              "abort",
+              () => reject(new DOMException("The operation was aborted.", "AbortError")),
+              { once: true },
+            );
+          }),
+      ),
+    );
+    // `extractor()` is configured with timeoutMs: 5000
+    const pending = extractor()
+      .extract(new Uint8Array(1), "image/png", ["ar"])
+      .catch((error: unknown) => error);
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(isRefusal(await pending, RequestTimedOutError)).toBe(true);
   });
 });

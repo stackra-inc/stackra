@@ -13,11 +13,18 @@
  *           does not move forward or passes the file's size is a refusal. Every failure is an `UploadFailedError`;
  *           neither the file nor a URL is ever logged or put in an error. The endpoint call and the network
  *           failures of the creation `POST` are the shared `askForUpload` and `sendUploadRequest`; each answer's
- *           offset is read by `tusOffsetOf`.
+ *           offset is read by `tusOffsetOf`. Every request goes through `outboundFetch`, sent once (`attempts: 1`):
+ *           the driver's own pauses and `HEAD` resume are the retry policy, so the transport adds none. The creation
+ *           `POST` and the offset `HEAD` wait `media.requestTimeout` (10 s by default); a `PATCH` chunk, which answers
+ *           only after its bytes are sent, waits `media.uploadTimeout` (5 min by default). A request that times out is
+ *           a failed request: the driver pauses, asks the server's offset and resumes.
  * Runtime: isomorphic
- * Governing contract: ADR 0222 (decision 2: tus uploads); ADR 0142 (drivers behind a port); ADR 0294 (decision 16).
+ * Governing contract: ADR 0222 (decision 2: tus uploads); ADR 0142 (drivers behind a port); ADR 0294 (decision 16);
+ *                     ADR 0260 (amendment 2026-12-09, STA-3923).
  */
 import { Driver } from "@stackra/container";
+import type { Duration } from "@stackra/contracts";
+import { outboundFetch } from "@stackra/transport";
 
 import type { MediaConfig } from "#config/media.config";
 import { TUS_VERSION } from "#core/constants/tus-version.constant";
@@ -31,10 +38,18 @@ import type { Upload } from "#core/values/upload.value";
 /** tus answers worth a retry besides a server failure: offset conflict, locked, too many requests, checksum mismatch. */
 const RETRYABLE = new Set([409, 423, 429, 460]);
 
-/** `fetch`, with a network failure answered as `null` so the caller can retry it. */
-async function attempt(url: string, init: RequestInit): Promise<Response | null> {
+/**
+ * `outboundFetch` bounded by `timeout`, with a failure (a network failure, or no answer in time) answered as `null` so
+ * the caller can pause and resume. Sent once: the caller's pauses are the retry policy.
+ */
+async function attempt(
+  url: string,
+  init: RequestInit,
+  name: string,
+  timeout: Duration,
+): Promise<Response | null> {
   try {
-    return await fetch(url, init);
+    return await outboundFetch(url, { ...init, name, timeout, attempts: 1 });
   } catch {
     return null;
   }
@@ -69,19 +84,28 @@ export class TusUploaderDriver extends Driver(Uploader) {
 
   private readonly retryDelaysMs: readonly number[];
 
+  /** How long the calls that carry no file bytes wait (the ask, the creation and the offset `HEAD`). */
+  private readonly requestTimeout: Duration;
+
+  /** How long a `PATCH` chunk waits. */
+  private readonly uploadTimeout: Duration;
+
   /**
-   * @param config - where to ask for a resumable upload (`resumableUploadEndpoint`) and how to send it (`tus`).
+   * @param config - where to ask for a resumable upload (`resumableUploadEndpoint`), how to send it (`tus`) and how
+   *                 long each call waits (`requestTimeout`, `uploadTimeout`).
    */
   constructor(config: MediaConfig) {
     super();
     this.endpoint = config.resumableUploadEndpoint;
     this.chunkBytes = config.tus.chunkBytes;
     this.retryDelaysMs = [...config.tus.retryDelaysMs];
+    this.requestTimeout = config.requestTimeout;
+    this.uploadTimeout = config.uploadTimeout;
   }
 
   /** Asks for a resumable upload of `file`, sends its bytes to the tus server and returns the token. */
   async upload(file: Blob, bucket: string | null): Promise<Upload> {
-    const answer = await askForUpload(this.endpoint, file, bucket);
+    const answer = await askForUpload(this.endpoint, file, bucket, this.requestTimeout);
     const location = await this.start(answer.url, answer.headers, file.size);
     await this.transfer(location, file);
     return answer.upload;
@@ -93,10 +117,14 @@ export class TusUploaderDriver extends Driver(Uploader) {
     headers: Readonly<Record<string, string>>,
     size: number,
   ): Promise<string> {
-    const created = await sendUploadRequest(url, {
-      method: "POST",
-      headers: { ...headers, "tus-resumable": TUS_VERSION, "upload-length": String(size) },
-    });
+    const created = await sendUploadRequest(
+      url,
+      {
+        method: "POST",
+        headers: { ...headers, "tus-resumable": TUS_VERSION, "upload-length": String(size) },
+      },
+      { name: "media.tus_create", timeout: this.requestTimeout },
+    );
     if (created.status !== 201) throw refused(created.status);
     const location = created.headers.get("location");
     if (location === null || location === "") throw refused(created.status);
@@ -114,20 +142,30 @@ export class TusUploaderDriver extends Driver(Uploader) {
     while (stale || offset < file.size) {
       const response = stale
         ? // oxlint-disable-next-line no-await-in-loop -- tus sends one request at a time, each after the last
-          await attempt(location, {
-            method: "HEAD",
-            headers: { "tus-resumable": TUS_VERSION, "cache-control": "no-store" },
-          })
-        : // oxlint-disable-next-line no-await-in-loop -- tus sends one request at a time, each after the last
-          await attempt(location, {
-            method: "PATCH",
-            headers: {
-              "tus-resumable": TUS_VERSION,
-              "upload-offset": String(offset),
-              "content-type": "application/offset+octet-stream",
+          await attempt(
+            location,
+            {
+              method: "HEAD",
+              headers: { "tus-resumable": TUS_VERSION, "cache-control": "no-store" },
             },
-            body: file.slice(offset, offset + this.chunkBytes),
-          });
+            "media.tus_offset",
+            this.requestTimeout,
+          )
+        : // oxlint-disable-next-line no-await-in-loop -- tus sends one request at a time, each after the last
+          await attempt(
+            location,
+            {
+              method: "PATCH",
+              headers: {
+                "tus-resumable": TUS_VERSION,
+                "upload-offset": String(offset),
+                "content-type": "application/offset+octet-stream",
+              },
+              body: file.slice(offset, offset + this.chunkBytes),
+            },
+            "media.tus_chunk",
+            this.uploadTimeout,
+          );
       if (response !== null && response.ok) {
         const next = tusOffsetOf(response);
         if (next === null || next > file.size || (!stale && next <= offset))

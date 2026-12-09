@@ -2,14 +2,19 @@
  * Stackra file contract:
  * Purpose: unit tests of `HttpUploaderDriver`: it asks the configured endpoint for a signed upload with the file's
  *          bucket, type and size, puts the bytes to the signed URL with the signed headers, returns the token, and
- *          turns every refusal, malformed answer and network failure into an `UploadFailedError`.
- * Boundary: test only; `fetch` is stubbed, so no request leaves the process.
+ *          turns every refusal, malformed answer, network failure and hang into an `UploadFailedError`; the endpoint
+ *          call is refused at `requestTimeout` and the signed `PUT` at the longer `uploadTimeout`.
+ * Boundary: test only; `fetch` is stubbed (it receives one `Request`), so no request leaves the process, and the
+ *           timeout tests run on fake timers.
  * Runtime: node (vitest)
- * Governing contract: ADR 0022; ADR 0269; ADR 0222 (decision 2).
+ * Governing contract: ADR 0022; ADR 0269; ADR 0222 (decision 2); ADR 0260 (amendment 2026-12-09, STA-3923).
  */
 import { buildConfig } from "@stackra/config";
 import { kindOf } from "@stackra/container";
+import { Duration } from "@stackra/contracts";
+import { isRefusal } from "@stackra/errors";
 import { afterEach, describe, expect, it } from "@stackra/testing";
+import { RequestTimedOutError, UpstreamUnreachableError } from "@stackra/transport";
 import { vi } from "vitest";
 
 import { MediaConfig } from "#config/media.config";
@@ -27,14 +32,50 @@ const SIGNED = {
   expiresAt: "2026-10-24T10:00:00.000Z",
 };
 
+/** Stands in for a `fetch` call that never answers, and rejects once the request's signal aborts. */
+const HANG = Symbol("hang");
+
+/** What a stubbed `fetch` call does: answer, fail, or hang. */
+type Step = Response | Error | typeof HANG;
+
+/** The endpoint, absolute because a `Request` has no page to resolve a relative URL against under Node. */
+const ENDPOINT = "https://app.test/api/uploads";
+
+/** A recorded request, in the shape the assertions read. */
+interface Recorded {
+  readonly url: string;
+  readonly init: {
+    method: string;
+    credentials: string;
+    headers: Record<string, string>;
+    body: string;
+  };
+}
+
 /** Answers each `fetch` call with the next of `responses`, recording every call. */
-function stubFetch(...responses: (Response | Error)[]) {
-  const calls: { url: string; init: RequestInit }[] = [];
+function stubFetch(...responses: Step[]) {
+  const calls: Recorded[] = [];
   vi.stubGlobal(
     "fetch",
-    vi.fn(async (url: string, init: RequestInit) => {
-      calls.push({ url, init });
+    vi.fn(async (request: Request) => {
+      calls.push({
+        url: request.url,
+        init: {
+          method: request.method,
+          credentials: request.credentials,
+          headers: Object.fromEntries(request.headers),
+          body: await request.clone().text(),
+        },
+      });
       const next = responses.shift();
+      if (next === HANG)
+        return new Promise<Response>((_, reject) => {
+          request.signal.addEventListener(
+            "abort",
+            () => reject(new DOMException("The operation was aborted.", "AbortError")),
+            { once: true },
+          );
+        });
       if (next === undefined || next instanceof Error) throw next ?? new Error("no answer");
       return next;
     }),
@@ -42,12 +83,16 @@ function stubFetch(...responses: (Response | Error)[]) {
   return calls;
 }
 
-/** An uploader asking `/api/uploads`. */
-const uploader = () => new HttpUploaderDriver(buildConfig(MediaConfig));
+/** An uploader asking the test endpoint, with the timeouts `timeouts` sets. */
+const uploader = (timeouts: { requestTimeout?: Duration; uploadTimeout?: Duration } = {}) =>
+  new HttpUploaderDriver(
+    buildConfig(MediaConfig, { values: { uploadEndpoint: ENDPOINT, ...timeouts } }),
+  );
 
 const FILE = new Blob(["png"], { type: "image/png" });
 
 afterEach(() => {
+  vi.useRealTimers();
   vi.unstubAllGlobals();
 });
 
@@ -63,7 +108,7 @@ describe("HttpUploaderDriver", () => {
     expect(await uploader().upload(FILE, "catalogue.product_images")).toEqual(TOKEN);
 
     const [ask, put] = calls;
-    expect(ask?.url).toBe("/api/uploads");
+    expect(ask?.url).toBe(ENDPOINT);
     expect(ask?.init.method).toBe("POST");
     expect(ask?.init.credentials).toBe("include");
     expect(JSON.parse(String(ask?.init.body))).toEqual({
@@ -72,7 +117,7 @@ describe("HttpUploaderDriver", () => {
       size: 3,
     });
     expect(put?.url).toBe(SIGNED.url);
-    expect(put?.init).toEqual({ method: "PUT", headers: SIGNED.headers, body: FILE });
+    expect(put?.init).toMatchObject({ method: "PUT", headers: SIGNED.headers, body: "png" });
   });
 
   it("sends a null bucket for the member's only bucket", async () => {
@@ -133,6 +178,42 @@ describe("HttpUploaderDriver", () => {
       .catch((error: unknown) => error);
     expect(failure).toBeInstanceOf(UploadFailedError);
     expect(failure).toMatchObject({ status: 0, serviceCode: null });
-    expect((failure as Error).cause).toBe(offline);
+    // the transport's refusal is the cause, and it holds the network failure
+    expect(isRefusal((failure as Error).cause, UpstreamUnreachableError)).toBe(true);
+    expect(((failure as Error).cause as Error).cause).toBe(offline);
+  });
+
+  it("refuses the endpoint call at exactly requestTimeout and puts nothing", async () => {
+    vi.useFakeTimers();
+    const calls = stubFetch(HANG);
+    const failure = uploader({ requestTimeout: Duration.seconds(3) })
+      .upload(FILE, null)
+      .catch((error: unknown) => error);
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(await failure).toMatchObject({ code: "upload_failed", status: 0 });
+    expect(calls).toHaveLength(1);
+  });
+
+  it("gives the signed PUT the longer uploadTimeout: it is still waiting at requestTimeout and refused at uploadTimeout", async () => {
+    // only the timers the transport uses: reading the file's body needs the real event loop
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
+    stubFetch(Response.json(SIGNED), HANG);
+    const failure = uploader({
+      requestTimeout: Duration.seconds(3),
+      uploadTimeout: Duration.seconds(30),
+    })
+      .upload(FILE, null)
+      .catch((error: unknown) => error);
+    await vi.advanceTimersByTimeAsync(29_999);
+    let settled = false;
+    void failure.then(() => {
+      settled = true;
+    });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(settled).toBe(false);
+    await vi.advanceTimersByTimeAsync(1);
+    const refused = await failure;
+    expect(refused).toMatchObject({ code: "upload_failed", status: 0 });
+    expect(isRefusal((refused as Error).cause, RequestTimedOutError)).toBe(true);
   });
 });

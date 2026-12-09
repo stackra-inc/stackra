@@ -4,9 +4,10 @@
  *          sends one batch at 20 events and on `background`, keeps a failed batch for the next flush, and stamps the
  *          coarse `context.device` without replacing one the delivery already carries.
  * Boundary: test only. React Native does not load in vitest, so `react-native` is replaced by an `AppState` whose
- *           listener the test calls and a fixed `Platform`; `fetch` is stubbed, no network.
+ *           listener the test calls and a fixed `Platform`; `fetch` is stubbed (the driver's call passes it one
+ *           `Request`), no network.
  * Runtime: node (vitest)
- * Governing contract: ADR 0022; ADR 0269; ADR 0483 (decisions 1 and 6).
+ * Governing contract: ADR 0022; ADR 0269; ADR 0483 (decisions 1 and 6); ADR 0260 (amendment 2026-12-09, STA-3923).
  */
 import { buildConfig } from "@stackra/config";
 import { ConsentConfig, ConsentLedger, MemoryConsentStoreDriver } from "@stackra/consent";
@@ -50,11 +51,15 @@ const deliveries = (count: number, from = 0) =>
     occurredAt: "2026-10-30T09:00:00.000Z",
   }));
 
+/** The URL a stubbed `fetch` was asked for: the driver's own call passes one `Request`, another caller a string. */
+const urlOf = (input: RequestInfo | URL): string =>
+  typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+
 /** Stubs `fetch`: the ingest path answers `status`, the consent endpoint a token. */
 function answer(status = 200) {
-  const fetch = vi.fn((url: string) =>
+  const fetch = vi.fn((input: RequestInfo | URL) =>
     Promise.resolve(
-      url.endsWith("/public/consent/snapshots")
+      urlOf(input).endsWith("/public/consent/snapshots")
         ? new Response(JSON.stringify({ token: "t", expiresAt: "2999-01-01T00:00:00.000Z" }))
         : new Response("{}", { status }),
     ),
@@ -64,16 +69,21 @@ function answer(status = 200) {
 }
 
 /** The deliveries of every ingest request, in order. */
-function batches(fetch: ReturnType<typeof answer>) {
-  return (fetch.mock.calls as unknown as [string, RequestInit][])
-    .filter(([url]) => url.endsWith("/public/analytics/batches"))
-    .map(
-      ([, init]) =>
-        JSON.parse(String(init.body)).deliveries as {
-          name: string;
-          context: { device?: unknown };
-        }[],
-    );
+async function batches(fetch: ReturnType<typeof answer>) {
+  const sent = (fetch.mock.calls as unknown as [RequestInfo | URL][])
+    .filter(([input]) => urlOf(input).endsWith("/public/analytics/batches"))
+    .map(([input]) => input as Request);
+  return Promise.all(
+    sent.map(
+      async (request) =>
+        // cloned: a body reads once, and a test asks for the same request more than once
+        (
+          (await request.clone().json()) as {
+            deliveries: { name: string; context: { device?: unknown } }[];
+          }
+        ).deliveries,
+    ),
+  );
 }
 
 /** Moves the app to `state`, as React Native would, and lets the flush settle. */
@@ -102,10 +112,10 @@ describe("native RelayAnalyticsDriver", () => {
     const fetch = answer();
     const driver = relay();
     await driver.send(deliveries(19));
-    expect(batches(fetch)).toHaveLength(0);
+    expect(await batches(fetch)).toHaveLength(0);
     await driver.send(deliveries(1, 19));
-    expect(batches(fetch)).toHaveLength(1);
-    expect(batches(fetch)[0]).toHaveLength(20);
+    expect(await batches(fetch)).toHaveLength(1);
+    expect((await batches(fetch))[0]).toHaveLength(20);
   });
 
   // @covers sta-1624:FR-002
@@ -117,9 +127,9 @@ describe("native RelayAnalyticsDriver", () => {
     const fetch = answer();
     await driver.send(deliveries(1, 2));
     await moveTo("inactive");
-    expect(batches(fetch)).toHaveLength(0);
+    expect(await batches(fetch)).toHaveLength(0);
     await moveTo("background");
-    expect(batches(fetch)[0]?.map((item) => item.name)).toEqual(["e.0", "e.1", "e.2"]);
+    expect((await batches(fetch))[0]?.map((item) => item.name)).toEqual(["e.0", "e.1", "e.2"]);
   });
 
   // @covers sta-1624:FR-003
@@ -133,7 +143,7 @@ describe("native RelayAnalyticsDriver", () => {
     }));
     await driver.send([...deliveries(1), ...withOwn]);
     await moveTo("background");
-    expect(batches(fetch)[0]?.map((item) => item.context.device)).toEqual([
+    expect((await batches(fetch))[0]?.map((item) => item.context.device)).toEqual([
       { os: "ios", osVersion: "18.0" },
       own,
     ]);

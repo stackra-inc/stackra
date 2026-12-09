@@ -21,10 +21,12 @@
  *           be gigabytes) passes its `size` instead: a clean tag on the version the head saw is then `clean` when that
  *           version is the size the caller stat'ed (else `pending`), with neither `read` nor a GET, so no file is
  *           pulled into memory; that caller stats the object again after the scan and moves nothing that changed,
- *           and a tus upload's key has one writer (tusd, once), never a signed URL.
+ *           and a tus upload's key has one writer (tusd, once), never a signed URL. The client is bounded by
+ *           `awsClientOptions` with `filesystem.s3.timeout` (the one S3 request timeout, 60 s by default), a 3 s
+ *           connection timeout and two attempts, so a hung S3 request ends instead of holding a claim.
  * Runtime: node
  * Governing contract: ADR 0354 (GuardDuty in region); ADR 0222 (an unscanned file is never served); ADR 0173 (no
- *                     credential in config); OS-142; STA-669.
+ *                     credential in config); OS-142; STA-669; ADR 0260 (amendment 2026-12-09, STA-3923).
  */
 import { Buffer } from "node:buffer";
 
@@ -37,6 +39,7 @@ import {
 import { Driver } from "@stackra/container";
 import type { HeadObjectCommandOutput } from "@aws-sdk/client-s3";
 import type { FilesystemConfig } from "@stackra/filesystem";
+import { awsClientOptions } from "@stackra/transport";
 
 import { ScanVerdict } from "#contracts/enums/scan-verdict.enum";
 import { FileScanner } from "#contracts/ports/file-scanner.port";
@@ -66,16 +69,17 @@ export class GuardDutyFileScannerDriver extends Driver(FileScanner) {
   private readonly bucket: string;
 
   /**
-   * @param files - the shared bucket, region, endpoint and addressing (`s3`).
+   * @param files - the shared bucket, region, endpoint, addressing and request timeout (`s3`).
    * @throws TypeError when `s3.bucket` is empty.
    */
   constructor(files: FilesystemConfig) {
     super();
-    const { bucket, region, endpoint, forcePathStyle } = files.s3;
+    const { bucket, region, endpoint, forcePathStyle, timeout } = files.s3;
     if (bucket === "")
       throw new TypeError("The guard_duty scanner needs a bucket: set `filesystem.s3.bucket`");
     this.bucket = bucket;
     this.client = new S3Client({
+      ...awsClientOptions({ timeout }),
       region,
       forcePathStyle,
       ...(endpoint === null ? {} : { endpoint }),

@@ -2,17 +2,21 @@
  * Stackra file contract:
  * Purpose: unit tests of `HttpRecommenderDriver`: it posts `{ tenant, item, kind, limit }` to `<url>/recommend` with the token
  *          read from the runtime secret store, returns `[{ id, score }]` without the item itself and cut at the limit, and
- *          refuses a missing endpoint, a call with no scope, a bad limit, an unbound token secret, an error status and a
- *          malformed answer; it never reads the environment.
- * Boundary: test only; `fetch` is replaced, so no request leaves the process; the token is a test value held by a
- *           stand-in `SecretStore`.
+ *          refuses a missing endpoint, a call with no scope, a bad limit, an unbound token secret, an error status (the
+ *          catalogued `upstream_failed` for a 5xx) and a malformed answer; a hanging image is refused with
+ *          `RequestTimedOutError` at the configured `timeout`; it never reads the environment.
+ * Boundary: test only; `fetch` is replaced (it receives one `Request`), so no request leaves the process, and the
+ *           timeout test runs on fake timers; the token is a test value held by a stand-in `SecretStore`.
  * Runtime: node (vitest)
- * Governing contract: ADR 0022; ADR 0269; ADR 0492 (decision 8); ADR 0173.
+ * Governing contract: ADR 0022; ADR 0269; ADR 0492 (decision 8); ADR 0173; ADR 0260 (amendment 2026-12-09,
+ *                     STA-3923).
  */
 import { buildConfig } from "@stackra/config";
 import { SecretStore } from "@stackra/config/contracts";
-import type { ScopeRef } from "@stackra/contracts";
+import { Duration, type ScopeRef } from "@stackra/contracts";
+import { isRefusal } from "@stackra/errors";
 import { afterEach, describe, expect, it } from "@stackra/testing";
+import { RequestTimedOutError, UpstreamFailedError } from "@stackra/transport";
 import { vi } from "vitest";
 
 import { SearchConfig } from "#config/search.config";
@@ -31,11 +35,20 @@ const SCOPE: ScopeRef = { id: "scp_01jab3k4m5n6p7q8r9s0t1v2w3", path: "acme" };
 const SECRETS = storeOf({ SEARCH_RECOMMENDER_TOKEN: "test-only-token" });
 
 /** A recommender over the test endpoint. */
-function recommender(tokenSecret: string | null = null): HttpRecommenderDriver {
+function recommender(
+  tokenSecret: string | null = null,
+  timeout: Duration = Duration.seconds(10),
+): HttpRecommenderDriver {
   return new HttpRecommenderDriver(
     buildConfig(SearchConfig, {
       values: {
-        recommender: { url: "https://recommend.test/", tokenSecret, limit: 2, cooccurrence: null },
+        recommender: {
+          url: "https://recommend.test/",
+          tokenSecret,
+          limit: 2,
+          cooccurrence: null,
+          timeout,
+        },
       },
     }),
     SECRETS,
@@ -56,7 +69,27 @@ function endpoint(
     .mockImplementation(async () => new Response(JSON.stringify(reply), { status }));
 }
 
+/** A `fetch` that never answers and rejects, as the platform does, once the request's signal aborts. */
+function hang() {
+  return vi.spyOn(globalThis, "fetch").mockImplementation(
+    (input) =>
+      new Promise((_, reject) => {
+        (input as Request).signal.addEventListener(
+          "abort",
+          () => reject(new DOMException("The operation was aborted.", "AbortError")),
+          { once: true },
+        );
+      }),
+  );
+}
+
+/** The request the `n`th call received. */
+function sentOf(fetch: ReturnType<typeof endpoint>, n = 0): Request {
+  return fetch.mock.calls[n]?.[0] as Request;
+}
+
 afterEach(() => {
+  vi.useRealTimers();
   vi.restoreAllMocks();
   vi.unstubAllEnvs();
 });
@@ -70,10 +103,10 @@ describe("HttpRecommenderDriver", () => {
       { id: "p1", score: 3 },
       { id: "p2", score: 2 },
     ]);
-    const [url, init] = fetch.mock.calls[0] ?? [];
-    expect(url).toBe("https://recommend.test/recommend");
-    expect(init?.headers).toMatchObject({ authorization: "Bearer test-only-token" });
-    expect(JSON.parse(String(init?.body))).toEqual({
+    const request = sentOf(fetch);
+    expect(request.url).toBe("https://recommend.test/recommend");
+    expect(request.headers.get("authorization")).toBe("Bearer test-only-token");
+    expect(await request.json()).toEqual({
       tenant: SCOPE.id,
       item: "p0",
       kind: "similar",
@@ -89,11 +122,8 @@ describe("HttpRecommenderDriver", () => {
     expect(await recommender().boughtTogether("p0", { scope: SCOPE, limit: 5 })).toEqual([
       { id: "p1", score: 3 },
     ]);
-    expect(JSON.parse(String(fetch.mock.calls[0]?.[1]?.body))).toMatchObject({
-      kind: "bought_together",
-      limit: 5,
-    });
-    expect(fetch.mock.calls[0]?.[1]?.headers).not.toHaveProperty("authorization");
+    expect(await sentOf(fetch).json()).toMatchObject({ kind: "bought_together", limit: 5 });
+    expect(sentOf(fetch).headers.has("authorization")).toBe(false);
   });
 
   it("never reads the token from the environment", async () => {
@@ -115,9 +145,26 @@ describe("HttpRecommenderDriver", () => {
     );
     vi.restoreAllMocks();
     endpoint(503);
-    await expect(recommender().similar("p0", { scope: SCOPE })).rejects.toThrow(/503/);
+    expect(
+      isRefusal(
+        await recommender()
+          .similar("p0", { scope: SCOPE })
+          .catch((error: unknown) => error),
+        UpstreamFailedError,
+      ),
+    ).toBe(true);
     vi.restoreAllMocks();
     endpoint(200, [{ id: 1, score: "x" }]);
     await expect(recommender().similar("p0", { scope: SCOPE })).rejects.toThrow(RangeError);
+  });
+
+  it("is refused with RequestTimedOutError when the image hangs past the configured timeout", async () => {
+    vi.useFakeTimers();
+    hang();
+    const pending = recommender(null, Duration.seconds(2))
+      .similar("p0", { scope: SCOPE })
+      .catch((error: unknown) => error);
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(isRefusal(await pending, RequestTimedOutError)).toBe(true);
   });
 });

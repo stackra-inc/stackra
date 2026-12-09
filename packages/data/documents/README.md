@@ -107,6 +107,14 @@ They use the `barcode` block (`symbology: "ean-13"`, twelve digits get their che
 code for weighed goods works too; pass codes as strings, a number is formatted in the locale) and the `struck` text
 role for the old price of a reduced item. What each label shows, its size and its wording are the template's.
 
+## Outbound calls
+
+The Gotenberg drivers and the Documenso presigned-store transfers call through `outboundFetch` of `@stackra/transport`
+(ADR 0260, amendment 2026-12-09), waiting `documents.gotenbergTimeoutMs` (30 s by default: rendering a document is slower
+than an ordinary call) and the Documenso Connection's `timeoutMs` for the response. A hang, an unreachable engine or an
+error status is `PdfEngineFailedError` (Gotenberg) or `ProviderUnavailableError` (Documenso), with the transport's refusal
+(`request_timed_out`, `upstream_unreachable`, `upstream_failed` or `upstream_refused`) as its `cause`.
+
 ## Configuration, not code
 
 Nothing here names a country, a currency, a provider or a paper size. Page sizes, fonts, wording and layouts are the

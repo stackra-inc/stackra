@@ -3,7 +3,8 @@
  * Purpose: unit tests of `ReportsOptions` and `ReportsConfig$`: the shipped defaults equal the class initializers, both
  *          duration forms are read canonical, a page size or row cap of zero is refused, the engine and the product
  *          analytics driver take only shipped driver names, and the PostHog settings refuse a malformed project id,
- *          secret name or scope property.
+ *          secret name or scope property; the forecast and PostHog timeouts default to 30 s and refuse a value that is
+ *          not above zero or is past five minutes.
  * Boundary: test only.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0363; ADR 0470 (decision 3).
@@ -51,12 +52,24 @@ describe(ReportsOptions, () => {
     expect(new ReportsOptions().forecaster).toBe("http");
     expectTypeOf<DriverName<Forecaster>>().toEqualTypeOf<"http" | "memory">();
     expect(REPORTS_CONFIG_SCHEMA.safeParse({ forecaster: "prophet" }).success).toBe(false);
-    expect(REPORTS_CONFIG_SCHEMA.parse({}).forecast).toEqual({ baseUrl: null, tokenSecret: null });
+    expect(REPORTS_CONFIG_SCHEMA.parse({}).forecast).toEqual({
+      baseUrl: null,
+      tokenSecret: null,
+      timeout: Duration.seconds(30),
+    });
     const forecast = {
       baseUrl: "http://forecast.gcc.tools.acme.internal:8080",
       tokenSecret: "FORECAST_TOKEN",
     };
-    expect(REPORTS_CONFIG_SCHEMA.parse({ forecast }).forecast).toEqual(forecast);
+    expect(REPORTS_CONFIG_SCHEMA.parse({ forecast }).forecast).toEqual({
+      ...forecast,
+      timeout: Duration.seconds(30),
+    });
+    expect(
+      REPORTS_CONFIG_SCHEMA.parse({ forecast: { timeout: Duration.seconds(8) } }).forecast.timeout,
+    ).toBe(Duration.seconds(8));
+    for (const timeout of ["PT0S", "PT6M", "soon"])
+      expect(REPORTS_CONFIG_SCHEMA.safeParse({ forecast: { timeout } }).success).toBe(false);
     expect(REPORTS_CONFIG_SCHEMA.safeParse({ forecast: { baseUrl: "no url" } }).success).toBe(
       false,
     );
@@ -77,7 +90,9 @@ describe(ReportsOptions, () => {
     expect(REPORTS_CONFIG_SCHEMA.parse({ posthog }).posthog).toEqual({
       ...posthog,
       scopeProperty: "scope_id",
+      timeout: Duration.seconds(30),
     });
+    expect(REPORTS_CONFIG_SCHEMA.safeParse({ posthog: { timeout: "PT0S" } }).success).toBe(false);
     expect(REPORTS_CONFIG_SCHEMA.safeParse({ posthog: { projectId: "abc" } }).success).toBe(false);
     expect(REPORTS_CONFIG_SCHEMA.safeParse({ posthog: { keySecret: "phx_value" } }).success).toBe(
       false,

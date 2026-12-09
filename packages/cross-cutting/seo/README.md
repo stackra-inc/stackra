@@ -69,6 +69,8 @@ export class SeoConfig extends BaseSeoConfig {
   override titleTemplate = "%s · {siteName}";
   override robots: BaseSeoConfig["robots"] = { "*": { allow: ["/"], disallow: ["/store?q="] } };
   override sitemapPageSize = 5_000;
+  // an override of `og` restates the whole object, `fontTimeout` (a Duration, 5 s by default) included
+  override og: BaseSeoConfig["og"] = { ...new BaseSeoConfig().og, cacheSeconds: 3_600 };
 }
 ```
 
@@ -144,4 +146,8 @@ faces are Inter and Noto Sans Arabic, fetched once per isolate, unless the calle
 { fonts })`): a build with no network sets the card in the design system's TTF files (`@stackra/tokens/fonts/raster/*`,
 Geist and IBM Plex Sans Arabic) and names them in `card.typeface`. A page card can carry its `section` (a quieter line
 above the title) and the site's `wordmark` (SVG paths, drawn in place of the logo and name). A Worker cannot compile WebAssembly from bytes, so it
-uses the driver; `renderOgImage` reads the WebAssembly file and runs on Node only.
+uses the driver; `renderOgImage` reads the WebAssembly file and runs on Node only. Each default-font fetch goes through
+`outboundFetch` of `@stackra/transport` (ADR 0260, amendment 2026-12-09) and waits `og.fontTimeout` (5 s by default, a
+`Duration` above zero and at most five minutes): a hung font host is `request_timed_out`, an error status
+`upstream_failed` or `upstream_refused`. `SatoriOgRendererDriver` takes it from `SeoConfig`; `renderOgImage` takes
+`{ fontTimeout }` beside `{ fonts }`.

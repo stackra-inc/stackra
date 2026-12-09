@@ -196,7 +196,10 @@ expect(analytics.delivered()).toEqual([]); // nobody accepted yet
 
 Set `driver: "posthog"` and feed `posthogKey` (the public `phc_...` project key) from the host's env configuration;
 `posthogHost` defaults to `https://eu.i.posthog.com`, and a non-empty `ingestOrigin` (a reverse proxy on the site's own
-origin) wins over it. The driver posts to `<origin>/batch/` with plain `fetch`, no SDK. It maps the envelope:
+origin) wins over it. The driver posts to `<origin>/batch/` through `outboundFetch`, no SDK, and waits `posthogTimeout`
+(10 s by default, a `Duration` above zero and at most five minutes) for PostHog's response (ADR 0260, amendment
+2026-12-09): a hang is `request_timed_out`, an unreachable PostHog `upstream_unreachable`, an error status
+`upstream_failed` (5xx, 429, retryable) or `upstream_refused`, and the delivery engine retries the batch. It maps the envelope:
 `userId` (once identified) or else `anonymousId` is the `distinct_id`, `sessionId` the `$session_id`, `eventId` the
 `$insert_id`, `context.page.path` the `$pathname` and `groups` the `$groups`; an `identify` delivery is `$identify` with
 `$anon_distinct_id` (PostHog merges the two) and a `group` delivery is `$groupidentify`. Only an identified visitor's
@@ -210,7 +213,8 @@ Figentra's apps send product analytics only to the product's analytics service. 
 offline); the relay posts the envelope deliveries unchanged to `<ingestOrigin>/public/analytics/batches` with the
 `Stackra-Consent` header of a snapshot asked for the batch's anonymous id (`consentSnapshotHeaders` over
 `ConsentLedger.snapshotRequest`). The app holds no vendor key, SDK or host. On a phone take it from `./native`: it
-buffers like the native PostHog driver and stamps `context.device` with the OS and its version.
+buffers like the native PostHog driver and stamps `context.device` with the OS and its version. The batch call waits
+`relayTimeout` (10 s by default, at most five minutes) and fails with the same refusals as the PostHog driver.
 
 The analytics service mounts `IngestAnalyticsBatchAction` and `FanOutAnalyticsListener` (`./node`) and configures its
 region's destinations (`driver`, `drivers`, `destinations`), for example PostHog EU and GA4 from

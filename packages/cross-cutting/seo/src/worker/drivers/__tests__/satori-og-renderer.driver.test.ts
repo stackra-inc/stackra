@@ -2,15 +2,21 @@
  * Stackra file contract:
  * Purpose: unit tests of `SatoriOgRendererDriver`: it is the `OgRenderer` port, both engines start once per isolate
  *          from their bundled modules, the card goes through satori and resvg at its width, resvg's memory is freed,
- *          a failed start is retried on the next card, and the `./worker` barrel exports exactly this driver.
+ *          a failed start is retried on the next card, the configured `og.fontTimeout` reaches the font loader, and the
+ *          `./worker` barrel exports exactly this driver.
  * Boundary: test only; satori's standalone build, resvg, the `.wasm` modules and the fonts are mocked, so no network or
  *           engine runs.
  * Runtime: node (vitest)
- * Governing contract: ADR 0022; ADR 0269; ADR 0301 (decision 7); ADR 0294 (decision 17).
+ * Governing contract: ADR 0022; ADR 0269; ADR 0301 (decision 7); ADR 0294 (decision 17); ADR 0260 (amendment
+ *                     2026-12-09, STA-3923).
  */
+import { buildConfig } from "@stackra/config";
+import { Duration } from "@stackra/contracts";
 import { beforeEach, describe, expect, it } from "@stackra/testing";
 import { vi } from "vitest";
 
+import { SeoConfig } from "#config/seo.config";
+import { OgKind } from "#core/enums/og-kind.enum";
 import type { OgCard } from "#contracts/types/og-card.type";
 
 /** The fakes the mocked modules share with the tests. */
@@ -41,6 +47,9 @@ vi.mock("@resvg/resvg-wasm", () => ({
 }));
 vi.mock("#core/functions/load-og-fonts.function", () => ({ loadOgFonts: vi.fn(async () => []) }));
 
+/** The configuration every driver is built with. */
+const CONFIG = buildConfig(SeoConfig);
+
 /** A product card on a right-to-left site. */
 const CARD: OgCard = {
   template: "product",
@@ -70,12 +79,12 @@ describe("SatoriOgRendererDriver", () => {
     const Driver = await load();
     // the same module instance as the freshly loaded driver's
     const { OgRenderer } = await import("#contracts/ports/og-renderer.port");
-    expect(new Driver()).toBeInstanceOf(OgRenderer);
+    expect(new Driver(CONFIG)).toBeInstanceOf(OgRenderer);
   });
 
   it("renders the card through satori and resvg at its width", async () => {
     const Driver = await load();
-    const png = await new Driver().render(CARD);
+    const png = await new Driver(CONFIG).render(CARD);
     expect([...png]).toEqual([137, 80, 78, 71]);
     expect(engines.initSatori).toHaveBeenCalledWith(engines.yoga);
     expect(engines.initWasm).toHaveBeenCalledWith(engines.resvg);
@@ -90,17 +99,37 @@ describe("SatoriOgRendererDriver", () => {
 
   it("starts both engines once per isolate", async () => {
     const Driver = await load();
-    await new Driver().render(CARD);
-    await new Driver().render(CARD);
+    await new Driver(CONFIG).render(CARD);
+    await new Driver(CONFIG).render(CARD);
     expect(engines.initSatori).toHaveBeenCalledTimes(1);
     expect(engines.initWasm).toHaveBeenCalledTimes(1);
   });
 
   it("tries a failed start again on the next card", async () => {
     engines.initSatori.mockRejectedValueOnce(new Error("no yoga"));
-    const driver = new (await load())();
+    const driver = new (await load())(CONFIG);
     await expect(driver.render(CARD)).rejects.toThrow("no yoga");
     await expect(driver.render(CARD)).resolves.toBeInstanceOf(Uint8Array);
+  });
+
+  it("sets the fonts' timeout from the configured og.fontTimeout", async () => {
+    const { loadOgFonts } = await import("#core/functions/load-og-fonts.function");
+    const Driver = await load();
+    await new Driver(CONFIG).render(CARD);
+    expect(loadOgFonts).toHaveBeenLastCalledWith(Duration.seconds(5));
+    const slow = buildConfig(SeoConfig, {
+      values: {
+        og: {
+          kinds: [OgKind.Site],
+          width: 1200,
+          height: 630,
+          cacheSeconds: 60,
+          fontTimeout: Duration.seconds(2),
+        },
+      },
+    });
+    await new Driver(slow).render(CARD);
+    expect(loadOgFonts).toHaveBeenLastCalledWith(Duration.seconds(2));
   });
 
   it("is the one export of the ./worker entry", async () => {

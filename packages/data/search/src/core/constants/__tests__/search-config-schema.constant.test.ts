@@ -1,11 +1,13 @@
 /**
  * Stackra file contract:
- * Purpose: unit tests of `SEARCH_CONFIG_SCHEMA`: the full default from `{}`, the driver names closed to the shipped
- *          drivers, and the generated host form `Base$.extend(...)`.
+ * Purpose: unit tests of `SEARCH_CONFIG_SCHEMA`: the full default from `{}` (with each endpoint's outbound timeout),
+ *          the timeout bounds, the driver names closed to the shipped drivers, and the generated host form
+ *          `Base$.extend(...)`.
  * Boundary: test only.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0269 (tests import @stackra/testing); ADR 0294 (decision 26).
  */
+import { Duration } from "@stackra/contracts";
 import { describe, expect, it } from "@stackra/testing";
 
 import { SEARCH_CONFIG_SCHEMA } from "#core/constants/search-config-schema.constant";
@@ -21,9 +23,16 @@ describe("SEARCH_CONFIG_SCHEMA", () => {
         tokenSecret: null,
         passageCharacters: 2000,
         passageOverlap: 200,
+        timeout: Duration.seconds(30),
       },
-      reranker: { url: null, tokenSecret: null, topN: 50 },
-      recommender: { url: null, tokenSecret: null, limit: 10, cooccurrence: null },
+      reranker: { url: null, tokenSecret: null, topN: 50, timeout: Duration.seconds(10) },
+      recommender: {
+        url: null,
+        tokenSecret: null,
+        limit: 10,
+        cooccurrence: null,
+        timeout: Duration.seconds(10),
+      },
       health: { timeout: "PT2S", critical: true, table: "", primaryKey: "id" },
     });
   });
@@ -46,6 +55,16 @@ describe("SEARCH_CONFIG_SCHEMA", () => {
         .success,
     ).toBe(false);
     expect(SEARCH_CONFIG_SCHEMA.safeParse({ reranker: { topN: 0 } }).success).toBe(false);
+  });
+
+  it("takes a timeout for each HTTP endpoint and refuses one that is not above zero or past five minutes", () => {
+    expect(
+      SEARCH_CONFIG_SCHEMA.parse({ reranker: { timeout: Duration.seconds(3) } }).reranker.timeout,
+    ).toBe(Duration.seconds(3));
+    for (const timeout of ["PT0S", "PT6M", "soon", 5000]) {
+      expect(SEARCH_CONFIG_SCHEMA.safeParse({ embedder: { timeout } }).success).toBe(false);
+      expect(SEARCH_CONFIG_SCHEMA.safeParse({ recommender: { timeout } }).success).toBe(false);
+    }
   });
 
   it("takes the shipped drivers and refuses others", () => {

@@ -9,7 +9,8 @@
  *          lifetime (identity stitching), and the delivery engine: flush size and window, bounded retry, buffer bound,
  *          sampling (global and per event) and the offline queue; and the destinations (stackra-407): named driver
  *          instances (`drivers`) and the destination list, each with its own gating category and event routing; and
- *          the ad pixel (stackra-412): the conversions the `ad-pixel` driver fires and the `AdPixel` driver.
+ *          the ad pixel (stackra-412): the conversions the `ad-pixel` driver fires and the `AdPixel` driver; and the
+ *          outbound timeouts of the two vendor drivers (`posthogTimeout`, `relayTimeout`, ADR 0260 amendment 2026-12-09).
  * Boundary: the stand-in for what gen writes for this package. Every field has a default and there is no object-level
  *           refinement, so `.parse({})` gives the full defaults and a member's generated `AnalyticsConfig$` extends it
  *           (`AnalyticsConfig$.shape.driver.unwrap().default(...)`). The rules sit on the fields: the gating category
@@ -20,10 +21,12 @@
  *           category is never `necessary`, each driver instance listed once; each conversion event is listed once. The defaults equal
  *           `AnalyticsOptions`' initializers (tested).
  * Runtime: isomorphic
- * Governing contract: ADR 0294 (decision 26: a package ships its own `X$`); ADR 0298 (decisions 1 and 5).
+ * Governing contract: ADR 0294 (decision 26: a package ships its own `X$`); ADR 0298 (decisions 1 and 5); ADR 0260
+ *                     (amendment 2026-12-09, STA-3923).
  */
 import { ConsentCategory } from "@stackra/consent";
-import { Enum } from "@stackra/contracts";
+import { type Duration, Enum } from "@stackra/contracts";
+import { isOutboundTimeout, OUTBOUND_DEFAULTS } from "@stackra/transport";
 import { z } from "zod";
 
 import { ANALYTICS_DEFAULT_DESTINATION } from "#core/constants/analytics-default-destination.constant";
@@ -58,6 +61,18 @@ const CONVERSION = z.object({
   name: z.string().min(1),
   ref: z.string().min(1).optional(),
 });
+
+/**
+ * An outbound call timeout: a `Duration` above zero and at most five minutes (`isOutboundTimeout`), so a wrong value
+ * fails at boot. Ten seconds by default (`OUTBOUND_DEFAULTS.timeout`): a batch of events is small, and the client's
+ * delivery engine retries a batch that fails or times out.
+ */
+const OUTBOUND_TIMEOUT = (field: string) =>
+  z
+    .custom<Duration>(isOutboundTimeout, {
+      message: `${field} is a Duration above zero and up to 5 minutes, such as PT10S`,
+    })
+    .default(OUTBOUND_DEFAULTS.timeout);
 
 /** An RFC 6265 cookie-name token: no separators, spaces or controls. */
 const COOKIE_NAME = /^[!#$%&'*+\-.^_`|~0-9A-Za-z]+$/;
@@ -95,6 +110,8 @@ export const ANALYTICS_CONFIG_SCHEMA = z.object({
   posthogApiHost: z.url({ protocol: /^https?$/ }).default("https://eu.posthog.com"),
   posthogProjectId: z.string().default(""),
   posthogPersonalApiKey: z.string().default(""),
+  posthogTimeout: OUTBOUND_TIMEOUT("posthogTimeout"),
+  relayTimeout: OUTBOUND_TIMEOUT("relayTimeout"),
   identityDriver: z.enum(["memory", "cookie", "storage"]).default("memory"),
   identityCookieName: z.string().regex(COOKIE_NAME).default("stk_aid"),
   identityExpiryDays: z.number().int().min(1).max(400).default(365),

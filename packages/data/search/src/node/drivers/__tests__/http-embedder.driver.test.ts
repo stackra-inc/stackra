@@ -2,16 +2,21 @@
  * Stackra file contract:
  * Purpose: unit tests of `HttpEmbedderDriver`: it posts the model and texts to `<url>/embeddings` with the token read
  *          from the runtime secret store under the configured secret name, returns vectors in input order, batches long
- *          inputs, and refuses a missing endpoint, an unbound token secret, an error status and a vector of the wrong
- *          size; it never reads the environment.
- * Boundary: test only; `fetch` is replaced, so no request leaves the process; the token is a test value held by a
- *           stand-in `SecretStore`.
+ *          inputs, and refuses a missing endpoint, an unbound token secret, an error status (as `upstream_failed`, a
+ *          retryable refusal, for a 5xx, and `upstream_refused` for another 4xx) and a vector of the wrong size; a
+ *          hanging endpoint is refused with `RequestTimedOutError` at the configured `timeout`, and that timeout is
+ *          30 s by default; it never reads the environment.
+ * Boundary: test only; `fetch` is replaced (it receives one `Request`), so no request leaves the process, and the
+ *           timeout test runs on fake timers; the token is a test value held by a stand-in `SecretStore`.
  * Runtime: node (vitest)
- * Governing contract: ADR 0022; ADR 0269; ADR 0354; ADR 0173; ADR 0404.
+ * Governing contract: ADR 0022; ADR 0269; ADR 0354; ADR 0173; ADR 0404; ADR 0260 (amendment 2026-12-09, STA-3923).
  */
 import { buildConfig } from "@stackra/config";
 import { SecretStore } from "@stackra/config/contracts";
+import { Duration } from "@stackra/contracts";
+import { isRefusal } from "@stackra/errors";
 import { afterEach, describe, expect, it } from "@stackra/testing";
+import { RequestTimedOutError, UpstreamFailedError } from "@stackra/transport";
 import { vi } from "vitest";
 
 import { SearchConfig } from "#config/search.config";
@@ -29,7 +34,11 @@ function storeOf(values: Readonly<Record<string, string>>): SecretStore {
 const SECRETS = storeOf({ SEARCH_EMBEDDER_TOKEN: "test-only-token" });
 
 /** An embedder over the test endpoint with vectors of `dimensions`. */
-function embedder(tokenSecret: string | null = null, dimensions = 2): HttpEmbedderDriver {
+function embedder(
+  tokenSecret: string | null = null,
+  dimensions = 2,
+  timeout: Duration = Duration.seconds(30),
+): HttpEmbedderDriver {
   return new HttpEmbedderDriver(
     buildConfig(SearchConfig, {
       values: {
@@ -40,6 +49,7 @@ function embedder(tokenSecret: string | null = null, dimensions = 2): HttpEmbedd
           tokenSecret,
           passageCharacters: 2000,
           passageOverlap: 200,
+          timeout,
         },
       },
     }),
@@ -49,14 +59,34 @@ function embedder(tokenSecret: string | null = null, dimensions = 2): HttpEmbedd
 
 /** Replaces `fetch` with an endpoint that answers each input with `[index, length]`, in reverse order. */
 function endpoint(status = 200) {
-  return vi.spyOn(globalThis, "fetch").mockImplementation(async (_url, init) => {
-    const { input } = JSON.parse(String(init?.body)) as { input: string[] };
+  return vi.spyOn(globalThis, "fetch").mockImplementation(async (request) => {
+    const { input } = (await (request as Request).clone().json()) as { input: string[] };
     const data = input.map((text, index) => ({ index, embedding: [index, text.length] })).reverse();
     return new Response(JSON.stringify({ data }), { status });
   });
 }
 
+/** A `fetch` that never answers and rejects, as the platform does, once the request's signal aborts. */
+function hang() {
+  return vi.spyOn(globalThis, "fetch").mockImplementation(
+    (input) =>
+      new Promise((_, reject) => {
+        (input as Request).signal.addEventListener(
+          "abort",
+          () => reject(new DOMException("The operation was aborted.", "AbortError")),
+          { once: true },
+        );
+      }),
+  );
+}
+
+/** The request the `n`th call received. */
+function sentOf(fetch: ReturnType<typeof endpoint>, n = 0): Request {
+  return fetch.mock.calls[n]?.[0] as Request;
+}
+
 afterEach(() => {
+  vi.useRealTimers();
   vi.restoreAllMocks();
   vi.unstubAllEnvs();
 });
@@ -71,10 +101,10 @@ describe("HttpEmbedderDriver", () => {
       [0, 5],
       [1, 4],
     ]);
-    const [url, init] = fetch.mock.calls[0] ?? [];
-    expect(url).toBe("https://embed.test/v1/embeddings");
-    expect(init?.headers).toMatchObject({ authorization: "Bearer test-only-token" });
-    expect(JSON.parse(String(init?.body))).toEqual({ model: "e5", input: ["linen", "قميص"] });
+    const request = sentOf(fetch);
+    expect(request.url).toBe("https://embed.test/v1/embeddings");
+    expect(request.headers.get("authorization")).toBe("Bearer test-only-token");
+    expect(await request.json()).toEqual({ model: "e5", input: ["linen", "قميص"] });
   });
 
   it("never reads the token from the environment", async () => {
@@ -86,7 +116,7 @@ describe("HttpEmbedderDriver", () => {
   it("sends no token when none is configured", async () => {
     const fetch = endpoint();
     await embedder().embed(["x"]);
-    expect(fetch.mock.calls[0]?.[1]?.headers).not.toHaveProperty("authorization");
+    expect(sentOf(fetch).headers.has("authorization")).toBe(false);
   });
 
   it("batches a long input", async () => {
@@ -102,9 +132,41 @@ describe("HttpEmbedderDriver", () => {
     );
     await expect(embedder("SEARCH_UNBOUND_TOKEN").embed(["x"])).rejects.toThrow(/not bound/);
     endpoint(503);
-    await expect(embedder().embed(["x"])).rejects.toThrow(/503/);
+    const failed = await embedder()
+      .embed(["x"])
+      .catch((error: unknown) => error);
+    // a 5xx is the catalogued, retryable refusal, with the status and no path
+    expect(isRefusal(failed, UpstreamFailedError)).toBe(true);
+    expect(failed).toMatchObject({ status: 503 });
     vi.restoreAllMocks();
     endpoint();
     await expect(embedder(null, 3).embed(["x"])).rejects.toThrow(RangeError);
+  });
+
+  it("is refused with RequestTimedOutError when the endpoint hangs past the configured timeout", async () => {
+    vi.useFakeTimers();
+    hang();
+    const pending = embedder(null, 2, Duration.seconds(3))
+      .embed(["x"])
+      .catch((error: unknown) => error);
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(isRefusal(await pending, RequestTimedOutError)).toBe(true);
+  });
+
+  it("waits 30 seconds by default", async () => {
+    vi.useFakeTimers();
+    hang();
+    const pending = embedder()
+      .embed(["x"])
+      .catch((error: unknown) => error);
+    await vi.advanceTimersByTimeAsync(29_999);
+    let settled = false;
+    void pending.then(() => {
+      settled = true;
+    });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(settled).toBe(false);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(isRefusal(await pending, RequestTimedOutError)).toBe(true);
   });
 });

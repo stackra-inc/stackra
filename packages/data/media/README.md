@@ -230,7 +230,9 @@ config:
       endpoint: http://ocr.ksa.internal/ocr
       languages: [ar, en] # what the deployed recognition model reads
       maxBytes: 20971520
-      timeoutMs: 60000
+      timeoutMs: 60000 # how long the service may take to answer, in milliseconds
+    requestTimeout: PT10S # the upload endpoint, tus creation and offset calls (no file bytes); at most five minutes
+    uploadTimeout: PT5M # a request that carries file bytes: the signed PUT, each tus PATCH chunk; at most five minutes
     c2pa: { algorithm: es256, timestampUrl: "", formats: [image/jpeg, image/png, image/webp], trustedSigners: [] }
   filesystem:
     disk: s3 # memory | local | s3 | gcs | encore_bucket
@@ -247,6 +249,14 @@ when the running environment (`STACKRA_ENVIRONMENT`, read from the runtime only 
 fails with `ConfigInvalidError` on `scanner` until runway sets `config.media.scanner` to `guard_duty` or `clamav` for
 that environment. `MediaConfig.environment` is that variable and nothing else: a runway or test value for it fails boot
 (STA-2844).
+
+Every call the client uploaders and the OCR extractor make goes through `outboundFetch` of `@stackra/transport` (ADR 0260,
+amendment 2026-12-09). `requestTimeout` (10 s by default) bounds the calls that carry no file bytes; `uploadTimeout`
+(5 minutes, the most a configuration may set) bounds a request that carries them, which answers only after the whole body
+is sent: 5 minutes admits a 100 MB file at about 3 Mbit/s, and a stalled transfer still ends. A request that times out is
+an `UploadFailedError` of status 0 whose `cause` is `request_timed_out`; the tus uploader then pauses, asks the server's
+offset and resumes. `ocr.timeoutMs` (60 s) is the OCR service's wait, longer than an ordinary call because it reads every
+page of a scan. The `guard_duty` scanner's S3 client takes `filesystem.s3.timeout`.
 
 No credential value is configuration. The disks use their SDK's default chain (see `@stackra/filesystem`). The C2PA certificate chain and
 its private key (PEM) are the secrets `MEDIA_C2PA_SIGNING_CERTIFICATE` and `MEDIA_C2PA_SIGNING_KEY`, read blind from the

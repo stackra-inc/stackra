@@ -4,7 +4,8 @@
  *          resumable (tus) upload stay valid,
  *          where the HTTP uploader asks for a signed URL and the tus uploader for a resumable upload, the tus server and
  *          its chunking, the tus hook password slot, the in-region OCR service, the C2PA signing slot and the signers
- *          it trusts, and the running environment.
+ *          it trusts, the running environment, and the two timeouts of the client's upload calls (`requestTimeout`,
+ *          `uploadTimeout`).
  * Boundary: a shape class; it registers this package's own schema (`MEDIA_CONFIG_SCHEMA`) for itself when the module
  *           loads, so `buildConfig(MediaConfig)` validates with no generated file. Deploy-time values only; the
  *           credentials, the C2PA certificate chain and key and the password tusd's hook calls carry, are `@Secret`
@@ -24,6 +25,7 @@ import "#core/types/media-driver-names.type";
 import { Secret, StackraEnvironment } from "@stackra/config";
 import type { DriverName } from "@stackra/container";
 import { Duration } from "@stackra/contracts";
+import { OUTBOUND_DEFAULTS } from "@stackra/transport";
 import { Field, registerSchemas, Schema } from "@stackra/validation";
 
 import type { FileScanner } from "#contracts/ports/file-scanner.port";
@@ -97,7 +99,10 @@ export class MediaOptions extends Schema {
     languages: string[];
     /** The largest file sent, in bytes; a larger one is refused. */
     maxBytes: number;
-    /** How long one request may take, in milliseconds. */
+    /**
+     * How long one request waits for the service's response, in milliseconds (`outboundFetch`, ADR 0260 amendment
+     * 2026-12-09). 60 seconds, above the 10 of an ordinary call: the service reads every page of a scan.
+     */
     timeoutMs: number;
   } = {
     endpoint: "http://127.0.0.1:8080/ocr",
@@ -150,6 +155,22 @@ export class MediaOptions extends Schema {
 
   /** Where the `tus` uploader asks for a resumable upload: the `upload.create_resumable` endpoint of the media module. */
   resumableUploadEndpoint = "/api/uploads/create-resumable";
+
+  /**
+   * How long a call that carries no file bytes waits for the response headers (`outboundFetch`, ADR 0260 amendment
+   * 2026-12-09): the call to the media module's upload endpoint, and the tus server's creation (`POST`) and offset
+   * (`HEAD`) calls; 10 seconds. A call that hangs longer ends as an `UploadFailedError` of status 0 whose cause is
+   * `request_timed_out`.
+   */
+  requestTimeout: Duration = OUTBOUND_DEFAULTS.timeout;
+
+  /**
+   * How long one request that carries file bytes (the signed `PUT` of the `http` uploader, each tus `PATCH` chunk)
+   * waits for its response headers; 5 minutes, the longest a configuration may set. The response arrives only after
+   * the body has been sent, so this is the transfer's own time: 5 minutes admits a 100 MB file at about 3 Mbit/s, and
+   * a stalled transfer still ends (a tus upload then resumes from the server's offset).
+   */
+  uploadTimeout: Duration = OUTBOUND_DEFAULTS.maxTimeout;
 
   /**
    * The malware scanner: `guard_duty` where GuardDuty runs in the region, `clamav` elsewhere, `memory` in `dev` and

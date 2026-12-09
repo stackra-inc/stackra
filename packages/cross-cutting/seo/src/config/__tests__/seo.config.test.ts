@@ -4,13 +4,14 @@
  *          web app's override in its exact shape (Base alias, `override` fields, nested objects restated) built and
  *          frozen by `buildConfig`, and the refusals: a title template without `%s`, a page size above the protocol,
  *          a robots path with a line break or not rooted, a user agent that is not one token, an unknown OG kind, a
- *          security.txt URI with the wrong scheme or a line break, and an expiry beyond a year.
+ *          security.txt URI with the wrong scheme or a line break, an expiry beyond a year, and an Open Graph font timeout
+ *          of 5 s by default and bounded.
  * Boundary: test only.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022; ADR 0269; ADR 0294 (decisions 19 and 20); ADR 0301 (decisions 2, 3 and 7).
  */
 import { buildConfig, ConfigInvalidError, configKey } from "@stackra/config";
-import { Enum } from "@stackra/contracts";
+import { Duration, Enum } from "@stackra/contracts";
 import { describe, expect, expectTypeOf, it } from "@stackra/testing";
 
 import { SeoConfig, SeoConfig as BaseSeoConfig } from "#config/seo.config";
@@ -36,6 +37,7 @@ class SiteSeoConfig extends BaseSeoConfig {
     width: 1200,
     height: 630,
     cacheSeconds: 86_400,
+    fontTimeout: Duration.seconds(5),
   };
 
   override hreflang = true;
@@ -55,7 +57,13 @@ describe("SeoConfig", () => {
       sitemapPageSize: 10_000,
       noindexParams: [],
       consumedSitemaps: false,
-      og: { kinds: ["site", "page", "product"], width: 1200, height: 630, cacheSeconds: 86_400 },
+      og: {
+        kinds: ["site", "page", "product"],
+        width: 1200,
+        height: 630,
+        cacheSeconds: 86_400,
+        fontTimeout: Duration.seconds(5),
+      },
       securityTxt: {
         contact: [],
         expiresInDays: 180,
@@ -122,6 +130,16 @@ describe("SeoConfig", () => {
     expect(
       SeoConfig$.safeParse({ robots: { Googlebot: { allow: [], disallow: ["/"] } } }).success,
     ).toBe(true);
+  });
+
+  it("takes an Open Graph font timeout above zero and up to five minutes only", () => {
+    const og = { kinds: ["site"], width: 1200, height: 630, cacheSeconds: 60 };
+    expect(SeoConfig$.parse({ og }).og.fontTimeout).toBe(Duration.seconds(5));
+    expect(
+      SeoConfig$.parse({ og: { ...og, fontTimeout: Duration.seconds(2) } }).og.fontTimeout,
+    ).toBe(Duration.seconds(2));
+    for (const fontTimeout of ["PT0S", "PT6M", "soon", 2000])
+      expect(SeoConfig$.safeParse({ og: { ...og, fontTimeout } }).success).toBe(false);
   });
 
   it("refuses an unknown Open Graph kind and an empty kind list", () => {
