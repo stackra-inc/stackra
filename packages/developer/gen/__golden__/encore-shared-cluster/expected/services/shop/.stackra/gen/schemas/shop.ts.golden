@@ -22,8 +22,8 @@ export const OrderStatus$ = z.enum(["pending","paid","cancelled"]);
 /** schema `ShopOptions` (src/core/schemas/shop-options.schema.ts). */
 export const ShopOptions$ = z.object({
   gateway: z.enum(["stripe"]).default("stripe"),
-  stripeSecretKey: z.string().default(""),
-  shippingApiKey: z.string().default(""),
+  stripeSecretKey: z.string().max(4096).default(""),
+  shippingApiKey: z.string().max(4096).default(""),
 });
 export type ShopOptions$Check = Assert<Same<Omit<z.output<typeof ShopOptions$>, "gateway">, Omit<Fields<ShopOptions>, "gateway">>>;
 declare module "#core/schemas/shop-options.schema" {

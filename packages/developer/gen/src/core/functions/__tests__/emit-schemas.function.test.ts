@@ -491,7 +491,7 @@ describe("emitSchemas", () => {
       classes: [],
     };
     const content = emitSchemas(ir, "orders");
-    expect(content).toContain("  email: z.string().trim().toLowerCase().max(4096),");
+    expect(content).toContain("  email: z.string().trim().toLowerCase(),");
     expect(content).not.toContain("tokenHash: z.");
     expect(content).toContain(
       'export type ApiKey$Check = Assert<Same<z.output<typeof ApiKey$>, Omit<Fields<ApiKey>, "tokenHash">>>;',
@@ -1053,6 +1053,39 @@ describe("emitSchemas", () => {
         expect(emitSchemas(shapeOfKind(kind), "orders")).toContain("  bare: z.string().max(4096),");
       for (const kind of ["config", "settings", "model", "domain_event", "store"])
         expect(emitSchemas(shapeOfKind(kind), "orders")).toContain("  bare: z.string(),");
+    });
+
+    it("leaves a shape a config names as its schema unbounded: deploy-time data is never a request", () => {
+      const ir = shapeOfKind("schema");
+      const content = emitSchemas(
+        {
+          ...ir,
+          classes: [
+            {
+              name: "ProbeConfig",
+              kind: "config",
+              module: "orders",
+              file: "src/config/probe.config.ts",
+              importPath: "#config/probe.config",
+              options: {
+                schema: {
+                  $class: "Probe",
+                  from: "#modules/orders/schemas/probe.schema",
+                  kind: "schema",
+                },
+              },
+              deps: [],
+              facets: [],
+              methods: [],
+              refusals: [],
+              statics: {},
+              traits: [],
+            },
+          ],
+        },
+        "orders",
+      );
+      expect(content).toContain("  bare: z.string(),");
     });
   });
 });

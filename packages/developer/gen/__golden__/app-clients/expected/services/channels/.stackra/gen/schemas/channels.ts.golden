@@ -26,14 +26,14 @@ export type ChannelsPublished$Check = Assert<Same<z.output<typeof ChannelsPublis
 
 /** schema `ChannelStatsFilters` (src/node/schemas/channel-stats-filters.schema.ts). */
 export const ChannelStatsFilters$ = z.object({
-  from: z.string(),
-  to: z.string().exactOptional(),
+  from: z.string().max(4096),
+  to: z.string().max(4096).exactOptional(),
 });
 export type ChannelStatsFilters$Check = Assert<Same<z.output<typeof ChannelStatsFilters$>, Fields<ChannelStatsFilters>>>;
 
 /** schema `ChannelStatsInput` (src/node/schemas/channel-stats-input.schema.ts). */
 export const ChannelStatsInput$ = z.object({
-  channelId: z.string(),
+  channelId: z.string().max(4096),
   filters: ChannelStatsFilters$,
 });
 export type ChannelStatsInput$Check = Assert<Same<z.output<typeof ChannelStatsInput$>, Fields<ChannelStatsInput>>>;
