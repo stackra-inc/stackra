@@ -9,9 +9,10 @@
  */
 import { readFileSync } from "node:fs";
 
+import type { DevServerOptions } from "@stackra/contracts";
+
 import { RunwayUnresolvedError } from "#core/errors/runway-unresolved.error";
 import { memberFacts } from "#core/functions/member-facts.function";
-import type { DevServerOptions } from "#node/types/dev-server-options.type";
 
 /**
  * The member's Vite dev server block.

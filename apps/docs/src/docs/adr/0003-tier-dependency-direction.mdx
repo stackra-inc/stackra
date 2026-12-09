@@ -37,8 +37,28 @@ Every workspace member carries exactly one tier tag in its own `turbo.jsonc` (`"
 
 - `turbo boundaries` (`pnpm boundaries`, part of `pnpm verify`) reads the tags.
 - `tools/scripts/validate-repository.mjs` requires exactly one tier tag, equal to the one the directory implies.
+- The install-closure test in `@stackra/cli` (`install-closure.function.test.ts`) holds the CLI, runway and the Vite
+  plugin to their install budgets, with no `runtime` package in their closures (amendment of 2026-12-09).
 - `packages/tooling/oxlint/src/boundaries.jsonc` bans imports of `apps/**`, `services/**`, `encore.dev` and `~encore/*` from `packages/**`.
 - Planned: a check that packages contain no product literal and read no `process.env`.
+
+## Amendment 2026-12-09: developer tools never install a runtime package (STA-3931)
+
+The 9 Dec standards audit found that installing `@stackra/runway` brought the whole app runtime (59 workspace and 25
+outside packages) for two small edge KV names, and that `@stackra/vite-plugin` brought runway for one type. The CLI had
+the same defect, fixed by STA-3917 ([0282](/adr/0282-developer-experience-skills-cli-mcp-and-vellum-as-the-sdlc),
+amendment of 2026-12-09).
+
+1. **A developer tool never depends on a `category:runtime` package.** A tool runs at build or deploy time; the runtime
+   it targets belongs to the member. A name that a tool and a runtime package share (a port, an enum, a type) moves down
+   to `@stackra/contracts`, the lowest package both reach, as `EdgeKvWriter`, `EdgeKvPrefix` and `DevServerOptions` did.
+   The old home re-exports it for one release.
+2. **A type-only link is not a dependency.** `@stackra/vite-plugin` names `DevServerOptions` from `@stackra/contracts`
+   and no longer depends on `@stackra/runway`.
+3. **The guard.** The CLI's install-closure test counts the production closure of each tool from `pnpm-lock.yaml`
+   (`installClosure`) and fails when it holds a `runtime` package or grows past its budget: `CLI_INSTALL_BUDGET` for the
+   CLI, `TOOLING_INSTALL_BUDGETS` for runway and the Vite plugin. A budget is raised only on purpose, in the change that
+   adds the dependency, with the reason in its changeset.
 
 ## Supersedes and sources
 

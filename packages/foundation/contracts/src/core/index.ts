@@ -95,6 +95,7 @@ export type { CircuitBreakerOptions } from "#core/types/circuit-breaker-options.
 export type { CircuitTicket } from "#core/types/circuit-ticket.type";
 export type { DataClassEffects } from "#core/types/data-class-effects.type";
 export type { DataKey } from "#core/types/data-key.type";
+export type { DevServerOptions } from "#core/types/dev-server-options.type";
 export type { Deprecation } from "#core/types/deprecation.type";
 export type { DeprecationProblem } from "#core/types/deprecation-problem.type";
 export type { Email } from "#core/types/email.type";

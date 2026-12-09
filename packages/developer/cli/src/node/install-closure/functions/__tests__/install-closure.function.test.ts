@@ -6,7 +6,10 @@
  *          within `CLI_INSTALL_BUDGET.packages`.
  * Boundary: test only; the small workspace is a temporary folder, the guard reads this repository's lockfile.
  * Runtime: node (vitest)
- * Governing contract: ADR 0022; ADR 0282 (decision 3: the CLI; amendment of 2026-12-09: the slim CLI); STA-3917.
+ *          The same guard holds the developer tools a member installs beside it, `@stackra/runway` and
+ *          `@stackra/vite-plugin`, to `TOOLING_INSTALL_BUDGETS` (STA-3931).
+ * Governing contract: ADR 0022; ADR 0282 (decision 3: the CLI; amendment of 2026-12-09: the slim CLI); ADR 0003
+ *                     (amendment of 2026-12-09: tooling never installs a runtime package); STA-3917, STA-3931.
  */
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -15,6 +18,7 @@ import { join, resolve } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "@stackra/testing";
 
 import { CLI_INSTALL_BUDGET } from "#node/install-closure/constants/cli-install-budget.constant";
+import { TOOLING_INSTALL_BUDGETS } from "#node/install-closure/constants/tooling-install-budgets.constant";
 import { installClosure } from "#node/install-closure/functions/install-closure.function";
 
 /** This repository's root: the CLI package lives at `packages/developer/cli`. */
@@ -142,3 +146,26 @@ describe("the @stackra/cli install guard (STA-3917)", () => {
     expect(closure.total).toBeLessThanOrEqual(CLI_INSTALL_BUDGET.packages);
   });
 });
+
+describe.each(Object.entries(TOOLING_INSTALL_BUDGETS))(
+  "the %s install guard (STA-3931)",
+  (name, budget) => {
+    const closure = installClosure(REPO_ROOT, name);
+
+    it("installs no package of a forbidden category: a type it shares with a runtime lives in contracts", () => {
+      const forbidden = [...closure.workspace]
+        .filter(
+          ([, category]) => category !== undefined && budget.forbiddenCategories.includes(category),
+        )
+        .map(([found]) => found);
+      expect(forbidden).toEqual([]);
+    });
+
+    it("stays within the package budget", () => {
+      expect(
+        closure.total,
+        `${name}: ${closure.workspace.size} workspace + ${closure.external.size} external packages`,
+      ).toBeLessThanOrEqual(budget.packages);
+    });
+  },
+);
