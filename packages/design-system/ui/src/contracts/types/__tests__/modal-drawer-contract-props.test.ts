@@ -1,7 +1,8 @@
 /**
  * Stackra file contract:
  * Purpose: proves the Modal and Drawer contracts compose the shared overlay ones: both extend the dismissable-overlay
- *          props, the modal adds a trigger, a width, a vertical position and a label, the drawer takes only the side
+ *          props, the modal adds a trigger, a width (or the large window, with its expanded state and its open-outside
+ *          key), a vertical position and a label, the drawer takes only the side
  *          of the placement vocabulary, the modal's vertical place is `position` and never `placement`, and a title
  *          takes an optional level of 1 to 6.
  * Boundary: type assertions only; they are checked by the typechecker and the test passes at run time.
@@ -28,7 +29,11 @@ describe("modal and drawer contracts", () => {
   it("gives the modal a trigger, a width, a vertical position and a label", () => {
     expectTypeOf<ModalContractProps["children"]>().toEqualTypeOf<ReactNode>();
     expectTypeOf<ModalContractProps["trigger"]>().toEqualTypeOf<ReactElement | undefined>();
-    expectTypeOf<ModalContractProps["size"]>().toEqualTypeOf<Size | "full" | undefined>();
+    expectTypeOf<ModalContractProps["size"]>().toEqualTypeOf<
+      Size | "full" | "window" | undefined
+    >();
+    expectTypeOf<ModalContractProps["isExpanded"]>().toEqualTypeOf<boolean | undefined>();
+    expectTypeOf<ModalContractProps["onOpenOutside"]>().toEqualTypeOf<(() => void) | undefined>();
     expectTypeOf<ModalContractProps["position"]>().toEqualTypeOf<
       "auto" | "top" | "center" | "bottom" | undefined
     >();
