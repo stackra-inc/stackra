@@ -102,6 +102,7 @@ describe("@stackra/runway", () => {
       "TRANSIENT_PLATFORM_ERRORS",
       "TopologyMode",
       "VaultWriter",
+      "WORKERS_PACKAGE_PRESETS",
       "WORKERS_SERVICE_CONFIG",
       "WORKER_BUILD_FACTS_SCHEMA",
       "WORKER_DEV_SETTINGS",
