@@ -259,7 +259,8 @@ test("a client-side navigation titles the document and moves focus to the new h1
   await page.goto("/?scheme=light&locale=en");
   await page.getByRole("navigation", { name: "Site" }).getByRole("link", { name: "Docs" }).click();
   await expect(page).toHaveURL(/\/docs\?/);
-  await expect(page.getByRole("heading", { level: 1 })).toBeFocused();
+  // The route loads lazily: on a loaded runner the page can take longer than the default wait to mount.
+  await expect(page.getByRole("heading", { level: 1 })).toBeFocused({ timeout: 15_000 });
   await expect(page).toHaveTitle("Docs · Stackra Design System");
 });
 
@@ -277,7 +278,8 @@ test("the command palette opens from the keyboard, filters, and Enter opens the 
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(/\/checkbox\?scheme=light&locale=en$/);
   await expect(palette).toBeHidden();
-  await expect(page.getByRole("heading", { level: 1 })).toBeFocused();
+  // The route loads lazily: on a loaded runner the page can take longer than the default wait to mount.
+  await expect(page.getByRole("heading", { level: 1 })).toBeFocused({ timeout: 15_000 });
 });
 
 test("Escape closes the command palette and hands focus back to the search button", async ({

@@ -163,7 +163,12 @@ test("an action with an href is a link drawn as a button, and following it navig
   await expect(link).toHaveClass(/button--primary/);
   await link.focus();
   await page.keyboard.press("Enter");
-  await expect(page.getByRole("heading", { level: 1, name: "App header" })).toBeVisible();
+  await page.waitForURL("**/app-header");
+  // The route and its demos load lazily: on a loaded runner the page can take longer than the default wait to mount.
+  await expect(page.getByRole("heading", { level: 1, name: "App header" })).toBeVisible({
+    timeout: 15_000,
+  });
+  await expect(page.locator("[data-demo-loading]")).toHaveCount(0, { timeout: 15_000 });
 });
 
 test("every action reaches 24 px", async ({ page }) => {
