@@ -52,6 +52,9 @@ export function databaseTlsUrl(
     // a URL error quotes its input, which holds the password: name the problem only
     throw new TypeError("The database connection string is not a URL");
   }
+  // `user:password@host` parses as a URL whose scheme is `user:`; only a Postgres URL is a connection string
+  if (parsed.protocol !== "postgres:" && parsed.protocol !== "postgresql:")
+    throw new TypeError("The database connection string is not a URL");
   const params = parsed.searchParams;
   if (deployed) {
     const mode = params.get("sslmode");
