@@ -8,5 +8,5 @@
  */
 /** Runway's `config` values: environment to config key to fields. */
 export const runwayConfig: Readonly<Record<string, Readonly<Record<string, Readonly<Record<string, unknown>>>>>> = {
-  "production": {"cache":{"driver":"encore"},"config.secrets":{"store":"encore"},"filesystem":{"disk":"encore_bucket","encore":{"bucket":"shop.invoices"}}},
+  "production": {"cache":{"driver":"encore"},"config.secrets":{"store":"encore"},"filesystem":{"disk":"encore_bucket","encore":{"bucket":"shop.invoices"}},"queue.broker":{"driver":"topic"}},
 };

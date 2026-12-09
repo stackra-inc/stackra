@@ -5,3 +5,7 @@ environments:
     config:
       logger.otlp:
         endpoint: https://collector.production.example.test
+      # A deployed environment carries the outbox's integration events on a real broker, never the in-process
+      # memory one, which gen refuses there (outbox_broker_in_memory, STA-3846).
+      queue.broker:
+        driver: topic
