@@ -119,6 +119,7 @@ function resolve(
   const declared = readDataDeclaration(options.repository, {
     cluster: target.cluster,
     environment: options.environment,
+    runway: options.runway,
   });
   const adminUrl = declared.cluster.admin.secrets.adminUrl;
   if ((env[adminUrl] ?? "") === "") {
