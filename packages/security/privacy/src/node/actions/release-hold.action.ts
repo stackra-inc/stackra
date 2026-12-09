@@ -33,6 +33,9 @@ export class ReleaseHoldAction extends Action({
   actors: [ActorKind.User, ActorKind.Service],
   idempotency: Idempotency.Optional,
   stepUp: AssuranceLevel.Aal2,
+  // reason: the retention service releases a hold whose end date passed, with no person behind it; the permission
+  // and the audit are its control (STA-3978)
+  stepUpExemptActors: [ActorKind.Service],
   // reason: an agent never places or lifts a legal hold
   tool: false,
 }) {

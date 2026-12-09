@@ -14,6 +14,9 @@
  *          one environment reader answering `dev`) a minted dev token is its user actor, in its scope; with no dev
  *          keys a dev token is refused; and a process that carries the dev keys where the reader answers anything
  *          else (a test run, preview, staging, production, a production platform with no variable) never boots.
+ *          Assurance (STA-3978): a user token's `amr` and `auth_time` become the call's assurance with the level the
+ *          configured method map gives; a service acting for a user carries the forwarded token's; a service token's
+ *          own claims never count, and a token naming neither claim carries none.
  * Boundary: test only; a real Web Crypto RS256 key pair, a host wiring with the memory key and principal drivers, and
  *           the bearer settings from the environment.
  * Runtime: node (vitest)
@@ -23,9 +26,9 @@
 import { Module } from "@stackra/container";
 import type { Wiring } from "@stackra/container";
 import { ConfigInvalidError } from "@stackra/config";
-import { ActorKind, Realm } from "@stackra/contracts";
+import { ActorKind, AssuranceLevel, Realm } from "@stackra/contracts";
 import { isRefusal } from "@stackra/errors";
-import { IDENTITY_CLAIMS, MemoryServicePrincipalsDriver } from "@stackra/identity";
+import { IDENTITY_CLAIMS, IdentityConfig, MemoryServicePrincipalsDriver } from "@stackra/identity";
 import { ServicePrincipals } from "@stackra/identity/contracts";
 import { afterEach, describe, expect, it } from "@stackra/testing";
 import { vi } from "vitest";
@@ -144,7 +147,10 @@ async function authenticate(
     member: "shop",
     root: ShopModule,
     modules: { shop: { exports: [], dependsOn: [], type: ShopModule } },
-    config: [{ key: "app.bearer", provide: BearerConfig }],
+    config: [
+      { key: "app.bearer", provide: BearerConfig },
+      { key: "identity", provide: IdentityConfig },
+    ],
     drivers: [
       // null: no key source bound at all.
       ...(keys === null
@@ -254,6 +260,38 @@ describe(CallAuthenticator, () => {
     // only the derived user travels: nothing answered carries the forwarded token or a part of it
     const text = JSON.stringify(answer);
     for (const part of forwarded.split(".")) expect(text).not.toContain(part);
+  });
+
+  it("carries a user token's amr, auth_time and level as the call's assurance (STA-3978)", async () => {
+    const answer = await authenticate({
+      authorization: await bearer({ ...userClaims, amr: ["pwd", "otp"], auth_time: now - 60 }),
+    });
+    expect(answer.assurance).toEqual({
+      amr: ["pwd", "otp"],
+      authTime: new Date((now - 60) * 1000),
+      level: AssuranceLevel.Aal2,
+    });
+  });
+
+  it("carries the forwarded user's assurance for a service acting for them, never the service's (STA-3978)", async () => {
+    const answer = await authenticate({
+      authorization: await bearer({ ...serviceClaims, amr: ["hwk"], auth_time: now }),
+      onBehalfOf: await token({
+        ...scopedUser(SERVICE_SCOPE_ID),
+        amr: ["pwd"],
+        auth_time: now - 30,
+      }),
+    });
+    expect(answer.assurance).toEqual({
+      amr: ["pwd"],
+      authTime: new Date((now - 30) * 1000),
+      level: AssuranceLevel.Aal1,
+    });
+    // a service on its own carries none, whatever its token claims
+    const alone = await authenticate({
+      authorization: await bearer({ ...serviceClaims, amr: ["hwk"], auth_time: now }),
+    });
+    expect(alone.assurance).toBeUndefined();
   });
 
   it("refuses an expired forward, never extending it", async () => {

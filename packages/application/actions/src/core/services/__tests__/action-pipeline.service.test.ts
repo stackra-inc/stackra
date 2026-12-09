@@ -20,7 +20,9 @@
  *          cap's amount field, and the registered effect tags on the descriptor; and the remainder (STA-765): the
  *          approval step runs only with a gate bound unless the action declares `approval` (STA-813), the limit
  *          reservation wraps the unit of work, a successful call's audit entry is written inside it, and written effect
- *          tags reach the descriptor; and the step-up check with `ctx.assurance` (STA-814), asked of a user caller only (STA-340); and the sandbox flag on the
+ *          tags reach the descriptor; and the step-up check with `ctx.assurance` (STA-814), measured on the person behind the call: a user, or a
+ *          service's forwarded user, while a machine alone is refused unless exempted, an agent needs a person's approval
+ *          and a job or the system is not asked (STA-3978); and the sandbox flag on the
  *          descriptor and the context, and the network client on the context only (STA-1248); and the request origin
  *          on the descriptor, the audit entry and the context, and `ctx.publish` of an integration event without a
  *          model inside the unit of work (ADR 0456); and the query cache step (STA-1445): a hit inside the
@@ -2188,6 +2190,31 @@ class RevokeKeyAction extends Action({
   }
 }
 
+/** A step-up action a service may call alone, because its permission and audit are its control (STA-3978). */
+class ExpireKeyAction extends Action({
+  key: "api_key.expire",
+  actors: [ActorKind.User, ActorKind.Service, ActorKind.Webhook],
+  stepUp: AssuranceLevel.Aal2,
+  stepUpExemptActors: [ActorKind.Service],
+}) {
+  async handle(): Promise<string> {
+    log.push("handle");
+    return "expired";
+  }
+}
+
+/** A step-up action jobs and the system also call (STA-3978). */
+class PurgeKeyAction extends Action({
+  key: "api_key.purge",
+  actors: [ActorKind.User, ActorKind.Job, ActorKind.System],
+  stepUp: AssuranceLevel.Aal2,
+}) {
+  async handle(): Promise<string> {
+    log.push("handle");
+    return "purged";
+  }
+}
+
 /** Passes when the call's level is at least the required one; records what it saw. */
 class LevelStepUp extends Driver(StepUpCheck) {
   readonly seen: [string, CallAssurance | undefined, AssuranceLevel][] = [];
@@ -2262,12 +2289,96 @@ describe("ActionPipeline step-up (STA-814)", () => {
     expect(inspected).toBeDefined();
   });
 
-  it("asks no step-up of a service or agent caller, even with no StepUpCheck bound (STA-340)", async () => {
-    const { pipeline } = setup([[RevokeKeyAction, new RevokeKeyAction()]]);
+  it("refuses a service or agent caller with no person behind it, before handle (STA-3978)", async () => {
+    const { pipeline } = setup([
+      [StepUpCheck, new LevelStepUp()],
+      [RevokeKeyAction, new RevokeKeyAction()],
+    ]);
     const service: Actor = { kind: ActorKind.Service, id: "svc_ops", scopeId: "ten_1" };
-    expect(await pipeline.execute(RevokeKeyAction, {}, { actor: service })).toBe("revoked");
-    expect(await pipeline.execute(RevokeKeyAction, {}, { actor: agent })).toBe("revoked");
+    // a service alone: nobody whose authentication could be measured
+    await expect(pipeline.execute(RevokeKeyAction, {}, { actor: service })).rejects.toBeInstanceOf(
+      ForbiddenError,
+    );
+    // an assurance the transport never set for a service is not read either: the kind decides
+    await expect(
+      pipeline.execute(RevokeKeyAction, {}, { actor: service, assurance: strong }),
+    ).rejects.toBeInstanceOf(ForbiddenError);
+    // an agent needs a person's approval, and the open gate asks none
+    await expect(pipeline.execute(RevokeKeyAction, {}, { actor: agent })).rejects.toBeInstanceOf(
+      ForbiddenError,
+    );
+    expect(log).not.toContain("handle");
+  });
+
+  it("measures a service acting for a user on the user's forwarded assurance (STA-3978)", async () => {
+    const stepUp = new LevelStepUp();
+    const { pipeline } = setup([
+      [StepUpCheck, stepUp],
+      [RevokeKeyAction, new RevokeKeyAction()],
+    ]);
+    const forUser: Actor = {
+      kind: ActorKind.Service,
+      id: "svc_ops",
+      scopeId: "ten_1",
+      onBehalfOf: customer,
+    };
+    expect(await pipeline.execute(RevokeKeyAction, {}, { actor: forUser, assurance: strong })).toBe(
+      "revoked",
+    );
+    expect(stepUp.seen).toEqual([["api_key.revoke", strong, "aal2"]]);
+    // no forwarded assurance: refused by the check, never skipped
+    await expect(pipeline.execute(RevokeKeyAction, {}, { actor: forUser })).rejects.toBeInstanceOf(
+      StepUpNeededError,
+    );
+  });
+
+  it("lets an exempted machine kind through unasked, and refuses the kinds it does not list (STA-3978)", async () => {
+    const { pipeline } = setup([
+      [StepUpCheck, new LevelStepUp()],
+      [ExpireKeyAction, new ExpireKeyAction()],
+    ]);
+    const service: Actor = { kind: ActorKind.Service, id: "svc_ops", scopeId: "ten_1" };
+    expect(await pipeline.execute(ExpireKeyAction, {}, { actor: service })).toBe("expired");
     expect(log).not.toContain("step_up");
+    const webhook: Actor = { kind: ActorKind.Webhook, id: "whk_1", scopeId: "ten_1" };
+    await expect(pipeline.execute(ExpireKeyAction, {}, { actor: webhook })).rejects.toBeInstanceOf(
+      ForbiddenError,
+    );
+  });
+
+  it("asks no step-up of a job or the system, in-process with no credential (STA-3978)", async () => {
+    const { pipeline } = setup([[PurgeKeyAction, new PurgeKeyAction()]]);
+    const job: Actor = { kind: ActorKind.Job, id: "job_1", scopeId: "ten_1" };
+    const system: Actor = { kind: ActorKind.System, id: "sys_1" };
+    expect(await pipeline.execute(PurgeKeyAction, {}, { actor: job })).toBe("purged");
+    expect(await pipeline.execute(PurgeKeyAction, {}, { actor: system })).toBe("purged");
+    expect(log).not.toContain("step_up");
+  });
+
+  it("refuses stepUpExemptActors that list a person, an agent, or stand without a stepUp level (STA-3978)", () => {
+    expect(() =>
+      Action({
+        key: "api_key.expire",
+        actors: [ActorKind.User],
+        stepUp: AssuranceLevel.Aal2,
+        stepUpExemptActors: [ActorKind.User],
+      }),
+    ).toThrow(RangeError);
+    expect(() =>
+      Action({
+        key: "api_key.expire",
+        actors: [ActorKind.Agent],
+        stepUp: AssuranceLevel.Aal2,
+        stepUpExemptActors: [ActorKind.Agent],
+      }),
+    ).toThrow(RangeError);
+    expect(() =>
+      Action({
+        key: "api_key.expire",
+        actors: [ActorKind.Service],
+        stepUpExemptActors: [ActorKind.Service],
+      }),
+    ).toThrow(RangeError);
   });
 
   it("still asks a user caller of the same action, and fails closed with none bound (STA-340)", async () => {
@@ -3615,6 +3726,19 @@ class SteppedCouponAction extends Action({
   }
 }
 
+/** A step-up action an agent may call for a person, through an approval (STA-3978). */
+class AgentSteppedCouponAction extends Action({
+  key: "coupon.retire",
+  actors: [ActorKind.User, ActorKind.Agent],
+  stepUp: AssuranceLevel.Aal2,
+  approval: { permission: APPROVE },
+}) {
+  async handle(): Promise<string> {
+    log.push("handle");
+    return "retired";
+  }
+}
+
 /** A gate whose answers a test may tamper with, as a writer of the store's table could. */
 class TamperedGate extends MemoryApprovalGateDriver {
   tamper: ((record: ApprovalRecord) => ApprovalRecord) | undefined;
@@ -3674,6 +3798,7 @@ function stage(
     [CouponAction, new CouponAction()],
     [LimitedCouponAction, new LimitedCouponAction()],
     [SteppedCouponAction, new SteppedCouponAction()],
+    [AgentSteppedCouponAction, new AgentSteppedCouponAction()],
     ...extra,
   ]);
   return { ...built, gate, bindings, actors, identity };
@@ -4382,6 +4507,23 @@ describe("ActionPipeline approval stage (ADR 0509)", () => {
       pipeline.execute(SteppedCouponAction, {}, { actor: customer, approvalId }),
     ).resolves.toBe("rotated");
     expect(stepUp.calls.at(-1)).toEqual([assurance, AssuranceLevel.Aal2, NOW]);
+  });
+
+  it("meets an agent's step-up with a person's approval at the level, never by skipping it (STA-3978)", async () => {
+    const stepUp = new RecordingStepUp();
+    const { pipeline, gate } = stage({}, [[StepUpCheck, stepUp]]);
+    const forCustomer: Actor = { ...agent, onBehalfOf: customer };
+    const parked = await refusal(
+      pipeline.execute(AgentSteppedCouponAction, {}, { actor: forCustomer }),
+    );
+    expect(parked).toMatchObject({ code: "approval_required" });
+    // the agent carries no assurance, so nothing is measured; its approvers must reach the level instead
+    expect(stepUp.calls).toEqual([]);
+    const approvalId = parked.approvalId as string;
+    await expect(
+      gate.approve(approvalId, approver("usr_a", { assurance: AssuranceLevel.Aal1 })),
+    ).rejects.toMatchObject({ refusal: "step_up_required" });
+    expect(log).not.toContain("handle");
   });
 });
 

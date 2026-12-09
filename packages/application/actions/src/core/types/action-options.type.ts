@@ -134,13 +134,24 @@ export interface ActionOptions {
   readonly approval?: boolean | ActionApproval;
 
   /**
-   * The assurance level the caller's last authentication must reach, recently enough (`StepUpCheck` decides); the
-   * call is refused `step_up_required` otherwise. Asked of a user caller only: a service, job, system or agent call
-   * carries no assurance (ADR 0406 as amended, STA-340). No step-up when absent. Gen refuses an L3 or L4 action a
-   * user can call without it (`step_up_missing`). `{ exempt: "first-factor-enrolment" }` asks no step-up of the
-   * pipeline: the action enforces its own (STA-340), and gen allows it only on its listed enrolment actions.
+   * The assurance level the person behind the call must reach, recently enough (`StepUpCheck` decides); the call is
+   * refused `step_up_required` otherwise. A user caller is measured by its own token, and a service acting for a
+   * user by the user's forwarded token. An agent reaches it only through a person's approval (whose approvers must
+   * reach the level). A service, API client, webhook or anonymous caller with no person behind it is refused, unless
+   * the action lists its kind in `stepUpExemptActors`. A job or the system (in-process, no credential) is not asked
+   * (ADR 0406 as amended 2026-12-09, STA-3978). No step-up when absent. Gen refuses an L3 or L4 action a user can call
+   * without it (`step_up_missing`). `{ exempt: "first-factor-enrolment" }` asks no step-up of the pipeline: the
+   * action enforces its own (STA-340), and gen allows it only on its listed enrolment actions.
    */
   readonly stepUp?: AssuranceLevel | StepUpExemption;
+
+  /**
+   * The machine callers (`service`, `api_client`, `webhook`) that may call a `stepUp` action with no person behind
+   * them, because the action's own permission and audit are their control (a service ending a user's sessions on a
+   * breach signal). Listed only beside a `stepUp` level; a user, agent or anonymous caller can never be exempted.
+   * Every other machine caller is refused `step_up_required` (ADR 0406 amendment of 2026-12-09, STA-3978).
+   */
+  readonly stepUpExemptActors?: readonly ActorKind[];
 
   /**
    * The statement timeout inside its unit of work (`set local statement_timeout`), for an action that is known to run

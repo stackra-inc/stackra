@@ -104,7 +104,7 @@ export function checkCallShape(
     refuse(
       "step_up_missing",
       `${declared.name} is ${risk} and a user can call it, but declares no \`stepUp\``,
-      "add `stepUp: AssuranceLevel.Aal2` (it applies to user callers only)",
+      "add `stepUp: AssuranceLevel.Aal2` (the person behind the call is measured; list a machine caller that acts alone in `stepUpExemptActors`)",
     );
   if ((resolved.routed || resolved.tool) && options["idempotency"] === undefined)
     refuse(

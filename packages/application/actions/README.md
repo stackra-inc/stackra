@@ -106,10 +106,12 @@ relay and inbox and workflow runner run each unit through the same port as the a
 except permission, which fails closed, and the audit of an action outside `dev` and `test` (below). Approval runs only when an `ApprovalGate` is bound; an action that declares
 `approval: true` fails closed without one (ADR 0397 as amended by STA-813). An action that declares
 `stepUp: AssuranceLevel.Aal2` (`AssuranceLevel` and the meter's `MeterKind` are `@stackra/contracts`', shared with
-identity and model) is checked for a user caller right after the permission by the bound `StepUpCheck` (a driver over
-`@stackra/identity`'s `requireAssurance`) against `CallOptions.assurance` (`amr`, `authTime`, `level` from the verified
-token), and fails closed without one; a service, job, system or agent caller carries no assurance and is not asked
-(ADR 0406 as amended, STA-340). Handlers read the same facts as `ctx.assurance`. An action that declares
+identity and model) is checked right after the permission by the bound `StepUpCheck` (a driver over `@stackra/identity`'s
+`requireAssurance`) against `CallOptions.assurance` (`amr`, `authTime`, `level`, filled by `@stackra/app`'s
+`CallAuthenticator` from the verified token), and fails closed without one. The person behind the call is measured: a
+user on its own token, a service acting for a user on the user's forwarded token. An agent runs only through a person's
+approval, a job or the system is not asked, and a service, API client or webhook alone is refused `forbidden` unless
+the action lists its kind in `stepUpExemptActors` (`stepUpRoute`; ADR 0406 as amended 2026-12-09, STA-3978). Handlers read the same facts as `ctx.assurance`. An action that declares
 `timeout: Duration.minutes(2)` hands it to `UnitOfWork.transaction(work, { timeout })`, so the database driver bounds
 each statement of that transaction by it instead of the configured session timeout.
 

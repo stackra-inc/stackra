@@ -57,10 +57,52 @@ it. The action decides instead: a user whose enrolled methods reach AAL2 must ha
 none may enrol the first from a sign-in within `IdentityConfig.stepUpMaxAgeMinutes`; it audits every enrolment with
 `firstFactor`.
 
+## Amendment 2026-12-09 (STA-3978): the person behind the call is measured
+
+**Context.** The 9 December security audit (authentication lane, finding F1) found that decision 1 was never met: the
+call authenticator did not derive `amr`, `auth_time` or a level from the verified token, so every `stepUp` action
+refused every user (deleting an account, setting a login policy, ending sessions, admitting from the waitlist). And
+under the 2026-11-03 amendment a service, agent or API client skipped the check entirely, so an L3 action a person
+could reach only after a fresh step-up was open to any machine credential that held the permission.
+
+**Decision.**
+
+1. **The transport fills the assurance from the verified token.** `CallAuthenticator` reads `amr` and `auth_time`
+   from the verified claims and derives the level with `@stackra/identity`'s `assuranceOf` under
+   `IdentityConfig.assuranceByMethod`. A service acting for a user (ADR 0209, forwarded token) carries the forwarded
+   token's assurance; a service token's own claims never count. The raw mode (`serveGuardedCall`, also behind the
+   Workers target) hands it to `servedCallOptions`, which adds it to the call options; the typed mode reads it back
+   from the host's auth data (`authDataAssurance`). Nothing reads it from input or a header.
+2. **Decision 3 now routes by who stands behind the call** (`stepUpRoute`):
+   - a user is measured on its own assurance, and a machine acting for a user (`onBehalfOf` a user) on the user's
+     forwarded assurance; with none, `StepUpCheck` refuses it (fail closed);
+   - an agent (`agent`, `external_agent`) is never measured and never skipped: it runs only through a person's
+     approval, whose approvers must reach the level (ADR 0509's approver floor). With no gate bound, or a gate that
+     asks no approval, the call is refused `forbidden`;
+   - a job or the system (in-process, no credential crosses the network) is not asked;
+   - any other caller (a service, an API client or a webhook with nobody behind it, or an anonymous caller) is
+     refused `forbidden`, unless the action lists its kind in the new `stepUpExemptActors` option.
+3. **`stepUpExemptActors` is explicit and narrow.** It takes only `service`, `api_client` and `webhook`
+   (`STEP_UP_EXEMPTIBLE_ACTORS`), only beside a `stepUp` level, and each use carries a `// reason:` comment;
+   `Action()` throws a `RangeError` otherwise. Four actions list `service` today:
+   `identity.operator.bootstrap`, `identity.session.end_user`, `identity.login_policy.set` and
+   `privacy.hold.release`, each because a provisioning or security service calls it with no person behind it and its
+   permission and audit are its control. `loyalty_kit.points.redeem` and `.confirm_redemption` list none: a checkout
+   service forwards the customer's token.
+
+**Consequences.** A user who stepped up reaches L3 and L4 actions. A service that called a `stepUp` action on its own
+is refused until it forwards the user's token or the action exempts it in a reviewed change. An agent's call to a
+`stepUp` action parks for approval instead of running. The 2026-11-03 amendment's "a service, job, system or agent
+caller is not asked" is replaced by point 2.
+
 ## Enforcement
 
 `packages/application/actions/src/core/services/__tests__/action-pipeline.service.test.ts` (step-up order, refusal,
-fail closed, a service or agent caller not asked); `packages/application/actions/src/contracts/__tests__/index.test.ts`;
+fail closed; since 2026-12-09 a machine alone refused, a service measured on its forwarded user, an exempted kind let
+through, an agent parked for approval, a job or the system not asked, and `stepUpExemptActors` validated);
+`packages/runtime/app/src/server/services/__tests__/call-authenticator.service.test.ts` (the assurance from the token);
+`packages/runtime/app/src/server/functions/__tests__/served-call-options.function.test.ts` and
+`auth-data-assurance.function.test.ts` (the assurance reaches the call); `packages/application/actions/src/contracts/__tests__/index.test.ts`;
 gen's `step_up_missing` (`packages/developer/gen/src/core/functions/check-call-shape.function.ts`).
 
 ## Supersedes and sources

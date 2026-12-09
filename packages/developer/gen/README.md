@@ -336,7 +336,8 @@ hand-written tags:
 - **Call shape (STA-340).** `checkCallShape` refuses, from the manifest pass: a query whose permission is L2 or above
   (`query_above_l1`; an unknown permission is `permission_unknown` only), a query with `preconditions`
   (`query_precondition`), an action with `cache` (`action_cache`), an L3 or L4 action whose `actors` include `user`
-  with no `stepUp` (`step_up_missing`; the pipeline asks step-up of a user caller only, ADR 0406 as amended) and a
+  with no `stepUp` (`step_up_missing`; the pipeline measures the person behind the call and refuses a machine alone unless the action lists its kind in
+  `stepUpExemptActors`, ADR 0406 as amended 2026-12-09) and a
   client write, an action with an endpoint or a tool, with no written `idempotency` (`idempotency_missing`;
   `Idempotency.Optional` written out is a declaration, ADR 0136 decision 3). A written `idempotency` also sets the
   tool's `idempotentHint`.

@@ -22,6 +22,7 @@ import { Effect } from "#contracts/enums/effect.enum";
 import { ApprovalCondition } from "#core/bases/approval-condition.base";
 import { Precondition } from "#core/bases/precondition.base";
 import { RULE_VERSION_PATTERN } from "#core/constants/rule-version-pattern.constant";
+import { STEP_UP_EXEMPTIBLE_ACTORS } from "#core/constants/step-up-exemptible-actors.constant";
 import { ConflictResolution } from "#core/enums/conflict-resolution.enum";
 import { Idempotency } from "#core/enums/idempotency.enum";
 import { IdMinting } from "#core/enums/id-minting.enum";
@@ -265,6 +266,17 @@ function read(options: ActionOptions) {
   )
     throw new RangeError(
       `Action({ stepUp }) takes an AssuranceLevel or { exempt: "first-factor-enrolment" }, got ${JSON.stringify(stepUp)}`,
+    );
+  const exemptActors: unknown = options.stepUpExemptActors;
+  if (
+    exemptActors !== undefined &&
+    (typeof stepUp !== "string" ||
+      !Array.isArray(exemptActors) ||
+      !exemptActors.every((kind) => STEP_UP_EXEMPTIBLE_ACTORS.includes(kind as ActorKind)) ||
+      new Set(exemptActors).size !== exemptActors.length)
+  )
+    throw new RangeError(
+      `Action({ stepUpExemptActors }) lists distinct machine kinds (${STEP_UP_EXEMPTIBLE_ACTORS.join(", ")}) beside a stepUp level (${options.key}), got ${JSON.stringify(exemptActors)}`,
     );
   if (options.structural !== undefined && typeof options.structural !== "boolean")
     throw new TypeError(

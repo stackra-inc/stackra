@@ -30,6 +30,9 @@ export class EndUserSessionsAction extends Action({
   actors: [ActorKind.User, ActorKind.Service],
   idempotency: Idempotency.Optional,
   stepUp: AssuranceLevel.Aal2,
+  // reason: a security service ends a user's sessions on a breach signal with no person behind it; ending sessions
+  // only removes access, and it is audited (STA-3978)
+  stepUpExemptActors: [ActorKind.Service],
   // reason: signing a person out is an administrator's decision, never an agent's
   tool: false,
 }) {

@@ -41,6 +41,7 @@
  *                     route); STA-1955; STA-1467; ADR 0184 (decisions 1 and 3: the HTTP server histogram the
  *                     objectives read).
  */
+import type { CallAssurance } from "@stackra/actions/contracts";
 import { kindOf } from "@stackra/container";
 import { ActorKind, actingScopeId, HTTP_SERVER_DURATION, mintPublicId } from "@stackra/contracts";
 import type { Actor, Metrics } from "@stackra/contracts";
@@ -232,10 +233,12 @@ async function respond(options: GuardedCallOptions): Promise<Response> {
   const signedScope = VERIFIED_EDGE_SCOPE.get(guarded);
   let actor: Actor;
   let call: KeyCallOptions | undefined;
+  // the person's verified assurance (a user token's, or a service's forwarded one), for the step-up check (STA-3978)
+  let assurance: CallAssurance | undefined;
   let visitor: VisitorIdentity | undefined;
   if (!ignored && (authorization !== null || onBehalfOf !== null)) {
     try {
-      ({ actor, call } = await options.authenticate({
+      ({ actor, call, assurance } = await options.authenticate({
         ...(authorization === null ? {} : { authorization }),
         ...(onBehalfOf === null ? {} : { onBehalfOf }),
         ...(origin === null ? {} : { origin }),
@@ -298,7 +301,7 @@ async function respond(options: GuardedCallOptions): Promise<Response> {
       const served: ServedCallOptions | undefined =
         options.raw === true
           ? call
-          : await servedCallOptions(options.container, actor, guarded, call);
+          : await servedCallOptions(options.container, actor, guarded, call, assurance);
       ranIn = served?.scope?.path;
       return options.execute(input, actor, guarded, served);
     });

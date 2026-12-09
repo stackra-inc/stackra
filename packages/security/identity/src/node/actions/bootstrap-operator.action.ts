@@ -47,6 +47,9 @@ export class BootstrapOperatorAction extends Action({
   actors: [ActorKind.Service, ActorKind.User],
   idempotency: Idempotency.Optional,
   stepUp: AssuranceLevel.Aal2,
+  // reason: the provisioning service seats the first operator before any person can sign in, so nobody can step
+  // up; the one-time bootstrap guard and the audit are its control (STA-3978)
+  stepUpExemptActors: [ActorKind.Service],
   area: ApiArea.Platform,
   endpoint: { method: HttpMethod.Post, path: "/platform/operators/bootstrap" },
   // reason: handing out the platform is never an agent's call
