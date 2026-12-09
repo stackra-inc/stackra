@@ -12,8 +12,8 @@ import type * as ReactRouterVite from "@react-router/dev/vite";
 
 /** The imports of the two server-render peers. */
 export interface ServerRenderPeers {
-  /** Loads `@cloudflare/vite-plugin`. */
+  /** Imports the Cloudflare Workers Vite plugin, `@cloudflare/vite-plugin`. */
   readonly cloudflare: () => Promise<typeof CloudflareVitePlugin>;
-  /** Loads `@react-router/dev/vite`. */
+  /** Imports React Router's framework-mode Vite plugin, `@react-router/dev/vite`. */
   readonly reactRouter: () => Promise<typeof ReactRouterVite>;
 }
