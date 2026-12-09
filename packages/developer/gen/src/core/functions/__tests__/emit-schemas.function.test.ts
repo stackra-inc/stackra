@@ -7,7 +7,9 @@
  *          `registerSchemas` call of gap G1, the `registerChanges` call beside it, and the translated and upload
  *          kinds (STA-1218), and a package's shipped `X$` imported as `ShippedX$` (STA-1290), and a hatch's imports
  *          with nullable applied once (STA-1293), and a consumed shape's `schema` extended (STA-1363), and a package
- *          config override's narrowed literal union written as its own schema (STA-3603).
+ *          config override's narrowed literal union written as its own schema (STA-3603), and the default 4,096-character
+ *          `max` of a request-carrying shape's string, which a stated `max` overrides and a config shape never gets
+ *          (STA-3979).
  * Boundary: test only; asserts on the generated source text.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0294 (decision 26); ADR 0305 (rules 1 and 14); registry v3.1 G1;
@@ -21,6 +23,40 @@ import type { ShapeIR } from "#core/types/shape-ir.type";
 import { BILLING_IR } from "#core/__tests__/fixtures/billing-ir.fixture";
 import { COMMERCE_IR } from "#core/__tests__/fixtures/commerce-ir.fixture";
 
+/** A one-shape IR of `kind` with a bare string, a string with its own max and a string with a pattern only. */
+const shapeOfKind = (kind: string): MemberIR => ({
+  ...COMMERCE_IR,
+  shapes: [
+    {
+      name: "Probe",
+      kind,
+      module: "orders",
+      file: "src/modules/orders/schemas/probe.schema.ts",
+      importPath: "#modules/orders/schemas/probe.schema",
+      fields: [
+        { name: "bare", optional: false, nullable: false, type: { kind: "string" }, rules: [] },
+        {
+          name: "own",
+          optional: false,
+          nullable: false,
+          type: { kind: "string" },
+          rules: [{ name: "Str", options: { max: 100_000 } }],
+        },
+        {
+          name: "shaped",
+          optional: false,
+          nullable: false,
+          type: { kind: "string" },
+          rules: [{ name: "Str", options: { min: 2, pattern: { $regex: "^a", flags: "" } } }],
+        },
+      ],
+      relations: [],
+    },
+  ],
+  enums: [],
+  classes: [],
+});
+
 describe("emitSchemas", () => {
   const orders = emitSchemas(COMMERCE_IR, "orders");
 
@@ -28,7 +64,7 @@ describe("emitSchemas", () => {
     expect(orders).toContain('export const OrderStatus$ = z.enum(["pending","paid","cancelled"]);');
     expect(orders).toContain('  orderId: publicId("ord"),');
     expect(orders).toContain("  status: OrderStatus$,");
-    expect(orders).toContain("  cursor: z.string().exactOptional(),");
+    expect(orders).toContain("  cursor: z.string().max(4096).exactOptional(),");
     expect(orders).toContain("  limit: z.number().int().min(1).max(100).default(20),");
     expect(orders).toContain("  total: money(),");
     expect(orders).toContain("  placedAt: isoDateTime().nullable(),");
@@ -455,7 +491,7 @@ describe("emitSchemas", () => {
       classes: [],
     };
     const content = emitSchemas(ir, "orders");
-    expect(content).toContain("  email: z.string().trim().toLowerCase(),");
+    expect(content).toContain("  email: z.string().trim().toLowerCase().max(4096),");
     expect(content).not.toContain("tokenHash: z.");
     expect(content).toContain(
       'export type ApiKey$Check = Assert<Same<z.output<typeof ApiKey$>, Omit<Fields<ApiKey>, "tokenHash">>>;',
@@ -515,10 +551,10 @@ describe("emitSchemas", () => {
       "  title: z.record(z.string(), z.string().max(200)).transform((values) => Translated.of(values)),",
     );
     expect(content).toContain(
-      "  description: z.record(z.string(), z.string()).transform((values) => Translated.of(values)).nullable(),",
+      "  description: z.record(z.string(), z.string().max(4096)).transform((values) => Translated.of(values)).nullable(),",
     );
     expect(content).toContain(
-      "  label: z.record(z.string(), z.string()).transform((values) => ({ values })),",
+      "  label: z.record(z.string(), z.string().max(4096)).transform((values) => ({ values })),",
     );
     expect(content).toContain("  photo: Upload.schema,");
   });
@@ -1002,5 +1038,21 @@ describe("emitSchemas", () => {
       "gateway",
     );
     expect(plain).toContain("  routing: RoutingSettings$,");
+  });
+
+  describe("the default string bound (STA-3979)", () => {
+    it("bounds a bare string and a string with only a min or a pattern, and keeps a stated max", () => {
+      const content = emitSchemas(shapeOfKind("schema"), "orders");
+      expect(content).toContain("  bare: z.string().max(4096),");
+      expect(content).toContain("  own: z.string().max(100000),");
+      expect(content).toContain("  shaped: z.string().min(2).max(4096).regex(/^a/),");
+    });
+
+    it("bounds commands and changes, and leaves a config, a settings class and a model as stated", () => {
+      for (const kind of ["command", "change"])
+        expect(emitSchemas(shapeOfKind(kind), "orders")).toContain("  bare: z.string().max(4096),");
+      for (const kind of ["config", "settings", "model", "domain_event", "store"])
+        expect(emitSchemas(shapeOfKind(kind), "orders")).toContain("  bare: z.string(),");
+    });
   });
 });

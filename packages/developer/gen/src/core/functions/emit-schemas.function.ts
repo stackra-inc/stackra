@@ -29,6 +29,8 @@
  *                     ADR 0162 (decision 2); ADR 0222 (decision 2); ADR 0260 (decision 2: remote shapes); STA-1365
  *                     (an `I18nKey` field is a string cast to the brand).
  */
+import { BOUNDED_SHAPE_KINDS } from "#core/constants/bounded-shape-kinds.constant";
+import { DEFAULT_STRING_MAX_LENGTH } from "#core/constants/default-string-max-length.constant";
 import { generatedHeader } from "#core/functions/generated-header.function";
 import { importLines } from "#core/functions/import-lines.function";
 import type { ClassValue } from "#core/types/class-value.type";
@@ -82,6 +84,8 @@ interface Context {
   readonly declared: Set<string>;
   /** Every `X$` this module file declares, which a hatch's import of the same name must not shadow (STA-2215). */
   readonly local: ReadonlySet<string>;
+  /** The shape under construction carries a request from outside: its strings get a default `max` (STA-3979). */
+  readonly bounded?: boolean;
 }
 
 /** A reference to the `X$` of a shape or enum: local, lazy when not yet declared, or imported from its module file. */
@@ -105,7 +109,20 @@ function zodOf(
     case "string": {
       const trim = rules.some((rule) => rule.name === "Trim") ? ".trim()" : "";
       const lower = rules.some((rule) => rule.name === "Lowercase") ? ".toLowerCase()" : "";
-      return `z.string()${trim}${lower}${calls(rules, "Str", { min: "min", max: "max", pattern: "regex" })}`;
+      // A string with no stated `max` is bounded by default in a shape that carries a request (STA-3979 F10); a
+      // stated `@Str({ max })`, however large, always wins.
+      const str = rules.find((rule) => rule.name === "Str");
+      const bounded =
+        context.bounded === true && str?.options["max"] === undefined
+          ? [
+              ...rules.filter((rule) => rule.name !== "Str"),
+              {
+                name: "Str" as const,
+                options: { ...str?.options, max: DEFAULT_STRING_MAX_LENGTH },
+              },
+            ]
+          : rules;
+      return `z.string()${trim}${lower}${calls(bounded, "Str", { min: "min", max: "max", pattern: "regex" })}`;
     }
     case "number": {
       return rules.some((rule) => rule.name === "Int")
@@ -309,7 +326,9 @@ const LAZY = /z\.lazy\(\(\) => (\w+\$)\)/;
 const LAZY_ALL = new RegExp(LAZY.source, "g");
 
 /** The `X$` declaration of one shape and its `X$Check`. */
-function shapeOf(context: Context, shape: ShapeIR): string[] {
+function shapeOf(shared: Context, shape: ShapeIR): string[] {
+  // The same sets and maps, with this shape's kind: only a request-carrying shape bounds its strings (STA-3979).
+  const context: Context = { ...shared, bounded: BOUNDED_SHAPE_KINDS.has(shape.kind) };
   const lines = [`/** ${shape.kind} \`${shape.name}\` (${shape.file}). */`];
   // A `@Hidden` field never goes out on the wire: no `X$` key, and `X$Check` omits it like a relation (stackra-260).
   const wire = shape.fields.filter((field) => field.hidden !== true);
