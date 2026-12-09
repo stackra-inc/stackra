@@ -2339,6 +2339,15 @@ export const ERROR_CODES: readonly ErrorCodeEntry[] = [
     fix: "Add it, so a strict run sees the variable and the staged codes refuse.",
   },
   {
+    code: "gen-workspace-outputs",
+    tool: "check",
+    group: "Repository rules",
+    anchor: "repository-rules",
+    cause:
+      "The root turbo task `//#gen:workspace` does not list one of the per-member `gen` task's outputs for its members, so a member it alone generates loses that file on a cache hit.",
+    fix: "Add the glob the message names to the task's `outputs`.",
+  },
+  {
     code: "layout",
     tool: "check",
     group: "Repository rules",
