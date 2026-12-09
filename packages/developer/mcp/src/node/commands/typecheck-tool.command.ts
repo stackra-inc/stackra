@@ -11,7 +11,6 @@ import { Command, Option, type CommandIo } from "@stackra/console";
 import { Str } from "@stackra/validation";
 
 import { MEMBER_OPTION } from "#node/constants/member-option.constant";
-import { RUNNER_TOOL_HINTS } from "#node/constants/runner-tool-hints.constant";
 import { runDiagnosticsTool } from "#node/functions/run-diagnostics-tool.function";
 import type { DevToolHost } from "#core/ports/dev-tool-host.port";
 
@@ -20,8 +19,9 @@ export class TypecheckToolCommand extends Command({
   name: "typecheck",
   description:
     "Run `stackra typecheck` (gen, then the type check) for the repository or one member; returns each diagnostic",
-  tool: RUNNER_TOOL_HINTS,
   bin: true,
+  // It writes what gen writes, destroys nothing someone wrote, and a second run changes nothing more.
+  tool: { readOnly: false, destructive: false, idempotent: true },
 }) {
   /** The member to run in; every member when absent. */
   @Option(MEMBER_OPTION)
