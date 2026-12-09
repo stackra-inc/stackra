@@ -21,7 +21,7 @@ TypeScript 6 compiler API the doc standard parses with).
 | Phase (`stackra check`) | Runner              | Checks                                                                                                             |
 | ----------------------- | ------------------- | ------------------------------------------------------------------------------------------------------------------ |
 | `config`                | `configFindings`    | JSON vs JSONC vs YAML (`MUST_STAY_JSON`, `MUST_STAY_JSONC`; a starter overlay source under `starter/<profile>/` is held to its target's rule), YAML flow maps, `.stackra/*` ignored, an upgrade note per breaking `@stackra/*` release (`release-notes`, below) |
-| `structure`             | `structureFindings` | test placement, workflow triggers, runway schemas and files, imports, raw SQL reasons, Expo form factor, members' manifests and files, public id prefix uniqueness across apps and services, threat models (constitution SEC10) |
+| `structure`             | `structureFindings` | test placement, workflow triggers, runway schemas and files, imports, Workers imports and driver closures, raw SQL reasons, Expo form factor, members' manifests and files, public id prefix uniqueness across apps and services, threat models (constitution SEC10) |
 | `docs`                  | `docsFindings`      | contract headers, TSDoc on exports and members, no types in doc tags (ADR 0007)                                    |
 | `layout` (`--repository`) | `layoutFindings`  | the root against the template `.agents/agents.yaml` names, else the stackra template (`LAYOUT_TEMPLATES`, `DEFAULT_LAYOUT_TEMPLATE`): the template's required entries (`LAYOUT_REQUIRED`: `README.md` and `AGENTS.md`, plus `.agents` and `docs` for the neutral template) and those package.json `stackra.layout.required` adds, no root `src/` or script folder, `apps/` and extras only when declared in package.json `stackra.layout.allow`, `tools/` with a README, no `figentra-flow` path and none with a name the repository lists in package.json `stackra.layout.banned`; and no `.gitmodules` submodule unless package.json `stackra.layout.submodules` names its path with the reason anyone can clone it, over an https or relative URL (`checkSubmodules`, `git clone --recursive` fetches every submodule) (ADR 0526, 0528, 0529) |
 | `catalogues`            | `catalogueFindings` | lang catalogues complete per locale, ICU placeholders match `en` (ADR 0403)                                        |
@@ -49,6 +49,19 @@ own package names (`@acme/*`) are never held to the Stackra names (`checkMember`
 `checkMember` refuses any `@stackra-pro/*` dependency in every member, apps included (`PRO_SCOPE`): the Pro packages
 live in figentra/stackra-pro (ADR 0461). It refuses HeroUI Pro (`PRO_DEPENDENCIES`) in every member too, apps
 included: Stackra ships free HeroUI and its own components only (ADR 0469).
+
+`checkWorkerImports` (rule `worker-imports`) and `checkWorkerDriverClosure` (rule `worker-driver-closure`) keep
+Node-only code out of a Cloudflare Worker (ADR 0542, amendment of 2026-12-09, STA-3921). The first reads each
+`src/worker/` file's own imports. The second reads every driver from the committed `stackra.manifest.json` files
+through `workerDriverClosure`. That covers each driver gen's Workers wiring may load: a `.`, `./contracts` or
+`./worker` driver, or a `./node` or `./server` driver that lists `worker` in `runtimes`. For each one it walks the
+whole static import closure inside the workspace: relative imports, the member's `#...` imports and `@stackra/*`
+packages through their `@stackra/source` export, with type-only imports left out. A driver fails when the closure
+reaches a `node:` module outside `WORKER_NODE_BUILTINS` or a package of `WORKER_NODE_ONLY_PACKAGES`, and the finding
+prints the import chain. `WORKER_NODE_BUILTINS` is the one `nodejs_compat` allow-list both rules read; adding a module
+is a reviewed change there. `workerDriverClosure` returns a row for every driver (`WorkerDriverClosureRow`: port, key,
+driver, class, entry, file, runtimes, `declared`, `worker`, `clean`, `violations` with their chains), and
+`stackra validate --repository --json` reports the rows as `workerDrivers`.
 
 `checkRawSql` (rule `raw-sql`, ADR 0160 decision 1, stackra-288) holds every raw SQL call in member source (not tests):
 an `.execute(...)` with a literal statement, or a `raw(...)` imported from the ORM or `@stackra/database`, carries a

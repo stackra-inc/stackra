@@ -10,8 +10,9 @@
  *          catalogue exports (STA-1798), the launch files' drift from the runways (STA-2081) and the
  *          session settings (ADR 0495 decision 3, STA-1699), the test markers against the flaky-test quarantine list and
  *          the shared-box test rules (ADR 0182 decision 4, STA-2842). `--repository` prints the findings as `<dir>: <finding>` and a count and exits 1,
- *          or prints nothing; it reports `{ findings: [{ dir, text }], skipped: [text] }` (`context.report`, the
- *          `--json` data). In an app made by `stackra create` the core repository's own rules (the duplicate-export
+ *          or prints nothing; it reports `{ findings: [{ dir, text }], skipped: [text], workerDrivers: [row] }`
+ *          (`context.report`, the `--json` data; `workerDrivers` is the Workers driver closure report,
+ *          `WorkerDriverClosureRow`, STA-3921). In an app made by `stackra create` the core repository's own rules (the duplicate-export
  *          lists, the architecture map, the test-marker review without the app's own list) do not apply:
  *          `coreScopedFindings` runs what fits the app (a committed `.only` is still a finding) and returns a note
  *          per skipped rule, printed as `note: <text>` and listed under `skipped` (STA-3462, R4).
@@ -27,6 +28,7 @@ import {
   readRepoContext,
   structureFindings,
 } from "@stackra/repo-checks/node";
+import type { WorkerDriverClosureRow } from "@stackra/repo-checks/node";
 
 import { anyRatchetFindings } from "#node/any-ratchet/functions/any-ratchet-findings.function";
 import { appNativeDependencyFindings } from "#node/app-native-deps/functions/app-native-dependency-findings.function";
@@ -65,6 +67,8 @@ export const VALIDATE_COMMAND: CliCommand = {
     const tests = testFiles(root);
     // The duplicate exports, the architecture map and the test markers depend on core or app (STA-3462, R4).
     const scoped = coreScopedFindings(root, checkoutKind(root), tests);
+    // The Workers driver closure report the structure phase judged, for the `--json` data (STA-3921, STA-3922).
+    let workerDrivers: readonly WorkerDriverClosureRow[] = [];
     const findings = [
       ...configFindings(repo),
       ...layoutFindings(repo),
@@ -72,6 +76,9 @@ export const VALIDATE_COMMAND: CliCommand = {
       ...(await structureFindings(repo, {
         ci: Boolean(process.env["CI"]),
         warn: (text) => io.err(`${text}\n`),
+        workerDrivers: (rows) => {
+          workerDrivers = rows;
+        },
       })),
       ...packageCycleFindings(root),
       ...appNativeDependencyFindings(root),
@@ -88,6 +95,7 @@ export const VALIDATE_COMMAND: CliCommand = {
     context.report?.({
       findings: findings.map(({ dir, text }) => ({ dir: dir || ".", text })),
       skipped: scoped.skipped,
+      workerDrivers,
     });
     // A skipped rule is a note, never a finding: the gate says what it left out of an app and why.
     for (const text of scoped.skipped) io.err(`note: ${text}\n`);
