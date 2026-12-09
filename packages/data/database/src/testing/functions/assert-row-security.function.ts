@@ -22,7 +22,11 @@
  *          neither take over nor delete. The system-access role and everything naming it (ADR 0239 amendment, gap A)
  *          are held to the exact `t.systemAccess` and `schema.systemFunction` shape (`systemAccessGaps`): its policies
  *          are left out of the owner checks and checked there, with its grants, its memberships, the functions it owns
- *          and a `SET ROLE` probe as the service role. It throws one error listing every gap.
+ *          and a `SET ROLE` probe as the service role. A `SCOPE_PATH_TABLES` table (tenancy's directory and placement: one
+ *          row per tenant scope node, not tenant-owned rows) is held to its declared rule instead of the owner
+ *          column: forced row-level security under exactly the generated ancestor `scope_path` policy, and a probe as
+ *          the service role that sees no row with no granted path, only its own path's row with one, and cannot move
+ *          it to another path. It throws one error listing every gap.
  * Boundary: test only (`./testing`), against a real Postgres (`usePostgres`), connected as a superuser (a test
  *           container's user). Each probe runs in a transaction it always rolls back; to seed, it drops the table's
  *           check constraints and the NOT NULL of every non-key column there and skips foreign keys and triggers
@@ -33,7 +37,7 @@
  *           @stackra/tenancy, which gives the column and setting (`tenantIsolationOptions`).
  * Runtime: node
  * Governing contract: ADR 0239 (decision 1; 2026-11-07 amendment, items 3 and 7, group (c), gap A); ADR 0347 (decision 5: the catalogue
- *                     audit); ADR 0231 (`pol_<table>_<column>`); ADR 0327 (decision 8); `.agents/rules/tenancy.md`
+ *                     audit); ADR 0541 (decisions 2 and 6; 2026-12-09 amendment: the scope-path registry tables); ADR 0231 (`pol_<table>_<column>`); ADR 0327 (decision 8); `.agents/rules/tenancy.md`
  *                     (point 7).
  */
 import type { EntityManager } from "@mikro-orm/postgresql";
@@ -47,6 +51,8 @@ import { readMigrationFiles } from "#node/functions/read-migration-files.functio
 import { ISOLATION_SCOPE_TABLES } from "#testing/constants/isolation-scope-tables.constant";
 import { isSystemAccessPolicy } from "#testing/functions/is-system-access-policy.function";
 import { PLATFORM_TABLES } from "#testing/constants/platform-tables.constant";
+import { SCOPE_PATH_SETTING } from "#testing/constants/scope-path-setting.constant";
+import { SCOPE_PATH_TABLES } from "#testing/constants/scope-path-tables.constant";
 import { policyGaps } from "#testing/functions/policy-gaps.function";
 import { seedValue } from "#testing/functions/seed-value.function";
 import { systemAccessGaps } from "#testing/functions/system-access-gaps.function";
@@ -92,30 +98,37 @@ const of = <T extends { schema: string; table: string }>(
   table: { readonly schema: string; readonly table: string },
 ): T[] => rows.filter((row) => row.schema === table.schema && row.table === table.table);
 
+/** The two paths the probe of a `SCOPE_PATH_TABLES` table seeds: top-level labels no migration writes. */
+const PROBE_PATHS = ["stackra_probe_a", "stackra_probe_b"] as const;
+
 /** The name the shape probe creates its reference policies under, inside a transaction it rolls back. */
 const SHAPE_PROBE = "stackra_shape_probe";
 
 /**
- * The `USING` and `WITH CHECK` text Postgres gives each exact policy `Blueprint.rowLevelSecurity` writes on `scope_id`
- * for `setting` with match `equals` and `equalsOrUnset`, for a column of `type`: each created on the table under a
- * probe name and read back from the catalogue, in a transaction that is always rolled back. Comparing the deparsed
- * text holds a policy to the generated shape exactly, so a looser variant (`... or true`) is not one of them.
+ * The `USING` and `WITH CHECK` text Postgres gives each exact policy `Blueprint.rowLevelSecurity` writes on `column`
+ * for `setting` with each of `matches` (`scope_id` with `equals` and `equalsOrUnset`; `scope_path` with `ancestor`),
+ * for a column of `type`: each created on the table under a probe name and read back from the catalogue, in a
+ * transaction that is always rolled back. Comparing the deparsed text holds a policy to the generated shape exactly,
+ * so a looser variant (`... or true`) is not one of them.
  */
-async function scopeEqualities(
+async function generatedShapes(
   em: ReturnType<Database["em"]>,
   schema: string,
   table: string,
+  column: "scope_id" | "scope_path",
   type: string,
   setting: string,
+  matches: readonly ("equals" | "equalsOrUnset" | "ancestor")[],
 ): Promise<{ readonly using: string; readonly check: string }[]> {
   const qualified = `${quoteIdentifier(schema)}.${quoteIdentifier(table)}`;
-  const generated = quoteIdentifier(constraintName("pol", table, ["scope_id"]));
+  const generated = quoteIdentifier(constraintName("pol", table, [column]));
   const shapes: { using: string; check: string }[] = [];
   try {
     await em.transactional(async (tx) => {
-      for (const match of ["equals", "equalsOrUnset"] as const) {
+      for (const match of matches) {
+        // The id matches take the key's type; the ancestor match is always `ltree`.
         const blueprint = new BlueprintRecord(table, false, [], type);
-        blueprint.rowLevelSecurity("scope_id", { setting, match });
+        blueprint.rowLevelSecurity(column, { setting, match });
         const create = blueprint
           .compile(schema)
           .statements.find((statement) => statement.sql.startsWith(`create policy ${generated} `));
@@ -231,6 +244,133 @@ async function seedOwners(
 }
 
 /**
+ * The gaps of a `SCOPE_PATH_TABLES` table against its declared rule, each worded after the table's name: no owner
+ * column, a `scope_path` column, row-level security enabled and forced, and exactly one policy, the permissive
+ * `pol_<table>_scope_path` that is the generated ancestor policy on `SCOPE_PATH_SETTING` and nothing looser.
+ *
+ * @returns no gap when the table keeps its rule; it is then probed by `probeScopePaths`.
+ */
+async function scopePathGaps(
+  em: ReturnType<Database["em"]>,
+  audited: AuditedTable,
+  columns: readonly ColumnRow[],
+  policies: readonly RolePolicyRow[],
+): Promise<string[]> {
+  if (audited.owned)
+    return [
+      `holds ${audited.column}, so its rows are tenant-owned: give it the owner policy and take it out of SCOPE_PATH_TABLES`,
+    ];
+  const gaps: string[] = [];
+  if (!columns.some((known) => known.name === "scope_path"))
+    gaps.push("is a scope-path table but has no scope_path column");
+  if (!audited.enabled) gaps.push("is a scope-path table but does not enable row-level security");
+  if (!audited.forced)
+    gaps.push(
+      "is a scope-path table but does not force row-level security, so its owner role bypasses it",
+    );
+  const expected = `pol_${audited.table}_scope_path`;
+  const [only] = policies;
+  if (policies.length !== 1 || only?.name !== expected)
+    gaps.push(
+      `must hold exactly one policy, ${expected}; it holds ${policies.map((policy) => policy.name).join(", ") || "none"}`,
+    );
+  else if (
+    !only.permissive ||
+    only.command !== "*" ||
+    !(
+      await generatedShapes(
+        em,
+        audited.schema,
+        audited.table,
+        "scope_path",
+        "ltree",
+        SCOPE_PATH_SETTING,
+        ["ancestor"],
+      )
+    ).some((shape) => shape.using === only.using && shape.check === only.check)
+  )
+    gaps.push(
+      `holds ${expected}, which is not exactly the generated ancestor policy on ${SCOPE_PATH_SETTING}, so it is not accepted`,
+    );
+  return gaps;
+}
+
+/**
+ * Probes a `SCOPE_PATH_TABLES` table that keeps its rule, as the service role, in a transaction it always rolls back:
+ * it seeds a row at each of `PROBE_PATHS`, then proves a session with no granted path sees no row (fail-closed), a
+ * session granted the first path sees its own row and no other, and cannot move its row to the second path.
+ *
+ * @returns the gaps, each naming the table.
+ */
+async function probeScopePaths(
+  em: ReturnType<Database["em"]>,
+  audited: AuditedTable,
+  columns: readonly ColumnRow[],
+  quotedRole: string,
+): Promise<string[]> {
+  const label = `${audited.schema}.${audited.table}`;
+  const name = `${quoteIdentifier(audited.schema)}.${quoteIdentifier(audited.table)}`;
+  const [own, other] = PROBE_PATHS;
+  const gaps: string[] = [];
+  try {
+    await em.transactional(async (tx) => {
+      const unseeded = audited.partition
+        ? undefined
+        : await seedOwners(tx, name, columns, "scope_path", PROBE_PATHS);
+      if (unseeded !== undefined)
+        gaps.push(`${label}: could not seed a row at each probe path, so no read ran: ${unseeded}`);
+      // raw-sql: the probe reads as the role row-level security applies to
+      await tx.execute(`set local role ${quotedRole}`);
+      // raw-sql: no granted path; the setting name is a parameter
+      await tx.execute("select set_config(?, '', true)", [SCOPE_PATH_SETTING]);
+      // raw-sql: counts every row the policy shows a session with no granted path (none, fail-closed)
+      const [unset] = (await tx.execute(`select count(*)::int as count from ${name}`)) as {
+        count: number;
+      }[];
+      if ((unset?.count ?? 0) > 0)
+        gaps.push(`${label}: a probe with no granted path saw ${unset?.count} rows`);
+      // raw-sql: the first probe path granted; both values are parameters
+      await tx.execute("select set_config(?, ?, true)", [SCOPE_PATH_SETTING, own]);
+      // raw-sql: counts the rows the policy shows that path, its own and any other
+      const [seen] = (await tx.execute(
+        `select count(*) filter (where "scope_path"::text <> ?)::int as others,
+           count(*) filter (where "scope_path"::text = ?)::int as mine
+         from ${name}`,
+        [own, own],
+      )) as { others: number; mine: number }[];
+      if ((seen?.others ?? 0) > 0)
+        gaps.push(`${label}: a probe granted ${own} saw ${seen?.others} rows of other paths`);
+      if (unseeded === undefined && !audited.partition && (seen?.mine ?? 0) === 0)
+        gaps.push(
+          `${label}: a probe granted ${own} saw none of its own seeded rows, so the policy does not match ${SCOPE_PATH_SETTING}`,
+        );
+      try {
+        // raw-sql: a savepoint, so a write the policy refuses does not abort the probe's transaction
+        await tx.execute("savepoint stackra_probe");
+        // raw-sql: tries to move the granted path's row out to the other path; the policy's check must refuse it
+        const moved = (await tx.execute(
+          `update ${name} set "scope_path" = ?::ltree where "scope_path"::text = ?`,
+          [other, own],
+          "run",
+        )) as { affectedRows?: number };
+        if ((moved.affectedRows ?? 0) > 0)
+          gaps.push(
+            `${label}: a probe granted ${own} moved ${moved.affectedRows} rows to ${other}`,
+          );
+      } catch {
+        // The policy refused the write, as it must.
+        // raw-sql: undoes the refused write so the probe can finish
+        await tx.execute("rollback to savepoint stackra_probe");
+      }
+      throw new ProbeDone();
+    });
+  } catch (error) {
+    if (!(error instanceof ProbeDone)) gaps.push(`${label}: the probe failed: ${String(error)}`);
+  }
+  return gaps;
+}
+
+/**
  * Audits the row-level security of every table, against `options.column`.
  *
  * @param database - the connected database (`usePostgres().database`), migrated.
@@ -288,15 +428,20 @@ export async function assertRowSecurity(
       equality !== undefined &&
       equality.permissive &&
       equality.command === "*" &&
-      (await scopeEqualities(em, table.schema, table.table, scope.type, setting)).some(
-        (shape) => shape.using === equality.using && shape.check === equality.check,
-      )
+      (
+        await generatedShapes(em, table.schema, table.table, "scope_id", scope.type, setting, [
+          "equals",
+          "equalsOrUnset",
+        ])
+      ).some((shape) => shape.using === equality.using && shape.check === equality.check)
     )
       owner = "scope_id";
     tables.push({ ...table, owned: holds(owner), column: owner });
   }
 
   const owned: AuditedTable[] = [];
+  // Tenancy's registry tables (`SCOPE_PATH_TABLES`), held to the ancestor `scope_path` rule and probed below.
+  const pathTables: AuditedTable[] = [];
   // The platform-form tables (ADR 0239 amendment, gap C): their NULL rows are the platform's, which every session reads.
   const platformForm = new Set<AuditedTable>();
   for (const audited of tables) {
@@ -315,6 +460,17 @@ export async function assertRowSecurity(
       for (const policy of review.policies)
         if (!of(policies, audited).some((known) => known.name === policy))
           gaps.push(`${name}: t.reviewedPolicy names ${policy}, which the table does not have`);
+      continue;
+    }
+    if (SCOPE_PATH_TABLES.has(name)) {
+      const pathGaps = await scopePathGaps(
+        em,
+        audited,
+        of(columns, audited),
+        of(policies, audited),
+      );
+      gaps.push(...pathGaps.map((gap) => `${name} ${gap}`));
+      if (pathGaps.length === 0) pathTables.push(audited);
       continue;
     }
     if (!audited.owned) {
@@ -378,7 +534,7 @@ export async function assertRowSecurity(
     if (existing.rolbypassrls) gaps.push(`role ${role} has BYPASSRLS`);
   }
   // Every call: a table made after an earlier call needs the rights too, or the probe fails on a missing grant.
-  for (const schema of new Set(owned.map((audited) => audited.schema))) {
+  for (const schema of new Set([...owned, ...pathTables].map((audited) => audited.schema))) {
     const quoted = quoteIdentifier(schema);
     // raw-sql: the probe role may use each audited schema
     await em.execute(`grant usage on schema ${quoted} to ${quotedRole}`);
@@ -485,6 +641,8 @@ export async function assertRowSecurity(
       if (!(error instanceof ProbeDone)) gaps.push(`${label}: the probe failed: ${String(error)}`);
     }
   }
+  for (const audited of pathTables)
+    gaps.push(...(await probeScopePaths(em, audited, of(columns, audited), quotedRole)));
   if (gaps.length > 0)
     throw new Error(`row-level security gaps on ${column}:\n- ${gaps.join("\n- ")}`);
   return warnings;

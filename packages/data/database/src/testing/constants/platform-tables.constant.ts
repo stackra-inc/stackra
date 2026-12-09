@@ -5,12 +5,12 @@
  *          every other table without the owner column.
  * Boundary: data only, keyed by the schema-qualified table. A row is added only with the migration that states why
  *           the table is not tenant data, never to quiet the audit; a table that holds tenant rows takes the owner
- *           column instead.
+ *           column instead, and a table of scope nodes under the ancestor `scope_path` policy is a `SCOPE_PATH_TABLES`
+ *           row, which the audit probes, not a row here.
  * Runtime: node
  * Governing contract: ADR 0347 (decision 5: the catalogue audit); ADR 0210 (2026-10-24 amendment: global by design);
- *                     ADR 0239 (2026-11-07 amendment: group (c) dispositions, item 2: the scope tree); ADR 0541
- *                     (decision 2: tenancy's directory and placement tables);
- *                     `.agents/rules/tenancy.md` (point 7).
+ *                     ADR 0239 (2026-11-07 amendment: group (c) dispositions); ADR 0541 (2026-12-09 amendment:
+ *                     tenancy's directory and placement tables moved to `SCOPE_PATH_TABLES`); `.agents/rules/tenancy.md` (point 7).
  */
 
 /** Platform table to the reason it holds no owner column. */
@@ -75,15 +75,7 @@ export const PLATFORM_TABLES: ReadonlyMap<string, string> = new Map([
     "scope.scope_nodes",
     "scope.0001: the scope tree, read outside its package only through the scope-tree port by the allowed readers (ADR 0239 amendment, item 2)",
   ],
-  // ADR 0541 decision 2: tenancy's postgres stores keep one row per tenant scope node, so, like the scope tree above,
-  // these tables carry the node's `scope_id` and `scope_path` instead of a `tenant_id`, and their policy matches
-  // `scope_path` at or below the session's `app.scope_paths` (`match: "ancestor"`), fail-closed with no granted path.
-  [
-    "tenancy.tenants",
-    "tenancy.0004: the tenant directory, one row per tenant scope node, under row-level security on scope_path (ADR 0541 decision 2)",
-  ],
-  [
-    "tenancy.placed_tenants",
-    "tenancy.0008: each tenant's fixed region and cell, one row per tenant scope node, under row-level security on scope_path (ADR 0541 decision 2)",
-  ],
+  // Tenancy's directory and placement tables also hold one row per scope node under the ancestor `scope_path` policy,
+  // but are not rows here: they are `SCOPE_PATH_TABLES`, held to that rule and probed (ADR 0541, 2026-12-09
+  // amendment).
 ]);

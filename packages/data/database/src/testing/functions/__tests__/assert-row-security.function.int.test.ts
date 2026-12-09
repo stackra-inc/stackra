@@ -17,6 +17,9 @@
  *          compiled and declared, pass in strict mode; each variant is refused: a system-access policy to PUBLIC or
  *          to the service role, a function without SECURITY DEFINER or with an unpinned search path, PUBLIC execute,
  *          a member of the role, a BYPASSRLS role, and a column or table grant beyond the declared columns.
+ *          Scope-path registry tables (ADR 0541, 2026-12-09 amendment): `tenancy.tenants` as tenancy writes it passes
+ *          strict mode and is probed; a looser policy, a second policy, unforced row-level security and an owner
+ *          column are each refused, and an unlisted ancestor `scope_path` table still fails strict mode.
  * Boundary: test only; integration tier (Docker through `usePostgres`). Every test drops the tables it adds. The
  *           declarations are compiled marker lines written to a temporary directory, as gen's migration files hold them.
  * Runtime: node (vitest)
@@ -30,6 +33,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "@stackra/testing";
 
 import { Migration } from "#core/bases/migration.base";
+import { Extension } from "#core/enums/extension.enum";
 import { compileMigration } from "#core/functions/compile-migration.function";
 import type { Blueprint } from "#core/types/blueprint.type";
 import type { SchemaBuilder } from "#core/types/schema-builder.type";
@@ -251,6 +255,66 @@ const REFUSED_ACCESS: readonly (readonly [string, readonly string[], readonly st
       /holds SELECT on all of notes\.claims/,
     ],
   ];
+
+/** `tenancy.tenants` as tenancy's migration writes it: one row per tenant scope node, under the ancestor policy. */
+class DirectoryMigration extends Migration {
+  up(schema: SchemaBuilder): void {
+    schema.createExtension(Extension.Ltree);
+    schema.create("tenants", (t: Blueprint) => {
+      t.hasPublicId("tnt");
+      t.scopeId().notNull().comment("The tenant's scope node.");
+      t.scopePath().notNull().comment("That node's path, denormalised for row-level security.");
+      t.string("name", 120).notNull().comment("The tenant's name.");
+      t.rowLevelSecurity("scope_path", { setting: "app.scope_paths", match: "ancestor" });
+    });
+  }
+}
+
+const DIRECTORY = compileMigration(DirectoryMigration, { schema: "tenancy" })
+  .steps.flatMap((step) => step.sql)
+  .filter((statement) => !statement.startsWith("--"));
+
+/** Runs `check` with `tenancy.tenants` migrated and `variant` run after it, then drops the schema. */
+async function withDirectory(
+  variant: readonly string[],
+  check: () => Promise<void>,
+): Promise<void> {
+  const em = postgres.database.em();
+  await em.execute('create schema "tenancy"');
+  try {
+    for (const statement of [...DIRECTORY, ...variant]) await em.execute(statement);
+    await check();
+  } finally {
+    await em.execute('drop schema "tenancy" cascade');
+  }
+}
+
+/** Each refused variant of a scope-path registry table: what it runs, the gap it must raise. */
+const REFUSED_PATHS: readonly (readonly [string, readonly string[], RegExp])[] = [
+  [
+    "a looser policy",
+    [
+      'drop policy "pol_tenants_scope_path" on "tenancy"."tenants"',
+      'create policy "pol_tenants_scope_path" on "tenancy"."tenants" using (true)',
+    ],
+    /tenancy\.tenants holds pol_tenants_scope_path, which is not exactly the generated ancestor policy/,
+  ],
+  [
+    "a second policy",
+    ['create policy "pol_tenants_extra" on "tenancy"."tenants" for select using (true)'],
+    /tenancy\.tenants must hold exactly one policy, pol_tenants_scope_path/,
+  ],
+  [
+    "row-level security not forced",
+    ['alter table "tenancy"."tenants" no force row level security'],
+    /tenancy\.tenants is a scope-path table but does not force row-level security/,
+  ],
+  [
+    "the owner column",
+    ['alter table "tenancy"."tenants" add column "owner_id" text'],
+    /tenancy\.tenants holds owner_id, so its rows are tenant-owned/,
+  ],
+];
 
 describe("assertRowSecurity", () => {
   it("passes an owned table, seeding a row of each owner itself", async () => {
@@ -517,6 +581,38 @@ describe("assertRowSecurity", () => {
     await expect(
       assertRowSecurity(postgres.database, { ...OPTIONS, role: "bypass_app" }),
     ).rejects.toThrow(/role bypass_app has BYPASSRLS/);
+  });
+
+  describe("scope-path registry tables (ADR 0541, 2026-12-09 amendment)", () => {
+    it("passes tenancy.tenants under the generated ancestor policy and probes it, in strict mode", async () => {
+      await withDirectory([], async () => {
+        await expect(
+          assertRowSecurity(postgres.database, { ...OPTIONS, strict: true }),
+        ).resolves.toEqual([]);
+        // The probe's rows were rolled back.
+        const [left] = (await postgres.database
+          .em()
+          .execute('select count(*)::int as count from "tenancy"."tenants"')) as {
+          count: number;
+        }[];
+        expect(left?.count).toBe(0);
+      });
+    });
+
+    for (const [name, variant, gap] of REFUSED_PATHS)
+      it(`refuses ${name}`, async () => {
+        await withDirectory(variant, async () => {
+          await expect(assertRowSecurity(postgres.database, OPTIONS)).rejects.toThrow(gap);
+        });
+      });
+
+    it("fails an unlisted ancestor scope_path table, which still awaits its contract step", async () => {
+      await withTables(UNOWNED_TABLES, UNOWNED, async () => {
+        await expect(
+          assertRowSecurity(postgres.database, { ...OPTIONS, strict: true }),
+        ).rejects.toThrow(/notes\.ancestors has no owner_id column and is not a platform table/);
+      });
+    });
   });
 
   describe("system access (ADR 0239 amendment, gap A)", () => {

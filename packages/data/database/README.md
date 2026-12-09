@@ -1019,7 +1019,10 @@ It walks every table of every non-system schema (an extension's own tables aside
 named, with its reason, in `PLATFORM_TABLES` (the framework's: the migration ledger, `database.idempotency_keys` and
 `rate_limit_buckets`, `cache.entries` and `set_members`, `locking.lock_tokens`, and the platform-list tables of ADR
 0239's group (c)), in the caller's `platform` map, or by a `t.platformTable(reason)` of the compiled migrations in
-`migrationsDirectory`; any
+`migrationsDirectory`. The tables in `SCOPE_PATH_TABLES` (tenancy's `tenancy.tenants` and `tenancy.placed_tenants`,
+which hold the tenants themselves) are held to their declared rule instead: forced row-level security under exactly
+the generated ancestor `scope_path` policy on `app.scope_paths`, then a probe as `role` that sees no row with no
+granted path and only its own path's row with one (ADR 0541, 2026-12-09 amendment). Any
 other is a gap naming its group (an ancestor `scope_path` table awaiting the contract step, a `scope_id` table whose
 policy reads `setting`, a system table with no row-level security awaiting its ADR decision, or unclassified); only the
 audit's own tests pass `strict: false` to read the groups back as warnings. The

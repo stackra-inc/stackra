@@ -8,15 +8,17 @@
  *          platform table joins the platform list; a reviewed table must still enable and force row-level security
  *          and hold every policy it names): every other table holds the
  *          owner column under forced row-level security with its one permissive policy, the service role does not
- *          bypass it, and the two-owner probe sees and moves nothing. An unlisted table without `tenant_id` is a gap
- *          (the audit's default since the tenancy contract step), so the test fails on it.
+ *          bypass it, and the two-owner probe sees and moves nothing. Tenancy's registry tables (`tenancy.tenants`,
+ *          `tenancy.placed_tenants`) are held by the audit itself to their ancestor `scope_path` rule and probed, so a
+ *          service that hosts tenancy lists nothing for them (ADR 0541, 2026-12-09 amendment). An unlisted table
+ *          without `tenant_id` is a gap (the audit's default since the tenancy contract step), so the test fails on it.
  * Boundary: pure. Written only for a service that runs `@stackra/database`, `@stackra/tenancy` and `@stackra/testing`
  *           and has an owned model of its own or hosts a package that has one (its manifest's `models`). It lives in
  *           `.stackra/` as all generated output does, so the integration task must include `.stackra/tests/**` to run
  *           it; the unit config leaves `.int.test.ts` out.
  * Runtime: isomorphic
  * Governing contract: ADR 0239 (decision 1); ADR 0347 (decision 5); ADR 0182 (integration tier); ADR 0295
- *                     (generated output in `.stackra/`).
+ *                     (generated output in `.stackra/`); ADR 0541 (2026-12-09 amendment).
  */
 import { MODEL_SCOPE_EXEMPTIONS } from "#core/constants/model-scope-exemptions.constant";
 import { SCOPE_OWNER_TRAITS } from "#core/constants/scope-owner-traits.constant";
