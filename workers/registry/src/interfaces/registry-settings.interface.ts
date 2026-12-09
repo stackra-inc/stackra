@@ -25,6 +25,8 @@ export interface RegistrySettings {
   readonly maxTarballBytes: number;
   /** The unpacked size a tarball may reach while it is checked. */
   readonly maxUnpackedBytes: number;
+  /** The largest declared cover or icon, in bytes, the cover route serves (REGISTRY_MAX_COVER_BYTES, STA-3826). */
+  readonly maxCoverBytes: number;
   /** How many seconds a publish token from the OIDC exchange stays valid (registry.publishTokenSeconds). */
   readonly publishTokenSeconds: number;
   /** How many seconds a licence token check stays cached at the edge (registry.tokenCacheSeconds). */

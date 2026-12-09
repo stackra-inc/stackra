@@ -3,7 +3,8 @@
  * Purpose: `BROWSE_MESSAGES`: every string of the registry browser in English and Arabic.
  * Boundary: a constant only; values are plain text (callers escape them), `{n}`, `{q}`, `{scope}` and `{date}` are
  *           filled by callers. Namespace names and descriptions are not here: they are each scope's display
- *           configuration (migration 0019), and kind labels are BROWSE_KINDS.
+ *           configuration (migration 0019), and kind labels are BROWSE_KINDS (plural) and BROWSE_KIND_NAMES (one
+ *           item, the card's kind badge).
  * Runtime: worker
  * Governing contract: ADR 0453; ADR 0297 (locales); STA-3774 (the Figentra Registry home).
  */
@@ -75,6 +76,11 @@ const EN = {
   switchLanguage: "العربية",
   pro: "Pro",
   skip: "Skip to content",
+  // The card's icon-only Copy button names what it copies (STA-3826); `{name}` is the item's full name.
+  copyInstall: "Copy the install command of {name}",
+  copySnippet: "Copy the MCP configuration of {name}",
+  // The card footer's date, read out before the date itself.
+  updatedOn: "Updated",
 } as const;
 
 /** One locale's strings. */
@@ -144,6 +150,9 @@ const AR: Messages = {
   switchLanguage: "English",
   pro: "Pro",
   skip: "انتقل إلى المحتوى",
+  copyInstall: "نسخ أمر تثبيت {name}",
+  copySnippet: "نسخ إعداد MCP لـ {name}",
+  updatedOn: "آخر تحديث",
 };
 
 /** Every string of the registry browser, by locale. */

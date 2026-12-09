@@ -4,11 +4,12 @@
  * Boundary: dispatch only; each handler owns its rule.
  * Runtime: worker
  * Governing contract: ADR 0453 (decisions 4, 12 and 14); STA-3774 (the browser's `/` and `/@scope` answer HTML
- *                     only to a browser; every other client keeps getting JSON).
+ *                     only to a browser; every other client keeps getting JSON); STA-3826 (the cards' cover route).
  */
 import { handleBrowseList } from "#src/browse/handle-browse-list";
 import { handleBrowsePackage } from "#src/browse/handle-browse-package";
 import { handleBrowseScope } from "#src/browse/handle-browse-scope";
+import { handleCover } from "#src/browse/handle-cover";
 import { wantsHtml } from "#src/browse/wants-html";
 import { catalogueItem } from "#src/catalogue/catalogue-item";
 import { handleEntitlements } from "#src/catalogue/handle-entitlements";
@@ -111,6 +112,9 @@ async function dispatch(request: Request, deps: RegistryDeps): Promise<Response>
       return method === "GET"
         ? handleTarball(deps, request, route.name, route.file)
         : notAllowed("GET");
+    }
+    case "cover": {
+      return method === "GET" ? handleCover(deps, route.name, route.version) : notAllowed("GET");
     }
     case "catalogue": {
       return method === "GET" ? listCatalogue(deps, url) : notAllowed("GET");

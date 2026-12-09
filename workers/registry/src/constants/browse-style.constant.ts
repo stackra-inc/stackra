@@ -4,10 +4,11 @@
  *          and dark, radius, the Latin and Arabic type scales, motion), the layout, the page progress bar and the page
  *          transitions, with logical properties so the Arabic pages mirror; the Figentra wordmark's accent bar, and the
  *          namespace cards, header panel, kind tabs and chips, and copy-able commands of the Figentra Registry
- *          (STA-3774), whose colours come from each namespace's configuration through `--scope-*` properties.
+ *          (STA-3774), whose colours come from each namespace's configuration through `--scope-*` properties; the
+ *          equal-height cards with their covers, clamped summaries, install rows and footers (STA-3826).
  * Boundary: a constant only, inlined in every page (no external request).
  * Runtime: worker
- * Governing contract: ADR 0453; ADR 0302 (tokens); the stackra theme,
+ * Governing contract: ADR 0453; ADR 0302 (tokens); STA-3826 (cards); the stackra theme,
  *                     packages/design-system/tokens/assets/public/themes/stackra/web.css.
  */
 
@@ -201,36 +202,163 @@ p, ul, ol, table, blockquote, dl { margin: 0 0 16px; }
   letter-spacing: 0.08em;
   color: var(--muted);
 }
+/* Cards (STA-3826): one uniform grid; every card is the same four bands (cover, body, action, footer), each of a
+   fixed height, and every row of the grid as tall as its tallest card (grid-auto-rows: 1fr), so cards are pixel-even
+   and every footer sits on the same line. */
 .cards {
   list-style: none;
   padding: 0;
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-  gap: 12px;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+  grid-auto-rows: 1fr;
+  gap: 16px;
 }
 .card {
+  --cover-accent: var(--scope-accent, var(--accent));
+  --cover-bg: color-mix(in oklch, var(--cover-accent) 14%, var(--surface));
+  --summary-lines: 3;
   position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
   height: 100%;
-  padding: 16px;
   border-radius: var(--radius-lg);
   background: var(--surface);
   box-shadow: var(--surface-shadow);
   transition: transform var(--duration-fast) var(--ease-fast), box-shadow var(--duration-fast) var(--ease-fast);
 }
 .card:hover { transform: translateY(-1px); box-shadow: var(--surface-shadow), 0 6px 16px -8px oklch(0.158 0.005 248 / 0.2); }
-.card .name { font-weight: 600; text-decoration: none; }
+.card:has(.name:focus-visible) { outline: 2px solid var(--focus); outline-offset: 2px; }
+.card .name:focus-visible { outline: none; }
+.cover {
+  position: relative;
+  flex: none;
+  block-size: 96px;
+  overflow: hidden;
+  border-start-start-radius: inherit;
+  border-start-end-radius: inherit;
+  background: var(--cover-bg);
+  color: var(--cover-accent);
+}
+.cover-art { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
+.cv-bg { fill: var(--cover-bg); }
+.cv-a { fill: var(--cover-accent); opacity: 0.3; }
+.cv-b { fill: var(--cover-accent); opacity: 0.14; }
+.cv-d { stroke: var(--cover-accent); opacity: 0.34; }
+.cv-d.cv-soft { opacity: 0.18; }
+.cv-r { stroke: var(--cover-accent); opacity: 0.24; }
+.cover-img { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: cover; }
+.cover-tile {
+  position: absolute;
+  inset-block-end: 12px;
+  inset-inline-start: 16px;
+  display: grid;
+  place-items: center;
+  min-inline-size: 40px;
+  block-size: 40px;
+  padding-inline: 8px;
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  color: var(--cover-accent);
+  box-shadow: var(--surface-shadow);
+  font: 600 16px/1 var(--font-sans);
+  letter-spacing: 0.02em;
+}
+.cover-tile.has-icon { padding: 0; overflow: hidden; }
+.cover-icon { display: block; width: 40px; height: 40px; object-fit: contain; }
+.cover-corner { position: absolute; inset-block-start: 10px; inset-inline-end: 10px; }
+.cover-corner .badge { background: var(--surface); }
+.card .body { flex: 1 0 auto; display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 14px 16px 0; }
+.card .name { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; text-decoration: none; }
 .card .name::after { content: ""; position: absolute; inset: 0; border-radius: inherit; }
-.card .action { position: relative; z-index: 1; margin-top: 12px; }
+.card .summary {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: var(--summary-lines);
+  line-clamp: var(--summary-lines);
+  overflow: hidden;
+  margin: 0;
+  font: var(--small);
+  color: var(--muted);
+  block-size: calc(var(--summary-lines) * 1.7em);
+  block-size: calc(var(--summary-lines) * 1lh);
+}
+.card .action { position: relative; z-index: 1; flex: none; padding: 12px 16px 0; }
+.card .action .use { display: flex; align-items: center; justify-content: center; block-size: 36px; padding-block: 0; }
+.install {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px;
+  block-size: 36px;
+  padding-inline: 10px 4px;
+  border-radius: var(--radius);
+  background: var(--surface-secondary);
+}
+.install code {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 0;
+  border-radius: 0;
+  background: none;
+  font: var(--mono);
+  font-size: 12.5px;
+  line-height: 36px;
+  direction: ltr;
+  text-align: left;
+  scrollbar-width: none;
+}
+.install code::-webkit-scrollbar { display: none; }
+.install code:hover, .install code:focus-visible { overflow-x: auto; text-overflow: clip; }
+.install code:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; border-radius: var(--radius); }
+.copy.icon {
+  position: static;
+  display: inline-grid;
+  place-items: center;
+  inline-size: 28px;
+  block-size: 28px;
+  padding: 0;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--muted);
+  transition: color var(--duration-fast) var(--ease-fast), background var(--duration-fast) var(--ease-fast);
+}
+.copy.icon:hover { border-color: var(--border); background: var(--surface); color: var(--foreground); }
+.copy.icon .icon-done, .copy.icon[data-state="done"] .icon-copy { display: none; }
+.copy.icon[data-state="done"] .icon-done { display: block; }
+.copy.icon[data-state="done"] { color: var(--foreground); }
+.card .foot {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  margin-block-start: 12px;
+  padding: 10px 16px 12px;
+  border-block-start: 1px solid var(--separator);
+  font: var(--caption);
+  color: var(--muted);
+  white-space: nowrap;
+}
+.card .foot > * { flex-shrink: 0; }
+.card .foot .version { font: var(--label); color: var(--foreground); }
+.card .foot time { flex-shrink: 1; min-width: 0; margin-inline-start: auto; overflow: hidden; text-overflow: ellipsis; }
+.badge.licence.open, .badge.licence.proprietary { background: transparent; border: 1px solid var(--border); line-height: 18px; }
+.badge.licence.proprietary { color: var(--foreground); }
 .badge.kind { background: var(--surface-secondary); color: var(--foreground); }
 .badge.soon { background: transparent; border: 1px dashed currentColor; color: inherit; }
 .scope-id { font: var(--label); color: var(--muted); letter-spacing: 0.02em; }
 .scope-logo { display: inline-flex; align-items: center; height: 44px; padding: 10px 12px; border-radius: var(--radius-lg); background: var(--scope-paper, var(--surface-secondary)); color: var(--scope-ink, var(--wordmark)); }
 .scope-logo svg { display: block; height: 22px; width: auto; max-width: 180px; }
 .scope-logo.text span { font: 600 18px/1 var(--font-sans); letter-spacing: -0.01em; }
-.scope-card { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; border-block-start: 3px solid var(--scope-accent, var(--border)); }
-.scope-card .scope-logo { margin-bottom: 6px; }
+.scope-card { --summary-lines: 2; }
+.scope-card .cover .scope-logo { position: absolute; inset-block-end: 12px; inset-inline-start: 16px; background: var(--scope-paper, var(--surface)); box-shadow: var(--surface-shadow); }
 .scope-card .name { font: var(--h3); }
-.scope-card .meta { flex-wrap: wrap; }
+.scope-card .scope-id { display: block; }
+.scope-card .kind-counts { margin-block-start: 6px; }
+.scope-card .foot > span:not(.badge) { overflow: hidden; text-overflow: ellipsis; }
 .kind-counts { list-style: none; padding: 0; margin: 4px 0 0; display: flex; flex-wrap: wrap; gap: 4px 12px; font: var(--caption); color: var(--muted); }
 .count { font: var(--label); color: var(--foreground); }
 .section-label, .scope-install h2 { margin: 32px 0 12px; font: var(--label); text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); }
@@ -263,8 +391,6 @@ p, ul, ol, table, blockquote, dl { margin: 0 0 16px; }
 .copy { position: absolute; inset-block-start: 6px; right: 6px; padding: 2px 8px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); color: var(--foreground); font: var(--caption); cursor: pointer; }
 .copy:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .use { display: inline-block; padding: 4px 12px; border-radius: var(--radius); background: var(--scope-accent, var(--foreground)); color: var(--scope-paper, var(--background)); font: var(--small); font-weight: 600; text-decoration: none; }
-.card p { margin: 6px 0 0; font: var(--small); color: var(--muted); }
-.card .meta { display: flex; gap: 8px; align-items: center; margin-top: 10px; font: var(--caption); color: var(--muted); }
 .layout { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 48px; margin-top: 24px; }
 @media (max-width: 820px) { .layout { grid-template-columns: minmax(0, 1fr); gap: 24px; } }
 aside { display: flex; flex-direction: column; gap: 24px; }

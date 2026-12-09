@@ -145,7 +145,7 @@ describe("registry browser", () => {
       const pro = await page(registry, "/@stackra-pro");
       expect(pro.html).toContain(">Data <span>1</span></h2>");
       expect(pro.html).toContain('href="/package/@stackra-pro/sync"');
-      expect(pro.html).toContain('<span class="badge pro">Pro</span>');
+      expect(pro.html).toContain('<span class="badge licence pro">Pro</span>');
       const home = await page(registry, "/");
       expect(home.html).toContain("4 items");
       expect(home.headers.get("vary")).toBe("accept");

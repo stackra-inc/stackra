@@ -4,8 +4,8 @@
  *          their 404) in the registry's shell: the progress bar, the Figentra wordmark, the search box, the language
  *          switch, the namespace's docs link, the content and the footer, in English (`ltr`) or Arabic (`rtl`).
  * Boundary: builds a Response only. The page is self-contained: inline CSS, SVG and script, no external request; its
- *           CSP allows only that style, that script (by hash), same-origin fetches and a GET form back to this host.
- *           Callers escape what they pass as HTML.
+ *           CSP allows only that style, that script (by hash), same-origin images (the cards' declared covers,
+ *           STA-3826), same-origin fetches and a GET form back to this host. Callers escape what they pass as HTML.
  * Runtime: worker
  * Governing contract: ADR 0453; ADR 0297 (decision 4: no Vary, the URL selects the locale); the stackra theme;
  *                     STA-3774 (the Figentra Registry: the company's wordmark, each namespace's own docs link).
@@ -114,7 +114,7 @@ ${input.body}
     status: input.status,
     headers: {
       "content-type": "text/html; charset=utf-8",
-      "content-security-policy": `default-src 'none'; style-src 'unsafe-inline'; script-src ${hash}; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'`,
+      "content-security-policy": `default-src 'none'; style-src 'unsafe-inline'; script-src ${hash}; img-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'`,
       "x-content-type-options": "nosniff",
       "referrer-policy": "strict-origin-when-cross-origin",
       ...input.headers,

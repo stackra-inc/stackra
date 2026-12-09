@@ -3,7 +3,7 @@
  * Purpose: `parsePath`: the route of a request path.
  * Boundary: pure; no method check and no lookup (the router does both).
  * Runtime: worker
- * Governing contract: ADR 0453 (decisions 4, 12 and 14).
+ * Governing contract: ADR 0453 (decisions 4, 12 and 14); STA-3826 (the cards' cover route).
  */
 import type { RegistryRoute } from "#src/interfaces/registry-route.type";
 
@@ -49,6 +49,15 @@ function parseDash(path: string): RegistryRoute {
   if (path === "/-/stackra/v1/licences") return { kind: "licences", rest: [] };
   const licences = after("/-/stackra/v1/licences/");
   if (licences !== null) return { kind: "licences", rest: licences.split("/") };
+  // `/-/stackra/v1/cover/@scope/name/<version>`: exactly three parts, the last a non-empty version (STA-3826).
+  const cover = after("/-/stackra/v1/cover/");
+  if (cover !== null) {
+    const [scope, bare, version, ...extra] = cover.split("/");
+    const name = scoped(`${scope ?? ""}/${bare ?? ""}`);
+    return name === null || version === undefined || version === "" || extra.length > 0
+      ? UNKNOWN
+      : { kind: "cover", name, version };
+  }
   const item = after("/-/stackra/v1/catalogue/");
   if (item !== null) {
     const name = scoped(item);
@@ -92,6 +101,7 @@ function parseBrowse(path: string): RegistryRoute | null {
  * parsePath("/@stackra"); // { kind: "browseScope", locale: "en", scope: "@stackra" }
  * parsePath("/@stackra%2fcore"); // { kind: "package", name: "@stackra/core" }
  * parsePath("/@stackra/core/-/core-1.0.0.tgz"); // { kind: "tarball", name: "@stackra/core", file: "core-1.0.0.tgz" }
+ * parsePath("/-/stackra/v1/cover/@stackra/core/1.0.0"); // { kind: "cover", name: "@stackra/core", version: "1.0.0" }
  */
 export function parsePath(pathname: string): RegistryRoute {
   let path: string;
