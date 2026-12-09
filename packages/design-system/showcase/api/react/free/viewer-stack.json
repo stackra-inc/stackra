@@ -1,0 +1,94 @@
+{
+  "generatedFrom": {
+    "hash": "95b07bc6c0f74b3c",
+    "propsFiles": ["ui/src/react/viewer-stack/viewer-stack.props.ts"]
+  },
+  "importLine": "import { ViewerStack } from \"@stackra/ui/react\";",
+  "key": "free/viewer-stack",
+  "parts": [
+    {
+      "name": "ViewerStack",
+      "props": [
+        {
+          "description": "The other people on this record now, the first on the inline-start side. Empty, the stack draws nothing.",
+          "name": "viewers",
+          "required": true,
+          "source": "stackra",
+          "type": "readonly RecordViewer[]"
+        },
+        {
+          "description": "How many avatars show before a \"+N\" count stands for the rest (\"and 3 more\"). Defaults to 3.",
+          "name": "max",
+          "required": false,
+          "source": "stackra",
+          "type": "number"
+        },
+        {
+          "default": "sm",
+          "description": "The avatars' size. Defaults to `sm`.",
+          "name": "size",
+          "required": false,
+          "source": "stackra",
+          "type": "\"sm\" | \"md\" | \"lg\""
+        },
+        {
+          "description": "The avatars' accessible name. Defaults to the catalogue's \"Also viewing\".",
+          "name": "label",
+          "required": false,
+          "source": "stackra",
+          "type": "string"
+        },
+        {
+          "description": "",
+          "name": "className",
+          "required": false,
+          "source": "react-aria",
+          "type": "string"
+        },
+        {
+          "description": "",
+          "name": "id",
+          "required": false,
+          "source": "react-aria",
+          "type": "string"
+        },
+        {
+          "description": "Allows getting a ref to the component instance.\nOnce the component unmounts, React will set `ref.current` to `null`\n(or call the ref with `null` if you passed a callback ref).",
+          "name": "ref",
+          "required": false,
+          "source": "react-aria",
+          "type": "Ref<HTMLDivElement>"
+        },
+        {
+          "description": "",
+          "name": "style",
+          "required": false,
+          "source": "react-aria",
+          "type": "CSSProperties"
+        },
+        {
+          "description": "",
+          "name": "...AriaAttributes",
+          "required": false,
+          "source": "react-aria",
+          "type": "AriaAttributes"
+        },
+        {
+          "description": "",
+          "name": "...DOMAttributes",
+          "required": false,
+          "source": "react-aria",
+          "type": "DOMAttributes"
+        },
+        {
+          "description": "",
+          "name": "...HTMLAttributes",
+          "required": false,
+          "source": "react-aria",
+          "type": "HTMLAttributes"
+        }
+      ]
+    }
+  ],
+  "platform": "react"
+}

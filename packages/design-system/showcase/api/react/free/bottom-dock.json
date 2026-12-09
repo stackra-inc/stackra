@@ -1,0 +1,186 @@
+{
+  "generatedFrom": {
+    "hash": "ca9e1a214ff875f1",
+    "propsFiles": ["ui/src/react/bottom-dock/bottom-dock.props.ts"]
+  },
+  "importLine": "import { BottomDock } from \"@stackra/ui/react\";",
+  "key": "free/bottom-dock",
+  "parts": [
+    {
+      "events": [
+        {
+          "description": "Called with the id of the tab the person picks, by pointer or with the arrow keys.",
+          "name": "onSelectionChange",
+          "required": false,
+          "source": "stackra",
+          "type": "(id: string) => void"
+        },
+        {
+          "description": "Called by the close button at the very end of the head, which is drawn only with it; the app then hides the dock.",
+          "name": "onClose",
+          "required": false,
+          "source": "stackra",
+          "type": "() => void"
+        },
+        {
+          "description": "Called with the tab's id and the id of the action chosen from its menu, after the action's own `onPress`.",
+          "name": "onTabAction",
+          "required": false,
+          "source": "stackra",
+          "type": "(id: string, action: string) => void"
+        },
+        {
+          "description": "Called with the new height in pixels after each resize.",
+          "name": "onSizeChange",
+          "required": false,
+          "source": "stackra",
+          "type": "(size: number) => void"
+        },
+        {
+          "description": "Called with the new state when the collapse button folds or unfolds the dock.",
+          "name": "onCollapsedChange",
+          "required": false,
+          "source": "stackra",
+          "type": "(isCollapsed: boolean) => void"
+        }
+      ],
+      "name": "BottomDock",
+      "props": [
+        {
+          "description": "The tabs, in order. The app owns the list: a tab it moves to another place (from the tab's menu, or a drag the app\nhandles) leaves this list and keeps its id there. When the selected tab leaves, the first tab is selected.",
+          "name": "tabs",
+          "required": true,
+          "source": "stackra",
+          "type": "readonly BottomDockTab[]"
+        },
+        {
+          "description": "Draws the panel of the tab with this id; called for the selected tab only. The panel scrolls inside the dock.",
+          "name": "renderPanel",
+          "required": true,
+          "source": "stackra",
+          "type": "(id: string) => ReactNode"
+        },
+        {
+          "description": "The selected tab's id, when the app owns the selection; pair it with `onSelectionChange`.",
+          "name": "selectedId",
+          "required": false,
+          "source": "stackra",
+          "type": "string"
+        },
+        {
+          "description": "The tab selected first when the dock owns the selection; the first tab when left out.",
+          "name": "defaultSelectedId",
+          "required": false,
+          "source": "stackra",
+          "type": "string"
+        },
+        {
+          "description": "The app's own actions at the end of the head, before the collapse button: small ghost icon buttons, each with its\naccessible name, such as clear, filter or maximise.",
+          "name": "actions",
+          "required": false,
+          "source": "stackra",
+          "type": "ReactNode"
+        },
+        {
+          "description": "The menu of a tab, opened by a right-click on it, or by Shift+F10 or the menu key while it has focus: the app's own\nactions for that tab, such as \"Move to\" the other places that hold tabs, a split or a close. Called with the tab's\nid; a tab whose menu has no sections opens none, and the browser's own menu opens instead.",
+          "name": "tabMenu",
+          "required": false,
+          "source": "stackra",
+          "type": "(id: string) => readonly MenuSection[]"
+        },
+        {
+          "description": "The spoken name of the dock and its tab list. Defaults to \"Bottom dock\" in the reader's language.",
+          "name": "label",
+          "required": false,
+          "source": "stackra",
+          "type": "string"
+        },
+        {
+          "description": "The height in pixels, head included, when the app owns it; pair it with `onSizeChange`.",
+          "name": "size",
+          "required": false,
+          "source": "stackra",
+          "type": "number"
+        },
+        {
+          "description": "The starting height when the dock owns it, and the height a double-click on its top edge goes back to. Defaults to 220.",
+          "name": "defaultSize",
+          "required": false,
+          "source": "stackra",
+          "type": "number"
+        },
+        {
+          "description": "The lowest height a resize reaches, in pixels. Defaults to 120.",
+          "name": "minSize",
+          "required": false,
+          "source": "stackra",
+          "type": "number"
+        },
+        {
+          "description": "The highest height a resize reaches, in pixels, such as 60 % of the main area. Defaults to 480.",
+          "name": "maxSize",
+          "required": false,
+          "source": "stackra",
+          "type": "number"
+        },
+        {
+          "description": "True while the dock is folded to its head, when the app owns it; pair it with `onCollapsedChange`.",
+          "name": "isCollapsed",
+          "required": false,
+          "source": "stackra",
+          "type": "boolean"
+        },
+        {
+          "description": "True to start folded to the head, when the dock owns it.",
+          "name": "defaultCollapsed",
+          "required": false,
+          "source": "stackra",
+          "type": "boolean"
+        },
+        {
+          "description": "",
+          "name": "className",
+          "required": false,
+          "source": "react-aria",
+          "type": "string"
+        },
+        {
+          "description": "",
+          "name": "id",
+          "required": false,
+          "source": "react-aria",
+          "type": "string"
+        },
+        {
+          "description": "",
+          "name": "style",
+          "required": false,
+          "source": "react-aria",
+          "type": "CSSProperties"
+        },
+        {
+          "description": "",
+          "name": "...AriaAttributes",
+          "required": false,
+          "source": "react-aria",
+          "type": "AriaAttributes"
+        },
+        {
+          "description": "",
+          "name": "...DOMAttributes",
+          "required": false,
+          "source": "react-aria",
+          "type": "DOMAttributes"
+        },
+        {
+          "description": "",
+          "name": "...HTMLAttributes",
+          "required": false,
+          "source": "react-aria",
+          "type": "HTMLAttributes"
+        }
+      ]
+    }
+  ],
+  "platform": "react"
+}

@@ -1,0 +1,167 @@
+{
+  "generatedFrom": {
+    "hash": "252336347b09a6c4",
+    "propsFiles": [
+      "ui/src/react/navigation-rail/navigation-rail-item.props.ts",
+      "ui/src/react/navigation-rail/navigation-rail.props.ts"
+    ]
+  },
+  "importLine": "import { NavigationRail } from \"@stackra/ui/react\";",
+  "key": "free/navigation-rail",
+  "parts": [
+    {
+      "name": "NavigationRail",
+      "props": [
+        {
+          "description": "The places, in order, up to nine: each is an icon button named by its `label`, with its `badge`, `shortcut` and\n`isCurrent`. A heading (children, no `href` or `onPress`) is a rule before its places. A place whose `children`\nhold the current page is marked current too; its children are pages, which the rail does not draw.",
+          "name": "items",
+          "required": true,
+          "source": "stackra",
+          "type": "readonly NavigationItem[]"
+        },
+        {
+          "description": "The spoken name of the region, for example \"Main navigation\"; required when the page holds two of its kind.",
+          "name": "label",
+          "replaces": "aria-label",
+          "required": false,
+          "source": "stackra",
+          "type": "string"
+        },
+        {
+          "description": "A node at the logical start of the bar, before its main content.",
+          "name": "startContent",
+          "required": false,
+          "source": "stackra",
+          "type": "ReactNode"
+        },
+        {
+          "description": "A node at the logical end of the bar, after its main content.",
+          "name": "endContent",
+          "required": false,
+          "source": "stackra",
+          "type": "ReactNode"
+        },
+        {
+          "description": "",
+          "name": "className",
+          "required": false,
+          "source": "react-aria",
+          "type": "string"
+        },
+        {
+          "description": "",
+          "name": "id",
+          "required": false,
+          "source": "react-aria",
+          "type": "string"
+        },
+        {
+          "description": "Allows getting a ref to the component instance.\nOnce the component unmounts, React will set `ref.current` to `null`\n(or call the ref with `null` if you passed a callback ref).",
+          "name": "ref",
+          "required": false,
+          "source": "react-aria",
+          "type": "Ref<HTMLElement>"
+        },
+        {
+          "description": "",
+          "name": "style",
+          "required": false,
+          "source": "react-aria",
+          "type": "CSSProperties"
+        },
+        {
+          "description": "",
+          "name": "...AriaAttributes",
+          "required": false,
+          "source": "react-aria",
+          "type": "AriaAttributes"
+        },
+        {
+          "description": "",
+          "name": "...DOMAttributes",
+          "required": false,
+          "source": "react-aria",
+          "type": "DOMAttributes"
+        },
+        {
+          "description": "",
+          "name": "...HTMLAttributes",
+          "required": false,
+          "source": "react-aria",
+          "type": "HTMLAttributes"
+        }
+      ]
+    },
+    {
+      "events": [
+        {
+          "description": "Called when the entry is chosen, before `href` is followed; an entry with only this is a press-only link.",
+          "name": "onPress",
+          "required": false,
+          "source": "stackra",
+          "type": "() => void"
+        }
+      ],
+      "name": "NavigationRail.Item",
+      "props": [
+        {
+          "description": "True to show the entry but refuse it, by pointer, touch and keyboard.",
+          "name": "isDisabled",
+          "required": false,
+          "source": "stackra",
+          "type": "boolean"
+        },
+        {
+          "description": "The text of the entry; it is also its accessible name.",
+          "name": "label",
+          "required": true,
+          "source": "stackra",
+          "type": "string"
+        },
+        {
+          "description": "An icon drawn before the label: an icon name or any icon element.",
+          "name": "icon",
+          "required": false,
+          "source": "stackra",
+          "type": "IconSlot"
+        },
+        {
+          "description": "A count or short flag after the label, for example unread items; `0` and an empty string draw nothing.",
+          "name": "badge",
+          "required": false,
+          "source": "stackra",
+          "type": "string | number"
+        },
+        {
+          "description": "Where the entry leads: an app path for the router, or an absolute URL. Left out, the entry only groups its `children`.",
+          "name": "href",
+          "required": false,
+          "source": "stackra",
+          "type": "string"
+        },
+        {
+          "description": "The key binding (`g o`, `mod+1`) that follows the entry while it is mounted, shown in its tooltip (ADR 0508).",
+          "name": "shortcut",
+          "required": false,
+          "source": "stackra",
+          "type": "string"
+        },
+        {
+          "description": "True for the entry the user is on; it is drawn selected and marked `aria-current=\"page\"` (an ancestor is `true` too).",
+          "name": "isCurrent",
+          "required": false,
+          "source": "stackra",
+          "type": "boolean"
+        },
+        {
+          "description": "Extra classes for the 40 px button.",
+          "name": "className",
+          "required": false,
+          "source": "stackra",
+          "type": "string"
+        }
+      ]
+    }
+  ],
+  "platform": "react"
+}

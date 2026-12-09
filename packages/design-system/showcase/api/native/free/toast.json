@@ -1,8 +1,9 @@
 {
   "generatedFrom": {
-    "hash": "cf442c9e0f5825b1",
+    "hash": "d9c5ef0b5a9060dd",
     "heroDoc": "vendor/heroui/native/toast.json",
     "propsFiles": [
+      "ui/src/native/toast/failure-toast-item.props.ts",
       "ui/src/native/toast/toast-item.props.ts",
       "ui/src/native/toast/toast-provider.props.ts",
       "ui/src/native/toast/undo-countdown.props.ts"
@@ -19,7 +20,64 @@
   "key": "free/toast",
   "parts": [
     {
+      "events": [
+        {
+          "description": "What the step does; without it the toast has no action.",
+          "name": "onStep",
+          "required": false,
+          "source": "stackra",
+          "type": "(step: \"settings\" | \"none\" | \"retry\" | \"reload\" | \"sign-in\") => void"
+        }
+      ],
       "name": "toast",
+      "props": [
+        {
+          "description": "The toast HeroUI Native hands the component.",
+          "name": "toast",
+          "required": true,
+          "source": "stackra",
+          "type": "ToastComponentProps"
+        },
+        {
+          "description": "The catalogue keys of the failure's words.",
+          "name": "words",
+          "required": true,
+          "source": "stackra",
+          "type": "FailureWords"
+        },
+        {
+          "description": "The failure's next step.",
+          "name": "step",
+          "required": true,
+          "source": "stackra",
+          "type": "\"settings\" | \"none\" | \"retry\" | \"reload\" | \"sign-in\""
+        },
+        {
+          "description": "The accessible name of the dismiss button.",
+          "name": "dismissLabel",
+          "required": true,
+          "source": "stackra",
+          "type": "string"
+        },
+        {
+          "description": "The look the provider gives every toast.",
+          "name": "variant",
+          "required": false,
+          "source": "stackra",
+          "type": "\"alert\" | \"bar\" | \"flip-bar\" | \"bubble\""
+        }
+      ]
+    },
+    {
+      "name": "toast.Item",
+      "props": []
+    },
+    {
+      "name": "toast.Provider",
+      "props": []
+    },
+    {
+      "name": "ToastItem",
       "props": [
         {
           "description": "What HeroUI Native hands a toast component: its id, position in the stack, and `hide`.",
@@ -100,14 +158,6 @@
           "type": "string"
         }
       ]
-    },
-    {
-      "name": "toast.Item",
-      "props": []
-    },
-    {
-      "name": "toast.Provider",
-      "props": []
     },
     {
       "name": "ToastProvider",

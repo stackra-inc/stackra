@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "4353f1588af56878",
+    "hash": "42547c9b802ca0ee",
     "heroDoc": "vendor/heroui/react/sheet.json",
     "propsFiles": [
       "ui/src/react/sheet/sheet-close.props.ts",
@@ -16,6 +16,13 @@
         {
           "description": "Called with the new state each time the overlay opens or closes, from its trigger, a dismissal or the app.",
           "name": "onOpenChange",
+          "required": false,
+          "source": "stackra",
+          "type": "(isOpen: boolean) => void"
+        },
+        {
+          "description": "Called when the sheet has finished entering (`true`) or exiting (`false`).",
+          "name": "onAnimationEnd",
           "required": false,
           "source": "stackra",
           "type": "(isOpen: boolean) => void"
@@ -94,6 +101,27 @@
           "required": false,
           "source": "stackra",
           "type": "boolean"
+        },
+        {
+          "description": "Classes added to HeroUI's backdrop layer, the full-screen layer behind the panel (a scrim of its own).",
+          "name": "backdropClassName",
+          "required": false,
+          "source": "stackra",
+          "type": "string"
+        },
+        {
+          "description": "Classes added to the panel's frame, which holds a side sheet's width and a bottom sheet's height.",
+          "name": "contentClassName",
+          "required": false,
+          "source": "stackra",
+          "type": "string"
+        },
+        {
+          "description": "Inline style of the panel's frame, for a width or a height worked out while the page runs.",
+          "name": "contentStyle",
+          "required": false,
+          "source": "stackra",
+          "type": "CSSProperties"
         },
         {
           "description": "Identifies the element (or elements) that describes the object.",
