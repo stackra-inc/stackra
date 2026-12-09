@@ -1,12 +1,13 @@
 /**
  * Stackra file contract:
  * Purpose: `plannedServiceDestinations(service)`, the environments of a parsed service runway whose own services
- *          destination (ADR 0542 decision 2) has a driver planned but not built (`PLANNED_DESTINATIONS`: `compose`),
- *          the member half of `plannedDestinations`. `runway validate` prints each as a warning.
+ *          destination (ADR 0542 decision 2) has a driver planned but not built (`PLANNED_DESTINATIONS`), the member half
+ *          of `plannedDestinations`. `runway validate` prints each as a warning. The list is empty since `compose`
+ *          was driven (STA-3273), so today it returns no warning; it stays for the next planned destination.
  * Boundary: pure; warnings only. `checkServiceDestinations` refuses every other undriven name, and `providerFor`
  *           refuses a planned one at deploy time, so no guard is loosened.
  * Runtime: isomorphic
- * Governing contract: ADR 0352 (decision 1); ADR 0542 (decision 2); plan A42, loop 1 step 10; STA-3559.
+ * Governing contract: ADR 0352 (decision 1); ADR 0542 (decision 2); plan A42, loop 1 step 10; STA-3559; STA-3273.
  */
 import { PLANNED_DESTINATIONS } from "#core/constants/planned-destinations.constant";
 import { ownServiceDestinations } from "#core/functions/own-service-destinations.function";
@@ -19,7 +20,7 @@ import type { ServiceRunway } from "#core/types/service-runway.type";
  * @param service - the parsed service runway.
  * @example
  * plannedServiceDestinations(service);
- * // [{ path: "environments.staging.destinations.services", message: "compose is self-hosting on one Docker host; …" }]
+ * // [] while `PLANNED_DESTINATIONS` is empty; one `{ path, message }` per planned own line otherwise
  */
 export function plannedServiceDestinations(service: ServiceRunway): RunwayIssue[] {
   const planned = new Set(PLANNED_DESTINATIONS);

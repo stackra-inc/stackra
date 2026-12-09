@@ -234,6 +234,7 @@ export class StackraDocsConfig extends DocsConfig {
           pages: [
             "runbooks/cross-app-event-relay",
             "runbooks/identity-bootstrap",
+            "runbooks/compose-stacks",
             "runbooks/incident-response",
             "runbooks/on-call",
             "runbooks/postmortem",
@@ -272,6 +273,7 @@ export class StackraDocsConfig extends DocsConfig {
             "runway/workers-export",
             "runway/api-gateway",
             "runway/workers-for-platforms",
+            "runway/compose",
           ],
         },
       ],

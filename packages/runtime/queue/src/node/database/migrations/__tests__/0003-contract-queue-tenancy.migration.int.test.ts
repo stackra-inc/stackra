@@ -104,7 +104,8 @@ describe.skipIf(HOST === undefined)("ContractQueueTenancyMigration on Postgres",
   it("passes the strict row-security audit, its system access held to the compiled declarations", async () => {
     const directory = mkdtempSync(join(tmpdir(), "queue-migrations-"));
     try {
-      for (const [index, migration] of queueMigrations().entries())
+      // The declarations of the migrations this file applied (0001 to 0003), not of the later ones it never ran.
+      for (const [index, migration] of queueMigrations().slice(0, 3).entries())
         for (const [part, step] of migration.steps.entries())
           writeFileSync(
             join(

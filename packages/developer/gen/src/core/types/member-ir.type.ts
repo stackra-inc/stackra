@@ -72,6 +72,13 @@ export interface MemberIR {
   readonly probes?: true;
 
   /**
+   * The member keys the engine bundles into this service's image (`encoreBundleOf`: every member of its host app, or
+   * itself when standalone), set by `generate` for a runtime service. The server entry hands it to `createApp` as
+   * `bundle`, so `STACKRA_HOSTED_SERVICES` is checked against it before boot (STA-3273). Absent in an IR built by hand.
+   */
+  readonly bundle?: readonly string[];
+
+  /**
    * The Encore names a service adopts from an existing Encore app (`defineService({ encore })`), as static data;
    * absent when it writes none. `encoreResourcesOf` checks and records them (STA-2933).
    */
