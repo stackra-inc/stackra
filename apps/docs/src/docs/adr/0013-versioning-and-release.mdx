@@ -1,9 +1,18 @@
 ---
 title: "0013 — Versioning and release"
-description: "Superseded by 0025, rule 6 amended by 0468 · 2026-10-19"
+description: "Superseded by 0025, rule 6 amended by 0468, enforcement amended 2026-12-09 · 2026-10-19"
 ---
 
-{/* Stackra file contract. Purpose: ADR 0013, versioning and release (superseded by 0025, whose decision 5 carries rule 6 forward). Boundary: decision text; the 2026-10-28 note records the deploy model of ADR 0468 (stackra-244, STA-1395); the decision 5 Enforcement line is STA-2835. Runtime: documentation. Governing contract: ADR template (apps/docs/src/docs/adr/template.mdx); ADR 0468. */}
+{/* Stackra file contract. Purpose: ADR 0013, versioning and release (superseded by 0025, whose decision 5 carries rule 6 forward). Boundary: decision text; the 2026-10-28 note records the deploy model of ADR 0468 (stackra-244, STA-1395); the decision 5 Enforcement line is STA-2835; the 2026-12-09 note adds the lockstep-version and upgrade-index checks (STA-3930). Runtime: documentation. Governing contract: ADR template (apps/docs/src/docs/adr/template.mdx); ADR 0468. */}
+
+<Note>
+  Amended 2026-12-09 (STA-3930, standards audit 7.3), enforcement only; the decisions stand as 0025
+  carries them. Every published member of a changesets `fixed` group (`["@stackra/*"]`) carries the
+  group's one version, so "pin every `@stackra/*` package at one version" holds between releases too
+  (three members were added at 0.35.0 beside 120 at 0.36.1). The upgrade notes' index links every
+  note, links no missing note, and has one row for every released line from the first note on, with
+  its note or "none needed", so a line that asks nothing of an app (0.36) still says so.
+</Note>
 
 <Note>
   Amended 2026-10-28 (STA-1395) by
@@ -49,6 +58,10 @@ Many members, one repository. A member's version must be recorded where the memb
   `pnpm validate`) refuses an `@stackra/*` release from 0.30.0 on, released or pending, whose changelog entry or
   changeset carries a break mark, until `apps/docs/src/docs/customers/upgrading/<line>.mdx` exists with the sections
   What changes, Pins, Steps, Verify and Roll back and names a breaking patch by its version.
+- Amendment 2026-12-09 (STA-3930): the same `release-notes` rule refuses an upgrade index
+  (`upgrading/index.mdx`) that does not link a note, links one that does not exist, or has no row for a released line
+  from the first note's line on; rule `lockstep-versions` of `@stackra/repo-checks` (in `pnpm validate`) refuses a
+  published member of a `.changeset/config.json` `fixed` group whose version is not the group's.
 
 ## Supersedes and sources
 
