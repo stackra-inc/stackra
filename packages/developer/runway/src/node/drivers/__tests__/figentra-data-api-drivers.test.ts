@@ -5,8 +5,8 @@
  *            (PUT), always with caching disabled and the Access service token read by name; reads caching back as
  *            drift; and an API error never quotes the password;
  *          - `InfisicalVaultWriterDriver` logs in, finds the project by display name when the slug has a suffix,
- *            creates the folder chain, falls back from update to create, and refuses a project it cannot see by
- *            naming the visible ones;
+ *            creates the folder chain, falls back from update to create, refuses a project it cannot see by
+ *            naming the visible ones, and refuses a vault URL that is not https before any request (STA-3977 F9);
  *          - `PigstyDatabaseClusterDriver` reads Patroni's members and dynamic settings, patches settings with the
  *            Patroni password from the job, refuses a switchover to a replica beyond the RPO, and reports `down`
  *            instead of throwing when no node answers;
@@ -215,6 +215,17 @@ describe("InfisicalVaultWriterDriver", () => {
     await expect(
       vault.write("figentra-data/prod:/clusters/eu-main", "PG_ADMIN_PASSWORD", "x"),
     ).rejects.toThrow(/project figentra-data is not visible.*ci-infra \(slug ci-infra\)/);
+  });
+
+  it("refuses a vault URL that is not https before sending anything (STA-3977 F9)", async () => {
+    const { fetch, seen } = fakeFetch({});
+    const vault = new InfisicalVaultWriterDriver();
+    vault.env = { ...env, INFISICAL_API_URL: "http://vault.example.com" };
+    vault.fetch = fetch;
+    await expect(
+      vault.write("pay-prod/production:/runtime/data/main-db/app", "MAIN_DB_APP_PASSWORD", "x"),
+    ).rejects.toThrow(/INFISICAL_API_URL must be an https:\/\/ URL/);
+    expect(seen).toEqual([]);
   });
 });
 

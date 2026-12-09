@@ -11,7 +11,8 @@
  *           project member cannot create projects or memberships) and its API root (`INFISICAL_PROVISION_API_URL`: on
  *           the self-hosted vault the project and membership routes answer only on the container's own port, behind
  *           Cloudflare Access), each falling back to the job's `INFISICAL_CLIENT_ID`, `INFISICAL_CLIENT_SECRET` and
- *           `INFISICAL_API_URL`. Nothing is logged. Listings ask for names without values
+ *           `INFISICAL_API_URL`, which must be https (plain http only for localhost, STA-3977 F9); the provisioning root is
+ *           taken as given. Nothing is logged. Listings ask for names without values
  *           (`viewSecretValue=false`), and a value that comes back anyway is dropped at once. A create the vault
  *           refuses with 400 or 409 is checked against the folder's names: present means `exists`, else the refusal
  *           is thrown with the step and status only. The token lives in memory for the driver's life only.
@@ -26,6 +27,7 @@ import { VaultProvisioner } from "#core/ports/vault-provisioner.port";
 import type { VaultProject } from "#core/types/vault-project.type";
 import { requestJson } from "#node/functions/request-json.function";
 import { secretOf } from "#node/functions/secret-of.function";
+import { vaultApiBase } from "#node/functions/vault-api-base.function";
 
 /** A record field as a string, or "". */
 function text(value: unknown): string {
@@ -346,9 +348,15 @@ export class InfisicalVaultProvisionerDriver extends Driver(VaultProvisioner) {
       : secretOf(this.env, provision);
   }
 
-  /** The API root without a trailing slash. */
+  /**
+   * The API root without a trailing slash. The job's `INFISICAL_API_URL` must be https (`vaultApiBase`, STA-3977
+   * F9); `INFISICAL_PROVISION_API_URL`, the container's own port on the vault host, is taken as given.
+   */
   private base(): string {
-    return this.variable("INFISICAL_PROVISION_API_URL", "INFISICAL_API_URL").replace(/\/$/, "");
+    const provision = this.env["INFISICAL_PROVISION_API_URL"] ?? "";
+    return provision === ""
+      ? vaultApiBase(secretOf(this.env, "INFISICAL_API_URL"), "INFISICAL_API_URL")
+      : secretOf(this.env, "INFISICAL_PROVISION_API_URL").replace(/\/$/, "");
   }
 
   /** The bearer header, logging in on first use. */

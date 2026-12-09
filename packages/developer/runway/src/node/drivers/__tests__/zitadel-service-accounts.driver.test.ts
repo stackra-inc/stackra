@@ -3,12 +3,13 @@
  * Purpose: unit tests of `ZitadelServiceAccountsDriver` (STA-3586): it finds a machine user by exact user name (none is
  *          `null`, two are refused), creates one with JWT access tokens and answers its id, answers the latest expiry
  *          of its keys (none is `null`, a date that does not parse is refused), and issues a JSON key whose
- *          decoded file it answers; each call goes to the issuer's management API with the provisioner token and the
+ *          decoded file it answers; it lists the keys' ids, issue and expiry dates (a bad date is refused) and removes a
+ *          key, a 404 counting as gone (STA-3977 F9); each call goes to the issuer's management API with the provisioner token and the
  *          organisation header; a missing issuer or token, a failed call, and a key that is not that account's key
  *          file are refused without quoting the token or the file.
  * Boundary: test only; `fetch` and the job's environment are replaced on the driver, so nothing reaches ZITADEL.
  * Runtime: node (vitest)
- * Governing contract: ADR 0022 (test placement); ADR 0209 (decision 3); ADR 0173; STA-3586.
+ * Governing contract: ADR 0022 (test placement); ADR 0209 (decision 3); ADR 0173; STA-3586; STA-3977 (F9).
  */
 import { describe, expect, it } from "@stackra/testing";
 
@@ -119,6 +120,50 @@ describe(ZitadelServiceAccountsDriver, () => {
     await expect(accounts.keyExpiry("300")).rejects.toThrow(
       "ZITADEL: the key k3 of 300 came back without a valid expiry",
     );
+  });
+
+  it("lists the keys' ids and dates, and refuses one without a valid issue date", async () => {
+    const { accounts, sent } = driver([
+      {
+        body: {
+          result: [
+            {
+              id: "k1",
+              expirationDate: "2027-12-07T00:00:00Z",
+              details: { creationDate: "2026-12-07T00:00:00Z" },
+            },
+          ],
+        },
+      },
+      { body: { result: [{ id: "k2", expirationDate: "2027-12-07T00:00:00Z" }] } },
+    ]);
+
+    expect(await accounts.listKeys("300")).toEqual([
+      {
+        id: "k1",
+        createdAt: new Date("2026-12-07T00:00:00.000Z"),
+        expiresAt: new Date("2027-12-07T00:00:00.000Z"),
+      },
+    ]);
+    expect(sent[0]?.url).toBe("https://id.example.com/management/v1/users/300/keys/_search");
+    await expect(accounts.listKeys("300")).rejects.toThrow(
+      "ZITADEL: the key k2 of 300 came back without a valid id, issue date or expiry",
+    );
+  });
+
+  it("removes a key, and takes a 404 as already gone", async () => {
+    const { accounts, sent } = driver([
+      { body: {} },
+      { status: 404, body: { message: "not found" } },
+    ]);
+
+    await accounts.revokeKey("300", "k1");
+    await accounts.revokeKey("300", "k1");
+    expect(sent.map(({ url, method }) => `${method} ${url}`)).toEqual([
+      "DELETE https://id.example.com/management/v1/users/300/keys/k1",
+      "DELETE https://id.example.com/management/v1/users/300/keys/k1",
+    ]);
+    expect(sent[0]?.headers["authorization"]).toBe(`Bearer ${TOKEN}`);
   });
 
   it("issues a JSON key and answers its decoded file", async () => {

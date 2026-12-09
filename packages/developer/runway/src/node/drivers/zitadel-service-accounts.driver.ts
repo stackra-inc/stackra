@@ -3,15 +3,16 @@
  * Purpose: `ZitadelServiceAccountsDriver`, the ZITADEL driver of the `ServiceAccounts` port (STA-3586): finds a
  *          service account (a ZITADEL machine user) by its exact user name, creates one that signs in with the JWT
  *          profile (`ACCESS_TOKEN_TYPE_JWT`), tells when the longest-lived of its keys expires (the key list's
- *          `expirationDate`s, metadata only), and issues a JSON key for one, answering the key file
- *          `@stackra/identity`'s `ZitadelServiceTokensDriver` reads (`keyId`, `key`, `userId`).
+ *          `expirationDate`s, metadata only), issues a JSON key for one, answering the key file
+ *          `@stackra/identity`'s `ZitadelServiceTokensDriver` reads (`keyId`, `key`, `userId`), lists its keys' ids
+ *          and dates, and removes a key (STA-3977 F9: a replaced key is revoked after the grace period).
  * Boundary: `fetch` only, against the management API (`/management/v1`) of the instance `STACKRA_ZITADEL_ISSUER` names,
  *           with the job's `STACKRA_ZITADEL_PROVISIONER_TOKEN` (a user that may manage the organisation's users), read
  *           per request, and `STACKRA_ZITADEL_ORGANIZATION_ID` as `x-zitadel-orgid` when set. The token and the key
  *           file never reach an error, a log or disk: an error names the step, the status and ZITADEL's own message,
  *           and a key answer that is not a key file is refused without quoting it.
  * Runtime: node
- * Governing contract: ADR 0209 (decision 3); ADR 0206 (ZITADEL); ADR 0173; STA-3567; STA-3586.
+ * Governing contract: ADR 0209 (decision 3); ADR 0206 (ZITADEL); ADR 0173; STA-3567; STA-3586; STA-3977 (F9).
  */
 import { Driver } from "@stackra/container";
 
@@ -19,6 +20,7 @@ import { SERVICE_PRINCIPAL_SETTINGS } from "#core/constants/service-principal-se
 import { RunwayUnresolvedError } from "#core/errors/runway-unresolved.error";
 import { ServiceAccounts } from "#core/ports/service-accounts.port";
 import type { ServiceAccountKey } from "#core/types/service-account-key.type";
+import type { ServiceAccountKeyInfo } from "#core/types/service-account-key-info.type";
 import { requestJson } from "#node/functions/request-json.function";
 import { secretOf } from "#node/functions/secret-of.function";
 
@@ -147,6 +149,57 @@ export class ZitadelServiceAccountsDriver extends Driver(ServiceAccounts) {
         `ZITADEL: the key ${id} of ${userId} is not a key file for that account`,
       );
     return { id, file };
+  }
+
+  /**
+   * Every key of the machine user: its id, its `details.creationDate` and its `expirationDate`; metadata only. A date
+   * that does not parse is refused, naming the key.
+   */
+  override async listKeys(userId: string): Promise<readonly ServiceAccountKeyInfo[]> {
+    const { body } = await requestJson(this.fetch, {
+      what: "ZITADEL: list service account keys",
+      method: "POST",
+      url: `${this.base()}/users/${encodeURIComponent(userId)}/keys/_search`,
+      headers: this.headers(),
+      body: { query: { limit: KEY_PAGE } },
+    });
+    const keys = Array.isArray(body["result"])
+      ? (body["result"] as {
+          id?: unknown;
+          expirationDate?: unknown;
+          details?: { creationDate?: unknown };
+        }[])
+      : [];
+    return keys.map((key) => {
+      const createdAt =
+        typeof key.details?.creationDate === "string"
+          ? new Date(key.details.creationDate)
+          : undefined;
+      const expiresAt =
+        typeof key.expirationDate === "string" ? new Date(key.expirationDate) : undefined;
+      if (
+        typeof key.id !== "string" ||
+        createdAt === undefined ||
+        expiresAt === undefined ||
+        Number.isNaN(createdAt.getTime()) ||
+        Number.isNaN(expiresAt.getTime())
+      )
+        throw new RunwayUnresolvedError(
+          `ZITADEL: the key ${String(key.id)} of ${userId} came back without a valid id, issue date or expiry`,
+        );
+      return { id: key.id, createdAt, expiresAt };
+    });
+  }
+
+  /** Removes the key; ZITADEL's 404 (already gone) is not an error. */
+  override async revokeKey(userId: string, keyId: string): Promise<void> {
+    await requestJson(this.fetch, {
+      what: "ZITADEL: remove service account key",
+      method: "DELETE",
+      url: `${this.base()}/users/${encodeURIComponent(userId)}/keys/${encodeURIComponent(keyId)}`,
+      headers: this.headers(),
+      accept: [404],
+    });
   }
 
   /** The management API's base URL. */
