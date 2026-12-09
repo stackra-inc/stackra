@@ -48,7 +48,7 @@ export interface ChatSurfaceProps {
   readonly suggestions?: readonly PromptSuggestion[] | undefined;
   /** Asks again for an assistant turn. */
   readonly onRetry?: ((turnId: string) => void) | undefined;
-  /** How each Tamo data part (`data-tamo-<kind>`) is drawn; a kind left out uses `defaultChatPartRenderers`. */
+  /** How each assistant data part (`data-assistant-<kind>`) is drawn; a kind left out uses `defaultChatPartRenderers`. */
   readonly renderers?: ChatPartRenderers | undefined;
   /** Called with a question part's id and the person's answer, keyed by field; left out, questions are read-only. */
   readonly onAnswer?: ((questionId: string, values: Record<string, unknown>) => void) | undefined;

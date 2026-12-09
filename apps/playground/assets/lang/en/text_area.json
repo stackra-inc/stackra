@@ -20,9 +20,9 @@
   "live_description": "Keep it short.",
   "live_error": "The message is over 40 characters.",
   "live_count": "{count} of 40 characters",
-  "tamo_reply_label": "Reply",
-  "tamo_reply": "thanks for your order, we will send it asap",
-  "tamo_empty_label": "Product description",
-  "tamo_empty_hint": "Empty: Tamo offers a first draft.",
-  "tamo_screen": "Customer messages"
+  "assistant_reply_label": "Reply",
+  "assistant_reply": "thanks for your order, we will send it asap",
+  "assistant_empty_label": "Product description",
+  "assistant_empty_hint": "Empty: the assistant offers a first draft.",
+  "assistant_screen": "Customer messages"
 }

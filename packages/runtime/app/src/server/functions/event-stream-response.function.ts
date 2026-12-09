@@ -9,7 +9,7 @@
  *           so it is one `error` chunk (`stream_failed`, never the error's text) and the end; the handler records the
  *           outcome itself. A caller that goes away cancels `source`, which ends the handler's loop.
  * Runtime: node
- * Governing contract: ADR 0237 (every generated adapter is raw); Tamo spec generative-ui-tools-artifacts (G1b: the SSE
+ * Governing contract: ADR 0237 (every generated adapter is raw); spec generative-ui-tools-artifacts (G1b: the SSE
  *                     adapter).
  */
 

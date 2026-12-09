@@ -1,6 +1,6 @@
 /**
  * Stackra file contract:
- * Purpose: the "toolbar" demo of the shortcut-aware UI: a toolbar whose actions are defined once ({ id, label, icon, shortcut, run }) and drive the buttons, their keys, the tooltips, the cheat sheet and the palette. Ask Tamo keeps its reserved Mod+J.
+ * Purpose: the "toolbar" demo of the shortcut-aware UI: a toolbar whose actions are defined once ({ id, label, icon, shortcut, run }) and drive the buttons, their keys, the tooltips, the cheat sheet and the palette. Ask AI keeps its reserved Mod+J.
  * Boundary: a demo with no props, @stackra/ui, @stackra/shortcuts and local state only; the same file is the preview and
  *           the code shown.
  * Runtime: browser
@@ -27,7 +27,12 @@ export default function Toolbar() {
   const duplicate = action("demo.duplicate", t(K.duplicate), "mod+shift+d", "copy");
   const archive = action("demo.archive", t(K.archive), "e", "archive");
   const search = action("demo.search", t(K.search), "/", "search");
-  const tamo = action("ai.ask", t(K.ask_tamo), STANDARD_SHORTCUTS["ai.ask"] ?? "mod+j", "sparkles");
+  const assistant = action(
+    "ai.ask",
+    t(K.ask_assistant),
+    STANDARD_SHORTCUTS["ai.ask"] ?? "mod+j",
+    "sparkles",
+  );
   return (
     <div className="flex flex-col items-start gap-3">
       <div role="toolbar" aria-label={t(K.toolbar)} className="flex flex-wrap items-center gap-2">
@@ -35,7 +40,7 @@ export default function Toolbar() {
         <Button action={duplicate} variant="secondary" />
         <Button action={archive} variant="secondary" />
         <IconButton icon="search" label={search.label} action={search} variant="ghost" />
-        <IconButton icon="sparkles" label={tamo.label} action={tamo} variant="ghost" />
+        <IconButton icon="sparkles" label={assistant.label} action={assistant} variant="ghost" />
       </div>
       <p role="status" className="m-0 text-sm text-muted">
         {ran ? t(K.ran, { action: ran }) : t(K.idle)}

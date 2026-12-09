@@ -5,14 +5,14 @@
  * Boundary: types only; nothing runs until the person approves (ADR 0021). The card sends nothing itself: the host
  *           answers the run with what `onApprove` or `onDeny` tells it.
  * Runtime: isomorphic
- * Governing contract: ADR 0507 (Ask Tamo: AI slots in the design system); ADR 0021 (a write waits for a person).
+ * Governing contract: ADR 0507 (Ask AI: AI slots in the design system); ADR 0021 (a write waits for a person).
  */
 import type { ApprovalCardStatus } from "#contracts/enums/approval-card-status.enum";
 import type { ApprovalCardField } from "#contracts/types/approval-card-field.type";
 
 /** Props shared by the web and native `ApprovalCard`. */
 export interface ApprovalCardContractProps {
-  /** What will run, for example the action's label; defaults to "Tamo wants to run this". */
+  /** What will run, for example the action's label; defaults to "AI wants to run this". */
   readonly title?: string | undefined;
   /** The call's input, in order. */
   readonly fields: readonly ApprovalCardField[];

@@ -12,7 +12,7 @@ import { MentionKind } from "#contracts/enums/mention-kind.enum";
 import { MentionNotAllowedError } from "#core/errors/mention-not-allowed.error";
 import { checkMentions } from "#core/functions/check-mentions.function";
 
-const RULES = { sharedComments: true, assistantHandle: "Tamo" };
+const RULES = { sharedComments: true, assistantHandle: "AI" };
 
 describe(checkMentions, () => {
   it("keeps each target once and drops the assistant's id", () => {

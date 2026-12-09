@@ -2,7 +2,7 @@
  * Stackra file contract:
  * Purpose: `ChatSurface`, the AI kit's assistant chat block: the conversation in a scroller that sticks to the newest
  *          turn, each answer marked as generated with its reasoning, text, sources and actions (or its AI SDK UI message
- *          parts, tool approvals and Tamo data parts included), starters while empty, and the composer.
+ *          parts, tool approvals and assistant data parts included), starters while empty, and the composer.
  * Boundary: composition of @stackra/ui only (ChatMessage, Reasoning, Sources, PromptInput, MessageScroller,
  *           MessageActions, PromptSuggestions, AiMark, ApprovalCard). It runs no model: the host streams turns from the agent runtime
  *           and passes them in.

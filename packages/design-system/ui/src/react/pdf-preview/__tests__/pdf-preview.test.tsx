@@ -5,7 +5,7 @@
  *          download button, named with the file, is the fallback.
  * Boundary: unit tier, jsdom; the frame loads nothing in jsdom, so its attributes are what is proved.
  * Runtime: browser
- * Governing contract: ADR 0022 (test placement); ADR 0302; Tamo spec generative-ui-tools-artifacts (G4)
+ * Governing contract: ADR 0022 (test placement); ADR 0302; spec generative-ui-tools-artifacts (G4)
  */
 // @vitest-environment jsdom
 import { fireEvent, render, screen } from "@testing-library/react";

@@ -16,7 +16,7 @@ export const KEYBOARD_SHORTCUTS_KEYS = keys({
     "duplicate",
     "archive",
     "search",
-    "ask_tamo",
+    "ask_assistant",
     "ran",
     "idle",
     "visible",

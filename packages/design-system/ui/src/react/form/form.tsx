@@ -28,9 +28,9 @@ import { type FieldValues, FormProvider, type UseFormReturn } from "react-hook-f
 import { UI_KEYS } from "#core/constants/ui-keys.constant";
 import type { FormProps } from "#react/form/form.props";
 import { useUiText } from "#react/hooks/use-ui-text";
-import { TamoReviewContext } from "#react/hooks/tamo-review-context";
-import { useTamo } from "#react/hooks/use-tamo";
-import { TamoFormFill } from "#react/form/tamo-form-fill";
+import { AssistantReviewContext } from "#react/hooks/assistant-review-context";
+import { useAssistant } from "#react/hooks/use-assistant";
+import { AssistantFormFill } from "#react/form/assistant-form-fill";
 
 /** The input types whose Enter key does something of its own (press, choose, open), so Enter must reach them. */
 const ENTER_ACTS_ON_ITS_OWN = new Set([
@@ -85,7 +85,7 @@ export function Form<T extends FieldValues = FieldValues>({
         ],
     { within: ref },
   );
-  const tamo = useTamo({}, ai !== false && form !== undefined);
+  const assistant = useAssistant({}, ai !== false && form !== undefined);
   const [pending, setPending] = useState<readonly string[]>([]);
   const handleKeyDown = (event: KeyboardEvent<HTMLFormElement>) => {
     onKeyDown?.(event);
@@ -107,16 +107,16 @@ export function Form<T extends FieldValues = FieldValues>({
   return (
     // The handle is react-hook-form's form with two members widened; the provider passes `control` and the rest on.
     <FormProvider {...(form as unknown as UseFormReturn<FieldValues>)}>
-      <TamoReviewContext.Provider value={new Set(pending)}>
+      <AssistantReviewContext.Provider value={new Set(pending)}>
         <HeroForm
           validationBehavior={validationBehavior}
           {...rest}
           {...keyProps}
           {...(onSubmit === undefined ? {} : { onSubmit })}
         >
-          {tamo ? (
-            <TamoFormFill
-              slot={tamo}
+          {assistant ? (
+            <AssistantFormFill
+              slot={assistant}
               form={form}
               fields={aiFields}
               pending={pending}
@@ -125,7 +125,7 @@ export function Form<T extends FieldValues = FieldValues>({
           ) : null}
           {rest.children}
         </HeroForm>
-      </TamoReviewContext.Provider>
+      </AssistantReviewContext.Provider>
     </FormProvider>
   );
 }

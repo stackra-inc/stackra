@@ -18,8 +18,8 @@ import { useState, type ReactElement } from "react";
 import { Description, FieldError, Input, Label, TextField as HeroTextField } from "heroui-native";
 
 import { omitUndefined } from "#core/functions/omit-undefined.function";
-import { useTamo } from "#react/hooks/use-tamo";
-import { TamoFieldAssist } from "#native/tamo-field-assist/tamo-field-assist";
+import { useAssistant } from "#react/hooks/use-assistant";
+import { AssistantFieldAssist } from "#native/assistant-field-assist/assistant-field-assist";
 import type { TextFieldProps } from "#native/text-field/text-field.props";
 import { TEXT_INPUT_TYPE_PROPS } from "#native/text-field/text-input-type-props.constant";
 
@@ -42,15 +42,15 @@ export function TextField({
   value,
   defaultValue,
   onChange,
-  // `name` is the form adapter's key; a native text input has no form to submit under it. It keys Tamo's setting.
+  // `name` is the form adapter's key; a native text input has no form to submit under it. It keys the assistant's setting.
   name,
   ai,
   className,
   accessibilityLabel,
   ...rest
 }: TextFieldProps): ReactElement {
-  // Tamo only on plain text (ADR 0507 decision 1): never a password, phone, email or link, nor a field that cannot change.
-  const tamo = useTamo(
+  // The assistant only on plain text (ADR 0507 decision 1): never a password, phone, email or link, nor a field that cannot change.
+  const assistant = useAssistant(
     { field: name },
     ai !== false && type === "text" && !isReadOnly && !isDisabled,
   );
@@ -62,7 +62,7 @@ export function TextField({
     setOwn(next);
     onChange?.(next);
   };
-  const tamoInput = tamo
+  const assistantInput = assistant
     ? {
         value: text,
         onChangeText: change,
@@ -80,7 +80,7 @@ export function TextField({
       variant={variant}
       readOnly={isReadOnly}
       {...rest}
-      {...tamoInput}
+      {...assistantInput}
     />
   );
   return (
@@ -89,16 +89,16 @@ export function TextField({
       className={[isFullWidth ? "" : "self-start", className].filter(Boolean).join(" ")}
     >
       {label == null ? null : <Label>{label}</Label>}
-      {tamo ? (
-        <TamoFieldAssist
-          slot={tamo}
+      {assistant ? (
+        <AssistantFieldAssist
+          slot={assistant}
           field={name}
           text={text}
           onAccept={change}
           isShown={hasFocused}
         >
           {input}
-        </TamoFieldAssist>
+        </AssistantFieldAssist>
       ) : (
         input
       )}

@@ -44,8 +44,8 @@ describe("surfaceVariables", () => {
       "--feedback-success-text": "var(--success-soft-foreground)",
       "--feedback-success-fill": "var(--success-soft)",
       "--feedback-success-edge": "var(--success)",
-      "--feedback-ai": "var(--tamo-name)",
-      "--feedback-ai-edge": "var(--tamo-glow-mid)",
+      "--feedback-ai": "var(--assistant-name)",
+      "--feedback-ai-edge": "var(--assistant-glow-mid)",
       "--feedback-loading": "var(--muted)",
     });
     expect(surfaceVariables(STACKRA_THEME, "dark")).toEqual(web);
@@ -68,7 +68,7 @@ describe("surfaceVariables", () => {
     expect(light["--feedback-neutral-fill"]).toBe(
       "color-mix(in oklab, var(--default) 50%, transparent 50%)",
     );
-    expect(light["--feedback-ai"]).toBe("var(--tamo-name)");
+    expect(light["--feedback-ai"]).toBe("var(--assistant-name)");
   });
 
   it("takes a theme's own ladder and family", () => {

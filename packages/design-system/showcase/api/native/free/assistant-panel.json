@@ -1,0 +1,23 @@
+{
+  "generatedFrom": {
+    "hash": "012e53979e04b3b7",
+    "propsFiles": ["ui/src/native/assistant-panel/assistant-panel.props.ts"]
+  },
+  "importLine": "import { AssistantPanel } from \"@stackra/ui/native\";",
+  "key": "free/assistant-panel",
+  "parts": [
+    {
+      "name": "AssistantPanel",
+      "props": [
+        {
+          "description": "Classes added to the panel's log.",
+          "name": "className",
+          "required": false,
+          "source": "stackra",
+          "type": "string"
+        }
+      ]
+    }
+  ],
+  "platform": "native"
+}

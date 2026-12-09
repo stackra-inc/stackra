@@ -1,12 +1,12 @@
 /**
  * Stackra file contract:
  * Purpose: `STANDARD_SHORTCUTS`, the bindings the design system gives its well-known actions by default (the palette
- *          `mod+k`, the cheat sheet `shift+/`, Ask Tamo `mod+j`, confirm `mod+enter`, undo `mod+z`, a record drawer's
+ *          `mod+k`, the cheat sheet `shift+/`, Ask AI `mod+j`, confirm `mod+enter`, undo `mod+z`, a record drawer's
  *          previous `k` and next `j`, ...), by action id.
  * Boundary: data only; defaults a tenant or a person may remap. The conflict check reads them, so an app's own binding
- *           cannot silently take `mod+j` from Ask Tamo.
+ *           cannot silently take `mod+j` from Ask AI.
  * Runtime: isomorphic
- * Governing contract: ADR 0508 (standard bindings); ADR 0507 (Ask Tamo launcher, `mod+j`); STA-3747 (the record
+ * Governing contract: ADR 0508 (standard bindings); ADR 0507 (Ask AI launcher, `mod+j`); STA-3747 (the record
  *          pager's J and K).
  */
 

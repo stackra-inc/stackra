@@ -19,7 +19,7 @@ export const FREE_COMMAND_PALETTE: ComponentEntry = {
   hero: {},
   examples: [
     { id: "launcher", card: true },
-    { id: "tamo", platforms: ["react"] },
+    { id: "assistant", platforms: ["react"] },
   ],
   related: ["free/search-field", "free/modal", "free/menu"],
   tokens: ["color.overlay", "shadow.overlay", "radius.lg"],

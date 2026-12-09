@@ -1,14 +1,13 @@
 /**
  * Stackra file contract:
- * Purpose: `renderArtifactPart`, the default renderer of a `data-tamo-artifact` part: a @stackra/ui `AttachmentCard` of
- *          the file Tamo made (its name with the kind as extension, and its size), whose name opens it through the
+ * Purpose: `renderArtifactPart`, the default renderer of a `data-assistant-artifact` part: a @stackra/ui `AttachmentCard` of
+ *          the file the assistant made (its name with the kind as extension, and its size), whose name opens it through the
  *          turn's `onOpenArtifact` and whose download button calls `onDownloadArtifact`.
  * Boundary: pure over the part's data, read defensively: without a string id and name and a whole version it draws
- *           nothing. The part never carries a link: the host mints one (Tamo's `artifacts.artifact.get@1`) when the
+ *           nothing. The part never carries a link: the host mints one (the assistant's `artifacts.artifact.get@1`) when the
  *           person opens or downloads the file, so a link never sits in a conversation.
  * Runtime: browser
- * Governing contract: ADR 0504 (module UI kits); ADR 0507 (Ask Tamo); ADR 0165 (UI through @stackra/ui); Tamo spec
- *                     generative-ui-tools-artifacts (G4)
+ * Governing contract: ADR 0504 (module UI kits); ADR 0507 (Ask AI); ADR 0165 (UI through @stackra/ui); spec *                     generative-ui-tools-artifacts (G4)
  */
 import { AttachmentCard } from "@stackra/ui/react";
 import type { ReactNode } from "react";

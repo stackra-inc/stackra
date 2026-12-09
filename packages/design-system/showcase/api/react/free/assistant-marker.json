@@ -1,0 +1,37 @@
+{
+  "generatedFrom": {
+    "hash": "df0c503e610a7fc8",
+    "propsFiles": ["ui/src/react/assistant-marker/assistant-marker.props.ts"]
+  },
+  "importLine": "import { AssistantMarker } from \"@stackra/ui/react\";",
+  "key": "free/assistant-marker",
+  "parts": [
+    {
+      "name": "AssistantMarker",
+      "props": [
+        {
+          "description": "True for a field the assistant filled that the person has not checked yet (\"Filled by the assistant, check it\").",
+          "name": "needsReview",
+          "required": false,
+          "source": "stackra",
+          "type": "boolean"
+        },
+        {
+          "description": "The words; default \"Made with the assistant\", or the review words.",
+          "name": "label",
+          "required": false,
+          "source": "stackra",
+          "type": "string"
+        },
+        {
+          "description": "Classes added to the root.",
+          "name": "className",
+          "required": false,
+          "source": "stackra",
+          "type": "string"
+        }
+      ]
+    }
+  ],
+  "platform": "react"
+}

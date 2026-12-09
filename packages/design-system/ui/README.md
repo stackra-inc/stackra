@@ -1067,6 +1067,39 @@ is `native`. Under `aria` a `Form` without `form` no longer blocks its submit on
 field inside a `Form` follows the form's behaviour. The native `Form` is a `View` with no browser validation, so it has
 no such prop.
 
+## The assistant: neutral by default, the product's own by choice
+
+Stackra's assistant parts carry no product's name, mark or voice. By default they say neutral words ("Ask AI", "AI
+draft", "Working…"), draw a neutral mark (a rounded tile with a four-point spark, which pulses while working and
+flattens to a bar on error) and use the `--assistant-*` tokens, set on the accent's hue. A product gives its assistant
+its own identity once, with `AssistantIdentityProvider` (both entries), or with the same `mark` and `text` props on
+`AssistantProvider` (`@stackra/ai/react`):
+
+```tsx
+<AssistantIdentityProvider
+  mark={({ side, status }) => <ProductTile side={side} isBusy={status === "working"} />}
+  text={(key, values) => productWords(key, values)}
+>
+  <App />
+</AssistantIdentityProvider>
+```
+
+- **Mark.** An element that fills the mark's square, or a function of its side (16, 20 or 28) and state. Every part
+  that draws `AssistantMark` uses it: the launcher and its button, the Ask AI panel's head and answers, `AiMark`,
+  `AssistantMarker`, the status line, the draft review, the approval card and the command palette's ask row. One
+  `AssistantMark` can still take its own `mark`, which wins. The drawing is decorative: `AssistantMark` names it with
+  its `label` or hides it from screen readers. It stays left to right in Arabic, as a logo keeps its shape. A function
+  is called as the mark draws, so one that needs hooks returns its own component.
+- **Words.** `text(key, values)` is asked first for each of the parts' keys (`ui::assistant.*`,
+  `ui::shortcuts.ask_assistant`) and returns the product's own message, its name among them, or `undefined` to keep
+  the neutral word. The product formats it from its own catalogue, so its seven locales stay its own. A part's own
+  `label` still wins.
+- **Colours.** A product's theme layer sets `assistant-glow-start`, `-mid`, `-end`, `assistant-shimmer`,
+  `assistant-mark`, `assistant-mark-glyph` and `assistant-name`.
+
+What a provider leaves out comes from the provider above it, so an app sets its assistant once at the root and each
+screen's `AssistantProvider` keeps it.
+
 ## Other additions
 
 | Symbol                                                        | Entry                 | Does                                                                                                                                     |

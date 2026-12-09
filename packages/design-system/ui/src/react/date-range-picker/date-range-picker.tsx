@@ -10,8 +10,8 @@
  * Governing contract: wave 3a forms and pickers (owner approval 2026-10-28); ADR 0302 (decision 3); ADR 0312; WCAG 2.2
  *          SC 2.1.1, 2.5.8, 4.1.2.
  */
-import { TamoDateAsk } from "#react/date-picker/tamo-date-ask";
-import { useTamo } from "#react/hooks/use-tamo";
+import { AssistantDateAsk } from "#react/date-picker/assistant-date-ask";
+import { useAssistant } from "#react/hooks/use-assistant";
 import {
   DateField,
   DateRangePicker as HeroDateRangePicker,
@@ -62,7 +62,7 @@ export function DateRangePicker({
   ...rest
 }: DateRangePickerProps): ReactElement {
   const t = useUiText();
-  const tamo = useTamo({ field: _name }, ai !== false && !isReadOnly);
+  const assistant = useAssistant({ field: _name }, ai !== false && !isReadOnly);
   const K = FORMS_KEYS.ui.date_range_picker;
   const buttonName = calendarButtonLabel ?? t(K.calendar);
   const [ownRange, setOwnRange] = useState<DateRangeValue | null>(defaultValue ?? null);
@@ -124,10 +124,10 @@ export function DateRangePicker({
         {description ? <Description>{description}</Description> : null}
         {errorMessage ? <FieldError>{errorMessage}</FieldError> : null}
         <HeroDateRangePicker.Popover aria-label={buttonName}>
-          {tamo ? (
+          {assistant ? (
             <div className="mb-3">
-              <TamoDateAsk
-                slot={tamo}
+              <AssistantDateAsk
+                slot={assistant}
                 isRange
                 today={from}
                 onPick={(start, end) => {

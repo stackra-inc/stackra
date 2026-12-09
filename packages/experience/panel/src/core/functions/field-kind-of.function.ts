@@ -8,7 +8,7 @@
  *           wrappers (`anyOf` with `null`) are looked through; a `$ref` is followed through `resolve` when given. A path
  *           the schema does not have is `missing`. Never throws.
  * Runtime: isomorphic
- * Governing contract: ADR 0307 (form keys are paths of the input); ADR 0055 (thin field adapters); Tamo spec generative-ui-tools-artifacts (G3)
+ * Governing contract: ADR 0307 (form keys are paths of the input); ADR 0055 (thin field adapters); spec generative-ui-tools-artifacts (G3)
  */
 import type { FieldKind } from "#core/types/field-kind.type";
 

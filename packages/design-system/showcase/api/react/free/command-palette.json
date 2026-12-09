@@ -54,7 +54,7 @@
           "type": "boolean"
         },
         {
-          "description": "False to leave out the \"Ask Tamo\" entry (shown with the AI module installed and on for the screen, ADR 0507).",
+          "description": "False to leave out the \"Ask AI\" entry (shown with the AI module installed and on for the screen, ADR 0507).",
           "name": "ai",
           "required": false,
           "source": "stackra",

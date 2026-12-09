@@ -1201,15 +1201,15 @@
       "type": "string",
       "enum": ["screen", "mcp_host", "messaging", "background"]
     },
-    "ai.TamoChartKind": {
+    "ai.AssistantChartKind": {
       "type": "string",
       "enum": ["bar", "line", "area", "pie", "donut", "scatter"]
     },
-    "ai.TamoMetricFormat": {
+    "ai.AssistantMetricFormat": {
       "type": "string",
       "enum": ["number", "money", "percent", "duration"]
     },
-    "ai.TamoPartKind": {
+    "ai.AssistantPartKind": {
       "type": "string",
       "enum": [
         "table",

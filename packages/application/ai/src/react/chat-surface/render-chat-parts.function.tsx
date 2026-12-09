@@ -2,19 +2,19 @@
  * Stackra file contract:
  * Purpose: `renderChatParts`, one turn's AI SDK UI message parts drawn in order: text, reasoning (a run of parts is one
  *          disclosure, one step per part), sources (a run is one list), a tool call that waits for a person or was
- *          answered as an ApprovalCard, a failed tool call as a muted line, and each `data-tamo-<kind>` part through
+ *          answered as an ApprovalCard, a failed tool call as a muted line, and each `data-assistant-<kind>` part through
  *          the host's renderer for its kind, else `defaultChatPartRenderers`. Every other part draws nothing.
  * Boundary: pure: it reads each part defensively (the parts arrive from the wire), so an unknown or malformed part
  *           draws nothing and never throws. It answers no approval itself: the host's `onApprovalResponse` does.
  * Runtime: browser
- * Governing contract: ADR 0504 (module UI kits); ADR 0507 (Ask Tamo); ADR 0021 (a write waits for a person).
+ * Governing contract: ADR 0504 (module UI kits); ADR 0507 (Ask AI); ADR 0021 (a write waits for a person).
  */
 import type { ApprovalCardField, ReasoningStep, SourceItem } from "@stackra/ui/contracts";
 import { ApprovalCard, Reasoning, Sources, Text } from "@stackra/ui/react";
 import type { UIDataTypes, UIMessagePart, UITools } from "ai";
 import { Fragment, type ReactNode } from "react";
 
-import type { TamoPartKind } from "#contracts/enums/tamo-part-kind.enum";
+import type { AssistantPartKind } from "#contracts/enums/assistant-part-kind.enum";
 import type { ChatPartOptions } from "#react/chat-surface/chat-part-options.type";
 import type { ChatPartRenderers } from "#react/chat-surface/chat-part-renderers.type";
 import { defaultChatPartRenderers } from "#react/chat-surface/default-chat-part-renderers.constant";
@@ -25,7 +25,7 @@ type LooseRenderer = (data: unknown, part: unknown, options: ChatPartOptions) =>
 /** The registry's own renderer for `kind`, so a kind named like an Object member (`constructor`) has none. */
 const rendererIn = (renderers: ChatPartRenderers, kind: string): LooseRenderer | undefined =>
   Object.hasOwn(renderers, kind)
-    ? (renderers[kind as TamoPartKind] as LooseRenderer | undefined)
+    ? (renderers[kind as AssistantPartKind] as LooseRenderer | undefined)
     : undefined;
 
 /** A part as read off the wire: any field may be missing or of another type. */
@@ -167,8 +167,8 @@ export function renderChatParts(
       );
     } else if (type.startsWith("tool-") || type === "dynamic-tool") {
       nodes.push(toolPart(part, key, options));
-    } else if (type.startsWith("data-tamo-")) {
-      const kind = type.slice("data-tamo-".length);
+    } else if (type.startsWith("data-assistant-")) {
+      const kind = type.slice("data-assistant-".length);
       const render =
         rendererIn(options.renderers ?? {}, kind) ?? rendererIn(defaultChatPartRenderers, kind);
       if (render !== undefined)

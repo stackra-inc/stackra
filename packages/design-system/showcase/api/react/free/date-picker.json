@@ -4,7 +4,7 @@
     "heroDoc": "vendor/heroui/react/date-picker.json",
     "propsFiles": [
       "ui/src/react/date-picker/date-picker.props.ts",
-      "ui/src/react/date-picker/tamo-date-ask.props.ts"
+      "ui/src/react/date-picker/assistant-date-ask.props.ts"
     ]
   },
   "importLine": "import { DatePicker } from \"@stackra/ui/react\";",
@@ -94,7 +94,7 @@
           "type": "CalendarDate"
         },
         {
-          "description": "False to leave Tamo out here; Tamo shows only with the AI module installed and on for the screen (ADR 0507).",
+          "description": "False to leave the assistant out here; the assistant shows only with the AI module installed and on for the screen (ADR 0507).",
           "name": "ai",
           "required": false,
           "source": "stackra",
@@ -412,14 +412,14 @@
           "type": "(start: CalendarDate, end: CalendarDate | undefined) => void"
         }
       ],
-      "name": "TamoDateAsk",
+      "name": "AssistantDateAsk",
       "props": [
         {
-          "description": "The slot `useTamo` returned for the date box.",
+          "description": "The slot `useAssistant` returned for the date box.",
           "name": "slot",
           "required": true,
           "source": "stackra",
-          "type": "TamoSlot"
+          "type": "AssistantSlot"
         },
         {
           "description": "True for a range (\"last month\").",

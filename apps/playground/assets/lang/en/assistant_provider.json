@@ -1,0 +1,7 @@
+{
+  "screen": "Customer messages",
+  "label": "Reply",
+  "text": "thanks for your order, we will send it asap",
+  "switch": "The assistant on for this workspace",
+  "off": "The assistant is off here: no assistant controls are drawn."
+}

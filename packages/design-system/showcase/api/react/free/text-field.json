@@ -3,7 +3,7 @@
     "hash": "fbd8f7b64c29f3ff",
     "heroDoc": "vendor/heroui/react/text-field.json",
     "propsFiles": [
-      "ui/src/react/text-field/tamo-field-assist.props.ts",
+      "ui/src/react/text-field/assistant-field-assist.props.ts",
       "ui/src/react/text-field/text-field.props.ts"
     ]
   },
@@ -153,7 +153,7 @@
           "type": "boolean"
         },
         {
-          "description": "False to leave Tamo out of this field. Tamo's actions show (on hover or focus) only on a plain `text` field, with\nthe AI module installed and Tamo on for the screen and the field (ADR 0507); never on a password, phone or email.",
+          "description": "False to leave the assistant out of this field. The assistant's actions show (on hover or focus) only on a plain `text` field, with\nthe AI module installed and the assistant on for the screen and the field (ADR 0507); never on a password, phone or email.",
           "name": "ai",
           "required": false,
           "source": "stackra",
@@ -453,14 +453,14 @@
           "type": "(next: string) => void"
         }
       ],
-      "name": "TamoFieldAssist",
+      "name": "AssistantFieldAssist",
       "props": [
         {
           "description": "The slot, already known to be on for this field.",
           "name": "slot",
           "required": true,
           "source": "stackra",
-          "type": "TamoSlot"
+          "type": "AssistantSlot"
         },
         {
           "description": "The field's name, for the per-field setting and the task.",

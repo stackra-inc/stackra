@@ -20,12 +20,12 @@
   "not_sent": "لم يُرسل شيء بعد.",
   "refused": "لم يُرسل: البريد الإلكتروني غير صالح.",
   "sent": "{count, plural, zero {لم يُرسل إلى {email}.} one {أُرسل مرة واحدة إلى {email}.} two {أُرسل مرتين إلى {email}.} few {أُرسل # مرات إلى {email}.} many {أُرسل # مرة إلى {email}.} other {أُرسل # مرة إلى {email}.}}",
-  "tamo_form": "عميل جديد",
-  "tamo_name": "الاسم الكامل",
-  "tamo_company": "الشركة",
-  "tamo_city": "المدينة",
-  "tamo_notes": "ملاحظات",
-  "tamo_paste": "اضغط «عبّئ من نص» والصق:",
-  "tamo_sample": "سارة الحربي\nالشركة: تجارة النخيل\nالمدينة: الرياض",
-  "tamo_screen": "العملاء"
+  "assistant_form": "عميل جديد",
+  "assistant_name": "الاسم الكامل",
+  "assistant_company": "الشركة",
+  "assistant_city": "المدينة",
+  "assistant_notes": "ملاحظات",
+  "assistant_paste": "اضغط «عبّئ من نص» والصق:",
+  "assistant_sample": "سارة الحربي\nالشركة: تجارة النخيل\nالمدينة: الرياض",
+  "assistant_screen": "العملاء"
 }

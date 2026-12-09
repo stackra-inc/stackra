@@ -5,7 +5,7 @@
  *          uploads; wrappers, `$ref`s and missing paths are handled.
  * Boundary: unit tier; pure functions, zod's own `toJSONSchema` for the parity.
  * Runtime: node
- * Governing contract: ADR 0307; Tamo spec generative-ui-tools-artifacts (G3)
+ * Governing contract: ADR 0307; spec generative-ui-tools-artifacts (G3)
  */
 import { z } from "zod";
 

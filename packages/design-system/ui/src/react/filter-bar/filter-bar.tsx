@@ -20,7 +20,7 @@
  *           words come from the `ui` catalogue in the active locale.
  * Runtime: browser
  * Governing contract: ADR 0302 (decision 3); ADR 0303 (decision 7); ADR 0318 (decisions 1 to 4); ADR 0505 (one filter
- *          model); ADR 0507 (Ask Tamo: ask in words, proposed chips); ADR 0165 (HeroUI v3 on
+ *          model); ADR 0507 (Ask AI: ask in words, proposed chips); ADR 0165 (HeroUI v3 on
  *          web); owner decision 6 of STA-350 (thin wrappers); WCAG 2.2 SC 1.3.1, 2.1.1, 2.4.3, 2.5.8, 4.1.2, 4.1.3.
  */
 import { STANDARD_SHORTCUTS } from "@stackra/shortcuts";
@@ -37,7 +37,7 @@ import { isFilterValueEmpty } from "#core/functions/is-filter-value-empty.functi
 import { UI_KEYS } from "#core/constants/ui-keys.constant";
 import { useActionShortcut } from "#react/hooks/use-action-shortcut";
 import { useQuickFilters } from "#react/hooks/use-quick-filters";
-import { useUiText } from "#react/hooks/use-ui-text";
+import { useAssistantText } from "#react/hooks/use-assistant-text";
 import { CollectionFilterEditor } from "#react/data-view/collection-filter-editor";
 import { Chip } from "#react/chip/chip";
 import { filterChipWordsOf } from "#core/functions/filter-chip-words-of.function";
@@ -49,10 +49,10 @@ import { Menu } from "#react/menu/menu";
 import { Popover } from "#react/popover/popover";
 import { SearchField } from "#react/search-field/search-field";
 import { Tooltip } from "#react/tooltip/tooltip";
-import { TAMO_KEYS } from "#core/constants/tamo-keys.constant";
-import { TamoFilterAsk } from "#react/filter-bar/tamo-filter-ask";
-import { useTamo } from "#react/hooks/use-tamo";
-import { TamoButton } from "#react/tamo-button/tamo-button";
+import { ASSISTANT_KEYS } from "#core/constants/assistant-keys.constant";
+import { AssistantFilterAsk } from "#react/filter-bar/assistant-filter-ask";
+import { useAssistant } from "#react/hooks/use-assistant";
+import { AssistantButton } from "#react/assistant-button/assistant-button";
 import type { FilterBarProps } from "#react/filter-bar/filter-bar.props";
 
 /** The props of one chip, which is one filter shown as a button that opens its editor and a button that removes it. */
@@ -77,7 +77,7 @@ interface FilterChipProps {
 
 /** The warning that leads a chip the data source does not apply: a button named, and described, by the words. */
 function UnappliedMark(): ReactElement {
-  const t = useUiText();
+  const t = useAssistantText();
   const words = t(UI_KEYS.ui.filter_bar.unapplied);
   return (
     <Tooltip content={words}>
@@ -109,7 +109,7 @@ function FilterChip({
   onRemove,
   isUnapplied,
 }: FilterChipProps): ReactElement {
-  const t = useUiText();
+  const t = useAssistantText();
   const summary = filterChipTextOf(definition, value, locale, filterChipWordsOf(t));
   return (
     <div role="group" aria-label={definition.label} className={groupClassOf(isUnapplied)}>
@@ -152,10 +152,10 @@ export function FilterBar<TItem extends CollectionItem = CollectionItem>({
   "aria-label": ariaLabel,
   ...rest
 }: FilterBarProps<TItem>): ReactElement {
-  const t = useUiText();
+  const t = useAssistantText();
   const { locale } = useLocale();
   const [editingId, setEditingId] = useState<string | null>(null);
-  const tamo = useTamo({}, ai !== false);
+  const assistant = useAssistant({}, ai !== false);
   const [isAsking, setAsking] = useState(false);
   const addButton = useRef<HTMLButtonElement>(null);
   const { definitions, definitionOf, valueOf, appliedIds, others, setValue, clearAll } =
@@ -240,17 +240,21 @@ export function FilterBar<TItem extends CollectionItem = CollectionItem>({
           <CollectionFilterEditor collection={collection} label={searchLabel} />
         </div>
       </Popover>
-      {tamo ? (
+      {assistant ? (
         <Popover
-          title={t(TAMO_KEYS.ui.tamo.ask_filter)}
+          title={t(ASSISTANT_KEYS.ui.assistant.ask_filter)}
           isOpen={isAsking}
           onOpenChange={setAsking}
           placement="bottom"
           align="start"
-          trigger={<TamoButton size="sm" />}
+          trigger={<AssistantButton size="sm" />}
         >
           <div className="w-[min(32rem,calc(100vw-2rem))]">
-            <TamoFilterAsk slot={tamo} collection={collection} onDone={() => setAsking(false)} />
+            <AssistantFilterAsk
+              slot={assistant}
+              collection={collection}
+              onDone={() => setAsking(false)}
+            />
           </div>
         </Popover>
       ) : null}

@@ -26,7 +26,7 @@
     "hint": "Shown in the Umm al-Qura calendar; saved as a Gregorian date.",
     "button": "Choose the contract date"
   },
-  "tamo_label": "Delivery day",
-  "tamo_hint": "Open the calendar and write: next Friday",
-  "tamo_screen": "Order 2048"
+  "assistant_label": "Delivery day",
+  "assistant_hint": "Open the calendar and write: next Friday",
+  "assistant_screen": "Order 2048"
 }
