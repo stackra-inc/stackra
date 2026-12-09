@@ -105,8 +105,10 @@ describe("HoldConfirmDialog (web)", () => {
     expect(holdButton().getAttribute("data-holding")).toBe("true");
     expect(fill()?.style.width).toBe("100%");
     await vi.waitFor(() => expect(onConfirm).toHaveBeenCalledExactlyOnceWith(undefined));
-    letGo();
-    expect(screen.queryByRole("alertdialog")).toBeNull();
+    await vi.waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+    // Space comes up after the dialog has gone, wherever focus went back to: nothing runs a second time.
+    fireEvent.keyUp(document.activeElement ?? document.body, { key: " " });
+    expect(onConfirm).toHaveBeenCalledTimes(1);
   });
 
   it("runs nothing and empties the fill when let go early", async () => {
