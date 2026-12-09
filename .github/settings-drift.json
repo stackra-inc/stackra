@@ -1,0 +1,36 @@
+{
+  "$comment": [
+    "Stackra file contract:",
+    "Purpose: the owner's policy for the nightly GitHub settings-drift job (.github/workflows/settings-drift.yml,",
+    "         tools/scripts/settings-drift.mjs, STA-3988): who may hold admin, and which rules a production tag ruleset",
+    "         must carry. The job reads the live settings of every repository in",
+    "         .github/actions/secrets-decrypt/identities.json and fails when they differ from this file.",
+    "Admins: `organisations.<org>.admins` is the exact set of organisation owners; `repositories.<owner/repo>.admins` is",
+    "        the exact set of DIRECT admin collaborators (an organisation owner is not listed there) and `adminTeams`",
+    "        the exact set of teams with admin permission. An organisation or repository with no entry allows nobody,",
+    "        so a new repository added to identities.json fails until it is listed here. Both directions fail: an",
+    "        admin not listed, and a listed admin that is gone, so this file never goes stale.",
+    "Seed (9 Dec 2026): the owners and collaborators read with the stackra-usr token. stackra-inc/stackra still lists",
+    "        figentra-usr because the audit found it admin (SEC-05, STA-3974); remove it here the day the account is",
+    "        demoted, and the job then enforces the demotion. The figentra organisation could not be read with that",
+    "        token (its owners came back empty and two_factor_requirement_enabled null), so its list is empty until the",
+    "        first run with the drift token prints the real owners; the owner then records them here.",
+    "Tags: `tagRulesetRules` are the rule types an active tag ruleset must carry to count as protecting a tag pattern",
+    "        a production-class environment admits (creation: only a bypass actor can create the tag; update and",
+    "        deletion: it cannot be moved or removed). STA-3973 asks for schemas@* created only by the release App.",
+    "Runtime: data (JSON, no comments allowed, so this key holds the contract).",
+    "Governing contract: STA-3988; audit security-soc2-audit-2026-12-09 (SEC-01, SEC-04, SEC-05); ADR 0525."
+  ],
+  "organisations": {
+    "stackra-inc": { "admins": ["stackra-usr"] },
+    "figentra": { "admins": [] },
+    "tanel-hq": { "admins": ["figentra-usr", "pixielity-co", "stackra-usr"] }
+  },
+  "repositories": {
+    "stackra-inc/stackra": { "admins": ["figentra-usr", "stackra-usr"], "adminTeams": [] },
+    "stackra-inc/stackra-template": { "admins": ["stackra-usr"], "adminTeams": [] },
+    "figentra/figentra": { "admins": ["stackra-usr"], "adminTeams": [] },
+    "tanel-hq/agentic": { "admins": [], "adminTeams": [] }
+  },
+  "tagRulesetRules": ["creation", "update", "deletion"]
+}
