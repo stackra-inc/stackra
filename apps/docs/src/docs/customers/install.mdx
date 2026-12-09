@@ -199,9 +199,12 @@ For the other failures a first install or first run can meet (Node, pnpm, mise, 
 
 ## Licence lifecycle
 
-- A revoked token or licence stops working everywhere within about a minute (the registry caches a token check for 60
-  seconds by default).
-- After `expiresAt` the licence keeps reading for a grace period (14 days by default), then reads stop.
+- A revoked token or licence stops working everywhere within about 15 seconds (the registry caches a token check for
+  15 seconds by default; since 9 December 2026, was 60).
+- After `expiresAt` the licence keeps reading for a grace period (3 days by default; since 9 December 2026, was 14),
+  then reads stop. Renew before the date so a slow renewal never interrupts your installs.
+- The registry limits requests per client address (reads, writes, and anonymous README and cover reads); over a limit
+  it answers 429 with `Retry-After`, which npm and pnpm retry.
 - Suspension, revocation and expiry never touch what you already installed: nothing in a package calls home
   ([0076](/adr/0076-every-package-runs-saas-on-prem-and-air-gapped)).
 - An expired licence does not keep access to versions released before it expired (0453, "Decided, with triggers" 2).

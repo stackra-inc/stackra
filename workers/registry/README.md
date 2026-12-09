@@ -173,8 +173,9 @@ A licence is a `licences` row (`holder_ref`, the opaque Figentra OS account; `st
 `revoked`; `not_before`, `expires_at`; `internal`), its `licence_grants` (one row per scope and name, `*` for every
 name; only `licensed` scopes) and its `licence_tokens`: `stkl_` and 43 base64url characters (32 random bytes), shown
 once, stored as SHA-256 only, at most `REGISTRY_LICENCE_MAX_TOKENS` live ones, each revocable on its own. Reads stop
-when the licence is suspended or revoked and `REGISTRY_LICENCE_GRACE_DAYS` after `expires_at`; the edge cache means a
-change is seen within `REGISTRY_TOKEN_CACHE_SECONDS`. `D1LicenceCheck` (`src/licence/`) is the `LicenceCheck` bound in
+when the licence is suspended or revoked and `REGISTRY_LICENCE_GRACE_DAYS` after `expires_at`; the edge cache (the
+registry's own named cache, never the zone-wide one) means a change is seen within `REGISTRY_TOKEN_CACHE_SECONDS`, and
+at once in the data centre that served the licence API call, which drops that licence's cached tokens. `D1LicenceCheck` (`src/licence/`) is the `LicenceCheck` bound in
 `main.ts`.
 
 The licence API, the OS billing hook; it answers `RegistryLicence` of `@stackra/licensing/contracts`, and the
@@ -215,7 +216,10 @@ Only the release workflows publish (`publishers` rows: `stackra-inc/stackra` for
 `@stackra-pro`, workflow `.github/workflows/release.yml`, ref `refs/heads/main`, environment `release`;
 `figentra/brand`, `figentra/commerce`, `figentra/os`, `figentra/pay`, `figentra/invoicing`, `figentra/billing` and
 `figentra/figentra` for `@figentra`, same workflow and ref, environments `brand-registry`, `release`, `release`, `release`, `release`, `release` and `release`; `figentra/flow` for `@figentra-oss`, same workflow and ref, environment `release`; matched on the numeric
-repository and owner ids too). A publisher covers its whole scope, not single names. The job asks GitHub for an ID token with audience
+repository and owner ids too). A publisher covers only the names its `names` list allows (migration `0022`, STA-3976): an
+exact name or a `*`-ended prefix inside its scope, so core keeps `@stackra/*`, the template only `@stackra/starter`, and
+each product repository only its own `@figentra/<product>-*` names; a new row with no names publishes nothing. A
+dist-tag must start with a letter and may not look like a semver range (`1.x`, `v2`, `x`). The job asks GitHub for an ID token with audience
 `npm:npm.stackra.figentra.com` and exchanges it for a `stkp_` publish token bound to one package for
 `REGISTRY_PUBLISH_TOKEN_SECONDS`. A publish is refused when the version exists, the tarball is over the size limit,
 package.json's name or version differs from the request, `stackra.kind` is unknown or a non-package item is not named
@@ -225,7 +229,10 @@ or another open licence with a NOTICE), the client's integrity or shasum differs
 or the Sigstore bundle is missing, is for another digest or was signed by another workflow. A brand kit (`@figentra`, commercial)
 therefore names `"license": "SEE LICENSE IN LICENSE"` and ships a LICENSE file beside its assets. Each version is signed
 (ECDSA P-256 over `<name>@<version>:<integrity>`); every publish, tag change, deprecation and token exchange is an
-`audit_events` row naming the workflow run.
+`audit_events` row naming the workflow run. `audit_events` is append-only (migration `0023`): triggers refuse every
+UPDATE and DELETE. The tarball and its bundle are written with an R2 conditional put (`If-None-Match: *`), so two
+racing publishes of one version can never leave stored bytes that differ from the D1 row. The publish body is read as a
+capped stream, never by trusting `Content-Length`. The signing key is imported non-extractable.
 
 Deprecations and dist-tag moves come from the same workflow: its `registry_maintenance` dispatch applies the reviewed
 list in `tools/release/registry-actions.json` through `tools/scripts/registry-maintain.mjs` (plan, scan, apply; a tag
@@ -243,13 +250,15 @@ Every limit is a Worker var in `wrangler.jsonc` (`src/settings/read-settings.ts`
 | `REGISTRY_ALIAS_HOSTS`            | —                              | `["npm.stackra.figentra.com", "registry.figentra.com"]` |
 | `REGISTRY_MAX_TARBALL_BYTES`      | `registry.maxTarballBytes`     | 52428800 (50 MiB)                             |
 | `REGISTRY_MAX_UNPACKED_BYTES`     | —                              | 104857600 (gzip bomb guard)                   |
+| `REGISTRY_MAX_BROWSE_UNPACKED_BYTES` | —                           | 33554432 (anonymous README and cover unpacks) |
 | `REGISTRY_MAX_COVER_BYTES`        | —                              | 1048576 (largest declared card cover served)  |
 | `REGISTRY_PUBLISH_TOKEN_SECONDS`  | `registry.publishTokenSeconds` | 900                                           |
-| `REGISTRY_TOKEN_CACHE_SECONDS`    | `registry.tokenCacheSeconds`   | 60                                            |
-| `REGISTRY_LICENCE_GRACE_DAYS`     | `registry.licence.graceDays`   | 14                                            |
+| `REGISTRY_TOKEN_CACHE_SECONDS`    | `registry.tokenCacheSeconds`   | 15 (was 60 until STA-3976)                    |
+| `REGISTRY_LICENCE_GRACE_DAYS`     | `registry.licence.graceDays`   | 3 (was 14 until STA-3976)                     |
 | `REGISTRY_LICENCE_MAX_TOKENS`     | `registry.licence.maxTokens`   | 20 live tokens per licence                    |
 | `REGISTRY_OIDC_ISSUER`            | —                              | `https://token.actions.githubusercontent.com` |
 | `REGISTRY_OIDC_KEYS_SECONDS`      | —                              | 3600                                          |
+| `REGISTRY_OIDC_REFETCH_SECONDS`   | —                              | 60 (fewest seconds between unknown-kid fetches) |
 | `REGISTRY_OPEN_PACKUMENT_MAX_AGE` | —                              | 60 (also the keys and catalogue max-age)      |
 | `REGISTRY_CATALOGUE_MAX_LIMIT`    | —                              | 100                                           |
 | `REGISTRY_LICENCE_DOCS_URL`       | —                              | where `npm login` is pointed                  |
@@ -257,6 +266,11 @@ Every limit is a Worker var in `wrangler.jsonc` (`src/settings/read-settings.ts`
 | `REGISTRY_RETIRED_KEYS`           | —                              | `[]`                                          |
 | `REGISTRY_OIDC_AUDIENCES`         | —                              | `""` (only `npm:<REGISTRY_HOST>`)             |
 | `REGISTRY_READ_ONLY`              | —                              | `""` (`"true"`: every write answers 503)      |
+
+Rate limits are the three `ratelimits` bindings of wrangler.jsonc, per client address (an IPv6 address by its /64) and
+data centre: `READ_LIMIT` (every GET and HEAD, 6000 a minute), `WRITE_LIMIT` (every other method, 600 a minute) and
+`UNPACK_LIMIT` (an anonymous README or cover unpack on a cache miss, 60 a minute). Over a limit the answer is 429 with
+`Retry-After: 60`; a missing binding is `registry_misconfigured`, like a missing var.
 
 Secret: `REGISTRY_SIGNING_KEY`, the PKCS#8 PEM of the ECDSA P-256 key (sops scope `ci/production/registry`). To rotate, move
 the old key's SPKI (base64, from `/-/npm/v1/keys`) into `REGISTRY_RETIRED_KEYS` with its `expires`, then set the new
@@ -272,7 +286,7 @@ or var and the next request serves normally; nothing else needs a restart.
 | Path                      | Holds                                                                                                                                                                                                                                                           |
 | ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `wrangler.jsonc`          | Worker name, script, bindings, vars, the custom domain                                                                                                                                                                                                          |
-| `migrations/`             | numbered D1 migrations; `0001` scopes and publishers, `0002` licences and `name_rules`, `0003` `@figentra`, `0004` `figentra/commerce`, `0005` `@figentra-oss`, `0006` `figentra/os`, `0008` `figentra/pay` and `figentra/invoicing`, `0009` `figentra/billing`, `0011` `figentra/figentra`, `0017` the move to `stackra-inc` |
+| `migrations/`             | numbered D1 migrations; `0001` scopes and publishers, `0002` licences and `name_rules`, `0003` `@figentra`, `0004` `figentra/commerce`, `0005` `@figentra-oss`, `0006` `figentra/os`, `0008` `figentra/pay` and `figentra/invoicing`, `0009` `figentra/billing`, `0011` `figentra/figentra`, `0017` the move to `stackra-inc`, `0022` publisher name lists, `0023` append-only `audit_events` |
 | `src/main.ts`             | the Worker entry: builds the dependencies, hands over to `handleRequest`                                                                                                                                                                                        |
 | `src/http/`               | `parsePath`, `splitName`, the router, `json` and `failure`                                                                                                                                                                                                      |
 | `src/npm/`                | the npm read routes (`handle*`), packument rendering and its KV cache, R2 keys                                                                                                                                                                                  |

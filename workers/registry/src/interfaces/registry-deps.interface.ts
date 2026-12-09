@@ -10,6 +10,7 @@ import type { KeySource } from "#src/interfaces/key-source.type";
 import type { KvNamespace } from "#src/interfaces/kv-namespace.interface";
 import type { LicenceStore } from "#src/licence/licence-store";
 import type { R2Bucket } from "#src/interfaces/r2-bucket.interface";
+import type { RegistryLimits } from "#src/interfaces/registry-limits.interface";
 import type { RegistrySettings } from "#src/interfaces/registry-settings.interface";
 import type { Signer } from "#src/interfaces/signer.interface";
 import type { RegistryStore } from "#src/store/registry-store";
@@ -30,6 +31,8 @@ export interface RegistryDeps {
   readonly signer: Signer;
   /** The source of the OIDC issuer's public keys. */
   readonly oidcKeys: KeySource;
+  /** The rate limiters: reads, writes and anonymous unpacks, per client address (STA-3976 F5). */
+  readonly limits: RegistryLimits;
   /** The registry's settings, read from its vars. */
   readonly settings: RegistrySettings;
   /** Returns the current time; tests pass a fixed clock. */

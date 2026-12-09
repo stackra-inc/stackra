@@ -25,6 +25,11 @@ export interface RegistrySettings {
   readonly maxTarballBytes: number;
   /** The unpacked size a tarball may reach while it is checked. */
   readonly maxUnpackedBytes: number;
+  /**
+   * The unpacked size an anonymous browser read (README, declared cover) may unpack, smaller than `maxUnpackedBytes`
+   * (REGISTRY_MAX_BROWSE_UNPACKED_BYTES, STA-3976 F5). A bigger archive shows no README and no declared cover.
+   */
+  readonly maxBrowseUnpackedBytes: number;
   /** The largest declared cover or icon, in bytes, the cover route serves (REGISTRY_MAX_COVER_BYTES, STA-3826). */
   readonly maxCoverBytes: number;
   /** How many seconds a publish token from the OIDC exchange stays valid (registry.publishTokenSeconds). */
@@ -39,6 +44,12 @@ export interface RegistrySettings {
   readonly oidcIssuer: string;
   /** How many seconds the issuer's public keys stay cached. */
   readonly oidcKeysSeconds: number;
+  /**
+   * The fewest seconds between two key set fetches caused by an unknown `kid` (REGISTRY_OIDC_REFETCH_SECONDS, at
+   * least 60, KV's shortest expiry): a stream of tokens with made-up key ids costs one GitHub fetch per period, not
+   * one per token (STA-3976 F5).
+   */
+  readonly oidcRefetchSeconds: number;
   /** The `max-age`, in seconds, of public responses: open packuments, the keys and the catalogue. */
   readonly openPackumentMaxAge: number;
   /** The largest page size a catalogue request may ask for. */

@@ -2,8 +2,8 @@
  * Stackra file contract:
  * Purpose: `serveRegistry`: builds `RegistryDeps` from the Worker's environment (settings from the vars, the signer
  *          from REGISTRY_SIGNING_KEY, the D1 store, the GitHub key set through KV, the D1 licence check behind the edge
- *          cache, the licence API's store) and hands the request to `handleRequest`. A missing var, a missing or
- *          unreadable signing key fails closed: every route answers 503 `registry_misconfigured`, the health check
+ *          cache, the licence API's store, the three rate limiting bindings) and hands the request to `handleRequest`. A missing var, a missing rate
+ *          limiting binding, a missing or unreadable signing key fails closed: every route answers 503 `registry_misconfigured`, the health check
  *          included, and the log names the cause without the key. Every answer, a 503 included, names the version that
  *          gave it (`withVersion`, from the CF_VERSION_METADATA binding), the deploy smoke's proof (STA-2786).
  * Boundary: wiring only; `handleRequest` owns the routes and their own failures (500 `internal_error`). The signer is
@@ -17,6 +17,7 @@ import { handleRequest } from "#src/http/handle-request";
 import { withVersion } from "#src/http/with-version";
 import type { EdgeCache } from "#src/interfaces/edge-cache.interface";
 import type { RegistryDeps } from "#src/interfaces/registry-deps.interface";
+import type { RateLimiter } from "#src/interfaces/rate-limiter.interface";
 import type { RegistryEnv } from "#src/interfaces/registry-env.interface";
 import type { Signer } from "#src/interfaces/signer.interface";
 import type { WorkerContext } from "#src/interfaces/worker-context.interface";
@@ -36,6 +37,17 @@ function signingKeyOf(env: RegistryEnv): string {
   if (typeof pem !== "string" || pem === "")
     throw new RangeError("REGISTRY_SIGNING_KEY is not set");
   return pem;
+}
+
+/** A rate limiting binding, or a `RangeError` naming it when it is missing (the limits fail closed, STA-3976 F5). */
+function limiterOf(
+  env: RegistryEnv,
+  name: "READ_LIMIT" | "WRITE_LIMIT" | "UNPACK_LIMIT",
+): RateLimiter {
+  const binding: unknown = env[name];
+  if (typeof (binding as Partial<RateLimiter> | undefined)?.limit !== "function")
+    throw new RangeError(`the ${name} rate limiting binding is not set`);
+  return binding as RateLimiter;
 }
 
 /** The dependencies of one request, built from `env`; throws when the Worker is not configured. */
@@ -58,7 +70,18 @@ async function depsOf(
     licenceStore: new LicenceStore(env.DB),
     licences: cachedLicenceCheck(new D1LicenceCheck(env.DB), edge, settings.tokenCacheSeconds),
     signer: await imported.signer,
-    oidcKeys: jwksSource(env.CACHE, fetch, settings.oidcIssuer, settings.oidcKeysSeconds),
+    limits: {
+      read: limiterOf(env, "READ_LIMIT"),
+      write: limiterOf(env, "WRITE_LIMIT"),
+      unpack: limiterOf(env, "UNPACK_LIMIT"),
+    },
+    oidcKeys: jwksSource(
+      env.CACHE,
+      fetch,
+      settings.oidcIssuer,
+      settings.oidcKeysSeconds,
+      settings.oidcRefetchSeconds,
+    ),
     settings,
     now: () => new Date(),
     defer: (task) => ctx.waitUntil(task),
@@ -71,9 +94,9 @@ async function depsOf(
  * @param request - the incoming request.
  * @param env - the bindings, the signing key secret and the vars.
  * @param ctx - the execution context; background work (cache fills) is handed to its `waitUntil`.
- * @param edge - the data centre's cache (`caches.default`).
+ * @param edge - the registry's named cache in this data centre (`caches.open("stackra-registry-licences")`).
  * @example
- * export default { fetch: (request, env, ctx) => serveRegistry(request, env, ctx, caches.default) };
+ * export default { fetch: async (request, env, ctx) => serveRegistry(request, env, ctx, await caches.open("…")) };
  */
 export async function serveRegistry(
   request: Request,

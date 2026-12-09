@@ -9,8 +9,9 @@
  *           a replay of the same request answers the stored body (its `issuedToken` null: a token is shown once), the
  *           same key with another request is 409. The writes, the receipt and the audit row go in one D1 batch. A
  *           grant names a `licensed` scope only (422); a revoked licence is final (409). The API never makes a licence
- *           `internal`. Revocation reaches reads within `REGISTRY_TOKEN_CACHE_SECONDS` (the edge cache). Never logs a
- *           body or a token.
+ *           `internal`. After a change to an existing licence, the cached answers of its tokens are dropped in this
+ *           data centre (`forget`); every other data centre follows within `REGISTRY_TOKEN_CACHE_SECONDS`, the
+ *           revocation bound (STA-3976 F4). Never logs a body or a token.
  * Runtime: worker
  * Governing contract: ADR 0453 (decisions 13, 14 and 19); ADR 0461 (decision 3); stackra-183 (STA-1335).
  */
@@ -346,5 +347,9 @@ export async function handleLicences(
     if (raced !== null) return replay(raced, fingerprint);
     throw error;
   }
+  // A changed licence (suspended, revoked, renewed, regranted, a token revoked): drop its tokens' cached answers here,
+  // so the change reads at once in this data centre instead of after the cache's max-age.
+  if (call.action !== "issue" && deps.licences.forget !== undefined)
+    await deps.licences.forget(await deps.licenceStore.tokenHashes(outcome.licence.id));
   return json({ ...outcome.licence, issuedToken: outcome.issuedToken }, outcome.status);
 }

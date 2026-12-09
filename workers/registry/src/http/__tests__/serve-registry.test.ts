@@ -20,6 +20,7 @@ import {
   MemoryEdgeCache,
   MemoryKv,
   MemoryR2,
+  MemoryRateLimiter,
 } from "#src/__tests__/fixtures/memory-bindings.fixture";
 import { sqliteD1 } from "#src/__tests__/fixtures/sqlite-d1.fixture";
 import { serveRegistry } from "#src/http/serve-registry";
@@ -37,6 +38,9 @@ function envOf(overrides: Readonly<Record<string, unknown>> = {}): RegistryEnv {
     DB: sqliteD1().db,
     TARBALLS: new MemoryR2(),
     CACHE: new MemoryKv(),
+    READ_LIMIT: new MemoryRateLimiter(10_000),
+    WRITE_LIMIT: new MemoryRateLimiter(10_000),
+    UNPACK_LIMIT: new MemoryRateLimiter(10_000),
     ...ENV_VARS,
     ...overrides,
   } as unknown as RegistryEnv;

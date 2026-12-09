@@ -151,7 +151,7 @@ export async function handleBrowsePackage(
   const [readme, provenance] =
     full && latest !== null
       ? await Promise.all([
-          readmeHtml(deps, name, latest.version),
+          readmeHtml(deps, request, name, latest.version),
           deps.tarballs
             .get(attestationKey(name, latest.version))
             .then(async (object) =>
