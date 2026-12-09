@@ -47,10 +47,16 @@ const KIT: MemberIR["dependencies"][number] = {
   } as unknown as MemberIR["dependencies"][number]["manifest"],
 };
 
+/**
+ * The packages a real service declares: the container, which gives it a root module and so a seed entry (`rootModuleOf`,
+ * STA-1605). The hand-built fixture lists none, which counts as the container until a test lists any.
+ */
+const SERVICE_PACKAGES = [...(COMMERCE_IR.packages ?? []), "@stackra/container"];
+
 /** The commerce service with `@stackra/app`, its database and an orders seeder. */
 const SEEDED: MemberIR = {
   ...COMMERCE_IR,
-  packages: [...(COMMERCE_IR.packages ?? []), "@stackra/app"],
+  packages: [...SERVICE_PACKAGES, "@stackra/app"],
   classes: [...COMMERCE_IR.classes, seeder("OrdersMinimalSeeder", "orders", "minimal")],
 };
 
@@ -91,9 +97,9 @@ describe("emitSeeders", () => {
 
   it("writes none without a seeder, without @stackra/app, or for a package", () => {
     expect(
-      emitSeeders({ ...COMMERCE_IR, packages: [...(COMMERCE_IR.packages ?? []), "@stackra/app"] }),
+      emitSeeders({ ...COMMERCE_IR, packages: [...SERVICE_PACKAGES, "@stackra/app"] }),
     ).toBeUndefined();
-    const withoutApp = { ...SEEDED, packages: COMMERCE_IR.packages ?? [] };
+    const withoutApp = { ...SEEDED, packages: SERVICE_PACKAGES };
     expect(emitSeeders(withoutApp)).toBeUndefined();
     // Where boot does not seed, the seed entry keeps its old call: boot takes no `seed` option there.
     expect(
