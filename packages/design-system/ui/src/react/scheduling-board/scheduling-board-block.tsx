@@ -4,7 +4,10 @@
  *          item's, else accent for a booking, warning for a hold, default for a block) with a coloured start edge, in
  *          its lane of the row; the title, time, subtitle, fill and a hold's countdown, or the caller's content. A
  *          parent's item is faded and says where it comes from; a move awaiting the screen is dashed and busy; an edge
- *          cut by the view is square. A resizable block has a handle at its inline end.
+ *          cut by the view is square. A resizable block has a handle at its inline end. A block is never drawn under
+ *          24 px wide, the target size, so a short item on a long timeline reaches a little past its end; under 2.5 rem
+ *          it shows no words, only its tone and edge, and its accessible name carries them. A parent's item is told
+ *          apart by a dotted edge, not by fading, so its words keep 4.5:1 (STA-3866).
  * Boundary: internal; the grid's input hook reads the pointer and keys through `data-key` and `data-resize`, and the
  *           press comes back through `onPress`. Colours are the tone's token classes; positions are logical insets.
  * Runtime: browser
@@ -83,18 +86,20 @@ export function SchedulingBoardBlock({
         title={placed.inherited ? state.inheritedLabelOf(item, ancestors) : undefined}
         onClick={() => onPress(item)}
         className={cn(
-          "relative flex size-full min-w-0 flex-col overflow-hidden px-1.5 py-0.5 text-start text-xs leading-tight",
+          "@container/block relative flex size-full min-w-0 flex-col overflow-hidden px-1.5 py-0.5 text-start text-xs leading-tight",
           "rounded-[var(--radius-control-inner)] outline-none focus-visible:ring-2 focus-visible:ring-focus",
           MARKER_TONE_CLASS_NAME[item.tone ?? KIND_TONE[item.kind]],
           placed.clippedStart ? "rounded-s-none" : "border-s-2 border-current",
           placed.clippedEnd && "rounded-e-none",
           state.canMove(placed) && "cursor-grab touch-none",
-          placed.inherited && "opacity-(--opacity-muted)",
+          // Dotted, not faded: a faded parent's item measured 3.04:1 (WCAG 1.4.3).
+          placed.inherited && "border-dotted",
           isLifted && "opacity-(--opacity-subtle)",
           isPending && "border-dashed motion-safe:animate-pulse",
         )}
       >
-        {content}
+        {/* Under 2.5 rem there is no room for a word: the block shows its tone and edge, and its name says the rest. */}
+        <span className="contents @max-[2.5rem]/block:hidden">{content}</span>
         {state.canResize(placed) && !placed.clippedEnd ? (
           <span
             data-resize=""
