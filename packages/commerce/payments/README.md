@@ -175,6 +175,12 @@ When a provider call's answer is lost (`ProviderUnavailableError` from the manag
 `resolve(reference, status, { by, reason })` with a reason. A retried charge with a used reference returns the record,
 so a token is never charged twice.
 
+A payment that moves to `unknown` writes a warn log line `payments.payment.unknown` (fields: `reference`, `provider`,
+`connectionId`, `operation`) and adds one to the `payment.unknown` counter, labelled by `provider` only. A `resolve`
+writes one audit entry (`payments.payment.resolve@1`, ADR 0212) with the reference, the state it left and was given,
+the reason and `by`; pass the call's typed `actor` in the resolution so the entry names it. `Logger`, `Metrics` and
+`AuditTrail` are optional constructor ports: one that is not bound is skipped.
+
 ## Choosing the provider
 
 `ConnectionPaymentGatewaysDriver` asks `MarketPaymentDefaults` for the Market's providers (market-pack data, in

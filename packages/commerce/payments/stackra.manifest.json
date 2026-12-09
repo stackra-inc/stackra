@@ -435,6 +435,24 @@
             "name": "AgentCommerceProtocols",
             "from": "@stackra/payments/contracts"
           }
+        },
+        {
+          "class": {
+            "name": "Logger",
+            "from": "@stackra/contracts"
+          }
+        },
+        {
+          "class": {
+            "name": "Metrics",
+            "from": "@stackra/contracts"
+          }
+        },
+        {
+          "class": {
+            "name": "AuditTrail",
+            "from": "@stackra/actions/contracts"
+          }
         }
       ]
     },
