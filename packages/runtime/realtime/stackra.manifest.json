@@ -257,6 +257,16 @@
       "config": "realtime",
       "class": "RealtimeConfig",
       "field": "fanoutValkeyUrl"
+    },
+    {
+      "name": "STACKRA_ENVIRONMENT",
+      "kind": "config",
+      "type": "enum",
+      "values": ["dev", "test", "preview", "staging", "production"],
+      "required": false,
+      "config": "realtime",
+      "class": "RealtimeConfig",
+      "field": "environment"
     }
   ],
   "services": [

@@ -2293,10 +2293,43 @@
       "type": "enum",
       "values": ["dev", "test", "preview", "staging", "production"],
       "required": false,
+      "config": "app.edge",
+      "class": "EdgeConfig",
+      "field": "environment",
+      "from": "@stackra/app"
+    },
+    {
+      "name": "STACKRA_ENVIRONMENT",
+      "kind": "config",
+      "type": "enum",
+      "values": ["dev", "test", "preview", "staging", "production"],
+      "required": false,
+      "config": "cache",
+      "class": "CacheConfig",
+      "field": "environment",
+      "from": "@stackra/cache"
+    },
+    {
+      "name": "STACKRA_ENVIRONMENT",
+      "kind": "config",
+      "type": "enum",
+      "values": ["dev", "test", "preview", "staging", "production"],
+      "required": false,
       "config": "iam.iam_stores",
       "class": "IamStoresConfig",
       "field": "environment",
       "from": "@stackra/iam"
+    },
+    {
+      "name": "STACKRA_ENVIRONMENT",
+      "kind": "config",
+      "type": "enum",
+      "values": ["dev", "test", "preview", "staging", "production"],
+      "required": false,
+      "config": "queue.broker",
+      "class": "BrokerConfig",
+      "field": "environment",
+      "from": "@stackra/queue"
     },
     {
       "name": "STACKRA_HEARTBEAT_URLS",
