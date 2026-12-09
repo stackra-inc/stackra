@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "fbd8f7b64c29f3ff",
+    "hash": "e7fc5afbfb048352",
     "heroDoc": "vendor/heroui/react/text-field.json",
     "propsFiles": [
       "ui/src/react/text-field/assistant-field-assist.props.ts",
@@ -276,7 +276,7 @@
           "name": "aria-haspopup",
           "required": false,
           "source": "react-aria",
-          "type": "boolean | \"dialog\" | \"menu\" | \"true\" | \"false\" | \"grid\" | \"listbox\" | \"tree\""
+          "type": "boolean | \"dialog\" | \"menu\" | \"true\" | \"false\" | \"listbox\" | \"tree\" | \"grid\""
         },
         {
           "description": "Defines a string value that labels the current element.",

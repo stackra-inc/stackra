@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "e6bf92ebf254d241",
+    "hash": "0a6748104f4c3c49",
     "heroDoc": "vendor/heroui/react/color-field.json",
     "propsFiles": ["ui/src/react/color-field/color-field.props.ts"]
   },
@@ -154,6 +154,13 @@
           "type": "string"
         },
         {
+          "description": "The name the value is submitted under in a form, and the key a form adapter binds.",
+          "name": "name",
+          "required": false,
+          "source": "stackra",
+          "type": "string"
+        },
+        {
           "description": "What is wrong, shown under the field while `isInvalid` is true, and read out with the field.",
           "name": "errorMessage",
           "required": false,
@@ -180,13 +187,6 @@
           "required": false,
           "source": "stackra",
           "type": "boolean"
-        },
-        {
-          "description": "The name the value is submitted under in a form, and the key a form adapter binds.",
-          "name": "name",
-          "required": false,
-          "source": "stackra",
-          "type": "string"
         },
         {
           "description": "Text shown while the field is empty, for example `#000000`.",

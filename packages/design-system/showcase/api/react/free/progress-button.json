@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "b30eaadb99133db9",
+    "hash": "786daeb4efb4ecf0",
     "propsFiles": ["ui/src/react/progress-button/progress-button.props.ts"]
   },
   "importLine": "import { ProgressButton } from \"@stackra/ui/react\";",
@@ -279,7 +279,7 @@
           "name": "aria-haspopup",
           "required": false,
           "source": "react-aria",
-          "type": "boolean | \"dialog\" | \"menu\" | \"true\" | \"false\" | \"grid\" | \"listbox\" | \"tree\""
+          "type": "boolean | \"dialog\" | \"menu\" | \"true\" | \"false\" | \"listbox\" | \"tree\" | \"grid\""
         },
         {
           "description": "Identifies the element (or elements) that labels the current element.",

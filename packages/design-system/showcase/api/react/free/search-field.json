@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "24ae12095318e817",
+    "hash": "885fdce7c019f00a",
     "heroDoc": "vendor/heroui/react/search-field.json",
     "propsFiles": ["ui/src/react/search-field/search-field.props.ts"]
   },
@@ -292,7 +292,7 @@
           "name": "aria-haspopup",
           "required": false,
           "source": "react-aria",
-          "type": "boolean | \"dialog\" | \"menu\" | \"true\" | \"false\" | \"grid\" | \"listbox\" | \"tree\""
+          "type": "boolean | \"dialog\" | \"menu\" | \"true\" | \"false\" | \"listbox\" | \"tree\" | \"grid\""
         },
         {
           "description": "Defines a string value that labels the current element.",

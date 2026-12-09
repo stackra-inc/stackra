@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "e44b102a20a70597",
+    "hash": "026a9fe702ec8991",
     "propsFiles": ["ui/src/native/data-table/data-table.props.ts"]
   },
   "importLine": "import { DataTable } from \"@stackra/ui/native\";",

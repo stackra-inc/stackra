@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "a70ddf0ed6862455",
+    "hash": "289a58767a488bf4",
     "propsFiles": ["ui/src/native/date-range-picker/date-range-picker.props.ts"]
   },
   "importLine": "import { DateRangePicker } from \"@stackra/ui/native\";",

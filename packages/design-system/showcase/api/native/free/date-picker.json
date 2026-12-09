@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "b789414f573ac569",
+    "hash": "eee0fe240ce90638",
     "propsFiles": ["ui/src/native/date-picker/date-picker.props.ts"]
   },
   "importLine": "import { DatePicker } from \"@stackra/ui/native\";",

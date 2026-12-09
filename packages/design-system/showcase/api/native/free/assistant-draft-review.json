@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "e7b8665c354c111a",
+    "hash": "805ea797ce9ef175",
     "propsFiles": ["ui/src/native/assistant-draft-review/assistant-draft-review.props.ts"]
   },
   "importLine": "import { AssistantDraftReview } from \"@stackra/ui/native\";",
@@ -58,10 +58,10 @@
           "name": "status",
           "required": false,
           "source": "stackra",
-          "type": "\"error\" | \"idle\" | \"ready\" | \"working\""
+          "type": "\"idle\" | \"working\" | \"ready\" | \"error\""
         },
         {
-          "description": "The heading; defaults to \"The assistant's draft\".",
+          "description": "The heading; defaults to \"AI draft\".",
           "name": "title",
           "required": false,
           "source": "stackra",

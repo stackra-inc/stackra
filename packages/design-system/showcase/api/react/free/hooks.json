@@ -1,11 +1,40 @@
 {
   "generatedFrom": {
-    "hash": "e8a4bd804b47e949",
-    "propsFiles": ["ui/src/react/hooks/step-up-provider.props.ts"]
+    "hash": "3362be177425f016",
+    "propsFiles": [
+      "ui/src/react/hooks/assistant-identity-provider.props.ts",
+      "ui/src/react/hooks/step-up-provider.props.ts"
+    ]
   },
-  "importLine": "import { StepUpProvider } from \"@stackra/ui/react\";",
+  "importLine": "import { AssistantIdentityProvider } from \"@stackra/ui/react\";",
   "key": "free/hooks",
   "parts": [
+    {
+      "name": "AssistantIdentityProvider",
+      "props": [
+        {
+          "description": "The app the provider wraps.",
+          "name": "children",
+          "required": false,
+          "source": "stackra",
+          "type": "ReactNode"
+        },
+        {
+          "description": "The product's own mark: an element that fills the mark's square, or a function of its side and state.",
+          "name": "mark",
+          "required": false,
+          "source": "stackra",
+          "type": "AssistantMarkSlot"
+        },
+        {
+          "description": "The product's own words, asked first for each key; `undefined` from it keeps the neutral word.",
+          "name": "text",
+          "required": false,
+          "source": "stackra",
+          "type": "AssistantText"
+        }
+      ]
+    },
     {
       "events": [
         {

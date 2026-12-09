@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "012e53979e04b3b7",
+    "hash": "5d4bf4a184546dca",
     "propsFiles": ["ui/src/native/assistant-panel/assistant-panel.props.ts"]
   },
   "importLine": "import { AssistantPanel } from \"@stackra/ui/native\";",

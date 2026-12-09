@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "bb7d4caddd30052c",
+    "hash": "7bfc2059b9f96624",
     "propsFiles": ["ui/src/native/assistant-ghost-text/assistant-ghost-text.props.ts"]
   },
   "importLine": "import { AssistantGhostText } from \"@stackra/ui/native\";",

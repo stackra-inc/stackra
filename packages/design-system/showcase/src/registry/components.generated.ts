@@ -19,6 +19,15 @@ import { FREE_APP_HEADER } from "#src/registry/components/free/app-header";
 import { FREE_APP_SHELL } from "#src/registry/components/free/app-shell";
 import { FREE_AREA_CHART } from "#src/registry/components/free/area-chart";
 import { FREE_ASPECT_RATIO } from "#src/registry/components/free/aspect-ratio";
+import { FREE_ASSISTANT_ASK_BOX } from "#src/registry/components/free/assistant-ask-box";
+import { FREE_ASSISTANT_BUTTON } from "#src/registry/components/free/assistant-button";
+import { FREE_ASSISTANT_COLLECTION_TOOLS } from "#src/registry/components/free/assistant-collection-tools";
+import { FREE_ASSISTANT_DRAFT_REVIEW } from "#src/registry/components/free/assistant-draft-review";
+import { FREE_ASSISTANT_GHOST_TEXT } from "#src/registry/components/free/assistant-ghost-text";
+import { FREE_ASSISTANT_LAUNCHER } from "#src/registry/components/free/assistant-launcher";
+import { FREE_ASSISTANT_MARKER } from "#src/registry/components/free/assistant-marker";
+import { FREE_ASSISTANT_MENU } from "#src/registry/components/free/assistant-menu";
+import { FREE_ASSISTANT_STATUS_LINE } from "#src/registry/components/free/assistant-status-line";
 import { FREE_ATTACHMENT_CARD } from "#src/registry/components/free/attachment-card";
 import { FREE_AUTOCOMPLETE } from "#src/registry/components/free/autocomplete";
 import { FREE_AVATAR } from "#src/registry/components/free/avatar";
@@ -272,15 +281,6 @@ import { FREE_TABS } from "#src/registry/components/free/tabs";
 import { FREE_TAB_BAR } from "#src/registry/components/free/tab-bar";
 import { FREE_TAG_GROUP } from "#src/registry/components/free/tag-group";
 import { FREE_TAG_INPUT } from "#src/registry/components/free/tag-input";
-import { FREE_ASSISTANT_ASK_BOX } from "#src/registry/components/free/assistant-ask-box";
-import { FREE_ASSISTANT_BUTTON } from "#src/registry/components/free/assistant-button";
-import { FREE_ASSISTANT_COLLECTION_TOOLS } from "#src/registry/components/free/assistant-collection-tools";
-import { FREE_ASSISTANT_DRAFT_REVIEW } from "#src/registry/components/free/assistant-draft-review";
-import { FREE_ASSISTANT_GHOST_TEXT } from "#src/registry/components/free/assistant-ghost-text";
-import { FREE_ASSISTANT_LAUNCHER } from "#src/registry/components/free/assistant-launcher";
-import { FREE_ASSISTANT_MARKER } from "#src/registry/components/free/assistant-marker";
-import { FREE_ASSISTANT_MENU } from "#src/registry/components/free/assistant-menu";
-import { FREE_ASSISTANT_STATUS_LINE } from "#src/registry/components/free/assistant-status-line";
 import { FREE_TASK_TRAY } from "#src/registry/components/free/task-tray";
 import { FREE_TERMINAL_DEMO } from "#src/registry/components/free/terminal-demo";
 import { FREE_TEXT_AREA } from "#src/registry/components/free/text-area";
@@ -1485,6 +1485,31 @@ export const COMPONENTS: readonly ComponentEntry[] = Object.freeze([
     status: "new",
   },
   FREE_AI_MARK,
+  FREE_ASSISTANT_ASK_BOX,
+  FREE_ASSISTANT_BUTTON,
+  FREE_ASSISTANT_COLLECTION_TOOLS,
+  FREE_ASSISTANT_DRAFT_REVIEW,
+  FREE_ASSISTANT_GHOST_TEXT,
+  FREE_ASSISTANT_LAUNCHER,
+  FREE_ASSISTANT_MARKER,
+  FREE_ASSISTANT_MENU,
+  // KIT_ASSISTANT_PROVIDER: @stackra/ai, from its showcase/assistant-provider.json
+  {
+    slug: "assistant-provider",
+    tier: "free",
+    category: "ai",
+    platforms: ["react"],
+    packageName: "@stackra/ai",
+    exportName: "AssistantProvider",
+    parts: ["AssistantProvider"],
+    hero: {},
+    examples: [{ id: "settings", card: true, minHeight: 360 }],
+    related: ["free/assistant-launcher", "free/assistant-menu"],
+    tokens: ["color.assistant-mark", "color.assistant-glow-mid"],
+    keywords: ["ai", "assistant", "provider", "settings", "kit", "mock"],
+    status: "new",
+  },
+  FREE_ASSISTANT_STATUS_LINE,
   FREE_CHAT_MESSAGE,
   // KIT_CHAT_SURFACE: @stackra/ai, from its showcase/chat-surface.json
   {
@@ -1512,30 +1537,5 @@ export const COMPONENTS: readonly ComponentEntry[] = Object.freeze([
   FREE_REASONING,
   FREE_SHIMMER,
   FREE_SOURCES,
-  FREE_ASSISTANT_ASK_BOX,
-  FREE_ASSISTANT_BUTTON,
-  FREE_ASSISTANT_COLLECTION_TOOLS,
-  FREE_ASSISTANT_DRAFT_REVIEW,
-  FREE_ASSISTANT_GHOST_TEXT,
-  FREE_ASSISTANT_LAUNCHER,
-  FREE_ASSISTANT_MARKER,
-  FREE_ASSISTANT_MENU,
-  // KIT_ASSISTANT_PROVIDER: @stackra/ai, from its showcase/assistant-provider.json
-  {
-    slug: "assistant-provider",
-    tier: "free",
-    category: "ai",
-    platforms: ["react"],
-    packageName: "@stackra/ai",
-    exportName: "AssistantProvider",
-    parts: ["AssistantProvider"],
-    hero: {},
-    examples: [{ id: "settings", card: true, minHeight: 360 }],
-    related: ["free/assistant-launcher", "free/assistant-menu"],
-    tokens: ["color.assistant-mark", "color.assistant-glow-mid"],
-    keywords: ["ai", "assistant", "provider", "settings", "kit", "mock"],
-    status: "new",
-  },
-  FREE_ASSISTANT_STATUS_LINE,
   FREE_VOICE_INPUT,
 ]);

@@ -1,10 +1,10 @@
 {
   "generatedFrom": {
-    "hash": "0b4b30c378134692",
+    "hash": "e27f42ce4942e5c6",
     "heroDoc": "vendor/heroui/react/date-picker.json",
     "propsFiles": [
-      "ui/src/react/date-picker/date-picker.props.ts",
-      "ui/src/react/date-picker/assistant-date-ask.props.ts"
+      "ui/src/react/date-picker/assistant-date-ask.props.ts",
+      "ui/src/react/date-picker/date-picker.props.ts"
     ]
   },
   "importLine": "import { DatePicker } from \"@stackra/ui/react\";",

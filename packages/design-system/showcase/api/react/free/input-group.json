@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "cfc761f9d3236698",
+    "hash": "28586dab3da21edb",
     "heroDoc": "vendor/heroui/react/input-group.json",
     "propsFiles": ["ui/src/react/input-group/input-group.props.ts"]
   },
@@ -286,7 +286,7 @@
           "name": "aria-haspopup",
           "required": false,
           "source": "react-aria",
-          "type": "boolean | \"dialog\" | \"menu\" | \"true\" | \"false\" | \"grid\" | \"listbox\" | \"tree\""
+          "type": "boolean | \"dialog\" | \"menu\" | \"true\" | \"false\" | \"listbox\" | \"tree\" | \"grid\""
         },
         {
           "description": "Defines a string value that labels the current element.",

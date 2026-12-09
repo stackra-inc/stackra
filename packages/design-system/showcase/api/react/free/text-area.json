@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "ccfba795db999140",
+    "hash": "d59fbf6a3aeb01ae",
     "heroDoc": "vendor/heroui/react/text-area.json",
     "propsFiles": ["ui/src/react/text-area/text-area.props.ts"]
   },
@@ -176,6 +176,13 @@
           "type": "boolean"
         },
         {
+          "description": "The name the value is submitted under in a form, and the key a form adapter binds.",
+          "name": "name",
+          "required": false,
+          "source": "stackra",
+          "type": "string"
+        },
+        {
           "description": "Hint text drawn inside the empty input. It never replaces the label: it is gone once the user types.",
           "name": "placeholder",
           "required": false,
@@ -217,13 +224,6 @@
           "required": false,
           "source": "stackra",
           "type": "boolean"
-        },
-        {
-          "description": "The name the value is submitted under in a form, and the key a form adapter binds.",
-          "name": "name",
-          "required": false,
-          "source": "stackra",
-          "type": "string"
         },
         {
           "description": "Autocomplete hint for the browser.",
@@ -301,7 +301,7 @@
           "name": "aria-haspopup",
           "required": false,
           "source": "react-aria",
-          "type": "boolean | \"dialog\" | \"menu\" | \"true\" | \"false\" | \"grid\" | \"listbox\" | \"tree\""
+          "type": "boolean | \"dialog\" | \"menu\" | \"true\" | \"false\" | \"listbox\" | \"tree\" | \"grid\""
         },
         {
           "description": "Defines a string value that labels the current element.",

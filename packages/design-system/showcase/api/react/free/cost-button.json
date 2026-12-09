@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "a0ccb6c5a31644d1",
+    "hash": "5e932d4aa8c61cb7",
     "propsFiles": ["ui/src/react/cost-button/cost-button.props.ts"]
   },
   "importLine": "import { CostButton } from \"@stackra/ui/react\";",
@@ -293,7 +293,7 @@
           "name": "aria-haspopup",
           "required": false,
           "source": "react-aria",
-          "type": "boolean | \"dialog\" | \"menu\" | \"true\" | \"false\" | \"grid\" | \"listbox\" | \"tree\""
+          "type": "boolean | \"dialog\" | \"menu\" | \"true\" | \"false\" | \"listbox\" | \"tree\" | \"grid\""
         },
         {
           "description": "Identifies the element (or elements) that labels the current element.",

@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "f920e90800c30ab2",
+    "hash": "0f03abc229ecc383",
     "propsFiles": ["ui/src/react/bento-card/bento-card.props.ts"]
   },
   "importLine": "import { BentoCard } from \"@stackra/ui/react\";",
@@ -52,7 +52,7 @@
           "type": "\"bottom\" | \"none\" | \"full\""
         },
         {
-          "description": "Dithered art behind the media.",
+          "description": "Dithered art under the text and behind the media, which then stands on the card's surface.",
           "name": "art",
           "required": false,
           "source": "stackra",

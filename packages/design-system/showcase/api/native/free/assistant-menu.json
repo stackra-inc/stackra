@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "a7475d3d1f084e6b",
+    "hash": "02cddc6f5ef9da7a",
     "propsFiles": ["ui/src/native/assistant-menu/assistant-menu.props.ts"]
   },
   "importLine": "import { AssistantMenu } from \"@stackra/ui/native\";",
@@ -40,7 +40,7 @@
           "type": "boolean"
         },
         {
-          "description": "The text the actions work on: empty, only \"Draft with the assistant\" is offered; Arabic letters turn Translate to English.",
+          "description": "The text the actions work on: empty, only \"Draft with AI\" is offered; Arabic letters turn Translate to English.",
           "name": "text",
           "required": false,
           "source": "stackra",
@@ -72,7 +72,7 @@
           "name": "status",
           "required": false,
           "source": "stackra",
-          "type": "\"error\" | \"idle\" | \"ready\" | \"working\""
+          "type": "\"idle\" | \"working\" | \"ready\" | \"error\""
         },
         {
           "description": "Classes added to the root.",

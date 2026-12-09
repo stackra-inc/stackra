@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "13538d515520bac1",
+    "hash": "2e9fb8c41368f2f4",
     "propsFiles": ["ui/src/native/assistant-status-line/assistant-status-line.props.ts"]
   },
   "importLine": "import { AssistantStatusLine } from \"@stackra/ui/native\";",
@@ -30,7 +30,7 @@
           "name": "status",
           "required": true,
           "source": "stackra",
-          "type": "\"error\" | \"idle\" | \"ready\" | \"working\""
+          "type": "\"idle\" | \"working\" | \"ready\" | \"error\""
         },
         {
           "description": "The error's words; defaults to the catalogue's.",
@@ -40,7 +40,7 @@
           "type": "string"
         },
         {
-          "description": "The working words; defaults to \"The assistant is working…\".",
+          "description": "The working words; defaults to \"Working…\".",
           "name": "workingLabel",
           "required": false,
           "source": "stackra",

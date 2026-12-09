@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "dd971b5fd6c44dc6",
+    "hash": "c8bf5d822dea378a",
     "propsFiles": ["ui/src/react/masked-field/masked-field.props.ts"]
   },
   "importLine": "import { MaskedField } from \"@stackra/ui/react\";",
@@ -76,6 +76,13 @@
           "type": "boolean"
         },
         {
+          "description": "The name the value is submitted under in a form, and the key a form adapter binds.",
+          "name": "name",
+          "required": false,
+          "source": "stackra",
+          "type": "string"
+        },
+        {
           "description": "Hint text drawn inside the empty input. It never replaces the label: it is gone once the user types.",
           "name": "placeholder",
           "required": false,
@@ -116,13 +123,6 @@
           "required": false,
           "source": "stackra",
           "type": "boolean"
-        },
-        {
-          "description": "The name the value is submitted under in a form, and the key a form adapter binds.",
-          "name": "name",
-          "required": false,
-          "source": "stackra",
-          "type": "string"
         },
         {
           "description": "Styles the root.",

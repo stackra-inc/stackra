@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "8f7e230b4e52f872",
+    "hash": "ff983a61b2d35819",
     "propsFiles": [
       "ui/src/react/status-bar/status-bar-button.props.ts",
       "ui/src/react/status-bar/status-bar-item.props.ts",
@@ -306,7 +306,7 @@
           "name": "aria-haspopup",
           "required": false,
           "source": "react-aria",
-          "type": "boolean | \"dialog\" | \"menu\" | \"true\" | \"false\" | \"grid\" | \"listbox\" | \"tree\""
+          "type": "boolean | \"dialog\" | \"menu\" | \"true\" | \"false\" | \"listbox\" | \"tree\" | \"grid\""
         },
         {
           "description": "Identifies the element (or elements) that labels the current element.",

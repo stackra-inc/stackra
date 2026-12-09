@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "5fd7fafd2328b30b",
+    "hash": "98c4e22e042e6cfb",
     "heroDoc": "vendor/heroui/react/close-button.json",
     "propsFiles": ["ui/src/react/close-button/close-button.props.ts"]
   },
@@ -180,7 +180,7 @@
           "name": "aria-haspopup",
           "required": false,
           "source": "react-aria",
-          "type": "boolean | \"dialog\" | \"menu\" | \"true\" | \"false\" | \"grid\" | \"listbox\" | \"tree\""
+          "type": "boolean | \"dialog\" | \"menu\" | \"true\" | \"false\" | \"listbox\" | \"tree\" | \"grid\""
         },
         {
           "description": "Identifies the element (or elements) that labels the current element.",

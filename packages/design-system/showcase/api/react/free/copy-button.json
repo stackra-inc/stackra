@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "067bf08cea24ed95",
+    "hash": "4e1b1743741432be",
     "propsFiles": ["ui/src/react/copy-button/copy-button.props.ts"]
   },
   "importLine": "import { CopyButton } from \"@stackra/ui/react\";",
@@ -251,7 +251,7 @@
           "name": "aria-haspopup",
           "required": false,
           "source": "react-aria",
-          "type": "boolean | \"dialog\" | \"menu\" | \"true\" | \"false\" | \"grid\" | \"listbox\" | \"tree\""
+          "type": "boolean | \"dialog\" | \"menu\" | \"true\" | \"false\" | \"listbox\" | \"tree\" | \"grid\""
         },
         {
           "description": "Identifies the element (or elements) that labels the current element.",

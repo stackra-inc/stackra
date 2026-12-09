@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "4e09a0f264d55a3f",
+    "hash": "4d13069b06a16439",
     "propsFiles": ["ui/src/react/command-palette/command-palette.props.ts"]
   },
   "importLine": "import { CommandPalette } from \"@stackra/ui/react\";",

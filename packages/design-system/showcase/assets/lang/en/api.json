@@ -198,7 +198,7 @@
         "reason": "Why the call was denied, shown under a denied status.",
         "risk": "A short risk level, for example \"L3\"; left out, no risk is shown.",
         "status": "Where the approval stands: only `requested` shows Approve and Deny.",
-        "title": "What will run, for example the action's label; defaults to \"The assistant wants to run this\"."
+        "title": "What will run, for example the action's label; defaults to \"AI wants to run this\"."
       }
     },
     "area_chart": {
@@ -233,6 +233,166 @@
         "children": "The media, which fills the box: an image, a video or a map.",
         "className": "Styles the root.",
         "ratio": "Width divided by height, for example `16 / 9`, `4 / 3` or `1`. Defaults to 1."
+      }
+    },
+    "assistant_ask_box": {
+      "AssistantAskBox": {
+        "className": "Classes added to the root.",
+        "isAutoFocus": "True to put the focus in the box when it mounts (it opened in a popover the person asked for).",
+        "isMultiline": "True for a multi-line box (pasted text).",
+        "label": "The box's name. Defaults to \"Ask AI\".",
+        "onApply": "Called with the proposal when the person applies it.",
+        "onAsk": "Sends the words; resolves with the proposal, or `null` when there is nothing to propose.",
+        "onDiscard": "Called when the person discards the proposal.",
+        "placeholder": "The hint inside the empty box. Defaults to \"Ask in your own words\".",
+        "renderProposal": "Draws the proposal under the box."
+      }
+    },
+    "assistant_button": {
+      "AssistantButton": {
+        "aria-controls": "Identifies the element (or elements) whose contents or presence are controlled by the current\nelement.",
+        "aria-current": "Indicates whether this element represents the current item within a container or set of related\nelements.",
+        "aria-describedby": "Identifies the element (or elements) that describes the object.",
+        "aria-details": "Identifies the element (or elements) that provide a detailed, extended description for the\nobject.",
+        "aria-disabled": "Indicates whether the element is disabled to users of assistive technology.",
+        "aria-expanded": "Indicates whether the element, or another grouping element it controls, is currently expanded\nor collapsed.",
+        "aria-haspopup": "Indicates the availability and type of interactive popup element, such as menu or dialog, that\ncan be triggered by an element.",
+        "aria-label": "Defines a string value that labels the current element.",
+        "aria-labelledby": "Identifies the element (or elements) that labels the current element.",
+        "aria-pressed": "Indicates the current \"pressed\" state of toggle buttons.",
+        "autoFocus": "Whether the element should receive focus on render.",
+        "className": "Classes added to the root.",
+        "excludeFromTabOrder": "Whether to exclude the element from the sequential tab order. If true,\nthe element will not be focusable via the keyboard by tabbing. This should\nbe avoided except in rare scenarios where an alternative means of accessing\nthe element or its functionality via the keyboard is available.",
+        "form": "The `<form>` element to associate the button with.\nThe value of this attribute must be the id of a `<form>` in the same document.\nSee [MDN](https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/button#form).",
+        "formAction": "The URL that processes the information submitted by the button.\nOverrides the action attribute of the button's form owner.",
+        "formEncType": "Indicates how to encode the form data that is submitted.",
+        "formMethod": "Indicates the HTTP method used to submit the form.",
+        "formNoValidate": "Indicates that the form is not to be validated when it is submitted.",
+        "formTarget": "Overrides the target attribute of the button's form owner.",
+        "id": "The element's unique identifier. See\n[MDN](https://developer.mozilla.org/en-US/docs/Web/HTML/Global_attributes/id).",
+        "isDisabled": "True to refuse presses.",
+        "isIconOnly": "True to draw only the mark (inside a field); the label stays its accessible name.",
+        "isPending": "Whether the button is in a pending state. This disables press and hover events\nwhile retaining focusability, and announces the pending state to screen readers.",
+        "label": "The words, and the name when icon-only. Defaults to \"Ask AI\".",
+        "name": "Submitted as a pair with the button's value as part of the form data.",
+        "onBlur": "Handler that is called when the element loses focus.",
+        "onClick": "**Not recommended – use `onPress` instead.** `onClick` is an alias for `onPress`\nprovided for compatibility with other libraries. `onPress` provides\nadditional event details for non-mouse interactions.",
+        "onFocus": "Handler that is called when the element receives focus.",
+        "onFocusChange": "Handler that is called when the element's focus status changes.",
+        "onHoverChange": "Handler that is called when the hover state changes.",
+        "onHoverEnd": "Handler that is called when a hover interaction ends.",
+        "onHoverStart": "Handler that is called when a hover interaction starts.",
+        "onKeyDown": "Handler that is called when a key is pressed.",
+        "onKeyUp": "Handler that is called when a key is released.",
+        "onPress": "Called on a press.",
+        "onPressChange": "Handler that is called when the press state changes.",
+        "onPressEnd": "Handler that is called when a press interaction ends, either\nover the target or when the pointer leaves the target.",
+        "onPressStart": "Handler that is called when a press interaction starts.",
+        "onPressUp": "Handler that is called when a press is released over the target, regardless of\nwhether it started on the target or not.",
+        "preventFocusOnPress": "Whether to prevent focus from moving to the button when pressing it.\n\nCaution, this can make the button inaccessible and should only be used when alternative\nkeyboard interaction is provided, such as ComboBox's MenuTrigger or a NumberField's\nincrement/decrement control.",
+        "render": "Overrides the default DOM element with a custom render function.\nThis allows rendering existing components with built-in styles and behaviors\nsuch as router links, animation libraries, and pre-styled components.\n\nRequirements:\n\n- You must render the expected element type (e.g. if `<button>` is expected, you cannot render an\n  `<a>`).\n- Only a single root DOM element can be rendered (no fragments).\n- You must pass through props and ref to the underlying DOM element, merging with your own prop\n  as appropriate.",
+        "size": "`sm`, `md` (the default) or `lg`.",
+        "slot": "A slot name for the component. Slots allow the component to receive props from a parent\ncomponent. An explicit `null` value indicates that the local props completely override all\nprops received from a parent.",
+        "status": "`working` runs the shimmer round the border and marks the button busy. Defaults to `idle`.",
+        "testID": "Used to locate this view in end-to-end tests.",
+        "type": "The behavior of the button when used in an HTML form.",
+        "value": "The value associated with the button's name when it's submitted with the form data."
+      }
+    },
+    "assistant_collection_tools": {
+      "AssistantCollectionTools": {
+        "collection": "The engine assistant filters, sorts, summarises and fills.",
+        "label": "The records' name (\"Orders\"), for the popover's title.",
+        "onCellEdit": "Writes one filled cell, as a DataTable's inline edit does; used when `onFill` is left out.",
+        "onFill": "Writes the assistant's column fill once applied, by row id then column id; left out, \"Fill a column\" is not offered."
+      }
+    },
+    "assistant_draft_review": {
+      "AssistantDraftReview": {
+        "after": "The text the assistant drafted, shown beside the text as it is now.",
+        "before": "The text as it is now; empty for a first draft.",
+        "className": "Classes added to the root.",
+        "onAccept": "Called with the draft, as edited, to put it in the field.",
+        "onDiscard": "Called to drop the draft.",
+        "onRetry": "Runs the task again after an error.",
+        "onStop": "Stops the task while working.",
+        "status": "The task's state: `working` shows the shimmer and Stop, `error` the message and Try again.",
+        "title": "The heading; defaults to \"AI draft\"."
+      }
+    },
+    "assistant_field_assist": {
+      "AssistantFieldAssist": {
+        "children": "The field's input, which the assistant button sits beside.",
+        "field": "The field's key, sent with each task.",
+        "hasContinue": "True to offer \"Continue writing\" (a text area).",
+        "isShown": "True to show the assistant button (the field has had focus: a touch screen has no hover).",
+        "onAccept": "Puts accepted text in the field.",
+        "slot": "The slot `useAssistant` returned for the field.",
+        "text": "The field's text now."
+      }
+    },
+    "assistant_ghost_text": {
+      "AssistantGhostText": {
+        "children": "The field the suggestion is drawn under.",
+        "className": "Classes added to the root.",
+        "onAccept": "Called with the text plus the suggestion (Tab).",
+        "onDismiss": "Called when the suggestion is dismissed (Escape, or typing on).",
+        "suggestion": "What the assistant suggests next; empty draws nothing.",
+        "value": "The field's current text."
+      }
+    },
+    "assistant_launcher": {
+      "AssistantLauncher": {
+        "className": "Classes added to the root.",
+        "isIconOnly": "True to draw only the mark.",
+        "label": "The launcher's words. Defaults to \"Ask AI\".",
+        "shortcut": "The launcher's shortcut, as `Mod+J` (Cmd on Apple, Ctrl elsewhere); bound on web. Defaults to `Mod+J`."
+      }
+    },
+    "assistant_mark": {
+      "AssistantMark": {
+        "className": "Classes added to the root.",
+        "label": "The mark's spoken name; left out, the mark is hidden from assistive technology.",
+        "mark": "This mark's own drawing, in place of the nearest `AssistantIdentityProvider`'s: an element that fills the square, or a\nfunction of its side and state. Left out, the provider's mark is drawn, else the neutral tile.",
+        "size": "`sm` 16, `md` 20 (the default), `lg` 28.",
+        "status": "`working` pulses the spark (still under reduced motion), `error` flattens it to a bar. Defaults to `idle`."
+      }
+    },
+    "assistant_marker": {
+      "AssistantMarker": {
+        "className": "Classes added to the root.",
+        "label": "The words; default \"Made with AI\", or the review words.",
+        "needsReview": "True for a field the assistant filled that the person has not checked yet (\"Filled by AI, check it\")."
+      }
+    },
+    "assistant_menu": {
+      "AssistantMenu": {
+        "actions": "More actions, after the built-in ones (a module's, through the slot).",
+        "className": "Classes added to the root.",
+        "hasContinue": "True to offer \"Continue writing\" (ghost text).",
+        "isIconOnly": "True to draw the trigger as the mark only.",
+        "kinds": "The built-in actions offered, in order. Defaults to every `AssistantActionKind`.",
+        "label": "The trigger's words and name. Defaults to \"Ask AI\".",
+        "onAction": "Called with the chosen action: a `AssistantActionKind`, `continue`, `draft` or a contributed action's id.",
+        "onOpenChange": "Called when the menu opens or closes.",
+        "size": "The trigger's size.",
+        "status": "The task's state, shown on the trigger.",
+        "text": "The text the actions work on: empty, only \"Draft with AI\" is offered; Arabic letters turn Translate to English."
+      }
+    },
+    "assistant_panel": {
+      "AssistantPanel": {
+        "className": "Classes added to the panel's log."
+      }
+    },
+    "assistant_status_line": {
+      "AssistantStatusLine": {
+        "className": "Classes added to the root.",
+        "errorMessage": "The error's words; defaults to the catalogue's.",
+        "onRetry": "Shown on error, with Try again.",
+        "onStop": "Shown while working, with Stop.",
+        "status": "The task's state.",
+        "workingLabel": "The working words; defaults to \"Working…\"."
       }
     },
     "attachment_card": {
@@ -430,7 +590,7 @@
     "bento_card": {
       "BentoCard": {
         "actions": "Up to two pill links under the text; `primary` is filled, `ghost` (the default) is quiet.",
-        "art": "Dithered art behind the media.",
+        "art": "Dithered art under the text and behind the media, which then stands on the card's surface.",
         "brand": "A product's theme: the card draws in that brand's tokens, as on the \"Built on\" strip.",
         "className": "Styles the card.",
         "description": "One or two lines under the title.",
@@ -1989,6 +2149,12 @@
       }
     },
     "date_picker": {
+      "AssistantDateAsk": {
+        "isRange": "True for a range (\"last month\").",
+        "onPick": "Called with the day, or the range's ends, once applied.",
+        "slot": "The slot `useAssistant` returned for the date box.",
+        "today": "The day words count from."
+      },
       "DatePicker": {
         "accessibilityLabel": "The field's accessible name when the label is not a string.",
         "ai": "False to leave the assistant out here; the assistant shows only with the AI module installed and on for the screen (ADR 0507).",
@@ -2044,12 +2210,6 @@
         "validationBehavior": "Whether to use native HTML form validation to prevent form submission\nwhen the value is missing or invalid, or mark the field as required\nor invalid via ARIA.",
         "value": "The current value, for a controlled field; pair it with `onChange`.",
         "variant": "The look of the field: `primary` on the page, `secondary` on a tinted surface. Defaults to `primary`."
-      },
-      "AssistantDateAsk": {
-        "isRange": "True for a range (\"last month\").",
-        "onPick": "Called with the day, or the range's ends, once applied.",
-        "slot": "The slot `useAssistant` returned for the date box.",
-        "today": "The day words count from."
       }
     },
     "date_range_picker": {
@@ -2807,6 +2967,11 @@
       }
     },
     "filter_bar": {
+      "AssistantFilterAsk": {
+        "collection": "The collection whose filters the proposal sets.",
+        "onDone": "Called once the proposal is applied or discarded (a popover closes).",
+        "slot": "The slot `useAssistant` returned for the filter box."
+      },
       "FilterBar": {
         "ai": "False to leave the assistant out here; the assistant shows only with the AI module installed and on for the screen (ADR 0507).",
         "collection": "The engine whose search and filter the bar edits (`useCollection`).",
@@ -2821,11 +2986,6 @@
         "definition": "The filter being edited; its kind picks the editor.",
         "onChange": "Called with the whole next value, or `undefined` to drop the filter.",
         "value": "What the query holds for the filter, or `undefined` when it holds nothing."
-      },
-      "AssistantFilterAsk": {
-        "collection": "The collection whose filters the proposal sets.",
-        "onDone": "Called once the proposal is applied or discarded (a popover closes).",
-        "slot": "The slot `useAssistant` returned for the filter box."
       }
     },
     "filter_panel": {
@@ -2894,6 +3054,13 @@
       }
     },
     "form": {
+      "AssistantFormFill": {
+        "fields": "The fields the assistant may fill; left out, the form's plain text inputs and areas, named by their labels.",
+        "form": "The form whose fields the assistant fills from the text.",
+        "onReview": "Called with the names the assistant filled, or an empty list once the person kept or undid them.",
+        "pending": "The names awaiting the person's check.",
+        "slot": "The slot `useAssistant` returned for the form."
+      },
       "Form": {
         "action": "The URL to submit the form data to.",
         "ai": "False to leave out the assistant's \"Fill from text\" (offered with `form`, the AI module installed and the assistant on for the\nscreen, ADR 0507).",
@@ -2925,13 +3092,6 @@
         "testID": "Used to locate this view in end-to-end tests.",
         "validationBehavior": "Whether to use native HTML validation or ARIA validation. 'native' blocks form submission, 'aria' displays errors in realtime.",
         "validationErrors": "Server-side validation errors mapped by field name. Displayed immediately and cleared when user modifies the field."
-      },
-      "AssistantFormFill": {
-        "fields": "The fields the assistant may fill; left out, the form's plain text inputs and areas, named by their labels.",
-        "form": "The form whose fields the assistant fills from the text.",
-        "onReview": "Called with the names the assistant filled, or an empty list once the person kept or undid them.",
-        "pending": "The names awaiting the person's check.",
-        "slot": "The slot `useAssistant` returned for the form."
       }
     },
     "form_error_summary": {
@@ -3121,6 +3281,11 @@
       }
     },
     "hooks": {
+      "AssistantIdentityProvider": {
+        "children": "The app the provider wraps.",
+        "mark": "The product's own mark: an element that fills the mark's square, or a function of its side and state.",
+        "text": "The product's own words, asked first for each key; `undefined` from it keeps the neutral word."
+      },
       "StepUpProvider": {
         "children": "The app the provider wraps.",
         "onStepUp": "The product's own step-up: it opens the product's sign-in and resolves true once the person proved who they are."
@@ -7355,165 +7520,6 @@
         "placeholder": "Hint text in the empty input; it never replaces the label.",
         "validate": "Checks one tag; return the words to show for a bad one, or nothing to accept it.",
         "value": "The current value, for a controlled field; pair it with `onChange`."
-      }
-    },
-    "assistant_ask_box": {
-      "AssistantAskBox": {
-        "className": "Classes added to the root.",
-        "isAutoFocus": "True to put the focus in the box when it mounts (it opened in a popover the person asked for).",
-        "isMultiline": "True for a multi-line box (pasted text).",
-        "label": "The box's name. Defaults to \"Ask AI\".",
-        "onApply": "Called with the proposal when the person applies it.",
-        "onAsk": "Sends the words; resolves with the proposal, or `null` when there is nothing to propose.",
-        "onDiscard": "Called when the person discards the proposal.",
-        "placeholder": "The hint inside the empty box. Defaults to \"Ask in your own words\".",
-        "renderProposal": "Draws the proposal under the box."
-      }
-    },
-    "assistant_button": {
-      "AssistantButton": {
-        "aria-controls": "Identifies the element (or elements) whose contents or presence are controlled by the current\nelement.",
-        "aria-current": "Indicates whether this element represents the current item within a container or set of related\nelements.",
-        "aria-describedby": "Identifies the element (or elements) that describes the object.",
-        "aria-details": "Identifies the element (or elements) that provide a detailed, extended description for the\nobject.",
-        "aria-disabled": "Indicates whether the element is disabled to users of assistive technology.",
-        "aria-expanded": "Indicates whether the element, or another grouping element it controls, is currently expanded\nor collapsed.",
-        "aria-haspopup": "Indicates the availability and type of interactive popup element, such as menu or dialog, that\ncan be triggered by an element.",
-        "aria-label": "Defines a string value that labels the current element.",
-        "aria-labelledby": "Identifies the element (or elements) that labels the current element.",
-        "aria-pressed": "Indicates the current \"pressed\" state of toggle buttons.",
-        "autoFocus": "Whether the element should receive focus on render.",
-        "className": "Classes added to the root.",
-        "excludeFromTabOrder": "Whether to exclude the element from the sequential tab order. If true,\nthe element will not be focusable via the keyboard by tabbing. This should\nbe avoided except in rare scenarios where an alternative means of accessing\nthe element or its functionality via the keyboard is available.",
-        "form": "The `<form>` element to associate the button with.\nThe value of this attribute must be the id of a `<form>` in the same document.\nSee [MDN](https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/button#form).",
-        "formAction": "The URL that processes the information submitted by the button.\nOverrides the action attribute of the button's form owner.",
-        "formEncType": "Indicates how to encode the form data that is submitted.",
-        "formMethod": "Indicates the HTTP method used to submit the form.",
-        "formNoValidate": "Indicates that the form is not to be validated when it is submitted.",
-        "formTarget": "Overrides the target attribute of the button's form owner.",
-        "id": "The element's unique identifier. See\n[MDN](https://developer.mozilla.org/en-US/docs/Web/HTML/Global_attributes/id).",
-        "isDisabled": "True to refuse presses.",
-        "isIconOnly": "True to draw only the mark (inside a field); the label stays its accessible name.",
-        "isPending": "Whether the button is in a pending state. This disables press and hover events\nwhile retaining focusability, and announces the pending state to screen readers.",
-        "label": "The words, and the name when icon-only. Defaults to \"Ask AI\".",
-        "name": "Submitted as a pair with the button's value as part of the form data.",
-        "onBlur": "Handler that is called when the element loses focus.",
-        "onClick": "**Not recommended – use `onPress` instead.** `onClick` is an alias for `onPress`\nprovided for compatibility with other libraries. `onPress` provides\nadditional event details for non-mouse interactions.",
-        "onFocus": "Handler that is called when the element receives focus.",
-        "onFocusChange": "Handler that is called when the element's focus status changes.",
-        "onHoverChange": "Handler that is called when the hover state changes.",
-        "onHoverEnd": "Handler that is called when a hover interaction ends.",
-        "onHoverStart": "Handler that is called when a hover interaction starts.",
-        "onKeyDown": "Handler that is called when a key is pressed.",
-        "onKeyUp": "Handler that is called when a key is released.",
-        "onPress": "Called on a press.",
-        "onPressChange": "Handler that is called when the press state changes.",
-        "onPressEnd": "Handler that is called when a press interaction ends, either\nover the target or when the pointer leaves the target.",
-        "onPressStart": "Handler that is called when a press interaction starts.",
-        "onPressUp": "Handler that is called when a press is released over the target, regardless of\nwhether it started on the target or not.",
-        "preventFocusOnPress": "Whether to prevent focus from moving to the button when pressing it.\n\nCaution, this can make the button inaccessible and should only be used when alternative\nkeyboard interaction is provided, such as ComboBox's MenuTrigger or a NumberField's\nincrement/decrement control.",
-        "render": "Overrides the default DOM element with a custom render function.\nThis allows rendering existing components with built-in styles and behaviors\nsuch as router links, animation libraries, and pre-styled components.\n\nRequirements:\n\n- You must render the expected element type (e.g. if `<button>` is expected, you cannot render an\n  `<a>`).\n- Only a single root DOM element can be rendered (no fragments).\n- You must pass through props and ref to the underlying DOM element, merging with your own prop\n  as appropriate.",
-        "size": "`sm`, `md` (the default) or `lg`.",
-        "slot": "A slot name for the component. Slots allow the component to receive props from a parent\ncomponent. An explicit `null` value indicates that the local props completely override all\nprops received from a parent.",
-        "status": "`working` runs the shimmer round the border and marks the button busy. Defaults to `idle`.",
-        "testID": "Used to locate this view in end-to-end tests.",
-        "type": "The behavior of the button when used in an HTML form.",
-        "value": "The value associated with the button's name when it's submitted with the form data."
-      }
-    },
-    "assistant_collection_tools": {
-      "AssistantCollectionTools": {
-        "collection": "The engine assistant filters, sorts, summarises and fills.",
-        "label": "The records' name (\"Orders\"), for the popover's title.",
-        "onCellEdit": "Writes one filled cell, as a DataTable's inline edit does; used when `onFill` is left out.",
-        "onFill": "Writes the assistant's column fill once applied, by row id then column id; left out, \"Fill a column\" is not offered."
-      }
-    },
-    "assistant_draft_review": {
-      "AssistantDraftReview": {
-        "after": "The text the assistant drafted, shown beside the text as it is now.",
-        "before": "The text as it is now; empty for a first draft.",
-        "className": "Classes added to the root.",
-        "onAccept": "Called with the draft, as edited, to put it in the field.",
-        "onDiscard": "Called to drop the draft.",
-        "onRetry": "Runs the task again after an error.",
-        "onStop": "Stops the task while working.",
-        "status": "The task's state: `working` shows the shimmer and Stop, `error` the message and Try again.",
-        "title": "The heading; defaults to \"The assistant's draft\"."
-      }
-    },
-    "assistant_field_assist": {
-      "AssistantFieldAssist": {
-        "children": "The field's input, which the assistant button sits beside.",
-        "field": "The field's key, sent with each task.",
-        "hasContinue": "True to offer \"Continue writing\" (a text area).",
-        "isShown": "True to show the assistant button (the field has had focus: a touch screen has no hover).",
-        "onAccept": "Puts accepted text in the field.",
-        "slot": "The slot `useAssistant` returned for the field.",
-        "text": "The field's text now."
-      }
-    },
-    "assistant_ghost_text": {
-      "AssistantGhostText": {
-        "children": "The field the suggestion is drawn under.",
-        "className": "Classes added to the root.",
-        "onAccept": "Called with the text plus the suggestion (Tab).",
-        "onDismiss": "Called when the suggestion is dismissed (Escape, or typing on).",
-        "suggestion": "What the assistant suggests next; empty draws nothing.",
-        "value": "The field's current text."
-      }
-    },
-    "assistant_launcher": {
-      "AssistantLauncher": {
-        "className": "Classes added to the root.",
-        "isIconOnly": "True to draw only the mark.",
-        "label": "The launcher's words. Defaults to \"Ask AI\".",
-        "shortcut": "The launcher's shortcut, as `Mod+J` (Cmd on Apple, Ctrl elsewhere); bound on web. Defaults to `Mod+J`."
-      }
-    },
-    "assistant_mark": {
-      "AssistantMark": {
-        "className": "Classes added to the root.",
-        "label": "The mark's spoken name; left out, the mark is hidden from assistive technology.",
-        "size": "`sm` 16, `md` 20 (the default), `lg` 28.",
-        "status": "`working` scans the eyes (still under reduced motion), `error` flattens them. Defaults to `idle`."
-      }
-    },
-    "assistant_marker": {
-      "AssistantMarker": {
-        "className": "Classes added to the root.",
-        "label": "The words; default \"Made with the assistant\", or the review words.",
-        "needsReview": "True for a field the assistant filled that the person has not checked yet (\"Filled by the assistant, check it\")."
-      }
-    },
-    "assistant_menu": {
-      "AssistantMenu": {
-        "actions": "More actions, after the built-in ones (a module's, through the slot).",
-        "className": "Classes added to the root.",
-        "hasContinue": "True to offer \"Continue writing\" (ghost text).",
-        "isIconOnly": "True to draw the trigger as the mark only.",
-        "kinds": "The built-in actions offered, in order. Defaults to every `AssistantActionKind`.",
-        "label": "The trigger's words and name. Defaults to \"Ask AI\".",
-        "onAction": "Called with the chosen action: a `AssistantActionKind`, `continue`, `draft` or a contributed action's id.",
-        "onOpenChange": "Called when the menu opens or closes.",
-        "size": "The trigger's size.",
-        "status": "The task's state, shown on the trigger.",
-        "text": "The text the actions work on: empty, only \"Draft with the assistant\" is offered; Arabic letters turn Translate to English."
-      }
-    },
-    "assistant_panel": {
-      "AssistantPanel": {
-        "className": "Classes added to the panel's log."
-      }
-    },
-    "assistant_status_line": {
-      "AssistantStatusLine": {
-        "className": "Classes added to the root.",
-        "errorMessage": "The error's words; defaults to the catalogue's.",
-        "onRetry": "Shown on error, with Try again.",
-        "onStop": "Shown while working, with Stop.",
-        "status": "The task's state.",
-        "workingLabel": "The working words; defaults to \"The assistant is working…\"."
       }
     },
     "task_tray": {

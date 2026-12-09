@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "8ea21d532a6017b9",
+    "hash": "08651c3b1877299d",
     "propsFiles": ["ui/src/react/assistant-collection-tools/assistant-collection-tools.props.ts"]
   },
   "importLine": "import { AssistantCollectionTools } from \"@stackra/ui/react\";",

@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "a88dc5310a483ead",
+    "hash": "788da5e4ce34caa0",
     "propsFiles": [
       "ui/src/react/dropdown/dropdown-item.props.ts",
       "ui/src/react/dropdown/dropdown-trigger.props.ts"
@@ -427,7 +427,7 @@
           "name": "aria-haspopup",
           "required": false,
           "source": "react-aria",
-          "type": "boolean | \"dialog\" | \"menu\" | \"true\" | \"false\" | \"grid\" | \"listbox\" | \"tree\""
+          "type": "boolean | \"dialog\" | \"menu\" | \"true\" | \"false\" | \"listbox\" | \"tree\" | \"grid\""
         },
         {
           "description": "Defines a string value that labels the current element.",

@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "85ee3b7bc3368e74",
+    "hash": "45eafc1e1e264242",
     "propsFiles": ["ui/src/native/voice-input/voice-input.props.ts"]
   },
   "importLine": "import { VoiceInput } from \"@stackra/ui/native\";",
@@ -20,7 +20,7 @@
           "name": "onStateChange",
           "required": false,
           "source": "stackra",
-          "type": "(state: \"denied\" | \"error\" | \"idle\" | \"requesting\" | \"listening\" | \"processing\") => void"
+          "type": "(state: \"denied\" | \"idle\" | \"error\" | \"requesting\" | \"listening\" | \"processing\") => void"
         }
       ],
       "name": "VoiceInput",
@@ -51,7 +51,7 @@
           "name": "statusLabels",
           "required": false,
           "source": "stackra",
-          "type": "Readonly<Partial<Record<\"denied\" | \"error\" | \"idle\" | \"requesting\" | \"listening\" | \"processing\" | \"cancelled\", string>>>"
+          "type": "Readonly<Partial<Record<\"denied\" | \"idle\" | \"error\" | \"requesting\" | \"listening\" | \"processing\" | \"cancelled\", string>>>"
         },
         {
           "description": "The hint beside a working status on web. Defaults to the catalogue's \"Esc to cancel\". Native has no Escape key and\nshows no hint.",

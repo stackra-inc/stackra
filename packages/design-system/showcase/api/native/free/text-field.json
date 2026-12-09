@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "cb2c220009e82f72",
+    "hash": "77138b72343f3d73",
     "heroDoc": "vendor/heroui/native/text-field.json",
     "propsFiles": ["ui/src/native/text-field/text-field.props.ts"]
   },
