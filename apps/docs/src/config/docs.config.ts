@@ -117,8 +117,6 @@ export class StackraDocsConfig extends DocsConfig {
             "build-an-app/notifications",
             "build-an-app/settings-and-flags",
             "build-an-app/observability",
-            "build-an-app/requirements-center",
-            "build-an-app/requirements-center-member-guide",
           ],
         },
         {
