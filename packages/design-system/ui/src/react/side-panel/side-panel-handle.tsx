@@ -1,57 +1,46 @@
 /**
  * Stackra file contract:
- * Purpose: the web `SidePanel.Handle`: the resize strip on the panel's start border, a focusable window splitter. A drag
- *          sets the open width live (the page reflows beside it); Left and Right move the border 16 px that way, Home
- *          and End jump to the narrowest and widest.
- * Boundary: the drag and keys are `useResizeHandle`'s, shared with `Sidebar.Rail`. Drawn only while the panel is open in
- *           the page (not closed, expanded or a drawer). The border is logical, so it follows the panel in
- *           right-to-left, and so do the arrows.
+ * Purpose: the web `SidePanel.Handle`: the resize edge on the panel's start border, the shared `Splitter`. A drag sets
+ *          the open width live (the page reflows beside it) and lands on 300, 380, 480 or 600 px within 8 px; the arrow
+ *          keys move the border 8 px that way, Shift with them goes to the next of those steps, Home and End jump to
+ *          the narrowest and widest, and a double click goes back to the starting width.
+ * Boundary: the drag, the keys and the look are the Splitter's. Drawn only while the panel is open in the page (not
+ *           closed, expanded or a drawer). The border is logical, so it follows the panel in right-to-left, and so do
+ *           the arrows.
  * Runtime: browser
  * Governing contract: ADR 0305; WAI-ARIA window splitter pattern; WCAG 2.2 SC 2.1.1 and 2.5.7; owner request 2026-10-29
- *          (STA-1371, side panel).
+ *          (STA-1371, side panel); STA-3811 (the shared Splitter and the right panel's steps).
  */
 import { cn } from "@heroui/react";
 import type { ReactElement } from "react";
 
+import { RESIZE_STEPS } from "#core/constants/resize-steps.constant";
 import { UI_KEYS } from "#core/constants/ui-keys.constant";
-import { useResizeHandle } from "#react/hooks/use-resize-handle";
 import { useUiText } from "#react/hooks/use-ui-text";
 import type { SidePanelHandleProps } from "#react/side-panel/side-panel-handle.props";
 import { useSidePanel } from "#react/side-panel/use-side-panel";
+import { Splitter } from "#react/splitter/splitter";
 
-/** The panel's resize strip. */
+/** The panel's resize edge. */
 export function SidePanelHandle({ className, ...rest }: SidePanelHandleProps): ReactElement | null {
   const t = useUiText();
   const panel = useSidePanel();
-  const handlers = useResizeHandle({
-    width: panel.width,
-    minWidth: panel.minWidth,
-    maxWidth: panel.maxWidth,
-    edge: "start",
-    resizing: "[data-slot=side-panel]",
-    onResize: panel.setWidth,
-  });
   if (panel.state !== "open" || panel.isDrawer) return null;
   return (
-    <div
+    <Splitter
       {...rest}
-      {...handlers}
-      role="separator"
-      tabIndex={0}
-      aria-orientation="vertical"
-      aria-label={t(UI_KEYS.ui.side_panel.resize)}
+      value={panel.width}
+      minValue={panel.minWidth}
+      maxValue={panel.maxWidth}
+      defaultValue={panel.defaultWidth}
+      steps={RESIZE_STEPS.sidePanel}
+      edge="start"
+      resizing="[data-slot=side-panel]"
+      label={t(UI_KEYS.ui.side_panel.resize)}
+      onChange={panel.setWidth}
       aria-controls={panel.panelId}
-      aria-valuenow={panel.width}
-      aria-valuemin={panel.minWidth}
-      aria-valuemax={panel.maxWidth}
       data-slot="side-panel-handle"
-      className={cn(
-        "absolute inset-y-0 start-0 z-(--z-sticky) w-2 cursor-col-resize touch-none outline-none",
-        // The visible border: a hairline that thickens on hover, drag and keyboard focus.
-        "after:absolute after:inset-y-0 after:start-0 after:w-px after:bg-transparent after:transition-colors",
-        "hover:after:w-0.5 hover:after:bg-accent focus-visible:after:w-0.5 focus-visible:after:bg-focus",
-        className,
-      )}
+      className={cn("start-0", className)}
     />
   );
 }

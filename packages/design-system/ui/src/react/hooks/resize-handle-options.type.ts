@@ -1,12 +1,12 @@
 /**
  * Stackra file contract:
- * Purpose: `ResizeHandleOptions`, what `useResizeHandle` needs to turn a strip into a window splitter: the width it
- *          moves, its bounds, which edge of the box the strip sits on, the axis and arrow step it moves along, and what
- *          a drag, a press, a double click and extra keys do.
+ * Purpose: `ResizeHandleOptions`, what `useResizeHandle` needs to turn a strip into a window splitter: the size it
+ *          moves, its bounds, which edge of the box the strip sits on, the axis and arrow step it moves along, the snap
+ *          steps a drag lands on and Shift steps through, and what a drag, a press, a double click and a collapse do.
  * Boundary: types only.
  * Runtime: browser
  * Governing contract: ADR 0305 (rules 10 and 12); WAI-ARIA window splitter pattern; owner request 2026-10-29 (STA-1371);
- *          STA-3811 (the block axis, for the bottom dock).
+ *          STA-3811 (the block axis, for the bottom dock; snap steps, Shift and collapse, for the Splitter).
  */
 
 /** The options of `useResizeHandle`. */
@@ -30,16 +30,23 @@ export interface ResizeHandleOptions {
   readonly axis?: "inline" | "block" | undefined;
   /** How far one arrow key moves the edge, in pixels. Defaults to 16. */
   readonly step?: number | undefined;
+  /**
+   * The snap steps, in pixels: a drag that comes within `snapDistance` of one lands on it, and Shift with an arrow key
+   * goes to the next stop (the narrowest width, these steps, the widest). Without them Shift changes nothing.
+   */
+  readonly steps?: readonly number[] | undefined;
+  /** How close a drag must come to a step to land on it, in pixels. Defaults to 0. */
+  readonly snapDistance?: number | undefined;
   /** A selector of the element that takes `data-resizing` while a drag runs (to turn its width transition off). */
-  readonly resizing: string;
-  /** Sets the width from the keyboard, and from a drag unless `onDrag` is given; the caller clamps. */
+  readonly resizing?: string | undefined;
+  /** Sets the width, held inside the bounds in whole pixels, from the keys and from a drag (unless `onDrag` is set). */
   readonly onResize: (width: number) => void;
-  /** Called on each drag move past the slop with the unclamped width and the distance moved, instead of `onResize`. */
+  /** Called on each drag move past the slop with the unheld width and the distance moved, instead of resizing. */
   readonly onDrag?: ((width: number, delta: number) => void) | undefined;
   /** Called when the strip is pressed and released without a drag. */
   readonly onPress?: (() => void) | undefined;
   /** Called on a double click, to put the width back where it started. */
   readonly onReset?: (() => void) | undefined;
-  /** Extra keys, by `KeyboardEvent.key`, on top of the arrows, Home and End. */
-  readonly keys?: Readonly<Record<string, () => void>> | undefined;
+  /** Collapses the box: Enter calls it, and so does a drag past half the narrowest width. */
+  readonly onCollapse?: (() => void) | undefined;
 }

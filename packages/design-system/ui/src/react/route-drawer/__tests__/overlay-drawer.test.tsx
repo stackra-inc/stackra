@@ -4,8 +4,9 @@
  *          to what opened it; a drawer with unsaved edits asks inside itself (an alert dialog within the drawer), where
  *          Escape and Keep editing keep the edits and Discard closes; ⌘↵ presses the primary action and ⌘[ closes the
  *          top layer; a stack holds three layers, the third opens as a page and a fourth is refused, and an open
- *          stacked layer is written into `?layer=`; the resize edge steps between 400, 640 and 960 and the width is
- *          remembered for the kind of drawer; the form follows the window (a side drawer from the inline end, a
+ *          stacked layer is written into `?layer=`; the resize edge moves 8 px a key and with Shift steps between 400,
+ *          640 and 960, and the width is remembered for the kind of drawer; the form follows the window (a side drawer
+ *          from the inline end, a
  *          bottom sheet below 900 px, the phone form below 640 px, the left edge in Arabic); one scrim on the bottom
  *          layer.
  * Boundary: jsdom with real HeroUI, React Aria and a ShortcutProvider; the theme CSS is not loaded, so attributes and
@@ -262,7 +263,7 @@ describe("OverlayDrawer (web)", () => {
     expect(await screen.findByRole("dialog", { name: "Customer" }, SETTLE)).toBeTruthy();
   });
 
-  it("steps the width between 400, 640 and 960 and remembers it for the kind of drawer", async () => {
+  it("moves 8 px a key, steps between 400, 640 and 960 with Shift and remembers the width per kind", async () => {
     const drawer = (
       <OverlayDrawer isOpen onOpenChange={NOTHING} label="Invoice" kind="invoice">
         <p>Body</p>
@@ -271,8 +272,10 @@ describe("OverlayDrawer (web)", () => {
     const first = render(drawer);
     const edge = await screen.findByRole("separator", { name: "Resize drawer" }, SETTLE);
     expect(edge.getAttribute("aria-valuenow")).toBe("640");
-    // The drawer sits on the right, so the left arrow widens it, to the next step.
+    // The drawer sits on the right, so the left arrow widens it: 8 px, or with Shift to the next step.
     fireEvent.keyDown(edge, { key: "ArrowLeft" });
+    expect(edge.getAttribute("aria-valuenow")).toBe("648");
+    fireEvent.keyDown(edge, { key: "ArrowLeft", shiftKey: true });
     expect(edge.getAttribute("aria-valuenow")).toBe("960");
     expect(JSON.parse(window.localStorage.getItem(ROUTE_DRAWER_WIDTHS_KEY) ?? "{}")).toEqual({
       invoice: 960,
@@ -283,7 +286,7 @@ describe("OverlayDrawer (web)", () => {
     const again = await screen.findByRole("separator", { name: "Resize drawer" }, SETTLE);
     expect(again.getAttribute("aria-valuenow")).toBe("960");
     // Back to the standard step, the width it opens at, so nothing is remembered.
-    fireEvent.keyDown(again, { key: "ArrowRight" });
+    fireEvent.keyDown(again, { key: "ArrowRight", shiftKey: true });
     expect(again.getAttribute("aria-valuenow")).toBe("640");
     expect(JSON.parse(window.localStorage.getItem(ROUTE_DRAWER_WIDTHS_KEY) ?? "{}")).toEqual({});
     // Home goes to the narrow step.
@@ -292,6 +295,10 @@ describe("OverlayDrawer (web)", () => {
     expect(JSON.parse(window.localStorage.getItem(ROUTE_DRAWER_WIDTHS_KEY) ?? "{}")).toEqual({
       invoice: 400,
     });
+    // A double click goes back to the width it opens at.
+    fireEvent.doubleClick(again);
+    expect(again.getAttribute("aria-valuenow")).toBe("640");
+    expect(JSON.parse(window.localStorage.getItem(ROUTE_DRAWER_WIDTHS_KEY) ?? "{}")).toEqual({});
   });
 
   it("opens from the inline end: the right in English, the left in Arabic", async () => {

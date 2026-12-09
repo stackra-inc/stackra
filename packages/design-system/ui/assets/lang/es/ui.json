@@ -134,6 +134,9 @@
   "split_view": {
     "resize": "Cambiar el ancho de los paneles"
   },
+  "splitter": {
+    "label": "Cambiar el tamaño"
+  },
   "bottom_dock": {
     "label": "Panel inferior",
     "tab_count": "{label}, {count, plural, one {# elemento} other {# elementos}}",

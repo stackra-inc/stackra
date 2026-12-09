@@ -266,7 +266,8 @@ describe("Sidebar (web)", () => {
     );
     const rail = screen.getByRole("separator", { name: "Resize sidebar" });
     fireEvent.keyDown(rail, { key: "ArrowRight" });
-    expect(onWidthChange).toHaveBeenLastCalledWith(272);
+    expect(onWidthChange).toHaveBeenLastCalledWith(264);
+    fireEvent.keyDown(rail, { key: "ArrowRight" });
     fireEvent.keyDown(rail, { key: "ArrowRight" });
     expect(onWidthChange).toHaveBeenLastCalledWith(272);
     fireEvent.keyDown(rail, { key: "Home" });
@@ -297,8 +298,9 @@ describe("Sidebar (web)", () => {
     fireEvent.pointerDown(rail(), { button: 2, clientX: 0 });
     fireEvent.pointerUp(rail(), { clientX: 0 });
     expect(onCollapsedChange).not.toHaveBeenCalled();
+    // 276 is within 8 px of the 280 step, so the drag lands there.
     drag(0, 20);
-    expect(onWidthChange).toHaveBeenLastCalledWith(276);
+    expect(onWidthChange).toHaveBeenLastCalledWith(280);
     drag(0, -200);
     expect(onCollapsedChange).toHaveBeenLastCalledWith(true);
     expect(rail().getAttribute("aria-hidden")).toBe("true");

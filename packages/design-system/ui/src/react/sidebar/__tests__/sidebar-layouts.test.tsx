@@ -294,7 +294,10 @@ describe("Sidebar layouts and fold states (web)", () => {
     expect(handle.getAttribute("aria-valuemin")).toBe("200");
     expect(handle.getAttribute("aria-valuemax")).toBe("480");
     fireEvent.keyDown(handle, { key: "ArrowRight" });
-    expect(onWidthChange).toHaveBeenLastCalledWith(296);
+    expect(onWidthChange).toHaveBeenLastCalledWith(288);
+    // Shift goes to the next of the steps 200, 280, 360 and 480.
+    fireEvent.keyDown(handle, { key: "ArrowRight", shiftKey: true });
+    expect(onWidthChange).toHaveBeenLastCalledWith(360);
     fireEvent.keyDown(handle, { key: "End" });
     expect(screen.getByTestId("sidebar").style.width).toBe("480px");
     fireEvent.keyDown(handle, { key: "Home" });
@@ -302,7 +305,7 @@ describe("Sidebar layouts and fold states (web)", () => {
     // In right-to-left the sidebar's end edge is on the left: moving the edge left widens it.
     handle.style.direction = "rtl";
     fireEvent.keyDown(handle, { key: "ArrowLeft" });
-    expect(onWidthChange).toHaveBeenLastCalledWith(216);
+    expect(onWidthChange).toHaveBeenLastCalledWith(208);
     fireEvent.doubleClick(handle);
     expect(onWidthChange).toHaveBeenLastCalledWith(280);
     expect(screen.getByTestId("sidebar").getAttribute("data-collapsed")).toBeNull();

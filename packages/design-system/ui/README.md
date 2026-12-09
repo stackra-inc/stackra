@@ -485,10 +485,11 @@ and Back closes it. They are built on the package's `Sheet` (HeroUI's Sheet).
 | `useDrawerLayer`    | The layer the caller sits in: `setDirty`, `requestClose`, `forceClose`, and its `width` with `setWidth`         |
 
 - **Widths.** One scale for every drawer, `DrawerWidth`: `narrow` 400 px, `standard` 640 px (the default), `wide`
-  960 px and `full` (the area less its insets). The inner edge resizes a side drawer from 400 to 1280 px; let go within
-  40 px of 400, 640 or 960, it snaps to it; the arrows step between those, Home goes to 400 and End to the widest. The
-  width menu in a `ResourceDrawer`'s head (an icon button named "Drawer width: Standard"; W opens it while the drawer is
-  the top layer) lists Narrow, Standard, Wide and Full with the width now checked, and sets the width as the edge does.
+  960 px and `full` (the area less its insets). The inner edge, a `Splitter`, resizes a side drawer from 400 to 1280 px:
+  a drag that comes within 40 px of 400, 640 or 960 lands on it, the arrows move the edge 8 px and Shift with them steps
+  between those, Home goes to 400, End to the widest and a double-click back to the width it opens at. The width menu
+  in a `ResourceDrawer`'s head (an icon button named "Drawer width: Standard"; W opens it while the drawer is the top
+  layer) lists Narrow, Standard, Wide and Full with the width now checked, and sets the width as the edge does.
   The width is remembered in the browser for each `kind`, `full` too; a width remembered on an old step (560, 760,
   1040) reads as the nearest new one.
 - **Layers.** At most three: the drawer and two stacked layers. The third opens as a page (`full`); a fourth is refused
@@ -603,7 +604,7 @@ head of tabs, then the app's own actions, over the selected tab's panel, which s
   that hold tabs, a split or a close), opened by a right-click on the tab or Shift+F10 on the focused one;
   `onTabAction(id, action)` reports the choice. Moving the tab is the app's: take it out of `tabs` and hand it, with
   its id, to the other place. A tab whose menu is empty keeps the browser's own menu.
-- **Height.** The top edge is a window splitter, from 120 to 480 px (`minSize`, `maxSize`; 60 % of the main area is a
+- **Height.** The top edge is a `Splitter`, from 120 to 480 px (`minSize`, `maxSize`; 60 % of the main area is a
   good `maxSize` too). A drag lands on 120, 220 or 360 when it comes within 8 px; Up and Down move the edge 8 px,
   Shift with them goes to the next step, Home and End to the ends, and a double-click goes back to `defaultSize`.
   `size` and `onSizeChange` let the app own and remember the height.
@@ -612,6 +613,47 @@ head of tabs, then the app's own actions, over the selected tab's panel, which s
   entry, a key) is the app's.
 - **Web only.** A phone has no dock: show the same tabs one at a time, in a sheet or a screen of their own with a
   switcher. Right-to-left mirrors the head; the edge moves up and down, so it never mirrors.
+
+## Splitter
+
+`Splitter` (web, STA-3811) is the one resize handle for every edge between two zones: a focusable window splitter
+(`role="separator"` with `aria-orientation`, `aria-valuenow`, `aria-valuemin`, `aria-valuemax` and a name, "Resize"
+unless `label` says more). The caller owns the size and places the strip on its box's edge.
+
+```tsx
+<Splitter
+  value={width}
+  minValue={200}
+  maxValue={480}
+  defaultValue={280}
+  steps={[200, 280, 360, 480]}
+  label={t("resize_places")}
+  onChange={setWidth}
+  aria-controls={placesId}
+  className="end-0"
+/>
+```
+
+- **Pointer.** A drag moves the edge with the pointer and lands on a step it comes within 8 px of (`snapDistance`). A
+  double-click goes back to `defaultValue`; `onResetSize` stands in for a default that is not a size (a full drawer).
+- **Keys.** The arrows move the edge 8 px (`step`), Shift with them goes to the next stop (the smallest size, the
+  `steps` inside the range, the largest), and Home and End go to the ends. With `onCollapse`, Enter or a drag past half
+  the smallest size collapses the box.
+- **Both axes, both directions.** `orientation="vertical"` (the default) sits between boxes side by side and follows
+  the reading direction, so right-to-left mirrors the drag and the arrows; `horizontal` sits between stacked boxes and
+  moves up and down. `edge` is the box's edge it sits on: `end` (the default) when the box comes first, `start` when
+  it comes after, as a side panel at the end or a dock along the bottom.
+- **Look.** A 6 px grip whose line is clear at rest, where the zones' own 1 px border shows, and 3 px in the accent
+  while pointed at or the focus colour while focused. `resizing` names the box that stops easing during a drag;
+  `isDisabled` takes the strip out of the tab order and the accessibility tree while the box can't be resized.
+- **Every handle is one.** `Sidebar.Rail`, `SidePanel.Handle`, `SplitView`, `Drawer`, the drawers addressed by the URL
+  and `BottomDock` draw it, each with its steps: the sidebar 200, 280, 360 and 480; the side panel 300, 380, 480 and
+  600; a split view's first pane 360, 440 and 560; the dock 120, 220 and 360; the drawers 400, 640 and 960 (from 40 px
+  away for those addressed by the URL). Their arrow keys move 8 px (16 before), and each double-click resets the edge.
+- **Two groups side by side.** Between two groups that keep at least 320 px each, pass `minValue={320}`,
+  `maxValue={room - 320}`, the halfway point as `steps` and as `defaultValue`, so a drag snaps to halves and a
+  double-click splits them evenly again.
+- **Web only.** On a phone one zone shows at a time, with a switcher, so there is no splitter.
 
 ## Confirm by cost
 

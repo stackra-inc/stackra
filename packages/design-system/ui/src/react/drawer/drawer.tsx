@@ -23,10 +23,12 @@
  *           at the nearest step), the header, sub-header and footer are ruled off and only the body scrolls. Its slide
  *           starts past the inset, and on the end and start edges it slides from the side it sits on in right-to-left
  *           too.
- *           Resize and expand (owner request 2026-10-29): a side drawer with `isResizable` has a window splitter on its
- *           inner edge (drag, or Left, Right, Home and End; `useResizeHandle`, shared with Sidebar and SidePanel), from
- *           320 px to the screen less the insets; with `isExpandable` its header has a toggle to the full width. The
- *           drawer stays an overlay over a scrim: to push or split the page, use SidePanel.
+ *           Resize and expand (owner request 2026-10-29): a side drawer with `isResizable` has the shared `Splitter` on
+ *           its inner edge, from 320 px to the screen less the insets: a drag lands on 400, 640 or 960 px within 8 px,
+ *           the arrows move the edge 8 px and Shift with them to the next of those steps, Home and End go to the ends,
+ *           and a double click goes back to the width the drawer opens at (`width`). With `isExpandable` its header has
+ *           a toggle to the full width. The drawer stays an overlay over a scrim: to push or split the page, use
+ *           SidePanel.
  *           Stacking: a drawer opened inside another's content is a layer over it. The layer under recesses (shifts
  *           towards its open side, scales a little, dims; only the dim below the `full` motion level), the top layer's
  *           header shows a back button that closes just that layer, Escape and a press outside close the top layer
@@ -49,11 +51,11 @@ import type { SnapPoint } from "#contracts/types/snap-point.type";
 import { DRAWER_MAX_DEPTH } from "#core/constants/drawer-max-depth.constant";
 import { DRAWER_SIZE_ALIASES } from "#core/constants/drawer-size-aliases.constant";
 import { DRAWER_WIDTHS } from "#core/constants/drawer-widths.constant";
+import { RESIZE_STEPS } from "#core/constants/resize-steps.constant";
 import { UI_KEYS } from "#core/constants/ui-keys.constant";
 import { drawerWidthOf } from "#core/functions/drawer-width-of.function";
 import { omitUndefined } from "#core/functions/omit-undefined.function";
 import { useMotion } from "#react/design-system-provider/use-motion";
-import { useResizeHandle } from "#react/hooks/use-resize-handle";
 import { useUiText } from "#react/hooks/use-ui-text";
 import { DrawerBack } from "#react/drawer/drawer-back";
 import { DrawerClose } from "#react/drawer/drawer-close";
@@ -65,6 +67,7 @@ import { DrawerSubHeader } from "#react/drawer/drawer-sub-header";
 import { DrawerTitle } from "#react/drawer/drawer-title";
 import type { DrawerProps } from "#react/drawer/drawer.props";
 import { ModalShortcuts } from "#react/modal/modal-shortcuts";
+import { Splitter } from "#react/splitter/splitter";
 import { ViewStack } from "#react/view-stack/view-stack";
 import { ViewStackContext } from "#react/view-stack/view-stack-context";
 
@@ -173,15 +176,6 @@ function DrawerRoot({
   );
   const step = drawerWidthOf(widthStep, size, DRAWER_SIZE_ALIASES);
   const width = Math.min(widest, ownWidth ?? (step === "full" ? widest : DRAWER_WIDTHS[step]));
-  const handle = useResizeHandle({
-    width,
-    minWidth: MIN_WIDTH,
-    maxWidth: widest,
-    // HeroUI's right edge is the end edge, so the inner edge is the panel's start there.
-    edge: edge === "right" ? "start" : "end",
-    resizing: "[data-slot=drawer-dialog]",
-    onResize: (next) => setOwnWidth(Math.round(Math.min(widest, Math.max(MIN_WIDTH, next)))),
-  });
   const isExpandedSide = isSide && isExpandable && isExpanded;
   // A side drawer is the full width when expanded, or at `full` until it is resized; otherwise its width is inline:
   // the one it was resized to, or its step's, which the inset shape's maximum keeps on screen as the window changes.
@@ -264,17 +258,20 @@ function DrawerRoot({
           >
             <CoverUnder under={under} />
             {isSide && isResizable && !isExpandedSide ? (
-              <div
-                {...handle}
-                role="separator"
-                tabIndex={0}
-                aria-orientation="vertical"
-                aria-label={t(UI_KEYS.ui.drawer.resize)}
-                aria-valuenow={width}
-                aria-valuemin={MIN_WIDTH}
-                aria-valuemax={widest}
+              <Splitter
+                value={width}
+                minValue={MIN_WIDTH}
+                maxValue={widest}
+                steps={RESIZE_STEPS.drawer}
+                // HeroUI's right edge is the end edge, so the inner edge is the panel's start there.
+                edge={edge === "right" ? "start" : "end"}
+                resizing="[data-slot=drawer-dialog]"
+                label={t(UI_KEYS.ui.drawer.resize)}
+                onChange={setOwnWidth}
+                // Back to the width it opens at: its step's, or the full width.
+                onResetSize={() => setOwnWidth(undefined)}
                 data-slot="drawer-resize-handle"
-                className={`absolute inset-y-0 ${edge === "right" ? "start-0" : "end-0"} z-(--z-sticky) w-2 cursor-col-resize touch-none outline-none after:absolute after:inset-y-0 after:start-1/2 after:w-px after:bg-transparent hover:after:w-0.5 hover:after:bg-accent focus-visible:after:w-0.5 focus-visible:after:bg-focus`}
+                className={edge === "right" ? "start-0" : "end-0"}
               />
             ) : null}
             {edge === "bottom" && snapPoints && snapPoints.length > 1 ? (
