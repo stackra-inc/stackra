@@ -4,7 +4,7 @@
  *          client's uploader, how long a signed upload and a resumable (tus) upload stay valid, where the HTTP and tus
  *          uploaders ask for one, the tus server with its chunk size and retry pauses, the tus hook password slot, the
  *          malware scanner, the in-region OCR service, the C2PA signing slot and the running environment. A
- *          deployed environment (`isDeployedEnvironment` of @stackra/config: `preview`, `staging`, `production`)
+ *          deployed environment (`refuseDevOnly` of @stackra/config, through `isDeployedEnvironment`: `preview`, `staging`, `production`)
  *          refuses the `memory` scanner, which calls every file but the EICAR test file clean, so `buildConfig` (and
  *          with it boot) fails with `ConfigInvalidError` naming `scanner` (STA-669).
  * Boundary: the stand-in for what gen writes for this package. Every field has a default, so `.parse({})` gives the
@@ -23,8 +23,8 @@
  *                     a deployment); ADR 0296 (amendment 2026-11-26: the environment comes from the runtime only);
  *                     STA-2844; STA-669.
  */
-import { isDeployedEnvironment, StackraEnvironment } from "@stackra/config";
-import { Duration, Enum } from "@stackra/contracts";
+import { refuseDevOnly, RUNNING_ENVIRONMENT_SCHEMA } from "@stackra/config";
+import { Duration } from "@stackra/contracts";
 import { z } from "zod";
 
 import { C2PA_ALGORITHMS } from "#core/constants/c2pa-algorithms.constant";
@@ -120,15 +120,13 @@ export const MEDIA_CONFIG_SCHEMA = z
     c2paSigningCertificate: z.string().default(""),
     c2paSigningKey: z.string().default(""),
     // the one closed list (@stackra/config): a typo fails config, never runs as dev
-    environment: z.enum(Enum.values(StackraEnvironment)).default(StackraEnvironment.Dev),
+    environment: RUNNING_ENVIRONMENT_SCHEMA,
   })
-  .superRefine((value, context) => {
-    if (value.scanner !== "memory" || !isDeployedEnvironment(value.environment)) return;
-    context.addIssue({
-      code: "custom",
-      path: ["scanner"],
-      message:
-        "the memory scanner finds only the EICAR test file and calls every other file clean, so " +
-        `${value.environment} refuses it: select guard_duty or clamav (runway config.media.scanner)`,
-    });
-  });
+  .superRefine(
+    refuseDevOnly("media", {
+      scanner: {
+        why: "finds only the EICAR test file and calls every other file clean",
+        select: "guard_duty or clamav",
+      },
+    }),
+  );

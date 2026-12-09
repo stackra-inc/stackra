@@ -94,7 +94,7 @@ describe("StoresConfig", () => {
         env: { STACKRA_ENVIRONMENT: "production" },
         values: { idempotency: "postgres" },
       }),
-    ).toThrow(/rateLimit: the memory store keeps the rate limit's token buckets/);
+    ).toThrow(/rateLimit: the memory driver keeps the rate limit's token buckets/);
   });
 
   it.each([

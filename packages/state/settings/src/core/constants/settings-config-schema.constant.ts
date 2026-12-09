@@ -2,7 +2,7 @@
  * Stackra file contract:
  * Purpose: `SETTINGS_CONFIG_SCHEMA`, the zod schema this package ships for `SettingsConfig` (exported as
  *          `SettingsConfig$`): which `SettingValueStore`, `SettingRevisionStore` and `SettingFloorSource` drivers run,
- *          and the running environment. A deployed environment (`isDeployedEnvironment` of @stackra/config:
+ *          and the running environment. A deployed environment (`refuseDevOnly` of @stackra/config, through `isDeployedEnvironment`:
  *          `preview`, `staging`, `production`) refuses a `memory` value store or revision store, so `buildConfig` (and
  *          with it boot) fails with `ConfigInvalidError` naming the field to set (`postgres`), as tenancy's stores do.
  * Boundary: the stand-in for what gen writes for this package. Every field has a default, so `.parse({})` gives the
@@ -16,22 +16,12 @@
  * Governing contract: ADR 0541 (decisions 1 and 5: no memory store outside dev and test); ADR 0294 (decision 26: a
  *                     package ships its own `X$`); ADR 0213; ADR 0296 (amendment 2026-11-26); STA-2844; STA-3886.
  */
-import { isDeployedEnvironment, StackraEnvironment } from "@stackra/config";
-import { Enum } from "@stackra/contracts";
+import { refuseDevOnly, RUNNING_ENVIRONMENT_SCHEMA } from "@stackra/config";
 import { z } from "zod";
 
 import { SETTING_FLOOR_SOURCE_DRIVERS } from "#core/constants/setting-floor-source-drivers.constant";
 import { SETTING_REVISION_STORE_DRIVERS } from "#core/constants/setting-revision-store-drivers.constant";
 import { SETTING_VALUE_STORE_DRIVERS } from "#core/constants/setting-value-store-drivers.constant";
-
-/** What each refused store keeps, for the refusal's message. */
-const KEEPS = {
-  store: "the stored setting values",
-  revisions: "the setting revisions (history, approvals and schedules)",
-} as const;
-
-/** The store fields the refusal covers, in the order it names them. */
-const STORES = Object.keys(KEEPS) as readonly (keyof typeof KEEPS)[];
 
 /** The shipped `SettingsConfig$`. */
 export const SETTINGS_CONFIG_SCHEMA = z
@@ -41,17 +31,17 @@ export const SETTINGS_CONFIG_SCHEMA = z
     revisions: z.enum(SETTING_REVISION_STORE_DRIVERS).default("memory"),
     floors: z.enum(SETTING_FLOOR_SOURCE_DRIVERS).default("memory"),
     // the one closed list (@stackra/config): a typo fails config, never runs as dev
-    environment: z.enum(Enum.values(StackraEnvironment)).default(StackraEnvironment.Dev),
+    environment: RUNNING_ENVIRONMENT_SCHEMA,
   })
-  .superRefine((value, context) => {
-    if (!isDeployedEnvironment(value.environment)) return;
-    for (const field of STORES)
-      if (value[field] === "memory")
-        context.addIssue({
-          code: "custom",
-          path: [field],
-          message:
-            `the memory store keeps ${KEEPS[field]} in one process and loses them on restart, so ` +
-            `${value.environment} refuses it: select postgres (runway config.settings.${field})`,
-        });
-  });
+  .superRefine(
+    refuseDevOnly("settings", {
+      store: {
+        why: "keeps the stored setting values in one process and loses them on restart",
+        select: "postgres",
+      },
+      revisions: {
+        why: "keeps the setting revisions (history, approvals and schedules) in one process and loses them on restart",
+        select: "postgres",
+      },
+    }),
+  );

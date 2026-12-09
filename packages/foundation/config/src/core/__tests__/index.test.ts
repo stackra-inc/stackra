@@ -48,6 +48,7 @@ describe("@stackra/config", () => {
       "GcpSecretManagerOptions",
       "KmsSignerDriver",
       "MemorySecretStoreDriver",
+      "RUNNING_ENVIRONMENT_SCHEMA",
       "SAFETY_CRITICAL_VARIABLES",
       "Secret",
       "SecretFilesConfig",
@@ -68,6 +69,7 @@ describe("@stackra/config", () => {
       "isDeployedEnvironment",
       "provideEncoreSecrets",
       "readEnvironment",
+      "refuseDevOnly",
       "scheduleSecretReload",
     ]);
     expect("MigrationRunner" in config).toBe(false);

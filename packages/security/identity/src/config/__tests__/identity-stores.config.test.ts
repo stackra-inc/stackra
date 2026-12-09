@@ -97,7 +97,7 @@ describe("IdentityStoresConfig", () => {
         env: { STACKRA_ENVIRONMENT: "production" },
         values: { ...DURABLE, servicePrincipals: "memory" },
       }),
-    ).toThrow(/servicePrincipals: the memory store keeps the service principals/);
+    ).toThrow(/servicePrincipals: the memory driver keeps the service principals/);
   });
 
   it("boots production with the configured service principals by default (STA-3565)", () => {

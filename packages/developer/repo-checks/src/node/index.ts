@@ -46,6 +46,8 @@ export { WRANGLER_OPERATIONAL_KEYS } from "#node/constants/wrangler-operational-
 export { WORKER_NODE_BUILTINS } from "#node/constants/worker-node-builtins.constant";
 export { WORKER_NODE_ONLY_PACKAGES } from "#node/constants/worker-node-only-packages.constant";
 export { RAW_SQL_BASELINE } from "#node/constants/raw-sql-baseline.constant";
+export { DEV_ONLY_DEFAULTS_ALLOWED } from "#node/constants/dev-only-defaults-allowed.constant";
+export { DEV_ONLY_DEFAULTS_BASELINE } from "#node/constants/dev-only-defaults-baseline.constant";
 export { REACT_HOOK } from "#node/constants/react-hook.constant";
 export { RELEASE_BREAK_PATTERN } from "#node/constants/release-break-pattern.constant";
 export { RELEASE_NOTE_SECTIONS } from "#node/constants/release-note-sections.constant";
@@ -86,6 +88,7 @@ export { checkEncoreService } from "#node/functions/check-encore-service.functio
 export { pathsOfImports } from "#node/functions/paths-of-imports.function";
 export { checkMember } from "#node/functions/check-member.function";
 export { checkNativeModules } from "#node/functions/check-native-modules.function";
+export { checkDevOnlyDefaults } from "#node/functions/check-dev-only-defaults.function";
 export { checkPublicIdPrefixes } from "#node/functions/check-public-id-prefixes.function";
 export { checkRawSql } from "#node/functions/check-raw-sql.function";
 export { checkWorkerDriverClosure } from "#node/functions/check-worker-driver-closure.function";
