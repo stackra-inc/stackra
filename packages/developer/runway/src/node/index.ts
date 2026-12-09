@@ -45,6 +45,10 @@
  *          `checkComposeSecrets`, `composeImageOf`, `composeImagesOf` and its `--image` parser and
  *          formatter, `composeRollbackImagesOf`, `composeSmoke`, `composeUp`, `composeDown`, loop 1 step 10, STA-3273)
  *          and its deploy provider (`ComposeProviderDriver`, which `stackra deploy` and `stackra promote` ship through).
+ *          The Compose stacks on an SSH host (STA-3856 gap G1): `deployCompose` (the entry `stackra runway up` calls),
+ *          `rollbackCompose`, `composeStackPlanOf`, `composeStackPlansOf`, their `ComposeStackDeps` type, and the
+ *          `ssh` and `memory` drivers of the `ComposeHost` port, the `infisical` and `memory` drivers of the
+ *          `VaultReader` port and the `report` and `memory` drivers of the `TunnelIngress` port.
  * Boundary: names each re-export and declares nothing. Node only: it reads files. Imports `.` internals one way
  *           (ADR 0294 decision 15); exports none of `.`'s symbols.
  * Runtime: node
@@ -56,6 +60,12 @@ export { CloudflareWfpProviderDriver } from "#node/drivers/cloudflare-wfp-provid
 export { CloudflareWorkersForPlatformsDriver } from "#node/drivers/cloudflare-workers-for-platforms.driver";
 export { CloudflareWorkersProviderDriver } from "#node/drivers/cloudflare-workers-provider.driver";
 export { ComposeProviderDriver } from "#node/drivers/compose-provider.driver";
+export { InfisicalVaultReaderDriver } from "#node/drivers/infisical-vault-reader.driver";
+export { MemoryComposeHostDriver } from "#node/drivers/memory-compose-host.driver";
+export { MemoryTunnelIngressDriver } from "#node/drivers/memory-tunnel-ingress.driver";
+export { MemoryVaultReaderDriver } from "#node/drivers/memory-vault-reader.driver";
+export { ReportTunnelIngressDriver } from "#node/drivers/report-tunnel-ingress.driver";
+export { SshComposeHostDriver } from "#node/drivers/ssh-compose-host.driver";
 export { EasProviderDriver } from "#node/drivers/eas-provider.driver";
 export { ExpoGraphqlProjectsDriver } from "#node/drivers/expo-graphql-projects.driver";
 export { FirebaseManagementDriver } from "#node/drivers/firebase-management.driver";
@@ -145,6 +155,10 @@ export { composeRender } from "#node/functions/compose-render.function";
 export { composeSmoke } from "#node/functions/compose-smoke.function";
 export { composeUp } from "#node/functions/compose-up.function";
 export { readComposeContext } from "#node/functions/read-compose-context.function";
+export { composeStackPlanOf } from "#node/functions/compose-stack-plan-of.function";
+export { composeStackPlansOf } from "#node/functions/compose-stack-plans-of.function";
+export { deployCompose } from "#node/functions/deploy-compose.function";
+export { rollbackCompose } from "#node/functions/rollback-compose.function";
 export { writeComposeSecrets } from "#node/functions/write-compose-secrets.function";
 export { runtimeOnlyFieldsOf } from "#node/functions/runtime-only-fields-of.function";
 export { secretSyncPlan } from "#node/functions/secret-sync-plan.function";
@@ -170,6 +184,7 @@ export { toolVersionOf } from "#node/functions/tool-version-of.function";
 export { workspacePackages } from "#node/functions/workspace-packages.function";
 export { uploadBundle } from "#node/functions/upload-bundle.function";
 export type { ComposeContext } from "#node/types/compose-context.type";
+export type { ComposeStackDeps } from "#node/types/compose-stack-deps.type";
 export type { ComposeExporter } from "#node/types/compose-exporter.type";
 export type { ComposeImage } from "#node/types/compose-image.type";
 export type { ComposeImages } from "#node/types/compose-images.type";

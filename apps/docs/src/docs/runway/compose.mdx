@@ -15,7 +15,12 @@ stackra runway compose secrets [--env <env>] [--json]
 stackra runway compose smoke   [--env <env>] [--image <images>] [--json]
 stackra runway compose up      [--env <env>] [--image <images> | --rollback previous|<at>] [--json]
 stackra runway compose down    [--env <env>] [--volumes] [--images]
+stackra runway compose deploy  <env> [--stack <key,…>] [--names | --apply | --rollback] [--json]
 ```
+
+`compose deploy` is different from the other commands: it ships a **Compose stack** of ready-made images (a server
+that cannot run on Workers, such as ZITADEL with its own Postgres) to an SSH host. See
+[Compose stacks on an SSH host](#compose-stacks-on-an-ssh-host).
 
 `--env` defaults to `production`. The environment must send its services to `compose`: the `compose` hosting preset
 does that, and so does `destinations.services: compose`.
@@ -335,6 +340,128 @@ may not hold a `:`, which separates the member namespace from the queue.
 The migration role owns every migrated table, so its password is owner-level access to the data. `up` therefore never
 keeps it: see `secrets` above.
 
+## Compose stacks on an SSH host
+
+`stackra runway compose deploy <env>` ships each stack of `targets.compose.stacks` that lists `<env>` to its host over
+SSH. A stack is a set of ready-made, digest-pinned images, such as ZITADEL and its own Postgres 17. It is not built from
+the app's services. `stackra runway up` (STA-3856) calls the same entry, `deployCompose(plan, deps)` from
+`@stackra/runway/node`.
+
+```yaml
+targets:
+  compose:
+    hosts:
+      ops:
+        ssh: ssh-ops.figentra.com # the alias the deploying machine's ~/.ssh/config resolves
+        dir: /opt/stackra # default
+        sudo: true # default: each step runs as `sudo -n sh -s`
+        networks:
+          tunnel: ops_tunnel # the host's own Docker networks a stack may join
+    stacks:
+      zitadel:
+        host: ops
+        environments: [staging]
+        vault: { project: figentra-os } # names are read from figentra-os/<env>:/runtime/zitadel
+        services:
+          postgres:
+            image: postgres:17@sha256:<64 hex>
+            environment: { POSTGRES_USER: zitadel, POSTGRES_DB: zitadel }
+            secrets: { POSTGRES_PASSWORD: ZITADEL_DB_PASSWORD }
+            volumes: ["pg-data:/var/lib/postgresql/data"]
+            healthcheck:
+              { test: ["CMD-SHELL", "pg_isready -U zitadel"], intervalSeconds: 5, retries: 20 }
+          zitadel:
+            image: ghcr.io/zitadel/zitadel:<tag>@sha256:<64 hex>
+            command: ["start-from-init", "--masterkeyFromEnv", "--tlsMode", "external"]
+            environment: { ZITADEL_DATABASE_POSTGRES_HOST: postgres }
+            secrets:
+              ZITADEL_MASTERKEY: ZITADEL_MASTERKEY
+              ZITADEL_DATABASE_POSTGRES_USER_PASSWORD: ZITADEL_DB_PASSWORD
+            dependsOn: [postgres]
+            healthcheck: { test: ["CMD", "/app/zitadel", "ready"], startPeriodSeconds: 60 }
+            networks: [internal, tunnel]
+        outputs: # copied into the vault by name after the first healthy up
+          STACKRA_ZITADEL_BOOTSTRAP_TOKEN: { service: zitadel, file: /machinekey/pat }
+        ingress:
+          {
+            hostname: "id.{environment}.figentra.com",
+            service: zitadel,
+            port: 8080,
+            protocol: http2,
+          }
+        health: { timeoutSeconds: 300 } # default
+        keep: 5 # good revisions kept for a rollback (default)
+```
+
+What the runway may hold, and what it refuses:
+
+| Field         | Rule                                                                                                                                       |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| `image`       | Pinned by digest (`<repository>[:tag]@sha256:<64 hex>`), so a re-apply never pulls a different image.                                      |
+| `environment` | Plain configuration only. Every `$` is doubled in the Compose file, so Compose never reads it as a variable.                               |
+| `secrets`     | A container variable mapped to a vault name (`A-Z`, `0-9`, `_`). Names only: a value never appears in a runway.                            |
+| `volumes`     | Named volumes only. A host bind mount is refused.                                                                                          |
+| `networks`    | `internal` (the stack's own network, with no route out) or a network the host declares. The ingress service must join the ingress network. |
+| `dependsOn`   | Another service of the stack. Compose waits for its health check when it has one.                                                          |
+| `outputs`     | A vault name mapped to a service and a file inside its container, such as the token ZITADEL writes at its first start.                     |
+
+The Compose project is `stackra-<stack>-<env>`, so two environments of one stack never share a container, network or
+volume. The ingress service joins the tunnel network under the alias `<stack>-<env>`, and the tunnel reaches it as
+`http://<stack>-<env>:<port>`.
+
+### What a deploy does
+
+1. It prints the names: host and folder, revision, each image, each secret name with its vault folder, and the tunnel
+   route. With no switch, or with `--names`, it stops here. It reads no vault and reaches no host.
+2. With `--apply`, it reads every secret name from the vault (Infisical, with the job's machine identity). A missing
+   name stops the deploy before the host is touched.
+3. It stores the revision on the host: `<dir>/stackra-<stack>-<env>/revisions/<revision>/compose.yaml` and
+   `secrets.names`. The revision is the first 12 hex digits of the Compose file's SHA-256, so the same runway gives the
+   same revision.
+4. It runs `docker compose up -d --wait --remove-orphans` for that revision. This waits for every health check, up to
+   `health.timeoutSeconds`.
+5. If every service is healthy, it records the revision as live (`current`, `history`) and drops stored revisions
+   beyond `keep`. It copies each output the vault does not hold yet from its container into the stack's vault
+   folder, by name, and never prints it. An output the vault already holds is kept. It then prints the tunnel route.
+6. If a service is not healthy, it runs the previous live revision again, with that revision's own secret names. It
+   then fails, naming the services that were not healthy.
+
+The result names the outputs (`outputs`) and the ones this run wrote (`written`). `stackra runway up` passes
+`STACKRA_ZITADEL_BOOTSTRAP_TOKEN` to the identity stage this way: by name, from the vault.
+
+A second `--apply` with the same runway stores nothing new, changes no container and records the same history. It
+prints `nothing changed`.
+
+`--rollback` runs the good revision before the live one again and records it as live. Each rollback steps one revision
+further back. If that revision is not healthy, the live one is started again. A rollback runs older containers on the
+same volumes, so a stack whose newer revision migrated its data must be able to read it with the older one.
+
+### How secrets reach the containers
+
+Each step is one shell script sent on the standard input of `ssh -T -o BatchMode=yes <alias> sudo -n sh -s`. The `up`
+script exports each value in that remote shell. `docker compose` then fills the Compose file's
+`${NAME:?…}` references from it. A value is never:
+
+- an argument, on either machine;
+- in a file Runway writes (the stored Compose file and `secrets.names` hold names only);
+- in a log line or an error.
+
+Docker itself keeps each container's environment in its own state, readable only by root on the host, as it does for
+any container.
+
+### The tunnel route
+
+The tunnel route is printed, not written. On the ops host the tunnel is remotely managed, and its routes are OpenTofu
+resources of the platform repository. Add the printed route there. The DNS record is the owner's.
+
+The `TunnelIngress` port takes a driver that writes the route. Such a driver must merge the one host name and keep
+every other route.
+
+### Exit codes
+
+`compose deploy` exits 1 on a refused runway, a missing vault name, a host step that failed, or a revision that was not
+healthy. It exits 2 on a usage error, such as two of `--names`, `--apply` and `--rollback` together.
+
 ## Exit codes
 
 | Code | Means                                                                                                                                |
@@ -368,4 +495,5 @@ stackra runway compose down --env staging --volumes --images
 ## See also
 
 [runway show](/runway/show), [0352](/adr/0352-runway-is-the-one-deployment-tool-pulumi-is-its-infrastructure-engine-gen-is-its-build-step),
-[0179](/adr/0179-on-prem-and-air-gapped-delivery) and [the runway runbook](/runbooks/runway).
+[0179](/adr/0179-on-prem-and-air-gapped-delivery), [the runway runbook](/runbooks/runway) and
+[Compose stacks](/runbooks/compose-stacks).

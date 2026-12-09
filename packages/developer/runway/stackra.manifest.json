@@ -246,6 +246,21 @@
       }
     },
     {
+      "port": "VaultReader",
+      "key": "runway.VaultReader",
+      "candidates": ["infisical", "memory"],
+      "classes": {
+        "infisical": {
+          "class": "InfisicalVaultReaderDriver",
+          "from": "@stackra/runway/node"
+        },
+        "memory": {
+          "class": "MemoryVaultReaderDriver",
+          "from": "@stackra/runway/node"
+        }
+      }
+    },
+    {
       "port": "VaultWriter",
       "key": "runway.VaultWriter",
       "candidates": ["infisical", "memory", "wrangler_worker_secrets"],
@@ -260,6 +275,21 @@
         },
         "wrangler_worker_secrets": {
           "class": "WranglerWorkerSecretsDriver",
+          "from": "@stackra/runway/node"
+        }
+      }
+    },
+    {
+      "port": "ComposeHost",
+      "key": "runway.ComposeHost",
+      "candidates": ["memory", "ssh"],
+      "classes": {
+        "memory": {
+          "class": "MemoryComposeHostDriver",
+          "from": "@stackra/runway/node"
+        },
+        "ssh": {
+          "class": "SshComposeHostDriver",
           "from": "@stackra/runway/node"
         }
       }
@@ -344,6 +374,21 @@
       }
     },
     {
+      "port": "TunnelIngress",
+      "key": "runway.TunnelIngress",
+      "candidates": ["memory", "report"],
+      "classes": {
+        "memory": {
+          "class": "MemoryTunnelIngressDriver",
+          "from": "@stackra/runway/node"
+        },
+        "report": {
+          "class": "ReportTunnelIngressDriver",
+          "from": "@stackra/runway/node"
+        }
+      }
+    },
+    {
       "port": "PreviewDatabaseBrancher",
       "key": "runway.PreviewDatabaseBrancher",
       "candidates": ["neon_preview_database"],
@@ -412,6 +457,16 @@
       "bin": true,
       "class": "RunwayComposeBuildCommand",
       "file": "src/node/commands/runway-compose-build.command.ts",
+      "entry": "node"
+    },
+    {
+      "name": "compose:deploy",
+      "aliases": [],
+      "hidden": false,
+      "audit": false,
+      "bin": true,
+      "class": "RunwayComposeDeployCommand",
+      "file": "src/node/commands/runway-compose-deploy.command.ts",
       "entry": "node"
     },
     {

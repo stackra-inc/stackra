@@ -13,12 +13,17 @@
  *          configuration, plan item A42), the image step `image:publish` / `image:verify` (STA-609, ADR 0174),
  *          `data` (Figentra Data's lifecycle, ADR 0544), and the Compose target's `compose build`, `render`, `secrets`,
  *          `smoke`, `up` and `down` (loop 1 step 10, STA-3273). No passthrough command is left.
+ *          `smoke`, `up` and `down` (loop 1 step 10, STA-3273), and `compose deploy`, which deploys the Compose stacks of
+ *          `targets.compose.stacks` to their SSH hosts (STA-3856 gap G1). No passthrough command is left.
+ * Boundary: a frozen list of classes; the binary (`runway.ts`) runs it.
+ * Runtime: node
  * Governing contract: ADR 0506 (decision 8); ADR 0352; STA-2100; ADR 0174 (STA-609); STA-3586; ADR 0544 (STA-3616);
- *                     STA-3273.
+ *                     STA-3273; STA-3856.
  */
 import type { CommandClass } from "@stackra/console";
 
 import { RunwayComposeBuildCommand } from "#node/commands/runway-compose-build.command";
+import { RunwayComposeDeployCommand } from "#node/commands/runway-compose-deploy.command";
 import { RunwayComposeDownCommand } from "#node/commands/runway-compose-down.command";
 import { RunwayComposeRenderCommand } from "#node/commands/runway-compose-render.command";
 import { RunwayComposeSecretsCommand } from "#node/commands/runway-compose-secrets.command";
@@ -77,4 +82,5 @@ export const RUNWAY_COMMANDS: readonly CommandClass[] = Object.freeze([
   RunwayComposeSmokeCommand,
   RunwayComposeUpCommand,
   RunwayComposeDownCommand,
+  RunwayComposeDeployCommand,
 ]);

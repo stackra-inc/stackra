@@ -45,6 +45,8 @@
  *          `composeMembersOf`, `databaseRolesSqlOf`,
  *          `runtimeConfigOf`, `secretsFileOf`, `composeSecretNamesOf`, `builderDockerfileOf`, `imageDockerfileOf`,
  *          `COMPOSE_DEPLOY`, `COMPOSE_IMAGES`, `ENGINE_RELEASES`, `BUILD_FACTS_SCHEMA`, loop 1 step 10, STA-3273),
+ *          the Compose stacks on an SSH host (STA-3856 gap G1: the `ComposeHost`, `VaultReader` and `TunnelIngress`
+ *          ports, `COMPOSE_STACK_DEFAULTS`, `composeStackSettingsOf`, `composeStackRenderOf`, `composeStacksOf`),
  *          their enums, errors and types.
  * Boundary: names each re-export and declares nothing. The zod schemas, the facts reader and the dev facts path stay
  *           internal; Vite-facing helpers are `./node`'s.
@@ -59,6 +61,7 @@ export { DEV_INFRA_KINDS } from "#core/constants/dev-infra-kinds.constant";
 export { BUILD_FACTS_SCHEMA } from "#core/constants/build-facts-schema.constant";
 export { COMPOSE_DEPLOY } from "#core/constants/compose-deploy.constant";
 export { COMPOSE_IMAGES } from "#core/constants/compose-images.constant";
+export { COMPOSE_STACK_DEFAULTS } from "#core/constants/compose-stack-defaults.constant";
 export { ENGINE_RELEASES } from "#core/constants/engine-releases.constant";
 export { ENGINE_BLOCK_REMOVED } from "#core/constants/engine-block-removed.constant";
 export { holdsEngineBlock } from "#core/functions/holds-engine-block.function";
@@ -220,6 +223,9 @@ export { deployTargets } from "#core/functions/deploy-targets.function";
 export { devComposeOf } from "#core/functions/dev-compose-of.function";
 export { builderDockerfileOf } from "#core/functions/builder-dockerfile-of.function";
 export { composeDeployOf } from "#core/functions/compose-deploy-of.function";
+export { composeStackRenderOf } from "#core/functions/compose-stack-render-of.function";
+export { composeStackSettingsOf } from "#core/functions/compose-stack-settings-of.function";
+export { composeStacksOf } from "#core/functions/compose-stacks-of.function";
 export { composeMembersOf } from "#core/functions/compose-members-of.function";
 export { composeSecretNamesOf } from "#core/functions/compose-secret-names-of.function";
 export { databaseRolesSqlOf } from "#core/functions/database-roles-sql-of.function";
@@ -253,6 +259,7 @@ export { workerSettingsOf } from "#core/functions/worker-settings-of.function";
 export { updateFeed } from "#core/functions/update-feed.function";
 export { withDeployLock } from "#core/functions/with-deploy-lock.function";
 export { AppleDeveloper } from "#core/ports/apple-developer.port";
+export { ComposeHost } from "#core/ports/compose-host.port";
 export { ExpoProjects } from "#core/ports/expo-projects.port";
 export { Firebase } from "#core/ports/firebase.port";
 export { GoogleCloud } from "#core/ports/google-cloud.port";
@@ -262,6 +269,8 @@ export { RunwayProvider } from "#core/ports/runway-provider.port";
 export { SentryProjects } from "#core/ports/sentry-projects.port";
 export { ServiceAccounts } from "#core/ports/service-accounts.port";
 export { SmokeDriver } from "#core/ports/smoke-driver.port";
+export { TunnelIngress } from "#core/ports/tunnel-ingress.port";
+export { VaultReader } from "#core/ports/vault-reader.port";
 export { VaultWriter } from "#core/ports/vault-writer.port";
 export type { AppRunway } from "#core/types/app-runway.type";
 export type { AppleBundle } from "#core/types/apple-bundle.type";
@@ -281,6 +290,15 @@ export type { ComposeMember } from "#core/types/compose-member.type";
 export type { ComposeDeployDocument } from "#core/types/compose-deploy-document.type";
 export type { ComposeDeployInput } from "#core/types/compose-deploy-input.type";
 export type { ComposeDeployPlan } from "#core/types/compose-deploy-plan.type";
+export type { ComposeHostState } from "#core/types/compose-host-state.type";
+export type { ComposeIngressRule } from "#core/types/compose-ingress-rule.type";
+export type { ComposeServiceState } from "#core/types/compose-service-state.type";
+export type { ComposeStackDocument } from "#core/types/compose-stack-document.type";
+export type { ComposeStackPlan } from "#core/types/compose-stack-plan.type";
+export type { ComposeStackRender } from "#core/types/compose-stack-render.type";
+export type { ComposeStackResult } from "#core/types/compose-stack-result.type";
+export type { ComposeStackSettings } from "#core/types/compose-stack-settings.type";
+export type { ComposeUpResult } from "#core/types/compose-up-result.type";
 export type { ComposeDeployService } from "#core/types/compose-deploy-service.type";
 export type { ComposeIssue } from "#core/types/compose-issue.type";
 export type { ComposeService } from "#core/types/compose-service.type";
