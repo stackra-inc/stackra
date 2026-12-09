@@ -16,10 +16,12 @@ export const CHECK_PHASE_NAMES = [
   "structure",
   "docs",
   "lint",
+  "bypass",
   "hooks",
   "gen",
   "typecheck",
+  "design",
   "catalogues",
-  "spec",
   "test",
+  "coverage",
 ] as const;

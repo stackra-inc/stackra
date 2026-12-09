@@ -2,7 +2,7 @@
  * Stackra file contract:
  * Purpose: `AppInfoCommand`, the `app_info` tool of the local MCP: the facts of the repository it serves, in one
  *          answer: the root package (name, version, package manager), the Node version, the environment the server
- *          runs in and whether it is deployed, the root runway (project, environments, provider names, Encore app),
+ *          runs in and whether it is deployed, the root runway (project, environments, provider names),
  *          every member (key, package, folder, kind, version, area, and how many entries each manifest section holds),
  *          and the dev ports and URLs `stackra dev` wrote for the running lane.
  * Boundary: reads files only (`package.json`, `runway.yaml`, the manifests, `.stackra/dev/ports.json`); never runs
@@ -65,7 +65,7 @@ export class AppInfoCommand extends Command({
   name: "app:info",
   description:
     "The facts of this repository: root package, Node version, environment, runway (project, environments, " +
-    "providers, runtime app), every member with its kind and manifest counts, and the dev ports and URLs",
+    "providers), every member with its kind and manifest counts, and the dev ports and URLs",
   bin: true,
   tool: { readOnly: true },
 }) {
@@ -128,22 +128,19 @@ export class AppInfoCommand extends Command({
     };
   }
 
-  /** The root runway's project, environments, provider names and Encore app; its error when it does not parse. */
+  /**
+   * The root runway's project, environments and provider names; its error when it does not parse. Since 0.34.0 the
+   * runway names no engine app (its engine block is refused), so there is no runtime app to report.
+   */
   private runway(root: string): Record<string, unknown> | null {
     const file = join(root, "runway.yaml");
     if (!existsSync(file)) return null;
     try {
       const runway = readRunway(file, "root") as unknown as Record<string, unknown>;
-      const providers = (runway["providers"] ?? {}) as Record<string, unknown>;
-      const encore = providers["encore"];
       return {
         project: runway["project"] ?? null,
         environments: keysOf(runway["environments"]),
-        providers: keysOf(providers),
-        encoreApp:
-          typeof encore === "object" && encore !== null
-            ? ((encore as { app?: unknown }).app ?? null)
-            : null,
+        providers: keysOf(runway["providers"]),
       };
     } catch (error) {
       return { error: (error as Error).message };

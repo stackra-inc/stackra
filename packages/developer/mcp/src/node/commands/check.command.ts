@@ -20,8 +20,8 @@ import type { DevToolHost } from "#core/ports/dev-tool-host.port";
 export class CheckCommand extends Command({
   name: "check",
   description:
-    "Run `stackra check` (config, format, spelling, secrets, structure, docs, lint, hooks, gen, typecheck, " +
-    "catalogues, spec; tests on request); returns each finding",
+    "Run `stackra check` (config, format, spelling, secrets, structure, docs, lint, bypass, hooks, gen, " +
+    "typecheck, design, catalogues; test and coverage on request); returns each finding",
   bin: true,
   tool: { readOnly: false, destructive: false, idempotent: true },
 }) {

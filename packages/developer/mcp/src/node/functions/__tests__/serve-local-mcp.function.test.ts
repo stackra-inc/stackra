@@ -385,15 +385,7 @@ describe("serveLocalMcp", () => {
   it("answers the app facts: package, environment, runway, members and dev ports", async () => {
     writeFileSync(
       join(root, "runway.yaml"),
-      [
-        "version: 3",
-        "project: acme",
-        "environments: {}",
-        "providers:",
-        "  encore:",
-        "    app: acme-x7",
-        "",
-      ].join("\n"),
+      ["version: 3", "project: acme", "environments: {}", ""].join("\n"),
     );
     writeJson(".stackra/dev/ports.json", {
       version: 1,
@@ -413,7 +405,7 @@ describe("serveLocalMcp", () => {
       package: { name: "acme", version: "0.1.0", packageManager: "pnpm@12.16.1" },
       node: process.version,
       environment: { name: "test", deployed: false },
-      runway: { project: "acme", environments: [], providers: ["encore"], encoreApp: "acme-x7" },
+      runway: { project: "acme", environments: [], providers: [] },
       members: [
         {
           member: "web",
@@ -802,7 +794,7 @@ describe("serveLocalMcp", () => {
     const { client, disconnect } = start(run);
 
     for (const [name, args] of [
-      ["new", { kind: "module", name: "x" }],
+      ["new", { kind: "--force", name: "x" }],
       ["new", { kind: "package", name: "--force" }],
       ["gen", { extra: 1 }],
       ["check", { only: ["lint", "deploy"] }],
@@ -1131,6 +1123,7 @@ describe("serveLocalMcp", () => {
     expect(resources.map((resource) => resource.uri)).toEqual([
       "stackra://guidelines",
       "stackra://manifest",
+      "stackra://manifest/web",
       "stackra://manifest/commerce",
       "stackra://rules/naming",
       "stackra://skills/backend-errors",

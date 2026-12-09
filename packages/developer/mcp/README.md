@@ -83,7 +83,7 @@ handler are its command's own, and its result is the command's `--json` document
 
 | Tool        | Hints               | Does                                                                                          |
 | ----------- | ------------------- | --------------------------------------------------------------------------------------------- |
-| `app_info`  | read-only           | root package, Node, environment, runway (project, environments, providers, runtime app), every member with its kind and manifest counts, dev ports and URLs |
+| `app_info`  | read-only           | root package, Node, environment, runway (project, environments, providers), every member with its kind and manifest counts, dev ports and URLs |
 | `manifest`  | read-only           | the committed `stackra.manifest.json` of every member or one, whole or one section; a section no manifest has is refused with the ones there are |
 | `routes`    | read-only           | the HTTP endpoints (method, path, action, permission, risk, area) and the app pages, by member and search text |
 | `new`       | writes, additive    | `stackra new <kind> <name>`; `kind` is an enum of exactly the kinds the CLI passes (`newKinds`); a feature kind runs in `member` |
