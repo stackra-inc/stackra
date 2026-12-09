@@ -1,16 +1,16 @@
 ---
 title: "Upgrade to 0.37"
-description: "Move an app from 0.36.x to 0.37.0: the tenant stores move to Postgres and a deployed environment refuses a memory store, and the mobile job's new rules for white-label apps (ADR 0545), with what changes, how to find it in your app and the exact edit, then the pins, the steps, the checks and the rollback."
+description: "Move an app from 0.36.x to 0.37.0: the tenant stores move to Postgres and a deployed environment refuses a memory store, the mobile job's new rules for white-label apps (ADR 0545), and a deployed environment refusing `http:` and loopback CORS origins, with what changes, how to find it in your app and the exact edit, then the pins, the steps, the checks and the rollback."
 icon: "arrow-up-circle"
 ---
 
-{/* Stackra file contract: Purpose: the upgrade note of the 0.37 release line (ADR 0013 decision 5) for every app on 0.36.x, written ahead of the release from the changesets waiting on main: the change of 0.37.0 that asks something of an app (the tenant stores of @stackra/tenancy in Postgres, and boot refusing a memory tenant store in a deployed environment, ADR 0541; the mobile job's ADR 0545 checks on white-label builds, STA-3734, and the Requirements Center gate, STA-3735), with what changes, how to find it and the exact edit, then the pins, the ordered steps, the checks and the rollback. Modelled on the 0.35 note and keeps its five sections so the release-note rule holds it. Boundary: customer-facing documentation only; the per-package CHANGELOG.md files stay the full record, and a later break of the 0.37 line adds its own change here. Runtime: docs. Governing contract: ADR 0013 (decisions 4 and 5); ADR 0025 (decision 5); ADR 0541; ADR 0266 (decision 2); ADR 0353 (decision 1); ADR 0343; ADR 0239; STA-2835. */}
+{/* Stackra file contract: Purpose: the upgrade note of the 0.37 release line (ADR 0013 decision 5) for every app on 0.36.x, written ahead of the release from the changesets waiting on main: the change of 0.37.0 that asks something of an app (the tenant stores of @stackra/tenancy in Postgres, and boot refusing a memory tenant store in a deployed environment, ADR 0541; the mobile job's ADR 0545 checks on white-label builds, STA-3734, and the Requirements Center gate, STA-3735; boot refusing an `http:` or loopback CORS origin in a deployed environment, ADR 0237, STA-3919), with what changes, how to find it and the exact edit, then the pins, the ordered steps, the checks and the rollback. Modelled on the 0.35 note and keeps its five sections so the release-note rule holds it. Boundary: customer-facing documentation only; the per-package CHANGELOG.md files stay the full record, and a later break of the 0.37 line adds its own change here. Runtime: docs. Governing contract: ADR 0013 (decisions 4 and 5); ADR 0025 (decision 5); ADR 0541; ADR 0266 (decision 2); ADR 0353 (decision 1); ADR 0343; ADR 0239; ADR 0237; STA-2835; STA-3919. */}
 
 From **0.36.x** to **0.37.0** (pending). An app on 0.34 or earlier upgrades to 0.35 first
 ([Upgrade to 0.35](/customers/upgrading/0-35)); 0.36.0 asks nothing of an app. Every `@stackra/*`
 package moves together, so you move them all at once.
 
-Every package is still `0.x`, so these changes ship as a minor release. Two kinds of app have work:
+Every package is still `0.x`, so these changes ship as a minor release. Three kinds of app have work:
 
 - An app that runs `@stackra/tenancy`, `@stackra/identity` or `@stackra/iam` in a service it
   deploys: runway settings per deployed environment (six for the tenant stores, two for
@@ -19,6 +19,8 @@ Every package is still `0.x`, so these changes ship as a minor release. Two kind
 - A product whose root runway has a `mobile.<app>.whiteLabel` block, and whose code starts
   white-label builds: the platform's store accounts no longer take members' apps, and an
   own-account build needs two ports and the member's listing record.
+- An app whose runway `staging` or `production` (or a `preview`) lists an `http://` or loopback origin in
+  `app.cors`: boot now refuses it. Edit the origin list **before** your first deploy on 0.37.0.
 
 ## What changes
 
@@ -35,6 +37,7 @@ hit needs nothing.
 | 5   | No white-label build under the platform's Google Play account by default | products that built members' Android apps under their account   |
 | 6   | An own-account build checks the Connection, team, listing and answers    | code that starts a white-label build under a member's accounts  |
 | 7   | An own-account build waits on the Requirements Center                    | the same code                                                   |
+| 8   | A deployed environment refuses `http:` and loopback CORS origins         | every app whose `app.cors` lists such an origin outside dev     |
 
 ### Tenancy
 
@@ -263,6 +266,36 @@ gated too, so no own-account binary is built while items are open.
 
 **Edit.** Pass `requirements`, as in the example of change 6.
 
+### Web security
+
+#### 8. A deployed environment refuses `http:` and loopback CORS origins
+
+**What changes.** Credentials default to on in `CorsConfig` (key `app.cors`), so a local origin copied into a
+runway file would get credentialed CORS. When `STACKRA_ENVIRONMENT` is `preview`, `staging` or `production`,
+an `allowedOrigins` entry with the `http:` scheme or a `localhost`, `*.localhost`, `127.0.0.0/8` or `[::1]` host
+fails boot with a `ConfigInvalidError` that names the entry (`allowedOrigins.1`) and the value to set, the `https`
+origin of the deployed app. Dev and test keep local origins, and nothing overrides the refusal. Before, such an
+origin booted and was answered with `Access-Control-Allow-Credentials: true`.
+
+**Find it.**
+
+```bash
+git grep -nE "(http://|https?://(localhost|127\.|\[::1\]))" -- '*runway.yaml' '*/src/overrides/app/cors.config.ts'
+git grep -n "STACKRA_CORS_ALLOWED_ORIGINS" -- ':!node_modules'    # the same list, from the environment
+```
+
+**Edit.** In each `preview`, `staging` and `production` environment, list only `https` origins of real hosts:
+
+```yaml
+environments:
+  staging:
+    config:
+      app.cors:
+        allowedOrigins: ["https://app.staging.acme.example"] # not http://localhost:5173
+```
+
+Keep `http://localhost:5173` in `dev` and `test` only. A staging that runs on plain http moves to https first.
+
 ## Pins
 
 Set every entry of the `stackra` catalog in `pnpm-workspace.yaml` to **`0.37.0`**, and
@@ -295,6 +328,10 @@ Run them in order, on a branch of their own.
     up in) and establish its profile (`ProfileService.establish`). A `memory` store kept its rows in
     the process only, so nothing it held carries over: issue the tokens and invitations again.
   </Step>
+  <Step title="Clean the CORS origins">
+    In every `preview`, `staging` and `production` environment, make each `app.cors.allowedOrigins`
+    entry (and `STACKRA_CORS_ALLOWED_ORIGINS`) an `https` origin of a real host (change 8).
+  </Step>
   <Step title="Name the platform's Apple teams">
     For white-label apps, add `whiteLabel.platform.appleTeams` to each one in the root runway
     (change 6).
@@ -323,6 +360,8 @@ Run them in order, on a branch of their own.
   is accepted after a restart.
 - In staging, each service that runs iam boots, and a role granted there is still held after a
   restart.
+- In staging, each service that serves the API boots. A leftover `http://` or loopback origin in
+  `app.cors` fails boot here, naming `allowedOrigins` and its position.
 - In staging, a dry-run white-label build of a member with its own accounts runs, and the same build
   with a platform App Store account is refused with a message naming ADR 0545.
 
@@ -331,7 +370,8 @@ Run them in order, on a branch of their own.
 Revert the commit that moved the pins and the lockfile, together with your edits and the regenerated
 files, then run `pnpm install --frozen-lockfile`. 0.36 has no `tenancy.tenant_stores` setting, so
 take those runway lines out with the pins. The new mobile runway keys (`whiteLabel.platform`,
-`whiteLabel.distinctness`) are refused by 0.36 too, so remove them as well.
+`whiteLabel.distinctness`) are refused by 0.36 too, so remove them as well. The `app.cors` origin rule has no
+key of its own to remove: 0.36 accepts the cleaned origin list as it is.
 
 The six `tenancy` tables stay in the database. 0.36 neither reads nor drops them, so leave them in
 place: taking 0.37.0 again finds the rows where they were. On 0.36 the stores are in memory again,

@@ -4,6 +4,19 @@ description: "Accepted, amended by 0290, 0297, 0325, 0334 · 2026-10-20 · amend
 ---
 
 <Note>
+  Note, 2026-12-09 (STA-3919), on layer 2's "CORS per area": the CORS configuration (`CorsConfig`,
+  key `app.cors`) keeps credentials on by default, so a deployed environment refuses an origin it
+  must never hold. When `STACKRA_ENVIRONMENT` is `preview`, `staging` or `production`
+  (`isDeployedEnvironment` of `@stackra/config`, the gate of
+  [0541](/adr/0541-production-stores-postgres-drivers-per-port-and-no-memory-outside-dev) decision
+  5), `allowedOrigins` may not hold an `http:` origin or a loopback host (`localhost`,
+  `127.0.0.0/8`, `[::1]`): boot fails with a `ConfigInvalidError` that names the entry and the
+  `https` origin to set. Dev and test keep local origins. There is no waiver, since an app has no
+  reason to serve a deployed browser origin over plain http. The list stays empty by default, and a
+  wildcard stays refused. The four layers stand.
+</Note>
+
+<Note>
   Amended 2026-10-24 (STA-417), for the runway v3 schemas of stackra#136: the generated gateway
   reads the names of the secrets it needs from `secrets.gateway` in the root `runway.yaml`
   ([0296](/adr/0296-runway-v3-member-requires-and-root-topology-groups) as amended the same day), so
