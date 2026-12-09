@@ -10,7 +10,8 @@
  * Boundary: test only; a temporary git repository with the real `git` (`runProgram`) and a recording fake for encore,
  *           trivy, docker, syft and cosign, so no image is built, pushed or signed.
  * Runtime: node (vitest)
- * Governing contract: ADR 0022 (test placement); ADR 0174 (decisions 1 and 2); ADR 0168 (decision 2); STA-609.
+ * Governing contract: ADR 0022 (test placement); ADR 0174 (decisions 1 and 2); ADR 0168 (decision 2); STA-609; ADR 0091
+ *                     (amendment of 2026-12-09: the engine tree in its engine root); STA-3916.
  */
 import {
   existsSync,
@@ -22,7 +23,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { basename, dirname, join } from "node:path";
 
 import { afterEach, beforeEach, describe, expect, it } from "@stackra/testing";
 
@@ -35,6 +36,7 @@ import type { CommandRunner } from "#node/types/command-runner.type";
 import type { ImagePublishRequest } from "#node/types/image-publish-request.type";
 
 let repository: string;
+let engines: string;
 let out: string;
 let sha: string;
 
@@ -104,6 +106,7 @@ const request = (
   sourceRepository: "acme/app",
   out,
   run,
+  engineRoot: (member: string) => join(engines, basename(member)),
   ...extra,
 });
 
@@ -112,8 +115,9 @@ const git = (...args: string[]): Promise<string> => runProgram("git", args, { cw
 
 beforeEach(async () => {
   repository = mkdtempSync(join(tmpdir(), "stackra-image-"));
+  engines = mkdtempSync(join(tmpdir(), "stackra-image-engines-"));
   out = join(repository, "dist/images");
-  write(".gitignore", ".stackra/\ndist/\nnode_modules/\nservices/*/encore.app\nstackra-encore/\n");
+  write(".gitignore", ".stackra/\ndist/\nnode_modules/\n");
   write("package.json", JSON.stringify({ name: "acme", private: true }));
   write("services/core/package.json", JSON.stringify({ name: "@acme/core-service", imports: {} }));
   write("services/core/src/index.ts", "export const core = 1;\n");
@@ -130,14 +134,22 @@ beforeEach(async () => {
     "source",
   );
   sha = (await git("rev-parse", "HEAD")).trim();
-  // What gen and the install leave behind, gitignored.
-  write("services/core/encore.app", '{ "id": "acme-x1", "lang": "typescript" }\n');
-  write("services/core/stackra-encore/core/api.ts", "export const api = 1;\n");
+  // What gen and the install leave behind: the engine tree in the service's engine root (ADR 0091, 2026-12-09).
+  for (const [path, content] of [
+    ["encore.app", '{ "id": "acme-x1", "lang": "typescript" }\n'],
+    ["stackra-encore/core/api.ts", "export const api = 1;\n"],
+  ] as const) {
+    mkdirSync(dirname(join(engines, "core", path)), { recursive: true });
+    writeFileSync(join(engines, "core", path), content);
+  }
   write("node_modules/encore.dev/package.json", "{}");
   write("services/core/node_modules/encore.dev/package.json", "{}");
 });
 
-afterEach(() => rmSync(repository, { recursive: true, force: true }));
+afterEach(() => {
+  rmSync(repository, { recursive: true, force: true });
+  rmSync(engines, { recursive: true, force: true });
+});
 
 describe("publishImage", () => {
   /** The whole chain, in order, on the digest the registry answered. */
@@ -371,10 +383,10 @@ describe("publishImage", () => {
 
   /** No generated app, no image. */
   it("refuses a repository with no generated Encore app", async () => {
-    rmSync(join(repository, "services/core/encore.app"));
+    rmSync(join(engines, "core", "encore.app"));
     const { run, calls } = fake();
 
-    await expect(publishImage(request(run))).rejects.toThrow(/run stackra gen/);
+    await expect(publishImage(request(run))).rejects.toThrow(/stackra gen --engine/);
     expect(calls).toEqual([]);
   });
 });

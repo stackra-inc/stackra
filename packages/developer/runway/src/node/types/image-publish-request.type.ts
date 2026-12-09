@@ -34,4 +34,9 @@ export type ImagePublishRequest = Omit<ImageTrust, "identity"> & {
   readonly out: string;
   /** Runs git, encore, trivy, docker, syft and cosign. */
   readonly run: CommandRunner;
+  /**
+   * The engine root of a service member (`encoreDeployTree`'s `engineRoot`): where `stackra gen --engine` wrote its
+   * engine tree. Default `engineRootOf`, the per-user engine cache (ADR 0091, amendment of 2026-12-09).
+   */
+  readonly engineRoot?: ((member: string) => string) | undefined;
 };
