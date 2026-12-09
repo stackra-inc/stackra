@@ -192,6 +192,35 @@ if (isDeployedEnvironment(readEnvironment(process.env))) refuseMemoryDefaults();
 A service gets the platform's report from the generated `stackra-encore/<member>/environment.ts`, which calls
 `providePlatformEnvironment` of `@stackra/app/server` before the app loads.
 
+## Dev-only values
+
+ADR 0541 (amendment of 2026-12-09): a `memory` driver, or an `ephemeral` key, runs in `dev` and `test` only. A config
+schema says so for a field with `refuseDevOnly`, and carries the running environment as `RUNNING_ENVIRONMENT_SCHEMA`;
+its configuration class maps that field to `STACKRA_ENVIRONMENT`, so the value comes from the runtime and never from
+runway or a test (STA-2844).
+
+```ts
+import { refuseDevOnly, RUNNING_ENVIRONMENT_SCHEMA } from "@stackra/config";
+
+export const CACHE_CONFIG_SCHEMA = z
+  .object({ driver: z.enum(CACHE_DRIVERS).default("memory"), environment: RUNNING_ENVIRONMENT_SCHEMA })
+  .superRefine(
+    refuseDevOnly("cache", {
+      driver: { why: "keeps entries in one process", select: "valkey, postgres or durable_object" },
+    }),
+  );
+
+export class CacheConfig extends Config({ schema: CacheOptions, env: { environment: "STACKRA_ENVIRONMENT" } }) {}
+```
+
+In `preview`, `staging` and `production` a field still on a dev-only value (`memory` by default; list others with
+`values`, such as `["ephemeral"]`) fails `buildConfig`, and with it boot, with `ConfigInvalidError` naming the field:
+`driver: the memory driver keeps entries in one process, so staging refuses it: select valkey, postgres or
+durable_object (runway config.cache.driver)`. Dev and test keep every default, so nothing needs setting to start.
+
+The repo check `dev-only-defaults` (`@stackra/repo-checks`, run by `pnpm validate`) fails any `memory` or `ephemeral`
+default that no `refuseDevOnly` call names and no reviewed allow-list entry explains.
+
 ## Testing
 
 ```ts

@@ -33,6 +33,8 @@ The repository checks `stackra check` runs (ADR 0282 decision 3). Member at `pac
 - No test source holds an import string the `imports` check would flag; build such strings with a quote variable.
 - `RAW_SQL_BASELINE` is a ratchet: lower a file's count when its raw SQL calls get their `// raw-sql:` reasons, never
   raise one or add a file; a new call gets its reason instead (ADR 0160, stackra-288).
+- `DEV_ONLY_DEFAULTS_BASELINE` is a ratchet too: drop an entry when its field is refused with `refuseDevOnly`, never add
+  one. `DEV_ONLY_DEFAULTS_ALLOWED` takes an entry only with a reason a reviewer can check (ADR 0541, STA-3944).
 - The spec checks are retired with the spec gate (owner's ruling of 2026-12-04); do not add a spec, tier, lane or plan
   check back. `SPEC_PATTERN` is the test-placement rule for `.spec.` file names and stays.
 - One declaration per file (ADR 0305); a file opens with the Stackra file contract and every export carries TSDoc.

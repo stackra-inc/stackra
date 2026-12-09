@@ -45,6 +45,8 @@ export { WRANGLER_OPERATIONAL_BASELINE } from "#node/constants/wrangler-operatio
 export { WRANGLER_OPERATIONAL_KEYS } from "#node/constants/wrangler-operational-keys.constant";
 export { WORKER_NODE_BUILTINS } from "#node/constants/worker-node-builtins.constant";
 export { RAW_SQL_BASELINE } from "#node/constants/raw-sql-baseline.constant";
+export { DEV_ONLY_DEFAULTS_ALLOWED } from "#node/constants/dev-only-defaults-allowed.constant";
+export { DEV_ONLY_DEFAULTS_BASELINE } from "#node/constants/dev-only-defaults-baseline.constant";
 export { REACT_HOOK } from "#node/constants/react-hook.constant";
 export { RELEASE_BREAK_PATTERN } from "#node/constants/release-break-pattern.constant";
 export { RELEASE_NOTE_SECTIONS } from "#node/constants/release-note-sections.constant";
@@ -86,6 +88,7 @@ export { checkMember } from "#node/functions/check-member.function";
 export { checkNativeModules } from "#node/functions/check-native-modules.function";
 export { checkPublicIdPrefixes } from "#node/functions/check-public-id-prefixes.function";
 export { checkRawSql } from "#node/functions/check-raw-sql.function";
+export { checkDevOnlyDefaults } from "#node/functions/check-dev-only-defaults.function";
 export { checkWorkerImports } from "#node/functions/check-worker-imports.function";
 export { checkReleaseNotes } from "#node/functions/check-release-notes.function";
 export { checkWranglerOperationalKeys } from "#node/functions/check-wrangler-operational-keys.function";

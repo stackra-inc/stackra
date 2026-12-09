@@ -16,23 +16,12 @@
  * Governing contract: ADR 0541 (decisions 1, 5 and 7.4); ADR 0294 (decision 26); ADR 0266 (decision 2); ADR 0296
  *                     (amendment 2026-11-26); STA-2844; STA-2798 (the same refusal for the action stores).
  */
-import { isDeployedEnvironment, StackraEnvironment } from "@stackra/config";
-import { Enum } from "@stackra/contracts";
+import { refuseDevOnly, RUNNING_ENVIRONMENT_SCHEMA } from "@stackra/config";
 import { z } from "zod";
 
 import { API_KEY_STORE_DRIVERS } from "#core/constants/api-key-store-drivers.constant";
 import { IDENTITY_STORE_DRIVERS } from "#core/constants/identity-store-drivers.constant";
 import { SERVICE_PRINCIPALS_DRIVERS } from "#core/constants/service-principals-drivers.constant";
-
-/** What each store keeps, for the refusal's message. */
-const KEEPS = {
-  apiKeys: "the hashes of the issued API keys",
-  servicePrincipals: "the service principals",
-  automationPrincipals: "the automation principals",
-} as const;
-
-/** The fields the refusal checks, in the order its issues name them. */
-const STORES = ["apiKeys", "servicePrincipals", "automationPrincipals"] as const;
 
 /** The shipped `IdentityStoresConfig$`. */
 export const IDENTITY_STORES_CONFIG_SCHEMA = z
@@ -42,17 +31,21 @@ export const IDENTITY_STORES_CONFIG_SCHEMA = z
     servicePrincipals: z.enum(SERVICE_PRINCIPALS_DRIVERS).default("config"),
     automationPrincipals: z.enum(IDENTITY_STORE_DRIVERS).default("memory"),
     // the one closed list (@stackra/config): a typo fails config, never runs as dev
-    environment: z.enum(Enum.values(StackraEnvironment)).default(StackraEnvironment.Dev),
+    environment: RUNNING_ENVIRONMENT_SCHEMA,
   })
-  .superRefine((value, context) => {
-    if (!isDeployedEnvironment(value.environment)) return;
-    for (const field of STORES)
-      if (value[field] === "memory")
-        context.addIssue({
-          code: "custom",
-          path: [field],
-          message:
-            `the memory store keeps ${KEEPS[field]} in one process and loses them on restart, so ` +
-            `${value.environment} refuses it: select postgres (runway config.identity.identity_stores.${field})`,
-        });
-  });
+  .superRefine(
+    refuseDevOnly("identity.identity_stores", {
+      apiKeys: {
+        why: "keeps the hashes of the issued API keys in one process and loses them on restart",
+        select: "postgres",
+      },
+      servicePrincipals: {
+        why: "keeps the service principals in one process and loses them on restart",
+        select: "postgres",
+      },
+      automationPrincipals: {
+        why: "keeps the automation principals in one process and loses them on restart",
+        select: "postgres",
+      },
+    }),
+  );

@@ -55,6 +55,13 @@ an `.execute(...)` with a literal statement, or a `raw(...)` imported from the O
 `// raw-sql: <why>` comment on its line, inside its statement, or in the comment lines directly above the statement.
 `RAW_SQL_BASELINE` lists the calls that had no reason when the check landed, per file; it only goes down.
 
+`checkDevOnlyDefaults` (rule `dev-only-defaults`, ADR 0541 amendment of 2026-12-09, STA-3944) holds every config
+schema in member source (not tests): a field whose zod default is `memory` or `ephemeral` is named in a
+`refuseDevOnly(...)` call of `@stackra/config` in the same file, so a deployed environment refuses that value at boot,
+or it is an entry of `DEV_ONLY_DEFAULTS_ALLOWED` (`<path>#<field>`, or `<path>#*`) with the reason the value is fine in a
+deployment. `DEV_ONLY_DEFAULTS_BASELINE` lists the open gaps; it only goes down, and an entry whose field is refused is
+itself a finding.
+
 `checkThreatModel` (rule `threat-model`, constitution SEC10, STA-316) checks a member's `docs/threat-model.md`: an
 `ASVS level: L1|L2|L3` line (ADR 0207, amendment of 2026-11-26) and a `Reviewed: YYYY-MM-DD` line, then `## Assets`
 (asset, where it lives, class), `## Trust boundaries` (a numbered list) and `## Threats and controls` (threat, control

@@ -14,24 +14,10 @@
  * Governing contract: ADR 0541 (decisions 1 and 5, second slice); ADR 0294 (decision 26); ADR 0266 (decision 2);
  *                     ADR 0296 (amendment 2026-11-26); STA-2844; STA-2798 (the same refusal for the action stores).
  */
-import { isDeployedEnvironment, StackraEnvironment } from "@stackra/config";
-import { Enum } from "@stackra/contracts";
+import { refuseDevOnly, RUNNING_ENVIRONMENT_SCHEMA } from "@stackra/config";
 import { z } from "zod";
 
 import { TENANT_STORE_DRIVERS } from "#core/constants/tenant-store-drivers.constant";
-
-/** What each store keeps, for the refusal's message. */
-const KEEPS = {
-  directory: "the tenants",
-  members: "each tenant's members and invitations",
-  profile: "each tenant's profile",
-  tokens: "the tenant tokens of anonymous links and feeds",
-  placement: "each tenant's region and cell",
-  shares: "the cross-tenant shares",
-} as const;
-
-/** The store fields, in the order the refusal names them. */
-const STORES = Object.keys(KEEPS) as readonly (keyof typeof KEEPS)[];
 
 /** The shipped `TenantStoresConfig$`. */
 export const TENANT_STORES_CONFIG_SCHEMA = z
@@ -43,17 +29,33 @@ export const TENANT_STORES_CONFIG_SCHEMA = z
     placement: z.enum(TENANT_STORE_DRIVERS).default("memory"),
     shares: z.enum(TENANT_STORE_DRIVERS).default("memory"),
     // the one closed list (@stackra/config): a typo fails config, never runs as dev
-    environment: z.enum(Enum.values(StackraEnvironment)).default(StackraEnvironment.Dev),
+    environment: RUNNING_ENVIRONMENT_SCHEMA,
   })
-  .superRefine((value, context) => {
-    if (!isDeployedEnvironment(value.environment)) return;
-    for (const field of STORES)
-      if (value[field] === "memory")
-        context.addIssue({
-          code: "custom",
-          path: [field],
-          message:
-            `the memory store keeps ${KEEPS[field]} in one process and loses them on restart, so ` +
-            `${value.environment} refuses it: select postgres (runway config.tenancy.tenant_stores.${field})`,
-        });
-  });
+  .superRefine(
+    refuseDevOnly("tenancy.tenant_stores", {
+      directory: {
+        why: "keeps the tenants in one process and loses them on restart",
+        select: "postgres",
+      },
+      members: {
+        why: "keeps each tenant's members and invitations in one process and loses them on restart",
+        select: "postgres",
+      },
+      profile: {
+        why: "keeps each tenant's profile in one process and loses them on restart",
+        select: "postgres",
+      },
+      tokens: {
+        why: "keeps the tenant tokens of anonymous links and feeds in one process and loses them on restart",
+        select: "postgres",
+      },
+      placement: {
+        why: "keeps each tenant's region and cell in one process and loses them on restart",
+        select: "postgres",
+      },
+      shares: {
+        why: "keeps the cross-tenant shares in one process and loses them on restart",
+        select: "postgres",
+      },
+    }),
+  );
