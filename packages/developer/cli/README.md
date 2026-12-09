@@ -37,6 +37,7 @@ and `yaml`.
 | `stackra create <dir> --surfaces console,admin,mobile`    | a new app with the surfaces it ships: their root runway entries (`surfaces.console`, `surfaces.admin` on `stackra/console@0`, `mobile.app` on `stackra/mobile@0`) and the console line package; `none` for none; without a terminal and the flag, the profile's own (STA-3662) |
 | `stackra runway workers:export --env <e> [--member <m>]`  | gen's Workers build of each generated service member and the id-free build config `stackra build` and the `worker` tier start from (ADR 0542) |
 | `stackra test --tier worker`                              | the member's `.worker.test.ts` files on real workerd through Miniflare (`.stackra/vitest.worker.config.ts`, ADR 0542)                     |
+| `stackra gen --engine`                                    | also writes each service's engine tree into its engine root outside the source tree, before a runway image or compose build (ADR 0091) |
 | `stackra gen --adopt-existing-migrations`                 | once, when upgrading a 0.33 app: each service with no migration lock locks its own applied migrations (`grandfathered` when banned)       |
 | `stackra <member command> [args] [--flags]` | a service's or app's own console command (`db:status`, `orders:sync`) by its name, flags as typed, in the member that declares it; several: the one you stand in, else it asks (no terminal: exit 2 naming them); it runs in the member's folder; the console's list (`stackra -n`) shows them under each member, `stackra console <member>` one member's; a `stackra` command keeps its name |
 | `stackra console <member> [command] [args] [-- <flags>]` | one member's console by name (folder, package name or path): its commands and those of its hosted packages; runs in the member's folder when you stand outside it (behaviour change: a relative path typed at the root resolves inside the member; pass an absolute path to keep the old meaning) |
@@ -177,8 +178,9 @@ guarded call without a credential, or with a bearer token that does not verify, 
 `request_refused`, or 429 from a rate-limiting guard). A typed endpoint is checked as an export only, since the gateway
 and the app's auth handler answer it. It needs Docker. `STACKRA_TEST_TIER` counts only inside the test run: anywhere
 else it is refused, a run that carries it never starts a second test run, and a test run that exits 0 without the inner
-run having started the suite (`.stackra/encore-wiring.ran`) fails. The outer test run is local-only: `encore.app`
-carries the id `""` while it runs and gen's file is put back afterwards, so the tier needs no login to the engine
+run having started the suite (`.stackra/encore-wiring.ran`) fails. Both runs work in the service's engine root outside
+the source tree, where gen writes the engine tree first (ADR 0091, amendment of 2026-12-09). The outer test run is
+local-only: the engine root's `encore.app` carries the id `""` while it runs and gen's file is put back afterwards, so the tier needs no login to the engine
 vendor's cloud (a CI job, a fresh workstation).
 
 In a member or at the root, `stackra dev` first starts the dev compose of the root runway's `environments.dev.infra`
