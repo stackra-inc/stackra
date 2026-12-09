@@ -159,6 +159,7 @@ export class StackraDocsConfig extends DocsConfig {
             "customers/install",
             "customers/troubleshooting",
             "customers/error-codes",
+            "customers/problems",
             "customers/support",
             "customers/deprecation",
             "customers/free-and-pro",
