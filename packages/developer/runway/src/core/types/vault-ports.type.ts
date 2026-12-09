@@ -12,7 +12,7 @@ import type { VaultProvisioner } from "#core/ports/vault-provisioner.port";
 
 /** The drivers of one vault run. */
 export interface VaultPorts {
-  /** The vault. */
+  /** The vault the run provisions. */
   readonly provisioner: VaultProvisioner;
   /** The Cloudflare Secrets Store; absent when the job has no Cloudflare token, so store copies cannot run. */
   readonly store?: SecretsStore;
