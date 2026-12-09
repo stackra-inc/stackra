@@ -1,0 +1,32 @@
+{
+  "generatedFrom": {
+    "hash": "e8a4bd804b47e949",
+    "propsFiles": ["ui/src/react/hooks/step-up-provider.props.ts"]
+  },
+  "importLine": "import { StepUpProvider } from \"@stackra/ui/react\";",
+  "key": "free/hooks",
+  "parts": [
+    {
+      "events": [
+        {
+          "description": "The product's own step-up: it opens the product's sign-in and resolves true once the person proved who they are.",
+          "name": "onStepUp",
+          "required": true,
+          "source": "stackra",
+          "type": "StepUp"
+        }
+      ],
+      "name": "StepUpProvider",
+      "props": [
+        {
+          "description": "The app the provider wraps.",
+          "name": "children",
+          "required": false,
+          "source": "stackra",
+          "type": "ReactNode"
+        }
+      ]
+    }
+  ],
+  "platform": "react"
+}

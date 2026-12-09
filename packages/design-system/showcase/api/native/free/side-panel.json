@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "c90f821652b8d799",
+    "hash": "00c085c4613daf3e",
     "propsFiles": ["ui/src/native/side-panel/side-panel.props.ts"]
   },
   "importLine": "import { SidePanel } from \"@stackra/ui/native\";",
@@ -9,11 +9,11 @@
     {
       "events": [
         {
-          "description": "Called with the new state each time the panel opens, expands, collapses back or closes.",
+          "description": "Called with the new state each time the panel opens, expands, collapses back, folds to its strip or closes.",
           "name": "onStateChange",
           "required": false,
           "source": "stackra",
-          "type": "(state: \"open\" | \"closed\" | \"expanded\") => void"
+          "type": "(state: \"open\" | \"closed\" | \"expanded\" | \"strip\") => void"
         }
       ],
       "name": "SidePanel",
@@ -37,7 +37,7 @@
           "name": "state",
           "required": false,
           "source": "stackra",
-          "type": "\"open\" | \"closed\" | \"expanded\""
+          "type": "\"open\" | \"closed\" | \"expanded\" | \"strip\""
         },
         {
           "default": "closed",
@@ -45,7 +45,7 @@
           "name": "defaultState",
           "required": false,
           "source": "stackra",
-          "type": "\"open\" | \"closed\" | \"expanded\""
+          "type": "\"open\" | \"closed\" | \"expanded\" | \"strip\""
         }
       ]
     },

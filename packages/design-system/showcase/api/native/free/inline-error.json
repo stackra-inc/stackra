@@ -1,0 +1,172 @@
+{
+  "generatedFrom": {
+    "hash": "67e7807eb01ed70d",
+    "propsFiles": ["ui/src/native/inline-error/inline-error.props.ts"]
+  },
+  "importLine": "import { InlineError } from \"@stackra/ui/native\";",
+  "key": "free/inline-error",
+  "parts": [
+    {
+      "events": [
+        {
+          "description": "What the next step does (retry, reload, sign in, open settings); without it no step button is drawn.",
+          "name": "onStep",
+          "required": false,
+          "source": "stackra",
+          "type": "(step: \"settings\" | \"none\" | \"retry\" | \"reload\" | \"sign-in\") => void"
+        }
+      ],
+      "name": "InlineError",
+      "props": [
+        {
+          "description": "The caught value: a refusal, an envelope, an HTTP or network error, or anything thrown.",
+          "name": "error",
+          "required": true,
+          "source": "stackra",
+          "type": "unknown"
+        },
+        {
+          "description": "The words of the kind in place of the catalogue's, when the app has better ones.",
+          "name": "title",
+          "required": false,
+          "source": "stackra",
+          "type": "ReactNode"
+        },
+        {
+          "description": "The detail in place of the catalogue's.",
+          "name": "description",
+          "required": false,
+          "source": "stackra",
+          "type": "ReactNode"
+        },
+        {
+          "description": "The app's own codes and their kinds (`{ order_not_payable: \"conflict\" }`); they win over the built-in table.",
+          "name": "codes",
+          "required": false,
+          "source": "stackra",
+          "type": "Readonly<Record<string, \"network\" | \"server\" | \"expired\" | \"not-found\" | \"validation\" | \"permission\" | \"entitlement\" | \"conflict\" | \"rate-limited\" | \"unavailable\" | \"integration\">>"
+        },
+        {
+          "description": "An icon in place of the tone's own, or `false` for none. Left out, the tone's icon is drawn.",
+          "name": "icon",
+          "required": false,
+          "source": "stackra",
+          "type": "false | IconSlot"
+        },
+        {
+          "description": "",
+          "name": "asChild",
+          "required": false,
+          "source": "heroui",
+          "type": "boolean"
+        },
+        {
+          "description": "Background layer rendered behind the alert surface.\n- `undefined` (default): renders `Alert.Background` when the active\n  library theme registers default background content (e.g. `glass`);\n  otherwise no layer\n- custom node: replaces the default layer entirely (wrap content in\n  `Alert.Background` to keep the absolute-fill and clipping)\n- `null`: removes the background layer",
+          "name": "background",
+          "required": false,
+          "source": "heroui",
+          "type": "ReactNode"
+        },
+        {
+          "description": "Additional CSS classes",
+          "name": "className",
+          "required": false,
+          "source": "heroui",
+          "type": "string"
+        },
+        {
+          "description": "Used to reference react managed views from native code.\nUnique identifier for the alert. Auto-generated when not provided.",
+          "name": "id",
+          "required": false,
+          "source": "heroui",
+          "type": "string"
+        },
+        {
+          "description": "",
+          "name": "style",
+          "required": false,
+          "source": "heroui",
+          "type": "StyleProp<ViewStyle>"
+        },
+        {
+          "description": "Used to locate this view in end-to-end tests.",
+          "name": "testID",
+          "required": false,
+          "source": "heroui",
+          "type": "string"
+        },
+        {
+          "description": "",
+          "name": "...AccessibilityProps",
+          "required": false,
+          "source": "heroui",
+          "type": "AccessibilityProps"
+        },
+        {
+          "description": "",
+          "name": "...AccessibilityPropsAndroid",
+          "required": false,
+          "source": "heroui",
+          "type": "AccessibilityPropsAndroid"
+        },
+        {
+          "description": "",
+          "name": "...AccessibilityPropsIOS",
+          "required": false,
+          "source": "heroui",
+          "type": "AccessibilityPropsIOS"
+        },
+        {
+          "description": "",
+          "name": "...GestureResponderHandlers",
+          "required": false,
+          "source": "heroui",
+          "type": "GestureResponderHandlers"
+        },
+        {
+          "description": "",
+          "name": "...PointerEvents",
+          "required": false,
+          "source": "heroui",
+          "type": "PointerEvents"
+        },
+        {
+          "description": "",
+          "name": "...Touchable",
+          "required": false,
+          "source": "heroui",
+          "type": "Touchable"
+        },
+        {
+          "description": "",
+          "name": "...TVViewPropsIOS",
+          "required": false,
+          "source": "heroui",
+          "type": "TVViewPropsIOS"
+        },
+        {
+          "description": "",
+          "name": "...ViewProps",
+          "required": false,
+          "source": "heroui",
+          "type": "ViewProps"
+        },
+        {
+          "description": "",
+          "name": "...ViewPropsAndroid",
+          "required": false,
+          "source": "heroui",
+          "type": "ViewPropsAndroid"
+        },
+        {
+          "description": "",
+          "name": "...ViewPropsIOS",
+          "required": false,
+          "source": "heroui",
+          "type": "ViewPropsIOS"
+        }
+      ]
+    }
+  ],
+  "platform": "native"
+}

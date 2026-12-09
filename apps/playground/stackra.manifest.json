@@ -4224,6 +4224,11 @@
       "file": "src/routes/settings-cell/settings-cell.route.ts"
     },
     {
+      "key": "settings_page",
+      "class": "SettingsPageRoute",
+      "file": "src/routes/settings-page/settings-page.route.ts"
+    },
+    {
       "key": "setup_guide",
       "class": "SetupGuideRoute",
       "file": "src/routes/setup-guide/setup-guide.route.ts"

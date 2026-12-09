@@ -130,9 +130,10 @@
         "isDismissable": "True, the default, to close the overlay on a press outside it (the backdrop on a modal, a drawer and a dialog).\nSet false for a step the user must finish, and give the content its own close control.",
         "isEntering": "Whether the dialog is currently performing an entry animation. Focus is not moved into the\ndialog until the animation completes, since moving the screen reader cursor may cause scrolling\nthat interrupts the animation.",
         "isKeyboardDismissDisabled": "True to keep the Escape key from closing the overlay. It is for a flow with unsaved work or a nested overlay\nopen, so set it only with `isDismissable` false or a close control in reach. Native has no Escape key, so it\nstays unread there unless a component's own page says it maps to the Android back button.",
+        "isLoading": "True while the decision's work runs: the confirming button shows it is busy, and neither cancel, Escape nor a\npress outside closes the dialog.",
         "isOpen": "The open state, for a controlled overlay; pair it with `onOpenChange`.",
         "onCancel": "Called when the user refuses: the cancel button, Escape or the Android back button, or a press outside.",
-        "onConfirm": "Called when the user confirms, just before the dialog closes.",
+        "onConfirm": "Called when the user confirms. A plain result closes the dialog at once. Return a promise to keep it open, with\nthe confirming button busy, until it settles: it closes when the promise resolves and stays open when it rejects,\nso the user can try again or cancel. Return `false` to keep it open, as when a field of the dialog is not ready.",
         "onOpenChange": "Called with the new state each time the overlay opens or closes, from its trigger, a dismissal or the app.",
         "render": "Overrides the default DOM element with a custom render function.\nThis allows rendering existing components with built-in styles and behaviors\nsuch as router links, animation libraries, and pre-styled components.\n\nRequirements:\n\n- You must render the expected element type (e.g. if `<button>` is expected, you cannot render an\n  `<a>`).\n- Only a single root DOM element can be rendered (no fragments).\n- You must pass through props and ref to the underlying DOM element, merging with your own prop\n  as appropriate.",
         "slot": "A slot name for the component. Slots allow the component to receive props from a parent\ncomponent. An explicit `null` value indicates that the local props completely override all\nprops received from a parent.",
@@ -245,6 +246,7 @@
         "onRetry": "Called by the retry button of a failed upload; left out, there is none.",
         "previewSrc": "An image of the file (an image's own URL, a PDF's first page), drawn in place of the type mark.",
         "progress": "How far an upload is, 0 to 100; given, the card shows the upload's bar in place of the type and size.",
+        "scan": "The virus check of an uploaded file. `scanning`: the card says the file is being checked and holds back opening\nand downloading it. `blocked`: the file failed the check; the card says so in the danger tone, shows no preview,\nand keeps only the remove button. Left out, the file is clean or not checked. A failed upload or an upload under\nway shows first.",
         "size": "The size in bytes, written in the locale's digits and unit.",
         "type": "The MIME type, which picks the type mark; left out, the extension picks it."
       }
@@ -455,6 +457,28 @@
         "hasMarks": "Draws the `+` marks at the two top corners. Defaults to true.",
         "id": "The section's element id, the target of a `SectionDock` link.",
         "label": "The section's spoken name; given, the section is a named region landmark."
+      }
+    },
+    "bottom_dock": {
+      "BottomDock": {
+        "actions": "The app's own actions at the end of the head, before the collapse button: small ghost icon buttons, each with its\naccessible name, such as clear, filter or maximise.",
+        "defaultCollapsed": "True to start folded to the head, when the dock owns it.",
+        "defaultSelectedId": "The tab selected first when the dock owns the selection; the first tab when left out.",
+        "defaultSize": "The starting height when the dock owns it, and the height a double-click on its top edge goes back to. Defaults to 220.",
+        "isCollapsed": "True while the dock is folded to its head, when the app owns it; pair it with `onCollapsedChange`.",
+        "label": "The spoken name of the dock and its tab list. Defaults to \"Bottom dock\" in the reader's language.",
+        "maxSize": "The highest height a resize reaches, in pixels, such as 60 % of the main area. Defaults to 480.",
+        "minSize": "The lowest height a resize reaches, in pixels. Defaults to 120.",
+        "onClose": "Called by the close button at the very end of the head, which is drawn only with it; the app then hides the dock.",
+        "onCollapsedChange": "Called with the new state when the collapse button folds or unfolds the dock.",
+        "onSelectionChange": "Called with the id of the tab the person picks, by pointer or with the arrow keys.",
+        "onSizeChange": "Called with the new height in pixels after each resize.",
+        "onTabAction": "Called with the tab's id and the id of the action chosen from its menu, after the action's own `onPress`.",
+        "renderPanel": "Draws the panel of the tab with this id; called for the selected tab only. The panel scrolls inside the dock.",
+        "selectedId": "The selected tab's id, when the app owns the selection; pair it with `onSelectionChange`.",
+        "size": "The height in pixels, head included, when the app owns it; pair it with `onSizeChange`.",
+        "tabMenu": "The menu of a tab, opened by a right-click on it, or by Shift+F10 or the menu key while it has focus: the app's own\nactions for that tab, such as \"Move to\" the other places that hold tabs, a split or a close. Called with the tab's\nid; a tab whose menu has no sections opens none, and the browser's own menu opens instead.",
+        "tabs": "The tabs, in order. The app owns the list: a tab it moves to another place (from the tab's menu, or a drag the app\nhandles) leaves this list and keeps its id there. When the selected tab leaves, the first tab is selected."
       }
     },
     "bottom_sheet_layer": {
@@ -1540,6 +1564,74 @@
         "variant": "The emphasis and colour of the button. Defaults to `primary`."
       }
     },
+    "cost_button": {
+      "CostButton": {
+        "animation": "Animation configuration for scale and highlight feedback",
+        "aria-controls": "Identifies the element (or elements) whose contents or presence are controlled by the current\nelement.",
+        "aria-current": "Indicates whether this element represents the current item within a container or set of related\nelements.",
+        "aria-describedby": "Identifies the element (or elements) that describes the object.",
+        "aria-details": "Identifies the element (or elements) that provide a detailed, extended description for the\nobject.",
+        "aria-disabled": "Indicates whether the element is disabled to users of assistive technology.",
+        "aria-expanded": "Indicates whether the element, or another grouping element it controls, is currently expanded\nor collapsed.",
+        "aria-haspopup": "Indicates the availability and type of interactive popup element, such as menu or dialog, that\ncan be triggered by an element.",
+        "aria-keyshortcuts": "The keys that run this button when the app binds them itself (`\"Control+K Meta+K\"`), announced to screen\nreaders. A `shortcut` or `action` binding announces its own keys and wins over this (STA-3480).",
+        "aria-labelledby": "Identifies the element (or elements) that labels the current element.",
+        "aria-pressed": "Indicates the current \"pressed\" state of toggle buttons.",
+        "asChild": "When `true`, merges press behavior and animated scale onto the single child (Slot pattern).\nThe child must be one React element. Uses `Animated.createAnimatedComponent(Slot.Pressable)` internally.",
+        "autoFocus": "Whether the element should receive focus on render.",
+        "background": "Background layer rendered behind the button surface.\n- `undefined` (default): renders `Button.Background` for the `secondary`\n  and `tertiary` variants when the active library theme registers\n  default background content (e.g. `glass`); otherwise no layer\n- custom node: replaces the default layer entirely\n- `null`: removes the background layer",
+        "children": "The verb on the button, in the app's language: \"Delete project\". The confirmations repeat it.",
+        "className": "The CSS [className](https://developer.mozilla.org/en-US/docs/Web/API/Element/className) for the\nelement. A function may be provided to compute the class based on component state.",
+        "confirm": "The words of the ReasonDialog, when `reason` asks for one.",
+        "cost": "Nothing is lost: it runs at once.",
+        "endIcon": "An element drawn after the label, on the inline-end side: an icon name or any icon element.",
+        "excludeFromTabOrder": "Whether to exclude the element from the sequential tab order. If true,\nthe element will not be focusable via the keyboard by tabbing. This should\nbe avoided except in rare scenarios where an alternative means of accessing\nthe element or its functionality via the keyboard is available.",
+        "feedbackVariant": "Feedback variant that renders Scale + Highlight compound parts",
+        "form": "The `<form>` element to associate the button with.\nThe value of this attribute must be the id of a `<form>` in the same document.\nSee [MDN](https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/button#form).",
+        "formAction": "The URL that processes the information submitted by the button.\nOverrides the action attribute of the button's form owner.",
+        "formEncType": "Indicates how to encode the form data that is submitted.",
+        "formMethod": "Indicates the HTTP method used to submit the form.",
+        "formNoValidate": "Indicates that the form is not to be validated when it is submitted.",
+        "formTarget": "Overrides the target attribute of the button's form owner.",
+        "id": "The element's unique identifier. See\n[MDN](https://developer.mozilla.org/en-US/docs/Web/HTML/Global_attributes/id).",
+        "isAnimatedStyleActive": "Whether the root's built-in animated styles (react-native-reanimated) are active.\nWhen `false`, the animated scale style is not applied and you can implement custom logic.",
+        "isDisabled": "True to refuse presses and show the disabled style; the button leaves the tab order on web.",
+        "isFullWidth": "True to stretch the button to the full width of its container.",
+        "isLoading": "True while the action runs: presses are refused, a spinner replaces the start icon, focus stays.",
+        "isStepUpRequired": "True to ask the person to prove who they are again, through the nearest `StepUpProvider`, before it runs.",
+        "label": "The accessible name when it must differ from the visible label.",
+        "name": "Submitted as a pair with the button's value as part of the form data.",
+        "onAction": "The work, run once the person has confirmed, with the reason when `reason` asked for one. Return a promise for\nwork that takes time: the button, and the dialog that asked, show they are busy until it settles. A rejection is\nthe app's to report (a toast); a dialog then stays open so the person can try again or cancel.",
+        "onBlur": "Handler that is called when the element loses focus.",
+        "onClick": "**Not recommended – use `onPress` instead.** `onClick` is an alias for `onPress`\nprovided for compatibility with other libraries. `onPress` provides\nadditional event details for non-mouse interactions.",
+        "onFocus": "Handler that is called when the element receives focus.",
+        "onFocusChange": "Handler that is called when the element's focus status changes.",
+        "onHoverChange": "Handler that is called when the hover state changes.",
+        "onHoverEnd": "Handler that is called when a hover interaction ends.",
+        "onHoverStart": "Handler that is called when a hover interaction starts.",
+        "onKeyDown": "Handler that is called when a key is pressed.",
+        "onKeyUp": "Handler that is called when a key is released.",
+        "onPressChange": "Handler that is called when the press state changes.",
+        "onPressEnd": "Handler that is called when a press interaction ends, either\nover the target or when the pointer leaves the target.",
+        "onPressStart": "Handler that is called when a press interaction starts.",
+        "onPressUp": "Handler that is called when a press is released over the target, regardless of\nwhether it started on the target or not.",
+        "preventFocusOnPress": "Whether to prevent focus from moving to the button when pressing it.\n\nCaution, this can make the button inaccessible and should only be used when alternative\nkeyboard interaction is provided, such as ComboBox's MenuTrigger or a NumberField's\nincrement/decrement control.",
+        "reason": "Asks why before the action runs, in a ReasonDialog (with the hold for `irreversible`); the reason reaches `onAction`.",
+        "ref": "Allows getting a ref to the component instance.\nOnce the component unmounts, React will set `ref.current` to `null`\n(or call the ref with `null` if you passed a callback ref).",
+        "render": "Overrides the default DOM element with a custom render function.\nThis allows rendering existing components with built-in styles and behaviors\nsuch as router links, animation libraries, and pre-styled components.\n\nRequirements:\n\n- You must render the expected element type (e.g. if `<button>` is expected, you cannot render an\n  `<a>`).\n- Only a single root DOM element can be rendered (no fragments).\n- You must pass through props and ref to the underlying DOM element, merging with your own prop\n  as appropriate.",
+        "shape": "The corner: the theme's own (`default`) or a full pill (`pill`). Defaults to `default`.",
+        "shortcut": "The key binding that runs this action: modifiers and one key joined by `+` (`mod+s`, `shift+/`), or a two-key\nsequence (`g o`). `mod` is Command on Apple devices and Control elsewhere.",
+        "shortcutId": "A stable id for the binding (`orders.create`), which a person's remap keys on. Defaults to `keys:<binding>`.",
+        "size": "The height, padding and text size. Defaults to `md`.",
+        "slot": "A slot name for the component. Slots allow the component to receive props from a parent\ncomponent. An explicit `null` value indicates that the local props completely override all\nprops received from a parent.",
+        "startIcon": "An element drawn before the label, on the inline-start side: an icon name or any icon element.",
+        "style": "The inline [style](https://developer.mozilla.org/en-US/docs/Web/API/HTMLElement/style) for the\nelement. A function may be provided to compute the style based on component state.",
+        "testID": "Used to locate this view in end-to-end tests.",
+        "type": "The behavior of the button when used in an HTML form.",
+        "value": "The value associated with the button's name when it's submitted with the form data.",
+        "variant": "The emphasis and colour of the button. Defaults to `primary`."
+      }
+    },
     "countdown": {
       "Countdown": {
         "className": "Styles the root.",
@@ -2212,11 +2304,12 @@
         "placement": "The side of the trigger it opens on, by reading direction. The runtime flips it when there is no room.",
         "render": "Overrides the default DOM element with a custom render function.\nThis allows rendering existing components with built-in styles and behaviors\nsuch as router links, animation libraries, and pre-styled components.\n\nRequirements:\n\n- You must render the expected element type (e.g. if `<button>` is expected, you cannot render an\n  `<a>`).\n- Only a single root DOM element can be rendered (no fragments).\n- You must pass through props and ref to the underlying DOM element, merging with your own prop\n  as appropriate.",
         "role": "The accessibility role for the dialog.",
-        "size": "The width of a side drawer: `sm` 400, `md` 560 (the default), `lg` 720 or `full`, always capped to the screen less\nthe insets. A top or bottom drawer is the full width.",
+        "size": "The old width of a side drawer, drawn at the nearest step of `width`; `width` wins when both are given.",
         "slot": "A slot name for the component. Slots allow the component to receive props from a parent\ncomponent. An explicit `null` value indicates that the local props completely override all\nprops received from a parent.",
         "snapPoints": "The heights a bottom drawer rests at, smallest first; it opens at the first. On native a drag moves between them\nand a drag down past the first dismisses; on web a press on the handle moves to the next.",
         "style": "The inline [style](https://developer.mozilla.org/en-US/docs/Web/API/HTMLElement/style) for the\nelement.",
-        "trigger": "The element that opens the drawer when pressed: a Button, or any pressable element. Leave it out for a drawer the\napp opens through `isOpen`. Focus returns to the element that opened the drawer when it closes."
+        "trigger": "The element that opens the drawer when pressed: a Button, or any pressable element. Leave it out for a drawer the\napp opens through `isOpen`. Focus returns to the element that opened the drawer when it closes.",
+        "width": "The width of a side drawer: `narrow` 400, `standard` 640 (the default), `wide` 960 or `full`, always capped to the\nscreen less the insets. A top or bottom drawer is the full width. On a phone, native draws a bottom sheet instead."
       }
     },
     "drop_zone": {
@@ -2320,6 +2413,23 @@
         "value": "The object value that this item represents. When using dynamic collections, this is set\nautomatically."
       }
     },
+    "editor_tabs": {
+      "EditorTabs": {
+        "actions": "The app's own controls at the strip's end, after \"+\": icon buttons, or a menu.",
+        "children": "The selected tab's content, drawn in its tab panel under the strip.",
+        "defaultSelectedKeys": "The ids selected at the start, for an uncontrolled collection.",
+        "emptyState": "What the area under the strip shows while no tab is open, usually an `EmptyState`.",
+        "host": "The id of the host this strip draws, one of the nearest `TabHosts`' hosts. Its tabs then offer \"Move to\" the other\nhosts, and take tabs dragged from another host's strip.",
+        "items": "The open tabs, in the order the strip draws them. The app owns the list: closing, adding and moving change it.",
+        "label": "The spoken name of the tab list. Defaults to \"Open tabs\"; name each strip when a page has two.",
+        "onAdd": "Called when the \"+\" at the strip's end is pressed; without it there is no \"+\".",
+        "onClose": "Called with a tab's id when its close button, Delete or Backspace on it, a middle click on it or its menu's Close\ncloses it. The app removes the tab and picks the next selection, `selectionAfterClose` (from `.`) choosing the\nneighbour. Without it the tabs have no close button.",
+        "onReorder": "Called with every tab's id in the new order when a tab moves within the strip: Alt (Option) with Left or Right,\nits menu's Move left or Move right, or a drag. Without it the order is fixed.",
+        "onSelectionChange": "Called with the ids now selected each time the selection changes, in the order the items are in.",
+        "ref": "Allows getting a ref to the component instance.\nOnce the component unmounts, React will set `ref.current` to `null`\n(or call the ref with `null` if you passed a callback ref).",
+        "selectedKeys": "The ids of the selected items, for a controlled collection; pair it with `onSelectionChange`."
+      }
+    },
     "emoji_picker": {
       "EmojiPicker": {
         "className": "Styles the root.",
@@ -2406,6 +2516,7 @@
     "error_page": {
       "ErrorPage": {
         "actions": "Buttons or links for the reader's next step, drawn under the description in a wrapping row.",
+        "codes": "The app's own codes and their kinds (`{ order_not_payable: \"conflict\" }`); they win over the built-in table.",
         "description": "One or two sentences: why it is so, and what to do next.",
         "error": "The thrown value; its message shows as details outside production, as `ErrorState` decides.",
         "headingLevel": "The title's place in the document outline, 1 to 6, so the page keeps one outline wherever this sits.",
@@ -2413,8 +2524,10 @@
         "id": "Used to reference react managed views from native code.",
         "isMessageShown": "Whether the error's message is shown; see `ErrorStateContractProps.isMessageShown`.",
         "onRetry": "Tries again. Given, a retry button is drawn first among the actions; while the returned promise is pending the\nbutton shows a spinner and refuses presses, so a slow reload is not sent twice.",
+        "onStep": "What the error's next step does (retry, reload, sign in, open settings). With it, the step's button is drawn in\nthe catalogue's words; a `retry` given as well takes the place of a retry step.",
         "preset": "Which failure: `forbidden`, `not-found`, `server-error` or `offline`.",
         "ref": "Allows getting a ref to the component instance.\nOnce the component unmounts, React will set `ref.current` to `null`\n(or call the ref with `null` if you passed a callback ref).",
+        "reference": "The reference support finds the failure by, shown under the message with a copy button. Defaults to the error's\nown (the envelope's `correlationId`, a request or trace id); none is shown when there is none.",
         "retryLabel": "The retry button's label; defaults to the catalogue's \"Try again\".",
         "testID": "Used to locate this view in end-to-end tests.",
         "title": "The heading, in place of the preset's own."
@@ -2423,17 +2536,20 @@
     "error_state": {
       "ErrorState": {
         "actions": "Buttons or links for the reader's next step, drawn under the description in a wrapping row.",
+        "codes": "The app's own codes and their kinds (`{ order_not_payable: \"conflict\" }`); they win over the built-in table.",
         "description": "One or two sentences: why it is so, and what to do next.",
-        "error": "The thrown value, as caught. An `Error` or a string shows its message outside production; its stack is shown\noutside production only.",
+        "error": "The thrown value, as caught. An `Error` or a string shows its message outside production; its stack is shown\noutside production only. It is also what the catalogue's words, the next step and the reference are read from.",
         "headingLevel": "The title's place in the document outline, 1 to 6, so the page keeps one outline wherever this sits.",
         "icon": "An icon in place of the reason's or kind's own, or `false` for none.",
         "id": "Used to reference react managed views from native code.",
         "isMessageShown": "Whether the error's message is shown. It defaults to true outside production and false in production, because a\nserver or driver message (a database or gateway error) is an internal the user must not read. An app whose error\ncarries text written for the user (a typed refusal's message) sets it to true.",
-        "kind": "What kind of failure it is: `unauthenticated`, `forbidden`, `not-found` or `unexpected`. Defaults to `unexpected`.",
+        "kind": "What kind of failure screen it is: `unauthenticated`, `forbidden`, `not-found` or `unexpected`; it picks the icon.\nLeft out, it follows the kind of `error` when the words are the catalogue's, else `unexpected`.",
+        "onStep": "What the error's next step does (retry, reload, sign in, open settings). With it, the step's button is drawn in\nthe catalogue's words; a `retry` given as well takes the place of a retry step.",
         "ref": "Allows getting a ref to the component instance.\nOnce the component unmounts, React will set `ref.current` to `null`\n(or call the ref with `null` if you passed a callback ref).",
+        "reference": "The reference support finds the failure by, shown under the message with a copy button. Defaults to the error's\nown (the envelope's `correlationId`, a request or trace id); none is shown when there is none.",
         "retry": "A button that tries again: its label in the app's language and what it runs. Left out, there is no button.",
         "testID": "Used to locate this view in end-to-end tests.",
-        "title": "What is the matter, in a few words. Required: it is the heading a screen reader jumps to."
+        "title": "What is the matter, in a few words: the heading a screen reader jumps to. Left out, the catalogue's words for the\nkind of `error` are the title and, unless one is given, the description."
       }
     },
     "export_dialog": {
@@ -2750,6 +2866,13 @@
         "title": "The panel's title in its header; it names the panel."
       }
     },
+    "fold_note": {
+      "FoldNote": {
+        "isShown": "True while the aside is folded to make room (`adaptiveAsidesOf`'s `foldedToMakeRoom`); each time it turns true the\nnote shows for four seconds, held while the pointer or focus is on it, and it goes when the aside comes back.",
+        "onKeepOpen": "Keep open: the app pins the aside and opens it again. The note then goes.",
+        "ref": "Allows getting a ref to the component instance.\nOnce the component unmounts, React will set `ref.current` to `null`\n(or call the ref with `null` if you passed a callback ref)."
+      }
+    },
     "footer": {
       "Footer": {
         "brand": "The brand block at the start: a logo, a line about the shop, social links.",
@@ -2947,11 +3070,51 @@
         "values": "The raw values, such as each order's total; non-numbers are left out."
       }
     },
+    "hold_confirm_dialog": {
+      "HoldConfirmDialog": {
+        "animation": "Animation configuration for content\n- `false` or `\"disabled\"`: Disable all animations\n- `true` or `undefined`: Use default animations\n- `object`: Custom animation configuration",
+        "aria-describedby": "Identifies the element (or elements) that describes the object.",
+        "aria-details": "Identifies the element (or elements) that provide a detailed, extended description for the\nobject.",
+        "aria-label": "Defines a string value that labels the current element.",
+        "aria-labelledby": "Identifies the element (or elements) that labels the current element.",
+        "cancelLabel": "The cancel button's words. Defaults to the catalogue's \"Cancel\". It takes focus first.",
+        "children": "Anything more the decision needs, shown above the fields.",
+        "className": "The CSS [className](https://developer.mozilla.org/en-US/docs/Web/API/Element/className) for the\nelement.",
+        "confirmLabel": "The words on the hold button, the verb again: \"Delete project\".",
+        "defaultOpen": "The starting open state, for an uncontrolled overlay. Native's own name for it is `isDefaultOpen`.",
+        "description": "What is lost, read out with the dialog: \"Its orders and invoices are deleted for good.\".",
+        "forceMount": "Whether to force mount the component in the DOM\nUseful for animation purposes when component needs to be present but hidden",
+        "holdDuration": "How long the button is held, in milliseconds. Defaults to 1500.",
+        "id": "The element's unique identifier. See\n[MDN](https://developer.mozilla.org/en-US/docs/Web/HTML/Global_attributes/id).",
+        "isDismissable": "True, the default, to close the overlay on a press outside it (the backdrop on a modal, a drawer and a dialog).\nSet false for a step the user must finish, and give the content its own close control.",
+        "isEntering": "Whether the dialog is currently performing an entry animation. Focus is not moved into the\ndialog until the animation completes, since moving the screen reader cursor may cause scrolling\nthat interrupts the animation.",
+        "isKeyboardDismissDisabled": "True to keep the Escape key from closing the overlay. It is for a flow with unsaved work or a nested overlay\nopen, so set it only with `isDismissable` false or a close control in reach. Native has no Escape key, so it\nstays unread there unless a component's own page says it maps to the Android back button.",
+        "isLoading": "True while the confirmed work runs: the hold button shows it is busy, and nothing closes the dialog.",
+        "isOpen": "The open state, for a controlled overlay; pair it with `onOpenChange`.",
+        "name": "The name the person must type: the thing's name, or the count of a selection.",
+        "nameLabel": "The label of the name field. Defaults to the catalogue's `Type \"{name}\" to confirm`.",
+        "onCancel": "Called when the person refuses: the cancel button, Escape or the Android back button.",
+        "onConfirm": "Called once the hold completes, with the reason when one was asked. Return a promise to keep the dialog open and\nbusy until it settles: it closes when the promise resolves and stays open when it rejects. Returning `false` keeps\nit open, as in the AlertDialog.",
+        "onOpenChange": "Called with the new state each time the overlay opens or closes, from its trigger, a dismissal or the app.",
+        "reason": "Asks why as well, with the reason handed to `onConfirm`; left out, no reason is asked.",
+        "render": "Overrides the default DOM element with a custom render function.\nThis allows rendering existing components with built-in styles and behaviors\nsuch as router links, animation libraries, and pre-styled components.\n\nRequirements:\n\n- You must render the expected element type (e.g. if `<button>` is expected, you cannot render an\n  `<a>`).\n- Only a single root DOM element can be rendered (no fragments).\n- You must pass through props and ref to the underlying DOM element, merging with your own prop\n  as appropriate.",
+        "slot": "A slot name for the component. Slots allow the component to receive props from a parent\ncomponent. An explicit `null` value indicates that the local props completely override all\nprops received from a parent.",
+        "style": "The inline [style](https://developer.mozilla.org/en-US/docs/Web/API/HTMLElement/style) for the\nelement.",
+        "testID": "Used to locate this view in end-to-end tests.",
+        "title": "The question, naming the thing: \"Delete the project Acme?\". It names the dialog."
+      }
+    },
     "holo_card": {
       "HoloCard": {
         "children": "The content drawn on the card.",
         "isStill": "True to hold the card still with no sheen.",
         "maxTilt": "The most the card tilts, in degrees; 10 by default."
+      }
+    },
+    "hooks": {
+      "StepUpProvider": {
+        "children": "The app the provider wraps.",
+        "onStepUp": "The product's own step-up: it opens the product's sign-in and resolves true once the person proved who they are."
       }
     },
     "hover_card": {
@@ -3039,6 +3202,21 @@
         "variant": "The emphasis and colour of the button. Defaults to `primary`."
       }
     },
+    "identity_check_dialog": {
+      "IdentityCheckDialog": {
+        "codeDestination": "Where the code went, masked by the app: \"s•••@example.com\". Left out, the dialog says only that it was sent.",
+        "codeLength": "How many characters the code has. Defaults to 6.",
+        "defaultOpen": "The starting open state, for an uncontrolled overlay. Native's own name for it is `isDefaultOpen`.",
+        "description": "What the person is about to do, under the title: \"Refund SAR 420 to the card ending 4242.\".",
+        "isOpen": "The open state, for a controlled overlay; pair it with `onOpenChange`.",
+        "onCancel": "Called when the person gives up: the cancel button, Escape or the Android back button.",
+        "onConfirmed": "Called once the person has proved it is them; the dialog then closes.",
+        "onOpenChange": "Called with the new state each time the overlay opens or closes, from its trigger, a dismissal or the app.",
+        "onPasskey": "Runs the passkey ceremony; true when it proved the person. Given, the dialog offers the passkey first.",
+        "onSendCode": "Sends a code to the person's email; given with `onVerifyCode`, the dialog offers the code.",
+        "onVerifyCode": "Checks a typed code; true when it matches."
+      }
+    },
     "illustration": {
       "Illustration": {
         "alt": "The drawing's spoken description; without it the drawing is decoration, hidden from assistive tech.",
@@ -3116,6 +3294,20 @@
         "result": "The counts and problems to show."
       }
     },
+    "inline_confirm": {
+      "InlineConfirm": {
+        "cancelLabel": "The cancel button's words. Defaults to the catalogue's \"Cancel\". It takes focus first.",
+        "className": "Classes for the panel that holds the question, merged after its own.",
+        "confirmLabel": "The confirm button's words, the verb again: \"Discard\".",
+        "description": "What confirming loses, read out with the question: \"Your edits to this order will be lost.\".",
+        "isLoading": "True while the confirmed work runs: the confirm button shows it is busy, and nothing closes the question.",
+        "isOpen": "True while the question shows.",
+        "onCancel": "Called on cancel, and on Escape on web.",
+        "onConfirm": "Called on confirm. Return a promise for work that takes time: the confirm button shows it is busy until it\nsettles, and the app closes the question when it resolves.",
+        "title": "The question, worded as a decision: \"Discard your changes?\". It names the question for assistive technology.",
+        "tone": "`danger`, the default, draws the confirm button red; `default` draws it as the primary button."
+      }
+    },
     "inline_edit": {
       "InlineEdit": {
         "accessibilityLabel": "The field's spoken name when `label` is not a string.",
@@ -3136,6 +3328,21 @@
         "saveLabel": "The spoken name of the save button. Defaults to the `ui` catalogue's \"Save\".",
         "validate": "Checks the draft before it is saved; a message keeps the editor open and shows it as the error.",
         "value": "The current value, for a controlled field; pair it with `onChange`."
+      }
+    },
+    "inline_error": {
+      "InlineError": {
+        "background": "Background layer rendered behind the alert surface.\n- `undefined` (default): renders `Alert.Background` when the active\n  library theme registers default background content (e.g. `glass`);\n  otherwise no layer\n- custom node: replaces the default layer entirely (wrap content in\n  `Alert.Background` to keep the absolute-fill and clipping)\n- `null`: removes the background layer",
+        "className": "Additional CSS classes",
+        "codes": "The app's own codes and their kinds (`{ order_not_payable: \"conflict\" }`); they win over the built-in table.",
+        "description": "The detail in place of the catalogue's.",
+        "error": "The caught value: a refusal, an envelope, an HTTP or network error, or anything thrown.",
+        "icon": "An icon in place of the tone's own, or `false` for none. Left out, the tone's icon is drawn.",
+        "id": "Used to reference react managed views from native code.\nUnique identifier for the alert. Auto-generated when not provided.",
+        "onStep": "What the next step does (retry, reload, sign in, open settings); without it no step button is drawn.",
+        "render": "Overrides the default DOM element with a custom render function.\nThis allows rendering existing components with built-in styles and behaviors\nsuch as router links, animation libraries, and pre-styled components.\n\nRequirements:\n\n* You must render the expected element type (e.g. if `<button>` is expected, you cannot render an `<a>`).\n* Only a single root DOM element can be rendered (no fragments).\n* You must pass through props and ref to the underlying DOM element, merging with your own prop as appropriate.",
+        "testID": "Used to locate this view in end-to-end tests.",
+        "title": "The words of the kind in place of the catalogue's, when the app has better ones."
       }
     },
     "inline_loading": {
@@ -4083,6 +4290,26 @@
         "label": "The landmark's name; defaults to the catalogue's \"Main navigation\". Name it when a page has two."
       }
     },
+    "navigation_rail": {
+      "NavigationRail": {
+        "Item": {
+          "badge": "A count or short flag after the label, for example unread items; `0` and an empty string draw nothing.",
+          "className": "Extra classes for the 40 px button.",
+          "href": "Where the entry leads: an app path for the router, or an absolute URL. Left out, the entry only groups its `children`.",
+          "icon": "An icon drawn before the label: an icon name or any icon element.",
+          "isCurrent": "True for the entry the user is on; it is drawn selected and marked `aria-current=\"page\"` (an ancestor is `true` too).",
+          "isDisabled": "True to show the entry but refuse it, by pointer, touch and keyboard.",
+          "label": "The text of the entry; it is also its accessible name.",
+          "onPress": "Called when the entry is chosen, before `href` is followed; an entry with only this is a press-only link.",
+          "shortcut": "The key binding (`g o`, `mod+1`) that follows the entry while it is mounted, shown in its tooltip (ADR 0508)."
+        },
+        "endContent": "A node at the logical end of the bar, after its main content.",
+        "items": "The places, in order, up to nine: each is an icon button named by its `label`, with its `badge`, `shortcut` and\n`isCurrent`. A heading (children, no `href` or `onPress`) is a rule before its places. A place whose `children`\nhold the current page is marked current too; its children are pages, which the rail does not draw.",
+        "label": "The spoken name of the region, for example \"Main navigation\"; required when the page holds two of its kind.",
+        "ref": "Allows getting a ref to the component instance.\nOnce the component unmounts, React will set `ref.current` to `null`\n(or call the ref with `null` if you passed a callback ref).",
+        "startContent": "A node at the logical start of the bar, before its main content."
+      }
+    },
     "network_graph": {
       "NetworkGraph": {
         "height": "The plot's height in pixels; 320 by default.",
@@ -4585,6 +4812,72 @@
         "testID": "Used to locate this view in end-to-end tests."
       }
     },
+    "press_again_button": {
+      "PressAgainButton": {
+        "animation": "Animation configuration for scale and highlight feedback",
+        "aria-controls": "Identifies the element (or elements) whose contents or presence are controlled by the current\nelement.",
+        "aria-current": "Indicates whether this element represents the current item within a container or set of related\nelements.",
+        "aria-describedby": "Identifies the element (or elements) that describes the object.",
+        "aria-details": "Identifies the element (or elements) that provide a detailed, extended description for the\nobject.",
+        "aria-disabled": "Indicates whether the element is disabled to users of assistive technology.",
+        "aria-expanded": "Indicates whether the element, or another grouping element it controls, is currently expanded\nor collapsed.",
+        "aria-haspopup": "Indicates the availability and type of interactive popup element, such as menu or dialog, that\ncan be triggered by an element.",
+        "aria-keyshortcuts": "The keys that run this button when the app binds them itself (`\"Control+K Meta+K\"`), announced to screen\nreaders. A `shortcut` or `action` binding announces its own keys and wins over this (STA-3480).",
+        "aria-labelledby": "Identifies the element (or elements) that labels the current element.",
+        "aria-pressed": "Indicates the current \"pressed\" state of toggle buttons.",
+        "armedLabel": "The label while armed, for example \"Press again to discard\". Defaults to the catalogue's \"Press again to confirm\".",
+        "asChild": "When `true`, merges press behavior and animated scale onto the single child (Slot pattern).\nThe child must be one React element. Uses `Animated.createAnimatedComponent(Slot.Pressable)` internally.",
+        "autoFocus": "Whether the element should receive focus on render.",
+        "background": "Background layer rendered behind the button surface.\n- `undefined` (default): renders `Button.Background` for the `secondary`\n  and `tertiary` variants when the active library theme registers\n  default background content (e.g. `glass`); otherwise no layer\n- custom node: replaces the default layer entirely\n- `null`: removes the background layer",
+        "children": "The visible label, usually a string; it is also the accessible name unless `label` is given.",
+        "className": "The CSS [className](https://developer.mozilla.org/en-US/docs/Web/API/Element/className) for the\nelement. A function may be provided to compute the class based on component state.",
+        "endIcon": "An element drawn after the label, on the inline-end side: an icon name or any icon element.",
+        "excludeFromTabOrder": "Whether to exclude the element from the sequential tab order. If true,\nthe element will not be focusable via the keyboard by tabbing. This should\nbe avoided except in rare scenarios where an alternative means of accessing\nthe element or its functionality via the keyboard is available.",
+        "feedbackVariant": "Feedback variant that renders Scale + Highlight compound parts",
+        "form": "The `<form>` element to associate the button with.\nThe value of this attribute must be the id of a `<form>` in the same document.\nSee [MDN](https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/button#form).",
+        "formAction": "The URL that processes the information submitted by the button.\nOverrides the action attribute of the button's form owner.",
+        "formEncType": "Indicates how to encode the form data that is submitted.",
+        "formMethod": "Indicates the HTTP method used to submit the form.",
+        "formNoValidate": "Indicates that the form is not to be validated when it is submitted.",
+        "formTarget": "Overrides the target attribute of the button's form owner.",
+        "id": "The element's unique identifier. See\n[MDN](https://developer.mozilla.org/en-US/docs/Web/HTML/Global_attributes/id).",
+        "isAnimatedStyleActive": "Whether the root's built-in animated styles (react-native-reanimated) are active.\nWhen `false`, the animated scale style is not applied and you can implement custom logic.",
+        "isDisabled": "True to refuse presses and show the disabled style; the button leaves the tab order on web.",
+        "isFullWidth": "True to stretch the button to the full width of its container.",
+        "isLoading": "True while the action runs: presses are refused, a spinner replaces the start icon, focus stays.",
+        "label": "The accessible name when it must differ from the visible label.",
+        "name": "Submitted as a pair with the button's value as part of the form data.",
+        "onBlur": "Handler that is called when the element loses focus.",
+        "onClick": "**Not recommended – use `onPress` instead.** `onClick` is an alias for `onPress`\nprovided for compatibility with other libraries. `onPress` provides\nadditional event details for non-mouse interactions.",
+        "onConfirm": "Called on the second press. Return a promise for work that takes time: the button shows it is busy and refuses\npresses until it settles.",
+        "onFocus": "Handler that is called when the element receives focus.",
+        "onFocusChange": "Handler that is called when the element's focus status changes.",
+        "onHoverChange": "Handler that is called when the hover state changes.",
+        "onHoverEnd": "Handler that is called when a hover interaction ends.",
+        "onHoverStart": "Handler that is called when a hover interaction starts.",
+        "onKeyDown": "Handler that is called when a key is pressed.",
+        "onKeyUp": "Handler that is called when a key is released.",
+        "onPressChange": "Handler that is called when the press state changes.",
+        "onPressEnd": "Handler that is called when a press interaction ends, either\nover the target or when the pointer leaves the target.",
+        "onPressStart": "Handler that is called when a press interaction starts.",
+        "onPressUp": "Handler that is called when a press is released over the target, regardless of\nwhether it started on the target or not.",
+        "preventFocusOnPress": "Whether to prevent focus from moving to the button when pressing it.\n\nCaution, this can make the button inaccessible and should only be used when alternative\nkeyboard interaction is provided, such as ComboBox's MenuTrigger or a NumberField's\nincrement/decrement control.",
+        "ref": "Allows getting a ref to the component instance.\nOnce the component unmounts, React will set `ref.current` to `null`\n(or call the ref with `null` if you passed a callback ref).",
+        "render": "Overrides the default DOM element with a custom render function.\nThis allows rendering existing components with built-in styles and behaviors\nsuch as router links, animation libraries, and pre-styled components.\n\nRequirements:\n\n- You must render the expected element type (e.g. if `<button>` is expected, you cannot render an\n  `<a>`).\n- Only a single root DOM element can be rendered (no fragments).\n- You must pass through props and ref to the underlying DOM element, merging with your own prop\n  as appropriate.",
+        "shape": "The corner: the theme's own (`default`) or a full pill (`pill`). Defaults to `default`.",
+        "shortcut": "The key binding that runs this action: modifiers and one key joined by `+` (`mod+s`, `shift+/`), or a two-key\nsequence (`g o`). `mod` is Command on Apple devices and Control elsewhere.",
+        "shortcutId": "A stable id for the binding (`orders.create`), which a person's remap keys on. Defaults to `keys:<binding>`.",
+        "size": "The height, padding and text size. Defaults to `md`.",
+        "slot": "A slot name for the component. Slots allow the component to receive props from a parent\ncomponent. An explicit `null` value indicates that the local props completely override all\nprops received from a parent.",
+        "startIcon": "An element drawn before the label, on the inline-start side: an icon name or any icon element.",
+        "style": "The inline [style](https://developer.mozilla.org/en-US/docs/Web/API/HTMLElement/style) for the\nelement. A function may be provided to compute the style based on component state.",
+        "testID": "Used to locate this view in end-to-end tests.",
+        "timeout": "How long it stays armed, in milliseconds. Defaults to 4000.",
+        "type": "The behavior of the button when used in an HTML form.",
+        "value": "The value associated with the button's name when it's submitted with the form data.",
+        "variant": "The emphasis and colour of the button. Defaults to `primary`."
+      }
+    },
     "press_feedback": {
       "PressFeedback": {
         "animation": "Animation configuration for the root component.\n\n- Leave `undefined` or `true` for the default built-in scale animation.\n- Provide an object with `scale` to customize the built-in scale:\n  ```tsx\n  <PressableFeedback animation={{ scale: { value: 0.97 } }}>\n    {content}\n  </PressableFeedback>\n  ```\n- Set to `false` or `\"disabled\"` to disable the built-in scale (use when applying\n  scale via `PressableFeedback.Scale` on a specific child instead).\n- Set to `'disable-all'` to cascade-disable all animations including children.",
@@ -5025,6 +5318,47 @@
         "onChange": "Called with the new state when pressed."
       }
     },
+    "reason_dialog": {
+      "ReasonDialog": {
+        "animation": "Animation configuration for content\n- `false` or `\"disabled\"`: Disable all animations\n- `true` or `undefined`: Use default animations\n- `object`: Custom animation configuration",
+        "aria-describedby": "Identifies the element (or elements) that describes the object.",
+        "aria-details": "Identifies the element (or elements) that provide a detailed, extended description for the\nobject.",
+        "aria-label": "Defines a string value that labels the current element.",
+        "aria-labelledby": "Identifies the element (or elements) that labels the current element.",
+        "cancelLabel": "The cancel button's words. Defaults to the catalogue's \"Cancel\".",
+        "children": "Anything more the decision needs, shown under the description: a field to type a name into, say.",
+        "className": "The CSS [className](https://developer.mozilla.org/en-US/docs/Web/API/Element/className) for the\nelement.",
+        "confirmLabel": "The label of the button that agrees, in the app's language, for example \"Delete project\".",
+        "defaultOpen": "The starting open state, for an uncontrolled overlay. Native's own name for it is `isDefaultOpen`.",
+        "description": "What the decision does, read out with the dialog; text, because it is what the dialog is described by.",
+        "forceMount": "Whether to force mount the component in the DOM\nUseful for animation purposes when component needs to be present but hidden",
+        "icon": "An icon in place of the tone's own, or `false` for none. Left out, the tone's icon is drawn.",
+        "id": "The element's unique identifier. See\n[MDN](https://developer.mozilla.org/en-US/docs/Web/HTML/Global_attributes/id).",
+        "isDismissable": "True, the default, to close the overlay on a press outside it (the backdrop on a modal, a drawer and a dialog).\nSet false for a step the user must finish, and give the content its own close control.",
+        "isEntering": "Whether the dialog is currently performing an entry animation. Focus is not moved into the\ndialog until the animation completes, since moving the screen reader cursor may cause scrolling\nthat interrupts the animation.",
+        "isKeyboardDismissDisabled": "True to keep the Escape key from closing the overlay. It is for a flow with unsaved work or a nested overlay\nopen, so set it only with `isDismissable` false or a close control in reach. Native has no Escape key, so it\nstays unread there unless a component's own page says it maps to the Android back button.",
+        "isLoading": "True while the decision's work runs: the confirming button shows it is busy, and neither cancel, Escape nor a\npress outside closes the dialog.",
+        "isOpen": "The open state, for a controlled overlay; pair it with `onOpenChange`.",
+        "name": "The name to type before the confirm button works, for a change that cannot be undone: \"Acme\".",
+        "nameLabel": "The label of the name field. Defaults to the catalogue's `Type \"{name}\" to confirm`.",
+        "onCancel": "Called when the user refuses: the cancel button, Escape or the Android back button, or a press outside.",
+        "onConfirm": "Called with the reason, trimmed (empty when an optional reason was left out), once the reason passes its rule.\nRecord it in the audit log here. Return a promise to keep the dialog open and busy until it settles: it closes\nwhen the promise resolves and stays open when it rejects.",
+        "onOpenChange": "Called with the new state each time the overlay opens or closes, from its trigger, a dismissal or the app.",
+        "reason": "How the reason is asked: its label, hint, whether it is required (the default) and its lengths.",
+        "render": "Overrides the default DOM element with a custom render function.\nThis allows rendering existing components with built-in styles and behaviors\nsuch as router links, animation libraries, and pre-styled components.\n\nRequirements:\n\n- You must render the expected element type (e.g. if `<button>` is expected, you cannot render an\n  `<a>`).\n- Only a single root DOM element can be rendered (no fragments).\n- You must pass through props and ref to the underlying DOM element, merging with your own prop\n  as appropriate.",
+        "slot": "A slot name for the component. Slots allow the component to receive props from a parent\ncomponent. An explicit `null` value indicates that the local props completely override all\nprops received from a parent.",
+        "style": "The inline [style](https://developer.mozilla.org/en-US/docs/Web/API/HTMLElement/style) for the\nelement.",
+        "testID": "Used to locate this view in end-to-end tests.",
+        "title": "The question, required: it names the dialog for assistive technology, so word it as a decision.",
+        "tone": "The kind of message. Defaults to `default`; `danger` and `warning` are announced at once."
+      },
+      "ReasonField": {
+        "onChange": "Called with each change of the text.",
+        "problem": "Why the reason was refused, once the person tried to confirm; drawn as the field's error.",
+        "rule": "How the reason is asked: its label, hint, whether it is required and its lengths.",
+        "value": "The reason typed so far."
+      }
+    },
     "reasoning": {
       "Reasoning": {
         "className": "Styles the root.",
@@ -5114,8 +5448,9 @@
         "onRunCheck": "Runs the requirement's automatic check.",
         "onStart": "Starts a requirement that is not started.",
         "placement": "The side of the trigger it opens on, by reading direction. The runtime flips it when there is no room.",
-        "size": "The width of a side drawer: `sm` 400, `md` 560 (the default), `lg` 720 or `full`, always capped to the screen less\nthe insets. A top or bottom drawer is the full width.",
-        "snapPoints": "The partial sizes it rests at, smallest first: pixels (points on native) or a share as `\"50%\"`. It opens at the\nfirst, a swipe moves through them (several in one swipe) and the full size is always the last stop, so it is not\nlisted."
+        "size": "The old width of a side drawer, drawn at the nearest step of `width`; `width` wins when both are given.",
+        "snapPoints": "The partial sizes it rests at, smallest first: pixels (points on native) or a share as `\"50%\"`. It opens at the\nfirst, a swipe moves through them (several in one swipe) and the full size is always the last stop, so it is not\nlisted.",
+        "width": "The width of a side drawer: `narrow` 400, `standard` 640 (the default), `wide` 960 or `full`, always capped to the\nscreen less the insets. A top or bottom drawer is the full width. On a phone, native draws a bottom sheet instead."
       }
     },
     "requirements_center": {
@@ -5201,6 +5536,65 @@
         "onChange": "Called with the new value each time the user changes it.",
         "placeholder": "Hint text inside the empty editor.",
         "value": "The current value, for a controlled field; pair it with `onChange`."
+      }
+    },
+    "route_drawer": {
+      "DrawerUrlProvider": {
+        "children": "The tree whose drawers keep their step and stacked layers in the address.",
+        "url": "The adapter over the app's router, or `useHistoryDrawerUrl()` on a page with none."
+      },
+      "OverlayDrawer": {
+        "children": "The drawer's content, usually a `ResourceDrawer`.",
+        "isForm": "True when the drawer holds a form: below 900 px it opens at its full height instead of resting part way, and below\n640 px it fills the screen.",
+        "isOpen": "Whether the drawer is open; it animates in and out as this changes.",
+        "kind": "What the drawer shows (`invoice`, `guardian`): a width the person sets by the resize edge or the width menu is\nremembered under it in this browser. Drawers without a kind share their step's width.",
+        "label": "The accessible name when the content has no title; a `ResourceDrawer` title names it otherwise.",
+        "onExited": "Called after the exit animation has finished: navigate away or unmount here.",
+        "onOpenChange": "Called with false once a close is decided (Close, Escape, a press outside, a swipe, ⌘[ or `requestClose`).",
+        "preview": "A live preview beside the drawer (an email, a page, a widget). From 1024 px it fills the screen on the page side\nof the drawer with no scrim, so the person sees the result while editing; narrower windows show the drawer alone.",
+        "previewLabel": "The accessible name of the preview, in the app's language. Defaults to \"Preview\".",
+        "size": "The old width it opens at, drawn at the nearest step: `narrow` (560 px) and `standard` (760 px) as `standard`\n(640 px), `wide` (1040 px) as `wide` (960 px). `width` wins when both are given.",
+        "width": "The width it opens at: `narrow` (400 px), `standard` (640 px, the default), `wide` (960 px) or `full`. The width\nmenu in a `ResourceDrawer`'s head, the W key and the resize edge change it. The third layer of a stack is always\n`full`, and below 900 px the drawer is a bottom sheet whatever its width."
+      },
+      "ResourceDrawer": {
+        "backLabel": "The name of the Back button. Defaults to \"Back\" in the app's language.",
+        "cancelLabel": "The words of the Cancel button. Defaults to \"Cancel\" in the app's language.",
+        "children": "The body, the one part that scrolls.",
+        "chips": "Chips under the title: a status, a type, a count.",
+        "closeLabel": "The name of the Close button. Defaults to \"Close\" in the app's language.",
+        "footerStart": "Content at the footer's start, such as \"Step 2 of 3\".",
+        "headerActions": "Extra header controls, before the width menu and Close: a `RecordPager` first (\"1 of 5\"), then a menu of more\nactions.",
+        "hideCancel": "True to leave the Cancel button out of the footer.",
+        "notice": "One notice under the header, for what the person should know before acting: a newer version with a Reload action,\nan expiry, a read-only record. Put one `Alert` in it; the band is a polite live region, so the notice is read out\nwhen it appears.",
+        "onBack": "The header's Back for a stepped drawer (the previous step). A stacked layer shows Back without it, and Back then\ncloses the layer (asking first when it holds edits).",
+        "primary": "The one primary action, last in the footer; ⌘↵ presses it.",
+        "secondary": "Secondary actions, before the primary.",
+        "subtitle": "A short line under the title (a number, a date, who owns it).",
+        "title": "The title, a level-2 heading that names the drawer.",
+        "toolbar": "A band pinned under the header, above the scrolling body: steps, tabs or a filter."
+      },
+      "RouteDrawer": {
+        "children": "The drawer's content, usually a `ResourceDrawer`.",
+        "isForm": "True when the drawer holds a form: below 900 px it opens at its full height instead of resting part way, and below\n640 px it fills the screen.",
+        "kind": "What the drawer shows (`invoice`, `guardian`): a width the person sets by the resize edge or the width menu is\nremembered under it in this browser. Drawers without a kind share their step's width.",
+        "label": "The accessible name when the content has no title; a `ResourceDrawer` title names it otherwise.",
+        "onClose": "Called after the drawer has closed and its exit animation has played: navigate to the route under it here,\nreplacing the entry (`navigate(\"..\", { replace: true })`), so Back does not reopen what was just closed.",
+        "preview": "A live preview beside the drawer (an email, a page, a widget). From 1024 px it fills the screen on the page side\nof the drawer with no scrim, so the person sees the result while editing; narrower windows show the drawer alone.",
+        "previewLabel": "The accessible name of the preview, in the app's language. Defaults to \"Preview\".",
+        "size": "The old width it opens at, drawn at the nearest step: `narrow` (560 px) and `standard` (760 px) as `standard`\n(640 px), `wide` (1040 px) as `wide` (960 px). `width` wins when both are given.",
+        "width": "The width it opens at: `narrow` (400 px), `standard` (640 px, the default), `wide` (960 px) or `full`. The width\nmenu in a `ResourceDrawer`'s head, the W key and the resize edge change it. The third layer of a stack is always\n`full`, and below 900 px the drawer is a bottom sheet whatever its width."
+      },
+      "StackedDrawer": {
+        "children": "The drawer's content, usually a `ResourceDrawer`.",
+        "id": "The layer's id, unique among the layers of the drawer it is declared in, made of letters, digits, `-` and `_`\n(it is written into the address, where a dot separates the layers).",
+        "isForm": "True when the drawer holds a form: below 900 px it opens at its full height instead of resting part way, and below\n640 px it fills the screen.",
+        "kind": "What the drawer shows (`invoice`, `guardian`): a width the person sets by the resize edge or the width menu is\nremembered under it in this browser. Drawers without a kind share their step's width.",
+        "label": "The accessible name when the content has no title; a `ResourceDrawer` title names it otherwise.",
+        "onExited": "Called after the exit animation has finished: navigate away or unmount here.",
+        "preview": "A live preview beside the drawer (an email, a page, a widget). From 1024 px it fills the screen on the page side\nof the drawer with no scrim, so the person sees the result while editing; narrower windows show the drawer alone.",
+        "previewLabel": "The accessible name of the preview, in the app's language. Defaults to \"Preview\".",
+        "size": "The old width it opens at, drawn at the nearest step: `narrow` (560 px) and `standard` (760 px) as `standard`\n(640 px), `wide` (1040 px) as `wide` (960 px). `width` wins when both are given.",
+        "width": "The width it opens at: `narrow` (400 px), `standard` (640 px, the default), `wide` (960 px) or `full`. The width\nmenu in a `ResourceDrawer`'s head, the W key and the resize edge change it. The third layer of a stack is always\n`full`, and below 900 px the drawer is a bottom sheet whatever its width."
       }
     },
     "route_progress": {
@@ -5728,6 +6122,53 @@
         "value": "The value, for a controlled cell."
       }
     },
+    "settings_page": {
+      "SettingsPage": {
+        "Nav": {
+          "className": "Classes of the `nav`, from the page's breakpoint table (it hides the menu below the breakpoint).",
+          "currentId": "The id of the current section, drawn selected; undefined when none is.",
+          "groups": "The groups to draw.",
+          "label": "The landmark's spoken name.",
+          "onEntryClick": "Sees every click on an entry first (capture phase); it may `preventDefault()` to hold the navigation back.",
+          "onLinkRef": "Receives each entry's element by section id (null when it unmounts), so the page can follow it later.",
+          "routing": "How each entry links."
+        },
+        "actions": "Actions at the end of the content header, before the close button, for example a \"History\" button.",
+        "breadcrumbs": "The trail slot at the top of the content, usually a `Breadcrumbs` (\"Project / Settings / General\").",
+        "children": "The current section's content.",
+        "closeLabel": "The close button's accessible name. Defaults to the `ui` catalogue's \"Close settings\".",
+        "collapseBelow": "The breakpoint under which the frame collapses; AppShell defaults to `md` and TwoColumnLayout to `lg`.",
+        "confirmLeave": "The app's own leave question, resolving true to drop the changes. Left out, the page asks through its own\n`LeaveConfirmation` with the words below.",
+        "defaultSectionId": "The first section shown when nothing else picks one (no `sectionId`, no matching fragment). Defaults to the first section.",
+        "description": "One line under the title, for example what the section controls.",
+        "discardLabel": "The discard button's text. Defaults to the SaveBar's own \"Discard\".",
+        "footerNote": "A muted note under the content, for example \"Shared with the project's members.\".",
+        "groups": "The side menu: groups of sections, in order. The last group is usually the `danger` one.",
+        "id": "Used to reference react managed views from native code.",
+        "isDirty": "True while the current section holds unsaved changes: the save bar shows and every way out asks first.",
+        "isSaveDisabled": "True to refuse Save, for example while the form is invalid.",
+        "isSaving": "True while a save runs that the bar did not start.",
+        "leaveDescription": "What leaving costs. Defaults to the `ui` catalogue's sentence.",
+        "leaveLabel": "The button that leaves and drops the changes. Defaults to the `ui` catalogue's \"Discard changes\".",
+        "leaveTitle": "The leave question. Defaults to the `ui` catalogue's \"Discard unsaved changes?\".",
+        "navLabel": "The spoken name of the side menu's `nav` landmark. Defaults to the `ui` catalogue's \"Settings sections\".",
+        "onClose": "Closes the settings page; given, the page draws a close button and Escape presses it (through the guard).",
+        "onDiscard": "Drops the changes: called by Discard and when the person confirms leaving a dirty section.",
+        "onSave": "Saves the changes; a returned promise keeps Save busy. Left out, the page draws no save bar (settings that save at once).",
+        "onSectionChange": "Called with the new section's id once a change is allowed (the guard passed).",
+        "ref": "Receives the guard as a `LeaveConfirmationHandle`, so the app's router blocker (React Router's `useBlocker`, a\nnative `beforeRemove` listener) asks the same question before a route change the page did not start.",
+        "routing": "How a section becomes a link: `hash` (the default) makes it `#<id>` and the page follows the fragment, back and\nforward buttons included; `route` follows each section's `href` through the app's router, and the app passes\nthe current section as `sectionId` from its route.",
+        "saveLabel": "The save button's text. Defaults to the SaveBar's own \"Save\".",
+        "saveMessage": "The save bar's message. Defaults to the `ui` catalogue's \"Changes wait for Save\".",
+        "search": "The settings search above the menu, for example a `SearchField`. The app filters `groups` itself.",
+        "sectionId": "The current section's id, when the app controls it (always in `route` routing).",
+        "sectionPickerLabel": "The label of the section picker that replaces the menu at narrow widths. Defaults to the `ui` catalogue's \"Section\".",
+        "stayLabel": "The button that stays. Defaults to the `ui` catalogue's \"Keep editing\".",
+        "switcher": "The scope or project switcher above the menu, for example a `Select` of the person's projects.",
+        "testID": "Used to locate this view in end-to-end tests.",
+        "title": "The page's `h1`, usually the current section's name (\"General\")."
+      }
+    },
     "setup_guide": {
       "SetupGuide": {
         "animation": "Animation configuration for surface\n- `\"disable-all\"`: Disable all animations including children\n- `undefined`: Use default animations",
@@ -5825,13 +6266,16 @@
         "aria-details": "Identifies the element (or elements) that provide a detailed, extended description for the\nobject.",
         "aria-labelledby": "Identifies the element (or elements) that labels the current element.",
         "backdrop": "The backdrop's look: `opaque` (the default), `blur` or `transparent`.",
+        "backdropClassName": "Classes added to HeroUI's backdrop layer, the full-screen layer behind the panel (a scrim of its own).",
         "backgroundClassName": "Additional CSS class for the background",
         "children": "The sheet's parts, usually a header, a body and a footer; any element is allowed.",
         "className": "The CSS [className](https://developer.mozilla.org/en-US/docs/Web/API/Element/className) for the\nelement.",
         "confirmShortcut": "The binding of `onConfirm`. Defaults to `mod+enter`.",
         "containerClassName": "Additional CSS class for the container",
+        "contentClassName": "Classes added to the panel's frame, which holds a side sheet's width and a bottom sheet's height.",
         "contentContainerClassName": "Additional CSS class for the content container",
         "contentContainerProps": "Props for the content container",
+        "contentStyle": "Inline style of the panel's frame, for a width or a height worked out while the page runs.",
         "defaultOpen": "The starting open state, for an uncontrolled overlay. Native's own name for it is `isDefaultOpen`.",
         "handleClassName": "Additional CSS class for the handle",
         "handleIndicatorClassName": "Additional CSS class for the handle indicator",
@@ -5840,6 +6284,7 @@
         "isDismissable": "True, the default, to close on a press outside, Escape or a swipe away. False keeps it open until a close control\ninside it is pressed.",
         "isOpen": "The open state, for a controlled overlay; pair it with `onOpenChange`.",
         "label": "The accessible name for a sheet that has no `Sheet.Title`; with a title, the title names it.",
+        "onAnimationEnd": "Called when the sheet has finished entering (`true`) or exiting (`false`).",
         "onConfirm": "The drawer's primary action, run by `confirmShortcut` (Mod+Enter by default) while it is the topmost overlay. Page\nshortcuts pause while any drawer is open (ADR 0508). Web only today.",
         "onOpenChange": "Called with the new state each time the overlay opens or closes, from its trigger, a dismissal or the app.",
         "placement": "The edge it comes from: `bottom` (the default), `top`, or `start` and `end` by reading direction.",
@@ -5849,7 +6294,8 @@
         "slot": "A slot name for the component. Slots allow the component to receive props from a parent\ncomponent. An explicit `null` value indicates that the local props completely override all\nprops received from a parent.",
         "snapPoints": "The partial sizes it rests at, smallest first: pixels (points on native) or a share as `\"50%\"`. It opens at the\nfirst, a swipe moves through them (several in one swipe) and the full size is always the last stop, so it is not\nlisted.",
         "style": "The inline [style](https://developer.mozilla.org/en-US/docs/Web/API/HTMLElement/style) for the\nelement.",
-        "trigger": "The element that opens the sheet when pressed: a Button, or any pressable element. Leave it out for a sheet the\napp opens through `isOpen`. Focus returns to it when the sheet closes."
+        "trigger": "The element that opens the sheet when pressed: a Button, or any pressable element. Leave it out for a sheet the\napp opens through `isOpen`. Focus returns to it when the sheet closes.",
+        "width": "The width of a side drawer: `narrow` 400, `standard` 640 (the default), `wide` 960 or `full`, always capped to the\nscreen less the insets. A top or bottom drawer is the full width. On a phone, native draws a bottom sheet instead."
       }
     },
     "shimmer": {
@@ -5912,6 +6358,15 @@
         "Panel": {
           "ref": "Allows getting a ref to the component instance.\nOnce the component unmounts, React will set `ref.current` to `null`\n(or call the ref with `null` if you passed a callback ref)."
         },
+        "Strip": {
+          "ref": "Allows getting a ref to the component instance.\nOnce the component unmounts, React will set `ref.current` to `null`\n(or call the ref with `null` if you passed a callback ref)."
+        },
+        "StripItem": {
+          "badge": "A count or short flag on the icon, as the tab carries it; `0` and an empty string draw nothing.",
+          "icon": "The tab's icon: an icon name or any icon element.",
+          "label": "The tab's name: the button's spoken name, with its count, and its tooltip.",
+          "onPress": "Called on a press, before the panel opens, to show this tab in it."
+        },
         "children": "On web the page (`SidePanel.Inset`), the panel (`SidePanel.Panel`) and the launcher; on native the panel's parts.",
         "defaultState": "The starting state of an uncontrolled panel. Defaults to `closed`.",
         "defaultWidth": "The open panel's starting width in pixels. Defaults to 432 (27 rem).",
@@ -5920,7 +6375,7 @@
         "label": "The panel's spoken name, for its `complementary` landmark (or its drawer), for example \"Assistant\".",
         "maxWidth": "The widest width a resize reaches, in pixels. Defaults to half the window's width.",
         "minWidth": "The narrowest width a resize reaches, in pixels. Defaults to 320 (20 rem).",
-        "onStateChange": "Called with the new state each time the panel opens, expands, collapses back or closes.",
+        "onStateChange": "Called with the new state each time the panel opens, expands, collapses back, folds to its strip or closes.",
         "onWidthChange": "Called with the new width in pixels after each resize.",
         "ref": "Allows getting a ref to the component instance.\nOnce the component unmounts, React will set `ref.current` to `null`\n(or call the ref with `null` if you passed a callback ref).",
         "state": "The state, for a controlled panel; pair it with `onStateChange`.",
@@ -5961,6 +6416,7 @@
           "action": "A control at the end of the row, for example an ActionMenu; it shows on hover and focus. Hidden in the rail.",
           "badge": "A count or short flag after the label; a dot on the icon in the rail. `0` and an empty string draw nothing.",
           "children": "Nested `Sidebar.MenuItem`s: a sub-menu under this entry, drawn with an indent guide.",
+          "code": "A short code before the label, such as a project's three letters: a small mono chip, left to right in any language.",
           "defaultOpen": "The starting state of the nested entries. Defaults to false, and to true when one of them is active.",
           "href": "Where the entry leads, through the app's router (`RouterProvider`), or an absolute URL.",
           "icon": "An icon before the label: an icon name or any icon element. In the rail an entry without one shows a monogram.",
@@ -5968,10 +6424,12 @@
           "isDisabled": "True to show the entry but refuse it, by pointer, touch and keyboard.",
           "isOpen": "Whether the nested entries are shown, for a controlled sub-menu; pair it with `onOpenChange`.",
           "label": "The text of the entry; also its spoken name, and its tooltip in the rail.",
+          "meta": "Quiet text at the row's end: a count, a time or a code, isolated from the label's direction.",
           "onOpenChange": "Called with the new state each time the nested entries are shown or hidden.",
           "onPress": "Called when the entry is chosen, before `href` is followed.",
           "ref": "Allows getting a ref to the component instance.\nOnce the component unmounts, React will set `ref.current` to `null`\n(or call the ref with `null` if you passed a callback ref).",
-          "shortcut": "The key binding (`g o`, `mod+1`) that follows the row while it is mounted, drawn after the label (ADR 0508)."
+          "shortcut": "The key binding (`g o`, `mod+1`) that follows the row while it is mounted, drawn after the label (ADR 0508).",
+          "status": "A status after the label: the tone's own shape (never colour alone) with `label` as its spoken word, pulsing while\n`isAttention` is set unless the person reduces motion. The code, meta and status leave the rail."
         },
         "MenuSkeleton": {
           "hasIcon": "False to leave out the icon placeholder. Defaults to true.",
@@ -5983,19 +6441,27 @@
           "collapsible": "How it collapses: `icon` (a rail of icons, the default), `offcanvas` (slides away) or `none`.",
           "defaultCollapsed": "The starting collapsed state, for an uncontrolled sidebar.",
           "defaultMobileOpen": "The starting state of the phone drawer, for an uncontrolled drawer. Defaults to false.",
+          "defaultPinned": "The starting pin, for an uncontrolled pin. Defaults to false.",
+          "defaultState": "The starting fold state, for an uncontrolled sidebar that takes the fold states.",
           "defaultWidth": "The starting expanded width in pixels. Defaults to 256 (16 rem).",
+          "density": "How tall the rows are: `compact` draws 30 px rows for a dense side panel, `normal` (the default) 36 px with nested\nrows of 32, and `roomy` 40 px with nested rows of 36.",
           "isCollapsed": "The collapsed state, for a controlled sidebar; pair it with `onCollapsedChange`.",
           "isExpandOnHover": "True to show a collapsed rail in full while the pointer rests on it, over the page. Defaults to false.",
           "isMobileOpen": "Whether the phone drawer is open, for a controlled drawer; pair it with `onMobileOpenChange`.",
+          "isPinned": "Whether the person pinned the sidebar open, for a controlled pin; pair it with `onPinnedChange`. The sidebar never\nfolds itself: the pin is what the app's layout reads before it folds the sidebar to make room (`adaptiveAsidesOf`),\nso a pinned sidebar folds only when the person folds it.",
           "isResizable": "True to let the user drag (or arrow-key) the rail to set the width. Defaults to false.",
           "keyboardShortcut": "The key that toggles the sidebar with Cmd (macOS) or Ctrl, or false for none. Defaults to `b`.",
+          "layout": "How a sidebar drawn from `items` is arranged: `grouped` (the default: the places under their headings, the open\nplace's pages under it), `two-level` (a 52 px strip of the places beside the open place's pages) or `workspace`\n(grouped, with the `todayCard` at the top). It is not the look, which is `variant`.",
           "maxWidth": "The widest width a drag reaches, in pixels. Defaults to 400.",
           "minWidth": "The narrowest width a drag reaches, in pixels. Defaults to 208.",
           "onCollapsedChange": "Called with the new state each time the sidebar collapses or expands, from its toggle, its shortcut or the app.",
           "onMobileOpenChange": "Called with the new state each time the phone drawer opens or closes.",
+          "onPinnedChange": "Called with the new pin each time it changes through `useSidebar().setPinned`.",
+          "onStateChange": "Called with the new fold state each time the sidebar opens, folds or hides, from its toggle, its shortcut or the\napp. The toggle folds an open sidebar to the state it last folded to (`folded` the first time).",
           "onWidthChange": "Called with the new width in pixels after each resize.",
           "ref": "Allows getting a ref to the component instance.\nOnce the component unmounts, React will set `ref.current` to `null`\n(or call the ref with `null` if you passed a callback ref).",
-          "storageKey": "A key under which the collapsed state and the width are kept in the browser's local storage, so they survive a\nreload. Left out, nothing is stored.",
+          "state": "The fold state, for a controlled sidebar; pair it with `onStateChange`. `folded` is the 52 px strip of the places\nin every layout; `hidden` takes the sidebar out of the page, and it peeks over the page while the pointer rests on\nits edge. Given, it stands in for `isCollapsed` and `collapsible`. The app keeps the person's preference.",
+          "storageKey": "A key under which the collapsed or fold state, the pin and the width are kept in the browser's local storage, so\nthey survive a reload. Left out, nothing is stored.",
           "variant": "The look: `sidebar` (flush, the default), `floating` (an inset card) or `inset` (the content is the card).",
           "width": "The expanded width in pixels, for a controlled width; pair it with `onWidthChange`."
         },
@@ -6130,7 +6596,10 @@
         "collapsible": "How it collapses: `icon` (a rail of icons, the default), `offcanvas` (slides away) or `none`.",
         "defaultCollapsed": "The starting collapsed state, for an uncontrolled sidebar.",
         "defaultMobileOpen": "The starting state of the phone drawer, for an uncontrolled drawer. Defaults to false.",
+        "defaultPinned": "The starting pin, for an uncontrolled pin. Defaults to false.",
+        "defaultState": "The starting fold state, for an uncontrolled sidebar that takes the fold states.",
         "defaultWidth": "The starting expanded width in pixels. Defaults to 256 (16 rem).",
+        "density": "How tall the rows are: `compact` draws 30 px rows for a dense side panel, `normal` (the default) 36 px with nested\nrows of 32, and `roomy` 40 px with nested rows of 36.",
         "endContent": "A node at the logical end of the bar, after its main content.",
         "id": "Used to reference react managed views from native code.",
         "isCollapsed": "The collapsed state, for a controlled sidebar; pair it with `onCollapsedChange`.",
@@ -6138,20 +6607,27 @@
         "isExpandOnHover": "True to show a collapsed rail in full while the pointer rests on it, over the page. Defaults to false.",
         "isLoading": "True while the `items` load: placeholder rows stand in their place.",
         "isMobileOpen": "Whether the phone drawer is open, for a controlled drawer; pair it with `onMobileOpenChange`.",
+        "isPinned": "Whether the person pinned the sidebar open, for a controlled pin; pair it with `onPinnedChange`. The sidebar never\nfolds itself: the pin is what the app's layout reads before it folds the sidebar to make room (`adaptiveAsidesOf`),\nso a pinned sidebar folds only when the person folds it.",
         "isResizable": "True to let the user drag (or arrow-key) the rail to set the width. Defaults to false.",
         "isSearchable": "True to draw a filter box above the `items`, which hides the places whose label does not match.",
         "items": "The places, in order: a top-level entry with `children` and no `href` is a labelled group, an entry with `href` and\n`children` opens a nested list. Left out, the sidebar draws the parts given as children.",
         "keyboardShortcut": "The key that toggles the sidebar with Cmd (macOS) or Ctrl, or false for none. Defaults to `b`.",
         "label": "The spoken name of the region, for example \"Main navigation\"; required when the page holds two of its kind.",
+        "layout": "How a sidebar drawn from `items` is arranged: `grouped` (the default: the places under their headings, the open\nplace's pages under it), `two-level` (a 52 px strip of the places beside the open place's pages) or `workspace`\n(grouped, with the `todayCard` at the top). It is not the look, which is `variant`.",
         "maxWidth": "The widest width a drag reaches, in pixels. Defaults to 400.",
         "minWidth": "The narrowest width a drag reaches, in pixels. Defaults to 208.",
         "onCollapsedChange": "Called with the new state each time the sidebar collapses or expands, from its toggle, its shortcut or the app.",
         "onMobileOpenChange": "Called with the new state each time the phone drawer opens or closes.",
+        "onPinnedChange": "Called with the new pin each time it changes through `useSidebar().setPinned`.",
+        "onStateChange": "Called with the new fold state each time the sidebar opens, folds or hides, from its toggle, its shortcut or the\napp. The toggle folds an open sidebar to the state it last folded to (`folded` the first time).",
         "onWidthChange": "Called with the new width in pixels after each resize.",
+        "rail": "The strip of the places for a composed sidebar in two levels: a `NavigationRail` drawn at the column's start\nedge. It stays when the sidebar folds, so the sidebar folds to it, and it moves into the drawer beside the column\non a narrow window. A sidebar drawn from `items` with `layout=\"two-level\"` draws its own. (`Sidebar.Rail` is\nanother thing: the resize strip on the column's end edge.)",
         "ref": "Allows getting a ref to the component instance.\nOnce the component unmounts, React will set `ref.current` to `null`\n(or call the ref with `null` if you passed a callback ref).",
         "startContent": "A node at the logical start of the bar, before its main content.",
-        "storageKey": "A key under which the collapsed state and the width are kept in the browser's local storage, so they survive a\nreload. Left out, nothing is stored.",
+        "state": "The fold state, for a controlled sidebar; pair it with `onStateChange`. `folded` is the 52 px strip of the places\nin every layout; `hidden` takes the sidebar out of the page, and it peeks over the page while the pointer rests on\nits edge. Given, it stands in for `isCollapsed` and `collapsible`. The app keeps the person's preference.",
+        "storageKey": "A key under which the collapsed or fold state, the pin and the width are kept in the browser's local storage, so\nthey survive a reload. Left out, nothing is stored.",
         "testID": "Used to locate this view in end-to-end tests.",
+        "todayCard": "The Today card at the top of the column; only the `workspace` layout draws it, and never in the folded strip.",
         "variant": "The look: `sidebar` (flush, the default), `floating` (an inset card) or `inset` (the content is the card).",
         "width": "The expanded width in pixels, for a controlled width; pair it with `onWidthChange`."
       }
@@ -6638,6 +7114,13 @@
         "position": "`fixed` (the default) pins it to the bottom of the viewport on small screens; `static` keeps it in the flow.",
         "testID": "Used to locate this view in end-to-end tests.",
         "variant": "`floating` (the default) is a pill clear of the screen edges, the current tab on a lozenge; `docked` is the\nfull-width bar with a top rule. Web only: the native TabBar takes no variant."
+      }
+    },
+    "tab_hosts": {
+      "TabHosts": {
+        "children": "The layout that holds the hosts' strips.",
+        "hosts": "Every host tabs can live in, in the order a tab's \"Move to\" menu lists them.",
+        "onMove": "Called when a tab moves to another host. The app moves it in its own state (`moveTab`, from `.`, does it for a\nrecord of each host's tab ids), selects it there, and picks the selection of the host it left."
       }
     },
     "table": {
@@ -7332,6 +7815,19 @@
       }
     },
     "toast": {
+      "ToastItem": {
+        "action": "The one action beside the message.",
+        "avatar": "The person the toast is about, drawn in place of the icon.",
+        "countdown": "An undo toast's countdown, in milliseconds: the seconds left count down in a ring in place of the icon.",
+        "description": "A second line under the message.",
+        "dismissLabel": "The accessible name of the dismiss button.",
+        "icon": "The caller's icon, or `false` for none; left out, the tone's icon is drawn.",
+        "isLoading": "True while a promise toast's work runs: a spinner stands in for the icon.",
+        "title": "The message the toast shows, as its first line.",
+        "toast": "The queued toast to draw, with its content as `toast()` stored it.",
+        "tone": "The tone of the message; the feedback family's `ai` and `loading` draw neutral with their own mark.",
+        "variant": "The look the provider gives every toast. Defaults to `alert`."
+      },
       "ToastProvider": {
         "align": "Where along that edge: the inline `start`, the `center`, the inline `end` or `full` width. Defaults to `center`.",
         "aria-describedby": "Identifies the element (or elements) that describes the object.",
@@ -7361,17 +7857,13 @@
         "duration": "How long the ring takes to empty, in milliseconds: the toast's timeout."
       },
       "toast": {
-        "action": "The one action beside the message.",
-        "avatar": "The person the toast is about, drawn in place of the icon.",
-        "countdown": "An undo toast's countdown, in milliseconds: the seconds left count down in a ring in place of the icon.",
-        "description": "A second line under the message.",
         "dismissLabel": "The accessible name of the dismiss button.",
-        "icon": "The caller's icon, or `false` for none; left out, the tone's icon is drawn.",
-        "isLoading": "True while a promise toast's work runs: a spinner stands in for the icon.",
-        "title": "The message the toast shows, as its first line.",
-        "toast": "The queued toast to draw, with its content as `toast()` stored it.",
-        "tone": "The tone of the message; the feedback family's `ai` and `loading` draw neutral with their own mark.",
-        "variant": "The look the provider gives every toast. Defaults to `alert`."
+        "onStep": "What the step does; without it the toast has no action.",
+        "step": "The failure's next step.",
+        "toast": "The toast HeroUI Native hands the component.",
+        "variant": "The look the provider gives every toast.",
+        "word": "The catalogue key of the word: a failure kind's title or description, or a step's label.",
+        "words": "The catalogue keys of the failure's words."
       }
     },
     "toc_rail": {
@@ -7611,6 +8103,17 @@
         "defaultView": "The id of the view shown first, the bottom of the stack.",
         "onViewChange": "Called with the view on top after every push and pop.",
         "transition": "How a view enters and leaves. Defaults to `push`; the motion level can lower it to a fade or nothing."
+      }
+    },
+    "viewer_stack": {
+      "ViewerStack": {
+        "id": "Used to reference react managed views from native code.",
+        "label": "The avatars' accessible name. Defaults to the catalogue's \"Also viewing\".",
+        "max": "How many avatars show before a \"+N\" count stands for the rest (\"and 3 more\"). Defaults to 3.",
+        "ref": "Allows getting a ref to the component instance.\nOnce the component unmounts, React will set `ref.current` to `null`\n(or call the ref with `null` if you passed a callback ref).",
+        "size": "The avatars' size. Defaults to `sm`.",
+        "testID": "Used to locate this view in end-to-end tests.",
+        "viewers": "The other people on this record now, the first on the inline-start side. Empty, the stack draws nothing."
       }
     },
     "visually_hidden": {

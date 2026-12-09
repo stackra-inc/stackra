@@ -1,0 +1,95 @@
+{
+  "generatedFrom": {
+    "hash": "bfaee0b714ce0859",
+    "propsFiles": ["ui/src/react/identity-check-dialog/identity-check-dialog.props.ts"]
+  },
+  "importLine": "import { IdentityCheckDialog } from \"@stackra/ui/react\";",
+  "key": "free/identity-check-dialog",
+  "parts": [
+    {
+      "events": [
+        {
+          "description": "Runs the passkey ceremony; true when it proved the person. Given, the dialog offers the passkey first.",
+          "name": "onPasskey",
+          "required": false,
+          "source": "stackra",
+          "type": "() => boolean | Promise<boolean>"
+        },
+        {
+          "description": "Sends a code to the person's email; given with `onVerifyCode`, the dialog offers the code.",
+          "name": "onSendCode",
+          "required": false,
+          "source": "stackra",
+          "type": "() => unknown"
+        },
+        {
+          "description": "Checks a typed code; true when it matches.",
+          "name": "onVerifyCode",
+          "required": false,
+          "source": "stackra",
+          "type": "(code: string) => boolean | Promise<boolean>"
+        },
+        {
+          "description": "Called once the person has proved it is them; the dialog then closes.",
+          "name": "onConfirmed",
+          "required": false,
+          "source": "stackra",
+          "type": "() => void"
+        },
+        {
+          "description": "Called when the person gives up: the cancel button, Escape or the Android back button.",
+          "name": "onCancel",
+          "required": false,
+          "source": "stackra",
+          "type": "() => void"
+        },
+        {
+          "description": "Called with the new state each time the overlay opens or closes, from its trigger, a dismissal or the app.",
+          "name": "onOpenChange",
+          "required": false,
+          "source": "stackra",
+          "type": "(isOpen: boolean) => void"
+        }
+      ],
+      "name": "IdentityCheckDialog",
+      "props": [
+        {
+          "description": "What the person is about to do, under the title: \"Refund SAR 420 to the card ending 4242.\".",
+          "name": "description",
+          "required": false,
+          "source": "stackra",
+          "type": "ReactNode"
+        },
+        {
+          "description": "Where the code went, masked by the app: \"s•••@example.com\". Left out, the dialog says only that it was sent.",
+          "name": "codeDestination",
+          "required": false,
+          "source": "stackra",
+          "type": "string"
+        },
+        {
+          "description": "How many characters the code has. Defaults to 6.",
+          "name": "codeLength",
+          "required": false,
+          "source": "stackra",
+          "type": "number"
+        },
+        {
+          "description": "The open state, for a controlled overlay; pair it with `onOpenChange`.",
+          "name": "isOpen",
+          "required": false,
+          "source": "stackra",
+          "type": "boolean"
+        },
+        {
+          "description": "The starting open state, for an uncontrolled overlay. Native's own name for it is `isDefaultOpen`.",
+          "name": "defaultOpen",
+          "required": false,
+          "source": "stackra",
+          "type": "boolean"
+        }
+      ]
+    }
+  ],
+  "platform": "react"
+}

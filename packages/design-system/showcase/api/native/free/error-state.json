@@ -1,24 +1,39 @@
 {
   "generatedFrom": {
-    "hash": "30a32103f2563243",
+    "hash": "f43faaefcf46fd18",
     "propsFiles": ["ui/src/native/error-state/error-state.props.ts"]
   },
   "importLine": "import { ErrorState } from \"@stackra/ui/native\";",
   "key": "free/error-state",
   "parts": [
     {
+      "events": [
+        {
+          "description": "What the error's next step does (retry, reload, sign in, open settings). With it, the step's button is drawn in\nthe catalogue's words; a `retry` given as well takes the place of a retry step.",
+          "name": "onStep",
+          "required": false,
+          "source": "stackra",
+          "type": "(step: \"settings\" | \"none\" | \"retry\" | \"reload\" | \"sign-in\") => void"
+        }
+      ],
       "name": "ErrorState",
       "props": [
         {
-          "default": "unexpected",
-          "description": "What kind of failure it is: `unauthenticated`, `forbidden`, `not-found` or `unexpected`. Defaults to `unexpected`.",
+          "description": "What is the matter, in a few words: the heading a screen reader jumps to. Left out, the catalogue's words for the\nkind of `error` are the title and, unless one is given, the description.",
+          "name": "title",
+          "required": false,
+          "source": "stackra",
+          "type": "ReactNode"
+        },
+        {
+          "description": "What kind of failure screen it is: `unauthenticated`, `forbidden`, `not-found` or `unexpected`; it picks the icon.\nLeft out, it follows the kind of `error` when the words are the catalogue's, else `unexpected`.",
           "name": "kind",
           "required": false,
           "source": "stackra",
           "type": "\"unauthenticated\" | \"forbidden\" | \"not-found\" | \"unexpected\""
         },
         {
-          "description": "The thrown value, as caught. An `Error` or a string shows its message outside production; its stack is shown\noutside production only.",
+          "description": "The thrown value, as caught. An `Error` or a string shows its message outside production; its stack is shown\noutside production only. It is also what the catalogue's words, the next step and the reference are read from.",
           "name": "error",
           "required": false,
           "source": "stackra",
@@ -39,11 +54,11 @@
           "type": "{ readonly label: string; readonly onPress: () => void; }"
         },
         {
-          "description": "What is the matter, in a few words. Required: it is the heading a screen reader jumps to.",
-          "name": "title",
-          "required": true,
+          "description": "The reference support finds the failure by, shown under the message with a copy button. Defaults to the error's\nown (the envelope's `correlationId`, a request or trace id); none is shown when there is none.",
+          "name": "reference",
+          "required": false,
           "source": "stackra",
-          "type": "ReactNode"
+          "type": "string"
         },
         {
           "description": "One or two sentences: why it is so, and what to do next.",
@@ -72,6 +87,13 @@
           "required": false,
           "source": "stackra",
           "type": "1 | 2 | 4 | 3 | 5 | 6"
+        },
+        {
+          "description": "The app's own codes and their kinds (`{ order_not_payable: \"conflict\" }`); they win over the built-in table.",
+          "name": "codes",
+          "required": false,
+          "source": "stackra",
+          "type": "Readonly<Record<string, \"network\" | \"server\" | \"expired\" | \"not-found\" | \"validation\" | \"permission\" | \"entitlement\" | \"conflict\" | \"rate-limited\" | \"unavailable\" | \"integration\">>"
         },
         {
           "description": "Used to reference react managed views from native code.",

@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "fb10f97c33f43f50",
+    "hash": "75a2a2e249f9d282",
     "heroDoc": "vendor/heroui/native/dialog.json",
     "propsFiles": ["ui/src/native/alert-dialog/alert-dialog.props.ts"]
   },
@@ -10,11 +10,11 @@
     {
       "events": [
         {
-          "description": "Called when the user confirms, just before the dialog closes.",
+          "description": "Called when the user confirms. A plain result closes the dialog at once. Return a promise to keep it open, with\nthe confirming button busy, until it settles: it closes when the promise resolves and stays open when it rejects,\nso the user can try again or cancel. Return `false` to keep it open, as when a field of the dialog is not ready.",
           "name": "onConfirm",
           "required": false,
           "source": "stackra",
-          "type": "() => void"
+          "type": "() => unknown"
         },
         {
           "description": "Called when the user refuses: the cancel button, Escape or the Android back button, or a press outside.",
@@ -72,6 +72,13 @@
         {
           "description": "True to refuse the confirming press until the decision is ready, as when the user must still type a name.",
           "name": "isConfirmDisabled",
+          "required": false,
+          "source": "stackra",
+          "type": "boolean"
+        },
+        {
+          "description": "True while the decision's work runs: the confirming button shows it is busy, and neither cancel, Escape nor a\npress outside closes the dialog.",
+          "name": "isLoading",
           "required": false,
           "source": "stackra",
           "type": "boolean"

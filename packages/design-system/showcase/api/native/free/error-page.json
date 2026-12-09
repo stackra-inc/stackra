@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "60d9eefee20f28e2",
+    "hash": "7cfe3357b4c5515b",
     "propsFiles": ["ui/src/native/error-page/error-page.props.ts"]
   },
   "importLine": "import { ErrorPage } from \"@stackra/ui/native\";",
@@ -14,6 +14,13 @@
           "required": false,
           "source": "stackra",
           "type": "() => void | Promise<unknown>"
+        },
+        {
+          "description": "What the error's next step does (retry, reload, sign in, open settings). With it, the step's button is drawn in\nthe catalogue's words; a `retry` given as well takes the place of a retry step.",
+          "name": "onStep",
+          "required": false,
+          "source": "stackra",
+          "type": "(step: \"settings\" | \"none\" | \"retry\" | \"reload\" | \"sign-in\") => void"
         }
       ],
       "name": "ErrorPage",
@@ -80,6 +87,20 @@
           "required": false,
           "source": "stackra",
           "type": "1 | 2 | 4 | 3 | 5 | 6"
+        },
+        {
+          "description": "The reference support finds the failure by, shown under the message with a copy button. Defaults to the error's\nown (the envelope's `correlationId`, a request or trace id); none is shown when there is none.",
+          "name": "reference",
+          "required": false,
+          "source": "stackra",
+          "type": "string"
+        },
+        {
+          "description": "The app's own codes and their kinds (`{ order_not_payable: \"conflict\" }`); they win over the built-in table.",
+          "name": "codes",
+          "required": false,
+          "source": "stackra",
+          "type": "Readonly<Record<string, \"network\" | \"server\" | \"expired\" | \"not-found\" | \"validation\" | \"permission\" | \"entitlement\" | \"conflict\" | \"rate-limited\" | \"unavailable\" | \"integration\">>"
         },
         {
           "description": "Used to reference react managed views from native code.",

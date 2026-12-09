@@ -1,8 +1,9 @@
 {
   "generatedFrom": {
-    "hash": "39e68405583e0ee8",
+    "hash": "234ba8d97323f191",
     "heroDoc": "vendor/heroui/react/toast.json",
     "propsFiles": [
+      "ui/src/react/toast/failure-text.props.ts",
       "ui/src/react/toast/toast-item.props.ts",
       "ui/src/react/toast/toast-provider.props.ts",
       "ui/src/react/toast/undo-countdown.props.ts"
@@ -13,6 +14,26 @@
   "parts": [
     {
       "name": "toast",
+      "props": [
+        {
+          "description": "The catalogue key of the word: a failure kind's title or description, or a step's label.",
+          "name": "word",
+          "required": true,
+          "source": "stackra",
+          "type": "I18nKey"
+        }
+      ]
+    },
+    {
+      "name": "toast.Item",
+      "props": []
+    },
+    {
+      "name": "toast.Provider",
+      "props": []
+    },
+    {
+      "name": "ToastItem",
       "props": [
         {
           "description": "The queued toast to draw, with its content as `toast()` stored it.",
@@ -37,14 +58,6 @@
           "type": "\"alert\" | \"bar\" | \"flip-bar\" | \"bubble\""
         }
       ]
-    },
-    {
-      "name": "toast.Item",
-      "props": []
-    },
-    {
-      "name": "toast.Provider",
-      "props": []
     },
     {
       "name": "ToastProvider",

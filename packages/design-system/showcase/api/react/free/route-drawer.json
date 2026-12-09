@@ -1,0 +1,437 @@
+{
+  "generatedFrom": {
+    "hash": "bd0dd3efa6fc6c0d",
+    "propsFiles": [
+      "ui/src/react/route-drawer/drawer-area.props.ts",
+      "ui/src/react/route-drawer/drawer-url-provider.props.ts",
+      "ui/src/react/route-drawer/overlay-drawer.props.ts",
+      "ui/src/react/route-drawer/resource-drawer.props.ts",
+      "ui/src/react/route-drawer/route-drawer.props.ts",
+      "ui/src/react/route-drawer/stacked-drawer.props.ts"
+    ]
+  },
+  "importLine": "import { RouteDrawer } from \"@stackra/ui/react\";",
+  "key": "free/route-drawer",
+  "parts": [
+    {
+      "events": [
+        {
+          "description": "Called after the drawer has closed and its exit animation has played: navigate to the route under it here,\nreplacing the entry (`navigate(\"..\", { replace: true })`), so Back does not reopen what was just closed.",
+          "name": "onClose",
+          "required": true,
+          "source": "stackra",
+          "type": "() => void"
+        }
+      ],
+      "name": "RouteDrawer",
+      "props": [
+        {
+          "description": "The drawer's content, usually a `ResourceDrawer`.",
+          "name": "children",
+          "required": false,
+          "source": "stackra",
+          "type": "ReactNode"
+        },
+        {
+          "description": "The accessible name when the content has no title; a `ResourceDrawer` title names it otherwise.",
+          "name": "label",
+          "required": false,
+          "source": "stackra",
+          "type": "string"
+        },
+        {
+          "deprecated": "Use `width`; the old `narrow` and `standard` are `width=\"standard\"`, the old `wide` is `width=\"wide\"`.\nRemoved in the next minor release.",
+          "description": "The old width it opens at, drawn at the nearest step: `narrow` (560 px) and `standard` (760 px) as `standard`\n(640 px), `wide` (1040 px) as `wide` (960 px). `width` wins when both are given.",
+          "name": "size",
+          "required": false,
+          "source": "stackra",
+          "type": "\"full\" | \"narrow\" | \"standard\" | \"wide\""
+        },
+        {
+          "description": "The width it opens at: `narrow` (400 px), `standard` (640 px, the default), `wide` (960 px) or `full`. The width\nmenu in a `ResourceDrawer`'s head, the W key and the resize edge change it. The third layer of a stack is always\n`full`, and below 900 px the drawer is a bottom sheet whatever its width.",
+          "name": "width",
+          "required": false,
+          "source": "stackra",
+          "type": "\"full\" | \"narrow\" | \"standard\" | \"wide\""
+        },
+        {
+          "description": "What the drawer shows (`invoice`, `guardian`): a width the person sets by the resize edge or the width menu is\nremembered under it in this browser. Drawers without a kind share their step's width.",
+          "name": "kind",
+          "required": false,
+          "source": "stackra",
+          "type": "string"
+        },
+        {
+          "description": "True when the drawer holds a form: below 900 px it opens at its full height instead of resting part way, and below\n640 px it fills the screen.",
+          "name": "isForm",
+          "required": false,
+          "source": "stackra",
+          "type": "boolean"
+        },
+        {
+          "description": "A live preview beside the drawer (an email, a page, a widget). From 1024 px it fills the screen on the page side\nof the drawer with no scrim, so the person sees the result while editing; narrower windows show the drawer alone.",
+          "name": "preview",
+          "required": false,
+          "source": "stackra",
+          "type": "ReactNode"
+        },
+        {
+          "description": "The accessible name of the preview, in the app's language. Defaults to \"Preview\".",
+          "name": "previewLabel",
+          "required": false,
+          "source": "stackra",
+          "type": "string"
+        }
+      ]
+    },
+    {
+      "events": [
+        {
+          "description": "Called after the exit animation has finished: navigate away or unmount here.",
+          "name": "onExited",
+          "required": false,
+          "source": "stackra",
+          "type": "() => void"
+        }
+      ],
+      "name": "StackedDrawer",
+      "props": [
+        {
+          "description": "The drawer's content, usually a `ResourceDrawer`.",
+          "name": "children",
+          "required": false,
+          "source": "stackra",
+          "type": "ReactNode"
+        },
+        {
+          "description": "The accessible name when the content has no title; a `ResourceDrawer` title names it otherwise.",
+          "name": "label",
+          "required": false,
+          "source": "stackra",
+          "type": "string"
+        },
+        {
+          "deprecated": "Use `width`; the old `narrow` and `standard` are `width=\"standard\"`, the old `wide` is `width=\"wide\"`.\nRemoved in the next minor release.",
+          "description": "The old width it opens at, drawn at the nearest step: `narrow` (560 px) and `standard` (760 px) as `standard`\n(640 px), `wide` (1040 px) as `wide` (960 px). `width` wins when both are given.",
+          "name": "size",
+          "required": false,
+          "source": "stackra",
+          "type": "\"full\" | \"narrow\" | \"standard\" | \"wide\""
+        },
+        {
+          "description": "The width it opens at: `narrow` (400 px), `standard` (640 px, the default), `wide` (960 px) or `full`. The width\nmenu in a `ResourceDrawer`'s head, the W key and the resize edge change it. The third layer of a stack is always\n`full`, and below 900 px the drawer is a bottom sheet whatever its width.",
+          "name": "width",
+          "required": false,
+          "source": "stackra",
+          "type": "\"full\" | \"narrow\" | \"standard\" | \"wide\""
+        },
+        {
+          "description": "What the drawer shows (`invoice`, `guardian`): a width the person sets by the resize edge or the width menu is\nremembered under it in this browser. Drawers without a kind share their step's width.",
+          "name": "kind",
+          "required": false,
+          "source": "stackra",
+          "type": "string"
+        },
+        {
+          "description": "True when the drawer holds a form: below 900 px it opens at its full height instead of resting part way, and below\n640 px it fills the screen.",
+          "name": "isForm",
+          "required": false,
+          "source": "stackra",
+          "type": "boolean"
+        },
+        {
+          "description": "A live preview beside the drawer (an email, a page, a widget). From 1024 px it fills the screen on the page side\nof the drawer with no scrim, so the person sees the result while editing; narrower windows show the drawer alone.",
+          "name": "preview",
+          "required": false,
+          "source": "stackra",
+          "type": "ReactNode"
+        },
+        {
+          "description": "The accessible name of the preview, in the app's language. Defaults to \"Preview\".",
+          "name": "previewLabel",
+          "required": false,
+          "source": "stackra",
+          "type": "string"
+        },
+        {
+          "description": "The layer's id, unique among the layers of the drawer it is declared in, made of letters, digits, `-` and `_`\n(it is written into the address, where a dot separates the layers).",
+          "name": "id",
+          "required": true,
+          "source": "stackra",
+          "type": "string"
+        }
+      ]
+    },
+    {
+      "events": [
+        {
+          "description": "Called with false once a close is decided (Close, Escape, a press outside, a swipe, ⌘[ or `requestClose`).",
+          "name": "onOpenChange",
+          "required": true,
+          "source": "stackra",
+          "type": "(isOpen: boolean) => void"
+        },
+        {
+          "description": "Called after the exit animation has finished: navigate away or unmount here.",
+          "name": "onExited",
+          "required": false,
+          "source": "stackra",
+          "type": "() => void"
+        }
+      ],
+      "name": "OverlayDrawer",
+      "props": [
+        {
+          "description": "Whether the drawer is open; it animates in and out as this changes.",
+          "name": "isOpen",
+          "required": true,
+          "source": "stackra",
+          "type": "boolean"
+        },
+        {
+          "description": "The width it opens at: `narrow` (400 px), `standard` (640 px, the default), `wide` (960 px) or `full`. The width\nmenu in a `ResourceDrawer`'s head, the W key and the resize edge change it. The third layer of a stack is always\n`full`, and below 900 px the drawer is a bottom sheet whatever its width.",
+          "name": "width",
+          "required": false,
+          "source": "stackra",
+          "type": "\"full\" | \"narrow\" | \"standard\" | \"wide\""
+        },
+        {
+          "deprecated": "Use `width`; the old `narrow` and `standard` are `width=\"standard\"`, the old `wide` is `width=\"wide\"`.\nRemoved in the next minor release.",
+          "description": "The old width it opens at, drawn at the nearest step: `narrow` (560 px) and `standard` (760 px) as `standard`\n(640 px), `wide` (1040 px) as `wide` (960 px). `width` wins when both are given.",
+          "name": "size",
+          "required": false,
+          "source": "stackra",
+          "type": "\"full\" | \"narrow\" | \"standard\" | \"wide\""
+        },
+        {
+          "description": "What the drawer shows (`invoice`, `guardian`): a width the person sets by the resize edge or the width menu is\nremembered under it in this browser. Drawers without a kind share their step's width.",
+          "name": "kind",
+          "required": false,
+          "source": "stackra",
+          "type": "string"
+        },
+        {
+          "description": "The accessible name when the content has no title; a `ResourceDrawer` title names it otherwise.",
+          "name": "label",
+          "required": false,
+          "source": "stackra",
+          "type": "string"
+        },
+        {
+          "description": "True when the drawer holds a form: below 900 px it opens at its full height instead of resting part way, and below\n640 px it fills the screen.",
+          "name": "isForm",
+          "required": false,
+          "source": "stackra",
+          "type": "boolean"
+        },
+        {
+          "description": "A live preview beside the drawer (an email, a page, a widget). From 1024 px it fills the screen on the page side\nof the drawer with no scrim, so the person sees the result while editing; narrower windows show the drawer alone.",
+          "name": "preview",
+          "required": false,
+          "source": "stackra",
+          "type": "ReactNode"
+        },
+        {
+          "description": "The accessible name of the preview, in the app's language. Defaults to \"Preview\".",
+          "name": "previewLabel",
+          "required": false,
+          "source": "stackra",
+          "type": "string"
+        },
+        {
+          "description": "The drawer's content, usually a `ResourceDrawer`.",
+          "name": "children",
+          "required": false,
+          "source": "stackra",
+          "type": "ReactNode"
+        }
+      ]
+    },
+    {
+      "events": [
+        {
+          "description": "The header's Back for a stepped drawer (the previous step). A stacked layer shows Back without it, and Back then\ncloses the layer (asking first when it holds edits).",
+          "name": "onBack",
+          "required": false,
+          "source": "stackra",
+          "type": "() => void"
+        }
+      ],
+      "name": "ResourceDrawer",
+      "props": [
+        {
+          "description": "The title, a level-2 heading that names the drawer.",
+          "name": "title",
+          "required": true,
+          "source": "stackra",
+          "type": "ReactNode"
+        },
+        {
+          "description": "A short line under the title (a number, a date, who owns it).",
+          "name": "subtitle",
+          "required": false,
+          "source": "stackra",
+          "type": "ReactNode"
+        },
+        {
+          "description": "Chips under the title: a status, a type, a count.",
+          "name": "chips",
+          "required": false,
+          "source": "stackra",
+          "type": "ReactNode"
+        },
+        {
+          "description": "Extra header controls, before the width menu and Close: a `RecordPager` first (\"1 of 5\"), then a menu of more\nactions.",
+          "name": "headerActions",
+          "required": false,
+          "source": "stackra",
+          "type": "ReactNode"
+        },
+        {
+          "description": "One notice under the header, for what the person should know before acting: a newer version with a Reload action,\nan expiry, a read-only record. Put one `Alert` in it; the band is a polite live region, so the notice is read out\nwhen it appears.",
+          "name": "notice",
+          "required": false,
+          "source": "stackra",
+          "type": "ReactNode"
+        },
+        {
+          "description": "A band pinned under the header, above the scrolling body: steps, tabs or a filter.",
+          "name": "toolbar",
+          "required": false,
+          "source": "stackra",
+          "type": "ReactNode"
+        },
+        {
+          "description": "The body, the one part that scrolls.",
+          "name": "children",
+          "required": false,
+          "source": "stackra",
+          "type": "ReactNode"
+        },
+        {
+          "description": "The one primary action, last in the footer; ⌘↵ presses it.",
+          "name": "primary",
+          "required": false,
+          "source": "stackra",
+          "type": "ResourceDrawerAction"
+        },
+        {
+          "description": "Secondary actions, before the primary.",
+          "name": "secondary",
+          "required": false,
+          "source": "stackra",
+          "type": "readonly ResourceDrawerAction[]"
+        },
+        {
+          "description": "Content at the footer's start, such as \"Step 2 of 3\".",
+          "name": "footerStart",
+          "required": false,
+          "source": "stackra",
+          "type": "ReactNode"
+        },
+        {
+          "description": "True to leave the Cancel button out of the footer.",
+          "name": "hideCancel",
+          "required": false,
+          "source": "stackra",
+          "type": "boolean"
+        },
+        {
+          "description": "The words of the Cancel button. Defaults to \"Cancel\" in the app's language.",
+          "name": "cancelLabel",
+          "required": false,
+          "source": "stackra",
+          "type": "string"
+        },
+        {
+          "description": "The name of the Back button. Defaults to \"Back\" in the app's language.",
+          "name": "backLabel",
+          "required": false,
+          "source": "stackra",
+          "type": "string"
+        },
+        {
+          "description": "The name of the Close button. Defaults to \"Close\" in the app's language.",
+          "name": "closeLabel",
+          "required": false,
+          "source": "stackra",
+          "type": "string"
+        }
+      ]
+    },
+    {
+      "name": "DrawerUrlProvider",
+      "props": [
+        {
+          "description": "The adapter over the app's router, or `useHistoryDrawerUrl()` on a page with none.",
+          "name": "url",
+          "required": true,
+          "source": "stackra",
+          "type": "DrawerUrl"
+        },
+        {
+          "description": "The tree whose drawers keep their step and stacked layers in the address.",
+          "name": "children",
+          "required": false,
+          "source": "stackra",
+          "type": "ReactNode"
+        }
+      ]
+    },
+    {
+      "name": "DrawerArea",
+      "props": [
+        {
+          "description": "",
+          "name": "children",
+          "required": false,
+          "source": "react-aria",
+          "type": "ReactNode"
+        },
+        {
+          "description": "",
+          "name": "className",
+          "required": false,
+          "source": "react-aria",
+          "type": "string"
+        },
+        {
+          "description": "",
+          "name": "id",
+          "required": false,
+          "source": "react-aria",
+          "type": "string"
+        },
+        {
+          "description": "",
+          "name": "style",
+          "required": false,
+          "source": "react-aria",
+          "type": "CSSProperties"
+        },
+        {
+          "description": "",
+          "name": "...AriaAttributes",
+          "required": false,
+          "source": "react-aria",
+          "type": "AriaAttributes"
+        },
+        {
+          "description": "",
+          "name": "...DOMAttributes",
+          "required": false,
+          "source": "react-aria",
+          "type": "DOMAttributes"
+        },
+        {
+          "description": "",
+          "name": "...HTMLAttributes",
+          "required": false,
+          "source": "react-aria",
+          "type": "HTMLAttributes"
+        }
+      ]
+    }
+  ],
+  "platform": "react"
+}

@@ -754,3 +754,8 @@ export type { StepUp } from "#contracts/types/step-up.type";
 export type { StepUpProviderContractProps } from "#contracts/types/step-up-provider-contract-props.type";
 export type { UnsavedGuard } from "#contracts/types/unsaved-guard.type";
 export type { UnsavedGuardOptions } from "#contracts/types/unsaved-guard-options.type";
+// SettingsPage, the full-page settings frame (STA-3855).
+export { SettingsPageRouting } from "#contracts/enums/settings-page-routing.enum";
+export type { SettingsPageContractProps } from "#contracts/types/settings-page-contract-props.type";
+export type { SettingsPageGroup } from "#contracts/types/settings-page-group.type";
+export type { SettingsPageSection } from "#contracts/types/settings-page-section.type";

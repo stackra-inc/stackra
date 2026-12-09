@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "82febdf90158899c",
+    "hash": "02104064544603c1",
     "propsFiles": [
       "ui/src/react/sidebar/sidebar-content.props.ts",
       "ui/src/react/sidebar/sidebar-footer.props.ts",
@@ -38,11 +38,25 @@
           "type": "(isOpen: boolean) => void"
         },
         {
+          "description": "Called with the new fold state each time the sidebar opens, folds or hides, from its toggle, its shortcut or the\napp. The toggle folds an open sidebar to the state it last folded to (`folded` the first time).",
+          "name": "onStateChange",
+          "required": false,
+          "source": "stackra",
+          "type": "(state: \"hidden\" | \"open\" | \"folded\") => void"
+        },
+        {
           "description": "Called with the new width in pixels after each resize.",
           "name": "onWidthChange",
           "required": false,
           "source": "stackra",
           "type": "(width: number) => void"
+        },
+        {
+          "description": "Called with the new pin each time it changes through `useSidebar().setPinned`.",
+          "name": "onPinnedChange",
+          "required": false,
+          "source": "stackra",
+          "type": "(isPinned: boolean) => void"
         }
       ],
       "name": "Sidebar",
@@ -125,6 +139,27 @@
           "type": "ReactNode"
         },
         {
+          "description": "How a sidebar drawn from `items` is arranged: `grouped` (the default: the places under their headings, the open\nplace's pages under it), `two-level` (a 52 px strip of the places beside the open place's pages) or `workspace`\n(grouped, with the `todayCard` at the top). It is not the look, which is `variant`.",
+          "name": "layout",
+          "required": false,
+          "source": "stackra",
+          "type": "\"grouped\" | \"two-level\" | \"workspace\""
+        },
+        {
+          "description": "The fold state, for a controlled sidebar; pair it with `onStateChange`. `folded` is the 52 px strip of the places\nin every layout; `hidden` takes the sidebar out of the page, and it peeks over the page while the pointer rests on\nits edge. Given, it stands in for `isCollapsed` and `collapsible`. The app keeps the person's preference.",
+          "name": "state",
+          "required": false,
+          "source": "stackra",
+          "type": "\"hidden\" | \"open\" | \"folded\""
+        },
+        {
+          "description": "The starting fold state, for an uncontrolled sidebar that takes the fold states.",
+          "name": "defaultState",
+          "required": false,
+          "source": "stackra",
+          "type": "\"hidden\" | \"open\" | \"folded\""
+        },
+        {
           "description": "The starting state of the phone drawer, for an uncontrolled drawer. Defaults to false.",
           "name": "defaultMobileOpen",
           "required": false,
@@ -190,11 +225,32 @@
           "type": "number"
         },
         {
-          "description": "A key under which the collapsed state and the width are kept in the browser's local storage, so they survive a\nreload. Left out, nothing is stored.",
+          "description": "A key under which the collapsed or fold state, the pin and the width are kept in the browser's local storage, so\nthey survive a reload. Left out, nothing is stored.",
           "name": "storageKey",
           "required": false,
           "source": "stackra",
           "type": "string"
+        },
+        {
+          "description": "How tall the rows are: `compact` draws 30 px rows for a dense side panel, `normal` (the default) 36 px with nested\nrows of 32, and `roomy` 40 px with nested rows of 36.",
+          "name": "density",
+          "required": false,
+          "source": "stackra",
+          "type": "\"normal\" | \"compact\" | \"roomy\""
+        },
+        {
+          "description": "Whether the person pinned the sidebar open, for a controlled pin; pair it with `onPinnedChange`. The sidebar never\nfolds itself: the pin is what the app's layout reads before it folds the sidebar to make room (`adaptiveAsidesOf`),\nso a pinned sidebar folds only when the person folds it.",
+          "name": "isPinned",
+          "required": false,
+          "source": "stackra",
+          "type": "boolean"
+        },
+        {
+          "description": "The starting pin, for an uncontrolled pin. Defaults to false.",
+          "name": "defaultPinned",
+          "required": false,
+          "source": "stackra",
+          "type": "boolean"
         },
         {
           "description": "False to leave out the collapse toggle and keep the sidebar open: the same as `collapsible=\"none\"`.",
@@ -202,6 +258,20 @@
           "required": false,
           "source": "stackra",
           "type": "boolean"
+        },
+        {
+          "description": "The strip of the places for a composed sidebar in two levels: a `NavigationRail` drawn at the column's start\nedge. It stays when the sidebar folds, so the sidebar folds to it, and it moves into the drawer beside the column\non a narrow window. A sidebar drawn from `items` with `layout=\"two-level\"` draws its own. (`Sidebar.Rail` is\nanother thing: the resize strip on the column's end edge.)",
+          "name": "rail",
+          "required": false,
+          "source": "stackra",
+          "type": "ReactNode"
+        },
+        {
+          "description": "The Today card at the top of the column; only the `workspace` layout draws it, and never in the folded strip.",
+          "name": "todayCard",
+          "required": false,
+          "source": "stackra",
+          "type": "ReactNode"
         },
         {
           "description": "The parts, when the sidebar is composed instead of drawn from `items`: Header, Content, Footer and Rail.",
@@ -264,11 +334,25 @@
     {
       "events": [
         {
+          "description": "Called with the new fold state each time the sidebar opens, folds or hides, from its toggle, its shortcut or the\napp. The toggle folds an open sidebar to the state it last folded to (`folded` the first time).",
+          "name": "onStateChange",
+          "required": false,
+          "source": "stackra",
+          "type": "(state: \"hidden\" | \"open\" | \"folded\") => void"
+        },
+        {
           "description": "Called with the new width in pixels after each resize.",
           "name": "onWidthChange",
           "required": false,
           "source": "stackra",
           "type": "(width: number) => void"
+        },
+        {
+          "description": "Called with the new pin each time it changes through `useSidebar().setPinned`.",
+          "name": "onPinnedChange",
+          "required": false,
+          "source": "stackra",
+          "type": "(isPinned: boolean) => void"
         },
         {
           "description": "Called with the new state each time the sidebar collapses or expands, from its toggle, its shortcut or the app.",
@@ -287,6 +371,27 @@
       ],
       "name": "Sidebar.Provider",
       "props": [
+        {
+          "description": "How a sidebar drawn from `items` is arranged: `grouped` (the default: the places under their headings, the open\nplace's pages under it), `two-level` (a 52 px strip of the places beside the open place's pages) or `workspace`\n(grouped, with the `todayCard` at the top). It is not the look, which is `variant`.",
+          "name": "layout",
+          "required": false,
+          "source": "stackra",
+          "type": "\"grouped\" | \"two-level\" | \"workspace\""
+        },
+        {
+          "description": "The fold state, for a controlled sidebar; pair it with `onStateChange`. `folded` is the 52 px strip of the places\nin every layout; `hidden` takes the sidebar out of the page, and it peeks over the page while the pointer rests on\nits edge. Given, it stands in for `isCollapsed` and `collapsible`. The app keeps the person's preference.",
+          "name": "state",
+          "required": false,
+          "source": "stackra",
+          "type": "\"hidden\" | \"open\" | \"folded\""
+        },
+        {
+          "description": "The starting fold state, for an uncontrolled sidebar that takes the fold states.",
+          "name": "defaultState",
+          "required": false,
+          "source": "stackra",
+          "type": "\"hidden\" | \"open\" | \"folded\""
+        },
         {
           "description": "The starting state of the phone drawer, for an uncontrolled drawer. Defaults to false.",
           "name": "defaultMobileOpen",
@@ -353,11 +458,32 @@
           "type": "number"
         },
         {
-          "description": "A key under which the collapsed state and the width are kept in the browser's local storage, so they survive a\nreload. Left out, nothing is stored.",
+          "description": "A key under which the collapsed or fold state, the pin and the width are kept in the browser's local storage, so\nthey survive a reload. Left out, nothing is stored.",
           "name": "storageKey",
           "required": false,
           "source": "stackra",
           "type": "string"
+        },
+        {
+          "description": "How tall the rows are: `compact` draws 30 px rows for a dense side panel, `normal` (the default) 36 px with nested\nrows of 32, and `roomy` 40 px with nested rows of 36.",
+          "name": "density",
+          "required": false,
+          "source": "stackra",
+          "type": "\"normal\" | \"compact\" | \"roomy\""
+        },
+        {
+          "description": "Whether the person pinned the sidebar open, for a controlled pin; pair it with `onPinnedChange`. The sidebar never\nfolds itself: the pin is what the app's layout reads before it folds the sidebar to make room (`adaptiveAsidesOf`),\nso a pinned sidebar folds only when the person folds it.",
+          "name": "isPinned",
+          "required": false,
+          "source": "stackra",
+          "type": "boolean"
+        },
+        {
+          "description": "The starting pin, for an uncontrolled pin. Defaults to false.",
+          "name": "defaultPinned",
+          "required": false,
+          "source": "stackra",
+          "type": "boolean"
         },
         {
           "description": "The look: `sidebar` (flush, the default), `floating` (an inset card) or `inset` (the content is the card).",
@@ -365,13 +491,6 @@
           "required": false,
           "source": "stackra",
           "type": "\"sidebar\" | \"inset\" | \"floating\""
-        },
-        {
-          "description": "How it collapses: `icon` (a rail of icons, the default), `offcanvas` (slides away) or `none`.",
-          "name": "collapsible",
-          "required": false,
-          "source": "stackra",
-          "type": "\"icon\" | \"none\" | \"offcanvas\""
         },
         {
           "description": "The collapsed state, for a controlled sidebar; pair it with `onCollapsedChange`.",
@@ -386,6 +505,13 @@
           "required": false,
           "source": "stackra",
           "type": "boolean"
+        },
+        {
+          "description": "How it collapses: `icon` (a rail of icons, the default), `offcanvas` (slides away) or `none`.",
+          "name": "collapsible",
+          "required": false,
+          "source": "stackra",
+          "type": "\"icon\" | \"none\" | \"offcanvas\""
         },
         {
           "description": "Whether the phone drawer is open, for a controlled drawer; pair it with `onMobileOpenChange`.",
@@ -807,6 +933,27 @@
           "required": false,
           "source": "stackra",
           "type": "string | number"
+        },
+        {
+          "description": "A short code before the label, such as a project's three letters: a small mono chip, left to right in any language.",
+          "name": "code",
+          "required": false,
+          "source": "stackra",
+          "type": "string"
+        },
+        {
+          "description": "Quiet text at the row's end: a count, a time or a code, isolated from the label's direction.",
+          "name": "meta",
+          "required": false,
+          "source": "stackra",
+          "type": "string"
+        },
+        {
+          "description": "A status after the label: the tone's own shape (never colour alone) with `label` as its spoken word, pulsing while\n`isAttention` is set unless the person reduces motion. The code, meta and status leave the rail.",
+          "name": "status",
+          "required": false,
+          "source": "stackra",
+          "type": "{ readonly tone: Tone; readonly label: string; readonly isAttention?: boolean | undefined; }"
         },
         {
           "description": "The key binding (`g o`, `mod+1`) that follows the row while it is mounted, drawn after the label (ADR 0508).",

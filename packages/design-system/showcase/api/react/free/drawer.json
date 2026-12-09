@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "3346df9cc889538b",
+    "hash": "9088c39dd7002090",
     "heroDoc": "vendor/heroui/react/drawer.json",
     "propsFiles": [
       "ui/src/react/drawer/drawer-back.props.ts",
@@ -57,7 +57,15 @@
           "type": "readonly SnapPoint[]"
         },
         {
-          "description": "The width of a side drawer: `sm` 400, `md` 560 (the default), `lg` 720 or `full`, always capped to the screen less\nthe insets. A top or bottom drawer is the full width.",
+          "description": "The width of a side drawer: `narrow` 400, `standard` 640 (the default), `wide` 960 or `full`, always capped to the\nscreen less the insets. A top or bottom drawer is the full width. On a phone, native draws a bottom sheet instead.",
+          "name": "width",
+          "required": false,
+          "source": "stackra",
+          "type": "\"full\" | \"narrow\" | \"standard\" | \"wide\""
+        },
+        {
+          "deprecated": "Use `width`: `sm` is `narrow` (400), `md` (560) and `lg` (720) are `standard` (640). Removed in the\nnext minor release.",
+          "description": "The old width of a side drawer, drawn at the nearest step of `width`; `width` wins when both are given.",
           "name": "size",
           "required": false,
           "source": "stackra",

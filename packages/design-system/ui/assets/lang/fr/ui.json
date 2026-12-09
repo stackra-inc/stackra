@@ -1622,5 +1622,15 @@
       "asc_create_key": "Nous créons une clé API dans votre équipe, réservée à votre compte.",
       "check_connection": "Vérifiez la connexion. Chaque app doit apparaître."
     }
+  },
+  "settings_page": {
+    "label": "Sections des paramètres",
+    "section": "Section",
+    "close": "Fermer les paramètres",
+    "pending": "Les modifications attendent l’enregistrement",
+    "leave_title": "Abandonner les modifications non enregistrées ?",
+    "leave_description": "Les modifications de cette page ne sont pas enregistrées. Elles seront perdues si vous quittez la page.",
+    "keep_editing": "Continuer la modification",
+    "discard": "Abandonner les modifications"
   }
 }

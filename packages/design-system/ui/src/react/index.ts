@@ -869,3 +869,7 @@ export type { StepUpProviderProps } from "#react/hooks/step-up-provider.props";
 export { useStepUp } from "#react/hooks/use-step-up";
 export { useUnsavedGuard } from "#react/hooks/use-unsaved-guard";
 export { confirmationOf } from "#core/functions/confirmation-of.function";
+// SettingsPage, the full-page settings frame (STA-3855).
+export { SettingsPage } from "#react/settings-page/settings-page";
+export type { SettingsPageProps } from "#react/settings-page/settings-page.props";
+export { filterSettingsGroups } from "#core/functions/filter-settings-groups.function";

@@ -1622,5 +1622,15 @@
       "asc_create_key": "Wir erstellen einen API-Schlüssel in Ihrem Team, nur für Ihr Konto.",
       "check_connection": "Prüfen Sie die Verbindung. Jede App muss erscheinen."
     }
+  },
+  "settings_page": {
+    "label": "Einstellungsbereiche",
+    "section": "Bereich",
+    "close": "Einstellungen schließen",
+    "pending": "Änderungen warten auf Speichern",
+    "leave_title": "Ungespeicherte Änderungen verwerfen?",
+    "leave_description": "Ihre Änderungen auf dieser Seite sind nicht gespeichert. Wenn Sie die Seite verlassen, gehen sie verloren.",
+    "keep_editing": "Weiter bearbeiten",
+    "discard": "Änderungen verwerfen"
   }
 }

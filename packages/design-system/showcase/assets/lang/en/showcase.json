@@ -2033,6 +2033,11 @@
         "title": "Store account connection",
         "description": "Bring a member's own App Store or Google Play account in by invite, with the steps, a check and the state.",
         "keywords": "app store, google play, invite, publishing, white label"
+      },
+      "settings_page": {
+        "title": "Settings page",
+        "description": "A full settings page with a grouped side menu, a danger zone and a save bar that guards leaving.",
+        "keywords": "settings, preferences, project settings, danger zone, unsaved"
       }
     }
   },
@@ -6052,6 +6057,14 @@
         },
         "verified": {
           "title": "Verified"
+        }
+      },
+      "settings_page": {
+        "project_settings": {
+          "title": "Project settings"
+        },
+        "arabic": {
+          "title": "Arabic"
         }
       }
     }
@@ -10220,6 +10233,14 @@
           "what": "A card for one app store account a member invites the platform into.",
           "when": "Use it on a member's mobile publishing settings, one card per store.",
           "rtl": "Steps and actions follow the reading direction; e-mails and app ids stay left to right."
+        },
+        "settings_page": {
+          "headline": "Every setting in one place.",
+          "intro": "A full page for one scope's settings: a grouped side menu with a danger zone, a header with breadcrumb and close, and a save bar that asks before changes are lost.",
+          "tags": "Settings · Deep links · Save bar",
+          "what": "A full page for a scope's settings.",
+          "when": "Use it for project or workspace settings that need more room than a dialog.",
+          "rtl": "The side menu sits at the right in Arabic, and the current entry's bar mirrors with it."
         }
       }
     }

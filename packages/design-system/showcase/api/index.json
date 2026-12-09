@@ -38,7 +38,7 @@
   "free/alert-dialog": {
     "native": true,
     "partsCount": 1,
-    "propsCount": 31,
+    "propsCount": 32,
     "react": true
   },
   "free/angle-slider": {
@@ -79,7 +79,7 @@
   "free/attachment-card": {
     "native": true,
     "partsCount": 1,
-    "propsCount": 11,
+    "propsCount": 12,
     "react": true
   },
   "free/autocomplete": {
@@ -143,6 +143,11 @@
   "free/blueprint-section": {
     "partsCount": 1,
     "propsCount": 5,
+    "react": true
+  },
+  "free/bottom-dock": {
+    "partsCount": 1,
+    "propsCount": 24,
     "react": true
   },
   "free/bottom-sheet-layer": {
@@ -408,6 +413,12 @@
     "propsCount": 55,
     "react": true
   },
+  "free/cost-button": {
+    "native": true,
+    "partsCount": 1,
+    "propsCount": 62,
+    "react": true
+  },
   "free/countdown": {
     "native": true,
     "partsCount": 1,
@@ -518,7 +529,7 @@
   "free/drawer": {
     "native": true,
     "partsCount": 9,
-    "propsCount": 105,
+    "propsCount": 106,
     "react": true
   },
   "free/drop-zone": {
@@ -530,6 +541,11 @@
   "free/dropdown": {
     "partsCount": 4,
     "propsCount": 84,
+    "react": true
+  },
+  "free/editor-tabs": {
+    "partsCount": 1,
+    "propsCount": 19,
     "react": true
   },
   "free/emoji-picker": {
@@ -559,13 +575,13 @@
   "free/error-page": {
     "native": true,
     "partsCount": 1,
-    "propsCount": 23,
+    "propsCount": 26,
     "react": true
   },
   "free/error-state": {
     "native": true,
     "partsCount": 1,
-    "propsCount": 22,
+    "propsCount": 25,
     "react": true
   },
   "free/export-dialog": {
@@ -634,6 +650,11 @@
   "free/floating-panel": {
     "partsCount": 1,
     "propsCount": 10,
+    "react": true
+  },
+  "free/fold-note": {
+    "partsCount": 1,
+    "propsCount": 9,
     "react": true
   },
   "free/footer": {
@@ -723,10 +744,21 @@
     "propsCount": 10,
     "react": true
   },
+  "free/hold-confirm-dialog": {
+    "native": true,
+    "partsCount": 1,
+    "propsCount": 33,
+    "react": true
+  },
   "free/holo-card": {
     "native": true,
     "partsCount": 1,
     "propsCount": 4,
+    "react": true
+  },
+  "free/hooks": {
+    "partsCount": 1,
+    "propsCount": 2,
     "react": true
   },
   "free/hover-card": {
@@ -745,6 +777,12 @@
     "native": true,
     "partsCount": 1,
     "propsCount": 56,
+    "react": true
+  },
+  "free/identity-check-dialog": {
+    "native": true,
+    "partsCount": 1,
+    "propsCount": 11,
     "react": true
   },
   "free/illustration": {
@@ -776,10 +814,22 @@
     "propsCount": 19,
     "react": true
   },
+  "free/inline-confirm": {
+    "native": true,
+    "partsCount": 1,
+    "propsCount": 10,
+    "react": true
+  },
   "free/inline-edit": {
     "native": true,
     "partsCount": 1,
     "propsCount": 18,
+    "react": true
+  },
+  "free/inline-error": {
+    "native": true,
+    "partsCount": 1,
+    "propsCount": 22,
     "react": true
   },
   "free/inline-loading": {
@@ -1013,6 +1063,11 @@
     "propsCount": 4,
     "react": true
   },
+  "free/navigation-rail": {
+    "partsCount": 2,
+    "propsCount": 20,
+    "react": true
+  },
   "free/network-graph": {
     "native": true,
     "partsCount": 1,
@@ -1155,6 +1210,12 @@
     "propsCount": 22,
     "react": true
   },
+  "free/press-again-button": {
+    "native": true,
+    "partsCount": 1,
+    "propsCount": 58,
+    "react": true
+  },
   "free/press-feedback": {
     "native": true,
     "partsCount": 1,
@@ -1279,6 +1340,12 @@
     "propsCount": 8,
     "react": true
   },
+  "free/reason-dialog": {
+    "native": true,
+    "partsCount": 2,
+    "propsCount": 38,
+    "react": true
+  },
   "free/reasoning": {
     "native": true,
     "partsCount": 1,
@@ -1312,7 +1379,7 @@
   "free/requirement-steps-drawer": {
     "native": true,
     "partsCount": 1,
-    "propsCount": 13,
+    "propsCount": 14,
     "react": true
   },
   "free/requirements-center": {
@@ -1343,6 +1410,11 @@
     "native": true,
     "partsCount": 1,
     "propsCount": 19,
+    "react": true
+  },
+  "free/route-drawer": {
+    "partsCount": 6,
+    "propsCount": 54,
     "react": true
   },
   "free/route-progress": {
@@ -1462,6 +1534,12 @@
     "propsCount": 49,
     "react": true
   },
+  "free/settings-page": {
+    "native": true,
+    "partsCount": 2,
+    "propsCount": 45,
+    "react": true
+  },
   "free/setup-guide": {
     "native": true,
     "partsCount": 1,
@@ -1477,7 +1555,7 @@
   "free/sheet": {
     "native": true,
     "partsCount": 6,
-    "propsCount": 81,
+    "propsCount": 85,
     "react": true
   },
   "free/shimmer": {
@@ -1503,14 +1581,14 @@
   },
   "free/side-panel": {
     "native": true,
-    "partsCount": 8,
-    "propsCount": 82,
+    "partsCount": 10,
+    "propsCount": 94,
     "react": true
   },
   "free/sidebar": {
     "native": true,
     "partsCount": 14,
-    "propsCount": 278,
+    "propsCount": 299,
     "react": true
   },
   "free/single-column-layout": {
@@ -1678,6 +1756,11 @@
     "native": true,
     "partsCount": 1,
     "propsCount": 15,
+    "react": true
+  },
+  "free/tab-hosts": {
+    "partsCount": 1,
+    "propsCount": 3,
     "react": true
   },
   "free/table": {
@@ -1857,8 +1940,8 @@
   },
   "free/toast": {
     "native": true,
-    "partsCount": 5,
-    "propsCount": 24,
+    "partsCount": 6,
+    "propsCount": 28,
     "react": true
   },
   "free/toc-rail": {
@@ -1946,6 +2029,12 @@
     "native": true,
     "partsCount": 4,
     "propsCount": 8,
+    "react": true
+  },
+  "free/viewer-stack": {
+    "native": true,
+    "partsCount": 1,
+    "propsCount": 17,
     "react": true
   },
   "free/visually-hidden": {

@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "1c0ef6afd33847f4",
+    "hash": "35b0ec9c139ff8fa",
     "propsFiles": ["ui/src/native/attachment-card/attachment-card.props.ts"]
   },
   "importLine": "import { AttachmentCard } from \"@stackra/ui/native\";",
@@ -80,6 +80,13 @@
           "required": false,
           "source": "stackra",
           "type": "string"
+        },
+        {
+          "description": "The virus check of an uploaded file. `scanning`: the card says the file is being checked and holds back opening\nand downloading it. `blocked`: the file failed the check; the card says so in the danger tone, shows no preview,\nand keeps only the remove button. Left out, the file is clean or not checked. A failed upload or an upload under\nway shows first.",
+          "name": "scan",
+          "required": false,
+          "source": "stackra",
+          "type": "\"scanning\" | \"blocked\""
         },
         {
           "description": "Styles the root.",

@@ -1,0 +1,151 @@
+{
+  "generatedFrom": {
+    "hash": "4ba994ddf28732a2",
+    "propsFiles": ["ui/src/react/editor-tabs/editor-tabs.props.ts"]
+  },
+  "importLine": "import { EditorTabs } from \"@stackra/ui/react\";",
+  "key": "free/editor-tabs",
+  "parts": [
+    {
+      "events": [
+        {
+          "description": "Called with a tab's id when its close button, Delete or Backspace on it, a middle click on it or its menu's Close\ncloses it. The app removes the tab and picks the next selection, `selectionAfterClose` (from `.`) choosing the\nneighbour. Without it the tabs have no close button.",
+          "name": "onClose",
+          "required": false,
+          "source": "stackra",
+          "type": "(id: string) => void"
+        },
+        {
+          "description": "Called when the \"+\" at the strip's end is pressed; without it there is no \"+\".",
+          "name": "onAdd",
+          "required": false,
+          "source": "stackra",
+          "type": "() => void"
+        },
+        {
+          "description": "Called with every tab's id in the new order when a tab moves within the strip: Alt (Option) with Left or Right,\nits menu's Move left or Move right, or a drag. Without it the order is fixed.",
+          "name": "onReorder",
+          "required": false,
+          "source": "stackra",
+          "type": "(ids: readonly string[]) => void"
+        },
+        {
+          "description": "Called with the ids now selected each time the selection changes, in the order the items are in.",
+          "name": "onSelectionChange",
+          "required": false,
+          "source": "stackra",
+          "type": "(keys: readonly string[]) => void"
+        }
+      ],
+      "name": "EditorTabs",
+      "props": [
+        {
+          "description": "The open tabs, in the order the strip draws them. The app owns the list: closing, adding and moving change it.",
+          "name": "items",
+          "required": true,
+          "source": "stackra",
+          "type": "readonly EditorTabItem[]"
+        },
+        {
+          "description": "The selected tab's content, drawn in its tab panel under the strip.",
+          "name": "children",
+          "required": false,
+          "source": "stackra",
+          "type": "ReactNode"
+        },
+        {
+          "description": "What the area under the strip shows while no tab is open, usually an `EmptyState`.",
+          "name": "emptyState",
+          "required": false,
+          "source": "stackra",
+          "type": "ReactNode"
+        },
+        {
+          "description": "The spoken name of the tab list. Defaults to \"Open tabs\"; name each strip when a page has two.",
+          "name": "label",
+          "required": false,
+          "source": "stackra",
+          "type": "string"
+        },
+        {
+          "description": "The id of the host this strip draws, one of the nearest `TabHosts`' hosts. Its tabs then offer \"Move to\" the other\nhosts, and take tabs dragged from another host's strip.",
+          "name": "host",
+          "required": false,
+          "source": "stackra",
+          "type": "string"
+        },
+        {
+          "description": "The app's own controls at the strip's end, after \"+\": icon buttons, or a menu.",
+          "name": "actions",
+          "required": false,
+          "source": "stackra",
+          "type": "ReactNode"
+        },
+        {
+          "description": "The ids of the selected items, for a controlled collection; pair it with `onSelectionChange`.",
+          "name": "selectedKeys",
+          "required": false,
+          "source": "stackra",
+          "type": "readonly string[]"
+        },
+        {
+          "description": "The ids selected at the start, for an uncontrolled collection.",
+          "name": "defaultSelectedKeys",
+          "required": false,
+          "source": "stackra",
+          "type": "readonly string[]"
+        },
+        {
+          "description": "",
+          "name": "className",
+          "required": false,
+          "source": "react-aria",
+          "type": "string"
+        },
+        {
+          "description": "",
+          "name": "id",
+          "required": false,
+          "source": "react-aria",
+          "type": "string"
+        },
+        {
+          "description": "Allows getting a ref to the component instance.\nOnce the component unmounts, React will set `ref.current` to `null`\n(or call the ref with `null` if you passed a callback ref).",
+          "name": "ref",
+          "required": false,
+          "source": "react-aria",
+          "type": "Ref<HTMLDivElement>"
+        },
+        {
+          "description": "",
+          "name": "style",
+          "required": false,
+          "source": "react-aria",
+          "type": "CSSProperties"
+        },
+        {
+          "description": "",
+          "name": "...AriaAttributes",
+          "required": false,
+          "source": "react-aria",
+          "type": "AriaAttributes"
+        },
+        {
+          "description": "",
+          "name": "...DOMAttributes",
+          "required": false,
+          "source": "react-aria",
+          "type": "DOMAttributes"
+        },
+        {
+          "description": "",
+          "name": "...HTMLAttributes",
+          "required": false,
+          "source": "react-aria",
+          "type": "HTMLAttributes"
+        }
+      ]
+    }
+  ],
+  "platform": "react"
+}

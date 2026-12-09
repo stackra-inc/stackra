@@ -3030,6 +3030,8 @@ export const DEMOS: Readonly<Record<string, ComponentDemos>> = {
     examples: {
       view: { Demo: FreeRecordPagerView, code: FreeRecordPagerViewCode },
     },
+    // oxlint-disable-next-line typescript/no-require-imports -- a lazy require, one JSON per opened screen
+    api: () => require("@stackra/showcase/api/native/free/record-pager.json") as ApiDoc,
   },
   "free/recurrence-editor": {
     examples: {
@@ -3404,6 +3406,8 @@ export const DEMOS: Readonly<Record<string, ComponentDemos>> = {
     examples: {
       import: { Demo: FreeSuccessStateImport, code: FreeSuccessStateImportCode },
     },
+    // oxlint-disable-next-line typescript/no-require-imports -- a lazy require, one JSON per opened screen
+    api: () => require("@stackra/showcase/api/native/free/success-state.json") as ApiDoc,
   },
   "free/sunburst-chart": {
     examples: {

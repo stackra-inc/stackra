@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "86f5f5b40a7eae00",
+    "hash": "77c08cc40156770f",
     "heroDoc": "vendor/heroui/native/bottom-sheet.json",
     "propsFiles": ["ui/src/native/sheet/sheet.props.ts"]
   },
@@ -96,6 +96,13 @@
           "required": false,
           "source": "stackra",
           "type": "boolean"
+        },
+        {
+          "description": "The width of a side drawer: `narrow` 400, `standard` 640 (the default), `wide` 960 or `full`, always capped to the\nscreen less the insets. A top or bottom drawer is the full width. On a phone, native draws a bottom sheet instead.",
+          "name": "width",
+          "required": false,
+          "source": "stackra",
+          "type": "\"full\" | \"narrow\" | \"standard\" | \"wide\""
         },
         {
           "default": "mod+enter",

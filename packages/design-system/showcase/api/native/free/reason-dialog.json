@@ -1,0 +1,295 @@
+{
+  "generatedFrom": {
+    "hash": "7f425f2dac7c9803",
+    "propsFiles": [
+      "ui/src/native/reason-dialog/reason-dialog.props.ts",
+      "ui/src/native/reason-dialog/reason-field.props.ts"
+    ]
+  },
+  "importLine": "import { ReasonDialog } from \"@stackra/ui/native\";",
+  "key": "free/reason-dialog",
+  "parts": [
+    {
+      "events": [
+        {
+          "description": "Called with the reason, trimmed (empty when an optional reason was left out), once the reason passes its rule.\nRecord it in the audit log here. Return a promise to keep the dialog open and busy until it settles: it closes\nwhen the promise resolves and stays open when it rejects.",
+          "name": "onConfirm",
+          "required": false,
+          "source": "stackra",
+          "type": "(reason: string) => unknown"
+        },
+        {
+          "description": "Called with the new state each time the overlay opens or closes, from its trigger, a dismissal or the app.",
+          "name": "onOpenChange",
+          "required": false,
+          "source": "stackra",
+          "type": "(isOpen: boolean) => void"
+        },
+        {
+          "description": "Called when the user refuses: the cancel button, Escape or the Android back button, or a press outside.",
+          "name": "onCancel",
+          "required": false,
+          "source": "stackra",
+          "type": "() => void"
+        }
+      ],
+      "name": "ReasonDialog",
+      "props": [
+        {
+          "description": "How the reason is asked: its label, hint, whether it is required (the default) and its lengths.",
+          "name": "reason",
+          "required": false,
+          "source": "stackra",
+          "type": "ReasonRule"
+        },
+        {
+          "description": "The name to type before the confirm button works, for a change that cannot be undone: \"Acme\".",
+          "name": "name",
+          "required": false,
+          "source": "stackra",
+          "type": "string"
+        },
+        {
+          "description": "The label of the name field. Defaults to the catalogue's `Type \"{name}\" to confirm`.",
+          "name": "nameLabel",
+          "required": false,
+          "source": "stackra",
+          "type": "string"
+        },
+        {
+          "description": "The cancel button's words. Defaults to the catalogue's \"Cancel\".",
+          "name": "cancelLabel",
+          "required": false,
+          "source": "stackra",
+          "type": "string"
+        },
+        {
+          "description": "Anything more the decision needs, shown under the description: a field to type a name into, say.",
+          "name": "children",
+          "required": false,
+          "source": "stackra",
+          "type": "ReactNode"
+        },
+        {
+          "description": "The question, required: it names the dialog for assistive technology, so word it as a decision.",
+          "name": "title",
+          "required": true,
+          "source": "stackra",
+          "type": "ReactNode"
+        },
+        {
+          "description": "What the decision does, read out with the dialog; text, because it is what the dialog is described by.",
+          "name": "description",
+          "required": false,
+          "source": "stackra",
+          "type": "ReactNode"
+        },
+        {
+          "description": "True while the decision's work runs: the confirming button shows it is busy, and neither cancel, Escape nor a\npress outside closes the dialog.",
+          "name": "isLoading",
+          "required": false,
+          "source": "stackra",
+          "type": "boolean"
+        },
+        {
+          "description": "The open state, for a controlled overlay; pair it with `onOpenChange`.",
+          "name": "isOpen",
+          "required": false,
+          "source": "stackra",
+          "type": "boolean"
+        },
+        {
+          "description": "The starting open state, for an uncontrolled overlay. Native's own name for it is `isDefaultOpen`.",
+          "name": "defaultOpen",
+          "required": false,
+          "source": "stackra",
+          "type": "boolean"
+        },
+        {
+          "description": "An icon in place of the tone's own, or `false` for none. Left out, the tone's icon is drawn.",
+          "name": "icon",
+          "required": false,
+          "source": "stackra",
+          "type": "false | IconSlot"
+        },
+        {
+          "default": "default",
+          "description": "The kind of message. Defaults to `default`; `danger` and `warning` are announced at once.",
+          "name": "tone",
+          "required": false,
+          "source": "stackra",
+          "type": "\"default\" | \"danger\" | \"accent\" | \"success\" | \"warning\""
+        },
+        {
+          "description": "The label of the button that agrees, in the app's language, for example \"Delete project\".",
+          "name": "confirmLabel",
+          "required": true,
+          "source": "stackra",
+          "type": "string"
+        },
+        {
+          "description": "True, the default, to close the overlay on a press outside it (the backdrop on a modal, a drawer and a dialog).\nSet false for a step the user must finish, and give the content its own close control.",
+          "name": "isDismissable",
+          "required": false,
+          "source": "stackra",
+          "type": "boolean"
+        },
+        {
+          "description": "True to keep the Escape key from closing the overlay. It is for a flow with unsaved work or a nested overlay\nopen, so set it only with `isDismissable` false or a close control in reach. Native has no Escape key, so it\nstays unread there unless a component's own page says it maps to the Android back button.",
+          "name": "isKeyboardDismissDisabled",
+          "required": false,
+          "source": "stackra",
+          "type": "boolean"
+        },
+        {
+          "description": "Animation configuration for content\n- `false` or `\"disabled\"`: Disable all animations\n- `true` or `undefined`: Use default animations\n- `object`: Custom animation configuration",
+          "name": "animation",
+          "required": false,
+          "source": "heroui",
+          "type": "PopupDialogContentAnimation"
+        },
+        {
+          "description": "Additional CSS class for the content container",
+          "name": "className",
+          "required": false,
+          "source": "heroui",
+          "type": "string"
+        },
+        {
+          "description": "Whether to force mount the component in the DOM\nUseful for animation purposes when component needs to be present but hidden",
+          "name": "forceMount",
+          "required": false,
+          "source": "heroui",
+          "type": "true"
+        },
+        {
+          "description": "Used to reference react managed views from native code.",
+          "name": "id",
+          "required": false,
+          "source": "heroui",
+          "type": "string"
+        },
+        {
+          "description": "",
+          "name": "style",
+          "required": false,
+          "source": "heroui",
+          "type": "StyleProp<ViewStyle>"
+        },
+        {
+          "description": "Used to locate this view in end-to-end tests.",
+          "name": "testID",
+          "required": false,
+          "source": "heroui",
+          "type": "string"
+        },
+        {
+          "description": "",
+          "name": "...AccessibilityProps",
+          "required": false,
+          "source": "heroui",
+          "type": "AccessibilityProps"
+        },
+        {
+          "description": "",
+          "name": "...AccessibilityPropsAndroid",
+          "required": false,
+          "source": "heroui",
+          "type": "AccessibilityPropsAndroid"
+        },
+        {
+          "description": "",
+          "name": "...AccessibilityPropsIOS",
+          "required": false,
+          "source": "heroui",
+          "type": "AccessibilityPropsIOS"
+        },
+        {
+          "description": "",
+          "name": "...GestureResponderHandlers",
+          "required": false,
+          "source": "heroui",
+          "type": "GestureResponderHandlers"
+        },
+        {
+          "description": "",
+          "name": "...PointerEvents",
+          "required": false,
+          "source": "heroui",
+          "type": "PointerEvents"
+        },
+        {
+          "description": "",
+          "name": "...Touchable",
+          "required": false,
+          "source": "heroui",
+          "type": "Touchable"
+        },
+        {
+          "description": "",
+          "name": "...TVViewPropsIOS",
+          "required": false,
+          "source": "heroui",
+          "type": "TVViewPropsIOS"
+        },
+        {
+          "description": "",
+          "name": "...ViewProps",
+          "required": false,
+          "source": "heroui",
+          "type": "ViewProps"
+        },
+        {
+          "description": "",
+          "name": "...ViewPropsAndroid",
+          "required": false,
+          "source": "heroui",
+          "type": "ViewPropsAndroid"
+        },
+        {
+          "description": "",
+          "name": "...ViewPropsIOS",
+          "required": false,
+          "source": "heroui",
+          "type": "ViewPropsIOS"
+        }
+      ]
+    },
+    {
+      "events": [
+        {
+          "description": "Called with each change of the text.",
+          "name": "onChange",
+          "required": true,
+          "source": "stackra",
+          "type": "(value: string) => void"
+        }
+      ],
+      "name": "ReasonField",
+      "props": [
+        {
+          "description": "How the reason is asked: its label, hint, whether it is required and its lengths.",
+          "name": "rule",
+          "required": false,
+          "source": "stackra",
+          "type": "ReasonRule"
+        },
+        {
+          "description": "The reason typed so far.",
+          "name": "value",
+          "required": true,
+          "source": "stackra",
+          "type": "string"
+        },
+        {
+          "description": "Why the reason was refused, once the person tried to confirm; drawn as the field's error and announced.",
+          "name": "problem",
+          "required": false,
+          "source": "stackra",
+          "type": "\"required\" | \"too-short\""
+        }
+      ]
+    }
+  ],
+  "platform": "native"
+}

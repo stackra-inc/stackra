@@ -1,0 +1,81 @@
+{
+  "generatedFrom": {
+    "hash": "11496aeb12f1cd2b",
+    "propsFiles": ["ui/src/react/fold-note/fold-note.props.ts"]
+  },
+  "importLine": "import { FoldNote } from \"@stackra/ui/react\";",
+  "key": "free/fold-note",
+  "parts": [
+    {
+      "events": [
+        {
+          "description": "Keep open: the app pins the aside and opens it again. The note then goes.",
+          "name": "onKeepOpen",
+          "required": true,
+          "source": "stackra",
+          "type": "() => void"
+        }
+      ],
+      "name": "FoldNote",
+      "props": [
+        {
+          "description": "True while the aside is folded to make room (`adaptiveAsidesOf`'s `foldedToMakeRoom`); each time it turns true the\nnote shows for four seconds, held while the pointer or focus is on it, and it goes when the aside comes back.",
+          "name": "isShown",
+          "required": true,
+          "source": "stackra",
+          "type": "boolean"
+        },
+        {
+          "description": "",
+          "name": "className",
+          "required": false,
+          "source": "react-aria",
+          "type": "string"
+        },
+        {
+          "description": "",
+          "name": "id",
+          "required": false,
+          "source": "react-aria",
+          "type": "string"
+        },
+        {
+          "description": "Allows getting a ref to the component instance.\nOnce the component unmounts, React will set `ref.current` to `null`\n(or call the ref with `null` if you passed a callback ref).",
+          "name": "ref",
+          "required": false,
+          "source": "react-aria",
+          "type": "Ref<HTMLDivElement>"
+        },
+        {
+          "description": "",
+          "name": "style",
+          "required": false,
+          "source": "react-aria",
+          "type": "CSSProperties"
+        },
+        {
+          "description": "",
+          "name": "...AriaAttributes",
+          "required": false,
+          "source": "react-aria",
+          "type": "AriaAttributes"
+        },
+        {
+          "description": "",
+          "name": "...DOMAttributes",
+          "required": false,
+          "source": "react-aria",
+          "type": "DOMAttributes"
+        },
+        {
+          "description": "",
+          "name": "...HTMLAttributes",
+          "required": false,
+          "source": "react-aria",
+          "type": "HTMLAttributes"
+        }
+      ]
+    }
+  ],
+  "platform": "react"
+}
