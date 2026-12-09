@@ -179,7 +179,8 @@ A payment that moves to `unknown` writes a warn log line `payments.payment.unkno
 `connectionId`, `operation`) and adds one to the `payment.unknown` counter, labelled by `provider` only. A `resolve`
 writes one audit entry (`payments.payment.resolve@1`, ADR 0212) with the reference, the state it left and was given,
 the reason and `by`; pass the call's typed `actor` in the resolution so the entry names it. `Logger`, `Metrics` and
-`AuditTrail` are optional constructor ports: one that is not bound is skipped.
+`AuditTrail` are read from the optional `Container` argument at call time, never injected as ports: one that is not
+bound is skipped, and a host that binds none still boots.
 
 ## Choosing the provider
 
