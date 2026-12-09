@@ -72,7 +72,11 @@ describe(emitWorkerBoot, () => {
     );
     // nothing to seed for a service without @stackra/iam
     expect(content).not.toContain("if (devRun !== undefined)");
-    expect(content).not.toContain("hyperdriveInvocation");
+    // no seeding invocation either: neither its import nor a call (the driver comment names it in every boot)
+    expect(content).toContain(
+      'import { HyperdriveDatabaseDriver } from "@stackra/database/worker";',
+    );
+    expect(content).not.toContain("hyperdriveInvocation(");
   });
 
   it("adds TenantRequiredSubscriber for a service with @stackra/tenancy, and no dev tenant (STA-2829)", () => {
