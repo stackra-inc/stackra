@@ -18,9 +18,10 @@
 #          (STA-3376). `deploy-staging` is a placeholder that deploys nothing. The non-required Mobile apps job runs
 #          on a pull request only when `mobile-changes` finds a change to its two members, a package they depend on
 #          directly, their presets or the install (STA-3462); deeper changes wait for the nightly run.
-#          A nightly scheduled run on main checks the whole tree and, once it passes, beats the `ci-nightly` Better
-#          Stack heartbeat (root runway.yaml observability.heartbeats.workflows, STA-2955), so a main that went red,
-#          or a CI that stopped running, opens an incident after the period and grace (24 h + 3 h).
+#          A nightly scheduled run on main checks the whole tree, calls nightly-tests.yml (the integration tier and
+#          the coverage floors, STA-3937) and, once all of it passes, beats the `ci-nightly` Better Stack heartbeat
+#          (root runway.yaml observability.heartbeats.workflows, STA-2955), so a main that went red, a tier or floor
+#          that fell, or a CI that stopped running, opens an incident after the period and grace (24 h + 3 h).
 # Owner: release-operations
 # Secrets: UNIWIND_AUTH_TOKEN (the Uniwind Pro CI/CD licence token) from the sops scope ci/build, decrypted by the
 #          Mobile apps job as itself (ADR 0525): the gate installs without the two members that use Uniwind Pro, whose
@@ -636,15 +637,27 @@ jobs:
           allow-ghsas: >-
             GHSA-25mm-r35j-6hgm, GHSA-3wwj-8j6r-q339, GHSA-4pf9-5fpx-xmr6, GHSA-6wwr-g865-f46r, GHSA-72fp-85cc-g945, GHSA-7c32-79xj-j3jp, GHSA-9239-v992-p74f, GHSA-98v3-7xjr-fg83, GHSA-9hmx-4f52-v64x, GHSA-ffhw-4r4q-5cwv, GHSA-gvrf-jx37-rjv5, GHSA-hqgx-p3r3-2cfg, GHSA-jmj2-9c5q-vw73, GHSA-mhqm-9wj8-w7r4, GHSA-mpg7-vg3p-wc3m, GHSA-qv2w-fc3h-pm27, GHSA-rgjp-p5j7-w36x, GHSA-wpwg-r92p-fjjh, GHSA-xm6h-2993-3ch9
 
-  # The `ci-nightly` dead man's switch (STA-2955): beats only after a scheduled run on main passed the Quality Gate and
-  # the dependency scan. Not the mobile job, which is not required and can fail on the Uniwind licence quota alone.
+  # STA-3937 (ADR 0182 amendment 2026-12-09): the integration tier (`test:int`, with a Postgres service) and the
+  # coverage floors (`test:coverage`) on the nightly run only, the one automatic lane that runs them. A called
+  # workflow, so a dispatch of nightly-tests.yml alone runs the same jobs. Never on a pull request or merge-queue group:
+  # the Quality Gate runs no tests (STA-2083).
+  nightly-tests:
+    name: Nightly tests
+    if: github.event_name == 'schedule'
+    uses: ./.github/workflows/nightly-tests.yml # zizmor: ignore[self-repository]
+    permissions:
+      contents: read
+
+  # The `ci-nightly` dead man's switch (STA-2955): beats only after a scheduled run on main passed the Quality Gate,
+  # the dependency scan and the nightly tests (STA-3937). Not the mobile job, which is not required and can fail on the
+  # Uniwind licence quota alone.
   # The ping URL comes by name from ci/build/heartbeats; nothing beats until the owner's Better Stack step (STA-1574)
   # sets HEARTBEATS_ENABLED.
   heartbeat:
     name: Heartbeat (ci-nightly)
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    needs: [dependency-scan, gate]
+    needs: [dependency-scan, gate, nightly-tests]
     if: github.event_name == 'schedule' && github.ref == 'refs/heads/main' && vars.HEARTBEATS_ENABLED == 'true'
     permissions:
       contents: read # checkout (the local secrets-decrypt action)

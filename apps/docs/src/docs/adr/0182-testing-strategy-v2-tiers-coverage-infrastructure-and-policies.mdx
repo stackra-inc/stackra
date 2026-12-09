@@ -43,6 +43,23 @@ Decision 3's thin Encore suite is built (STA-2838): gen writes `.stackra/tests/e
 that runs as a generated Encore app, and `stackra test --tier wiring` (turbo task `test:wiring`) runs it inside the
 engine's test run.
 
+## Amendment 2026-12-09: the integration tier and the floors run nightly (STA-3937)
+
+The standards audit of 2026-12-09 (dimension 8.1) found that `test:int` (117 `.int.test.ts` files in 36 members) and
+`test:coverage` (the decision 2 floors, in 121 members) ran only from `pnpm verify:box`, on a box or in the
+dispatch-only testbed fallback: no automatic lane ran either tier, so a broken integration test or a fallen floor could
+sit on main unseen.
+
+1. **A nightly lane.** `.github/workflows/nightly-tests.yml` runs `pnpm test:int` (with a Postgres service container
+   named by `TESTBED_POSTGRES_HOST`, as `worker-e2e.yml`, and the runner's Docker for the Testcontainers fixtures) and
+   `pnpm test:coverage` on every member. The nightly `CI` run on main calls it, and the `ci-nightly` heartbeat needs
+   both jobs, so a red tier or a fallen floor opens an incident as a red gate does. It stays advisory: the Quality
+   Gate still runs no tests (STA-2083), and the box run stays a pull request's evidence.
+2. **A reach rule.** Every workspace member that defines `test:int` or `test:coverage` is run by an automatic
+   workflow (a `schedule`, `push`, `pull_request` or `merge_group` trigger, or a workflow such a one calls).
+   `tools/scripts/test-tier-reach.mjs` reads the workflows, follows root scripts and turbo `--filter`s, and lists each
+   member a tier never reaches; its test in `pnpm validate` fails on any. A `--affected` run counts for nothing.
+
 ## Open questions
 
 1. The device matrix (TS18) needs real devices; the owner must choose which ones.
