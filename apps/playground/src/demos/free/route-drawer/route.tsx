@@ -63,10 +63,13 @@ export default function Route() {
   const t = useCatalogueText(MESSAGES.en);
   const url = useRouterDrawerUrl();
   const { pathname, search } = useLocation();
+  // The address keeps its other values (the page's scheme and language), which a bare `?invoice=` would drop.
+  const opened = new URLSearchParams(search);
+  opened.set("invoice", "INV-1042");
   return (
     <DrawerUrlProvider url={url}>
       <div className="grid gap-2">
-        <Link href={`${pathname}?invoice=INV-1042`}>{t(K.open_invoice)}</Link>
+        <Link href={`${pathname}?${opened.toString()}`}>{t(K.open_invoice)}</Link>
         <Text type="small" tone="muted">
           {t(K.route_hint)}
         </Text>

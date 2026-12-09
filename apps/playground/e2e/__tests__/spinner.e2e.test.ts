@@ -33,6 +33,8 @@ const open = async (
   await expect(
     page.getByRole("heading", { level: 1, name: pageTitle("Spinner", locale) }),
   ).toBeVisible();
+  // The demos load lazily: a count taken before they mount reads no dots at all.
+  await expect(page.locator("[data-demo-loading]")).toHaveCount(0, { timeout: 15_000 });
 };
 
 /** A computed colour as `#rrggbb`, drawn on a canvas so any CSS colour form (oklch, `color-mix`) reads. */

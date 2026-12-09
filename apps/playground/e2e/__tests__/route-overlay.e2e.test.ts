@@ -256,7 +256,8 @@ for (const [locale, edge] of [
     if (!viewport) throw new Error("no viewport");
     const drawer = await openOverlay(page, say(locale, "Open drawer"), say(locale, "Drawer route"));
     const box = await boxOf(drawer);
-    expect(box.width).toBeLessThan(viewport.width / 2);
+    // A side drawer, not a sheet: the scale's standard width (640 px, STA-3811) is half this 1280 px window.
+    expect(box.width).toBeLessThanOrEqual(viewport.width / 2);
     // The drawer floats 8px clear of the edge (the floating Drawer, owner request 2026-10-29).
     if (edge === "right") expect(box.x + box.width).toBeCloseTo(viewport.width - 8, 0);
     else expect(box.x).toBeCloseTo(8, 0);
