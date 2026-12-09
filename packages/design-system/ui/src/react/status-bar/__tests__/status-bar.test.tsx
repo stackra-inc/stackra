@@ -39,6 +39,16 @@ vi.mock("@stackra/i18n/react", async () => {
   };
 });
 
+/**
+ * A button's name: the tone's word, then the item's own words. jsdom trims the space the tone's spoken prefix ends with
+ * and has no layout to put it back, so it reads "Error:Sync failing" where a browser reads "Error: Sync failing"; the
+ * order is what is proved.
+ */
+const spoken =
+  (tone: string, words: string) =>
+  (name: string): boolean =>
+    name === `${tone} ${words}` || name === `${tone}${words}`;
+
 /** The status bar item that holds `words`. */
 const itemOf = (words: string): HTMLElement => {
   const item = screen.getByText(words).closest<HTMLElement>('[data-slot="status-bar-item"]');
@@ -153,8 +163,8 @@ describe("StatusBar (web)", () => {
         endContent={<StatusBar.Item tone="warning">Offline</StatusBar.Item>}
       />,
     );
-    expect(screen.getByRole("button", { name: "Error: Sync failing" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Success: Up to date" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: spoken("Error:", "Sync failing") })).toBeTruthy();
+    expect(screen.getByRole("button", { name: spoken("Success:", "Up to date") })).toBeTruthy();
     expect(itemOf("Offline").textContent).toBe("Warning: Offline");
     expect(itemOf("Main").textContent).toBe("Main");
   });
@@ -221,7 +231,9 @@ describe("StatusBar (web)", () => {
     );
     const live = screen.getByRole("status");
     expect(live.getAttribute("aria-live")).toBe("polite");
-    expect(within(live).getByRole("button", { name: "Loading: 2 of 3 running" })).toBeTruthy();
+    expect(
+      within(live).getByRole("button", { name: spoken("Loading:", "2 of 3 running") }),
+    ).toBeTruthy();
   });
 
   it("moves between its buttons with the arrow keys, past plain words", () => {
@@ -263,7 +275,7 @@ describe("StatusBar (web)", () => {
     );
     expect(screen.getByRole("contentinfo", { name: arabic.status_bar.label })).toBeTruthy();
     const word = arabic.status_bar.tone.replace("{tone}", arabic.feedback.danger);
-    const failing = screen.getByRole("button", { name: `${word} فشلت المزامنة` });
+    const failing = screen.getByRole("button", { name: spoken(word, "فشلت المزامنة") });
     const workspace = screen.getByRole("button", { name: "مساحة العمل" });
     act(() => workspace.focus());
     fireEvent.keyDown(workspace, { key: "ArrowLeft" });
