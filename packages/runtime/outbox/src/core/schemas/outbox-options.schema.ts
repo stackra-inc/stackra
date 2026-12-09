@@ -1,7 +1,9 @@
 /**
  * Stackra file contract:
  * Purpose: `OutboxOptions`, the shape of `OutboxConfig`: the one driver choice for the message store, the inbox and
- *          the change log, the relay's batch window, the change log's retention, and the dead-letter and inbox prune window.
+ *          the change log, the `EventPublisher` driver the relay publishes through (`publisher`, the port's config
+ *          selector, so gen and the container pick it by config on every target, STA-3846), the relay's batch window,
+ *          the change log's retention, and the dead-letter and inbox prune window.
  * Boundary: a schema class registered with the shipped `OUTBOX_CONFIG_SCHEMA` (gen compiles it once it compiles
  *           packages); the initializer equals the schema's default.
  * Runtime: isomorphic
@@ -12,6 +14,7 @@ import "#core/types/outbox-driver-names.type";
 import type { DriverName } from "@stackra/container";
 import { Int, registerSchemas, Schema } from "@stackra/validation";
 
+import type { EventPublisher } from "#contracts/ports/event-publisher.port";
 import type { OutboxDriver } from "#contracts/ports/outbox-driver.port";
 import { OUTBOX_CONFIG_SCHEMA } from "#core/constants/outbox-config-schema.constant";
 
@@ -55,6 +58,15 @@ export class OutboxOptions extends Schema {
 
   /** Which driver runs: `postgres` keeps messages and ids in the service's database; `memory` in the process. */
   driver: DriverName<OutboxDriver> = "postgres";
+
+  /**
+   * Which `EventPublisher` driver the relay publishes integration events through: `broker` (the default) hands each
+   * event to @stackra/queue's `BrokerPublisher`, so `queue.broker.driver` decides the carrier (Cloudflare Queues on
+   * the Workers target, Encore Pub/Sub or a Valkey stream on the engine, in process with `memory`); `inbox` delivers
+   * straight into this service's own inbox, for a single Node process. A Worker loads `broker` only, so gen refuses a
+   * Workers environment that selects `inbox` (`worker_driver_not_loadable`).
+   */
+  publisher: DriverName<EventPublisher> = "broker";
 }
 
 registerSchemas([[OutboxOptions, OUTBOX_CONFIG_SCHEMA]]);

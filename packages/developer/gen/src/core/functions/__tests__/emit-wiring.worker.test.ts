@@ -11,7 +11,10 @@
  *          (`locking.driver: valkey`), and an open choice the filter narrows to `memory`; none for a worker-safe
  *          setup, and none on the engine variant. A port of `WORKER_PORT_GAPS` says so with the reason, the tracking
  *          issue and the table's fix: `KeyProvider` runs on Workers on its `secret` driver only, `KmsClient` is not
- *          available there in this release; any other port keeps the generic fix.
+ *          available there in this release; any other port keeps the generic fix. A service on @stackra/outbox gens on
+ *          Workers once `EventPublisher` has its config selector (`outbox.publisher`): the Workers wiring lists the
+ *          `broker` driver with the selector and no refusal; the outbox manifest without it still refuses the narrowed
+ *          choice, and a Workers environment that selects the Node-only `inbox` driver is refused (STA-3846).
  * Boundary: test only; the billing IR fixture with a hand-written locking manifest.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0542 (decision 5); ADR 0294 (decision 26).
@@ -299,5 +302,100 @@ describe("emitWiring (worker variant) refusals", () => {
       }),
     ]);
     expect(refusals[0]?.message).toContain("take `memory` instead");
+  });
+});
+
+/**
+ * The outbox's manifest as a service reaches it: the `EventPublisher` table (`broker` isomorphic, `inbox` Node only),
+ * selected by `outbox.publisher` when `selectedBy` is given (STA-3846), and the relay that injects the port, which the
+ * generated boot resolves for any service declaring @stackra/outbox.
+ */
+const outbox = (selectedBy?: string): MemberIR["dependencies"][number] =>
+  ({
+    package: "@stackra/outbox",
+    manifest: {
+      member: "outbox",
+      package: "@stackra/outbox",
+      version: "0.1.0",
+      drivers: [
+        {
+          port: "EventPublisher",
+          key: "outbox.EventPublisher",
+          candidates: ["broker", "inbox"],
+          classes: {
+            broker: { class: "BrokerEventPublisherDriver", from: "@stackra/outbox" },
+            inbox: { class: "InboxEventPublisherDriver", from: "@stackra/outbox/node" },
+          },
+          ...(selectedBy === undefined
+            ? {}
+            : { selectedBy, config: { class: "OutboxConfig", from: "@stackra/outbox" } }),
+        },
+      ],
+      services: [
+        {
+          class: "OutboxRelayService",
+          from: "@stackra/outbox/node",
+          deps: [{ class: { name: "EventPublisher", from: "@stackra/outbox/contracts" } }],
+        },
+      ],
+    },
+  }) as unknown as MemberIR["dependencies"][number];
+
+/** The billing IR (which declares @stackra/outbox) sent to Workers, with `values` as each environment's `outbox` config. */
+function onOutbox(selectedBy?: string, values?: Readonly<Record<string, unknown>>): MemberIR {
+  return {
+    ...BILLING_IR,
+    dependencies: [...BILLING_IR.dependencies, outbox(selectedBy)],
+    workers: WORKER_NOTES_IR.workers,
+    ...(values === undefined
+      ? {}
+      : { runwayConfig: { production: { outbox: values }, staging: { outbox: values } } }),
+  };
+}
+
+describe("emitWiring (worker variant) on @stackra/outbox's EventPublisher (STA-3846)", () => {
+  it("lists the broker driver under the outbox.publisher selector and refuses nothing", () => {
+    const ir = onOutbox("config:outbox.publisher");
+    expect(refusalsOf(ir)).toEqual([]);
+    const worker = emitWiring(ir, "worker");
+    expect(worker).toContain('      key: "outbox.EventPublisher",');
+    expect(worker).toContain('      selectedBy: "config:outbox.publisher",');
+    expect(worker).toContain(
+      '        "broker": () => import("@stackra/outbox").then((m) => m.BrokerEventPublisherDriver),',
+    );
+    expect(worker).not.toContain("InboxEventPublisherDriver");
+    // The Workers preset's own value selects the same driver, so it gens clean too.
+    expect(refusalsOf(onOutbox("config:outbox.publisher", { publisher: "broker" }))).toEqual([]);
+  });
+
+  it("keeps both drivers under the selector on the engine", () => {
+    const engine = emitWiring(onOutbox("config:outbox.publisher"));
+    expect(engine).toContain('      selectedBy: "config:outbox.publisher",');
+    expect(engine).toContain("BrokerEventPublisherDriver");
+    expect(engine).toContain("InboxEventPublisherDriver");
+  });
+
+  it("refuses the narrowed choice of a manifest without the selector, as before the fix", () => {
+    const refusals = refusalsOf(onOutbox());
+    expect(refusals).toEqual([
+      expect.objectContaining({
+        code: "worker_driver_not_loadable",
+        subject: "outbox.EventPublisher",
+      }),
+    ]);
+    expect(refusals[0]?.message).toContain("`inbox` (@stackra/outbox/node)");
+    expect(refusals[0]?.message).toContain("take `broker` instead");
+  });
+
+  it("refuses a Workers environment that selects the Node-only inbox driver", () => {
+    const refusals = refusalsOf(onOutbox("config:outbox.publisher", { publisher: "inbox" }));
+    expect(refusals).toEqual([
+      expect.objectContaining({
+        code: "worker_driver_not_loadable",
+        subject: "outbox.EventPublisher",
+      }),
+    ]);
+    expect(refusals[0]?.message).toContain("`inbox` (@stackra/outbox/node)");
+    expect(refusals[0]?.message).toContain("config of a Workers environment");
   });
 });

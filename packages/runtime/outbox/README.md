@@ -42,7 +42,7 @@ own cursor; the inbox runs each received event once.
 | `MemoryChangeFeedDriver`                                               | `.`           | the change log of a test or a single process                                   |
 | `UnknownEventError`                                                    | `.`           | `unknown_event` (retryable): a received wire name this process does not know   |
 | `MemoryOutboxDriver`, `MemoryInboxDriver`                              | `.`           | the stores of a test or a single process                                       |
-| `OutboxConfig`, `OutboxConfig$`, `OutboxOptions`                       | `.`           | key `outbox`: `driver`, `batchWindowSeconds` (0-60), `changeRetentionDays`     |
+| `OutboxConfig`, `OutboxConfig$`, `OutboxOptions`                       | `.`           | key `outbox`: `driver`, `publisher`, `batchWindowSeconds` (0-60), retention    |
 | `OutboxDriver`, `InboxDriver`, `ChangeFeed`, `EventPublisher`          | `./contracts` | the ports                                                                      |
 | `ChangeRecord`, `ChangeCursor`, `ChangeLogReport`                      | `./contracts` | a retained change, a consumer's place in the log, a maintenance run            |
 | `OutboxMessage`, `EventEnvelope`, `RowChange`, `ChangeConsumer`, enums | `./contracts` | the stored message, the wire form, a row change and what a consumer implements |
@@ -220,7 +220,16 @@ listener that throws propagates as a 5xx, so the producer retries.
 
 `BrokerEventPublisherDriver` (driver name `broker`) is the cross-service `EventPublisher`: the relay publishes each
 envelope to the topic of its wire name through @stackra/queue's `BrokerPublisher`, so the broker the deployment runs
-(Encore Pub/Sub, a Valkey stream) carries it. The message id is the event id; consumers deduplicate in their inbox.
+(Encore Pub/Sub, a Valkey stream, Cloudflare Queues) carries it. The message id is the event id; consumers deduplicate
+in their inbox.
+
+`outbox.publisher` selects the `EventPublisher` driver: `broker` (the default) or `inbox` (in process, Node only). It
+is the port's config selector, so gen and the container pick the transport by config on every target. On Cloudflare
+Workers the row is still written in the producer's transaction; the minute Cron Trigger's `relayOutbox` claims the due
+rows and publishes each through `broker`, which `queue.broker.driver: cloudflare_queues` sends to the topic's Queues
+producer; `consumeEventBatch` hands each message to the consumer's inbox. A send that fails leaves the row in the
+outbox for the relay's backoff, so delivery is at least once. The Workers preset sets `outbox.publisher: broker`, and
+gen refuses a Workers environment that selects `inbox` (`worker_driver_not_loadable`, STA-3846).
 
 ## The offline queue's server stores
 

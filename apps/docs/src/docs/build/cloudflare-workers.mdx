@@ -23,9 +23,10 @@ stackra create my-app --target workers
   environment that writes its own `destinations` gets `services: cloudflare-workers` there).
 - The Workers target's preset (`WORKERS_SERVICE_CONFIG` in `@stackra/runway`) as each deployed environment's service
   config defaults: `queue.driver` and `queue.broker.driver` are `cloudflare_queues`, `database.driver` is
-  `hyperdrive`, `locking.driver` and `cache.driver` are `durable_object`, and `app.edge.nonces` is `cache`, so the edge
-  guard refuses a replayed nonce in every isolate, not only the one that saw it first. Each is a value in your
-  `runway.yaml` that you can change.
+  `hyperdrive`, `locking.driver` and `cache.driver` are `durable_object`, `app.edge.nonces` is `cache`, so the edge
+  guard refuses a replayed nonce in every isolate, not only the one that saw it first, and `outbox.publisher` is
+  `broker`, so the outbox relay publishes integration events to Cloudflare Queues (the `inbox` publisher is Node only).
+  Each is a value in your `runway.yaml` that you can change.
 - `destinations.services: cloudflare-workers` and the same preset in the `dev` environment, so
   [`stackra dev`](#develop-without-docker) runs each service on local workerd with no Docker. The hosting preset never
   sends dev anywhere, so dev names Workers itself; remove that line to develop on the self-hosted engine instead.
