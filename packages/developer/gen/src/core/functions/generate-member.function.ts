@@ -121,6 +121,7 @@ import { emitEncoreQueues } from "#core/functions/emit-encore-queues.function";
 import { emitEncoreSecrets } from "#core/functions/emit-encore-secrets.function";
 import { emitEncoreService } from "#core/functions/emit-encore-service.function";
 import { emitWorkerFiles } from "#core/functions/emit-worker-files.function";
+import { emitWorkersModuleTypes } from "#core/functions/emit-workers-module-types.function";
 import { emitQueues } from "#core/functions/emit-queues.function";
 import { emitEntities } from "#core/functions/emit-entities.function";
 import { PACKAGE_ENTITIES_FILE } from "#core/constants/package-entities-file.constant";
@@ -395,6 +396,9 @@ export function generateMember(
   const workers = emitWorkerFiles(ir, manifest);
   if (workers.errors.length > 0) return { files: [], errors: workers.errors, warnings, manifest };
   files.push(...workers.files);
+  // The Workers runtime module the wiring's `./worker` drivers import, typed for the service's own program.
+  const workersModule = emitWorkersModuleTypes(ir, files);
+  if (workersModule !== undefined) files.push(workersModule);
   // The BrokerMessage those topic files import, declared beside them: Encore cannot resolve it through a package's dist.
   const brokerMessage = emitEncoreBrokerMessage(ir, files);
   if (brokerMessage !== undefined) files.push(brokerMessage);
