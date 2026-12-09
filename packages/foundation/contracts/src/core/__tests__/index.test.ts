@@ -119,6 +119,8 @@ describe("@stackra/contracts", () => {
       "DATA_CLASS_EFFECT_RANKS",
       "DataClassification",
       "Duration",
+      "EdgeKvPrefix",
+      "EdgeKvWriter",
       "EncoreEndpointMode",
       "Enum",
       "FieldCipher",
