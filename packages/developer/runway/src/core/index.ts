@@ -36,7 +36,9 @@
  *          `DatabaseBackups` ports, the cluster and database schemas and defaults, `planData`, `applyData`,
  *          `readDataLive`, rotation, the Pigsty inventory render and import, the restore plan; and, for the data step of
  *          a deploy, STA-3842: its targets, `dataTargetsOf`, and the words it needs before it writes data,
- *          `deployConfirmation`), their enums, errors and types.
+ *          `deployConfirmation`), the Cloudflare account resources of `runway resources` (STA-3856: the
+ *          `CloudflareResources` port, `CloudflareResourceKind`, `cloudflareResourcePlanOf` and its types), their enums,
+ *          errors and types.
  * Boundary: names each re-export and declares nothing. The zod schemas, the facts reader and the dev facts path stay
  *           internal; Vite-facing helpers are `./node`'s.
  * Runtime: isomorphic
@@ -318,6 +320,14 @@ export { DatabaseBackups } from "#core/ports/database-backups.port";
 export { DatabaseCluster } from "#core/ports/database-cluster.port";
 export { DatabaseProvisioner } from "#core/ports/database-provisioner.port";
 export { HyperdriveConfigs } from "#core/ports/hyperdrive-configs.port";
+// The Cloudflare account resources of `runway resources` (STA-3856).
+export { CloudflareResources } from "#core/ports/cloudflare-resources.port";
+export { CloudflareResourceKind } from "#core/enums/cloudflare-resource-kind.enum";
+export { cloudflareResourcePlanOf } from "#core/functions/cloudflare-resource-plan-of.function";
+export type { CloudflareResourceMember } from "#core/types/cloudflare-resource-member.type";
+export type { CloudflareResourcePlan } from "#core/types/cloudflare-resource-plan.type";
+export type { CloudflareResourceSpec } from "#core/types/cloudflare-resource-spec.type";
+export type { KvNamespaceRef } from "#core/types/kv-namespace-ref.type";
 export type { BackupStatus } from "#core/types/backup-status.type";
 export type { ClusterImport } from "#core/types/cluster-import.type";
 export type { ClusterRender } from "#core/types/cluster-render.type";

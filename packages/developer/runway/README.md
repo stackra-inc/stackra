@@ -179,6 +179,17 @@ or unless it has none or its key expires within 30 days (half of `--key-days` at
 scheduled run keeps keys from running out. A new key does not revoke the older ones; a key issued but not written stops
 the run, naming `--rotate`.
 
+### Cloudflare queues, buckets and KV namespaces
+
+`runway resources <plan|apply> <env> [--names]` creates the Cloudflare account resources the Worker members bind
+(STA-3856): a generated service's queues from gen's facts (with the environment prefix, and a dead letter queue for each
+consumed one), its R2 buckets and KV namespaces, and a hand-written member's `wrangler.jsonc` queues, buckets and
+placeholder KV ids. The plan is `cloudflareResourcePlanOf` (pure); `provisionCloudflareResources` (the stage
+`stackra runway up` calls) lists each kind once and creates only what is missing through the `CloudflareResources` port
+(`CloudflareApiResourcesDriver`, or the memory driver in tests), which has no delete. `--names` calls nothing. `apply`
+records each bucket name and KV namespace id in `.stackra/runway/cloudflare-resources.<env>.json`, which
+`cloudflareResourceEnvOf` reads back as the Workers deploy's variables.
+
 ## Template lines
 
 A root runway names each surface's shell and each mobile app's template as a line, `<owner>/<name>@<major>`. A line is
