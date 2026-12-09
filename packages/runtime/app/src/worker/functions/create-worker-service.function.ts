@@ -66,9 +66,11 @@ import { WORKER_SERVICE_DEFAULTS } from "#worker/constants/worker-service-defaul
 import { WORKER_TRACE_CARRIERS } from "#worker/constants/worker-trace-carriers.constant";
 import { WorkerHandlerMissingError } from "#worker/errors/worker-handler-missing.error";
 import { answerWorkerCall } from "#worker/functions/answer-worker-call.function";
+import { answerWorkerVersion } from "#worker/functions/answer-worker-version.function";
 import { matchWorkerRoute } from "#worker/functions/match-worker-route.function";
 import { resolveWorkerEnv } from "#worker/functions/resolve-worker-env.function";
 import { runRequestGuards } from "#worker/functions/run-request-guards.function";
+import { workerVersionOf } from "#worker/functions/worker-version-of.function";
 import type { WorkerExecutionContext } from "#worker/types/worker-execution-context.type";
 import type { WorkerInvocation } from "#worker/types/worker-invocation.type";
 import type { WorkerRoute } from "#worker/types/worker-route.type";
@@ -149,16 +151,6 @@ function settleEnvironment(env: Readonly<Record<string, string>>): StackraEnviro
   PLATFORM_ENVIRONMENT_HOST.current = platform;
   PLATFORM_ENVIRONMENT_HOST.settled = environment;
   return environment;
-}
-
-/** The running version's id from the version metadata binding, or `undefined` when it is not bound. */
-function versionOf(env: Readonly<Record<string, unknown>>, binding: string): string | undefined {
-  const metadata = env[binding];
-  const id =
-    typeof metadata === "object" && metadata !== null
-      ? (metadata as { readonly id?: unknown }).id
-      : undefined;
-  return typeof id === "string" && id !== "" ? id : undefined;
 }
 
 /** `response` carrying the version header; a 101 upgrade is returned as it is (its headers may be fixed). */
@@ -321,10 +313,7 @@ export function createWorkerService(
     const url = new URL(request.url);
     const method = request.method.toUpperCase();
     if (method === "GET" && url.pathname === version.route)
-      return Response.json(
-        { version: versionOf(invocation.env, version.binding) ?? null },
-        { headers: { "cache-control": "no-store" } },
-      );
+      return answerWorkerVersion(invocation.env, version.binding);
     const isolate = await boot(invocation);
     if (method === "GET" && (url.pathname === probes.health || url.pathname === probes.ready)) {
       // `answerProbe` knows the engine's paths; a Worker has no drain, so it is alive once booted.
@@ -379,7 +368,7 @@ export function createWorkerService(
         response = answerFailure(error, { correlationId, reporter });
       }
       flushAfter(ctx);
-      return stamped(response, version.header, versionOf(env, version.binding));
+      return stamped(response, version.header, workerVersionOf(env, version.binding));
     },
 
     async queue(batch, raw, ctx): Promise<void> {
