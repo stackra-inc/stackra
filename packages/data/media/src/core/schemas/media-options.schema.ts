@@ -124,7 +124,7 @@ export class MediaOptions extends Schema {
      * `trusted` after a rotation, beside the current `c2paSigningCertificate`. Public certificates, never keys; an
      * expired one is not trusted.
      */
-    trustedSigners?: string[];
+    trustedSigners: string[];
   } = {
     algorithm: "es256",
     timestampUrl: "",
