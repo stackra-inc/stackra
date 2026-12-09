@@ -16,6 +16,9 @@ import { SettingsConfigOptions } from "#core/schemas/settings-config-options.sch
  * The settings' configuration.
  *
  * @example
- * const config = buildConfig(SettingsConfig, { values: { store: "postgres" } });
+ * const config = buildConfig(SettingsConfig, { values: { store: "postgres", revisions: "postgres" } });
  */
-export class SettingsConfig extends Config({ schema: SettingsConfigOptions }) {}
+export class SettingsConfig extends Config({
+  schema: SettingsConfigOptions,
+  env: { environment: "STACKRA_ENVIRONMENT" },
+}) {}
