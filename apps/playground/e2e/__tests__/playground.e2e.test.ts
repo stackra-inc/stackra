@@ -96,9 +96,14 @@ const MEASURED_INSTEAD: Readonly<Record<string, { rule: string; markup: string }
 /**
  * Routes whose axe scan alone outlasts the default budget on a loaded CI runner: the trace of /data-table (4 workers,
  * Linux) shows the page loaded and settled in under 5 s and the analysis of its many tables taking about 26 s;
- * /dashboard-grid's KPI tiles ran the scan past 30 s once in the Linux container at 6 workers.
+ * /dashboard-grid's KPI tiles ran the scan past 30 s once in the Linux container at 6 workers; /scheduling-board's
+ * five boards hold over 4,000 grid cells, and its scan ran past 30 s in all four runs of CI run 48195563348.
  */
-const SLOW_SCANS: ReadonlySet<string> = new Set(["/data-table", "/dashboard-grid"]);
+const SLOW_SCANS: ReadonlySet<string> = new Set([
+  "/data-table",
+  "/dashboard-grid",
+  "/scheduling-board",
+]);
 
 test("the route list is not empty", () => {
   expect(ROUTES).toContain("/foundations");

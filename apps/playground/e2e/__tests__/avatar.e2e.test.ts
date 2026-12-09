@@ -22,6 +22,9 @@ const TONES = ["default", "accent", "success", "warning", "danger"] as const;
 const VARIANTS = ["default", "soft"] as const;
 const AXE_TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"];
 
+/** An avatar's initials: a span whose letters CSS paints from its `data-initials` attribute (STA-3480). */
+const initialsOf = (avatar: Locator) => avatar.locator('[data-slot="avatar-initials"]');
+
 const open = async (page: Page, scheme: string, locale: string) => {
   await page.emulateMedia({ colorScheme: scheme as "light" | "dark", reducedMotion: "reduce" });
   await page.goto(`/avatar?scheme=${scheme}&locale=${locale}`);
@@ -82,7 +85,8 @@ test("a loaded image is drawn and a broken one falls back to its initials", asyn
   ).toBeGreaterThan(0);
   const broken = page.locator('[data-sample="broken"]');
   await expect(broken.locator("img")).toHaveCount(0);
-  await expect(broken).toHaveText("AL");
+  // The initials are CSS generated content from `data-initials`, not DOM text (STA-3480).
+  await expect(initialsOf(broken)).toHaveAttribute("data-initials", "AL");
 });
 
 test("a labelled avatar is one named image and a list row's is out of the tree", async ({
@@ -94,8 +98,9 @@ test("a labelled avatar is one named image and a list row's is out of the tree",
   await expect(region.getByRole("img")).toHaveCount(1);
   const row = region.getByRole("listitem");
   await expect(row.getByRole("img")).toHaveCount(0);
-  // The decorative avatar still holds its initials in the DOM; only the accessibility tree skips them.
-  await expect(row).toHaveText(/^ALAda LovelaceAdministrator$/u);
+  // The decorative avatar paints its initials from `data-initials` (STA-3480): no letters in the row's text.
+  await expect(initialsOf(row)).toHaveAttribute("data-initials", "AL");
+  await expect(row).toHaveText(/^Ada LovelaceAdministrator$/u);
 });
 
 for (const scheme of SCHEMES)
@@ -133,5 +138,5 @@ test("a square avatar is less round than a circle", async ({ page }) => {
 test("an Arabic name gives one letter in right-to-left", async ({ page }) => {
   await open(page, "light", "ar");
   const names = page.locator('[data-sample="name"]');
-  await expect(names.last()).toHaveText(/^.$/u);
+  await expect(initialsOf(names.last())).toHaveAttribute("data-initials", /^.$/u);
 });

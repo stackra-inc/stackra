@@ -142,8 +142,8 @@ test("every variant is present in every size, and every button is at least 24 px
   const buttons = sectionOf(page, "action-menu-variants").locator(
     'button[aria-label^="Actions, "]',
   );
-  // Eight ButtonVariants (glass joined on 2026-10-31) in each of the three Sizes.
-  await expect(buttons).toHaveCount(24);
+  // Nine ButtonVariants (glass joined on 2026-10-31, core on 2026-11-02) in each of the three Sizes.
+  await expect(buttons).toHaveCount(27);
   for (const button of await buttons.all()) {
     const box = await boxOf(button);
     expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(24);
