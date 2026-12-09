@@ -36,11 +36,13 @@ const CHECK_SHAPE = { property: "rule", siblings: ["text", "message"] } as const
 
 /**
  * The rule expressions that pass another tool's rule name through instead of naming one: the page explains them in
- * prose (oxlint rules, gitleaks rules, TypeScript codes, gen codes). A new entry here needs a line on the page.
+ * prose (oxlint rules, gitleaks rules, TypeScript codes, gen codes, the design checker's rules). A new entry here needs
+ * a line on the page.
  */
 const PASSED_THROUGH_RULES = {
   "repo-checks": ["node/functions/to-finding.function.ts: raw.rule"],
   cli: [
+    "node/constants/design-phase.constant.ts: finding.rule",
     "node/constants/gen-phase.constant.ts: rule",
     'node/constants/lint-phase.constant.ts: diagnostic.code ?? "oxlint"',
     'node/constants/secrets-phase.constant.ts: leak.RuleID ?? "leak"',
