@@ -82,7 +82,8 @@ export class LastErrorCommand extends Command({
   handle(io: CommandIo): Record<string, unknown> {
     const { file, entries } = devLogQuery(io.cwd, {
       source: this.source as DevLogEntry["source"] | undefined,
-      member: this.member === undefined ? undefined : resolveToolMember(io.cwd, this.member).path,
+      member:
+        this.member === undefined ? undefined : resolveToolMember(io.cwd, this.member).dir || ".",
       since: this.since === undefined ? undefined : parseSince(this.since, new Date()),
     });
     let end = entries.length - 1;
