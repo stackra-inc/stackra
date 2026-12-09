@@ -244,10 +244,16 @@ port, to resolve placement, ancestry and `tenantOf`:
 | `packages/security/tenancy/src/core/functions/check-tenant-standing.function.ts`            | the call's tenant, for its standing                       |
 | `packages/security/iam/src/core/drivers/iam-access-control.driver.ts`                       | a grant's node and its ancestors                          |
 | `packages/security/iam/src/core/functions/seed-dev-owner.function.ts`                       | the scope root's node, by path, in the dev-only boot seed |
+| `packages/security/iam/src/node/drivers/postgres-role-grants.driver.ts`                     | the node a grant names, to check its path before a write  |
 | `packages/security/identity/src/node/actions/bootstrap-operator.action.ts`                  | the platform node (the exception below)                   |
 | `packages/developer/gen/src/core/constants/gen-reached-ports.constant.ts`                   | nothing: names the port so generated wiring binds it      |
 | `packages/developer/gen/src/core/functions/system-driver-defaults.function.ts`              | nothing: names the port to pick its `postgres` driver     |
 | `packages/runtime/app/src/server/functions/resolve-caller-scope.function.ts`                | nothing itself: hands the port to `resolveRequestScope`   |
+
+The `postgres-role-grants` row was added on 2026-12-09 (STA-2796, ADR 0541 decisions 6 and 7.3). IAM's durable
+`RoleGrants` store reads one node through the port, the one a grant or a revocation names, in the call's own
+session, and refuses with `not_found` when the tree does not show it at the path the reference carries; it reads no
+other tenant's nodes.
 
 The `seed-dev-owner` row and gen's two rows were reviewed and added on 2026-12-04 (STA-3274; the files came with
 STA-2810). `seedDevOwner` reads one node, the scope root by its path, only in the generated boot under
