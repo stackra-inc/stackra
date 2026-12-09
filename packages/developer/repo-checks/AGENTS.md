@@ -30,6 +30,9 @@ The repository checks `stackra check` runs (ADR 0282 decision 3). Member at `pac
   `.gitignore`).
 - A check that changes behaviour changes its test in the same commit; the cases moved from `tools/scripts` stay.
 - Erasable TypeScript only (no enums, namespaces or parameter properties). Every type-only import is `import type`.
+- `DEV_ONLY_DEFAULTS_BASELINE` is a ratchet like `RAW_SQL_BASELINE`: drop an entry when its field is refused with
+  `refuseDevOnly`, never add one. `DEV_ONLY_DEFAULTS_ALLOWED` takes an entry only with a reason a reviewer can check
+  (ADR 0541, STA-3944).
 - No test source holds an import string the `imports` check would flag; build such strings with a quote variable.
 - `RAW_SQL_BASELINE` is a ratchet: lower a file's count when its raw SQL calls get their `// raw-sql:` reasons, never
   raise one or add a file; a new call gets its reason instead (ADR 0160, stackra-288).

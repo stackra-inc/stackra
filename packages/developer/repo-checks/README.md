@@ -77,6 +77,13 @@ threat whose control today is "None" names its issue. It runs wherever the file 
 `THREAT_MODEL.members`, and `checkThreatModelIndex` (rule `threat-model-index`) requires the platform page
 `THREAT_MODEL.page` to link each by its repository path.
 
+`checkDevOnlyDefaults` (rule `dev-only-defaults`, ADR 0541 amendment of 2026-12-09, STA-3944) holds every config
+schema in member source (not tests): a field whose zod default is `memory` or `ephemeral` is named in a
+`refuseDevOnly(...)` call of `@stackra/config` in the same file, so a deployed environment refuses that value at boot,
+or it is an entry of `DEV_ONLY_DEFAULTS_ALLOWED` (`<path>#<field>`, or `<path>#*`) with the reason the value is fine in a
+deployment. `DEV_ONLY_DEFAULTS_BASELINE` lists the open gaps; it only goes down, and an entry whose field is refused is
+itself a finding.
+
 `releaseNoteFindings` (rule `release-notes`, ADR 0013 decision 5, STA-2835) holds every breaking `@stackra/*` release
 from `RELEASE_NOTES_FLOOR` (0.30.0) on to a written upgrade note. `breakingReleases` reads the `@stackra/*`
 `CHANGELOG.md` entries and the pending `.changeset/*.md` that carry a break mark (`RELEASE_BREAK_PATTERN`: "breaking"

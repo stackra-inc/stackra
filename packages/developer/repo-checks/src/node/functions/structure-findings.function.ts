@@ -5,7 +5,8 @@
  *          the runway schemas and files, member imports, raw SQL reasons, the Expo form factor and window sizing, the
  *          native module packages (ADR 0478), the Workers driver import closure (ADR 0542 amendment of 2026-12-09), the approval workflows' concurrency groups (STA-2953), row-security tests in the integration tier (ADR 0239), the brand NOTICE, public id prefixes across apps and services, and
  *          per member its manifest, required files and service shape, a notice listing every anonymous-callable call
- *          not in REVIEWED_ANONYMOUS_SURFACES (STA-2025), and in the Stackra repository its npm and
+ *          not in REVIEWED_ANONYMOUS_SURFACES (STA-2025), memory and ephemeral config defaults (`dev-only-defaults`,
+ *          ADR 0541 amendment of 2026-12-09), and in the Stackra repository its npm and
  *          `stackra` metadata; each member's threat model, required of the security-relevant ones in the Stackra
  *          repository, and the platform page that links them (constitution SEC10, STA-316).
  * Boundary: reads the listed files and runs `pnpm -r list`; returns findings and never prints. The runway check loads
@@ -14,7 +15,7 @@
  * Runtime: node
  * Governing contract: ADR 0022; ADR 0025; ADR 0090; ADR 0124; ADR 0177; ADR 0195; ADR 0233; ADR 0296; STA-461;
  *                     ADR 0024 (decision 2: the brand NOTICE); ADR 0453 (decision 11, amendment of 2026-10-27); ADR 0478;
- *                     ADR 0160 (decision 1: the `raw-sql` reason, stackra-288); ADR 0135 (public id prefixes);
+ *                     ADR 0160 (decision 1: the `raw-sql` reason, stackra-288); ADR 0541 (amendment of 2026-12-09, STA-3944); ADR 0135 (public id prefixes);
  *                     ADR 0239 (decision 1: row-security tests run on Postgres); ADR 0542 (Enforcement; amendment of
  *                     2026-12-09, STA-3921: the Workers driver closure); STA-2936 (product folders and deployed
  *                     integrations place their runway files); constitution SEC10 (threat models).
@@ -28,12 +29,15 @@ import { REVIEWED_ANONYMOUS_SURFACES } from "#node/constants/reviewed-anonymous-
 import { RAW_SQL_BASELINE } from "#node/constants/raw-sql-baseline.constant";
 import { TEST_FILE_PATTERN } from "#node/constants/test-file-pattern.constant";
 import { THREAT_MODEL } from "#node/constants/threat-model.constant";
+import { DEV_ONLY_DEFAULTS_ALLOWED } from "#node/constants/dev-only-defaults-allowed.constant";
+import { DEV_ONLY_DEFAULTS_BASELINE } from "#node/constants/dev-only-defaults-baseline.constant";
 import { checkThreatModel } from "#node/functions/check-threat-model.function";
 import { checkThreatModelIndex } from "#node/functions/check-threat-model-index.function";
 import { needsThreatModel } from "#node/functions/needs-threat-model.function";
 import { checkImports } from "#node/functions/check-imports.function";
 import { checkIosFormFactor } from "#node/functions/check-ios-form-factor.function";
 import { checkIsolationTier } from "#node/functions/check-isolation-tier.function";
+import { checkDevOnlyDefaults } from "#node/functions/check-dev-only-defaults.function";
 import { checkMemberFiles } from "#node/functions/check-member-files.function";
 import { checkMemberMetadata } from "#node/functions/check-member-metadata.function";
 import { checkRawSql } from "#node/functions/check-raw-sql.function";
@@ -265,6 +269,29 @@ export async function structureFindings(
     report("raw-sql", "", checkRawSql(p, text(p), RAW_SQL_BASELINE[p] ?? 0));
   for (const p of files.filter(isExpoAppConfig))
     report("ios-form-factor", "", checkIosFormFactor(p, text(p)));
+  // ADR 0541 (amendment of 2026-12-09): a memory or ephemeral config default is refused in deployments or reviewed.
+  const devOnlyAllowed = new Set([
+    ...Object.keys(DEV_ONLY_DEFAULTS_ALLOWED),
+    ...DEV_ONLY_DEFAULTS_BASELINE,
+  ]);
+  for (const p of files.filter(
+    (f) => isMemberSource(f) && !TEST_FILE_PATTERN.test(f) && !f.includes("/__tests__/"),
+  ))
+    report("dev-only-defaults", "", checkDevOnlyDefaults(p, text(p), devOnlyAllowed));
+  // The baseline is a ratchet: an entry whose field is refused or gone must be dropped.
+  for (const entry of DEV_ONLY_DEFAULTS_BASELINE) {
+    const [p = "", field = ""] = entry.split("#");
+    const source = maybe(p);
+    const others = new Set([...devOnlyAllowed].filter((key) => key !== entry));
+    // A product repository has none of these files; only an entry whose file is here is held to the ratchet.
+    if (
+      source !== undefined &&
+      !checkDevOnlyDefaults(p, source, others).some((line) => line.includes(`\`${field}\``))
+    )
+      report("dev-only-defaults", "", [
+        `${entry}: no longer an unrefused dev-only default; drop it from DEV_ONLY_DEFAULTS_BASELINE`,
+      ]);
+  }
   report(
     "native-modules",
     "",
