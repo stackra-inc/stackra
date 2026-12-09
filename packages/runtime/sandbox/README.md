@@ -148,7 +148,7 @@ Which provider runs is Runway configuration, `sandbox.host`:
 | `none` (default)        | `.`        | refuses every call with `sandbox_host_unavailable`; on-prem and air-gapped installs keep it  |
 | `memory`                | `.`        | unit tests only                                                                               |
 | `docker`                | `./node`   | local runs, the conformance suite and CI; needs an `--internal` network (`sandbox.docker`)   |
-| `daytona`               | `./node`   | the managed fallback; `SANDBOX_DAYTONA_API_KEY` and `sandbox.daytona.egressCidr`; no snapshots |
+| `daytona`               | `./node`   | the managed fallback; `SANDBOX_DAYTONA_API_KEY`, `sandbox.daytona.egressCidr` and `sandbox.daytona.timeout` (`PT30S` per control call; an `exec` waits its command's limit plus 30 s); no snapshots |
 | `cloudflare_containers` | `./worker` | production on Workers; the Sandbox SDK's class bound as `SANDBOX`, an R2 bucket for snapshots |
 
 Every driver passes `runSandboxHostConformance` from `./testing` (the Daytona driver documents `host.snapshot` as
@@ -171,7 +171,8 @@ point at. For each request, `EgressGateway`:
   "https://github.com/"`) and the gateway starts TLS, so the secret never enters the sandbox. A `CONNECT` tunnel is
   checked and audited but carries TLS end to end, so it gets no credential;
 - returns redirects instead of following them, caps the response at `sandbox.egress.maxResponseBytes` and the time at
-  `sandbox.egress.timeoutMs`;
+  `sandbox.egress.timeoutMs` (through `outboundFetch` for the wait for the response headers, and what is left of it
+  for the body; a request is sent once, and a timeout is `request_timed_out`, audited like any upstream failure);
 - writes one `EgressAuditEntry` per request, allowed or denied (tenant, task, sandbox, actor and the human it acts for,
   host, method, path without the query, status, bytes, duration; never a body, query, header or credential). A failed
   audit write fails the request.

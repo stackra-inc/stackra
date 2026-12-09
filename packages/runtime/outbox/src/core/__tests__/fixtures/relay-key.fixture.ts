@@ -9,6 +9,7 @@
  */
 import { buildConfig } from "@stackra/config";
 import { SecretStore } from "@stackra/config/contracts";
+import type { Duration } from "@stackra/contracts";
 
 import { EventsRelayConfig } from "#config/events-relay.config";
 import { RelayInboxConfig } from "#config/relay-inbox.config";
@@ -69,6 +70,7 @@ export function relayConfig(values: {
   readonly signingKey?: string;
   readonly keys?: readonly RelayKey[];
   readonly subscribers?: readonly Subscriber[];
+  readonly deliveryTimeout?: Duration;
 }): EventsRelayConfig {
   return buildConfig(EventsRelayConfig, {
     values: {

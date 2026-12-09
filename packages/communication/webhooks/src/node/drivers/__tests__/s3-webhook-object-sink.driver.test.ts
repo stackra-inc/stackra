@@ -8,11 +8,18 @@
  * Governing contract: ADR 0022; ADR 0269; ADR 0422 (decision 4).
  */
 import { PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
+import { buildConfig } from "@stackra/config";
+import { Duration } from "@stackra/contracts";
 import { afterEach, describe, expect, it } from "@stackra/testing";
 import { vi } from "vitest";
 
+import { WebhooksConfig } from "#config/webhooks.config";
 import { WebhookObjectSink } from "#contracts/index";
 import { S3WebhookObjectSinkDriver } from "#node/drivers/s3-webhook-object-sink.driver";
+
+/** The sink over the default configuration, or over `values`. */
+const sinkOf = (values: Record<string, unknown> = {}): S3WebhookObjectSinkDriver =>
+  new S3WebhookObjectSinkDriver(buildConfig(WebhooksConfig, { values }));
 
 const OBJECT = {
   bucket: "acme-siem",
@@ -32,7 +39,7 @@ afterEach(() => {
 
 describe(S3WebhookObjectSinkDriver, () => {
   it("is a WebhookObjectSink", () => {
-    expect(new S3WebhookObjectSinkDriver()).toBeInstanceOf(WebhookObjectSink);
+    expect(sinkOf()).toBeInstanceOf(WebhookObjectSink);
   });
 
   it("puts one object with the body, the metadata and the job's signal", async () => {
@@ -46,7 +53,7 @@ describe(S3WebhookObjectSinkDriver, () => {
       return {};
     } as never);
     const signal = new AbortController().signal;
-    const sink = new S3WebhookObjectSinkDriver();
+    const sink = sinkOf();
     await sink.put({ ...OBJECT, signal });
     await sink.put(OBJECT);
     expect(calls).toHaveLength(2);
@@ -63,10 +70,29 @@ describe(S3WebhookObjectSinkDriver, () => {
     expect(first?.region).toBe("me-central-1");
   });
 
+  it("builds each client with the configured write timeout and one attempt", async () => {
+    const clients: S3Client[] = [];
+    vi.spyOn(S3Client.prototype, "send").mockImplementation(async function (this: S3Client) {
+      clients.push(this);
+      return {};
+    } as never);
+    await sinkOf({ objectTimeout: Duration.seconds(7) }).put(OBJECT);
+    const [client] = clients;
+    expect(await client?.config.maxAttempts()).toBe(1);
+    const handler = client?.config.requestHandler as
+      | { configProvider?: Promise<unknown> }
+      | undefined;
+    const settings = (await handler?.configProvider) as
+      | { requestTimeout?: number; connectionTimeout?: number }
+      | undefined;
+    expect(settings?.requestTimeout).toBe(7000);
+    expect(settings?.connectionTimeout).toBe(3000);
+  });
+
   it("rejects with the store's error", async () => {
     vi.spyOn(S3Client.prototype, "send").mockImplementation((async () => {
       throw Object.assign(new Error("AccessDenied"), { name: "AccessDenied" });
     }) as never);
-    await expect(new S3WebhookObjectSinkDriver().put(OBJECT)).rejects.toThrow("AccessDenied");
+    await expect(sinkOf().put(OBJECT)).rejects.toThrow("AccessDenied");
   });
 });

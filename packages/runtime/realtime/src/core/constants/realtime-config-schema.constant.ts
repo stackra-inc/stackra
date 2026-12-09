@@ -5,16 +5,19 @@
  *          subscribe token's lifetime, the client's background and reconnect behaviour, the fan-out between instances,
  *          the room caps, the venue's local-network relay, where subscribe tokens keep their claims (`tokenSeal`, with
  *          the `tokenKey` secret for `hmac`) and the Workers target's Durable Object rooms (`durableObject`).
- *          The `health` field tunes `RealtimeHealthIndicatorDriver` for `/readyz`.
+ *          The `health` field tunes `RealtimeHealthIndicatorDriver` for `/readyz`. `streamTimeout` bounds the event-stream
+ *          fallback's wait for the server (a `Duration` up to five minutes, 10 seconds by default).
  * Boundary: the stand-in for what gen writes for this package. Every field has a default, so `.parse({})` gives the
  *           full defaults and a host's generated `RealtimeConfig$` extends it (`shape.x.unwrap().default(...)`). The
  *           defaults equal `RealtimeOptions`' initializers (tested). No object-level refinement, so `.extend(...)`
  *           stays possible.
  * Runtime: isomorphic
  * Governing contract: ADR 0294 (decision 26: a package ships its own `X$`); ADR 0225 (decision 1); owner D10
- *                     2026-10-28 (stackra-223: `maxBackoff` is a `Duration`, was `maxBackoffSeconds`).
+ *                     2026-10-28 (stackra-223: `maxBackoff` is a `Duration`, was `maxBackoffSeconds`); ADR 0260
+ *                     (amendment 2026-12-09, STA-3923: `streamTimeout`).
  */
 import { Duration, Enum, Realm } from "@stackra/contracts";
+import { isOutboundTimeout } from "@stackra/transport";
 import { z } from "zod";
 
 import { HEALTH_CHECK_SCHEMA } from "#core/constants/health-check-schema.constant";
@@ -47,6 +50,11 @@ export const REALTIME_CONFIG_SCHEMA = z.object({
   subscribeTokenTtl: z
     .custom<Duration>(isTokenTtl, { message: "subscribeTokenTtl is a Duration of at least 10s" })
     .default(Duration.minutes(15)),
+  streamTimeout: z
+    .custom<Duration>(isOutboundTimeout, {
+      message: "streamTimeout is a Duration above zero, at most 5 minutes",
+    })
+    .default(Duration.seconds(10)),
   reconnectOnForeground: z.boolean().default(false),
   backgroundGraceSeconds: z.number().int().min(0).default(60),
   maxBackoff: z

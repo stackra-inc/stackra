@@ -6,19 +6,25 @@
  *          declared charset and read with `parsePage`.
  * Boundary: built by `within(policy, fetcher?)`; its constructor takes nothing so gen can name it, and a reader built
  *           without a policy is unusable (the policy comes from settings, never a default). GET only, no cookies, no credentials, no script run, nothing stored or logged. A refusal carries the code
- *           and, for an error answer, the status; never a body or header. The fetch function is injected (the
- *           platform `fetch` by default) so the service can pass its egress-proxied client and tests a stub. Server
- *           only (Node, Workers): it needs `redirect: "manual"` to return the 3xx answer, which a browser hides.
+ *           and, for an error answer, the status; never a body or header. The fetch function is injected (`outboundFetch`
+ *           bounded by the policy's `timeoutMs` by default, `policyFetcher`) so the service can pass its egress-proxied
+ *           client and tests a stub. The same limit also bounds the body read, through the request's signal, which
+ *           `outboundFetch`'s own timeout (the wait for the headers) does not. Server only (Node, Workers): it needs
+ *           `redirect: "manual"` to return the 3xx answer, which a browser hides.
  * Runtime: node
- * Governing contract: ADR 0450 (decisions 1 and 3); ADR 0308 (rule 19); STA-904 (page reader).
+ * Governing contract: ADR 0450 (decisions 1 and 3); ADR 0308 (rule 19); STA-904 (page reader); ADR 0260 (amendment
+ *                     2026-12-09, STA-3923: the default fetch is bounded by `PageReaderPolicy.timeoutMs`).
  */
 import { Driver } from "@stackra/container";
+import { isRefusal } from "@stackra/errors";
+import { RequestTimedOutError } from "@stackra/transport";
 
 import { PageReadRefusal } from "#contracts/enums/page-read-refusal.enum";
 import { PageReader } from "#contracts/ports/page-reader.port";
 import type { PageReadResult } from "#contracts/types/page-read-result.type";
 import { checkEgress } from "#core/functions/check-egress.function";
 import { parsePage } from "#core/functions/parse-page.function";
+import { policyFetcher } from "#core/functions/policy-fetcher.function";
 import type { PageReaderPolicy } from "#core/types/page-reader-policy.type";
 
 /** The content types read as HTML. */
@@ -70,20 +76,20 @@ export class HttpPageReaderDriver extends Driver(PageReader) {
   /** The egress bound and limits; set by `within`. */
   private policy!: PageReaderPolicy;
 
-  /** The fetch function. */
-  private fetcher: typeof fetch = (input, init) => fetch(input, init);
+  /** The fetch function; `within` sets it, bounded by the policy's time limit unless the caller injects one. */
+  private fetcher!: typeof fetch;
 
   /**
    * A reader bound by `policy`.
    *
    * @param policy - the egress bound and limits, from settings.
-   * @param fetcher - the fetch function; the platform `fetch` when left out.
+   * @param fetcher - the fetch function; `outboundFetch` within `policy.timeoutMs` when left out.
    * @returns the driver.
    */
   static within(policy: PageReaderPolicy, fetcher?: typeof fetch): HttpPageReaderDriver {
     const driver = new HttpPageReaderDriver();
     driver.policy = policy;
-    if (fetcher !== undefined) driver.fetcher = fetcher;
+    driver.fetcher = fetcher ?? policyFetcher("ai.page_reader", policy.timeoutMs);
     return driver;
   }
 
@@ -137,12 +143,15 @@ export class HttpPageReaderDriver extends Driver(PageReader) {
           }),
         };
       } catch (error) {
-        // `AbortSignal.timeout` rejects with a DOMException named TimeoutError, not always an `Error` subclass.
+        // The time limit shows as `RequestTimedOutError` while the headers are awaited, and as the signal's own
+        // `AbortSignal.timeout` rejection (a DOMException named TimeoutError, not always an `Error` subclass) while
+        // the body is read or when an injected fetch applies it.
         const timedOut =
-          typeof error === "object" &&
-          error !== null &&
-          "name" in error &&
-          error.name === "TimeoutError";
+          isRefusal(error, RequestTimedOutError) ||
+          (typeof error === "object" &&
+            error !== null &&
+            "name" in error &&
+            error.name === "TimeoutError");
         return {
           ok: false,
           refusal: timedOut ? PageReadRefusal.Timeout : PageReadRefusal.Unreachable,

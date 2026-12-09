@@ -116,6 +116,7 @@
     "@stackra/locking": "workspace:*",
     "@stackra/model": "workspace:*",
     "@stackra/queue": "workspace:*",
+    "@stackra/transport": "workspace:*",
     "@stackra/validation": "workspace:*",
     "@stackra/versioning": "workspace:*",
     "zod": "catalog:"

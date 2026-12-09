@@ -3,14 +3,19 @@
  * Purpose: `otlpExporter(config, secrets, signal, encode)`, the batching OTLP/HTTP sender of the log reporter, the
  *          tracer and the metrics driver: items are POSTed as OTLP/JSON to `<endpoint>/v1/<signal>`, a full batch at
  *          once and the rest after `flushIntervalMs`.
- * Boundary: no vendor SDK: web-standard `fetch` only, so it runs in a service and a Worker. `push` never throws: a
+ * Boundary: no vendor SDK: web-standard `fetch` only, so it runs in a service and a Worker. It cannot use
+ *           `outboundFetch`: `@stackra/transport` depends on `@stackra/errors`, which depends on this package, so
+ *           importing it would be a dependency cycle. Each send is bounded here instead, by `OtlpConfig.timeoutMs`
+ *           (10 seconds by default) through an `AbortController` (not `AbortSignal.timeout`, which Hermes lacks); a
+ *           send the collector does not answer in time is dropped and counted. `push` never throws: a
  *           batch that fails to encode or send, or that the collector answers with a non-2xx status, is dropped and
  *           counted; past `maxQueue` the oldest items are dropped and counted, so a dead collector never grows memory
  *           without bound. The headers secret is read once through the `SecretStore` port. The collector is
  *           `collectorEndpoint`'s (runway's `endpoint`, else a well-formed `OTEL_EXPORTER_OTLP_ENDPOINT`), read once;
  *           with none nothing is queued. `flush()` sends what is queued and waits for every send.
  * Runtime: isomorphic
- * Governing contract: ADR 0184 (decisions 1, 2 and 5); ADR 0147 (decision 1: OTLP driver); ADR 0173 (secrets by name).
+ * Governing contract: ADR 0184 (decisions 1, 2 and 5); ADR 0147 (decision 1: OTLP driver); ADR 0173 (secrets by name);
+ *                     ADR 0260 (amendment 2026-12-09, STA-3923: the send is bounded by `timeoutMs`).
  */
 import type { SecretStore } from "@stackra/config/contracts";
 
@@ -58,15 +63,22 @@ export function otlpExporter<T>(
     };
     try {
       headers ??= otlpHeaders(secrets.get(config.headersSecret));
+      // The send's time limit: the collector that does not answer by then is dropped and counted, never waited on.
+      const limit = new AbortController();
+      const limitTimer = setTimeout(() => limit.abort(), config.timeoutMs);
+      // A pending limit must not keep a Node process alive; Workers and browsers have no `unref`.
+      (limitTimer as { unref?: () => void }).unref?.();
       const sent = globalThis
         .fetch(`${endpoint.replace(/\/+$/, "")}/v1/${signal}`, {
           method: "POST",
           headers: { ...headers, "content-type": "application/json" },
           body: JSON.stringify(encode(batch)),
+          signal: limit.signal,
         })
         .then((response: Response | undefined) => {
           if (response?.ok !== true) drop();
-        }, drop);
+        }, drop)
+        .finally(() => clearTimeout(limitTimer));
       inFlight.add(sent);
       void sent.finally(() => inFlight.delete(sent));
     } catch {

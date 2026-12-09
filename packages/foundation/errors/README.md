@@ -60,7 +60,8 @@ Governing ADRs: 0140 (envelope and kinds), 0232 (this package), 0294 (decisions 
 
 - `MemoryErrorReporterDriver` (driver name `memory`) keeps each reported error in `errors` for a test (STA-1308).
 - `SentryErrorReporterDriver` (driver name `sentry`) is an `ErrorReporter` with no vendor SDK: each error becomes one
-  Sentry envelope POSTed with `fetch` to the project of the DSN secret (`SentryConfig.dsnSecret`, `SENTRY_DSN` by
+  Sentry envelope POSTed with `fetch` (bounded by `SentryConfig.timeoutMs`, 10 s by default; this package sits below
+  `@stackra/transport`, so it cannot call `outboundFetch`) to the project of the DSN secret (`SentryConfig.dsnSecret`, `SENTRY_DSN` by
   default), tagged with the environment, the release and a refusal's code, sampled by `sampleRate`. It sends no
   request, user or input, and the error's message passes `@stackra/logger`'s `redact` first, so a secret shape in it
   (bearer token, JWT, API key, URL credentials) is masked (STA-1588). Call `flush()` before a process ends.

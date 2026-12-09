@@ -1,11 +1,12 @@
 /**
  * Stackra file contract:
  * Purpose: unit tests of `AwsSdkKmsClientDriver`: it is the `KmsClient` port; the SDK's `KMS` is built once, on first
- *          use, in the configured region (none when empty), and each call goes to it as given; `KmsSignerDriver`
+ *          use, in the configured region (none when empty) and bounded by the configured `timeoutMs`, and each call goes to
+ *          it as given; `KmsSignerDriver`
  *          signs through it.
  * Boundary: test only; `@aws-sdk/client-kms` is mocked, so nothing reaches AWS.
  * Runtime: node (vitest)
- * Governing contract: ADR 0022; ADR 0269; ADR 0416.
+ * Governing contract: ADR 0022; ADR 0269; ADR 0416; ADR 0260 (amendment 2026-12-09, STA-3923).
  */
 import { describe, expect, it } from "@stackra/testing";
 import { vi } from "vitest";
@@ -49,6 +50,12 @@ vi.mock("@aws-sdk/client-kms", () => ({
   },
 }));
 
+/** What every client is built with beside its region: the default 10 second request timeout, two attempts. */
+const BOUNDS = {
+  maxAttempts: 2,
+  requestHandler: { connectionTimeout: 3000, requestTimeout: 10_000, throwOnRequestTimeout: true },
+};
+
 describe("AwsSdkKmsClientDriver", () => {
   it("builds the SDK client once, on first use, in the configured region", async () => {
     aws.options.length = 0;
@@ -60,7 +67,7 @@ describe("AwsSdkKmsClientDriver", () => {
     expect(aws.options).toEqual([]);
     await kms.getPublicKey({ KeyId: "alias/usage-signing" });
     await kms.decrypt({ CiphertextBlob: new Uint8Array([9]), KeyId: "alias/data" });
-    expect(aws.options).toEqual([{ region: "me-central-1" }]);
+    expect(aws.options).toEqual([{ ...BOUNDS, region: "me-central-1" }]);
     expect(aws.calls).toEqual([
       { method: "getPublicKey", input: { KeyId: "alias/usage-signing" } },
       { method: "decrypt", input: { CiphertextBlob: new Uint8Array([9]), KeyId: "alias/data" } },
@@ -71,7 +78,25 @@ describe("AwsSdkKmsClientDriver", () => {
     aws.options.length = 0;
     const kms = new AwsSdkKmsClientDriver(buildConfig(SignerConfig, { values: {} }));
     await kms.generateDataKeyWithoutPlaintext({ KeyId: "alias/data", KeySpec: "AES_256" });
-    expect(aws.options).toEqual([{}]);
+    expect(aws.options).toEqual([BOUNDS]);
+  });
+
+  it("bounds the client by the configured timeoutMs, so a hung KMS call fails instead of hanging a tenant-key seal", async () => {
+    aws.options.length = 0;
+    const kms = new AwsSdkKmsClientDriver(
+      buildConfig(SignerConfig, { values: { timeoutMs: 2500 } }),
+    );
+    await kms.getPublicKey({ KeyId: "alias/usage-signing" });
+    expect(aws.options).toEqual([
+      {
+        maxAttempts: 2,
+        requestHandler: {
+          connectionTimeout: 3000,
+          requestTimeout: 2500,
+          throwOnRequestTimeout: true,
+        },
+      },
+    ]);
   });
 
   it("is the client KmsSignerDriver signs through", async () => {

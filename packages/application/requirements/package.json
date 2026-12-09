@@ -127,6 +127,7 @@
     "@stackra/scheduler": "workspace:*",
     "@stackra/settings": "workspace:*",
     "@stackra/tenancy": "workspace:*",
+    "@stackra/transport": "workspace:*",
     "@stackra/ui": "workspace:*",
     "@stackra/validation": "workspace:*",
     "zod": "catalog:"

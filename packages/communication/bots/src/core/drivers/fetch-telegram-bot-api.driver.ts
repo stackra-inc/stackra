@@ -2,14 +2,18 @@
  * Stackra file contract:
  * Purpose: `FetchTelegramBotApiDriver`, the `fetch` driver of `TelegramBotApi`: posts JSON to
  *          `<telegramApiOrigin>/bot<token>/<method>` and reads Telegram's `{ ok, result, description }` answer.
- * Boundary: plain `fetch`, no SDK, so it runs on Node and Workers alike. The token comes from
+ * Boundary: `outboundFetch`, no SDK, so it runs on Node and Workers alike. The token comes from
  *           `BotsConfig.telegramBotToken` (the `BOTS_TELEGRAM_BOT_TOKEN` secret) and appears only in the request URL:
- *           never in an error, a log line or a return value. Each call is abandoned after `telegramTimeoutMs`. Buttons
- *           become an `inline_keyboard`; a Mini App button is a `web_app` button.
+ *           never in an error, a log line or a return value (`outboundFetch` reports the host, never the path). Each
+ *           call is abandoned after `telegramTimeoutMs`, and a call is a `POST` without an `Idempotency-Key`, so it
+ *           is sent once. Buttons become an `inline_keyboard`; a Mini App button is a `web_app` button.
  * Runtime: isomorphic
- * Governing contract: STA-3700; ADR 0266 (one option, one driver); https://core.telegram.org/bots/api
+ * Governing contract: STA-3700; ADR 0266 (one option, one driver); https://core.telegram.org/bots/api; ADR 0260
+ *                     (amendment 2026-12-09, STA-3923: the call is bounded by `telegramTimeoutMs`).
  */
 import { Driver } from "@stackra/container";
+import { Duration } from "@stackra/contracts";
+import { outboundFetch } from "@stackra/transport";
 
 import type { BotsConfig } from "#config/bots.config";
 import { TelegramBotApi } from "#contracts/ports/telegram-bot-api.port";
@@ -132,16 +136,19 @@ export class FetchTelegramBotApiDriver extends Driver(TelegramBotApi) {
   private async call(method: string, body: Record<string, unknown>): Promise<unknown> {
     let response: Response;
     try {
-      response = await fetch(
+      response = await outboundFetch(
         `${this.config.telegramApiOrigin}/bot${this.config.telegramBotToken}/${method}`,
         {
+          name: "bots.telegram",
+          // The package's own limit, in ms (`telegramTimeoutMs`), as the `Duration` outboundFetch takes.
+          timeout: Duration.parse(`${this.config.telegramTimeoutMs}ms`),
           method: "POST",
           headers: { "content-type": "application/json" },
           body: JSON.stringify(body),
-          signal: AbortSignal.timeout(this.config.telegramTimeoutMs),
         },
       );
     } catch {
+      // A timeout and an unreachable Telegram are both status 0; the cause is dropped so no URL (the token) leaks.
       throw TelegramApiError.create({ method, status: 0 });
     }
     let answer: Answer | undefined;

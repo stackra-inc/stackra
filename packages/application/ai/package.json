@@ -118,6 +118,7 @@
     "@stackra/outbox": "workspace:*",
     "@stackra/search": "workspace:*",
     "@stackra/tenancy": "workspace:*",
+    "@stackra/transport": "workspace:*",
     "@stackra/ui": "workspace:*",
     "@stackra/validation": "workspace:*",
     "ai": "catalog:",

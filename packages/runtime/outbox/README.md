@@ -181,15 +181,16 @@ driver, `ConfigSubscriberSourceDriver`, reads `EventsRelayConfig` (key `outbox.e
 producer's runway `events` block of the running environment, which gen emits at build time.
 
 `CrossAppRelayService` runs beside the outbox relay with its own lock (`outbox.cross-app`), held only while a tick
-leases up to ten due deliveries per subscriber in one statement (their due time moves 110 seconds ahead, past a whole
-batch at the timeout each). The lock and transaction are released before anything is sent; subscribers go in parallel,
+leases up to ten due deliveries per subscriber in one statement (their due time moves 110 seconds ahead by default,
+past a whole batch at the timeout each: eleven times `EventsRelayConfig.deliveryTimeout`). The lock and transaction are released before anything is sent; subscribers go in parallel,
 each one's deliveries in order, a subscriber stops at its first failure, and each outcome is recorded on its own. A
 row left unsent (after a failure, or by a crashed relay) is due again when its lease ends. A delivery is one `POST <inbox origin>/events/inbox` of the envelope (with
 `envelopeVersion: 1`, without `producer`), signed by `Ed25519EventSignerDriver` in the Standard Webhooks layout:
 `webhook-id` (the `dlv_` id), `webhook-timestamp`, `webhook-signature: v1a,<key id>,<base64>` over
 `<id>.<timestamp>.<body>`. The private key is the PKCS#8 DER key as base64url, read by its secret name
-(`STACKRA_EVENTS_SIGNING_KEY` by default) from the bound `SecretStore`; the current key is the first listed. Ten
-seconds per request, no redirect followed. A network error, a timeout, a redirect, a 5xx, 408 or 429 backs off as the
+(`STACKRA_EVENTS_SIGNING_KEY` by default) from the bound `SecretStore`; the current key is the first listed. A request waits
+`EventsRelayConfig.deliveryTimeout` (`PT10S` by default, a `Duration` up to five minutes) through `outboundFetch`, is
+sent once and follows no redirect. A network error, a timeout, a redirect, a 5xx, 408 or 429 backs off as the
 outbox does; any other 4xx dead-letters at once; the tenth failure dead-letters; each dead letter is logged
 (`outbox.delivery_dead`) with subscriber, type and code. `stackra outbox:relay-deliveries [--subscriber] [--state]`
 lists them and `stackra outbox:relay-replay <dlv_id>` sends a dead one again.

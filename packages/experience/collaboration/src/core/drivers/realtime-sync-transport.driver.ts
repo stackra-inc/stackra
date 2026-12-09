@@ -8,7 +8,8 @@
  *           makes the merge safe). A malformed update from a peer is dropped.
  * Runtime: isomorphic
  * Governing contract: ADR 0346 (decisions 4, 5 and 7); ADR 0225 (decision 2); ADR 0270 (decisions 5 and 6); owner D10
- *                     2026-10-28 (stackra-223: realtime's `maxBackoff`).
+ *                     2026-10-28 (stackra-223: realtime's `maxBackoff`); ADR 0260 (amendment 2026-12-09, STA-3923: realtime's
+ *                     `streamTimeout`).
  */
 import { Driver } from "@stackra/container";
 import type { RealtimeConfig } from "@stackra/realtime";
@@ -35,7 +36,7 @@ export class RealtimeSyncTransportDriver extends Driver(SyncTransport) {
 
   /**
    * @param tokens - issues the room token before each connect.
-   * @param config - the longest wait between reconnects (`maxBackoff`).
+   * @param config - the longest wait between reconnects (`maxBackoff`) and the stream's wait for the server (`streamTimeout`).
    */
   constructor(tokens: RoomTokens, config: RealtimeConfig) {
     super();
@@ -57,7 +58,7 @@ export class RealtimeSyncTransportDriver extends Driver(SyncTransport) {
         },
         onDown: () => handlers.onClose(),
       },
-      { maxBackoff: this.config.maxBackoff },
+      { maxBackoff: this.config.maxBackoff, streamTimeout: this.config.streamTimeout },
     );
     return {
       send: (update) => link.send({ t: "update", data: encodeUpdate(update) }),

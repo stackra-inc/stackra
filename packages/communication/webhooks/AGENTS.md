@@ -73,6 +73,10 @@ Standard Webhooks signing and verification, the inbound receiver of `WebhookEven
   gate.
 - No tenant word is declared here (R-59, ADR 0323): a scope is a `ScopeRef`; the listener reads the event envelope's
   `scopeId`.
+- Every outbound call has a time limit from `WebhooksConfig` (`deliveryTimeout` for the `http` sender, `objectTimeout` for the
+  `s3` sink, ADR 0260 amendment 2026-12-09): the sender goes through `outboundFetch`, the sink's S3 client is built with
+  `awsClientOptions`, each once (the queue owns the retries). A new outbound call adds a `Duration` field to
+  `WebhooksOptions` and `WEBHOOKS_CONFIG_SCHEMA` (checked with `isOutboundTimeout`), never a literal.
 - No parameter properties and no `#private` fields: services typecheck this source under `erasableSyntaxOnly`.
 
 ## Rules that fail the build

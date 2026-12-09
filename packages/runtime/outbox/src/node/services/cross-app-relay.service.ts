@@ -8,9 +8,11 @@
  *          401 and 422 among them) dead-letters it at once. A subscriber stops at its first failure in a tick, so a
  *          failing consumer never holds back a healthy one. Every dead letter is logged with subscriber, type and code.
  * Boundary: a platform service over the `DeliveryDriver`, `SubscriberSource` and `EventSigner` ports, @stackra/locking's
- *           `Locks`, the `Clock` and the global `fetch` (a test stubs it). The body is the stored envelope with
- *           `envelopeVersion` and without `producer` (the consumer sets it). Requests go only to a configured inbox
- *           origin, follow no redirect and wait ten seconds at most; the lease outlasts a subscriber's batch, so a crash
+ *           `Locks`, the `Clock`, `EventsRelayConfig` and `outboundFetch` (a test stubs the global `fetch` it reads). The
+ *           body is the stored envelope with `envelopeVersion` and without `producer` (the consumer sets it). Requests
+ *           go only to a configured inbox origin, follow no redirect, are sent once (the outbox's own backoff owns the
+ *           retries) and wait `deliveryTimeout` (10 seconds by default) at most; the lease, a batch at that timeout
+ *           each plus one, outlasts a subscriber's batch, so a crash
  *           mid-send only delays its rows (delivery is at least once; the inbox deduplicates). Nothing of a body is
  *           kept or logged. A delivery
  *           whose subscriber the source no longer lists is dead-lettered (`unsubscribed`). A signing failure fails the
@@ -27,7 +29,8 @@
  * Runtime: node
  * Governing contract: ADR 0511 (decisions 12, 13 and 16, amendment of 2026-11-02); ADR 0078 (decision 4); ADR 0149
  *                     (one runner under a lock); ADR 0148 (backoff); ADR 0239 (2026-11-07 amendment, gaps A and C);
- *                     ADR 0184 (decision 4: heartbeats).
+ *                     ADR 0184 (decision 4: heartbeats); ADR 0260 (amendment 2026-12-09, STA-3923: the request is
+ *                     bounded by `EventsRelayConfig.deliveryTimeout`).
  */
 import { ClaimNotLoadedError, inRowOwner } from "@stackra/actions";
 import type { Resolver } from "@stackra/actions";
@@ -35,9 +38,12 @@ import { CallIsolation } from "@stackra/actions/contracts";
 import { Service } from "@stackra/container";
 import { backoffDelay, Duration, Logger } from "@stackra/contracts";
 import type { Clock } from "@stackra/contracts";
+import { isRefusal } from "@stackra/errors";
 import type { Locks } from "@stackra/locking";
 import { HeartbeatService, JOB_BACKOFF } from "@stackra/queue";
+import { outboundFetch, RequestTimedOutError } from "@stackra/transport";
 
+import type { EventsRelayConfig } from "#config/events-relay.config";
 import type {
   Delivery,
   DeliveryClaim,
@@ -81,6 +87,9 @@ export class CrossAppRelayService extends Service {
   /** Reads "now" for a tick, a signature and a retry. */
   private readonly clock: Clock;
 
+  /** The configuration holding the delivery timeout. */
+  private readonly config: EventsRelayConfig;
+
   /** Set by `connect`. */
   private resolver: Resolver | undefined;
 
@@ -90,6 +99,7 @@ export class CrossAppRelayService extends Service {
    * @param signer - the producer's request signer.
    * @param locks - the locks one tick holds.
    * @param clock - the time source of ticks, signatures and retries.
+   * @param config - the cross-app relay configuration; its `deliveryTimeout` bounds each request.
    */
   constructor(
     driver: DeliveryDriver,
@@ -97,6 +107,7 @@ export class CrossAppRelayService extends Service {
     signer: EventSigner,
     locks: Locks,
     clock: Clock,
+    config: EventsRelayConfig,
   ) {
     super();
     this.driver = driver;
@@ -104,6 +115,7 @@ export class CrossAppRelayService extends Service {
     this.signer = signer;
     this.locks = locks;
     this.clock = clock;
+    this.config = config;
   }
 
   /** Resolves the logger and the isolation from `resolver` (a booted container or a testing app). */
@@ -125,7 +137,10 @@ export class CrossAppRelayService extends Service {
    */
   async relay(): Promise<number> {
     const now = this.clock.now();
-    const until = new Date(now.getTime() + Duration.toMilliseconds(CROSS_APP_DEFAULTS.lease));
+    // A batch sent in order at the timeout each, plus one, so no other relay takes a row still in flight.
+    const lease =
+      Duration.toMilliseconds(this.config.deliveryTimeout) * (CROSS_APP_DEFAULTS.batchSize + 1);
+    const until = new Date(now.getTime() + lease);
     let leased: readonly DeliveryClaim[] = [];
     const ran = await this.locks.tryWith(
       CROSS_APP_DEFAULTS.lockKey,
@@ -195,13 +210,19 @@ export class CrossAppRelayService extends Service {
     const headers = await this.signer.sign(delivery.id, now, body);
     let failure: DeliveryError;
     try {
-      const response = await fetch(new URL(CROSS_APP_DEFAULTS.inboxPath, subscriber.inbox), {
-        method: "POST",
-        headers: { ...headers, "content-type": "application/json" },
-        body,
-        redirect: "manual",
-        signal: AbortSignal.timeout(Duration.toMilliseconds(CROSS_APP_DEFAULTS.timeout)),
-      });
+      const response = await outboundFetch(
+        new URL(CROSS_APP_DEFAULTS.inboxPath, subscriber.inbox),
+        {
+          name: "outbox.cross_app_relay",
+          timeout: this.config.deliveryTimeout,
+          // Once: the outbox's attempts and backoff own the retries, and count each one.
+          attempts: 1,
+          method: "POST",
+          headers: { ...headers, "content-type": "application/json" },
+          body,
+          redirect: "manual",
+        },
+      );
       await response.body?.cancel();
       if (response.status >= 200 && response.status < 300) {
         await this.inOwner(claim, () => this.driver.remove(delivery.id));
@@ -213,9 +234,7 @@ export class CrossAppRelayService extends Service {
         return false;
       }
     } catch (error) {
-      failure = {
-        code: error instanceof Error && error.name === "TimeoutError" ? "timeout" : "network",
-      };
+      failure = { code: isRefusal(error, RequestTimedOutError) ? "timeout" : "network" };
     }
     const attempt = delivery.attempts + 1;
     if (attempt >= OUTBOX_DEFAULTS.attempts) {

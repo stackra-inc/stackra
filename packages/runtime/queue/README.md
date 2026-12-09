@@ -193,7 +193,8 @@ The URLs are one secret, `STACKRA_HEARTBEAT_URLS`: a JSON object of job name to 
 with no URL, and every job when the secret is unset (dev, preview, tests), beats nothing. A malformed value fails the
 configuration at boot, naming the rule and never the value.
 
-A beat never throws and never takes longer than `timeout` (`PT3S`, at most ten seconds), its retries included; the
+A beat never throws and never takes longer than `timeout` (`PT3S`, at most ten seconds), its retries included (each
+request goes through `outboundFetch` within that same limit, once, and this service does the retrying); the
 loops do not wait for it. Within that time a network error, a 408 or a 5xx is tried again up to twice, after 100 ms
 and 200 ms, so one dropped connection does not miss a once-a-day cron's only beat; a 429 or another 4xx is not. Beats
 of one job never overlap: after one that went through the next waits `minInterval` (`PT10S`, from one to ten seconds,

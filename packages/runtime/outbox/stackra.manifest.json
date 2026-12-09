@@ -429,6 +429,12 @@
             "name": "Clock",
             "from": "@stackra/contracts"
           }
+        },
+        {
+          "class": {
+            "name": "EventsRelayConfig",
+            "from": "@stackra/outbox"
+          }
         }
       ]
     },

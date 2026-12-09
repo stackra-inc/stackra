@@ -7,13 +7,16 @@
  *          stream (CRLF lines, a server notification first); opens a forgotten session once more; lists nothing
  *          for an empty allow-list without fetching; and refuses an ungranted call and an egress-bound URL without
  *          fetching, an error status, a redirect (not followed), a JSON-RPC error (its code only), an answer that is
- *          not MCP, an oversize body (declared or streamed), a timeout and an unreachable host.
- * Boundary: test only; no network.
+ *          not MCP, an oversize body (declared or streamed), a timeout (also of the default fetch, at exactly the policy's
+ *          `timeoutMs`) and an unreachable host.
+ * Boundary: test only; no network (the default-fetch test stubs the global `fetch`, which receives one `Request`, and
+ *           uses fake timers).
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0450 (decision 3); wave-3 plan Q14; STA-3540; MCP specification,
- *                     "Transports: Streamable HTTP" (2025-06-18).
+ *                     "Transports: Streamable HTTP" (2025-06-18); ADR 0260 (amendment 2026-12-09, STA-3923).
  */
-import { describe, expect, it } from "@stackra/testing";
+import { afterEach, describe, expect, it } from "@stackra/testing";
+import { vi } from "vitest";
 
 import { RemoteToolSource } from "#contracts/ports/remote-tool-source.port";
 import type { RemoteToolServer } from "#contracts/types/remote-tool-server.type";
@@ -95,6 +98,11 @@ function fakeServer(
   };
   return Object.assign(fetcher, { seen });
 }
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
+});
 
 describe(StreamableHttpRemoteToolSourceDriver, () => {
   it("opens one session and lists the granted tools across pages", async () => {
@@ -375,5 +383,26 @@ describe(StreamableHttpRemoteToolSourceDriver, () => {
     });
     expect(server.seen[2]?.headers["mcp-session-id"]).toBe("s-1");
     expect(server.seen[2]?.headers["Mcp-Session-Id"]).toBeUndefined();
+  });
+  it("bounds the default fetch by the policy's timeoutMs and refuses a server that never answers as a timeout", async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal(
+      "fetch",
+      (request: Request) =>
+        new Promise((_resolve, reject) => {
+          request.signal.addEventListener(
+            "abort",
+            () => reject(new DOMException("The operation was aborted.", "AbortError")),
+            { once: true },
+          );
+        }),
+    );
+    // no fetcher injected: the driver's own default, outboundFetch within the policy's limit
+    const listing = StreamableHttpRemoteToolSourceDriver.within({
+      ...POLICY,
+      timeoutMs: 3000,
+    }).tools(SERVER);
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(await listing).toEqual({ ok: false, refusal: "timeout" });
   });
 });

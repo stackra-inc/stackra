@@ -6,11 +6,13 @@
  *          generate` with no credential and read the streamed UI message parts back as text, token counts and the
  *          metered credits; an error part fails `generateText` without a retry; a refusal (402) is an `APICallError`
  *          with the route's code and no prompt; tools and file parts are refused before any call; an empty base
- *          address fails closed; and the AI configuration's schema and shape agree.
- * Boundary: test only; `fetch` is a stub that records each request and answers server-sent events the test writes in
- *           the route's format; no network and no model.
+ *          address fails closed; a platform that never starts answering fails the call at exactly
+ *          `appServicesTimeoutMs`; and the AI configuration's schema and shape agree.
+ * Boundary: test only; `fetch` is a stub that receives one `Request`, records it and answers server-sent events the test
+ *           writes in the route's format; no network and no model; fake timers stand in for the wait of the timeout test.
  * Runtime: node (vitest)
- * Governing contract: ADR 0022 (test placement); ADR 0269 (tests import @stackra/testing); ADR 0156; STA-3635.
+ * Governing contract: ADR 0022 (test placement); ADR 0269 (tests import @stackra/testing); ADR 0156; STA-3635; ADR
+ *                     0260 (amendment 2026-12-09, STA-3923).
  */
 import { buildConfig } from "@stackra/config";
 import { afterEach, describe, expect, it } from "@stackra/testing";
@@ -64,11 +66,12 @@ const answer = (text: string): Response =>
 /** Stubs `fetch` with `respond`, recording each request in the returned list. */
 function stubFetch(respond: () => Response): Seen[] {
   const seen: Seen[] = [];
-  vi.stubGlobal("fetch", async (input: string | URL | Request, init?: RequestInit) => {
+  // outboundFetch hands the platform one Request.
+  vi.stubGlobal("fetch", async (request: Request) => {
     seen.push({
-      url: String(input),
-      headers: new Headers(init?.headers),
-      body: JSON.parse(String(init?.body)) as Record<string, unknown>,
+      url: request.url,
+      headers: request.headers,
+      body: (await request.json()) as Record<string, unknown>,
     });
     return respond();
   });
@@ -97,6 +100,7 @@ const modelOf = (values: Record<string, unknown> = {}) => {
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  vi.useRealTimers();
 });
 
 describe("AppServicesModelProvidersDriver", () => {
@@ -235,6 +239,29 @@ describe("AppServicesModelProvidersDriver", () => {
       (error: unknown) => LoadSettingError.isInstance(error),
     );
     expect(seen).toHaveLength(0);
+  });
+  it("gives up on a platform that never starts answering at exactly appServicesTimeoutMs", async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal(
+      "fetch",
+      (request: Request) =>
+        new Promise((_resolve, reject) => {
+          request.signal.addEventListener(
+            "abort",
+            () => reject(new DOMException("The operation was aborted.", "AbortError")),
+            { once: true },
+          );
+        }),
+    );
+    const failing = generateText({
+      model: modelOf({ appServicesTimeoutMs: 5000 }),
+      prompt: "Hi",
+      maxRetries: 0,
+    }).catch((error: unknown) => error);
+    await vi.advanceTimersByTimeAsync(5000);
+    const error = await failing;
+    expect(APICallError.isInstance(error)).toBe(true);
+    expect((error as APICallError).message).toContain("did not start answering in time");
   });
 });
 

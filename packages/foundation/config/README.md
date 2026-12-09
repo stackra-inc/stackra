@@ -100,7 +100,9 @@ A JSON-object secret in AWS or Google Secret Manager gives one secret per string
 is an optional peer; the Google driver calls the REST API with `fetch` and needs no SDK. The `file` driver drops one
 trailing line break, reads only SCREAMING_SNAKE files (so Kubernetes' `..data` is skipped) and refuses a file over 64 KiB.
 Every provider read is bounded: the AWS client has a 3 s connection timeout, a request timeout that throws (`timeoutMs`,
-10 s by default) and three attempts; the Google driver has `timeoutMs` per request; the `file` driver opens each file
+10 s by default) and three attempts (the KMS client of `AwsSdkKmsClientDriver`: `SignerConfig.timeoutMs`, 10 s by default,
+two attempts; both through `awsClientBounds`, the shape of `awsClientOptions` that this package cannot import because
+`@stackra/transport` depends on `@stackra/errors`, which depends on this package); the Google driver has `timeoutMs` per request; the `file` driver opens each file
 non-blocking, so a FIFO named like a secret never stalls a load.
 
 ### Opt-in reload helper (boot wiring is STA-2804)

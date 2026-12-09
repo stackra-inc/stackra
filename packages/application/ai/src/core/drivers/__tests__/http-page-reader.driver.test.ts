@@ -3,12 +3,16 @@
  * Purpose: unit tests of `HttpPageReaderDriver` over a stub fetch: it reads an HTML page with the policy's headers and
  *          text limit, follows a redirect and checks its target against the egress bound, stops at the redirect limit,
  *          and refuses an egress-bound URL (without fetching), an error status, a non-HTML answer, an oversize body
- *          (declared or streamed), a timeout and an unreachable host.
- * Boundary: test only; no network.
+ *          (declared or streamed), a timeout (also of the default fetch, at exactly the policy's `timeoutMs`) and an
+ *          unreachable host.
+ * Boundary: test only; no network (the default-fetch test stubs the global `fetch`, which receives one `Request`, and
+ *           uses fake timers).
  * Runtime: node (vitest)
- * Governing contract: ADR 0022 (test placement); ADR 0450 (decisions 1 and 3).
+ * Governing contract: ADR 0022 (test placement); ADR 0450 (decisions 1 and 3); ADR 0260 (amendment 2026-12-09,
+ *                     STA-3923).
  */
-import { describe, expect, it } from "@stackra/testing";
+import { afterEach, describe, expect, it } from "@stackra/testing";
+import { vi } from "vitest";
 
 import { PageReader } from "#contracts/ports/page-reader.port";
 import { HttpPageReaderDriver } from "#core/drivers/http-page-reader.driver";
@@ -45,6 +49,11 @@ function stub(...answers: Response[]): typeof fetch & { readonly calls: [string,
 function redirect(location: string): Response {
   return new Response(null, { status: 302, headers: { location } });
 }
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
+});
 
 describe(HttpPageReaderDriver, () => {
   it("reads an HTML page within the policy", async () => {
@@ -145,5 +154,25 @@ describe(HttpPageReaderDriver, () => {
     const result = await pages.read("https://shop.example.com/");
     expect(result.ok && result.page.text.length).toBe(100);
     expect(result.ok && result.page.truncated).toBe(true);
+  });
+  it("bounds the default fetch by the policy's timeoutMs and refuses a page that never answers as a timeout", async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal(
+      "fetch",
+      (request: Request) =>
+        new Promise((_resolve, reject) => {
+          request.signal.addEventListener(
+            "abort",
+            () => reject(new DOMException("The operation was aborted.", "AbortError")),
+            { once: true },
+          );
+        }),
+    );
+    // no fetcher injected: the driver's own default, outboundFetch within the policy's limit
+    const reading = HttpPageReaderDriver.within({ ...POLICY, timeoutMs: 3000 }).read(
+      "https://shop.example.com/",
+    );
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(await reading).toEqual({ ok: false, refusal: "timeout" });
   });
 });

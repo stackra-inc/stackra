@@ -9,7 +9,8 @@
  *           the room's `left` frame.
  * Runtime: isomorphic
  * Governing contract: ADR 0346 (decisions 4 to 6); ADR 0225 (decision 2: presence and cursors); ADR 0270 (decision 6).
- *                     Owner D10 2026-10-28 (stackra-223: realtime's `maxBackoff`).
+ *                     Owner D10 2026-10-28 (stackra-223: realtime's `maxBackoff`); ADR 0260 (amendment 2026-12-09, STA-3923: realtime's
+ *                     `streamTimeout`).
  */
 import { Driver } from "@stackra/container";
 import type { PublicId } from "@stackra/contracts";
@@ -111,7 +112,7 @@ export class RealtimePresenceChannelDriver extends Driver(PresenceChannel) {
           handlers.onClose();
         },
       },
-      { maxBackoff: this.realtime.maxBackoff },
+      { maxBackoff: this.realtime.maxBackoff, streamTimeout: this.realtime.streamTimeout },
     );
     const flush = () => {
       pending = undefined;

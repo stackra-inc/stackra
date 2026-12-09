@@ -24,6 +24,7 @@ import type { AnyClass } from "@stackra/container";
 import { Duration, Logger } from "@stackra/contracts";
 import type { Actor, Clock } from "@stackra/contracts";
 import { buildConfig } from "@stackra/config";
+import { RequestTimedOutError } from "@stackra/transport";
 import { Locks, MemoryLockDriver } from "@stackra/locking";
 import { HeartbeatConfig, HeartbeatService } from "@stackra/queue";
 import { afterEach, beforeAll, describe, expect, it } from "@stackra/testing";
@@ -97,14 +98,15 @@ afterEach(() => {
 /** One request the stubbed `fetch` saw. */
 interface Sent {
   readonly url: string;
-  readonly init: RequestInit;
+  readonly request: Request;
 }
 
 /** Stubs `fetch`: each origin answers `answers[origin]` (a status, or an error to throw), 204 by default. */
 function transport(answers: Readonly<Record<string, number | Error>> = {}): Sent[] {
   const sent: Sent[] = [];
-  vi.stubGlobal("fetch", async (url: URL, init: RequestInit) => {
-    sent.push({ url: String(url), init });
+  vi.stubGlobal("fetch", async (request: Request) => {
+    const url = new URL(request.url);
+    sent.push({ url: request.url, request });
     const answer = answers[url.origin] ?? 204;
     if (answer instanceof Error) throw answer;
     return new Response(answer === 204 ? null : "refused", { status: answer });
@@ -134,6 +136,7 @@ async function relayOf(
     unloaded?: boolean;
     isolation?: CallIsolation;
     heartbeats?: HeartbeatService;
+    config?: EventsRelayConfig;
   } = {},
 ) {
   const driver = new MemoryDeliveryDriver();
@@ -155,6 +158,7 @@ async function relayOf(
     ),
     new Locks(lockDriver, clock),
     clock,
+    options.config ?? config,
   );
   const bound = new Map<AnyClass, object>([
     [Logger, logger],
@@ -183,12 +187,12 @@ describe(CrossAppRelayService, () => {
     expect(sent).toHaveLength(1);
     const [request] = sent;
     expect(request?.url).toBe("https://billing.example.com/events/inbox");
-    expect(request?.init).toMatchObject({ method: "POST", redirect: "manual" });
-    expect(request?.init.signal).toBeInstanceOf(AbortSignal);
-    const body = String(request?.init.body);
+    expect(request?.request).toMatchObject({ method: "POST", redirect: "manual" });
+    expect(request?.request.signal).toBeInstanceOf(AbortSignal);
+    const body = (await request?.request.text()) ?? "";
     expect(JSON.parse(body)).toEqual(deliveryOf().envelope);
     expect(body).not.toContain("producer");
-    const headers = request?.init.headers as Record<string, string>;
+    const headers = Object.fromEntries(request?.request.headers ?? []);
     expect(headers["content-type"]).toBe("application/json");
     expect(headers["webhook-id"]).toBe("dlv_1");
     const verifier = new ContractInboxVerifierDriver(
@@ -228,8 +232,8 @@ describe(CrossAppRelayService, () => {
   it("leases its rows: a tick while they are in flight takes none, and the send runs outside the lock", async () => {
     let answer: ((response: Response) => void) | undefined;
     const sent: string[] = [];
-    vi.stubGlobal("fetch", (url: URL) => {
-      sent.push(String(url));
+    vi.stubGlobal("fetch", (request: Request) => {
+      sent.push(request.url);
       return new Promise<Response>((resolve) => {
         answer = resolve;
       });
@@ -266,7 +270,11 @@ describe(CrossAppRelayService, () => {
     ["a 429", 429, { code: "http_status", status: 429 }],
     ["a redirect", 302, { code: "http_status", status: 302 }],
     ["a network error", new TypeError("fetch failed"), { code: "network" }],
-    ["a timeout", new DOMException("timed out", "TimeoutError"), { code: "timeout" }],
+    [
+      "a timeout",
+      RequestTimedOutError.create({ timeout: Duration.seconds(10) }),
+      { code: "timeout" },
+    ],
   ])("backs off after %s", async (_name, answer, failure) => {
     transport({ "https://billing.example.com": answer });
     const { relay, driver, logger } = await relayOf([deliveryOf()]);
@@ -275,6 +283,48 @@ describe(CrossAppRelayService, () => {
     expect(retried).toMatchObject({ attempts: 1, lastError: failure });
     expect(retried?.deadAt).toBeUndefined();
     expect(logger.errors).toEqual([]);
+  });
+
+  it("gives up on a hanging inbox at exactly the configured deliveryTimeout, with a retryable timeout", async () => {
+    // The request is built after real async crypto (the signature), so the stub says when it was sent, and only then
+    // does time move.
+    let sent: ((value?: undefined) => void) | undefined;
+    const requested = new Promise<undefined>((resolve) => {
+      sent = resolve;
+    });
+    vi.stubGlobal(
+      "fetch",
+      (request: Request) =>
+        new Promise((_, reject) => {
+          sent?.();
+          request.signal.addEventListener(
+            "abort",
+            () => reject(new DOMException("The operation was aborted.", "AbortError")),
+            { once: true },
+          );
+        }),
+    );
+    const slow = relayConfig({
+      keys: [key.key],
+      subscribers: [{ member: "billing", inbox: "https://billing.example.com", events: [TYPE] }],
+      deliveryTimeout: Duration.seconds(4),
+    });
+    const { relay, driver } = await relayOf([deliveryOf()], {}, { config: slow });
+    vi.useFakeTimers();
+    try {
+      const ticking = relay.relay();
+      await requested;
+      await vi.advanceTimersByTimeAsync(3999);
+      expect((await stored(driver))[0]?.attempts).toBe(0);
+      await vi.advanceTimersByTimeAsync(1);
+      await expect(ticking).resolves.toBe(1);
+      expect((await stored(driver))[0]).toMatchObject({
+        attempts: 1,
+        lastError: { code: "timeout" },
+      });
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it.each([400, 401, 404, 422])("dead-letters a %i at once and logs it", async (status) => {

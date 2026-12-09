@@ -8,26 +8,27 @@
  *           needs it installed. `get` is synchronous by the port's contract, so the host that binds this store awaits
  *           `load()` before it answers (and may reload it with `scheduleSecretReload`; `bootApp` binds it at boot only
  *           with STA-2804); a `get` before the first load throws. A load swaps the copy only when every id was read, so
- *           a failed reload keeps the last good values. Every request has limits: `connectionTimeout` 3 s,
- *           `requestTimeout` `timeoutMs` (it throws, never only warns) and at most three attempts, because the SDK's
- *           defaults set no time limit and a dropped connection would hang the load forever. Values live in a private
+ *           a failed reload keeps the last good values. Every request has limits (`awsClientBounds`, the shape
+ *           `awsClientOptions` of `@stackra/transport` has, which this package cannot import without a cycle):
+ *           `connectionTimeout` 3 s, `requestTimeout` `timeoutMs` (it throws, never only warns) and at most three
+ *           attempts, because the SDK's defaults set no time limit and a dropped connection would hang the load
+ *           forever. Values live in a private
  *           map, are never listed, logged or put in an error: a failed load names the secret ids that failed, never a
  *           value. No credential is configured: the SDK's default chain (the role) signs every call.
  * Runtime: node
  * Governing contract: ADR 0173 (nobody reads a value; secrets by name); ADR 0146 as amended by 0305 (rule 34); ADR
- *                     0294 (decision 16); ADR 0171 (AWS accounts per product and region).
+ *                     0294 (decision 16); ADR 0171 (AWS accounts per product and region); ADR 0260 (amendment
+ *                     2026-12-09, decision O6, STA-3923).
  */
 import { Driver } from "@stackra/container";
 
 import type { AwsSecretsManagerConfig } from "#config/aws-secrets-manager.config";
 import { SecretStore } from "#contracts/ports/secret-store.port";
 import { secretEntriesOf } from "#core/functions/secret-entries-of.function";
+import { awsClientBounds } from "#node/functions/aws-client-bounds.function";
 
 /** The most ids one `BatchGetSecretValue` call takes. */
 const BATCH = 20;
-
-/** Milliseconds to open a connection to Secrets Manager. */
-const CONNECTION_TIMEOUT_MS = 3000;
 
 /** How many times one request is tried, the first included. */
 const MAX_ATTEMPTS = 3;
@@ -68,12 +69,7 @@ export class AwsSecretsManagerSecretStoreDriver extends Driver(SecretStore) {
       await import("@aws-sdk/client-secrets-manager");
     const client = new SecretsManagerClient({
       region,
-      maxAttempts: MAX_ATTEMPTS,
-      requestHandler: {
-        connectionTimeout: CONNECTION_TIMEOUT_MS,
-        requestTimeout: timeoutMs,
-        throwOnRequestTimeout: true,
-      },
+      ...awsClientBounds(timeoutMs, MAX_ATTEMPTS),
     });
     const values = new Map<string, string>();
     const failed: string[] = [];
