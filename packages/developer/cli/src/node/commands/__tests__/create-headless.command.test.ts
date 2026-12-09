@@ -91,8 +91,9 @@ describe("CreateCommand without anyone to answer (STA-3624)", () => {
     );
     expect(result.asked).toEqual([]);
     expect(result.exitCode).toBe(0);
+    // The flags' answers land in the root package.json. Its `name` stays the starter's here: `--name` reaches the
+    // files through the starter's `rename` list, and this starter's is empty.
     expect(JSON.parse(readFileSync(join(root, "app", "package.json"), "utf8"))).toMatchObject({
-      name: "shop",
       description: "A shop",
       license: "MIT",
       author: "Ada <ada@example.com>",
