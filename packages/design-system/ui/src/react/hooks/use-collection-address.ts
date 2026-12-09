@@ -24,6 +24,7 @@ import {
   useEffect,
   useEffectEvent,
   useLayoutEffect,
+  useReducer,
   useRef,
   useState,
   useSyncExternalStore,
@@ -88,6 +89,9 @@ export function useCollectionAddress<TItem extends CollectionItem = CollectionIt
   const [isOwner, setOwner] = useState(false);
   // The text of the list's part the address and the engine last agreed on.
   const agreed = useRef<string | null>(null);
+  // The list's own writes never announce, so React's snapshot of the address would stay at the last render's, and a
+  // Back to that very entry would go unheard. One more render after each write keeps the snapshot current.
+  const [, rendered] = useReducer((count: number) => count + 1, 0);
 
   const subscribe = useCallback(
     (listener: () => void) =>
@@ -128,6 +132,7 @@ export function useCollectionAddress<TItem extends CollectionItem = CollectionIt
     // Typing a search replaces the entry; a filter, a sort or a page is a new one, so Back undoes it.
     const isTyping = withoutSearch(collectionAddressOf(now)) === withoutSearch(parts);
     address.write(next, { replace: isTyping });
+    rendered();
   });
 
   // The address changed from outside (Back, Forward, a link): put it into the engine.
