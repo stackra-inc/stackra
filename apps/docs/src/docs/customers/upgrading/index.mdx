@@ -4,7 +4,7 @@ description: "The upgrade note of each breaking Stackra release, the versions to
 icon: "arrow-up-circle"
 ---
 
-{/* Stackra file contract: Purpose: the index of the upgrade notes (ADR 0013 decision 5), the pending 0.37 note included: which note covers which move, the versions to skip, and the rule that keeps a note per breaking release. Boundary: customer-facing documentation only; each note is its own page in this folder, and the per-package CHANGELOG.md files stay the full record. Runtime: docs. Governing contract: ADR 0013 (decisions 4 and 5); ADR 0025 (decision 5); ADR 0453 (decisions 4 and 7); STA-2835, STA-2851, STA-2863. */}
+{/* Stackra file contract: Purpose: the index of the upgrade notes (ADR 0013 decision 5), the pending 0.37 note included: which note covers which move, `stackra upgrade` and `stackra upgrade-notes` (STA-145), the versions to skip, and the rule that keeps a note per breaking release. Boundary: customer-facing documentation only; each note is its own page in this folder, and the per-package CHANGELOG.md files stay the full record. Runtime: docs. Governing contract: ADR 0013 (decisions 4 and 5); ADR 0025 (decision 5); ADR 0453 (decisions 4 and 7); STA-2835, STA-2851, STA-2863. */}
 
 Before 1.0.0, a minor release (`0.y.0`) may change what your app must do. Each one that does has an
 upgrade note here: what changes, the pins, the steps, how to verify and how to roll back. A patch
@@ -27,6 +27,22 @@ changesets waiting on `main`, and is final when the release ships.
 
 To cross several releases, apply the notes in order, one release line at a time, and verify after
 each. Breaks released before 0.30.0 have no note; read the packages' `CHANGELOG.md` for those.
+
+## Let the CLI move the pins
+
+`stackra upgrade` does the mechanical part of a move. It moves every `@stackra/*` and `@stackra-pro/*` pin to the
+latest release on your registry (the one your `.npmrc` names), or to `--to <version>`, runs `pnpm install` and
+`stackra gen`, then prints the note of every release line it crossed. The manual edits each note names stay yours.
+
+```bash
+stackra upgrade --dry-run    # the pins it would move, the commands and the notes; writes nothing
+stackra upgrade              # move the pins, install, gen, then print the notes
+stackra upgrade-notes        # only the notes, from your oldest pin to the latest release
+```
+
+Run it on a clean working tree, so `git diff` shows only the upgrade. A launcher installed outside the app runs
+`upgrade` itself, never the app's older copy; an older launcher can run the newest one with
+`pnpm dlx @stackra/cli@latest upgrade`.
 
 ## Versions to skip
 

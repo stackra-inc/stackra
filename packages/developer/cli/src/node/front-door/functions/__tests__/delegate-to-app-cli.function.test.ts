@@ -7,7 +7,8 @@
  *          inside a delegated run; the child is marked so it never delegates back. It never looks above the app's root
  *          (the nearest `pnpm-workspace.yaml`, or `package.json` pinning the CLI), refuses a copy whose bin leaves its
  *          package, and when the app pins the CLI but has not installed it, it lets only install, help and `--version`
- *          through and refuses the rest in one line (review M2, M3).
+ *          through and refuses the rest in one line (review M2, M3); `upgrade` and `upgrade-notes` always run in the
+ *          launcher's own copy (STA-145).
  * Boundary: test only; the process start is a fake, so nothing runs and no network is used. Temporary folders only.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); amendment 2026-12-04 item A45 (open problem a: the global launcher).
@@ -94,6 +95,27 @@ describe("the launcher", () => {
     );
     const found = findAppCli(join(app, "services", "api"));
     expect(found.kind === "found" ? found.cli.version : found.kind).toBe("0.33.1");
+  });
+
+  it("runs upgrade and upgrade-notes itself, never in the app's older copy nor refusing a missing one (STA-145)", async () => {
+    cliPackage(join(app, "node_modules", "@stackra", "cli"), "0.33.1");
+    for (const args of [
+      ["upgrade", "--dry-run"],
+      ["upgrade-notes", "--to", "0.37.0"],
+    ]) {
+      const { result, run, output } = await launch(app, {}, 7, args);
+      expect(result, args.join(" ")).toBeUndefined();
+      expect(run).not.toHaveBeenCalled();
+      expect(output).toBe("");
+    }
+    rmSync(join(app, "node_modules"), { recursive: true, force: true });
+    writeFileSync(
+      join(app, "package.json"),
+      JSON.stringify({ name: "acme", devDependencies: { "@stackra/cli": "0.33.1" } }),
+    );
+    const missing = await launch(app, {}, 7, ["upgrade"]);
+    expect(missing.result).toBeUndefined();
+    expect(missing.run).not.toHaveBeenCalled();
   });
 
   it("says nothing about versions when they match", async () => {

@@ -49,6 +49,7 @@ export const ROOT_HELP_GROUPS: readonly RootHelpGroup[] = [
     title: "Project",
     names: [
       "create",
+      "upgrade",
       "new",
       "gen",
       "validate",

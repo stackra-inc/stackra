@@ -9,7 +9,8 @@
  *          undefined and the caller runs its own copy (so `stackra create` works from the launcher). An app that pins
  *          the CLI but has not installed it, or whose copy names a bin outside its package, never silently gets the
  *          launcher's version: only `install` (`i`), help and `--version` run; every other command line is refused with
- *          one line naming `stackra install`, exit 1.
+ *          one line naming `stackra install`, exit 1. `upgrade` and `upgrade-notes` are never handed over: the launcher
+ *          runs them itself, since they move the app's own CLI forward (STA-145).
  * Boundary: starts at most one process (`node <the app's bin>`), never a shell, never a download or an install. It
  *           looks for the app's copy only up to the app's root (`findAppCli`). The child gets `STACKRA_DELEGATED=1`,
  *           and a process that has it never delegates again, so two copies can never hand a command line back and
@@ -38,6 +39,13 @@ const WITHOUT_APP_CLI: ReadonlySet<string> = new Set([
   "--version",
   "-V",
 ]);
+
+/**
+ * First words the launcher always answers itself, never the app's copy: `upgrade` moves the app's own CLI to a newer
+ * release and `upgrade-notes` prints notes newer than it, so the app's (older) copy cannot stand in for either; it may
+ * not even know the command (STA-145).
+ */
+const LAUNCHER_COMMANDS: ReadonlySet<string> = new Set(["upgrade", "upgrade-notes"]);
 
 /** True when `args` only installs, asks for help or asks for the version, so the launcher's copy may answer. */
 function answerableWithoutAppCli(args: readonly string[]): boolean {
@@ -108,6 +116,8 @@ export async function delegateToAppCli(
   },
 ): Promise<number | undefined> {
   if (options.env[DELEGATED] === "1") return undefined;
+  // `upgrade` and `upgrade-notes` run in this copy, whatever the app pins or has installed.
+  if (LAUNCHER_COMMANDS.has(args[0] ?? "")) return undefined;
   const search = findAppCli(options.cwd);
   // Not in an app: this copy runs (`create`, or a command that needs no app).
   if (search.kind === "none") return undefined;

@@ -6,10 +6,15 @@
   "extends": ["//"],
   "tags": ["tier:lib", "category:developer", "runtime:node"],
   // The consumer-gate tests read the committed matrix and allow-list; the build ships core's scaffold templates
-  // (dist/scaffold-templates) and the scaffold tests render them, so a template change rebuilds and retests.
+  // (dist/scaffold-templates) and the scaffold tests render them, so a template change rebuilds and retests; the build
+  // also ships the upgrade notes (dist/upgrade-notes), so a note change rebuilds.
   "tasks": {
     "build": {
-      "inputs": ["$TURBO_DEFAULT$", "../../../tools/scaffold/templates/**"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "../../../tools/scaffold/templates/**",
+        "../../../apps/docs/src/docs/customers/upgrading/**",
+      ],
     },
     "test": {
       "inputs": [

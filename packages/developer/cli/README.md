@@ -28,6 +28,8 @@ and `yaml`.
 | Command                                                   | Does                                                                                                                                      |
 | --------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
 | `stackra create <directory>` | a new app in an empty folder from `@stackra/starter`: install, gen, type-check, test, first commit (below) |
+| `stackra upgrade [--to <v>] [--dry-run]`                  | move every `@stackra/*` and `@stackra-pro/*` pin to the latest release (or `--to`), reinstall, run gen, print the upgrade notes in between (below) |
+| `stackra upgrade-notes [--from <v>] [--to <v>]`           | print the upgrade notes between two versions: from the oldest pin to the latest release by default (below) |
 | `stackra new <kind> <name>`                               | a v3 `package` (`--category`), `service` (`--area`) or `seed-pack`; `--scope`, `--over`                                                   |
 | `stackra new <tooling\|app:*> <name>`                     | a template kind, from the templates the CLI ships (`--description`, `--summary`; an app's `--targets web,pwa,desktop`, ADR 0249); `--dry-run` writes nothing for any kind |
 | `stackra new <module\|model\|migration\|action\|query> <name>` | a piece of a feature inside a service (`--module`, `--model`, `--fields`, `--prefix`, `--global`, `--table`, `--collection`, `--member`, `--dry-run`) |
@@ -215,6 +217,44 @@ packages' `./<surface>` entries from source with the descriptor (`STACKRA_DEV_SU
 needed. `stackra dev --mobile <app> --os <checkout> --device <udid>` prepares `.stackra/mobile/<app>` with Runway's
 `prepareMobileDev`, then `expo prebuild` and a Release `expo run:ios` with no bundler; `stackra dev --product` runs
 them all.
+
+## Upgrading an app
+
+`stackra upgrade` moves an app between Stackra releases in one mechanical step (ADR 0199 decision 2, STA-145). Run it
+on a clean working tree:
+
+```bash
+stackra upgrade --dry-run   # the pins it would move with their diffs, the commands and the notes; writes nothing
+stackra upgrade             # move the pins, then pnpm install, each codemod's steps, stackra gen; then the notes
+```
+
+1. **Target.** `--to <version>`, else the newest release on the app's registry: the `latest` of `@stackra/cli` where
+   `--registry`, `STACKRA_REGISTRY` or the `@stackra:registry` line of the workspace `.npmrc` points (every
+   `@stackra/*` package releases at one version). The app is on its oldest exact pin (`--from` overrides it); a pin
+   newer than the target is refused, since an upgrade never moves a pin back.
+2. **Pins.** Every exact `@stackra/*` and `@stackra-pro/*` pin in `pnpm-workspace.yaml` (the `stackra` catalog,
+   overrides) and each member's `package.json` moves to the target, keeping its `^`/`~` prefix and every other byte.
+   `workspace:`, `catalog:` and range specifiers are left alone. No source file is edited.
+3. **Steps.** `pnpm install`, then the steps of each codemod whose release is after `from` and at or before `to`
+   (`UPGRADE_CODEMODS`, `src/node/upgrade/constants/`), then `stackra gen`. The first failure stops the run with exit 1,
+   prints the commands left and the re-run that finishes them: `stackra upgrade --from <old> --to <new> --allow-dirty`.
+4. **Notes.** The upgrade note of every release line it crossed (ADR 0013 decision 5), oldest first: the pages of
+   `apps/docs/src/docs/customers/upgrading`, which the build ships as `dist/upgrade-notes`. They are read after the
+   install, from the app's new `@stackra/cli`, so the target's own note is there; a line no copy holds is named with
+   its page on the docs site.
+
+`--no-install` writes the edits and prints the commands; `--only <ids>` keeps only those codemods; `--list` prints
+them; `--allow-dirty` runs on uncommitted changes; `--json` answers the plan, the notes, the edits and the runs. Exit 0
+when it finished, 1 when a command failed, 2 on a usage error. `stackra upgrade-notes` prints the same notes for any
+range without changing anything.
+
+A codemod is a command the upgrade can run for the app; a release's prose (what changes, the manual edits, the checks)
+is its note page. `UPGRADE_CODEMODS` is empty today: every step of the 0.30.0 to 0.34.0 codemods is done by
+`stackra gen` since 0.35.0. A release that needs a command run in the app adds its entry there.
+
+The launcher (a `stackra` installed outside the app) runs `upgrade` and `upgrade-notes` itself and never hands them to
+the app's own, older copy. A launcher from before this release can run the newest one with
+`pnpm dlx @stackra/cli@latest upgrade`.
 
 ## `--profile` means four things
 
