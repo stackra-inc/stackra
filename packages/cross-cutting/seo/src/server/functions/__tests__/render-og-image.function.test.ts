@@ -2,7 +2,8 @@
  * Stackra file contract:
  * Purpose: unit tests of `renderOgImage`: resvg starts once per process from its packaged WebAssembly, the card goes
  *          through satori and resvg at its width, resvg's memory is freed even when rendering throws, a failed start
- *          is retried on the next call, and the `./server` barrel exports exactly this function.
+ *          is retried on the next call, supplied faces reach the layout (STA-3788), and the `./server` barrel exports
+ *          exactly this function and `renderIconPng`.
  * Boundary: test only; satori, resvg, the WebAssembly read and the fonts are mocked, so no network or engine runs.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022; ADR 0269; ADR 0301 (decision 7).
@@ -36,8 +37,12 @@ vi.mock("@resvg/resvg-wasm", () => ({
   },
 }));
 vi.mock("node:fs/promises", () => ({ readFile: engines.readFile }));
+// satori is loaded through require (its CommonJS build), so the fake require answers it too.
 vi.mock("node:module", () => ({
-  createRequire: () => ({ resolve: (id: string) => `/node_modules/${id}` }),
+  createRequire: () =>
+    Object.assign((id: string) => (id === "satori" ? { default: engines.satori } : {}), {
+      resolve: (id: string) => `/node_modules/${id}`,
+    }),
 }));
 vi.mock("#core/functions/load-og-fonts.function", () => ({ loadOgFonts: vi.fn(async () => []) }));
 
@@ -101,8 +106,20 @@ describe("renderOgImage", () => {
     expect(engines.initWasm).toHaveBeenCalledTimes(2);
   });
 
-  it("is the one export of the ./server entry", async () => {
+  it("passes supplied faces through to the layout", async () => {
+    const data = new ArrayBuffer(2);
+    await (
+      await load()
+    )(CARD, { fonts: [{ name: "Geist", data, weight: 700, style: "normal" }] });
+    expect(engines.satori).toHaveBeenCalledWith(expect.objectContaining({ type: "div" }), {
+      width: 1200,
+      height: 630,
+      fonts: [{ name: "Geist", data, weight: 700, style: "normal" }],
+    });
+  });
+
+  it("is one of the two exports of the ./server entry", async () => {
     const server = await import("#server/index");
-    expect(Object.keys(server)).toEqual(["renderOgImage"]);
+    expect(Object.keys(server).sort()).toEqual(["renderIconPng", "renderOgImage"]);
   });
 });

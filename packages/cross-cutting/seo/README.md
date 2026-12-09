@@ -25,11 +25,21 @@ crawler, sitemaps paged within the protocol limits, and the Open Graph image of 
 | `.`           | `securityTxt`, `SecurityTxt` (type)    | `security.txt` (RFC 9116) from contacts, an expiry and the optional fields               |
 | `.`           | `securityTxtResponse`                  | serves `/.well-known/security.txt` from the config, `301` from `/security.txt`           |
 | `.`           | `SECURITY_TXT_PATH`                    | `/.well-known/security.txt`                                                              |
+| `.`           | `headTags`, `HeadTag`, `HeadOptions`   | the whole `<head>` of a page from a resolved head: canonical, hreflang, OG, X, JSON-LD   |
+| `.`           | `renderHeadTags`                       | those tags as escaped HTML, for a page written as a string (a Worker page)               |
+| `.`           | `ogLocale`                             | a BCP 47 code as an Open Graph locale (`en` to `en_US`, `ar` to `ar_AR`)                 |
+| `.`           | `breadcrumbListJsonLd`                 | the `BreadcrumbList` block of a page's trail                                             |
+| `.`           | `webSiteJsonLd`                        | the `WebSite` block with its `SearchAction`                                              |
+| `.`           | `organizationJsonLd`                   | the publisher's `Organization` block                                                     |
+| `.`           | `webManifest`, `WebManifestInput`      | the text of `site.webmanifest`                                                           |
+| `.`           | `writeIco`                             | `favicon.ico` bytes from PNG images                                                      |
 | `.`           | `sitemapFiles`, `sitemapPage`          | walk sources' cursors into numbered files of at most 50,000 URLs                         |
 | `.`           | `writeSitemap`, `writeSitemapIndex`    | the XML of a sitemap file and of the index                                               |
 | `.`           | `SitemapSource` (type) and its friends | what gen writes into `#stackra/sitemap`                                                  |
 | `./contracts` | `OgRenderer`, `OgCard` (type)          | the port that turns a card into PNG bytes                                                |
-| `./server`    | `renderOgImage`                        | the PNG of a card on a Node server                                                       |
+| `./contracts` | `OgFont` (type)                        | a font face a build passes instead of the fetched defaults                               |
+| `./server`    | `renderOgImage`                        | the PNG of a card on a Node server or build, optionally in supplied faces                |
+| `./server`    | `renderIconPng`                        | a site icon (the brand mark's SVG) as a square PNG of one size                           |
 | `./worker`    | `SatoriOgRendererDriver`               | the `OgRenderer` driver of a Cloudflare Worker (`satori`)                                |
 
 ## The SEO chain
@@ -103,9 +113,35 @@ A source answers one cursor page (or everything, when its query has no cursor); 
 `sitemapPage` gathers one file's window, so no file passes 50,000 URLs or 50 MB. Page 1 of an empty source is a valid
 empty sitemap; a page past the end is `null` (answer 404).
 
+## The head of a page
+
+`headTags` turns a resolved head into every tag a page needs, in one order: title, description, robots, the canonical
+link, hreflang alternates, Open Graph (with `og:locale`, its alternates and the image's size, type and alt text), the
+X card (large image when there is an image), `theme-color` for light and dark, and the JSON-LD blocks. A React Router
+`meta()` export maps the list to descriptors; a page written as a string calls `renderHeadTags`.
+
+```ts
+const seo = resolveSeo([defaults, page], { name, canonical, alternates, image, indexable: true }, config);
+const head = renderHeadTags(
+  headTags(seo, {
+    locale: "en",
+    image: { width: 1200, height: 630, alt: seo.title, type: "image/png" },
+    themeColor: { light: "#F5F6F3", dark: "#0B0D0F" },
+  }),
+);
+```
+
+Structured data: `breadcrumbListJsonLd`, `webSiteJsonLd` (with its `SearchAction`) and `organizationJsonLd` return
+plain blocks for the chain's `jsonLd`, which `resolveSeo` escapes. A site's install files: `webManifest` writes
+`site.webmanifest`, `renderIconPng` (`./server`) draws the brand mark at 32, 180, 192 and 512 pixels, and `writeIco`
+packs PNGs into `favicon.ico`.
+
 ## Open Graph images
 
 `renderOgImage` (Node) and `SatoriOgRendererDriver` (Workers, through the `OgRenderer` port) render the same card:
 the site's accent colours, the logo mark, the site name, the title and, on a product card, the product's picture. The
-faces are Inter and Noto Sans Arabic, fetched once per isolate. A Worker cannot compile WebAssembly from bytes, so it
+faces are Inter and Noto Sans Arabic, fetched once per isolate, unless the caller passes its own (`renderOgImage(card,
+{ fonts })`): a build with no network sets the card in the design system's TTF files (`@stackra/tokens/fonts/raster/*`,
+Geist and IBM Plex Sans Arabic) and names them in `card.typeface`. A page card can carry its `section` (a quieter line
+above the title) and the site's `wordmark` (SVG paths, drawn in place of the logo and name). A Worker cannot compile WebAssembly from bytes, so it
 uses the driver; `renderOgImage` reads the WebAssembly file and runs on Node only.

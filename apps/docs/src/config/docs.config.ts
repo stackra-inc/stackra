@@ -10,7 +10,8 @@
  * Runtime: node
  * Governing contract: ADR 0002 (2026-10-27 amendment); ADR 0295 (decisions 3 and 4); stackra-177 (STA-1317); STA-1575
  *                     (the customer tab and the /licensing redirect); ADR 0514; STA-2026; STA-2853 (the troubleshooting
- *                     and error-code pages); launch checklist item A29 (the maintainers' pages out of the site).
+ *                     and error-code pages); launch checklist item A29 (the maintainers' pages out of the site);
+ *                     STA-3788 (the public origin of the SEO head).
  */
 import { DocsConfig } from "@stackra/gen";
 
@@ -58,6 +59,12 @@ export class StackraDocsConfig extends DocsConfig {
   /** The site description search engines and link previews show. */
   override readonly description =
     "Stackra — the @stackra/* packages, apps and services, and how to work in the monorepo.";
+
+  /**
+   * The public origin: every page's canonical link, hreflang alternates, share card URL and sitemap entry are written
+   * on it (STA-3788). It matches the production domain in runway.yaml.
+   */
+  override readonly url = "https://docs.stackra.figentra.com";
 
   /** The brand colours: primary on light, light on dark, and the accent (Stackra steel-500, 3:1 or better on both backgrounds). */
   override readonly colors = { primary: "#0B0D0F", light: "#F5F6F3", dark: "#647384" };

@@ -12,6 +12,8 @@
  *           The 404 page is in the default locale at every path: one `404.html` serves every unknown path, so the
  *           shell reads the page route's null path (`useRouteLoaderData`) rather than the URL, and the prerendered and
  *           hydrated documents agree on `lang`, `dir` and the interface strings (STA-3395).
+ *          The head links the icons drawn from the brand mark (favicon.ico, a 32 PNG, the Apple touch icon) and
+ *          the web manifest, and `?q=` opens the search dialog on that query (the home page's SearchAction, STA-3788).
  * Runtime: isomorphic
  * Governing contract: ADR 0514 (Fumadocs docs sites); brand family/i18n/ar-voice.md §7 (RTL); STA-3395.
  */
@@ -34,6 +36,7 @@ import {
 } from "react-router";
 
 import SearchDialog from "./components/search";
+import { SearchFromUrl } from "./components/search-from-url";
 import { LOCALES, localeOf, switchLocale } from "./lib/locale";
 import NotFound from "./routes/not-found";
 import site from "./site.json";
@@ -60,8 +63,30 @@ function interfaceStrings(code: string, label: string): Readonly<Record<string, 
   return { ...strings, [SWITCH_LABEL_KEY]: label + " — " + action };
 }
 
+// The favicon (SVG) for browsers that read one, favicon.ico and a 32 PNG for the rest, the Apple touch icon and the web
+// manifest; the icon files are drawn from the brand mark at build time (STA-3788).
 export function links() {
-  return site.favicon === null ? [] : [{ rel: "icon", href: site.favicon }];
+  return [
+    ...(site.icons === null
+      ? []
+      : [
+          { rel: "icon", href: site.icons.ico, sizes: "32x32" },
+          { rel: "icon", href: site.icons.png, type: "image/png", sizes: "32x32" },
+        ]),
+    ...(site.favicon === null
+      ? []
+      : [
+          site.favicon.endsWith(".svg")
+            ? { rel: "icon", href: site.favicon, type: "image/svg+xml" }
+            : { rel: "icon", href: site.favicon },
+        ]),
+    ...(site.icons === null
+      ? []
+      : [
+          { rel: "apple-touch-icon", href: site.icons.appleTouch },
+          { rel: "manifest", href: site.icons.manifest },
+        ]),
+  ];
 }
 
 export function Layout({ children }: { readonly children: ReactNode }) {
@@ -92,6 +117,7 @@ export function Layout({ children }: { readonly children: ReactNode }) {
             onLocaleChange: (code: string) => navigate(switchLocale(pathname, code)),
           }}
         >
+          <SearchFromUrl />
           {children}
         </RootProvider>
         <ScrollRestoration />

@@ -48,6 +48,13 @@ Tailwind's `@theme inline`, so `text-core-strong` or `bg-chart-1` work on both. 
 `.button--core`, HeroUI's primary on the core, which falls back to the accent in a theme without one. Expo cannot load woff2, so native text uses the system face until TTF builds of the
 fonts are added.
 
+### Raster fonts
+
+`@stackra/tokens/fonts/raster/` holds TTF builds of the theme's regular and bold faces (`Geist-Regular.ttf`,
+`Geist-Bold.ttf`, `IBMPlexSansArabic-Regular.ttf`, `IBMPlexSansArabic-Bold.ttf`; SIL OFL, see `../OFL-*.txt`) for
+renderers that read no WOFF2: the share cards a docs site renders at build time (`@stackra/seo` `renderOgImage` with
+`fonts`), PDFs and canvases. The browser keeps loading the WOFF2 files through `fonts.css`.
+
 ## Use the Strata theme (opt-in)
 
 Strata is Stackra's own look (ADR 0537): lines instead of fills, ink and one warm champagne signal, 4px square geometry,

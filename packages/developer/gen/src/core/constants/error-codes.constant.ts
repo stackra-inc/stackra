@@ -2021,6 +2021,24 @@ export const ERROR_CODES: readonly ErrorCodeEntry[] = [
     fix: "Add the default page, or delete the translation.",
   },
   {
+    code: "docs_site_url_missing",
+    tool: "gen",
+    group: "Docs site",
+    anchor: "docs-site",
+    cause:
+      "Warning. The site has no public origin (no `url` and no production domain in runway.yaml), so its canonical links, share card URLs and sitemap are site-relative.",
+    fix: "Set `url` in the docs config or docs.yaml, or a production domain in the member's runway.yaml.",
+  },
+  {
+    code: "docs_share_card_fallback",
+    tool: "gen",
+    group: "Docs site",
+    anchor: "docs-site",
+    cause:
+      "Warning. A page's share card could not be drawn, so the page shares the site's fallback card.",
+    fix: "Shorten the page title or remove characters the theme's fonts cannot set, then build again.",
+  },
+  {
     code: "docs_locale_page_untranslated",
     tool: "gen",
     group: "Docs site",
