@@ -24,7 +24,15 @@
       "classes": {
         "satori": {
           "class": "SatoriOgRendererDriver",
-          "from": "@stackra/seo/worker"
+          "from": "@stackra/seo/worker",
+          "deps": [
+            {
+              "class": {
+                "name": "SeoConfig",
+                "from": "@stackra/seo"
+              }
+            }
+          ]
         }
       }
     }
