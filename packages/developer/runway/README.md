@@ -390,7 +390,7 @@ observability:
 
 - `prodWatchPlan(root, environment)` (`.`) is the watch of one environment with the defaults filled in
   (`PROD_WATCH_DEFAULTS`), or `undefined` when that environment is not watched.
-- After a deploy that verified, `stackra deploy --env <environment>` runs the watch once. The watch files its own
+- After a deploy that verified, `stackra deploy <environment>` runs the watch once. The watch files its own
   faults (one issue per fault, a repeat comments on the open one) and never changes the deploy's exit code.
 - `stackra prod-watch run --env production` runs it now. `stackra prod-watch units --env production --dir <checkout>`
   prints the systemd user service and timer (`prodWatchUnits`) that run it every `everyMinutes` under the vault
@@ -714,10 +714,13 @@ Before anything ships, the provider looks each member's Worker up and resolves e
 (STA-3722). A Worker that does not exist yet cannot take a version upload, so its first deploy is `wrangler deploy` at
 100%, which creates it and attaches its Custom Domains; that version is then smoked, and a failure is reported with
 nothing to go back to. Every later deploy keeps the staged flow above. `wrangler versions upload` attaches no Custom
-Domain, so a declared domain with no DNS record on a Worker that exists is refused before the upload, naming the domain
-the owner attaches. A Custom Domain that is a CNAME to another host is refused on every deploy: wrangler, run without a
-terminal, would replace that record without asking, and DNS is the owner's. When a member declares Custom Domains, every
-smoke URL must be on one of them. Runway reads DNS only; it never adds or removes a record.
+Domain, so a declared domain with no DNS record on a Worker that exists is attached through the Workers custom-domain
+API (`PUT /accounts/<id>/workers/domains`), which creates its proxied record (STA-3856). The line naming the domain is
+printed before the attach, and nothing is attached when another member is refused. Without `CLOUDFLARE_ACCOUNT_ID` and
+`CLOUDFLARE_API_TOKEN` the domain is refused before the upload, naming the domain the owner attaches. A Custom Domain
+that is a CNAME to another host is refused on every deploy: wrangler, run without a terminal, would replace that record
+without asking, and Runway did not create it. When a member declares Custom Domains, every smoke URL must be on one of
+them. Runway never writes a Worker host's record directly; Cloudflare makes it when the domain is attached.
 
 A Worker deploy is never silent (STA-2860). The provider prints one line per phase to its `log` (standard error by
 default), each starting `runway: <member>:`: the build, each D1 migration, the upload, the version id, the 0% stage, each
@@ -801,6 +804,53 @@ await withDeployLock(root, "production", locks, () =>
   promote(root, "staging", "production", providers),
 );
 ```
+
+## DNS of the hosts Runway provisions
+
+Runway creates, updates and removes the DNS records of the hosts it provisions on Cloudflare zones (owner ruling of
+9 Dec 2026, STA-3856). Zone settings stay out of scope: MX, SPF, DKIM, CAA, DNSSEC, the zone itself, and every record
+Runway did not create. A Worker's host is attached as a Custom Domain (above). A host behind a remotely managed
+Cloudflare Tunnel, such as a compose service on the ops box, is declared under `providers.cloudflare.tunnels` in the
+root runway:
+
+```yaml
+providers:
+  cloudflare:
+    accountId: d861f9ac9df28b7f0b1298cc0c89bc9d
+    zones:
+      figentra.com: c096e36a7cf9d69ff21a812025c9ad6a
+    tunnels:
+      ops-figentra:
+        id: 61de042f-686a-45b6-a33d-eff2722803ab
+        hostnames:
+          - hostname: id.staging.figentra.com
+            service: http://zitadel:8080
+            environments: [staging]
+            originRequest:
+              http2Origin: true
+```
+
+For each hostname of an environment, `runway dns apply <environment>` keeps two things: a proxied CNAME
+`<hostname>` -> `<tunnel id>.cfargotunnel.com` whose comment carries the mark `managed-by: runway <project>/<env>`, and
+an ingress rule in the tunnel's remote configuration, inserted before the catch-all (`http_status:404`). It reads the
+configuration, adds or replaces only its own hostnames' rules, and writes the rest back as it was. `runway dns plan`
+prints each record and rule first, labelled `create`, `adopt`, `update`, `delete`, `refuse` or `keep`:
+
+```text
+adopt  record  CNAME id.staging.figentra.com → 61de042f-686a-45b6-a33d-eff2722803ab.cfargotunnel.com (proxied): identical record made outside Runway; Runway marks it "managed-by: runway figentra/staging" and changes nothing else
+create ingress id.staging.figentra.com → http://zitadel:8080 (http2Origin) on tunnel ops-figentra, before the catch-all http_status:404
+dns staging: 1 create, 1 adopt
+```
+
+The mark is the ownership rule. Runway updates or deletes only a record that carries its mark for the same project and
+environment. An unmarked record identical in type, content and proxying (one made by hand) is adopted: Runway writes
+the mark into its comment, after any note already there, and changes nothing else. Any other record at the hostname is
+refused, with its rule, and `apply` stops before any write while a line is refused. A hostname removed from the runway
+loses its marked record and its rule. `runway dns drift` exits 1 when Cloudflare differs, `runway dns status` gives one
+row per hostname, `runway plan` lists each hostname's record and rule, and a production apply needs
+`--confirm <project>-production`. Reads use `CLOUDFLARE_API_TOKEN_READ` when it is set, writes use
+`CLOUDFLARE_API_TOKEN`, and the account is `providers.cloudflare.accountId` or `CLOUDFLARE_ACCOUNT_ID`. `runDns` (`./node`)
+is the same run for the DNS stage of `runway up`.
 
 ## Preview databases
 
