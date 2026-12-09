@@ -16,14 +16,15 @@ export interface DocsSeoSite {
   readonly description?: string | undefined;
   /** The public origin without a trailing slash, or `""` when unknown. */
   readonly origin: string;
-  /** The publisher. */
+  /** The organization that publishes the site, named as publisher in every page's structured data. */
   readonly organization: {
     readonly name: string;
     readonly url: string;
     readonly sameAs?: readonly string[] | undefined;
   };
-  /** The default language and every language, default first. */
+  /** The default language's code: an untranslated page's language and the sitemap's `x-default`. */
   readonly defaultLocale: string;
+  /** Every language of the site with its text direction, the default first. */
   readonly locales: readonly { readonly code: string; readonly dir: "ltr" | "rtl" }[];
   /** The browser chrome colours. */
   readonly themeColor: { readonly light: string; readonly dark: string };
