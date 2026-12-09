@@ -37,6 +37,12 @@ The HTTP client pipeline. Member at `packages/foundation/transport` (`tier:lib`)
 - `TransportError` belongs to `@stackra/clients`; `RetryOn`, `RetryPolicy` and `backoffDelay` belong to
   `@stackra/contracts` (stackra-223). Declare none of them here.
 - Use `AbortController` and `setTimeout`, not `AbortSignal.timeout` or `AbortSignal.any` (Hermes lacks them).
+- `outboundFetch` is the one function in Stackra that calls the platform's `fetch` for a call outside the process
+  (ADR 0260 amendment 2026-12-09); it composes `createTransport`, `retry` and `timeout` and never copies them. Keep
+  it isomorphic (Node, Workers, browsers, Hermes), keep the caller's abort as the platform's `AbortError`, and keep
+  every refusal and `OutboundOutcome` to the host and status: never a path, query, header or body.
+- `addOutboundObserver` is the observability hook only; metrics and spans are built by the observability work, not
+  here.
 - No parameter properties, no `#private` fields, no decorators in its own source: it keeps to erasable syntax, though its
   `decorators-react` preset turns the check off so tsc can read the decorated sources of @stackra/config and
   @stackra/errors.
@@ -54,3 +60,4 @@ The HTTP client pipeline. Member at `packages/foundation/transport` (`tier:lib`)
 | --------------------------- | ------------------ | ----------------------------------------------------------------------------------------- |
 | Bearer token                | `bearerToken`      | Asked per request from the caller's source; never stored or logged.                       |
 | Request and response bodies | the whole pipeline | Passed through; never stored or logged. `RequestTimedOutError` carries only the duration. |
+| Upstream URL                | `outboundFetch`    | Refusals and observer outcomes carry the host only, never the path or the query.          |

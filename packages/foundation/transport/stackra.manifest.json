@@ -20,6 +20,27 @@
       "category": "unavailable",
       "module": "transport",
       "class": "RequestTimedOutError"
+    },
+    {
+      "code": "upstream_failed",
+      "kind": "unavailable",
+      "category": "unavailable",
+      "module": "transport",
+      "class": "UpstreamFailedError"
+    },
+    {
+      "code": "upstream_refused",
+      "kind": "internal",
+      "category": "internal",
+      "module": "transport",
+      "class": "UpstreamRefusedError"
+    },
+    {
+      "code": "upstream_unreachable",
+      "kind": "unavailable",
+      "category": "unavailable",
+      "module": "transport",
+      "class": "UpstreamUnreachableError"
     }
   ],
   "models": [],

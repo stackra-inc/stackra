@@ -168,6 +168,63 @@ field that is an object travels as one JSON value (`filters={"from":"2026-09-01"
 server reads it back by the input schema, and `openapi.json` declares it with `content: application/json`. The other
 decisions stand.
 
+## Amendment 2026-12-09: every outbound call through one function
+
+Written with STA-3923, on the owner's ruling of 2026-12-09 that Stackra is held to full-framework standards. The
+standards audit found outbound `fetch` calls with no timeout across the packages: the JWKS fetch on the bearer-auth
+path (a hang there blocks every authenticated request), the OAuth token exchange and revoke, the PostHog drivers, the
+audit export sink, device push, the HTTP embedder, reranker, recommender and forecaster, and more. The observability
+audit found AWS SDK clients built with no request timeout or attempt cap (S3, KMS). This amendment extends decision 1
+from calls between Stackra services to every call a Stackra package makes to a server it does not run in-process.
+
+- **O1. One function.** Every outbound HTTP call goes through `outboundFetch(input, init)` from `@stackra/transport`.
+  It is `fetch` with four guarantees, built from the transport's own `createTransport`, `retry` and `timeout`, so
+  there is no second copy of any of them. It behaves the same on Node, on Workers, in a browser and on Hermes.
+- **O2. A timeout from configuration.** Each call site passes `timeout` from its own package's configuration, never a
+  literal. The defaults live once, in `OUTBOUND_DEFAULTS`: 10 seconds, and 5 seconds (`authTimeout`) for a call on the
+  path of an authenticated request or a sign-in (JWKS, OIDC discovery, a token exchange). A configuration field is a
+  `Duration` checked by `isOutboundTimeout` (above zero, at most five minutes), so a wrong value fails at boot. The
+  timeout bounds each attempt's wait for the response headers; a body that has started to stream is not cut.
+- **O3. The caller's cancellation.** `init.signal` is combined with the timeout, never replaced by it. The caller's
+  abort ends the call at once with the platform's `AbortError`, is not retried, and is not mapped to a refusal. The
+  combination is `timeout`'s listener, the same result as `AbortSignal.any`, which Hermes lacks.
+- **O4. Safe retries and catalogued errors.** A request is repeated only when it is safe to repeat (an idempotent
+  method, or an `Idempotency-Key`) and the failure is transient (a network failure, a timeout, a 429 or a 503), with
+  the shared backoff, at most `attempts` times in all (`OUTBOUND_DEFAULTS.attempts`, 2). A `POST` or `PATCH` without
+  a key is sent once. The failures are catalogued refusals of the transport: `request_timed_out` (no answer in time,
+  Unavailable, retryable), `upstream_unreachable` (the network failed, Unavailable, retryable), and, through
+  `requireOk` for a call site that wants an error status refused, `upstream_failed` (a 5xx or a 429, Unavailable,
+  retryable) and `upstream_refused` (any other 4xx, Internal, not retryable). Each carries the host and status, never
+  the path, the query, a header or a body. A call site keeps its own domain refusal where it has one (an OAuth
+  `invalid_grant`) and passes the platform's error as its `cause`.
+- **O5. The observability extension point.** Every settled call is told to the observers registered with
+  `addOutboundObserver`, and to `init.observe`, as an `OutboundOutcome`: the call site's `name`, method, host,
+  result (`ok`, `status`, `timeout`, `unreachable`, `aborted`, `error`), status, attempts and milliseconds. An
+  observer that throws is ignored. This amendment builds no metrics: the observability work registers one observer
+  that writes the client span and the duration and outcome metrics through the `Metrics` port.
+- **O6. AWS SDK clients.** An AWS SDK v3 client is built with `awsClientOptions({ timeout })` spread into its
+  options: the configured request timeout, a 3-second connection timeout (`OUTBOUND_DEFAULTS.connectTimeout`) and
+  `maxAttempts` from `OUTBOUND_DEFAULTS.attempts`, with `throwOnRequestTimeout` on. The SDK's own retry strategy
+  decides which failures are transient.
+
+**Enforcement.** Two lint rules of `@stackra/coding-standard`, at error in `@stackra/oxlint-config` for every file
+under `packages/`: `stackra/no-raw-fetch` refuses a call of the global `fetch` (bare, `globalThis.`, `window.`,
+`self.`) and the global handed on as a value (`fetcher = fetch`, `options.fetch ?? fetch`); `stackra/aws-client-options`
+refuses `new <AwsClient>(...)` whose options do not come from `awsClientOptions`. The allow-list is in the rules: the
+two transport files that call the platform (`outbound-fetch.function.ts`, and `create-transport.function.ts`, whose
+terminal it wraps), tests and their doubles, generated code and tooling. A method named `fetch` (a Worker's handler,
+a binding's `env.X.fetch`) is not the global and is not checked. The call sites that existed on 2026-12-09 are listed
+in one override of the preset (`LEGACY_OUTBOUND`) that the second pull request of STA-3923 empties; it only shrinks.
+Unit tests with a fake fetch and fake timers prove a hanging upstream times out at the configured value, the caller's
+abort is respected, a non-idempotent request is not retried, and each failure has its code.
+
+**Upgrading.** A member's own code that calls `fetch` in a package now fails lint: call `outboundFetch` with a `name`
+and a `timeout` from the package's configuration (a `Duration` field defaulting to `OUTBOUND_DEFAULTS.timeout`, checked
+with `isOutboundTimeout`). A test that stubs the global `fetch` keeps working, because `outboundFetch` reads the global
+on every call; it now receives one `Request` instead of a URL and an init. Each package that gains a timeout field
+names it, and its default, in its changeset. Postgres timeouts are not part of this amendment (STA-3627, STA-3630).
+The other decisions stand.
+
 ## Supersedes and sources
 
 Supersedes: none. Amends: [0078](/adr/0078-messaging-layer-eight-packages), [0117](/adr/0117-contracts-placement-and-decorator-ownership),

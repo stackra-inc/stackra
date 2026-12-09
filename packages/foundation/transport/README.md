@@ -2,7 +2,7 @@
 
 <!--
 Stackra file contract:
-Purpose: the package's reader guide: the transport pipeline, its middleware (retry, timeout, idempotency, version) and the stream readers.
+Purpose: the package's reader guide: the transport pipeline, its middleware (retry, timeout, idempotency, version), the outbound-call function and the stream readers.
 Boundary: documentation only; the code and the ADRs win on any difference.
 Runtime: none
 Governing contract: ADR 0118; ADR 0138; ADR 0140; ADR 0260; owner D10 2026-10-28 (stackra-223: one RetryPolicy, backoffDelay and Duration).
@@ -30,6 +30,12 @@ and `@stackra/errors`; `expo` is an optional peer of `./native`. Members rarely 
 | `.`        | `readNdjson`, `readServerSentEvents`           | stream readers                                                   |
 | `.`        | `RequestTimedOutError`, `TRANSPORT_HEADERS`    | the timeout refusal and the header names                         |
 | `.`        | `Transport`, `Middleware`, `RetryOptions`, ... | types                                                            |
+| `.`        | `outboundFetch`                                | every call to a server outside the process: timeout, abort, retry |
+| `.`        | `requireOk`                                    | an error status as `upstream_failed` or `upstream_refused`       |
+| `.`        | `OUTBOUND_DEFAULTS`, `isOutboundTimeout`       | the default timeouts and attempts, and the config check          |
+| `.`        | `awsClientOptions`                             | the timeouts and attempt cap of an AWS SDK v3 client             |
+| `.`        | `addOutboundObserver`                          | the observability hook: every outbound call's outcome            |
+| `.`        | `Upstream{Unreachable,Failed,Refused}Error`    | the outbound refusals                                            |
 | `./native` | `nativeFetch`                                  | the terminal fetch on Expo, whose body streams                   |
 
 ## Building a transport
@@ -66,6 +72,48 @@ const response = await send(new Request(`${apiUrl}/orders`, { method: "POST", bo
 
 On Expo, pass `fetch: nativeFetch` from `@stackra/transport/native`; React Native's own fetch buffers the whole body.
 
+## Outbound calls
+
+Every call a Stackra package makes to a server it does not run in-process (a third-party API, an identity provider, a
+webhook, a model endpoint, an export sink) goes through `outboundFetch` (ADR 0260, amendment 2026-12-09). The
+`stackra/no-raw-fetch` lint rule refuses the global `fetch` anywhere else under `packages/`.
+
+```ts
+import { outboundFetch, requireOk } from "@stackra/transport";
+
+const response = await requireOk(
+  await outboundFetch(`${host}/flags/?v=2`, {
+    name: "feature_flags.posthog", // the call site, for observers and metrics
+    timeout: config.posthogTimeout, // from the package's configuration, never a literal
+    method: "POST",
+    body: JSON.stringify(payload),
+    signal, // the caller's own cancellation, when it has one
+  }),
+);
+```
+
+| Guarantee    | What it does                                                                                                   |
+| ------------ | -------------------------------------------------------------------------------------------------------------- |
+| Timeout      | each attempt gets `timeout` for its response headers; `OUTBOUND_DEFAULTS.timeout` (10 s) when absent           |
+| Cancellation | the caller's `signal` is combined with the timeout; its abort ends the call at once as the platform's `AbortError` |
+| Retries      | only a request safe to repeat (idempotent method or `Idempotency-Key`), only after a network failure, a timeout, a 429 or a 503, with backoff, at most `attempts` (2) in all |
+| Errors       | `request_timed_out`, `upstream_unreachable`; and through `requireOk`, `upstream_failed` (5xx, 429) and `upstream_refused` (other 4xx). Host and status only, never the path or a body |
+
+Defaults (`OUTBOUND_DEFAULTS`): `timeout` 10 s, `authTimeout` 5 s for a call on the authenticated-request or sign-in
+path (JWKS, OIDC discovery, a token exchange), `attempts` 2, `connectTimeout` 3 s for AWS SDK clients, and
+`maxTimeout` 5 min, the most a configuration may set. A package's timeout field is a `Duration` defaulting to one of
+them and checked with `z.custom<Duration>(isOutboundTimeout)`.
+
+An AWS SDK v3 client is built with the same bounds: `new S3Client({ ...awsClientOptions({ timeout }), region })`
+(`stackra/aws-client-options` refuses one without it).
+
+**Observability.** `addOutboundObserver(observer)` tells `observer` every settled call: name, method, host, result
+(`ok`, `status`, `timeout`, `unreachable`, `aborted`, `error`), status, attempts and milliseconds. It records nothing
+itself; the observability work registers the observer that writes spans and metrics. An observer that throws is ignored.
+
+**Tests.** Pass a fake terminal as `init.fetch`, or stub the global `fetch` (read on every call); it receives one
+`Request`. Use fake timers to prove a timeout.
+
 ## Streams
 
 ```ts
@@ -77,5 +125,6 @@ for await (const { event, data } of readServerSentEvents(response))
 Stopping a loop early cancels the body. `timeout` times the wait for the response headers, so it never cuts a stream
 that has started.
 
-Governing ADRs: 0118 (`Stackra-Version`), 0138 (idempotency), 0140 (kinds and statuses), 0260 (clients), 0294
+Governing ADRs: 0118 (`Stackra-Version`), 0138 (idempotency), 0140 (kinds and statuses), 0260 (clients; amendment
+2026-12-09, outbound calls), 0294
 (decision 15), 0127 (2026-10-24 note).
