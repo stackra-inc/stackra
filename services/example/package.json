@@ -75,6 +75,7 @@
   "dependencies": {
     "@stackra/actions": "workspace:*",
     "@stackra/app": "workspace:*",
+    "@stackra/cache": "workspace:*",
     "@stackra/console": "workspace:*",
     "@stackra/container": "workspace:*",
     "@stackra/contracts": "workspace:*",
@@ -89,6 +90,7 @@
     "@stackra/queue": "workspace:*",
     "@stackra/scheduler": "workspace:*",
     "@stackra/scope": "workspace:*",
+    "@stackra/storage": "workspace:*",
     "@stackra/tenancy": "workspace:*",
     "@stackra/validation": "workspace:*",
     "encore.dev": "1.58.10",
