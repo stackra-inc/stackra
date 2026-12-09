@@ -1139,6 +1139,29 @@
       "type": "string",
       "enum": ["inbound", "outbound"]
     },
+    "ai.AssistantChartKind": {
+      "type": "string",
+      "enum": ["bar", "line", "area", "pie", "donut", "scatter"]
+    },
+    "ai.AssistantMetricFormat": {
+      "type": "string",
+      "enum": ["number", "money", "percent", "duration"]
+    },
+    "ai.AssistantPartKind": {
+      "type": "string",
+      "enum": [
+        "table",
+        "chart",
+        "kpi",
+        "form",
+        "question",
+        "report",
+        "artifact",
+        "widget_ref",
+        "suggestions",
+        "answer"
+      ]
+    },
     "ai.ClientToolKind": {
       "type": "string",
       "enum": [
@@ -1200,29 +1223,6 @@
     "ai.SurfaceKind": {
       "type": "string",
       "enum": ["screen", "mcp_host", "messaging", "background"]
-    },
-    "ai.AssistantChartKind": {
-      "type": "string",
-      "enum": ["bar", "line", "area", "pie", "donut", "scatter"]
-    },
-    "ai.AssistantMetricFormat": {
-      "type": "string",
-      "enum": ["number", "money", "percent", "duration"]
-    },
-    "ai.AssistantPartKind": {
-      "type": "string",
-      "enum": [
-        "table",
-        "chart",
-        "kpi",
-        "form",
-        "question",
-        "report",
-        "artifact",
-        "widget_ref",
-        "suggestions",
-        "answer"
-      ]
     },
     "ai.ToolCallOutcome": {
       "type": "string",
