@@ -5,15 +5,21 @@
  *          id, timestamp, method, path and body hash with `signEdgeRequest` (and, with `signTypedHeaders` on, the
  *          header-only `signEdgeHeaders` signature a typed Encore endpoint is checked by, STA-2946), and forward to the
  *          origin. Every answer,
- *          the edge's own included, leaves with the surface's security headers and policy (`withSecurityHeaders`).
+ *          the edge's own included, leaves with the surface's security headers and policy (`withSecurityHeaders`), and
+ *          a forwarded one with the request id the edge minted in `x-request-id`, so the client holds the id the
+ *          error envelope's `correlationId`, the log lines and the outbox rows of its request name.
  * Boundary: the Worker never authorises (ADR 0437 decision 1): the token check is an early refusal, the
  *           `Authorization` header is forwarded untouched, and the API still authenticates (its `BearerTokenGuard` or
  *           identity layer). Only a JWT-shaped bearer token is verified here; an opaque one (an API key) and every other
- *           scheme pass to the API. The body is read once to hash it, so it is buffered. The secret is never logged.
+ *           scheme pass to the API. The body is read once to hash it, so it is buffered. The secret is never logged. A
+ *           request id the client sent is never trusted: it is stripped with every edge header and a new one minted
+ *           (public ingress).
  * Runtime: worker
- * Governing contract: ADR 0437 (decisions 2 and 4); ADR 0206 (decision 8); RFC 6750 (`WWW-Authenticate`).
+ * Governing contract: ADR 0437 (decisions 2 and 4); ADR 0206 (decision 8); ADR 0147 (amendment of 2026-12-09: one
+ *                     correlation id); RFC 6750 (`WWW-Authenticate`).
  */
 import { verifyBearerToken } from "@stackra/app";
+import { EdgeHeader } from "@stackra/app/contracts";
 import type { CspConfig } from "@stackra/csp";
 
 import { resolveHost } from "#src/hosts/resolve-host";
@@ -94,7 +100,11 @@ export async function handleRequest(request: Request, deps: EdgeDeps): Promise<R
       redirect: "manual",
     }),
   );
-  return withSecurityHeaders(response, cspOf(deps, host), url.pathname, () =>
+  const answered = await withSecurityHeaders(response, cspOf(deps, host), url.pathname, () =>
     deps.frameAncestors.resolve(host, url.hostname, url.pathname),
   );
+  // the client gets the id its request runs under (ADR 0147 amendment of 2026-12-09)
+  const requestId = headers.get(EdgeHeader.RequestId);
+  if (requestId !== null) answered.headers.set(EdgeHeader.RequestId, requestId);
+  return answered;
 }

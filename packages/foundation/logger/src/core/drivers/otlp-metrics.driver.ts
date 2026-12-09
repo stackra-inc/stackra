@@ -86,7 +86,7 @@ export class OtlpMetricsDriver extends Driver(Metrics) {
     this.config = config;
     this.sends = collectorEndpoint(config) !== "";
     this.exporter = otlpExporter(config, secrets, "metrics", (batch) =>
-      otlpMetricsBody(batch, config.serviceName),
+      otlpMetricsBody(batch, config.serviceName, config.serviceVersion, config.environment),
     );
   }
 

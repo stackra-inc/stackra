@@ -1,8 +1,10 @@
 /**
  * Stackra file contract:
  * Purpose: the OTLP driver of the `Tracer` port (driver name `otlp`): spans nest under the current span, continue an
- *          inbound W3C trace, carry the edge's request id, and are batched and POSTed as OTLP/JSON to
- *          `<endpoint>/v1/traces`.
+ *          inbound W3C trace, carry the request's one correlation id as `requestId` (the carrier's, else the one in the
+ *          `TelemetryContext`), lay their trace and span ids into the `TelemetryContext` while their work runs (so every
+ *          log line and error report inside names them, and `current()` answers them), and are batched and POSTed as
+ *          OTLP/JSON to `<endpoint>/v1/traces`.
  * Boundary: no vendor SDK: web-standard `fetch` and WebCrypto only. The current span follows `await` through
  *           `AsyncLocalStorage`, taken with `process.getBuiltinModule` so no `node:` import reaches a bundle (Node, and
  *           Workers with node compatibility); where there is none (a browser), every span is a root and
@@ -10,12 +12,13 @@
  *           its caller's flag; an unsampled span still propagates, and is never sent. Sending never throws into the
  *           traced work (dropped and counted, as the log reporter does). `flush()` and shutdown send what is queued.
  * Runtime: isomorphic
- * Governing contract: ADR 0184 (decision 1: OpenTelemetry, OTLP for every signal); ADR 0147 (decisions 1 and 3); ADR
+ * Governing contract: ADR 0184 (decision 1: OpenTelemetry, OTLP for every signal); ADR 0147 (decisions 1 and 3;
+ *                     amendment of 2026-12-09: one correlation id); ADR
  *                     0173 (secrets by name); W3C Trace Context.
  */
 import type { SecretStore } from "@stackra/config/contracts";
 import { Driver } from "@stackra/container";
-import { Tracer } from "@stackra/contracts";
+import { currentTelemetryContext, Tracer, withTelemetryContext } from "@stackra/contracts";
 import type { TraceAttributes, TraceCarrier, TraceSpan } from "@stackra/contracts";
 
 import type { OtlpConfig } from "#config/otlp.config";
@@ -89,7 +92,7 @@ export class OtlpTracerDriver extends Driver(Tracer) {
     super();
     this.config = config;
     this.exporter = otlpExporter(config, secrets, "traces", (batch) =>
-      otlpTracesBody(batch, config.serviceName),
+      otlpTracesBody(batch, config.serviceName, config.serviceVersion, config.environment),
     );
   }
 
@@ -113,7 +116,8 @@ export class OtlpTracerDriver extends Driver(Tracer) {
     const remote =
       active?.span === undefined ? parseTraceparent(active?.carrier?.traceparent) : undefined;
     const parent = active?.span ?? remote;
-    const requestId = active?.requestId ?? active?.carrier?.requestId;
+    const requestId =
+      active?.requestId ?? active?.carrier?.requestId ?? currentTelemetryContext().correlationId;
     const context: SpanContext = {
       traceId: parent?.traceId ?? randomHex(16),
       spanId: randomHex(8),
@@ -131,7 +135,12 @@ export class OtlpTracerDriver extends Driver(Tracer) {
       },
     };
     const startMs = Date.now();
-    const run = (): Promise<T> => work(handle);
+    // the span's ids (and the call's correlation id) ride in the telemetry context, so a log line inside names them
+    const run = (): Promise<T> =>
+      withTelemetryContext(
+        { traceId: context.traceId, spanId: context.spanId, correlationId: requestId },
+        () => work(handle),
+      );
     try {
       return await (this.context === undefined
         ? run()
@@ -157,9 +166,14 @@ export class OtlpTracerDriver extends Driver(Tracer) {
     }
   }
 
-  /** Runs `work` as one inbound call; its first span reads `carrier` when it starts. */
+  /**
+   * Runs `work` as one inbound call; its first span reads `carrier` when it starts. The carrier's request id, when set
+   * already, is the call's correlation id for every log line before that span too.
+   */
   continueTrace<T>(carrier: TraceCarrier, work: () => Promise<T>): Promise<T> {
-    return this.context === undefined ? work() : this.context.run({ carrier }, work);
+    const run = (): Promise<T> =>
+      this.context === undefined ? work() : this.context.run({ carrier }, work);
+    return withTelemetryContext({ correlationId: carrier.requestId }, run);
   }
 
   /** The current span's `traceparent`, else the inbound call's own, else `undefined`. */
@@ -171,7 +185,7 @@ export class OtlpTracerDriver extends Driver(Tracer) {
   }
 
   /** Sends every queued span and resolves once all sends have finished or failed. */
-  flush(): Promise<void> {
+  override flush(): Promise<void> {
     return this.exporter.flush();
   }
 }

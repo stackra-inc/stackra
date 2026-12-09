@@ -3,7 +3,9 @@
  * Purpose: `EdgeHeaderGuard`, the first check of ADR 0437's server-check order: a `RequestGuard` that trusts
  *          the edge Worker's identity headers only with a valid HMAC under one of the active signing keys (two during
  *          a rotation), a timestamp inside the validity window and a request id not seen inside it. A request that
- *          carries any edge header (an identity header, the signature, the request id or the timestamp) must verify;
+ *          carries any edge header (an identity header, the signature, the legacy request id or the timestamp) must
+ *          verify; the request id alone (`x-request-id`, which the API gateway and every hop set too) does not make a
+ *          request edge traffic, but a signed request needs it (else the legacy `x-figentra-request-id`, until 0.38.0);
  *          one that carries none is not edge traffic (a service call, a cross-app delivery, a provider's webhook) and
  *          goes on to authentication or its endpoint's own signature check. A typed Encore call (marked in
  *          `TYPED_EDGE_REQUESTS` by `serveTypedCall`) that carries the Worker's header-only signature is verified by it
@@ -19,7 +21,7 @@
  *           pipeline, not this one; a request with no edge header is authenticated there (ADR 0437 note of 2026-11-09).
  *           A verified request's signed tenant is recorded in `VERIFIED_EDGE_SCOPE`, keyed by the request.
  * Runtime: node
- * Governing contract: ADR 0437 (decisions 4 and 8; Enforcement; STA-2946 note of 2026-11-30: header-only signing for
+ * Governing contract: ADR 0147 (amendment of 2026-12-09: one correlation id, STA-3949); ADR 0437 (decisions 4 and 8; Enforcement; STA-2946 note of 2026-11-30: header-only signing for
  *                     typed routes); ADR 0457 (RequestGuard); ADR 0306 (overrides).
  */
 import { createHash, timingSafeEqual } from "node:crypto";
@@ -83,8 +85,10 @@ export class EdgeHeaderGuard extends RequestGuard {
   async check(request: Request): Promise<void> {
     const url = new URL(request.url);
     const header = (name: EdgeHeader) => request.headers.get(name);
-    // no edge header at all: not edge traffic, so authentication (or the endpoint's own signature) decides
-    if (Enum.values(EdgeHeader).every((name) => header(name) === null)) return;
+    // no edge header at all: not edge traffic, so authentication (or the endpoint's own signature) decides. The request
+    // id alone is not one: the API gateway and every hop send `x-request-id` too (ADR 0147 amendment of 2026-12-09).
+    const edgeOnly = Enum.values(EdgeHeader).filter((name) => name !== EdgeHeader.RequestId);
+    if (edgeOnly.every((name) => header(name) === null)) return;
     // a typed Encore call's guards see no body, so the header-only signature is checked there when the Worker sent
     // one (STA-2946); every other request is checked by the body signature, as before
     const headerSignature = TYPED_EDGE_REQUESTS.has(request)
@@ -95,7 +99,7 @@ export class EdgeHeaderGuard extends RequestGuard {
     const product = header(EdgeHeader.Product);
     const surface = header(EdgeHeader.Surface);
     const realm = header(EdgeHeader.Realm);
-    const requestId = header(EdgeHeader.RequestId);
+    const requestId = header(EdgeHeader.RequestId) ?? header(EdgeHeader.LegacyRequestId);
     const timestamp = Number(header(EdgeHeader.Timestamp) ?? Number.NaN);
     if (product === null || surface === null || realm === null || requestId === null)
       throw EdgeSignatureInvalidError.create();

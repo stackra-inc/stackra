@@ -41,6 +41,7 @@ describe(emitEncoreHttp, () => {
       '        if (name === "vary") response.headers.append(name, value);',
       "      const cacheControl = apiCacheControl(request, response);",
       '      if (cacheControl !== undefined) response.headers.set("cache-control", cacheControl);',
+      '      response.headers.set("x-request-id", correlationId);',
     ])
       expect(content).toContain(line);
   });
@@ -77,7 +78,9 @@ describe(emitEncoreHttp, () => {
       "  type ServedCallOptions,",
       "    call: ServedCallOptions | undefined,",
       "      container,",
-      "      execute: (input, actor, guarded, options) => call.execute(container, input, actor, guarded, options),",
+      "      execute: (input, actor, guarded, options, callId) =>",
+      "        call.execute(container, input, actor, guarded, options, callId),",
+      "    callId: string,",
     ])
       expect(content).toContain(line);
     // the scope step lives in serveGuardedCall, the one path, so the adapter never resolves a scope itself
@@ -177,9 +180,12 @@ describe("emitEncoreHttp in typed mode (STA-2934)", () => {
   });
 
   it("hands serveTypedCall the container and passes its served options to the typed call (STA-3274)", () => {
-    expect(content).toContain("    call: ServedCallOptions | undefined,\n  ) => Promise<unknown>;");
     expect(content).toContain(
-      "      container,\n      execute: (verified, served) => call.execute(container, input, verified, request, served),",
+      "    call: ServedCallOptions | undefined,\n    callId: string,\n  ) => Promise<unknown>;",
+    );
+    expect(content).toContain("  const callId = correlationIdOf(request, meta.trace?.traceId);");
+    expect(content).toContain(
+      "      container,\n      execute: (verified, served) => call.execute(container, input, verified, request, served, callId),",
     );
     expect(content).not.toContain("servedCallOptions(");
   });

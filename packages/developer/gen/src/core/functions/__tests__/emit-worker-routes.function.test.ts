@@ -52,7 +52,7 @@ describe(emitWorkerRoutes, () => {
         `    method: ${JSON.stringify(target.method.toUpperCase())},\n    path: ${JSON.stringify(target.path)},`,
       );
       expect(content).toContain(
-        `new ActionPipeline(container).execute(${target.className}, input as never, { actor, ...requestCallOptions(request), ...call })`,
+        `new ActionPipeline(container).execute(${target.className}, input as never, { actor, ...requestCallOptions(request), ...call, callId })`,
       );
     }
     expect(content).toContain(

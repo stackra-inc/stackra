@@ -29,8 +29,8 @@ export const shopOrderCancelV1 = api.raw(
       anonymous: false,
       action: CancelOrderAction,
       input: CancelOrderInput,
-      execute: (container, input, actor, request, call) =>
-        new ActionPipeline(container).execute(CancelOrderAction, input as never, { actor, ...requestCallOptions(request), ...call }),
+      execute: (container, input, actor, request, call, callId) =>
+        new ActionPipeline(container).execute(CancelOrderAction, input as never, { actor, ...requestCallOptions(request), ...call, callId }),
     }),
 );
 

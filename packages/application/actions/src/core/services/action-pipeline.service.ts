@@ -100,6 +100,7 @@ import {
   ApprovalSettingsSource,
   AssuranceLevel,
   Clock,
+  currentTelemetryContext,
   Duration,
   IdempotencyRetentionSource,
   IdentityResolver,
@@ -110,6 +111,7 @@ import {
   RateLimitCapSource,
   type TraceAttributes,
   Tracer,
+  withTelemetryContext,
 } from "@stackra/contracts";
 import {
   ForbiddenError,
@@ -464,9 +466,24 @@ export class ActionPipeline {
    * Runs `work` in one `Tracer` span named `<verb> <key>` when a tracer is bound (ADR 0147 decision 3): the call's
    * ids as attributes, then its `outcome` (`ok`, `refused` with the refusal's `code`, or `error`) and `latencyMs`.
    * Only an error that is not a Refusal fails the span: a refusal is an answer, not a fault. No attribute carries
-   * input, output or a person's data.
+   * input, output or a person's data. Tracer or not, the call runs inside `withTelemetryContext` with its `callId` as
+   * the correlation id and its scope and actor, so every log line and report of the call names them (ADR 0147
+   * amendment of 2026-12-09).
    */
   private traced<T>(call: Call, verb: string, work: () => Promise<T>): Promise<T> {
+    const { descriptor } = call;
+    return withTelemetryContext(
+      {
+        correlationId: descriptor.callId,
+        scopeId: descriptor.scopeId,
+        actorId: descriptor.actor.id,
+      },
+      () => this.spanned(call, verb, work),
+    );
+  }
+
+  /** `traced`'s span, when a tracer is bound. */
+  private spanned<T>(call: Call, verb: string, work: () => Promise<T>): Promise<T> {
     const tracer = this.optional(Tracer);
     if (tracer === undefined) return work();
     const { descriptor } = call;
@@ -512,7 +529,10 @@ export class ActionPipeline {
     // an agent with no tenant of its own acts in its human's (ADR 0360); a branch until the isolation names its tenant
     const scopeId = actingScopeId(actor);
     const descriptor: CallDescriptor = Object.freeze({
-      callId: request.callId ?? globalThis.crypto.randomUUID(),
+      // the request's one correlation id (ADR 0147 amendment of 2026-12-09): the adapter's, else the id of the work
+      // this call runs in (a message, a job, a firing, the call that called it), minted only outside all of them
+      callId:
+        request.callId ?? currentTelemetryContext().correlationId ?? globalThis.crypto.randomUUID(),
       type,
       kind: record.kind,
       key: registration?.key ?? options.key,

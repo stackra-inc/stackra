@@ -2,7 +2,9 @@
  * Stackra file contract:
  * Purpose: the channel driver of the `Logger` port from @stackra/contracts, the one every service and package logs
  *          through: it derives the channel from the event's module key, applies that channel's level and the sample
- *          rate, redacts the fields and hands one `LogRecord` to the `LogReporter`.
+ *          rate, redacts the fields, adds the ids of the running work (`currentTelemetryContext`: the request's
+ *          correlation id as `requestId`, the trace and span, the tenant, the actor) and hands one `LogRecord` to the
+ *          `LogReporter`.
  * Boundary: a log call never throws and never fails its caller: a reporter that throws is reported on
  *           `console.error` with its class and error name only, never the record. Fields are redacted before any
  *           reporter sees them. Warnings and errors are never sampled away. `flush()` hands on to the reporter's own
@@ -10,12 +12,13 @@
  *           fires (a Worker invocation) can send the queued lines through the `Logger` port alone, without knowing
  *           which reporter is bound; a reporter that does not buffer makes it a no-op. It never rejects.
  * Runtime: isomorphic
- * Governing contract: ADR 0147 (decision 1: structured output, per-module levels, redaction, sampling); ADR 0294
+ * Governing contract: ADR 0147 (decision 1: structured output, per-module levels, redaction, sampling, request-scope
+ *                     context added automatically; amendment of 2026-12-09: one correlation id); ADR 0294
  *                     (decisions 16 and 17); ADR 0184 (decision 5: no personal data in logs).
  */
 import { Driver } from "@stackra/container";
 import type { Clock } from "@stackra/contracts";
-import { Enum, Logger } from "@stackra/contracts";
+import { currentTelemetryContext, Enum, Logger } from "@stackra/contracts";
 
 import type { LoggingConfig } from "#config/logging.config";
 import { LogLevel } from "#contracts/enums/log-level.enum";
@@ -102,12 +105,19 @@ export class ChannelLoggerDriver extends Driver(Logger) {
     if (LEVELS.indexOf(level) < LEVELS.indexOf(threshold)) return;
     const sampled = level === LogLevel.Debug || level === LogLevel.Info;
     if (sampled && Math.random() >= sampleRate) return;
+    // the ids of the work that wrote the line, read from its async context: never the caller's to pass
+    const { correlationId, traceId, spanId, scopeId, actorId } = currentTelemetryContext();
     const record: LogRecord = {
       time: this.clock.now().toISOString(),
       level,
       event,
       channel,
       fields: redact(fields, redaction.extraFields) as Readonly<Record<string, unknown>>,
+      ...(correlationId === undefined ? {} : { requestId: correlationId }),
+      ...(traceId === undefined ? {} : { traceId }),
+      ...(spanId === undefined ? {} : { spanId }),
+      ...(scopeId === undefined ? {} : { scopeId }),
+      ...(actorId === undefined ? {} : { actorId }),
     };
     try {
       this.reporter.report(record);

@@ -35,12 +35,16 @@ export interface WorkerRoute {
   /** The input schema class that types a GET or DELETE query string. */
   readonly input?: AnyClass;
 
-  /** Runs the call; the arguments are exactly what `serveGuardedCall` hands its `execute` seam, plus the container. */
+  /**
+   * Runs the call; the arguments are exactly what `serveGuardedCall` hands its `execute` seam, plus the container: the
+   * last is the request's correlation id, the pipeline's `callId`.
+   */
   readonly execute: (
     container: Pick<Container, "get" | "has">,
     input: unknown,
     actor: Actor,
     request: Request,
     call: ServedCallOptions | undefined,
+    callId: string,
   ) => Promise<unknown>;
 }

@@ -402,6 +402,7 @@
         "x-figentra-product",
         "x-figentra-surface",
         "x-figentra-realm",
+        "x-request-id",
         "x-figentra-request-id",
         "x-figentra-timestamp",
         "x-figentra-signature",

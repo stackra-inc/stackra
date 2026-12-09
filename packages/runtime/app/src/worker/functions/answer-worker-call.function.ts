@@ -85,8 +85,8 @@ export async function answerWorkerCall(
           new VisitorIdentityService(container.get(VisitorConfig)).resolve(guarded),
         // serveGuardedCall resolves an action's or a query's signed-in caller's scope over this container (STA-3274).
         container,
-        execute: (input, actor, guarded, call) =>
-          route.execute(container, input, actor, guarded, call),
+        execute: (input, actor, guarded, call, callId) =>
+          route.execute(container, input, actor, guarded, call, callId),
       });
     } catch (error) {
       answered = answerFailure(error, { correlationId, reporter: reporterOf(container) });

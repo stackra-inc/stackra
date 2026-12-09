@@ -20,8 +20,10 @@
  *          (`@stackra/app/server`) instead of reaching Encore: a refusal with its kind's status and ADR 0140 envelope
  *          (a `RateLimitedError` with `rateLimitHeaders`), anything else reported once to `app.reporter` (Sentry in
  *          production) and answered 500 with the `internal` envelope. Every error answer carries one `correlationId`
- *          per request (`correlationIdOf`: the edge's request id, the `traceparent`, else Encore's trace id), which
- *          `answerCall` hands `serveGuardedCall` and the report carries. `answerCall` also
+ *          per request (`correlationIdOf`: the request id `x-request-id`, the `traceparent`, else Encore's trace id),
+ *          which `answerCall` hands `serveGuardedCall` and the report carries, and which a served answer echoes in
+ *          `x-request-id`; `serveGuardedCall` hands it back to the call, which passes it the pipeline as its `callId`
+ *          (ADR 0147 amendment of 2026-12-09, STA-3949). A typed call runs under the same id. `answerCall` also
  *          hands `serveGuardedCall` the bound `Metrics` (when the container binds one), so every call is recorded in
  *          the `http.server.request.duration` histogram the objectives read. In typed mode
  *          (`encore.endpoints.mode: Typed`, STA-2934) it also writes `answerTyped(call)`,
@@ -147,6 +149,8 @@ export function emitEncoreHttp(ir: MemberIR): GeneratedFile | undefined {
       "        else response.headers.set(name, value);",
       "      const cacheControl = apiCacheControl(request, response);",
       '      if (cacheControl !== undefined) response.headers.set("cache-control", cacheControl);',
+      "      // The client holds the id its call ran under (ADR 0147 amendment of 2026-12-09).",
+      '      response.headers.set("x-request-id", correlationId);',
       "      return response;",
       "    }, { signal: request.signal });",
       "  } catch (error) {",
@@ -179,6 +183,7 @@ export function emitEncoreHttp(ir: MemberIR): GeneratedFile | undefined {
       "    actor: Actor,",
       "    request: Request,",
       "    call: ServedCallOptions | undefined,",
+      "    callId: string,",
       "  ) => Promise<unknown>;",
       "}",
       "",
@@ -222,7 +227,8 @@ export function emitEncoreHttp(ir: MemberIR): GeneratedFile | undefined {
       "      visitor: (guarded) => new VisitorIdentityService(container.get(VisitorConfig)).resolve(guarded),",
       "      // serveGuardedCall resolves an action's or a query's signed-in caller's scope over this container (STA-3274).",
       "      container,",
-      "      execute: (input, actor, guarded, options) => call.execute(container, input, actor, guarded, options),",
+      "      execute: (input, actor, guarded, options, callId) =>",
+      "        call.execute(container, input, actor, guarded, options, callId),",
       "      metrics: container.has(Metrics) ? container.get(Metrics) : undefined,",
       "    }),",
       "  );",

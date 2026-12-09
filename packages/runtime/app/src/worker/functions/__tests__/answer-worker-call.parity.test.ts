@@ -163,8 +163,8 @@ async function engineAnswer(
           visitor: (guarded) =>
             new VisitorIdentityService(container.get(VisitorConfig)).resolve(guarded),
           container,
-          execute: (input, actor, guarded, options) =>
-            call.execute(container, input, actor, guarded, options),
+          execute: (input, actor, guarded, options, callId) =>
+            call.execute(container, input, actor, guarded, options, callId),
         });
       } catch (error) {
         answered = answerFailure(error, { correlationId, reporter: app.reporter });
@@ -175,6 +175,8 @@ async function engineAnswer(
         else response.headers.set(name, value);
       const cacheControl = apiCacheControl(request, response);
       if (cacheControl !== undefined) response.headers.set("cache-control", cacheControl);
+      // the generated adapter echoes the call's one correlation id (STA-3949)
+      response.headers.set("x-request-id", correlationId);
       return response;
     });
   } catch (error) {

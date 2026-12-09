@@ -1,7 +1,7 @@
 /**
  * Stackra file contract:
- * Purpose: `OtlpOptions`, the shape of `OtlpConfig`: where the OTLP/HTTP collector is, the service name every record
- *          carries, the name of the secret that holds the collector's headers, how records are batched, the share of
+ * Purpose: `OtlpOptions`, the shape of `OtlpConfig`: where the OTLP/HTTP collector is, the service name, version and
+ *          deployment environment every record carries, the name of the secret that holds the collector's headers, how records are batched, the share of
  *          new traces sampled and how often metrics are exported. One collector takes logs, traces and metrics.
  * Boundary: a shape class; it registers this package's own schema (`OTLP_CONFIG_SCHEMA`) for itself when the module
  *           loads. The collector's auth headers are a secret by name (`headersSecret`, the OpenTelemetry
@@ -61,6 +61,15 @@ export class OtlpOptions extends Schema {
 
   /** The `service.name` resource attribute of every record, span and metric; empty leaves it out. */
   serviceName = "";
+
+  /** The `service.version` resource attribute of every record, span and metric (the release); empty leaves it out. */
+  serviceVersion = "";
+
+  /**
+   * The `deployment.environment` resource attribute of every record, span and metric (`staging`, `production`); empty
+   * leaves it out.
+   */
+  environment = "";
 
   /** The SCREAMING_SNAKE name of the secret holding the collector's headers (`k=v,k2=v2`); none when unset. */
   headersSecret = "OTEL_EXPORTER_OTLP_HEADERS";

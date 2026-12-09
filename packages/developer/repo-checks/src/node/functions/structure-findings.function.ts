@@ -3,7 +3,7 @@
  * Purpose: `structureFindings(context, options)`, the `structure` phase of `stackra check` (what `pnpm validate` ran
  *          as validate-repository.mjs, minus the config and catalogue checks): test placement and forbidden files,
  *          the runway schemas and files, member imports, raw SQL reasons, the Expo form factor and window sizing, the
- *          native module packages (ADR 0478), the approval workflows' concurrency groups (STA-2953), row-security tests in the integration tier (ADR 0239), the brand NOTICE, public id prefixes across apps and services, and
+ *          native module packages (ADR 0478), the legacy request id header names (ADR 0147 amendment of 2026-12-09), the approval workflows' concurrency groups (STA-2953), row-security tests in the integration tier (ADR 0239), the brand NOTICE, public id prefixes across apps and services, and
  *          per member its manifest, required files and service shape, a notice listing every anonymous-callable call
  *          not in REVIEWED_ANONYMOUS_SURFACES (STA-2025), and in the Stackra repository its npm and
  *          `stackra` metadata; each member's threat model, required of the security-relevant ones in the Stackra
@@ -35,6 +35,7 @@ import { checkIosFormFactor } from "#node/functions/check-ios-form-factor.functi
 import { checkIsolationTier } from "#node/functions/check-isolation-tier.function";
 import { checkMemberFiles } from "#node/functions/check-member-files.function";
 import { checkMemberMetadata } from "#node/functions/check-member-metadata.function";
+import { checkLegacyRequestIdHeaders } from "#node/functions/check-legacy-request-id-headers.function";
 import { checkRawSql } from "#node/functions/check-raw-sql.function";
 import { checkWorkerImports } from "#node/functions/check-worker-imports.function";
 import { checkForkingPeers } from "#node/functions/check-forking-peers.function";
@@ -243,6 +244,21 @@ export async function structureFindings(
   // ADR 0542 Enforcement: a `./worker` entry reaches no Node-only module and no `./node` entry.
   for (const p of files.filter(isMemberSource))
     report("worker-imports", "", checkWorkerImports(p, text(p)));
+  // ADR 0147 amendment of 2026-12-09: one request id header; the legacy name is read through the contracts constant
+  // only, and nowhere from its sunset release on.
+  const stackraVersion = (
+    JSON.parse(
+      maybe("packages/foundation/contracts/package.json") ??
+        maybe("node_modules/@stackra/contracts/package.json") ??
+        "{}",
+    ) as { readonly version?: string }
+  ).version;
+  for (const p of files.filter(isMemberSource))
+    report(
+      "legacy-request-id-headers",
+      "",
+      checkLegacyRequestIdHeaders(p, text(p), stackraVersion),
+    );
   for (const p of files.filter(isRawSqlSource))
     report("raw-sql", "", checkRawSql(p, text(p), RAW_SQL_BASELINE[p] ?? 0));
   for (const p of files.filter(isExpoAppConfig))

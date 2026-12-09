@@ -8250,6 +8250,9 @@ importers:
       '@stackra/locking':
         specifier: workspace:*
         version: link:../locking
+      '@stackra/logger':
+        specifier: workspace:*
+        version: link:../../foundation/logger
       '@stackra/model':
         specifier: workspace:*
         version: link:../../data/model
