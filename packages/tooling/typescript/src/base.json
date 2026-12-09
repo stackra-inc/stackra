@@ -52,9 +52,9 @@
     "types": []
     // ${configDir} resolves inside the EXTENDING workspace, not this package.
   },
-  // A member on tsc's default include would read the Encore services gen writes into `stackra-encore/` (ADR 0091,
-  // amendment of 2026-11-10), and through them encore.dev's own sources, which this baseline's strict options
-  // refuse; Encore builds that folder.
+  // A member on tsc's default include would read the Encore services an older gen wrote into `stackra-encore/`, and
+  // through them encore.dev's own sources, which this baseline's strict options refuse. Gen writes that folder only
+  // outside the source tree since ADR 0091's amendment of 2026-12-09; the entry stays so a leftover never breaks tsc.
   "exclude": [
     "node_modules",
     "dist",
