@@ -8,7 +8,10 @@
  *          Every tool call carries the session's bypass switch (`PromptCall.bypass`, `ResumeDecision.bypass`); a
  *          queued run has no session, so its calls carry none. Every bound `GuardrailLayer` checks the prompt before
  *          it is stored and the answer before it is stored (`runGuardrails`; a redaction is what gets stored, a block
- *          fails the run with `GuardrailBlockedError`), and `AiMeter` meters each settled loop's token usage.
+ *          fails the run with `GuardrailBlockedError`), and `AiMeter` meters each loop's token usage once, on every
+ *          exit (settled, parked, failed or aborted: the tokens of the steps that finished were spent); a meter write
+ *          that fails is logged (`AI_METER_FAILED`, through the optional `Logger`) and never hides the run's own error.
+ *          A run a model provider ends is stored failed with its `ModelRefusal` code (`modelRefusalOf`), not `error`.
  *          A client tool the turn's surface was offered (`PromptCall.clientTools`) is a tool whose `execute` parks: the
  *          run stores the call, parks as `waiting_client_tool`, emits the `client_tool` part to that surface only
  *          (`PromptCall.onClientTool`) and arms a 30 second timer; `resolveClientTool` validates the surface's answer
@@ -27,10 +30,10 @@
  * Governing contract: ADR 0100 (decisions 2, 3, 5, 9 and 10); ADR 0155 (no hosted gateway); ADR 0227 (no separate
  *                     agent runtime); STA-781; STA-1256 (bypass switch); ADR 0156 (decision 4), ADR 0216 (decision 2),
  *                     STA-1385 (guardrails and meter wired); ADR 0490 (decisions 3 and 4: client tools); STA-1631;
- *                     STA-2608 (`stream`'s UI message chunks).
+ *                     STA-2608 (`stream`'s UI message chunks); STA-3962 (meter on every exit, typed provider refusals).
  */
 import { type DiscoveryService, Service } from "@stackra/container";
-import type { Actor, Clock, Json } from "@stackra/contracts";
+import type { Actor, Clock, Json, Logger } from "@stackra/contracts";
 import { ForbiddenError, NotFoundError } from "@stackra/errors";
 import {
   type AssistantContent,
@@ -63,10 +66,12 @@ import type { ClientToolRow } from "#contracts/types/client-tool-row.type";
 import type { RunRecord } from "#contracts/types/run-record.type";
 import type { SurfaceDescriptor } from "#contracts/types/surface-descriptor.type";
 import { AGENT_REGISTRY } from "#core/constants/agent-registry.constant";
+import { AI_METER_FAILED } from "#core/constants/ai-meter-failed.constant";
 import { CLIENT_TOOL_RESULT_SCHEMA } from "#core/constants/client-tool-result-schema.constant";
 import { CLIENT_TOOL_TIMEOUT_MS } from "#core/constants/client-tool-timeout.constant";
 import { ClientToolNotPendingError } from "#core/errors/client-tool-not-pending.error";
 import { GuardrailBlockedError } from "#core/errors/guardrail-blocked.error";
+import { modelRefusalOf } from "#core/functions/model-refusal-of.function";
 import { runGuardrails } from "#core/functions/run-guardrails.function";
 import { GuardrailLayer } from "#core/ports/guardrail-layer.port";
 import type { AiMeter } from "#core/services/ai-meter.service";
@@ -93,6 +98,15 @@ interface LoopState {
 
   /** `<provider>/<model>` of the routed model, once `setup` chose it; the meter's subject. */
   model?: string;
+
+  /** The tokens of the steps this loop finished so far (`onStepFinish`); what the loop meters when it ends. */
+  spent?: { inputTokens: number; outputTokens: number };
+
+  /**
+   * The first error a stream reported (`streamText`'s `onError`): the provider's own error, which the stream's
+   * promises replace with `NoOutputGeneratedError`, so the failed run stores the provider's refusal.
+   */
+  streamError?: unknown;
 }
 
 /** The parts of a settled model call the runtime stores. */
@@ -284,6 +298,8 @@ export class AgentRuntime extends Service {
 
   private readonly discovery: DiscoveryService;
 
+  private readonly logger: Logger | undefined;
+
   /** The surface session of each run that has one, by run id. */
   private readonly sessions = new Map<string, ClientSession>();
 
@@ -298,8 +314,9 @@ export class AgentRuntime extends Service {
    * @param instructions - the agents' published instructions.
    * @param agentQueue - hands queued runs to a worker.
    * @param clock - the current time.
-   * @param meter - meters each settled loop's tokens (`ai.tokens`).
+   * @param meter - meters each loop's spent tokens (`ai.tokens`), on every exit.
    * @param discovery - lists the bound `GuardrailLayer`s that check every prompt and answer.
+   * @param logger - where a failed meter write is logged; when unbound, the failure is dropped silently.
    */
   constructor(
     conversations: ConversationStore,
@@ -311,6 +328,7 @@ export class AgentRuntime extends Service {
     clock: Clock,
     meter: AiMeter,
     discovery: DiscoveryService,
+    logger?: Logger,
   ) {
     super();
     this.conversations = conversations;
@@ -322,6 +340,7 @@ export class AgentRuntime extends Service {
     this.clock = clock;
     this.meter = meter;
     this.discovery = discovery;
+    this.logger = logger;
   }
 
   /**
@@ -348,6 +367,9 @@ export class AgentRuntime extends Service {
     const result = streamText({
       ...(await this.setup(agent, run, state, call.locale)),
       ...(call.abortSignal === undefined ? {} : { abortSignal: call.abortSignal }),
+      onError: ({ error }) => {
+        state.streamError ??= error;
+      },
     });
     const reply = (async () => {
       try {
@@ -362,8 +384,11 @@ export class AgentRuntime extends Service {
           state,
         );
       } catch (error) {
-        await this.fail(run, error);
+        await this.fail(run, state.streamError ?? error);
         throw error;
+      } finally {
+        // Every exit, an abort or a failure included: the finished steps' tokens were spent.
+        await this.meterSpent(run, state);
       }
     })();
     // A host that serves only `uiStream` may never await `reply`: an abort or failure must not surface unhandled.
@@ -627,6 +652,17 @@ export class AgentRuntime extends Service {
         stepCountIs(agent.maxSteps),
         () => state.paused !== undefined || state.client !== undefined,
       ],
+      // Adds up each finished step's tokens as it finishes, so a loop that fails later still meters them.
+      onStepFinish: (step: {
+        readonly usage: {
+          readonly inputTokens: number | undefined;
+          readonly outputTokens: number | undefined;
+        };
+      }) => {
+        const spent = (state.spent ??= { inputTokens: 0, outputTokens: 0 });
+        spent.inputTokens += step.usage.inputTokens ?? 0;
+        spent.outputTokens += step.usage.outputTokens ?? 0;
+      },
     };
   }
 
@@ -652,6 +688,34 @@ export class AgentRuntime extends Service {
     } catch (error) {
       await this.fail(run, error);
       throw error;
+    } finally {
+      // Every exit, a provider error, a tool error or an abort included: the finished steps' tokens were spent.
+      await this.meterSpent(run, state);
+    }
+  }
+
+  /**
+   * Meters the tokens `state` spent, once per loop; a failed write is logged and never thrown, so it neither hides
+   * the loop's own error nor fails a settled run.
+   */
+  private async meterSpent(run: RunRecord, state: LoopState): Promise<void> {
+    const { spent } = state;
+    if (spent === undefined) return;
+    try {
+      await this.meter.tokens(spent, {
+        reference: run.id,
+        model: state.model ?? "unknown",
+        ...(run.scope === undefined ? {} : { scopeId: run.scope.id }),
+        actor: run.actor,
+      });
+    } catch (error) {
+      this.logger?.error(AI_METER_FAILED, {
+        runId: run.id,
+        model: state.model ?? "unknown",
+        inputTokens: spent.inputTokens,
+        outputTokens: spent.outputTokens,
+        cause: error,
+      });
     }
   }
 
@@ -745,19 +809,7 @@ export class AgentRuntime extends Service {
   /** Stores the model's messages and steps, and parks or completes the run. */
   private async settle(run: RunRecord, settled: Settled, state: LoopState): Promise<AgentReply> {
     const stored = await this.stored(run.id);
-    // The tokens were spent whatever the guardrails say, so meter first.
-    await this.meter.tokens(
-      {
-        inputTokens: settled.steps.reduce((sum, step) => sum + (step.usage.inputTokens ?? 0), 0),
-        outputTokens: settled.steps.reduce((sum, step) => sum + (step.usage.outputTokens ?? 0), 0),
-      },
-      {
-        reference: run.id,
-        model: state.model ?? "unknown",
-        ...(run.scope === undefined ? {} : { scopeId: run.scope.id }),
-        actor: run.actor,
-      },
-    );
+    // The tokens are metered by the loop's `finally` (`meterSpent`), whatever the guardrails say.
     const answer = settled.text === "" ? "" : await this.guarded(settled.text, "output");
     const parkedCall = state.paused?.toolCallId ?? state.client?.toolCallId;
     const kept =
@@ -825,7 +877,7 @@ export class AgentRuntime extends Service {
     return result.text;
   }
 
-  /** Marks `run` failed with the error's code (a refusal's), or `error`. */
+  /** Marks `run` failed with the error's code (a refusal's), the provider's `ModelRefusal`, or `error`. */
   private async fail(run: RunRecord, error: unknown): Promise<void> {
     this.release(run.id);
     const code =
@@ -833,7 +885,7 @@ export class AgentRuntime extends Service {
       error !== null &&
       typeof (error as { code?: unknown }).code === "string"
         ? (error as { code: string }).code
-        : "error";
+        : (modelRefusalOf(error) ?? "error");
     await this.runs.update(run.id, {
       status: RunStatus.Failed,
       errorCode: code,

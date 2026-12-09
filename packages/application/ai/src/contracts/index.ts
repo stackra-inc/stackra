@@ -1,6 +1,6 @@
 /**
  * Stackra file contract:
- * Purpose: Stand-in barrel: the `./contracts` entry of @stackra/ai (the agent runtime's ports, the run vocabulary,
+ * Purpose: Stand-in barrel: the `./contracts` entry of @stackra/ai (the agent runtime's ports, the run vocabulary (`ModelRefusal` included),
  *          the records the ports exchange, and the `PageReader` port with its reading, hints and refusals, and the client tool vocabulary: `ClientToolKind`,
  *          `SurfaceKind`, the tool row and table, the `RemoteToolSource` port of outside MCP servers with its records and
  *          `RemoteToolRefusal`, the surface descriptor, the part, answer and pending call, and the assistant's typed chat data parts) until
@@ -12,6 +12,7 @@
  */
 export { A2aDirection } from "#contracts/enums/a2a-direction.enum";
 export { ClientToolKind } from "#contracts/enums/client-tool-kind.enum";
+export { ModelRefusal } from "#contracts/enums/model-refusal.enum";
 export { PageReadRefusal } from "#contracts/enums/page-read-refusal.enum";
 export { RemoteToolRefusal } from "#contracts/enums/remote-tool-refusal.enum";
 export { RunApprovalStatus } from "#contracts/enums/run-approval-status.enum";
