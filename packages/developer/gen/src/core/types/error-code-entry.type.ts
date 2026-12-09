@@ -16,7 +16,7 @@ export interface ErrorCodeEntry {
   readonly code: string;
 
   /** The tool that prints it: the `## ` section of the page it sits under. */
-  readonly tool: "gen" | "check" | "runway";
+  readonly tool: "gen" | "check" | "runway" | "runtime";
 
   /** The `### ` group of the page it sits under, such as `Shapes and fields`. */
   readonly group: string;

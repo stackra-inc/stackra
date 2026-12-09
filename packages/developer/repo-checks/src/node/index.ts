@@ -61,6 +61,7 @@ export { THREAT_MODEL } from "#node/constants/threat-model.constant";
 export { TOOLING } from "#node/constants/tooling.constant";
 export { adrStatusOf } from "#node/functions/adr-status-of.function";
 export { catalogueFindings } from "#node/functions/catalogue-findings.function";
+export { refusalCatalogueFindings } from "#node/functions/refusal-catalogue-findings.function";
 export { categoryOf } from "#node/functions/category-of.function";
 export { breakingReleases } from "#node/functions/breaking-releases.function";
 export { checkAdrNumbers } from "#node/functions/check-adr-numbers.function";

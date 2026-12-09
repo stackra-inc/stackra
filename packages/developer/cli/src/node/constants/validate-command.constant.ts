@@ -3,6 +3,7 @@
  * Purpose: `VALIDATE_COMMAND`, `stackra validate`: the check phases a product calls `validate` (config, structure, docs,
  *          catalogues; the spec phase left with the spec gate on 2026-12-04), and with `--repository` the repository-shape gate `pnpm validate` runs (was
  *          `tools/scripts/validate-repository.mjs`): the config, layout (ADR 0526), catalogue and structure checks of @stackra/repo-checks,
+ *          the runtime refusal catalogue (every `Refusal` code has a row on the error-code page, STA-3950),
  *          the package cycles, the Expo native dependencies, the duplicate exports, the `any` ratchet, the reviewed
  *          row-security declarations (`t.platformTable`, `t.reviewedPolicy`, `t.systemAccess`, `schema.systemFunction`;
  *          ADR 0239 amendment) and the
@@ -25,6 +26,7 @@ import {
   configFindings,
   layoutFindings,
   readRepoContext,
+  refusalCatalogueFindings,
   structureFindings,
 } from "@stackra/repo-checks/node";
 
@@ -69,6 +71,7 @@ export const VALIDATE_COMMAND: CliCommand = {
       ...configFindings(repo),
       ...layoutFindings(repo),
       ...catalogueFindings(repo),
+      ...refusalCatalogueFindings(repo),
       ...(await structureFindings(repo, {
         ci: Boolean(process.env["CI"]),
         warn: (text) => io.err(`${text}\n`),
