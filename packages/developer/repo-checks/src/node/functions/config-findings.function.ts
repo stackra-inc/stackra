@@ -1,7 +1,7 @@
 /**
  * Stackra file contract:
  * Purpose: `configFindings(context)`, the `config` phase of `stackra check`: JSON versus JSONC versus YAML, YAML flow
- *          mappings (each file must also parse), `.stackra/` in `.gitignore`, golden files git would ignore (STA-1807), the ADR number register (STA-1732), the ADR index and the ADR links of customer pages (STA-2851), mise npm pins that match the catalogs (STA-1865), gen tasks that carry STACKRA_GEN_STRICT, a current `.agents/constitution.md`, the skill and agent source rules (STA-2098 H6), and an upgrade note for every breaking `@stackra/*` release (STA-2835).
+ *          mappings (each file must also parse), `.stackra/` in `.gitignore`, golden files git would ignore (STA-1807), the ADR number register (STA-1732), the ADR index and the ADR links of customer pages (STA-2851), mise npm pins that match the catalogs (STA-1865), gen tasks that carry STACKRA_GEN_STRICT, a current `.agents/constitution.md`, the skill and agent source rules (STA-2098 H6), an upgrade note for every breaking `@stackra/*` release (STA-2835) and one version per changesets fixed group (STA-3930).
  * Boundary: reads the listed files; returns findings and never prints.
  * Runtime: node
  * Governing contract: the YAML standard (STA-299); ADR 0295 (decision 5); STA-1732; ADR 0013 (decision 5); STA-2851.
@@ -18,6 +18,7 @@ import { checkCustomerAdrLinks } from "#node/functions/check-customer-adr-links.
 import { checkGenStrictEnv } from "#node/functions/check-gen-strict-env.function";
 import { checkGitignore } from "#node/functions/check-gitignore.function";
 import { checkJsonConfigs } from "#node/functions/check-json-configs.function";
+import { checkLockstepVersions } from "#node/functions/check-lockstep-versions.function";
 import { checkToolPins } from "#node/functions/check-tool-pins.function";
 import { checkVitestPair } from "#node/functions/check-vitest-pair.function";
 import { checkYamlFlowMaps } from "#node/functions/check-yaml-flow-maps.function";
@@ -29,9 +30,14 @@ import { releaseNoteFindings } from "#node/functions/release-note-findings.funct
 import type { RawFinding } from "#node/types/raw-finding.type";
 import type { RepoContext } from "#node/types/repo-context.type";
 import type { TextFile } from "#node/types/text-file.type";
+import type { ReleaseMember } from "#node/types/release-member.type";
 
 /** A customer page, whose ADR links `checkCustomerAdrLinks` reads. */
 const CUSTOMER_PAGE = /^apps\/docs\/src\/docs\/customers\/.+\.mdx$/;
+
+/** A workspace member's package.json, in the layout pnpm-workspace.yaml lists (STA-3930). */
+const MEMBER_MANIFEST =
+  /^(?:(?:apps|services|templates|workers)\/[^/]+|packages\/[^/]+\/[^/]+)\/package\.json$/;
 
 /** A file's text, or undefined when it is missing. */
 const readIf = (path: string): string | undefined =>
@@ -88,5 +94,25 @@ export function configFindings(context: RepoContext): RawFinding[] {
     ...of("vitest-pair", checkVitestPair(readIf(join(root, "pnpm-workspace.yaml")))),
     ...of("gen-strict-env", checkGenStrictEnv(readIf(join(root, "turbo.jsonc")))),
     ...releaseNoteFindings(context),
+    ...of(
+      "lockstep-versions",
+      checkLockstepVersions(
+        readIf(join(root, ".changeset/config.json")),
+        files
+          .filter((path) => MEMBER_MANIFEST.test(path))
+          .map((path): ReleaseMember => {
+            const json = JSON.parse(readFileSync(join(root, path), "utf8")) as Record<
+              string,
+              unknown
+            >;
+            return {
+              path,
+              name: String(json["name"] ?? ""),
+              version: String(json["version"] ?? ""),
+              private: json["private"] === true,
+            };
+          }),
+      ),
+    ),
   ];
 }

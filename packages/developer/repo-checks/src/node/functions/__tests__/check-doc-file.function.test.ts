@@ -252,6 +252,8 @@ test("isInScope governs src files of packages, services, apps and workers only",
   assert.equal(isInScope("packages/foundation/fixture/src/index.ts"), true);
   assert.equal(isInScope("services/health/src/health.module.ts"), true);
   assert.equal(isInScope("apps/mobile/src/app.tsx"), true);
+  // STA-3930: the published shell lines are documented as any package is.
+  assert.equal(isInScope("templates/console/src/main.tsx"), true);
   assert.equal(isInScope("packages/foundation/fixture/src/__tests__/index.test.ts"), false);
   assert.equal(isInScope("packages/foundation/fixture/src/types.d.ts"), false);
   // A committed file gen writes (STA-1874) is not hand-documented.

@@ -18,6 +18,7 @@ export class DocumentBoundary extends Component<
   DocumentBoundaryProps,
   { readonly failed: boolean }
 > {
+  /** Whether the document failed to render: false until a render error, then the notice shows. */
   override state = { failed: false };
 
   /** A render error switches to the notice. */

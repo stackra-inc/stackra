@@ -96,6 +96,8 @@ export { checkSystemActorFallback } from "#node/functions/check-system-actor-fal
 export { checkWorkerDriverClosure } from "#node/functions/check-worker-driver-closure.function";
 export { checkWorkerImports } from "#node/functions/check-worker-imports.function";
 export { checkReleaseNotes } from "#node/functions/check-release-notes.function";
+export { checkReleaseNotesIndex } from "#node/functions/check-release-notes-index.function";
+export { checkLockstepVersions } from "#node/functions/check-lockstep-versions.function";
 export { checkWranglerOperationalKeys } from "#node/functions/check-wrangler-operational-keys.function";
 export { checkRunwayFiles } from "#node/functions/check-runway-files.function";
 export { checkRunwaySchemas } from "#node/functions/check-runway-schemas.function";
@@ -160,6 +162,7 @@ export { walkRepoFiles } from "#node/functions/walk-repo-files.function";
 export { workerDriverClosure } from "#node/functions/worker-driver-closure.function";
 export type { AdrStatus } from "#node/types/adr-status.type";
 export type { BreakingRelease } from "#node/types/breaking-release.type";
+export type { ReleaseMember } from "#node/types/release-member.type";
 export type { Finding } from "#node/types/finding.type";
 export type { KindFolder } from "#node/types/kind-folder.type";
 export type { LayoutInput } from "#node/types/layout-input.type";
