@@ -5,7 +5,9 @@
  *          bearer token, `Stackra-Version` and `Idempotency-Key` headers, and nothing for an action not marked public;
  *          the emitted TypeScript client run against a fake `fetch` (a base-URL path prefix kept, a generated UUID key
  *          on a write with no key, the caller's key kept, no key on a `GET` even when passed one), and the Python and
- *          PHP key generated in `call` before the request.
+ *          PHP key generated in `call` before the request; the client/SDK decode guard of STA-3952: RFC 9457 problem
+ *          details, an older envelope and Encore's typed body decoded into code, kind, retryable, docs link and
+ *          correlation id, and a non-JSON 502 decoded from the status's row of the table, never a SyntaxError.
  * Boundary: test only; runs on the manifest built from the commerce IR fixture, with one action marked public (and the
  *           list query too for the run); the TypeScript client is transpiled with `typescript6` and evaluated in a
  *           function scope; the Python and PHP text is asserted, not run.
@@ -46,8 +48,15 @@ interface Seen {
   readonly headers: Record<string, string>;
 }
 
-/** A client of the emitted TypeScript SDK `source` on `baseUrl`, and the requests its fake `fetch` sees. */
-function run(source: string, baseUrl: string): { client: Client; seen: Seen[] } {
+/**
+ * A client of the emitted TypeScript SDK `source` on `baseUrl`, the requests its fake `fetch` sees, and the SDK's
+ * exports (its `ApiError`). The fake answers `answer()`, else 204.
+ */
+function run(
+  source: string,
+  baseUrl: string,
+  answer: () => Response = () => new Response(null, { status: 204 }),
+): { client: Client; seen: Seen[]; exports: Record<string, unknown> } {
   const ts = createRequire(import.meta.url)("typescript6") as Transpiler;
   const { outputText } = ts.transpileModule(source, {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
@@ -59,10 +68,10 @@ function run(source: string, baseUrl: string): { client: Client; seen: Seen[] } 
   const seen: Seen[] = [];
   const fake = (url: URL, init: { method: string; headers: Record<string, string> }) => {
     seen.push({ url: String(url), method: init.method, headers: init.headers });
-    return Promise.resolve(new Response(null, { status: 204 }));
+    return Promise.resolve(answer());
   };
   const Constructor = exports["CommerceClient"] as new (options: object) => Client;
-  return { client: new Constructor({ baseUrl, fetch: fake }), seen };
+  return { client: new Constructor({ baseUrl, fetch: fake }), seen, exports };
 }
 
 const UUID = /^[\da-f]{8}-[\da-f]{4}-4[\da-f]{3}-[89ab][\da-f]{3}-[\da-f]{12}$/;
@@ -157,6 +166,112 @@ describe("emitSdks", () => {
       expect(seen[2]?.method).toBe("GET");
       expect(seen[2]?.headers).not.toHaveProperty("idempotency-key");
     });
+  });
+
+  describe("the TypeScript client's refusals (STA-3952)", () => {
+    const source = emitSdks(published)[0]?.content ?? "";
+
+    /** What the call rejected with. */
+    async function refusal(answer: () => Response): Promise<Record<string, unknown>> {
+      const { client, exports } = run(source, "https://api.example.com", answer);
+      const rejected = await client
+        .ordersOrderCancel({ orderId: "ord_1" })
+        .catch((error: unknown) => error);
+      expect(rejected).toBeInstanceOf(exports["ApiError"] as abstract new () => unknown);
+      return rejected as Record<string, unknown>;
+    }
+
+    it("decodes problem details: code, kind, retryable, docs link and correlation id", async () => {
+      const error = await refusal(() =>
+        Response.json(
+          {
+            type: "https://docs.stackra.figentra.com/customers/problems#order_locked",
+            title: "Conflict",
+            status: 409,
+            code: "order_locked",
+            kind: "conflict",
+            category: "conflict",
+            retryable: false,
+            correlationId: "req_1",
+          },
+          { status: 409, headers: { "content-type": "application/problem+json" } },
+        ),
+      );
+      expect(error).toMatchObject({
+        status: 409,
+        code: "order_locked",
+        kind: "conflict",
+        category: "conflict",
+        retryable: false,
+        type: "https://docs.stackra.figentra.com/customers/problems#order_locked",
+        title: "Conflict",
+        correlationId: "req_1",
+      });
+    });
+
+    it("fills an older envelope in from the table", async () => {
+      const error = await refusal(() =>
+        Response.json(
+          { code: "scope_unresolved", category: "precondition_failed", retryable: false },
+          { status: 412 },
+        ),
+      );
+      expect(error).toMatchObject({
+        code: "scope_unresolved",
+        kind: "failed_precondition",
+        title: "Precondition failed",
+        type: "https://docs.stackra.figentra.com/customers/problems#scope_unresolved",
+      });
+    });
+
+    it("lifts the problem out of Encore's typed APIError body", async () => {
+      const error = await refusal(() =>
+        Response.json(
+          {
+            code: "aborted",
+            message: "order_locked",
+            details: {
+              code: "order_locked",
+              kind: "conflict",
+              category: "conflict",
+              retryable: false,
+            },
+          },
+          { status: 409 },
+        ),
+      );
+      expect([error["code"], error["kind"]]).toEqual(["order_locked", "conflict"]);
+    });
+
+    it("never throws a SyntaxError on a non-JSON 502: the status's row stands in", async () => {
+      const error = await refusal(
+        () =>
+          new Response("<html>Bad Gateway</html>", {
+            status: 502,
+            headers: { "content-type": "text/html", "x-request-id": "req_9" },
+          }),
+      );
+      expect(error).toMatchObject({
+        status: 502,
+        code: "unavailable",
+        kind: "unavailable",
+        retryable: true,
+        title: "Service unavailable",
+        correlationId: "req_9",
+        body: undefined,
+      });
+    });
+  });
+
+  it("decodes problem details in the Python and PHP clients too", () => {
+    const python = content(".stackra/sdks/python/commerce_client.py");
+    expect(python).toContain("KINDS = json.loads(");
+    expect(python).toContain("except ValueError:");
+    expect(python).toContain("self.correlation_id = ");
+    const php = content(".stackra/sdks/php/CommerceClient.php");
+    expect(php).toContain("private const KINDS = '");
+    expect(php).toContain("public readonly ?string $correlationId;");
+    expect(php).toContain("throw new ApiError($status, $body, $requestId);");
   });
 
   it("generates the Python and PHP key in call, before the request", () => {

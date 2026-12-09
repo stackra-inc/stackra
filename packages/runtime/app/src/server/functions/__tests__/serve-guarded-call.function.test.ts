@@ -41,6 +41,7 @@ import type { Actor, HistogramOptions, TraceAttributes } from "@stackra/contract
 import {
   ErrorKind,
   IdempotencyKeyInProgressError,
+  problemOf,
   RateLimitedError,
   Refusal,
 } from "@stackra/errors";
@@ -341,7 +342,7 @@ describe(serveGuardedCall, () => {
       const response = await answered;
       expect(response.status).toBe(408);
       expect(response.headers.get("connection")).toBe("close");
-      expect(await response.json()).toEqual({
+      expect(await response.json()).toMatchObject({
         code: "request_timeout",
         category: "unavailable",
         retryable: true,
@@ -546,11 +547,10 @@ describe(serveGuardedCall, () => {
       await forwarded("GET", "/orders/ord_1", "", "", { authorization: "Bearer t" }, SCOPE_A),
     );
     expect(response.status).toBe(403);
-    expect(await response.json()).toEqual({
-      code: "request_refused",
-      category: "forbidden",
-      retryable: false,
-    });
+    // Exactly the generic problem of the table: it names no check (STA-3952).
+    expect(await response.json()).toEqual(
+      problemOf({ kind: ErrorKind.Forbidden, code: "request_refused", retryable: false }),
+    );
     expect(execute).not.toHaveBeenCalled();
   });
 
@@ -560,7 +560,7 @@ describe(serveGuardedCall, () => {
     const requestId = request.headers.get(EdgeHeader.RequestId);
     const response = await serve(request);
     expect(response.status).toBe(409);
-    expect(await response.json()).toEqual({
+    expect(await response.json()).toMatchObject({
       code: "order_locked",
       category: "conflict",
       retryable: false,

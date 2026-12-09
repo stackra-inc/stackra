@@ -172,7 +172,11 @@ describe("emitEncoreHttp in typed mode (STA-2934)", () => {
       "  const actor = auth === null || auth === undefined ? undefined : hostActorOf(auth);",
       "  const input = { ...(call.input as Record<string, unknown>), ...meta.pathParams };",
       "      guard: (guarded) => app.handlers.guard(guarded, container),",
-      '  throw new APIError(answer.code as ErrCode, String(answer.envelope["code"]), undefined, { ...answer.envelope });',
+      // STA-3952: every problem names the call's id, an unexpected error is reported once and answered `internal`,
+      // and the problem details ride in the APIError's details.
+      "      correlationId: callId,",
+      "      reporter: app.reporter,",
+      "  throw new APIError(answer.code as ErrCode, answer.envelope.code, undefined, { ...answer.envelope });",
     ])
       expect(content).toContain(line);
     // the raw adapter already imports `currentRequest` for its correlation id, so it is written once (STA-2048)

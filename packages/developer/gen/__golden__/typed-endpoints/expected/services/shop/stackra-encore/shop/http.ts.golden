@@ -204,9 +204,13 @@ export async function answerTyped<Output>(call: TypedCall): Promise<Output> {
       // serveTypedCall resolves a signed-in caller's scope over this container (STA-3274).
       container,
       execute: (verified, served) => call.execute(container, input, verified, request, served, callId),
+      // Every problem names the call's id; an unexpected error is reported once and answered `internal`.
+      correlationId: callId,
+      reporter: app.reporter,
     }),
   );
   // ADR 0325 r22: the answer's Cache-Control, which the answer type declares as an Encore header field.
   if (answer.ok) return { ...(answer.output as object | undefined), cacheControl: answer.cacheControl } as Output;
-  throw new APIError(answer.code as ErrCode, String(answer.envelope["code"]), undefined, { ...answer.envelope });
+  // The problem details (RFC 9457 members plus the ADR 0140 envelope) ride in the APIError's details.
+  throw new APIError(answer.code as ErrCode, answer.envelope.code, undefined, { ...answer.envelope });
 }

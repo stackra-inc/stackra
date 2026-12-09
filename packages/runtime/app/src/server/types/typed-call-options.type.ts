@@ -4,17 +4,20 @@
  *          Encore saw it (method, URL and headers; Encore already parsed and validated the body), the actor the host
  *          app's auth handler verified, whether the call lists the anonymous actor, the action it runs, the call's
  *          container (the scope step reads its resolver chain, STA-3274), and the two seams the generated adapter fills
- *          (`guard`, `execute`).
+ *          (`guard`, `execute`), plus the call's correlation id (carried in every problem it answers) and the reporter
+ *          a non-refusal error goes to (ADR 0232 amendment of 2026-12-09).
  * Boundary: a type only. The seams are functions, so the library depends on neither `@stackra/actions` nor Encore. The
  *           actor is already mapped from the host's auth data by the generated adapter; nothing here reads a credential,
  *           and the auth data is read only for the fields that mark an API key and for whether one was presented.
  * Runtime: node
  * Governing contract: ADR 0237 (STA-2934 note: typed endpoints behind the app's auth handler); ADR 0098 (the actor from
  *                     the credential); ADR 0457 (request guards); ADR 0327 (amendment of 2026-12-05: the served call's
- *                     scope).
+ *                     scope); ADR 0232 (decision 8 and the amendment of 2026-12-09: report once, answer problem
+ *                     details).
  */
 import type { AnyClass, Container } from "@stackra/container";
 import type { Actor } from "@stackra/contracts";
+import type { ErrorReporter } from "@stackra/errors/contracts";
 
 import type { ServedCallOptions } from "#server/types/served-call-options.type";
 
@@ -56,4 +59,13 @@ export interface TypedCallOptions {
 
   /** Runs the call as `actor` (the action pipeline) with its served call options (a signed-in caller's scope). */
   readonly execute: (actor: Actor, call: ServedCallOptions | undefined) => Promise<unknown>;
+
+  /** The call's one correlation id (the pipeline's `callId`): every problem the call answers carries it. */
+  readonly correlationId?: string;
+
+  /**
+   * Where an error that is not a refusal goes, once, before the call answers the `internal` problem. Without it such
+   * an error propagates for Encore's own 500, as before 0.37.
+   */
+  readonly reporter?: ErrorReporter;
 }

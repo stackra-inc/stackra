@@ -2,19 +2,27 @@
  * Stackra file contract:
  * Purpose: `openApiOf`, the projection of a member's manifest to its `openapi.json`: OpenAPI 3.1 with one operation
  *          per action or query that has an endpoint (path parameters from `:name` segments, query parameters for a
- *          GET, an object one as JSON text the way the client sends it, the input as the JSON body otherwise, the output, `text/event-stream` for a stream action, or 204, and the shared refusal response with the
- *          ADR 0140 envelope), the manifest's shapes as components, and `x-stackra-*` extensions for the key,
+ *          GET, an object one as JSON text the way the client sends it, the input as the JSON body otherwise, the
+ *          output, `text/event-stream` for a stream action, or 204, and one `application/problem+json` response per
+ *          kind status: 400, 401, 402, 403, 404, 409, 412, 429, 500 and 503), the manifest's shapes as components
+ *          with the RFC 9457 `StackraProblem` schema beside them, and `x-stackra-*` extensions for the key,
  *          permission, risk, idempotency, cache and refusal codes; a `@Deprecated` action is `deprecated: true` with
  *          `x-stackra-sunset` and `x-stackra-replacement` (STA-2836).
  * Boundary: pure and deterministic: paths and operations follow the manifest's order, so projecting the committed
  *           manifest reproduces the committed `openapi.json` byte for byte. Never a source for clients (ADR 0158).
+ *           The refusal responses, their titles and the problem schema's enums are read from `problemTable()` of
+ *           `@stackra/errors` (the one error table), never written here (ADR 0232 amendment of 2026-12-09).
  * Runtime: isomorphic
  * Governing contract: ADR 0294 (decision 10: openapi.json beside the manifest); ADR 0158; ADR 0140 (the error
  *                     envelope and statuses); ADR 0082 (an anonymous-callable call is public; STA-2025); ADR 0131
  *                     (decision 4: deprecations); ADR 0260 (decision 4, amendment of 2026-11-30: a read's filters
- *                     object travels as one JSON query field).
+ *                     object travels as one JSON query field); ADR 0232 (amendment of 2026-12-09: problem details,
+ *                     per-status responses).
  */
+import { Enum } from "@stackra/contracts";
 import type { Json, StackraManifest } from "@stackra/contracts";
+import { ErrorKind, PROBLEM_CONTENT_TYPE, PROBLEM_DOCS, problemTable } from "@stackra/errors";
+import { pascalCase } from "@stackra/support";
 
 import { GENERATED_NOTICE } from "#core/constants/generated-notice.constant";
 import { toolName } from "#core/functions/tool-name.function";
@@ -42,27 +50,66 @@ function rehome(value: unknown): Json {
   );
 }
 
-/** The ADR 0140 refusal envelope every operation may answer with. */
-const REFUSAL: JsonObject = {
-  description: "The call was refused; `code` names the refusal and `category` its kind.",
-  content: {
-    "application/json": {
-      schema: {
-        type: "object",
-        required: ["code", "category", "retryable"],
-        properties: {
-          code: { type: "string" },
-          category: { type: "string" },
-          retryable: { type: "boolean" },
-          details: { type: "object" },
-          fieldErrors: { type: "object" },
-          correlationId: { type: "string" },
-          action: { type: "string" },
-        },
-      },
+/** The component name of the RFC 9457 problem schema; prefixed, so no manifest shape can take it. */
+const PROBLEM_SCHEMA = "StackraProblem";
+
+/** The rows of the ten kinds in the one error table (the transport codes share the kinds' statuses or are 4xx). */
+const KIND_ROWS = problemTable().filter((row) => row.code === row.kind);
+
+/** The RFC 9457 problem details every refusal answers with: the standard members plus the ADR 0140 envelope. */
+const PROBLEM: JsonObject = {
+  type: "object",
+  description:
+    "RFC 9457 problem details of a refused call. `code`, `kind`, `category`, `retryable` and `correlationId` are " +
+    "extension members; branch on `kind` or `category` and `retryable`, never on `title` or `detail`.",
+  required: ["type", "title", "status", "code", "kind", "category", "retryable"],
+  properties: {
+    type: {
+      type: "string",
+      format: "uri",
+      description: `The docs link of the code: ${PROBLEM_DOCS}#<code>.`,
     },
+    title: { type: "string", description: "The kind's fixed short summary." },
+    status: { type: "integer", description: "The HTTP status of the answer." },
+    detail: { type: "string" },
+    instance: { type: "string", description: "The request path the refusal answered." },
+    code: { type: "string", description: "The snake_case refusal code." },
+    kind: { type: "string", enum: Enum.values(ErrorKind) },
+    category: {
+      type: "string",
+      enum: [...new Set(Enum.values(ErrorKind).map((kind) => Enum.meta(ErrorKind, kind).category))],
+    },
+    retryable: { type: "boolean" },
+    details: { type: "object" },
+    fieldErrors: { type: "object", additionalProperties: { type: "string" } },
+    correlationId: {
+      type: "string",
+      description: "The call's id, also in the `x-request-id` header.",
+    },
+    action: { type: "string" },
   },
 };
+
+/** One shared response per kind (`NotFound`, …), its status's description the kind's title. */
+const PROBLEM_RESPONSES: Record<string, Json> = Object.fromEntries(
+  KIND_ROWS.map((row) => [
+    pascalCase(row.kind),
+    {
+      description: `${row.title}: a refusal of kind \`${row.kind}\`.`,
+      content: {
+        [PROBLEM_CONTENT_TYPE]: { schema: { $ref: `#/components/schemas/${PROBLEM_SCHEMA}` } },
+      },
+    },
+  ]),
+);
+
+/** The refusal responses of every operation, keyed by status. */
+const REFUSALS: Record<string, Json> = Object.fromEntries(
+  KIND_ROWS.map((row) => [
+    String(row.status),
+    { $ref: `#/components/responses/${pascalCase(row.kind)}` },
+  ]),
+);
 
 /**
  * The `openapi.json` of `manifest`.
@@ -158,7 +205,7 @@ export function openApiOf(manifest: StackraManifest): OpenApiDocument {
               },
             }
           : { "204": { description: "No Content" } }),
-      default: { $ref: "#/components/responses/Refusal" },
+      ...REFUSALS,
     };
     paths[path] = { ...paths[path], [method]: operation };
   }
@@ -172,10 +219,13 @@ export function openApiOf(manifest: StackraManifest): OpenApiDocument {
     },
     paths,
     components: {
-      schemas: Object.fromEntries(
-        Object.entries(schemas).map(([name, schema]) => [name, rehome(schema)]),
-      ),
-      responses: { Refusal: REFUSAL },
+      schemas: {
+        ...Object.fromEntries(
+          Object.entries(schemas).map(([name, schema]) => [name, rehome(schema)]),
+        ),
+        [PROBLEM_SCHEMA]: PROBLEM,
+      },
+      responses: PROBLEM_RESPONSES,
     },
   };
 }

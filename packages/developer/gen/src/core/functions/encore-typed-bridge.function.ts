@@ -12,7 +12,10 @@
  *          grants (STA-3274); the output is answered with `serveTypedCall`'s `Cache-Control` value in its
  *          `cacheControl` field, which the endpoint's answer type declares as `Header<"Cache-Control">`, so Encore sends
  *          it as the header (ADR 0325 rule 22: `private, no-store` for every authenticated answer); a refusal is thrown
- *          as Encore's `APIError`, its code from `ENCORE_ERROR_CODES` and the error envelope as its details.
+ *          as Encore's `APIError`, its code from `ENCORE_ERROR_CODES`, its message the refusal code and its RFC 9457
+ *          problem details (with the call's correlation id) as its details, which `fromProblem` lifts back out on the
+ *          client; an error that is not a refusal is reported once to `app.reporter` with the correlation id and
+ *          thrown as the `internal` problem, never as itself (ADR 0232 amendment of 2026-12-09).
  * Boundary: pure; writes text only. The generated function reads no credential header and no tenant header: the
  *           actor and its tenant come only from the auth data the app's auth handler returned, which Encore runs
  *           before the endpoint (`auth: true`), or whenever a credential is presented (`auth: false`). The one
@@ -21,7 +24,8 @@
  * Runtime: isomorphic
  * Governing contract: ADR 0237 (STA-2934 note: typed endpoints behind the app's auth handler); ADR 0098 (the actor
  *                     from the credential); ADR 0295 (decision 8: the adapters reach the member through `handlers`);
- *                     ADR 0327 (decision 7 and its amendment of 2026-12-05: the served call's scope, STA-3274).
+ *                     ADR 0327 (decision 7 and its amendment of 2026-12-05: the served call's scope, STA-3274); ADR
+ *                     0232 (decision 8 and the amendment of 2026-12-09: report once, problem details).
  */
 import type { MemberIR } from "#core/types/member-ir.type";
 
@@ -111,11 +115,15 @@ export function encoreTypedBridge(ir: MemberIR): {
       "      // serveTypedCall resolves a signed-in caller's scope over this container (STA-3274).",
       "      container,",
       "      execute: (verified, served) => call.execute(container, input, verified, request, served, callId),",
+      "      // Every problem names the call's id; an unexpected error is reported once and answered `internal`.",
+      "      correlationId: callId,",
+      "      reporter: app.reporter,",
       "    }),",
       "  );",
       "  // ADR 0325 r22: the answer's Cache-Control, which the answer type declares as an Encore header field.",
       "  if (answer.ok) return { ...(answer.output as object | undefined), cacheControl: answer.cacheControl } as Output;",
-      '  throw new APIError(answer.code as ErrCode, String(answer.envelope["code"]), undefined, { ...answer.envelope });',
+      "  // The problem details (RFC 9457 members plus the ADR 0140 envelope) ride in the APIError's details.",
+      "  throw new APIError(answer.code as ErrCode, answer.envelope.code, undefined, { ...answer.envelope });",
       "}",
       "",
     ],

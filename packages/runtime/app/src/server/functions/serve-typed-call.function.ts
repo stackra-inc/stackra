@@ -11,11 +11,15 @@
  *          differs from the one the edge signed, resolve a signed-in caller's scope (`servedCallOptions` over the shared
  *          `resolveCallerScope`, STA-3274), run the call, and answer its output as JSON data with the
  *          `Cache-Control` value the generated adapter sends as its `Header<"Cache-Control">` field, or a refusal as
- *          Encore's error code with the raw adapter's status and the error envelope.
+ *          Encore's error code with the raw adapter's status and the refusal's RFC 9457 problem details (`problemOf`,
+ *          with the call's correlation id), which the adapter throws as the `APIError`'s details. Given a
+ *          `reporter`, an error that is not a refusal is reported once, with the correlation id, and answered as the
+ *          `internal` problem, as the raw adapter's `answerFailure` does (ADR 0232 amendment of 2026-12-09).
  * Boundary: never reads a credential: the auth data comes only from Encore's auth handler (`getAuthData()`), so the
  *           tenant is the one that handler resolved, never a body field, a path parameter or a header. A guard failure
  *           and a missing actor are one generic `request_refused` (401 or 403) that names no check, like the raw
- *           adapter; a rate-limited refusal keeps its envelope (429). Any other error propagates for Encore (500). No
+ *           adapter; a rate-limited refusal keeps its problem details (429). Any other error is reported and answered
+ *           `internal` when the adapter passes its `reporter`, and propagates for Encore (500) when it does not. No
  *           user token is held for forwarding: the credential was verified by the host's handler, not
  *           `CallAuthenticator`, so ADR 0209's forwarding never starts here. The request is marked in
  *           `TYPED_EDGE_REQUESTS` before the guards run, so the edge guard verifies the Worker's header-only signature
@@ -36,9 +40,10 @@
  *                     order; STA-2946 note: header-only signing for typed routes); ADR 0457 (request guards); ADR 0098 (the actor from the credential); ADR 0140.
  */
 import { kindOf } from "@stackra/container";
-import { ActorKind, actingScopeId, Enum, mintPublicId } from "@stackra/contracts";
+import { ActorKind, actingScopeId, mintPublicId } from "@stackra/contracts";
 import type { Actor } from "@stackra/contracts";
-import { ErrorKind, isRefusal, RateLimitedError } from "@stackra/errors";
+import { ErrorKind, isRefusal, problemOf, RateLimitedError } from "@stackra/errors";
+import type { ProblemSource, Refusal } from "@stackra/errors";
 
 import { ENCORE_ERROR_CODES } from "#server/constants/encore-error-codes.constant";
 import { TYPED_EDGE_REQUESTS } from "#server/constants/typed-edge-requests.constant";
@@ -58,18 +63,27 @@ const ON_BEHALF_OF_HEADER = "stackra-on-behalf-of";
 /** The `Cache-Control` of an anonymous answer no rule makes private: a typed endpoint states no cache profile. */
 const NO_STORE = "no-store";
 
-/** The one answer of a refused call: no detail on which check failed. */
-function refused(status: 401 | 403): TypedCallAnswer {
+/**
+ * The answer of a refusal, or of a refusal source a transport raises without an instance: its kind's Encore code and
+ * the problem details (status, title and docs link from the one error table) with the call's correlation id.
+ */
+function answerOf(
+  source: Refusal | ProblemSource,
+  correlationId: string | undefined,
+): TypedCallAnswer {
+  const problem = problemOf(source, correlationId === undefined ? {} : { correlationId });
   return {
     ok: false,
-    code: status === 401 ? "unauthenticated" : "permission_denied",
-    status,
-    envelope: {
-      code: "request_refused",
-      category: status === 401 ? "unauthenticated" : "forbidden",
-      retryable: false,
-    },
+    code: ENCORE_ERROR_CODES[problem.kind],
+    status: problem.status,
+    envelope: problem,
   };
+}
+
+/** The one answer of a refused call: no detail on which check failed, and no correlation id either. */
+function refused(status: 401 | 403): TypedCallAnswer {
+  const kind = status === 401 ? ErrorKind.Unauthenticated : ErrorKind.Forbidden;
+  return answerOf({ kind, code: "request_refused", retryable: false }, undefined);
 }
 
 /** Whether `authData` holds a field that marks an API key, or a credential carrying scopes or a sandbox flag. */
@@ -100,37 +114,44 @@ function wireOf(value: unknown): unknown {
   return JSON.parse(JSON.stringify(value)) as unknown;
 }
 
-/** The answer of a refusal: its kind's Encore code and status, and its envelope. */
-function answerOf(refusal: {
-  readonly kind: ErrorKind;
-  toEnvelope: () => object;
-}): TypedCallAnswer {
-  return {
-    ok: false,
-    code: ENCORE_ERROR_CODES[refusal.kind],
-    status: Enum.meta(ErrorKind, refusal.kind).httpStatus,
-    envelope: { ...refusal.toEnvelope() },
-  };
-}
-
 /**
  * Runs one call of a typed Encore endpoint through the guards, the verified actor and the call itself.
  *
- * @throws a non-refusal error of a guard or the call (as a rejection), for Encore's 500; a TypeError when the call
- *         answers a stream or a `Response`, which a typed endpoint cannot send.
+ * @throws a non-refusal error of a guard or the call (as a rejection), for Encore's 500, when no `reporter` is given;
+ *         a TypeError when the call answers a stream or a `Response`, which a typed endpoint cannot send.
  * @example
  * const answer = await serveTypedCall({ request, actor, anonymous: false, action, guard, execute });
  * if (!answer.ok) throw new APIError(answer.code as ErrCode, String(answer.envelope["code"]), undefined, answer.envelope);
  */
 export async function serveTypedCall(options: TypedCallOptions): Promise<TypedCallAnswer> {
-  const { request } = options;
+  const { reporter } = options;
+  if (reporter === undefined) return serve(options);
+  try {
+    return await serve(options);
+  } catch (error) {
+    // Reported once here, with the id the client holds; the client reads the `internal` problem, never the error.
+    try {
+      reporter.report(
+        error,
+        options.correlationId === undefined ? {} : { correlationId: options.correlationId },
+      );
+    } catch {
+      // a reporter never throws; if one does, the client still gets its answer
+    }
+    return answerOf({ kind: ErrorKind.Internal }, options.correlationId);
+  }
+}
+
+/** The call itself: guards, actor, scope, execution, in the fixed order. */
+async function serve(options: TypedCallOptions): Promise<TypedCallAnswer> {
+  const { request, correlationId } = options;
   // Encore parsed the body, so the edge guard may check this request by the header-only signature (STA-2946).
   TYPED_EDGE_REQUESTS.add(request);
   try {
     await options.guard(request);
   } catch (error) {
     if (!isRefusal(error)) throw error;
-    if (isRefusal(error, RateLimitedError)) return answerOf(error);
+    if (isRefusal(error, RateLimitedError)) return answerOf(error, correlationId);
     return refused(error.kind === ErrorKind.Unauthenticated ? 401 : 403);
   }
 
@@ -178,7 +199,7 @@ export async function serveTypedCall(options: TypedCallOptions): Promise<TypedCa
     );
   } catch (error) {
     if (!isRefusal(error)) throw error;
-    return answerOf(error);
+    return answerOf(error, correlationId);
   }
   if (output instanceof ReadableStream || output instanceof Response)
     throw new TypeError(

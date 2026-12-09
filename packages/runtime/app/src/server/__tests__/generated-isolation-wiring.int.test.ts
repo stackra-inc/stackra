@@ -41,6 +41,7 @@ import { ActorKind, Realm } from "@stackra/contracts";
 import type { Actor, PublicId, ScopeRef } from "@stackra/contracts";
 import { Database } from "@stackra/database";
 import { usePostgres } from "@stackra/database/testing";
+import type { ProblemDetails } from "@stackra/errors";
 import { generate } from "@stackra/gen/node";
 import { GrantedScopes, ScopeResolver } from "@stackra/scope/contracts";
 import { afterAll, beforeAll, describe, expect, it } from "@stackra/testing";
@@ -319,7 +320,7 @@ describe("the generated isolation and access wiring on Postgres", () => {
     header?: string,
   ): Promise<{
     readonly status: number;
-    readonly envelope?: Record<string, unknown>;
+    readonly envelope?: ProblemDetails;
     readonly scope?: ScopeRef;
   }> =>
     app.handlers.run(async (bound) => {

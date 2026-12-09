@@ -4,21 +4,23 @@
  *          input, puts the rest in the query string (`GET`) or a JSON body, sends the caller's Idempotency-Key, the
  *          call's scope path (in the configured scope header, over the session's) and device order (`DEVICE_ORDER`
  *          headers), and resolves the answer decoded by the output schema, or rejects with the decoded refusal or a
- *          `TransportError`.
+ *          `TransportError`. A refusal body is read with `fromProblem` of `@stackra/errors`: RFC 9457 problem
+ *          details, an older producer's ADR 0140 envelope, or Encore's typed `{ code, message, details }` all decode
+ *          to the same refusal, which keeps the problem (docs link, status, correlation id) as `problem`.
  * Boundary: internal to the HTTP transport driver and the public clients; not exported from an entry. A queued call
  *           sends `Prefer: respond-async` (RFC 7240) and reads no answer body. A query-string value that is not text,
  *           a number or a boolean is sent as JSON. A request naming a bare principal in `onBehalfOf` is refused: a
  *           service call proves its user with the user's own token, which the service's session puts in the headers
  *           with the service token (ADR 0209, amendment of 2026-11-07), never with an id. A caller's abort rejects
- *           with the platform's abort error.
+ *           with the platform's abort error. A body that is not JSON (a proxy's HTML 502) is a `TransportError` with
+ *           the status, never a `SyntaxError`.
  * Runtime: isomorphic
- * Governing contract: ADR 0140 (envelope); ADR 0142 (transport through drivers); ADR 0138 (Idempotency-Key); ADR 0338
+ * Governing contract: ADR 0140 (envelope); ADR 0232 (amendment of 2026-12-09: problem details, `fromProblem`); ADR 0142 (transport through drivers); ADR 0138 (Idempotency-Key); ADR 0338
  *                     (decision 1: device order); ADR 0260 (2026-10-26 note: scope of a dynamic key); the HTTP
  *                     conventions rule.
  */
 import { HttpMethod } from "@stackra/contracts";
-import { isRefusal } from "@stackra/errors";
-import type { ErrorEnvelope } from "@stackra/errors";
+import { fromProblem, isRefusal } from "@stackra/errors";
 import { RequestTimedOutError, TRANSPORT_HEADERS } from "@stackra/transport";
 import type { Transport } from "@stackra/transport";
 
@@ -49,16 +51,6 @@ interface HttpCallOptions {
 /** A plain JSON object. */
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-/** Whether `body` has the required fields of an error envelope. */
-function isErrorEnvelope(body: unknown): body is ErrorEnvelope {
-  return (
-    isRecord(body) &&
-    typeof body["code"] === "string" &&
-    typeof body["category"] === "string" &&
-    typeof body["retryable"] === "boolean"
-  );
 }
 
 /** The JSON body of `response`, or `undefined` when it has none or it is not JSON. */
@@ -153,7 +145,9 @@ export async function httpCall(request: ClientRequest, options: HttpCallOptions)
 
   const answer = await readJson(response);
   if (!response.ok) {
-    if (isErrorEnvelope(answer)) throw decodeRefusal({ action: request.key, ...answer });
+    // Problem details, an older envelope, or Encore's typed error body: one decoded refusal (STA-3952).
+    const problem = fromProblem(answer, { status: response.status });
+    if (problem !== undefined) throw decodeRefusal({ action: request.key, ...problem });
     throw TransportError.create({ reason: TransportFailure.Response, status: response.status });
   }
   if (options.queue === true) return undefined;

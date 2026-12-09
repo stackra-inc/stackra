@@ -7,7 +7,9 @@
  *          the signed one is the generic 403; a request that fails a guard never reaches the call (generic 401 or
  *          403, naming no check), an edge-signed body is refused since a typed call has none, and a rate-limited guard
  *          keeps its 429 envelope; `credentials: "ignore"` drops the auth data; a refusal of the call is its kind's
- *          Encore code, status and envelope; the output is JSON data; a non-refusal error propagates; a stream output
+ *          Encore code, status and problem details with the call's correlation id; the output is JSON data; a
+ *          non-refusal error propagates, or, given a reporter, is reported once and answered as the `internal`
+ *          problem (STA-3952); a stream output
  *          is a TypeError; an edge-signed typed POST runs by the header-only signature in its signed tenant, and a
  *          replayed or tenant-moved one is the generic 401 (STA-2946); no user token is held for forwarding; every
  *          authenticated answer is `private, no-store` (ADR 0325 rule 22) and an anonymous one `no-store`; a presented
@@ -28,7 +30,13 @@ import { Action } from "@stackra/actions";
 import type { Container } from "@stackra/container";
 import { ActorKind, Enum, Realm } from "@stackra/contracts";
 import type { Actor } from "@stackra/contracts";
-import { ErrorKind, RateLimitedError, Refusal } from "@stackra/errors";
+import {
+  ErrorKind,
+  MemoryErrorReporterDriver,
+  problemOf,
+  RateLimitedError,
+  Refusal,
+} from "@stackra/errors";
 import { describe, expect, it } from "@stackra/testing";
 import { vi } from "vitest";
 
@@ -212,7 +220,7 @@ describe(serveTypedCall, () => {
 
   it("refuses a call with no actor with the generic 401 unless it lists the anonymous actor", async () => {
     const { options: call, execute } = options({ actor: undefined });
-    expect(await serveTypedCall(call)).toEqual({
+    expect(await serveTypedCall(call)).toMatchObject({
       ok: false,
       code: "unauthenticated",
       status: 401,
@@ -274,7 +282,7 @@ describe(serveTypedCall, () => {
       request: await forwarded("", SCOPE_B),
       guard: (request) => guard.check(request),
     });
-    expect(await serveTypedCall(call)).toEqual({
+    expect(await serveTypedCall(call)).toMatchObject({
       ok: false,
       code: "permission_denied",
       status: 403,
@@ -345,7 +353,7 @@ describe(serveTypedCall, () => {
       },
     });
     const answer = await serveTypedCall(call);
-    expect(answer).toEqual({
+    expect(answer).toMatchObject({
       ok: false,
       code: "permission_denied",
       status: 403,
@@ -393,12 +401,50 @@ describe(serveTypedCall, () => {
         throw OrderLockedError.create();
       },
     });
-    expect(await serveTypedCall(call)).toEqual({
+    expect(await serveTypedCall(call)).toMatchObject({
       ok: false,
       code: "aborted",
       status: 409,
       envelope: { code: "order_locked", category: "conflict", retryable: false },
     });
+  });
+
+  it("answers a refusal as problem details carrying the call's correlation id (STA-3952)", async () => {
+    const { options: call } = options({
+      correlationId: "req_typed",
+      execute: async () => {
+        throw OrderLockedError.create();
+      },
+    });
+    const answer = await serveTypedCall(call);
+    expect(answer).toEqual({
+      ok: false,
+      code: "aborted",
+      status: 409,
+      envelope: problemOf(OrderLockedError.create(), { correlationId: "req_typed" }),
+    });
+  });
+
+  it("reports a non-refusal error once and answers the internal problem, given a reporter (STA-3952)", async () => {
+    const bug = new Error("bug: password=hunter2");
+    const reporter = new MemoryErrorReporterDriver();
+    const { options: call } = options({
+      correlationId: "req_bug",
+      reporter,
+      execute: async () => {
+        throw bug;
+      },
+    });
+    const answer = await serveTypedCall(call);
+    expect(answer).toEqual({
+      ok: false,
+      code: "internal",
+      status: 500,
+      envelope: problemOf({ kind: ErrorKind.Internal }, { correlationId: "req_bug" }),
+    });
+    expect(JSON.stringify(answer)).not.toContain("hunter2");
+    expect(reporter.errors).toEqual([bug]);
+    expect(reporter.contexts).toEqual([{ correlationId: "req_bug" }]);
   });
 
   it("propagates a non-refusal error of the call", async () => {
@@ -489,7 +535,7 @@ describe(serveTypedCall, () => {
     for (const [carried, authData] of Object.entries(marked))
       for (const anonymous of [false, true]) {
         const { options: call, execute } = options({ authData, anonymous });
-        expect({ carried, anonymous, answer: await serveTypedCall(call) }).toEqual({
+        expect({ carried, anonymous, answer: await serveTypedCall(call) }).toMatchObject({
           carried,
           anonymous,
           answer: {
@@ -547,7 +593,7 @@ describe(serveTypedCall, () => {
       authData: undefined,
       anonymous: true,
     });
-    expect(await serveTypedCall(call)).toEqual({
+    expect(await serveTypedCall(call)).toMatchObject({
       ok: false,
       code: "unauthenticated",
       status: 401,

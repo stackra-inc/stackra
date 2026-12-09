@@ -25,7 +25,8 @@
  *            and the channel logger over the OTLP log reporter do) are flushed
  *            through `ctx.waitUntil`, because a Worker's timers and sends stop once its invocation ends: without it the
  *            spans, metrics and reports of a call would wait for a timer that never fires.
- * Boundary: nothing a request or message carries can crash the isolate: `fetch` answers the ADR 0140 envelope
+ * Boundary: nothing a request or message carries can crash the isolate: `fetch` answers RFC 9457 problem details
+ *           (the ADR 0140 envelope plus `type`, `title`, `status` and `kind`, ADR 0232 amendment of 2026-12-09)
  *           (`answerFailure`: a refusal its status, anything else reported once and 500 `internal`), `queue` reports a
  *           throw and retries every message the handler did not settle, `scheduled` reports a throw and rethrows so the
  *           runtime records the failed firing. A path no route serves is 404 `not_found`; a path served under another
@@ -48,7 +49,6 @@ import { ENVIRONMENT_VARIABLE, readEnvironment } from "@stackra/config";
 import type { PlatformEnvironment, StackraEnvironment } from "@stackra/config";
 import type { Container, Wiring } from "@stackra/container";
 import {
-  Enum,
   HealthIndicator,
   Logger,
   Metrics,
@@ -58,7 +58,14 @@ import {
   withTelemetryContext,
 } from "@stackra/contracts";
 import type { TraceCarrier } from "@stackra/contracts";
-import { ErrorKind, isRefusal, RateLimitedError } from "@stackra/errors";
+import {
+  ErrorKind,
+  isRefusal,
+  problemOf,
+  problemResponse,
+  RateLimitedError,
+  TransportCode,
+} from "@stackra/errors";
 import type { ErrorReporter } from "@stackra/errors/contracts";
 
 import { BearerConfig } from "#config/bearer.config";
@@ -202,39 +209,26 @@ function stamped(response: Response, header: string, version: string | undefined
   return answer;
 }
 
-/** The ADR 0140 envelope of a path no route serves (404) or serves under another method only (405). */
+/**
+ * The problem details of a path no route serves (404 `not_found`) or serves under another method only (405
+ * `method_not_allowed` with `Allow`), both from the one error table (ADR 0232 amendment of 2026-12-09).
+ */
 function unrouted(status: 404 | 405, correlationId: string, allow: readonly string[]): Response {
-  if (status === 404) {
-    const meta = Enum.meta(ErrorKind, ErrorKind.NotFound);
-    return Response.json(
-      {
-        code: ErrorKind.NotFound,
-        category: meta.category,
-        retryable: meta.retryable,
-        correlationId,
-      },
-      { status },
-    );
-  }
-  return Response.json(
-    { code: "method_not_allowed", category: "validation", retryable: false, correlationId },
-    { status, headers: { allow: allow.join(", ") } },
-  );
+  if (status === 404)
+    return problemResponse(problemOf({ kind: ErrorKind.NotFound }, { correlationId }));
+  return problemResponse(problemOf(TransportCode.MethodNotAllowed, { correlationId }), {
+    headers: { allow: allow.join(", ") },
+  });
 }
 
 /** The answer of a guard's refusal on an upgrade request: as `serveGuardedCall` answers one, with no detail. */
 function refusedUpgrade(error: unknown, correlationId: string): Response {
   if (!isRefusal(error)) throw error;
   if (isRefusal(error, RateLimitedError)) return answerRefusal(error, correlationId);
-  const status = error.kind === ErrorKind.Unauthenticated ? 401 : 403;
-  return Response.json(
-    {
-      code: "request_refused",
-      category: status === 401 ? "unauthenticated" : "forbidden",
-      retryable: false,
-    },
-    { status },
-  );
+  // One generic refusal that names no check: the kind gives 401 or 403 (and its title), nothing else.
+  const kind =
+    error.kind === ErrorKind.Unauthenticated ? ErrorKind.Unauthenticated : ErrorKind.Forbidden;
+  return problemResponse(problemOf({ kind, code: "request_refused", retryable: false }));
 }
 
 /** Whether `request` asks for a WebSocket upgrade. */
