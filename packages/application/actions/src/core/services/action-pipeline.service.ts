@@ -73,7 +73,8 @@
  *                     audit in the unit of work); ADR 0215 and owner round 3 item 18 (reserve-then-commit); STA-813
  *                     (an unbound approval step does not run); ADR 0406
  *                     (step-up assurance); STA-1277 (the area bucket sized by `RateLimitBudget`, a value entitlement);
- *                     STA-1588 (the default action buckets); ADR 0213 (decision 2: a scope's rate-limit caps, through
+ *                     STA-1588 (the default action buckets); ADR 0217 (amendment of 2026-12-09: an anonymous caller is
+ *                     keyed by its network, STA-3968); ADR 0213 (decision 2: a scope's rate-limit caps, through
  *                     `RateLimitCapSource`, are settings);
  *                     ADR 0456 (decisions 1 and 2: the request origin, an integration event without a model); STA-1380
  *                     (event ids from @stackra/contracts' `mintPublicId`); STA-1477 (the (app, scope) area key, the
@@ -107,6 +108,7 @@ import {
   Logger,
   MeterKind,
   mintPublicId,
+  networkKeyOf,
   RateLimitCapSource,
   type TraceAttributes,
   Tracer,
@@ -1215,7 +1217,13 @@ export class ActionPipeline {
    * the refusing bucket's numbers and, when an `EventOutbox` is bound, writes one `count` usage event on
    * `RATE_LIMITED_METER` ("limits are metered"). When a `RateLimitCapSource` is bound, each bucket's numbers are the
    * lower of its own and the scope's caps (the scope's settings), so an operator lowers a scope's limits without a
-   * deploy; a failed caps read fails the call, never lets it through unlimited.
+   * deploy; a failed caps read fails the call, never lets it through unlimited. An anonymous caller is keyed by its
+   * network (`networkKeyOf` of the call's client address, an IPv6 `/64` as one, hashed), never by its actor id, which
+   * is minted afresh for a caller that drops its visitor token (STA-3968): its `by: "principal"` bucket is its
+   * network's, its `by: "tenant"` and per-scope buckets are the tenant's for its network (so one client cannot spend a
+   * storefront's whole anonymous quota), and its area bucket's app is its network when no origin names one. An
+   * anonymous call with no client address (an adapter that names none) shares one `unknown` network, so it is limited
+   * rather than let through unlimited.
    */
   private async limit(call: Call): Promise<void> {
     const { descriptor, options, at } = call;
@@ -1225,8 +1233,22 @@ export class ActionPipeline {
         throw new Error(`${descriptor.key} declares a rateLimit, so bind a RateLimitStore driver`);
       return;
     }
-    const holder = descriptor.scopeId ?? descriptor.actor.id;
-    const app = descriptor.origin?.id ?? descriptor.actor.id;
+    const address = call.request.client?.address;
+    // The store sees a hash, never the address (CallClient goes to no port); an IPv6 /64 is one network (STA-3968).
+    // shortcut: an unsalted SHA-256, which an IPv4 brute force reverses; key it with a secret if the store is shared.
+    const network =
+      address === undefined ? undefined : `net:${await fingerprintOf(networkKeyOf(address))}`;
+    const anonymous = descriptor.actor.kind === ActorKind.Anonymous;
+    // Who an anonymous caller is for its buckets: its network, never its actor id, which a caller without a visitor
+    // token gets minted afresh on every call (STA-3968).
+    const caller = anonymous ? (network ?? "net:unknown") : descriptor.actor.id;
+    // A tenant's bucket: every authenticated caller of the tenant shares it; an anonymous one shares it only with its
+    // own network, so one client cannot spend a storefront's whole anonymous quota (STA-3968).
+    const holder =
+      anonymous && descriptor.scopeId !== undefined
+        ? `${descriptor.scopeId}:${caller}`
+        : (descriptor.scopeId ?? caller);
+    const app = descriptor.origin?.id ?? caller;
     const areaKey = `area:${descriptor.area}:${app}${descriptor.scopeId === undefined ? "" : `:${descriptor.scopeId}`}`;
     const takes: [key: string, bucket: RateLimitBucket][] = [];
     const config = this.optional(RateLimitConfig);
@@ -1257,7 +1279,7 @@ export class ActionPipeline {
       // Either form of `rateLimit` (`{ perMinute }` or `{ max, windowSeconds }`, STA-3604) is one bucket; the key does not
       // name the window, so changing an action's window keeps its callers' current buckets.
       takes.push([
-        `action:${descriptor.key}:${by}:${by === "tenant" ? holder : descriptor.actor.id}`,
+        `action:${descriptor.key}:${by}:${by === "tenant" ? holder : caller}`,
         actionRateLimitBucket(own),
       ]);
     } else if (fallback !== undefined) {
@@ -1267,12 +1289,9 @@ export class ActionPipeline {
         `action:${descriptor.key}:scope:${holder}`,
         { capacity: perScope, tokensPerSecond: perScope / 60 },
       ]);
-      const address = call.request.client?.address;
-      // The store sees a hash, never the address (CallClient goes to no port).
-      // shortcut: an unsalted SHA-256, which an IPv4 brute force reverses; key it with a secret if the store is shared.
-      if (address !== undefined)
+      if (network !== undefined)
         takes.push([
-          `action:${descriptor.key}:address:${await fingerprintOf(address)}`,
+          `action:${descriptor.key}:address:${network}`,
           { capacity: perAddress, tokensPerSecond: perAddress / 60 },
         ]);
     }

@@ -12,7 +12,8 @@
  *          - the machine identities with their roles (`member` by default);
  *          - the secrets that apply to the environment (no `environments` list, or one naming it), in name order,
  *            plus the tenant root key ring (`tenant-root-keys`) when the environment selects `@stackra/tenancy`'s
- *            `secret` KeyProvider or a member binds its secret (`rootKeyRingSecretOf`, ADR 0188);
+ *            `secret` KeyProvider or a member binds its secret (`rootKeyRingSecretOf`, ADR 0188), and the visitor signing
+ *            key and its rotation slot (`VISITOR_SIGNING_SECRETS`, STA-3968) unless the section declares them;
  *          - the Secrets Store copies: each declared secret a Worker member binds through `service.secretsStore`, under
  *            its store name for the environment (`secretsStoreNamesOf`).
  * Boundary: pure; names only, never a value. Consumers and `from` sources use the same vault environment, since every
@@ -20,10 +21,11 @@
  *           store copy (`runway validate` reports it); an invalid store name throws, as the deploy's binding would.
  * Runtime: isomorphic
  * Governing contract: ADR 0525 (amendment of 2026-12-09); ADR 0542 (decision 8); ADR 0544 (decision 7: data logins
- *                     in the vault); STA-3796; STA-3858.
+ *                     in the vault); STA-3796; STA-3858; STA-3968 (the visitor signing key).
  */
 import { CLOUDFLARE_WORKERS_SETTINGS_SCHEMA } from "#core/constants/cloudflare-workers-settings-schema.constant";
 import { VAULT_DEFAULTS } from "#core/constants/vault-defaults.constant";
+import { VISITOR_SIGNING_SECRETS } from "#core/constants/visitor-signing-secrets.constant";
 import { SecretFormat } from "#core/enums/secret-format.enum";
 import { parseDataDatabase } from "#core/functions/parse-data-database.function";
 import { secretsStoreNamesOf } from "#core/functions/secrets-store-names-of.function";
@@ -119,7 +121,7 @@ export function vaultLayoutOf(root: RootRunway, environment: string): VaultLayou
       : secretsStoreNamesOf(store, environment, member).map(({ binding }) => binding);
   });
   const rootKeyRing = rootKeyRingSecretOf(root, environment, bound);
-  const secrets: VaultSecretSpec[] =
+  let secrets: VaultSecretSpec[] =
     rootKeyRing === undefined || declaredSecrets.some((spec) => spec.name === rootKeyRing)
       ? declaredSecrets
       : [
@@ -134,6 +136,21 @@ export function vaultLayoutOf(root: RootRunway, environment: string): VaultLayou
             consumers: [],
           },
         ].toSorted((a, b) => a.name.localeCompare(b.name));
+  // The visitor signing key and its rotation slot (STA-3968): every product's services read them, so each is added
+  // unless the section declares it (with its own format, folder or environments), and `runway vault ensure` makes it
+  // once. Without the key every anonymous call would be a new visitor.
+  const visitorSecrets: VaultSecretSpec[] = VISITOR_SIGNING_SECRETS.filter(
+    ({ name }) => !(vault.secrets ?? {})[name],
+  ).map(({ name, generate, comment }) => ({
+    name,
+    location: at({ project }),
+    generate,
+    comment,
+    scope: "product" as const,
+    consumers: [],
+  }));
+  if (visitorSecrets.length > 0)
+    secrets = [...secrets, ...visitorSecrets].toSorted((a, b) => a.name.localeCompare(b.name));
   const declared = new Set(secrets.map((secret) => secret.name));
   const stores: VaultStoreCopy[] = members
     .toSorted(([a], [b]) => a.localeCompare(b))

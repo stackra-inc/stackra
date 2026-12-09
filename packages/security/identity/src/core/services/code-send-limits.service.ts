@@ -22,6 +22,7 @@
  */
 import type { RateLimitBucket, RateLimitStore } from "@stackra/actions/contracts";
 import { Service } from "@stackra/container";
+import { networkKeyOf } from "@stackra/contracts";
 import type { Clock, Logger } from "@stackra/contracts";
 import { RateLimitedError } from "@stackra/errors";
 
@@ -30,7 +31,6 @@ import { CodeSendTier } from "#contracts/enums/code-send-tier.enum";
 import { CODE_SEND_BRAKE } from "#core/constants/code-send-brake.constant";
 import { CODE_SEND_LIMITED } from "#core/constants/code-send-limited.constant";
 import { CODE_SEND_LIMITS_UNAVAILABLE } from "#core/constants/code-send-limits-unavailable.constant";
-import { networkKeyOf } from "#core/functions/network-key-of.function";
 import type { CodeSendRequest } from "#core/types/code-send-request.type";
 
 /** The prefix of every counter key this service writes. */

@@ -107,6 +107,10 @@ describe(RunwaySecretsEnsureCommand, () => {
     expect(asked).toEqual([{ steps: ["secrets"], dryRun: false }]);
     expect(result.exitCode).toBe(1);
     expect(output).toContain("billing/staging:/runtime/IDENTITY_LOGIN_DIRECTORY_KEY");
-    expect(vault.secretKeys("billing")).toEqual(["staging:/runtime/STACKRA_VISITOR_SIGNING_KEY"]);
+    // the visitor key's rotation slot is made too, though the runway declares only the key (STA-3968)
+    expect(vault.secretKeys("billing")).toEqual([
+      "staging:/runtime/STACKRA_VISITOR_SIGNING_KEY",
+      "staging:/runtime/STACKRA_VISITOR_SIGNING_KEY_PREVIOUS",
+    ]);
   });
 });

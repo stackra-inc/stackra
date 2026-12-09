@@ -1,7 +1,40 @@
 ---
 title: "0217 — API surfaces: MCP first plus REST, SDKs and rate limits"
-description: "Accepted, amended by 0274, 0278, 0294, 0348 · 2026-10-20 · noted 2026-10-26 (STA-1254)"
+description: "Accepted, amended by 0274, 0278, 0294, 0348 · 2026-10-20 · noted 2026-10-26 (STA-1254) · amended 2026-12-09 (STA-3968: anonymous callers keyed by address)"
 ---
+
+<Note>
+  Amended 2026-12-09 (STA-3968, security), for decision 2. An anonymous caller is limited by its
+  network address, never by its actor id. An anonymous call with no visitor token gets a new actor
+  id on every call, so buckets keyed by that id never refused it, and a declared `rateLimit` on a
+  sign-in or waitlist action did not bind. Now:
+
+1. **The client address is always filled.** The generated adapters hand the call its client: an
+   address an edge Worker signed (`stackra-forwarded-client`, HMAC-SHA256 under the services' edge
+   signing keys of [0437](/adr/0437-the-edge-worker-its-kv-copy-and-the-server-checks) decision 4, at most 60
+   seconds old), else the header the host's own proxy writes (`HttpConfig.clientAddressHeader`,
+   empty by default), else the transport's peer (the socket on Node, `CF-Connecting-IP` on
+   Workers). A raw client header is never trusted. The old forwarded name `Stackra-Visitor` was
+   the visitor-token header `stackra-visitor` in another case; it is still read for one release,
+   only when it holds a signed address, and a repository check refuses two header names that are
+   equal case-insensitively.
+2. **Anonymous buckets are keyed by network.** The key is the address (an IPv6 `/64` as one
+   network), hashed. `by: "principal"` is the network for an anonymous caller; `by: "tenant"` and
+   the default per-scope bucket are the tenant's for that network, so one client cannot spend a
+   storefront's whole anonymous quota. An anonymous call with no address shares one bucket and is
+   never unlimited. An authenticated caller's buckets are unchanged, and the area bucket stays the
+   (app, tenant) bucket, its app the network when no origin names one.
+3. **The visitor key is provisioned.** Runway makes `STACKRA_VISITOR_SIGNING_KEY` and its rotation
+   slot in every environment that has a `vault` section, and `runway validate` refuses a
+   declaration that leaves a deployed environment out. The key keeps a guest's records (a cart)
+   with it; it is not what limits it.
+
+Enforcement: the action pipeline tests (20 anonymous calls without a visitor token to a
+five-a-minute action are refused after five; two addresses get two buckets; a `/64` gets one), the
+`resolveCallClient` tests (a forged, stale or unsigned address counts for nothing), and
+`tools/scripts/__tests__/header-name-collisions.test.mjs` in `pnpm validate`.
+
+</Note>
 
 <Note>
   Noted 2026-10-26 (STA-1254), for Figentra OS ADR 0039 decisions 2 and 3: an action or query is

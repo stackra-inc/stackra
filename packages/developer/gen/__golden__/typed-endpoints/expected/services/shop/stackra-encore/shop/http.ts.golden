@@ -140,6 +140,9 @@ export async function answerCall(req: IncomingMessage, resp: ServerResponse, cal
       guard: (guarded) => app.handlers.guard(guarded, container),
       authenticate: (credentials) => new CallAuthenticator(container).authenticate(credentials),
       visitor: (guarded) => new VisitorIdentityService(container.get(VisitorConfig)).resolve(guarded),
+      // The socket's peer: the client's address unless a verified edge signature or the host's trusted proxy
+      // header names it (`HttpConfig.clientAddressHeader`); anonymous rate limits key by it (STA-3968).
+      remoteAddress: req.socket?.remoteAddress,
       // serveGuardedCall resolves an action's or a query's signed-in caller's scope over this container (STA-3274).
       container,
       execute: (input, actor, guarded, options) => call.execute(container, input, actor, guarded, options),

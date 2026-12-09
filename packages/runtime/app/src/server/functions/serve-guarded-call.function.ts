@@ -17,7 +17,10 @@
  *          in the stable `http.server.request.duration` histogram (`HTTP_SERVER_DURATION`: seconds, the advised
  *          bounds) with `http.request.method`, `http.route` (the route template) and `http.response.status_code`;
  *          a propagated error counts as 500, what the adapter's `answerFailure` answers it. The
- *          service-level objectives of `@stackra/infra-observability` read exactly this series.
+ *          service-level objectives of `@stackra/infra-observability` read exactly this series. Every call carries
+ *          its network client to `execute` (`client`, `resolveCallClient`: an edge-signed address once its HMAC
+ *          verifies under the edge signing keys, else `HttpConfig.clientAddressHeader`, else the adapter's
+ *          `remoteAddress`), which the action pipeline keys an anonymous caller's rate limits by (STA-3968).
  * Boundary: a guard or authentication failure is one generic answer, 401 or 403 with the code `request_refused`, saying
  *           nothing about which check failed; it never logs or echoes the body, the signature or the credential. A
  *           guard's `RateLimitedError` is answered 429 with its back-off headers. Any non-refusal error, and an
@@ -39,13 +42,16 @@
  *                     signed body hash); ADR 0457 (request guards); ADR 0140 (error envelope); ADR 0098; ADR 0327
  *                     (amendment of 2026-12-05: the served call's scope); ADR 0308 (rule 16: the inbound webhook
  *                     route); STA-1955; STA-1467; ADR 0184 (decisions 1 and 3: the HTTP server histogram the
- *                     objectives read).
+ *                     objectives read); ADR 0217 (amendment of 2026-12-09: anonymous callers are limited by
+ *                     address, STA-3968).
  */
 import { kindOf } from "@stackra/container";
 import { ActorKind, actingScopeId, HTTP_SERVER_DURATION, mintPublicId } from "@stackra/contracts";
 import type { Actor, Metrics } from "@stackra/contracts";
 import { ErrorKind, isRefusal, RateLimitedError } from "@stackra/errors";
 
+import { HttpConfig } from "#config/http.config";
+import { EdgeSigningKeys } from "#contracts/ports/edge-signing-keys.port";
 import { SCOPE_RESPONSE_HEADER } from "#server/constants/scope-response-header.constant";
 import { VERIFIED_EDGE_SCOPE } from "#server/constants/verified-edge-scope.constant";
 import { answerRefusal } from "#server/functions/answer-refusal.function";
@@ -55,9 +61,11 @@ import { eventStreamResponse } from "#server/functions/event-stream-response.fun
 import { holdCallerToken } from "#server/functions/hold-caller-token.function";
 import { pathParamsOf } from "#server/functions/path-params-of.function";
 import { readCappedBody } from "#server/functions/read-capped-body.function";
+import { resolveCallClient } from "#server/functions/resolve-call-client.function";
 import { servedCallOptions } from "#server/functions/served-call-options.function";
 import type { GuardedCallOptions } from "#server/types/guarded-call-options.type";
 import type { KeyCallOptions } from "#server/types/key-call-options.type";
+import type { ServedCallClient } from "#server/types/served-call-client.type";
 import type { ServedCallOptions } from "#server/types/served-call-options.type";
 import type { VisitorIdentity } from "#server/types/visitor-identity.type";
 
@@ -148,6 +156,24 @@ function carry(response: Response, visitor: VisitorIdentity | undefined): Respon
   answer.headers.set(visitor.issue.header, visitor.issue.token);
   answer.headers.append("set-cookie", visitor.issue.cookie);
   return answer;
+}
+
+/**
+ * The client `request` came from (`resolveCallClient`): the edge signing keys and the trusted proxy header come from
+ * `options.container` when it binds them, and the peer address from the adapter.
+ */
+function clientOf(
+  request: Request,
+  options: GuardedCallOptions,
+): Promise<ServedCallClient | undefined> {
+  const { container } = options;
+  return resolveCallClient(request, {
+    remoteAddress: options.remoteAddress,
+    trustedHeader: container.has(HttpConfig) ? container.get(HttpConfig).clientAddressHeader : "",
+    keys: container.has(EdgeSigningKeys)
+      ? () => container.get(EdgeSigningKeys).active()
+      : undefined,
+  });
 }
 
 /** Records one answered call of `options` in `metrics`, which took `seconds` and answered `status`. */
@@ -287,6 +313,9 @@ async function respond(options: GuardedCallOptions): Promise<Response> {
     input = { ...fields, ...pathParamsOf(options.path, url.pathname) };
   }
 
+  // Where the call came from: an edge-signed address once verified, the host's trusted proxy header, or the
+  // transport's peer. The pipeline keys an anonymous caller's rate limits by it, never by a minted id (STA-3968).
+  const client = await clientOf(guarded, options);
   let output: unknown;
   // The scope the call ran in, named on its answer (`Stackra-Scope`) so the client sees where it acted.
   let ranIn: string | undefined;
@@ -300,7 +329,12 @@ async function respond(options: GuardedCallOptions): Promise<Response> {
           ? call
           : await servedCallOptions(options.container, actor, guarded, call);
       ranIn = served?.scope?.path;
-      return options.execute(input, actor, guarded, served);
+      return options.execute(
+        input,
+        actor,
+        guarded,
+        client === undefined ? served : { ...served, client },
+      );
     });
   } catch (error) {
     if (!isRefusal(error)) throw error;

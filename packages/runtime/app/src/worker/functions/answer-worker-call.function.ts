@@ -4,7 +4,8 @@
  *          target's generated `answerHttp` and `answerCall` do, with no Node or engine type. It answers `OPTIONS`
  *          with 204 and `corsHeaders(request, CorsConfig)`, builds the `GuardedCallOptions` (the request guards of the
  *          request container sorted by order, `CallAuthenticator`, `VisitorIdentityService`, `HttpConfig.maxBodyBytes`,
- *          the route's path, anonymous flag, action, input and raw flag, and its `execute` over the request container)
+ *          the route's path, anonymous flag, action, input and raw flag, its `execute` over the request container, and
+ *          the peer address Cloudflare names in `CF-Connecting-IP`, STA-3968)
  *          and calls `serveGuardedCall`, then merges the CORS headers (`Vary` appended, never replaced) and
  *          `apiCacheControl` (`private, no-store` for a signed-in request or an answer that sets a cookie) into the
  *          answer.
@@ -20,7 +21,8 @@
  *           and Web Crypto only.
  * Runtime: worker
  * Governing contract: ADR 0542 (decision 1); ADR 0437; ADR 0140; ADR 0457 (request guards); ADR 0327 (scope); ADR 0325
- *                     (rule 22: signed-in answers private); ADR 0237 (STA-2577 note: every adapter is raw).
+ *                     (rule 22: signed-in answers private); ADR 0237 (STA-2577 note: every adapter is raw); ADR 0217
+ *                     (amendment of 2026-12-09: the client address, STA-3968).
  */
 import type { Container } from "@stackra/container";
 import { ErrorReporter } from "@stackra/errors/contracts";
@@ -83,6 +85,9 @@ export async function answerWorkerCall(
         authenticate: (credentials) => new CallAuthenticator(container).authenticate(credentials),
         visitor: (guarded) =>
           new VisitorIdentityService(container.get(VisitorConfig)).resolve(guarded),
+        // The Worker's peer: Cloudflare sets `CF-Connecting-IP` at its edge and overwrites a client's copy, and the
+        // product's API gateway forwards it as Cloudflare set it (STA-3968). An edge-signed address wins over it.
+        remoteAddress: request.headers.get("cf-connecting-ip") ?? undefined,
         // serveGuardedCall resolves an action's or a query's signed-in caller's scope over this container (STA-3274).
         container,
         execute: (input, actor, guarded, call) =>

@@ -4,7 +4,8 @@
  *          kind's schema (the root, and each member under apps/, services/ and workers/), then the root's placement
  *          (`checkPlacement`), its destinations and target blocks against the drivers (`checkDestinations`, owner
  *          decision O8), the Secrets Store names each Worker member binds in production against every other
- *          environment's marker (`checkSecretsStoreEnvironments`, STA-3796), each service's own services destination against the drivers and the root's Workers members
+ *          environment's marker (`checkSecretsStoreEnvironments`, STA-3796), the visitor signing key in every deployed
+ *          environment (`checkVisitorSigningKey`, a warning without a `vault` section, STA-3968), each service's own services destination against the drivers and the root's Workers members
  *          (`checkServiceDestinations`, ADR 0542 decision 2), each service's requirements (`checkRequires`) and its
  *          action stores in every deployed
  *          environment (`checkActionStores` against its generated manifest, STA-2798) and, in every file, the `config`
@@ -36,6 +37,8 @@ import { checkPlacement } from "#core/functions/check-placement.function";
 import { checkRequires } from "#core/functions/check-requires.function";
 import { checkRuntimeOnlyConfig } from "#core/functions/check-runtime-only-config.function";
 import { checkSecretsStoreEnvironments } from "#core/functions/check-secrets-store-environments.function";
+import { checkVisitorSigningKey } from "#core/functions/check-visitor-signing-key.function";
+import { visitorSigningKeyWarnings } from "#core/functions/visitor-signing-key-warnings.function";
 import { checkServiceDestinations } from "#core/functions/check-service-destinations.function";
 import { checkWorkersGateway } from "#core/functions/check-workers-gateway.function";
 import { deprecatedFields } from "#core/functions/deprecated-fields.function";
@@ -120,12 +123,15 @@ export class RunwayValidateCommand extends Command({
         ...checkSecretsStoreEnvironments(parsedRoot),
         // STA-3827: services are private behind the product's API gateway; a public host needs `public: true`.
         ...checkWorkersGateway(parsedRoot.targets?.["cloudflare-workers"]),
+        // STA-3968: every deployed environment gets the visitor signing key.
+        ...checkVisitorSigningKey(parsedRoot),
       ])
         findings.push(`runway.yaml: ${path}: ${message}`);
       for (const { path, message } of [
         ...deprecatedFields(parsedRoot),
         ...unusedCloudOptIns(parsedRoot),
         ...plannedDestinations(parsedRoot),
+        ...visitorSigningKeyWarnings(parsedRoot),
       ])
         io.output.warn(`runway.yaml: ${path}: ${message}`);
       for (const [file, service, manifest, identity] of services) {

@@ -1,7 +1,8 @@
 /**
  * Stackra file contract:
- * Purpose: `networkKeyOf`, the per-network counter key of a caller's network address for the emailed sign-in code send
- *          limits (STA-3683): an IPv4 address as it is, and an IPv6 address cut to its `/64` prefix, because one home
+ * Purpose: `networkKeyOf`, the per-network counter key of a caller's network address, for the emailed sign-in code
+ *          send limits (STA-3683) and the action pipeline's anonymous and per-address rate-limit buckets (STA-3968,
+ *          moved here from `@stackra/identity` so `@stackra/actions` reaches it): an IPv4 address as it is, and an IPv6 address cut to its `/64` prefix, because one home
  *          or one cloud machine is handed a whole `/64` and can send each request from a new address in it. Without
  *          the cut the per-network limit (20 in ten minutes by default) would hold only for IPv4 callers.
  * Boundary: internal and pure; no lookup. An IPv4-mapped IPv6 address (`::ffff:192.0.2.1`) counts as its IPv4
@@ -9,7 +10,7 @@
  *           is neither form is kept lower-cased and trimmed, so a malformed edge header still counts somewhere and
  *           never throws. The answer is used inside a counter key only; it is never logged.
  * Runtime: isomorphic
- * Governing contract: STA-3683; RFC 4291 section 2.2 (IPv6 text forms); RFC 4291 section 2.5.4 (the `/64` subnet).
+ * Governing contract: STA-3683; STA-3968 (ADR 0217 amendment of 2026-12-09); RFC 4291 section 2.2 (IPv6 text forms); RFC 4291 section 2.5.4 (the `/64` subnet).
  */
 
 /** An IPv4 address in dotted-quad form. */

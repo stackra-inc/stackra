@@ -88,6 +88,13 @@ export interface GuardedCallOptions {
   readonly visitor?: (request: Request) => Promise<VisitorIdentity>;
 
   /**
+   * The transport's own peer address: the socket's on Node (`req.socket.remoteAddress`), Cloudflare's
+   * `CF-Connecting-IP` on Workers. `serveGuardedCall` resolves the call's client from it, a verified edge-signed address
+   * or the host's trusted proxy header first (`resolveCallClient`, STA-3968). Absent, only those two can name one.
+   */
+  readonly remoteAddress?: string | undefined;
+
+  /**
    * Runs the call with its parsed input (`{}` when raw), the verified actor and its served call options (an API key's
    * options, a signed-in caller's resolved scope); a raw call gets the guarded request and an API key's options only.
    */

@@ -6,7 +6,10 @@
  * Boundary: with no signing key (the secret not set) every call is a new visitor and nothing is carried back, as before
  *           this service. A token signed with the previous key is accepted and re-signed with the current one. A forged,
  *           malformed or expired-key token is ignored: the caller becomes a new visitor, never someone else. The cookie
- *           is `HttpOnly; Secure; SameSite=Lax; Path=/`, so page scripts never read it.
+ *           is `HttpOnly; Secure; SameSite=Lax; Path=/`, so page scripts never read it. A header token that does not
+ *           verify falls back to the cookie (STA-3968). A visitor's id names its records (a guest cart); it never keys
+ *           a rate limit, which an anonymous caller escapes by dropping the token: the action pipeline keys those by
+ *           the client's address.
  * Runtime: node
  * Governing contract: ADR 0173 (secrets); ADR 0437 (server-check order); STA-2025 (as amended 2026-11-09: a visitor's
  *                     record policy runs, so a visitor keeps one id across requests).
@@ -47,11 +50,14 @@ export class VisitorIdentityService extends Service {
   async resolve(request: Request): Promise<VisitorIdentity> {
     const { signingKey, previousSigningKey, headerName, cookieName } = this.config;
     if (signingKey === "") return { id: mintPublicId("anon") };
-    const carried = request.headers.get(headerName) ?? cookieOf(request, cookieName);
+    const keys = [signingKey, previousSigningKey];
+    const header = request.headers.get(headerName);
+    const cookie = cookieOf(request, cookieName);
+    // The header first, then the cookie: a header that does not verify (an older edge Worker's signed address under
+    // the legacy `Stackra-Visitor` name, STA-3968) never hides the browser's cookie.
     const known =
-      carried === undefined || carried === null
-        ? undefined
-        : await verifyVisitorToken(carried, [signingKey, previousSigningKey]);
+      (header === null ? undefined : await verifyVisitorToken(header, keys)) ??
+      (cookie === undefined ? undefined : await verifyVisitorToken(cookie, keys));
     if (known !== undefined && known.key === 0) return { id: known.id };
     const id = known?.id ?? mintPublicId("anon");
     const token = await signVisitorToken(id, signingKey);
