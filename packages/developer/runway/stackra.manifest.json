@@ -151,7 +151,7 @@
     },
     {
       "port": "EdgeKvWriter",
-      "key": "app.EdgeKvWriter",
+      "key": "contracts.EdgeKvWriter",
       "candidates": ["dry_run_edge_kv", "local_edge_kv", "wrangler_edge_kv"],
       "classes": {
         "dry_run_edge_kv": {

@@ -1,7 +1,13 @@
 ---
 title: "0282 — Developer experience: @stackra/skills, @stackra/cli, @stackra/mcp and Figentra Flow as the SDLC"
-description: "Accepted, amended by 0286, 0334, 0500, 0510 · 2026-10-22 · note 2026-10-30 (STA-1669, owner-approved 2026-10-30) · amended 2026-11-02 (STA-1966)"
+description: "Accepted, amended by 0286, 0334, 0500, 0510 · 2026-10-22 · note 2026-10-30 (STA-1669, owner-approved 2026-10-30) · amended 2026-11-02 (STA-1966) · amended 2026-12-09 (STA-3917, the slim CLI)"
 ---
+
+<Note>
+  Amended 2026-12-09 (owner ruling "slim the cli", STA-3917): `@stackra/cli` installs no runtime
+  package. Decision 3 is read with the [amendment of
+  2026-12-09](#amendment-2026-12-09-owner-ruling-the-slim-cli) below.
+</Note>
 
 <Note>
   Amended 2026-11-02 (owner decision, STA-1966) by the 2026-11-02 amendment of
@@ -198,6 +204,37 @@ The owner decided on 2026-10-31 that Figentra Flow becomes the spec workflow now
 
 The other decisions stand. The Enforcement line "If STA-298 passes, `figentra-flow verify` runs in the Quality Gate" now reads:
 planned — `figentra-flow gate` runs in the Quality Gate once core switches to `figentra-flow sync`.
+
+## Amendment 2026-12-09 (owner ruling): the slim CLI
+
+`pnpm dlx @stackra/cli` installed 331 packages, because `@stackra/cli` and `@stackra/runway` depended on the whole
+`@stackra/app` runtime for a handful of names. The owner ruled on 2026-12-09: "slim the cli", held to the standard of a
+full framework. Decision 3 is read with these rules:
+
+1. **No runtime package in the CLI's install.** `@stackra/cli`'s production dependency closure holds no workspace
+   package of the `runtime` category (`@stackra/app`, `@stackra/cache`, `@stackra/queue` and the rest). A command that
+   needs a runtime package at run time loads it from the member it runs in, as `stackra db migrate` loads the member's
+   `@stackra/database/node` (`importMemberDatabase`); it never becomes a dependency of the CLI.
+2. **The CLI signs dev tokens itself.** `stackra dev`, `stackra dev token` and the console line of `stackra dev` sign with
+   the CLI's own copy of the dev issuer's facts and signer (`DEV_ISSUER`, `DEV_TOKEN_CLAIMS`, `createDevIssuerKey`,
+   `mintDevToken`). `@stackra/app` keeps the verifier and its own copy. The CLI's parity test holds the two equal
+   (the facts, the claim names of `@stackra/identity`, the same header and payload for the same input), and the
+   `stackra dev token` test checks a CLI-made token against the app's `verifyCallToken`. A copy was chosen over
+   loading `@stackra/app` from the member, because `stackra dev token` runs anywhere in a workspace (not inside one
+   service) and the facts are a fixed protocol; over a new package, because the copy is five small files.
+3. **Shared contracts live at the lowest level that both sides reach.** The edge KV contracts (`EdgeKvPrefix`,
+   `EdgeKvWriter`), which Runway writes and the app's Worker reads, moved to `@stackra/contracts`;
+   `@stackra/app/contracts` re-exports them, the same classes, so a bound driver resolves as before (the port's key is now
+   `contracts.EdgeKvWriter`). `@stackra/runway` no longer
+   depends on `@stackra/app`.
+4. **A heavy dependency used by one command is loaded from the member or made optional.** The audit of 2026-12-09
+   found none left among the CLI's direct dependencies: Vite runs gen's loader, `stackra dev`, `build` and `console`;
+   `@stackra/console` (Ink, React, Clack) is the command engine; `@stackra/gen` (Babel, TypeScript) runs before every
+   member command. Inside `@stackra/gen`, `@stackra/seo` (Satori, resvg) serves only the generated docs site, which is
+   follow-up STA-3967.
+5. **The guard.** A CLI test (`install-closure.function.test.ts`) counts the production closure from `pnpm-lock.yaml`
+   and fails when it holds a `runtime` package or more than `CLI_INSTALL_BUDGET.packages` packages. The budget is raised
+   only on purpose, in the change that adds the dependency, with the reason in its changeset.
 
 ## Supersedes and sources
 

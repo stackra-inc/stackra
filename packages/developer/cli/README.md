@@ -9,7 +9,7 @@ Runtime: none
 Governing contract: ADR 0083; ADR 0282 decision 3; ADR 0294; ADR 0260; ADR 0349 (member names); ADR 0453 (add,
                     publish); ADR 0515 (create); amendment 2026-12-04 item A45 (the front door); STA-2883
                     (native commands: asking, help, --json); STA-2872 (the front door fits the workspace); STA-3462
-                    (the table and the exit codes match the code of 0.34.0).
+                    (the table and the exit codes match the code of 0.34.0); STA-3917 (the slim CLI: dependencies).
 -->
 
 The `stackra` binary (ADR 0083, ADR 0282 decision 3). It runs gen, runs each member's tools against the configs gen
@@ -19,9 +19,16 @@ one, a terminal is asked for what the line left out, and `--json` writes one doc
 console's passthrough (ADR 0500 decision 7); `stackra runway` mounts Runway's own console by design.
 
 **Tier:** `tier:lib` (`packages/developer/cli`). No code entry: the package ships the `bin` only, and its `exports` map
-holds `./package.json` alone, so `import "@stackra/cli"` is refused by Node and by bundlers. Depends on
-`@stackra/gen`, `@stackra/mcp`, `@stackra/repo-checks`, `@stackra/skills` (its `./contracts`), `@stackra/contracts`
-and `yaml`.
+holds `./package.json` alone, so `import "@stackra/cli"` is refused by Node and by bundlers.
+
+**Dependencies (the slim CLI, STA-3917).** The CLI depends on the developer packages (`@stackra/gen`, `@stackra/console`,
+`@stackra/runway`, `@stackra/mcp`, `@stackra/skills`, `@stackra/agents`, `@stackra/repo-checks`), the foundation
+packages (`@stackra/contracts`, `@stackra/config`, `@stackra/validation`, `@stackra/support`), Vite, `yaml` and
+`cross-spawn`. It installs no runtime package: not `@stackra/app` and nothing under `packages/runtime`. A command that
+needs one at run time loads the member's own copy (`stackra db migrate` loads the member's `@stackra/database/node`),
+and `stackra dev` and `stackra dev token` sign dev tokens with the CLI's own copy of the dev issuer, which a test holds
+equal to `@stackra/app`'s. A CLI test counts the production closure from `pnpm-lock.yaml` and fails on a runtime
+package or more than `CLI_INSTALL_BUDGET.packages` packages (ADR 0282, amendment of 2026-12-09).
 
 ## Commands
 

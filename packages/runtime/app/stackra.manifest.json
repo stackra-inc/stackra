@@ -408,10 +408,6 @@
         "x-figentra-host",
         "x-figentra-header-signature"
       ]
-    },
-    "app.EdgeKvPrefix": {
-      "type": "string",
-      "enum": ["host", "boot", "release", "canary", "wellknown", "shell"]
     }
   }
 }
