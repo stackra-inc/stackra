@@ -53,9 +53,11 @@ const dock = (props: Partial<BottomDockProps> = {}) =>
 const region = () => screen.getByRole("region", { name: "Bottom dock" });
 const tab = (name: string) => screen.getByRole("tab", { name });
 const edge = () => screen.getByRole("separator", { name: "Resize the dock" });
+// Hidden tabs too: while a tab's menu is open, React Aria hides the rest of the page from assistive technology (the
+// menu is modal), and the test still reads which tab is selected under it.
 const selected = () =>
   screen
-    .getAllByRole("tab")
+    .getAllByRole("tab", { hidden: true })
     .filter((each) => each.getAttribute("aria-selected") === "true")
     .map((each) => each.getAttribute("data-tab-id"));
 const press = (element: HTMLElement) => act(() => element.click());
