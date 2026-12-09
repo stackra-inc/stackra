@@ -1112,6 +1112,12 @@
             "name": "DiscoveryService",
             "from": "@stackra/container"
           }
+        },
+        {
+          "class": {
+            "name": "Logger",
+            "from": "@stackra/contracts"
+          }
         }
       ]
     },
@@ -1179,6 +1185,10 @@
         "tour_stop",
         "point"
       ]
+    },
+    "ai.ModelRefusal": {
+      "type": "string",
+      "enum": ["provider_unavailable", "provider_refused"]
     },
     "ai.PageReadRefusal": {
       "type": "string",
