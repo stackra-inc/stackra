@@ -163,9 +163,19 @@ pack with one revision per group. `SettingsPromotableDriver` is settings' `Promo
 `store` is the `SettingValueStore` driver (`memory` or `postgres`), `revisions` the `SettingRevisionStore` driver
 (`memory` or `postgres`) and `floors` the `SettingFloorSource` driver (`market_pack`, `memory` or
 `registered_floor_guard`). All three are `memory` unless config says otherwise, so a service boots with no settings
-config; production sets `store: postgres`, `revisions: postgres` and `floors: registered_floor_guard` in its runway
-values. Both Postgres stores also load on Cloudflare Workers (through Hyperdrive), so a Workers service selects them the
-same way and gen does not refuse it.
+config in `dev` and `test`.
+
+A deployed environment (`STACKRA_ENVIRONMENT` `preview`, `staging` or `production`) refuses `memory` for `store` and
+for `revisions` at boot (ADR 0541, STA-3886), as `@stackra/tenancy` does for its stores: the memory stores keep the
+values and their history in one process and lose them on restart. The error names the field and what to set:
+`select postgres (runway config.settings.store)`. Set `store: postgres` and `revisions: postgres` in the runway values of
+each deployed environment. The environment is read from `STACKRA_ENVIRONMENT` only, never from a runway or test value.
+Both Postgres stores also load on Cloudflare Workers (through Hyperdrive), so a Workers service selects them the same
+way and gen does not refuse it.
+
+`floors` is not refused in a deployed environment, because it keeps no data. Choose it by runtime:
+`registered_floor_guard` is node-only (`./node`; it serves a run outside a booted service and loads under no Workers
+runtime), so a service on the engine selects it in production and a Workers environment sets `floors: market_pack`.
 
 ## The stored values
 
