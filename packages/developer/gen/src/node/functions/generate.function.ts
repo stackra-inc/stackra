@@ -71,7 +71,9 @@
  *           A package with a `.e2e.page.tsx` under `src/` also gets `.stackra/e2e/` (a Vite app that renders the page)
  *           and `.stackra/playwright.e2e.config.ts` (`emitE2ePageFiles`, ADR 0022 amendment of 2026-11-09).
  *           A clean full run also returns its warnings (`client_event_unsubscribed`, `checkSubscriptions`, STA-1910;
- *           `queue_dlq_unsupported`, `checkQueueSettings`, STA-2050).
+ *           `queue_dlq_unsupported`, `checkQueueSettings`, STA-2050). A full run refuses a service on @stackra/outbox
+ *           whose deployed environment publishes events through the in-process memory broker, and warns of it in dev
+ *           (`outbox_broker_in_memory`, `checkEventBroker`, STA-3846).
  *           A member that declares a resource has each tree read through `loader` before the manifest is built
  *           (`readResourceTrees`); with no loader it is refused as `resource_loader_missing` (STA-1947).
  *           Every pass gets gen's own version (`generatorVersion`), so the `@stackra/app` floor never exceeds it
@@ -114,6 +116,7 @@ import { emitLoadTierConfig } from "#core/functions/emit-load-tier-config.functi
 import { emitTierConfig } from "#core/functions/emit-tier-config.function";
 import { emitWorkerSmokeTest } from "#core/functions/emit-worker-smoke-test.function";
 import { emitMigrationsCheck } from "#core/functions/emit-migrations-check.function";
+import { checkEventBroker } from "#core/functions/check-event-broker.function";
 import { checkQueueSettings } from "#core/functions/check-queue-settings.function";
 import { checkSubscriptions } from "#core/functions/check-subscriptions.function";
 import { emitMigrationSafety } from "#core/functions/emit-migration-safety.function";
@@ -697,8 +700,16 @@ export async function generate(
         ),
       );
   }
+  // Integration events the relay would hand to the in-process memory broker and lose: refused in a deployed
+  // environment, a warning in dev (`outbox_broker_in_memory`, STA-3846).
+  const brokerFindings = options.pass === undefined ? checkEventBroker(ir) : [];
+  errors.push(...brokerFindings.filter((finding) => finding.severity === undefined));
   // A locked migration that breaks a rule added since its lock warns (`migration_rule_frozen`, STA-2160).
-  const compiledWarnings = [...warnings, ...(migrations.warnings ?? [])];
+  const compiledWarnings = [
+    ...warnings,
+    ...(migrations.warnings ?? []),
+    ...brokerFindings.filter((finding) => finding.severity !== undefined),
+  ];
   if (errors.length > 0) return { errors, warnings: compiledWarnings, files: [], changed: partial };
   // A listener of a contract-only producer's event that the producer's contract does not subscribe (STA-1910): a
   // warning, and a refusal under strict, which writes nothing.

@@ -15,7 +15,10 @@
  *          Workers once `EventPublisher` has its config selector (`outbox.publisher`): the Workers wiring lists the
  *          `broker` driver with the selector and no refusal; the outbox manifest without it still refuses the narrowed
  *          choice, and a Workers environment that selects the Node-only `inbox` driver is refused (STA-3846).
- * Boundary: test only; the billing IR fixture with a hand-written locking manifest.
+ *          Named `emit-wiring-worker.function.test.ts`, not `*.worker.test.ts`: it is a Node test of gen, and the
+ *          unit tier excludes the `.worker` infix (that tier runs on workerd), so under that name CI never ran it.
+ * Boundary: test only; the billing IR fixture with a hand-written locking manifest. A port is reached through a
+ *           service of the member that injects it (`injecting`), as the KeyProvider and KmsClient cases need.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0542 (decision 5); ADR 0294 (decision 26).
  */
@@ -120,6 +123,34 @@ describe("emitWiring (worker variant)", () => {
   });
 });
 
+/**
+ * `ir` with a service of its own that injects `port`, so the wiring reaches the port's driver table. A port no class
+ * injects (and no boot service, follow-the-system default or encrypted field reaches) is never linked, so it is never
+ * refused either: the `KeyProvider` and `KmsClient` cases need this to be reached at all.
+ */
+function injecting(ir: MemberIR, port: { readonly name: string; readonly from: string }): MemberIR {
+  return {
+    ...ir,
+    classes: [
+      ...ir.classes,
+      {
+        name: `${port.name}User`,
+        kind: "service",
+        module: "billing",
+        file: `src/node/services/${port.name.toLowerCase()}-user.service.ts`,
+        importPath: `#node/services/${port.name.toLowerCase()}-user.service`,
+        options: {},
+        deps: [{ class: port }],
+        facets: [],
+        methods: [],
+        refusals: [],
+        statics: {},
+        traits: [],
+      },
+    ],
+  };
+}
+
 /** A declared package whose manifest holds one driver table, for the refusal cases. */
 function dependency(
   pkg: string,
@@ -223,7 +254,13 @@ describe("emitWiring (worker variant) refusals", () => {
         kms: { class: "KmsKeyProviderDriver", from: "@stackra/tenancy/node" },
       },
     });
-    const refusals = refusalsOf({ ...IR, dependencies: [...IR.dependencies, keys] });
+    // the service injects KeyProvider (in an app it is reached through the field cipher of an encrypted model)
+    const refusals = refusalsOf(
+      injecting(
+        { ...IR, dependencies: [...IR.dependencies, keys] },
+        { name: "KeyProvider", from: "@stackra/contracts" },
+      ),
+    );
     expect(refusals).toEqual([
       expect.objectContaining({
         code: "worker_driver_not_loadable",
@@ -250,7 +287,13 @@ describe("emitWiring (worker variant) refusals", () => {
       candidates: ["aws_sdk"],
       classes: { aws_sdk: { class: "AwsSdkKmsClientDriver", from: "@stackra/config/node" } },
     });
-    const refusals = refusalsOf({ ...IR, dependencies: [...IR.dependencies, kms] });
+    // the service injects KmsClient (in an app it is reached through the `kms` signer of @stackra/config)
+    const refusals = refusalsOf(
+      injecting(
+        { ...IR, dependencies: [...IR.dependencies, kms] },
+        { name: "KmsClient", from: "@stackra/config/contracts" },
+      ),
+    );
     expect(refusals).toEqual([
       expect.objectContaining({ code: "worker_driver_not_loadable", subject: "config.KmsClient" }),
     ]);

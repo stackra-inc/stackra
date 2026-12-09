@@ -231,6 +231,11 @@ producer; `consumeEventBatch` hands each message to the consumer's inbox. A send
 outbox for the relay's backoff, so delivery is at least once. The Workers preset sets `outbox.publisher: broker`, and
 gen refuses a Workers environment that selects `inbox` (`worker_driver_not_loadable`, STA-3846).
 
+`broker` carries events only once `queue.broker.driver` names a real carrier: `topic` (the generated Pub/Sub topics,
+which the local service runtime also serves in dev), `cloudflare_queues` on Workers, or `valkey` on-prem. Its default,
+`memory`, is an in-process broker no inbox subscribes to, so the relay would hand each event to it and delete the row.
+gen refuses that pair in `preview`, `staging` and `production`, and warns of it in `dev` (`outbox_broker_in_memory`).
+
 ## The offline queue's server stores
 
 `./node` ships the durable drivers of three @stackra/actions ports, in tables migration `outbox.0003_create_offline_stores`

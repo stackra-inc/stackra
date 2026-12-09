@@ -1433,6 +1433,15 @@ export const ERROR_CODES: readonly ErrorCodeEntry[] = [
     fix: "Add this member under `events.subscribers` in the producer's `runway.yaml`, release its contract and bump it here.",
   },
   {
+    code: "outbox_broker_in_memory",
+    tool: "gen",
+    group: "Clients, events and integrations",
+    anchor: "clients-events-and-integrations",
+    cause:
+      "A service on `@stackra/outbox` publishes integration events through `broker` (`outbox.publisher`'s default) while `queue.broker.driver` is `memory` (its default when unset), so the relay hands each event to an in-process broker no inbox hears and deletes the row. Refused in `preview`, `staging` and `production`; a warning in `dev`.",
+    fix: "Set `queue.broker.driver` for that environment in the root `runway.yaml`: `topic` on the service runtime, `cloudflare_queues` on Workers, `valkey` on-prem; or set `outbox.publisher: inbox` for a single process.",
+  },
+  {
     code: "connection_partner_ambiguous",
     tool: "gen",
     group: "Clients, events and integrations",

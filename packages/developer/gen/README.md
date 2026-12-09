@@ -788,6 +788,12 @@ range (Google Cloud Pub/Sub allows at most 10 minutes). Encore gives every subsc
 queue once its retries run out, so `dlq: true` holds as it is, and `dlq: false` on a job queue is the warning
 `queue_dlq_unsupported` (gen still writes). The jobs' own dead letters stay in `queue.jobs` either way.
 
+A service on `@stackra/outbox` publishes its integration events through `outbox.publisher` (`broker` by default), which
+hands them to `queue.broker.driver`. When an environment leaves that on `memory` (its default), the relay would give
+each event to an in-process broker no inbox hears and delete the row, so a full run refuses the pair in `preview`,
+`staging` and `production` and warns of it in `dev` (`outbox_broker_in_memory`, `checkEventBroker`, STA-3846). The
+template's environments set `topic`, which the local service runtime serves in dev too.
+
 `.stackra/encore/<member>/events.ts` holds one Pub/Sub `Topic` per integration event the manifest publishes, registered
 under its `<module>.<name>.v<n>` wire name for the outbox's `broker` publisher. A service with a relay listener (the
 webhooks relay, ADR 0260 decision 4) also gets `.stackra/encore/<member>/relay.ts`: one `Subscription` per integration
