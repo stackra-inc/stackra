@@ -1509,8 +1509,9 @@ describe("emitWiring", () => {
   });
 
   it("keeps a package's own HealthIndicator driver a candidate of its driver table", () => {
+    // The fixture reads no @stackra/contracts manifest, so the port's table is keyed under the member itself.
     const content = emitWiring({ ...withIndicators, layout: "package" });
-    expect(content).toContain('key: "contracts.HealthIndicator"');
+    expect(content).toContain('key: "billing.HealthIndicator"');
     expect(content).not.toContain("provide: MigrationsHealthIndicatorDriver");
   });
 });
