@@ -3,7 +3,8 @@
  * Purpose: unit tests of `RealtimeBroadcaster`: an occurrence becomes a data-free broadcast on the derived channel with
  *          the route's permission and the occurrence id, a principal audience goes to the principal's channel, the
  *          template's events reach the matching sessions end to end through the memory driver, and an occurrence
- *          without its audience id rejects without publishing.
+ *          without its audience id rejects without publishing, and the record's subtree path rides beside the message
+ *          (STA-3980).
  * Boundary: test only; the events are built with `@stackra/events`' kinds and registered schemas.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022; ADR 0269; ADR 0294 (amendment item 7); ADR 0225 (notes of 0294 and 2026-10-23).
@@ -109,5 +110,16 @@ describe("RealtimeBroadcaster", () => {
       TypeError,
     );
     expect(driver.published).toEqual([]);
+  });
+
+  it("carries the record's subtree path beside the message, never inside it (STA-3980)", async () => {
+    const driver = new RecordingDriver();
+    const branch: RecordedEvent = {
+      ...PAID,
+      event: { ...PAID.event, scopePath: "platform.acme.cairo" },
+    };
+    await new RealtimeBroadcaster(driver).broadcast(branch, ORDER_PAID);
+    expect(driver.published[0]?.scopePath).toBe("platform.acme.cairo");
+    expect(JSON.stringify(driver.published[0]?.message)).not.toContain("cairo");
   });
 });

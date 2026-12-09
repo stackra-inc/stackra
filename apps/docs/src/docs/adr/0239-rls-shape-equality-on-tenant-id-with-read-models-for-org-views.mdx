@@ -308,3 +308,41 @@ in part, Proposed [0412](/adr/0412-inherited-row-policy-rows-on-the-path-above-t
 row policy).
 Sources: tenancy audit 2026-11-07 (sections 2, 3 and 6); master plan 2026-11-07, owner decision 12; leader decisions
 of 2026-11-07 and 2026-11-08 (stackra#693 and the group (c) dispositions); STA-2561.
+
+## Amendment of 2026-12-09: subtree isolation inside a tenant (STA-3980)
+
+The 9 December security audit (authorisation and tenancy, finding F2) found subtree isolation inside a tenant
+opt-in: the tenant policy checks only `tenant_id`, so a grant held at a branch read every branch of its tenant
+wherever a service did not hand-write a narrowing. Decision 4 ("the scope path is not part of the policy of a
+business table") is amended.
+
+### Decided
+
+1. **A scope-owned table is narrowed in the database.** A model whose rows belong to one node below the tenant takes
+   `BelongsToScope` (@stackra/tenancy), and its migration `t.belongsToScope()`: `scope_path ltree not null` with a GiST
+   index, defaulting to the call's `app.scope_path`, and the restrictive policy `pol_<table>_scope_path` over
+   `app.scope_paths`, generated through `Blueprint.rowLevelSecurity` ([0347](/adr/0347-row-level-security-layering-one-permissive-tenant-policy-and-generated-restrictive-policies)
+   decisions 2 and 3). The tenant equality stays the one permissive policy, so the subtree layer can only narrow. A
+   session with no scope path (a platform call, or an own-tenant call with no scope) is not narrowed. An existing
+   table takes the expand (`{ expand: true }`) and contract (`{ contract: true, safeNotNull: true }`) steps with a
+   backfill between them.
+2. **Tenant-wide is a reviewed opt-out.** A tenant-owned model whose rows belong to the whole tenant takes the marker
+   `TenantWide`. Gen will refuse a tenant-owned model that declares neither (`model_scope_missing`, the follow-up of
+   STA-3980); until it does, the trait is available and the generated isolation test probes every scope-owned table.
+3. **The generated isolation test probes the subtree.** A service with a `BelongsToScope` model, its own or a hosted
+   package's, gets the case "narrows every scope-owned table to the call's subtree": `assertSubtreeIsolation`
+   (@stackra/tenancy/testing) fails a table that does not force row-level security or lacks the restrictive policy.
+4. Record visibility and the `.own` suffix stay in the query layer ([0208](/adr/0208-iam-model-scope-tree-roles-conditions-deny-delegation-and-permission-names)
+   amendment of 2026-12-09); realtime tenant channels carry the record's path
+   ([0225](/adr/0225-realtime-drivers-co-editing-and-the-commentable-trait) amendment of 2026-12-09).
+
+### Enforcement
+
+- built: `packages/security/tenancy/src/node/traits/belongs-to-scope.trait.ts`, `tenant-wide.trait.ts`,
+  `database/macros/belongs-to-scope.macro.ts`, `testing/functions/assert-subtree-isolation.function.ts`; gen's
+  `subtree-probe-lines.function.ts` in `emitIsolationTest`, and the `belongs_to_scope` row of `TRAIT_COLUMNS`.
+- planned (STA-3980 follow-up): the `model_scope_missing` and `model_scope_migration_missing` gen refusals, each
+  framework model marked `BelongsToScope` or `TenantWide`, and the default-deny read filter for a call below the
+  tenant on a model that declares neither.
+
+Sources: security audit 2026-12-09 (authorisation and tenancy, F2); STA-3980.

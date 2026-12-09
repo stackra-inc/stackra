@@ -1,7 +1,8 @@
 /**
  * Stackra file contract:
  * Purpose: Stand-in barrel: the `./node` entry of @stackra/tenancy (the `BelongsToTenant` trait and its nullable `BelongsToTenantOrPlatform`, its
- *          `t.belongsToTenant()` macro, `TenantIsolationService` and `CallIsolationDriver`, the `ApprovalBinding` model with its Postgres store driver, the Postgres tenant directory, members, profile, tokens, placement and shares drivers with their models and services (ADR 0541), the prune job and the `tenant:list` and `tenant:create` commands, STA-1731, and the custom-hostname poll query with its
+ *          `t.belongsToTenant()` macro, the subtree trait `BelongsToScope` with its `t.belongsToScope()` macro and the
+ *          `TenantWide` opt-out (STA-3980), `TenantIsolationService` and `CallIsolationDriver`, the `ApprovalBinding` model with its Postgres store driver, the Postgres tenant directory, members, profile, tokens, placement and shares drivers with their models and services (ADR 0541), the prune job and the `tenant:list` and `tenant:create` commands, STA-1731, and the custom-hostname poll query with its
  *          permission and schemas, STA-3549, `TenantRequiredSubscriber`, the 412 refusal of a tenant-owned row written
  *          with no tenant, and `seedDevTenant`, the dev tenant the generated boot adds under `stackra dev`, STA-2829) until `stackra gen` writes the entry barrels
  *          (STA-339).
@@ -15,6 +16,7 @@ export { ApprovalBindingPermissions } from "#node/access/approval-binding.permis
 export { PruneApprovalBindingsAction } from "#node/actions/prune-approval-bindings.action";
 export { TenantCreateCommand } from "#node/commands/tenant-create.command";
 export { TenantListCommand } from "#node/commands/tenant-list.command";
+export { BelongsToScopeMacro } from "#node/database/macros/belongs-to-scope.macro";
 export { BelongsToTenantMacro } from "#node/database/macros/belongs-to-tenant.macro";
 export { CallIsolationDriver } from "#node/drivers/call-isolation.driver";
 export { seedDevTenant } from "#node/functions/seed-dev-tenant.function";
@@ -55,8 +57,10 @@ export { TenantDataKeyWrapService } from "#node/services/tenant-data-key-wrap.se
 export { TenantIsolationService } from "#node/services/tenant-isolation.service";
 export { TenantRegistryService } from "#node/services/tenant-registry.service";
 export { TenantRequiredSubscriber } from "#node/orm/tenant-required.subscriber";
+export { BelongsToScope } from "#node/traits/belongs-to-scope.trait";
 export { BelongsToTenantOrPlatform } from "#node/traits/belongs-to-tenant-or-platform.trait";
 export { BelongsToTenant } from "#node/traits/belongs-to-tenant.trait";
+export { TenantWide } from "#node/traits/tenant-wide.trait";
 export { CustomHostnamePermissions } from "#node/access/custom-hostname.permissions";
 export { PollCustomHostnameQuery } from "#node/queries/poll-custom-hostname.query";
 export { DnsTxtRecordLine } from "#node/schemas/dns-txt-record-line.schema";

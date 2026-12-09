@@ -28,6 +28,13 @@ export const AccessReason = Enum.of({
   SystemOnly: "system_only",
   /** No regular grant holds it, but an open break-glass grant does; the audit records the reason. */
   BreakGlass: "break_glass",
+  /**
+   * No grant holds the permission itself, but one holds its `.own` form: allowed on the principal's own records only,
+   * so the record step compares the record's owner and the read filter narrows the model's reads (STA-3980).
+   */
+  Own: "own",
+  /** Only the `.own` form is held, and the record is not the principal's own (another owner, or none). */
+  NotOwner: "not_owner",
 });
 
 /** One of the codes above. */

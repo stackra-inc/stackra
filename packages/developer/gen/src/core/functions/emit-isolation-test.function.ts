@@ -9,7 +9,8 @@
  *          and hold every policy it names): every other table holds the
  *          owner column under forced row-level security with its one permissive policy, the service role does not
  *          bypass it, and the two-owner probe sees and moves nothing. An unlisted table without `tenant_id` is a gap
- *          (the audit's default since the tenancy contract step), so the test fails on it.
+ *          (the audit's default since the tenancy contract step), so the test fails on it. A service with a
+ *          `BelongsToScope` model also gets the subtree case (`subtreeProbeLines`, STA-3980).
  * Boundary: pure. Written only for a service that runs `@stackra/database`, `@stackra/tenancy` and `@stackra/testing`
  *           and has an owned model of its own or hosts a package that has one (its manifest's `models`). It lives in
  *           `.stackra/` as all generated output does, so the integration task must include `.stackra/tests/**` to run
@@ -21,6 +22,7 @@
 import { MODEL_SCOPE_EXEMPTIONS } from "#core/constants/model-scope-exemptions.constant";
 import { SCOPE_OWNER_TRAITS } from "#core/constants/scope-owner-traits.constant";
 import { generatedHeader } from "#core/functions/generated-header.function";
+import { subtreeProbeLines } from "#core/functions/subtree-probe-lines.function";
 import { tableName } from "#core/functions/table-name.function";
 import type { MemberIR } from "#core/types/member-ir.type";
 
@@ -74,7 +76,12 @@ export function emitIsolationTest(ir: MemberIR): string | undefined {
     'import { fileURLToPath } from "node:url";',
     "",
     'import { assertRowSecurity, usePostgres } from "@stackra/database/testing";',
-    'import { tenantIsolationOptions } from "@stackra/tenancy/testing";',
+    // STA-3980: the subtree probe's helper is imported only when the service has a scope-owned table
+    ...(subtreeProbeLines(ir).length === 0
+      ? ['import { tenantIsolationOptions } from "@stackra/tenancy/testing";']
+      : [
+          'import { assertSubtreeIsolation, tenantIsolationOptions } from "@stackra/tenancy/testing";',
+        ]),
     'import { describe, it } from "@stackra/testing";',
     "",
     'const migrationsDirectory = fileURLToPath(new URL("../migrations", import.meta.url));',
@@ -93,6 +100,7 @@ export function emitIsolationTest(ir: MemberIR): string | undefined {
     "      ]),",
     "    });",
     "  });",
+    ...subtreeProbeLines(ir),
     "});",
     "",
   ].join("\n");

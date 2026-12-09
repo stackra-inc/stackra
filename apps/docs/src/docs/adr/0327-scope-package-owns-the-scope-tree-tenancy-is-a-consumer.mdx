@@ -183,3 +183,15 @@ Notes added to [0127](/adr/0127-package-categories-including-infrastructure), [0
 [0210](/adr/0210-tenancy-recursive-tenant-tree-lifecycle-one-context-and-region) and
 [0213](/adr/0213-settings-v2-cascade-flags-as-a-kind-yaml-packs-and-revisions).
 Sources: the owner's final structure review of 2026-10-24, restated in this ADR's own words.
+
+## Amendment of 2026-12-09: the scope path isolates rows inside a tenant (STA-3980)
+
+Decision 8 keeps isolation in the database. From this amendment the scope path is part of it for a scope-owned
+table: `t.belongsToScope()` writes the restrictive `pol_<table>_scope_path` policy over `app.scope_paths`, which
+`Database.withScope` already sets from the verified call's scope, so a call at a branch reads and writes only the rows
+at or below that branch. The tenant equality of [0239](/adr/0239-rls-shape-equality-on-tenant-id-with-read-models-for-org-views)
+stays the one permissive policy (see its amendment of 2026-12-09). Scope ids and paths still come only from the
+verified actor and the scope tree, never from input; a row's path defaults to the call's `app.scope_path`, and a path
+outside the granted subtree fails the policy's `WITH CHECK`.
+
+Sources: security audit 2026-12-09 (authorisation and tenancy, F2); STA-3980.

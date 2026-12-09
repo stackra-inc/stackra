@@ -7,7 +7,8 @@
  *          conditional deny through the model's fact source and fails closed without one, and errors on an
  *          unconnected policy or an answer that is not a `Decision`; for an `api_client` (an API key) a tenant deny rule
  *          refuses even a breakable one and a principal with no snapshot is refused; the driver runs as the permission step and
- *          `ctx.authorize` of the real `ActionPipeline`.
+ *          `ctx.authorize` of the real `ActionPipeline`; a `.own` grant passes the permission step and then only a
+ *          record whose `ownerId` is the caller's (STA-3980).
  * Boundary: test only; the source is `MemoryPolicySourceDriver`, the tree `MemoryScopeTreeDriver`, the resolver a map.
  *           Every registry is cleared before each test.
  * Runtime: node (vitest)
@@ -560,5 +561,42 @@ describe("IamAccessControlDriver", () => {
     await expect(
       pipeline.execute(ChallengeAction, { email: "not an email" } as never, { actor: visitor }),
     ).rejects.toBeInstanceOf(InputInvalidError);
+  });
+});
+
+describe("IamAccessControlDriver .own (STA-3980)", () => {
+  beforeEach(() => {
+    PERMISSION_REGISTRY.clear();
+    POLICY_REGISTRY.rows.clear();
+    POLICY_REGISTRY.resolver = undefined;
+    registerPermissions([
+      {
+        type: OrderPermissions,
+        keys: { read: "orders.order.read", cancel: "orders.order.cancel" },
+      },
+    ]);
+  });
+
+  /** Every principal holds cancel only on the orders it owns. */
+  const OWNERS: MemoryPolicyState = {
+    grants: [{ role: "owner_only", scope: ROOT }],
+    roles: { owner_only: ["orders.order.cancel.own"] },
+  };
+
+  it("passes the permission step and then only the caller's own record", async () => {
+    const { driver } = driverOver(OWNERS);
+    const call = callOf(customer, "orders.order.cancel", ROOT);
+    await expect(driver.require(call)).resolves.toBeUndefined();
+    await expect(driver.authorize(call, { ownerId: customer.id })).resolves.toBeUndefined();
+    await expect(driver.authorize(call, { ownerId: stranger.id })).rejects.toBeInstanceOf(
+      ForbiddenError,
+    );
+  });
+
+  it("refuses a record with no owner to a .own grant", async () => {
+    const { driver } = driverOver(OWNERS);
+    const call = callOf(customer, "orders.order.cancel", ROOT);
+    await expect(driver.authorize(call, { ownerId: null })).rejects.toBeInstanceOf(ForbiddenError);
+    await expect(driver.authorize(call, {})).rejects.toBeInstanceOf(ForbiddenError);
   });
 });

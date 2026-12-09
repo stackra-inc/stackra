@@ -9,7 +9,9 @@
  *          matching rule, the visible condition of a query joins the rules of the principal's audiences by the deny
  *          rule and reads them closed, and delegation stays at or below a held role's node; a restricted permission
  *          is never self-granted, an open break-glass grant allows past breakable denies only, a dimension value that is
- *          not live fails closed, and the field rules answer hidden and read-only fields.
+ *          not live fails closed, and the field rules answer hidden and read-only fields; a `.own` grant allows
+ *          (flagged `own`) without a record and on the principal's own record only, stays at its node, loses to a
+ *          deny and is compared with the user a service acts for (STA-3980).
  * Boundary: test only; the source is `MemoryPolicySourceDriver`, the clock fixed, the conditions real
  *           `@stackra/rules` trees. The registries are cleared before each test.
  * Runtime: node (vitest)
@@ -40,6 +42,7 @@ import { MemoryPolicySourceDriver } from "#core/drivers/memory-policy-source.dri
 import { AccessReason } from "#core/enums/access-reason.enum";
 import { Decision } from "#core/enums/decision.enum";
 import { SystemRole } from "#core/enums/system-role.enum";
+import { ownPermission } from "#core/functions/own-permission.function";
 import { registerDimensions } from "#core/functions/register-dimensions.function";
 import { registerRoles } from "#core/functions/register-roles.function";
 import { PolicyDecisionPointService } from "#core/services/policy-decision-point.service";
@@ -695,5 +698,89 @@ describe("PolicyDecisionPointService (restricted, break-glass, dimensions, field
       "notes",
     ]);
     expect(await pdp.fieldAccess(job, "orders.order")).toEqual({ hidden: [], readOnly: [] });
+  });
+});
+
+describe("PolicyDecisionPointService .own (STA-3980)", () => {
+  beforeEach(() => {
+    PERMISSION_REGISTRY.clear();
+    ROLE_REGISTRY.clear();
+    registerPermissions([
+      {
+        type: OrderPermissions,
+        keys: {
+          read: "orders.order.read",
+          cancel: "orders.order.cancel",
+          expire: "orders.order.expire",
+        },
+      },
+    ]);
+  });
+
+  /** Staff holds a clerk role at Acme whose cancel is `.own` only. */
+  const OWN_CLERK: MemoryPolicyState = {
+    grants: [{ principal: staff.id, role: "clerk", scope: ACME }],
+    roles: { clerk: ["orders.order.read", ownPermission("orders.order.cancel")] },
+  };
+
+  it("allows a .own grant before the record is known, flagged own so the read is narrowed", async () => {
+    const answer = await pdpOver(OWN_CLERK).explain(staff, "orders.order.cancel", { scope: ACME });
+    expect(answer).toMatchObject({ allowed: true, reason: AccessReason.Own, own: true });
+  });
+
+  it("allows a .own grant on the principal's own record only", async () => {
+    const pdp = pdpOver(OWN_CLERK);
+    expect(await pdp.check(staff, "orders.order.cancel", { scope: ACME, owner: staff.id })).toBe(
+      true,
+    );
+    expect(
+      await pdp.explain(staff, "orders.order.cancel", { scope: ACME, owner: customer.id }),
+    ).toMatchObject({ allowed: false, reason: AccessReason.NotOwner });
+    expect(await pdp.check(staff, "orders.order.cancel", { scope: ACME, owner: null })).toBe(false);
+  });
+
+  it("never lets a .own grant reach beyond its node, and a full grant is not narrowed", async () => {
+    const pdp = pdpOver(OWN_CLERK);
+    expect(await pdp.check(staff, "orders.order.cancel", { scope: GLOBEX, owner: staff.id })).toBe(
+      false,
+    );
+    const full = await pdp.explain(staff, "orders.order.read", { scope: ACME, owner: customer.id });
+    expect(full).toMatchObject({ allowed: true, reason: AccessReason.Granted });
+    expect(full.own).toBeUndefined();
+  });
+
+  it("lets a deny beat a .own grant", async () => {
+    const pdp = pdpOver({
+      ...OWN_CLERK,
+      denies: [{ permission: "orders.order.cancel", breakable: true }],
+    });
+    expect(
+      await pdp.explain(staff, "orders.order.cancel", { scope: ACME, owner: staff.id }),
+    ).toMatchObject({ allowed: false, reason: AccessReason.Denied });
+  });
+
+  it("compares the user a service acts for, and narrows the whole chain", async () => {
+    const pdp = pdpOver({
+      grants: [
+        { principal: staff.id, role: "clerk", scope: ACME },
+        { principal: relay.id, role: "relay", scope: ACME },
+      ],
+      roles: {
+        clerk: [ownPermission(OrderPermissions.cancel)],
+        relay: ["orders.order.cancel"],
+      },
+    });
+    const call = { ...relay, onBehalfOf: staff };
+    expect(await pdp.explain(call, "orders.order.cancel", { scope: ACME })).toMatchObject({
+      allowed: true,
+      own: true,
+    });
+    expect(await pdp.check(call, "orders.order.cancel", { scope: ACME, owner: customer.id })).toBe(
+      false,
+    );
+  });
+
+  it("refuses to double the suffix", () => {
+    expect(() => ownPermission("orders.order.cancel.own")).toThrow(TypeError);
   });
 });

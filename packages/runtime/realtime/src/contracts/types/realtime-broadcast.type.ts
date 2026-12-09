@@ -16,4 +16,11 @@ export interface RealtimeBroadcast {
 
   /** The permission a session must hold (`orders.order.read`). */
   readonly permission: string;
+
+  /**
+   * The `ltree` path of the scope node the record belongs to (`platform.acme.cairo`), from the occurrence's
+   * `scopePath` field (a `BelongsToScope` record's event carries it); absent for a tenant-wide occurrence. Server side
+   * only: the frame a session receives is `message`, so the path never reaches a client (STA-3980).
+   */
+  readonly scopePath?: string;
 }

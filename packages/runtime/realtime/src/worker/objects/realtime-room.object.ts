@@ -80,9 +80,10 @@ function isBroadcastBody(
   if (typeof value !== "object" || value === null) return false;
   const { broadcast, realms, principalId } = value as Record<string, unknown>;
   if (typeof broadcast !== "object" || broadcast === null) return false;
-  const { message, permission } = broadcast as Record<string, unknown>;
+  const { message, permission, scopePath } = broadcast as Record<string, unknown>;
   return (
     typeof permission === "string" &&
+    (scopePath === undefined || typeof scopePath === "string") &&
     typeof message === "object" &&
     message !== null &&
     typeof (message as Record<string, unknown>)["channel"] === "string" &&

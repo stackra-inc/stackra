@@ -5,7 +5,8 @@
  *          (`t.hasPublicId`), `timestamps`, `user_stamps`, `soft_deletes`, `archivable`, `versioned`, `has_tree`
  *          (`t.tree()`: `parent_id`, the `ltree` `tree_path` and its GiST index), `has_metadata` (`t.metadata()`: the
  *          jsonb bag and its optional GIN index), `belongs_to_tenant` and `belongs_to_tenant_or_platform`
- *          (`t.belongsToTenant`), and `has_owner` (`t.owner()`).
+ *          (`t.belongsToTenant`), `belongs_to_scope` (`t.belongsToScope()`: the `ltree` `scope_path` and its GiST
+ *          index, STA-3980), and `has_owner` (`t.owner()`).
  * Boundary: data only, mirroring the `Blueprint` of @stackra/database and the tenancy and iam macros, which gen cannot
  *           import; a public id is `varchar(33)`, as `expectedSchema` writes it. A trait that writes no column of its
  *           own (`append_only`, `has_revisions`, a marker) has no row, and `partitioned` is read from its options by
@@ -65,6 +66,11 @@ export const TRAIT_COLUMNS: Readonly<Record<string, TraitColumns>> = Object.free
   belongs_to_tenant_or_platform: {
     columns: [{ name: "tenant_id", type: PUBLIC_ID, nullable: true }],
     indexes: [],
+  },
+  // Not null on a new table; nullable on an existing one until its backfill and contract step (STA-3980).
+  belongs_to_scope: {
+    columns: [{ name: "scope_path", type: "ltree", nullable: "either" }],
+    indexes: [{ columns: ["scope_path"], method: "gist" }],
   },
   has_owner: { columns: [{ name: "owner_id", type: PUBLIC_ID, nullable: true }], indexes: [] },
 });

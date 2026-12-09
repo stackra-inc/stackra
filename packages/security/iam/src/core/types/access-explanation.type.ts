@@ -36,6 +36,12 @@ export interface AccessExplanation {
   /** The index of the deny rule that matched in the snapshot's `denies`, for a deny. */
   readonly rule?: number;
 
+  /**
+   * `true` when the permission is held only in its `.own` form (reason `own`): the call may act on its principal's own
+   * records only, so a read of the permission's model must be narrowed to them.
+   */
+  readonly own?: true;
+
   /** The index of the break-glass grant in the snapshot's `breakGlass`, for an allow by break-glass. */
   readonly breakGlass?: number;
 }

@@ -81,3 +81,17 @@ planned — the channel authorisation test; the Yjs snapshot round-trip test.
 ## Supersedes and sources
 
 Supersedes: none. Amends: the realtime row of [0084](/adr/0084-figentra-os-package-port-plan), the trait list of [0096](/adr/0096-trait-naming-grammar). Sources: owner realtime answers RT1, RT2, CO1 (`stackra-decisions-2026-10-19.md` L812–814, 2026-10-20). Contradiction C-06.
+
+## Amendment of 2026-12-09: subtree paths on tenant channels (STA-3980)
+
+A tenant channel reached every session of the tenant that held the permission, whatever branch it was restricted
+to. From this amendment a broadcast carries the record's subtree path beside its message (`RealtimeBroadcast.scopePath`,
+from the occurrence's `scopePath` field; the frame a client receives never includes it), and a session restricted
+below the tenant carries its own (`RealtimeSession.scopePath`, set by the server from the verified call's scope). The
+delivery check `mayReceive` then needs the broadcast's path at or below the session's, by whole labels, and denies a
+restricted session every tenant broadcast that names no path. A session without `scopePath` (one that acts at the
+tenant node) hears every broadcast of its tenant, as before, and a principal channel is unchanged.
+
+Enforcement: built in `packages/runtime/realtime/src/core/functions/may-receive.function.ts` and
+`core/services/realtime-broadcaster.service.ts`, with unit tests. Sources: security audit 2026-12-09
+(authorisation and tenancy, F2); STA-3980.

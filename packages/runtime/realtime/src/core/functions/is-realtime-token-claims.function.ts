@@ -2,7 +2,8 @@
  * Stackra file contract:
  * Purpose: `isRealtimeTokenClaims(value)`, whether a value decoded from a sealed token has the shape of
  *          `RealtimeTokenClaims`: a `channel` or `room` kind, a string id, a finite expiry, a session with a principal,
- *          an optional tenant and realm and a list of permission names, and for a room a document and `mayEdit`.
+ *          an optional tenant, subtree path (STA-3980) and realm and a list of permission names, and for a room a
+ *          document and `mayEdit`.
  * Boundary: pure; a `RealtimeTokenSeal` driver calls it after the signature matched, so a token sealed by an older or
  *           other build is refused rather than half read. It checks shape, not expiry.
  * Runtime: isomorphic
@@ -18,11 +19,12 @@ function isObject(value: unknown): value is Record<string, unknown> {
 /** Whether `value` is a verified session as a token carries it. */
 function isSession(value: unknown): boolean {
   if (!isObject(value)) return false;
-  const { principalId, scopeId, realm, permissions } = value;
+  const { principalId, scopeId, scopePath, realm, permissions } = value;
   return (
     typeof principalId === "string" &&
     principalId !== "" &&
     (scopeId === undefined || typeof scopeId === "string") &&
+    (scopePath === undefined || typeof scopePath === "string") &&
     (realm === undefined || typeof realm === "string") &&
     Array.isArray(permissions) &&
     permissions.every((permission) => typeof permission === "string")

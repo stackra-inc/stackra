@@ -11,10 +11,13 @@
  *           record whose policy cannot be resolved (`connectPolicies` not called) or a policy that answers something
  *           other than a `Decision` is an error, never an allowed call. Any deny wins; `Allow` and `Abstain` leave the
  *           permission as the answer. The node is the call's `scope`; only a call without one reads the caller's node
- *           from `ScopeTree`.
+ *           from `ScopeTree`. A permission held only in its `.own` form passes the permission step and, at the record
+ *           step, only a record whose `ownerId` is the originating principal's (STA-3980); a record with no owner is
+ *           refused to it.
  * Runtime: isomorphic
  * Governing contract: ADR 0138 (as amended: permission is the second step, the record policy runs inside `handle`);
- *                     ADR 0132 (as amended by 0294 and 0263); ADR 0208 (decision 3); ADR 0327 (decision 7).
+ *                     ADR 0132 (as amended by 0294 and 0263); ADR 0208 (decision 3, and the amendment of 2026-12-09:
+ *                     `.own`); ADR 0327 (decision 7).
  */
 import { AccessControl, type CallDescriptor } from "@stackra/actions/contracts";
 import { Driver } from "@stackra/container";
@@ -30,6 +33,12 @@ import { keyCovers } from "#core/functions/key-covers.function";
 import { policyRowOf } from "#core/functions/policy-row-of.function";
 import type { CheckOptions } from "#core/types/check-options.type";
 import type { PolicyDecisionPointService } from "#core/services/policy-decision-point.service";
+
+/** The record's owner (`HasOwner`'s `ownerId`), or `null` for a record with none, which no `.own` grant reaches. */
+function ownerOf(record: object): PublicId | null {
+  const owner = (record as { readonly ownerId?: unknown }).ownerId;
+  return typeof owner === "string" && owner !== "" ? (owner as PublicId) : null;
+}
 
 /**
  * Enforces permissions and record rules for the pipeline.
@@ -98,7 +107,10 @@ export class IamAccessControlDriver extends Driver(AccessControl) {
       row?.rules === undefined
         ? null
         : { rules: row.rules, facts: { record: record as RuleFacts[string] } };
-    const options = scope === undefined ? { record: facts } : { scope, record: facts };
+    // a permission held only as `.own` allows the record only when its `ownerId` is the caller's (none: refused)
+    const owner = ownerOf(record);
+    const options =
+      scope === undefined ? { record: facts, owner } : { scope, record: facts, owner };
     // an API key's grants are its scopes (checked above); its tenant's deny rules still bind it, against the record
     if (viaKey) {
       if (await this.keyDenied(call, options)) throw ForbiddenError.create();

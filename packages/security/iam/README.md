@@ -71,6 +71,25 @@ export class TicketPolicy extends Policy<Ticket> {
 }
 ```
 
+## Own records only (`.own`)
+
+A role that holds `<permission>.own` instead of `<permission>` may use the permission only on the records its
+principal owns (`HasOwner`'s `ownerId`; ADR 0208, amendment of 2026-12-09, STA-3980):
+
+```ts
+// a custom role row: requesters read and update only their own tickets
+{ key: "support.requester", permissions: [ownPermission(TicketPermissions.read), ownPermission(TicketPermissions.update)] }
+```
+
+- The permission step allows the call (reason `own`), so the action runs.
+- `ctx.authorize(ticket)` allows only a ticket whose `ownerId` is the caller (the user a service or an agent acts
+  for); a ticket with no owner is refused.
+- Every read of the permission's model in the call (`tickets.ticket.read` names `Ticket`) is narrowed to
+  `ownerId = caller`, by `CrudService` and `GraphQuery` through the read filter. A model of that name without
+  `HasOwner` reads nothing, so a `.own` grant never falls back to the whole tenant. Other models the action reads
+  (a category lookup) keep their own permissions and rules.
+- A deny still beats a `.own` grant, and break-glass never widens one.
+
 ## Declaring access
 
 ```ts
@@ -115,6 +134,8 @@ static. An action takes its risk from its permission. A policy whose permission 
 5. An explicit deny beats every grant. A deny with a `@stackra/rules` condition is tested only against a record, and
    denies when the record's model registered no fact source.
 6. Every link of the actor chain must hold the permission: a service and the user it acts for.
+7. A permission held only as `<permission>.own` allows with reason `own`; with a record, only the principal's own
+   (see "Own records only").
 
 `ctx.authorize(record)` runs the record's policy method named after the permission's verb (any deny wins), then the
 check again with the record. Visibility (`visibility(actor, capability, model, record)`) answers `Deny` over `Allow`,

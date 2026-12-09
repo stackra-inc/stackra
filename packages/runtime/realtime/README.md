@@ -52,6 +52,15 @@ The channel is derived from the event's broadcast, never written by hand:
 
 A broadcast whose channel cannot be filled throws. It never falls back to a wider audience.
 
+### Branch sessions (subtree paths)
+
+A session restricted below its tenant (a grant at a branch) carries `scopePath`, set by the server from the verified
+call's scope: `hub.issueToken({ principalId, scopeId, scopePath, realm, permissions })`. A broadcast carries the
+record's path when the occurrence has a `scopePath` field (a `BelongsToScope` record's event). Such a session then hears
+a tenant channel's broadcast only when the record's path is at or below its own, and never a broadcast without a path.
+A session without `scopePath` hears its whole tenant. The path rides beside the frame and never reaches the client
+(ADR 0225, amendment of 2026-12-09, STA-3980).
+
 ## Server
 
 ```ts
