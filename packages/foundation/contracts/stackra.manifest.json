@@ -58,6 +58,10 @@
       "type": "string",
       "enum": ["personal", "financial", "health", "pseudonymous", "regulated", "credential"]
     },
+    "contracts.EdgeKvPrefix": {
+      "type": "string",
+      "enum": ["host", "boot", "release", "canary", "wellknown", "shell"]
+    },
     "contracts.EncoreEndpointMode": {
       "type": "string",
       "enum": ["raw", "typed"]
