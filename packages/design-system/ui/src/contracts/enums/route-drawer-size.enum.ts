@@ -14,8 +14,8 @@
 /**
  * The old sizes of a drawer addressed by the URL.
  *
- * @deprecated Use `DrawerWidth` and the drawer's `width`: the old `narrow` (560) and `standard` (760) are `standard`
- * (640), the old `wide` (1040) is `wide` (960).
+ * @deprecated Since 0.37.0. Use `DrawerWidth` and the drawer's `width`: the old `narrow` (560) and `standard` (760)
+ * are `standard` (640), the old `wide` (1040) is `wide` (960). Removed in 0.38.0.
  */
 // shortcut: a frozen tuple until @stackra/contracts ships Enum.of (ADR 0128); the sizes carry no labels.
 export const RouteDrawerSize = Object.freeze(["narrow", "standard", "wide", "full"] as const);
@@ -23,6 +23,7 @@ export const RouteDrawerSize = Object.freeze(["narrow", "standard", "wide", "ful
 /**
  * One old size of a drawer addressed by the URL.
  *
- * @deprecated Use `DrawerWidth`: the old `narrow` and `standard` are `standard`, the old `wide` is `wide`.
+ * @deprecated Since 0.37.0. Use `DrawerWidth`: the old `narrow` and `standard` are `standard`, the old `wide` is
+ * `wide`. Removed in 0.38.0.
  */
 export type RouteDrawerSize = (typeof RouteDrawerSize)[number];

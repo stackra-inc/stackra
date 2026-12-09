@@ -43,8 +43,8 @@ export interface DrawerContractProps
   /**
    * The old width of a side drawer, drawn at the nearest step of `width`; `width` wins when both are given.
    *
-   * @deprecated Use `width`: `sm` is `narrow` (400), `md` (560) and `lg` (720) are `standard` (640). Removed in the
-   * next minor release.
+   * @deprecated Since 0.37.0. Use `width`: `sm` is `narrow` (400), `md` (560) and `lg` (720) are `standard` (640).
+   * Removed in 0.38.0.
    */
   readonly size?: DrawerSize | undefined;
   /**

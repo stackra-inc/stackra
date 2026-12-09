@@ -31,8 +31,8 @@ export interface OverlayDrawerProps {
    * The old width it opens at, drawn at the nearest step: `narrow` (560 px) and `standard` (760 px) as `standard`
    * (640 px), `wide` (1040 px) as `wide` (960 px). `width` wins when both are given.
    *
-   * @deprecated Use `width`; the old `narrow` and `standard` are `width="standard"`, the old `wide` is `width="wide"`.
-   * Removed in the next minor release.
+   * @deprecated Since 0.37.0. Use `width`; the old `narrow` and `standard` are `width="standard"`, the old `wide` is
+   * `width="wide"`. Removed in 0.38.0.
    */
   readonly size?: RouteDrawerSize | undefined;
   /**
