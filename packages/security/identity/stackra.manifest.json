@@ -11,7 +11,58 @@
       "dependsOn": []
     }
   ],
+  "facets": [
+    {
+      "name": "Index",
+      "kind": "index",
+      "target": "class",
+      "from": "@stackra/model",
+      "targets": []
+    },
+    {
+      "name": "Setting",
+      "kind": "setting",
+      "target": "field",
+      "from": "@stackra/settings",
+      "targets": ["SignupSettings.mode"]
+    }
+  ],
   "actions": [
+    {
+      "key": "identity.waitlist_entry.admit@1",
+      "kind": "action",
+      "module": "identity",
+      "class": "AdmitWaitlistEntryAction",
+      "file": "src/node/actions/admit-waitlist-entry.action.ts",
+      "permission": "identity.waitlist_entry.admit",
+      "risk": "L3",
+      "actors": ["user", "agent"],
+      "idempotency": "optional",
+      "area": "app",
+      "endpoint": {
+        "method": "POST",
+        "path": "/app/waitlist-entries/admit",
+        "derived": true
+      },
+      "tool": {
+        "name": "identity_waitlist_entry_admit",
+        "default": false,
+        "reason": "an agent may admit people for an admin; L3, so only with a person's approval",
+        "hints": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": false,
+          "openWorldHint": false
+        }
+      },
+      "input": {
+        "$ref": "#/schemas/identity.AdmitWaitlistEntryInput"
+      },
+      "output": {
+        "$ref": "#/schemas/identity.WaitlistEntryOutput"
+      },
+      "refusals": ["forbidden"]
+    },
     {
       "key": "identity.operator.bootstrap@1",
       "kind": "action",
@@ -242,6 +293,69 @@
       }
     },
     {
+      "key": "identity.waitlist_entry.invite@1",
+      "kind": "action",
+      "module": "identity",
+      "class": "InviteToSignupAction",
+      "file": "src/node/actions/invite-to-signup.action.ts",
+      "permission": "identity.waitlist_entry.invite",
+      "risk": "L3",
+      "actors": ["user", "agent"],
+      "idempotency": "optional",
+      "area": "app",
+      "endpoint": {
+        "method": "POST",
+        "path": "/app/waitlist-entries/invite",
+        "derived": true
+      },
+      "tool": {
+        "name": "identity_waitlist_entry_invite",
+        "default": false,
+        "reason": "an agent may invite people for an admin; L3, so only with a person's approval",
+        "hints": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": false,
+          "openWorldHint": false
+        }
+      },
+      "input": {
+        "$ref": "#/schemas/identity.InviteToSignupInput"
+      },
+      "output": {
+        "$ref": "#/schemas/identity.WaitlistEntryOutput"
+      }
+    },
+    {
+      "key": "identity.waitlist_entry.join@1",
+      "kind": "action",
+      "module": "identity",
+      "class": "JoinWaitlistAction",
+      "file": "src/node/actions/join-waitlist.action.ts",
+      "permission": "identity.waitlist_entry.join",
+      "risk": "L2",
+      "actors": ["anonymous", "user"],
+      "idempotency": "optional",
+      "rateLimit": {
+        "perMinute": 5
+      },
+      "area": "public",
+      "anonymous": true,
+      "endpoint": {
+        "method": "POST",
+        "path": "/public/waitlist-entries/join",
+        "derived": true
+      },
+      "toolOff": "joining a waitlist is the person's own step, never an agent's",
+      "input": {
+        "$ref": "#/schemas/identity.JoinWaitlistInput"
+      },
+      "output": {
+        "$ref": "#/schemas/identity.JoinWaitlistOutput"
+      },
+      "refusals": ["waitlist_closed", "rate_limited"]
+    },
+    {
       "key": "identity.passkey.register@1",
       "kind": "action",
       "module": "identity",
@@ -457,6 +571,17 @@
       "fields": {
         "$ref": "#/schemas/identity.AppApprovalRequested"
       }
+    },
+    {
+      "name": "identity.waitlist_entry.admitted.v1",
+      "module": "identity",
+      "class": "WaitlistEntryAdmitted",
+      "file": "src/core/events/waitlist-entry-admitted.event.ts",
+      "kind": "integration",
+      "version": 1,
+      "fields": {
+        "$ref": "#/schemas/identity.WaitlistEntryAdmitted"
+      }
     }
   ],
   "permissions": [
@@ -581,6 +706,38 @@
       "module": "identity",
       "member": "endUser",
       "file": "src/node/access/session.permissions.ts"
+    },
+    {
+      "key": "identity.waitlist_entry.read",
+      "risk": "L0",
+      "class": "WaitlistEntryPermissions",
+      "module": "identity",
+      "member": "read",
+      "file": "src/node/access/waitlist-entry.permissions.ts"
+    },
+    {
+      "key": "identity.waitlist_entry.join",
+      "risk": "L2",
+      "class": "WaitlistEntryPermissions",
+      "module": "identity",
+      "member": "join",
+      "file": "src/node/access/waitlist-entry.permissions.ts"
+    },
+    {
+      "key": "identity.waitlist_entry.admit",
+      "risk": "L3",
+      "class": "WaitlistEntryPermissions",
+      "module": "identity",
+      "member": "admit",
+      "file": "src/node/access/waitlist-entry.permissions.ts"
+    },
+    {
+      "key": "identity.waitlist_entry.invite",
+      "risk": "L3",
+      "class": "WaitlistEntryPermissions",
+      "module": "identity",
+      "member": "invite",
+      "file": "src/node/access/waitlist-entry.permissions.ts"
     }
   ],
   "errors": [
@@ -669,6 +826,13 @@
       "class": "SignInCancelledError"
     },
     {
+      "code": "signup_closed",
+      "kind": "forbidden",
+      "category": "forbidden",
+      "module": "identity",
+      "class": "SignupClosedError"
+    },
+    {
       "code": "staff_pin_locked",
       "kind": "rate_limited",
       "category": "rate_limited",
@@ -702,9 +866,112 @@
       "category": "unavailable",
       "module": "identity",
       "class": "VerificationUnavailableError"
+    },
+    {
+      "code": "waitlist_closed",
+      "kind": "failed_precondition",
+      "category": "precondition_failed",
+      "module": "identity",
+      "class": "WaitlistClosedError"
     }
   ],
-  "models": [],
+  "models": [
+    {
+      "key": "identity.waitlist_entry",
+      "class": "WaitlistEntry",
+      "file": "src/node/models/waitlist-entry.model.ts",
+      "table": "identity.waitlist_entries",
+      "publicId": "wle",
+      "traits": ["HasPublicId", "BelongsToTenantOrPlatform", "Timestamps"],
+      "entity": {
+        "module": "identity",
+        "fields": [
+          {
+            "name": "email",
+            "optional": false,
+            "nullable": false,
+            "type": {
+              "kind": "string"
+            }
+          },
+          {
+            "name": "admittedBy",
+            "optional": false,
+            "nullable": true,
+            "type": {
+              "kind": "string"
+            }
+          },
+          {
+            "name": "status",
+            "optional": false,
+            "nullable": false,
+            "type": {
+              "kind": "enum",
+              "name": "WaitlistStatus",
+              "values": ["waiting", "admitted"],
+              "module": "identity"
+            },
+            "default": "waiting"
+          },
+          {
+            "name": "admittedAt",
+            "optional": false,
+            "nullable": true,
+            "type": {
+              "kind": "date"
+            }
+          },
+          {
+            "name": "invited",
+            "optional": false,
+            "nullable": false,
+            "type": {
+              "kind": "boolean"
+            },
+            "default": false
+          },
+          {
+            "name": "id",
+            "optional": false,
+            "nullable": false,
+            "type": {
+              "kind": "public_id",
+              "prefix": "wle"
+            }
+          },
+          {
+            "name": "createdAt",
+            "optional": false,
+            "nullable": false,
+            "type": {
+              "kind": "date"
+            }
+          },
+          {
+            "name": "updatedAt",
+            "optional": false,
+            "nullable": false,
+            "type": {
+              "kind": "date"
+            }
+          },
+          {
+            "name": "tenantId",
+            "optional": false,
+            "nullable": true,
+            "type": {
+              "kind": "public_id",
+              "prefix": "scp"
+            }
+          }
+        ],
+        "relations": [],
+        "optional": [],
+        "computed": ["isAdmitted"]
+      }
+    }
+  ],
   "drivers": [
     {
       "port": "AppAttestVerifier",
@@ -1655,6 +1922,18 @@
       ]
     },
     {
+      "class": "AdmitWaitlistEntryAction",
+      "from": "@stackra/identity/node",
+      "deps": [
+        {
+          "class": {
+            "name": "WaitlistService",
+            "from": "@stackra/identity/node"
+          }
+        }
+      ]
+    },
+    {
       "class": "BootstrapOperatorAction",
       "from": "@stackra/identity/node",
       "deps": [
@@ -1800,6 +2079,36 @@
           "class": {
             "name": "Logger",
             "from": "@stackra/contracts"
+          }
+        }
+      ]
+    },
+    {
+      "class": "InviteToSignupAction",
+      "from": "@stackra/identity/node",
+      "deps": [
+        {
+          "class": {
+            "name": "WaitlistService",
+            "from": "@stackra/identity/node"
+          }
+        }
+      ]
+    },
+    {
+      "class": "JoinWaitlistAction",
+      "from": "@stackra/identity/node",
+      "deps": [
+        {
+          "class": {
+            "name": "SignupGateService",
+            "from": "@stackra/identity/node"
+          }
+        },
+        {
+          "class": {
+            "name": "WaitlistService",
+            "from": "@stackra/identity/node"
           }
         }
       ]
@@ -1985,6 +2294,32 @@
       ]
     },
     {
+      "class": "SignupGateService",
+      "from": "@stackra/identity/node",
+      "deps": [
+        {
+          "class": {
+            "name": "SettingsReader",
+            "from": "@stackra/settings"
+          }
+        },
+        {
+          "class": {
+            "name": "WaitlistService",
+            "from": "@stackra/identity/node"
+          }
+        }
+      ]
+    },
+    {
+      "class": "WaitlistService",
+      "from": "@stackra/identity/node",
+      "partner": {
+        "name": "WaitlistEntry",
+        "from": "@stackra/identity/node"
+      }
+    },
+    {
       "class": "ZitadelAuthEventsService",
       "from": "@stackra/identity/node",
       "deps": [
@@ -2005,6 +2340,118 @@
     {
       "class": "SessionFake",
       "from": "@stackra/identity/testing"
+    }
+  ],
+  "ui": {
+    "resources": {
+      "identity.waitlist_entry": {
+        "module": "identity",
+        "class": "WaitlistEntryResource",
+        "from": "@stackra/identity/node",
+        "options": {
+          "area": "admin",
+          "operations": {
+            "list": true,
+            "get": true,
+            "create": "identity.waitlist_entry.invite@1"
+          }
+        },
+        "table": {
+          "columns": [
+            {
+              "kind": "value",
+              "key": "email",
+              "copyable": true
+            },
+            {
+              "kind": "value",
+              "key": "status"
+            },
+            {
+              "kind": "value",
+              "key": "invited"
+            },
+            {
+              "kind": "value",
+              "key": "admittedAt"
+            },
+            {
+              "kind": "value",
+              "key": "createdAt",
+              "sortable": true
+            }
+          ],
+          "filters": [
+            {
+              "kind": "value",
+              "key": "status"
+            }
+          ],
+          "defaultSort": {
+            "key": "createdAt",
+            "direction": "asc"
+          },
+          "count": "estimated"
+        },
+        "form": {
+          "fields": [
+            {
+              "kind": "value",
+              "key": "email"
+            }
+          ]
+        },
+        "infolist": {
+          "entries": [
+            {
+              "kind": "value",
+              "key": "email"
+            },
+            {
+              "kind": "value",
+              "key": "status"
+            },
+            {
+              "kind": "value",
+              "key": "invited"
+            },
+            {
+              "kind": "value",
+              "key": "admittedAt"
+            },
+            {
+              "kind": "value",
+              "key": "admittedBy"
+            },
+            {
+              "kind": "value",
+              "key": "createdAt"
+            }
+          ]
+        },
+        "actions": [
+          {
+            "kind": "run",
+            "action": "identity.waitlist_entry.admit@1",
+            "bulk": true
+          }
+        ]
+      }
+    }
+  },
+  "settings": [
+    {
+      "key": "identity",
+      "class": "IdentitySettings",
+      "module": "identity",
+      "file": "src/node/identity.settings.ts",
+      "keys": [
+        {
+          "path": "signup.mode",
+          "type": "choice",
+          "options": ["open", "waitlist", "invite_only"]
+        }
+      ]
     }
   ],
   "schemas": {
@@ -2071,6 +2518,10 @@
       "type": "string",
       "enum": ["unsupported", "cancelled", "no_credential", "already_registered", "failed"]
     },
+    "identity.SignupMode": {
+      "type": "string",
+      "enum": ["open", "waitlist", "invite_only"]
+    },
     "identity.VerificationKind": {
       "type": "string",
       "enum": ["identity", "company", "tax_number", "sanctions", "background"]
@@ -2082,6 +2533,10 @@
     "identity.VerificationUse": {
       "type": "string",
       "enum": ["platform", "tenant"]
+    },
+    "identity.WaitlistStatus": {
+      "type": "string",
+      "enum": ["waiting", "admitted"]
     },
     "identity.ApiKeyKind": {
       "type": "string",
@@ -2208,6 +2663,76 @@
         }
       }
     },
+    "identity.WaitlistEntryAdmitted": {
+      "type": "object",
+      "required": ["entryId", "admittedAt", "invited"],
+      "properties": {
+        "entryId": {
+          "type": "string",
+          "pattern": "^wle_[0-9A-Za-z]{26}$"
+        },
+        "admittedAt": {
+          "type": "string"
+        },
+        "invited": {
+          "type": "boolean"
+        }
+      }
+    },
+    "identity.IdentitySettings": {
+      "type": "object",
+      "required": ["signup"],
+      "properties": {
+        "signup": {
+          "$ref": "#/schemas/identity.SignupSettings"
+        }
+      }
+    },
+    "identity.WaitlistEntry": {
+      "type": "object",
+      "required": ["email", "id", "createdAt", "updatedAt", "tenantId"],
+      "properties": {
+        "email": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 254
+        },
+        "admittedBy": {
+          "type": ["string", "null"],
+          "maxLength": 64,
+          "default": null
+        },
+        "status": {
+          "$ref": "#/schemas/identity.WaitlistStatus",
+          "default": "waiting"
+        },
+        "admittedAt": {
+          "type": ["string", "null"],
+          "format": "date-time",
+          "default": null
+        },
+        "invited": {
+          "type": "boolean",
+          "default": false
+        },
+        "id": {
+          "type": "string",
+          "pattern": "^wle_[0-9A-Za-z]{26}$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "tenantId": {
+          "type": ["string", "null"],
+          "pattern": "^scp_[0-9A-Za-z]{26}$"
+        }
+      }
+    },
     "identity.AccountDeletionInput": {
       "type": "object",
       "properties": {}
@@ -2221,6 +2746,16 @@
         },
         "dueAt": {
           "type": ["string", "null"]
+        }
+      }
+    },
+    "identity.AdmitWaitlistEntryInput": {
+      "type": "object",
+      "required": ["entryId"],
+      "properties": {
+        "entryId": {
+          "type": "string",
+          "pattern": "^wle_[0-9A-Za-z]{26}$"
         }
       }
     },
@@ -2360,6 +2895,37 @@
         "held": {
           "type": "integer",
           "minimum": 0
+        }
+      }
+    },
+    "identity.InviteToSignupInput": {
+      "type": "object",
+      "required": ["email"],
+      "properties": {
+        "email": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 254
+        }
+      }
+    },
+    "identity.JoinWaitlistInput": {
+      "type": "object",
+      "required": ["email"],
+      "properties": {
+        "email": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 254
+        }
+      }
+    },
+    "identity.JoinWaitlistOutput": {
+      "type": "object",
+      "required": ["received"],
+      "properties": {
+        "received": {
+          "type": "boolean"
         }
       }
     },
@@ -2519,6 +3085,15 @@
       "type": "object",
       "properties": {}
     },
+    "identity.SignupSettings": {
+      "type": "object",
+      "properties": {
+        "mode": {
+          "$ref": "#/schemas/identity.SignupMode",
+          "default": "open"
+        }
+      }
+    },
     "identity.VerifyPasskeyInput": {
       "type": "object",
       "required": ["sessionId", "credential"],
@@ -2546,6 +3121,22 @@
           "type": "string",
           "minLength": 1,
           "maxLength": 4000
+        }
+      }
+    },
+    "identity.WaitlistEntryOutput": {
+      "type": "object",
+      "required": ["entryId", "status", "invited"],
+      "properties": {
+        "entryId": {
+          "type": "string",
+          "pattern": "^wle_[0-9A-Za-z]{26}$"
+        },
+        "status": {
+          "$ref": "#/schemas/identity.WaitlistStatus"
+        },
+        "invited": {
+          "type": "boolean"
         }
       }
     }
