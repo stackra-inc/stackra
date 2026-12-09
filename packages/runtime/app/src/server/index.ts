@@ -53,6 +53,7 @@ export { CsrfTokenInvalidError } from "#server/errors/csrf-token-invalid.error";
 export { EdgeSignatureInvalidError } from "#server/errors/edge-signature-invalid.error";
 export { OriginNotAllowedError } from "#server/errors/origin-not-allowed.error";
 export { answerFailure } from "#server/functions/answer-failure.function";
+export { answerGatewayAdmit } from "#server/functions/answer-gateway-admit.function";
 export { answerRefusal } from "#server/functions/answer-refusal.function";
 export { apiCacheControl } from "#server/functions/api-cache-control.function";
 export { correlationIdOf } from "#server/functions/correlation-id-of.function";
@@ -72,6 +73,7 @@ export { serveGuardedCall } from "#server/functions/serve-guarded-call.function"
 export { serveTypedCall } from "#server/functions/serve-typed-call.function";
 export { servedCallOptions } from "#server/functions/served-call-options.function";
 export { verifyCallToken } from "#server/functions/verify-call-token.function";
+export { verifyGatewayMessage } from "#server/functions/verify-gateway-message.function";
 export { BearerTokenGuard } from "#server/services/bearer-token.guard";
 export { CallAuthenticator } from "#server/services/call-authenticator.service";
 export { CsrfGuard } from "#server/services/csrf.guard";
@@ -82,6 +84,10 @@ export { VisitorIdentityService } from "#server/services/visitor-identity.servic
 export type { CallAuthData } from "#server/types/call-auth-data.type";
 export type { CallCredentials } from "#server/types/call-credentials.type";
 export type { ControllerClass } from "#server/types/controller-class.type";
+export type { GatewayAdmitAnswer } from "#server/types/gateway-admit-answer.type";
+export type { GatewayAdmitLimit } from "#server/types/gateway-admit-limit.type";
+export type { GatewayAdmitRequest } from "#server/types/gateway-admit-request.type";
+export type { GatewayVouchedCall } from "#server/types/gateway-vouched-call.type";
 export type { GuardedCallOptions } from "#server/types/guarded-call-options.type";
 export type { KeyCallOptions } from "#server/types/key-call-options.type";
 export type { ServedCallOptions } from "#server/types/served-call-options.type";
