@@ -468,8 +468,14 @@
                 "from": "@stackra/settings/node"
               }
             }
-          ]
+          ],
+          "runtimes": ["node", "worker"]
         }
+      },
+      "selectedBy": "config:settings.revisions",
+      "config": {
+        "class": "SettingsConfig",
+        "from": "@stackra/settings"
       }
     },
     {
@@ -491,7 +497,8 @@
                 "from": "@stackra/settings/node"
               }
             }
-          ]
+          ],
+          "runtimes": ["node", "worker"]
         }
       },
       "selectedBy": "config:settings.store",

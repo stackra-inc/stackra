@@ -1,7 +1,8 @@
 /**
  * Stackra file contract:
  * Purpose: unit tests of `SettingsConfig`: keyed `settings`, its defaults equal to `SettingsConfigOptions`'
- *          initializers, `store` and `floors` default to `memory`, take a named driver and nothing else.
+ *          initializers, `store`, `revisions` (STA-3883) and `floors` default to `memory`, take a named driver and
+ *          nothing else.
  * Boundary: test only.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0269 (tests import @stackra/testing); ADR 0294 (decision 26).
@@ -25,6 +26,14 @@ describe("SettingsConfig", () => {
     expect(buildConfig(SettingsConfig).store).toBe("memory");
     expect(buildConfig(SettingsConfig, { values: { store: "postgres" } }).store).toBe("postgres");
     expect(SETTINGS_CONFIG_SCHEMA.safeParse({ store: "redis" }).success).toBe(false);
+  });
+
+  it("picks the SettingRevisionStore driver: memory by default, postgres by config, nothing else (STA-3883)", () => {
+    expect(buildConfig(SettingsConfig).revisions).toBe("memory");
+    expect(buildConfig(SettingsConfig, { values: { revisions: "postgres" } }).revisions).toBe(
+      "postgres",
+    );
+    expect(SETTINGS_CONFIG_SCHEMA.safeParse({ revisions: "redis" }).success).toBe(false);
   });
 
   it("picks the SettingFloorSource driver: memory by default, the named driver by config, nothing else", () => {
