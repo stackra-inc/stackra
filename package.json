@@ -27,7 +27,7 @@
     "verify:box": "pnpm verify && pnpm test:int && pnpm test:coverage",
     "verify:affected": "pnpm format:check && pnpm changeset:check && turbo run lint typecheck test build --affected",
     "test:hooks": "node --test .agents/hooks/__tests__/*.test.mjs .opencode/plugins/guard/__tests__/*.test.ts",
-    "validate": "node --test tools/scripts/__tests__/*.test.mjs && pnpm public-content && node packages/developer/cli/dist/stackra.mjs validate --repository && node packages/developer/cli/dist/stackra.mjs doc-standard && node packages/developer/cli/dist/stackra.mjs duplication && pnpm test:hooks",
+    "validate": "node --test tools/scripts/__tests__/*.test.mjs && pnpm public-content && node packages/developer/cli/dist/stackra.mjs validate --repository && node packages/developer/cli/dist/stackra.mjs doc-standard && node packages/developer/cli/dist/stackra.mjs duplication && node packages/developer/cli/dist/stackra.mjs error-ratchet && pnpm test:hooks",
     "new": "node packages/developer/cli/dist/stackra.mjs new",
     "boundaries": "turbo boundaries",
     "knip": "knip",

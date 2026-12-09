@@ -15,12 +15,28 @@ typed details, carried on every transport as the one error envelope of ADR 0140.
 | `.`           | `ErrorKind`                                                                       | the ten kinds; `Enum.meta` gives category and HTTP status    |
 | `.`           | `isRefusal`                                                                       | `isRefusal(error)`, `isRefusal(error, ProductNotFoundError)` |
 | `.`           | `ForbiddenError`, `NotFoundError`, `UnauthenticatedError`, ... and `CoreRefusals` | the refusals the platform raises, also keyed by code         |
+| `.`           | `BootError`                                                                       | `throw BootError.create(message, { cause })`: a programmer error at boot, never a request |
 | `.`           | `refusalCode`                                                                     | the class-name-to-code derivation gen shares                 |
 | `.`           | `rateLimitHeaders`                                                                | `Retry-After` and `RateLimit-*` of a `RateLimitedError`      |
 | `.`           | `ErrorEnvelope`, `ErrorCategory`, `FieldErrors`, `RefusalClass`, ...              | types                                                        |
 | `./contracts` | `ErrorReporter`                                                                   | the port unexpected errors go to                             |
 | `./react`     | `useErrorReporter`                                                                | `report = useErrorReporter()` in a component                 |
 | `./testing`   | `refusal`, `toRefuseWith`                                                         | `rejects.toRefuseWith(refusal(X, details?))`                 |
+
+## Never a raw throw
+
+Runtime code throws a refusal, or `BootError` for a programmer error found while the code boots or declares itself (a
+port with no driver bound, a bad decorator option). Never `throw new Error(...)`, `TypeError`, `RangeError` or a
+string, and never an empty `catch`: the house rules `stackra/no-raw-throw` and `stackra/no-silent-catch` find them, and
+`stackra error-ratchet` holds each member's existing sites to a baseline that only shrinks (ADR 0232 enforcement
+amendment of 2026-12-09).
+
+```ts
+import { BootError } from "@stackra/errors";
+
+if (driver === undefined)
+  throw BootError.create("queue: no driver is bound for QueuePort; bind one in the module's drivers");
+```
 
 ## Declaring and raising a refusal
 

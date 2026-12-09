@@ -1,7 +1,14 @@
 ---
 title: "0232 — @stackra/errors package"
-description: "Accepted, amended by 0294, 0324, 0328 · 2026-10-20 · amended 2026-10-24 (STA-428)"
+description: "Accepted, amended by 0294, 0324, 0328 and its own amendment of 2026-12-09 · 2026-10-20 · amended 2026-10-24 (STA-428)"
 ---
+
+<Note>
+  Amended 2026-12-09 (STA-3950): the enforcement this ADR planned is built, as guards that hold
+  today's debt in a baseline that only shrinks. See [Amendment
+  2026-12-09](#amendment-2026-12-09-the-enforcement-is-built). Decision 3 now names its one
+  exception, `BootError`. Decisions 1, 2 and 4 to 8 stand.
+</Note>
 
 <Note>
   Amended 2026-10-24 by [0328](/adr/0328-value-classes-are-built-with-create-and-containers-are-never-constructed):
@@ -73,8 +80,51 @@ answered on 2026-10-20 that one package holds the base error and the platform ho
 
 ## Enforcement
 
-planned — a house lint rule forbids `throw new Error(` and `throw "..."` in packages, apps and services, and the code-standards steward reviews
-the rule's exceptions. The envelope round-trip is tested in `core`, and the category-to-UX mapping is tested in `react`.
+Built 2026-12-09 (STA-3950); see the amendment below. The house rules `stackra/no-raw-throw` and
+`stackra/no-silent-catch` find a raw throw and a swallowed error, `stackra error-ratchet` in `pnpm validate` holds each
+member to its baseline, gen's emitted code is linted by a gen test, and every refusal code has a row on the
+error-code page. The envelope round-trip is tested in `core`, and the category-to-UX mapping is tested in `react`.
+
+## Amendment 2026-12-09: the enforcement is built
+
+Owner standard of 2026-12-09: framework-level guards stop regressions now, and the debt burns down later (STA-3959).
+Each guard fails on a new violation and holds the existing ones in a committed baseline that may only shrink.
+
+1. **No raw throw.** `stackra/no-raw-throw` (`@stackra/coding-standard`) reports, in runtime source, a thrown `Error`,
+   `TypeError` or `RangeError` (with or without `new`), a thrown string or template, and `Promise.reject` with either.
+   Tests, fixtures, stories, tooling, tool configs and generated code are exempt. A caller-facing failure throws a
+   `Refusal`.
+2. **`BootError` is the one documented programmer error.** `@stackra/errors` exports `BootError`, built with
+   `BootError.create(message, { cause })`: a mistake in how the code is put together, found while it boots or declares
+   itself (a port with no driver bound, a bad decorator option). It has no kind, no envelope and no catalogue code,
+   and is never thrown on a request path. A custom `class XError extends Error` passes the rule (it reads syntax, not
+   types); review keeps such classes to tools and infrastructure plans.
+3. **No silent catch.** `stackra/no-silent-catch` reports an empty `catch` block (one holding only a comment
+   included, which `no-empty` lets through) and a do-nothing `.catch` handler (`() => {}`, `() => undefined`,
+   `() => null`, `() => false`, `() => void x`). The catch rethrows, reports (`ErrorReporter`), logs (`Logger`) or
+   counts (`Metrics`) the error, or says why dropping it is right in a `// stackra-allow-silent-catch: <reason>`
+   comment inside it or on the line above.
+4. **The cause travels.** A new error thrown in a catch passes the caught one as its `cause`: oxlint's
+   `preserve-caught-error` is on at error in every member through the `suspicious` category of the base preset, and a
+   disable needs a reason (`stackra/disable-needs-reason`).
+5. **The ratchet.** The oxlint preset keeps the two house rules off, because `oxlint .` would fail on the debt.
+   `stackra error-ratchet`, a step of `pnpm validate` (the Quality Gate), runs them once over every workspace member
+   and compares the counts with `tools/scripts/error-ratchet.baseline.yaml`. A member above its number fails; so does
+   one below it, until the same change lowers the number (`stackra error-ratchet --write`, which never raises one); and
+   so does an entry raised above the one on `origin/main`. A rule moves to error in the preset when its baseline is
+   empty.
+6. **Gen's emitted code.** Gen writes its output from string templates, which no lint reads. Gen's
+   `emitted-lint.test.ts` runs the two rules and `preserve-caught-error` over the emitted code of the golden fixtures
+   and holds the distinct offending lines to a baseline that only shrinks.
+7. **Vendor SDKs** (with [0020](/adr/0020-observability-and-crash-reporting) and
+   [0147](/adr/0147-logger-and-runtime-telemetry-defaults)). `@sentry/*`, `pino`, `winston`, `dd-trace`,
+   `@opentelemetry/sdk-*` and `posthog-*` live only in their driver packages (`VENDOR_SDK_HOMES` in
+   `@stackra/repo-checks`): a manifest dependency elsewhere is a `member` finding, and an import elsewhere is refused by
+   the boundary preset's `no-restricted-imports` (type-only imports pass).
+8. **Every refusal code is in the catalogue** (E2 of the observability standard). The Runtime section of the
+   [error-code reference](/customers/error-codes#runtime) has a row, with a cause and a fix, for the code of every
+   `Refusal` subclass under `packages/`, copied into gen's `ERROR_CODES` for `stackra explain`. The `refusal-catalogue`
+   rule of `pnpm validate` and apps/docs's error-code test fail on a refusal with no row and on a row with no refusal.
 
 ## Alternatives
 
@@ -84,4 +134,5 @@ the rule's exceptions. The envelope round-trip is tested in `core`, and the cate
 ## Supersedes and sources
 
 Supersedes: none. Builds on [0140](/adr/0140-error-envelope-and-error-kinds). Sources: owner answer on `@stackra/errors` (2026-10-20); the
-error kinds and snake_case rule of 0140 and 0231.
+error kinds and snake_case rule of 0140 and 0231; the owner's guards-first standard of 2026-12-09 and the observability
+and error-handling audit of the same day (STA-3929, STA-3950).

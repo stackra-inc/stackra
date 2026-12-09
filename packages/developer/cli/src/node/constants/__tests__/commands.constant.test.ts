@@ -206,6 +206,7 @@ describe("COMMANDS", () => {
         "app-native-deps",
         "duplicate-exports",
         "any-ratchet",
+        "error-ratchet",
         "row-security-declarations",
         "duplication",
         "skill-licences",

@@ -110,6 +110,9 @@ export interface AstNode {
   /** Whether a member's or property's key is computed (`[key]`). */
   readonly computed?: boolean;
 
+  /** A unary, binary or logical expression's operator (`void`, `!`, `===`). */
+  readonly operator?: string;
+
   /** Whether a function is `async`. */
   readonly async?: boolean;
 
