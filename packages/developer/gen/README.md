@@ -1191,6 +1191,16 @@ gen also refuses a Workers environment that does not select that driver (`worker
 per-isolate `memory`), and one whose Secrets Store refs do not list the secret the driver reads (`worker_secret_not_in_store`,
 `STACKRA_TENANT_ROOT_KEYS` by default); the facts list that secret, so Runway binds it from the Secrets Store.
 
+Gen decides which drivers a Worker may load; it does not read what they import. The facts always set `nodejs_compat`,
+so a Node-only import in a Workers driver would build and fail only at run time. `pnpm validate` guards the contract
+instead (ADR 0542 amendment of 2026-12-09, STA-3921). The rule `worker-driver-closure` of `@stackra/repo-checks` reads
+every driver from the committed manifests. For each driver `isWorkerLoadable` keeps, it walks the whole static import
+closure inside the workspace: relative imports, `#...` imports and `@stackra/*` packages. It refuses any `node:`
+module outside `WORKER_NODE_BUILTINS` (the one `nodejs_compat` allow-list, linked to Cloudflare's list) and any package
+of `WORKER_NODE_ONLY_PACKAGES` (`pg`, `ioredis`, `sharp`, ...), and it prints the import chain.
+`stackra validate --repository --json` reports every driver as `workerDrivers`: port, driver, runtimes, whether a
+Worker may load it, and whether its closure is clean.
+
 ## Not here
 
 Per-target outputs land with the target that owns them: an app's browser clients, navigation trees and the `keys` `toRoot` takes,

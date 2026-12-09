@@ -160,8 +160,11 @@ a generated service member's bindings are rendered.
   file contract.
 - `packages/developer/runway/src/core/constants/worker-build-facts-schema.constant.ts`: Runway refuses facts gen did not
   write in the agreed shape (strict, versioned), held equal to gen's `WorkerBuildFacts` by a shared fixture.
-- Planned — a repo-checks rule that a `src/worker/**` file imports no `node:` module outside the `nodejs_compat` set
-  and no `@stackra/*/node` entry (STA-3397 router lane).
+- `packages/developer/repo-checks/src/node/functions/check-worker-imports.function.ts` (rule `worker-imports`): a
+  `src/worker/**` file imports no `node:` module outside `WORKER_NODE_BUILTINS` and no `@stackra/*/node` entry.
+- `packages/developer/repo-checks/src/node/functions/check-worker-driver-closure.function.ts` (rule
+  `worker-driver-closure`, `pnpm validate`): the whole import closure of every driver a Worker may load (see the
+  amendment of 2026-12-09).
 
 ## Amendment 2026-12-07: a `/server` driver may run on Workers when it says so
 
@@ -249,6 +252,49 @@ validate` and before every plan and apply, never before a rollback.
 Callers move from `https://<service>.<product>.<zone>` to `https://api.<product>.<zone>/<service>`. Per-endpoint
 metrics, gateway spans, request logs, CORS, rate limits and body limits at the gateway are the next steps of the same
 issue.
+
+## Amendment 2026-12-09: a Workers driver's whole import closure stays inside `nodejs_compat` (STA-3921)
+
+**Context.** Decision 5 and the amendment of 2026-12-07 say a driver that lists `worker` in `runtimes` imports no
+Node-only module, and `DriverOptions.runtimes` repeats it. Nothing checked it. The `worker-imports` rule reads only a
+`src/worker/` file's own imports, so a `./node` or `./server` driver that declares `worker`, or any driver that
+reaches a Node-only module through a shared helper or another package, passed. Gen always writes `nodejs_compat`
+(`emitWorkerFacts`), so such a driver deployed and failed only at run time. The 9 Dec 2026 standards audit found
+drivers that import `node:async_hooks`, `node:buffer`, `node:crypto` and `node:timers/promises` this way. Those are
+fine under `nodejs_compat`, but a later `node:fs`, `net` or `pg` import would not be.
+
+**Decision.**
+
+1. **The contract.** A driver gen's Workers wiring may load (`isWorkerLoadable`) is a driver from `.`, `./contracts`
+   or `./worker`, or one from `./node` or `./server` that lists `worker` in `runtimes`. Its whole static import
+   closure inside the workspace stays inside the `nodejs_compat` allow-list. That closure follows relative imports,
+   the member's `#...` imports and `@stackra/*` packages. It reaches no `node:` module outside `WORKER_NODE_BUILTINS`
+   (a bare built-in such as `fs` counts as `node:fs`) and no package of `WORKER_NODE_ONLY_PACKAGES` (native addons,
+   TCP database and cache clients). A type-only import is not part of the closure.
+2. **One allow-list.** `WORKER_NODE_BUILTINS` in `@stackra/repo-checks` is the only list. Both the `worker-imports`
+   rule and the closure rule read it, and it links Cloudflare's
+   [Node.js compatibility page](https://developers.cloudflare.com/workers/runtime-apis/nodejs/). On 2026-12-09 it
+   was checked against that page and gained `node:timers/promises`, part of the Timers API. A module Cloudflare
+   supports is not enough. The driver contract still keeps out the filesystem, raw TCP clients (`node:net`,
+   `node:tls`), `node:child_process`, HTTP servers and the import-only stubs. Adding a module is a reviewed change to
+   that constant.
+3. **The guard.** The rule `worker-driver-closure` (`checkWorkerDriverClosure`) runs in the structure phase of
+   `stackra validate --repository`, so in `pnpm validate`, the Quality Gate's "Validate repository" step. It reads
+   every driver from the committed manifests, finds the class's source file and walks the closure. A loadable driver
+   whose closure reaches a refused module is a finding. The finding names the port, the driver, the module and the
+   import chain. A loadable driver with no source file found is a finding too. There is no exception list: fix the
+   import, move the resource behind a port, or stop declaring `worker`.
+4. **The report.** `workerDriverClosure` returns one row for every driver of every manifest: port, key, driver,
+   class, entry, file, runtimes, whether the driver declares them, whether a Worker may load it, whether its closure
+   is clean, and each violation with its chain. `stackra validate --repository --json` carries the rows as
+   `workerDrivers`. The Workers coverage work (STA-3922) reads them, including which node-only drivers already have a
+   clean closure.
+
+**Consequences.** A Node-only import that would reach a Worker now fails the Quality Gate, not the deploy or the first
+request. Packages outside the workspace are leaves: the rule judges their names, not their contents, so a third-party
+package that reaches a Node-only module itself is still caught by `WORKER_NODE_ONLY_PACKAGES` or the `worker` test
+tier. The rule restates gen's `isWorkerLoadable` because `@stackra/repo-checks` does not depend on gen, so the two
+change together.
 
 ## Supersedes and sources
 

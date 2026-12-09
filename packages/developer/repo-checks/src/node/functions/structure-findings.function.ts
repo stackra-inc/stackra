@@ -3,7 +3,7 @@
  * Purpose: `structureFindings(context, options)`, the `structure` phase of `stackra check` (what `pnpm validate` ran
  *          as validate-repository.mjs, minus the config and catalogue checks): test placement and forbidden files,
  *          the runway schemas and files, member imports, raw SQL reasons, the Expo form factor and window sizing, the
- *          native module packages (ADR 0478), the approval workflows' concurrency groups (STA-2953), row-security tests in the integration tier (ADR 0239), the brand NOTICE, public id prefixes across apps and services, and
+ *          native module packages (ADR 0478), the Workers driver import closure (ADR 0542 amendment of 2026-12-09), the approval workflows' concurrency groups (STA-2953), row-security tests in the integration tier (ADR 0239), the brand NOTICE, public id prefixes across apps and services, and
  *          per member its manifest, required files and service shape, a notice listing every anonymous-callable call
  *          not in REVIEWED_ANONYMOUS_SURFACES (STA-2025), and in the Stackra repository its npm and
  *          `stackra` metadata; each member's threat model, required of the security-relevant ones in the Stackra
@@ -15,7 +15,8 @@
  * Governing contract: ADR 0022; ADR 0025; ADR 0090; ADR 0124; ADR 0177; ADR 0195; ADR 0233; ADR 0296; STA-461;
  *                     ADR 0024 (decision 2: the brand NOTICE); ADR 0453 (decision 11, amendment of 2026-10-27); ADR 0478;
  *                     ADR 0160 (decision 1: the `raw-sql` reason, stackra-288); ADR 0135 (public id prefixes);
- *                     ADR 0239 (decision 1: row-security tests run on Postgres); STA-2936 (product folders and deployed
+ *                     ADR 0239 (decision 1: row-security tests run on Postgres); ADR 0542 (Enforcement; amendment of
+ *                     2026-12-09, STA-3921: the Workers driver closure); STA-2936 (product folders and deployed
  *                     integrations place their runway files); constitution SEC10 (threat models).
  */
 import { existsSync, readdirSync, readFileSync } from "node:fs";
@@ -36,6 +37,7 @@ import { checkIsolationTier } from "#node/functions/check-isolation-tier.functio
 import { checkMemberFiles } from "#node/functions/check-member-files.function";
 import { checkMemberMetadata } from "#node/functions/check-member-metadata.function";
 import { checkRawSql } from "#node/functions/check-raw-sql.function";
+import { checkWorkerDriverClosure } from "#node/functions/check-worker-driver-closure.function";
 import { checkWorkerImports } from "#node/functions/check-worker-imports.function";
 import { checkForkingPeers } from "#node/functions/check-forking-peers.function";
 import { checkHostedPeers } from "#node/functions/check-hosted-peers.function";
@@ -62,6 +64,7 @@ import { isWranglerConfig } from "#node/functions/is-wrangler-config.function";
 import { isRunwayFile } from "#node/functions/is-runway-file.function";
 import { anonymousSurfacesOf } from "#node/functions/anonymous-surfaces-of.function";
 import { listMembers } from "#node/functions/list-members.function";
+import { workerDriverClosure } from "#node/functions/worker-driver-closure.function";
 import { readJsonc } from "#node/functions/read-jsonc.function";
 import { serviceKeysOf } from "#node/functions/service-keys-of.function";
 import { tierFor } from "#node/functions/tier-for.function";
@@ -69,6 +72,7 @@ import type { PackageManifest } from "#node/types/package-manifest.type";
 import type { RawFinding } from "#node/types/raw-finding.type";
 import type { RepoContext } from "#node/types/repo-context.type";
 import type { RunwayApi } from "#node/types/runway-api.type";
+import type { WorkerDriverClosureRow } from "#node/types/worker-driver-closure-row.type";
 
 /** The runway member inside this repository (core); products use the installed package. */
 const RUNWAY_DIR = "packages/developer/runway";
@@ -140,13 +144,18 @@ async function loadRunway(root: string): Promise<RunwayApi | undefined> {
  * The structure findings of the repository.
  *
  * @param context - the root and its file list.
- * @param options - `ci` makes an unbuilt local runway member a finding; `warn` receives notices.
+ * @param options - `ci` makes an unbuilt local runway member a finding; `warn` receives notices; `workerDrivers`, when
+ *   given, receives the Workers driver closure report the `worker-driver-closure` rule judged (STA-3921).
  * @example
  * await structureFindings(readRepoContext(root), { ci: false, warn: console.warn });
  */
 export async function structureFindings(
   context: RepoContext,
-  options: { readonly ci: boolean; readonly warn: (text: string) => void },
+  options: {
+    readonly ci: boolean;
+    readonly warn: (text: string) => void;
+    readonly workerDrivers?: (rows: readonly WorkerDriverClosureRow[]) => void;
+  },
 ): Promise<RawFinding[]> {
   const { root, files } = context;
   const out: RawFinding[] = [];
@@ -243,6 +252,15 @@ export async function structureFindings(
   // ADR 0542 Enforcement: a `./worker` entry reaches no Node-only module and no `./node` entry.
   for (const p of files.filter(isMemberSource))
     report("worker-imports", "", checkWorkerImports(p, text(p)));
+  // ADR 0542 amendment of 2026-12-09 (STA-3921): a driver a Worker may load reaches, through its whole static import
+  // closure inside the workspace, no Node-only module.
+  const closure = workerDriverClosure({
+    files,
+    read: maybe,
+    members: members.map(({ name, dir }) => ({ name, dir })),
+  });
+  options.workerDrivers?.(closure);
+  report("worker-driver-closure", "", checkWorkerDriverClosure(closure));
   for (const p of files.filter(isRawSqlSource))
     report("raw-sql", "", checkRawSql(p, text(p), RAW_SQL_BASELINE[p] ?? 0));
   for (const p of files.filter(isExpoAppConfig))
