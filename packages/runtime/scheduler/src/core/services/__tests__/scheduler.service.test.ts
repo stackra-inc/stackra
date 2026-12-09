@@ -16,7 +16,8 @@
  *          `scheduler-schedules`, a held tick beats nothing, a cron whose push failed beats nothing and the tick then
  *          skips its own beat, and `fire` beats its cron after its pushes, never after a failed one.
  * Boundary: test only; the real queue service, `Locks` and memory drivers on a clock the test moves. The job registry
- *           is process-wide, so every tick here evaluates the crons registered at the top of this file.
+ *           is process-wide, so every tick here evaluates the crons registered at the top of this file. A tick whose
+ *           lease is lost while it plans pushes nothing (STA-3965).
  * Runtime: node (vitest)
  * Governing contract: ADR 0022; ADR 0148 (decisions 4 and 5); ADR 0078 (decision 6); ADR 0103 (decision 4); ADR
  *                     0239 (2026-11-07 amendment, decision 5); ADR 0184 (decision 4).
@@ -27,7 +28,8 @@ import { buildConfig } from "@stackra/config";
 import type { AnyClass, Container } from "@stackra/container";
 import { ActorKind, Clock, Duration, Logger } from "@stackra/contracts";
 import type { Actor, ScopeRef } from "@stackra/contracts";
-import { Locks, MemoryLockDriver } from "@stackra/locking";
+import { LockLeaseLostError, Locks, MemoryLockDriver } from "@stackra/locking";
+import type { LockedWork } from "@stackra/locking";
 import {
   HeartbeatConfig,
   HeartbeatService,
@@ -161,16 +163,32 @@ function ownedDriver(owners: Readonly<Record<string, string>>): MemoryScheduleDr
   return driver;
 }
 
+/** `Locks` whose every lease is lost before its work runs, as a lease whose renewal failed mid-tick. */
+class LostLeaseLocks extends Locks {
+  override tryWith(
+    keys: string | readonly string[],
+    ttl: Duration,
+    work: LockedWork<void>,
+  ): Promise<boolean> {
+    return super.tryWith(keys, ttl, (lease) => {
+      const lost = new AbortController();
+      lost.abort(new LockLeaseLostError(lease.keys));
+      return work(lease, lost.signal);
+    });
+  }
+}
+
 /** A scheduler over memory drivers, with `values` as its configuration and `scopes` as the per-scope cron scopes. */
 function setup(
   values: { readonly misfire?: Misfire; readonly catchUpWindow?: Duration } = {},
   scopes: readonly ScopeRef[] = [],
   bound: readonly (readonly [AnyClass, object])[] = [],
   driver: MemoryScheduleDriver = new MemoryScheduleDriver(),
+  LockType: typeof Locks = Locks,
 ) {
   const clock = new MovableClock();
   const jobs = new MemoryQueueDriver();
-  const locks = new Locks(new MemoryLockDriver(clock), clock);
+  const locks = new LockType(new MemoryLockDriver(clock), clock);
   const cronScopes = new MemoryCronScopesDriver();
   cronScopes.scopes = scopes;
   const logger = new RecordingLogger();
@@ -277,6 +295,12 @@ describe(SchedulerService, () => {
       inner = await scheduler.tick(at("12:00:30"));
     });
     expect(inner).toEqual({ ran: false, pushed: 0, skipped: [] });
+  });
+
+  it("pushes nothing and fails the tick when its lease is lost while it plans (STA-3965)", async () => {
+    const { scheduler, jobs } = setup({}, [], [], new MemoryScheduleDriver(), LostLeaseLocks);
+    await expect(scheduler.tick(at("12:00:30"))).rejects.toBeInstanceOf(LockLeaseLostError);
+    expect(await stored(jobs)).toEqual([]);
   });
 
   it("stores a schedule in its scope with the defaults", async () => {

@@ -5,8 +5,9 @@
  *          the `EventPublisher` (a row change message left
  *          from before the change log to every change consumer of its model, in the row's scope). A delivered message
  *          is deleted; a failed one is retried after an exponential backoff and dead-lettered (and logged) after its
- *          last attempt. A store that cannot delete a delivered message fails the tick and the message is delivered
- *          again on a later one; that is never counted as a failed attempt (ADR 0182 decision 4, STA-2841).
+ *          last attempt, or at once when it failed with a refusal that is not retryable (the shared `retryDecision`
+ *          of @stackra/errors, STA-3965); a row keeps `failureOf(error)`, never an unknown error's own text. A store
+ *          that cannot delete a delivered message fails the tick and the message is delivered again on a later one; that is never counted as a failed attempt (ADR 0182 decision 4, STA-2841).
  *          With a batch window (`outbox.batchWindowSeconds`), a tick holds a part batch until its oldest
  *          message has been due that long. Then, for each change consumer the container binds, it reads the retained
  *          change log after that consumer's cursor (claimed across tenants, each tenant's entries loaded in its own
@@ -40,13 +41,14 @@
  *           it is never skipped. Every poll that took the lock and completed its work beats the `outbox-relay`
  *           heartbeat through the bound `HeartbeatService` of @stackra/queue (ADR 0184 decision 4) without waiting for
  *           it; a poll that failed does not beat, and neither does one another relay held the lock for, so a relay
- *           stuck inside the lock (which it keeps renewing) stops the beats of every replica and pages on-call.
+ *           stuck inside the lock (which it keeps renewing) stops the beats of every replica and pages on-call. A
+ *           tick whose lease is lost (the lock's signal aborts) stops before its next delivery and fails.
  * Runtime: node
  * Governing contract: ADR 0078 (decision 4: the relay); ADR 0221 (decision 5: under five seconds of lag); ADR 0142
  *                     (decision 1); ADR 0149 (one runner under a lock); ADR 0327 (decision 9: the scope session);
  *                     OS-289 (the audit read trail's five-second batch); ADR 0078 and ADR 0221 (2026-10-28 amendment:
  *                     per-consumer cursors on the retained change log); data-layer gap se3 (batches and coalescing);
- *                     ADR 0184 (decision 4: heartbeats).
+ *                     ADR 0184 (decision 4: heartbeats); ADR 0148 and ADR 0149 (2026-12-09 amendments, STA-3965).
  */
 import { ClaimNotLoadedError, inRowOwner } from "@stackra/actions";
 import type { Resolver } from "@stackra/actions";
@@ -56,7 +58,7 @@ import type { AnyClass } from "@stackra/container";
 import { ActorKind, backoffDelay, Logger } from "@stackra/contracts";
 import type { Actor, Clock, ScopeRef } from "@stackra/contracts";
 import type { Database } from "@stackra/database";
-import { isRefusal } from "@stackra/errors";
+import { failureOf, RetryDecision, retryDecision } from "@stackra/errors";
 import type { Locks } from "@stackra/locking";
 import { HeartbeatService, JOB_BACKOFF } from "@stackra/queue";
 
@@ -245,16 +247,20 @@ export class OutboxRelayService extends Service {
     const ran = await this.locks.tryWith(
       OUTBOX_DEFAULTS.lockKey,
       OUTBOX_DEFAULTS.lockTtl,
-      async () => {
+      async (_lease, signal) => {
         const now = this.clock.now();
         const due = await this.driver.claim(now, OUTBOX_DEFAULTS.batchSize);
+        // A lost lease stops the tick before its next delivery: another relay may hold the lock now (STA-3965).
         if (!this.holds(due, now))
           for (const claim of due) {
+            signal.throwIfAborted();
             await this.deliver(claim, now, resolver);
             handled += 1;
           }
-        for (const [type, models] of consumersOf())
+        for (const [type, models] of consumersOf()) {
+          signal.throwIfAborted();
           if (resolver.has(type)) handled += await this.deliverChanges(type, models, now, resolver);
+        }
       },
     );
     if (ran && resolver.has(HeartbeatService))
@@ -350,7 +356,8 @@ export class OutboxRelayService extends Service {
   }
 
   /**
-   * Records a failed delivery of `message`: one more attempt and its retry time, or, at the last, its dead letter.
+   * Records a failed delivery of `message` as the shared `retryDecision` rules: one more attempt and its retry time,
+   * or, at the last attempt or at once for a refusal that is not retryable, its dead letter.
    *
    * @throws a store's error, which fails the tick with nothing recorded.
    */
@@ -360,9 +367,10 @@ export class OutboxRelayService extends Service {
     error: unknown,
     inOwner: <T>(work: () => Promise<T>) => Promise<T>,
   ): Promise<void> {
-    const failure = this.failureOf(error);
+    const failure = failureOf(error);
     const attempt = message.attempts + 1;
-    if (attempt < OUTBOX_DEFAULTS.attempts) {
+    const plan = { maxAttempts: OUTBOX_DEFAULTS.attempts };
+    if (retryDecision(error, attempt, plan) === RetryDecision.Retry) {
       const availableAt = new Date(
         now.getTime() + backoffDelay({ ...JOB_BACKOFF, backoff: OUTBOX_DEFAULTS.backoff }, attempt),
       );
@@ -436,16 +444,18 @@ export class OutboxRelayService extends Service {
     error: unknown,
     now: Date,
   ): ChangeCursor {
-    const failure = this.failureOf(error);
+    const failure = failureOf(error);
     // A run that got further starts its attempts again: only a change that keeps failing stalls the cursor.
     const attempts = position === cursor.position ? cursor.attempts + 1 : 1;
+    // A refusal that is not retryable stalls the cursor at once; nothing is dropped (STA-3965).
+    const decision = retryDecision(error, attempts, { maxAttempts: OUTBOX_DEFAULTS.attempts });
     const base = {
       consumer: cursor.consumer,
       ...(position === undefined ? {} : { position }),
       attempts,
       lastError: failure,
     };
-    if (attempts < OUTBOX_DEFAULTS.attempts)
+    if (decision === RetryDecision.Retry)
       return {
         ...base,
         availableAt: new Date(
@@ -523,14 +533,6 @@ export class OutboxRelayService extends Service {
       data: message.data,
       ...(this.service === undefined ? {} : { producer: this.service }),
     });
-  }
-
-  /** What a stored message keeps of `error`. */
-  private failureOf(error: unknown): OutboxError {
-    return {
-      code: isRefusal(error) ? error.code : "internal",
-      message: error instanceof Error ? error.message : String(error),
-    };
   }
 
   /** Resolves after the poll interval, or at once when `signal` aborts. */

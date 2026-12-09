@@ -38,6 +38,26 @@ planned — gen rejects a `@Cron` with no lock on-prem, and the queue driver con
 
 - Encore-only queues: rejected, on-prem has no Encore runtime (FW8).
 
+## Amendment 2026-12-09: one retry decision for all background delivery (STA-3965)
+
+**Context.** The observability audit found three deliverers deciding retries on their own. The outbox relay retried every
+error up to its attempt limit, the Workers queue entry retried a whole batch whatever the error, and the queue, the workflow
+engine and the outbox each stored the raw text of unknown errors in their rows.
+
+**Decision.**
+
+1. `retryDecision(error, attempt, plan)` in `@stackra/errors` is the one rule. A refusal with `retryable: false` ends the
+   work at once. Any other error, an unknown one included, is retried while attempts remain. Work that failed for good is
+   dead-lettered, or dropped when its plan keeps no dead letter.
+2. The queue's job runner, the outbox relay (messages and change consumers), the Workers queue entry and its job and event
+   consumers, and the workflow engine all call it. A Workers queue message has no limit of its own: the queue's
+   `max_retries` and dead letter queue bound it, and a refusal that is not retryable is acknowledged at once.
+3. `failureOf(error)` in `@stackra/errors` is the one stored form of a failure: a refusal's code and message, else
+   `internal` for both, with the reporter's event id when the caller has one. No row keeps an unknown error's own text.
+
+**Enforcement.** `tools/scripts/__tests__/retry-decision-guard.test.mjs` fails on a `.retryAll(` call outside
+`trackedBatch`, and on a hand-rolled refusal retry test or raw error text stored in the background-delivery packages.
+
 ## Supersedes and sources
 
 Supersedes: none.

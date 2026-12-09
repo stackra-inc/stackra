@@ -11,7 +11,9 @@
  *           host passes the follow-up transaction as a function). A job of an action with a `job` option runs as a
  *           `job` actor when the action lists `ActorKind.Job`, else as the `system` actor, on behalf of the caller that
  *           queued it; a queued call of any other action runs as its caller. A refusal that is not retryable ends the
- *           job at once; any other error, a timeout included, is retried while attempts remain. A store that cannot
+ *           job at once; any other error, a timeout included, is retried while attempts remain (the shared
+ *           `retryDecision` of @stackra/errors, STA-3965); the job row keeps `failureOf(error)`, never an unknown
+ *           error's own text. A store that cannot
  *           record an attempt's outcome (the remove, the retry, the release, the dead letter) fails the drain or the
  *           delivery and the job stays reserved until its lease lapses; it is never counted as the job's own failure
  *           (ADR 0182 decision 4). A job whose key this process does not know is dead-lettered at once. Every attempt carries an Idempotency-Key (the queued
@@ -39,10 +41,9 @@ import {
 import type { AnyClass } from "@stackra/container";
 import { actingScopeId, backoffDelay, Duration, Logger } from "@stackra/contracts";
 import type { Actor } from "@stackra/contracts";
-import { isRefusal } from "@stackra/errors";
+import { failureOf, RetryDecision, retryDecision } from "@stackra/errors";
 
 import type { JobClaim } from "#contracts/types/job-claim.type";
-import type { JobError } from "#contracts/types/job-error.type";
 import type { QueuedJob } from "#contracts/types/queued-job.type";
 import { JOB_BACKOFF } from "#core/constants/job-backoff.constant";
 import { JOB_DEFAULTS } from "#core/constants/job-defaults.constant";
@@ -260,15 +261,18 @@ async function failed(
 ): Promise<JobRun> {
   const { driver } = context;
   const failure = failureOf(error);
-  const retryable = !isRefusal(error) || error.retryable;
-  if (retryable && job.attempts <= plan.retries) {
+  const decision = retryDecision(error, job.attempts, {
+    maxAttempts: plan.retries + 1,
+    deadLetter: plan.deadLetter,
+  });
+  if (decision === RetryDecision.Retry) {
     const retryAt = new Date(
       now.getTime() + backoffDelay({ ...JOB_BACKOFF, backoff: plan.backoff }, job.attempts),
     );
     await inOwner(() => driver.retry(job.id, retryAt, failure));
     return Object.freeze({ job, outcome: JobOutcome.Retried, error, retryAt });
   }
-  if (plan.deadLetter) {
+  if (decision === RetryDecision.DeadLetter) {
     await inOwner(() => driver.deadLetter(job.id, failure));
     await settle(context, job, true);
     await afterDeadLetter(context, type, plan, job);
@@ -340,14 +344,6 @@ function unisolated<T>(job: QueuedJob, work: () => Promise<T>): Promise<T> {
   if (job.scope !== undefined)
     return Promise.reject(JobIsolationMissingError.create({ key: job.key }));
   return work();
-}
-
-/** What a stored job keeps of `error`. */
-function failureOf(error: unknown): JobError {
-  return {
-    code: isRefusal(error) ? error.code : "internal",
-    message: error instanceof Error ? error.message : String(error),
-  };
 }
 
 /** The bound logger, when there is one. */

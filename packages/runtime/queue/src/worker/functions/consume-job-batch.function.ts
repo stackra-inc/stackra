@@ -11,7 +11,8 @@
  *           committed) is acknowledged; a body that is not a job is logged and acknowledged so a poison message
  *           cannot loop. Any other throw (the store or the broker failing while the outcome is recorded) is logged
  *           and retried after the job backoff by the message's delivery attempts, so the queue's `max_retries` and
- *           dead letter queue (Runway settings) bound it. A scoped job with no `CallIsolation` bound is refused
+ *           dead letter queue (Runway settings) bound it; a refusal that is not retryable (the shared
+ *           `retryDecision` of @stackra/errors, STA-3965) is logged and acknowledged at once. A scoped job with no `CallIsolation` bound is refused
  *           (`JobIsolationMissingError`) before its row is touched: without its tenant it would read no row. The
  *           follow-up transaction of a chain is the bound `Database`'s `requiresNew` one. Structurally a
  *           `WorkerQueueHandler` of @stackra/app/worker.
@@ -24,6 +25,7 @@ import { CallIsolation } from "@stackra/actions/contracts";
 import type { Container } from "@stackra/container";
 import { Clock, Logger } from "@stackra/contracts";
 import { Database } from "@stackra/database";
+import { RetryDecision, retryDecision } from "@stackra/errors";
 
 import { QueueDriver } from "#contracts/ports/queue-driver.port";
 import type { QueuedJob } from "#contracts/types/queued-job.type";
@@ -40,6 +42,9 @@ import type { QueuesMessageBatch } from "#worker/types/queues-message-batch.type
 
 /** One message of a batch. */
 type Message = QueuesMessageBatch["messages"][number];
+
+/** A delivery's retry budget: the queue's `max_retries` and dead letter queue (Runway settings) bound it. */
+const WORKERS_QUEUE_PLAN = Object.freeze({ maxAttempts: Number.POSITIVE_INFINITY });
 
 /**
  * Runs and settles every job of `batch` in `container` (the invocation's request container).
@@ -101,14 +106,24 @@ async function consume(
       message.retry({ delaySeconds: deliveryDelay({ until: error.runAt }, now) });
       return;
     }
+    // The queue's `max_retries` bounds the attempts; a refusal that is not retryable is acked at once (STA-3965).
+    // A scoped job with no isolation bound is a wiring fault its row never saw: only a redeploy fixes it, so Queues
+    // keeps retrying it (bounded by `max_retries`) rather than acking a job whose row would wait unseen.
+    const decision =
+      error instanceof JobIsolationMissingError
+        ? RetryDecision.Retry
+        : retryDecision(error, message.attempts, WORKERS_QUEUE_PLAN);
     logger?.error(QUEUE_LOG_EVENTS.deliveryFailed, {
       queue,
       messageId: message.id,
       jobId: job.id,
       key: job.key,
       attempts: message.attempts,
+      decision,
       cause: error,
     });
-    message.retry({ delaySeconds: deliveryDelay({ attempts: message.attempts }, now) });
+    if (decision === RetryDecision.Retry)
+      message.retry({ delaySeconds: deliveryDelay({ attempts: message.attempts }, now) });
+    else message.ack();
   }
 }

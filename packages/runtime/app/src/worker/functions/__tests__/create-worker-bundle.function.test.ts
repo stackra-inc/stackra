@@ -72,11 +72,22 @@ function context(): WorkerExecutionContext & { readonly waited: Promise<unknown>
   };
 }
 
-/** A batch of `queue` that records whether it was retried. */
+/** A batch of `queue` with one message, that records whether that message (or the batch) was retried. */
 function batchOf(queue: string): WorkerMessageBatch & { retried: boolean } {
-  const batch = {
+  const batch: WorkerMessageBatch & { retried: boolean } = {
     queue,
-    messages: [],
+    messages: [
+      {
+        id: "msg_1",
+        timestamp: new Date(0),
+        body: {},
+        attempts: 1,
+        ack: () => {},
+        retry: () => {
+          batch.retried = true;
+        },
+      },
+    ],
     retried: false,
     ackAll: () => {},
     retryAll: () => {

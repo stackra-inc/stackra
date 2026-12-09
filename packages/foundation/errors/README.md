@@ -17,6 +17,8 @@ typed details, carried on every transport as the one error envelope of ADR 0140.
 | `.`           | `ForbiddenError`, `NotFoundError`, `UnauthenticatedError`, ... and `CoreRefusals` | the refusals the platform raises, also keyed by code         |
 | `.`           | `refusalCode`                                                                     | the class-name-to-code derivation gen shares                 |
 | `.`           | `rateLimitHeaders`                                                                | `Retry-After` and `RateLimit-*` of a `RateLimitedError`      |
+| `.`           | `retryDecision`, `RetryDecision`, `RetryPlan`                                     | retry, dead letter or drop after a failed background attempt |
+| `.`           | `failureOf`, `StoredFailure`                                                      | the code and safe message a store row keeps of a failure     |
 | `.`           | `ErrorEnvelope`, `ErrorCategory`, `FieldErrors`, `RefusalClass`, ...              | types                                                        |
 | `./contracts` | `ErrorReporter`                                                                   | the port unexpected errors go to                             |
 | `./react`     | `useErrorReporter`                                                                | `report = useErrorReporter()` in a component                 |

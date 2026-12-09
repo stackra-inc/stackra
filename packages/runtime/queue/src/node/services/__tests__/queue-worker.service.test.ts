@@ -106,10 +106,12 @@ class DeliverMessageAction extends Action({
 
   readonly failed: unknown[] = [];
 
-  outcome: "sent" | "down" | "gone" = "sent";
+  outcome: "sent" | "down" | "gone" | "crash" = "sent";
 
   async handle(input: { messageId: string }, ctx: ActionContext): Promise<{ sent: string }> {
     this.contexts.push(ctx);
+    if (this.outcome === "crash")
+      throw new Error("connect ECONNREFUSED 10.0.0.7:5432 password=hunter2");
     if (this.outcome === "down") throw ProviderDownError.create();
     if (this.outcome === "gone") throw MessageGoneError.create();
     return { sent: input.messageId };
@@ -311,6 +313,16 @@ describe(QueueWorkerService, () => {
     const [run] = await worker.drain();
     expect(run).toMatchObject({ outcome: JobOutcome.DeadLettered, job: { attempts: 1 } });
     expect(isRefusal(run?.error, MessageGoneError)).toBe(true);
+  });
+
+  it("retries an unknown error and keeps only `internal` of it on the job row (STA-3965)", async () => {
+    const { queue, worker, deliver } = setup();
+    deliver.outcome = "crash";
+    await queue.push(DeliverMessageAction, { messageId: "msg_1" });
+    const [run] = await worker.drain();
+    expect(run).toMatchObject({ outcome: JobOutcome.Retried, job: { attempts: 1 } });
+    const [again] = await worker.drain(undefined, run?.retryAt);
+    expect(again?.job.lastError).toEqual({ code: "internal", message: "internal" });
   });
 
   it("runs the attempt and the dead-letter hook through a bound CallIsolation as the job's actor and scope, with no scope session of its own", async () => {

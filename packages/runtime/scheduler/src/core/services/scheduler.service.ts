@@ -11,7 +11,9 @@
  *           decision 6). One runner per tick: every instance ticks, `Locks.tryWith` lets one through, and the
  *           watermarks make a second tick of the same minute push nothing. Schedules and jobs are tenant-owned (ADR
  *           0239 amendment, gaps A and C, decision 5): the lock covers only the claim of every owner's schedules (ids,
- *           owners and what decides their runs), and, taken again after the pushes, the watermark advance. Between
+ *           owners and what decides their runs), and, taken again after the pushes, the watermark advance; a tick
+ *           whose lease is lost while it plans (the lock's signal aborts) throws `LockLeaseLostError` and pushes
+ *           nothing, and the pushes it made are deduplicated by their fire records on the next tick. Between
  *           them each schedule's due runs, and each scope's runs of a per-scope cron, are pushed in a transaction of
  *           their own (`ScheduleDriver.transaction`, `requiresNew` on Postgres) in their owner's isolation (a schedule's claimed owner, a
  *           cron scope's tenant as the isolation resolves it, the platform for a platform cron), since `CallIsolation`
@@ -33,7 +35,8 @@
  * Runtime: isomorphic
  * Governing contract: ADR 0148 (decisions 4 and 5); ADR 0078 (decision 6, as amended); ADR 0103 (decision 4);
  *                     ADR 0305 (rules 28 and 30); ADR 0327 and ADR 0323 (`ScopeRef`); ADR 0239 (2026-11-07 amendment,
- *                     gaps A and C, decision 5); ADR 0495; ADR 0184 (decision 4: heartbeats).
+ *                     gaps A and C, decision 5); ADR 0495; ADR 0184 (decision 4: heartbeats); ADR 0149 2026-12-09
+ *                     amendment (the lease-lost signal, STA-3965).
  */
 import { boundIsolation, inRowOwner } from "@stackra/actions";
 import type { Action, ActionOptions, CallInput } from "@stackra/actions";
@@ -236,15 +239,21 @@ export class SchedulerService extends Service {
    */
   async tick(at: Date = this.clock.now(), options: TickOptions = {}): Promise<TickResult> {
     let plan = undefined as Plan | undefined;
-    await this.locks.tryWith(TICK_LOCK, TICK_LEASE, async () => {
-      plan = await this.plan(at, options.crons ?? true);
+    await this.locks.tryWith(TICK_LOCK, TICK_LEASE, async (_lease, signal) => {
+      const planned = await this.plan(at, options.crons ?? true);
+      // A tick whose lease was lost while it planned pushes nothing: another runner may be ticking (STA-3965).
+      signal.throwIfAborted();
+      plan = planned;
     });
     if (plan === undefined) return { ran: false, pushed: 0, skipped: [] };
     const { pushed, failed, failure } = await this.pushAll(plan.pushes);
     // Pushed first, then the watermarks (at least once): a tick that dies before this line pushes again next time,
     // and each fire's record drops the copy. A key whose push failed keeps its watermark, so its runs come again.
     const advanced = plan.evaluated.filter((key) => !failed.has(key));
-    await this.locks.with(TICK_LOCK, TICK_LEASE, () => this.driver.advance(advanced, at));
+    await this.locks.with(TICK_LOCK, TICK_LEASE, async (_lease, signal) => {
+      signal.throwIfAborted();
+      await this.driver.advance(advanced, at);
+    });
     // Each cron whose runs went out beats; the tick itself beats only when nothing failed.
     await this.beat([
       ...plan.crons.filter((key) => !failed.has(key)).map((key) => cronJobId(key)),

@@ -5,7 +5,8 @@
  *          inbox is connected to the invocation's container first; the queue's owner is the listener's
  *          `ctx.producer` only when the publishing relay's stamp names it too, and no owner means no producer
  *          (STA-1792); a receipt that fails is logged and retried after
- *          the job backoff by its delivery attempts, without failing the rest of the batch; a body that is not an
+ *          the job backoff by its delivery attempts, without failing the rest of the batch, unless it is a refusal
+ *          that is not retryable, which is logged and acknowledged at once (STA-3965); a body that is not an
  *          envelope is logged and acknowledged.
  * Boundary: test only; the real `InboxService` over the memory inbox, the real bus with one listener and a fixed clock,
  *           a stand-in database, and a map container; messages are built as Cloudflare Queues delivers what the broker
@@ -26,6 +27,7 @@ import { z } from "zod";
 
 import type { EventEnvelope } from "#contracts/index";
 import { OUTBOX_LOG_EVENTS } from "#core/constants/outbox-log-events.constant";
+import { PlatformPersonalEventError } from "#core/errors/platform-personal-event.error";
 import { MemoryInboxDriver } from "#core/drivers/memory-inbox.driver";
 import { registerEventNames } from "#core/functions/register-event-names.function";
 import { InboxService } from "#node/services/inbox.service";
@@ -128,7 +130,7 @@ function setup() {
     has: (type: AnyClass) => bound.has(type),
     get: <T extends object>(type: AnyClass<T>): T => bound.get(type) as T,
   } as unknown as Container;
-  return { listener, logger, container, connect };
+  return { listener, logger, container, connect, inbox };
 }
 
 describe(consumeEventBatch, () => {
@@ -190,5 +192,17 @@ describe(consumeEventBatch, () => {
     await consumeEventBatch(batchOf([poison]), container);
     expect(poison.ack).toHaveBeenCalledOnce();
     expect(logger.errors).toEqual([OUTBOX_LOG_EVENTS.messagePoisoned]);
+  });
+
+  it("logs and acknowledges at once a receipt refused as not retryable, never retrying it (STA-3965)", async () => {
+    const { logger, container, inbox } = setup();
+    vi.spyOn(inbox, "receive").mockRejectedValue(
+      PlatformPersonalEventError.create({ type: "notes.note.published.v1" }),
+    );
+    const refused = messageOf({ id: "evt_4", body: envelopeOf("evt_4") });
+    await consumeEventBatch(batchOf([refused]), container);
+    expect(logger.errors).toEqual([OUTBOX_LOG_EVENTS.receiptFailed]);
+    expect(refused.ack).toHaveBeenCalledOnce();
+    expect(refused.retry).not.toHaveBeenCalled();
   });
 });

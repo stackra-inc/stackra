@@ -4,20 +4,23 @@
  *          held key and runs once it is free, refuses `lock_unavailable` after waiting the TTL, renews the lease so long
  *          work outlives its TTL, and releases however the work ends; `tryWith` runs only when the keys are free and
  *          never waits; every lease carries its `Locks`' owner; a zero TTL is a `RangeError`; the waits between tries
- *          keep their values from before stackra-223 (10 ms doubling to 160 ms).
+ *          keep their values from before stackra-223 (10 ms doubling to 160 ms); a renewal that throws or answers
+ *          `false` aborts the work's signal with `LockLeaseLostError`, logs `locking.lease_lost` at error level and
+ *          counts it through the bound `Metrics`, and stops renewing (STA-3965).
  * Boundary: test only; the memory driver, wrapped to record each call, over a host-time clock that vitest's fake
  *           timers move.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0269 (tests import @stackra/testing, `vi` from vitest); ADR 0103
  *                     (decision 1); ADR 0149 (decisions 2 and 3).
  */
-import { Clock, Duration } from "@stackra/contracts";
+import { Clock, Duration, Logger, Metrics } from "@stackra/contracts";
 import { isRefusal } from "@stackra/errors";
 import { afterEach, beforeEach, describe, expect, it } from "@stackra/testing";
 import { vi } from "vitest";
 
 import type { LockLease } from "#contracts/index";
 import { MemoryLockDriver } from "#core/drivers/memory-lock.driver";
+import { LockLeaseLostError } from "#core/errors/lock-lease-lost.error";
 import { LockUnavailableError } from "#core/errors/lock-unavailable.error";
 import { Locks } from "#core/services/locks.service";
 
@@ -67,6 +70,52 @@ function deferred(): { promise: Promise<void>; resolve: () => void } {
 }
 
 const TTL = Duration.seconds(3);
+
+/** The memory driver whose renewals fail the way a test sets: a throw or a `false` answer. */
+class FailingRenewDriver extends RecordingLockDriver {
+  renewal: "ok" | "throws" | "false" = "ok";
+
+  override renew(lease: LockLease, ttl: Duration): Promise<boolean> {
+    this.calls.push(`renew ${lease.token}`);
+    if (this.renewal === "throws") return Promise.reject(new Error("store down"));
+    if (this.renewal === "false") return Promise.resolve(false);
+    return super.renew(lease, ttl);
+  }
+}
+
+/** A container stand-in binding a recording `Logger` and `Metrics`. */
+function observers(): {
+  container: { has: (token: unknown) => boolean; get: (token: unknown) => unknown };
+  logged: { event: string; fields: unknown }[];
+  counted: { name: string; delta: number }[];
+} {
+  const logged: { event: string; fields: unknown }[] = [];
+  const counted: { name: string; delta: number }[] = [];
+  const logger = {
+    error: (event: string, fields?: unknown) => logged.push({ event, fields }),
+  };
+  const metrics = {
+    counter: (name: string, delta: number) => counted.push({ name, delta }),
+  };
+  const bound = new Map<unknown, unknown>([
+    [Logger, logger],
+    [Metrics, metrics],
+  ]);
+  return {
+    container: { has: (token) => bound.has(token), get: (token) => bound.get(token) },
+    logged,
+    counted,
+  };
+}
+
+/** `Locks` over a driver whose renewals fail, observed through a recording container. */
+function failing(renewal: "throws" | "false") {
+  const clock = new TimerClock();
+  const driver = new FailingRenewDriver(clock);
+  driver.renewal = renewal;
+  const seen = observers();
+  return { driver, seen, locks: new Locks(driver, clock, seen.container as never) };
+}
 
 /** `Locks` over a recording memory driver. */
 function setup(): { driver: RecordingLockDriver; locks: Locks } {
@@ -179,9 +228,10 @@ describe(Locks, () => {
 
   it("runs tryWith's work only when the keys are free, and never waits", async () => {
     const { driver, locks } = setup();
-    const work = vi.fn(async (_lease: LockLease) => {});
+    const work = vi.fn(async (_lease: LockLease, _signal: AbortSignal) => {});
     await expect(locks.tryWith("job", TTL, work)).resolves.toBe(true);
-    expect(work).toHaveBeenCalledWith({ keys: ["job"], owner: locks.owner, token: 1 });
+    expect(work.mock.calls[0]?.[0]).toEqual({ keys: ["job"], owner: locks.owner, token: 1 });
+    expect(work.mock.calls[0]?.[1].aborted).toBe(false);
     await driver.tryAcquire(["job"], "other", TTL);
     await expect(locks.tryWith("job", TTL, work)).resolves.toBe(false);
     expect(work).toHaveBeenCalledTimes(1);
@@ -192,5 +242,73 @@ describe(Locks, () => {
     const { locks } = setup();
     expect(() => locks.with("a", Duration.seconds(0), async () => {})).toThrow(RangeError);
     expect(() => locks.tryWith("a", Duration.seconds(0), async () => {})).toThrow(RangeError);
+  });
+
+  it("aborts the work's signal when a renewal throws, logs and counts the lost lease, and stops renewing", async () => {
+    const { driver, seen, locks } = failing("throws");
+    const gate = deferred();
+    let signal: AbortSignal | undefined;
+    const running = locks.with(["b", "a"], TTL, (_lease, given) => {
+      signal = given;
+      return gate.promise;
+    });
+    await vi.advanceTimersByTimeAsync(999);
+    expect(signal?.aborted).toBe(false);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(signal?.aborted).toBe(true);
+    const reason: unknown = signal?.reason;
+    expect(reason).toBeInstanceOf(LockLeaseLostError);
+    expect(reason instanceof LockLeaseLostError ? reason.keys : []).toEqual(["a", "b"]);
+    expect(() => signal?.throwIfAborted()).toThrow(LockLeaseLostError);
+    expect(seen.logged).toEqual([
+      {
+        event: "locking.lease_lost",
+        fields: { keys: "a,b", token: 1, cause: expect.any(Error) },
+      },
+    ]);
+    expect(seen.counted).toEqual([{ name: "locking.lease_lost", delta: 1 }]);
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(driver.calls.filter((call) => call.startsWith("renew"))).toHaveLength(1);
+    gate.resolve();
+    await running;
+    expect(driver.calls.at(-1)).toBe("release 1");
+  });
+
+  it("aborts the work's signal when a renewal answers false, and work that honours it stops", async () => {
+    const { seen, locks } = failing("false");
+    const steps: number[] = [];
+    const running = locks.tryWith("tick", TTL, async (_lease, signal) => {
+      for (let step = 0; step < 10; step += 1) {
+        signal.throwIfAborted();
+        steps.push(step);
+        await new Promise((resolve) => {
+          setTimeout(resolve, 400);
+        });
+      }
+    });
+    const refused = expect(running).rejects.toBeInstanceOf(LockLeaseLostError);
+    await vi.advanceTimersByTimeAsync(4000);
+    await refused;
+    expect(steps).toEqual([0, 1, 2]);
+    expect(seen.logged.map((line) => line.event)).toEqual(["locking.lease_lost"]);
+    expect(seen.logged[0]?.fields).toEqual({ keys: "tick", token: 1 });
+    expect(seen.counted).toEqual([{ name: "locking.lease_lost", delta: 1 }]);
+  });
+
+  it("still aborts the signal of a lost lease with no Logger or Metrics bound", async () => {
+    const clock = new TimerClock();
+    const driver = new FailingRenewDriver(clock);
+    driver.renewal = "false";
+    const locks = new Locks(driver, clock);
+    const gate = deferred();
+    let signal: AbortSignal | undefined;
+    const running = locks.with("a", TTL, (_lease, given) => {
+      signal = given;
+      return gate.promise;
+    });
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(signal?.reason).toBeInstanceOf(LockLeaseLostError);
+    gate.resolve();
+    await running;
   });
 });

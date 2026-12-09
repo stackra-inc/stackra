@@ -68,7 +68,7 @@ export const wiring = {
     { module: "shop", kind: "service", provide: CrossAppFanOut, deps: [SubscriberSource, DeliveryDriver] },
     { module: "shop", kind: "service", provide: CrossAppRelayService, deps: [DeliveryDriver, SubscriberSource, EventSigner, Locks, Clock] },
     { module: "shop", kind: "service", provide: InboxService, deps: [InboxDriver, EventBus, Database, Clock] },
-    { module: "shop", kind: "service", provide: Locks, deps: [LockDriver, Clock] },
+    { module: "shop", kind: "service", provide: Locks, deps: [LockDriver, Clock, Container] },
   ],
   config: [
     { key: "shop", provide: ShopConfig, schema: ShopOptions, env: {"gateway":"STACKRA_SHOP_GATEWAY"} },
