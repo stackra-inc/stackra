@@ -7,12 +7,22 @@
  * Boundary: talks to `https://uptime.betterstack.com/api/v2` only, with the token as a bearer header; never logs or
  *           returns the token. A `pagination.next` link the API returns is followed only when it stays on that origin:
  *           any other link throws an `Error` before a request is made, so the token is never sent anywhere else.
- *           A refused call throws `UptimeApiError`. `fetcher` is the global `fetch` by default, so a test passes a fake.
+ *           A refused call throws `UptimeApiError`. `fetcher` is `outboundFetch` by default, bounded by
+ *           `timeout` (`InfraObservabilityConfig.uptimeTimeout`, 10 s unless the caller passes the configured one), so a
+ *           Better Stack that never answers is `request_timed_out`; a test passes a fake.
  * Runtime: node
- * Governing contract: ADR 0185 (decision 1: Better Stack runs on-call); STA-3706.
+ * Governing contract: ADR 0185 (decision 1: Better Stack runs on-call); STA-3706; ADR 0260 (amendment 2026-12-09,
+ *                     STA-3923: the calls are timed).
  */
+import type { Duration } from "@stackra/contracts";
+import { outboundFetch } from "@stackra/transport";
+
+import { InfraObservabilityConfig$ } from "#core/constants/infra-observability-config-schema.constant";
 import { UptimeApiError } from "#core/errors/uptime-api.error";
 import type { UptimeMonitorSpec } from "#core/types/uptime-monitor-spec.type";
+
+/** The shipped time of one call (`InfraObservabilityOptions.uptimeTimeout`), read from the schema that defines it. */
+const DEFAULT_TIMEOUT: Duration = InfraObservabilityConfig$.parse({}).uptimeTimeout;
 
 /** The Uptime API's base URL. */
 const BASE = "https://uptime.betterstack.com";
@@ -30,22 +40,30 @@ type ApiPage = {
  * A client for the Uptime API's monitors.
  *
  * @param token - the Better Stack Uptime API token (from the vault, never a file).
- * @param fetcher - the fetch to use; the global one by default.
+ * @param fetcher - the fetch to use; `outboundFetch` bounded by `timeout` by default.
+ * @param timeout - the time each call is given for its response headers (`InfraObservabilityConfig.uptimeTimeout`);
+ *                  the shipped 10 s when absent. Unused when `fetcher` is given.
  * @returns the three calls the fallback needs.
  * @example
  * const monitors = await uptimeApi(process.env.BETTERSTACK_UPTIME_API_TOKEN ?? "").list();
  */
 export function uptimeApi(
   token: string,
-  fetcher: typeof fetch = fetch,
+  fetcher?: typeof fetch,
+  timeout: Duration = DEFAULT_TIMEOUT,
 ): {
   readonly list: () => Promise<ApiMonitor[]>;
   readonly create: (spec: UptimeMonitorSpec) => Promise<void>;
   readonly update: (id: string, spec: UptimeMonitorSpec) => Promise<void>;
 } {
+  // A test's fake, else the timed outbound call.
+  const send: typeof fetch =
+    fetcher ??
+    ((input, init) =>
+      outboundFetch(input, { ...init, name: "infra_observability.uptime_api", timeout }));
   /** One call; throws `UptimeApiError` unless the API answered 2xx. */
   const call = async (method: string, url: string, body?: unknown): Promise<unknown> => {
-    const response = await fetcher(url, {
+    const response = await send(url, {
       method,
       headers: {
         authorization: `Bearer ${token}`,

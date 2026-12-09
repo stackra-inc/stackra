@@ -44,6 +44,10 @@ Agents never run `pulumi` and never call Cloudflare. The programs run in the pri
 | `./node` | `turboCache`                                                             | the Turborepo remote cache's R2 bucket, expiry and custom domain                 |
 | `./node` | `resolveRef(value)`                                                      | a runway value, with `ref:<key>.<path>` read from the stack config               |
 
+**Health timeout.** The health probe is one `GET` through `outboundFetch`, sent once and bounded by `healthTimeout`
+(`config.infra_cloudflare`, a duration, `5s` by default, above zero and at most five minutes); a target that does not answer in
+time reports `down` (ADR 0260 amendment 2026-12-09, STA-3923).
+
 ## The two inputs
 
 The **root runway** names the account, the zones and the edge (ADR 0175, 0217, 0237):

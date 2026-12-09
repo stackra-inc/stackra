@@ -13,12 +13,14 @@
  * Runtime: node
  * Governing contract: ADR 0544 (decision 7; Contract `VaultWriter`, driver `infisical`; proposed, STA-3616); ADR 0173;
  *                     the owner's ruling of 2026-12-05 (self-hosted Infisical).
+ *                     ADR 0260 (amendment 2026-12-09, STA-3923: the call is timed by `providerFetch`).
  */
 import { Driver } from "@stackra/container";
 
 import { RunwayInvalidError } from "#core/errors/runway-invalid.error";
 import { RunwayUnresolvedError } from "#core/errors/runway-unresolved.error";
 import { VaultWriter } from "#core/ports/vault-writer.port";
+import { providerFetch } from "#node/functions/provider-fetch.function";
 import { requestJson } from "#node/functions/request-json.function";
 import { secretOf } from "#node/functions/secret-of.function";
 
@@ -43,8 +45,8 @@ export class InfisicalVaultWriterDriver extends Driver(VaultWriter) {
   /** The job's environment; a test replaces it. */
   env: Readonly<Record<string, string | undefined>> = process.env;
 
-  /** `fetch`; a test replaces it. */
-  fetch: typeof fetch = globalThis.fetch;
+  /** `fetch` with the configured provider timeout (`RunwayConfig.providerTimeout`, 30 s); a test replaces it. */
+  fetch: typeof fetch = providerFetch("runway.infisical_vault_writer");
 
   /** The access token, once logged in. */
   private token: string | undefined;

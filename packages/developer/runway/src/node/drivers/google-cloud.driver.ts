@@ -9,6 +9,7 @@
  *           never logs it.
  * Runtime: node
  * Governing contract: ADR 0482 (decisions 5 and 7), ADR 0173.
+ *                     ADR 0260 (amendment 2026-12-09, STA-3923: the call is timed by `providerFetch`).
  */
 import { Driver } from "@stackra/container";
 
@@ -17,6 +18,7 @@ import { RunwayUnresolvedError } from "#core/errors/runway-unresolved.error";
 import { GoogleCloud } from "#core/ports/google-cloud.port";
 import { MOBILE_ONBOARD_SETTINGS } from "#node/constants/mobile-onboard-settings.constant";
 import { awaitOperation } from "#node/functions/await-operation.function";
+import { providerFetch } from "#node/functions/provider-fetch.function";
 import { requestJson } from "#node/functions/request-json.function";
 import { secretOf } from "#node/functions/secret-of.function";
 
@@ -39,8 +41,8 @@ export class GoogleCloudDriver extends Driver(GoogleCloud) {
   /** The job's environment; a test replaces it. */
   env: Readonly<Record<string, string | undefined>> = process.env;
 
-  /** `fetch`; a test replaces it. */
-  fetch: typeof fetch = globalThis.fetch;
+  /** `fetch` with the configured provider timeout (`RunwayConfig.providerTimeout`, 30 s); a test replaces it. */
+  fetch: typeof fetch = providerFetch("runway.google_cloud");
 
   /** Milliseconds between operation polls; a test sets 0. */
   intervalMs = 2000;

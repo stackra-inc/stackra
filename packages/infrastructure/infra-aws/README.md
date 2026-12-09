@@ -28,6 +28,10 @@ or the environment's deploy job.
 
 `.` never loads Pulumi, so gen can derive the config without it.
 
+**Health timeout.** The health probe is one `GET` through `outboundFetch`, sent once and bounded by `healthTimeout`
+(`config.infra_aws`, a duration, `5s` by default, above zero and at most five minutes); a target that does not answer in
+time reports `down` (ADR 0260 amendment 2026-12-09, STA-3923).
+
 ## The three stacks
 
 ```ts

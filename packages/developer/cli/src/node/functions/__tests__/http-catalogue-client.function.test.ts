@@ -7,11 +7,15 @@
  * Boundary: test only; never reaches a network.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0453 (decisions 4, 8 and 12).
+ *                     ADR 0260 (amendment 2026-12-09, STA-3923: outbound calls are timed).
  */
 import { createHash } from "node:crypto";
 
-import { describe, expect, it } from "@stackra/testing";
+import { Duration } from "@stackra/contracts";
+import { afterEach, describe, expect, it } from "@stackra/testing";
+import { vi } from "vitest";
 
+import { CLI_OUTBOUND_TIMEOUTS } from "#node/constants/cli-outbound-timeouts.constant";
 import { httpCatalogueClient } from "#node/functions/http-catalogue-client.function";
 
 const ORIGIN = "https://registry.test/";
@@ -45,7 +49,34 @@ const fakeFetch = (routes: Record<string, () => Response>) => {
   return { calls, fetcher };
 };
 
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
+
 describe("httpCatalogueClient", () => {
+  /** The default fetch is the timed one: a registry that never answers is `request_timed_out`, after the registry timeout. */
+  it("gives up on a registry that never answers, after the registry timeout", async () => {
+    vi.useFakeTimers();
+    // A hanging upstream: it settles only when the request's signal aborts.
+    vi.stubGlobal(
+      "fetch",
+      (request: Request) =>
+        new Promise<Response>((_resolve, reject) => {
+          request.signal.addEventListener("abort", () => {
+            reject(request.signal.reason);
+          });
+        }),
+    );
+    const client = httpCatalogueClient({ origin: ORIGIN, token: undefined });
+    const pending = client.item("@stackra/skill-archify").catch((error: unknown) => error);
+    // Two attempts, each given the full timeout (a GET is safe to repeat), with the backoff between them.
+    await vi.advanceTimersByTimeAsync(
+      Duration.toMilliseconds(CLI_OUTBOUND_TIMEOUTS.registry) * 2 + 10_000,
+    );
+    expect(await pending).toMatchObject({ code: "request_timed_out" });
+  });
+
   it("reads an item, null when missing, with the token as a bearer", async () => {
     const { calls, fetcher } = fakeFetch({
       [`${ORIGIN}-/stackra/v1/catalogue/@stackra/skill-archify`]: () => Response.json(item),

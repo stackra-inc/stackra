@@ -7,7 +7,10 @@
  * Boundary: type only.
  * Runtime: node
  * Governing contract: amendment 2026-12-04 loop 1, step 8.
+ *                     ADR 0260 (amendment 2026-12-09, STA-3923: outbound calls are timed).
  */
+import type { Duration } from "@stackra/contracts";
+
 import type { EngineTarget } from "#node/engine/types/engine-target.type";
 
 /** Inputs of `enginePlace`, `deliverEngine`, `engineRun` and the doctor rows. */
@@ -30,7 +33,13 @@ export type EngineOptions = {
   /** The pinned checksums (`ENGINE_CHECKSUMS`). */
   readonly checksums?: Readonly<Record<string, Readonly<Partial<Record<EngineTarget, string>>>>>;
 
-  /** The HTTP client that downloads the engine archive (the global `fetch`). */
+  /**
+   * The time the archive host is given to start answering (`CLI_OUTBOUND_TIMEOUTS.engineDownload`, 60 s); the body is
+   * bounded by `download.idleMs` instead. Unused when `fetch` is given.
+   */
+  readonly timeout?: Duration;
+
+  /** The HTTP client that downloads the engine archive (`outboundFetch` bounded by `timeout`). */
   readonly fetch?: (
     url: string,
     init: { readonly headers: Record<string, string>; readonly signal: AbortSignal },

@@ -15,6 +15,7 @@
  *           its roles set instead, so the roles are exactly the plan's.
  * Runtime: node
  * Governing contract: ADR 0206 (ZITADEL); ADR 0209 (decision 3); ADR 0173; ADR 0212 (decision 3); STA-1579; STA-3856.
+ *                     ADR 0260 (amendment 2026-12-09, STA-3923: the call is timed by `providerFetch`).
  */
 import { Driver } from "@stackra/container";
 
@@ -25,6 +26,7 @@ import type { IdentityAppLive } from "#core/types/identity-app-live.type";
 import type { IdentityAppSpec } from "#core/types/identity-app-spec.type";
 import type { IdentityEventsSpec } from "#core/types/identity-events-spec.type";
 import { ZitadelServiceAccountsDriver } from "#node/drivers/zitadel-service-accounts.driver";
+import { providerFetch } from "#node/functions/provider-fetch.function";
 import { requestJson } from "#node/functions/request-json.function";
 import { secretOf } from "#node/functions/secret-of.function";
 
@@ -80,8 +82,8 @@ export class ZitadelIdentityProviderAdminDriver extends Driver(IdentityProviderA
   /** The job's environment; a test replaces it. */
   env: Readonly<Record<string, string | undefined>> = process.env;
 
-  /** `fetch`; a test replaces it. */
-  fetch: typeof fetch = globalThis.fetch;
+  /** `fetch` with the configured provider timeout (`RunwayConfig.providerTimeout`, 30 s); a test replaces it. */
+  fetch: typeof fetch = providerFetch("runway.zitadel_identity_provider_admin");
 
   /** The instance's URL (`https://id.staging.acme.example`); the plan's issuer. */
   issuer = "";

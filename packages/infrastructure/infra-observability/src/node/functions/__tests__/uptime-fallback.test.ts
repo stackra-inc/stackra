@@ -5,14 +5,18 @@
  *          a matching one and one the runway does not list alone, follows the list's pagination (never off the Better
  *          Stack origin, so the token goes nowhere else) and writes nothing in a dry run; a refused call names the method, path and status and never the token; `listUptimeMonitors`
  *          reports name and status; and `runUptimeCommand` plans without a token, refuses `list` and `apply` without
- *          one (exit 2), and exits 1 when a monitor is down.
+ *          one (exit 2), and exits 1 when a monitor is down. With no fetch given the calls go through `outboundFetch`: a Better Stack that
+ *          never answers is `request_timed_out` after `uptimeTimeout` (10 s), or the caller's own time.
  * Boundary: test only; a fake fetch stands in for the Better Stack Uptime API, so nothing leaves the process.
  * Runtime: node (vitest)
- * Governing contract: ADR 0022 (test placement); STA-3706.
+ * Governing contract: ADR 0022 (test placement); STA-3706; ADR 0260 (amendment 2026-12-09, STA-3923).
  */
-import { describe, expect, it } from "@stackra/testing";
+import { Duration } from "@stackra/contracts";
+import { afterEach, describe, expect, it } from "@stackra/testing";
+import { vi } from "vitest";
 
 import { rootRunway, TEMPLATE_ROOT } from "#core/__tests__/fixtures/runways.fixture";
+import { InfraObservabilityConfig$ } from "#core/constants/infra-observability-config-schema.constant";
 import { UptimeApiError } from "#core/errors/uptime-api.error";
 import { uptimeMonitorSpec } from "#core/functions/uptime-monitor-spec.function";
 import type { ObservabilityPlan } from "#core/types/observability-plan.type";
@@ -153,6 +157,58 @@ describe("applyUptimeMonitors", () => {
       "Better Stack refused GET /api/v2/monitors with HTTP 401: Invalid Team API token",
     );
     await expect(refused).rejects.not.toThrow("s3cret");
+  });
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
+
+/** A global fetch whose upstream never answers: each request settles only when its own signal aborts. */
+function hangingUpstream() {
+  const fetcher = vi.fn(
+    (request: Request) =>
+      new Promise<Response>((_resolve, reject) => {
+        request.signal.addEventListener("abort", () => {
+          reject(request.signal.reason);
+        });
+      }),
+  );
+  vi.stubGlobal("fetch", fetcher);
+  return fetcher;
+}
+
+describe("uptime API timeout", () => {
+  it("gives up on an API that never answers after the shipped 10 s, trying a GET twice", async () => {
+    vi.useFakeTimers();
+    const fetcher = hangingUpstream();
+    const pending = listUptimeMonitors({ token: "s3cret" }).catch((error: unknown) => error);
+    await vi.advanceTimersByTimeAsync(10_000 * 2 + 10_000);
+    expect(await pending).toMatchObject({
+      code: "request_timed_out",
+      timeout: Duration.seconds(10),
+    });
+    expect(fetcher).toHaveBeenCalledTimes(2);
+    expect(fetcher.mock.calls[0]?.[0].headers.get("authorization")).toBe("Bearer s3cret");
+  });
+
+  it("takes the caller's configured time, and the shipped config defaults to 10 s", async () => {
+    vi.useFakeTimers();
+    const fetcher = hangingUpstream();
+    const pending = applyUptimeMonitors({
+      token: "s3cret",
+      specs: [uptimeMonitorSpec("acme", target())],
+      timeout: Duration.seconds(3),
+    }).catch((error: unknown) => error);
+    // The list is a GET (two attempts of 3 s); the apply never reaches a write against a hanging list.
+    await vi.advanceTimersByTimeAsync(3000 * 2 + 10_000);
+    expect(await pending).toMatchObject({
+      code: "request_timed_out",
+      timeout: Duration.seconds(3),
+    });
+    expect(fetcher).toHaveBeenCalledTimes(2);
+    expect(InfraObservabilityConfig$.parse({}).uptimeTimeout).toBe(Duration.seconds(10));
   });
 });
 

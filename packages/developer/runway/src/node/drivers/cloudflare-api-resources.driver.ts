@@ -12,12 +12,14 @@
  * Runtime: node
  * Governing contract: ADR 0542 (decisions 3 and 4); ADR 0544 (decision 3, the Hyperdrive driver this mirrors); ADR
  *                     0173; ADR 0352 (decision 6); STA-3856.
+ *                     ADR 0260 (amendment 2026-12-09, STA-3923: the call is timed by `providerFetch`).
  */
 import { Driver } from "@stackra/container";
 
 import { RunwayUnresolvedError } from "#core/errors/runway-unresolved.error";
 import { CloudflareResources } from "#core/ports/cloudflare-resources.port";
 import type { KvNamespaceRef } from "#core/types/kv-namespace-ref.type";
+import { providerFetch } from "#node/functions/provider-fetch.function";
 import { requestJson } from "#node/functions/request-json.function";
 import { secretOf } from "#node/functions/secret-of.function";
 
@@ -50,8 +52,8 @@ export class CloudflareApiResourcesDriver extends Driver(CloudflareResources) {
   /** The job's environment; a test replaces it. */
   env: Readonly<Record<string, string | undefined>> = process.env;
 
-  /** `fetch`; a test replaces it. */
-  fetch: typeof fetch = globalThis.fetch;
+  /** `fetch` with the configured provider timeout (`RunwayConfig.providerTimeout`, 30 s); a test replaces it. */
+  fetch: typeof fetch = providerFetch("runway.cloudflare_api_resources");
 
   /** Every queue name, over all pages. */
   override async listQueues(): Promise<readonly string[]> {

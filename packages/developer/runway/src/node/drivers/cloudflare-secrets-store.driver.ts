@@ -9,11 +9,13 @@
  *           the names: present means `exists` (never overwritten), else the refusal is thrown with the status only.
  * Runtime: node
  * Governing contract: ADR 0542 (decision 8); ADR 0525 (amendment of 2026-12-09); ADR 0173; STA-3858.
+ *                     ADR 0260 (amendment 2026-12-09, STA-3923: the call is timed by `providerFetch`).
  */
 import { Driver } from "@stackra/container";
 
 import { RunwayUnresolvedError } from "#core/errors/runway-unresolved.error";
 import { SecretsStore } from "#core/ports/secrets-store.port";
+import { providerFetch } from "#node/functions/provider-fetch.function";
 import { requestJson } from "#node/functions/request-json.function";
 import { secretOf } from "#node/functions/secret-of.function";
 
@@ -40,8 +42,8 @@ export class CloudflareSecretsStoreDriver extends Driver(SecretsStore) {
   /** The job's environment; a test replaces it. */
   env: Readonly<Record<string, string | undefined>> = process.env;
 
-  /** `fetch`; a test replaces it. */
-  fetch: typeof fetch = globalThis.fetch;
+  /** `fetch` with the configured provider timeout (`RunwayConfig.providerTimeout`, 30 s); a test replaces it. */
+  fetch: typeof fetch = providerFetch("runway.cloudflare_secrets_store");
 
   /** Every name in the store. */
   override async names(storeId: string): Promise<readonly string[]> {

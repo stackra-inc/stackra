@@ -13,6 +13,7 @@
  *           the status and Cloudflare's message only. The answer is the configuration's id, which is not a secret.
  * Runtime: node
  * Governing contract: ADR 0544 (decisions 3, 7, 9; Contract; proposed, STA-3616); ADR 0542 (decision 3); ADR 0173.
+ *                     ADR 0260 (amendment 2026-12-09, STA-3923: the call is timed by `providerFetch`).
  */
 import { Driver } from "@stackra/container";
 
@@ -21,6 +22,7 @@ import { HyperdriveConfigs } from "#core/ports/hyperdrive-configs.port";
 import type { HyperdriveRef } from "#core/types/hyperdrive-ref.type";
 import type { HyperdriveSpec } from "#core/types/hyperdrive-spec.type";
 import type { HyperdriveState } from "#core/types/hyperdrive-state.type";
+import { providerFetch } from "#node/functions/provider-fetch.function";
 import { requestJson } from "#node/functions/request-json.function";
 import { secretOf } from "#node/functions/secret-of.function";
 
@@ -75,8 +77,8 @@ export class CloudflareHyperdriveConfigsDriver extends Driver(HyperdriveConfigs)
   /** The job's environment; a test replaces it. */
   env: Readonly<Record<string, string | undefined>> = process.env;
 
-  /** `fetch`; a test replaces it. */
-  fetch: typeof fetch = globalThis.fetch;
+  /** `fetch` with the configured provider timeout (`RunwayConfig.providerTimeout`, 30 s); a test replaces it. */
+  fetch: typeof fetch = providerFetch("runway.cloudflare_hyperdrive_configs");
 
   /** Creates or updates `spec.name`, caching off, and answers its id. */
   override async ensure(spec: HyperdriveSpec, password: string): Promise<HyperdriveRef> {

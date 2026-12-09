@@ -6,12 +6,16 @@
  *          folder), whose folder then goes first on this process's `PATH` so `aws ssm start-session` finds it.
  * Boundary: the only place `stackra testbed` touches the clock, the network, process liveness and `PATH`.
  * Runtime: node
- * Governing contract: ADR 0484 (the testbed); ADR 0282 (decision 3).
+ * Governing contract: ADR 0484 (the testbed); ADR 0282 (decision 3); ADR 0260 (amendment 2026-12-09, STA-3923: the
+ *                     public-IP lookup is timed).
  */
 import { existsSync } from "node:fs";
 import { homedir } from "node:os";
 import { delimiter, dirname, join } from "node:path";
 
+import { outboundFetch } from "@stackra/transport";
+
+import { CLI_OUTBOUND_TIMEOUTS } from "#node/constants/cli-outbound-timeouts.constant";
 import { runCaptured } from "#node/functions/run-captured.function";
 import { runProcess } from "#node/functions/run-process.function";
 import type { CliIo } from "#node/types/cli-io.type";
@@ -59,8 +63,9 @@ export function createTestbedDeps(cwd: string, io: CliIo): TestbedDeps {
     },
     publicIp: async () => {
       try {
-        const response = await fetch("https://checkip.amazonaws.com", {
-          signal: AbortSignal.timeout(5000),
+        const response = await outboundFetch("https://checkip.amazonaws.com", {
+          name: "cli.testbed_public_ip",
+          timeout: CLI_OUTBOUND_TIMEOUTS.publicIpLookup,
         });
         const ip = (await response.text()).trim();
         return /^[\d.]+$/.test(ip) ? ip : undefined;

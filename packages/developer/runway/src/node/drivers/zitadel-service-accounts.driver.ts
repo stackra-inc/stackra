@@ -12,6 +12,7 @@
  *           and a key answer that is not a key file is refused without quoting it.
  * Runtime: node
  * Governing contract: ADR 0209 (decision 3); ADR 0206 (ZITADEL); ADR 0173; STA-3567; STA-3586.
+ *                     ADR 0260 (amendment 2026-12-09, STA-3923: the call is timed by `providerFetch`).
  */
 import { Driver } from "@stackra/container";
 
@@ -19,6 +20,7 @@ import { SERVICE_PRINCIPAL_SETTINGS } from "#core/constants/service-principal-se
 import { RunwayUnresolvedError } from "#core/errors/runway-unresolved.error";
 import { ServiceAccounts } from "#core/ports/service-accounts.port";
 import type { ServiceAccountKey } from "#core/types/service-account-key.type";
+import { providerFetch } from "#node/functions/provider-fetch.function";
 import { requestJson } from "#node/functions/request-json.function";
 import { secretOf } from "#node/functions/secret-of.function";
 
@@ -55,8 +57,8 @@ export class ZitadelServiceAccountsDriver extends Driver(ServiceAccounts) {
   /** The job's environment; a test replaces it. */
   env: Readonly<Record<string, string | undefined>> = process.env;
 
-  /** `fetch`; a test replaces it. */
-  fetch: typeof fetch = globalThis.fetch;
+  /** `fetch` with the configured provider timeout (`RunwayConfig.providerTimeout`, 30 s); a test replaces it. */
+  fetch: typeof fetch = providerFetch("runway.zitadel_service_accounts");
 
   /** The machine user named exactly `userName`, or `null`. */
   override async find(userName: string): Promise<string | null> {

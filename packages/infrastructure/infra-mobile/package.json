@@ -93,6 +93,7 @@
     "@stackra/contracts": "workspace:*",
     "@stackra/events": "workspace:*",
     "@stackra/runway": "workspace:*",
+    "@stackra/transport": "workspace:*",
     "@stackra/validation": "workspace:*",
     "zod": "catalog:"
   },

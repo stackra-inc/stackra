@@ -17,13 +17,14 @@
  *           run. Two runs at once: the second waits on the lock, then returns the first one's delivery.
  * Runtime: node
  * Governing contract: STA-3270 (the pinned engine delivery, one engine path, the exact pin; review findings M2, M3,
- *                     L5).
+ *                     L5); ADR 0260 (amendment 2026-12-09, STA-3923: the archive request is timed).
  */
 import { randomUUID } from "node:crypto";
 import { constants, mkdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { open } from "node:fs/promises";
 import { join } from "node:path";
 
+import { CLI_OUTBOUND_TIMEOUTS } from "#node/constants/cli-outbound-timeouts.constant";
 import { ENGINE_CACHE_FILES } from "#node/engine/constants/engine-cache-files.constant";
 import { ENGINE_RELEASE_CHECK_NOTICE } from "#node/engine/constants/engine-release-check-notice.constant";
 import { ENGINE_VERSION } from "#node/engine/constants/engine-version.constant";
@@ -40,6 +41,7 @@ import { secureEngineCache } from "#node/engine/functions/secure-engine-cache.fu
 import { sha256File } from "#node/engine/functions/sha256-file.function";
 import { unpackEngineArchive } from "#node/engine/functions/unpack-engine-archive.function";
 import { withEngineLock } from "#node/engine/functions/with-engine-lock.function";
+import { cliFetch } from "#node/functions/cli-fetch.function";
 import type { EngineDelivery } from "#node/engine/types/engine-delivery.type";
 import type { EngineOptions } from "#node/engine/types/engine-options.type";
 
@@ -88,7 +90,13 @@ export async function deliverEngine(options: EngineOptions = {}): Promise<Engine
 
       const partial = join(place.dir, ENGINE_CACHE_FILES.partial);
       log(`stackra: downloading the engine ${version} (${place.target}) from ${place.url}`);
-      await downloadEngineArchive(place.url, partial, options.fetch ?? fetch, options.download);
+      await downloadEngineArchive(
+        place.url,
+        partial,
+        options.fetch ??
+          cliFetch("cli.engine_download", options.timeout ?? CLI_OUTBOUND_TIMEOUTS.engineDownload),
+        options.download,
+      );
 
       // One handle for both steps: what is unpacked is exactly what was hashed.
       const archive = await open(partial, constants.O_RDONLY | constants.O_NOFOLLOW);

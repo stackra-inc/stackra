@@ -31,6 +31,10 @@ and `@pulumi/pulumi`.
 | `.`      | `MobileInfraPlan`, `MobileIdentity`, …             | types                                                                                              |
 | `./node` | `mobileStack(plan)`                                | inside the Pulumi program: resolve every `ref:` fact and check its shape                           |
 
+**Health timeout.** The health probe is one `GET` through `outboundFetch`, sent once and bounded by `healthTimeout`
+(`config.infra_mobile`, a duration, `5s` by default, above zero and at most five minutes); a target that does not answer in
+time reports `down` (ADR 0260 amendment 2026-12-09, STA-3923).
+
 ## Where the facts come from
 
 | Fact                                        | Runway                                                                                                                     |

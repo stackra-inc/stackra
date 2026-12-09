@@ -6,7 +6,10 @@
  * Boundary: reads only; one or more GET calls through `uptimeApi`.
  * Runtime: node
  * Governing contract: ADR 0185 (decision 1); STA-3706.
+ *                     ADR 0260 (amendment 2026-12-09, STA-3923: outbound calls are timed).
  */
+import type { Duration } from "@stackra/contracts";
+
 import { uptimeApi } from "#node/functions/uptime-api.function";
 import type { UptimeMonitorSummary } from "#node/types/uptime-monitor-summary.type";
 
@@ -16,16 +19,18 @@ const text = (value: unknown): string => (typeof value === "string" ? value : ""
 /**
  * The account's monitors, sorted by name.
  *
- * @param options - the API token and, for a test, a fetch.
+ * @param options - the API token, the time each call is given (`InfraObservabilityConfig.uptimeTimeout`) and, for a
+ *                  test, a fetch.
  * @returns one summary per monitor.
  * @example
  * for (const monitor of await listUptimeMonitors({ token })) console.log(monitor.status, monitor.name);
  */
 export async function listUptimeMonitors(options: {
   readonly token: string;
+  readonly timeout?: Duration;
   readonly fetch?: typeof fetch;
 }): Promise<UptimeMonitorSummary[]> {
-  const monitors = await uptimeApi(options.token, options.fetch).list();
+  const monitors = await uptimeApi(options.token, options.fetch, options.timeout).list();
   return monitors
     .map((monitor) => ({
       id: monitor.id,

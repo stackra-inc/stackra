@@ -4949,6 +4949,9 @@ importers:
       '@stackra/support':
         specifier: workspace:*
         version: link:../../foundation/support
+      '@stackra/transport':
+        specifier: workspace:*
+        version: link:../../foundation/transport
       '@stackra/validation':
         specifier: workspace:*
         version: link:../../foundation/validation
@@ -5427,6 +5430,9 @@ importers:
       '@stackra/contracts':
         specifier: workspace:*
         version: link:../../foundation/contracts
+      '@stackra/transport':
+        specifier: workspace:*
+        version: link:../../foundation/transport
       '@stackra/validation':
         specifier: workspace:*
         version: link:../../foundation/validation
@@ -7636,6 +7642,9 @@ importers:
       '@stackra/runway':
         specifier: workspace:*
         version: link:../../developer/runway
+      '@stackra/transport':
+        specifier: workspace:*
+        version: link:../../foundation/transport
       '@stackra/validation':
         specifier: workspace:*
         version: link:../../foundation/validation
@@ -7703,6 +7712,9 @@ importers:
       '@stackra/runway':
         specifier: workspace:*
         version: link:../../developer/runway
+      '@stackra/transport':
+        specifier: workspace:*
+        version: link:../../foundation/transport
       '@stackra/validation':
         specifier: workspace:*
         version: link:../../foundation/validation
@@ -7764,6 +7776,9 @@ importers:
       '@stackra/runway':
         specifier: workspace:*
         version: link:../../developer/runway
+      '@stackra/transport':
+        specifier: workspace:*
+        version: link:../../foundation/transport
       '@stackra/validation':
         specifier: workspace:*
         version: link:../../foundation/validation
@@ -7825,6 +7840,9 @@ importers:
       '@stackra/runway':
         specifier: workspace:*
         version: link:../../developer/runway
+      '@stackra/transport':
+        specifier: workspace:*
+        version: link:../../foundation/transport
       '@stackra/validation':
         specifier: workspace:*
         version: link:../../foundation/validation
@@ -7889,6 +7907,9 @@ importers:
       '@stackra/runway':
         specifier: workspace:*
         version: link:../../developer/runway
+      '@stackra/transport':
+        specifier: workspace:*
+        version: link:../../foundation/transport
       '@stackra/validation':
         specifier: workspace:*
         version: link:../../foundation/validation
@@ -7950,6 +7971,9 @@ importers:
       '@stackra/runway':
         specifier: workspace:*
         version: link:../../developer/runway
+      '@stackra/transport':
+        specifier: workspace:*
+        version: link:../../foundation/transport
       '@stackra/validation':
         specifier: workspace:*
         version: link:../../foundation/validation
@@ -8017,6 +8041,9 @@ importers:
       '@stackra/runway':
         specifier: workspace:*
         version: link:../../developer/runway
+      '@stackra/transport':
+        specifier: workspace:*
+        version: link:../../foundation/transport
       '@stackra/validation':
         specifier: workspace:*
         version: link:../../foundation/validation
@@ -8081,6 +8108,9 @@ importers:
       '@stackra/runway':
         specifier: workspace:*
         version: link:../../developer/runway
+      '@stackra/transport':
+        specifier: workspace:*
+        version: link:../../foundation/transport
       '@stackra/validation':
         specifier: workspace:*
         version: link:../../foundation/validation

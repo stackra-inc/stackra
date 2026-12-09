@@ -1,17 +1,20 @@
 /**
  * Stackra file contract:
  * Purpose: unit tests of `GithubHealthIndicatorDriver`: a `HealthIndicator` named `github` that GETs its target, reports `up` with
- *          a latency, maps the answer's status, and reports `down` (never throws) when the request fails.
+ *          a latency, maps the answer's status, and reports `down` (never throws) when the request fails or the target never
+ *          answers within the configured `healthTimeout` (default 5 s, sent once).
  * Boundary: test only; the global `fetch` is stubbed, nothing leaves the process.
  * Runtime: node (vitest)
- * Governing contract: ADR 0022 (test placement); ADR 0294 (decisions 16 and 17); registry gaps R-27 and R-36.
+ * Governing contract: ADR 0022 (test placement); ADR 0294 (decisions 16 and 17); registry gaps R-27 and R-36; ADR 0260 (amendment
+ *                     2026-12-09, STA-3923).
  */
 import { buildConfig } from "@stackra/config";
-import { HealthIndicator } from "@stackra/contracts";
+import { Duration, HealthIndicator } from "@stackra/contracts";
 import { afterEach, describe, expect, it } from "@stackra/testing";
 import { vi } from "vitest";
 
 import { InfraGithubConfig } from "#config/infra-github.config";
+import { InfraGithubConfig$ } from "#core/constants/infra-github-config-schema.constant";
 import { GithubHealthIndicatorDriver } from "#core/drivers/github-health-indicator.driver";
 
 /** The URLs the fake fetch was asked for. */
@@ -19,8 +22,9 @@ const asked: string[] = [];
 
 /** An indicator whose fetch answers `status`, or throws when `status` is `null`. */
 function indicatorAnswering(status: number | null): GithubHealthIndicatorDriver {
-  const fetch = (async (url: string | URL | Request) => {
-    asked.push(String(url));
+  // `outboundFetch` hands the fetch one `Request`.
+  const fetch = (async (request: Request) => {
+    asked.push(request.url);
     if (status === null) throw new TypeError("fetch failed");
     return new Response(null, { status });
   }) as typeof globalThis.fetch;
@@ -55,11 +59,52 @@ describe("GithubHealthIndicatorDriver", () => {
   it("is down, without throwing, when the request fails", async () => {
     expect(await indicatorAnswering(null).check()).toEqual({
       status: "down",
-      detail: `${new URL("https://api.github.com/").host} did not answer (TypeError)`,
+      detail: `${new URL("https://api.github.com/").host} did not answer (UpstreamUnreachableError)`,
     });
   });
 
   it("refuses a malformed target", () => {
     expect(() => buildConfig(InfraGithubConfig, { values: { api: "http://api" } })).toThrow();
+  });
+
+  it("gives up on a target that never answers, after the configured healthTimeout, and reports it down", async () => {
+    vi.useFakeTimers();
+    try {
+      // A hanging upstream: it settles only when the request's signal aborts.
+      const fetcher = vi.fn(
+        (request: Request) =>
+          new Promise<Response>((_resolve, reject) => {
+            request.signal.addEventListener("abort", () => {
+              reject(request.signal.reason);
+            });
+          }),
+      );
+      vi.stubGlobal("fetch", fetcher);
+      const indicator = new GithubHealthIndicatorDriver(
+        buildConfig(InfraGithubConfig, { values: { healthTimeout: Duration.seconds(2) } }),
+      );
+      let settled = false;
+      const pending = indicator.check().then((report) => {
+        settled = true;
+        return report;
+      });
+      await vi.advanceTimersByTimeAsync(1999);
+      expect(settled).toBe(false);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(await pending).toMatchObject({ status: "down" });
+      // A health probe reports this moment: it is never retried.
+      expect(fetcher).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("waits 5 s by default and takes a host's own healthTimeout, refusing zero and over five minutes", () => {
+    expect(InfraGithubConfig$.parse({}).healthTimeout).toBe(Duration.seconds(5));
+    expect(buildConfig(InfraGithubConfig, { values: {} }).healthTimeout).toBe(Duration.seconds(5));
+    for (const bad of ["PT0S", "soon", "PT10M"])
+      expect(() =>
+        buildConfig(InfraGithubConfig, { values: { healthTimeout: bad as Duration } }),
+      ).toThrow();
   });
 });
