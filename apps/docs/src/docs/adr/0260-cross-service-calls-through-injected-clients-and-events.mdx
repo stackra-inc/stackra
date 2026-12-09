@@ -224,8 +224,9 @@ Unit tests with a fake fetch and fake timers prove a hanging upstream times out 
 abort is respected, a non-idempotent request is not retried, and each failure has its code.
 
 **Upgrading.** A member's own code that calls `fetch` in a package now fails lint: call `outboundFetch` with a `name`
-and a `timeout` from the package's configuration (a `Duration` field defaulting to `OUTBOUND_DEFAULTS.timeout`, checked
-with `isOutboundTimeout`). A test that stubs the global `fetch` keeps working, because `outboundFetch` reads the global
+and a `timeout` from the package's configuration (a `Duration` field with the value of `OUTBOUND_DEFAULTS.timeout` as its default, written as
+`Duration.seconds(10)` in the shape class because gen reads only constant defaults, and checked with
+`isOutboundTimeout`). A test that stubs the global `fetch` keeps working, because `outboundFetch` reads the global
 on every call; it now receives one `Request` instead of a URL and an init. Each package that gains a timeout field
 names it, and its default, in its changeset. Postgres timeouts are not part of this amendment (STA-3627, STA-3630).
 The other decisions stand.

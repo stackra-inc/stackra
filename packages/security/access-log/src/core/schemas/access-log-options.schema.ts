@@ -17,9 +17,7 @@ import "#core/types/access-log-sink-driver-names.type";
 
 import { Secret } from "@stackra/config";
 import type { DriverName } from "@stackra/container";
-import { DataClassification } from "@stackra/contracts";
-import type { Duration } from "@stackra/contracts";
-import { OUTBOUND_DEFAULTS } from "@stackra/transport";
+import { DataClassification, Duration } from "@stackra/contracts";
 import { Int, registerSchemas, Schema } from "@stackra/validation";
 
 import type { AccessLogSink } from "#contracts/ports/access-log-sink.port";
@@ -70,7 +68,7 @@ export class AccessLogOptions extends Schema {
    * How long one export batch may wait for the collector's answer (above zero, at most five minutes); 10 seconds by
    * default. A batch past it fails as `AuditExportFailedError` and is retried by the export job.
    */
-  exportTimeout: Duration = OUTBOUND_DEFAULTS.timeout;
+  exportTimeout: Duration = Duration.seconds(10);
 
   /**
    * The tenant id (`scp_…`) whose audit chain stores console command entries, the platform's own operations tenant;

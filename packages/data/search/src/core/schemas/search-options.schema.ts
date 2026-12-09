@@ -14,7 +14,6 @@ import "#core/types/search-driver-names.type";
 
 import type { DriverName } from "@stackra/container";
 import { Duration } from "@stackra/contracts";
-import { OUTBOUND_DEFAULTS } from "@stackra/transport";
 import { Field, registerSchemas, Schema } from "@stackra/validation";
 
 import type { SearchDriver } from "#contracts/ports/search-driver.port";
@@ -79,7 +78,7 @@ export class SearchOptions extends Schema {
     topN: number;
     /** How long one rerank call waits for the endpoint's response (`HttpRerankerDriver`); a search waits behind it. */
     timeout: Duration;
-  } = { url: null, tokenSecret: null, topN: 50, timeout: OUTBOUND_DEFAULTS.timeout };
+  } = { url: null, tokenSecret: null, topN: 50, timeout: Duration.seconds(10) };
 
   /**
    * The recommenders: `HttpRecommenderDriver` calls the `tools-recommend` image at `url`; `PostgresRecommenderDriver`
@@ -104,7 +103,7 @@ export class SearchOptions extends Schema {
     tokenSecret: null,
     limit: 10,
     cooccurrence: null,
-    timeout: OUTBOUND_DEFAULTS.timeout,
+    timeout: Duration.seconds(10),
   };
 
   /** How `SearchHealthIndicatorDriver` probes the search engine for `/readyz`. */

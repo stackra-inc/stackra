@@ -7,8 +7,7 @@
  * Runtime: isomorphic
  * Governing contract: ADR 0294 (decisions 19 and 26); ADR 0260 (amendment 2026-12-09, decision O2, STA-3923).
  */
-import type { Duration } from "@stackra/contracts";
-import { OUTBOUND_DEFAULTS } from "@stackra/transport";
+import { Duration } from "@stackra/contracts";
 import { registerSchemas, Schema } from "@stackra/validation";
 
 import { CAPTCHA_CONFIG_SCHEMA } from "#core/constants/captcha-config-schema.constant";
@@ -27,7 +26,7 @@ export class CaptchaOptions extends Schema {
    * sign-in and sign-up path, so it gets the auth-path default, 5 seconds; a verification past it throws, never a
    * failed captcha.
    */
-  verifyTimeout: Duration = OUTBOUND_DEFAULTS.authTimeout;
+  verifyTimeout: Duration = Duration.seconds(5);
 }
 
 registerSchemas([[CaptchaOptions, CAPTCHA_CONFIG_SCHEMA]]);

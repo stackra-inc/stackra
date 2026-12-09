@@ -13,7 +13,6 @@
  */
 import type { DriverName } from "@stackra/container";
 import { Duration } from "@stackra/contracts";
-import { OUTBOUND_DEFAULTS } from "@stackra/transport";
 import { registerSchemas, Schema } from "@stackra/validation";
 
 import type { FlagProvider } from "#contracts/ports/flag-provider.port";
@@ -52,7 +51,7 @@ export class FeatureFlagsOptions extends Schema {
    * How long a flags request waits for PostHog's response (`outboundFetch`, ADR 0260 amendment 2026-12-09); 10 seconds.
    * A request that gets none in time fails as `request_timed_out`, and the reader keeps the last values.
    */
-  posthogTimeout: Duration = OUTBOUND_DEFAULTS.timeout;
+  posthogTimeout: Duration = Duration.seconds(10);
 }
 
 registerSchemas([[FeatureFlagsOptions, FEATURE_FLAGS_CONFIG_SCHEMA]]);

@@ -25,7 +25,6 @@ import "#core/types/media-driver-names.type";
 import { Secret, StackraEnvironment } from "@stackra/config";
 import type { DriverName } from "@stackra/container";
 import { Duration } from "@stackra/contracts";
-import { OUTBOUND_DEFAULTS } from "@stackra/transport";
 import { Field, registerSchemas, Schema } from "@stackra/validation";
 
 import type { FileScanner } from "#contracts/ports/file-scanner.port";
@@ -162,7 +161,7 @@ export class MediaOptions extends Schema {
    * (`HEAD`) calls; 10 seconds. A call that hangs longer ends as an `UploadFailedError` of status 0 whose cause is
    * `request_timed_out`.
    */
-  requestTimeout: Duration = OUTBOUND_DEFAULTS.timeout;
+  requestTimeout: Duration = Duration.seconds(10);
 
   /**
    * How long one request that carries file bytes (the signed `PUT` of the `http` uploader, each tus `PATCH` chunk)
@@ -170,7 +169,7 @@ export class MediaOptions extends Schema {
    * the body has been sent, so this is the transfer's own time: 5 minutes admits a 100 MB file at about 3 Mbit/s, and
    * a stalled transfer still ends (a tus upload then resumes from the server's offset).
    */
-  uploadTimeout: Duration = OUTBOUND_DEFAULTS.maxTimeout;
+  uploadTimeout: Duration = Duration.minutes(5);
 
   /**
    * The malware scanner: `guard_duty` where GuardDuty runs in the region, `clamav` elsewhere, `memory` in `dev` and

@@ -23,8 +23,7 @@
 import { Secret } from "@stackra/config";
 import { ConsentCategory } from "@stackra/consent";
 import type { DriverName } from "@stackra/container";
-import type { Duration } from "@stackra/contracts";
-import { OUTBOUND_DEFAULTS } from "@stackra/transport";
+import { Duration } from "@stackra/contracts";
 import { Field, Int, Num, registerSchemas, Schema } from "@stackra/validation";
 
 import type { AdPixel } from "#contracts/ports/ad-pixel.port";
@@ -196,13 +195,13 @@ export class AnalyticsOptions extends Schema {
    * erasure (`outboundFetch`, ADR 0260 amendment 2026-12-09); 10 seconds. A batch that gets none in time is retried by
    * the client's delivery engine.
    */
-  posthogTimeout: Duration = OUTBOUND_DEFAULTS.timeout;
+  posthogTimeout: Duration = Duration.seconds(10);
 
   /**
    * How long the `relay` driver waits for the analytics service's response to a batch (`outboundFetch`, ADR 0260
    * amendment 2026-12-09); 10 seconds. A batch that gets none in time is retried by the client's delivery engine.
    */
-  relayTimeout: Duration = OUTBOUND_DEFAULTS.timeout;
+  relayTimeout: Duration = Duration.seconds(10);
 
   /**
    * The registered `AnalyticsIdentity` that keeps the visitor's identity after consent: `memory` (nothing outlives the
