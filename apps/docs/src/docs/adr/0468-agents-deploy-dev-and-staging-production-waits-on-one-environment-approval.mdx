@@ -112,6 +112,17 @@ deploy`: production only with `--prod`. `eas submit`, `--auto-submit`, `channel:
   a `prerelease` environment (a `workers/registry` migration, a new batch) and the prerelease job's move to it.
 - Planned: `deploy-encore.yml` in the first repository that ships an Encore app (decision 6).
 
+## Amendment 2026-12-09 (STA-2953): the docs site deploys without the approval
+
+Owner ruling, 9 December 2026 ("approve all and execute all we need to finish"), on the recommendation to drop the
+approval for the docs only. The docs site (`apps/docs`, the `stackra-docs` Worker) is public static pages with no
+secret and no data, so decision 2 does not apply to it: `deploy-docs.yml` has no `approve` job in the `production`
+environment and deploys on every push to main. Its deploy job keeps the `docs` environment (main only), whose name
+`figentra/infra` grants `ci/deploy` to, and the `deploy-docs` concurrency group with `cancel-in-progress: false`.
+Production Workers, the registry, store-production and the package release keep their required reviewer. The
+`docs` entry of `providers.github.environments` in `runway.yaml` stays declared reviewed only so `stackra deploy`
+accepts the job's OIDC token (`proveGithubJob`); the GitHub environment carries no required reviewer.
+
 ## Open questions
 
 1. Whether the guard's production asks (`runway-deploy`, a production `workflow run`) should go once every production
