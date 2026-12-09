@@ -165,7 +165,7 @@ pnpm runway promote <sha>
 - `promote <sha>` needs a commit on `origin/main`; it dispatches every production caller that takes a `sha` input. That is also the rollback: promote the last good release's SHA. A caller with a `message` input (`deploy-static.yml`) gets `rollback to <sha>`, which `wrangler deploy --message` records on Cloudflare beside GitHub's deployment record; the script prints it as `record: rollback to <sha>`. A caller with no `sha` input is listed as skipped.
 - `--dry-run` prints the `gh` commands instead of running them. An agent's `deploy` or `promote` without it asks the owner (the guard's `runway-deploy` rule).
 
-When the root runway declares Figentra Data databases (`engine: figentra-data`), `stackra deploy --env <env>` plans them before it ships services or Workers, lists each cluster as a data target beside the other targets, and writes a data change only with the owner's `--confirm <project>-<environment>`; without it, the deploy ships only when the data plan is empty ([runway data, In a deploy](/runway/data#in-a-deploy)).
+When the root runway declares Figentra Data databases (`engine: figentra-data`), `stackra deploy --env <env>` plans them before it ships services or Workers, lists each cluster as a data target beside the other targets, and writes a data change only with the owner's `--confirm <project>-<environment>`; without it, the deploy ships only when the data plan is empty ([runway data, In a deploy](https://docs.stackra.figentra.com/runway/data#in-a-deploy)).
 
 ## Secrets and vars sync
 
@@ -216,7 +216,7 @@ retried, and the last failure keeps wrangler's own message.
 
 ### The API gateway on Workers
 
-The services of a product on Workers are private behind one [API gateway](/runway/api-gateway) (STA-3827). To move a
+The services of a product on Workers are private behind one [API gateway](https://docs.stackra.figentra.com/runway/api-gateway) (STA-3827). To move a
 product with per-service hosts:
 
 1. In the root `runway.yaml`, add `targets.cloudflare-workers.gateway` with a product-first `name`
@@ -245,7 +245,7 @@ secret missing from the vault, and it named neither. Run `pnpm runway secrets st
 vault folder's names one per line (names only). It checks every name against `^[a-z0-9_]+$` and that every store secret
 a Worker binds is in the vault, prints one line per offending name, and exits 1 on any finding. Start the sync only when
 it passes, so nothing reaches the store while a name is wrong. `runway validate` applies the same name rule to
-`runway.yaml`. See [secrets store-check](/runway/secrets-store-check).
+`runway.yaml`. See [secrets store-check](https://docs.stackra.figentra.com/runway/secrets-store-check).
 
 A store name may carry `{environment}` (`billing_{environment}_stripe_key`), or be renamed for one environment under
 `service.secretsStore.environments.<env>.secrets`, so staging and production bind their own secrets from one member
