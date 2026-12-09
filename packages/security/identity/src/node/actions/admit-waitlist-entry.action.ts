@@ -15,8 +15,9 @@ import { Action, type ActionContext, Idempotency } from "@stackra/actions";
 import { ActorKind, AssuranceLevel } from "@stackra/contracts";
 
 import { WaitlistEntryPermissions } from "#node/access/waitlist-entry.permissions";
+import { waitlistEntryOutputOf } from "#node/functions/waitlist-entry-output-of.function";
 import type { AdmitWaitlistEntryInput } from "#node/schemas/admit-waitlist-entry-input.schema";
-import { WaitlistEntryOutput } from "#node/schemas/waitlist-entry-output.schema";
+import type { WaitlistEntryOutput } from "#node/schemas/waitlist-entry-output.schema";
 import type { WaitlistService } from "#node/services/waitlist.service";
 
 /**
@@ -55,10 +56,6 @@ export class AdmitWaitlistEntryAction extends Action({
     const entry = await this.waitlist.findOneOrFail({ id: input.entryId });
     await ctx.authorize(entry);
     await this.waitlist.admit(entry, ctx.actor.id, ctx.now());
-    return WaitlistEntryOutput.create({
-      entryId: entry.id,
-      status: entry.status,
-      invited: entry.invited,
-    });
+    return waitlistEntryOutputOf(entry);
   }
 }
